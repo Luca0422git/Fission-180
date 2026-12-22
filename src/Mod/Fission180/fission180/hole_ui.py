@@ -22,6 +22,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, drag_guard, extrude_bodies, hole, hole_bodies, log, preview, taskui
+from . import design_units
 from . import ui_icon_path, warn
 from . import hole_common as common
 from . import hole_tables
@@ -290,6 +291,9 @@ def _thread_start(doc):
     return {k: hole.DEFAULTS[k] for k in _THREAD_KEYS}
 
 
+LENGTHS = ("depth", "diameter", "cbore_diameter", "cbore_depth", "csink_diameter", "tap_depth")
+
+
 class HolePanel(Panel):
     title = "Hole"
     icon = "hole"
@@ -312,7 +316,9 @@ class HolePanel(Panel):
         self.base = feature.BaseFeature if feature is not None else self._tip()
         self.options = dict(hole.DEFAULTS)
         if feature is None:
-            self.options.update(HolePanel.remembered)
+            self.options = design_units.start_values(
+                hole.DEFAULTS, LENGTHS, doc, HolePanel.remembered
+            )
             self.options.update(_thread_start(doc))
             self.options["placement"] = "single"
             self.options["flip"] = False
@@ -1919,6 +1925,7 @@ class HolePanel(Panel):
         }
         if self.options["extent"] != "to":
             HolePanel.remembered["extent"] = self.options["extent"]
+        HolePanel.remembered = design_units.remembering(HolePanel.remembered, self.doc)
         _THREAD_OF_UNITS[_design_standard(self.doc)] = {
             k: self.options[k] for k in _THREAD_KEYS if k in self.options
         }

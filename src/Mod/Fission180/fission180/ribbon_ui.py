@@ -317,6 +317,7 @@ def build_menu(parent, entries, available, context=None):
         options.add(action, entry)
         _fusion_tooltip(menu, action, entry)  # (wave 8, tips-ui: tips_ui.py)
         if resolved:
+            action.setProperty("fission180Command", resolved[0])
             action.triggered.connect(lambda _=False, r=resolved, e=entry: run(r, e["label"]))
             if entry.get("note"):
                 action.setToolTip(entry["note"])

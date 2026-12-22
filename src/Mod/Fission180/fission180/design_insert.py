@@ -988,10 +988,11 @@ def _volume(body):
         return 0.0
 
 
-def on_opened(doc):
+def on_opened(doc, moved=None):
     """A design just opened: its linked components whose other design changed since are
     brought up to date (Fusion offers Get Latest; Fission 180 takes it at once and says so).
-    Returns the labels of those that changed."""
+    Returns the labels of those that changed; the ones whose design was found in another
+    folder go into `moved` as well."""
     updated = []
     for comp in linked_components(doc):
         try:
@@ -1005,6 +1006,8 @@ def on_opened(doc):
             path = source_path(comp)
             if not (path and os.path.isfile(path)):
                 if find_moved(comp):
+                    if moved is not None:
+                        moved += [c.Label for c in same_source(comp) if c.Label not in moved]
                     get_latest(comp, undo=False)
                     updated += [c.Label for c in same_source(comp) if c.Label not in updated]
                 continue
@@ -1883,22 +1886,35 @@ def _refresh_later(name):
         if not linked_components(doc):
             return
         was_modified = _modified(name)
-        updated = on_opened(doc)
+        moved = []
+        updated = on_opened(doc, moved)
         refreshed = refresh(doc)
         if refreshed:
             doc.recompute()
             log("linked designs brought up to date in %s" % doc.Label)
         if not updated and not refreshed and was_modified is False:
             _set_modified(name, False)  # (only an older insert got its stamp: no change)
-        if updated:
+        changed = [label for label in updated if label not in moved]
+        said = []
+        if changed:
+            said.append(
+                "Brought up to date with the saved design%s: %s (changed since this design "
+                "was saved)." % ("s" if len(changed) > 1 else "", ", ".join(changed))
+            )
+        if moved:
+            said.append("Found in another folder and connected again: %s." % ", ".join(moved))
+        if said:
             from . import commands
 
-            commands.tell(
-                "Brought up to date with the saved design%s: %s (changed since this design "
-                "was saved)." % ("s" if len(updated) > 1 else "", ", ".join(updated))
-            )
+            commands.tell(" ".join(said))
     except Exception as exc:
         warn("linked designs: %s" % exc)
+
+
+def settle(doc):
+    """What the watch does a moment after opening, now: for whoever asks what is missing (the
+    window Find Design offered a design that was connected again while it opened)."""
+    _refresh_later(doc.Name)
 
 
 def _modified(name):

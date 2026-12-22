@@ -20,7 +20,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, flatpattern, log, os_files, taskui, ui_icon_path, warn
+from . import commands, design_units, flatpattern, log, os_files, taskui, ui_icon_path, warn
 from . import transactions
 from . import flatpattern_dxf as fdxf
 from . import sheetmetal_unfold as unfolder
@@ -116,8 +116,9 @@ def enter(fp):
         except Exception:
             pass
         log("flat pattern %s open" % fp.Label)
-        if "Invalid" in list(fp.State):
-            commands.tell("The flat pattern cannot be computed: %s" % fp.getStatusString())
+        wrong = flatpattern.trouble(fp)
+        if wrong:
+            commands.tell(wrong)
         return True
     except Exception as exc:
         warn("flat pattern could not open: %s" % exc)
@@ -389,8 +390,12 @@ class CreateFlatPatternPanel(SheetPanel):
         bb = flat.BoundBox
         self.say("")
         self.info.setText(
-            "Flat: %.2f x %.2f mm, %d bend(s), thickness %.2f mm."
-            % (bb.XLength, bb.YLength, len(result.bends), result.thickness)
+            "Flat: %s, %d bend(s), %s."
+            % (
+                design_units.size_text(bb.XLength, bb.YLength),
+                len(result.bends),
+                design_units.in_design_units("thickness %.2f mm" % result.thickness),
+            )
         )
 
     def ready(self):
@@ -500,7 +505,9 @@ class ExportPanel(taskui.Panel):
         except Exception as exc:
             self.message.setText("⚠ The DXF could not be written: %s" % os_files.problem(exc))
             return False
-        commands.tell("Flat pattern saved as %s" % os.path.basename(self.written))
+        said = "Flat pattern saved as %s" % os.path.basename(self.written)
+        wrong = flatpattern.trouble(self.fp)
+        commands.tell("%s. %s" % (said, wrong) if wrong else said)
         return super().accept()
 
 
@@ -556,7 +563,9 @@ class ExportStepPanel(taskui.Panel):
         except Exception as exc:
             self.message.setText("⚠ The STEP file could not be written: %s" % os_files.problem(exc))
             return False
-        commands.tell("Flat pattern saved as %s" % os.path.basename(self.written))
+        said = "Flat pattern saved as %s" % os.path.basename(self.written)
+        wrong = flatpattern.trouble(self.fp)
+        commands.tell("%s. %s" % (said, wrong) if wrong else said)
         return super().accept()
 
 

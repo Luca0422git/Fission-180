@@ -75,7 +75,7 @@ define(
     "hardware, emboss, thread, surface, combine, split, move, align, construction planes...; "
     "sheet metal flange: height, angle, distance, position, datum, width_type...; bend, hem, "
     "corner closure, lofted flange, snap fit, lip, surface modify: the options get_step "
-    "lists; joint: limits {angle: {min, max, rest}, slide: {...}}, offset, angle, flip). "
+    "lists; flat pattern: face (a selector); joint: limits {angle: {min, max, rest}, slide: {...}}, offset, angle, flip). "
     "A fillet or chamfer also takes add_edges / add_faces (more edges); a sketch takes plane "
     "(XY, XZ, YZ, a construction plane's id or \"Extrude1.Face6\"), offset (mm off it). The steps after it "
     "update and keep their faces and edges; steps that break are named in the answer. An "
@@ -260,7 +260,8 @@ define(
     "parameters",
     "MODIFY > Change Parameters",
     "List the design's parameters, as Change Parameters shows them: user parameters (name, "
-    "unit, formula, value, comment), parameters brought in by a Derive (read-only), and "
+    "formula, comment, value in mm or degrees; shown: what the person reads, for one in "
+    "inches), parameters brought in by a Derive (read-only), and "
     "model parameters: every dimension in the design (each step's values and each sketch "
     "dimension: the step id, its label, its name when it is another (d7: a formula can use it), "
     "value, unit when it is not mm, and formula). A design with many answers the first ones; step gives one "
@@ -342,7 +343,24 @@ define(
     ),
     needs=(),
     title_fn=lambda a: "AI: New design",
-    examples=[example({"name": "Bracket"}, "a new design called Bracket")],
+    examples=[
+        example({"name": "Bracket"}, "a new design called Bracket"),
+        example({"name": "Shelf", "units": "in"}, "a design in inches"),
+    ],
+)
+
+define(
+    "design_units",
+    "Design units",
+    "document",
+    "Browser > Document Settings > Units > Change Active Units",
+    "Change the units of the open design: what the person sees and types in every dialog, "
+    "dimension and list, and what a length given as a text without a unit means. No size "
+    "changes, and a number given to a tool stays millimetres. A new design: new_design's units.",
+    schema({"units": enum(("mm", "cm", "m", "in", "ft"), "the design's length units")}, ["units"]),
+    needs=("design",),
+    title_fn=lambda a: "AI: Units %s" % a.get("units"),
+    examples=[example({"units": "in"}, "the design in inches")],
 )
 
 

@@ -17,6 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, components, curve_pick, extrude, log, plastic, plastic_lip
+from . import design_units
 from . import plastic_core, plastic_hold, preview, profile_pick, ui_icon_path, value_limits, warn
 from . import plastic_lip_core as core
 from .compat import QtCore, QtWidgets
@@ -54,7 +55,6 @@ def _rule_here(doc, body=None):
 
 
 class LipPanel(Panel):
-    DESIGN_UNIT_TEXTS = True  # (its messages give lengths in mm: shown in the design's units)
     title = "Lip"
     icon = "pl_lip"
     last = None
@@ -673,7 +673,7 @@ class LipPanel(Panel):
     def _dragged(self, key):
         @safe
         def dragged(distance):
-            value = max(0.05, abs(round(distance, 2)))
+            value = max(0.05, abs(design_units.dragged(distance, self.doc)))
             value = self._held(key, value, "dragged")
             self._quiet = True
             try:

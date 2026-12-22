@@ -61,4 +61,5 @@ The answer:
 
 - Recipe: [enclosure with a lid](fission180://docs/recipes/enclosure-with-lid.md)
 - Recipe: [a pair of meshing spur gears](fission180://docs/recipes/gear-pair.md)
+- Recipe: [a sheet metal box with a lid, and the flat pieces of both (SHEET METAL)](fission180://docs/recipes/sheet-box-with-lid.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

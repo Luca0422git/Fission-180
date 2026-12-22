@@ -11,21 +11,23 @@ Fusion's Web: a thin wall from open sketch curves; the web grows out of the sket
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `curves` (required) | string or object |  |  |  | the curves |
-| `thickness` | number or string |  | `2` | > 0 | wall thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `thickness` | number or string |  | `2` | > 0 | wall thickness (mm) |
 | `thickness_side` | `symmetric` \| `one_side` |  | `"symmetric"` |  |  |
 | `flip_side` | boolean |  | `false` |  |  |
 | `depth_type` | `to_next` \| `depth` |  | `"to_next"` |  |  |
-| `depth` | number or string |  |  | > 0 | depth (mm), depth_type depth A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `depth` | number or string |  |  | > 0 | depth (mm), depth_type depth |
 | `flip` | boolean |  | `false` |  |  |
 | `extend` | boolean |  | `true` |  |  |
 | `draft_angle` | number |  | `0` | >= 0, <= 30 | draft of the sides (deg) |
 | `pull` | `XY` \| `XZ` \| `YZ` |  |  |  | pull direction: an origin plane |
 | `flip_pull` | boolean |  | `false` |  |  |
 | `thickness_at` | `bottom` \| `top` |  | `"bottom"` |  |  |
-| `fillet` | number or string |  | `0` | >= 0 | fillet radius where it meets the part (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `fillet` | number or string |  | `0` | >= 0 | fillet radius where it meets the part (mm) |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer

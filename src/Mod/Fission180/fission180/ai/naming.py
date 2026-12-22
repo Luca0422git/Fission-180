@@ -224,6 +224,15 @@ def name_by_file(tool, made):
                 obj.Label = label if i == 0 else "%s %d" % (label, i + 1)
 
 
+def with_names(text, made):
+    """The answer with the name beside the id: "Its id is 'Sketch1' (shown as 'Outline')"."""
+    for obj in made:
+        said = "Its id is %r" % obj.Name
+        if obj.Label != obj.Name and said in text and said + " (shown as" not in text:
+            text = text.replace(said, "%s (shown as %r)" % (said, obj.Label), 1)
+    return text
+
+
 def apply_name(tool, name, made):
     """The call's own "name" on what it made: the sketch for a sketch tool, the body (bodies,
     numbered) for the others; a sketch a body tool made gets "<name> sketch"."""

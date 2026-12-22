@@ -6,7 +6,7 @@ Fusion: BROWSER > a joint > Edit Joint Limits / Edit Joint. Category: Assemble. 
 
 ## What it does
 
-Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slides; drive_joint and drags stop there, a joint outside goes to the nearest one, and a motion link's other joint stops with it), or a joint's offset, angle and flip (not an as-built joint's). Answers the limits, where it stands and what moved.
+Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slides; drive_joint and drags stop there, a joint outside goes to the nearest one, and a motion link's other joint stops with it), or a joint's offset, angle and flip (an as-built joint has no offset; its flip makes a positive angle or slide go the other way, its parts stay). Answers the limits, where it stands and what moved.
 
 ## Arguments
 
@@ -61,7 +61,7 @@ The call:
 The answer:
 
 ```text
-Done: Revolute 1 (revolute joint, Arm - Base): limits -90 to 30 degrees. It stands at angle 0 degrees. No component moved. Bodies now: Body1: 111749 mm3, 140 x 80 x 10 mm from (-40, -40, 0); Body1: 2608.63 mm3, 55 x 10 x 5 mm from (-5, -5, 10); Body1: 500 mm3, 10 x 10 x 5 mm from (20, -20, 10).
+Done: Revolute 1 (revolute joint, Arm - Base): limits -90 to 30 degrees. It stands at angle 0 degrees. A positive angle turns Arm about [0, 0, 1]: from here it goes towards +Y. No component moved. The 3 bodies' sizes and places are as before.
 ```
 
 ## More argument examples

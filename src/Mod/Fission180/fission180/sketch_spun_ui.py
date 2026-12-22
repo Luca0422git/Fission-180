@@ -4,7 +4,7 @@ Surface's two steps with other picks (sketch_project_tool.py): the bodies, Next 
 axis, the outline drawn at once, OK (or Enter); a click on something picked takes it out; Esc is
 Cancel."""
 
-from . import log, sketch_draw as draw, sketch_spun, transactions, warn
+from . import design_units, length_spin, log, sketch_draw as draw, sketch_spun, transactions, warn
 from .compat import QtWidgets
 from .sketch_project_tool import ProjectBox, ProjectToSurface
 
@@ -125,12 +125,10 @@ class SpunBox(ProjectBox):
         self.flip.setToolTip("Draw the profile on the other side of the axis")
         self.flip.toggled.connect(lambda on: self._set("flip", bool(on)))
         layout.addRow("", self.flip)
-        self.tolerance = QtWidgets.QDoubleSpinBox()
+        self.tolerance = length_spin.LengthSpin()
         self.tolerance.setObjectName("Fission180SpunTolerance")
-        self.tolerance.setDecimals(3)
         self.tolerance.setRange(0.001, 10.0)
-        self.tolerance.setSingleStep(0.01)
-        self.tolerance.setSuffix(" mm")
+        self.tolerance.setSingleStep(design_units.start_length(0.01))
         self.tolerance.setValue(self.tool.tolerance)
         self.tolerance.setKeyboardTracking(False)
         self.tolerance.setToolTip("How far the profile may lie from the part")

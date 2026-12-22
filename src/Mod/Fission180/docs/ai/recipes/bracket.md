@@ -87,7 +87,7 @@ confirms the four holes.
 [
   {"tool": "physical_material", "args": {"body": "Extrude1", "material": "aluminium"}},
   {"tool": "inspect_design", "args": {},
-   "expect": {"json": {"bodies.#": 1, "bodies.0.valid": true, "bodies.0.solids": 1,
+   "expect": {"json": {"bodies.#": 1, "summary.solid_bodies": 1, "bodies.0.solids": null,
      "bodies.0.volume_mm3": [21922.36, 0.05], "bodies.0.mass_g": [59.19, 0.05],
      "summary.failed_steps": []}}},
   {"tool": "query_geometry", "args": {"select": {"type": "cylinder", "radius": 3.25}},

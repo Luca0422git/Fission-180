@@ -6,7 +6,7 @@ Fusion: ASSEMBLE > Joint (J). Category: Assemble. Changes the design (one undo s
 
 ## What it does
 
-Fusion's Joint: the first component moves so that its snap point meets the second's. type rigid | revolute | slider | cylindrical | pinslot | planar | ball; first / second: {component, face | edge | vertex | joint_origin, snap, point}: the element is found on that component with a selector, snap picks which of its snap points (centre of a circle or face, vertex, midpoint...). Parts already in place: as_built_joint. offset x / y / z (mm), angle (degrees), flip; rotate / slide: the motion axis x | y | z. Answers where the component went and whether the joint holds.
+Fusion's Joint: the first component moves so that its snap point meets the second's. type rigid | revolute | slider | cylindrical | pinslot | planar | ball; first / second: {component, face | edge | vertex | joint_origin, snap, point}: the element is found on that component with a selector, snap picks which of its snap points (centre of a circle or face, vertex, midpoint...). Parts already in place: as_built_joint. offset x / y / z (mm), angle (degrees), flip; rotate / slide: the motion axis x | y | z; limits: how far it moves. Selectors, vertex and point are in design coordinates, as inspect_design gives them (a query_geometry ref works too). Answers where the component went and whether the joint holds.
 
 ## Arguments
 
@@ -74,7 +74,7 @@ The call:
 The answer:
 
 ```text
-Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).
+Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). It holds. A positive angle turns Wheel about [0, 0, 1]. Offset x, y, z move Wheel towards +X; +Y; +Z.
 ```
 
 ## More argument examples

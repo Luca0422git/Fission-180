@@ -627,7 +627,7 @@ class SaveDialog(QtWidgets.QDialog):
 
     def accept(self):
         try:
-            name = core.clean_name(self.name.text())
+            name = core.typed_name(self.name.text())
             folder = self.location.text().strip()
             if not name:
                 self.message.setText("Give the design a name.")
@@ -1423,12 +1423,16 @@ def _check_links(doc_name):
         doc = _document(doc_name)
         if doc is None:
             return
+        if doc.Restoring or doc.Transacting:  # (a big design is still being read)
+            QtCore.QTimer.singleShot(300, lambda: _check_links(doc_name))
+            return
+        from . import design_insert
+
+        design_insert.settle(doc)  # (one that only moved to another folder is found by itself)
         broken = []
         for obj in doc.Objects:
             if obj.TypeId == "App::Link" and getattr(obj, "LinkedObject", None) is None:
                 broken.append(obj.Label)
-        from . import design_insert
-
         broken += design_insert.broken(doc)  # linked components (Insert Design)
         from . import find_design_ui
 
@@ -1899,7 +1903,7 @@ class CompareDialog(QtWidgets.QDialog):
                 volume = volume_of_file(file)
                 if volume is not None:
                     summary["volume"] = volume
-            rows = core.compare(summaries[0], summaries[1])
+            rows = _compared(*summaries)
             for file in files:
                 try:
                     os.remove(file)
@@ -1953,10 +1957,18 @@ class CompareFilesDialog(CompareDialog):
                 if volume is not None:
                     summary["volume"] = volume
                 summaries.append(summary)
-            return core.compare(summaries[0], summaries[1])
+            return _compared(*summaries)
         except Exception as exc:
             warn("compare: %s" % exc)
             return [("Could not compare", str(exc), "", False)]
+
+
+def _compared(first, second):
+    """core.compare with the volume in the design's units."""
+    from . import design_units, design_units_core
+
+    unit = design_units.length_unit()
+    return core.compare(first, second, unit, design_units_core.per_unit(unit))
 
 
 # -- recovery copies ----
@@ -2427,8 +2439,8 @@ def startup_check():
     """Once per session, when Fission 180 comes on: offer the recovery copies another session
     left behind (a crash; a clean save or close removes them)."""
     recovery = _state["recovery"]
-    if recovery is None:
-        return False
+    if recovery is None or os.environ.get("FISSION180_AI_RESTORE"):
+        return False  # (ai/window_safe.py brings the designs back first, then asks here)
     take_broken_off_saves()
     entries = recovery.crashed()
     if not entries:
@@ -3119,21 +3131,11 @@ def open_design(path):
         existing = doc_for_file(path)
         # (one read only in part for a design that has it inserted is read whole below)
         if existing is not None and not getattr(existing, "Partial", False):
-            _to_front(existing.Name)
-            try:  # once more after the menu that asked has closed and given the keyboard
-                # back to the tab it came from (which would take the active design back)
-                from .compat import QtCore
-
-                QtCore.QTimer.singleShot(0, lambda name=existing.Name: _to_front(name))
-            except Exception:
-                pass
-            gd = gui_doc(existing)
-            if gd is not None and gd.ActiveView is not None:
-                try:
-                    gd.ActiveView.setFocus()
-                except Exception:
-                    pass
+            _to_front(existing.Name)  # (its view gets the keyboard: drawing_ui.show_design)
             return existing
+        if not os.path.isfile(path):
+            commands.tell("%s is not there any more." % os.path.basename(path or "The design"))
+            return None
         from . import save_progress
 
         try:

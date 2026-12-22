@@ -12,7 +12,7 @@ Geometry: sheetmetal_corner_round.py.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, pickpanel, sheetmetal, sheetmetal_bend as sb
+from . import commands, design_units, pickpanel, sheetmetal, sheetmetal_bend as sb
 from . import sheetmetal_corner_round as sr
 from . import ui_icon_path, warn
 from . import sheetmetal_bend_panel as smp
@@ -27,7 +27,7 @@ class RoundPanel(smp.SmPanel):
     last = None
 
     def default_options(self):
-        return {"value": 2.0}
+        return {"value": design_units.start_length(2.0, self.doc)}
 
     def build_fields(self):
         label = "Radius" if self.KIND == "fillet" else "Distance"

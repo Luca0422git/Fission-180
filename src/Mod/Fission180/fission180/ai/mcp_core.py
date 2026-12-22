@@ -106,7 +106,8 @@ def listed_tools():
 def instructions():
     """The instructions for this AI app: with the short list, how to reach the other tools."""
     if SESSION["tools"] != "core":
-        return INSTRUCTIONS
+        cut = core_set.cuts_instructions(SESSION["client"].get("name"))
+        return catalog.ESSENTIALS if cut else INSTRUCTIONS
     return core_set.INSTRUCTION + INSTRUCTIONS.replace(
         "list_tools with goal", "find_tools with goal"
     )
@@ -356,6 +357,27 @@ def _handle(message, call_tool, version, log):
     return error_response(request_id, METHOD_NOT_FOUND, "Method not found: %s" % method)
 
 
+def _with_loading(text):
+    """plan_approach's answer for an app that knows most tools by name only: which of the
+    route's to load, in one go (its "Next: new_design" was refused as not loaded, and each of
+    them took a search of its own: blind round 2)."""
+    if SESSION["tools"] == "core" or not core_set.on_demand(SESSION["client"].get("name")):
+        return text
+    try:
+        route = json.loads(text[text.index("{") :]).get("route") or []
+        names = [n for n in dict.fromkeys(r["tool"] for r in route) if n not in catalog.ALWAYS_LOAD]
+        if not names:
+            return text
+        words = (
+            "Load what is not loaded yet in one search, before the first call: %s." % ", ".join(names)
+        )
+        at = text.find("\nNext: ")
+        at = at if at >= 0 else text.index("\n{")
+        return "%s\n%s%s" % (text[:at], words, text[at:])
+    except Exception:
+        return text
+
+
 def _rules_hint(name):
     """After a tool's first refusal in a session: where its every rule is (the tool list has
     the short texts; catalog/wire.py)."""
@@ -412,6 +434,8 @@ def _call(request_id, params, call_tool, log):
     if answer.get("is_error") and str(text).startswith("Not done ("):  # (refused as it is asked)
         text = text.rstrip() + ("" if text.rstrip().endswith((".", ")")) else ".")
         text += _rules_hint(name)
+    if name == "plan_approach" and not answer.get("is_error") and isinstance(text, str):
+        text = _with_loading(text)
     if entry["changes_design"] and isinstance(text, str):  # (wave 8: the facet-copying guard)
         text += WATCH.note(name, args, True, not answer.get("is_error", False))
     return _result(

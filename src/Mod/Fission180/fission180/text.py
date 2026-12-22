@@ -1125,7 +1125,8 @@ def apply_spec(obj, spec):
     _set(obj, "Underline", bool(spec["underline"]))
     _set(obj, "HorizontalAlignment", H_NAMES[spec["h_align"]])
     _set(obj, "VerticalAlignment", V_NAMES[spec["v_align"]])
-    _set(obj, "CharacterSpacing", float(spec["spacing"]))
+    if not has_expression(obj, "CharacterSpacing"):
+        _set(obj, "CharacterSpacing", float(spec["spacing"]))
     _set(obj, "FlipHorizontal", bool(spec["flip_h"]))
     _set(obj, "FlipVertical", bool(spec["flip_v"]))
     _set(obj, "Angle", float(spec["angle"]))
@@ -1165,16 +1166,17 @@ def formula_of(obj, prop):
     return ""
 
 
-def set_height_formula(obj, formula):
-    """TextHeight follows a formula of parameters ("h * 2"), or none ("" = a number)."""
+def set_formula(obj, prop, formula):
+    """A text's size (TextHeight, CharacterSpacing) follows a formula of parameters ("h * 2"), or
+    none ("" = a number)."""
     from . import parameters, parameters_core
 
     if formula:
         expr = parameters_core.to_freecad(formula, parameters.user_names(obj.Document))
-        if dict(obj.ExpressionEngine).get("TextHeight") != expr:
-            obj.setExpression("TextHeight", expr)
-    elif has_expression(obj, "TextHeight"):
-        obj.setExpression("TextHeight", None)
+        if dict(obj.ExpressionEngine).get(prop) != expr:
+            obj.setExpression(prop, expr)
+    elif has_expression(obj, prop):
+        obj.setExpression(prop, None)
 
 
 def _link_parameters(obj, expr):

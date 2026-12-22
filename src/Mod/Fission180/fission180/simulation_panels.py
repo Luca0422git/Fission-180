@@ -637,7 +637,12 @@ class ItemPanel(pickpanel.PickPanel):
                     "magnitude",
                     opts.get("magnitude", 0.0),
                     unit_family,
-                    "How heavy the fluid is: water 1000 kg/m^3" if fluid else "The size of the load",
+                    (
+                        "How heavy the fluid is: water %s"
+                        % score.format_quantity(1000.0, "density", 3, self.units.get("density"))
+                        if fluid
+                        else "The size of the load"
+                    ),
                     self.units.get(unit_family),
                 )
                 field.editingFinished.connect(self._value_typed)
@@ -712,7 +717,7 @@ class ItemPanel(pickpanel.PickPanel):
                 per.setChecked(bool(opts.get("per_entity")))
                 per.setToolTip(
                     "Off: the value is shared by the picks (by face area or edge length). On: "
-                    "every pick gets the whole value (3 faces at 100 N make 300 N)."
+                    "every pick gets the whole value (3 faces at 100 make 300)."
                 )
                 per.toggled.connect(lambda _on: self.schedule())
                 form.addRow(per)

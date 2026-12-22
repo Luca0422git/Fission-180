@@ -252,6 +252,11 @@ class SelectOtherTests(unittest.TestCase):
         self.assertEqual([k for k, _ in kept], [("Box", "Face6"), ("Box", "Edge1")])
         self.assertEqual(kept[0][1], 1, "the first (nearest) entry is kept")
 
+    def test_a_late_timer_waits_for_a_release(self):
+        self.assertTrue(core.look_again(False, 10.0, 10.0), "a release may wait: one more look")
+        self.assertFalse(core.look_again(True, 10.0, 10.04), "in time: it is a long press")
+        self.assertTrue(core.look_again(True, 10.0, 10.5), "the window was busy in the last look")
+
     def test_labels(self):
         self.assertEqual(core.pretty_element("Face6"), "Face 6")
         self.assertEqual(core.pretty_element("Edge12"), "Edge 12")

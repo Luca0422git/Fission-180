@@ -510,7 +510,8 @@ def cancel_stops_the_whole_conversion():
     from fission180 import insert, mesh_fit
 
     mesh = _stl(plate())
-    for last in (0.0, 0.95):  # stopped while fitting, and while the flat faces are made
+    # stopped at once, while fitting, and while the flat faces are made
+    for last in (0.0, 0.3, 0.95):
         calls = []
 
         def go_on(fraction):
@@ -519,7 +520,7 @@ def cancel_stops_the_whole_conversion():
 
         mesh_fit.PROGRESS = go_on
         try:
-            _convert(mesh, "Faceted" if last else "Prismatic")
+            _convert(mesh, "Faceted" if last > 0.9 else "Prismatic")
             _bad("cancel at %s: something was converted" % last)
         except insert.ConvertStopped as exc:
             if "Stopped" not in str(exc):

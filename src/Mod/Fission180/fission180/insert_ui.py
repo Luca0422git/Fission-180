@@ -1030,13 +1030,7 @@ class ConvertMeshPanel(_InsertPanel):
     def _set_mesh(self, mesh_obj):
         self.mesh_obj = mesh_obj
         self.field.set_text(mesh_obj.Label)
-        info = insert.mesh_info(insert.kernel_copy(mesh_obj))
-        note = "%d triangles" % info["facets"]
-        if info["facets"] > insert.FACET_WARNING:
-            note += ": a big mesh, the conversion can take a while"
-        if not info["solid"]:
-            note += "; not watertight: repair the mesh first (MESH tab > Repair)"
-        self.say(note)
+        self._describe()
         if self.step is None:
             self.body, self.step = insert.convert_mesh(
                 mesh_obj, self.method.currentText(), self.operation.currentText() == "Parametric"
@@ -1047,6 +1041,27 @@ class ConvertMeshPanel(_InsertPanel):
         self.target = self.step
         self._hide_mesh(mesh_obj)
         self.schedule()
+
+    def _describe(self):
+        """What the dialog says about the mesh body (whether a big one has open edges is looked
+        at in the background: _checked)."""
+        info = insert.mesh_info(self.mesh_obj.Mesh, self.mesh_obj, self._checked)
+        note = "%d triangles" % info["facets"]
+        if info["facets"] > insert.FACET_WARNING:
+            note += ": a big mesh, the conversion can take a while"
+        if info["solid"] is False:
+            note += "; not watertight: repair the mesh first (MESH tab > Repair)"
+        self.say(note)
+
+    def _checked(self):
+        """The background check of a big mesh is done. (Closed: what the dialog says stays; it may
+        say by now that the conversion was stopped.)"""
+        if getattr(self, "_closed", False) or not bodies.alive(self.mesh_obj):
+            return
+        from . import mesh
+
+        if mesh.watertight(self.mesh_obj) is False:
+            self._describe()
 
     def _hide_mesh(self, mesh_obj):
         try:

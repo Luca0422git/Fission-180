@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 642 / 715 (89.8%)**
+**Fusion commands present: 644 / 715 (90.1%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **641 / 644 (99.5%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **643 / 644 (99.8%)**.
 
 What the number means:
 
@@ -124,15 +124,15 @@ What the number means:
 | | Ring | 9 | 9 | 100.0% |
 | | Overflow list | 8 | 8 | 100.0% |
 | | While a command runs | 2 | 2 | 100.0% |
-| **BROWSER** | all | **121** | **119** | **98.3%** |
+| **BROWSER** | all | **121** | **121** | **100.0%** |
 | | Design (top node) | 13 | 13 | 100.0% |
 | | Units | 1 | 1 | 100.0% |
 | | Named Views | 1 | 1 | 100.0% |
 | | Named view | 3 | 3 | 100.0% |
 | | Origin | 1 | 1 | 100.0% |
 | | Folder (Bodies, Sketches, Construction...) | 1 | 1 | 100.0% |
-| | Component | 30 | 29 | 96.7% |
-| | Body | 20 | 19 | 95.0% |
+| | Component | 30 | 30 | 100.0% |
+| | Body | 20 | 20 | 100.0% |
 | | Mesh body | 5 | 5 | 100.0% |
 | | Sketch | 11 | 11 | 100.0% |
 | | Construction plane, axis or point | 6 | 6 | 100.0% |
@@ -178,11 +178,6 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 ### MESH (1)
 
 - MODIFY > Convert Face Groups (not sure)
-
-### BROWSER (2)
-
-- Component > Display Detail Control (not sure)
-- Body > Display Detail Control (not sure)
 
 ## Present in another place
 
@@ -234,18 +229,18 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:mesh`: Scale Mesh, Delete Faces, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:plastic`: Assign Plastic Rule, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Design Advice, Insert Component, Insert STEP, Insert Catalogue Part...
-- `tab:utilities`: Export, Export Everything, Add-on Manager, AI, Add an AI App, AI Chat, AI Activity, Rebuild with Timeline (AI)..., Compare with Reference, Finish Rebuild, Stop Rebuild..., FreeCAD Tools, Project and Recovery Settings, Version History, Recover Documents, Save As, Fission 180 Diagnostics, Report a Problem, Command Search, VR (beta)
-- `tab:sketch`: Isoparametric Curve, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
-- `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table
+- `tab:utilities`: Export, Export Everything, Add-on Manager, AI, Add an AI App, AI Chat, AI Activity, Rebuild with Timeline (AI)..., Compare with Reference, Finish Rebuild, Stop Rebuild..., FreeCAD Tools, Project and Recovery Settings, Version History, Recover Documents, Find Design, Save As, Fission 180 Diagnostics, Report a Problem, Command Search, VR (beta)
+- `tab:sketch`: Spun Profile, Isoparametric Curve, Fit Curves to Mesh Section, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
+- `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table, Print
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
 - `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
-- `file`: Home, Version History, Export Everything, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
+- `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
-- `marking`: Set Orbit Center, Reset Orbit Center
+- `marking`: Select Other, Set Orbit Center, Reset Orbit Center
 - `sketch-marking`: Toggle Driven, Break Link, Edit Pattern, Aligned, Horizontal, Vertical
 - `browser:selection_set`: Update Selection Set, Rename, Delete
 - `browser:document`: Create Drawing
@@ -255,7 +250,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:view`: Go to View
 - `browser:direct_feature`: Edit Feature, Rename, Dissolve, Delete
 - `browser:origin`: Create Sketch
-- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Finish Edit In Place, Get Latest, Switch Configuration, Configure, Move to Component
+- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Finish Edit In Place, Find Design, Get Latest, Switch Configuration, Configure, Move to Component
 - `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Pin, Paste, Remove Appearance Override, Configure, Move to Component
 - `browser:joint`: Animate Joint Relationships, Rename
 - `browser:rigid_group`: Rename
@@ -265,13 +260,13 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:motion_study`: Edit Motion Study, Rename, Delete
 - `browser:joint_origin`: Rename
 - `browser:sketch_curves`: Edit Feature, Show/Hide, Find in Window, Delete
-- `browser:mesh_body`: Rebuild with Timeline (AI)..., Edit Feature, Selectable/Unselectable, Opacity Control, Find in Timeline, Rename
+- `browser:mesh_body`: Rebuild with Timeline (AI)..., Edit Feature, Selectable/Unselectable, Opacity Control, Find in Timeline, Properties, Rename
 - `browser:canvas`: Rename
 - `browser:analysis`: Rename
 - `browser:decal`: Find in Window, Rename
 - `browser:drawing`: Open Drawing, Document Settings, Rename, Delete
 - `browser:flat_pattern`: Edit Flat Pattern, Export DXF, Show/Hide Bend Lines, Show/Hide Bend Extents, Rename, Delete
-- `timeline:step`: Activate, Unsuppress Features, Configure, Update Derive, Break Link
+- `timeline:step`: Activate, Unsuppress Features, Configure, Update Derive, Find Design, Break Link
 - `timeline:group`: Collapse Group, Unsuppress Features
 - `timeline:settings`: Roll History Marker to End
 - `timeline:playback`: Timeline settings

@@ -458,7 +458,8 @@ def _material_text(sources):
             label = material.effective(body)[0]
         except Exception:
             label = ""
-        label = label.replace(" (default)", "")
+        if label.endswith("(default)"):
+            return ""  # (nobody chose it: "Steel" on a printed part's sheet is wrong)
         if label and label not in names:
             names.append(label)
     return names[0] if len(names) == 1 else ""
@@ -986,6 +987,9 @@ def automatic_plan(page, sources, orientation="Front", turn=None):
     width, height, depth = model_extent(sources, axes)
     iso_axes = core.view_axes(*core.projected_axes(axes, "FrontTopRight"))
     iso_w, iso_h, _iso_d = model_extent(sources, iso_axes)
+    standard, sheet, layout = standard_of(page), sheet_of(page), layout_of(page)
+    x0, y0, x1, y1 = core.frame_rect(standard, sheet)
+    titled = _get(page, "Fission180TitleBlock", True)
     return core.automatic_layout(
         (width, height),
         (width, depth),
@@ -993,6 +997,8 @@ def automatic_plan(page, sources, orientation="Front", turn=None):
         (iso_w, iso_h),
         core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page)),
         _get(page, "ProjectionType", "") or core.projection_of(standard_of(page)),
+        whole=(x0 + 8.0, y0 + 8.0, x1 - 8.0, y1 - 8.0),
+        title=core.title_block_rect(standard, sheet, layout) if titled else None,
     )
 
 
@@ -1020,8 +1026,15 @@ def add_automatic_views(page, sources, storyboard="", configuration="", part=Non
     for kind_name in core.AUTO_KINDS:
         x, y = plan["views"][kind_name]
         views.append(add_projected(base, kind_name, x, y))
+    plain_isometric(views[-1])
     _add(page, "App::PropertyBool", "Fission180AutoFits", bool(plan["fits"]))
     return views
+
+
+def plain_isometric(view):
+    """A new isometric view shows visible edges only: with the hidden ones nobody can read it."""
+    if is_isometric(view) and style_of(view) == "Visible and Hidden Edges":
+        set_view_style(view, "Visible Edges")
 
 
 def set_place(view, x, y):
@@ -1168,6 +1181,15 @@ def _turn_children(view):
         child.Direction = V(*direction)
         child.XDirection = V(*xdir)
         _turn_children(child)
+
+
+def seen_from(view):
+    """What a view looks at, in a word: a projected view's own side ("Top"), a base view's
+    orientation, "" for a section or detail (every projected view said "Front")."""
+    side = _get(view, "Fission180Kind", "")
+    if side:
+        return "Isometric" if core.is_iso_kind(side) else side
+    return orientation_of(view) if kind(view) == "BaseView" else ""
 
 
 def orientation_of(view):
@@ -3847,13 +3869,14 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
     it sits inside its component, so the line is taken into each body's component first (a
     design of inserted parts has every component moved: the VEX journey's balloons found no
     part and walked every edge of the view for minutes). A body whose box the line misses
-    is passed over without measuring."""
+    is passed over without measuring, and so is one whose box starts behind the part found
+    (a parts list of 60 parts standing in rows measured every part behind the front one)."""
     import Part
 
     line, d = _sight_line(view, local_point, middle)
     ends = [line.Vertexes[0].Point, line.Vertexes[-1].Point]
-    best = None
-    for body in bodies:
+    met = []
+    for i, body in enumerate(bodies):
         try:
             shape = body.Shape
             place = _shown_placement(view, body)
@@ -3865,8 +3888,19 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
                 a, b = back.multVec(a), back.multVec(b)
             box = shape.BoundBox
             box.enlarge(tolerance)
-            if not _segment_meets_box(a, b, box):
-                continue
+            entry = _enters_box(a, b, box)
+            if entry is not None:
+                met.append((entry, i, body, shape, place, a, b))
+        except Exception:
+            continue
+    met.sort(key=lambda m: m[:2])  # (the line starts at the viewer: the nearest box first)
+    top = core.v_dot(tuple(ends[0]), d)
+    length = (ends[1] - ends[0]).Length
+    hits = []
+    for entry, i, body, shape, place, a, b in met:
+        if hits and top - entry * length < max(h[2] for h in hits) - 1e-5:
+            break
+        try:
             test = Part.makeLine(a, b)
             dist, pairs, shape = _nearest_to_line(shape, test, a, b, tolerance)
         except Exception:
@@ -3881,7 +3915,9 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
             pass
         if place is not None:
             points = [place.multVec(p) for p in points]
-        depth = max(core.v_dot((p.x, p.y, p.z), d) for p in points)
+        hits.append((i, body, max(core.v_dot((p.x, p.y, p.z), d) for p in points)))
+    best = None
+    for _i, body, depth in sorted(hits, key=lambda h: h[0]):
         if best is None or depth > best[1] + 1e-6:
             best = (body, depth)
     return best
@@ -3966,7 +4002,13 @@ def _parent_placement(obj):
 
 
 def _segment_meets_box(a, b, box):
-    """Whether the segment a-b passes through the box (the slab test)."""
+    """Whether the segment a-b passes through the box."""
+    return _enters_box(a, b, box) is not None
+
+
+def _enters_box(a, b, box):
+    """How far along the segment a-b (0 to 1) it enters the box, None when it misses it (the
+    slab test)."""
     t0, t1 = 0.0, 1.0
     for p, q, lo, hi in (
         (a.x, b.x, box.XMin, box.XMax),
@@ -3976,15 +4018,15 @@ def _segment_meets_box(a, b, box):
         step = q - p
         if abs(step) < 1e-15:
             if p < lo or p > hi:
-                return False
+                return None
             continue
         u0, u1 = (lo - p) / step, (hi - p) / step
         if u0 > u1:
             u0, u1 = u1, u0
         t0, t1 = max(t0, u0), min(t1, u1)
         if t0 > t1:
-            return False
-    return True
+            return None
+    return t0
 
 
 def component_at(view, local_point, sources=None, middle=None):
@@ -4607,10 +4649,11 @@ def print_pdf(page, path):
     return path
 
 
-def export_dxf(page, path):
+def export_dxf(page, path, unit=None):
     """The sheet as a DXF (R12): frame and title block, every view (visible, hidden,
-    centre lines on their own layers), dimensions, text, balloons and the parts list."""
-    dxf = core.DxfWriter()
+    centre lines on their own layers), dimensions, text, balloons and the parts list. Its
+    numbers are in the drawing's units (Fusion: an inch drawing's DXF is in inches), or `unit`."""
+    dxf = core.DxfWriter(unit=unit or units_of(page))
     dxf.layer("SHEET", 7)
     dxf.layer("VISIBLE", 7)
     dxf.layer("HIDDEN", 8, "HIDDEN")
@@ -4625,6 +4668,20 @@ def export_dxf(page, path):
         dxf.limits = core.sheet_size(standard, sheet)  # (the paper: $LIMMIN / $LIMMAX)
     except Exception:
         pass
+    write_sheet(dxf, page)
+    from . import export
+
+    with export.whole(path, DrawingError) as part:
+        with open(part, "w", encoding="utf-8", newline="\r\n") as handle:
+            handle.write(dxf.to_text())
+    return path
+
+
+def write_sheet(dxf, page):
+    """Everything a sheet shows, given to a writer as lines, circles, arcs, texts and filled
+    arrow heads in page mm on named layers: core.DxfWriter, or drawing_pdf_plain.SheetInk, which
+    also takes the frame's line widths (`pen`) and pictures (`image`)."""
+    standard, sheet = standard_of(page), sheet_of(page)
     values = title(page)
     for prim in core.template_primitives(
         standard,
@@ -4634,15 +4691,18 @@ def export_dxf(page, path):
         layout_of(page),
         page.ProjectionType,
     ):
+        dxf.pen = prim[-1] if prim[0] in ("line", "circle") else None
         if prim[0] == "line":
             dxf.line(prim[1], prim[2], prim[3], prim[4], "SHEET")
         elif prim[0] == "circle":
             dxf.circle(prim[1], prim[2], prim[3], "SHEET")
         elif prim[0] == "image":
-            continue  # (a DXF of this kind, R12, holds no pictures)
+            if hasattr(dxf, "image"):  # (a DXF of this kind, R12, holds no pictures)
+                dxf.image(*prim[1:6])
         elif prim[4]:
             align = {"middle": "center", "end": "right"}.get(prim[6], "left")
             dxf.text(prim[1], prim[2], prim[3], prim[4], "SHEET", align)
+    dxf.pen = None
     for view in all_views(page):
         if not _get(view, "Visibility", True):
             continue
@@ -4653,13 +4713,7 @@ def export_dxf(page, path):
         try:
             dxf_object(dxf, obj)
         except Exception as exc:
-            warn("DXF: %s: %s" % (getattr(obj, "Label", "?"), exc))
-    from . import export
-
-    with export.whole(path, DrawingError) as part:
-        with open(part, "w", encoding="utf-8", newline="\r\n") as handle:
-            handle.write(dxf.to_text())
-    return path
+            warn("sheet: %s: %s" % (getattr(obj, "Label", "?"), exc))
 
 
 def _dxf_edge(dxf, edge, ox, oy, layer):
@@ -4922,11 +4976,15 @@ def dxf_object(dxf, obj):
         lines = list(obj.Text)
         size = _value(obj.TextSize)
         x, y = _value(obj.X), _value(obj.Y)
+        room = _value(_get(obj, "MaxWidth", 0.0))
+        if room > 0.0:  # (a note in a box: wrapped in it, from its left edge)
+            lines = [part for line in lines for part in _wrapped(line, size, room)]
         top = y - 0.7 * size + (len(lines) - 1) * size * NOTE_LINE / 2.0
         # (several lines start under one another, as on the sheet)
-        many = len(lines) > 1
+        many = len(lines) > 1 or room > 0.0
         align = "left" if many else "center"
-        left = x - NOTE_CHAR * size * max(map(len, lines)) / 2.0 if many else x
+        wide = room if room > 0.0 else max(text_width(line, size) for line in lines)
+        left = x - wide / 2.0 if many else x
         for i, line in enumerate(lines):
             dxf.text(left, top - i * size * NOTE_LINE, size, line, "TEXT", align)
     elif obj.TypeId == BALLOON:
@@ -5245,6 +5303,76 @@ def _label_size():
     return group.GetFloat("LabelSize", 5.0)
 
 
+_LETTERS = {}  # osifont, read once: {"font": it or None}
+
+
+def text_width(text, high):
+    """How wide a text with capitals `high` mm high is on the sheet (osifont's own letters: a
+    note in capitals started 12 mm too far right in the DXF)."""
+    if "font" not in _LETTERS:
+        try:
+            from . import drawing_pdf_export, drawing_pdf_font
+
+            font, why = drawing_pdf_font.load(drawing_pdf_export.font_path())
+            _LETTERS["font"] = None if why else font
+        except Exception as exc:
+            log("letters of the sheet: %s" % exc)
+            _LETTERS["font"] = None
+    font = _LETTERS["font"]
+    if font is None:
+        return NOTE_CHAR * high * len(text)
+    return font.width(text) / 1000.0 * high * core.FONT_SIZE
+
+
+def _wrapped(line, high, room):
+    """A line of a note cut at its spaces into lines no wider than `room` mm."""
+    out = [""]
+    for word in line.split(" "):
+        longer = word if not out[-1] else out[-1] + " " + word
+        if out[-1] and text_width(longer, high) > room:
+            out.append(word)
+        else:
+            out[-1] = longer
+    return out
+
+
+# A dimension with its two tolerances over one another, measured on the window's PDF (x the
+# number's height h): their height, how far behind the number, their feet above the number's middle,
+# how much lower the dimension's line runs.
+TOLERANCE, TOL_GAP, TOL_OVER, TOL_UNDER, TOL_DROP = 0.65, 0.42, 0.22, -0.83, 0.31
+
+
+def _stack_of(dxf, dim):
+    """{"main", "over", "under"} for a writer that sets tolerances over one another (SheetInk; a
+    DXF has them in one line), or None."""
+    if not getattr(dxf, "stacks", False):
+        return None
+    from . import drawing_annot
+
+    texts = drawing_annot.dimension_texts(dim)
+    if not texts or not (texts["over"] or texts["under"]):
+        return None
+    return None if texts["framed"] or len(texts["lines"]) > 1 else texts
+
+
+def _stacked(dxf, texts, middle, angle, high, layer):
+    small = TOLERANCE * high
+    first = text_width(texts["main"], high)
+    behind = max(text_width(texts[k] or "0", small) for k in ("over", "under"))
+    start = -(first + TOL_GAP * high + behind) / 2.0
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+
+    def put(along, up, size, text):
+        x = middle[0] + along * c - up * s
+        y = middle[1] + along * s + up * c
+        dxf.text(x, y, size, text, layer, "left", angle)
+
+    put(start, -high / 2.0, high, texts["main"])
+    start += first + TOL_GAP * high
+    put(start, TOL_OVER * high, small, texts["over"] or "0")
+    put(start, TOL_UNDER * high, small, texts["under"] or "0")
+
+
 def _dxf_centred(dxf, middle, angle, high, text, layer):
     """A text whose middle is at `middle`, written at an angle (degrees)."""
     a = math.radians(angle)
@@ -5329,7 +5457,8 @@ def _dxf_dimension(dxf, dim):
     text = dimension_text(dim)
     lx, ly = ox + _value(dim.X), oy + _value(dim.Y)
     layer = "DIMENSIONS"
-    drop = DIM_DROP * high
+    stack = _stack_of(dxf, dim) if dim.Type in core.LINEAR_TYPES else None
+    drop = (DIM_DROP + (TOL_DROP if stack else 0.0)) * high
     if drawing_settings.level(page_of(dim)) and _dxf_level(dxf, dim, (ox, oy), (lx, ly), high, text):
         return
     if dim.Type in core.LINEAR_TYPES:
@@ -5360,7 +5489,10 @@ def _dxf_dimension(dxf, dim):
         dxf.line(a2[0], a2[1], b2[0], b2[1], layer)
         _arrow(dxf, a2, (a2[0] - b2[0], a2[1] - b2[1]), layer)
         _arrow(dxf, b2, (b2[0] - a2[0], b2[1] - a2[1]), layer)
-        _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
+        if stack:
+            _stacked(dxf, stack, (lx, ly), angle, high, layer)
+        else:
+            _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
     elif dim.Type in ("Radius", "Diameter"):
         name = dim.References2D[0][1]
         info = edge_info(view, name if isinstance(name, str) else name[0])

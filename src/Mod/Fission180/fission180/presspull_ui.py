@@ -23,6 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, cut_preview, drag_snap, live_shapes, log, offset_type, preview, presspull
+from . import design_units
 from . import presspull_blends, presspull_core as core, presspull_local, protractor, taskui
 from . import ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
@@ -569,12 +570,12 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         else:
             if self.target is None:
                 fillet = self.body.newObject("PartDesign::Fillet", "Fillet")
-                fillet.Radius = 1.0
+                fillet.Radius = start = design_units.start_length(1.0, self.doc)
                 fillet.Refine = True
                 self.body.Tip = fillet
                 self.target = fillet
                 self.field_label.setText("Fillet radius")
-                self.field.set_value(1.0)
+                self.field.set_value(start)
                 self._show_formula("")
             self.target.Base = (self.base, list(self.names))
             self.what.setText("%d edge(s): fillet" % len(self.names))
@@ -863,7 +864,9 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         try:
             last = getattr(self, "_drag_last", None)
             on = self.snap.at(self.dragger, value, released=True) if self.snap else None
-            if on is not None or (last is not None and abs(round(value, 2) - last) < 1e-12):
+            if on is not None or (
+                last is not None and abs(design_units.dragged(value, self.doc) - last) < 1e-12
+            ):
                 if not self._timer.isActive():
                     self.show_status()
                 return
@@ -880,7 +883,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         found = exact
         if found is None and self.snap is not None and self.mode == "faces":
             found = self.snap.at(self.dragger, value)
-        value = found[0] if found is not None else round(value, 2)
+        value = found[0] if found is not None else design_units.dragged(value, self.doc)
         self._arrow_moved = True
         self._drag_last = value
         held = self.limit_edit("value", value, "dragged")

@@ -20,6 +20,7 @@ GONE = (
     "to put it on another face."
 )
 
+
 def _face_lost(sketch):
     for linked, subs in curves._items(getattr(sketch, "AttachmentSupport", None)):
         for sub in subs:
@@ -62,6 +63,15 @@ def back(sketch):
     forget(sketch)
     sketch.MapMode = mode
     return True
+
+
+def picked(sketch):
+    """Another face was picked for it (by any dialog, tool or script): it goes on that one. Its face
+    taken away altogether: it stays where it is, and no warning any more."""
+    if kept(sketch) and not curves._items(sketch.AttachmentSupport):
+        forget(sketch)
+    else:
+        back(sketch)
 
 
 def forget(sketch):

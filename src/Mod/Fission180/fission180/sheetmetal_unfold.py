@@ -453,6 +453,7 @@ class Result:
         self.stationary = None  # Face of the input
         self.normal = None  # outward normal of the stationary face
         self.flat = False  # every bend unfolded
+        self.clash = ""  # why it may not fold back into the part ("": it does)
 
 
 def _adjacency(shape):
@@ -500,14 +501,17 @@ def unfold(
     check=True,
     lay_flat=True,
     sharp_radius=None,
+    square=False,
 ):
     """Unfold the solid shape. face_name: the stationary face ('FaceN' of shape). bends: None
     for every bend, else a list of bend_key(face) of the bends to unfold. lay_flat=False only
     finds and checks the sheet (no result shape: Convert to Sheet Metal). sharp_radius: None
     refuses a sharp fold between two walls (a corner no sheet can be bent into); a number
     unfolds each sharp fold as a bend of that inside radius (a press brake's punch: sm-more's
-    Brake Form lofted flange, whose facets meet in sharp folds; sharp_fold()). Returns a
-    Result. Raises UnfoldError with the reason."""
+    Brake Form lofted flange, whose facets meet in sharp folds; sharp_fold()). square: the piece
+    to be cut out (the flat pattern): flanges that meet end where both sides of the sheet have
+    material, so that it folds back into the part (sheetmetal_foldback). Returns a Result.
+    Raises UnfoldError with the reason."""
     if shape is None or shape.isNull():
         raise UnfoldError("there is no solid to unfold")
     solids = shape.Solids
@@ -619,6 +623,14 @@ def unfold(
                 "the unfolder cannot follow" % (fmap.index + 1, exc)
             )
     result.slabs = slabs
+    if square and not sharp:
+        from . import sheetmetal_foldback
+
+        try:
+            slabs = sheetmetal_foldback.square_ends(solid, faces, adj, result, T)
+            result.slabs = slabs
+        except Exception as exc:
+            result.clash = sheetmetal_foldback.UNSURE % exc
     shapes = [s for _m, s in slabs]
     # a sharp fold's bend allowance: the strip between its two walls laid flat
     shapes.extend(line.strip for line in sharp if line.strip is not None)
@@ -943,13 +955,23 @@ def _check_fill(solid, maps, T):
     """The walls and bends found must hold the whole solid: an even sheet. Its volume is T x
     the mean of its two sides' areas (exact for walls, bends, and side faces cut at an angle
     through the thickness, like a mitre); without the far side, the slabs under the
-    stationary side."""
+    stationary side. (Until 2026-12-22 a difference of 0.2 % of the part passed: a boss 6 mm
+    wide on a plate of 300 x 200 mm was gone from the flat pattern without a word.)"""
+    for m in maps:
+        if m.pockets is not None and m.pockets.standing:
+            raise UnfoldError(
+                "something stands on the sheet at Face%d (a boss, a rib): a sheet has the "
+                "same thickness everywhere. Suppress that step, or make it a body of its own"
+                % (m.index + 1)
+            )
     carried = [m.pockets for m in maps if m.pockets is not None]
     # (the sheet as if its pockets were not there)
     want = solid.Volume + sum(p.void_volume for p in carried)
     near = sum(p.near_area for p in carried)
     have = sum(folded_slab_volume(m, T) for m in maps) + near * T
-    if abs(have - want) > max(1e-2, want * 2e-3):
+    # (three walls meeting in a mitred corner: T^3 / 3 off, by the areas)
+    tol = max(1e-2, want * 2e-4) + 0.5 * T**3 * sum(m.kind == "bend" for m in maps)
+    if abs(have - want) > tol:
         try:
             far = _opposite_area(solid, maps[0].face, T, _adjacency(solid))
         except Exception:
@@ -957,16 +979,8 @@ def _check_fill(solid, maps, T):
         if far is not None:
             far += near + sum(p.far_area for p in carried)
             mean = T * (sum(m.face.Area for m in maps) + far) / 2.0
-            if abs(mean - want) <= max(1e-2, want * 2e-3):
+            if abs(mean - want) <= tol:
                 return
-    if abs(have - want) > max(1e-2, want * 2e-3):
-        for m in maps:
-            if m.pockets is not None and m.pockets.standing:
-                raise UnfoldError(
-                    "something stands on the sheet at Face%d (a boss, a rib): a sheet has the "
-                    "same thickness everywhere. Suppress that step, or make it a body of its own"
-                    % (m.index + 1)
-                )
         other = _other_thickness(solid, maps, T)
         if other:
             raise UnfoldError(
@@ -981,7 +995,7 @@ def _check_fill(solid, maps, T):
             )
         raise UnfoldError(
             "the body is not one sheet of even thickness %.3f mm (the walls and bends found "
-            "from that face hold %.1f of its %.1f mm3)" % (T, have, want)
+            "from that face hold %.2f of its %.2f mm3)" % (T, have, want)
         )
 
 

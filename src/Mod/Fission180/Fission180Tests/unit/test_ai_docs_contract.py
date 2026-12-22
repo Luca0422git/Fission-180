@@ -498,6 +498,8 @@ class ClaudeExtension(unittest.TestCase):
             )
             self.assertEqual(done.returncode, 0, done.stderr)
             replies = [json.loads(line) for line in done.stdout.decode("utf-8").splitlines()]
+            replies.sort(key=lambda r: r["id"])  # (a quick answer may overtake a slow one)
+            self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4])
             self.assertEqual(replies[0]["result"]["contents"][0]["text"], tool_docs.render())
             self.assertTrue(replies[1]["result"]["prompts"])
             # the documentation tools answer from the extension, with Fission 180 closed

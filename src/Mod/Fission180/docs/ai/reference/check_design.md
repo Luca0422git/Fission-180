@@ -54,7 +54,7 @@ Design check: OK, 0 problems, 0 warnings.
 "warnings":[],
 "failed_steps":[],
 "interference":[],
-"bodies":[{"id":"Body","label":"Body1","solids":1,"faces":7,"edges":14,"solid":true,"volume_mm3":23497.3452,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]},"valid":true}],
+"bodies":[{"id":"Body","label":"Body1","faces":7,"edges":14,"volume_mm3":23497.3452,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]}}],
 "sketches":{"fully_constrained":2,"others":[]}}
 ```
 
@@ -86,6 +86,7 @@ Design check: OK, 0 problems, 0 warnings.
 - Recipe: [rebuild a part that has no timeline (reverse engineering)](fission180://docs/recipes/reverse-engineer.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md)
+- Recipe: [a sheet metal box with a lid, and the flat pieces of both (SHEET METAL)](fission180://docs/recipes/sheet-box-with-lid.md)
 - Recipe: [sheet-like U bracket (thin extrude with bends)](fission180://docs/recipes/sheet-like-part.md)
 - Recipe: [a sheet metal drawing with the flat pattern, a bend table and bend notes](fission180://docs/recipes/sheet-metal-drawing.md)
 - Recipe: [cantilever snap-fit hook](fission180://docs/recipes/snap-fit.md)

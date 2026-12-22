@@ -158,6 +158,117 @@ def fitted_groove(corners, pitch, crest):
     return [(r_open, -half(r_open)), corners[1], corners[2], (r_open, half(r_open))]
 
 
+# The faces of a modeled thread, by side: the crest (the turned or bored cylinder between the
+# grooves), the root (the groove's bottom) and the two flanks (at the groove's lower and upper
+# side along the thread's axis). Offset Face can move them all or some of them.
+SIDES = ("crest", "root", "lower", "upper")
+SHARP = 0.02  # of the pitch: how wide a crest or a root stays where the flanks would meet
+LEAST_DEPTH = 0.1  # of the pitch: a thread less deep than this is none
+
+
+def by_side(offset):
+    """(crest, root, lower, upper): how far each side of a thread moves, from one number for
+    all of them or a dict {side: distance} (positive: out of the material)."""
+    if isinstance(offset, dict):
+        return tuple(float(offset.get(side, 0.0) or 0.0) for side in SIDES)
+    if isinstance(offset, (tuple, list)):
+        return tuple(float(x or 0.0) for x in offset)
+    return (float(offset or 0.0),) * len(SIDES)
+
+
+def moved_profile(corners, pitch, internal, crest, offset):
+    """(corners, crest) of a thread whose sides are moved (by_side(offset)), each square to
+    itself: `corners` as groove() gives them, `crest` the radius of the cylinder the grooves are
+    cut into. Where the flanks meet before the moved crest or root is reached, the thread ends
+    there in an edge (SHARP wide), as the solid between the moved faces does. The open side is
+    carried a little past the crest, but never to where the groove is a pitch wide:
+    neighbouring turns would run into each other. Raises ValueError when no thread is left."""
+    d_crest, d_root, d_lower, d_upper = by_side(offset)
+    (r0, low0), (r1, low1), (_r, up1), (_s, up0) = corners
+    if abs(r1 - r0) < 1e-12:
+        raise ValueError("the groove has no depth")
+    slope_low, slope_up = (low1 - low0) / (r1 - r0), (up1 - up0) / (r1 - r0)
+    # the material lies outside the groove: a flank that moves out of it makes the groove narrower
+    shift_low = d_lower * math.hypot(1.0, slope_low)
+    shift_up = -d_upper * math.hypot(1.0, slope_up)
+
+    def low(r):
+        return low0 + (r - r0) * slope_low + shift_low
+
+    def up(r):
+        return up0 + (r - r0) * slope_up + shift_up
+
+    outward = -1.0 if internal else 1.0  # from the root to the crest, along the radius
+    opening = outward * (slope_up - slope_low)  # width gained per radius towards the crest
+    if opening <= 1e-12:
+        raise ValueError("the groove's flanks do not open")
+
+    def where(width):  # the radius at which the groove is this wide
+        return r0 + outward * (width - (up(r0) - low(r0))) / opening
+
+    root = (r1 if internal else r0) + outward * d_root
+    crest = crest + outward * d_crest
+    if up(root) - low(root) < SHARP * pitch:
+        root = where(SHARP * pitch)
+    if up(crest) - low(crest) > (1.0 - SHARP) * pitch:
+        crest = where((1.0 - SHARP) * pitch)
+    if outward * (crest - root) < LEAST_DEPTH * pitch:
+        raise ValueError("no thread is left")
+    over = fundamental_height(pitch) / 16.0
+    opened = crest + outward * over
+    cap = where(0.998 * pitch)
+    opened = min(opened, cap) if outward > 0 else max(opened, cap)
+    inner, outer = (opened, root) if internal else (root, opened)
+    return [(inner, low(inner)), (outer, low(outer)), (outer, up(outer)), (inner, up(inner))], crest
+
+
+def profile_volume(corners, pitch, internal, crest, face_radius, length):
+    """The volume a thread with this profile (moved_profile()) removes from a cylinder of radius
+    `face_radius` along `length`, by hand: the ring turned off or bored out, and the integral
+    of r * w(r) over the groove (see the module text)."""
+    (r0, low0), (r1, low1), (_r, up1), (_s, up0) = corners
+
+    def integral(a, b):
+        total, steps = 0.0, 2
+        for i in range(steps):  # w is linear in r: Simpson's rule is exact for r * w(r)
+            x0, x1 = a + (b - a) * i / steps, a + (b - a) * (i + 1) / steps
+            for x, weight in ((x0, 1.0), ((x0 + x1) / 2.0, 4.0), (x1, 1.0)):
+                t = (x - r0) / (r1 - r0)
+                wide = (up0 + (up1 - up0) * t) - (low0 + (low1 - low0) * t)
+                total += weight * x * wide * (x1 - x0) / 6.0
+        return total
+
+    if internal:
+        ring, grooves = crest**2 - face_radius**2, integral(crest, r1)
+    else:
+        ring, grooves = face_radius**2 - crest**2, integral(r0, crest)
+    return length * (math.pi * ring + 2.0 * math.pi / pitch * grooves)
+
+
+def side_at(corners, pitch, internal, crest, radius, z, tol=1e-3):
+    """Which side of the thread a point lies on, or "": `radius` from the axis, `z` along it
+    counted from the groove's middle at that angle."""
+    (r0, low0), (r1, low1), (_r, up1), (_s, up0) = corners
+    z = (z + pitch / 2.0) % pitch - pitch / 2.0
+    root = r1 if internal else r0
+    outward = -1.0 if internal else 1.0
+    if abs(radius - crest) <= tol:
+        return "crest"
+    if abs(radius - root) <= tol:
+        return "root"
+    if outward * (radius - root) < 0 or outward * (crest - radius) < 0:
+        return ""
+    t = (radius - r0) / (r1 - r0)
+    for side, middle, slope in (
+        ("lower", low0 + (low1 - low0) * t, (low1 - low0) / (r1 - r0)),
+        ("upper", up0 + (up1 - up0) * t, (up1 - up0) / (r1 - r0)),
+    ):
+        off = (z - middle + pitch / 2.0) % pitch - pitch / 2.0
+        if abs(off) / math.hypot(1.0, slope) <= tol:
+            return side
+    return ""
+
+
 def groove_width(major_radius, pitch, internal, radius, form="iso"):
     """w(r): the groove's width along the axis at `radius` (0 outside the groove)."""
     corners = groove(major_radius, pitch, internal, form)

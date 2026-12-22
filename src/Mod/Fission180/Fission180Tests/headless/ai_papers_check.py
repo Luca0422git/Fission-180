@@ -53,14 +53,19 @@ def _check_plate(call, folder):
     call("create_drawing", base_view="Top", sheet="A4", label="Cover", scale=1)
     page = drawing.all_pages(App.ActiveDocument)[-1]
     missing = drawing_check.missing_sizes([page])
-    want = ["90 along X", "60 along Y", "3 along Z", "R5", "\u23006"]
+    # (since 2026-12-22 the places too: holes at (15, 15) and (75, 45), a slot from (30, 30) to
+    # (60, 30))
+    hole, slot = " to a \u23006 hole", " to the centre of an end of a slot 10 wide"
+    spots = ["15 along X" + hole, "75 along X" + hole, "15 along Y" + hole, "45 along Y" + hole]
+    spots += ["30 along X" + slot, "60 along X" + slot, "30 along Y to the centre line of a slot 10 wide"]
+    want = ["90 along X", "60 along Y", "3 along Z", "R5", "\u23006"] + spots
     _print(sorted(missing) == sorted(want), "sizes nobody gave are listed", missing)
     left, right = {"kind": "line", "near": [-45, 0]}, {"kind": "line", "near": [45, 0]}
     call("add_drawing_dimension", view="BaseView", picks=[left, right])
     hole = {"kind": "circle", "near": [-30, -15], "radius": 3}
     call("add_drawing_dimension", view="BaseView", picks=[hole], type="diameter")
     missing = drawing_check.missing_sizes([page])
-    want = ["60 along Y", "3 along Z", "R5"]
+    want = ["60 along Y", "3 along Z", "R5"] + spots
     _print(sorted(missing) == sorted(want), "given ones are not", missing)
     # a datum on the dimensioned edge: placed by itself its leader keeps off the value
     said = call(

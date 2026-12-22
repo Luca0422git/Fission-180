@@ -516,6 +516,8 @@ class Field:
             try:
                 value = typed_number.plain(text)
             except ValueError:
+                if text.strip("+- ").lower() in ("nan", "inf"):
+                    raise ValueError("Not a number: %s" % text)
                 # "2*3", "1/3", a number parameter: read as every value box reads
                 from . import parameters
 

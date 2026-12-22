@@ -228,6 +228,26 @@ def _on_segment(point, a, b):
     return a + along * max(0.0, min(1.0, (point - a).dot(along) / square))
 
 
+def _beside(edge, end, length):
+    """The piece of `edge` of that length at `end`, one of its two ends; the whole edge when it
+    is short. Two whole outlines of a lofted board, splines of hundreds of pieces, took seconds to
+    measure against each other, for each loose end, at every click (replay_03_surfboard)."""
+    try:
+        if edge.Length <= 2.0 * length:
+            return edge
+        first, last = edge.ParameterRange
+        curve = edge.Curve
+        if (curve.value(first) - end).Length < (curve.value(last) - end).Length:
+            piece = curve.toShape(first, curve.parameterAtDistance(length, first))
+        else:
+            piece = curve.toShape(curve.parameterAtDistance(-length, last), last)
+        # (a curve moved by its shape's placement is somewhere else: measured whole)
+        near = min((v.Point - end).Length for v in piece.Vertexes)
+        return piece if near <= TOLERANCE else edge
+    except Exception:
+        return edge
+
+
 class _Ends:
     """The curves' ends, and what lies near a point (for bridges and open_ends)."""
 
@@ -308,9 +328,11 @@ class _Ends:
         if other == index:
             return False  # (its own other end: an arc that is almost a full circle)
         try:
-            apart, pairs, _info = self.edges[index].distToShape(self.edges[other])
+            reach = 10.0 * distance
+            own = _beside(self.edges[index], point, 2.0 * reach)
+            apart, pairs, _info = own.distToShape(self.edges[other])
             return apart <= self.tolerance and any(
-                (pair[0] - point).Length <= 10.0 * distance for pair in pairs
+                (pair[0] - point).Length <= reach for pair in pairs
             )
         except Exception:
             return False

@@ -238,7 +238,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
-- `marking`: Set Orbit Center, Reset Orbit Center
+- `marking`: Select Other, Set Orbit Center, Reset Orbit Center
 - `sketch-marking`: Toggle Driven, Break Link, Edit Pattern, Aligned, Horizontal, Vertical
 - `browser:selection_set`: Update Selection Set, Rename, Delete
 - `browser:document`: Create Drawing

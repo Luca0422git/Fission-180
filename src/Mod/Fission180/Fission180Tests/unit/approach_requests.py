@@ -14,7 +14,7 @@ A row: (the request, what is open, tools the route needs, tools that must not be
 """
 
 NEW = "new_design extrude|revolve|loft|sweep|coil|gear|pipe"  # (a part made from nothing)
-EDIT = "get_timeline edit_step"
+EDIT = "get_timeline|inspect_design edit_step"
 MAKES = "extrude revolve loft new_design"  # (what an edit, a drawing or a question never makes)
 
 
@@ -70,7 +70,7 @@ REQUESTS = [
      "front, from above and from the side, one 3D picture of it, and all the sizes they need to "
      "make it. The part itself must not change.", "block",
      "create_drawing add_drawing_view add_drawing_dimension", MAKES + " edit_step",
-     {"said": "views", "no_pdf": True}),
+     {"said": "views", "pdf": True}),
     ("I made this part narrower, from 60 mm to 40 mm, and since then it shows an error and its "
      "round corners are gone. Can you repair it? It has to stay 80 mm long, 40 mm wide and 15 mm "
      "thick, with four nicely round corners, and the 12 mm hole belongs exactly in the middle.",
@@ -98,7 +98,7 @@ REQUESTS = [
     ("my part is too long, it should be 95 instead of 100", "block", EDIT, MAKES, {}),
     ("Remove the chamfer on top, I don't like it.", "block", "delete_step|suppress_step",
      MAKES, {}),
-    ("Same part, but with 4 holes instead of 2.", "block", "get_timeline edit_step", "new_design",
+    ("Same part, but with 4 holes instead of 2.", "block", EDIT, "new_design",
      {}),
     ("round off the sharp edges on the top so I don't cut myself", "block", "fillet",
      "new_design extrude", {}),
@@ -208,7 +208,7 @@ HELD = [
      "mm spacing", "nothing", "new_design create_sketch", "extrude flat_pattern",
      {"said": "main_sizes"}),
     ("Front, top and side view with sizes, as PDF please", "block",
-     "create_drawing add_drawing_view", MAKES, {"said": "views", "no_pdf": True}),
+     "create_drawing add_drawing_view", MAKES, {"said": "views", "pdf": True}),
     ("drawing for the welder, all three parts and how they fit", "parts", "create_drawing",
      MAKES, {}),
     ("U-shaped bracket bent from 2 mm stainless, 80 wide, legs 40, 60 between them", "nothing",
@@ -293,7 +293,7 @@ LONG = [
      "down all around, and at most half a millimetre of room between the lid and the box "
      "on each side. Box and lid are two parts, the lid in its place on the box. For the "
      "laser cutter I need the flat shape of both, as they are before folding.",
-     "nothing", "new_design flange flat_pattern", "plastic_rule", {}),
+     "nothing", "new_design flange flat_pattern", "plastic_rule", {"said": "main_sizes sheet"}),
     ("Make me a model of a small winch: a base plate of 120 x 80 mm, 8 mm thick; two "
      "uprights, 8 mm thick, standing on it with 60 mm between them; a round shaft of 10 mm "
      "that goes through both, with its middle 50 mm above the base plate; a round drum of "
@@ -352,6 +352,8 @@ def wrong(row, plan):
     found = ["needs %s" % n for n in needs.split() if not named & set(n.split("|"))]
     found += ["must not name %s" % n for n in never.split() if n in sure]
     asked = {q["id"] for q in plan.get("ask_first") or []}
+    if asked & {"held", "shaft", "across", "inside", "size", "fit"}:
+        asked.add("main_sizes")  # (everyday.THINGS: the same question in words of the thing itself)
     found += ["must ask %s" % q for q in more.get("asks", "").split() if q not in asked]
     found += ["asks %s, which was said" % q for q in more.get("said", "").split() if q in asked]
     not_here = bool(plan.get("not_here"))
@@ -359,8 +361,10 @@ def wrong(row, plan):
         found.append("says Fission 180 cannot do it: %s" % plan["not_here"])
     if more.get("not_here") and not not_here:
         found.append("does not say Fission 180 cannot do it")
-    if more.get("no_pdf"):
-        for r in route:
-            if r["tool"] == "export_drawing" and (r.get("args") or {}).get("format") == "pdf":
-                found.append("a PDF without the window")
+    if more.get("pdf"):  # (made without the window too: drawing_pdf_plain.py)
+        formats = [
+            (r.get("args") or {}).get("format") for r in route if r["tool"] == "export_drawing"
+        ]
+        if "pdf" not in formats:
+            found.append("no PDF for the workshop")
     return found

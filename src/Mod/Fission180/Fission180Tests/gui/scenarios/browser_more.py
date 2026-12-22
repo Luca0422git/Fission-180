@@ -17,7 +17,8 @@ A component Wall (a tall block at x 100) and, at the root, a plate with a round 
   G1 Right-click Wall > Rigid Group: the dialog starts with Wall in it.
   F1 A click on the plate, then the 3D view's right-click > Find in Browser, with the browser
      hidden and Bodies folded: the browser shows, the plate's row is selected and seen. Find in
-     Window: the plate fills the view.
+     Window: the plate fills the view. Select Other: the list names what is under the spot that
+     was right-clicked (not under the menu's row), Esc closes it.
   V1 Right-click Wall > Save Copy As: the Save dialog has its name; Save writes the design; the
      open design stays the one shown.
 """
@@ -379,6 +380,35 @@ def seen_width():
 
 def f1_window():
     h.check("F1 the plate fills the view", seen_width() > 1.5 * s["wide"], (s["wide"], seen_width()))
+    menu = r.open_marking_menu(CORNER)
+    if menu is not None:
+        r.click_marking_row(menu, "Select Other")
+
+
+def other_list():
+    return next(
+        (w for w in QtWidgets.QApplication.topLevelWidgets()
+         if w.objectName() == "Fission180SelectOther" and w.isVisible()),
+        None,
+    )
+
+
+f1_window.done = lambda: other_list() is not None
+f1_window.done_what = "the Select Other list"
+
+
+def f1_other():
+    menu = other_list()
+    gl = h.gl_widget()
+    spot = gl.mapToGlobal(h.screen_point(CORNER))
+    away = (menu.pos() - spot).manhattanLength()
+    rows = [a.text() for a in menu.actions() if a.text()]
+    h.check("F1 Select Other: the list opens at the spot", away < 60, away)
+    h.check("F1 ... and names the plate's top and bottom", sum("Face" in r or "face" in r for r in rows) >= 2, rows)
+    QtTest.QTest.keyClick(menu, QtCore.Qt.Key_Escape)
+
+
+f1_other.done = lambda: other_list() is None
 
 
 # -- Save Copy As ------------------------------------------------------------------------------
@@ -448,6 +478,7 @@ STEPS = [
     f1_find,
     f1_found,
     f1_window,
+    f1_other,
     v1_menu,
     v1_save,
     v1_saved,
