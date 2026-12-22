@@ -71,6 +71,16 @@ class NameAndPathTests(Scratch):
         self.assertEqual(v.clean_name("..."), "")
         self.assertEqual(v.clean_name(None), "")
 
+    def test_typed_name(self):
+        self.assertEqual(v.typed_name(" Bracket.FCStd "), "Bracket")
+        self.assertEqual(v.typed_name("Bracket v2.fcstd"), "Bracket v2")
+        self.assertEqual(v.typed_name(".FCStd"), "")
+        self.assertEqual(v.typed_name("Plate 1.5"), "Plate 1.5")
+        for bad in ("1/2 plate", "a:b", 'say "hi"', "why?"):
+            with self.assertRaises(v.StoreError) as caught:
+                v.typed_name(bad)
+            self.assertIn("cannot hold", str(caught.exception))
+
     def test_design_path_and_unique_names(self):
         folder = self.root
         open(os.path.join(folder, "Bracket.FCStd"), "w").close()
