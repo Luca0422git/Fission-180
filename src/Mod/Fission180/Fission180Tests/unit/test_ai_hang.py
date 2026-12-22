@@ -200,6 +200,26 @@ class Answers(unittest.TestCase):
         self.assertEqual(self.answer(2), "Done: extrude.")
         self.assertEqual(self.slow.ran, ["extrude"])
 
+    def test_the_connection_closes(self):
+        """What reads the documentation is still answered (a script that sent all it had), a
+        change that waits is not run, the one that runs is ended."""
+        self.begin()
+        self.ask(2, "primitive")
+        self.server.jobs.put(  # (as if it had come before the first call began)
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "get_help", "arguments": {"topic": "hole"}},
+            }
+        )
+        began = time.monotonic()
+        self.server._closed()
+        self.assertLess(time.monotonic() - began, 2.0)
+        self.assertIn("closed the connection", self.slow.stopped)
+        self.assertNotIn("primitive", self.slow.ran)
+        self.assertIsNotNone(self.answer(3, 1.0))
+
     def test_or_with_the_next_answer(self):
         self.begin()
         self.assertIn("Not finished yet", self.answer(1))
@@ -300,6 +320,116 @@ class Nurse(unittest.TestCase):
         self.window.kill()
         self.assertTrue(self.look(self.started_again))
         self.assertIn("ended by itself", nurse.read(self.folder, "again.json")["words"])
+
+    def test_a_window_that_does_not_come_up_is_started_once_more(self):
+        """The screen refused the new window right after the old one was ended (one in ten on a
+        slow computer): it quit at once, and the design was gone for the AI."""
+        first = os.path.join(self.folder, "first")
+        with open(self.program, "w") as handle:
+            handle.write("#!%s\nimport os\n" % sys.executable)
+            handle.write("if not os.path.exists(%r):\n" % first)
+            handle.write("    open(%r, 'w').close()\n    os._exit(6)\n%s" % (first, WINDOW))
+        self.runs()
+        self.window.kill()
+        with mock.patch.object(nurse, "AGAIN", 0.05):
+            self.assertTrue(self.look(self.started_again))
+        self.assertTrue(os.path.exists(first))
+        self.assertIn("ended by itself", nurse.read(self.folder, "again.json")["words"])
+
+    def test_nor_for_ever(self):
+        with open(self.program, "w") as handle:
+            handle.write("#!/bin/sh\nexit 6\n")
+        self.runs()
+        self.window.kill()
+        with mock.patch.object(nurse, "AGAIN", 0.05):
+            self.assertTrue(
+                self.look(lambda: "failed" in (nurse.read(self.folder, "again.json") or {}))
+            )
+
+    def test_the_app_is_not_told_of_an_earlier_end(self):
+        """The window broke, and its nurse has not looked yet: what it wrote the last time is
+        still there (the window's own pid too, on a busy computer)."""
+        client = fission180_mcp.BridgeClient()
+        client.session = self.folder
+        client._bridge = lambda: {"pid": 1}
+        old = {"words": "rename was stopped", "at": time.time() - 60}
+        nurse.write(self.folder, "again.json", old)
+        nurse.write(self.folder, "ready.json", {"pid": self.window.pid})
+        self.runs()
+        said = []
+        waiting = threading.Thread(target=lambda: said.append(client._come_back(time.time() - 1)))
+        waiting.start()
+        waiting.join(0.5)
+        self.assertEqual(said, [])
+        self.window.kill()
+        self.assertTrue(self.look(self.started_again))
+        waiting.join(10)
+        self.assertIn("ended by itself", said[0])
+
+    def test_a_call_refused_by_a_window_that_is_just_ending_goes_to_the_new_one(self):
+        import socket
+
+        with socket.socket() as nobody:
+            nobody.bind(("127.0.0.1", 0))
+            port = nobody.getsockname()[1]
+        client = fission180_mcp.BridgeClient()
+        client.session = self.folder
+        old = {"port": port, "key": "k", "pid": 1}
+        window = [old, old, old, None]  # (still there for the system, then gone)
+        client._bridge = lambda: window.pop(0) if window else dict(old, pid=2)
+        client._come_back = lambda since=0.0: "it was started again"
+        real = client._send
+
+        def send(info, *rest):
+            return {"text": "one body"} if info["pid"] == 2 else real(info, *rest)
+
+        client._send = send
+        self.assertEqual(client.call_tool("primitive", {})["text"], "one body")
+
+    def test_a_question_asked_while_it_ends_is_answered_by_the_new_window(self):
+        client = fission180_mcp.BridgeClient()
+        client.session = self.folder
+        client._bridge = lambda: {"pid": 1}
+        nurse.write(self.folder, "ready.json", {"pid": 1})
+        for tool, name, ok in (
+            ("rename", "inspect_design", True),  # (somebody else's call ended it)
+            ("inspect_design", "inspect_design", False),  # (it breaks the window itself)
+            ("rename", "primitive", False),  # (a change is never done twice)
+        ):
+            answers = [fission180_mcp._LostReply("gone"), {"text": "one body", "is_error": False}]
+
+            def call(*_args):
+                end = {"words": "%s was stopped" % tool, "tool": tool, "at": time.time() + 1}
+                nurse.write(self.folder, "again.json", end)
+                answer = answers.pop(0)
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+
+            client._call = call
+            text = client.call_tool(name, {})["text"]
+            self.assertEqual("one body" in text, ok, text)
+            self.assertEqual("was stopped" in text, not ok, text)
+
+    def test_the_app_misses_no_end_written_while_it_looks(self):
+        client = fission180_mcp.BridgeClient()
+        client.session = self.folder
+        client._bridge = lambda: {"pid": 1}
+        self.runs()
+        look, looks = client._session_file, []
+
+        def between(name):  # (the nurse is done right after the first look)
+            found = look(name)
+            if not looks:
+                end = {"words": "rename was stopped", "tool": "rename", "at": time.time()}
+                nurse.write(self.folder, "again.json", end)
+                nurse.write(self.folder, "ready.json", {"pid": 1})
+                nurse.forget(self.folder, "running.json")
+            looks.append(name)
+            return found
+
+        client._session_file = between
+        self.assertIn("rename was stopped", client._come_back())
 
     def test_one_that_was_closed_is_not(self):
         self.window.kill()

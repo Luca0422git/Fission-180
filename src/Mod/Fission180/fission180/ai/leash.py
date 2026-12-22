@@ -31,7 +31,9 @@ def start(command, env, **options):
         read, write = os.pipe()
         try:
             env = dict(env, **{ENVIRONMENT: str(read)})
-            process = subprocess.Popen(command, env=env, pass_fds=(read,), **options)
+            process = subprocess.Popen(
+                command, env=env, pass_fds=(read,), **options, **os_files.no_window()
+            )
         except Exception:
             os.close(write)
             raise
