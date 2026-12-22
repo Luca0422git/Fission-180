@@ -43,9 +43,11 @@ manipulator to draw on a slanted plane.
 
 **Solid and surface:** Loft follows any number of rails and can close smoothly; drag the balls on its profiles to take
 out a twist; rails may run into one point. Patch takes inner curves and a Tangency Weight. Surface Extrude with a
-taper from a slanted face. Sizes of boxes, cylinders, spheres and tori in Change Parameters. Double-click a face to
-edit the step that made it. Fillets and chamfers keep both pieces of an edge cut in two. Display Detail Control. The
-part follows while you type in the box beside an arrow.
+taper from a slanted face. Hole goes through every shown body in its way (Bodies to Cut leaves one out), and a click
+on a round edge puts it in the middle. Full Round Fillet takes side faces picked by hand. Loft and Emboss take a
+sketch selected in the browser. Sizes of boxes, cylinders, spheres and tori in Change Parameters. Double-click a face
+to edit the step that made it. Fillets and chamfers keep both pieces of an edge cut in two. Display Detail Control.
+The part follows while you type in the box beside an arrow.
 
 **Construct and parameters:** patterns and mirrors of construction planes, axes and points. User Coordinate System has
 its own dialog. A text parameter can choose: `if(Length < 20 mm; 'Short'; 'Long')`. Change Parameters sorts, and lists
@@ -131,6 +133,15 @@ used in an empty design say in plain words what is missing.
   out bent too much.
 - Sketch: mirrors, patterns and circles inside each other keep their shape when you drag or change a size. Drawing a
   shape twice on the same spot leaves no hidden second one. A selection box takes 3D curves too.
+- Clicks and keys are no longer lost while a design computes, and a quick typist loses no digits.
+- Polygon: Tab after the size goes to the number of sides, Tab again to the angle.
+- Shell works on twisted, tapered sweeps and on lofts from a square to a circle.
+- Hole: X and Y are the design's own on parts drawn on the front or side plane.
+- Extrude: rings drawn over a round face's edge, and openings in a face, can be picked.
+- Split Body takes the origin plane you click. A double-click in the View workspace no longer opens a feature.
+- Pattern on Path round a whole circle spreads the copies evenly; copies you left out stay left out when the quantity
+  changes.
+- Volume and mass of a round part scaled by different factors are right.
 - Lofts along rails no longer ripple when their profiles are straight. Lofts in saved designs keep their shape.
 - Center of Mass and mass of free-form bodies are exact.
 - A look given to a body or face shows on every copy of its component.
@@ -165,5 +176,6 @@ used in an empty design say in plain words what is missing.
   workshop needs, and pictures cut open.
 - A hole that is not on the face it was asked on is refused; answers say which face, from where to where.
 - "Make the holes fit M5" makes them fit M5.
+- Claude's Hole goes through every shown body in its way, like the Hole dialog.
 - When Claude rebuilds a part beside the original, a hole made too early is refused; it was drilled into the original.
 - STL files with round parts come back as true cylinders and holes, equal domes as one dome and a pattern.
