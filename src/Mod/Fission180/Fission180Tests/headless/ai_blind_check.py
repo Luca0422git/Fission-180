@@ -100,7 +100,45 @@ def out_of_date():
         _print(size == [80, 60, 15] and "the last good shape" in text, "the shape of before", text[:300])
 
 
-CASES = (out_of_date,)
+def new_sketch():
+    """create_sketch: what holds the sketch is in its answer, a shared middle has one place, a
+    face at the back is followed, and an offset that only names the face is no lost formula."""
+    new()
+    do("set_parameter", name="Hole", value=5)
+    do("set_parameter", name="Thick", value=10)
+    text = do("create_sketch", plane="XY", name="Link", geometry=[
+        {"slot": [0, 0, 100, 0, 30], "name": "link"},
+        {"circle": [0, 0, "Hole / 2"], "name": "left"},
+        {"circle": [100, 0, 5], "name": "right"}])  # fmt: skip
+    for words in ("link.width 30", "link.x2 100", "left.diameter 5 (= Hole)", "at 0: link.x",
+                  "Fully locked", "right sits on the middle of link (link.x2, link.y2)"):  # fmt: skip
+        _print(words in text, "the sketch's answer says %r" % words, text)
+    do("set_sketch_dimension", sketch="Sketch1", name="link.x2", value=120)  # (name: as guessed)
+    middles = [g["center"] for g in data(do("get_sketch", sketch="Sketch1"))["geometry"] if "center" in g]
+    _print(middles.count([120, 0]) == 2 and [100, 0] not in middles, "the hole goes with its end", middles)
+    text = do("create_sketch", plane="XY", name="Loose", dimensions="none",
+              geometry=[{"polyline": [[0, 0], [50, 3], [40, 40]], "name": "loose"}])  # fmt: skip
+    _print("Not locked: it can still move" in text, "a loose outline is said to be loose", text)
+    do("create_sketch", plane="XY", name="Base", geometry=[{"rect": [0, 0, 50, 20], "name": "base"}])
+    do("extrude", profile="Sketch3", distance="Thick")
+    text = do("create_sketch", plane="XY", offset="Thick", face={"normal": [0, 0, 1]}, name="Top",
+              geometry=[{"circle": [25, 5, 2], "name": "h"}])  # fmt: skip
+    _print("NOT following" not in text and "It is on the face" in text, "it follows its face", text)
+    text = do("create_sketch", plane="XZ", offset=20, face={"normal": [0, 1, 0]}, name="Back",
+              geometry=[{"circle": [25, 5, 2], "name": "h"}])  # fmt: skip
+    _print("does not follow" not in text, "a sketch on the face at the back follows it", text)
+    _print("an extrude goes +Y, out of the part" in text, "...and plus is +Y, as on Front", text)
+    text = do("extrude", profile="Sketch5", distance=5)
+    _print("y 20 to 25" in text, "...so a boss on it stands out of the back", text)
+    do("set_sketch_dimension", sketch="Sketch3", constraint="base.height", value=30)
+    size = data(do("inspect_design"))["bodies"][0]["bbox_mm"]["size"]
+    _print(size == [50, 35, 10], "...and goes with it", size)
+    text = do("create_sketch", plane="XY", face={"normal": [0, 0, -1]}, name="Under",
+              geometry=[{"circle": [25, 5, 2], "name": "h"}])  # fmt: skip
+    _print("an extrude goes +Z, into the part" in text, "a face from below: said as it is", text)
+
+
+CASES = (out_of_date, new_sketch)
 
 
 def main():

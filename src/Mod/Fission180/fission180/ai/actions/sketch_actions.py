@@ -467,6 +467,10 @@ def add_to_sketch(ctx, args):
     before = _broken(doc)
     added, merged = _change_merged(ctx, sketch, work)
     said = "".join(" " + note for note in dict.fromkeys(notes + merged))
+    own = {
+        item.get("name") or "g%d" % (i + number) for i, item in enumerate(args.get("geometry") or [])
+    }
+    said += where_words.size_words(sketch, said, own or {""})
     return ctx.done(
         "Done: %s. New curves %s in %s.%s" % (ctx.title, _span(added), sketch.Name, said),
         doc,

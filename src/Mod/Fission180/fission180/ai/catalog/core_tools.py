@@ -723,7 +723,8 @@ def _steps_create_sketch(a, step_id):
     if a.get("offset"):
         step["offset"] = a["offset"]
     step["geometry"] = _copy_geometry(a["geometry"])
-    if any(not DIMENSIONED & set(item) for item in a["geometry"]):
+    middles = sum(1 for item in a["geometry"] if {"circle", "slot"} & set(item))  # (may share one)
+    if middles > 1 or any(not DIMENSIONED & set(item) for item in a["geometry"]):
         step["dimensions"] = a.get("dimensions", "sizes")
     return [step]
 
@@ -1100,7 +1101,7 @@ define(
                 "on a plate's top stays on top when the plate gets thicker)."
             ),
             "on": string("Instead of plane: the id of a construction plane to sketch on"),
-            "dimensions": enum(["sizes", "origin", "none"], default="sizes"),
+            "dimensions": enum(["sizes", "origin", "none"], kit.DIMENSIONS_ARG, default="sizes"),
             "auto_project": boolean("with face: project the face's edges into the sketch"),
             "geometry": {
                 "type": "array",

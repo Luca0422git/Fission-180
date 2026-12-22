@@ -874,6 +874,8 @@ class Context:
         if made is not None and _alive(made):
             said += change_notes.pattern_words(made) + change_notes.plane_words(made)
             said += where_words.words(self.tool, made)
+            if self.tool == "create_sketch":
+                said += where_words.size_words(made, said)
         said += change_notes.blind_words(doc, through)
         said += change_notes.left_behind_words(doc, places)
         return bridge_core.result(
