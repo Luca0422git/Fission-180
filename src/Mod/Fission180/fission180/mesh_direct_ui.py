@@ -310,11 +310,9 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             ("Grow", "grow", "Shift+Up"),
             ("Shrink", "shrink", "Shift+Down"),
             ("Invert", "invert", "Alt+N"),
-        )
-        self._buttons(
+            ("Clear", "clear", ""),
             ("Expand To Face Group", "expand_groups", "Alt+G"),
             ("Expand To Connected", "expand_connected", "Alt+C"),
-            ("Clear", "clear", ""),
         )
 
         # The environment's tools
@@ -424,16 +422,17 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         return group
 
     def _buttons(self, *entries):
+        # (two beside each other: three were wider than the panel, the third half out of sight)
         row = QtWidgets.QWidget()
-        box = QtWidgets.QHBoxLayout(row)
+        box = QtWidgets.QGridLayout(row)
         box.setContentsMargins(0, 0, 0, 0)
-        for text, name, key in entries:
+        for place, (text, name, key) in enumerate(entries):
             button = QtWidgets.QPushButton(text)
             button.setObjectName("Fission180DirectEdit_" + name)
             if key:
                 button.setToolTip("%s (%s)" % (text, key))
             button.clicked.connect(lambda _=False, n=name: self.guarded(self.key_action, n))
-            box.addWidget(button)
+            box.addWidget(button, place // 2, place % 2)
         self.layout.addRow(row)
 
     def first_waiting(self):

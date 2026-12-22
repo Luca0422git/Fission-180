@@ -94,6 +94,16 @@ def b_type():
 
 def b_check():
     h.check("moved 4 up and turned 30 about Y", abs(volume() - TILTED) < 0.05, volume())
+    h.shot("triad")
+    area = e.direct_panel().form
+    while area is not None and not isinstance(area, QtWidgets.QScrollArea):
+        area = area.parentWidget()
+    bar = area.horizontalScrollBar() if area is not None else None
+    edge = area.viewport().mapToGlobal(area.viewport().rect().topRight()).x() if area else 0
+    past = [w.text() for w in e.direct_panel().form.findChildren(QtWidgets.QPushButton)
+            if w.isVisible() and w.mapToGlobal(w.rect().topRight()).x() > edge + 1]
+    h.check("every button is inside the panel", area is not None and not past,
+            (past, bar and bar.maximum()))
     p = e.direct_panel()
     h.check("not an edit yet", e.edits(p) == 0, e.edits(p))
     h.check("the triad went along", (p.move_handle.center - V(10, 10, 14)).Length < 1e-6,
@@ -190,4 +200,3 @@ h.run(
        c_applied, d_deleted, d_done, e_undone, e_redone, e_again, e_end],
     paced_by="state",
 )
-_ = QtWidgets
