@@ -82,7 +82,7 @@ def other_hidden_once_made():
     p = ps.snap_panel()
     if not h.check("still open", p is not None):
         return
-    h.check("the groove in the base", ps.near(ps.BASE - ps.volume(s["base"]), ps.GROOVE, 1e-6))
+    h.check("the groove in the base", ps.near(ps.BASE - ps.volume(s["base"]), ps.CUT, 1e-6))
     h.check("the other body is the base", p.other_label.text() == "Base", p.other_label.text())
     h.check(
         "Hide Other Body ticked first: the base hidden once found",

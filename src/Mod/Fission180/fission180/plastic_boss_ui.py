@@ -671,7 +671,7 @@ class BossPanel(Panel):
                     continue
                 label = "Side %d" % s["side"]
                 for frame in frames:
-                    pb.side_shapes(base, frame, s, label)
+                    pb.side_shapes(base, frame, s, label, quick=True)
                 if build:
                     pb.build_shape(base, frames, s, label, [])
         except pb.BossError:

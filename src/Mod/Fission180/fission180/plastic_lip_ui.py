@@ -3,7 +3,7 @@
 
 Click the edges where the two halves of an enclosure meet (the inside edge of the rim, so
 the reveal shows on the outside; Tangent Chain takes the edges joined smoothly to the one
-clicked; a click on the rim's flat face takes its inside edge). Lip stands a lip on the rim;
+clicked; a click on the rim's face takes its inside edge). Lip stands a lip on the rim;
 Groove cuts a groove into it; Lip And Groove puts the lip on this body and the matching
 groove (the lip grown by the clearance) in the body that touches it, Swap the other way
 round. Guide Type: Pull Direction (the rim's normal, the
@@ -305,7 +305,7 @@ class LipPanel(Panel):
             self._picks_changed()
         else:
             self.message.setText(
-                "Click the inside edges of the rim where the halves meet (or the rim's flat face)."
+                "Click the inside edges of the rim where the halves meet (or the rim's face)."
             )
 
     def _watch(self):
@@ -396,13 +396,13 @@ class LipPanel(Panel):
             self._picks_changed()
 
     def _rim_face_picked(self, base, obj, short):
-        """A click on the rim's flat face takes its inside edge (the face's inner loop), as
+        """A click on the rim's face takes its inside edge (the face's inner loop), as
         if each of its edges had been clicked (Fission 180's shortcut)."""
         found = curve_pick.base_element(base, obj, short)
         names = plastic_lip.inner_loop(found[0].Shape, found[1]) if found is not None else None
         if not names:
             self.message.setText(
-                "⚠ Click the rim's flat face (a face with an inside edge) or the inside edges."
+                "⚠ Click the rim's face (a face with an inside edge) or the inside edges."
             )
             return
         self.source = found[0]
