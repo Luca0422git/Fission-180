@@ -128,9 +128,12 @@ def target(widget, pos):
 
 
 def _free():
-    """Nothing is open, and this is the Design workspace."""
-    from . import search_ui, timeline_ui
+    """Nothing is open, and this is the Design workspace (not VIEW over it, where the design is
+    only looked at: a click there twice opened a step's dialog)."""
+    from . import search_ui, timeline_ui, view_ui
 
+    if view_ui.active():
+        return False
     if Gui.ActiveDocument is None or timeline_ui._command_open():
         return False
     return search_ui.current_workspace() == "design"
