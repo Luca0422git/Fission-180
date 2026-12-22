@@ -39,6 +39,7 @@ def main():
         case_tool_numbers,
         case_deep_pass,
         case_open_pocket,
+        case_round_open_pocket,
         case_peak_at_a_support,
         case_peak_in_a_sharp_corner,
         case_pushed_by_a_movement,
@@ -350,6 +351,41 @@ def case_open_pocket():
         )
         for row in sim["operations"]:
             call("cam_delete", {"target": row["id"]})
+
+
+def case_round_open_pocket():
+    """A groove 6 wide and 5 deep across a disc of 40 (round 0, 0): its floor ends on the disc's
+    own arcs, its corners 3 from the middle line, sqrt(400 - 9) = 19.774 out. A 4 mm cutter runs out
+    over both arcs (its middle past 20 on the middle line); nothing is left, nothing is cut into."""
+    call("new_design", {"name": "Disc"})
+    call(
+        "create_sketch", {"plane": "XY", "geometry": [{"circle": [0, 0, 20]}], "name": "Round"}
+    )
+    call("extrude", {"profile": "Round", "distance": 15})
+    cut([{"rect": [-3, -25, 3, 25]}], 15, 5, "Groove")
+    setup(side=0, top=0)
+    for kind in ("pocket2d", "adaptive2d"):
+        text = call(
+            "cam_operation",
+            {
+                "kind": kind,
+                "faces": floor_at(10),
+                "tool": {"type": "flat", "diameter": 4},
+                "options": {"passes": {"stock_to_leave": False}},
+            },
+        )
+        ys = [
+            p[1]
+            for seg in path_moves(data(text)["id"])
+            for p in seg["points"]
+            if p[2] < -4.99 and seg["kind"] != "rapid"
+        ]
+        _print(min(ys) < -19.99 and max(ys) > 19.99, "%s over the arcs: %s" % (kind, ys and max(ys)))
+        sim = data(call("cam_simulate"))
+        _print(sim["gouges"]["cells"] == 0, "%s: no cut into the disc %s" % (kind, sim["gouges"]))
+        left = sim["stock_left_on_model"]
+        _print((left["max_mm"] or 0) < 0.1, "%s leaves nothing: %s" % (kind, left))
+        call("cam_delete", {"target": data(text)["id"]})
 
 
 def case_peak_at_a_support():

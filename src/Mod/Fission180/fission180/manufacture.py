@@ -1041,12 +1041,10 @@ def resolve(op, fr=None):
 
 
 def _open_sides(fr, chosen, bottom, reach):
-    """[[model index, "FaceN", "EdgeM"]] of the straight sides of the picked floors at the
-    height `bottom` where nothing stands: the open end of a groove, a step's outer edges. A
-    side counts only when the part has no material above the floor within `reach` outside
-    it (the tool runs out over it)."""
-    import Part
-
+    """[[model index, "FaceN", "EdgeM"]] of the sides of the picked floors at the height
+    `bottom` where nothing stands: the open end of a groove, a step's outer edges, straight or
+    curved. A side counts only when the part has no material above the floor within `reach`
+    outside it (the tool runs out over it)."""
     out = []
     top = max(s.BoundBox.ZMax for s in fr.shapes) + 1.0
     for index, sub, face in chosen:
@@ -1055,35 +1053,69 @@ def _open_sides(fr, chosen, bottom, reach):
         if abs(face.BoundBox.ZMin - bottom) > 1e-4:
             continue
         for edge in face.OuterWire.Edges:
-            if edge.Curve.TypeId != "Part::GeomLine" or edge.Length < 1e-6:
+            if edge.Length < 1e-6:
                 continue
-            a, b = (v.Point for v in edge.Vertexes)
-            side = (b - a).cross(V(0, 0, 1))
-            side.normalize()
-            middle = (a + b) * 0.5
-            if face.isInside(middle + side * 1e-3, 1e-6, True):
-                side = side * -1.0
-            if face.isInside(middle + side * 1e-3, 1e-6, True):
-                continue  # (an edge inside the floor)
-            # (most sides have their wall right there: a point tells, a boolean takes 10 ms)
-            probe = middle + side * 0.02 + V(0, 0, 0.02)
-            if any(shape.isInside(probe, 1e-6, False) for shape in fr.shapes):
-                continue
-            low = V(0, 0, 1e-3)
-            strip = Part.Face(
-                Part.makePolygon(
-                    [a + low, b + low, b + low + side * reach, a + low + side * reach, a + low]
-                )
-            ).extrude(V(0, 0, top - bottom))
             try:
-                if any(strip.common(shape).Volume > 1e-6 for shape in fr.shapes):
+                strips = _strips(face, edge, reach)
+                # (most sides have their wall right there: a point tells, a boolean takes 10 ms)
+                if not strips or any(
+                    shape.isInside(probe + V(0, 0, 0.02), 1e-6, False)
+                    for shape in fr.shapes
+                    for _area, probe in strips
+                ):
+                    continue
+                up = V(0, 0, top - bottom)
+                if any(
+                    area.translated(V(0, 0, 1e-3)).extrude(up).common(shape).Volume > 1e-6
+                    for shape in fr.shapes
+                    for area, _probe in strips
+                ):
                     continue
             except Exception:
-                continue
+                continue  # (a side that cannot be judged stays closed: stock is left, safe)
             shape = fr.shapes[index]
             name = next((n for n, e in enumerate(shape.Edges, 1) if e.isSame(edge)), None)
             if name is not None:
                 out.append([index, sub, "Edge%d" % name])
+    return out
+
+
+def _strips(face, edge, reach):
+    """[(flat face, a point just outside the edge)]: what lies within `reach` outside a floor's
+    edge. A curve is taken in halves, each a polygon; [] where the outside turns back on
+    itself (a side curved inwards tighter than `reach`) or the edge lies inside the floor."""
+    import Part
+
+    a, b = edge.ParameterRange
+    straight = edge.Curve.TypeId == "Part::GeomLine"
+    steps = 1 if straight else max(4, int(math.ceil(edge.Length / 0.5)))
+    steps = min(steps, 200)
+    params = [a + (b - a) * k / steps for k in range(steps + 1)]
+    sides = []
+    for u in params:
+        side = edge.tangentAt(u).cross(V(0, 0, 1))
+        side.normalize()
+        sides.append(side)
+    middle = a + (b - a) * 0.5
+    way = edge.tangentAt(middle).cross(V(0, 0, 1))
+    way.normalize()
+    at = edge.valueAt(middle)
+    if face.isInside(at + way * 1e-3, 1e-6, True):
+        if face.isInside(at - way * 1e-3, 1e-6, True):
+            return []
+        way, sides = way * -1.0, [s * -1.0 for s in sides]
+    inner = [edge.valueAt(u) for u in params]
+    outer = [p + s * reach for p, s in zip(inner, sides)]
+    for k in range(steps):
+        if (outer[k + 1] - outer[k]).dot(inner[k + 1] - inner[k]) <= 0.0:
+            return []
+    cuts = [0, steps] if straight else [0, steps // 2, steps]
+    out = []
+    for i, j in zip(cuts, cuts[1:]):
+        ring = inner[i : j + 1] + list(reversed(outer[i : j + 1])) + [inner[i]]
+        k = (i + j) // 2
+        probe = at + way * 0.02 if straight else inner[k] + sides[k] * 0.02
+        out.append((Part.Face(Part.makePolygon(ring)), probe))
     return out
 
 
