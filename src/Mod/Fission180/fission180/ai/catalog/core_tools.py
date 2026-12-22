@@ -608,6 +608,7 @@ EXPORT_EXTENSIONS = {
     "sat": (".sat",),
     "brep": (".brep", ".brp"),
     "dxf": (".dxf",),
+    "dwg": (".dwg",),
 }
 
 
@@ -620,11 +621,11 @@ def _extra_export(args, problems):
             problems.append(
                 "path must end in %s for format %s" % (" or ".join(EXPORT_EXTENSIONS[fmt]), fmt)
             )
-    if fmt == "dxf":
+    if fmt in ("dxf", "dwg"):
         if "sketch" not in args and "face" not in args:
-            problems.append("format dxf writes one sketch or one flat face: give sketch or face")
+            problems.append("format %s writes one sketch or one flat face: give sketch or face" % fmt)
     elif "sketch" in args or "face" in args:
-        problems.append("sketch / face are only used with format dxf")
+        problems.append("sketch / face are only used with format dxf or dwg")
     if "sketch" in args and "face" in args:
         problems.append("give sketch or face, not both")
     if "face" in args:
@@ -1550,8 +1551,9 @@ define(
     "or 3mf (for 3D printing). path is a full path; a file that is already there is "
     "replaced only with overwrite true (else refused, naming it; nobody is asked). Also: "
     "iges (.igs), stl_ascii, obj, brep, fbx, usdz and usda (meshes with names and colours), "
-    "sat (bodies with flat faces only, else refused), and dxf "
-    "(one sketch, or one flat face, as 2D curves: give sketch or face). bodies: step ids of "
+    "sat (bodies with flat faces only, else refused), and dxf or dwg "
+    "(one sketch, or one flat face, as 2D curves: give sketch or face; dwg only with a free "
+    "converter installed, else refused in words). bodies: step ids of "
     "the bodies to write (default every visible body); mesh formats take refinement Low | "
     "Medium | High (Fusion's presets), unit (Millimeter, Centimeter, Meter, Inch, Foot) and "
     "one_file_per_body. STEP keeps the components (and the colours when Fission 180's window "
@@ -1566,7 +1568,7 @@ define(
                 "type": "string",
                 "enum": [
                     "step", "stl", "3mf", "iges", "stl_ascii", "obj", "brep", "dxf", "fbx",
-                    "usdz", "usda", "sat",
+                    "usdz", "usda", "sat", "dwg",
                 ],  # fmt: skip
             },
             "path": {"type": "string"},

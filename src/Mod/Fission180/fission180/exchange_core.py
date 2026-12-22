@@ -50,7 +50,7 @@ NOT_READ = {
     "in the other program.",
     ".smt": "SMT is Autodesk's own format; save the part as STEP in the other program.",
     ".f3d": "F3D is Fusion's own archive; export the design from Fusion as STEP.",
-    ".dwg": "DWG is a drawing format: use Insert DXF (save the DWG as DXF first).",
+    ".dwg": "DWG is a drawing: use INSERT > Insert DXF, which takes DWG files too, in a new design.",
 }
 
 
@@ -193,9 +193,9 @@ FLAT_KINDS = ("dxf", "dwg")
 DESIGN_KINDS = ("design",)
 
 DWG_NONE = (
-    "DWG needs a free converter that is not installed: LibreDWG (dxf2dwg), the ODA File "
-    "Converter or QCAD. Install one (FreeCAD's Import-Export preferences name it), or "
-    "export DXF: AutoCAD and every other CAD program open DXF too."
+    "DWG is AutoCAD's own format: a free program has to write it, and none is installed (the ODA "
+    "File Converter, LibreDWG or QCAD). Get a DWG Converter helps you to one, or export DXF: "
+    "AutoCAD and every other CAD program open DXF too."
 )
 
 

@@ -98,9 +98,20 @@ def design_unit(doc):
     return UNIT_BY_SHORT.get(short or "mm", "Millimeter")
 
 
-def dxf_file_unit(path):
-    """mm per unit the DXF file declares ($INSUNITS), or None when it says nothing."""
+def _dxf_of(path):
+    """A DWG's drawing as a DXF (dwg.as_dxf); any other file as it is. InsertError: why not."""
+    from . import dwg
+
     try:
+        return dwg.as_dxf(path)
+    except dwg.DwgError as exc:
+        raise InsertError(str(exc))
+
+
+def dxf_file_unit(path):
+    """mm per unit the DXF (or DWG) file declares ($INSUNITS), or None when it says nothing."""
+    try:
+        path = _dxf_of(path)
         with open(path, "r", errors="replace") as handle:
             head = handle.read(200000)
     except OSError:
@@ -1248,9 +1259,10 @@ def read_curves(path, notes=None):
     FreeCAD cannot read, texts and dimensions, points, pictures, curves not flat)."""
     if not path or not os.path.isfile(path):
         raise InsertError("The file was not found: %s" % (path or "(no file)"))
+    path = _dxf_of(path)
     ext = os.path.splitext(path)[1].lower()
     if ext not in (".svg", ".dxf"):
-        raise InsertError("Choose an SVG or DXF file.")
+        raise InsertError("Choose an SVG, DXF or DWG file.")
     doc, active = _temp_document()
     try:
         try:

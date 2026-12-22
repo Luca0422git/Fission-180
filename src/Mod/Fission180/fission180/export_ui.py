@@ -425,6 +425,12 @@ class ExportDialog(_MeshDialog):
         self.note.setWordWrap(True)
         self.note.setStyleSheet(NOTE_STYLE)
         form.addRow(self.note)
+        self.get_dwg = QtWidgets.QPushButton("Get a DWG Converter...")
+        self.get_dwg.setObjectName("Fission180GetDwg")
+        self.get_dwg.setAutoDefault(False)
+        self.get_dwg.clicked.connect(lambda *_: self._get_dwg())
+        self.get_dwg.hide()
+        form.addRow(self.get_dwg)
         form.addRow(self.message)
         buttons = QtWidgets.QDialogButtonBox()
         self.export_button = buttons.addButton("Export", QtWidgets.QDialogButtonBox.AcceptRole)
@@ -528,6 +534,7 @@ class ExportDialog(_MeshDialog):
         self.use_selection.setEnabled(flat)
         kind = self.kind()
         note = ""
+        self.get_dwg.hide()
         if kind == "step":
             note = "STEP keeps the components, their names and colours."
         elif kind == "iges":
@@ -552,6 +559,7 @@ class ExportDialog(_MeshDialog):
 
             if exchange.dwg_converter() is None:
                 note = self.exchange_core.DWG_NONE
+                self.get_dwg.show()
         elif kind == "usdz":
             note = (
                 "USDZ is for AR viewers (a phone's AR view): the bodies as meshes with their "
@@ -569,6 +577,14 @@ class ExportDialog(_MeshDialog):
             )
         self.note.setText(note)
         self._what_changed()
+
+    def _get_dwg(self):
+        try:
+            from . import dwg_ui
+
+            dwg_ui.ask(self._type_changed)
+        except Exception as exc:
+            warn("export: %s" % exc)
 
     def _browse(self):
         folder = _folder_dialog("Export to", self.folder.text() or _home(self.doc))

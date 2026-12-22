@@ -499,41 +499,33 @@ def export_dxf(target, path):
 
 
 def dwg_converter():
-    """The free DWG converter FreeCAD can use (LibreDWG, ODA, QCAD), or None."""
-    try:
-        import importDWG
+    """The free program that writes a DWG on this computer (dwg.py), or None."""
+    from . import dwg
 
-        for find in (
-            lambda: importDWG.get_libredwg_converter("dxf2dwg"),
-            importDWG.get_oda_converter,
-            importDWG.get_qcad_converter,
-        ):
-            try:
-                found = find()
-            except Exception:
-                found = None
-            if found:
-                return found
-    except Exception:
-        pass
-    return None
+    found = dwg.converter("dwg")
+    return found[1] if found else None
 
 
 def export_dwg(target, path):
     """A DXF converted to DWG by the free converter, never a renamed DXF: without a
     converter the export is refused with what to install."""
+    import shutil
+    import tempfile
+
+    from . import dwg
+
     if not path.lower().endswith(".dwg"):
         path += ".dwg"
     if dwg_converter() is None:
         raise core.ExchangeError(core.DWG_NONE)
-    import importDWG
-
-    dxf = os.path.splitext(path)[0] + ".dxf"
-    export_dxf(target, dxf)
-    importDWG.convertToDwg(dxf, path)
-    if not os.path.isfile(path):
-        raise core.ExchangeError("The DWG converter did not write %s." % path)
-    return path
+    folder = tempfile.mkdtemp(prefix="fission180-dwg-")  # (not beside it: over a DXF kept there)
+    try:
+        dxf = export_dxf(target, os.path.join(folder, "drawing.dxf"))
+        return dwg.write(dxf, path)
+    except dwg.DwgError as exc:
+        raise core.ExchangeError(str(exc))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 # -- meshes of a component ---------------------------------------------------------------------

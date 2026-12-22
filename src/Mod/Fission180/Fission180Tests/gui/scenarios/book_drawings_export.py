@@ -56,7 +56,7 @@ while [ $# -gt 0 ]; do
 done
 %s
 """
-WRITES = '{ printf "AC1015 stand-in\\n"; cat "$in"; } > "$out"\necho "$in" > "$out.from"'
+WRITES = '{ printf "AC1015 stand-in\\n"; cat "$in"; } > "$out"\necho "$in" > "$0.from"'
 FAILS = "exit 1"
 
 
@@ -224,7 +224,7 @@ def c_written():
     from fission180 import drawing_core as core
 
     check_dxf(core.read_dxf_entities(rest), "the DXF handed to the converter")
-    with open(path + ".from", encoding="utf-8") as handle:
+    with open(state["tool"] + ".from", encoding="utf-8") as handle:
         source = handle.read().strip()
     h.check("the DXF it worked from is cleaned up", not os.path.exists(source), source)
     h.check(
