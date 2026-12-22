@@ -10,11 +10,13 @@ Make the mesh finer (smaller elements, size in mm) on picked faces, edges or who
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
 | `on` (required) | array of objects |  |  | at least 1 item(s) | where the mesh is finer |
-| `size` (required) | number or string |  |  | > 0 | the element size there (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `size` (required) | number or string |  |  | > 0 | the element size there (mm) |
 | `label` | string |  |  |  | its name (default: Local Mesh Control 1...) |
 
 ## Answer

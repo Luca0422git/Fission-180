@@ -38,6 +38,21 @@ NOT_REPEATABLE = {
     "Fission180_AddAI",
     "Fission180_AIActivity",
     "Fission180_AIChat",
+    # what only changes the window or the view
+    "Fission180_NextTab",
+    "Fission180_PreviousTab",
+    "Fission180_NextWorkspace",
+    "Fission180_PreviousWorkspace",
+    "Fission180_ToggleVisibility",
+    "Fission180_ToggleViewCube",
+    "Fission180_ToggleBrowser",
+    "Fission180_ToggleTimeline",
+    "Fission180_ToggleNavigationBar",
+    "Fission180_TextCommands",
+    "Fission180_ResetLayout",
+    "Fission180_FullScreen",
+    "Fission180_ZoomIn",
+    "Fission180_ZoomOut",
 }
 
 

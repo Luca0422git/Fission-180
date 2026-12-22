@@ -6,7 +6,7 @@ Fusion: ASSEMBLE > As-built Joint. Category: Assemble. Changes the design (one u
 
 ## What it does
 
-Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Joint: for parts already modelled in place. For parts that must be brought together, use joint. type rigid | revolute | slider | cylindrical | pinslot | planar | ball; components: the two (a body or step in each works); position (every type but rigid): {component, face | edge | vertex, snap, point} on one of the two, the joint's origin and axis (a revolute turns about the axis of the round face or circle picked). Answers the joint's id, axis and whether it holds; limits: how far it moves; drive_joint moves it.
+Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Joint: for parts already modelled in place. For parts that must be brought together, use joint. type rigid | revolute | slider | cylindrical | pinslot | planar | ball; components: the two (a body or step in each works); position (every type but rigid): {component, face | edge | vertex, snap, point} on one of the two, the joint's origin and axis (a revolute turns about the axis of the round face or circle picked). Answers the joint's id, axis, which way a positive angle turns and whether it holds; limits: how far it moves; drive_joint moves it.
 
 ## Arguments
 
@@ -25,6 +25,7 @@ Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Join
 | `limits` | object |  |  |  | how far it may move: {"angle": {"min": 0, "max": 180}} |
 | `limits.angle` | object |  |  |  | how far it turns |
 | `limits.slide` | object |  |  |  | how far it slides |
+| `flip` | boolean |  | `false` |  | a positive angle or slide goes the other way |
 
 ## Answer
 

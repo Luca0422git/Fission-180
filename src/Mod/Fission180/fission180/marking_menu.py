@@ -35,6 +35,15 @@ CONTEXT_ITEMS = []
 LEAVE_OUT = None
 
 
+_state = {"asked_at": None}
+
+
+def asked_at():
+    """Where the menu was opened (a point of the screen) while a row of its list runs, else
+    None: a command about what is under the pointer means that spot, not the row's."""
+    return _state["asked_at"]
+
+
 class MarkingMenu(QtWidgets.QWidget):
     def __init__(self, center, parent=None):
         super().__init__(parent, window_flags())
@@ -43,6 +52,7 @@ class MarkingMenu(QtWidgets.QWidget):
         # before building, so buttons size themselves with it
         neon_qss_panels.style(self, STYLE, "marking")
         self.ensurePolished()
+        self.asked_at = QtCore.QPoint(center)
         available = registry.available_commands()
         size = 2 * RADIUS + 200
         self.resize(size, size + 220)
@@ -157,10 +167,13 @@ class MarkingMenu(QtWidgets.QWidget):
         self.hide()
 
         def go():
+            _state["asked_at"] = self.asked_at  # (Select Other: what is under that spot)
             try:
                 action.trigger()
             except Exception as exc:
                 warn("marking menu: %s" % exc)
+            finally:
+                _state["asked_at"] = None
             try:
                 self.close()
             except RuntimeError:

@@ -2904,6 +2904,7 @@ MARKING_LIST = [
     SEP,
     item("Find in Browser", "Fission180_FindInBrowser", "folder"),
     item("Find in Window", "Fission180_FindInWindow", "nav_zoom"),
+    item("Select Other", "Fission180_SelectOther", "select_other"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),

@@ -26,6 +26,10 @@ LENGTH_TEXT = (
     " A text with its unit is taken too (\"1 1/2 in\", \"3/4 in\", \"38 mm\"); without a "
     "unit it is in the design's units."
 )
+LENGTH_ONCE = (
+    "A length also takes a text with its unit (\"1 1/2 in\", \"38 mm\"; no unit: the design's "
+    "units) or a parameter's name or formula."
+)
 _MM_WORD = re.compile(r"\bmm\b")
 
 EDGE_TYPES = ("line", "circle", "ellipse", "bspline")
@@ -112,7 +116,7 @@ GEOMETRY_HELP = (
     "corners), center_rect [cx, cy, width, height], circle [cx, cy, radius], polyline "
     "[[x, y], ...] (at least 3 corners, always closed), polygon {center: [x, y], radius, sides, "
     "rotation} (a regular polygon with its corners on that radius; rotation in degrees), slot "
-    "[x1, y1, x2, y2, width] (a straight slot between two centre points), line [x0, y0, x1, y1] "
+    "[x1, y1, x2, y2, width] (a straight slot; the two points are the middles of its round ends), line [x0, y0, x1, y1] "
     "(one open line: it makes no area). Optional name: dimensions <name>.width, <name>.height, "
     "<name>.x, <name>.y (rectangles) or <name>.diameter, <name>.x, <name>.y (circles). Shapes "
     "inside each other make separate areas (a circle inside a rectangle makes a ring area and "
@@ -917,6 +921,12 @@ def item_schema(schema_obj, name=None, index=0):
     if (name in POINT_NAMES or _MM_WORD.search(said)) and not _ANGLE_WORD.search(said):
         return dict(items, description="mm")
     return items
+
+
+def without_unit_text(text):
+    """An argument's description without the sentence about units every length carries: a page on
+    a tool says it once (flange's help said it 15 times)."""
+    return (text or "").replace(LENGTH_TEXT, "").replace(LENGTH_TEXT.strip(), "").strip()
 
 
 def lengths_take_text(schema_obj, name=None):

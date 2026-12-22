@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""What a mesh step of millions of faces must not do, checked on small ones by counting (real
+FreeCAD, no window; run by Fission180Tests/unit/test_mesh_big_work_freecad.py). Prints "mesh work
+ok|BAD <what>" for every check and "mesh work done <n>".
+
+redo     Undo and Redo of a mesh step, and of Suppress, put the meshes back that were made: no
+         step is worked out again (a Reduce of a million faces was reduced again by Ctrl+Y: 25 s)
+combine  how two bodies touch is not looked for when the exact way gives the answer (47 s)
+convert  a flat face is made once, however many rounds it takes; too many faces are refused with
+         words, not tried; Cancel in each part stops the whole conversion
+ai       its Direct Edit picks faces of a body of 5,000 faces and more
+cancel   the numbers of a long step are worked out beside the window, and Cancel leaves the body as
+         it was"""
+
+import FreeCAD as App
+import Mesh
+import numpy as np
+
+from fission180 import insert, mesh, timeline_ops, undo_fast
+from fission180 import mesh_core as core
+from fission180.mesh_boolean_core import Cancelled
+
+_count = [0]
+
+
+def _print(ok, what, detail=""):
+    _count[0] += 1
+    print("\nmesh work %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True)
+
+
+class Counted:
+    """Counts the calls of a function while it stands in its place."""
+
+    def __init__(self, owner, name):
+        self.owner, self.name, self.real, self.calls = owner, name, getattr(owner, name), 0
+
+    def __enter__(self):
+        def call(*args, **kwargs):
+            self.calls += 1
+            return self.real(*args, **kwargs)
+
+        setattr(self.owner, self.name, call)
+        return self
+
+    def __exit__(self, *_exc):
+        setattr(self.owner, self.name, self.real)
+
+
+class Window:
+    """Stands in for the progress window: notes what ran beside it, and presses Cancel in the part
+    whose title holds `stop`."""
+
+    stop, beside, titles = None, [], []
+    title = ""
+
+    def _look(self):
+        self.titles.append(self.title)
+        if self.stop is not None and self.stop in self.title:
+            raise Cancelled()
+
+    def __call__(self, _fraction):
+        self._look()
+
+    def run(self, work, leave=False):
+        self._look()
+        self.beside.append(self.title)
+        return work(lambda _fraction: None)
+
+    def close(self):
+        pass
+
+
+def check_redo():
+    undo_fast.install()
+    doc = App.newDocument("Redo")
+    doc.UndoMode = 1
+    body = doc.addObject("Mesh::Feature", "Ball")
+    body.Mesh = Mesh.createSphere(10.0, 40)
+    doc.recompute()
+    doc.openTransaction("Reduce")
+    first = mesh.new_step(doc, "MeshReduce", body)
+    first.Target, first.Proportion = "Proportion", 50.0
+    second = mesh.new_step(doc, "MeshScale", first)
+    doc.recompute()
+    doc.commitTransaction()
+    faces = second.Mesh.CountFacets
+    names = first.Name, second.Name
+    with Counted(mesh, "_compute") as worked:
+        for turn, call in (("Undo", doc.undo), ("Redo", doc.redo)):
+            call()
+            if undo_fast.touched(doc) and not undo_fast.settle_without_rebuild(doc):
+                doc.recompute()
+            _print(worked.calls == 0, "%s of two mesh steps works nothing out" % turn, worked.calls)
+        first, second = (doc.getObject(n) for n in names)
+        _print(second is not None and second.Mesh.CountFacets == faces, "Redo: the same mesh")
+        doc.recompute()
+        _print(worked.calls == 0, "nor does the recompute after it", worked.calls)
+    doc.openTransaction("Edit")
+    first.Proportion = 25.0
+    doc.recompute()
+    doc.commitTransaction()
+    fewer = second.Mesh.CountFacets
+    _print(fewer < 0.6 * faces, "the first step edited: the step after it follows", (faces, fewer))
+    with Counted(mesh, "_compute") as worked:
+        doc.undo()
+        _print(undo_fast.settle_without_rebuild(doc) and second.Mesh.CountFacets == faces
+               and worked.calls == 0, "Undo of the edit: both meshes back", worked.calls)
+        doc.redo()
+        _print(undo_fast.settle_without_rebuild(doc) and second.Mesh.CountFacets == fewer
+               and worked.calls == 0, "Redo of the edit: both again", worked.calls)
+    timeline_ops.suppress(doc, [names[0]])
+    whole = second.Mesh.CountFacets
+    with Counted(mesh, "_compute") as worked:
+        doc.undo()
+        back = undo_fast.settle_without_rebuild(doc), second.Mesh.CountFacets
+        doc.redo()
+        again = undo_fast.settle_without_rebuild(doc), second.Mesh.CountFacets
+        _print(back == (True, fewer) and again == (True, whole) and worked.calls == 0,
+               "Suppress, Undo, Redo: nothing worked out again", (back, again, worked.calls))
+    App.closeDocument(doc.Name)
+
+
+def check_combine():
+    a, b = Mesh.createSphere(10.0, 60), Mesh.createSphere(10.0, 60)
+    b.translate(8.0, 0.7, 0.3)
+    with Counted(core, "touching") as looked:
+        result = mesh._boolean(a, b, "Join")
+    _print(result.isSolid() and result.CountFacets > 5000 and looked.calls == 0,
+           "Combine does not look for touching faces when it has the answer",
+           (result.CountFacets, looked.calls))
+
+
+def _rough():
+    """A closed ball of about 6,000 faces, moved in and out a little: some of its flat pieces are
+    not flat enough for OpenCASCADE, so it takes more than one round."""
+    points, facets = mesh._arrays(Mesh.createSphere(10.0, 55))
+    k = np.arange(len(points))
+    return mesh.from_topology(
+        points * (1.0 + 2e-3 * np.sin(12.9898 * k) * np.cos(78.233 * k))[:, None], facets
+    )
+
+
+def check_convert():
+    import Part
+
+    rough = _rough()
+    rounds = Counted(insert, "_solid_of_faces")
+    with rounds, Counted(Part, "Face") as faces:
+        solid = insert._solid_from_regions(rough, True, 2e-2)
+    _print(solid.isValid() and rounds.calls > 1, "a rough ball takes %d rounds" % rounds.calls)
+    _print(faces.calls < 1.3 * len(solid.Faces), "each flat face is made once",
+           (faces.calls, len(solid.Faces), rounds.calls))
+    most, insert.MOST_FLAT = insert.MOST_FLAT, 1000
+    try:
+        with Counted(insert, "_sewn_solid") as sewn:
+            insert.solid_from_mesh(rough, "Faceted")
+        _print(False, "too many faces are refused")
+    except insert.InsertError as exc:
+        _print("too many" in str(exc) and "Reduce" in str(exc) and not sewn.calls,
+               "too many faces are refused with what to do", (str(exc), sewn.calls))
+    finally:
+        insert.MOST_FLAT = most
+    mesh.PROGRESS = Window
+    try:
+        for part in ("cross", "finding", "building"):
+            Window.stop, Window.titles = part, []
+            try:
+                insert.solid_from_mesh(rough, "Faceted")
+                _print(False, "Cancel while %s" % part)
+            except insert.InsertError as exc:
+                _print(str(exc) == "Cancelled: the mesh was not converted."
+                       and part in Window.titles[-1], "Cancel while %s stops it all" % part,
+                       (str(exc), Window.titles))
+    finally:
+        mesh.PROGRESS, Window.stop = None, None
+
+
+def check_cancel():
+    doc = App.newDocument("Beside")
+    body = doc.addObject("Mesh::Feature", "Ball")
+    body.Mesh = _rough()
+    whole = body.Mesh.CountFacets
+    kinds = {
+        "MeshReduce": {"Tolerance": 0.05}, "MeshRemesh": {}, "MeshSmooth": {"Smoothness": 0.5},
+        "MeshShell": {"Thickness": 0.5}, "MeshFaceGroups": {},
+    }
+    slow = dict(mesh.SECONDS_A_MILLION)
+    mesh.SECONDS_A_MILLION.update({kind: 1e9 for kind in kinds})
+    mesh.PROGRESS = Window
+    try:
+        for kind, values in kinds.items():
+            Window.beside, Window.stop = [], None
+            step = mesh.new_step(doc, kind, body)
+            for name, value in values.items():
+                setattr(step, name, value)
+            doc.recompute()
+            _print(len(Window.beside) >= 1 and not mesh.problem(step),
+                   "%s: its numbers beside the window (%d times)" % (kind, len(Window.beside)),
+                   mesh.problem(step))
+            Window.stop = ":"  # (every title has one)
+            step.touch()
+            mesh._cache(step).clear()
+            doc.recompute()
+            _print("Cancelled" in (mesh.problem(step) or "") and step.Mesh.CountFacets == whole,
+                   "%s: Cancel leaves the body as it was" % kind,
+                   (mesh.problem(step), step.Mesh.CountFacets))
+            Window.stop = None
+            doc.removeObject(step.Name)
+    finally:
+        mesh.PROGRESS, Window.stop = None, None
+        mesh.SECONDS_A_MILLION.update(slow)
+    App.closeDocument(doc.Name)
+
+
+def check_ai():
+    """The AI's Direct Edit picks faces of a body whose edits are kept in arrays."""
+    from fission180.ai.actions import mesh_actions
+
+    doc = App.newDocument("AiEdits")
+    body = doc.addObject("Mesh::Feature", "Ball")
+    body.Mesh = _rough()
+    edits = [
+        {"op": "group", "faces": {"box": [-20, -20, 8, 20, 20, 20]}},
+        {"op": "move", "direction": "normal", "distance": 1.0, "faces": {"groups": [1]}},
+        {"op": "delete", "faces": {"ray": {"from": [0.1, 0.1, 50], "direction": [0, 0, -1]}}},
+    ]
+    step = mesh.new_step(doc, "MeshDirectEdit", body)
+    step.Edits = mesh_actions._direct_edits(body, edits)
+    doc.recompute()
+    _print(not mesh.problem(step) and step.Mesh.CountFacets == body.Mesh.CountFacets - 1
+           and step.Mesh.BoundBox.ZMax > 10.8 and len(set(step.FaceGroups)) == 2,
+           "the AI's edits by box, face group and ray",
+           (mesh.problem(step), step.Mesh.CountFacets, step.Mesh.BoundBox.ZMax))
+    App.closeDocument(doc.Name)
+
+
+def main():
+    from fission180 import memory_back
+
+    for check in (check_redo, check_combine, check_convert, check_cancel, check_ai):
+        try:
+            check()
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+            _print(False, "%s ran to its end" % check.__name__, exc)
+    import platform
+
+    _print(memory_back.now() == (platform.libc_ver()[0] == "glibc"),
+           "freed memory goes back to the computer")
+    print("\nmesh work done %d" % _count[0], flush=True)

@@ -37,11 +37,15 @@ sketch was then solved again, to the same place, and left touched, and everythin
 was rebuilt: Ctrl+Z of a joint rebuilt a whole housing (found 2026-12-22). The ledger knows
 those sketches (marked) and their touched mark is cleared when they were up to date.
 
+A mesh body has a Mesh where a solid has a Shape: the same holds for it (SHAPES; Ctrl+Y of a
+Reduce of a million triangles reduced it again, 25 s, 2026-12-22).
+
 Ledger (the decisions) is pure Python and unit tested (test_undo_fast.py); install() and
 the observer need FreeCAD.
 """
 
 PROBLEMS = ("Touched", "Invalid", "Error")
+SHAPES = ("Shape", "Mesh")  # the property that holds what a step built
 # Objects that hold only values (no shape, nothing computed): an Undo / Redo that puts their
 # values back leaves them exactly as they were (user parameters).
 # A component (App::Part) holds only its placement and what is in it: its own recompute
@@ -314,9 +318,9 @@ class _Watch:
             if doc.Transacting:
                 led = self._begins(doc)
                 sketch = obj.Name if obj.isDerivedFrom("Sketcher::SketchObject") else None
-                if prop == "Shape" or obj.TypeId in VALUE_ONLY:
+                if prop in SHAPES or obj.TypeId in VALUE_ONLY:
                     led.shape_restored(obj.Name)
-                if sketch or prop != "Shape":
+                if sketch or prop not in SHAPES:
                     led.transacting_change(sketch)
                 return
             if (doc.Name, obj.Name) in _quiet or derived(obj):
@@ -460,6 +464,11 @@ def install():
         _info("undo ledger: %s" % exc)
 
 
+def _holds_shape(obj):
+    properties = obj.PropertiesList
+    return any(name in properties for name in SHAPES)
+
+
 def touched(doc):
     """[(name, has a Shape (or holds only values), in error)] of the objects not up to date."""
     out = []
@@ -469,7 +478,7 @@ def touched(doc):
             out.append(
                 (
                     obj.Name,
-                    "Shape" in obj.PropertiesList or obj.TypeId in VALUE_ONLY,
+                    _holds_shape(obj) or obj.TypeId in VALUE_ONLY,
                     "Invalid" in state or "Error" in state,
                 )
             )
@@ -479,7 +488,7 @@ def touched(doc):
 def _computes_outside_properties(obj):
     """True for an object without a Shape that computes something an Undo cannot put back
     (a drawing view's projected lines, an analysis), see NOTHING_COMPUTED."""
-    if "Shape" in obj.PropertiesList or obj.TypeId in NOTHING_COMPUTED:
+    if _holds_shape(obj) or obj.TypeId in NOTHING_COMPUTED:
         return False
     for ext in NOTHING_COMPUTED_EXTENSIONS:
         try:

@@ -151,6 +151,19 @@ under a constraint, a moved component, save and open, an old design left as it w
 One older check was changed because the behaviour changed on purpose: `sketch3d_follow` looked for the first
 tied 3D point, which is now the one on the origin; it skips that one.
 
+## Tests run, second list (2026-12-22)
+
+After the merge at `fea390687c`, everything once:
+
+- Unit suite in three parts: `Ran 2458 tests`, `Ran 2662 tests`, `Ran 2400 tests`; 8 failures.
+- Window: 219 scenarios, 4 failed twice: `ribbon_customize`, `look_unchanged`, `ribbon_sweep`, `sketch_spun_profile`.
+- Headless: `headless summary: 1143 calls, 3 failed, 230 tools called, 3 missing`; `docs summary: 271 items, 28 failed`;
+  `agent summary: 212 checks, 5 failed`; rebuild, rebuild-mcp and recognize 0 failed.
+- `xr_check: passed` (`fake: 515 checks, 0 failed`; `leave-exit: 25`, `leave-again: 16`, flat mode `85`, 0 failed).
+  Step 8, the characters on Android, was skipped: a piece is missing here.
+
+`develop` has moved on since (it holds this branch too). What failed is being run again on it; results follow here.
+
 ## Change list
 
 - 3D Sketch: type a line's length and angles while drawing it; the line keeps what you typed.

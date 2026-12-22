@@ -321,6 +321,26 @@ class _Fronts:
         self.area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
         App.addDocumentObserver(self)
         self.area.subWindowActivated.connect(self.tab)
+        app = QtWidgets.QApplication.instance()
+        app.focusChanged.connect(self.focus)
+        app.focusWindowChanged.connect(self.window)
+
+    def focus(self, old, now):
+        self.note("keyboard %s -> %s" % (self.name(old), self.name(now)))
+
+    def window(self, now):
+        self.note("window %s" % (now.objectName() if now is not None else None))
+
+    @staticmethod
+    def name(widget):
+        """A widget, and the tab it is in."""
+        if widget is None:
+            return "none"
+        parent = widget
+        while parent is not None and not isinstance(parent, QtWidgets.QMdiSubWindow):
+            parent = parent.parentWidget()
+        tab = " in %s" % parent.windowTitle() if parent is not None else ""
+        return type(widget).__name__ + tab
 
     def note(self, what):
         frames = traceback.extract_stack()[:-2][-4:]
@@ -342,6 +362,11 @@ class _Fronts:
     def stop(self):
         App.removeDocumentObserver(self)
         self.area.subWindowActivated.disconnect(self.tab)
+        app = QtWidgets.QApplication.instance()
+        app.focusChanged.disconnect(self.focus)
+        app.focusWindowChanged.disconnect(self.window)
+        if os.environ.get("FISSION180_TRACE_FRONTS"):
+            print("\n".join(["[Fission 180] fronts:"] + self.seen))
 
 
 def l6_open():

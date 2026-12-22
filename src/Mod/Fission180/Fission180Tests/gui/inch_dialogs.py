@@ -6,7 +6,12 @@ The part is a round number of inches everywhere (command_sweep, s["inch"]), so e
 dialog shows must be one: a thousandth or a sixty-fourth of an inch.
 
 run(name, tabs): the scenarios dialogs_inch_*.py. <name>-report.json has every text and every
-value of every dialog (for a person to page through)."""
+value of every dialog (for a person to page through).
+
+Each command is opened once, with the selection that makes its dialog show most (BEST, else the
+scenario's first situation), and only in the scenario of the first tab that has it. By hand,
+after work on many dialogs: FISSION180_INCH_EVERY=1 opens each with every situation of the
+scenario and in every tab (the five-fold sweep of SOLID takes 12 minutes on a busy machine)."""
 
 import json
 import os
@@ -24,6 +29,28 @@ METRIC = re.compile(
     r"(?<![A-Za-z])(?:mm|cm|\u00b5m|\u03bcm|um|MPa|kPa|kg|N|Nm|N\u00b7m)(?![A-Za-z])"
 )
 IN = 25.4
+EVERY = os.environ.get("FISSION180_INCH_EVERY") == "1"
+# label -> the selection its dialog shows more with (the others show as much with nothing)
+BEST = {
+    "Boss": "face",
+    "Boundary Fill": "face",
+    "Circular Pattern": "face",
+    "Flange": "edge",
+    "Hardware...": "edge",
+    "Hole": "face",
+    "Loft": "face",
+    "Manual Explode": "component",
+    "Measure": "face",
+    "Mirror": "edge",
+    "New Component": "body",
+    "Offset Face": "edge",
+    "Pattern on Path": "face",
+    "Pipe": "edge",
+    "Rectangular Pattern": "face",
+    "Revolve": "edge",
+    "Sweep": "edge",
+    "Trim": "face",
+}
 FROM_THE_PART = ("Maximum Size",)  # (Select By Size starts with the diagonal of the body)
 
 
@@ -202,6 +229,12 @@ def run(
         sweep.build()
         available = set(Gui.listCommands())
         steps, seen = [], set()
+        if not EVERY and workspace is None and "solid" not in tabs:
+            # (Fillet, Appearance... are in several tabs: dialogs_inch_solid looks at them)
+            solid = next(tab for tab in cfg.TABS if tab["id"] == "solid")
+            for grp in solid["groups"]:
+                for entry in cfg.iter_items(grp["items"]):
+                    seen.add(ribbon_ui.resolve(entry["command"], available))
         for tab in cfg.TABS:
             if tab["id"] not in tabs:
                 continue
@@ -230,7 +263,8 @@ def run(
 
 def _step(tab, label, resolved, situations):
     def step():
-        for what in situations:
+        best = BEST.get(label, situations[0])
+        for what in situations if EVERY else (best,):
             one(tab, label, resolved, what)
 
     step.__name__ = "%s > %s" % (tab, label)

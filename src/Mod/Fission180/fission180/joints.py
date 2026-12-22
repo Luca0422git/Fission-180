@@ -1794,6 +1794,10 @@ def local_placement(ref, record):
     snap on the current geometry. An as-built record gives its stored global place."""
     if not record:
         return App.Placement()
+    if record.get("turned"):  # (turn_axis_over: its Z the other way)
+        return local_placement(ref, dict(record, turned=False)) * from_frame(
+            core.flip_frame(core.frame())
+        )
     kind = record.get("kind")
     if kind == "asbuilt":
         if record.get("local"):
@@ -2906,6 +2910,8 @@ def _keep_stand(joint):
             f = _plain(to_frame(joint.Placement1 if index == 0 else joint.Placement2), joint)
             if index == 0:
                 f = core.own_frame(f, *_offset_args(joint))
+            if record.get("turned"):
+                f = core.flip_frame(f)
             record.setdefault("x", list(core.axis_of(f[1], 0)))
             record.setdefault("z", list(core.axis_of(f[1], 2)))
             _set_json(joint, key, record)
@@ -2917,11 +2923,13 @@ def _stays_as_built(joint, old1, old2):
     """An As-built Joint with a motion joins two components where they stand. One of its joint
     origins sits on geometry (a hole, the middle of an edge), the other is that same place kept
     on the second component. When a rebuild moves the geometry (`old1` / `old2`: the joint
-    origins before it), the joint origin goes there and the kept place goes along, so the
-    components stay where they were modelled and the joint keeps its value. It went the other way
-    round: a drawer slide whose members grew from 300 to 400 mm shifted its middle member back
-    by half of that, out of the cabinet member. True when done. (Not for a Rigid one: a screw
-    held on its hole's edge goes with the hole.)"""
+    origins before it), the joint origin goes there and the kept place goes along, so that at 0
+    the components stand where they were modelled. It went the other way round: a drawer slide
+    whose members grew from 300 to 400 mm shifted its middle member back by half of that, out of
+    the cabinet member. True when done; the joint's value is the caller's (follow_geometry): the
+    kept place was once taken along in the design, not on its component, and a box made longer
+    with its lid open closed 45 mm off (blind round 2). (Not for a Rigid one: a screw held on its
+    hole's edge goes with the hole.)"""
     if getattr(joint, TYPE_PROP, "") != "AsBuiltJoint" or fusion_type(joint) == "rigid":
         return False
     records = [_json(joint, PROPS["snap1"], {}), _json(joint, PROPS["snap2"], {})]
@@ -2930,13 +2938,17 @@ def _stays_as_built(joint, old1, old2):
         return False
     index = kept[0]
     refs = (joint.Reference1, joint.Reference2)
-    old = (old1, old2)
     live = 1 - index
-    was = _utils().getJcsGlobalPlc(old[live], refs[live])
-    stood = _utils().getJcsGlobalPlc(old[index], refs[index])
-    now = jcs_global(joint, live) * (was.inverse() * stood)
-    records[index]["local"] = _plc_list(global_of(refs[index]).inverse() * now)
-    records[index]["frame"] = _plc_list(now)
+
+    def plain(placement):
+        return from_frame(_plain(to_frame(placement), joint))
+
+    was, stood = plain((old1, old2)[live]), plain((old1, old2)[index])
+    now = stood * (was.inverse() * plain((joint.Placement1, joint.Placement2)[live]))
+    if records[index].get("turned"):
+        now = now * from_frame(core.flip_frame(core.frame()))
+    records[index]["local"] = _plc_list(now)
+    records[index]["frame"] = _plc_list(global_of(refs[index]) * now)
     _set_json(joint, PROPS["snap1" if index == 0 else "snap2"], records[index])
     refresh_placements(joint)
     log("%s: its joint origin moved with its geometry, the components stay" % joint.Label)
@@ -2964,9 +2976,7 @@ def follow_geometry(doc, skip=None):
                 old2, joint.Placement2, 1e-9
             ):
                 continue
-            if _stays_as_built(joint, old1, old2):
-                mark_seated(joint)
-                continue
+            _stays_as_built(joint, old1, old2)
             side = None if in_loop(joint) else moving_side(joint)
             if side is not None:
                 stood = core.relative(
@@ -5411,6 +5421,7 @@ def set_as_built(joint, fusion_type, part_a, part_b, origin_pick=None, origin_sn
     position of its axis."""
     _check_as_built(fusion_type, part_a, part_b, origin_pick, origin_snap)
     old = getattr(joint, PROPS["fusion"], "")
+    turned = fusion_type != "rigid" and axis_turned_over(joint)
     setattr(joint, PROPS["fusion"], fusion_type)
     joint.JointType = core.FREECAD_TYPE[fusion_type]
     if old and old != fusion_type and joint.Label.startswith(core.TITLES.get(old, "?") + " "):
@@ -5437,6 +5448,8 @@ def set_as_built(joint, fusion_type, part_a, part_b, origin_pick=None, origin_sn
                 ref = _planar_face_of(part, ref)
             # stays on its component, where it is now
             _set_json(joint, key, as_built_record(frame, ref))
+        if turned:
+            _set_json(joint, key, dict(_json(joint, key), turned=True))
         refs.append(ref)
     if fusion_type in ("planar", "pinslot"):
         joint.Distance = 0.0
@@ -5445,6 +5458,32 @@ def set_as_built(joint, fusion_type, part_a, part_b, origin_pick=None, origin_sn
     sync_helper(joint)
     mark_seated(joint)
     return joint
+
+
+def axis_turned_over(joint):
+    """Whether an as-built joint's axis was turned over (its positive motion the other way)."""
+    return any(_json(joint, PROPS[k], {}).get("turned") for k in ("snap1", "snap2"))
+
+
+def turn_axis_over(joint, on=True):
+    """An as-built joint's axis the other way round: the components stay where they are and a
+    positive angle or slide goes the other way (Flip of the AI's edit_joint). A joint made with
+    Joint has Flip among its offsets. True when it changed."""
+    if getattr(joint, TYPE_PROP, "") != "AsBuiltJoint" or fusion_type(joint) == "rigid":
+        raise JointError("%s has no axis to turn over." % joint.Label)
+    if axis_turned_over(joint) == bool(on):
+        return False
+    known = stored_angle(joint)
+    for key in ("snap1", "snap2"):
+        _set_json(joint, PROPS[key], dict(_json(joint, PROPS[key], {}), turned=bool(on)))
+    refresh_placements(joint)
+    if known is not None:
+        store_angle(joint, -known)
+    sync_helper(joint)
+    mark_seated(joint)
+    if is_locked(joint):
+        keep_lock_here(joint)
+    return True
 
 
 def _planar_face_of(part, ref):

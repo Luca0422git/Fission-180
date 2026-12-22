@@ -88,6 +88,10 @@ before the fixes above.
 The DXF of 400 lines: box selection 3.4 -> 1.0 s, OK in Insert DXF 3.0 -> 2.1 s, areas of a
 360-piece outline with gaps 2.0 -> 0.5 s.
 
+The outline of a lofted board in a sketch (the surfboard of the book, two splines of 1000 poles):
+the search for gaps took 8 to 9 s, again after every click. Now 0.2 s, with the same answer
+(`sketch_regions._beside`; the board's real outline is a fixture of `sketch_profiles_check`).
+
 ## Closed already
 
 - One size too many, in words and as a driven dimension; the first size scales the sketch.
@@ -122,6 +126,7 @@ RESULTS
 - The size of a circle is written beside it, and its middle can be dragged.
 - Points on an axis snap to the grid.
 - Drawings with lines drawn twice and tiny gaps give closed areas.
+- Sketches that show the outline of a lofted part no longer wait seconds after every click.
 - Delete, Trim and dimensions are faster in big sketches; so are selecting many curves and inserting a DXF.
 - AutoConstrain can fix splines in place.
 - A sketch on a face that a Press Pull moved stays when the Press Pull is suppressed.

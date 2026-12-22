@@ -228,6 +228,21 @@ def _on_segment(point, a, b):
     return a + along * max(0.0, min(1.0, (point - a).dot(along) / square))
 
 
+def _beside(edge, at_start, length):
+    """The piece of `edge` of that length at its start or its end; the whole edge when it is
+    short. Two whole outlines of a lofted board, splines of hundreds of pieces, took seconds to
+    measure against each other, for each loose end, at every click (replay_03_surfboard)."""
+    try:
+        if edge.Length <= 2.0 * length:
+            return edge
+        first, last = edge.ParameterRange
+        if at_start:
+            return edge.Curve.toShape(first, edge.getParameterByLength(length))
+        return edge.Curve.toShape(edge.getParameterByLength(edge.Length - length), last)
+    except Exception:
+        return edge
+
+
 class _Ends:
     """The curves' ends, and what lies near a point (for bridges and open_ends)."""
 
@@ -301,6 +316,10 @@ class _Ends:
             return False
         return not self.on_curves(k, self.tolerance)
 
+    def _first_end(self, k):
+        """The number of the first of the two ends of end k's curve (_ends: two by two)."""
+        return k - k % 2
+
     def _crossed(self, k, other, distance):
         """True when end k's curve already crosses `other` right beside the end (it was
         drawn a hair too long, not too short): there is no gap."""
@@ -308,9 +327,11 @@ class _Ends:
         if other == index:
             return False  # (its own other end: an arc that is almost a full circle)
         try:
-            apart, pairs, _info = self.edges[index].distToShape(self.edges[other])
+            reach = 10.0 * distance
+            own = _beside(self.edges[index], k == self._first_end(k), 2.0 * reach)
+            apart, pairs, _info = own.distToShape(self.edges[other])
             return apart <= self.tolerance and any(
-                (pair[0] - point).Length <= 10.0 * distance for pair in pairs
+                (pair[0] - point).Length <= reach for pair in pairs
             )
         except Exception:
             return False

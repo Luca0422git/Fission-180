@@ -98,7 +98,7 @@ def b_stroke():
     p = e.direct_panel()
     state["stroke"] = len(p.selected)
     a, z = state["stroke_ends"]
-    st = p.work()[0]
+    st = p.work()
     near_a = min((V(*c) - a).Length for c in st.centres(p.selected)) if p.selected else None
     near_z = min((V(*c) - z).Length for c in st.centres(p.selected)) if p.selected else None
     h.check(

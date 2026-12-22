@@ -128,6 +128,19 @@ def open_file(path):
     return doc
 
 
+def try_open(path):
+    """open_file(), for a file dropped on the window: "" when it opened, else why not."""
+    name = os.path.basename(path)
+    try:
+        open_file(path)
+        return ""
+    except core.ExchangeError as exc:
+        return "%s: %s" % (name, exc)
+    except Exception as exc:
+        warn("could not open %s: %s" % (path, exc))
+        return "%s could not be opened: %s" % (name, exc)
+
+
 def _open_mesh(path):
     """An STL / OBJ / 3MF / PLY file as a new, unsaved design named after it: one mesh body, made as
     Insert Mesh makes it (a 3MF at the unit it names, an STL / OBJ at the design's unit), so
