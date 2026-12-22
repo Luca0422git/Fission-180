@@ -10,6 +10,10 @@ Nothing half done. If someone goes on, best first:
    one face each. It could say so early and offer Organic. A knob of 4,000 triangles takes 9 to 12 s.
 4. For the parent, after merging, in this order: `python3 tools/fission180/parity.py`, then
    `python3 tools/fission180/make_ai_docs.py` (generated files, not committed here).
+5. For the parent: `src/Mod/Fission180/docs/ai/recipes/mesh-to-solid.md`, part 4 (that folder is not mine to commit)
+   still says domes cannot be read, and its example expects "No plan could be read from this mesh". It now gets
+   "2 features, a plan of 5 steps": the plate, one dome revolved, a 5 x 4 pattern. A free-form part is the example
+   to use there for the two routes by hand.
 
 ## How it was tried
 
@@ -35,6 +39,11 @@ and Fillet on the solid); the steps a person does by hand through the real windo
 |---|---|---|
 | **Convert Mesh of a noisy scan gave one face per triangle**: the bracket 17,513 faces after 66 s | faces a few hundredths of a degree off square, so its fillet touched neither of them; its face was refused because the noise had given the border's triangles to the flat faces; folded triangles round the holes | `mesh_fit_check` "bracket scan": 14 faces in 3 s |
 | **Convert Mesh of a knob: 3,226 faces, 39 s** | its flat top was taken for part of the round at its edge (all its corners lie there), and a flute with the seam of its cylinder across it came out inside out | `mesh_fit_check` "knob": 50 faces, 9 s |
+
+After merging `develop`: its new reading of meshes with true round faces reads this branch's fitted domes too, but as 80
+revolves (162 steps). `recognize.py` now folds equal turned bosses and cuts into one revolve and a pattern, as it does for
+extrudes and holes: the plate of 80 domes is 5 steps, built and compared: match 1, all 86 faces. Two checks that
+expected "no plan" ask for this plan now (`mesh_tools`, `ai_mesh_relic`).
 
 ## Convert Mesh, what comes out now (Prismatic)
 
@@ -83,6 +92,15 @@ Very small and very big files are asked about; inside out, holes and many shells
   export_print, export_report, files_insert_3mf_unit, insert_mesh, insert_reopen, inspect_section, move_speed,
   surface4_move_faces. `check_waits` 0. The other scenarios were not run here.
 
+After the last merge of `develop` (its FBX, USD, SAT and DWG beside this branch's PLY), on the merged code:
+
+- Window: 23 scenarios of this area again, all PASS (the scan_*, mesh_*, insert, export, section, copy ones and
+  ai_mesh_relic, ai_mesh_repair). Mesh conversion tests (5 modules) and 14 unit modules OK. The full unit and golden runs were
+  before that merge and were not repeated.
+- Headless: `1144 calls, 3 failed`, docs `272 items, 29 failed`, agent `212 checks, 5 failed`; recognize 71 parts and rebuild, 0
+  failed. The same run on plain `develop`: `3 failed`, `28 failed`, `5 failed`, the same ones (sketch_autoconstrain, answers worded
+  anew and not recorded, a construction plane on a sketched line). The one more is the recipe under Next, 5.
+
 ## Change list
 
 - New: Fit Curves to Mesh Section turns the outline of a scan into lines, arcs, circles and splines you can extrude.
@@ -93,3 +111,5 @@ Very small and very big files are asked about; inside out, holes and many shells
 - Convert Mesh recognises the true faces of noisy scans, and of round parts with a flat top.
 - Exporting big meshes is about three to five times faster and can be stopped.
 - Esc and Cancel stop every progress window without FreeCAD's question.
+- An AI reads a scanned plate of equal domes as one dome and a pattern, in five steps.
+- Copying a mesh body into another design, or cutting it, is refused in words (not built).
