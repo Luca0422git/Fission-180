@@ -113,9 +113,9 @@ class PlainPdf(unittest.TestCase):
         runs = {r["text"]: r["boxes"] for r in pc.text_runs(doc, pages[0])}
         # (the reader takes a turned text letter by letter)
         self.assertEqual(set(runs), {"GENERAL TOLERANCES", "8", "0"})
-        boxes = runs["GENERAL TOLERANCES"]
-        middle = (boxes[0][0] + boxes[-1][2]) / 2.0 / MM
-        self.assertAlmostEqual(middle, 100.0, delta=0.5)
+        wide = self.font.width("GENERAL TOLERANCES") / 1000.0 * 3.5 / 0.7373
+        left = runs["GENERAL TOLERANCES"][0][0] / MM
+        self.assertAlmostEqual(left, 100.0 - wide / 2.0, delta=0.05)
         self.assertLess(runs["8"][0][0] / MM, 20.0)  # turned: its foot is at x = 20
 
     def test_a_logo_with_a_clear_background(self):

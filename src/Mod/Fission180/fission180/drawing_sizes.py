@@ -32,6 +32,7 @@ class Places:
     def __init__(self, low, high):
         self.low, self.high = low, high
         self.at, self.words, self.head = [], [], []
+        self.measured = []  # the pairs a dimension was put between
         self.add(low, "")
         self.add(high, "")
 
@@ -66,12 +67,17 @@ class Places:
     def tied(self, a, b):
         return self.root(self.find(a)) == self.root(self.find(b))
 
+    def measure(self, a, b):
+        self.tie(a, b)
+        self.measured.append((a, b))
+
     def symmetrical(self):
-        """Two places tied to each other and as far from both ends: given."""
-        for i, a in enumerate(self.at):
-            for b in self.at[i + 1 :]:
-                if abs(a + b - self.low - self.high) < NEAR and self.tied(a, b):
-                    self.tie(a, self.low)
+        """A dimension between two places as far from both ends as each other gives both (two
+        holes 60 apart on a part of 100). A slot in the middle, tied together by its own size,
+        is not given by that: nothing says that it is in the middle."""
+        for a, b in self.measured:
+            if abs(a + b - self.low - self.high) < NEAR and abs(a - self.low) > NEAR:
+                self.tie(a, self.low)
 
     def left(self):
         """[(distance from the low end, words)]: one place of each group nothing leads to."""
@@ -85,7 +91,8 @@ class Places:
             if any(abs(value - self.high) < NEAR for value, _w in real):
                 out.append((self.high - self.low, ""))
             elif real:
-                value, words = min(real)
+                # (a hole's or slot's middle before the flat it belongs with)
+                value, words = min(real, key=lambda g: (g[1] == "a flat face", g[0]))
                 out.append((value - self.low, words))
         return sorted(out, key=lambda o: (bool(o[1]), o[0])) if mine else []
 
@@ -252,7 +259,15 @@ class _Rounds:
     def whole(self):
         for (run, across, d), one in self.found.items():
             if one["span"] > 2.0 * math.pi - 0.2 or one["half"]:
-                yield run, across, d, one
+                yield run, across, d, dict(one, end=False)
+
+    def placed(self):
+        """Those that have a place of their own: whole ones, and the half rounds a slot ends in
+        (a rounded corner has none: its two sides place it)."""
+        yield from self.whole()
+        for (run, across, d), one in self.found.items():
+            if abs(one["span"] - math.pi) < 1e-2 and not one["half"]:
+                yield run, across, d, dict(one, end=True)
 
 
 def _spread(places, shape, axes, rounds, sheet):
@@ -284,17 +299,17 @@ def _spread(places, shape, axes, rounds, sheet):
                 places[k].add(end, "a slanted face")
             if any(abs(n - (ends[1] - ends[0])) < NEAR for n in sheet.lengths()):
                 places[k].tie(*ends)
-    for run, across, d, one in rounds.whole():
-        words = "a %s %s" % (
-            core.DIAMETER_SIGN + "%g" % round(d, 3),
-            "hole" if one["hole"] else "round",
-        )
+    for run, across, d, one in rounds.placed():
+        name = "hole" if one["hole"] else "round"
+        words = "a %s%g %s" % (core.DIAMETER_SIGN, round(d, 3), name)
+        if one["end"]:
+            words = "the middle of a slot's end" if one["hole"] else "the middle of a round end"
         for k, at in zip([k for k in range(3) if k != run], across):
             places[k].add(at, words)
-            if sheet.says(d):  # (its size leads from its middle to its rim)
-                for side in (at - d / 2.0, at + d / 2.0):
-                    if places[k].find(side) is not None:
-                        places[k].tie(at, side)
+            # (its size, which is asked for by itself, leads from its middle to its rim)
+            for side in (at - d / 2.0, at + d / 2.0):
+                if places[k].find(side) is not None:
+                    places[k].tie(at, side)
         low, high = min(one["ends"]), max(one["ends"])
         if any(abs(n - (high - low)) < NEAR for n in sheet.texts):  # (the depth in its note)
             if places[run].find(low) is not None and places[run].find(high) is not None:
@@ -361,7 +376,7 @@ def missing(pages):
     for p, q, run in sheet.pairs:
         k = _along(axes, run)
         if k is not None:
-            places[k].tie(p.dot(axes[k]), q.dot(axes[k]))
+            places[k].measure(p.dot(axes[k]), q.dot(axes[k]))
     for k in range(3):
         total = places[k].high - places[k].low
         near = 0.006 + 1e-4 * total
@@ -372,7 +387,7 @@ def missing(pages):
             for i, a in enumerate(real):
                 for b in real[i + 1 :]:
                     if abs(abs(a - b) - value) < NEAR:
-                        places[k].tie(a, b)
+                        places[k].measure(a, b)
         places[k].symmetrical()
     overall, inner = [], []
     for k, name in enumerate("XYZ"):

@@ -27,7 +27,7 @@ def _add(values, value):
 
 def _targets(elements, axis):
     """The coordinates along `axis` (0: x, 1: y) worth a dimension: lines square to it, corners
-    of slanted lines, centres of circles and arcs. A line's end where a round begins is no
+    of slanted lines, centres of circles and of a slot's ends. A line's end where a round begins is no
     size of its own (the round's radius says it)."""
     round_ends = []
     for e in elements:
@@ -49,6 +49,9 @@ def _targets(elements, axis):
                         _add(edges, p[axis])
         elif e["kind"] == "circle":
             _add(centres, e["center"][axis])
+        elif e["kind"] == "arc" and "p1" in e and "p2" in e:
+            if abs(math.dist(e["p1"], e["p2"]) - 2.0 * e["radius"]) < TOL:
+                _add(centres, e["center"][axis])  # (half a circle: a slot's end)
     return edges, centres
 
 
