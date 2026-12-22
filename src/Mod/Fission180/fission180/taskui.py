@@ -17,6 +17,7 @@
   Cancel/Esc removes it again, like Fusion.
 """
 
+import contextlib
 import functools
 import math
 import re
@@ -2227,6 +2228,20 @@ def _end_transaction(doc, abort=False):
         pass
 
 
+_OPEN_STEP = {"doc": None}
+
+
+@contextlib.contextmanager
+def in_open_step(doc):
+    """A dialog opened in this block works in the undo step that is open on `doc` (what was
+    prepared for it goes with its Cancel): Edit Feature of a design without history."""
+    _OPEN_STEP["doc"] = doc.Name
+    try:
+        yield
+    finally:
+        _OPEN_STEP["doc"] = None
+
+
 class Panel:
     """Base for Fission 180 task dialogs. Subclasses fill self.layout and implement apply()."""
 
@@ -2321,7 +2336,8 @@ class Panel:
             undo_leftover.install()
         except Exception as exc:
             warn("undo step watch: %s" % exc)
-        doc.openTransaction(transaction)
+        if doc.Name != _OPEN_STEP["doc"]:  # (in_open_step: this dialog's step is open already)
+            doc.openTransaction(transaction)
         try:  # nothing made by this dialog's boxes yet (parameters.read_in_dialog)
             from . import parameters
 

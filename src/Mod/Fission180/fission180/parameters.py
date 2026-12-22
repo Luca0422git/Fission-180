@@ -65,6 +65,16 @@ FISSION180_PROPS = {
 }
 # Fission 180's own Fillet / Chamfer step (fillet_sets.py): one size per selection set (row)
 FISSION180_PROPS["FilletSets"] = [("Size%d" % i, "Set %d Size" % i) for i in range(1, 13)]
+for _i in range(1, 13):  # a Variable set's own sizes
+    FISSION180_PROPS["FilletSets"] += [
+        ("StartRadius%d" % _i, "Set %d Start Radius" % _i),
+        ("EndRadius%d" % _i, "Set %d End Radius" % _i),
+    ]
+    for _k in range(1, 13):
+        FISSION180_PROPS["FilletSets"] += [
+            ("PointRadius%d_%d" % (_i, _k), "Set %d Point %d Radius" % (_i, _k)),
+            ("PointPosition%d_%d" % (_i, _k), "Set %d Point %d Position" % (_i, _k)),
+        ]
 FISSION180_PROPS["ChamferSets"] = [
     item
     for i in range(1, 13)
@@ -2255,13 +2265,15 @@ def _move_siblings(obj, path):
     """The other steps of a Move of several bodies (one Fusion feature: a value set on one
     of them is set on all)."""
     try:
-        if getattr(obj, "Fission180Type", "") != "MoveCopy" or not getattr(obj, "MoveId", ""):
+        kind = getattr(obj, "Fission180Type", "")
+        if kind not in ("MoveCopy", "MoveFace") or not getattr(obj, "MoveId", ""):
             return []
-        from . import move
+        from . import move, move_face
 
+        faces = kind == "MoveFace"
         return [
             o
-            for o in move.steps_of(obj.MoveId, obj.Document)
+            for o in (move_face.steps_of(obj) if faces else move.steps_of(obj.MoveId, obj.Document))
             if o is not obj and path in o.PropertiesList
         ]
     except Exception:

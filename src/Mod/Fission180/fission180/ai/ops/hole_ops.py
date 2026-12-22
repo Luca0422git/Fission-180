@@ -21,7 +21,7 @@ core.Builder when the package is imported.
       "drill_point": "flat" | "angle", "drill_angle",
       "tap_type": "simple" | "clearance" | "tapped" | "taper", "standard": "iso" | "ansi",
       "size", "designation" (e.g. "M6x1", "1/4-20 UNC"), "fit": "close" | "normal" | "loose",
-      "fastener" (clearance: "socket_head" | "hex_head" | "countersunk"), "fastener_head"
+      "fastener" (clearance: a key of hole_tables.FASTENERS: "socket_head"...), "fastener_head"
       (true: the counterbore / countersink sized for that fastener's head, as the dialog
       fills it in), "taper_kind": "npt" | "bspt", "taper_size" (e.g. "1/8"),
       "thread_class", "direction": "right" | "left", "modeled", "full_tap", "tap_depth", "flip"

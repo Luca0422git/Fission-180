@@ -19,7 +19,8 @@ Extents Distance / To (a face or plane) / All. Hole Type Simple / Counterbore /
 Countersink. Hole Tap Type Simple / Clearance (ISO metric or ANSI sizes, a fastener type and
 a Close / Normal / Loose fit: hole_tables.py) / Tapped (size, designation, class, direction,
 Modeled, full or partial tap depth; a modeled thread sits in the middle of its class's
-tolerance zone) / Taper Tapped (NPT or BSPT pipe threads: a hole tapering 1 in 16 from the
+tolerance zone) / Taper Tapped (NPT or BSPT pipe threads, cosmetic or Modeled: a hole tapering
+1 in 16 from the
 thread's minor diameter at the opening, the thread itself cosmetic, as in Fusion). Drill
 Point Flat / Angle (118 degrees by default). The depth is measured to the end of the full
 diameter; an angled drill point comes on top, as a drill makes it.
@@ -1606,6 +1607,32 @@ def _set_taper(hole, taper):
     _set(hole, "TaperedAngle", 90.0 - hole_tables.TAPER_HALF_ANGLE)
 
 
+def _model_taper(hole, taper):
+    """A pipe thread cut for real by FreeCAD's Hole: its taper helix with the thread laid where
+    the standard has it at the opening. (FreeCAD then works a drill diameter out of its own
+    table: hold_taper puts the thread's minor diameter back.)"""
+    series, size = taper.freecad
+    _set(hole, "ThreadType", series)
+    _set(hole, "ThreadSize", size)
+    if not hole.Threaded:
+        hole.Threaded = True
+    _set(hole, "ThreadDirection", "Right")
+    _set(hole, "ModelThread", True)
+    if not hole.UseCustomThreadClearance:
+        hole.UseCustomThreadClearance = True
+    _set(hole, "CustomThreadClearance", taper.crest - hole.ThreadDiameter.Value)
+
+
+def modeled_taper(hole):
+    """The pipe thread (hole_tables.TaperThread) `hole` cuts for real, or None."""
+    if not (getattr(hole, "Tapered", False) and hole.Threaded and hole.ModelThread):
+        return None
+    meta = load_meta(hole)
+    if meta.get("tap_type") != "taper":
+        return None
+    return hole_tables.taper_thread(meta.get("taper_kind"), meta.get("taper_size"))
+
+
 def _set_class_clearance(hole, designation, options):
     """A modeled thread in the middle of its class's tolerance zone (Fusion follows the
     class): FreeCAD's Hole moves the thread and the tap drill out by CustomThreadClearance."""
@@ -1638,14 +1665,17 @@ def apply(hole, options):
     taper = None
     if tap == "taper":
         # Fusion's Taper Tapped: the hole starts at the pipe thread's minor diameter and
-        # narrows 1 in 16; the thread is cosmetic (Fusion has no modeled pipe threads).
+        # narrows 1 in 16. The thread is cosmetic as in Fusion, or cut (Modeled; G-46).
         taper = taper_of(o)
-        _set(hole, "ThreadType", "None")
-        if hole.Threaded:
-            hole.Threaded = False
-        _set(hole, "Diameter", taper.minor)
         pitch = taper.pitch
-        if "UseCustomThreadClearance" in hole.PropertiesList and hole.UseCustomThreadClearance:
+        if o["modeled"]:
+            _model_taper(hole, taper)
+        else:
+            _set(hole, "ThreadType", "None")
+            if hole.Threaded:
+                hole.Threaded = False
+        _set(hole, "Diameter", taper.minor)
+        if not o["modeled"] and getattr(hole, "UseCustomThreadClearance", False):
             hole.UseCustomThreadClearance = False
     elif tap == "simple":
         _set(hole, "ThreadType", "None")
@@ -1715,6 +1745,14 @@ def apply(hole, options):
                     raise HoleError("The tap depth must be more than 0.")
             _set(hole, "ThreadDepthType", "Dimension")
             _set(hole, "ThreadDepth", length)
+    elif taper is not None and o["modeled"]:
+        if o["extent"] == "all":
+            _set(hole, "ThreadDepthType", "Dimension")
+            _set(hole, "ThreadDepth", min(through_length(hole) + pitch, hole.Depth.Value))
+        else:
+            _set(hole, "ThreadDepthType", "Hole Depth")
+    if taper is not None:
+        _set(hole, "Diameter", taper.minor)
     kind = o["hole_type"]
     if kind == "simple":
         _set(hole, "HoleCutType", "None")
@@ -1921,6 +1959,7 @@ def read(hole):
     o["taper_size"] = meta.get("taper_size", o["taper_size"])
     if meta.get("tap_type") == "taper" and bool(getattr(hole, "Tapered", False)):
         o["tap_type"] = "taper"
+        o["modeled"] = bool(hole.Threaded and hole.ModelThread)
     elif series == "None" or series not in tables.TABLES:
         o["tap_type"] = "simple"
     else:
@@ -1962,13 +2001,12 @@ def thread_pitch(hole):
 def cosmetic_threads(hole):
     """Where a tapped hole that is not modeled has its thread (drawn as a cosmetic thread):
     [{"start", "direction" (global), "radius" (drilled), "major", "length", "pitch",
-    "left"}], or [] for any other hole. A Taper Tapped hole's pipe thread is cosmetic
-    (Fusion's too): drawn at its size at the opening, the hole's whole depth."""
+    "left"}], or [] for any other hole. A Taper Tapped hole's pipe thread (not Modeled): drawn at its size at the opening, the hole's whole depth."""
     taper = None
     meta = load_meta(hole)
     if meta.get("tap_type") == "taper" and bool(getattr(hole, "Tapered", False)):
         taper = hole_tables.taper_thread(meta.get("taper_kind"), meta.get("taper_size"))
-        if taper is None:
+        if taper is None or (hole.Threaded and hole.ModelThread):
             return []
         major, pitch = taper.major / 2.0, taper.pitch
     else:

@@ -680,7 +680,7 @@ class HolePanel(Panel):
             (self.class_label, tap == "tapped"),
             (self.direction, tap == "tapped"),
             (self.direction_label, tap == "tapped"),
-            (self.modeled, tap == "tapped"),
+            (self.modeled, tap in ("tapped", "taper")),
             (self.full_tap, tap == "tapped"),
             (self.tap_depth.widget, tap == "tapped" and not self.full_tap.isChecked()),
             (self.tap_depth_label, tap == "tapped" and not self.full_tap.isChecked()),
@@ -1598,7 +1598,7 @@ class HolePanel(Panel):
     def _many_modeled(self, options):
         """True when the hole step would cut more than LIGHT_THREADS modeled threads."""
         try:
-            if options.get("tap_type") != "tapped" or not options.get("modeled"):
+            if options.get("tap_type") not in ("tapped", "taper") or not options.get("modeled"):
                 return False
             return len(hole.centres(self.target)) > LIGHT_THREADS
         except Exception:

@@ -33,6 +33,21 @@ from .kit import (
 )
 from .registry import define, example, mm
 
+# fission180/hole_tables.FASTENER_KEYS, typed again: the catalogue ships without the tables in the
+# Claude extension (a unit test keeps the two alike)
+FASTENER_KEYS = (
+    "socket_head",
+    "hex_head",
+    "button_head",
+    "low_head",
+    "pan_head",
+    "slotted_pan_head",
+    "cheese_head",
+    "hex_flange",
+    "countersunk",
+    "countersunk_machine",
+)
+
 _NUMBER = {"type": "number"}
 _POINT2 = numbers(2)
 _VECTOR3 = numbers(3)
@@ -1348,7 +1363,7 @@ define(
     "(cbore_diameter, cbore_depth, csink_diameter, csink_angle), extent distance | all | to "
     "(to: a plane or face), drill_point flat | angle (drill_angle), tap_type simple | "
     "clearance | tapped | taper, standard iso | ansi, size / designation (e.g. M6x1, 1/4-20 "
-    "UNC), fit close | normal | loose, fastener socket_head | hex_head | countersunk, "
+    "UNC), fit close | normal | loose, fastener (its head: see the field), "
     "fastener_head (head pocket sized for it), taper_kind npt | bspt with taper_size, "
     "thread_class, thread_direction right | left, modeled (real thread), full_tap, "
     "tap_depth, flip. " + UNITS,
@@ -1405,8 +1420,9 @@ define(
             "designation": string("thread designation, e.g. M6x1 or 1/4-20 UNC"),
             "fit": enum(["close", "normal", "loose"], "clearance hole fit", default="normal"),
             "fastener": enum(
-                ["socket_head", "hex_head", "countersunk"],
-                "clearance: the " "fastener the hole is for",
+                list(FASTENER_KEYS),
+                "clearance: the fastener the hole is for (countersunk and countersunk_machine for "
+                "a countersink, the others for a counterbore; hex_flange and cheese_head: iso)",
             ),
             "fastener_head": boolean("size the counterbore / countersink for that fastener"),
             "taper_kind": enum(["npt", "bspt"]),

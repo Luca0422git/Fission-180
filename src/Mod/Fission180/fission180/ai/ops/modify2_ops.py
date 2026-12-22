@@ -291,14 +291,19 @@ def _move_options(step, options=None):
 
 def op_move_face(self, step):
     """Move/Copy with Move Object Faces: the faces moved (translate) or turned (rotate)."""
-    from fission180 import move, move_face
+    from fission180 import bodies, move, move_face
 
     what = "move_face %r" % step["id"]
     base = self._tip()
     names = _select_faces(base, step["faces"], what)
-    options = _move_options(step, {"faces": (base, names)})
+    options = _move_options(step, {"faces": (base, names), "more_faces": []})
+    for item in step.get("more_faces", []):  # faces of other bodies, moved with them
+        body = bodies.body_of(self.objects[item["body"]])
+        if body is None or body is bodies.body_of(base):
+            raise BuildError("%s: more_faces names faces of other bodies" % what)
+        options["more_faces"].append((body.Tip, _select_faces(body.Tip, item["faces"], what)))
     try:
-        feature = move_face.build(options, name=step["id"])
+        feature = move_face.build_all(options, name=step["id"])[0]
     except move.MoveError as exc:
         raise BuildError("%s: %s" % (what, exc))
     self.objects[step["id"]] = feature
@@ -312,12 +317,12 @@ def op_move_face_edit(self, step):
 
     target = self.objects.get(step["target"])
     what = "move_face_edit %r" % step["target"]
-    options = move_face.read(target)
+    options, steps = move_face.read_all(target)
     for key in ("dx", "dy", "dz", "angle"):
         options[key] = 0.0
     options = _move_options(step, options)
     try:
-        move_face.build(options, target)
+        move_face.build_all(options, steps)
     except move.MoveError as exc:
         raise BuildError("%s: %s" % (what, exc))
     self.doc.recompute()

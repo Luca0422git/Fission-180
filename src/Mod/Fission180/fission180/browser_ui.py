@@ -19,7 +19,7 @@ import FreeCADGui as Gui
 
 from . import body_visibility
 from . import transactions
-from . import _remember, browser_core as core
+from . import _remember, browser_core as core, direct_features_ui
 from . import commands, components, doc_epoch, hover_ghost, selectable, theme
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, ui_icon, warn
@@ -590,6 +590,10 @@ def _objects(doc):
                     row["empty"] = True  # a half or part its step does not make now (mesh.py)
             if obj.TypeId in core.BODY_TYPES and _empty_body(obj):
                 row["empty"] = True  # nothing solid yet: no row (Fusion, browser_core)
+            if obj.TypeId in core.BODY_TYPES:
+                features = direct_features_ui.rows(obj)  # (a design without history)
+                if features:
+                    row["features"] = features
             if obj.TypeId in core.BODY_TYPES and _is_surface_body(obj):
                 row["surface"] = True  # the surface icon (surface.py)
             if obj.TypeId in core.BODY_TYPES and getattr(obj, "Fission180SheetMetalRule", ""):
@@ -2133,6 +2137,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                         else:
                             Gui.Selection.addSelection(self._doc.Name, obj.Name)
                     continue
+                if node["kind"] == "direct_feature":
+                    if self._object(node) is not None:
+                        direct_features_ui.select(self._object(node), node["feature"])
+                    continue
                 if node["kind"] == "drawing":
                     # (not in the 3D view; FreeCAD would bring the drawing's tab to the
                     # front when it is selected, even for a right-click > Delete)
@@ -2429,6 +2437,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     _later(self._rename_key, node["key"])
                 else:
                     self._activate(obj)
+            elif node["kind"] == "direct_feature":
+                if obj is not None and node["editable"]:
+                    _later(direct_features_ui.edit, obj, node["feature"])
             elif node["kind"] == "component" and obj is not None:
                 self.activate_component(obj)
             elif node["kind"] == "document" and self._doc is not None:
@@ -2521,6 +2532,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         return super().event(event)
 
     RENAMABLE = (
+        "direct_feature",
         "body",
         "component",
         "sketch",
@@ -2542,6 +2554,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "selection_set",
     )
     OBJECT_KINDS = (
+        "direct_feature",
         "body",
         "component",
         "sketch",
@@ -2593,6 +2606,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 self._doc.Label = text
             elif node["kind"] == "saved_view":
                 self._rename_view(node["object"], text)
+            elif node["kind"] == "direct_feature":
+                obj = self._object(node)
+                if obj is not None and text != node["label"]:
+                    direct_features_ui.rename(obj, node["feature"], text)
             elif node["kind"] == "mesh_body":
                 obj = self._object(node)
                 if obj is not None and text != obj.Label:
@@ -2626,6 +2643,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return
         if doc is None or not commands.finish_open_dialog():
             return
+        self._features(nodes, direct_features_ui.delete)
         step_kinds = (
             "sketch",
             "construction",
@@ -2931,6 +2949,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             handlers["Isolate"] = lambda: (self._unisolate(), self._isolate(obj, targets))
         if node["kind"] in ("body", "component") and isolated:
             handlers["Isolate"] = lambda: self._unisolate()
+        if node["kind"] == "direct_feature":
+            handlers["Edit Feature"] = lambda: direct_features_ui.edit(obj, node["feature"])
+            handlers["Dissolve"] = lambda: self._features(targets, direct_features_ui.dissolve)
         entries = core.menu_for(node)
         if _dialog_open():
             # (wave 7) a look elsewhere does not end the command (book parity report: a
@@ -3018,6 +3039,18 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 action.setFont(font)
             added = True
         return menu if added else None
+
+    def _features(self, nodes, work):
+        """work(body, ids) for the selected features of each body (a design without history)."""
+        chosen = {}
+        for n in nodes:
+            if n["kind"] == "direct_feature":
+                chosen.setdefault(n["object"], []).append(n["feature"])
+        for name, idents in chosen.items():
+            body = self._doc.getObject(name) if self._doc is not None else None
+            if body is not None:
+                work(body, idents)
+        self.refresh(force=True)
 
     def _toggle_suppress(self, obj):
         if obj is None or self._doc is None or not commands.finish_open_dialog():

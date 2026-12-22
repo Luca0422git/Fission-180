@@ -228,6 +228,7 @@ def _folders(objects, active_body, component):
     selection_sets = []  # Fusion's Selection Sets folder (the design's own, at the top)
     drawings = []
     flat_patterns = []  # sheet metal Flat Pattern nodes (one per component, like Fusion)
+    features = []  # what a body without history was made with (direct_features.py)
     sketch_curves = []  # (owner sketch, node): a sketch's Projected Curves and 3D curves
     body_names = {o["name"] for o in objects if o["type_id"] in BODY_TYPES}
     if component is None:
@@ -285,6 +286,18 @@ def _folders(objects, active_body, component):
                     node["tip"] + "; " if node["tip"] else ""
                 ) + "%s: it cannot move" % ("Pinned" if obj.get("pinned") else "Grounded")
             bodies.append(node)
+            for one in obj.get("features") or []:
+                row = _node(
+                    "direct_feature:%s:%d" % (obj["name"], one["id"]),
+                    one["title"],
+                    one["icon"],
+                    "direct_feature",
+                    obj["name"],
+                    feature=one["id"],
+                    editable=one["editable"],
+                )
+                row["tip"] = "In %s. A click picks its faces" % node["label"]
+                features.append(row)
         elif type_id in MESH_TYPES:
             if obj.get("empty"):
                 continue  # a half or part its step does not make now
@@ -407,6 +420,8 @@ def _folders(objects, active_body, component):
         folders.append(_folder("origin" + suffix, "Origin", origin))
     if bodies:
         folders.append(_folder("bodies" + suffix, "Bodies", bodies))
+    if features:
+        folders.append(_folder("features" + suffix, "Features", features))
     if joints:
         folders.append(_folder("joints" + suffix, "Joints", joints))
     if joint_origins:
@@ -730,6 +745,8 @@ MENUS = {
     "view": ["Go to View"],
     "saved_view": ["Go to View", "-", "Rename", "Delete"],
     "folder": ["Show/Hide"],
+    # a design without history: fillets, chamfers and holes can be edited (direct_features.py)
+    "direct_feature": ["Edit Feature", "-", "Rename", "Dissolve", "Delete"],
     "origin": ["Show/Hide", "-", "Create Sketch"],
     "component": [
         "Activate",
@@ -959,6 +976,8 @@ def menu_for(node):
     entries = list(MENUS.get(node["kind"], []))
     if node["kind"] == "folder" and node["visible"] is None:
         entries = []
+    if node["kind"] == "direct_feature" and not node.get("editable"):
+        entries = entries[2:]
     if not DRAWINGS:  # (the Quest: no Create Drawing)
         from . import quest_shell_core
 
