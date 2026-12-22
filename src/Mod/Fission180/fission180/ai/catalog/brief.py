@@ -160,8 +160,7 @@ BRIEF = {
     "come from it), onto a screw (nut, washer), or sketch + point; similar: true does every "
     "alike hole. standard, e.g. iso4762 (socket head), iso7380 (button), iso10642 "
     "(countersunk), iso4017 (hex), iso4032 (nut), iso7089 (washer), asme_shcs, bearing, "
-    'insert. size "3" = M3, "1/4", "6202". Each standard and its size texts: get_help topic '
-    "insert_hardware.",
+    'insert. size "3" = M3, "1/4", "6202". All: get_help.',
     # -- modify -------------------------------------------------------------------------------
     "press_pull": "Press Pull / Offset Face: push or pull faces by distance (negative pushes "
     "in), or round edges, or change a fillet through its face.",
@@ -616,10 +615,9 @@ ARGS = {
     "cam_operation.tool": '{"library": "sample:mm" | "sample:in" | "local:<name>" | '
     '"document", "id"} (cam_tools) or {"type": flat | ball | bull | face | chamfer | drill | '
     'spot | tap, "diameter", flutes, cutting {spindle_speed, cutting_feed, stepdown...}}',
-    "cam_operation.options": "only what differs from the defaults: {feeds, geometry "
-    "{same_diameter, tabs}, heights {top, bottom...: {from, offset}}, passes {stepdown, "
-    "stepover, multiple_depths, stock_to_leave, direction, compensation, cycle, "
-    "peck_depth...}, linking {lead_in, ramp...}}; all fields: get_help topic cam_operation",
+    "cam_operation.options": "only what differs from the defaults, in {feeds, geometry {tabs}, heights {top, "
+    "bottom: {from, offset}}, passes {stepdown, stepover, stock_to_leave, cycle...}, linking {lead_in, "
+    "ramp...}}; all fields: get_help topic cam_operation",
     "cam_edit.tool": "as cam_operation",
     "cam_edit.options": "as cam_operation",
     "cam_edit.stock": "as cam_setup",
@@ -628,7 +626,6 @@ ARGS = {
     "analysis.direction": "draft, accessibility: X, Y, Z, [x, y, z], a plane, {face} or {edge}",
     "insert_svg.unit": "DXF: the unit its numbers count in",
     "mesh_body": "the mesh body, id or name (default: the only one)",
-    "mesh_faces": '{"groups": [n]} (inspect_mesh detail groups), {"points": [[x, y, z]]}, '
-    '{"ray": {"from", "direction"}}, {"box": [x0, y0, z0, x1, y1, z1]} or {"all": true}; '
-    '"facing": {"normal", "within"} narrows it',
+    "mesh_faces": '{"groups": [n]} (from inspect_mesh) | {"points": [[x, y, z]]} | {"ray": {"from", '
+    '"direction"}} | {"box": [x0, y0, z0, x1, y1, z1]} | {"all": true}; + "facing": {"normal", "within"}',
 }

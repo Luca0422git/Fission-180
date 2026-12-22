@@ -446,10 +446,10 @@
  "qss_dark": "9af0f8b10b17f97a0d487d3e9cbbf5b15f18dba449c04b5441a1daed53a6b7a6",
  "qss_light": "414d866d0421cd94d76997b0f250c11cee1583dc21fa1e0cf1ea2d647afe14b6",
  "qss_template": "1bdf59b5417bf2a30d157df8b3cb5ad229b25b573adca719ace7653b798ac6b5",
- "style_literals": "9c6ccf7384eeb681f5f5006e5ed7fa7494ecdbeb3f1ebb84f5556f994dd74062",
+ "style_literals": "a5426ff1d42c6bfaea1557a6f5828a279dd46ebb9d152e83486033e3e393c0e4",
  "to_dark": "35b18f3bdf20bc4a1c0bb6d888adb5518a96ade5e412555743dbb4e556e8b80c",
  "to_light": "fdf721402d3e7ba0e7963d02ca2448d0f79627cc0721e3a8e1d4ab75f7202a56",
- "translate_to_dark": "5b6a0d43f7836a5d80b8bcf24f054600a486c00d136437ce7262b6eacf423332",
- "translate_to_light": "e970e3df735a85e6c62dd9c639fbf8bf2101aaf84b7682f2388900e72ba15b2a",
+ "translate_to_dark": "211e33e8ee598ef09024cff5d76b5ea92e996d8c4090b6f9c0490d3efe51f601",
+ "translate_to_light": "088f57762d7efdc09c77723d72d8059236dae20b587e36cdc8caa7ea90cd2eff",
  "viewer_settings_dark": "7ac023659f51058e8a6b6d381dc5701963ff584388f56a93f7e409a5c2120959"
 }
