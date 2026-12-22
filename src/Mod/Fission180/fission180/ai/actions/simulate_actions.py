@@ -1136,7 +1136,10 @@ def _item_row(item):
     """A constraint, load or mesh control as Load Case Attributes lists it."""
     sim = _sim()
     data = sim.item_data(item)
-    options = {k: v for k, v in data["options"].items() if v is not None}
+    options = dict(data["options"])
+    if sim.direction_angles(item, options):
+        options["vector"] = sim.current_options(item)["vector"]
+    options = {k: v for k, v in options.items() if v is not None}
     return {
         "id": item.Name,
         "label": item.Label,

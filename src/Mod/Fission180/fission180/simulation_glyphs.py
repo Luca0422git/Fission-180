@@ -735,7 +735,7 @@ def refresh(doc, study, force=False):
                     doc,
                     data["category"],
                     data["kind"],
-                    data["options"],
+                    simulation.current_options(item),
                     item.References,
                     lost=item.Name in lost,
                 )

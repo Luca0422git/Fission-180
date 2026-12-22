@@ -1518,7 +1518,8 @@ def _where(item):
 
 
 def _direction_text(data, item=None):
-    opts = core.options(data["category"], data["kind"], data["options"])
+    kept = core.options(data["category"], data["kind"], data["options"])
+    opts = kept if item is None else _sim().current_options(item)
     if data["category"] != "load":
         return ""
     if opts.get("direction") == "normal":
@@ -1532,9 +1533,7 @@ def _direction_text(data, item=None):
             text = "(%s)" % ", ".join(core.fmt(c, 3) for c in v)
             angles = None
             if item is not None:
-                from . import simulation_panels
-
-                angles = simulation_panels.stored_angles(item, opts)
+                angles = _sim().direction_angles(item, kept)
             if angles:
                 turns = ", ".join(
                     "%s %s deg" % (a, core.fmt(d, 4)) for a, d in zip("XYZ", angles) if d

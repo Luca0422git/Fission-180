@@ -3,6 +3,7 @@
 Fission180Tests/unit/test_sim_depth_freecad.py. Prints "sim depth BAD <what>" for every failed
 check and "sim depth done <n>" at the end. Every number is worked out by hand in its case."""
 
+import math
 import traceback
 
 import FreeCAD as App
@@ -254,6 +255,35 @@ def basis_per_body():
     App.closeDocument(doc.Name)
 
 
+def angle_follows():
+    """A force of Direction Type Angle (counted from the face's normal), and then its component
+    is turned 30 degrees: the force turns with the face, as Normal does, in the results and in
+    Load Case Attributes. A face of another slope is refused ("pick again")."""
+    from fission180 import simulation_dialogs, simulation_panels
+
+    doc = App.newDocument("SimAngle")
+    bar = make_body(doc, Part.makeBox(20, 20, 100), "Bar")
+    part = doc.addObject("App::Part", "Holder")
+    part.addObject(bar)
+    doc.recompute()
+    study = study_of(doc, bar, ("z", 0.0))
+    # Angle 0, 0, 0: straight into the face, down
+    top = [face(bar, "z", 100)]
+    item = load(study, "force", top, magnitude=100, direction="vector", vector=[0, 0, -1])
+    simulation_panels.keep_angles(item, [0.0, 0.0, 0.0])
+    got, _turn = took_by(study)
+    close(got, (0, 0, 100), "H: down", 0.5)
+    part.Placement = App.Placement(V(), App.Rotation(V(0, 1, 0), 30))
+    doc.recompute()
+    check(sim.out_of_date(study), "H: turned: the results are out of date")
+    got, _turn = took_by(study)
+    lean = math.radians(30)
+    close(got, (100 * math.sin(lean), 0, 100 * math.cos(lean)), "H: the force turns too", 1.0)
+    text = simulation_dialogs._direction_text(sim.item_data(item), item)
+    check("-0.5" in text, "H: and Load Case Attributes says so", text)
+    App.closeDocument(doc.Name)
+
+
 def moves_far():
     """A 300 x 20 x 1 mm steel strip, 4 N at its tip: F L^3 / (3 E I) with E 210000 and I 20 / 12
     is 103 mm, a third of its length: no result to call fine."""
@@ -306,7 +336,7 @@ def of_a_configuration():
 
 
 def main():
-    for step in (balance, out_of_balance, new_loads, basis_per_body, moves_far, of_a_configuration, glued_across_a_gap):
+    for step in (balance, out_of_balance, new_loads, basis_per_body, angle_follows, moves_far, of_a_configuration, glued_across_a_gap):
         try:
             step()
         except Exception as exc:

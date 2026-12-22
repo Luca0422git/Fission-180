@@ -103,7 +103,7 @@ def meant(study, case=None):
         if item.Suppressed:
             continue
         data = simulation.item_data(item)
-        opts = core.options("load", data["kind"], data["options"])
+        opts = simulation.current_options(item)
         force, moment, own = _of_item(item, data["kind"], opts, shapes)
         rows.append(_row(item.Label, data["kind"], force, moment, own))
     gravity = simulation.case_gravity(study, case or simulation.active_case(study))

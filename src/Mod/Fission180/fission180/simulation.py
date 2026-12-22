@@ -538,6 +538,47 @@ def item_data(item):
     return data
 
 
+# A load made with Direction Type Angle: {"angles": the turns (degrees) from its first face's
+# normal, "vector": the direction they gave}. The angles hold only while the load's vector is
+# still that one (a vector changed by Undo, a script or the AI since is what counts).
+ANGLES_PROP = "SimDirectionAngles"
+
+
+def direction_angles(item, opts):
+    """The turns (degrees) of an item made with Direction Type Angle, or None."""
+    meta = bodies.load_meta(item, ANGLES_PROP)
+    angles, vector = meta.get("angles"), meta.get("vector")
+    if opts.get("direction") != "vector" or not angles or not vector:
+        return None
+    now = opts.get("vector") or []
+    if len(now) != 3 or any(abs(float(a) - float(b)) > 1e-9 for a, b in zip(vector, now)):
+        return None
+    return [float(a) for a in angles]
+
+
+def current_options(item):
+    """An item's options as the design is now: a direction given as an Angle from a face turns
+    with that face (a component turned after the load was made kept the old direction, and the
+    results looked fine)."""
+    data = item_data(item)
+    opts = core.options(data["category"], data["kind"], data["options"])
+    angles = direction_angles(item, opts)
+    if angles is None:
+        return opts
+    from . import simulation_setup_core
+
+    for obj, names, _moved in resolve_picks(item):
+        for name in names:
+            if not name.startswith("Face"):
+                continue
+            face = bodies.global_shape(obj, copy=False).getElement(name)
+            n = face.normalAt(*_middle_uv(face))
+            side = -1.0 if data["kind"] == "force" else 1.0  # (a force pushes into its face)
+            opts["vector"] = simulation_setup_core.turned([side * c for c in n], angles)
+            return opts
+    return opts
+
+
 def _picks(refs):
     """[(obj, sub)] from what FreeCAD's LinkSubList gives or from [(obj, "Face1"), (obj,
     ["Face2", "Face3"])]."""
@@ -3052,9 +3093,8 @@ def _constraint_rows(item, model, mesh, subs):
 
 def _load_forces(item, model, mesh, subs):
     """{node: [fx, fy, fz]} of a force, moment, bearing load or remote force item."""
-    data = item_data(item)
-    kind = data["kind"]
-    opts = core.options("load", kind, data["options"])
+    kind = item_data(item)["kind"]
+    opts = current_options(item)
     magnitude = float(opts["magnitude"]) * (-1.0 if opts.get("flip") else 1.0)
     out = {}
 

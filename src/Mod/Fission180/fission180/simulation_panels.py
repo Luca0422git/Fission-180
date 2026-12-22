@@ -1093,7 +1093,7 @@ def _flush_picks(panel):
 # Direction Type Angle: the engine keeps the direction it gives (a vector); the turns typed
 # are kept beside it, with that vector, so that Edit shows Angle again (and does not when the
 # vector was changed another way since: Undo, a script, the AI).
-ANGLES_PROP = "SimDirectionAngles"
+ANGLES_PROP = "SimDirectionAngles"  # (simulation.ANGLES_PROP)
 
 
 def keep_angles(item, angles):
@@ -1108,14 +1108,7 @@ def keep_angles(item, angles):
 
 def stored_angles(item, opts):
     """The turns (degrees) of an item made with Direction Type Angle, or None."""
-    meta = bodies.load_meta(item, ANGLES_PROP)
-    angles, vector = meta.get("angles"), meta.get("vector")
-    if opts.get("direction") != "vector" or not angles or not vector:
-        return None
-    now = opts.get("vector") or []
-    if len(now) != 3 or any(abs(float(a) - float(b)) > 1e-9 for a, b in zip(vector, now)):
-        return None
-    return [float(a) for a in angles]
+    return _sim().direction_angles(item, opts)
 
 
 def copy_angles(source, target):
