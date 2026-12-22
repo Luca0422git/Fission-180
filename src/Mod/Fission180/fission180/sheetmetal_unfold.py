@@ -935,13 +935,23 @@ def _check_fill(solid, maps, T):
     """The walls and bends found must hold the whole solid: an even sheet. Its volume is T x
     the mean of its two sides' areas (exact for walls, bends, and side faces cut at an angle
     through the thickness, like a mitre); without the far side, the slabs under the
-    stationary side."""
+    stationary side. (Until 2026-12-22 a difference of 0.2 % of the part passed: a boss 6 mm
+    wide on a plate of 300 x 200 mm was gone from the flat pattern without a word.)"""
+    for m in maps:
+        if m.pockets is not None and m.pockets.standing:
+            raise UnfoldError(
+                "something stands on the sheet at Face%d (a boss, a rib): a sheet has the "
+                "same thickness everywhere. Suppress that step, or make it a body of its own"
+                % (m.index + 1)
+            )
     carried = [m.pockets for m in maps if m.pockets is not None]
     # (the sheet as if its pockets were not there)
     want = solid.Volume + sum(p.void_volume for p in carried)
     near = sum(p.near_area for p in carried)
     have = sum(folded_slab_volume(m, T) for m in maps) + near * T
-    if abs(have - want) > max(1e-2, want * 2e-3):
+    # (three walls meeting in a mitred corner: T^3 / 3 off, by the areas)
+    tol = max(1e-2, want * 2e-4) + 0.5 * T**3 * sum(m.kind == "bend" for m in maps)
+    if abs(have - want) > tol:
         try:
             far = _opposite_area(solid, maps[0].face, T, _adjacency(solid))
         except Exception:
@@ -949,16 +959,8 @@ def _check_fill(solid, maps, T):
         if far is not None:
             far += near + sum(p.far_area for p in carried)
             mean = T * (sum(m.face.Area for m in maps) + far) / 2.0
-            if abs(mean - want) <= max(1e-2, want * 2e-3):
+            if abs(mean - want) <= tol:
                 return
-    if abs(have - want) > max(1e-2, want * 2e-3):
-        for m in maps:
-            if m.pockets is not None and m.pockets.standing:
-                raise UnfoldError(
-                    "something stands on the sheet at Face%d (a boss, a rib): a sheet has the "
-                    "same thickness everywhere. Suppress that step, or make it a body of its own"
-                    % (m.index + 1)
-                )
         other = _other_thickness(solid, maps, T)
         if other:
             raise UnfoldError(
@@ -973,7 +975,7 @@ def _check_fill(solid, maps, T):
             )
         raise UnfoldError(
             "the body is not one sheet of even thickness %.3f mm (the walls and bends found "
-            "from that face hold %.1f of its %.1f mm3)" % (T, have, want)
+            "from that face hold %.2f of its %.2f mm3)" % (T, have, want)
         )
 
 
