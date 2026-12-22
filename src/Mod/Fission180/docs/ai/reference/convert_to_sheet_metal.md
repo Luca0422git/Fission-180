@@ -50,7 +50,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Convert to sheet metal. Its id is 'ConvertToSheetMetal1'. Bodies now: Body1: 2334.25 mm3, 60 x 20 x 30 mm.
+Done: AI: Convert to sheet metal. Its id is 'ConvertToSheetMetal1'. Bodies now: Body1: 2334.25 mm3, 60 x 20 x 30 mm from (0, 0, 0).
 ```
 
 ## More argument examples

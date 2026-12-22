@@ -351,7 +351,9 @@ def case_names():
     _print("Tile: 162 mm3" in text, "the body made has its name, also in the answer: %s" % text)
     do("create_sketch", {"plane": "XY", "geometry": [{"rect": [2, 2, 4, 4]}], "name": "Stud"})
     text = do("extrude", {"profile": "Stud", "distance": 5, "operation": "join", "name": "Peg"})
-    _print("'Peg' was not used" in text, "a name for no new body is said: %s" % text[-120:])
+    _print("shown as 'Peg'" in text, "a name for no new body is the step's: %s" % text[-120:])
+    text = do("extrude", {"profile": "Stud", "distance": 6, "operation": "join", "name": "Tile"})
+    _print("'Tile' was not used" in text, "... but not a name a body has: %s" % text[-120:])
     # the rule for real AIs: what the call needed (an empty body) is owed once it is a part
     from fission180.ai import naming
 
@@ -413,7 +415,8 @@ def case_answers():
 
     do("new_design", {"name": "Free"})
     corners = [[0, 0], [60, 0], [60, 5], [5, 5], [5, 50], [0, 50]]
-    do("create_sketch", {"plane": "XY", "geometry": [{"polyline": corners}], "name": "L"})
+    loose = {"plane": "XY", "geometry": [{"polyline": corners}], "name": "L", "dimensions": "none"}
+    do("create_sketch", loose)
     left = []
     for curve, size in ((1, 5), (4, 5), (0, 60), (5, 50)):
         one = {"sketch": "L", "kind": "distance", "items": [{"curve": curve}], "value": size}
@@ -445,7 +448,7 @@ def case_answers():
     text, error = call("get_help", {"topic": "selector"})
     _print(error and "did you mean selectors?" in text, "a topic nearly right: %s" % text[:120])
     text, error = call("plan_approach", {"goal": "a box"})
-    _print(error and "did you mean request?" in text, "the one missing argument: %s" % text)
+    _print(not error and "(Read goal as request.)" in text, "the one missing argument: %s" % text)
 
 
 def case_speed():

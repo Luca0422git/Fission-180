@@ -347,7 +347,7 @@ def plan_approach(ctx, args):
         "AI: plan_approach in %.2f s: %s"
         % (time.time() - start, ", ".join(g["id"] for g in result["goals"]))
     )
-    return json_result(result, approach_core.plan_text(result), compact=True)
+    return json_result(approach_core.brief(result), approach_core.plan_text(result), compact=True)
 
 
 def _summary(facts):

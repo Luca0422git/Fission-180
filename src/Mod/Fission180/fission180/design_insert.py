@@ -30,7 +30,10 @@ file") does Insert and Break Link in one go, and keeps the other design's compon
 top-level components and bodies are copied with everything in them into one new component.
 """
 
+import contextlib
+import json
 import os
+import shutil
 
 import FreeCAD as App
 
@@ -40,7 +43,14 @@ LINKED_FILE = "Fission180LinkedFile"
 LINKED_STAMP = "Fission180LinkedStamp"  # a digest of the other design's file when last taken
 LINKED_TREE = "Fission180LinkedTree"  # on a linked component: it shows the design's components
 LINKED_OF = "Fission180LinkedOf"  # on a component in it: the name of the one it shows
+LINKED_ROWS = "Fission180LinkedRows"  # on a linked component: {the component there: [name, number] of its row}
 COPY_TYPE = "LinkedCopy"
+# a component that shows one configuration of a configured design (configurations.py): the id
+# and the name of the row of that design's table. Its copies then hold that configuration's
+# solids themselves (the design's own bodies are whatever configuration is active in it).
+LINKED_CONFIGURATION = "Fission180LinkedConfiguration"
+LINKED_CONFIGURATION_NAME = "Fission180LinkedConfigurationName"
+CHOSEN = "ChosenConfiguration"  # on a copy: its solid was put there (_take_configuration)
 
 
 class LinkedCopy:
@@ -62,6 +72,8 @@ class LinkedCopy:
         self.ensure_properties(obj)
 
     def execute(self, obj):
+        if getattr(obj, CHOSEN, False):
+            return  # one configuration of the other design: only Get Latest and a switch change it
         source = obj.Source
         if source is None or not bodies.alive(source):
             return  # the other design is not there: the copy keeps its last shape
@@ -169,13 +181,75 @@ def design_name(path):
 
 
 # -- inserting ---------------------------------------------------------------------------------
-def insert_linked(doc, other, parent=None, label=None):
+def _used_files(path):
+    """The design files the saved or open design `path` is built with (linked, derived)."""
+    from . import versions
+
+    found = []
+    for name in App.listDocuments():
+        document = App.getDocument(name)
+        if document.FileName and versions.same_path(document.FileName, path):
+            found += [source_path(c) for c in linked_components(document)]
+    try:
+        xml = versions.read_design_xml(path)
+        found += list(versions.link_targets(xml, os.path.dirname(path)))
+    except Exception:
+        pass  # (not saved yet, or not readable: what is open says it)
+    return [f for f in found if f]
+
+
+def refuse_circle(doc, other):
+    """Raise ValueError when `other` is this design, or is built with it: each would hold the
+    other without an end (A in B in A: every Get Latest made the other one out of date)."""
+    from . import versions
+
+    if other is doc or (doc.FileName and versions.same_path(doc.FileName, other.FileName or "")):
+        raise ValueError("A design cannot be inserted into itself.")
+    if not doc.FileName or not other.FileName:
+        return
+    seen, waiting = set(), [other.FileName]
+    while waiting and len(seen) < 500:
+        path = waiting.pop()
+        key = versions.path_key(path)
+        if key in seen:
+            continue
+        seen.add(key)
+        if versions.same_path(path, doc.FileName):
+            raise ValueError(
+                "%s is built with this design (it, or a design inserted in it, uses %s), so it "
+                "cannot be inserted here." % (design_name(other.FileName), design_name(doc.FileName))
+            )
+        waiting += _used_files(path)
+
+
+def insert_linked(doc, other, parent=None, label=None, configuration=None):
     """The design `other` (an open document, saved) as a linked component in `parent`
-    (None: the root). No undo step of its own. Returns the component."""
-    sources = source_bodies(other)
+    (None: the root). `configuration`: the id of the row of its configuration table to show
+    (a configured design without one: its active configuration), read from the saved file. No
+    undo step of its own. Returns the component."""
+    from . import configurations
+
+    refuse_circle(doc, other)
+    table = configurations.stored(other)
+    if table is not None and configuration is None:
+        configuration = table["active"]
+    parts = None
+    if configuration is not None:
+        parts = configuration_parts(other.FileName, configuration)
+        row_name = configuration_name(other, configuration)
+        sources = [other.getObject(p["name"]) for p in parts]
+        if any(s is None for s in sources):
+            raise ValueError(
+                "%s is open with changes not saved: save it first (its saved configurations "
+                "are inserted)." % design_name(other.FileName)
+            )
+    else:
+        sources = source_bodies(other)
     if not sources:
         raise ValueError("%s has no bodies to insert." % design_name(other.FileName))
     name = label or design_name(other.FileName)
+    if parts is not None and not label:
+        name = _configured_label(name, row_name)
     taken = {c.Label for c in components.list_components(doc)}
     unique, n = name, 1
     while unique in taken:  # a second insert of the same design: "Wheel (2)"
@@ -189,9 +263,205 @@ def insert_linked(doc, other, parent=None, label=None):
     setattr(comp, LINKED_TREE, True)
     for source in sources:
         _add_copy(doc, comp, source)
+    if parts is not None:
+        _set_configuration(comp, configuration, row_name)
+        _take_parts(comp, other, parts)
+        _take_properties(comp, other, configuration)
     doc.recompute()
     log("inserted %s as a linked component (%d bodies)" % (name, len(sources)))
     return comp
+
+
+# -- one configuration of a configured design --------------------------------------------------
+def configuration_of(component):
+    """(row id, name) of the configuration a linked component shows, or None."""
+    row_id = getattr(component, LINKED_CONFIGURATION, "") if is_linked(component) else ""
+    return (row_id, getattr(component, LINKED_CONFIGURATION_NAME, "")) if row_id else None
+
+
+_PARTS = {}  # (design file, its digest, row id) -> its parts: the last few, for more inserts
+PARTS_KEPT = 8
+
+
+def configuration_parts(path, row_id):
+    """The bodies of configuration `row_id` of the saved design `path` (configurations.Variants
+    .parts). Raises ValueError with the reason."""
+    from . import configurations
+
+    key = (os.path.abspath(path), stamp(path), row_id)
+    if key not in _PARTS:
+        with configurations.Variants(path) as variants:
+            found = variants.parts(row_id)
+        if not found:
+            raise ValueError(
+                "That configuration of %s has no bodies to insert." % design_name(path)
+            )
+        _PARTS[key] = found
+        while len(_PARTS) > PARTS_KEPT and not _HELD:
+            _PARTS.pop(next(iter(_PARTS)))
+    return [dict(part, shape=part["shape"].copy()) for part in _PARTS[key]]
+
+
+_HELD = []  # not empty: every configuration read stays in _PARTS (made_ready)
+
+
+@contextlib.contextmanager
+def made_ready(wanted):
+    """The configurations `wanted` ([(component, row id)]) read from their designs before the
+    block, which then opens no file: opening a design inside an undo step ends that step, and
+    what came after could not be undone. Raises ValueError with the reason."""
+    _HELD.append(1)
+    try:
+        for component, row_id in wanted:
+            path = source_path(component)
+            whole_source(path)
+            configuration_parts(path, row_id)
+        yield
+    finally:
+        _HELD.pop()
+
+
+def configuration_name(other, row_id):
+    from . import configurations, configurations_core
+
+    table = configurations.stored(other)
+    if table is None:
+        raise ValueError("%s has no configurations any more." % design_name(other.FileName))
+    for item in table["rows"]:
+        if item["id"] == row_id:
+            return item["name"]
+    raise configurations_core.ConfigurationError(
+        "%s has no such configuration any more: right-click its component > Switch "
+        "Configuration and pick another one." % design_name(other.FileName)
+    )
+
+
+def _configured_label(design, row_name):
+    return design if design == row_name else "%s - %s" % (design, row_name)
+
+
+def _take_properties(comp, other, row_id):
+    """The Part Number and Description its configuration has in the other design's table: the
+    parts list of a drawing here shows them. Typed over here they stay as typed."""
+    from . import configurations, instances
+
+    for name, prop in (("part_number", instances.NUMBER_PROP), ("description", "Label2")):
+        value = configurations.property_of(other, row_id, name)
+        kept = "Fission180Configured_" + name  # what came from there last time
+        bodies.add_prop(comp, "App::PropertyString", kept, "Fission180", "", True)
+        if name == "part_number":
+            bodies.add_prop(comp, "App::PropertyString", prop, "Fission180", "Part number", True)
+        if getattr(comp, prop, "") in ("", getattr(comp, kept)) and getattr(comp, prop) != value:
+            setattr(comp, prop, value)
+        if getattr(comp, kept) != value:
+            setattr(comp, kept, value)
+
+
+def _set_configuration(comp, row_id, name):
+    for prop, value in ((LINKED_CONFIGURATION, row_id), (LINKED_CONFIGURATION_NAME, name)):
+        bodies.add_prop(comp, "App::PropertyString", prop, "Fission180", "", True)
+        if getattr(comp, prop) != value:
+            setattr(comp, prop, value)
+
+
+def _take_parts(comp, other, parts):
+    """The component's copies hold `parts`: a body the configuration has not goes (its joints
+    with it), one it has more comes in."""
+    doc = comp.Document
+    wanted = {p["name"]: p for p in parts}
+    for feature in copy_features(comp):
+        name = getattr(feature, "SourceName", "") or (feature.Source.Name if feature.Source else "")
+        source = feature.Source
+        moved = source is not None and bodies.alive(source) and not _in_its_row(comp, feature, source)
+        if name not in wanted or moved:  # (moved: in another component of its design since)
+            old = copy_body(feature)
+            if old is not None:
+                bodies.remove_body(old)
+            doc.removeObject(feature.Name)
+    have = {}
+    for feature in copy_features(comp):
+        name = getattr(feature, "SourceName", "") or feature.Source.Name
+        have[name] = feature
+    from . import appearance, material
+
+    for part in parts:
+        feature = have.get(part["name"])
+        if feature is None:
+            feature = _add_copy(doc, comp, other.getObject(part["name"])).BaseFeature
+        bodies.add_prop(feature, "App::PropertyString", "SourceName", "Linked", "", True)
+        bodies.add_prop(feature, "App::PropertyBool", CHOSEN, "Linked", "", True)
+        feature.SourceName = part["name"]
+        setattr(feature, CHOSEN, True)
+        row = components.container_of(feature)
+        feature.Shape = part["local"] if is_linked_row(row) else part["shape"]
+        body = copy_body(feature)
+        if body is None:
+            continue
+        if part["material"]:
+            material.assign(body, part["material"])
+        if appearance.PROP in body.PropertiesList or part["look"]:
+            bodies.add_prop(body, "App::PropertyString", appearance.PROP, "Base", "", True)
+            setattr(body, appearance.PROP, part["look"])
+        for step in body.Group:
+            step.touch()
+    # the rows stand where that configuration has its components, not where the active one has
+    _drop_empty_rows(comp)
+    places = {there[0]: there[2] for part in parts for there in part["inside"]}
+    for row in linked_rows(comp):
+        place = places.get(getattr(row, LINKED_OF))
+        if place is not None and not _same_place(row.Placement, place):
+            row.Placement = App.Placement(place)
+
+
+def switch_configuration(component, row_id):
+    """Fusion's Switch Configuration: the linked component shows another configuration of its
+    design. One undo step. Its place, its joints (on bodies both have) and its name stay, a name
+    Fission 180 gave it follows. Raises ValueError with the reason."""
+    if configuration_of(component) is None:
+        raise ValueError("%s is not a configuration of another design." % component.Label)
+    path = source_path(component)
+    doc = component.Document
+    other = whole_source(path)
+    name = configuration_name(other, row_id)
+    parts = configuration_parts(path, row_id)
+
+    def change():
+        design, old = design_name(path), configuration_of(component)[1]
+        _set_configuration(component, row_id, name)
+        _take_parts(component, other, parts)
+        _take_properties(component, other, row_id)
+        if component.Label.startswith(_configured_label(design, old)):
+            tail = component.Label[len(_configured_label(design, old)) :]
+            component.Label = _configured_label(design, name) + tail
+        doc.recompute()
+        _set_stamp(component, stamp(path))
+
+    from . import timeline_ops
+
+    with timeline_ops.joined(doc, "Switch Configuration"):
+        change()
+    log("%s shows the configuration %s" % (component.Label, name))
+
+
+def whole_source(path):
+    """The other design as an open document with all its objects, not read again. Raises
+    ValueError when its file is gone."""
+    from . import versions
+
+    if not path or not os.path.isfile(path):
+        raise ValueError(
+            "%s is not found: put it back in the project folder first." % design_name(path)
+        )
+
+    active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
+    for name in App.listDocuments():
+        doc = App.getDocument(name)
+        if versions.same_path(doc.FileName, path) and not getattr(doc, "Partial", False):
+            return doc
+    try:
+        return App.openDocument(path, True)
+    finally:
+        keep_active(active)
 
 
 # -- the other design's file: up to date or not (Fusion: an out-of-date external component,
@@ -236,9 +506,20 @@ def source_path(component):
     if not doc.FileName:
         return relative if os.path.isabs(relative) else ""
     try:
-        return versions.resolve_relative(doc.FileName, relative)
+        path = versions.resolve_relative(doc.FileName, relative)
+        if os.path.isfile(path):
+            return path
     except Exception:
-        return ""
+        path = ""
+    # this design was saved in another folder (Save As): the copies know their design's file
+    for feature in copy_features(component):
+        try:
+            found = feature.Source.Document.FileName
+        except Exception:
+            continue
+        if found and os.path.isfile(found):
+            return found
+    return path
 
 
 # folders looked through for a linked design that is not where it was, at most (a project on a
@@ -319,25 +600,7 @@ def out_of_date(component):
     return bool(now) and now != stored
 
 
-def reread(doc, hidden=None):
-    """An open design read again from its file. FreeCAD's own restore() gives a design that was
-    open only for its links (no tab: `hidden`, asked of the window by default) a tab of its own,
-    which nobody opened: such a one is closed and opened again without. Returns the design."""
-    if hidden is None:
-        hidden = False
-        if App.GuiUp:
-            from . import versions_ui
-
-            hidden = not versions_ui._has_views(doc)
-    if not hidden:
-        doc.restore()  # (the XLinks of the copies find its bodies again)
-        return doc
-    path = doc.FileName
-    App.closeDocument(doc.Name)
-    return App.openDocument(path, True)
-
-
-def _open_source(path):
+def _open_source(path, note=" (Get Latest takes the saved design)"):
     """The other design as an open document, read again from its file: a design open only
     for its links (hidden, or partly) or open and unchanged is reloaded; one open with
     changes not saved is refused (Get Latest takes the saved design)."""
@@ -354,15 +617,54 @@ def _open_source(path):
                 gdoc = Gui.getDocument(name)
                 if gdoc is not None and gdoc.Modified:
                     raise ValueError(
-                        "%s is open with changes not saved: save it first (Get Latest takes "
-                        "the saved design)." % design_name(path)
+                        "%s is open with changes not saved: save it first%s."
+                        % (design_name(path), note)
                     )
             except ValueError:
                 raise
             except Exception:
                 pass
-        return reread(doc)
+        _read_again(doc)  # (the XLinks of the copies find its bodies again)
+        if name in App.listDocuments():
+            return doc
+        break
     return App.openDocument(path, True)
+
+
+def _read_again(doc):
+    """The open design `doc` as its file has it. One open only for its links stays out of
+    sight: FreeCAD gave it a window, and so a tab the person never opened."""
+    windows = _windows()
+    seen = App.GuiUp and _has_window(doc.Name)
+    doc.restore()
+    if not App.GuiUp or seen:
+        return
+    try:
+        for window in _windows() - windows:
+            window.close()
+    except Exception as exc:
+        warn("the window of %s could not be closed: %s" % (doc.Label, exc))
+
+
+def _windows():
+    """The windows (tabs) in the main window."""
+    if not App.GuiUp:
+        return set()
+    import FreeCADGui as Gui
+
+    from .compat import QtWidgets
+
+    area = Gui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    return set(area.subWindowList()) if area is not None else set()
+
+
+def _has_window(name):
+    import FreeCADGui as Gui
+
+    try:
+        return bool(Gui.getDocument(name).mdiViewsOfType("Gui::View3DInventor"))
+    except Exception:
+        return False
 
 
 def same_source(component):
@@ -435,11 +737,17 @@ def sync_bodies(component, other):
             _add_copy(doc, component, source)
             log("%s: %s came in" % (component.Label, source.Label))
             changed = True
+    return _drop_empty_rows(component) or changed
+
+
+def _drop_empty_rows(component):
+    """Rows with nothing left in them go. True when one went."""
+    gone = False
     for row in linked_rows(component):  # deepest first
         if not list(row.Group):
-            doc.removeObject(row.Name)
-            changed = True
-    return changed
+            component.Document.removeObject(row.Name)
+            gone = True
+    return gone
 
 
 # -- the other design's components, as rows ------------------------------------------------------
@@ -472,8 +780,29 @@ def _row_for(comp, source):
             setattr(found, LINKED_OF, there.Name)
             bodies.hide_from_timeline(found)
             found.Placement = App.Placement(there.Placement)
+            _came_back(comp, found, [c.Name for c in _chain(there)] + [there.Name])
         holder = found
     return holder
+
+
+def _came_back(comp, row, chain):
+    """A new row for a component of the other design. One that was here before (another
+    configuration, a version without it) may come back under another name: its animation is
+    kept by name, so it goes over to this one."""
+    from . import animation
+
+    bodies.add_prop(comp, "App::PropertyString", LINKED_ROWS, "Fission180", "", True)
+    try:
+        known = json.loads(getattr(comp, LINKED_ROWS) or "{}")
+    except ValueError:
+        known = {}
+    key, doc = "/".join(chain), comp.Document
+    if key in known:
+        old, number = known[key]
+        if doc.getObject(old) is None or doc.getObject(old).ID != number:
+            animation.component_renamed(doc, old, row.Name, number)
+    known[key] = [row.Name, row.ID]
+    setattr(comp, LINKED_ROWS, json.dumps(known, sort_keys=True))
 
 
 def _in_its_row(comp, feature, source):
@@ -538,6 +867,8 @@ def _sync_rows(comp):
     """The rows named and placed like the components they show. A design FreeCAD read in part
     (only the bodies linked) has no components: the rows stay as they are. True when one
     changed."""
+    if configuration_of(comp) is not None:
+        return False  # (_take_parts places them: the other design may be another configuration)
     changed = False
     done = set()
     for feature in copy_features(comp):
@@ -575,18 +906,12 @@ def get_latest(component, undo=True):
     when the design is not found or open with unsaved changes."""
     if not is_linked(component):
         raise ValueError("%s is not linked to another design." % component.Label)
+    if in_place(component):
+        raise ValueError("%s is being edited in place: Finish Edit In Place first." % component.Label)
     path = source_path(component)
     if not path or not os.path.isfile(path):
-        path = find_moved(component)  # (linked to its new place in the undo step below)
-    if not path:
-        raise ValueError(
-            "%s is not found (%s): put it back in the project folder, or Break Link (the part "
-            "stays as it is, without its features)."
-            % (
-                design_name(getattr(component, LINKED_FILE, "")),
-                getattr(component, LINKED_FILE, ""),
-            )
-        )
+        # (linked to its new place in the undo step below)
+        path = find_moved(component) or _found_path(component)
     doc = component.Document
     before = [_volume(copy_body(f)) for f in copy_features(component)]
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
@@ -594,20 +919,37 @@ def get_latest(component, undo=True):
         other = _open_source(path)
     finally:
         keep_active(active)  # (reading the other design again makes it the active one)
-    taking = same_source(component)
+    taking = [c for c in same_source(component) if not in_place(c)]
+
+    lost = []
 
     def follow():
         follow_moved(component)
         for comp in taking:
             _grow_tree(comp, other)
+            chosen = configuration_of(comp)
+            if chosen is not None:
+                try:
+                    name = configuration_name(other, chosen[0])
+                    _take_parts(comp, other, configuration_parts(path, chosen[0]))
+                    _set_configuration(comp, chosen[0], name)
+                    _take_properties(comp, other, chosen[0])
+                except ValueError as exc:  # (its row was deleted there: it stays as it was)
+                    lost.append((comp, exc))
+                continue
             for feature in copy_features(comp):
                 if feature.Source is None or not bodies.alive(feature.Source):
                     _relink(doc, comp, feature)
+                if feature.Source is not None and copy_body(feature) is not None:
+                    _same_material(feature.Source, copy_body(feature))
                 feature.touch()
             sync_bodies(comp, other)
         doc.recompute()
         for comp in taking:
-            _set_stamp(comp, stamp(path))
+            if comp not in [c for c, _why in lost]:
+                _set_stamp(comp, stamp(path))
+        if lost and lost[0][0] is component:
+            raise lost[0][1]
 
     if undo:
         from . import transactions
@@ -622,6 +964,21 @@ def get_latest(component, undo=True):
         % (component.Label, design_name(path), "" if changed else " (no change)")
     )
     return changed
+
+
+def _found_path(component):
+    """The other design's file, or ValueError with the reason when it is not there."""
+    path = source_path(component)
+    if not path or not os.path.isfile(path):
+        raise ValueError(
+            "%s is not found (%s): put it back in the project folder, or Break Link (the part "
+            "stays as it is, without its features)."
+            % (
+                design_name(getattr(component, LINKED_FILE, "")),
+                getattr(component, LINKED_FILE, ""),
+            )
+        )
+    return path
 
 
 def _volume(body):
@@ -642,6 +999,8 @@ def on_opened(doc):
                 path = source_path(comp)
                 if path and os.path.isfile(path):
                     _set_stamp(comp, stamp(path))  # from now on its changes are told
+                continue
+            if in_place(comp):
                 continue
             path = source_path(comp)
             if not (path and os.path.isfile(path)):
@@ -679,15 +1038,413 @@ def linked_around(obj):
 
 def locked_reason(obj):
     """Why `obj` cannot be changed in place ("" when it can): it is in a component linked to
-    another design (Fusion: "you can't edit it in place": open that design, or Break Link)."""
+    another design (Fusion: "you can't edit it in place": Edit In Place, open that design, or
+    Break Link). While the component is edited in place its bodies can be changed (not the
+    hidden copies the design shows otherwise)."""
     comp = linked_around(obj)
     if comp is None:
         return ""
+    if in_place(comp):
+        body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+        if body is None or not is_copy_body(body):
+            return ""
     return (
-        "%s is linked to the design %s: open that design to change it (then Get Latest "
-        "here), or right-click %s > Break Link to make it part of this design."
+        "%s is linked to the design %s: right-click %s > Edit In Place (or open that design) "
+        "to change it, or Break Link to make it part of this design."
         % (comp.Label, getattr(comp, LINKED_FILE, ""), comp.Label)
     )
+
+
+# -- Edit In Place (Fusion: the external component's own steps, changed inside this design;
+# saving writes them to its design) ---------------------------------------------------------
+# On the component while it is edited in place, as JSON (design_sync.py): "names" {what was
+# copied in: what it is in the other design}, "base" what each of them said then, "stamp" the
+# other design's file then (or as last written from here).
+IN_PLACE = "Fission180InPlace"
+_WRITTEN = {}  # (design, component, file) -> its stamp as last written from here
+
+
+def in_place(component):
+    try:
+        return is_linked(component) and bool(getattr(component, IN_PLACE, ""))
+    except Exception:
+        return False
+
+
+def edited_around(obj):
+    """The component edited in place that `obj` is in (not `obj` itself), or None."""
+    try:
+        around = components.container_of(obj)
+        while around is not None:
+            if in_place(around):
+                return around
+            around = components.container_of(around)
+    except Exception:
+        pass
+    return None
+
+
+def busy_reason(component):
+    """Why nothing can be made from `component` as a whole now ("" when it can): it, or a
+    component in it, is edited in place, so what it holds is about to change."""
+    for comp in in_place_components(component.Document):
+        if comp is component or components.is_inside(comp, component):
+            return "%s is edited in place: Finish Edit In Place first." % comp.Label
+    return ""
+
+
+def in_place_components(doc):
+    return [c for c in linked_components(doc) if in_place(c)]
+
+
+def is_copy_body(body):
+    """A linked component's body that repeats a body of the other design."""
+    try:
+        return is_copy_feature(body.BaseFeature)
+    except Exception:
+        return False
+
+
+def locked_body_names(doc):
+    """Names of the bodies of `doc` no step may change: those of components linked to another
+    design (the copies of one edited in place too)."""
+    names = set()
+    try:
+        for comp in linked_components(doc):
+            for body in components.bodies_in(doc, comp, recursive=True):
+                if not in_place(comp) or is_copy_body(body):
+                    names.add(body.Name)
+    except Exception:
+        pass
+    return names
+
+
+def in_place_bodies(component):
+    """The bodies being edited in place: every body in the component but its copies."""
+    found = components.bodies_in(component.Document, component, recursive=True)
+    return [b for b in found if not is_copy_body(b) and not bodies.is_bare(b)]
+
+
+def _state(component):
+    try:
+        found = json.loads(getattr(component, IN_PLACE, "") or "{}")
+    except Exception:
+        found = {}
+    return found.get("names", {}), found.get("base", {}), found.get("stamp", "")
+
+
+def _keep_state(component, other, names, path):
+    from . import design_sync
+
+    base = design_sync.snapshot(component.Document, other, names)
+    base[""] = design_sync.labels(component.Document, other, names)
+    text = json.dumps({"names": names, "base": base, "stamp": stamp(path)}, sort_keys=True)
+    bodies.add_prop(component, "App::PropertyString", IN_PLACE, "Fission180", "", False)
+    setattr(component, IN_PLACE, text)
+
+
+def parameters_in(component, create=False):
+    """The parameters of the design edited in place in `component` (None: it has none)."""
+    from . import parameters
+
+    doc = component.Document
+    names, _base, _stamp = _state(component)
+    for name, source in names.items():
+        if source == parameters.core.CONTAINER and doc.getObject(name) is not None:
+            return doc.getObject(name)
+    for obj in component.Group:
+        if obj.TypeId == "App::VarSet" and obj.Name.startswith(parameters.core.CONTAINER):
+            return obj
+    if not create:
+        return None
+    with _own_parameters(doc):
+        made = doc.addObject("App::VarSet", parameters.core.CONTAINER)
+    made.Label = "Parameters"
+    component.addObject(made)
+    return made
+
+
+@contextlib.contextmanager
+def _own_parameters(doc):
+    """What is made meanwhile does not get the name `Parameters`: that is the object of the
+    design's own parameters (parameters.container), and this one has none yet."""
+    from . import parameters
+
+    held = None
+    if doc.getObject(parameters.core.CONTAINER) is None:
+        held = doc.addObject("App::VarSet", parameters.core.CONTAINER)
+    try:
+        yield
+    finally:
+        if held is not None:
+            doc.removeObject(held.Name)
+
+
+def _full_source(path):
+    """The other design, open as a whole and as its file has it (_open_source: refused while it
+    is open with changes not saved, or they would be saved with ours)."""
+    active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
+    try:
+        other = _open_source(path, "")
+        if getattr(other, "Partial", False):
+            other = App.openDocument(path, True)  # (FreeCAD opened only what the links need)
+        return other
+    finally:
+        keep_active(active)
+
+
+def why_not_in_place(path):
+    """Why the design at `path` cannot be edited from here ("" when it can): said before
+    anything is changed, not when the changes are to be saved."""
+    if not os.access(path, os.W_OK) or not os.access(os.path.dirname(path), os.W_OK):
+        return "%s is read-only, so changes could not be saved to it." % os.path.basename(path)
+    return ""
+
+
+def _show(obj, shown):
+    try:
+        if obj.Visibility != shown:
+            obj.Visibility = shown
+    except Exception:
+        pass
+
+
+def start_in_place(component):
+    """Edit In Place: everything the other design is made of (its bodies and components with all
+    their steps, its sketches and parameters) is copied into the component to be changed here
+    (its timeline shows it; the rest of this design stays as it is, for reference); the copies
+    the design shows otherwise are hidden meanwhile. An out-of-date component is brought up to
+    date first. No undo step of its own. Returns the bodies to edit; ValueError with the reason
+    when it cannot."""
+    from . import design_sync
+
+    if not is_linked(component):
+        raise ValueError("%s is not linked to another design." % component.Label)
+    if in_place(component):
+        return in_place_bodies(component)
+    path = _found_path(component)
+    why = why_not_in_place(path)
+    if why:
+        raise ValueError(why)
+    if out_of_date(component):
+        get_latest(component, undo=False)
+    other = _full_source(path)
+    doc = component.Document
+    for feature in copy_features(component):
+        source = feature.Source
+        if source is None or not bodies.alive(source) or source.Document is not other:
+            if not _relink(doc, component, feature):
+                raise ValueError(
+                    "%s of %s is not found: Get Latest first."
+                    % (getattr(feature, "SourceLabel", "A body"), design_name(path))
+                )
+    with _own_parameters(doc):
+        names = design_sync.copy_in(other, component)
+    for feature in copy_features(component):
+        old = copy_body(feature)
+        if old is not None:
+            _show(old, False)
+    doc.recompute()
+    _look_like(other, doc, names)
+    _keep_state(component, other, names, path)
+    made = in_place_bodies(component)
+    log("%s is edited in place (%d bodies of %s)" % (component.Label, len(made), path))
+    return made
+
+
+def _look_like(one, other, names):
+    """The bodies' appearances, from the design `one` to `other` (names: {there: here})."""
+    from . import appearance
+
+    for there, here in names.items():
+        source, made = one.getObject(here), other.getObject(there)
+        if source is not None and made is not None and bodies.is_body(made):
+            try:
+                appearance.copy_body_appearance(source, made)
+            except Exception:
+                pass
+
+
+def in_place_changed(component):
+    """True when something edited in place is not as the other design's file has it."""
+    from . import design_sync
+
+    names, base, _then = _state(component)
+    if design_sync.changed(component, names, base):
+        return True
+    # (Undo here after a Finish: what is here is what the file had before it)
+    return _WRITTEN.get(_written_key(component)) == _file_stamp(component) != _then
+
+
+def _file_stamp(component):
+    path = source_path(component)
+    return stamp(path) if path and os.path.isfile(path) else ""
+
+
+def _written_key(component):
+    return component.Document.Name, component.Name, os.path.normcase(source_path(component) or "")
+
+
+def write_back(component, save=None):
+    """Save what was changed in place into the other design (its file, through `save(doc)`: a new
+    version). Only the changes are written, into the objects they belong to: whatever else is
+    in that design (joints, drawings, setups) stays tied to them. Then every component of this
+    design taking that file follows. The component stays in place. No undo step of its own (the
+    other design's file is not undone). The file is left as it was when anything goes wrong.
+    Returns the labels of what was also changed in the other design meanwhile, in the same
+    place (the change made here was kept; the other one is in its earlier version). ValueError
+    with the reason when it cannot."""
+    from . import design_sync
+
+    if not in_place(component):
+        raise ValueError("%s is not edited in place." % component.Label)
+    path = _found_path(component)
+    why = why_not_in_place(path)
+    if why:
+        raise ValueError(why)
+    copies = [copy_body(f) for f in copy_features(component)]
+    if all(b in copies or bodies.is_bare(b) for b in _bodies_of(component)):
+        raise ValueError(
+            "%s has no body left, so there is nothing to save. Press Ctrl+Z to bring one back, "
+            "or choose Discard Changes." % component.Label
+        )
+    other = _full_source(path)
+    names, base, then = _state(component)
+    now = stamp(path)
+    ours = now == then or _WRITTEN.get(_written_key(component)) == now
+    # not part of this design's undo step: Ctrl+Z here would take the changes back there too,
+    # out of step with its file
+    undo_mode, other.UndoMode = other.UndoMode, 0
+    try:
+        names, both = design_sync.put_back(component, other, names, base, ours)
+        _look_like(component.Document, other, {s: n for n, s in names.items()})
+        _save_safely(other, path, save or (lambda d: d.save()))
+    except Exception:
+        _read_again(other)  # (as its file has it: nothing half changed is left open)
+        raise
+    finally:
+        other.UndoMode = undo_mode
+    _keep_state(component, other, names, path)
+    _WRITTEN[_written_key(component)] = stamp(path)
+    _follow_written(component, other, path)
+    log("%s: written to %s" % (component.Label, path))
+    return sorted({label for label, _prop in both})
+
+
+def _whole(path, other):
+    """True when the file at `path` holds the design `other` whole (every part of it readable,
+    all its objects in it)."""
+    import xml.etree.ElementTree as tree
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(path) as archive:
+            if archive.testzip() is not None:
+                return False
+            root = tree.fromstring(archive.read("Document.xml"))
+        found = {o.get("name") for o in root.iter("Object")}
+        return all(o.Name in found for o in other.Objects)
+    except Exception:
+        return False
+
+
+def _save_safely(other, path, save):
+    """The other design saved, without a moment in which its file could be lost: it is written
+    beside it first and read again; only when that is whole is the file itself replaced, and
+    its old one is put back should that go wrong."""
+    folder, name = os.path.split(path)
+    beside = os.path.join(folder, ".%s.new.FCStd" % name)  # (FreeCAD wants its own ending)
+    old = os.path.join(folder, ".%s.old" % name)
+    try:
+        other.saveCopy(beside)
+        if not _whole(beside, other):
+            raise ValueError("%s could not be written whole: it was left as it was." % name)
+        shutil.copy2(path, old)
+        try:
+            save(other)
+            if not _whole(path, other):
+                raise ValueError("%s was not saved whole: it was put back as it was." % name)
+        except Exception:
+            if not _whole(path, other) and _readable(old):
+                os.replace(old, path)
+            raise
+    finally:
+        for left in (beside, old):
+            try:
+                os.remove(left)
+            except OSError:
+                pass
+
+
+def _readable(path):
+    import zipfile
+
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return archive.testzip() is None
+    except Exception:
+        return False
+
+
+def _follow_written(component, other, path):
+    """Every component here that takes the file just written follows it."""
+    doc = component.Document
+    taking = same_source(component)
+    for comp in taking:
+        for feature in copy_features(comp):
+            if feature.Source is None or not bodies.alive(feature.Source):
+                _relink(doc, comp, feature)
+            feature.touch()
+        sync_bodies(comp, other)
+        if in_place(comp):
+            for feature in copy_features(comp):
+                _show(copy_body(feature), False)
+    doc.recompute()
+    for comp in taking:
+        _set_stamp(comp, stamp(path))
+
+
+def end_in_place(component):
+    """Leave Edit In Place: what was copied in goes, the copies show again (as the other design
+    is saved: write_back first to keep the changes); a joint or sketch of this design made on
+    a body meanwhile goes over to its copy. No undo step of its own."""
+    from . import design_sync, handover
+
+    if not in_place(component):
+        return
+    doc = component.Document
+    names, _base, _then = _state(component)
+    copies = {f.Source.Name: copy_body(f) for f in copy_features(component) if f.Source}
+    inside = design_sync.inside(component)
+    going = set(inside) | {n for n in names if doc.getObject(n) is not None}
+    mapping = {}
+    for name, source in names.items():
+        body, copy = doc.getObject(name), copies.get(source)
+        if body is None or copy is None or not bodies.is_body(body):
+            continue
+        mapping[name] = copy
+        if body.Tip is not None and copy.Tip is not None:
+            mapping[body.Tip.Name] = copy.Tip
+    try:
+        ties = handover.plan_ties(doc, mapping, {component.Name})
+        handover.retie(doc, ties, mapping)
+        skip = going | {component.Name} | {b.Name for b in copies.values() if b is not None}
+        handover.relink(doc, mapping, skip=skip)
+    except Exception as exc:
+        warn("Edit In Place: what was made on %s: %s" % (component.Label, exc))
+    objects = [doc.getObject(n) for n in going]
+    for obj in reversed(App.getDependentObjects([o for o in objects if o is not None], 3)):
+        try:
+            if obj.Name in going:
+                doc.removeObject(obj.Name)
+        except Exception:
+            pass  # (an origin went with its body)
+    for body in [copy_body(f) for f in copy_features(component)]:
+        if body is not None:
+            _show(body, True)
+    component.removeProperty(IN_PLACE)
+    doc.recompute()
+    log("%s: Edit In Place finished" % component.Label)
 
 
 def _relative(doc, path):
@@ -715,6 +1472,7 @@ def _add_copy(doc, comp, source):
     for obj in body.Group:
         if obj.TypeId == "PartDesign::FeatureBase":
             bodies.hide_from_timeline(obj)
+    _same_material(source, body)
     try:
         from . import appearance
 
@@ -729,6 +1487,25 @@ def _add_copy(doc, comp, source):
     return body
 
 
+def _same_material(source, body):
+    """The copy is of the material its source is (2026-12-22: a linked part in PLA weighed
+    what steel weighs, 7.27 g for 1.14 g)."""
+    from . import material
+
+    try:
+        for obj in [body] + list(body.Group):
+            if "ShapeMaterial" not in obj.PropertiesList:
+                continue
+            if obj.ShapeMaterial.UUID != source.ShapeMaterial.UUID:
+                obj.ShapeMaterial = source.ShapeMaterial
+        kept = getattr(source, material.USER_PROP, "")
+        if kept or material.USER_PROP in body.PropertiesList:
+            bodies.add_prop(body, "App::PropertyString", material.USER_PROP, "Base", "", True)
+            setattr(body, material.USER_PROP, kept)
+    except Exception as exc:
+        warn("linked %s: its material did not come along: %s" % (body.Label, exc))
+
+
 def refresh(doc):
     """Recompute the linked copies whose design changed since they were computed (the
     other design was saved again): True when something changed."""
@@ -739,6 +1516,8 @@ def refresh(doc):
         except Exception as exc:
             warn("linked %s: %s" % (comp.Label, exc))
         for feature in copy_features(comp):
+            if getattr(feature, CHOSEN, False):
+                continue  # (Get Latest brings its configuration up to date)
             source = feature.Source
             if source is None or not bodies.alive(source):
                 try:
@@ -906,22 +1685,49 @@ def break_link(component):
     step of its own. Returns the new bodies."""
     if not is_linked(component):
         raise ValueError("%s is not linked to another design." % component.Label)
-    doc = component.Document
-    features = copy_features(component)
+    if in_place(component):
+        raise ValueError(busy_reason(component))
     path = source_path(component)
-    if any(f.Source is None or not bodies.alive(f.Source) for f in features):
-        if (path and os.path.isfile(path)) or find_moved(component):
-            get_latest(component, undo=False)
-            features = copy_features(component)
+    there = bool(path and os.path.isfile(path))
+    chosen = configuration_of(component)
+    if (chosen is not None and not there) or any(
+        f.Source is None or not bodies.alive(f.Source) for f in copy_features(component)
+    ):
+        if there or find_moved(component):
+            if chosen is None or not there:
+                get_latest(component, undo=False)
         else:
             return _keep_solids(component)
-    sources = [f.Source for f in features]
+    if chosen is not None:
+        return _break_configured(component, chosen[0])
+    return _break_link(component, [f.Source for f in copy_features(component)])
+
+
+def _break_configured(component, row_id):
+    """The features come from a copy of the other design switched to the configuration."""
+    from . import configurations
+
+    path = source_path(component)
+    if not path or not os.path.isfile(path):
+        return _break_link(component, [])
+    with configurations.Variants(path) as variants:
+        variants.use(row_id)
+        names = [f.SourceName for f in copy_features(component)]
+        made = _break_link(component, [variants.doc.getObject(n) for n in names])
+    for prop in (LINKED_CONFIGURATION, LINKED_CONFIGURATION_NAME):
+        component.removeProperty(prop)
+    return made
+
+
+def _break_link(component, sources):
+    doc = component.Document
+    features = copy_features(component)
     if not sources or any(s is None or not bodies.alive(s) for s in sources):
         raise ValueError(
             "Some bodies of %s are not found in its design %s: Get Latest first."
             % (component.Label, getattr(component, LINKED_FILE))
         )
-    from . import appearance, design_paste, handover, joints_carry
+    from . import animation, appearance, design_paste, handover, joints_carry
 
     other = sources[0].Document
     if getattr(other, "Partial", False):
@@ -973,6 +1779,9 @@ def break_link(component):
     going = {o.Name for f in features for o in [f, copy_body(f)] if o is not None}
     going |= set(mapping)
     going |= {r.Name for r in rows}
+    for row in rows:
+        if row.Name in mapping:
+            animation.component_renamed(doc, row.Name, mapping[row.Name].Name, row.ID)
     ties = handover.plan_ties(doc, mapping, {component.Name} | {r.Name for r in rows})
     handover.retie(doc, ties, mapping)
     handover.relink(doc, mapping, skip=going | {component.Name} | {b.Name for b in made})
@@ -1012,7 +1821,13 @@ def _keep_solids(component):
     for row in linked_rows(component):
         row.removeProperty(LINKED_OF)
         row.Fission180Timeline = True
-    for prop in (LINKED_FILE, LINKED_STAMP, LINKED_TREE):
+    for prop in (
+        LINKED_FILE,
+        LINKED_STAMP,
+        LINKED_TREE,
+        LINKED_CONFIGURATION,
+        LINKED_CONFIGURATION_NAME,
+    ):
         if prop in component.PropertiesList:
             component.removeProperty(prop)
     _component_step_first(component)

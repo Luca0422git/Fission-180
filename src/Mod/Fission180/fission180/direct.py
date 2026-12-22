@@ -433,6 +433,10 @@ def freeze(doc, targets, base_id=None, fresh=None):
     users = bodies.consumers(doc)
     doomed_names = {name for name, step in users.items() if step.Name in gone}
     plans = [p for p in plans if p[0].Name not in doomed_names]
+    if fresh is None:  # (what is inside a base feature is not listed: direct designs only)
+        from . import direct_features
+
+        direct_features.collect(doc, [(body, tip, names) for body, tip, _shape, names in plans])
     doomed = [doc.getObject(name) for name in sorted(doomed_names)]
     replaced = []  # bases of bodies that were other features (copies, split pieces...)
     made = []
@@ -852,6 +856,9 @@ def history_on(doc):
             if base is not None:
                 _mark_base(base, base_id)
                 _inside_base(body)  # what was made without history is in the base feature
+        from . import direct_features
+
+        direct_features.clear(doc)
         settings(doc, create=True).CaptureHistory = True
         doc.recompute()
     except Exception:

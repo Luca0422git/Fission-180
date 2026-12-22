@@ -19,9 +19,11 @@ OPEN_PICKER = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 OPEN_FILTER = (
     "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES "
-    "*.IGS *.stl *.STL *.obj *.OBJ *.3mf *.3MF);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
-    "*.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;Mesh files (*.stl *.STL *.obj "
-    "*.OBJ *.3mf *.3MF);;All files (*)"
+    "*.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.fbx *.FBX *.usdz *.USDZ *.usda "
+    "*.USDA *.usdc *.USDC *.usd *.USD);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
+    "*.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;SAT files (*.sat *.SAT);;Mesh "
+    "files (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc "
+    "*.USDC *.usd *.USD);;All files (*)"
 )
 
 
@@ -166,7 +168,7 @@ def _open_mesh(path):
     try:
         from . import insert_ui
 
-        insert_ui.report_mesh_import(path, mesh, unit)
+        insert_ui.report_mesh_import(path, mesh, unit, obj)
     except Exception as exc:
         warn("import report: %s" % exc)
     return doc
@@ -201,8 +203,8 @@ class OpenCommand:
     def GetResources(self):
         return {
             "MenuText": "Open",
-            "ToolTip": "Open a design, a STEP / IGES file as a new design with its components, or "
-            "an STL / OBJ / 3MF file as a new design with a mesh body",
+            "ToolTip": "Open a design, a STEP / IGES / SAT file as a new design with its components, "
+            "or an STL / OBJ / 3MF / FBX / USD file as a new design with a mesh body",
             "Pixmap": ui_icon_path("qa_open"),
         }
 

@@ -13,7 +13,7 @@ Fusion's Joint: the first component moves so that its snap point meets the secon
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `type` | `rigid` \| `revolute` \| `slider` \| `cylindrical` \| `pinslot` \| `planar` \| `ball` |  | `"rigid"` |  |  |
-| `first` (required) | object |  |  |  | one side of a joint: a component and an element of it with a snap point |
+| `first` (required) | object |  |  |  | a component and an element of it with a snap point |
 | `first.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
 | `first.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `first.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -21,7 +21,7 @@ Fusion's Joint: the first component moves so that its snap point meets the secon
 | `first.snap` | `centre` \| `vertex` \| `midpoint` \| `circle` \| `point` \| `origin` |  |  |  | which snap point of the element (default: the nearest to point, else its centre) |
 | `first.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
 | `first.joint_origin` | string |  |  |  | a joint origin (joint_origin) instead of an element |
-| `second` (required) | object |  |  |  | one side of a joint: a component and an element of it with a snap point |
+| `second` (required) | object |  |  |  | a component and an element of it with a snap point |
 | `second.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
 | `second.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `second.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -34,6 +34,9 @@ Fusion's Joint: the first component moves so that its snap point meets the secon
 | `flip` | boolean |  | `false` |  |  |
 | `rotate` | `x` \| `y` \| `z` |  |  |  | the rotation axis |
 | `slide` | `x` \| `y` \| `z` |  |  |  | the slide axis |
+| `limits` | object |  |  |  | how far it may move: {"angle": {"min": 0, "max": 180}} |
+| `limits.angle` | object |  |  |  | how far it turns |
+| `limits.slide` | object |  |  |  | how far it slides |
 
 ## Answer
 
@@ -71,7 +74,7 @@ The call:
 The answer:
 
 ```text
-Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [3.19189e-15, 7.4607e-16, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.
+Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).
 ```
 
 ## More argument examples

@@ -7,14 +7,14 @@ It builds the design step(s) `cam_operation` (the golden models' step language).
 
 ## What it does
 
-Add a milling or drilling operation to a setup and make its toolpath. kind: face (the stock's top down to the model's top; no pick needed), adaptive2d / pocket2d (clear a pocket: pick its floor face), contour2d (cut along an outline: pick a face, its outer edge is followed outside the material, or edges with chain), slot, trace (the tool's centre along picked edges), engrave, chamfer2d (chamfer mill along edges), bore / circular (helix a round hole: pick its wall), drill (pick hole walls; options.geometry.same_diameter takes every hole of that size), adaptive3d / pocket3d (3D roughing), parallel / contour3d (3D finishing; they need OpenCAMLib, the answer says when FreeCAD has none). faces / edges: selectors on the body `of` (default: the active body); chain: each picked edge stands for the closed loop it is in. tool: either a tool of a library, {"library": "sample:mm" | "sample:in" | "local:<name>" | "document", "id": its id (cam_tools lists them)}, or one described here, {"type": flat | ball | bull | face | chamfer | drill | spot | tap, "diameter": mm} with anything else to set (number, flutes, corner_radius, flute_length, pitch (a tap: mm a turn, for Drill with passes.cycle tapping), cutting {spindle_speed rpm, cutting_feed, leadin_feed, plunge_feed, ramp_feed mm/min, stepdown, stepover mm}); sizes left out follow from the diameter, speeds and feeds from the tool's size. options: the dialog's tabs as nested objects, only what differs from the defaults: feeds {spindle_speed, cutting_feed, leadin_feed, plunge_feed, ramp_feed} over the tool's own; geometry {flip_side, same_diameter (drill: every hole of the picked diameter), tabs {on, shape rectangular | triangular, width, height, positioning distance | count | points, distance, count, points [[x, y, z], ...]}}; heights {clearance | retract | feed | top | bottom: {"from": model_top | model_bottom | stock_top | stock_bottom | selection | origin | (a higher one of) retract | feed | top | bottom, "offset": mm}}; passes {tolerance, direction climb | conventional, compensation computer | control | wear | inverse_wear | off (control / wear / inverse_wear: 2D Contour, G41 / G42 for LinuxCNC, Mach3 / Mach4 or Fanuc), stepover, optimal_load, multiple_depths, stepdown, finishing_passes, finishing_stepover, stock_to_leave, radial_stock, axial_stock, pass_angle, pass_extension, both_ways, chamfer_width, chamfer_tip_offset, cycle drilling | counterboring | chip_breaking | deep_drilling | reaming, peck_depth, dwell, tip_through, break_through, pitch}; linking {lead_in, lead_out, lead_radius, lead_sweep (degrees), lead_linear (mm), entry_points [[x, y, z], ...] (2D Contour: where it starts), ramp plunge | helix | profile | zigzag, ramp_angle, helix_diameter, keep_down}. generate false: add it without a toolpath (cam_generate makes it later). Answers the operation's id, its state and the toolpath's numbers: cutting and rapid lengths (mm), machining time, lowest cut Z and the box of every move, in the setup's coordinates. setup: the setup's id or name (cam_setup answers it; default: the newest setup).
+Add a milling or drilling operation to a setup and make its toolpath. kind: face (the stock's top down to the model's top; no pick needed), adaptive2d / pocket2d (clear a pocket: pick its floor face), contour2d (cut along an outline: pick a face, its outer edge is followed outside the material, or edges with chain), slot, trace (the tool's centre along picked edges), engrave, chamfer2d (chamfer mill along edges), bore / circular (helix a round hole: pick its wall), thread (thread mill in a hole or on a boss: pick its wall), drill (pick hole walls; options.geometry.same_diameter takes every hole of that size), adaptive3d / pocket3d (3D roughing), parallel / contour3d (3D finishing; they need OpenCAMLib, the answer says when FreeCAD has none). faces / edges: selectors on the body `of` (default: the active body); chain: each picked edge stands for the closed loop it is in. tool: either a tool of a library, {"library": "sample:mm" | "sample:in" | "local:<name>" | "document", "id": its id (cam_tools lists them)}, or one described here, {"type": flat | ball | bull | face | chamfer | drill | spot | tap | thread, "diameter": mm} with anything else to set (number, flutes, corner_radius, flute_length, pitch (a tap: mm a turn, for Drill with passes.cycle tapping), cutting {spindle_speed rpm, cutting_feed, leadin_feed, plunge_feed, ramp_feed mm/min, stepdown, stepover mm}); sizes left out follow from the diameter, speeds and feeds from the tool's size, the number is the next free one (the same tool keeps its number). options: the dialog's tabs as nested objects, only what differs from the defaults: feeds {spindle_speed, cutting_feed, leadin_feed, plunge_feed, ramp_feed} over the tool's own; geometry {flip_side, same_diameter (drill: every hole of the picked diameter), tabs {on, shape rectangular | triangular, width, height, positioning distance | count | points, distance, count, points [[x, y, z], ...]}}; heights {clearance | retract | feed | top | bottom: {"from": model_top | model_bottom | stock_top | stock_bottom | selection | origin | (a higher one of) retract | feed | top | bottom, "offset": mm}}; passes {tolerance, direction climb | conventional, compensation computer | control | wear | inverse_wear | off (control / wear / inverse_wear: 2D Contour, G41 / G42 for LinuxCNC, Mach3 / Mach4 or Fanuc), stepover, optimal_load, multiple_depths, stepdown, finishing_passes, finishing_stepover, stock_to_leave, radial_stock, axial_stock, pass_angle, pass_extension, both_ways, chamfer_width, chamfer_tip_offset, cycle drilling | counterboring | chip_breaking | deep_drilling | reaming | tapping, peck_depth, dwell, tip_through, break_through (mm beyond the hole's bottom), pitch; thread: thread auto | custom | "M10x1.5" | "1/4-20 UNC", hand right | left, thread_passes, custom: thread_pitch, pitch_diameter_offset}; linking {lead_in, lead_out, lead_radius, lead_sweep (degrees), lead_linear (mm), entry_points [[x, y, z], ...] (2D Contour: where it starts), ramp plunge | helix | profile | zigzag, ramp_angle, helix_diameter, keep_down}. generate false: add it without a toolpath (cam_generate makes it later). Answers the operation's id, its state and the toolpath's numbers: cutting and rapid lengths (mm), machining time, lowest cut Z and the box of every move, in the setup's coordinates. setup: the setup's id or name (cam_setup answers it; default: the newest setup).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `setup` | string |  |  |  | the setup's id or name (default: the newest setup) |
-| `kind` (required) | `face` \| `adaptive2d` \| `pocket2d` \| `contour2d` \| `slot` \| `trace` \| `engrave` \| `chamfer2d` \| `bore` \| `circular` \| `drill` \| `adaptive3d` \| `pocket3d` \| `parallel` \| `contour3d` |  |  |  | the strategy |
+| `kind` (required) | `face` \| `adaptive2d` \| `pocket2d` \| `contour2d` \| `slot` \| `trace` \| `engrave` \| `chamfer2d` \| `thread` \| `bore` \| `circular` \| `drill` \| `adaptive3d` \| `pocket3d` \| `parallel` \| `contour3d` |  |  |  | the strategy |
 | `faces` | object |  |  |  | the faces picked for it (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `edges` | object |  |  |  | the edges picked for it (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `of` | string |  |  |  | the body the picks are on (default: the active body) |
@@ -59,21 +59,13 @@ The answer:
 
 ```text
 Done: Drill 'Drill1' (id 'CamOp') added to Setup1. Toolpath: 30 mm of cutting, 102 mm of rapid moves, 0:06, lowest cut at Z -11.
-{
- "id": "CamOp",
- "name": "Drill1",
- "kind": "drill",
- "title": "Drill",
- "tool": "#3 - 6 mm drill",
- "state": "valid",
- "toolpath": {
-  "cut_length": 30.0,
-  "rapid_length": 102.0,
-  "time_s": 5.96,
-  "min_cut_z": -11.0,
-  "bounds": [22.0, 32.0, -11.0, 82.0, 32.0, 15.0]
- }
-}
+{"id":"CamOp",
+"name":"Drill1",
+"kind":"drill",
+"title":"Drill",
+"tool":"#3 - 6 mm drill",
+"state":"valid",
+"toolpath":{"cut_length":30,"rapid_length":102,"time_s":5.96,"min_cut_z":-11,"bounds":[22,32,-11,82,32,15]}}
 ```
 
 ## More argument examples

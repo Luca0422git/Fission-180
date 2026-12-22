@@ -320,4 +320,34 @@ def dimension_settings(args, current):
     for key in ("basic", "reference"):
         if key in args:
             out[key] = bool(args[key])
+    for key, name in VALUE_NAMES.items():
+        if key in args:
+            on = "Show" if args[key] else "Hide"
+            out[name] = args[key] if key == "alternate_precision" else on
+    return out
+
+
+# the AI's names of how a value is written -> drawing_dims_core's
+VALUE_NAMES = {
+    "leading_zeros": "leading",
+    "trailing_zeros": "trailing",
+    "show_units": "units_shown",
+    "alternate_units": "alternate",
+    "alternate_precision": "alt_precision",
+}
+DOCUMENT_NAMES = dict(
+    VALUE_NAMES,
+    text_height="text",
+    line_width="line",
+    precision="linear",
+    angular_precision="angular",
+)
+PROJECTIONS = {"first_angle": "First angle", "third_angle": "Third angle", "by_standard": ""}
+
+
+def document_settings(args):
+    """drawing_settings.py's settings from a drawing_sheet document_settings call."""
+    out = {name: args[key] for key, name in DOCUMENT_NAMES.items() if key in args}
+    if "projection" in args:
+        out["projection"] = PROJECTIONS[args["projection"]]
     return out

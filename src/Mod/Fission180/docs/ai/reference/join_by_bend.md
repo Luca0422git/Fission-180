@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Join by bend. Its id is 'JoinByBend1'. Bodies now: Body2: 3887.12 mm3, 61 x 60 x 45 mm.
+Done: AI: Join by bend. Its id is 'JoinByBend1'. Bodies now: Body2: 3887.12 mm3, 61 x 60 x 45 mm from (0, 0, 0).
 ```
 
 ## More argument examples

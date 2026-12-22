@@ -17,7 +17,6 @@ A script or add-in that fails never takes Fission 180 down: the dialog says what
 import importlib.util
 import os
 import shutil
-import sys
 import traceback
 
 import FreeCAD as App
@@ -51,6 +50,10 @@ def addins_folder():
     from . import preferences_ui
 
     return preferences_ui.addins_folder()
+
+
+def _folders():
+    return scripts_folder(), addins_folder()
 
 
 def editor():
@@ -102,7 +105,8 @@ def run_script(entry):
             opened = False
     namespace = {"__name__": "__main__", "__file__": entry["path"], "__builtins__": __builtins__}
     try:
-        exec(core.program_code(entry["path"]), namespace)
+        with core.own_files_first(os.path.dirname(entry["path"]), _folders()):
+            exec(core.program_code(entry["path"]), namespace)
     except BaseException as exc:  # a script may call sys.exit(): never the program's end
         if isinstance(exc, SystemExit) and not exc.code:
             return _ran(entry, doc, opened)  # sys.exit() / exit(0): a normal end
@@ -159,13 +163,13 @@ def start_addin(entry, at_startup=False):
         spec = importlib.util.spec_from_file_location(module_name, entry["main"])
         module = importlib.util.module_from_spec(spec)
         folder = os.path.dirname(entry["main"])
-        if folder not in sys.path:
-            sys.path.insert(0, folder)  # its own helper modules, like Fusion's add-ins
-        spec.loader.exec_module(module)
-        run = getattr(module, "run", None)
-        if run is None:
-            return False, "%s has no run(context) function." % name
-        run({"IsApplicationStartup": bool(at_startup)})
+        # its own helper modules, like Fusion's add-ins
+        with core.own_files_first(folder, _folders()):
+            spec.loader.exec_module(module)
+            run = getattr(module, "run", None)
+            if run is None:
+                return False, "%s has no run(context) function." % name
+            run({"IsApplicationStartup": bool(at_startup)})
     except BaseException:
         text = core.short_error(traceback.format_exc())
         _note("add-in %s did not start" % name, text)

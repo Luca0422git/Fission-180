@@ -6,13 +6,14 @@ Fusion: File > Save As. Category: Designs and files. Writes files. Needs an open
 
 ## What it does
 
-Save the design under a new name (a full path ending in .FCStd); the design then lives there. Replacing another existing file must be confirmed by the person in Fission 180.
+Save the design under a new name (a full path ending in .FCStd); the design then lives there. With component: a copy of that component as a design of its own (Save Copy As); the open design stays. Replacing an existing file must be confirmed by the person.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `path` (required) | string |  |  |  | full path ending in .FCStd |
+| `component` | string |  |  |  | only this component, by its id |
 | `overwrite` | boolean |  | `false` |  | replace a file that is already there (left out: such a file is refused, naming it; nobody is asked) |
 
 ## Answer

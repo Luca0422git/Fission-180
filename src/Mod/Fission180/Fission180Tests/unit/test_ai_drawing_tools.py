@@ -175,6 +175,23 @@ class Catalogue(unittest.TestCase):
             ),
             ("add_drawing_annotation", {"kind": "balloon", "view": "V"}, "balloon needs component"),
             ("add_drawing_annotation", {"kind": "parts_list"}, "parts_list needs view"),
+            ("add_drawing_annotation", {"kind": "hole_note", "view": "V"}, "hole_note needs pick"),
+            ("add_drawing_annotation", {"kind": "hole_table"}, "hole_table needs view"),
+            (
+                "add_drawing_annotation",
+                {"kind": "text", "text": "x", "origin": {"kind": "vertex"}},
+                "origin is for hole_table",
+            ),
+            ("add_drawing_symbol", {"kind": "welding_symbol"}, "needs view and pick"),
+            ("add_drawing_symbol", {"kind": "revision_marker"}, "revision_marker needs at"),
+            ("add_drawing_symbol", {"kind": "revision_cloud", "at": [1, 2]}, "needs size"),
+            (
+                "add_drawing_symbol",
+                {"kind": "revision_marker", "at": [1, 2], "tail": "TIG"},
+                "tail is for welding_symbol",
+            ),
+            ("drawing_sheet", {"action": "settings", "drawing": "D"}, "standard and / or sheet"),
+            ("drawing_sheet", {"action": "add", "sheet": "A4"}, "for action settings"),
             (
                 "add_drawing_geometry",
                 {"kind": "centerline", "view": "V", "picks": [{"kind": "line"}]},
@@ -228,6 +245,22 @@ class Catalogue(unittest.TestCase):
     def test_new_calls_pass(self):
         v = catalog.validate
         good = [
+            ("add_drawing_annotation", {"kind": "revision_table"}),
+            (
+                "add_drawing_annotation",
+                {"kind": "hole_note", "view": "V", "pick": {"kind": "circle", "near": [0, 0]}},
+            ),
+            ("add_drawing_annotation", {"kind": "hole_table", "view": "V"}),
+            ("add_drawing_symbol", {"kind": "revision_marker", "at": [1, 2]}),
+            (
+                "add_drawing_symbol",
+                {"kind": "revision_cloud", "view": "V", "at": [1, 2], "size": [9, 9]},
+            ),
+            (
+                "add_drawing_symbol",
+                {"kind": "welding_symbol", "view": "V", "pick": {"kind": "line"}, "weld": "v"},
+            ),
+            ("drawing_sheet", {"action": "settings", "drawing": "D", "sheet": "A4"}),
             ("add_drawing_view", {"kind": "break", "parent": "V", "start": [-1, 0], "end": [1, 0]}),
             (
                 "add_drawing_view",

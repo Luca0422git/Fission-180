@@ -309,18 +309,18 @@ def _name_bodies(path):
 
 # -- STEP / IGES -------------------------------------------------------------------------------
 def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
-    """Write STEP (with the component structure) or IGES (the solids, flat: IGES keeps no
-    assemblies). Returns the path written."""
+    """Write STEP (with the component structure), IGES (the solids, flat: IGES keeps no
+    assemblies) or SAT (the same, flat faces only). Returns the path written."""
     if kind not in core.CAD_KINDS:
         raise core.ExchangeError("Not a CAD type: %s" % kind)
-    extension = ".step" if kind == "step" else ".igs"
-    if not path.lower().endswith((".step", ".stp", ".igs", ".iges")):
+    extension = {"step": ".step", "iges": ".igs", "sat": ".sat"}[kind]
+    if not path.lower().endswith((".step", ".stp", ".igs", ".iges", ".sat")):
         path += extension
     folder = os.path.dirname(path)
     if folder and not os.path.isdir(folder):
         os.makedirs(folder, exist_ok=True)
     frame = None
-    if kind == "iges" and scope != "bodies":
+    if kind in ("iges", "sat") and scope != "bodies":
         chosen = _bodies_of_scope(doc, scope, target)
         if scope == "component":  # in the component's own coordinates, as STEP is
             frame = component_frame(target)
@@ -332,6 +332,8 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
         with export.whole(path, core.ExchangeError) as part:
             if kind == "iges":
                 _write_iges(tops, part)
+            elif kind == "sat":
+                _write_sat(tops, part)
             else:
                 _writer().export(tops, part)
                 _name_bodies(part)
@@ -341,6 +343,17 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
         raise core.ExchangeError("The file could not be written: %s" % path)
     log("export: %s (%s)" % (path, kind.upper()))
     return path
+
+
+def _write_sat(tops, path):
+    from . import sat_shapes
+
+    try:
+        text = sat_shapes.text_of([(top.Label, top.Shape) for top in tops])
+    except sat_shapes.SatError as exc:
+        raise core.ExchangeError(str(exc))
+    with open(path, "w", encoding="ascii", errors="replace", newline="\n") as handle:
+        handle.write(text)
 
 
 def export_design(doc, path):
@@ -411,7 +424,9 @@ def flat_target(obj, sub=""):
     if sub.startswith("Face"):
         try:
             face = obj.Shape.getElement(sub)
-            if face.Surface.TypeId == "Part::GeomPlane" or face.findPlane() is not None:
+            from . import flat_faces
+
+            if flat_faces.flat(face):
                 return (obj, sub)
         except Exception:
             return None
@@ -444,7 +459,10 @@ def flat_edges(target):
 def face_frame(face):
     """The frame of a flat face (design coordinates): its plane's axes, the normal out of
     the part, the origin at the face's middle."""
-    rotation = face.Surface.Rotation
+    from . import flat_faces
+
+    # (a slanted wall can be a spline surface, flat as it is: its plane)
+    rotation = flat_faces.surface(face).Rotation
     u0, u1, v0, v1 = face.ParameterRange
     normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
     if rotation.multVec(App.Vector(0, 0, 1)).dot(normal) < 0:
@@ -535,41 +553,33 @@ def export_dxf(target, path):
 
 
 def dwg_converter():
-    """The free DWG converter FreeCAD can use (LibreDWG, ODA, QCAD), or None."""
-    try:
-        import importDWG
+    """The free program that writes a DWG on this computer (dwg.py), or None."""
+    from . import dwg
 
-        for find in (
-            lambda: importDWG.get_libredwg_converter("dxf2dwg"),
-            importDWG.get_oda_converter,
-            importDWG.get_qcad_converter,
-        ):
-            try:
-                found = find()
-            except Exception:
-                found = None
-            if found:
-                return found
-    except Exception:
-        pass
-    return None
+    found = dwg.converter("dwg")
+    return found[1] if found else None
 
 
 def export_dwg(target, path):
     """A DXF converted to DWG by the free converter, never a renamed DXF: without a
     converter the export is refused with what to install."""
+    import shutil
+    import tempfile
+
+    from . import dwg
+
     if not path.lower().endswith(".dwg"):
         path += ".dwg"
     if dwg_converter() is None:
         raise core.ExchangeError(core.DWG_NONE)
-    import importDWG
-
-    dxf = os.path.splitext(path)[0] + ".dxf"
-    export_dxf(target, dxf)
-    importDWG.convertToDwg(dxf, path)
-    if not os.path.isfile(path):
-        raise core.ExchangeError("The DWG converter did not write %s." % path)
-    return path
+    folder = tempfile.mkdtemp(prefix="fission180-dwg-")  # (not beside it: over a DXF kept there)
+    try:
+        dxf = export_dxf(target, os.path.join(folder, "drawing.dxf"))
+        return dwg.write(dxf, path)
+    except dwg.DwgError as exc:
+        raise core.ExchangeError(str(exc))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 # -- meshes of a component ---------------------------------------------------------------------

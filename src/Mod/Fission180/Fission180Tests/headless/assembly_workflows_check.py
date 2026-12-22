@@ -676,8 +676,8 @@ def gripper():
 
 
 def reread():
-    """A linked design read again the way the window does it for one without a tab (closed and
-    opened): the copies find their bodies again, also two bodies of one name."""
+    """A linked design read again from its file: the copies find their bodies again, also two
+    bodies of one name."""
     folder = tempfile.mkdtemp(prefix="fission180 reread ")
     part = App.newDocument("Pair")
     boxes = {}
@@ -691,12 +691,7 @@ def reread():
     boxes["Left"].Height = 40
     part.recompute()
     part.save()
-    plain = di.reread
-    di.reread = lambda doc, hidden=None: plain(doc, True)
-    try:
-        di.get_latest(comp)
-    finally:
-        di.reread = plain
+    di.get_latest(comp)
     found = {k: v[0] for k, v in _tree(g, comp).items()}
     wanted = {"Pair/Left/Body1": 4000.0, "Pair/Right/Body1": 8000.0}
     _say(found == wanted and not di.broken(g), "read again without a tab", found, di.broken(g))

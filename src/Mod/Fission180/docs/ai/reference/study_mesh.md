@@ -48,25 +48,12 @@ The call:
 The answer:
 
 ```text
-Done: Study 1 - Static Stress meshed (took 0.1 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.
-{
- "study": "Study 1 - Static Stress",
- "id": "SimStudy",
- "mesh": {
-  "elements": 528,
-  "largest": 13.17,
-  "mesher": "gmsh",
-  "nodes": 1137,
-  "order": "parabolic",
-  "over_limit": 0,
-  "sampled": false,
-  "size": 7.28,
-  "smallest": 4.297,
-  "worst_aspect": 5.296
- },
- "seconds": 0.1,
- "shown": false
-}
+Done: Study 1 - Static Stress meshed (took 0.3 s): 1137 nodes, 528 elements, element edges 4.297 to 13.17 mm.
+{"study":"Study 1 - Static Stress",
+"id":"SimStudy",
+"mesh":{"elements":528,"largest":13.17,"mesher":"gmsh","nodes":1137,"order":"parabolic","over_limit":0,"sampled":false,"size":7.28,"smallest":4.297,"worst_aspect":5.296},
+"seconds":0.3,
+"shown":false}
 ```
 
 ## More argument examples

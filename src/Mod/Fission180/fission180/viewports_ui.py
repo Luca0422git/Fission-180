@@ -14,7 +14,7 @@ other open designs wait behind until Single View.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, nav_core, warn
+from . import commands, front, log, nav_core, warn
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 
@@ -173,14 +173,9 @@ def _raise_bar():
 
 def _turn(view, which):
     try:
-        if which == "top":
-            view.viewTop()
-        elif which == "front":
-            view.viewFront()
-        elif which == "right":
-            view.viewRight()
-        else:
+        if which not in ("top", "front", "right"):
             return  # the view keeps its camera
+        front.turn(view, which)
         view.fitAll()
     except Exception as exc:
         warn("viewports: %s" % exc)

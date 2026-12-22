@@ -85,6 +85,16 @@ def definition(part):
     return part if components.is_component(part) else None
 
 
+def repeated(part):
+    """`definition`, also for a part inside a copied subassembly: a copy of that part is one
+    more copy of the original part, as in Fusion (not a copy of a copy)."""
+    for _depth in range(20):
+        if not is_nested_holder(part):
+            break
+        part = nested_source(part)
+    return definition(part) if part is not None else None
+
+
 def instances_of(source):
     """Every instance of a component, in the order they were made."""
     if source is None or is_instance(source):
@@ -761,13 +771,22 @@ def make_instance(source, parent=components.KEEP, placement=None, pattern=None, 
     in `parent` (KEEP: beside the source). ``placement``: where it stands, in design
     coordinates (default: right on the source). Returns the instance part. No undo step of
     its own (the caller's transaction holds it)."""
-    source = definition(source)
+    if placement is None and is_nested_holder(source):
+        placement = global_placement(source)
+    source = repeated(source)
     if source is None:
         raise ValueError("That component's original was deleted: it cannot be copied.")
     doc = source.Document
+    from . import design_insert
+
+    why = design_insert.busy_reason(source)
+    if why:
+        raise ValueError(why)
     where = components.container_of(source) if parent is components.KEEP else parent
     if where is not None and components.is_inside(where, source):
         where = components.container_of(source)  # never an instance inside itself
+    if components.made_from(source, where):
+        raise ValueError(components.MADE_FROM % (source.Label, where.Label))
     n = core.next_instance_number(_labels_in_use(source))
     part = components.new_component(doc, core.instance_label(source.Label, n), where)
     _mark_instance(part, source, pattern, index)
@@ -1029,7 +1048,7 @@ def paste_new(source, parent=components.KEEP, placement=None):
     """Paste New: an independent copy of a component with all its features, named
     "<name> (1)", placed right on the original (``placement``, design coordinates: on the
     occurrence that was copied). Returns the new part."""
-    source = definition(source)
+    source = repeated(source)
     if source is None:
         raise ValueError("That component's original was deleted: Paste New cannot copy it.")
     doc = source.Document
@@ -1042,6 +1061,8 @@ def paste_new(source, parent=components.KEEP, placement=None):
     where = components.container_of(source) if parent is components.KEEP else parent
     if where is not None and components.is_inside(where, source):
         where = components.container_of(source)
+    if components.made_from(source, where):
+        raise ValueError(components.MADE_FROM % (source.Label, where.Label))
     current = components.container_of(copy)
     wanted = placement if placement is not None else global_placement(source)
     if current is not where:

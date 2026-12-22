@@ -298,10 +298,12 @@ def normalise(data):
     out = empty()
     if not isinstance(data, dict):
         return out
-    seen = set()
+    taken = {}  # configuration -> the names it has (two configurations may use the same ones)
     for raw in data.get("storyboards") or []:
         if not isinstance(raw, dict):
             continue
+        owner = str(raw.get("configuration") or "")
+        seen = taken.setdefault(owner, set())
         name = str(raw.get("name") or "").strip() or unique_name(seen)
         if name in seen:
             name = unique_name(seen, name + " ")
@@ -325,11 +327,67 @@ def normalise(data):
         board["next"] = max(next_id, _int(raw.get("next"), 1))
         board["playhead"] = max(0.0, _float(raw.get("playhead"), 0.0))
         board["trails"] = [str(n) for n in raw.get("trails") or []]
+        if owner:
+            board["configuration"] = owner
+        ids = raw.get("ids") if isinstance(raw.get("ids"), dict) else {}
+        board["ids"] = {str(k): _int(v, 0) for k, v in ids.items()}
         out["storyboards"].append(board)
-    active = str(data.get("active") or "")
-    names = [b["name"] for b in out["storyboards"]]
-    out["active"] = active if active in names else (names[0] if names else "")
+    actives = data.get("actives") if isinstance(data.get("actives"), dict) else {}
+    actives = dict({str(k): str(v) for k, v in actives.items()}, **{"": data.get("active")})
+    for owner in taken:
+        out = with_part(out, owner, part_of(out, owner, actives.get(owner)))
     return out
+
+
+# -- the storyboards of each configuration ---------------------------------------------------
+# A configured design has storyboards of its own for every configuration, as in Fusion. A
+# storyboard's "configuration" is that row's id; one without is the original configuration's (or
+# the design's, when it has no configurations). "active" is the one shown of those, "actives"
+# {row id: name} the ones of the others.
+def owner_of(storyboard):
+    return storyboard.get("configuration") or ""
+
+
+def part_of(data, owner, active=None):
+    """The storyboards of configuration `owner` alone, as data of their own (the same
+    storyboards, not copies)."""
+    boards = [b for b in data["storyboards"] if owner_of(b) == owner]
+    if active is None:
+        active = data["active"] if not owner else data.get("actives", {}).get(owner)
+    found = [b["name"] for b in boards]
+    if active not in found:
+        active = found[0] if found else ""
+    return {"version": VERSION, "storyboards": boards, "active": active}
+
+
+def with_part(data, owner, part):
+    """`data` with the storyboards of configuration `owner` replaced by those of `part`."""
+    out = empty()
+    for board in part["storyboards"]:
+        board.pop("configuration", None)
+        if owner:
+            board["configuration"] = owner
+    out["storyboards"] = [b for b in data["storyboards"] if owner_of(b) != owner]
+    out["storyboards"] += part["storyboards"]
+    actives = dict(data.get("actives", {}))
+    out["active"] = data["active"]
+    if not owner:
+        out["active"] = part["active"]
+    elif part["active"]:
+        actives[owner] = part["active"]
+    else:
+        actives.pop(owner, None)
+    if actives:
+        out["actives"] = actives
+    return out
+
+
+def without_owners(data, owners):
+    """`data` when the configurations `owners` are deleted: their storyboards go too."""
+    for owner in owners:
+        if owner:
+            data = with_part(data, owner, empty())
+    return data
 
 
 def _float(value, default):
@@ -842,6 +900,33 @@ def move_actions(storyboard, action_ids, shift):
     return shift
 
 
+def stretch_actions(storyboard, action_ids, action_id, edge, t):
+    """One end ("start" or "end") of a selected bar dragged to time `t`: all of them get longer or
+    shorter together, the other end of the whole selection stays, and none gets shorter than it
+    may be. Returns the factor used."""
+    acts = [a for a in (action(storyboard, i) for i in action_ids) if a is not None]
+    held = action(storyboard, action_id)
+    if edge == "start":
+        fixed, now = max(_end(a) for a in acts), float(held["start"])
+    else:
+        fixed, now = min(float(a["start"]) for a in acts), _end(held)
+    if abs(now - fixed) < EPS:
+        return 1.0
+    factor = max(0.0, (float(t) - fixed) / (now - fixed))
+    for act in acts:
+        length = 0.0 if act.get("end") is None else _end(act) - float(act["start"])
+        if length > EPS:
+            factor = max(factor, min(1.0, min_length(act) / length))
+    if edge == "start":  # (never before 0)
+        factor = min(factor, fixed / (fixed - min(float(a["start"]) for a in acts)))
+    for act in acts:
+        end = act.get("end")
+        act["start"] = round(fixed + (float(act["start"]) - fixed) * factor, 6)
+        if end is not None:
+            act["end"] = round(fixed + (float(end) - fixed) * factor, 6)
+    return factor
+
+
 def trail_shown(storyboard, act):
     """Whether a transform action's trail line is drawn: its component's Trail Line
     Visibility is on and the line itself was not hidden."""
@@ -962,6 +1047,39 @@ def drop_missing(storyboard, alive):
     return dropped
 
 
+def targets(storyboard):
+    """The names of every component the storyboard says something about."""
+    found = {a["target"] for a in storyboard["actions"] if a.get("target")}
+    return found.union(*(storyboard["start"][key] for key in ("poses", "visible")),
+                       storyboard.get("trails", []))
+
+
+def alive_in(storyboard, ids):
+    """The names in `ids` ({component name: its number in the design}) that are still the
+    components the storyboard means: FreeCAD gives a new object the name of a deleted one, and a
+    new part took over what the deleted one did."""
+    meant = storyboard.get("ids", {})
+    return {name for name, number in ids.items() if meant.get(name, number) == number}
+
+
+def renamed(storyboard, old, new, number=None):
+    """What is of the component `old` (its number `number`, when given) is of `new`: the same
+    part under another name (a linked design's part that came back, or was copied in by Break
+    Link)."""
+    ids = storyboard.get("ids", {})
+    if number is not None and ids.get(old, number) != number:
+        return  # (the name is another component's by now)
+    ids.pop(old, None)
+    names = {old: new}
+    for act in storyboard["actions"]:
+        if act.get("target") in names:
+            act["target"] = names[act["target"]]
+    for key in ("poses", "visible"):
+        kept = storyboard["start"][key]
+        storyboard["start"][key] = {names.get(n, n): v for n, v in kept.items()}
+    storyboard["trails"] = [names.get(n, n) for n in storyboard.get("trails", [])]
+
+
 def uses_missing(storyboard, alive):
     alive = set(alive)
     for a in storyboard["actions"]:
@@ -1035,6 +1153,82 @@ def copied_storyboard(storyboard, name):
     out = copy.deepcopy(storyboard)
     out["name"] = name
     return out
+
+
+# -- copy and paste --------------------------------------------------------------------------
+def clip(storyboard, action_ids):
+    """The actions copied: a storyboard of just those, the first at 0, that starts the way the
+    storyboard was when the first of them began."""
+    ids = set(action_ids)
+    acts = [copy.deepcopy(a) for a in ordered(storyboard) if a["id"] in ids]
+    if not acts:
+        raise AnimationError("Click the actions to copy in the timeline first.")
+    first = min(float(a["start"]) for a in acts)
+    out = new_storyboard("")
+    # (without them: a Hide at once has hidden its component already at the time it starts)
+    before = dict(storyboard, actions=[a for a in storyboard["actions"] if a["id"] not in ids])
+    out["start"] = {
+        "poses": {n: pose_list(p) for n, p in offsets_at(before, first).items()},
+        "visible": {n: v > 0.0 for n, v in opacity_at(before, first).items()},
+        "camera": camera_at(before, first),
+    }
+    for act in acts:
+        act["start"] = round(float(act["start"]) - first, 6)
+        if act.get("end") is not None:
+            act["end"] = round(float(act["end"]) - first, 6)
+        add_action(out, act)
+    out["ids"] = dict(storyboard.get("ids", {}))
+    moved = {a.get("target") for a in acts}
+    out["trails"] = [n for n in storyboard.get("trails", []) if n in moved]
+    return out
+
+
+def clip_targets(clipped):
+    """The components the copied actions are of."""
+    return sorted({a["target"] for a in clipped["actions"] if a.get("target")})
+
+
+def paste(storyboard, clipped, at, backwards=False, onto=None, fit=None):
+    """The copied actions again, the first starting at `at`. backwards: the last one first, each
+    the other way (an explode pasted backwards puts the parts together again). onto: another
+    component that does what the copied one did; fit = {"turn": quaternion, "from": point, "to":
+    point, "pins": vector}: from the frame the copied component is in to the frame of `onto`, the
+    middles of the two there where the design has them, and how far a callout's pin shifts in the
+    component's own frame.
+
+    A move keeps its direction. A turn goes about the same spot of the component as before,
+    wherever the component is by then, and about the same line through it. Returns the new
+    actions."""
+    clipped = reversed_storyboard(clipped) if backwards else clipped
+    if onto and len(clip_targets(clipped)) != 1:
+        raise AnimationError(
+            "Actions of one component can be pasted onto another; these are of several (or of "
+            "none)."
+        )
+    fit = fit or {"turn": (0.0, 0.0, 0.0, 1.0), "from": (0.0, 0.0, 0.0), "to": (0.0, 0.0, 0.0)}
+    turn, made = tuple(fit["turn"]), []
+    for act in ordered(clipped):
+        new = copy.deepcopy(act)
+        new.pop("id", None)
+        new["start"] = round(float(act["start"]) + float(at), 6)
+        if act.get("end") is not None:
+            new["end"] = round(float(act["end"]) + float(at), 6)
+        if onto and new.get("target"):
+            new["target"] = onto
+        if act["kind"] == "transform":
+            then = offset_at(clipped, act["target"], float(act["start"]))
+            now = offset_at(storyboard, new["target"], new["start"])
+            back = pose_inv(then)
+            spot = v_sub(pose_apply(back, tuple(act["pivot"])), tuple(fit["from"]))
+            spot = v_add(q_rotate(turn, spot), tuple(fit["to"]))
+            line = q_rotate(turn, q_rotate(back[1], tuple(act["axis"])))
+            new["pivot"] = list(pose_apply(now, spot))
+            new["axis"] = list(q_rotate(now[1], line))
+            new["move"] = list(q_rotate(turn, tuple(act["move"])))
+        elif act["kind"] == "callout" and onto:
+            new["point"] = list(v_add(tuple(act["point"]), tuple(fit.get("pins", (0.0, 0.0, 0.0)))))
+        made.append(add_action(storyboard, new))
+    return made
 
 
 # -- explode ---------------------------------------------------------------------------------
@@ -1197,6 +1391,21 @@ def ruler_span(storyboard):
     to, never under DEFAULT_SPAN."""
     need = max(duration(storyboard), float(storyboard.get("playhead") or 0.0))
     return max(DEFAULT_SPAN, math.ceil(need * 1.25 + 1.0))
+
+
+MOST_ZOOM = 40.0
+
+
+def zoom_ruler(span, zoom, first, factor, t):
+    """The ruler zoomed by `factor` with the time `t` kept where it is: (zoom, first), `zoom` 1
+    for the whole ruler of `span` seconds, `first` the time at its left end."""
+    new = min(MOST_ZOOM, max(1.0, float(zoom) * float(factor)))
+    return new, scroll_ruler(span, new, t - (t - first) * float(zoom) / new)
+
+
+def scroll_ruler(span, zoom, first):
+    """`first` kept inside the ruler."""
+    return min(max(0.0, float(first)), max(0.0, span - span / float(zoom)))
 
 
 def time_text(t):
