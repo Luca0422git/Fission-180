@@ -36,7 +36,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, theme, warn
-from . import sketch_geometry, sketch_point_first, sketch_solved
+from . import sketch_geometry, sketch_point_first, sketch_rings, sketch_solved
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -4512,6 +4512,7 @@ class DimensionEditor(theme.OwnBackground, QtWidgets.QFrame):
                 self._set_number(q)
             if sketch_solved.solve(self.sketch) != 0:
                 raise ValueError(CONFLICT)
+            sketch_rings.keep_order(self.sketch, geometry)
             if not scaled:
                 held = ctools.fixes_moved(self.sketch, geometry)
                 if held:

@@ -638,6 +638,63 @@ def case_arc_slot_pattern_says_nothing_twice():
         _close()
 
 
+def case_circles_about_one_centre_keep_their_order():
+    """A gap of 0.5 round a circle: its diameter typed over by more turned it inside out."""
+    from fission180 import parameters
+
+    host = _host()
+    _new_design(host, "HuntRings")
+    _call(host, "set_parameter", {"name": "d", "expression": "24.5 mm"})
+    sk = _sketch()
+    rings = [sk.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), r)) for r in (12.25, 12.75, 13.5)]
+    con = Sketcher.Constraint
+    sk.addConstraint([con("Coincident", rings[0], 3, -1, 1),
+                      con("Coincident", rings[1], 3, rings[0], 3),
+                      con("Coincident", rings[2], 3, rings[0], 3),
+                      con("Distance", rings[1], 0, rings[0], 0, 0.5),
+                      con("Distance", rings[2], 0, rings[1], 0, 0.75)])  # fmt: skip
+    sk.renameConstraint(sk.addConstraint(con("Diameter", rings[0], 24.5)), "dia")
+    App.ActiveDocument.recompute()
+
+    def radii():
+        return [round(_sketch().Geometry[i].Radius, 6) for i in rings]
+
+    _call(host, "set_sketch_dimension", {"sketch": "Sketch1", "constraint": "dia", "value": 40})
+    _print(radii() == [20, 20.5, 21.25], "a bigger inner circle stays inside: %s" % radii())
+    _call(host, "set_sketch_dimension", {"sketch": "Sketch1", "constraint": "dia", "value": 6})
+    _print(radii() == [3, 3.5, 4.25], "a smaller one too: %s" % radii())
+    _call(host, "set_sketch_dimension",
+          {"sketch": "Sketch1", "constraint": "dia", "expression": "d"})
+    _call(host, "set_parameter", {"name": "d", "expression": "50 mm"})
+    _print(radii() == [25, 25.5, 26.25], "by a parameter from the AI: %s" % radii())
+    doc = App.ActiveDocument
+    said = parameters.change_checked(
+        doc, doc.getObject("Parameters"), "d",
+        lambda: parameters.set_user(doc, "d", "80 mm"), "d = 80 mm")  # fmt: skip
+    _print(not said and radii() == [40, 40.5, 41.25], "in Change Parameters: %s %s" % (said, radii()))
+    _close()
+
+
+def case_a_parameter_does_not_move_a_fixed_line():
+    host = _host()
+    _new_design(host, "HuntFixed")
+    _call(host, "set_parameter", {"name": "gap", "expression": "20 mm"})
+    sk = _sketch()
+    line = sk.addGeometry(Part.LineSegment(V(0, 80, 0), V(30, 80, 0)))
+    circle = sk.addGeometry(Part.Circle(V(50, 80, 0), V(0, 0, 1), 5))
+    con = Sketcher.Constraint
+    sk.addConstraint([con("Block", line), con("DistanceX", -1, 1, circle, 3, 50.0),
+                      con("DistanceY", -1, 1, circle, 3, 80.0)])  # fmt: skip
+    sk.renameConstraint(sk.addConstraint(con("DistanceX", line, 2, circle, 3, 20.0)), "gx")
+    sk.setExpression(".Constraints.gx", "<<Parameters>>.gap")
+    App.ActiveDocument.recompute()
+    r = _call(host, "set_parameter", {"name": "gap", "expression": "45 mm"})
+    end = _sketch().Geometry[line].EndPoint
+    _print(r["is_error"] and "Fix" in r["text"] and abs(end.x - 30) < 1e-6,
+           "a parameter that would pull a fixed line along is refused: %s (%.3f)" % (r["text"], end.x))
+    _close()
+
+
 # -- 11: what belongs to a spline goes with it --------------------------------------------------
 def _with_handle(host):
     """A fit point spline (curve 1) with a tangent handle at (20, 15)."""

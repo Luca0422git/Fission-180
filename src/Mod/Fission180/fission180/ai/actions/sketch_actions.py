@@ -1426,6 +1426,8 @@ def _put_all(changes):
 
 @action("set_sketch_dimension")
 def set_sketch_dimension(ctx, args):
+    from ... import parameters
+
     sketch = _sketch(ctx, args["sketch"])
     doc = sketch.Document
     wanted = args["set"] if "set" in args else [args]
@@ -1440,7 +1442,11 @@ def set_sketch_dimension(ctx, args):
         doc.recompute()
         if "Invalid" in list(sketch.State) or (solved_before and sketch.solve() != 0):
             raise changes[-1]["conflict"]()
+        held = parameters.keep_sketches(doc, shots)
+        if held:
+            raise UserError(held)
 
+    shots = parameters._sketch_shots(doc)
     before = _broken(doc)
     were = change_notes.sketch_points(sketch)
     places = change_notes.places(doc)
