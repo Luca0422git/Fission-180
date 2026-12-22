@@ -387,30 +387,15 @@ def x6_extrude():
     st.menu("CREATE", "Extrude")
 
 
-def x6_waits():
-    p = st.panel()
-    h.check("the dialog opens in an empty design", p is not None and p.kind == "extrude")
-    if p is None:
-        return
-    h.check("nothing built", p.step is None and not st.bodies(), st.bodies())
+def x6_says():
+    from fission180 import commands
+
+    h.check("no dialog where there is nothing to extrude", st.panel() is None)
+    h.check("it says what to do first", "Create Sketch first" in commands._TOLD["msg"], commands._TOLD)
     h.check("no pop-up", not h.popups(), h.popups())
-    st.choose("start", "From Object")
-    st.choose("extent", "All")
-
-
-def x6_still_waits():
-    st.settle()
-    p = st.panel()
-    h.check("still nothing built", p is not None and p.step is None)
-    h.check("it asks for the profile", "profile" in st.message().lower(), st.message())
-
-
-def x6_esc():
-    st.esc()
 
 
 def x6_done():
-    h.check("Esc closed it", st.panel() is None)
     h.check("the empty design stays empty", not st.bodies(), st.bodies())
 
 
@@ -467,9 +452,7 @@ h.run(
         x5_done,
         x6_new,
         x6_extrude,
-        x6_waits,
-        x6_still_waits,
-        x6_esc,
+        x6_says,
         x6_done,
     ],
     paced_by="state",

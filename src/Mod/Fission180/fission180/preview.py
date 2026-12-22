@@ -929,7 +929,7 @@ def _nothing_left(obj):
         if not obj.isDerivedFrom("PartDesign::Feature"):
             return False
         base = getattr(obj, "BaseFeature", None)
-        if base is None or obj.Shape.Solids:
+        if base is None or obj.Shape.Faces:  # (Unstitch leaves the solid's faces as surfaces)
             return False
         return bool(base.Shape.Solids) and "Touched" not in obj.State
     except Exception:
