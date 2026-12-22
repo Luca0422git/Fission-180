@@ -682,6 +682,30 @@ def flat_folds_back():
         _near("...the same piece from either side", volumes[0], volumes[1], 0.05)
 
 
+def hole_across_a_bend():
+    """A screw hole in a box's lip that reaches into the lip's bend: its wall slants through the
+    bend, and folded back that slant lies on the part itself. It was taken for a flange running
+    into another one, with a warning, and the hole was laid by another outline."""
+    from fission180 import flatpattern
+
+    _plate()
+    _edge((100, 30, 1), height=20)
+    top = _shape().BoundBox.ZMax
+    _edge((99, 30, top), height=8)
+    top = _shape().BoundBox.ZMax
+    for middle, reach in ((96.4, 2.5), (96.0, 3.0), (95.5, 3.5)):
+        _call("extrude", profile=_sketch({"circle": [middle, 30, reach]}, offset=top),
+              distance=-3.2, operation="cut")
+        body = [o for o in _doc().Objects if o.TypeId == "PartDesign::Body"][0]
+        faces = body.Tip.Shape.Faces
+        lie = [i for i, f in enumerate(faces) if f.normalAt(0, 0).z < -0.999
+               and abs(f.CenterOfMass.z) < 1e-6]
+        _sub, flat = flatpattern.unfolded(body, "Face%d" % (lie[0] + 1))
+        _print(not flat.clash, "a hole %g mm into the lip's bend: %r" % (reach, flat.clash))
+        _print(len(flat.bends) == 2, "...%d bends" % len(flat.bends))
+        _call("undo")
+
+
 def no_teeth_in_a_corner():
     """A miter gap wider than the corner relief reaches left the corner of the plate standing
     between the two bends, one or two teeth of 0.4 to 1.8 mm. By hand, 2 mm sheet and radius,
@@ -1025,7 +1049,8 @@ CASES = [corner_closure_picks, steps_in_between, trimmed_edge_again, its_own_wal
          copies_are_sheet_metal, pockets_in_the_flat, pocket_unfolded_and_refolded,
          plate_of_holes, why_it_is_no_sheet, flange_in_a_notch, hem_in_a_notch,
          one_boss_on_a_big_plate, saved_before_the_reliefs, many_flanges_at_once,
-         every_face_free_form, mirrored_component, flat_folds_back, no_teeth_in_a_corner,
+         every_face_free_form, mirrored_component, flat_folds_back, hole_across_a_bend,
+         no_teeth_in_a_corner,
          later_steps_follow_a_corner, flat_says_what_is_wrong, sketch_on_the_far_side,
          two_radii_converted, rule_follows_a_parameter,
          plastic_rule_follows_a_parameter, lid_from_either_side]
