@@ -432,7 +432,10 @@ define(
     "and check it. post: grbl (default) | linuxcnc | mach3_mach4 | fanuc | marlin | centroid "
     "| smoothie | rrf | refactored_masso_g3; units mm | in; path: the file to write (a full "
     "path; a folder: the program's name with the post's extension is added); program / "
-    "comment: over the setup's own; operations: only these. Toolpaths that are missing or "
+    "comment: over the setup's own; operations: only these; split tool: a file for each tool "
+    "(best for grbl and marlin, which cannot measure a tool's length: Z zero is set before each "
+    "file); retract G28 | G53: up to the machine's own position between tools (homed machines "
+    "only). Toolpaths that are missing or "
     "out of date are generated first. Answers the file's path, the operations in it, and "
     "the checker's result: problems (sentences: no units, spindle not started before "
     "cutting, a sideways rapid below the safe height, a move below the lowest cut or outside "
@@ -449,6 +452,12 @@ define(
             "program": string("the program's name or number (default: the setup's)"),
             "comment": string("the program's comment (default: the setup's)"),
             "operations": step_ids("only these operations (ids or names)"),
+            "split": enum(("none", "tool"), "one file, or one for each tool", default="none"),
+            "retract": enum(
+                ("clearance", "G28", "G53"),
+                "how the tool goes up at the start, between tools and at the end",
+                default="clearance",
+            ),
         },
         ["path"],
     ),
