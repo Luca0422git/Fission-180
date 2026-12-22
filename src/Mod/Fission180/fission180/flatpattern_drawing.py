@@ -7,7 +7,7 @@ identifiers are balloons on the bend centre lines (B1, B2 ... left to right), th
 drawn like the parts list (drawing_core.table_layout with its own columns).
 
     flat_views(page)                   the views of the page that show a flat pattern
-    bend_rows(fp)                      the table's rows, in identifier order
+    bend_rows(fp, units)               the table's rows, in identifier order
     add_bend_table(page, view, top_left)   -> (table, balloons)
     bend_at(view, local, reach)        the bend whose centre line passes a view point
     add_bend_note(page, view, index)   Fusion's Bend Note: the bend's direction, angle and
@@ -80,7 +80,13 @@ def show_folded(view, page):
     view.Source = folded_bodies(page)
 
 
-def bend_rows(fp):
+def radius_text(mm, units="mm"):
+    """An inside radius in the drawing's units: "1.52", or "0.060" on a drawing in inches (it
+    said 1.52 there too, 25 times too big for the person at the brake)."""
+    return "%.3f" % (mm / 25.4) if units == "in" else "%.2f" % mm
+
+
+def bend_rows(fp, units="mm"):
     rows = []
     for i, bend in enumerate(_ordered(fp), start=1):
         rows.append(
@@ -88,7 +94,7 @@ def bend_rows(fp):
                 "Item": "B%d" % i,
                 "Direction": "UP" if bend.get("up") else "DOWN",
                 "Angle": ("%.2f" % bend["angle"]).rstrip("0").rstrip(".") + "°",
-                "Radius": "%.2f" % bend["radius"],
+                "Radius": radius_text(bend["radius"], units),
                 "KFactor": "%.2f" % float(fp.KFactor),
             }
         )
@@ -138,7 +144,7 @@ def add_bend_table(page, view, top_left):
         raise drawing.DrawingError("Pick a view of a flat pattern (it shows its bends).")
     if bend_table_of(page) is not None:
         raise drawing.DrawingError("This drawing already has a bend table.")
-    rows = bend_rows(fp)
+    rows = bend_rows(fp, drawing.units_of(page))
     if not rows:
         raise drawing.DrawingError("That flat pattern has no bends.")
     doc = page.Document
@@ -183,10 +189,11 @@ def add_bend_table(page, view, top_left):
     return table, balloons
 
 
-def note_text(bend):
+def note_text(bend, units="mm"):
     """What a bend note says: direction, angle and inside radius ("UP 90° R 1.00")."""
     angle = ("%.2f" % bend["angle"]).rstrip("0").rstrip(".")
-    return "%s %s\u00b0 R %.2f" % ("UP" if bend.get("up") else "DOWN", angle, bend["radius"])
+    way = "UP" if bend.get("up") else "DOWN"
+    return "%s %s\u00b0 R %s" % (way, angle, radius_text(bend["radius"], units))
 
 
 def _centre_local(view, fp, bend):
@@ -268,7 +275,7 @@ def add_bend_note(page, view, index):
             raise drawing.DrawingError("That bend has its note already.")
     bend = bends[index]
     x, y, angle = note_place(view, fp, bend)
-    note = drawing.add_text(page, [note_text(bend)], (x, y), size=NOTE_SIZE)
+    note = drawing.add_text(page, [note_text(bend, drawing.units_of(page))], (x, y), size=NOTE_SIZE)
     drawing._mark(note, NOTE_TYPE)
     note.Label = "Bend Note"
     drawing._add(note, "App::PropertyLink", "Fission180View", view)
@@ -289,7 +296,7 @@ def _refresh_notes(page):
         if not 0 <= index < len(bends):
             continue
         bend = bends[index]
-        text = [note_text(bend)]
+        text = [note_text(bend, drawing.units_of(page))]
         if list(note.Text) != text:
             note.Text = text
             changed = True
@@ -316,7 +323,7 @@ def _refresh_table(page):
     fp = flat_of(view) if drawing.alive(view) else None
     if fp is None:
         return False
-    rows = bend_rows(fp)
+    rows = bend_rows(fp, drawing.units_of(page))
     changed = False
     if json.dumps(rows) != getattr(table, "Fission180Rows", ""):
         high = drawing_settings.table_text(table)
