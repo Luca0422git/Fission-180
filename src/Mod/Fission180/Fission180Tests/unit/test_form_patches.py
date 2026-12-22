@@ -27,6 +27,58 @@ def value(patch, u, v):
     return spline(np.array([spline(row, patch.v, v) for row in patch.poles]), patch.u, u)
 
 
+def spans(knots):
+    """A cubic spline's values and slopes at six Gauss places in each stretch: (rows of values, of
+    slopes, the places' weights). Six are exact for the volume under a bicubic patch (degree 11)."""
+    places, weights = np.polynomial.legendre.leggauss(6)
+    half = 0.5 * np.diff(knots)
+    x = (np.asarray(knots)[:-1, None] + half[:, None] * (1 + places)).ravel()
+    one = np.eye(len(knots) + 2)
+    value_ = np.array([spline(one, knots, p) for p in x])
+    t = np.concatenate(([knots[0]] * 3, knots, [knots[-1]] * 3))
+    slope = np.zeros_like(value_)
+    for i, p in enumerate(x):  # the slope of a spline is the one of its poles' differences
+        k = int(np.searchsorted(t, p, side="right")) - 1
+        two = np.zeros(len(one) + 1)
+        d = {k: 1.0}
+        for r in range(1, 3):
+            new = {}
+            for j in range(k - r, k + 1):
+                left = d.get(j, 0.0) * ((p - t[j]) / (t[j + r] - t[j]) if t[j + r] > t[j] else 0.0)
+                right = d.get(j + 1, 0.0) * ((t[j + r + 1] - p) / (t[j + r + 1] - t[j + 1])
+                                             if t[j + r + 1] > t[j + 1] else 0.0)  # fmt: skip
+                new[j] = left + right
+            d = new
+        for j, w in d.items():
+            two[j] = w
+        for j in range(len(one)):
+            up = 3.0 * two[j] / (t[j + 3] - t[j]) if t[j + 3] > t[j] else 0.0
+            down = 3.0 * two[j + 1] / (t[j + 4] - t[j + 1]) if t[j + 4] > t[j + 1] else 0.0
+            slope[i, j] = up - down
+    return value_, slope, (half[:, None] * weights).ravel()
+
+
+def volume(cage):
+    """What the patches and planes of a closed cage hold, by the divergence theorem, exactly."""
+    surface = fp.Surface(cage)
+    layout, whole = fp.Layout(surface), 0.0
+    for region, loops in zip(layout.regions, layout.loops):
+        if region[0] == "patch":
+            patch = surface.patch(region[1])
+            (vu, du, wu), (vv, dv, wv) = spans(patch.u), spans(patch.v)
+            at, u, v = (np.einsum("ai,bj,ijc->abc", a, b, patch.poles)
+                        for a, b in ((vu, vv), (du, vv), (vu, dv)))  # fmt: skip
+            whole += np.einsum("a,b,abc,abc->", wu, wv, at, np.cross(u, v)) / 3.0
+        else:
+            _kind, _faces, origin, normal = region
+            for chain, along in loops[0]:
+                poles, knots = surface.curve(layout.chains[chain])
+                value_, slope, weights = spans(knots)
+                area = np.einsum("a,ac,c->", weights, np.cross(value_ @ poles - origin, slope @ poles), normal)
+                whole += (0.5 if along else -0.5) * area * (origin @ normal) / 3.0
+    return whole
+
+
 class Patches(unittest.TestCase):
     def test_blossom_of_one_place_is_the_cubic(self):
         # at the start of a cell a uniform cubic weighs its points 1/6, 4/6, 1/6, 0
@@ -57,15 +109,24 @@ class Patches(unittest.TestCase):
             for region in fp.Layout(surface).regions:
                 if region[0] != "patch":
                     continue
-                grid, patch = region[1], surface.patch(region[1])
-                nu, nv = grid.shape
-                corners = {(0, 0), (nu, 0), (nu, nv), (0, nv)}
-                for u in np.arange(0, 4 * nu + 1, 2) / 4.0:
-                    for v in np.arange(0, 4 * nv + 1, 2) / 4.0:
-                        if (u, v) not in corners:  # (there the poles are moved a little)
-                            off = np.linalg.norm(fine - value(patch, u, v), axis=1).min()
-                            worst = max(worst, off)
+                patch = surface.patch(region[1])
+                us, vs = ([*t, *(0.5 * (t[1:] + t[:-1]))] for t in (patch.across, patch.up))
+                for u in us:
+                    for v in vs:
+                        if u in (0, max(us)) and v in (0, max(vs)):
+                            continue  # (there the poles are moved a little)
+                        off = np.linalg.norm(fine - value(patch, u, v), axis=1).min()
+                        worst = max(worst, off)
             self.assertLess(worst, 1e-12, name)
+
+    def test_the_volume_is_the_surface_s(self):
+        """What the small faces hold, drawn out to no size at all from two finenesses, against the exact
+        sum over the patches (FreeCAD's own sum is up to 1e-4 off on patches this large)."""
+        shapes = form_shapes.all_shapes()
+        for name in ("box 2 x 2 x 2", "mouse", "star of 5", "line part way", "line at 0.3",
+                     "simple line", "line beside star points", "creases as a T"):  # fmt: skip
+            a, b = (fs.Refined(shapes[name], n).volume() for n in (4, 5))
+            self.assertLess(abs(volume(shapes[name]) / (b + (b - a) / 3) - 1), 1e-6, name)
 
     def test_star_points_hardly_move(self):
         """What makes the patches meet without an angle costs thousandths of the size of the body."""

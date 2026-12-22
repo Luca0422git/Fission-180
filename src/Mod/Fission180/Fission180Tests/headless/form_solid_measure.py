@@ -67,7 +67,7 @@ def volume_of(cage):
     """The volume inside the surface itself: from its small faces, two finenesses drawn out to none."""
     from fission180 import form_subdiv as fs
 
-    deep = 5 if len(cage.faces) < 60 else 3
+    deep = 5 if len(cage.faces) < 60 else 4 if len(cage.faces) < 200 else 3
     a, b = (fs.Refined(cage, n).volume() for n in (deep - 1, deep))
     return b + (b - a) / 3.0
 

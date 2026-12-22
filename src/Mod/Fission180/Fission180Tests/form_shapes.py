@@ -3,7 +3,7 @@
 
 import numpy as np
 
-from fission180 import form_cage as fc
+from fission180 import form_cage as fc, form_knots
 
 
 def ring(large=20.0, small=6.0, around=8, across=6):
@@ -134,6 +134,28 @@ def held_point(size=20.0):
     return _wavy(cage)
 
 
+def line_part_way(at=0.5, n=4):
+    """A box with a short line on its top that ends in a T point at both ends, put in Exact."""
+    cage = _wavy(fc.box(20, 20, 20, (n, n, n)))
+    p = fc.box(20, 20, 20, (n, n, n)).points
+    row = [e for e in level_edges(cage.copy(p), 10.0)
+           if (abs(p[list(e), 0]) < 1e-9).all() and (abs(p[list(e), 1]) < 5.1).all()]  # fmt: skip
+    return form_knots.insert(cage, row, at)[0]
+
+
+def simple_line(size=20.0):
+    """The same put in by hand without moving a point (Insert Edge, Simple): a T point at each end on
+    straight sides, no knots given."""
+    cage = fc.box(size, size, size, (4, 4, 4))
+    face = next(f for f in cage.faces if (cage.points[list(f), 2] > 9.9).all())
+    p = np.vstack([cage.points, cage.points[list(face)][[0, 3]].mean(axis=0),
+                   cage.points[list(face)][[1, 2]].mean(axis=0)])  # fmt: skip
+    a, b, c, d = face
+    q, r = len(p) - 2, len(p) - 1
+    faces = [f for f in cage.faces if f != face] + [(a, b, r, q), (q, r, c, d)]
+    return _wavy(fc.Cage(p, faces, tees={q: (a, d), r: (b, c)}))
+
+
 def all_shapes():
     return {
         "box 2 x 2 x 2": fc.box(20, 20, 20, (2, 2, 2)),
@@ -151,6 +173,10 @@ def all_shapes():
         "box out of line": _wavy(fc.box(20, 20, 20, (3, 3, 3))),
         "pulled out of line": _wavy(pulled()),
         "star of 8 out of line": _wavy(star(8)),
+        "line part way": line_part_way(),
+        "line at 0.3": line_part_way(0.3),
+        "simple line": simple_line(),
+        "line beside star points": form_knots.insert(_wavy(star(5)), [(1, 2), (2, 13)], -0.5)[0],
         "star of 3": star(3),
         "star of 5": star(5),
         "star of 6": star(6),
