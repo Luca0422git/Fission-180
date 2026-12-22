@@ -452,8 +452,9 @@ define(
 
 def _extra_title(args, problems):
     values = args.get("values")
-    if not any(key in args for key in ("values", "fields", "logo")):
-        problems.append("give values, fields or logo")
+    keys = ("values", "fields", "logo", "general_tolerance", "surface_finish")
+    if not any(key in args for key in keys):
+        problems.append("give values, fields, logo, general_tolerance or surface_finish")
     for key, value in (args.get("fields") or {}).items():
         if not isinstance(value, str):
             problems.append("fields.%s must be text" % key)
@@ -479,14 +480,18 @@ define(
     "Revision. Fission 180 fills Title, PartNumber, Material, Scale, Size, Sheet and Units from "
     "the design until a field is typed: a typed field keeps its text on every sheet of the "
     "drawing. fields {name: text} fills fields a person added in Title Block Layout; logo puts a "
-    "picture file of theirs in every title block. A sheet made with title_block false has none "
-    "(refused).",
+    "picture file of theirs in every title block. general_tolerance and surface_finish write a "
+    "note over the title block of every sheet (GENERAL TOLERANCES ISO 2768-mK, SURFACE FINISH "
+    "Ra 3.2 UNLESS STATED): ask the person which. A sheet made with title_block false has no "
+    "fields (refused), but takes these notes.",
     schema(
         {
             "drawing": step_id("the drawing or one of its sheets (default: the newest)"),
             "values": kit.free_object('{field: text}, e.g. {"Description": "Bracket"}'),
             "fields": kit.free_object('a person\'s own fields, e.g. {"Project": "P-42"}'),
             "logo": string('full path of a picture (PNG, JPEG...); "" takes the logo out'),
+            "general_tolerance": string('for every size without its own: "ISO 2768-mK"; "" none'),
+            "surface_finish": string('for every face without its own: "Ra 3.2"; "" none'),
         },
     ),
     extra=_extra_title,
@@ -1082,7 +1087,8 @@ define(
     "and text), balloons (number, component), tables (rows), centre marks, centre lines. "
     "edges true: each view's lines, circles and points (view's own mm) for picks; with "
     "view, that view's only (a big assembly's edges run to 500 kB). picture true: a PNG of "
-    "one sheet (frame, title block, views, dimensions, text) drawn from its DXF (about 15 s "
+    "one sheet (frame, title block, views, dimensions, text), picture_only true: just that, "
+    "drawn from its DXF (about 15 s "
     "for an A2 sheet of a 1,000-face assembly).",
     schema(
         {
@@ -1090,6 +1096,7 @@ define(
             "edges": boolean("list each view's lines and circles", default=False),
             "view": step_id("edges: only this view's (and its drawing)"),
             "picture": boolean("a PNG of the sheet (the drawing's first, or the given sheet)"),
+            "picture_only": boolean("the PNG without the description"),
             "width": integer("picture width in pixels", default=1200, minimum=200, maximum=4000),
         }
     ),

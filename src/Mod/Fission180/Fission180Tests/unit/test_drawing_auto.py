@@ -50,6 +50,26 @@ class Plan(unittest.TestCase):
         self.assertEqual(ys, [60, 80])
         self.assertEqual(xs, [120, 140])
 
+    def test_a_blind_hole_is_not_counted_with_the_through_ones(self):
+        def hole(n, x, says):
+            found = {"kind": "circle", "name": "Edge%d" % n, "center": (x, 0.0), "radius": 4.0}
+            return dict(found, says=says)
+
+        elements = [hole(0, 0.0, " THRU"), hole(1, 20.0, " THRU"), hole(2, 40.0, " 5 deep")]
+        found = drawing_auto.plan(elements, [])["dimensions"]
+        got = {(d["says"], d["count"]) for d in found if d["type"] == "Diameter"}
+        self.assertEqual(got, {(" THRU", 2), (" 5 deep", 1)})
+
+    def test_a_hole_s_text_stands_beside_the_view(self):
+        rect, size = (100.0, 100.0, 200.0, 160.0), (30.0, 3.5)
+        spots = drawing_auto.spots_outside(rect, (120.0, 115.0), size, (-1, 1))
+        self.assertGreater(len(spots), 20)
+        for x, y in spots:
+            clear = x + 15.0 < 100.0 or x - 15.0 > 200.0 or y + 1.75 < 100.0 or y - 1.75 > 160.0
+            self.assertTrue(clear, (x, y))
+        # (the sides of the dimension lines, below and right, last)
+        self.assertFalse(spots[0][1] < 100.0 or spots[0][0] > 200.0, spots[0])
+
     def test_a_slot_is_placed_by_its_ends(self):
         # (a slot from (30, 20) to (60, 20), 10 wide, in a 100 x 40 plate had no size along x)
         lines, points = _box(100, 40)

@@ -372,7 +372,8 @@ BRIEF = {
     "modify_drawing": "move, rotate or delete items of a drawing (ids from get_drawing). A "
     "view takes its dimensions and marks along; a drawing's id deletes it all.",
     "edit_title_block": "Type into the title block: Title, PartNumber, Description, Material, "
-    "DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision.",
+    "DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision. Or a general "
+    "tolerance and surface finish as a note over it.",
     "drawing_sheet": "Add, rename, move or delete a drawing's sheets. A part's workshop sheet: "
     "add, bodies, dimensions: true.",
     "add_drawing_dimension": "Dimension a view; without type it follows from the picks: a "
@@ -391,7 +392,7 @@ BRIEF = {
     "get_drawing": "Read drawings: sheets, views, dimensions, annotations, tables. edges: "
     "true (with view) lists a view's lines and circles for picks; picture: true a PNG of the "
     "sheet.",
-    "export_drawing": "Export a drawing: pdf (needs the window), dxf, dwg or csv (a table).",
+    "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
     "create_study": "Make a Static Stress study: then add_constraint (where it is held), "
     "add_load, solve_study, study_results. Linear elastic only.",

@@ -872,6 +872,25 @@ def is_added(view, name, edge):
     return _line_key((ends[0].x, ends[0].y), (ends[-1].x, ends[-1].y)) in known
 
 
+def edge_counts(view):
+    """(visible, hidden) edges of the parts in a view, in TechDraw's order: "Edge0"... are the
+    visible ones, then the hidden ones, then what was added (centre marks, centre lines).
+    getVisibleEdges has the added ones in it too: with five centre lines on a view five hidden
+    edges were taken for visible ones, and an automatic size went to one."""
+    visible, hidden = len(view.getVisibleEdges()), len(view.getHiddenEdges())
+    last = visible + hidden - 1
+    while visible > 0:
+        name = "Edge%d" % last
+        try:
+            edge = view_edge(view, name)
+            if edge is None or not is_added(view, name, edge):
+                break
+        except Exception:
+            break
+        visible, last = visible - 1, last - 1
+    return visible, hidden
+
+
 def cosmetic_line(view, start, end, style, weight):
     """A cosmetic line on a view (unscaled view coordinates): its tag."""
     return cosmetic(style, view.makeCosmeticLine, start, end, style, weight)
@@ -1027,6 +1046,11 @@ def add_automatic_views(page, sources, storyboard="", configuration="", part=Non
         x, y = plan["views"][kind_name]
         views.append(add_projected(base, kind_name, x, y))
     plain_isometric(views[-1])
+    if len(sources) == 1:
+        # Fusion's automatic drawing marks the holes. (Of one part: an assembly's views would be
+        # full of its screws' lines, and TechDraw draws each view once more for them.)
+        for view in views[:-1]:
+            set_auto_marks(view, {"holes": True, "cuts": True})
     _add(page, "App::PropertyBool", "Fission180AutoFits", bool(plan["fits"]))
     return views
 

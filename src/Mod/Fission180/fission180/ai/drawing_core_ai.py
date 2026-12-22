@@ -28,6 +28,15 @@ def overlaps(a, b, margin=0.0):
     )
 
 
+def segments_cross(a, b, p, q):
+    """True when the line a-b crosses p-q (touching at an end does not count)."""
+
+    def side(o, u, v):
+        return (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0])
+
+    return side(a, b, p) * side(a, b, q) < -1e-9 and side(p, q, a) * side(p, q, b) < -1e-9
+
+
 def free_spot(area, blocked, size, prefer=None, step=5.0, margin=FREE_MARGIN):
     """The centre of a free place for a w x h rectangle inside `area` (x0, y0, x1, y1), away
     from every `blocked` rectangle by `margin`; the free place nearest `prefer` (default the

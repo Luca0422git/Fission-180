@@ -594,7 +594,36 @@ def create_drawing(ctx, args):
             drawing.sheet_of(page),
             _scale_text(drawing.scale_of(views[0])),
             ", ".join("%s (%s)" % (v.Name, v.Label) for v in views),
-            (note or _sheet_note(page)) + _material_note(sources),
+            note + _material_note(sources) + _kept_note(ctx, doc),
+        )
+    )
+
+
+def _kept_note(ctx, doc, changed=True):
+    """Where a drawing is kept: asked by a reader who looked for its file."""
+    from .document_actions import is_modified
+
+    return " The drawing is saved with the design, which has %s." % (
+        "unsaved changes (save)" if changed or is_modified(ctx, doc) else "no unsaved changes"
+    )
+
+
+def _general_note(page):
+    """Asked for once, with a workshop drawing: a shop wants to know both."""
+    from ... import drawing_general, drawing_sheets
+
+    now = drawing_general.read(drawing_sheets.main_page(page))
+    missing = [k for k in drawing_general.KEYS if not now[k]]
+    if not missing:
+        return ""
+    return (
+        " The sheet gives no %s: ask the person, then edit_title_block %s."
+        % (
+            " and no ".join(k.replace("_", " ") for k in missing),
+            ", ".join(
+                '%s "%s"' % (k, {"general_tolerance": "ISO 2768-mK"}.get(k, "Ra 3.2"))
+                for k in missing
+            ),
         )
     )
 
@@ -602,9 +631,12 @@ def create_drawing(ctx, args):
 def _finish_sheet(ctx, page, views, args):
     """What goes on a sheet once its views are drawn (inside the call's undo step): places,
     `dimensions`, `parts_list`. The sentences for the answer."""
+    from ... import drawing
+
     if args.get("dimensions"):  # (how many there are is known once the views are drawn)
         _make_room(page, views, args)
-    notes = _layout_notes(page, views)
+    laid = _layout_notes(page, views)
+    notes = list(laid)
     if args.get("dimensions"):
         notes.append(_dimension_views(ctx, page, views, _inside))
     if args.get("parts_list"):
@@ -613,7 +645,10 @@ def _finish_sheet(ctx, page, views, args):
             notes.append(text[0].upper() + text[1:])
         except UserError as exc:  # (the drawing is made; the list needs a decision)
             notes.append("No parts list: %s" % exc)
-    return "".join(" " + n for n in notes if n)
+    text = "".join(" " + n for n in notes if n)
+    # (what is wrong with the views is said above when they do not fit)
+    text += _sheet_note(page, drawing.annotations(page) if laid else None)
+    return text + (_general_note(page) if args.get("dimensions") else "")
 
 
 def _make_room(page, views, args, drawn=True):
@@ -790,6 +825,19 @@ def _shown_elements(view):
     return found
 
 
+def _with_holes(view, elements):
+    """The circles of `elements` with how deep their holes go (drawing_dim_holes)."""
+    from ... import drawing_dim_holes
+
+    for info in elements:
+        if info["kind"] == "circle":
+            try:
+                info["says"] = drawing_dim_holes.says(view, info["center"], info["radius"])
+            except Exception as exc:
+                warn("AI drawing: hole at %s: %s" % (info["center"], exc))
+    return elements
+
+
 def _auto_plan(view, placed=((), ()), rounds=((), ()), kind=""):
     from ... import drawing
     from .. import drawing_auto
@@ -803,18 +851,20 @@ def _auto_plan(view, placed=((), ()), rounds=((), ()), kind=""):
         up = 1 if (kind == "Top") != first else -1
     elif kind in ("Right", "Left"):
         right = 1 if (kind == "Right") != first else -1
-    return drawing_auto.plan(
-        _shown_elements(view),
+    found = drawing_auto.plan(
+        _with_holes(view, _shown_elements(view)),
         drawing._all_vertexes(view),
         drawing.scale_of(view),
         (up, right),
         rounds=rounds,
         placed=placed,
     )
+    found["sides"] = (up, right)
+    return found
 
 
 def _make_planned(view, planned):
-    from ... import drawing, drawing_annot
+    from ... import drawing, drawing_annot, drawing_dim_holes
 
     made = []
     for one in planned:
@@ -831,8 +881,72 @@ def _make_planned(view, planned):
             data = drawing_annot.dimension_settings(dim)
             data["prefix"] = "%dx " % one["count"]
             drawing_annot.set_dimension_settings(dim, data)
+        if one.get("says"):
+            drawing_dim_holes.put(dim)
         made.append(dim)
     return made
+
+
+def _place_rounds(page, view, dims, sides):
+    """The holes' and rounds' sizes of an automatic drawing on free paper: "2x \u23008" stood
+    across the outline of the view."""
+    from ... import drawing, drawing_check, drawing_settings
+    from .. import drawing_auto
+
+    rounds = [d for d in dims if d.Type in ("Diameter", "Radius")]
+    if not rounds:
+        return
+    _settle(page.Document)  # (their texts, and the other dimensions' lines, are known then)
+    rect, high = drawing.view_rect(view), drawing_settings.text_height(page)
+    for dim in rounds:
+        info = drawing.edge_info(view, _first_name(dim))
+        if info is None or "center" not in info:
+            continue
+        x, y = drawing.view_position(view)
+        first = (x + drawing._value(dim.X), y + drawing._value(dim.Y))
+        start = drawing.local_to_page(view, info["center"])
+        wide = drawing_check.CHAR * high * max(4, len(drawing.dimension_text(dim)))
+        outside = drawing_auto.spots_outside(rect, start, (wide, high), sides)
+        outside = _uncrossed(page, dim, start, outside)
+        near = [
+            drawing.local_to_page(view, spot)
+            for spot in aicore.dimension_spots(
+                dim.Type,
+                [info],
+                _local_extent(view),
+                drawing.scale_of(view),
+                drawing.page_to_local(view, first),
+            )
+        ]
+        if dim.Type == "Diameter" and outside:
+            spots = outside + near
+            drawing.place_dimension(dim, spots[0])
+        else:  # (a round corner's radius keeps its place at the corner when that is free)
+            spots = [first] + near + outside
+        _settle_place(page, dim, spots, lambda at, d=dim: drawing.place_dimension(d, at))
+
+
+def _uncrossed(page, dim, start, spots):
+    """`spots` for a round's text, those first whose leader from `start` crosses the fewest of
+    the sheet's other dimensions."""
+    from ... import drawing_check
+
+    lines = []
+    for one in drawing_check.things(page):
+        if one["kind"] == "note" and one["name"] != dim.Name:
+            lines += one["ink"].lines
+            for _text, box in one["ink"].texts:
+                lines += list(zip(box, box[1:] + box[:1]))
+
+    def crossed(spot):
+        return sum(1 for p, q in lines if aicore.segments_cross(start, spot, p, q))
+
+    return sorted(spots, key=crossed)  # (sorted keeps the shortest first among equals)
+
+
+def _first_name(dim):
+    subs = dim.References2D[0][1]
+    return subs if isinstance(subs, str) else list(subs)[0]
 
 
 def _inside(ctx, fn, doc):
@@ -890,7 +1004,7 @@ def _dimension_views(ctx, page, views, change=_change):
         planned = []
         for one in found["dimensions"]:
             if one["type"] in ("Diameter", "Radius"):
-                key = (one["type"], round(one["value"], 3))
+                key = (one["type"], round(one["value"], 3), one.get("says", ""))
                 if key in rounds:
                     continue
                 rounds.add(key)
@@ -903,11 +1017,14 @@ def _dimension_views(ctx, page, views, change=_change):
                 located[(across, up)[axis]] += [
                     middle + sign * points[i][axis] for i in one["vertexes"]
                 ]
-        plans.append((view, planned))
+        plans.append((view, planned, found["sides"]))
         left += ["%s: %s" % (view.Name, text) for text in found["left"]]
 
     def work():
-        return [(view, _make_planned(view, planned)) for view, planned in plans]
+        made = [(view, _make_planned(view, planned)) for view, planned, _sides in plans]
+        for (view, dims), (_view1, _planned, side) in zip(made, plans):
+            _place_rounds(page, view, dims, side)
+        return made
 
     made = change(ctx, work, doc)
     said = [
@@ -918,35 +1035,6 @@ def _dimension_views(ctx, page, views, change=_change):
     text = "Dimensions: %s." % ("; ".join(said) if said else "none needed")
     if left:
         text += " Not dimensioned: %s." % "; ".join(left)
-    return text + _dimension_room(page, [d for _v, dims in made for d in dims])
-
-
-def _dimension_room(page, dims):
-    """Dimensions whose text stands off the sheet or on another view, named."""
-    from ... import drawing
-
-    x0, y0, x1, y1 = _area(page)
-    off, on = [], []
-    for dim in dims:
-        view = dim.References2D[0][0]
-        vx, vy = drawing.view_position(view)
-        x, y = vx + drawing._value(dim.X), vy + drawing._value(dim.Y)
-        if not (x0 <= x <= x1 and y0 <= y <= y1):
-            off.append(dim.Name)
-            continue
-        for other in drawing.all_views(page):
-            if drawing.same(other, view):
-                continue
-            if aicore.overlaps((x - 3, y - 2, x + 3, y + 2), drawing.view_rect(other)):
-                on.append("%s (on %s)" % (dim.Name, other.Name))
-                break
-    text = ""
-    if off:
-        text += " Off the sheet: %s: move the view (modify_drawing) or draw it smaller." % (
-            ", ".join(off)
-        )
-    if on:
-        text += " On another view: %s: move that view away (modify_drawing)." % ", ".join(on)
     return text
 
 
@@ -1526,7 +1614,21 @@ def edit_drawing_view(ctx, args):
 
     before = {v.Name: _look_of(v) for v in drawing.all_views(drawing.page_of(view))}
     _change(ctx, work, doc)
-    return bridge_core.result("Done: %s.%s" % (_view_info(view), _followers(view, before)))
+    marks = _marks_note(view) if "center_marks" in args else ""
+    return bridge_core.result("Done: %s.%s%s" % (_view_info(view), marks, _followers(view, before)))
+
+
+def _marks_note(view):
+    """What the automatic centre marks of a view are now."""
+    from ... import drawing
+
+    found = drawing.auto_marks_of(view)
+    marks, lines = len(found.get("marks", [])), len(found.get("lines", []))
+    if marks or lines:
+        return " It has %d automatic centre marks and %d centre lines now." % (marks, lines)
+    if any(drawing.auto_mark_settings(view).values()):
+        return " It shows no such round: no centre marks were made."
+    return " Its automatic centre marks and lines are gone."
 
 
 def _look_of(view):
@@ -1705,10 +1807,14 @@ def _move_symbol(obj, dx, dy):
 # -- MODIFY > Title Block --------------------------------------------------------------------------
 @action("edit_title_block")
 def edit_title_block(ctx, args):
-    from ... import drawing, drawing_sheets
+    from ... import drawing, drawing_general, drawing_sheets
 
     page = _page(ctx, args.get("drawing"))
-    if drawing.title_template(page) is None or not getattr(page, "Fission180TitleBlock", True):
+    general = {k: str(args[k]) for k in drawing_general.KEYS if k in args}
+    typed = any(k in args for k in ("values", "fields", "logo"))
+    if typed and (
+        drawing.title_template(page) is None or not getattr(page, "Fission180TitleBlock", True)
+    ):
         raise UserError("This sheet has no title block (it was made with title_block false).")
     values = {k: str(v) for k, v in (args.get("values") or {}).items()}
     own = {k: str(v) for k, v in (args.get("fields") or {}).items()}
@@ -1732,15 +1838,26 @@ def edit_title_block(ctx, args):
             drawing_sheets.set_logo(page, logo)
         if values:
             drawing_sheets.set_title_everywhere(page, values)
+        if general:  # (as a typed field: on every sheet of the drawing)
+            return [drawing_general.write(sheet, general) for sheet in drawing_sheets.sheets(page)]
+        return []
 
-    _change(ctx, change, page.Document)
+    notes = [n for n in _change(ctx, change, page.Document) if n is not None]
     now = drawing.title(page)
     said = ["%s %r" % (k, now.get(k, "")) for k in values]
     if "logo" in args:
         said.append("the logo %s" % ("in every title block" if logo else "taken out"))
-    return bridge_core.result(
-        "Done: title block of %s: %s." % (page.Label, ", ".join(said))
-    )
+    text = "Done: title block of %s: %s." % (page.Label, ", ".join(said)) if said else "Done."
+    if general:
+        lines = [t for n in notes[:1] for t in n.Text]
+        text += (
+            " The note over the title block of every sheet: %s." % " / ".join(lines)
+            if lines
+            else " The general notes are gone from every sheet."
+        )
+        for note in notes:
+            text += _sheet_note(drawing.page_of(note), [note])
+    return bridge_core.result(text)
 
 
 # -- the sheet bar ---------------------------------------------------------------------------------
@@ -1766,7 +1883,7 @@ def _gui_sheet_bars(page):
 
 @action("drawing_sheet")
 def drawing_sheet(ctx, args):
-    from ... import drawing, drawing_sheets
+    from ... import drawing, drawing_general, drawing_sheets
 
     page = _page(ctx, args.get("drawing"))
     doc = page.Document
@@ -1779,11 +1896,14 @@ def drawing_sheet(ctx, args):
             if args.get("name"):  # (it was dropped without a word: "Sheet 2")
                 drawing_sheets.rename_sheet(sheet, args["name"])
             if not sources:
+                drawing_general.carry(drawing_sheets.main_page(sheet), sheet)
                 return sheet, [], ""
             views = drawing.add_automatic_views(sheet, sources, part=_only_component(sources))
             _part_note(sheet, sources)
             _settle(doc)
-            return sheet, views, _finish_sheet(ctx, sheet, views, args)
+            said = _finish_sheet(ctx, sheet, views, args)
+            drawing_general.carry(drawing_sheets.main_page(sheet), sheet)
+            return sheet, views, said
 
         made, views, note = _change(ctx, add, doc)
         _gui_sheet_bars(made)
@@ -1857,8 +1977,10 @@ def drawing_sheet(ctx, args):
 def _edge_counts(view):
     """(visible, hidden) model edges of a view: TechDraw numbers the visible ones first,
     then the hidden ones, then its cosmetic lines (centre marks, centre lines...)."""
+    from ... import drawing
+
     try:
-        return len(view.getVisibleEdges()), len(view.getHiddenEdges())
+        return drawing.edge_counts(view)
     except Exception:
         return None, None
 
@@ -2113,12 +2235,11 @@ def _dimension_answer(dims):
     for dim in dims:
         value = drawing.dimension_value(dim)
         parts.append(
-            "%s %r: %s (written %r)"
+            "%s %r: %s (written %r, at [%g, %g])"
             % (
-                dim.Type,
-                dim.Name,
-                ("%.6g" % value) if value is not None else "?",
-                drawing.dimension_text(dim),
+                (dim.Type, dim.Name, ("%.6g" % value) if value is not None else "?")
+                + (drawing.dimension_text(dim),)
+                + tuple(aicore.r(v, 1) for v in _item_place(dim))
             )
         )
     return "; ".join(parts)
@@ -2138,12 +2259,19 @@ def add_drawing_dimension(ctx, args):
         from ... import drawing
 
         found = _auto_plan(view)
-        made = _change(ctx, lambda: _make_planned(view, found["dimensions"]), view.Document)
+        page = drawing.page_of(view)
+
+        def work():
+            dims = _make_planned(view, found["dimensions"])
+            _place_rounds(page, view, dims, found["sides"])
+            return dims
+
+        made = _change(ctx, work, view.Document)
         text = "Done: %d dimensions on %s: %s." % (len(made), view.Label, _dimension_answer(made))
         if found["left"]:
             text += " Not dimensioned: %s." % "; ".join(found["left"])
-        return bridge_core.result(text + _dimension_room(drawing.page_of(view), made))
-    from ... import drawing, drawing_core
+        return bridge_core.result(text + _sheet_note(page, made))
+    from ... import drawing, drawing_core, drawing_dim_holes
 
     view = _view(ctx, args["view"])
     _idle(view.Document)
@@ -2192,6 +2320,8 @@ def add_drawing_dimension(ctx, args):
 
     def work():
         made = drawing.add_dimension(view, refs, result["type"], position)
+        if result["type"] == "Diameter":
+            drawing_dim_holes.put(made)
         if "at" not in args:
             spots = [
                 drawing.local_to_page(view, spot)
@@ -3455,8 +3585,11 @@ def get_drawing(ctx, args):
         if len(sheets) > 1:
             row["more_sheets"] = [_sheet_row(s, args.get("edges"), only) for s in sheets[1:]]
         out.append(row)
-    if not args.get("picture"):
-        return json_result({"drawings": out}, compact=True)
+    data = {"drawings": out}
+    if out:
+        data["kept"] = _kept_note(ctx, doc, False).strip()
+    if not (args.get("picture") or args.get("picture_only")):
+        return json_result(data, compact=True)
     page = chosen or mains[-1]
     try:
         png = sheet_picture(page, int(args.get("width", 1200)))
@@ -3469,7 +3602,9 @@ def get_drawing(ctx, args):
         drawing.sheet_of(page),
         int(args.get("width", 1200)),
     )
-    body = json_result({"drawings": out}, compact=True)["text"]
+    if args.get("picture_only"):
+        return bridge_core.result(text.strip(), base64.b64encode(png).decode("ascii"))
+    body = json_result(data, compact=True)["text"]
     return bridge_core.result(text + body, base64.b64encode(png).decode("ascii"))
 
 
@@ -3533,8 +3668,15 @@ def export_drawing(ctx, args):
         which="current" if (fmt != "pdf" and sheets == "current") else "all",
     )
     return bridge_core.result(
-        "Exported %s to %s.%s%s%s"
-        % (page.Label, ", ".join(map(str, written)), plain, _before_sending(page, which), lost)
+        "Exported %s to %s.%s%s%s%s"
+        % (
+            page.Label,
+            ", ".join(map(str, written)),
+            plain,
+            _before_sending(page, which),
+            lost,
+            _kept_note(ctx, page.Document, False),
+        )
     )
 
 
