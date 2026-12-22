@@ -45,7 +45,8 @@ TYPE_CONVERT = "ConvertMesh"
 TYPE_STEP = "InsertSTEP"
 TYPE_CANVAS = "Canvas"
 
-MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".fbx", ".usdz", ".usda", ".usdc", ".usd")
+MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".ply", ".fbx", ".usdz", ".usda", ".usdc", ".usd")
+# (Fusion takes no PLY; 3D scanners write it)
 OWN_READERS = (".3mf", ".fbx", ".usdz", ".usda", ".usdc", ".usd")  # their files name their unit
 STEP_EXTENSIONS = (".step", ".stp")
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff")
@@ -226,7 +227,7 @@ READ_NOTE = {"text": "", "path": None}
 
 
 def read_mesh(path):
-    """The triangles of an STL / OBJ / 3MF / FBX / USD file, in the file's own numbers. Triangles with a
+    """The triangles of an STL / OBJ / 3MF / PLY / FBX / USD file, in the file's own numbers. Triangles with a
     corner that is no number are left out, and a binary STL that stops early (a download that
     broke off) gives the whole triangles in it: READ_NOTE says so."""
     import Mesh
@@ -237,14 +238,19 @@ def read_mesh(path):
     ext = os.path.splitext(path)[1].lower()
     if ext not in MESH_EXTENSIONS:
         raise InsertError(
-            "Choose an STL, OBJ, 3MF, FBX or USD file (%s is not one)." % (ext or "no ending")
+            "Choose an STL, OBJ, 3MF, PLY, FBX or USD file (%s is not one)." % (ext or "no ending")
         )
-    mesh, failed = _read_here(path, ext), None
-    if mesh is None:
-        try:
-            mesh = Mesh.Mesh(path)
-        except Exception as exc:
-            mesh, failed = Mesh.Mesh(), exc
+    window = _reading_window(path)
+    try:
+        mesh, failed = _read_here(path, ext), None
+        if mesh is None:
+            try:
+                mesh = Mesh.Mesh(path)
+            except Exception as exc:
+                mesh, failed = Mesh.Mesh(), exc
+    finally:
+        if window is not None:
+            window.close()
     if mesh.CountFacets == 0 and ext == ".stl":
         mesh = _whole_triangles(path) or mesh
     if mesh.CountFacets == 0:
@@ -263,8 +269,34 @@ def read_mesh(path):
     return mesh
 
 
+READING_FROM = 40 << 20  # bytes: a file this big (800,000 triangles as STL) says it is read
+
+
+def _reading_window(path):
+    """The window that says a big file is being read (5 s for 4 million triangles; it was a
+    frozen window). FreeCAD's reader cannot be stopped half-way, so it has no Cancel."""
+    import FreeCAD as App
+
+    try:
+        size = os.path.getsize(path)
+        if not App.GuiUp or size < READING_FROM:
+            return None
+        from .progress_window import ProgressWindow
+
+        window = ProgressWindow(
+            "Reading %s (%d MB)..." % (os.path.basename(path), size >> 20),
+            cancel=None,
+            name="Fission180ReadingMesh",
+        )
+        window.pump()
+        return window
+    except Exception as exc:
+        log("Insert Mesh: no window while reading (%s)" % exc)
+        return None
+
+
 def _read_here(path, ext):
-    """A 3MF, FBX or USD, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a
+    """A 3MF, PLY, FBX or USD, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a
     mesh; None: FreeCAD reads it (also a file this reader cannot make sense of; FreeCAD does not
     know FBX and USD: InsertError says what is wrong with one)."""
     if ext == ".stl":
@@ -278,6 +310,8 @@ def _read_here(path, ext):
         if ext == ".3mf":
             points, facets, facts = mesh_files_core.read_3mf(path)
             _FACTS_3MF.update(key=_file_key(path), facts=facts)
+        elif ext == ".ply":
+            points, facets = mesh_files_core.read_ply(path)
         elif ext in OWN_READERS:
             points, facets = _read_scene(path, ext)
         else:
@@ -298,6 +332,8 @@ def _read_here(path, ext):
     except InsertError:
         raise
     except Exception as exc:
+        if ext == ".ply" and isinstance(exc, mesh_files_core.FileError):
+            raise InsertError("The PLY file could not be read: %s." % exc)
         if ext in OWN_READERS[1:]:
             raise InsertError("The file could not be read: %s." % str(exc).rstrip("."))
         log("Insert Mesh: %s is read by FreeCAD instead (%s)" % (os.path.basename(path), exc))
@@ -514,6 +550,22 @@ def size_hint(size):
     if longest > ODD_SIZES[1]:
         return "That is very big: if it should be smaller, choose another Unit Type."
     return ""
+
+
+def where_it_is(obj):
+    """" It is 60 x 40 x 35 mm." for the AI's import answer, with size_hint's words and how far
+    from the origin a scan sits (scanners count from their own zero)."""
+    lo, hi = placed_bounds(obj)
+    size = [b - a for a, b in zip(lo, hi)]
+    text = " It is %s mm." % " x ".join("%.4g" % s for s in size)
+    if size_hint(size):
+        text += " " + size_hint(size).replace("choose another Unit Type", "import it with another unit")
+    away = max(max(abs(a), abs(b)) for a, b in zip(lo, hi))
+    if away > 10.0 * max(size):
+        text += " It sits far from the origin, about (%s): mesh_modify kind move with center: true brings it back." % ", ".join(
+            "%.5g" % ((a + b) / 2.0) for a, b in zip(lo, hi)
+        )
+    return text
 
 
 def transformed_mesh(mesh, scale=1.0, flip=False):

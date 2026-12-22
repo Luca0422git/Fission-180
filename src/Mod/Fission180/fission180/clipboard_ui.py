@@ -59,6 +59,8 @@ def _selected(doc):
             target = obj
         else:
             target = bodies.body_of(obj)
+            if target is None and _is_mesh(obj):
+                target = obj
         if target is not None and target not in found:
             found.append(target)
     return found
@@ -89,6 +91,9 @@ def cut(objects=None):
     objects = [o for o in (objects if objects is not None else _selected(doc)) if o is not None]
     if not objects:
         commands.tell("Select a component or a body to cut (click it, or its browser row).")
+        return 0
+    if any(_is_mesh(o) for o in objects):
+        commands.tell("Cut moves solid bodies and components, not mesh bodies.")
         return 0
     for obj in objects:
         why = components.why_not_moved(obj)
@@ -219,6 +224,11 @@ def paste(into=None, new=False):
         QtCore.QTimer.singleShot(0, lambda: _move_after(doc.Name, [p.Name for p in made], step))
     elif others:
         bodies = [o for o in others if o.TypeId == "PartDesign::Body"]
+        if not bodies:
+            meshes = [o.Name for o in others if _is_mesh(o)]
+            if meshes:
+                QtCore.QTimer.singleShot(0, lambda: _copy_mesh(doc.Name, meshes[0]))
+            return made
         QtCore.QTimer.singleShot(0, lambda: _copy_bodies(doc.Name, [b.Name for b in bodies]))
     return made
 
@@ -273,6 +283,11 @@ def _paste_between(doc, found, into, new):
     """Paste into another design than the one it was copied in: one undo step, then Move."""
     from . import design_paste
 
+    if any(_is_mesh(o) for o in found):
+        commands.tell(
+            "A mesh body is not pasted into another design: export it there, then Insert Mesh here."
+        )
+        return []
     step = "Paste New" if new else "Paste"
     parts = [o for o in found if components.is_component(o)]
     if new and parts:
@@ -356,6 +371,33 @@ def _move_after(doc_name, names, step=None):
             panel.pasted = (step, list(names))
     except Exception as exc:
         warn("paste: the move could not start: %s" % exc)
+
+
+def _is_mesh(obj):
+    try:
+        from . import mesh
+
+        return mesh.is_mesh(obj)
+    except Exception:
+        return False
+
+
+def _copy_mesh(doc_name, name):
+    """A pasted mesh body: its Move/Copy with Create Copy on."""
+    try:
+        if doc_name not in App.listDocuments():
+            return
+        body = App.getDocument(doc_name).getObject(name)
+        from . import mesh_move_ui, mesh_ui
+
+        if body is None or not mesh_ui.body_end(body):
+            commands.tell("That mesh body has changed since it was copied: copy it again.")
+            return
+        panel = mesh_ui._open(mesh_move_ui.MeshMovePanel, body)
+        if panel is not None:
+            panel.copy.setChecked(True)
+    except Exception as exc:
+        warn("paste: %s" % exc)
 
 
 def _copy_bodies(doc_name, names):

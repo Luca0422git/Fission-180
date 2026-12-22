@@ -283,7 +283,7 @@ INSERT = group(
             "Insert Mesh",
             "Fission180_InsertMesh",
             "insert_mesh",
-            note="An STL, OBJ or 3MF file as a mesh body.",
+            note="An STL, OBJ, 3MF or PLY file as a mesh body.",
         ),
         SEP,
         item(
@@ -969,6 +969,7 @@ MESH_MODIFY = group(
         ),
         item("Shell", "Fission180_MeshShell", "mesh_shell"),
         item("Smooth", ("Fission180_MeshSmooth", "Mesh_Smoothing"), "mesh_smooth"),
+        item("Move/Copy", "Fission180_MeshMove", "move"),
         item(
             "Scale Mesh",
             "Fission180_MeshScale",
@@ -1297,6 +1298,7 @@ SKETCH_CREATE = group(
                 item("Intersection Curve", "Fission180_SketchIntersectionCurve", "sk_intersect"),
             ],
         ),
+        item("Fit Curves to Mesh Section", "Fission180_SketchFitSection", "mesh_section"),
         item(
             "Sketch Dimension",
             ("Fission180_SketchDimension", "Sketcher_Dimension"),

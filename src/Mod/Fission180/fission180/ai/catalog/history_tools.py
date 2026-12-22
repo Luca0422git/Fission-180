@@ -474,10 +474,10 @@ define(
 def _extra_import(args, problems):
     path = args.get("path")
     if isinstance(path, str) and not path.lower().endswith(
-        (".step", ".stp", ".igs", ".iges", ".sat", ".stl", ".obj", ".3mf", ".fbx", ".usdz")
+        (".step", ".stp", ".igs", ".iges", ".sat", ".stl", ".obj", ".3mf", ".ply", ".fbx", ".usdz")
         + (".usda", ".usdc", ".usd", ".dxf", ".dwg", ".fcstd")
     ):
-        problems.append("path must be STEP, IGES, SAT, STL, OBJ, 3MF, FBX, USD, DXF, DWG or FCStd")
+        problems.append("path must be STEP, IGES, SAT, STL, OBJ, 3MF, PLY, FBX, USD, DXF, DWG or FCStd")
     if "sketch_plane" in args and not str(path).lower().endswith((".dxf", ".dwg")):
         problems.append("sketch_plane is only used for DXF and DWG files")
 
@@ -488,7 +488,7 @@ define(
     "import_export",
     "INSERT > Insert Mesh / Insert DXF / Insert STEP, and Insert into Current Design",
     "Bring a file into the active design: STEP / IGES (one component with the file's "
-    "structure, its bodies and colours), SAT (flat-faced bodies), STL / OBJ / 3MF / FBX / USD "
+    "structure, its bodies and colours), SAT (flat-faced bodies), STL / OBJ / 3MF / PLY / FBX / USD "
     "(a mesh body; unit: the file's "
     "unit; a 3MF, FBX or USD comes in at the unit it names), DXF or DWG (DWG with a free converter installed; its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to "
     "extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else "

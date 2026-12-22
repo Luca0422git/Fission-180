@@ -116,6 +116,38 @@ def clipped_objects(doc):
     return found
 
 
+def clipped_meshes(doc):
+    """The mesh bodies a section cuts (a scan beside the part rebuilt from it)."""
+    from . import mesh
+
+    try:
+        return [o for o in mesh.mesh_bodies(doc) if o.Mesh.CountFacets]
+    except Exception:
+        return []
+
+
+def mesh_cap_faces(source, place):
+    """The faces where the cut plane passes through a closed mesh (global): the areas inside
+    its section lines, a hole in them left out. [] where the mesh is open."""
+    import Part
+
+    from . import mesh
+
+    tolerance = max(mesh.size_of(source) * 2e-4, 1e-4)
+    lines = mesh.section_polylines(source, tuple(place.Base), tuple(normal_of(place)), tolerance)
+    wires = []
+    for line in lines:
+        if len(line) < 4 or line[0] != line[-1]:
+            return []
+        wires.append(Part.makePolygon([V(*p) for p in line]))
+    if not wires:
+        return []
+    try:
+        return [f for f in Part.makeFace(wires, "Part::FaceMakerBullseye").Faces if f.Area > 1e-9]
+    except Exception:
+        return []
+
+
 def _big_face(place, box):
     """A square on the cut plane, larger than the box."""
     import Part

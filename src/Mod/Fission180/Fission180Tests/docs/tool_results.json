@@ -16905,7 +16905,98 @@
   },
   "note": "a sketch of the plate's outline and hole at 5 mm",
   "answer": {
-   "text": "Done: AI: Mesh Section Sketch. The sketch 'Mesh Section plate' (id 'Sketch') on the XY plane (normal [0, 0, 1]) moved 5 mm holds the section: 2 loops (2 closed), 53 fixed segments, 60 x 40 x 0 mm. These segments trace the mesh's facets: to rebuild, draw the outline again with a few lines, arcs and circles (add_to_sketch, or create_sketch) and extrude that, not these segments. No solid body yet.",
+   "text": "Done: AI: Mesh Section Sketch. The sketch 'Mesh Section plate' (id 'Sketch') on the XY plane (normal [0, 0, 1]) moved 5 mm holds the section: 2 loops (2 closed), 53 fixed segments, 60 x 40 x 0 mm. These segments trace the mesh's facets: to rebuild, fit_mesh_section puts a few lines, arcs and circles on them; extrude those, not these segments. No solid body yet.",
+   "is_error": false
+  }
+ },
+ "fit_mesh_section#1": {
+  "setup": "mesh_plate_section",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 10,
+     "geometry": [
+      {
+       "circle": [
+        30,
+        20,
+        4
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "hole",
+    "args": {
+     "sketch": "Sketch2",
+     "diameter": 8,
+     "through_all": true
+    }
+   },
+   {
+    "tool": "export",
+    "args": {
+     "format": "stl",
+     "path": "{tmp}/plate.stl"
+    }
+   },
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Mesh"
+    }
+   },
+   {
+    "tool": "import_file",
+    "args": {
+     "path": "{tmp}/plate.stl"
+    }
+   },
+   {
+    "tool": "mesh_section_sketch",
+    "args": {
+     "plane": "XY",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {},
+  "note": "four lines and a circle on that section, ready to extrude",
+  "answer": {
+   "text": "Done: AI: Fit Curves to Mesh Section. Mesh Section plate now has 4 lines, 1 circle on 2 section lines, within 0.00831058 mm (tolerance 0.08 mm): line (60, 40) to (0, 40); line (0, 40) to (0, 0); line (0, 0) to (60, 0); line (60, 0) to (60, 40); circle r 3.99991 at (29.9998, 20). No solid body yet.",
    "is_error": false
   }
  }

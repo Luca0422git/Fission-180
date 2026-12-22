@@ -2,6 +2,14 @@
 
 ## Next
 
+Second list (2026-12-22, from the parent):
+
+- [x] 1. Every progress window: Esc / Cancel stops cleanly, one shared way: done, see "Second list" at the end.
+- [x] 2. From a scan to a real part: done, own report `scan-to-part.md`.
+- [x] 3. Big meshes everywhere but in drawing them: done, see "Second list" at the end.
+
+First list: done, below.
+
 Nothing half done. If someone goes on:
 
 1. For the parent, after merging: `python3 tools/fission180/make_ai_docs.py` (3 pages) and `python3 tools/fission180/parity.py`
@@ -88,7 +96,6 @@ Undo is one step and quick at any size (0.2 s at 400,000 faces). Files with 1 mi
   Environmental Map: not stated anywhere I could read, so they still refuse.
 - The panels of the DIRECT MESH EDITING tab are my guess (Autodesk names the tab, Create Face Group, Erase And Fill and Finish).
 - While FreeCAD's own C++ works (up to about 10 s at 4 million faces) the window stands still; Esc counts when that part ends.
-- Pattern's progress window (`pattern_progress.py`, not mine) is made the same way as the mesh ones were: its Cancel and Esc
   may meet FreeCAD's question too. Not tried.
 - Drawing big meshes: another helper's; not touched.
 - Repair > Wrap leaves 4 holes on the dirty mesh of 1 million (it says "try Rebuild", which closes it); not looked into.
@@ -124,3 +131,38 @@ Undo is one step and quick at any size (0.2 s at 400,000 faces). Files with 1 mi
 - Big meshes: most MESH commands take half the time or less (Reduce and Combine Join: as before), many with less memory.
 - Make Closed Mesh and Repair > Rebuild close badly torn scans they used to leave open.
 - Direct Edit's buttons are no longer cut off at the edge of the panel.
+
+## Second list
+
+### 1. One progress window
+
+`progress_window.py` is the one window of MESH steps, Convert Mesh, patterns and saving: a bar, Cancel, and Esc
+means Cancel. It is asked before FreeCAD's own progress bar, whose question "Aborting" came up on Esc in the
+pattern window. Check: `progress_windows` (a slow step; real Esc, real click on Cancel, a window that cannot be
+stopped); without the filter that scenario never finishes. Not covered: an ordinary recompute without any window
+of ours still shows FreeCAD's question on Esc (its own code: needs a full build).
+
+### 3. Big meshes, seconds and memory
+
+Without the window (freecadcmd), one closed mesh, memory: the most used above what the design held.
+
+| | 1 million: before | now | 4 million: before | now |
+|---|---|---|---|---|
+| Insert Mesh reads the STL | 1.3 s | same | 5.0 s, 980 MB | same, a window says so |
+| the body made | 0.1 | same | 0.3 | same |
+| Section (a plane's outline) | not measured | 0.26 | not measured | 1.0 |
+| Move/Copy (new) | could not | 0.07 | could not | 0.5 |
+| Undo, Redo | 0 | same | 0 | same |
+| Save | 4.8 | same | 15.9 | same (its window says so) |
+| Close and open | 1.7 | same | 7.4 to 8.0 | same |
+| What a dialog says of a body (size, closed) | 1.3 | same | 7.2 | same |
+| Export STL | 1.8 | 0.5 | 9.0, 1015 MB | 1.9, 540 MB |
+| Export 3MF | 7.0 | 1.9 | 31.1, 1250 MB | 8.6, 540 MB |
+| Export OBJ | 3.8 | 0.75 | 18.2, 1044 MB | 3.2, 540 MB |
+
+From 200,000 triangles on the three formats are written in pieces (`export_big_core.py`) with a window that can be
+stopped; nothing is left of a stopped export. Smaller files are written as before. The 3MF is packed a little
+less tightly (19 instead of 14 MB for a million); a big OBJ holds no normals (every program works them out).
+
+Still without a way to stop: reading an STL, opening a design (FreeCAD's own readers: needs a full build), and the
+line a dialog writes about a body (7 s at 4 million).

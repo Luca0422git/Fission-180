@@ -40,56 +40,29 @@ class _Window:
     it shows itself only when the fitting takes longer than a moment (Qt's own timer)."""
 
     def __init__(self, triangles):
-        import FreeCADGui as Gui
+        from .progress_window import ProgressWindow
 
-        from .compat import QtCore, QtWidgets
-
-        self.qt = QtWidgets
-        self.main = Gui.getMainWindow()
-        self.focus = QtWidgets.QApplication.focusWidget()
-        dialog = QtWidgets.QProgressDialog(self.main)
-        dialog.setObjectName("Fission180ConvertMeshProgress")
-        dialog.setWindowTitle("Fission 180")
-        dialog.setLabelText(
-            "Convert Mesh: fitting the round faces of %s triangles..." % "{:,}".format(triangles)
+        self.window = ProgressWindow(
+            "Convert Mesh: fitting the round faces of %s triangles..." % "{:,}".format(triangles),
+            name="Fission180ConvertMeshProgress",
+            after_ms=700,
         )
-        dialog.setRange(0, 100)
-        dialog.setWindowModality(QtCore.Qt.ApplicationModal)
-        dialog.setMinimumDuration(700)
-        dialog.setAutoClose(False)
-        dialog.setAutoReset(False)
-        dialog.setCancelButtonText("Cancel")
-        dialog.setValue(0)
-        self.dialog = dialog
-        from .mesh_progress import Stops
-
-        self.stops = Stops(dialog)  # Esc and Cancel come here, not to FreeCAD's own question
+        self.window.set(0.0)
+        self.dialog = self.window.dialog
         STATE["windows"] += 1
         STATE["window"] = self
 
     def __call__(self, fraction):
         try:
-            self.dialog.setValue(int(max(0.0, min(1.0, fraction)) * 100))
-            self.qt.QApplication.processEvents()
-            return not self.dialog.wasCanceled()
+            self.window.set(fraction)
+            self.window.pump()
+            return not self.window.cancelled()
         except Exception:
             return True  # (a window that went away: go on)
 
     def close(self):
         STATE["window"] = None
-        self.stops.remove()
-        try:
-            self.dialog.reset()
-            self.dialog.close()
-            self.dialog.deleteLater()
-        except Exception:
-            pass
-        try:
-            self.main.activateWindow()
-            if self.focus is not None:
-                self.focus.setFocus()
-        except Exception:
-            pass
+        self.window.close()
 
 
 def _window_for(triangles):
@@ -286,7 +259,8 @@ def _face(f, wires, outline_areas):
     # of a whole cylinder), on the surface's own side; turned to face out afterwards
     surf = surface(f)
     if m.kind in ("cylinder", "cone", "sphere", "torus"):
-        wires = _split_at_seam(surf, wires)
+        if not _seam_away(surf, wires):
+            wires = _split_at_seam(surf, wires)
     probe = wires[0].Vertexes[0].Point if wires[0].Vertexes else wires[0].Edges[0].valueAt(0)
     u, v = surf.parameter(probe)
     natural = surf.normal(u, v)
@@ -328,6 +302,42 @@ def _face(f, wires, outline_areas):
     if not same:
         face.reverse()
     return face
+
+
+def _seam_away(surf, wires, least=math.radians(8.0)):
+    """Turn a round surface about its axis so that its seam (where its angle starts again)
+    lies in the middle of the widest gap its outline leaves. False when the outline goes all
+    the way round (a hole). With the seam across the piece the face fixer gave a knob's flute
+    the wrong side out, and a noisy scan's fillet too much area: both stayed triangles."""
+    try:
+        centre, axis = surf.Center, surf.Axis
+        x = surf.value(0.0, 0.0) - centre
+        x = x - axis * x.dot(axis)
+        x.normalize()
+        y = axis.cross(x)
+        angles = []
+        for w in wires:
+            for e in w.Edges:
+                t0, t1 = e.FirstParameter, e.LastParameter
+                for k in range(17):
+                    q = e.valueAt(t0 + (t1 - t0) * k / 16.0) - centre
+                    along, across = q.dot(x), q.dot(y)
+                    if math.hypot(along, across) < 1e-6 * max(q.Length, 1e-9):
+                        return False  # (through a pole or an apex: every angle)
+                    angles.append(math.atan2(across, along) % (2.0 * math.pi))
+        angles.sort()
+        gaps = [(b - a, a) for a, b in zip(angles, angles[1:] + [angles[0] + 2.0 * math.pi])]
+        gap, start = max(gaps)
+        if gap < least:
+            return False
+        import FreeCAD as App
+
+        turn = App.Rotation(axis, math.degrees(start + gap / 2.0))
+        surf.rotate(App.Placement(centre, turn))
+        return True
+    except Exception as err:
+        log("Convert Mesh: a round face's seam was not moved (%s)" % err)
+        return False
 
 
 def _split_at_seam(surf, wires):
@@ -541,7 +551,6 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
 
 def _solid(mesh, tolerance, progress, organic=False):
     import numpy as np
-    import Part
 
     from . import mesh_convert_core as convert
     from . import mesh_fit_core as fc
@@ -619,7 +628,6 @@ def _solid(mesh, tolerance, progress, organic=False):
 
 def _assemble(found, points, m, tol, mesh):
     """(solid, None, "") or (None, regions to blame, why)."""
-    import Part
 
     from . import mesh_fit_core as fc
 
@@ -631,6 +639,7 @@ def _assemble(found, points, m, tol, mesh):
     # each fitted face must cover what its triangles cover (a face made on the wrong side of
     # its outline, or a sliver squeezed between two surfaces, does not)
     chords = fc.chord_slack(found)
+    swept = fc.outline_shift(m, found)
     off = set()
     for face, r in zip(faces, regions):
         f = found["faces"][r]
@@ -639,6 +648,7 @@ def _assemble(found, points, m, tol, mesh):
         mine = areas[r]
         slack = (
             AREA_SLACK * mine + 4.0 * tol * math.sqrt(max(mine, 0.0)) + chords.get(r, 0.0) + 1e-9
+            + swept.get(r, 0.0)
         )
         if abs(face.Area - mine) > slack:
             off.add(r)

@@ -470,3 +470,151 @@ def unit_named(metres):
 
 def is_3mf(path):
     return os.path.splitext(path or "")[1].lower() == ".3mf"
+
+
+# ------------------------------------------------------------------------------------- PLY
+_PLY_TYPES = {
+    "char": "i1",
+    "int8": "i1",
+    "uchar": "u1",
+    "uint8": "u1",
+    "short": "i2",
+    "int16": "i2",
+    "ushort": "u2",
+    "uint16": "u2",
+    "int": "i4",
+    "int32": "i4",
+    "uint": "u4",
+    "uint32": "u4",
+    "float": "f4",
+    "float32": "f4",
+    "double": "f8",
+    "float64": "f8",
+}
+
+
+def _ply_header(data):
+    """("ascii" or "<" or ">", [[name, count, [(property, type, count type or None)]]], where
+    the numbers start)."""
+    end = re.search(rb"(?:^|\n)end_header[ \t]*\r?\n", data[:1000000])
+    if not data.startswith(b"ply") or end is None:
+        raise FileError("it is not a PLY file")
+    order, elements = None, []
+    for line in data[: end.start()].decode("latin-1").splitlines():
+        words = line.split()
+        if words[:1] == ["format"] and len(words) > 1:
+            order = {"ascii": "ascii", "binary_little_endian": "<", "binary_big_endian": ">"}.get(
+                words[1]
+            )
+        elif words[:1] == ["element"] and len(words) > 2:
+            elements.append([words[1], int(words[2]), []])
+        elif words[:1] == ["property"] and elements and len(words) > 2:
+            kinds = [_PLY_TYPES.get(w) for w in words[1:-1] if w != "list"]
+            if None in kinds or len(kinds) != (2 if words[1] == "list" else 1):
+                raise FileError("its header names a kind of number that is not known")
+            elements[-1][2].append((words[-1], kinds[-1], kinds[0] if words[1] == "list" else None))
+    if order is None:
+        raise FileError("its header does not say how the numbers are written")
+    return order, elements, end.end()
+
+
+def _ply_lists(data, at, count, properties, order):
+    """The corner lists of `count` binary faces from byte `at`: ([rows], the byte after)."""
+    wanted = [n for n, _t, c in properties if c] and next(
+        (n for n, _t, c in properties if c and n in ("vertex_indices", "vertex_index")), None
+    )
+    # all faces with as many corners as the first (nearly every file): read in one go
+    fields, spot = [], at
+    for name, kind, counted in properties:
+        if counted:
+            many = int(np.frombuffer(data, order + counted, 1, spot)[0])
+            fields += [("n_" + name, order + counted), (name, order + kind, (many,))]
+            spot += np.dtype(counted).itemsize + many * np.dtype(kind).itemsize
+        else:
+            fields.append((name, order + kind))
+            spot += np.dtype(kind).itemsize
+    row = np.dtype(fields)
+    if at + count * row.itemsize <= len(data):
+        table = np.frombuffer(data, row, count, at)
+        even = all(
+            (table["n_" + n] == row[n].shape[0]).all() for n, _t, counted in properties if counted
+        )
+        if even:
+            if wanted is None:
+                return [], at + count * row.itemsize
+            return [np.asarray(table[wanted], dtype=np.int64)], at + count * row.itemsize
+    rows = []
+    for _ in range(count):
+        for name, kind, counted in properties:
+            many = 1
+            if counted:
+                many = int(np.frombuffer(data, order + counted, 1, at)[0])
+                at += np.dtype(counted).itemsize
+            if name == wanted:
+                rows.append(np.frombuffer(data, order + kind, many, at).astype(np.int64)[None, :])
+            at += many * np.dtype(kind).itemsize
+    return rows, at
+
+
+def read_ply(path):
+    """(points, facets) of a PLY file, what 3D scanners write: numbers as text or binary, faces
+    of any number of corners; colours and normals are passed over."""
+    with open(path, "rb") as handle:
+        data = handle.read()
+    order, elements, at = _ply_header(data)
+    points, rows = None, []
+    lines = data[at:].split(b"\n") if order == "ascii" else None
+    line = 0
+    try:
+        for name, count, properties in elements:
+            names = [n for n, _t, _c in properties]
+            if name == "vertex" and any(c for _n, _t, c in properties):
+                raise FileError("its points are written in a way that is not known")
+            if order == "ascii":
+                block = lines[line : line + count]
+                line += count
+                if name == "vertex":
+                    table = np.array(b" ".join(block).split(), dtype=float)
+                    table = table.reshape(count, len(names))
+                    points = table[:, [names.index(a) for a in "xyz"]]
+                elif name == "face" and count:
+                    first = 0  # numbers before the corner list
+                    for n, _t, c in properties:
+                        if c:
+                            break
+                        first += 1
+                    by_size = {}
+                    for text in block:
+                        words = text.split()
+                        many = int(words[first])
+                        by_size.setdefault(many, []).append(words[first + 1 : first + 1 + many])
+                    rows = [np.array(r, dtype=np.int64) for r in by_size.values()]
+            elif any(c for _n, _t, c in properties):
+                found, at = _ply_lists(data, at, count, properties, order) if count else ([], at)
+                if name == "face":
+                    rows = found
+            else:
+                row = np.dtype([(n, order + t) for n, t, _c in properties])
+                if name == "vertex":
+                    table = np.frombuffer(data, row, count, at)
+                    points = np.column_stack([table[a].astype(float) for a in "xyz"])
+                at += count * row.itemsize
+    except (ValueError, IndexError, KeyError) as exc:
+        raise FileError("it stops early or a number in it cannot be read") from exc
+    if points is None or not len(points):
+        raise FileError("it holds no points")
+    facets = []
+    for block in rows:
+        if len(block) and (block.min() < 0 or block.max() >= len(points)):
+            raise FileError("its faces name points that are not in it")
+        if block.shape[1] == 3:
+            facets.append(block)
+        elif block.shape[1] > 3:
+            for face in block:
+                facets.append(np.array(cut_face(points, face.tolist()), np.int64).reshape(-1, 3))
+    if not facets:
+        raise FileError(
+            "it holds only points, no triangles: make a mesh of them in the scanner's own "
+            "program first"
+        )
+    return _welded(points, np.vstack(facets))

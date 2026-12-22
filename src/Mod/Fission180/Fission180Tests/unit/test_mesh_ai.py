@@ -369,6 +369,7 @@ class Catalogue(unittest.TestCase):
             "mesh_modify",
             "tessellate",
             "mesh_section_sketch",
+            "fit_mesh_section",
         ):
             entry = catalog.tool(name)
             self.assertIsNotNone(entry, name)

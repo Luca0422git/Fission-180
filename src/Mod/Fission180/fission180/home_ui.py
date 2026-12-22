@@ -689,7 +689,7 @@ class HomeView(QtWidgets.QWidget):
         self.open_button = QtWidgets.QPushButton("Open...")
         self.open_button.setObjectName("Fission180HomeOpen")
         self.open_button.setToolTip(
-            "Open a design, a STEP / IGES file or an STL / OBJ / 3MF mesh (Ctrl+O)"
+            "Open a design, a STEP / IGES file or an STL / OBJ / 3MF / PLY mesh (Ctrl+O)"
         )
         self.open_button.clicked.connect(lambda *_: QtCore.QTimer.singleShot(0, open_file))
         top.addWidget(self.open_button)

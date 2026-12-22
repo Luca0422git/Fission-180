@@ -2211,6 +2211,9 @@ MESH_PLATE = PLATE_HOLE + [
     call("import_file", path="{tmp}/plate.stl"),
 ]
 SETUPS.update({"mesh_plate": MESH_PLATE})
+SETUPS["mesh_plate_section"] = MESH_PLATE + [
+    {"tool": "mesh_section_sketch", "args": {"plane": "XY", "distance": 5}},
+]
 EXAMPLES += [
     {
         "tool": "inspect_mesh",
@@ -2251,5 +2254,11 @@ EXAMPLES += [
         "setup": "mesh_plate",
         "args": {"plane": "XY", "distance": 5},
         "note": "a sketch of the plate's outline and hole at 5 mm",
+    },
+    {
+        "tool": "fit_mesh_section",
+        "setup": "mesh_plate_section",
+        "args": {},
+        "note": "four lines and a circle on that section, ready to extrude",
     },
 ]
