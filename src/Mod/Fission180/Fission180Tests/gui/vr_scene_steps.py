@@ -602,9 +602,10 @@ def s4_seen():
     for y in range(y0, y1):
         for x in range(x0, x1):
             i = (y * w + x) * 3
-            if sum(abs(px[i + k] - middle[k]) for k in range(3)) > 90:
+            # (77 in Neon Lights, whose finished sketches are paler than a part's outlines)
+            if sum(abs(px[i + k] - middle[k]) for k in range(3)) > 60:
                 lines += 1
-    h.check("S4 the sketch's lines stand out over Extrude's picked profiles (not a few dots)", lines >= 150,
+    h.check("S4 the sketch's lines stand out over Extrude's picked profiles (not a few dots)", lines >= 600,
             (lines, (x0, x1, y0, y1), middle))
 
 
