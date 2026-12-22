@@ -43,6 +43,14 @@ with real clicks (scenario `four_bar_clicks`).
   more than 40 s with 150 to give up. The answer comes in 0.3 to 6 s now.
 - **A failed joint says which joints it fights** ("Rigid 3 fights Revolute 1 and Revolute 2"), locked ones marked.
 
+- **Two parts whose corners lie on each other held one another** with contact on (the robotic hand's finger on
+  its palm, a lid on its box): it could not be swung open. It opens and shuts now; `pushing_check`'s
+  `corner_on_corner`.
+- Contact between parts with cones or other round faces, standing away from the origin, was measured in the wrong
+  place when several parts took part (found while reading the code for the one above; no design was seen to fail).
+- **The question about moved components came after placing a pasted component** (from round 1's G-29, also on
+  develop: `replay_16_robotic_hand` failed there). Placing it is part of the Paste now.
+
 ## Speed
 
 Milliseconds, before and after (a robot: six arms, everything else screwed on; `assembly_speed_check.py`; the
