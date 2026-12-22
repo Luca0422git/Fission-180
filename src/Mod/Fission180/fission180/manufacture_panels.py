@@ -115,7 +115,7 @@ class CamPanel(pickpanel.PickPanel):
         box.setObjectName(PREFIX + key)
         # (the dialog floats over the view: long entries must not make it wider than it)
         box.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        box.setMinimumContentsLength(14)
+        box.setMinimumContentsLength(10)  # (it takes what the row has: the dialog stays narrow)
         if tip:
             box.setToolTip(tip)
         box.currentIndexChanged.connect(lambda *_a: self.changed(key))

@@ -402,6 +402,7 @@ class OpPanel(panels.CamPanel):
             "tool, to pick them again"
         )
         save.clicked.connect(lambda *_a: self.save_preset())
+        preset.setMinimumContentsLength(4)  # (beside Save..., in a dialog of the usual width)
         row = QtWidgets.QHBoxLayout()
         row.addWidget(preset, 1)
         row.addWidget(save)
