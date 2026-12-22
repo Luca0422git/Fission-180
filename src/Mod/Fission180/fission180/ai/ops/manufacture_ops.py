@@ -103,7 +103,7 @@ def _pick(self, spec, what):
 
 def op_cam_setup(self, step):
     cam = _cam()
-    options = {k: step[k] for k in ("stock", "wcs", "post") if k in step}
+    options = {k: step[k] for k in ("stock", "wcs", "post", "machine") if k in step}
     stock = dict(options.get("stock") or {})
     wcs = dict(options.get("wcs") or {})
     stock_body = stock.pop("stock_body", None)
@@ -211,7 +211,8 @@ def op_cam_edit(self, step):
     target = self.objects.get(step["target"])
     try:
         if target is not None and cam.is_setup(target):
-            cam.update_setup(target, {k: step[k] for k in ("stock", "wcs", "post") if k in step})
+            keys = ("stock", "wcs", "post", "machine")
+            cam.update_setup(target, {k: step[k] for k in keys if k in step})
         elif target is not None and cam.is_op(target):
             data = cam.operation_data(target)
             options = core.merge(data["options"], step.get("options"))

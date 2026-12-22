@@ -146,7 +146,20 @@ SETUP_DEFAULTS = {
         "axis": "z",  # round stock: along the setup's Z, X or Y
     },
     "post": {"program": "1001", "comment": "", "wcs_offset": 1},
+    # what the machine can do (0: no limit): fills the speeds of a picked tool, warns beyond it
+    "machine": {"kind": "", "min_spindle": 0.0, "max_spindle": 0.0, "max_feed": 0.0},
 }
+# Setup > Machine: (key, title, slowest and fastest spindle rpm, fastest feed mm/min). Sizes
+# common to hobby machines of each kind, no maker's data; the three numbers can be typed over.
+MACHINES = (
+    ("", "Not set", 0.0, 0.0, 0.0),
+    ("engraver", "Small engraver", 1000.0, 10000.0, 1000.0),
+    ("router", "Hobby router", 10000.0, 30000.0, 4000.0),
+    ("spindle_router", "Router with a spindle", 6000.0, 24000.0, 8000.0),
+    ("mill", "Small milling machine", 100.0, 3000.0, 800.0),
+    ("vmc", "Machining center", 100.0, 10000.0, 10000.0),
+)
+MACHINE_KEYS = ("min_spindle", "max_spindle", "max_feed")
 
 
 def setup_options(given=None):
@@ -195,7 +208,70 @@ def setup_options(given=None):
         opts["post"]["wcs_offset"] = max(1, min(6, int(opts["post"].get("wcs_offset") or 1)))
     except (TypeError, ValueError):
         opts["post"]["wcs_offset"] = 1
+    machine = opts["machine"]
+    known = {row[0]: row[2:] for row in MACHINES}
+    if machine["kind"] not in known:
+        raise CamError("Unknown machine %r." % (machine["kind"],))
+    asked = (given or {}).get("machine") or {}
+    for key, usual in zip(MACHINE_KEYS, known[machine["kind"]]):
+        value = usual if key not in asked else asked[key]
+        machine[key] = max(0.0, _number(value, key))
+    if 0 < machine["max_spindle"] < machine["min_spindle"]:
+        raise CamError("The machine's fastest spindle speed is less than its slowest.")
     return opts
+
+
+def fit_machine(cutting, machine):
+    """Cutting data a machine can run: the spindle speed inside its range, every feedrate with
+    it (each tooth keeps its bite), and a feedrate over the machine's fastest brought down
+    together with the spindle, so that the tool goes on cutting instead of rubbing."""
+    out = dict(cutting)
+    low, high, fastest = (float((machine or {}).get(k) or 0.0) for k in MACHINE_KEYS)
+    speed = float(out["spindle_speed"])
+    feeds_of = ("cutting_feed", "leadin_feed", "plunge_feed", "ramp_feed")
+    if speed <= 0 or not (low or high or fastest):
+        return out
+
+    def turn(rpm):
+        """The spindle at `rpm`, inside the machine's range."""
+        rpm = max(rpm, low)
+        return min(rpm, high) if high else rpm
+
+    rpm = turn(speed)
+    top = max(float(out[k]) for k in feeds_of)
+    if fastest and top * rpm / speed > fastest:
+        rpm = turn(speed * fastest / top)
+    for key in feeds_of:
+        feed = float(out[key]) * rpm / speed
+        out[key] = min(feed, fastest) if fastest else feed
+        if rpm != speed:
+            out[key] = float(max(10.0, math.floor(out[key] / 10.0 + EPS) * 10.0))
+    out["spindle_speed"] = round(rpm / 10.0) * 10.0
+    return out
+
+
+def machine_problems(f, machine):
+    """What of an operation's speeds the setup's machine cannot do (sentences)."""
+    machine = machine or {}
+    low, high, fastest = (float(machine.get(k) or 0.0) for k in MACHINE_KEYS)
+    out = []
+    if high and f["spindle_speed"] > high + EPS:
+        out.append(
+            "The spindle speed (%s rpm) is more than the setup's machine reaches (%s rpm)."
+            % (fmt(f["spindle_speed"], 0), fmt(high, 0))
+        )
+    if low and f["spindle_speed"] < low - EPS:
+        out.append(
+            "The spindle speed (%s rpm) is less than the setup's machine can run (%s rpm)."
+            % (fmt(f["spindle_speed"], 0), fmt(low, 0))
+        )
+    top = max(float(f[k]) for k in ("cutting_feed", "leadin_feed", "plunge_feed", "ramp_feed"))
+    if fastest and top > fastest + EPS:
+        out.append(
+            "A feedrate (%s mm/min) is more than the setup's machine reaches (%s mm/min)."
+            % (fmt(top, 0), fmt(fastest, 0))
+        )
+    return out
 
 
 def _number(value, what="value"):
@@ -830,8 +906,96 @@ def cutting_data(tool_type, diameter, flutes=2, material="Carbide", pitch=0.0):
     }
 
 
-def make_tool(tool_type, diameter, unit="mm", number=1, **more):
-    """A tool of sensible proportions for its diameter (mm), with cutting_data()."""
+# Presets: a tool's cutting data for what is being cut (Fusion's Tool tab > Preset, which a tool
+# library fills). Fission 180 works them out for any tool, on the careful side for a light
+# machine. Key: (title, surface speed m/min of a carbide mill, most rpm, chip a tooth as a part
+# of the diameter, stepdown and stepover as parts of the diameter, drills: m/min in HSS and the
+# feed a turn as a part of the diameter). Chip loads: the low end of published router charts
+# (1/8 and 1/4 in cutters); metals: half to three quarters of handbook values for a rigid mill.
+STOCK_MATERIALS = {
+    "foam": ("Foam and wax", 600.0, 18000.0, 0.018, 1.0, 0.5, 60.0, 0.03),
+    "softwood": ("Softwood", 500.0, 18000.0, 0.012, 0.5, 0.45, 60.0, 0.025),
+    "hardwood": ("Hardwood", 450.0, 18000.0, 0.009, 0.35, 0.4, 50.0, 0.02),
+    "sheet": ("Plywood and MDF", 450.0, 18000.0, 0.012, 0.5, 0.45, 60.0, 0.025),
+    "plastic": ("Acrylic and plastics", 300.0, 16000.0, 0.012, 0.35, 0.4, 30.0, 0.015),
+    "aluminum": ("Aluminum", 200.0, 24000.0, 0.006, 0.25, 0.35, 60.0, 0.018),
+    "brass": ("Brass", 150.0, 24000.0, 0.006, 0.2, 0.35, 45.0, 0.018),
+    "steel": ("Mild steel", 80.0, 24000.0, 0.005, 0.15, 0.3, 20.0, 0.012),
+}
+CUSTOM_PRESET = ""  # the tool's own cutting data, as its library has it
+
+
+def preset_data(t, key):
+    """The cutting data of tool `t` for one of STOCK_MATERIALS (a tap keeps its own: its feed is
+    its pitch)."""
+    if key not in STOCK_MATERIALS:
+        raise CamError("Unknown preset %r." % (key,))
+    out = dict(t["cutting"])
+    if t["type"] == "tap":
+        return out
+    _title, surface, most, chip, down, over, drill_speed, drill_feed = STOCK_MATERIALS[key]
+    d = max(float(t["diameter"]), 0.1)
+    if t["type"] in ("drill", "spot"):
+        speed = drill_speed * (1.5 if t["material"] == "Carbide" else 1.0)
+        rpm = round(min(most, 1000.0 * speed / (math.pi * d)) / 10.0) * 10.0
+        feed = rpm * drill_feed * d * (0.5 if t["type"] == "spot" else 1.0)
+        plunge = feed
+    else:
+        if t["material"] != "Carbide":
+            surface *= 0.35
+        slow = 0.5 if t["type"] == "thread" else 1.0
+        rpm = round(min(most, 1000.0 * surface * slow / (math.pi * d)) / 10.0) * 10.0
+        part = 0.5 if t["type"] in ("chamfer", "thread") else 1.0
+        # (a big cutter's teeth do not bite in proportion to it)
+        feed = rpm * max(1, int(t["flutes"])) * min(0.15, chip * d) * part
+        plunge = feed / 3.0
+    feed = max(10.0, round(feed / 10.0) * 10.0)
+    face = 0.5 if t["type"] == "face" else 1.0
+    out.update(
+        spindle_speed=rpm,
+        cutting_feed=feed,
+        leadin_feed=feed,
+        plunge_feed=max(10.0, round(plunge / 10.0) * 10.0),
+        ramp_feed=max(10.0, round(feed / 20.0) * 10.0),
+        stepdown=round(d * down * face, 3),
+        stepover=round(d * (0.6 if t["type"] == "face" else over), 3),
+    )
+    return out
+
+
+def with_preset(t, key, machine=None):
+    """Tool `t` with the cutting data of a preset (CUSTOM_PRESET: the tool's own), as far as the
+    setup's machine reaches. The tool's own data is kept in it, for the way back."""
+    out = merge(t, None)
+    own = out.pop("own_cutting", None)
+    if own:
+        out["cutting"] = dict(own)
+    kept = dict(out["cutting"])
+    if key:
+        out["cutting"] = preset_data(out, key)
+    out["cutting"] = fit_machine(out["cutting"], machine) if t["type"] != "tap" else kept
+    if out["cutting"] != kept:
+        out["own_cutting"] = kept
+    out["preset"] = key or CUSTOM_PRESET
+    return out
+
+
+def fit_tool(t, machine):
+    """Tool `t` with its cutting data brought into the machine's reach (itself when it is)."""
+    if t["type"] == "tap":
+        return t
+    fitted = fit_machine(t["cutting"], machine)
+    if fitted == t["cutting"]:
+        return t
+    out = merge(t, None)
+    out.setdefault("own_cutting", dict(t["cutting"]))
+    out["cutting"] = fitted
+    return out
+
+
+def make_tool(tool_type, diameter, unit="mm", number=1, preset=None, **more):
+    """A tool of sensible proportions for its diameter (mm), with cutting_data() or the data
+    of a preset (STOCK_MATERIALS), the values given in `cutting` over them."""
     d = float(diameter)
     flutes = int(more.pop("flutes", 2 if tool_type != "face" else 4))
     material = more.pop("material", "HSS" if tool_type in ("drill", "spot") else "Carbide")
@@ -885,7 +1049,13 @@ def make_tool(tool_type, diameter, unit="mm", number=1, **more):
             tip_width=round(0.01 * d, 3),
         )
         base["cutting"] = cutting_data(tool_type, d, 3, material)
+    given = more.pop("cutting", None)
     base.update(more)
+    if preset:
+        base["cutting"] = preset_data(tool(base), preset)
+        base["preset"] = preset
+    if given:
+        base["cutting"] = merge(base["cutting"], given)
     made = tool(base)
     if tool_type == "tap" and made["pitch"] > 0:
         feed = round(made["cutting"]["spindle_speed"] * made["pitch"], 3)

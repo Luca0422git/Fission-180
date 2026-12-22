@@ -7,7 +7,9 @@ A  In MANUFACTURE the browser's Models > Sketches shows it by its eye (and not i
 B  2D > Engrave with a 90 degree chamfer mill of 6 mm: a click on a letter takes the whole text;
    V-Carve is ticked. OK: the V-carve is inside the letters, nothing outside.
 C  2D > Trace with a 3 mm mill: a click on one line of the frame takes the whole frame.
-D  Editing the text in the design makes the engraving out of date, not the frame's."""
+D  Editing the text in the design makes the engraving out of date, not the frame's.
+E  The Preset (Tool tab) fills the speeds for the wood and stays for the next tool; a Setup's
+   Machine brings its limits, and the speeds of its tools stay inside them."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -96,6 +98,16 @@ b_tool.done_what = "the text is picked"
 
 def b_picked():
     h.check("the whole text", cam.box_text("geometry") == "1 text", cam.box_text("geometry"))
+    cam.tab("Tool")
+    own = (cam.value("feed_spindle_speed"), cam.value("feed_cutting_feed"))
+    cam.choose("preset", "Hardwood")
+    cut = (cam.value("feed_spindle_speed"), cam.value("feed_cutting_feed"))
+    h.check("Preset fills the speeds", cut != own and cut[0] == 18000, (own, cut))
+    cam.choose("preset", "The tool's own")
+    back = (cam.value("feed_spindle_speed"), cam.value("feed_cutting_feed"))
+    h.check("and the tool's own come back", back == own, (own, back))
+    cam.choose("preset", "Hardwood")
+    h.shot("cam_sign_preset")
     cam.tab("Passes")
     h.check("V-Carve is on", cam.value("v_carve") is True)
     h.shot("cam_sign_engrave")
@@ -134,6 +146,10 @@ b_carved.done_what = "the Trace dialog is open"
 # -- C --------------------------------------------------------------------------------------------
 def c_tool():
     h.check("the 3 mm flat end mill", cam.select_tool("3 mm flat end mill", METRIC))
+    h.check("the preset stays for this tool", cam.value("preset") == "hardwood")
+    h.check(
+        "with its own speeds", cam.value("stepdown") == 1.05 or "stepdown" not in cam.panel().inputs
+    )
     cam.tab("Geometry")
     h.click_edge(V(60, 5, 12))
 
@@ -169,6 +185,57 @@ def d_edit():
 def d_stale():
     h.check("the engraving needs making again", cam.state("Engrave1") == "stale")
     h.check("the frame does not", cam.state("Trace1") == "valid", cam.state("Trace1"))
+    h.check("SETUP > New Setup", cam.menu_item("SETUP", "New Setup"))
+
+
+d_stale.done = lambda: cam.panel() is not None
+d_stale.done_what = "the Setup dialog is open"
+
+
+# -- E --------------------------------------------------------------------------------------------
+def e_machine():
+    cam.tab("Setup")
+    h.check("no machine, no limits asked", not cam.field("max_spindle").isVisible())
+    cam.choose("machine", "Small engraver")
+    h.check("its limits are shown", cam.field("max_spindle").isVisible())
+    h.check("10000 rpm", cam.value("max_spindle") == 10000, cam.value("max_spindle"))
+    cam.type_number("max_feed", "800")
+
+
+def e_fits():
+    field = cam.field("orientation")
+    h.check(
+        "the rows keep their height",
+        field.height() >= field.minimumSizeHint().height(),
+        (field.height(), field.minimumSizeHint().height()),
+    )
+    h.shot("cam_sign_machine")
+    cam.ok()
+
+
+e_fits.done = lambda: cam.panel() is None and len(cam.setups()) == 2
+e_fits.done_what = "the second setup is made"
+
+
+def e_kept():
+    machine = cam.cam().setup_options(cam.setup())["machine"]
+    h.check(
+        "the machine is kept",
+        (machine["kind"], machine["max_feed"]) == ("engraver", 800.0),
+        machine,
+    )
+    h.check("2D > Trace", cam.menu_item("2D", "Trace"))
+
+
+e_kept.done = lambda: cam.panel() is not None
+e_kept.done_what = "the Trace dialog is open"
+
+
+def e_inside():
+    h.check("the 3 mm flat end mill", cam.select_tool("3 mm flat end mill", METRIC))
+    speed, feed = cam.value("feed_spindle_speed"), cam.value("feed_cutting_feed")
+    h.check("the speeds stay in the machine's reach", speed <= 10000 and feed <= 800, (speed, feed))
+    cam.cancel()
 
 
 h.run(
@@ -186,6 +253,10 @@ h.run(
         c_traced,
         d_edit,
         d_stale,
+        e_machine,
+        e_fits,
+        e_kept,
+        e_inside,
     ],
     paced_by="state",
 )

@@ -161,8 +161,9 @@ def _setup_parts(ctx, args):
             if isinstance(wcs.get(key), dict) and wcs[key].get("of"):
                 wcs[key] = dict(wcs[key], of=_body_name(ctx, wcs[key]["of"]))
         out["wcs"] = wcs
-    if "post" in args:
-        out["post"] = dict(args["post"])
+    for key in ("post", "machine"):
+        if key in args:
+            out[key] = dict(args[key])
     return out
 
 
@@ -188,7 +189,9 @@ def _tool(ctx, spec):
                     "Library %s has no tool with id %r: cam_tools with library %r lists its tools."
                     % (key, spec["id"], key)
                 )
-            more = {k: v for k, v in spec.items() if k not in ("library", "id")}
+            more = {k: v for k, v in spec.items() if k not in ("library", "id", "preset")}
+            if spec.get("preset"):
+                found = core.with_preset(found, spec["preset"])
             return core.tool(core.merge(found, more))
         kind = spec.pop("type")
         diameter = spec.pop("diameter")
@@ -335,6 +338,8 @@ def _pick_keys(ctx, args, step):
         step["chain"] = True
     if args.get("of"):
         step["of"] = _body_name(ctx, args["of"])
+    if args.get("sketch"):
+        step["sketch"] = ctx.resolve(args["sketch"], "sketch").Name
 
 
 def _after_generate(ctx, op, setup, lead):
@@ -411,9 +416,13 @@ def cam_edit(ctx, args):
     builder = ctx.builder(doc)
     is_setup = cam.is_setup(target)
     wrong = (
-        [k for k in ("options", "tool", "faces", "edges", "of", "chain", "move") if k in args]
+        [
+            k
+            for k in ("options", "tool", "faces", "edges", "sketch", "of", "chain", "move")
+            if k in args
+        ]
         if is_setup
-        else [k for k in ("stock", "wcs", "post", "bodies") if k in args]
+        else [k for k in ("stock", "wcs", "post", "machine", "bodies") if k in args]
     )
     if wrong:
         raise UserError(
@@ -435,7 +444,7 @@ def cam_edit(ctx, args):
         if tool is not None:
             step["tool"] = _tool_step(tool)
     picks = {}
-    if not is_setup and ("faces" in args or "edges" in args):
+    if not is_setup and ("faces" in args or "edges" in args or "sketch" in args):
         _pick_keys(ctx, args, picks)
     setup = target if is_setup else cam.setup_of(target)
 

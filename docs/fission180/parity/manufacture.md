@@ -274,6 +274,13 @@ not followed.
   are fine. Seen from above, the simulation cannot know what was already gone underneath:
   the result is cut by the setup's own stock (what the setup before it left, or a stock
   solid), so a third setup sees both the first setup's cuts and the second's.
+- **Presets and the machine**: the Tool tab's Preset (Fusion's, which its libraries fill) works
+  out speeds, feeds, stepdown and stepover for foam, softwood, hardwood, plywood / MDF, plastics,
+  aluminum, brass or steel for any tool (`manufacture_core.STOCK_MATERIALS`; the next tool of the
+  job keeps it). Setup > Machine (a kind of machine and its spindle range and fastest feedrate,
+  not Fusion's machine library with its kinematics) keeps the speeds of picked tools in reach
+  and has an operation that asks for more say so. A tool saved in a library has one set of data,
+  not Fusion's list of named presets.
 - **Sketch curves and texts as geometry** (Trace, Engrave, 2D Contour, 2D Pocket, 2D Adaptive,
   Slot; `manufacture_curves`): a click on a curve takes its chain, on a letter the whole text; a
   loop in a loop is an island (2D Pocket) or is cut from inside (2D Contour). The curves must lie

@@ -264,7 +264,11 @@ def _apply_setup(obj, opts, model_bodies, z, x, point, stock):
 
 
 def update_setup(setup, options=None, model_bodies=None, z=None, x=None, point=None, stock=None):
-    opts = core.setup_options(core.merge(bodies.load_meta(setup, SETUP_PROP), options))
+    saved = bodies.load_meta(setup, SETUP_PROP)
+    asked = (options or {}).get("machine") or {}
+    if "kind" in asked and not any(k in asked for k in core.MACHINE_KEYS):
+        saved.pop("machine", None)  # (another machine: its own limits, not the last one's)
+    opts = core.setup_options(core.merge(saved, options))
     before = (
         setup.getPropertyByName(SETUP_PROP),
         list(setup.CamModels or []),
@@ -730,6 +734,8 @@ def add_operation(setup, kind, refs=None, options=None, label=None):
             % (core.op_title(kind) if kind in core.OPERATIONS else kind, why)
         )
     opts = core.op_options(kind, options)
+    if opts.get("tool"):
+        opts["tool"] = core.fit_tool(opts["tool"], setup_options(setup)["machine"])
     doc = setup.Document
     obj = doc.addObject("App::FeaturePython", "CamOp")
     OpProxy(obj)
@@ -1560,6 +1566,8 @@ def plan(op, fr=None):
     heights = core.resolve_heights(options["heights"], height_refs(fr, resolved))
     tool = options["tool"]
     warnings = list(resolved["warnings"])
+    if setup is not None:
+        warnings += core.machine_problems(core.feeds(options), setup_options(setup)["machine"])
     if kind in core.EXPERIMENTAL:
         warnings.append(core.EXPERIMENTAL[kind])
     if kind in ("bore", "circular"):
@@ -1893,6 +1901,7 @@ def setup_signature(setup):
         return found[1]
     data = {"options": bodies.load_meta(setup, SETUP_PROP), "models": [], "picks": []}
     data["options"].pop("post", None)  # (the program's name does not change a toolpath)
+    data["options"].pop("machine", None)  # (nor what the machine can do)
     try:
         for body in models(setup):
             data["models"].append([body.Name] + _shape_sig(bodies.global_shape(body, copy=False)))
