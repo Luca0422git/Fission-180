@@ -222,10 +222,20 @@ RECTANGLE_STEP = "Add sketch box"  # ...and its rectangle tools'
 SLIVER_PIXELS = 2.5  # a rectangle thinner than this on the screen, not typed so, is none
 ARC_SLOT_STEP = "Add sketch arc slot"  # ...and its Center Point Arc Slot tool's
 # how Ctrl+Z names the half drawn shape it takes back (take_back_click), by sketch_infer's kinds
-SHAPE_WORDS = {"line": "Line", "rect": "Rectangle", "rect_center": "Rectangle", "circle": "Circle",
-               "circle3": "Circle", "arc": "Arc", "arc3": "Arc", "slot": "Slot", "polygon": "Polygon",
-               "Sketcher_CreateEllipseByCenter": "Ellipse", "Sketcher_CreateEllipseBy3Points": "Ellipse",
-               "Sketcher_CreateArcSlot": "Slot"}
+SHAPE_WORDS = {
+    "line": "Line",
+    "rect": "Rectangle",
+    "rect_center": "Rectangle",
+    "circle": "Circle",
+    "circle3": "Circle",
+    "arc": "Arc",
+    "arc3": "Arc",
+    "slot": "Slot",
+    "polygon": "Polygon",
+    "Sketcher_CreateEllipseByCenter": "Ellipse",
+    "Sketcher_CreateEllipseBy3Points": "Ellipse",
+    "Sketcher_CreateArcSlot": "Slot",
+}
 # FreeCAD's drawing tools an Undo or Redo starts again (SketchSession.restart_tool): the
 # polygons by Fission 180's own commands, the Line tool by its chain (sketch_infer.line_undone)
 RESTARTED = {
