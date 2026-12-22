@@ -957,7 +957,7 @@
   },
   "note": "a circle on the plate's top face",
   "answer": {
-   "text": "Done: AI: Sketch on face. Its id is 'Sketch2'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Sketch on face. Its id is 'Sketch2'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm. It is on the face at x 0 to 60, y 0 to 40, z 10, facing +Z. Its (0, 0) is at (0, 0, 10), x goes +X, y goes +Y; an extrude goes +Z, out of the part: a cut needs flip true.",
    "is_error": false
   }
  },
@@ -995,7 +995,7 @@
   },
   "note": "an open path: a line up and a quarter arc (a sweep path)",
   "answer": {
-   "text": "Done: AI: Sketch of curves on XZ. Its id is 'Sketch1'. No solid body yet.",
+   "text": "Done: AI: Sketch of curves on XZ. Its id is 'Sketch1'. No solid body yet. Dimensions of the outline: path.r 20, path.width 20, path.height 60. Its (0, 0) is at (0, 0, 0), x goes +X, y goes +Z; an extrude goes +Y.",
    "is_error": false
   }
  },
@@ -1126,7 +1126,7 @@
   },
   "note": "make the first line horizontal",
   "answer": {
-   "text": "Done: AI: Horizontal constraint, constraint 3 of Sketch1. Sketch1 has 2 degrees of freedom left (curves still free: 0, 1). No solid body yet.",
+   "text": "Done: AI: Horizontal constraint (The outline's own path.h1 gave way to it), constraint 2 of Sketch1. Sketch1 is fully constrained now. No solid body yet.",
    "is_error": false
   }
  },
@@ -1177,7 +1177,7 @@
   },
   "note": "a 50 mm dimension on the first line, named len",
   "answer": {
-   "text": "Done: AI: Distance dimension, constraint 3 of Sketch1 = 50.00 mm. Sketch1 has 2 degrees of freedom left (curves still free: 0, 1). Look: the sketch was free there, so more moved than this dimension: the end of curve 0 from (40, 2) to (49.9539, 2.1472); the end of curve 1 from (40, 30) to (49.9539, 30). What should stay put must be held first: undo, sketch_constraint fix on that curve (or a sketch_dimension), then this again. No solid body yet.",
+   "text": "Done: AI: Distance dimension, constraint 2 of Sketch1 = 50.00 mm. Sketch1 is fully constrained now. The outline's own path.h1 gave way to it. No solid body yet.",
    "is_error": false
   }
  },
@@ -1268,7 +1268,7 @@
   },
   "note": "delete the second line",
   "answer": {
-   "text": "Done: deleted 1 curve(s) and 2 constraint(s) of Sketch1. Indexes have moved: call get_sketch again. No solid body yet.",
+   "text": "Done: deleted 1 curve(s) and 4 constraint(s) of Sketch1. Indexes have moved: call get_sketch again. No solid body yet.",
    "is_error": false
   }
  },
@@ -1399,7 +1399,7 @@
   },
   "note": "the letters SF, 8 mm high",
   "answer": {
-   "text": "Done: AI: Text 'SF'. Its id is 'Text1': extrude it with profile 'Text1'. No solid body yet.",
+   "text": "Done: AI: Text 'SF'. Its id is 'Text1': extrude it with profile 'Text1'. Its letters lie from (5.36, 6.61) to (14.9, 12.3) in the sketch. No solid body yet.",
    "is_error": false
   }
  },
@@ -1436,7 +1436,7 @@
   },
   "note": "a 10 mm plate",
   "answer": {
-   "text": "Done: AI: Extrude 10 mm. Its id is 'Extrude1'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Extrude 10 mm. Its id is 'Extrude1'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm. It adds x 0 to 60, y 0 to 40, z 0 to 10.",
    "is_error": false
   }
  },
@@ -1492,7 +1492,7 @@
   },
   "note": "pull the top face up 5 mm with a 10 degree taper",
   "answer": {
-   "text": "Done: AI: Extrude 5 mm. Its id is 'Extrude2'. Bodies now: Body1: 36446 mm3, 61.76 x 41.76 x 15 mm.",
+   "text": "Done: AI: Extrude 5 mm. Its id is 'Extrude2'. Bodies now: Body1: 36446 mm3, 61.76 x 41.76 x 15 mm. It adds x -0.882 to 60.882, y -0.882 to 40.882, z 10 to 15.",
    "is_error": false
   }
  },
@@ -1589,7 +1589,7 @@
   },
   "note": "a single 6 mm hole, 8 mm deep, on the top face",
   "answer": {
-   "text": "Done: AI: Hole 6 mm. Its id is 'Hole1'. Bodies now: Body1: 23773.8 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Hole 6 mm. Its id is 'Hole1'. Bodies now: Body1: 23773.8 mm3, 60 x 40 x 10 mm. It takes away x 27 to 33, y 17 to 23, z 2 to 10.",
    "is_error": false
   }
  },
@@ -1654,7 +1654,7 @@
   },
   "note": "a counterbored hole for an M5 socket head screw",
   "answer": {
-   "text": "Done: AI: Hole 5.5 mm. Its id is 'Hole1'. Bodies now: Body1: 23461.1 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Hole 5.5 mm. Its id is 'Hole1'. Bodies now: Body1: 23461.1 mm3, 60 x 40 x 10 mm. It takes away x 10 to 20, y 15 to 25, z 0 to 10.",
    "is_error": false
   }
  },
@@ -2610,7 +2610,7 @@
   },
   "note": "round the four vertical corners",
   "answer": {
-   "text": "Done: AI: Fillet 5 mm. Its id is 'Fillet1'. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Fillet 5 mm. Its id is 'Fillet1'. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm. 4 edges, at x 0 to 60, y 0 to 40, z 0 to 10.",
    "is_error": false
   }
  },
@@ -2661,7 +2661,7 @@
   },
   "note": "a 1 mm chamfer on the four top edges",
   "answer": {
-   "text": "Done: AI: Chamfer 1 mm. Its id is 'Chamfer1'. Bodies now: Body1: 23901.3 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Chamfer 1 mm. Its id is 'Chamfer1'. Bodies now: Body1: 23901.3 mm3, 60 x 40 x 10 mm. 4 edges, at x 0 to 60, y 0 to 40, z 10.",
    "is_error": false
   }
  },
@@ -3794,7 +3794,7 @@
   },
   "note": "a plane 25 mm above XY",
   "answer": {
-   "text": "Done: AI: Construction plane. Its id is 'Plane'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.",
+   "text": "Done: AI: Construction plane. Its id is 'Plane'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm. It goes through (0, 0, 25) and faces (0, 0, 1).",
    "is_error": false
   }
  },
@@ -6670,7 +6670,7 @@
   },
   "note": "the pick rules",
   "answer": {
-   "text": "A pick is one of {\"plane\": \"XY\"|\"XZ\"|\"YZ\"}, {\"axis\": \"X\"|\"Y\"|\"Z\"}, {\"origin\": true}, {\"face\": face selector}, {\"edge\": edge selector}, {\"vertex\": [x, y, z]} (a corner of the part) or {\"construct\": id} (a construction plane, axis or point made earlier). Face and edge selectors must pick exactly one element of the current body.",
+   "text": "A pick is one of {\"plane\": \"XY\"|\"XZ\"|\"YZ\"}, {\"axis\": \"X\"|\"Y\"|\"Z\"}, {\"origin\": true}, {\"face\": face selector}, {\"edge\": edge selector}, {\"vertex\": [x, y, z]} (a corner of the part), {\"sketch\": id, \"curve\": i} (a sketch line, get_sketch's index), {\"sketch\": id, \"at\": [x, y]} (a corner or centre of a sketch) or {\"construct\": id} (a construction plane, axis or point made earlier). Face and edge selectors must pick exactly one element of the current body.",
    "is_error": false
   }
  },
@@ -7345,7 +7345,7 @@
   "args": {},
   "note": "solve it",
   "answer": {
-   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 0.3 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section.",
+   "text": "Done: Study 1 - Static Stress solved (1137 nodes, 528 elements; took 0.4 s). Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. Largest von Mises stress 163.2 MPa, largest displacement 0.212 mm. study_results has every number, study_probe the values at points, on faces and on a section.",
    "is_error": false
   }
  },
@@ -10347,7 +10347,7 @@
   "args": {},
   "note": "play the facing and the contour against the stock",
   "answer": {
-   "text": "Simulated Setup1: no rapid move into the stock, 2:12, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.\n{\n \"setup\": \"Setup1\",\n \"time_s\": 132.08,\n \"time\": \"2:12\",\n \"cut_length_mm\": 2192.85,\n \"rapid_length_mm\": 42.0,\n \"stock_volume_mm3\": 73715.09,\n \"removed_mm3\": 13811.09,\n \"left_mm3\": 59904.0,\n \"grid_cell_mm\": 0.3331,\n \"operations\": [\n  {\"name\": \"Face1\", \"id\": \"CamOp\", \"removed_mm3\": 6701.4},\n  {\"name\": \"2D Contour1\", \"id\": \"CamOp001\", \"removed_mm3\": 7109.7}\n ],\n \"collisions\": [],\n \"holder_collisions\": [],\n \"gouges\": {\"cells\": 0, \"area_mm2\": 0.0, \"deepest_mm\": 0.0, \"volume_mm3\": 0.0},\n \"stock_left_on_model\": {\"max_mm\": 0.0, \"mean_mm\": 0.0, \"volume_mm3\": 0.0, \"at\": [0.16653, 0.16653, -Infinity]},\n \"gouge_tolerance_mm\": 0.083267,\n \"seconds\": 0.2\n}",
+   "text": "Simulated Setup1: no rapid move into the stock, 2:12, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.\n{\n \"setup\": \"Setup1\",\n \"time_s\": 132.08,\n \"time\": \"2:12\",\n \"cut_length_mm\": 2192.85,\n \"rapid_length_mm\": 42.0,\n \"stock_volume_mm3\": 73715.09,\n \"removed_mm3\": 13811.09,\n \"left_mm3\": 59904.0,\n \"grid_cell_mm\": 0.3331,\n \"operations\": [\n  {\"name\": \"Face1\", \"id\": \"CamOp\", \"removed_mm3\": 6701.4},\n  {\"name\": \"2D Contour1\", \"id\": \"CamOp001\", \"removed_mm3\": 7109.7}\n ],\n \"collisions\": [],\n \"holder_collisions\": [],\n \"gouges\": {\"cells\": 0, \"area_mm2\": 0.0, \"deepest_mm\": 0.0, \"volume_mm3\": 0.0},\n \"stock_left_on_model\": {\"max_mm\": 0.0, \"mean_mm\": 0.0, \"volume_mm3\": 0.0, \"at\": [0.16653, 0.16653, -Infinity]},\n \"gouge_tolerance_mm\": 0.083267,\n \"seconds\": 0.1\n}",
    "is_error": false
   }
  },
@@ -12215,7 +12215,7 @@
   },
   "note": "a 1/8 in single-flute end mill in the Local library, tool 12",
   "answer": {
-   "text": "Done: #12 - 3.175 mm flat end mill added to local:Local.\n{\n \"library\": \"local:Local\",\n \"tool\": {\n  \"id\": \"d74971d8-3efb-427f-a1fd-b26ff82d801a\",\n  \"name\": \"3.175 mm flat end mill\",\n  \"number\": 12,\n  \"type\": \"flat\",\n  \"title\": \"Flat end mill\",\n  \"diameter\": 3.175,\n  \"flutes\": 1,\n  \"flute_length\": 9.525,\n  \"overall_length\": 38.0,\n  \"unit\": \"mm\",\n  \"cutting\": {\n   \"spindle_speed\": 20050.0,\n   \"cutting_feed\": 510.0,\n   \"leadin_feed\": 510.0,\n   \"plunge_feed\": 170.0,\n   \"ramp_feed\": 260.0,\n   \"stepdown\": 1.587,\n   \"stepover\": 1.27,\n   \"coolant\": \"disabled\"\n  }\n }\n}",
+   "text": "Done: #12 - 3.175 mm flat end mill added to local:Local.\n{\n \"library\": \"local:Local\",\n \"tool\": {\n  \"id\": \"f4cb046d-56e3-4d47-bb67-ec21cf9a0375\",\n  \"name\": \"3.175 mm flat end mill\",\n  \"number\": 12,\n  \"type\": \"flat\",\n  \"title\": \"Flat end mill\",\n  \"diameter\": 3.175,\n  \"flutes\": 1,\n  \"flute_length\": 9.525,\n  \"overall_length\": 38.0,\n  \"unit\": \"mm\",\n  \"cutting\": {\n   \"spindle_speed\": 20050.0,\n   \"cutting_feed\": 510.0,\n   \"leadin_feed\": 510.0,\n   \"plunge_feed\": 170.0,\n   \"ramp_feed\": 260.0,\n   \"stepdown\": 1.587,\n   \"stepover\": 1.27,\n   \"coolant\": \"disabled\"\n  }\n }\n}",
    "is_error": false
   }
  },
@@ -15011,7 +15011,7 @@
   "args": {},
   "note": "everything computed again",
   "answer": {
-   "text": "Compute All: 4 steps in 0.1 s, all computed. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.",
+   "text": "Compute All: 4 steps in 0.0 s, all computed. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm.",
    "is_error": false
   }
  },
@@ -15080,7 +15080,7 @@
   },
   "note": "the faces without draft for a mould opening along Z",
   "answer": {
-   "text": "Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 degrees. Next: draft with those faces (refs) and the pull direction.\n{\n \"pull\": [0.0, 0.0, 1.0],\n \"draft_min_deg\": 1.0,\n \"draft_ok_deg\": 3.0,\n \"classes\": {\n  \"along\": \"draft >= draft_ok along the pull (green)\",\n  \"against\": \"draft >= draft_ok against the pull: the other mould half (blue)\",\n  \"under_min\": \"|draft| < draft_min: no draft, will not release (red)\",\n  \"between\": \"draft_min <= |draft| < draft_ok (yellow)\"\n },\n \"bodies\": [\n  {\n   \"body\": \"Body\",\n   \"label\": \"Body1\",\n   \"faces_by_worst_class\": {\"along\": 1, \"against\": 1, \"under_min\": 5, \"between\": 0},\n   \"area_mm2_by_class\": {\"along\": 2349.735, \"against\": 2349.735, \"under_min\": 2251.327, \"between\": 0.0},\n   \"flagged_faces\": [\n    {\n     \"face\": \"Face1\",\n     \"type\": \"plane\",\n     \"area_mm2\": 600.0,\n     \"draft_deg\": [0.0, 0.0],\n     \"flag\": \"under_min\",\n     \"share_under_min\": 1.0,\n     \"ref\": {\"type\": \"plane\", \"normal\": [0.0, -1.0, 0.0], \"count\": 1, \"body\": \"Body\"}\n    },\n    {\n     \"face\": \"Face6\",\n     \"type\": \"plane\",\n     \"area_mm2\": 600.0,\n     \"draft_deg\": [0.0, 0.0],\n     \"flag\": \"under_min\",\n     \"share_under_min\": 1.0,\n     \"ref\": {\"type\": \"plane\", \"normal\": [0.0, 1.0, 0.0], \"count\": 1, \"body\": \"Body\"}\n    },\n    {\n     \"face\": \"Face2\",\n     \"type\": \"plane\",\n     \"area_mm2\": 400.0,\n     \"draft_deg\": [0.0, 0.0],\n     \"flag\": \"under_min\",\n     \"share_under_min\": 1.0,\n     \"ref\": {\"type\": \"plane\", \"normal\": [-1.0, 0.0, 0.0], \"count\": 1, \"body\": \"Body\"}\n    },\n    {\n     \"face\": \"Face3\",\n     \"type\": \"plane\",\n     \"area_mm2\": 400.0,\n     \"draft_deg\": [0.0, 0.0],\n     \"flag\": \"under_min\",\n     \"share_under_min\": 1.0,\n     \"ref\": {\"type\": \"plane\", \"normal\": [1.0, 0.0, 0.0], \"count\": 1, \"body\": \"Body\"}\n    },\n    {\n     \"face\": \"Face7\",\n     \"type\": \"cylinder\",\n     \"area_mm2\": 251.327,\n     \"draft_deg\": [0.0, 0.0],\n     \"flag\": \"under_min\",\n     \"share_under_min\": 1.0,\n     \"ref\": {\"type\": \"cylinder\", \"radius\": 4.0, \"count\": 1, \"body\": \"Body\"}\n    }\n   ],\n   \"more\": 0\n  }\n ],\n \"kind\": \"draft\",\n \"seconds\": 0.035\n}",
+   "text": "Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 degrees. Next: draft with those faces (refs) and the pull direction.\n{\n \"pull\": [0.0, 0.0, 1.0],\n \"draft_min_deg\": 1.0,\n \"draft_ok_deg\": 3.0,\n \"classes\": {\n  \"along\": \"draft >= draft_ok along the pull (green)\",\n  \"against\": \"draft >= draft_ok against the pull: the other mould half (blue)\",\n  \"under_min\": \"|draft| < draft_min: no draft, will not release (red)\",\n  \"between\": \"draft_min <= |draft| < draft_ok (yellow)\"\n },\n \"bodies\": [\n  {\n   \"body\": \"Body\",\n   \"label\": \"Body1\",\n   \"faces_by_worst_class\": {\"along\": 1, \"against\": 1, \"under_min\": 5, \"between\": 0},\n   \"area_mm2_by_class\": {\"along\": 2349.735, \"against\": 2349.735, \"under_min\": 2251.327, \"between\": 0.0},\n   \"flagged_faces\": [\n    {\n     \"face\": \"Face1\",\n     \"type\": \"plane\",\n     \"area_mm2\": 600.0,\n     \"draft_deg\": [0.0, 0.0],\n     \"flag\": \"under_min\",\n     \"share_under_min\": 1.0,\n     \"ref\": {\"type\": \"plane\", \"normal\": [0.0, -1.0, 0.0], \"count\": 1, \"body\": \"Body\"}\n    },\n    {\n     \"face\": \"Face6\",\n     \"type\": \"plane\",\n     \"area_mm2\": 600.0,\n     \"draft_deg\": [0.0, 0.0],\n     \"flag\": \"under_min\",\n     \"share_under_min\": 1.0,\n     \"ref\": {\"type\": \"plane\", \"normal\": [0.0, 1.0, 0.0], \"count\": 1, \"body\": \"Body\"}\n    },\n    {\n     \"face\": \"Face2\",\n     \"type\": \"plane\",\n     \"area_mm2\": 400.0,\n     \"draft_deg\": [0.0, 0.0],\n     \"flag\": \"under_min\",\n     \"share_under_min\": 1.0,\n     \"ref\": {\"type\": \"plane\", \"normal\": [-1.0, 0.0, 0.0], \"count\": 1, \"body\": \"Body\"}\n    },\n    {\n     \"face\": \"Face3\",\n     \"type\": \"plane\",\n     \"area_mm2\": 400.0,\n     \"draft_deg\": [0.0, 0.0],\n     \"flag\": \"under_min\",\n     \"share_under_min\": 1.0,\n     \"ref\": {\"type\": \"plane\", \"normal\": [1.0, 0.0, 0.0], \"count\": 1, \"body\": \"Body\"}\n    },\n    {\n     \"face\": \"Face7\",\n     \"type\": \"cylinder\",\n     \"area_mm2\": 251.327,\n     \"draft_deg\": [0.0, 0.0],\n     \"flag\": \"under_min\",\n     \"share_under_min\": 1.0,\n     \"ref\": {\"type\": \"cylinder\", \"radius\": 4.0, \"count\": 1, \"body\": \"Body\"}\n    }\n   ],\n   \"more\": 0\n  }\n ],\n \"kind\": \"draft\",\n \"seconds\": 0.01\n}",
    "is_error": false
   }
  },

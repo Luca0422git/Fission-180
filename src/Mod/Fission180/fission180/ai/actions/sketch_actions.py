@@ -990,7 +990,7 @@ def sketch_constraint(ctx, args):
                     if added
                     else " in %s" % sketch.Name
                 ),
-                (" (%s)" % note.rstrip(".")) if note and note != "freed" else "",
+                (" (%s)" % note.strip().rstrip(".")) if note and note != "freed" else "",
             ),
             doc,
             before,
@@ -1021,7 +1021,7 @@ def sketch_constraint(ctx, args):
     added, said = _changed(ctx, sketch, work)
     note = " (tangent: the solver keeps G1 here)" if kind == "smooth" else ""
     if said:
-        note += " (%s)" % said.rstrip(".")
+        note += " (%s)" % said.strip().rstrip(".")
     return ctx.done(
         "Done: %s%s, constraint %s of %s.%s"
         % (ctx.title, note, _span(added), sketch.Name, _freedom(sketch)),
