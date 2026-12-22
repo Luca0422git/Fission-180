@@ -612,8 +612,13 @@ def _extra_set_parameter(args, problems):
     if many is None:
         problems.extend("%s is missing" % key for key in ("name", "value") if key not in args)
     elif isinstance(many, dict):
-        if not many or any(k in args for k in ("name", "value", "unit", "comment")):
-            problems.append("give name and value for one, or parameters {name: value} for several")
+        alone = [k for k in ("name", "value", "comment") if k in args]
+        if alone or not many:
+            problems.append(
+                "%sgive name and value for one, or parameters {name: value} (with one unit for "
+                "all) for several"
+                % ("%s cannot go with parameters: " % " and ".join(alone) if alone else "")
+            )
         for name, value in many.items():
             if not kit.NAME.match(name):
                 problems.append(
@@ -945,9 +950,12 @@ def _steps_set_parameter(a, step_id):
     if "parameters" in a:
         names = _parameter_order(a["parameters"])
         steps = [{"op": "parameter", "name": n, "value": a["parameters"][n]} for n in names]
-        for step in steps[:-1]:
+        if "unit" in a:  # (one unit for all; a value typed with its own, "70 deg", keeps that)
+            for step in steps:
+                step["unit"] = a["unit"]
+        for step in steps:
             step["several"] = "more"  # (the design is computed once, after the last)
-        steps[-1]["several"] = "last"
+        steps[-1].update(several="last", names=names)
         return steps
     step = {"op": "parameter", "name": a["name"], "value": a["value"]}
     if "unit" in a:
@@ -1563,15 +1571,17 @@ define(
     "MODIFY > Change Parameters (User Parameters, +)",
     "Create or change a user parameter (Fission 180's Change Parameters). "
     'value is a number or an expression using other parameters, e.g. "width / 4". '
-    "unit: mm (default), deg or empty for a plain number. Everything that uses the "
-    "parameter updates.",
+    "unit: mm (default for a number), in, deg... or empty for a plain number: the value is in "
+    "it and the person sees it in it. Everything that uses the parameter updates.",
     schema(
         {
             "name": {"type": "string", "description": "letters, digits and _"},
             "value": {"type": ["number", "string"]},
             "unit": {"type": "string", "default": "mm"},
             "comment": string("a note shown in Change Parameters"),
-            "parameters": kit.free_object('several at once: {"width": 80, "gap": "width / 4"}'),
+            "parameters": kit.free_object(
+                'several at once, all in unit: {"width": 80, "gap": "width / 4"}'
+            ),
         },
     ),
     ops=["parameter"],
@@ -1585,6 +1595,7 @@ define(
     examples=[
         example({"name": "width", "value": "depth * 2", "unit": "mm"}, "width follows depth"),
         example({"parameters": {"wall": 3, "gap": "wall / 4"}}, "several in one Undo step"),
+        example({"parameters": {"width": 4, "depth": 2.5}, "unit": "in"}, "several in inches"),
     ],
 )
 define(

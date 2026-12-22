@@ -177,6 +177,8 @@ def get_design(ctx, args):
                     "expression": row["expression"],
                 }
             )
+            if row.get("shown"):  # (in inches: what the person reads)
+                info["parameters"][-1]["shown"] = row["shown"]
     except Exception:
         pass
     info["sketches"] = []
@@ -247,7 +249,13 @@ def measure(ctx, args):
     if "b" not in args:
         rows = details["a"]["properties"]
         words = ", ".join(
-            "%s %.6g %s" % (k.rsplit("_", 1)[0].replace("_", " "), v, k.rsplit("_", 1)[-1])
+            "%s %.6g %s%s"
+            % (
+                k.rsplit("_", 1)[0].replace("_", " "),
+                v,
+                k.rsplit("_", 1)[-1],
+                reply.person_reads(ctx.doc, v, k.rsplit("_", 1)[-1]),
+            )
             for k, v in rows.items()
         )
         return json_result(
@@ -256,7 +264,10 @@ def measure(ctx, args):
     b = inspect_ops._ref(builder, args["b"], "measure b")
     second = measuring.entity(*b)
     found = measuring.relation(first, second)
-    words = ["distance %.6g mm" % found["distance"]]
+    words = [
+        "distance %.6g mm%s"
+        % (found["distance"], reply.person_reads(ctx.doc, found["distance"], "mm"))
+    ]
     if found.get("angle") is not None:
         words.append("angle %.6g degrees" % found["angle"])
     details["b"] = _entity_info(measuring, second)

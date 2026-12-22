@@ -144,6 +144,8 @@ def there_and_back(builder):
 
 
 INCH_SCHEMA = 3
+# models that name a rule after its thickness in mm ("Converted 1 mm": "0.039 in" there)
+MM_NAMES = ("sm_flat_moved_body",)
 
 
 def covering(models, by="keys"):
@@ -311,6 +313,8 @@ def main():
     # FISSION180_GOLDEN_INCH=ops / keys / all: in designs in inches, saved, opened again, in mm
     # and back (there_and_back); ops and keys: a few models that cover them all
     inch = os.environ.get("FISSION180_GOLDEN_INCH", "")
+    if inch:
+        models = [model for model in models if model["id"] not in MM_NAMES]
     if inch in ("ops", "keys"):
         models = covering(models, inch)
     for model in models:

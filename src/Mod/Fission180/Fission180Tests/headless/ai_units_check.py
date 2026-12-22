@@ -10,6 +10,10 @@ failed check and "ai units check done <n>" at the end.
    number stays millimetres (every tool's numbers are, as before).
 3. get_design says the design's units; the answers give the sizes in them too.
 4. Words that are no length are refused with the reason, and nothing is built.
+5. What a fresh reader who built a part in inches ran into (2026-12-22): list_parameters and
+   get_design say what the person reads ("4 in"); several parameters with one unit in one call; a
+   comment on a parameter that exists; the units of the open design; measure's words, and
+   query_geometry / check_design say the person's unit; "Nothing uses X yet" once.
 """
 
 import json
@@ -50,13 +54,14 @@ def _box(label):
 
 def main():
     os.environ.setdefault("FISSION180_AI_NAMES", "off")
-    try:
-        case_inch_design()
-    except Exception as exc:
-        import traceback
+    for case in (case_inch_design, case_reader):
+        try:
+            case()
+        except Exception as exc:
+            import traceback
 
-        traceback.print_exc()
-        _print(False, "case_inch_design raised %s: %s" % (type(exc).__name__, exc))
+            traceback.print_exc()
+            _print(False, "%s raised %s: %s" % (case.__name__, type(exc).__name__, exc))
     for name in list(App.listDocuments()):
         App.closeDocument(name)
     print("ai units check done %d" % _count[0], flush=True)
@@ -121,3 +126,63 @@ def case_inch_design():
     text, error = call("extrude", {"profile": "Sketch1", "distance": "1 in"})
     _print(not error and "x 25.4 mm from (0, 0, 0)." in text and " in3" not in text, "a mm design answers in mm only: %s" % text[-160:])
     _print(_design().get("design_units") == "mm", "get_design says mm")
+
+
+def case_reader():
+    call("new_design", {"name": "Shelf", "units": "in"})
+    many = {"width": 4, "depth": "2 1/2", "gap": "width / 8", "lean": "5 deg", "edge": "3 mm"}
+    text, error = call("set_parameter", {"parameters": many, "unit": "in"})
+    said = "width = 4 in (101.6 mm), depth = 2.5 in (63.5 mm), gap = 0.5 in (12.7 mm)"
+    _print(not error and said in text, "several parameters in inches in one call: %s" % text)
+    out = json.loads(call("list_parameters")[0])
+    rows = {row["name"]: row for row in out["user"]}
+    _print(
+        [rows[n]["value"] for n in many] == [101.6, 63.5, 12.7, 5.0, 3.0],
+        "... their values in mm and degrees: %s" % rows,
+    )
+    _print(
+        [rows[n].get("shown") for n in ("width", "gap", "lean")] == ["4 in", "0.5 in", None],
+        "list_parameters says what the person reads: %s" % rows,
+    )
+    _print(out.get("person_unit") == "in (mm / 25.4)", "... and in what: %s" % out.get("person_unit"))
+    rows = {row["name"]: row for row in _design()["parameters"]}
+    _print(rows["depth"].get("shown") == "2.5 in", "get_design too: %s" % rows["depth"])
+
+    text, error = call("set_parameter", {"name": "width", "value": 4, "comment": "the shelf"})
+    row = json.loads(call("list_parameters")[0])["user"][0]
+    _print(not error and row["comment"] == "the shelf", "a comment on one that exists: %s" % row)
+    text, error = call("set_parameter", {"parameters": {"a": 1}, "comment": "x"})
+    _print(error and "comment cannot go with parameters" in text, "the refusal names it: %s" % text)
+    text, error = call("set_parameter", {"name": "hole_d", "value": "1/4"})
+    _print("hole_d = 0.25 in (6.35 mm)" in text, "a text without a unit is in inches: %s" % text)
+    text, error = call("set_parameter", {"name": "metric", "value": 5})
+    _print("metric is in mm." in text, "a number without a unit stays mm: %s" % text)
+
+    # the four set again in one run, then two of them used: one note, for the other two
+    steps = [
+        {"tool": "set_parameter", "args": {"name": n, "value": v, "unit": "in"}}
+        for n, v in (("width", 5), ("depth", 3), ("gap", 0.25), ("hole_d", 0.5))
+    ]
+    rect = [{"rect": [0, 0, "width", "depth"]}]
+    steps.append({"tool": "create_sketch", "args": {"plane": "XY", "geometry": rect}})
+    text, error = call("run_steps", {"steps": steps})
+    _print(
+        not error and text.count("Nothing uses") == 1 and "Nothing uses gap, hole_d yet" in text,
+        "'Nothing uses' is said once: %s" % text,
+    )
+    text, error = call("extrude", {"profile": "Sketch1", "distance": "1/2"})
+    _print("(7.5 in3, 5 x 3 x 0.5 in)" in text, "the part: %s" % text[-200:])
+
+    text, _e = call("query_geometry", {"element": "edges", "select": {"parallel": [1, 0, 0]}})
+    found = json.loads(text[text.index("{") :])
+    _print(found.get("person_unit") == "in (mm / 25.4)", "query_geometry: %s" % text[:80])
+    pick = {"edge": found["elements"][0]["ref"]}
+    text, _e = call("measure", {"a": pick})
+    _print("length 127 mm (5 in)" in text, "measure says the person's number: %s" % text[:200])
+    text, _e = call("check_design")
+    _print('"person_unit": "in (mm / 25.4)"' in text, "check_design: %s" % text[:80])
+
+    text, error = call("design_units", {"units": "mm"})
+    _print(not error and _design()["design_units"] == "mm", "the design's units changed: %s" % text)
+    text, _e = call("check_design")
+    _print("person_unit" not in text, "a design in mm says nothing more")
