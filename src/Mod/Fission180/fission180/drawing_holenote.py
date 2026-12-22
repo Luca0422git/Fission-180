@@ -640,6 +640,12 @@ def _fmt_for(view):
     page = drawing.page_of(view)
     standard = drawing.standard_of(page) if page is not None else "ISO"
     units = drawing.units_of(page) if page is not None else "mm"
+    from . import drawing_annot, drawing_dims_core, drawing_settings
+
+    own = drawing_settings.settings(page) if page is not None else None
+    if own is not None and drawing_annot._formatted(page):
+        # (as the drawing's dimensions: 3 decimals there, 2 in its hole notes)
+        return (lambda value: drawing_dims_core.value_text(value, units, own)), standard
     return (lambda value: length_text(value, units)), standard
 
 

@@ -947,10 +947,12 @@ def _place_rounds(page, view, dims, sides):
     from ... import drawing, drawing_check, drawing_settings
     from .. import drawing_auto
 
-    rounds = [d for d in dims if d.Type in ("Diameter", "Radius")]
-    if not rounds:
+    if not dims:
         return
+    rounds = [d for d in dims if d.Type in ("Diameter", "Radius")]
     _settle(page.Document)  # (their texts, and the other dimensions' lines, are known then)
+    for dim in dims:
+        _beside_short(page, dim)
     rect, high = drawing.view_rect(view), drawing_settings.text_height(page)
     for dim in rounds:
         info = drawing.edge_info(view, _first_name(dim))
@@ -978,6 +980,16 @@ def _place_rounds(page, view, dims, sides):
         else:  # (a round corner's radius keeps its place at the corner when that is free)
             spots = [first] + near + outside
         _settle_place(page, dim, spots, lambda at, d=dim: drawing.place_dimension(d, at))
+
+
+def _beside_short(page, dim):
+    """The number of a dimension too short for it, beside it where it covers least."""
+    from ... import drawing, drawing_dim_place
+
+    spots = drawing_dim_place.beside(dim)
+    if spots:
+        drawing.place_dimension(dim, spots[0])
+        _settle_place(page, dim, spots, lambda at: drawing.place_dimension(dim, at))
 
 
 def _uncrossed(page, dim, start, spots):
@@ -2462,6 +2474,7 @@ def add_drawing_dimension(ctx, args):
                 )
             ]
             _settle_place(page, made, spots, lambda at: drawing.place_dimension(made, at))
+            _beside_short(page, made)
         return made
 
     dim = _change(ctx, work, page.Document)

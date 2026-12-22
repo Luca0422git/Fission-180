@@ -3334,6 +3334,13 @@ class DimensionPanel(DrawingPanel):
     def _place(self, point):
         drawing.place_dimension(self.dim, point)
         self.doc.recompute()
+        try:
+            from . import drawing_dim_place
+
+            if drawing_dim_place.set_beside(self.dim):  # (a short one's number has no room)
+                self.doc.recompute()
+        except Exception as exc:
+            warn("place of a short dimension: %s" % exc)
         self.made.append(self.dim.Name)
         self.dim = None
         self.picks = []

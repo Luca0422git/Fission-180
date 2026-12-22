@@ -246,6 +246,13 @@ def problems(page, only=None, known=None):
         if _outside(frame, points):
             add("%s reaches outside the sheet's frame" % one["says"], one["name"])
     views = {t["name"]: t for t in every if t["kind"] == "view"}
+    for view in drawing.all_views(page):
+        if drawing._get(view, drawing.EMPTIED, False) or (
+            view.Name in views and not drawing.has_geometry(view)
+        ):
+            if wanted(view.Name):
+                says = "the view %s (%s)" % (view.Label, view.Name)
+                add("%s shows nothing: its parts are hidden or gone" % says, view.Name)
     for one in every:
         if wanted(one["name"]) and _across_edge(one, views):
             add(

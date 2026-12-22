@@ -77,6 +77,44 @@ def follow(dim):
     return moved
 
 
+def beside(dim):
+    """Where the number of a dimension too short for it goes (12.7 of 0.5 in lay over both extension
+    lines): [(x, y)] on the sheet, the nearer first; [] when it has room, is laid out level (ASME:
+    drawing_settings does it), or is not measured yet."""
+    from . import drawing_dims_core, drawing_settings
+
+    if dim.Type not in drawing.core.LINEAR_TYPES or not dim.References2D:
+        return []
+    page = drawing.page_of(dim)
+    if drawing_settings.level(page):
+        return []
+    p, q = dim.getLinearPoints()  # (from the view's middle, y down)
+    way = {"DistanceX": (1.0, 0.0), "DistanceY": (0.0, 1.0)}.get(dim.Type)
+    far = (p - q).Length
+    if far < 1e-9:
+        return []
+    if way is None:
+        way = ((q.x - p.x) / far, (p.y - q.y) / far)
+    at = (drawing._value(dim.X), drawing._value(dim.Y))
+    along = at[0] * way[0] + at[1] * way[1]
+    wide = drawing.text_width(drawing.dimension_text(dim), drawing_settings.size_of(dim))
+    ends = [e.x * way[0] - e.y * way[1] for e in (p, q)]
+    x, y = drawing.view_position(dim.References2D[0][0])
+    return [
+        (x + at[0] + way[0] * (spot - along), y + at[1] + way[1] * (spot - along))
+        for spot in drawing_dims_core.beside(ends, along, wide) or []
+    ]
+
+
+def set_beside(dim):
+    """Put the number of a short dimension beside it when it lies over its extension lines.
+    True when it moved."""
+    spots = beside(dim)
+    if spots:
+        drawing.place_dimension(dim, spots[0])
+    return bool(spots)
+
+
 def forget(doc_name):
     """A design was closed: another of its name starts without its places."""
     for key in [k for k in _LAST if k[0] == doc_name]:
