@@ -3,7 +3,8 @@
 ## Next
 
 Done: G-19, G-18, G-49, G-45, G-25, G-26, G-46, G-48.
-G-64, Delete Face on one wall. `origin/develop` is merged. Next: the full test runs on the final code.
+G-64, Delete Face on one wall. `origin/develop` had nothing new to merge. The whole list is done; what is open
+stands under "Not done, not confirmed".
 
 ## Built
 
@@ -78,7 +79,7 @@ G-64, Delete Face on one wall. `origin/develop` is merged. Next: the full test r
   with the reason (it was before). Not known whether Fusion can.
 - For the session that merges: the texts of some AI tools changed (fillet, hole, move_copy), so
   `src/Mod/Fission180/docs/ai/` and the parity checklist have to be made again
-  (`tools/fission180/make_ai_docs.py`); I did not commit generated files.
+  (`tools/fission180/make_ai_docs.py`, `tools/fission180/parity.py`); I did not commit generated files.
 - Nothing here needs a full build.
 
 - The AI tools do not know the Features folder of a direct design (they could not edit steps there
@@ -91,6 +92,31 @@ G-64, Delete Face on one wall. `origin/develop` is merged. Next: the full test r
   L-shaped rib's top and a curved rib whose width changes are refused with the reason.
 
 ## Tests run
+
+On the final code unless it says otherwise; every line as printed.
+
+- Scenarios of the area (extrude, press pull, fillet, hole, shell, move, primitives, direct, bodies,
+  surface, limits ...): 177 run, 177 `PASS`, `== [Fission 180] all passed` (twice, two runs side by side).
+  They ran just before the last commit (Full Round's side faces); after it again: fillet2_full_round,
+  fillet_full_round_curved, fillet2_edit_later, fillet2_variable, all `PASS`.
+- `golden summary: {'pass': 720, 'xfail': 2}` (the two known ones), before the last two fixes (the Claude
+  extension's list, Full Round's side faces).
+- `headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing`; `docs summary: 259 items, 0 failed`;
+  `agent summary: 81 checks, 0 failed`; `rebuild summary: 6 parts, 178 checks, 0 failed`;
+  `recognize summary: 71 parts, 0 failed`. Before the Full Round side face fix.
+- The whole unit suite, once, in three parts: `Ran 2349 tests ... OK (skipped=12)`, `Ran 2174 tests ...
+  failures=5, skipped=10`, `Ran 2522 tests ... failures=6, skipped=2`. The 11 failures:
+  - 3 were mine and are fixed: the packaged Claude extension did not start (2, the catalogue imported
+    `hole_tables`, which is not packed with it), Full Round on a loft with upright walls (1). The test
+    files are green again (40 and 120 passed).
+  - 4 are generated files I may not commit: `docs/ai` (3; green after `make_ai_docs.py`, tried and put
+    back) and the parity checklist (1, `tools/fission180/parity.py`; not tried).
+  - 3 `test_legacy_freecad`: my way of starting it lacked the throw-away profile; with it `3 passed`.
+  - 1 `test_big_part_speed_freecad`: **still red here**, 25.6 to 34.5 s where 25 s are allowed ("the rims of 176
+    holes found again"). `develop` takes the same time on this machine (33.3 and 33.5 s next to 31.6 and
+    34.5 s here), so it is the sandbox's speed; look at it in CI.
+  The whole suite was not run a second time after the fixes, only the files they touch.
+- `check_waits`: fixed waits 0, timer paced scenarios 0.
 
 ## Change list
 
