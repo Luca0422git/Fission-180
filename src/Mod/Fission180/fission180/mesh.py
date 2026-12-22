@@ -1042,15 +1042,29 @@ def reduce_mesh(
         edge = math.sqrt(work.Area / (0.4330127018922193 * wanted))
         work = _uniform_checked(mesh, edge, sharp=True) or mesh.copy()
         if work.CountFacets > wanted:
-            work.decimate(int(wanted))
+            work = _decimated(work, int(wanted))
     else:
-        work.decimate(int(wanted))
+        work = _decimated(work, int(wanted))
     _orient_outward(work)
     return work
 
 
 REDUCE_STEPS = 8  # tries at most when FreeCAD's decimation strays too far (_reduce_within)
 REDUCE_STATE = {"tries": 0}  # the last Reduce's decimations (for the tests: fewer is quicker)
+
+
+def _decimated(mesh, *how):
+    """mesh.decimate(*how), without the flaps it leaves: two faces back to back on the same three
+    corners, hanging on an edge of the body. One of them in 77,176 faces made a ring of 4 million
+    no closed body any more, and Convert Mesh refused it."""
+    mesh.decimate(*how)
+    points, facets = _arrays(mesh)
+    keep = core.without_flaps(facets)
+    if keep is None:
+        return mesh
+    log("mesh: %d faces lying back to back taken off" % (len(facets) - int(keep.sum())))
+    used, facets = np.unique(facets[keep].reshape(-1), return_inverse=True)
+    return from_topology(points[used], facets.reshape(-1, 3))
 
 
 def _reduce_within(mesh, tolerance):
@@ -1066,7 +1080,7 @@ def _reduce_within(mesh, tolerance):
     check = _Deviation(mesh, tolerance)
     tick(0.1)
     work = mesh.copy()
-    work.decimate(quadric, 1.0)
+    work = _decimated(work, quadric, 1.0)
     REDUCE_STATE["tries"] = 1
     if not check.strays(work):
         return work
@@ -1084,7 +1098,7 @@ def _reduce_within(mesh, tolerance):
             keep = min(2.0 * bad, 0.5 * (bad + count))
         tick(min(0.95, 0.4 + 0.5 * REDUCE_STATE["tries"] / REDUCE_STEPS))
         trial = mesh.copy()
-        trial.decimate(quadric, max(0.0, min(1.0, 1.0 - keep / count)))
+        trial = _decimated(trial, quadric, max(0.0, min(1.0, 1.0 - keep / count)))
         REDUCE_STATE["tries"] += 1
         if trial.CountFacets >= good.CountFacets or trial.CountFacets <= bad:
             break  # (FreeCAD's decimation will not land between them)
@@ -1340,7 +1354,7 @@ def remesh_mesh(
             work = from_topology(points, facets)
         tick(0.2)
         if work.CountFacets > wanted:
-            work.decimate(int(wanted))
+            work = _decimated(work, int(wanted))
         tick(0.5)
         rounds = int(round((1.0 - core.clamp(float(shape_preservation), 0.0, 1.0)) * 6))
         if rounds and not sharp and not (boundaries and not closed):
