@@ -33,10 +33,42 @@
 A ring with waves in it; "dirty": 30 holes, turned and doubled faces, a second shell through the first.
 Seconds here (4 cores, two runs side by side). "Before" is this branch's start.
 
-@@TABLE@@
+| 1 million triangles | before: s | MB at most | now: s | MB at most | 4 million: s |
+|---|---|---|---|---|---|
+| Repair, Close Holes (dirty) | 21.1 | 888 | 6.2 | 622 |  |
+| Repair, Stitch and Remove (dirty) | 31.9 | 1172 | 14.2 | 756 | 59 |
+| Repair, Wrap (dirty) | 51.7 | 1503 | 24.9 | 1007 | 139 |
+| Repair, Rebuild (dirty) | 15.4 | 992 | 17.4 | 923 | 61 (now closed) |
+| Remesh Adaptive | 23.4 | 3988 | 10.5 | 1012 | 37 |
+| Remesh Uniform | 26.7 | 4030 | 18.6 | 1540 | 58 |
+| Reduce, Tolerance | 5.5 | 1317 | 4.9 | 908 | 24 |
+| Reduce to 50 % | 2.9 | 411 | 2.4 | 407 | 11 |
+| Reduce to 5 %, Uniform | 11.1 | 765 | 9.8 | 771 | 45 |
+| Smooth | 11.3 | 1074 | 6.0 | 762 | 31 |
+| Scale Mesh | 0.1 | 313 | same |  | 0.7 |
+| Shell | 15.6 | 1156 | 7.0 | 813 | 49 |
+| Reverse Normal | 0.1 | 313 | same |  |  |
+| Separate (dirty) | 1.1 | 334 | 0.9 | 334 | 4 |
+| Plane Cut, Trim | 10.5 | 881 | 5.7 | 604 | 26 |
+| Plane Cut, Split Body | 16.4 | 843 | 8.1 | 604 |  |
+| Generate Face Groups, Fast | 11.1 | 1151 | 1.6 | 535 | 8 |
+| Generate Face Groups, Accurate | 68.5 | 2136 | 31.7 | 1899 | not run |
+| Erase and Fill | 17.3 | 1214 | 3.0 | 749 | 18 |
+| Delete Faces | 8.7 | 1013 | 1.1 | 600 | 6 |
+| Direct Edit, one move | 7.6 | 1018 | 3.3 | 893 | 15 |
+| Create Face Group | 5.0 | 822 | 2.6 | 730 | 14 |
+| Combine, Merge | 5.9 | 1051 | 3.4 | 998 | not run |
+| Combine, Join (100,000 faces each) | 13.1 | 675 | 13.4 | 691 | not run |
+| Reduce to 50 %, half the body picked | 19.7 | 851 | 8.0 | 838 | not run |
+| Reduce, Tolerance, half picked | 79.1 | 1037 | 17.3 | 797 | 127 |
+| Remesh, half picked | 72.6 | 921 | 24.4 | 753 | 107 |
 
-The three slowest at the start (Generate Face Groups Accurate, Repair Wrap, Repair Stitch and Remove) take a half
-to a third of the time. What did it: big meshes go to and from FreeCAD through its own file format in one piece (the
+The 4 million runs were made while the work went on, some before the last speed-ups (memory at most 7 GB, in Reduce, before its
+need was cut by a third to a half at 1 million; nothing crashed). "Half picked" is new: its "before" is my first version.
+Two test runs at a time share the machine, so read the numbers to about 20 %.
+
+The three slowest at the start (Generate Face Groups Accurate, Repair Wrap, Repair Stitch and Remove) take less
+than half the time. What did it: big meshes go to and from FreeCAD through its own file format in one piece (the
 same bytes, checked) instead of as millions of Python objects; numpy where a loop went over every face, with the same
 answers down to the face groups' numbers (tests compare both ways).
 Undo is one step and quick at any size (0.2 s at 400,000 faces). Files with 1 million faces: STL 0.7 s, OBJ 5 s,
@@ -54,6 +86,8 @@ Undo is one step and quick at any size (0.2 s at 400,000 faces). Files with 1 mi
 - Pattern's progress window (`pattern_progress.py`, not mine) is made the same way as the mesh ones were: its Cancel and Esc
   may meet FreeCAD's question too. Not tried.
 - Drawing big meshes: another helper's; not touched.
+- Repair > Wrap leaves 4 holes on the dirty mesh of 1 million (it says "try Rebuild", which closes it); not looked into.
+- Generate Face Groups Accurate and Combine were not run at 4 million.
 - Reduce of one face group that is two million faces: about two minutes (with its bar).
 - Separate of a very dirty mesh makes a body of every loose bit (402 here), as asked; Repair first.
 
@@ -68,6 +102,6 @@ Undo is one step and quick at any size (0.2 s at 400,000 faces). Files with 1 mi
 - Direct Edit has its own ribbon tab, and Move there has the arrows and turn handles of Move/Copy.
 - Curvature Map works on mesh bodies.
 - Long mesh steps show a progress window, and Esc or Cancel really stops them.
-- Big meshes: most MESH commands are 2 to 7 times as fast and need less memory.
-- Make Closed Mesh and Repair > Rebuild always give a closed body.
+- Big meshes: most MESH commands take half the time or less (Reduce and Combine Join: as before), many with less memory.
+- Make Closed Mesh and Repair > Rebuild close badly torn scans they used to leave open.
 - Direct Edit's buttons are no longer cut off at the edge of the panel.
