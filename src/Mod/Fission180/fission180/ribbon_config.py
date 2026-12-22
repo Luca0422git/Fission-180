@@ -2115,6 +2115,27 @@ CAM_MARKING_LIST = [
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
 ]
 
+# Right-click on a drawing's sheet (drawing_menu.py puts Edit ... of the thing under the mouse
+# on top of the list). Which commands Fusion's ring holds there could not be looked up.
+DRAWING_MARKING_MENU = [
+    item("Repeat", "__repeat__", "compute"),
+    item("Dimension", "Fission180_DrawingDimension", "dw_dimension", "D"),
+    item("Projected View", "Fission180_DrawingProjectedView", "dw_projected_view"),
+    item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
+    item("Text", "Fission180_DrawingText", "dw_text"),
+    item("Center Mark", "Fission180_DrawingCenterMark", "dw_center_mark"),
+    item("Undo", "Std_Undo", "qa_undo", "Ctrl+Z"),
+    item("Delete", "Fission180_DrawingDelete", "delete", "Del"),
+]
+DRAWING_MARKING_LIST = [
+    item("Arrange Dimensions", "Fission180_DrawingArrangeDimensions", "dw_dimension"),
+    item("Create Sketch", "Fission180_DrawingSketch", "sketch_create"),
+    item("Move", "Fission180_DrawingMove", "move"),
+    item("Base View", "Fission180_DrawingBaseView", "dw_base_view"),
+    SEP,
+    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
+]
+
 # -- ANIMATION workspace (wave 7, animation: storyboards, exploded views, Publish Video) --------
 # Fusion's ANIMATION toolbar: STORYBOARD, TRANSFORM, ANNOTATION, VIEW, PUBLISH
 # (docs/fission180/parity/animation.md). owner: animation (animation_ui.py); the tab is added
