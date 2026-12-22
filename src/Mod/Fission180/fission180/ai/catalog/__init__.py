@@ -714,8 +714,8 @@ SHARED_HELP = (
     "the name you gave them; a body also by any step in it. A face or edge selector picks by geometry, never by names "
     'like "Edge7": {"type", "normal", "parallel", "along", "radius", "on_faces", '
     '"at": {"axis": "z", "value": "max"}, "near": [x, y, z], "count"}, always with count; query_geometry gives '
-    "one (ref) for each face or edge. Origin planes: XY (Top, plus is +Z), XZ (Front, plus is "
-    "+Y), YZ (Right, plus is +X). Left out: the body is the active one, bodies are all shown "
+    "one (ref) for each face or edge. Origin planes: XY (Top, plus is +Z), XZ (Front, sketch "
+    "x / y are X / Z, plus is +Y), YZ (Right, Y / Z, plus is +X). Left out: the body is the active one, bodies are all shown "
     "ones, a study, setup, storyboard or drawing is the newest; operation auto is what the "
     "dialog would pick. Files take a full path: the folder the person named, else beside "
     "the design or their Documents; an existing one is refused unless overwrite is true."

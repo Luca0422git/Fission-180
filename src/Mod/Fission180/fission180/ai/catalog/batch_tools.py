@@ -25,7 +25,9 @@ def not_inside(tool, args=None):
     if tool == "modify_drawing" and (args or {}).get("kind") in ("move", "rotate"):
         return ""  # (only its delete takes something away)
     if tool in ALONE or entry["destructive"] or entry["category"] == "help":
-        why = " (it deletes: the person may be asked)" if entry["destructive"] else ""
+        why = ""
+        if entry["destructive"]:
+            why = " (it deletes: the person may be asked). Take it out, run the rest, then call it"
         return "%s is called by itself, not in run_steps%s" % (tool, why)
     return ""
 

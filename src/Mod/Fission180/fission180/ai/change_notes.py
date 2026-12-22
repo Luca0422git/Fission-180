@@ -20,6 +20,32 @@ def _num(value):
     return "%.6g" % round(float(value), 4)
 
 
+def sizes(obj):
+    """{label: (size, "mm" / "deg" / "")} of a step, to say what an edit changed."""
+    from .. import parameters
+
+    try:
+        rows = parameters._object_rows(obj, parameters.expressions_of(obj))
+        return {r["label"]: (abs(r["value"]), r["unit"]) for r in rows}
+    except Exception:
+        return {}
+
+
+def changed_words(was, now):
+    """ " Changed: Distance 9.525 mm -> 12.7 mm." from sizes() before and after an edit ("Edit
+    Extrude1" alone did not say which value moved: blind round 3)."""
+    said = [
+        "%s %s -> %s" % (label, with_unit(*was[label]), with_unit(*now[label]))
+        for label in now
+        if label in was and abs(was[label][0] - now[label][0]) > 1e-6
+    ]
+    return " Changed: %s." % ", ".join(said[:8]) if said else ""
+
+
+def with_unit(value, unit):
+    return ("%s %s" % (_num(value), unit)).rstrip()
+
+
 def pattern_words(feature):
     """ " 6 copies along X, 1.1 mm apart (5.5 mm from the first to the last)." or "" for a
     step that is no rectangular pattern."""

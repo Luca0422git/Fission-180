@@ -14,6 +14,10 @@ from . import action
 _NOT_DONE = re.compile(r"^Not done(?: \([^)]*\))?: ")
 _MADE = re.compile(r"^Done: AI: (.*?)\. Its id is '([^']+)'(?: \(shown as '([^']+)'\))?")
 
+# (a joint, a new component, a rigid group ... say their id in words of their own: "$4" for a
+# joint "made nothing to use", blind round 3)
+_MADE_SO = re.compile(r"\b[Ii]ts id is '([^']+)'|\(id '([^']+)'[,):]")
+
 
 def _filled_in(value, made):
     """The arguments with "$2" replaced by the id of what step 2 made."""
@@ -36,7 +40,11 @@ def _row(text):
     found = _MADE.match(text)
     if found is None:
         text = text[len("Done: ") :] if text.startswith("Done: ") else text
-        return (text[len("AI: ") :] if text.startswith("AI: ") else text), None
+        ident = _MADE_SO.search(text)
+        return (
+            text[len("AI: ") :] if text.startswith("AI: ") else text,
+            (ident.group(1) or ident.group(2)) if ident else None,
+        )
     title, ident, shown = found.groups()
     name = "%s (%s)" % (ident, shown) if shown else ident
     return "%s = %s%s" % (name, title, text[found.end() :].rstrip()), ident

@@ -9,7 +9,7 @@ import re
 
 import FreeCAD as App
 
-from . import outline_core
+from . import outline_core, person_units
 
 MOVED = 1e-5  # mm: a curve further than this from where it was drawn has moved
 _PATH = re.compile(r"^(?:geometry|curves)\[(\d+)\]\.(\w+)(?:\[(\d+)\])?(?:\.(\w+))?(?:\[(\d+)\])?$")
@@ -33,7 +33,9 @@ def paths_of(given, item):
             key = _place(inner, int(last))
             if key:
                 out[(int(first),) + key] = (path, formula)
-        elif kind in ("line", "arc", "point") and inner is None and last is None:
+        elif kind in ("line", "arc", "point", "circle") and inner is None and last is None:
+            if kind == "circle" and path.startswith("geometry"):
+                continue  # (it has its own dimensions: formulas.bind_geometry)
             key = _place(kind, int(first))
             if key:
                 out[(0,) + key] = (path, formula)
@@ -234,6 +236,16 @@ def _fits(sketch, constraint, name, moved=MOVED):
     return None if made is None else made[0]
 
 
+def _num(mm):
+    return person_units.number(mm, person_units.unit())
+
+
+def _unit_after():
+    """ " in" in a design in inches; a design in mm does not say it with each dimension."""
+    name = person_units.unit()[0]
+    return "" if name == "mm" else " " + name
+
+
 def _measured(sketch, c):
     try:
         if c.Type in ("Radius", "Diameter"):
@@ -296,8 +308,14 @@ def define(sketch, indexes, name, measure="sizes", given=None, notes=None):
     for key, (path, formula) in given.items():
         if path not in tied and (key[2], formula) in said:
             tied[path] = None
+    for path in _held_by_the_rest(sketch, indexes, given, tied):
+        tied[path] = None
     if notes is not None:
-        text = outline_core.words([items[n] for n in sorted(made)])
+        text = outline_core.words(
+            [dict(items[n], formula=_said(items[n], formulas)) for n in sorted(made)],
+            num=_num,
+            unit=_unit_after(),
+        )
         if text:
             notes.append("Dimensions of the outline: %s." % text)
         if any(c[0] == "fixed" for c in curves):
@@ -305,6 +323,68 @@ def define(sketch, indexes, name, measure="sizes", given=None, notes=None):
                 "Its spline is held as drawn (Fix): sketch_constraint unfix before you change it."
             )
     return tied
+
+
+def _said(item, formulas):
+    text = formulas.get(item.get("key"))
+    return "2 * (%s)" % text if text and item["kind"] == "Diameter" else text
+
+
+def _held_by_the_rest(sketch, indexes, given, tied):
+    """The paths of `given` that no dimension took and that follow their formula all the same (the
+    far end of a half round whose near end follows): the answer said they did not (blind round
+    3). Tried: each parameter a little larger, on the sketch itself, which is put back."""
+    from .. import parameters
+
+    doc = sketch.Document
+    left = {key: row for key, row in given.items() if row[0] not in tied}
+    rows = {key: row for key, row in given.items() if tied.get(row[0]) is not None}
+    if not left or not rows:
+        return []
+    names = parameters.user_names(doc)
+    used = {n for _path, text in given.values() for n in parameters._names_in(text) if n in names}
+
+    def larger(text, name):
+        text = re.sub(r"[^\W\d]\w*", lambda m: "(%s * 1.07)" % name if m[0] == name else m[0], text)
+        return parameters.read(doc, text, "length").value
+
+    def now(key):
+        geo, (_piece, pos, what) = sketch.Geometry[indexes[key[0]]], key
+        if what == "r":
+            return geo.Radius
+        return getattr(sketch.getPoint(indexes[key[0]], pos), what)
+
+    held, constraints, geometry = {row[0] for row in left.values()}, sketch.Constraints, None
+    try:
+        geometry = sketch.Geometry
+        for name in used:
+            trial = sketch.Constraints
+            for key, (path, text) in rows.items():
+                c = trial[tied[path]]
+                trial[tied[path]] = _named(
+                    _with_value(c, larger(text, name) * (2.0 if c.Type == "Diameter" else 1.0)), c
+                )
+            sketch.Constraints = trial
+            if sketch.solve() != 0:
+                return []
+            for key, (path, text) in left.items():
+                if abs(now(key) - larger(text, name)) > 1e-5:
+                    held.discard(path)
+            sketch.Constraints = constraints
+            sketch.Geometry = geometry
+        return sorted(held)
+    except Exception:
+        return []
+    finally:
+        if geometry is not None:
+            sketch.Constraints = constraints
+            sketch.Geometry = geometry
+            sketch.solve()
+
+
+def _named(constraint, like):
+    constraint.Name = like.Name
+    return constraint
 
 
 def polygon(sketch, first, sides, name):
@@ -341,7 +421,7 @@ def polygon(sketch, first, sides, name):
         sketch.delGeometry(round_)
         return False
     _remember(sketch, name)
-    return "%s.radius %.6g" % (name, r)
+    return "%s.radius %s" % (name, _num(r) + _unit_after())
 
 
 def _centre(curve, cx, cy, name):
@@ -382,7 +462,8 @@ def ellipse(sketch, curve, cx, cy, major, minor, name):
     if _put(sketch, pairs + _centre(curve, cx, cy, name)) is None:
         return False
     _remember(sketch, name)
-    return "%s.major %.6g, %s.minor %.6g" % (name, major, name, minor)
+    after = _unit_after()
+    return "%s.major %s, %s.minor %s" % (name, _num(major) + after, name, _num(minor) + after)
 
 
 def hold(sketch, curve):
