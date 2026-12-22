@@ -69,6 +69,11 @@ READ = [
     ),
     ("circular_pattern", {"features": "Hole1", "axis": "z", "count": 3}, {"axis": "Z"}),
     ("set_parameter", {"name": "t", "expression": "5 mm"}, {"value": "5 mm"}),
+    (
+        "set_model_parameter",
+        {"step": "Primitive1", "label": "Diameter", "value": "size * 2"},
+        {"expression": "size * 2"},
+    ),
     ("edit_step", {"step": "Extrude1", "distance": 12}, {"set": {"distance": 12}}),
     ("rename", {"id": "Extrude1", "name": "Slab"}, {"target": "Extrude1"}),
     ("suppress_step", {"step": "Hole1"}, {"steps": ["Hole1"]}),

@@ -111,6 +111,8 @@ CHANGES = (
             ("inspect_design", "what it is sized for now: every dimension", None),
             ("get_sketch", "which circle is which", "when the names do not tell"),
             ("run_steps", "all the sizes in one call, a set_sketch_dimension per sketch", None),
+            ("edit_step", "a step's own number: how many a pattern makes, how deep a hole goes",
+             "when it is not a sketch's size"),
             ("check_design", "valid solids, no failed step", None),
         ],
         [],

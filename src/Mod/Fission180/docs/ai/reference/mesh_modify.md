@@ -2,17 +2,17 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fusion: MESH > MODIFY > Remesh, Reduce, Plane Cut, Shell, Smooth, Combine, Separate, Reverse Normal, Direct Edit, Erase and Fill, Delete Faces. Category: Mesh. Changes the design (one undo step). Its undo step is named like "AI: Plane Cut". Needs an open design.
+Fusion: MESH > MODIFY > Remesh, Reduce, Plane Cut, Shell, Smooth, Move/Copy, Combine, Separate, Reverse Normal, Direct Edit, Erase and Fill, Delete Faces. Category: Mesh. Changes the design (one undo step). Its undo step is named like "AI: Plane Cut". Needs an open design.
 
 ## What it does
 
-Change a mesh body as a MODIFY dialog does (one undo and timeline step; the body keeps its name). kind remesh (density 0..1); reduce (target tolerance mm | proportion % kept | face_count: before a slow convert); plane_cut (plane XY | XZ | YZ or a construction plane, moved distance mm, tilted angle_x / angle_y; trim removes the side its normal points to, XY +Z, XZ -Y, YZ +X, flip the other; split_body; split_faces; fill uniform | minimal | no_fill closes the cut or not); shell (thickness mm); smooth (scans: it rounds a CAD part's edges); combine (tools; join | cut | intersect | merge; exact at any size, touching or not; bodies must be closed); separate; reverse_normal; erase_and_fill / delete_faces (faces); direct_edit (edits: delete, erase_fill, group, reverse, move, smooth). groups / faces limit remesh, reduce, smooth, reverse_normal, separate. Answers triangles, closed or not, time.
+Change a mesh body as a MODIFY dialog does (one undo and timeline step). kind remesh (density 0..1); reduce (target tolerance mm | proportion % kept | face_count: before a slow convert); plane_cut (plane XY | XZ | YZ or a construction plane, moved distance mm, tilted angle_x / angle_y; trim removes the side its normal points to, XY +Z, XZ -Y, YZ +X, flip the other; split_body; split_faces; fill uniform | minimal | no_fill closes the cut or not); shell (thickness mm); smooth (scans; rounds edges); move (a scan square: faces, a flat area, on the ground, side to X or Y; rotate, center, ground, offset); combine (tools; join | cut | intersect | merge; exact, touching or not; closed bodies); separate; reverse_normal; erase_and_fill / delete_faces (faces); direct_edit (edits: delete, erase_fill, group, reverse, move, smooth). groups / faces limit remesh, reduce, smooth, reverse_normal, separate. Answers triangles, closed, time.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `kind` (required) | `remesh` \| `reduce` \| `plane_cut` \| `shell` \| `smooth` \| `combine` \| `separate` \| `reverse_normal` \| `erase_and_fill` \| `delete_faces` \| `direct_edit` |  |  |  |  |
+| `kind` (required) | `remesh` \| `reduce` \| `plane_cut` \| `shell` \| `smooth` \| `move` \| `combine` \| `separate` \| `reverse_normal` \| `erase_and_fill` \| `delete_faces` \| `direct_edit` |  |  |  |  |
 | `body` | string |  |  |  | the mesh body: its id (import_file answers it; any step of its history works) or name; default: the only mesh body of the design |
 | `remesh_type` | `adaptive` \| `uniform` |  | `"adaptive"` |  | remesh |
 | `density` | number |  |  | >= 0, <= 1 | remesh / erase_and_fill: 0 coarse .. 1 fine |
@@ -33,13 +33,18 @@ Change a mesh body as a MODIFY dialog does (one undo and timeline step; the body
 | `flip` | boolean |  | `false` |  | plane_cut: remove the other side |
 | `thickness` | number or string |  |  | > 0 | shell: wall thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `smoothness` | number | 0..1 |  | >= 0, <= 1 | smooth: 0..1 |
+| `offset` | array of 3 numbers | mm |  |  | move: [x, y, z] mm |
+| `rotate` | array of 3 numbers | deg |  |  | move: degrees about X, then Y, then Z |
+| `side` | object |  |  |  | move: a flat side to face X or Y (a face pick) |
+| `center` | boolean |  | `false` |  | move: its middle over the origin |
+| `ground` | boolean |  | `false` |  | move: its lowest point on Z 0 |
 | `tools` | array of strings |  |  | at least 1 item(s) | combine: the other mesh bodies' ids |
 | `operation` | `join` \| `cut` \| `intersect` \| `merge` |  | `"join"` |  | combine |
 | `keep_tools` | boolean |  | `false` |  | combine: keep the tool bodies |
 | `separate_type` | `mesh_shells` \| `all_face_groups` \| `select_face_groups` |  | `"mesh_shells"` |  | separate |
-| `keep_body` | boolean |  | `false` |  | separate: keep the original body too |
+| `keep_body` | boolean |  | `false` |  | separate / move: keep the original body too |
 | `groups` | array of integers |  |  | at least 1 item(s) | remesh / reduce / smooth / reverse_normal / separate: face groups |
-| `faces` | object |  |  |  | the faces (erase_and_fill, delete_faces; or the groups they are in). Faces of a mesh are its triangles, named by where they are, never by number: {"groups": [n, ...]} (face groups; inspect_mesh detail groups lists them), {"points": [[x, y, z], ...]} (the face at each point of the surface), {"ray": {"from": [x, y, z], "direction": [x, y, z]}} (the first face along it, like a click), {"box": [x0, y0, z0, x1, y1, z1]} (every face whose centre is inside) or {"all": true}; add "facing": {"normal": [x, y, z], "within": degrees} to keep only faces facing that way. |
+| `faces` | object |  |  |  | the faces (erase_and_fill, delete_faces, move; or the groups they are in). Faces of a mesh are its triangles, named by where they are, never by number: {"groups": [n, ...]} (face groups; inspect_mesh detail groups lists them), {"points": [[x, y, z], ...]} (the face at each point of the surface), {"ray": {"from": [x, y, z], "direction": [x, y, z]}} (the first face along it, like a click), {"box": [x0, y0, z0, x1, y1, z1]} (every face whose centre is inside) or {"all": true}; add "facing": {"normal": [x, y, z], "within": degrees} to keep only faces facing that way. |
 | `edits` | array of objects |  |  | at least 1 item(s) | direct_edit: the edits, in order |
 
 ## Answer

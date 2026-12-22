@@ -46,6 +46,7 @@ import FreeCAD as App
 from . import extrude
 from . import primitives_core as core
 from . import merge_faces
+from . import primitive_sizes
 from .bodies import has_result
 
 KINDS = core.KINDS
@@ -254,7 +255,7 @@ def step_name(obj):
 def lift(ref, options):
     """From FreeCAD's frame of the plane to the one the step counts in: turned round on the
     Front plane (front_turned), and `offset` mm up the plane's plus side (a step that starts
-    above or below its plane: the AI tools' offset; the dialogs keep it as it is)."""
+    above or below its plane: the dialogs' Offset)."""
     up = App.Placement(App.Vector(0, 0, float((options or {}).get("offset") or 0.0)), App.Rotation())
     return FRONT_TURN.multiply(up) if front_turned(ref, options) else up
 
@@ -1145,6 +1146,7 @@ def _update(feature, body, kind, ref, options):
         feature.Refine = True
     _apply_formulas(feature, kind, options)
     _apply_offset_formula(feature, options, support, ref)
+    primitive_sizes.keep(feature, kind, options)
     meta.update(
         {
             "v": 1,
@@ -1297,11 +1299,10 @@ def _apply_offset_formula(feature, options, support, ref):
                 text += " + " + term(options, "height", feature)
             text = "%r mm %s (%s)" % (low.z + 0.0, "+" if along > 0 else "-", text)
     if text:
-        from . import parameters, parameters_core
+        from . import parameters
 
-        try:
-            text = parameters_core.to_freecad(text, parameters.user_names(feature.Document))
-            feature.setExpression(UP, text)
+        try:  # (it may name another step's size: d7)
+            feature.setExpression(UP, parameters.read(feature.Document, text, "length").freecad)
             return
         except Exception:
             pass
@@ -1371,7 +1372,17 @@ def read(feature):
             text = preview.formula_of(feature, prop)
             if text:
                 expressions[key] = _strip_template(text)
-    options["expressions"] = expressions
+    # (another step's size, saved before it had a name of its own: by its name now)
+    from .parameters_core import from_freecad
+
+    options["expressions"] = {key: from_freecad(text) for key, text in expressions.items()}
+    if expressions.get("offset"):  # (what the formula gives now, not when the step was made)
+        from . import parameters
+
+        try:
+            options["offset"] = parameters.read(feature.Document, expressions["offset"], "length").value
+        except Exception:
+            pass
     return kind, ref, options
 
 

@@ -14,7 +14,7 @@ A row: (the request, what is open, tools the route needs, tools that must not be
 """
 
 NEW = "new_design extrude|revolve|loft|sweep|coil|gear|pipe"  # (a part made from nothing)
-EDIT = "get_timeline edit_step"
+EDIT = "get_timeline|inspect_design edit_step"
 MAKES = "extrude revolve loft new_design"  # (what an edit, a drawing or a question never makes)
 
 
@@ -98,7 +98,7 @@ REQUESTS = [
     ("my part is too long, it should be 95 instead of 100", "block", EDIT, MAKES, {}),
     ("Remove the chamfer on top, I don't like it.", "block", "delete_step|suppress_step",
      MAKES, {}),
-    ("Same part, but with 4 holes instead of 2.", "block", "get_timeline edit_step", "new_design",
+    ("Same part, but with 4 holes instead of 2.", "block", EDIT, "new_design",
      {}),
     ("round off the sharp edges on the top so I don't cut myself", "block", "fillet",
      "new_design extrude", {}),
@@ -352,6 +352,8 @@ def wrong(row, plan):
     found = ["needs %s" % n for n in needs.split() if not named & set(n.split("|"))]
     found += ["must not name %s" % n for n in never.split() if n in sure]
     asked = {q["id"] for q in plan.get("ask_first") or []}
+    if asked & {"held", "shaft", "across", "inside", "size", "fit"}:
+        asked.add("main_sizes")  # (everyday.THINGS: the same question in words of the thing itself)
     found += ["must ask %s" % q for q in more.get("asks", "").split() if q not in asked]
     found += ["asks %s, which was said" % q for q in more.get("said", "").split() if q in asked]
     not_here = bool(plan.get("not_here"))
