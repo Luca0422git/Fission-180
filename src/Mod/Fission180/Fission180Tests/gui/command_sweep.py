@@ -145,7 +145,10 @@ def select(what):
     Gui.Selection.clearSelection()
     body = doc.getObject(s["body"])
     if what in ("face", "edge", "vertex"):
-        Gui.Selection.addSelection(body, _shape_name(body, what.capitalize()))
+        named = (s.get("names") or {}).get(what)
+        Gui.Selection.addSelection(
+            body, _shape_name(body, what.capitalize()) if named is None else named
+        )
     elif what == "body":
         Gui.Selection.addSelection(body)
     elif what == "sketch":

@@ -63,7 +63,11 @@ class FlangePanel(Panel):
         self.component = self._component()
         self.rule_name = flange.default_rule_name(doc, self.component)
         self.operation = "new_body"
-        self.options = flange.defaults("base", self._rule(self.rule_name))
+        self.options = design_units.start_values(
+            flange.defaults("base", self._rule(self.rule_name)),
+            ("height", "distance", "distance2", "width", "distance1", "width2"),
+            doc,
+        )
         self.error = ""
         self.dirty = False
         self.arrows = {}

@@ -277,6 +277,12 @@ def run(tool, args, host, call_id=None):
     # imported another one first left most steps unregistered for the whole session: opening a
     # saved design and editing it at once failed, 2026-12-22)
     from .ops import core  # noqa: F401
+    if not App.GuiUp:
+        # (FreeCAD's window puts the active design's units in force; without one a design in mm
+        # made after one in inches said "1.97 in" for its 50 mm: the inch walk, 2026-12-22)
+        from .. import design_units
+
+        design_units.resync()
     # "Top" is XY, sketch is the profile, one selector is a list of one (catalog/spellings.py)
     args, read_as = catalog.spellings.read(tool, args)
     args, step_name = catalog.spellings.step_name(tool, args)

@@ -116,7 +116,7 @@ def person_unit(doc):
 
 
 def person_reads(doc, value, unit):
-    """" (1.5 in)" after a number in mm, mm2 or mm3; "" in a mm design and for an angle."""
+    """ " (1.5 in)" after a number in mm, mm2 or mm3; "" in a mm design and for an angle."""
     power = {"mm": 1, "mm2": 2, "mm3": 3}.get(unit)
     shown, per = _person(doc)
     if power is None or shown == "mm":

@@ -284,12 +284,13 @@ def design_units_of(ctx, args):
         mark_modified(doc)
         ctx.host.after_change(doc)
     return bridge_core.result(
-        "%s is in %s%s: the person reads and types %s; a length given as a text without a unit "
-        "is in %s, a number given to a tool stays millimetres. No size changed."
-        % (doc.Label, units, "" if units != was else " already", units, units)
+        "%s is %sin %s: the person reads and types that, and a length you give as a text without "
+        'a unit ("1 1/2") is read in it. A number stays mm. No size changed.'
+        % (doc.Label, "" if units != was else "already ", _UNIT_WORDS[units])
     )
 
 
+_UNIT_WORDS = {"mm": "mm", "cm": "cm", "m": "metres", "in": "inches", "ft": "feet"}
 _UNIT_SCHEMA = {"mm": 0, "cm": 4, "m": 9, "in": 3, "ft": 7}  # (FreeCAD's unit schemas)
 
 

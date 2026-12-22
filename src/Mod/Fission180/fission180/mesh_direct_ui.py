@@ -443,7 +443,8 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         if not self.editing:
             try:
                 size = mesh.size_of(self.body.Mesh)
-                self.brush.set_value(round(max(size * ec.BRUSH_FRACTION, 0.1), 2))
+                start = round(max(size * ec.BRUSH_FRACTION, 0.1), 2)
+                self.brush.set_value(design_units.start_length(start, self.doc))
             except Exception:
                 pass
         self._install_input()

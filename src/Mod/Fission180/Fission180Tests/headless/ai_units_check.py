@@ -72,7 +72,10 @@ def case_inch_design():
     _print(not error and "(units: in)" in text, "new_design in inches says so: %s" % text)
     from fission180 import design_units
 
-    _print(design_units.length_unit(App.ActiveDocument) == "in", "... the design is in inches: %s" % App.ActiveDocument.UnitSystem)
+    _print(
+        design_units.length_unit(App.ActiveDocument) == "in",
+        "... the design is in inches: %s" % App.ActiveDocument.UnitSystem,
+    )
     _print(_design().get("design_units") == "in", "get_design says the design is in inches")
 
     # a 2 x 1 inch rectangle given as texts with units, extruded 1 1/2 in
@@ -80,14 +83,24 @@ def case_inch_design():
     _print(not error, "a sketch: %s" % text[:120])
     text, error = call("extrude", {"profile": "Sketch1", "distance": "1 1/2 in"})
     box = _box("Body1")
-    _print(not error and abs(box.ZLength - 38.1) < 1e-6, "extrude 1 1/2 in is 38.1 mm tall: %s / %s" % (box.ZLength, text[:200]))
     _print(
-        re.search(r"Body1: [\d.]+ mm3, 50\.8 x 25\.4 x 38\.1 mm \(3 in3, 2 x 1 x 1\.5 in\)", text) is not None,
+        not error and abs(box.ZLength - 38.1) < 1e-6,
+        "extrude 1 1/2 in is 38.1 mm tall: %s / %s" % (box.ZLength, text[:200]),
+    )
+    _print(
+        re.search(r"Body1: [\d.]+ mm3, 50\.8 x 25\.4 x 38\.1 mm \(3 in3, 2 x 1 x 1\.5 in\)", text)
+        is not None,
         "... the answer gives the size in inches too: %s" % text[-200:],
     )
 
     # a fillet of 1/8 in round the top: about 0.02 in3 off (6 in of edge, (1 - pi/4) r2 each)
-    text, error = call("fillet", {"edges": {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}, "radius": "1/8 in"})
+    text, error = call(
+        "fillet",
+        {
+            "edges": {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4},
+            "radius": "1/8 in",
+        },
+    )
     found = re.search(r"Body1: [^(]*\(([\d.]+) in3", text)
     _print(
         not error and found is not None and 2.975 < float(found.group(1)) < 2.985,
@@ -96,35 +109,55 @@ def case_inch_design():
 
     # a length text with no unit is in the design's units: 1/2 -> half an inch
     call("create_sketch", {"plane": "XY", "geometry": [{"rect": [100, 0, 125.4, 25.4]}]})
-    text, error = call("extrude", {"profile": "Sketch2", "distance": "1/2", "operation": "new_body"})
+    text, error = call(
+        "extrude", {"profile": "Sketch2", "distance": "1/2", "operation": "new_body"}
+    )
     box = _box("Body2")
-    _print(not error and abs(box.ZLength - 12.7) < 1e-6, "a text with no unit is in inches: %s / %s" % (box.ZLength, text[:200]))
+    _print(
+        not error and abs(box.ZLength - 12.7) < 1e-6,
+        "a text with no unit is in inches: %s / %s" % (box.ZLength, text[:200]),
+    )
 
     # a plain number stays millimetres
     call("create_sketch", {"plane": "XY", "geometry": [{"rect": [200, 0, 225.4, 25.4]}]})
     text, error = call("extrude", {"profile": "Sketch3", "distance": 10, "operation": "new_body"})
     box = _box("Body3")
-    _print(not error and abs(box.ZLength - 10) < 1e-6, "a plain number is millimetres: %s" % box.ZLength)
+    _print(
+        not error and abs(box.ZLength - 10) < 1e-6,
+        "a plain number is millimetres: %s" % box.ZLength,
+    )
 
     # metric text in an inch design
     call("create_sketch", {"plane": "XY", "geometry": [{"rect": [300, 0, 325.4, 25.4]}]})
-    text, error = call("extrude", {"profile": "Sketch4", "distance": "20 mm", "operation": "new_body"})
+    text, error = call(
+        "extrude", {"profile": "Sketch4", "distance": "20 mm", "operation": "new_body"}
+    )
     box = _box("Body4")
-    _print(not error and abs(box.ZLength - 20) < 1e-6, "20 mm in an inch design is 20 mm: %s" % box.ZLength)
+    _print(
+        not error and abs(box.ZLength - 20) < 1e-6,
+        "20 mm in an inch design is 20 mm: %s" % box.ZLength,
+    )
 
     # words that are no length
     count = len(App.ActiveDocument.Objects)
     call("create_sketch", {"plane": "XY", "geometry": [{"rect": [400, 0, 425.4, 25.4]}]})
     count = len(App.ActiveDocument.Objects)
-    text, error = call("extrude", {"profile": "Sketch5", "distance": "a bit", "operation": "new_body"})
-    _print(error and "distance" in text, "a distance in words is refused with the reason: %s" % text)
+    text, error = call(
+        "extrude", {"profile": "Sketch5", "distance": "a bit", "operation": "new_body"}
+    )
+    _print(
+        error and "distance" in text, "a distance in words is refused with the reason: %s" % text
+    )
     _print(len(App.ActiveDocument.Objects) == count, "... and nothing is built")
 
     # a metric design keeps mm answers only
-    call("new_design", {"name": "Metric", "units": "mm"})
+    call("new_design", {"name": "Metric"})
     call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 10, 10]}]})
     text, error = call("extrude", {"profile": "Sketch1", "distance": "1 in"})
-    _print(not error and "x 25.4 mm from (0, 0, 0)." in text and " in3" not in text, "a mm design answers in mm only: %s" % text[-160:])
+    _print(
+        not error and "x 25.4 mm from (0, 0, 0)." in text and " in3" not in text,
+        "a mm design answers in mm only: %s" % text[-160:],
+    )
     _print(_design().get("design_units") == "mm", "get_design says mm")
     call("create_sketch", {"plane": "XY", "geometry": [{"rect": [50, 0, 60, 10]}]})
     dimension = {"sketch": "Sketch2", "kind": "distance_x", "items": [{"curve": 0}], "value": 12}
@@ -148,7 +181,9 @@ def case_reader():
         [rows[n].get("shown") for n in ("width", "gap", "lean")] == ["4 in", "0.5 in", None],
         "list_parameters says what the person reads: %s" % rows,
     )
-    _print(out.get("person_unit") == "in (mm / 25.4)", "... and in what: %s" % out.get("person_unit"))
+    _print(
+        out.get("person_unit") == "in (mm / 25.4)", "... and in what: %s" % out.get("person_unit")
+    )
     rows = {row["name"]: row for row in _design()["parameters"]}
     _print(rows["depth"].get("shown") == "2.5 in", "get_design too: %s" % rows["depth"])
 
@@ -185,8 +220,33 @@ def case_reader():
     _print("length 127 mm (5 in)" in text, "measure says the person's number: %s" % text[:200])
     text, _e = call("check_design")
     _print("person_unit" in text, "check_design: %s" % text)
+    text, _e = call("check_print")
+    _print("person_unit" in text, "check_print: %s" % text[-200:])
+
+    # whole numbers of inches given as texts, in a point, a selector and a step's value (they
+    # were read as mm: "1" was 1 mm beside "1 1/2", which was 38.1)
+    top = {"normal": [0, 0, 1], "at": {"axis": "z", "value": "1/2"}, "count": 1}
+    text, error = call(
+        "hole", {"face": top, "at": ["1", "1 1/2", "1/2"], "diameter": "1/4", "through_all": True}
+    )
+    _print("x 22.225 to 28.575, y 34.925 to 41.275" in text, "a hole at 1, 1 1/2 in: %s" % text)
+    text, error = call(
+        "set_model_parameter", {"step": "Extrude1", "label": "Distance", "value": "2"}
+    )
+    _print("Extrude1 Distance = 50.8." in text, "a step's value given as '2': %s" % text)
 
     text, error = call("design_units", {"units": "mm"})
     _print(not error and _design()["design_units"] == "mm", "the design's units changed: %s" % text)
     text, _e = call("check_design")
     _print("person_unit" not in text, "a design in mm says nothing more")
+
+    # a design in mm made while one in inches was the last used (no window: FreeCAD's own unit
+    # stayed inches, and the answer said "1.97 in")
+    call("design_units", {"units": "in"})
+    call("new_design", {"name": "Metric"})
+    corner = [{"polyline": [[0, 0], [50, 0], [50, 30]]}]
+    call("create_sketch", {"plane": "XY", "geometry": corner})
+    text, error = call(
+        "set_sketch_dimension", {"sketch": "Sketch1", "constraint": "g0.width", "value": 60}
+    )
+    _print("60.00 mm" in text, "a design in mm after one in inches: %s" % text)

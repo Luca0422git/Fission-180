@@ -88,6 +88,14 @@ class LengthText(unittest.TestCase):
         self.assertAlmostEqual(args["select"]["at"][0]["value"], 12.7)
         self.assertEqual(args["select"]["at"][1]["value"], "max")
 
+    def test_a_step_value_in_inches(self):
+        """set_model_parameter {"value": "2"} was 2 mm, "1 1/2" was refused as no number."""
+        for text in ("2", "1 1/2", '1/2"', "width / 2"):
+            args = {"step": "Extrude1", "label": "Distance", "value": text}
+            read, problems = catalog.spellings.check("set_model_parameter", args, catalog.validate)
+            self.assertEqual(problems, [])
+            self.assertEqual((read.get("expression"), read.get("value")), (text, None))
+
     def test_the_doors_before_the_executor_take_them(self):
         """(the MCP server refused "1 1/2" in a point: 'at[1] must be a number')"""
         top = {"at": {"axis": "z", "value": "1/2"}, "count": 1}

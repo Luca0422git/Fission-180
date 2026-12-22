@@ -7,7 +7,7 @@ from Fission180Tests.gui import inch_dialogs
 inch_dialogs.run(
     "dialogs_inch_simulation",
     ("sim_setup", "sim_results"),
-    ("nothing", "face", "body"),
+    ("face", "nothing", "body"),
     skip_groups=("INSPECT", "SELECT"),
     workspace="simulation",
 )

@@ -627,7 +627,7 @@ def check(category, kind, opts, picks, roles=None):
                 % title
             )
         if kind == "point_mass" and not (_number_ok(opts.get("mass")) and opts["mass"] > 0):
-            problems.append("%s needs a mass above 0 kg." % title)
+            problems.append("%s needs a mass above 0." % title)
         vector = opts.get("vector")
         if vector is not None and (opts.get("direction", "vector") == "vector"):
             if not _vector_ok(vector):

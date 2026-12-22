@@ -1050,7 +1050,11 @@ def lengths_from_text(
             what = "an angle" if kind == "angle" else "a whole number"
             problems.append("%s: '%s' is not %s (%s)" % (path or "the value", value, what, exc))
             return value, problems
-    if isinstance(value, (dict, list)) and isinstance(schema_obj, dict) and _is_selector(schema_obj):
+    if (
+        isinstance(value, (dict, list))
+        and isinstance(schema_obj, dict)
+        and _is_selector(schema_obj)
+    ):
         return selector_lengths(value, read, path, problems), problems
     if isinstance(value, dict) and isinstance(schema_obj, dict):
         props = schema_obj.get("properties") or {}
@@ -1059,26 +1063,42 @@ def lengths_from_text(
             for key in ("face", "edge"):
                 if key in value:
                     where = (path + "." if path else "") + key
-                    value = dict(value, **{key: selector_lengths(value[key], read, where, problems)})
+                    value = dict(
+                        value, **{key: selector_lengths(value[key], read, where, problems)}
+                    )
         for key, item in value.items():
             sub = props.get(key)
             out[key], _ = (
                 lengths_from_text(
-                    sub, item, read, (path + "." if path else "") + key, problems, key, given,
+                    sub,
+                    item,
+                    read,
+                    (path + "." if path else "") + key,
+                    problems,
+                    key,
+                    given,
                     other,
                 )
                 if sub is not None
                 else (item, problems)
             )
         return out, problems
-    if isinstance(value, list) and isinstance(schema_obj, dict) and isinstance(
-        schema_obj.get("items"), dict
+    if (
+        isinstance(value, list)
+        and isinstance(schema_obj, dict)
+        and isinstance(schema_obj.get("items"), dict)
     ):
         inner = item_name(schema_obj, name)
         return [
             lengths_from_text(
-                item_schema(schema_obj, name, i), item, read, "%s[%d]" % (path, i), problems,
-                inner, given, other,
+                item_schema(schema_obj, name, i),
+                item,
+                read,
+                "%s[%d]" % (path, i),
+                problems,
+                inner,
+                given,
+                other,
             )[0]
             for i, item in enumerate(value)
         ], problems

@@ -881,10 +881,11 @@ def _sim_pick(one):
 
 
 def _set_model_parameter(args, notes):
-    """{"value": "width / 2"} or "30 mm": it goes in `expression` (in set_parameter and
-    set_sketch_dimension a formula is the value)."""
+    """{"value": "width / 2"}, "30 mm" or "1 1/2": it goes in `expression`, which reads it as
+    Change Parameters does, in the design's units (in set_parameter and set_sketch_dimension a
+    formula is the value). "2" was 2 mm in a design in inches."""
     value = args.get("value")
-    if not isinstance(value, str) or not re.search(r"[A-Za-z_]", value) or "expression" in args:
+    if not isinstance(value, str) or not value.strip() or "expression" in args:
         return args
     notes.append(("value", "expression"))
     return dict({k: v for k, v in args.items() if k != "value"}, expression=value)

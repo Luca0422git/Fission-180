@@ -6,12 +6,18 @@ The part is a round number of inches everywhere (command_sweep, s["inch"]), so e
 dialog shows must be one: a thousandth or a sixty-fourth of an inch.
 
 run(name, tabs): the scenarios dialogs_inch_*.py. <name>-report.json has every text and every
-value of every dialog (for a person to page through)."""
+value of every dialog (for a person to page through).
+
+Each command is opened once, with the selection that makes its dialog show most (BEST, else the
+scenario's first situation), and only in the scenario of the first tab that has it. By hand,
+after work on many dialogs: FISSION180_INCH_EVERY=1 opens each with every situation of the
+scenario and in every tab (the five-fold sweep of SOLID takes 12 minutes on a busy machine)."""
 
 import json
 import os
 import re
 
+import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
 
@@ -21,9 +27,32 @@ from Fission180Tests.gui import harness as h
 s = sweep.s
 report = []
 METRIC = re.compile(
-    r"(?<![A-Za-z])(?:mm|cm|\u00b5m|\u03bcm|um|MPa|kPa|kg|N|Nm|N\u00b7m)(?![A-Za-z])"
+    r"(?<![A-Za-z+])(?:mm|cm|\u00b5m|\u03bcm|um|MPa|kPa|kg|N|Nm|N\u00b7m)(?![A-Za-z])"
 )
 IN = 25.4
+EVERY = os.environ.get("FISSION180_INCH_EVERY") == "1"
+# label -> the selection its dialog shows more with (the others show as much with nothing)
+BEST = {
+    "Boss": "face",
+    "Boundary Fill": "face",
+    "Circular Pattern": "face",
+    "Flange": "edge",
+    "Hardware...": "edge",
+    "Hem": "edge",
+    "Hole": "face",
+    "Loft": "face",
+    "Manual Explode": "component",
+    "Measure": "face",
+    "Mirror": "edge",
+    "New Component": "body",
+    "Offset Face": "edge",
+    "Pattern on Path": "face",
+    "Pipe": "edge",
+    "Rectangular Pattern": "face",
+    "Revolve": "edge",
+    "Sweep": "edge",
+    "Trim": "face",
+}
 FROM_THE_PART = ("Maximum Size",)  # (Select By Size starts with the diagonal of the body)
 
 
@@ -186,7 +215,7 @@ def one(tab, label, resolved, what):
 
 
 def run(
-    name, tabs, situations=("nothing", "face"), skip_groups=(), workspace=None, least=11, skip=()
+    name, tabs, situations=("nothing", "face"), skip_groups=(), workspace=None, least=8, skip=()
 ):
     only = [x for x in (os.environ.get("SWEEP_ONLY") or "").split(",") if x]
 
@@ -202,6 +231,12 @@ def run(
         sweep.build()
         available = set(Gui.listCommands())
         steps, seen = [], set()
+        if not EVERY and workspace is None and "solid" not in tabs:
+            # (Fillet, Appearance... are in several tabs: dialogs_inch_solid looks at them)
+            solid = next(tab for tab in cfg.TABS if tab["id"] == "solid")
+            for grp in solid["groups"]:
+                for entry in cfg.iter_items(grp["items"]):
+                    seen.add(ribbon_ui.resolve(entry["command"], available))
         for tab in cfg.TABS:
             if tab["id"] not in tabs:
                 continue
@@ -228,9 +263,54 @@ def run(
     h.run(name, [setup], paced_by="state")
 
 
+def the_tabs_own_body(tab):
+    """SHEET METAL works on a sheet metal body, MESH on a mesh body: one beside the block (made
+    when its tab begins, picked from then on)."""
+    if s.get("own") == tab:
+        return
+    s.setdefault("block", s["body"])
+    s.update(own=tab, body=s["block"], names={})
+    if tab not in ("sheet_metal", "mesh"):
+        return
+    doc = App.getDocument(s["doc"])
+    if tab == "mesh":
+        import Mesh
+
+        made = doc.addObject("Mesh::Feature", "MeshBlock")
+        made.Mesh = Mesh.createBox(2.3 * IN, 1.5 * IN, 0.5 * IN)
+        made.Placement.Base = App.Vector(6 * IN, 0, 0)
+        s["names"] = {"face": "", "edge": ""}
+    else:
+        from Fission180Tests.gui import smmore_steps
+        from fission180 import sheetmetal_flange, sketch_ui
+
+        home = smmore_steps.new_body()
+        plate = sketch_ui.create_sketch(home, (sketch_ui.origin_planes(home)["XY_Plane"], ""))
+        h.draw_rectangle(plate, 4 * IN, 0, 6 * IN, 1.5 * IN)
+        doc.recompute()
+        step = sheetmetal_flange.make(doc, "base", [(plate, "InternalFace1")])
+        made = step.getParentGeoFeatureGroup()
+        shape = made.Shape
+        flat = max(range(len(shape.Faces)), key=lambda i: shape.Faces[i].CenterOfMass.z)
+        top = shape.Faces[flat].CenterOfMass.z
+        edge = next(
+            i
+            for i, e in enumerate(shape.Edges, 1)
+            if abs(e.CenterOfMass.z - top) < 1e-6 and e.CenterOfMass.x > 5.9 * IN
+        )
+        s["names"] = {"face": "Face%d" % (flat + 1), "edge": "Edge%d" % edge}
+    doc.recompute()
+    s["body"] = made.Name
+    h.fit()
+    h.settle("the %s body" % tab)
+    s["base"] = sweep.now()
+
+
 def _step(tab, label, resolved, situations):
     def step():
-        for what in situations:
+        the_tabs_own_body(tab)
+        best = "body" if tab == "mesh" else BEST.get(label, situations[0])
+        for what in situations if EVERY else (best,):
             one(tab, label, resolved, what)
 
     step.__name__ = "%s > %s" % (tab, label)

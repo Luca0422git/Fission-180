@@ -742,13 +742,13 @@ def checks(study, case, touching):
             if kind in ("linear_global", "angular_global"):
                 reference(item)
             elif kind in ("point_mass", "point_mass_auto"):
-                mass, _point = point_mass(study, item)
+                point_mass(study, item)  # (raises when a body has no density)
                 if not masses:
                     out.append(
                         (
                             "warning",
-                            "%s (%s kg) weighs nothing: switch Gravity on, or add a global load."
-                            % (item.Label, core.fmt(mass)),
+                            "%s weighs nothing: switch Gravity on, or add a global load."
+                            % item.Label,
                         )
                     )
             elif kind == "bolt_connector":

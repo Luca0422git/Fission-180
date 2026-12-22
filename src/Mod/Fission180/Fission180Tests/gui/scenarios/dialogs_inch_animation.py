@@ -10,5 +10,5 @@ inch_dialogs.run(
     ("nothing", "component"),
     skip_groups=("SELECT",),
     workspace="animation",
-    least=8,
+    least=4,
 )
