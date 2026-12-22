@@ -2,18 +2,18 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fusion: DRAWING > TEXT (Text, Leader, Hole and Thread Note, Bend Note) and TABLES (Table / Parts List, Hole Table, Bend Table, Revision Table, Balloon), GEOMETRY > Center Mark on every circle. Category: Drawings. Changes the design (one undo step). Its undo step is named like "AI: Drawing text". Needs a drawing.
+Fusion: DRAWING > TEXT (Text, Leader, Hole and Thread Note, Bend Note) and TABLES (Table / Parts List, Hole Table, Bend Table, Revision Table, Configuration Table, Balloon), GEOMETRY > Center Mark on every circle. Category: Drawings. Changes the design (one undo step). Its undo step is named like "AI: Drawing text". Needs a drawing.
 
 ## What it does
 
-Add to a drawing: kind text (lines at [x, y]), leader (view, pick: the edge its arrow is on, at: the text's place, text), hole_note (view, pick: a hole's or thread's circle; it writes size, depth or THRU, counterbore, thread and count itself), hole_table (a view looking into the holes: tag, X, Y, size of each; origin: the 0 corner, default bottom left), revision_table (revisions: [{description, by, date}] are added; one a sheet), bend_note (a flat pattern view: along bends, default all), parts_list (the view's components, with balloons), bend_table (a flat pattern view), balloon (view, component: a part number or body id), center_marks (on every circle that has none) or sketch (shapes of your own on the sheet, or in a view's own mm with view). at: a table's top-left corner. Notes and tables follow the design. Answers the ids.
+Add to a drawing: kind text (lines at [x, y]), leader (view, pick: the edge its arrow is on, at: the text's place, text), hole_note (view, pick: a hole's or thread's circle; it writes size, depth or THRU, counterbore, thread and count itself), hole_table (a view looking into the holes: tag, X, Y, size of each; origin: the 0 corner, default bottom left), revision_table (revisions: [{description, by, date}] are added; one a sheet), configuration_table (a row for each configuration of the design), bend_note (a flat pattern view: along bends, default all), parts_list (the view's components, with balloons), bend_table (a flat pattern view), balloon (view, component: a part number or body id), center_marks (on every circle that has none) or sketch (shapes of your own on the sheet, or in a view's own mm with view). at: a table's top-left corner. Notes and tables follow the design. Answers the ids.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `drawing` | string |  |  |  | the drawing or sheet (default: the view's, or the newest) |
-| `kind` (required) | `text` \| `leader` \| `bend_note` \| `parts_list` \| `bend_table` \| `balloon` \| `center_marks` \| `sketch` \| `hole_note` \| `hole_table` \| `revision_table` |  |  |  |  |
+| `kind` (required) | `text` \| `leader` \| `bend_note` \| `parts_list` \| `bend_table` \| `balloon` \| `center_marks` \| `sketch` \| `hole_note` \| `hole_table` \| `revision_table` \| `configuration_table` |  |  |  |  |
 | `text` | string |  |  |  | text (new lines split it) |
 | `size` | number or string |  | `3.5` | > 0 | text height (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `view` | string |  |  |  | the view it belongs to |
