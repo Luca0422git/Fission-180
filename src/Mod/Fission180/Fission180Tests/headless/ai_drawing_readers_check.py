@@ -25,6 +25,8 @@ lower side at (60, 15) and (85, 30).
 8 The picture has small letters: "mm" is not "MM".
 9 Twelve parts on an A4: the parts list on empty paper, the balloons inside the frame, off the list
   and off the title block; where there is no room the list is refused with what helps.
+10 Slots are said as a workshop does, also two above each other and one upright: the centre line,
+  the width, the centres of the ends; on a sheet in inches the width too.
 """
 
 import base64
@@ -294,6 +296,29 @@ def twelve(ai):
     _print(drawing.parts_list_of(page) is not None, "9 as it said, there is room then", said)
 
 
+def slots(ai):
+    ai("new_design", name="Slotted")
+    cuts = [{"slot": [20, 15, 50, 15, 10]}, {"slot": [20, 45, 50, 45, 10]}]
+    cuts += [{"slot": [80, 22, 80, 37, 8]}]
+    ai("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 100, 60]}] + cuts)
+    ai("extrude", profile="Sketch1", distance=5)
+    ai("create_drawing", base_view="Top", sheet="A3", scale=1)
+    line, end = "the centre line of a slot %s wide", "the centre of an end of a slot %s wide"
+    want = ["100 along X", "60 along Y", "5 along Z", "R4", "R5"]
+    want += ["15 along Y to " + line % 10, "45 along Y to " + line % 10]
+    want += ["20 along X to " + end % 10, "50 along X to " + end % 10]
+    want += ["80 along X to " + line % 8, "22 along Y to " + end % 8, "37 along Y to " + end % 8]
+    got = _read(ai)[-1].get("sizes_not_given")
+    _print(sorted(got or []) == sorted(want), "10 slots in a workshop's words", got)
+    from fission180 import drawing_check
+
+    page = drawing.all_pages(_doc())[-1]
+    page.Fission180Units = "in"
+    got = drawing_check.missing_sizes([page])
+    wide = drawing_core.format_value(10, "in")
+    _print(any(g.endswith(line % wide) for g in got), "10 the width in the sheet's inches", got)
+
+
 def main():
     ai = _Ai()
     folder = tempfile.mkdtemp(prefix="fission180_readers_")
@@ -308,6 +333,7 @@ def main():
         lettering(row)
         automatic(ai)
         twelve(ai)
+        slots(ai)
     except Exception as exc:
         import traceback
 

@@ -231,6 +231,27 @@ def _inside(face):
     return normal.dot(out) < 0
 
 
+def _way(face):
+    """Where a round face lies from its middle, summed over its arc: a slot's end in two pieces
+    points along the slot like one in a single piece."""
+    u0, u1, v0, v1 = face.ParameterRange
+    axis = V(face.Surface.Axis)
+    out = face.valueAt((u0 + u1) / 2.0, (v0 + v1) / 2.0) - V(face.Surface.Center)
+    out = out - axis * out.dot(axis)
+    return out * (math.sin(abs(u1 - u0) / 2.0) / (out.Length or 1.0))
+
+
+def _end_words(one, d, axis, units):
+    """A slot's end as a workshop says it: the slot's centre line across it, the end's centre
+    along it (both for a slanted slot)."""
+    if not one["hole"]:
+        return "the middle of a round end"
+    way = one["way"]
+    level = abs(way.dot(axis)) < 1e-3 * (way.Length or 1.0)
+    what = "the centre line of" if level else "the centre of an end of"
+    return "%s a slot %s wide" % (what, core.format_value(d, units))
+
+
 class _Rounds:
     """The round faces of the part, as one hole or boss each."""
 
@@ -250,10 +271,12 @@ class _Rounds:
             across = tuple(round(centre.dot(axes[k]), 3) + 0.0 for k in range(3) if k != run)
             u0, u1, _v0, _v1 = face.ParameterRange
             one = self.found.setdefault(
-                (run, across, d), {"span": 0.0, "ends": [], "hole": _inside(face), "half": False}
+                (run, across, d),
+                {"span": 0.0, "ends": [], "hole": _inside(face), "half": False, "way": V()},
             )
             one["span"] += abs(u1 - u0)
             one["half"] |= _whole(face)
+            one["way"] += _way(face)
             one["ends"] += [v.Point.dot(axes[run]) for v in face.Vertexes]
 
     def whole(self):
@@ -270,7 +293,7 @@ class _Rounds:
                 yield run, across, d, dict(one, end=True)
 
 
-def _spread(places, shape, axes, rounds, sheet):
+def _spread(places, shape, axes, rounds, sheet, units):
     """Every place of the part, with words for it, and what follows from its round sizes."""
     on_arcs = []
     for face in shape.Faces:
@@ -301,11 +324,9 @@ def _spread(places, shape, axes, rounds, sheet):
                 places[k].tie(*ends)
     for run, across, d, one in rounds.placed():
         name = "hole" if one["hole"] else "round"
-        words = "a %s%g %s" % (core.DIAMETER_SIGN, round(d, 3), name)
-        if one["end"]:
-            words = "the middle of a slot's end" if one["hole"] else "the middle of a round end"
+        words = "a %s%s %s" % (core.DIAMETER_SIGN, core.format_value(d, units), name)
         for k, at in zip([k for k in range(3) if k != run], across):
-            places[k].add(at, words)
+            places[k].add(at, _end_words(one, d, axes[k], units) if one["end"] else words)
             # (its size, which is asked for by itself, leads from its middle to its rim)
             for side in (at - d / 2.0, at + d / 2.0):
                 if places[k].find(side) is not None:
@@ -371,7 +392,7 @@ def missing(pages):
     rounds = _Rounds(shape, axes)
     circles = []
     if small:
-        _spread(places, shape, axes, rounds, sheet)
+        _spread(places, shape, axes, rounds, sheet, units)
         circles = _bolt_circles(places, rounds, sheet)
     for p, q, run in sheet.pairs:
         k = _along(axes, run)
