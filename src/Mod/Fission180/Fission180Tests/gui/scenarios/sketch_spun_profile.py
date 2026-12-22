@@ -211,11 +211,14 @@ def g_area():
     p = x.panel()
     if h.check("G Extrude open", p is not None):
         if p.profiles:  # (the circle, the only area drawn here, is taken by itself: out again)
-            pl.click_on_plane(V(55, 10, 0))
+            # (left of the middle: Extrude's arrow stands on the middle itself)
+            pl.click_on_plane(V(52, 7, 0))
 
 
 def g_outline():
-    pl.click_on_plane(V(45, 20, 0))
+    h.check("G nothing is picked", x.panel().profiles == [], x.panel().profiles)
+    # (beside the circle: the ring of the taper angle shows over (45, 20))
+    pl.click_on_plane(V(45, 3, 0))
 
 
 def g_type():
