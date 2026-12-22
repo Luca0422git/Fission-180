@@ -37,28 +37,44 @@ def beginner():
 
 
 # -- the keyboard ------------------------------------------------------------------------
+def _strokes(name, held=()):
+    """[(X keysym, down)] of one key pressed and let go of, the keys in `held` around it."""
+    down = [(k, True) for k in held] + [(name, True)]
+    return down + [(k, False) for k, _d in reversed(down)]
+
+
+def _play(strokes):
+    """Real key strokes, 15 ms apart by the X server's own clock: a hand lets go of a key
+    whether the program has answered or not. (Let go of only after the answer, Ctrl+Z of a slow
+    step was held long enough to repeat.)"""
+    x._need()
+    for name, down in strokes:
+        sym = x.KEYS.get(name) or x._x11.XStringToKeysym(name.encode("ascii"))
+        code = x._x11.XKeysymToKeycode(x._display, sym)
+        x._xtst.XTestFakeKeyEvent(x._display, code, 1 if down else 0, 15)
+    x._x11.XSync(x._display, 0)  # (returns when the last one was played)
+    x._pump(60)
+
+
+def _strokes_of(ch):
+    if ch in _SHIFTED:
+        return _strokes(_SHIFTED[ch], ("shift",))
+    if ch.isupper():
+        return _strokes(ch.lower(), ("shift",))
+    return _strokes(_NAMES.get(ch, ch))
+
+
 def type_text(text):
     """Keys typed one after the other; "\\n" is Enter, "\\t" Tab. They go wherever the keyboard
     is, as a person's do."""
     for ch in text:
-        if ch in _SHIFTED:
-            x.tap(_SHIFTED[ch], held=("shift",))
-        elif ch.isupper():
-            x.tap(ch.lower(), held=("shift",))
-        else:
-            x.tap(_NAMES.get(ch, ch))
+        _play(_strokes_of(ch))
 
 
 def type_while_busy(text):
     """The keys all wait at the X server and reach the program together, as when it is still
-    working (a slow PC) or somebody types fast. Plain keys only, "\n" is Enter."""
-    names = [x.KEYS.get(_NAMES.get(ch, ch)) or x._x11.XStringToKeysym(_NAMES.get(ch, ch).encode()) for ch in text]
-    for sym in names:
-        code = x._x11.XKeysymToKeycode(x._display, sym)
-        for down in (1, 0):
-            x._xtst.XTestFakeKeyEvent(x._display, code, down, 15)  # (ms after the one before)
-    x._x11.XSync(x._display, 0)  # (returns when the last one was played)
-    x._pump(60)
+    working (a slow PC) or somebody types fast."""
+    _play([stroke for ch in text for stroke in _strokes_of(ch)])
 
 
 class _LosesRelease(QtCore.QObject):
@@ -95,7 +111,7 @@ def finish_with(text=""):
 
 def key(name, *held):
     """One key: "e", "escape", "delete"; key("z", "ctrl") is Ctrl+Z."""
-    x.tap(name, held=held)
+    _play(_strokes(name, held))
 
 
 def undo(times=1):
@@ -149,9 +165,12 @@ def click_widget(widget, pos=None, twice=False):
         walk = walk.parentWidget()
     if walk is None:
         h.check("%s can be clicked" % h.describe(widget), False, "under " + (h.describe(top) if top else "nothing"))
-    for _i in range(2 if twice else 1):
-        x.button(True)
-        x.button(False)
+    for down in (True, False) * (2 if twice else 1):
+        # 40 ms apart by the X server's own clock: a double-click is as quick as the hand, not
+        # as the program's answer to its first click
+        x._xtst.XTestFakeButtonEvent(x._display, 1, 1 if down else 0, 40)
+    x._x11.XSync(x._display, 0)
+    x._pump(60)
     h.settle()
 
 
@@ -336,6 +355,7 @@ def solids():
 # -- steps, tabs, files --------------------------------------------------------------------------
 def step(title, twice=False):
     """Click (or double-click: edit) a step in the timeline."""
+    h.settle()  # (the timeline makes its icons anew after a save: not the ones from before)
     b = di.timeline_button(title)
     if h.check("the timeline shows %s" % title, b is not None, titles()):
         click_widget(b, twice=twice)
@@ -388,6 +408,7 @@ def save_as_new(name):
     """Ctrl+S on a design never saved, its name, Enter."""
     key("s", "ctrl")
     h.wait_for(lambda: dialog() is not None, "the Save window")
+    h.settle()
     type_text(name + "\n")
     h.wait_for(lambda: dialog() is None, "the Save window to close")
     path = os.path.join(s["folder"], name + ".FCStd")

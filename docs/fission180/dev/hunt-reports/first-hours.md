@@ -68,8 +68,13 @@ part that was in view vanished.
     not come within half a second (`preview.EnterKey`; Fillet and Chamfer too).
     `first_hours_careless` E, and `first_hours_name_tag`, `first_hours_knob` at times.
 
+19. **On newest `develop` Enter was OK twice at once in Fillet and Chamfer** ("Fillet could not finish:
+    ... already deleted"): the guards every dialog has got today came on top of Fillet's own.
+    `taskui.Panel._guard_keys` leaves them out. `first_hours_bracket` E (failed twice).
+
 Commits: 361e8a55 (1, 2, 3, 4, 6, 9, 10, 14, 16), ef809f29 (5, 7, 8), 6977d3d7 (11, 12, 13), and the
-merge 8f9b6811 (3, 15); 17 and 18: "A size typed after a click goes to the distance".
+merge 8f9b6811 (3, 15); 17 and 18: "A size typed after a click goes to the
+distance"; 19: "Enter is OK once in Fillet".
 
 ## For the merge
 
@@ -97,16 +102,22 @@ merge 8f9b6811 (3, 15); 17 and 18: "A size typed after a click goes to the dista
 
 ## Tests run
 
-On the last code (`develop` a09d7045 merged in), three side by side:
+On the last code (`develop` 6db3bf26 merged in), three side by side, all on the first try:
 
-- `first_hours_phone_stand` PASS (25 checks), `_mug` PASS (23), `_box_lid` PASS (26), `_careless` PASS
-  (19), `_wall_hook` PASS (48), `_bracket` PASS (25), `_name_tag` PASS (41), `sketch_undo_keeps_part`
-  PASS (22), `sketch_open_outline` PASS (32), `value_box_wrong_and_exact` PASS (47),
-  `gaps_extrude_taper_to` PASS (172), `timeline_undo_hunt` PASS (80).
-- `first_hours_cable_clip` PASS (26) and `first_hours_knob` PASS (26), each 5 of 5, four side by side
-  (before the fixes: cable clip failed 3 of 3, knob 6 of 10).
-- `dialog_enter` PASS (83), `extrude_feel_keys` PASS (34), `primitives_qa_keys` PASS (52),
-  `polish2_value_boxes` PASS (63), `save_enter` PASS (88), `fillet_qa` PASS (114).
+- `first_hours_careless` PASS (19 checks), `_bracket` PASS (25), `_knob` PASS (26), `_cable_clip` PASS
+  (26), `_name_tag` PASS (41), `_phone_stand` PASS (25), `_mug` PASS (23), `_wall_hook` PASS (48),
+  `_box_lid` PASS (26), `sketch_undo_keeps_part` PASS (22), `timeline_undo_hunt` PASS (80).
+- `fillet_qa` PASS (114), `fillet_qa_chamfer` PASS (64), `dialog_enter` PASS (83), `hunt_undo` PASS (119).
+- Again and again, four side by side: `_name_tag` 6 of 6, `_knob`, `_cable_clip` and `_bracket` 4 of 4
+  each (before: cable clip failed 3 of 3, knob 6 of 10).
+
+The sessions' own mistakes that made them fail at times, all in `beginner_input.py`: keys and
+double-clicks were let go of only after the program had answered (Ctrl+Z repeated, a double-click
+became two clicks); a click came before the dialog had closed; an old timeline icon was clicked.
+
+One merge earlier (a09d7045): `sketch_open_outline` PASS (32), `value_box_wrong_and_exact` PASS (47),
+`gaps_extrude_taper_to` PASS (172), `extrude_feel_keys` PASS (34), `primitives_qa_keys` PASS (52),
+`polish2_value_boxes` PASS (63), `save_enter` PASS (88).
 
 Before fixes 17 and 18, on 8f9b6811: a wide run of other scenarios, stopped part way at the parent's
 request: 91 PASS, `gaps_extrude_taper_to` FLAKY (failed, then passed). Not run: the rest of the 252.

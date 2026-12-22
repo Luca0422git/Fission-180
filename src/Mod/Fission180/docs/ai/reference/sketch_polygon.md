@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Polygon. No solid body yet.
+Done: AI: Polygon. No solid body yet. New curves 4 to 12 in Sketch1 (its 6 sides and the circles that hold them). Its diameter is constraint 33, nut.diameter.
 ```
 
 ## More argument examples

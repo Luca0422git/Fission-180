@@ -51,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Distance dimension, constraint 0 of Sketch1 = 50.00 mm. No solid body yet.
+Done: AI: Distance dimension, constraint 3 of Sketch1 = 50.00 mm. Sketch1 has 2 degrees of freedom left (curves still free: 0, 1). No solid body yet.
 ```
 
 ## More argument examples
