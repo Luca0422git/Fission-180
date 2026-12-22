@@ -56,7 +56,6 @@ OTHERS = 400  # alike elements remembered with an element at most (beyond: count
 VERSION = 2
 TOGETHER = "moved with the others like it"
 MADE = "made by the same sketch curves"
-PIECES = 60  # faces or edges at most compared by origin when an element is remembered
 SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
 
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
@@ -171,6 +170,7 @@ class Pool:
         self.shape = shape
         self.owner = owner  # the object whose shape it is (its elements' history: lineage.py)
         self._origins = {}  # face index -> lineage.origin
+        self._by_origins = {}  # kind -> {origins: [index]}: made_by()'s
         self._sketches = None
         self._box = None
         self._items = {}
@@ -253,20 +253,25 @@ class Pool:
         found = sorted(self.origin(f) for f in faces)
         return found if any(found) else []
 
-    def made_by(self, kind, rec, among=None):
+    def made_by(self, kind, rec):
         """The indices of the elements with `rec`'s origins (of its kind of curve or surface;
         beside a face without an origin: with the same kind of face there)."""
         wanted = rec.get("m")
         if not wanted or self.owner is None:
             return []
-        found = []
-        for i in among or range(1, self.count(kind) + 1):
-            here = self.shape_rec(kind, i)
-            if here.get("t") != rec.get("t") or self.origins(kind, i) != wanted:
-                continue
-            if "" in wanted and not _neighbours_alike(rec.get("n"), self.neighbours(kind, i)):
-                continue
-            found.append(i)
+        index = self._by_origins.get(kind)
+        if index is None:  # (once for the shape: a hundred rims each looked through them all)
+            index = self._by_origins[kind] = {}
+            for i in range(1, self.count(kind) + 1):
+                made = self.origins(kind, i)
+                if made:
+                    index.setdefault(tuple(made), []).append(i)
+        found = [
+            i
+            for i in index.get(tuple(wanted), [])
+            if self.shape_rec(kind, i).get("t") == rec.get("t")
+            and ("" not in wanted or _neighbours_alike(rec.get("n"), self.neighbours(kind, i)))
+        ]
         if len(found) > 1:  # (two edges between the same two faces: the one facing as it did)
             close = [
                 i
@@ -278,22 +283,8 @@ class Pool:
         return found
 
     def pieces_now(self, kind, index, rec):
-        """How many elements with the origins of `rec` (element `index`) there are: 1, or more
-        where it is one of several pieces; 0 when they are too many to compare."""
-        if kind == "Edge":
-            around = [self.items("Face")[f - 1].Edges for f in self.beside(index)]
-            near = set()
-            for edges in around:
-                if len(edges) > PIECES:
-                    return 0
-                near.update(edge.hashCode() for edge in edges)
-            among = [i for i, e in enumerate(self.items("Edge"), start=1) if e.hashCode() in near]
-        else:
-            among = [i for i in self.alike(kind, rec) if _on_same_surface(rec, self.record(kind, i))]
-            if len(among) > PIECES:
-                return 0
-        found = self.made_by(kind, rec, sorted(set(among) | {index}))
-        return len(_pieces_of(self, kind, index, found))
+        """How many pieces the element of `rec` (element `index`) is in: 1 for a whole one."""
+        return len(_pieces_of(self, kind, index, self.made_by(kind, rec)))
 
     def neighbours(self, kind, index):
         """[[t, d]] of the faces on both sides of edge `index` (sorted), or None."""
@@ -469,14 +460,6 @@ def _same_size(a, b):
     return abs(sa - sb) <= 1e-6 * max(1.0, abs(sa))
 
 
-def _on_same_surface(a, b):
-    """Two faces' records on one plane, or on round walls of one size."""
-    if a.get("t") == PLANE and a.get("d") and "c" in a and "c" in b:
-        away = sum((x - y) * d for x, y, d in zip(a["c"], b["c"], a["d"]))
-        return abs(away) <= 1e-5
-    return abs(a.get("r", 0.0) - b.get("r", 0.0)) <= 1e-5
-
-
 def _scale(box):
     if not box:
         return 1.0
@@ -604,6 +587,8 @@ def _pieces_of(pool, kind, index, among):
     of one element (a pattern's copies come from the same sketch curves too, but lie beside)."""
     from . import blend
 
+    if list(among) == [index]:
+        return [index]
     here = pool.element(kind, index)
     if kind == "Edge":
         return [i for i in among if blend._same_curve(here, pool.element(kind, i), 1e-5)]

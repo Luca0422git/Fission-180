@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Thirty big changes to an early step, and what the later steps keep (gap G-04; real FreeCAD,
+"""Sixty big changes to an early step, and what the later steps keep (gap G-04; real FreeCAD,
 no window; run by Fission180Tests/unit/test_edits_kept_freecad.py).
 
     freecadcmd -c "from Fission180Tests.headless import edits_kept_check as c; c.main()"
@@ -8,7 +8,9 @@ no window; run by Fission180Tests/unit/test_edits_kept_freecad.py).
 Every case builds a part (`build(p)`: the steps for the values p), makes one change the way a
 dialog or the sketch does, and is compared with the same part built from the start with the new
 values: no red step, the same volume, area and middle. So what is expected comes from building the
-part, not from the code that finds elements again. Prints "edits kept BAD <case>: <why>" for every
+part, not from the code that finds elements again. CASES came first (6 of 30 lost something before
+lineage.py and some_picks.py); SECOND was written once they passed, to see that the rule holds
+for parts it was not made on (7 of 30 before, none after). Prints "edits kept BAD <case>: <why>" for every
 case that lost something and "edits kept done <n> lost <k>" at the end.
 """
 
@@ -477,15 +479,218 @@ OWN = {
 }
 
 
+# -- a second set, written after the code that passes the first --------------------------------------
+def pocket(p):
+    """A block with a rounded pocket: bevelled mouth, rounded floor, a hole in the floor, a slot in
+    the pocket's wall."""
+    w, h, deep = p.get("w", 80), p.get("h", 20), p.get("deep", 8)
+    x0, y0, x1, y1 = p.get("pocket", (15, 10, 65, 40))
+    corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    low = h - deep
+    steps = [
+        sketch("s1", "XY", [rect("base", 0, 0, w, 50)]),
+        extrude("e1", "s1", h, "new_body"),
+        sketch("s2", "XY", [rect("pit", x0, y0, x1, y1)], h, face(UP, z=h)),
+        extrude("e2", "s2", deep, "cut", flip=True, taper=p.get("taper", 0.0)),
+    ]
+    if p.get("rounds", True):
+        steps.append(fillet("f1", {"any_of": [line(UP, x=a, y=b) for a, b in corners]}, 4))
+    return steps + [
+        chamfer("c1", line(X, y=y0, z=h), 1),
+        fillet("f2", line(X, y=y1, z=low), 1.5),
+        sketch("s3", "XY", [disc("bore", 40, 25, 4)], low, face(UP, z=low)),
+        extrude("e3", "s3", 100, "cut", flip=True),
+        chamfer("c2", circle(4, z=low), 0.75),
+        sketch("s4", "XZ", [disc("side", 10, 5, 2)], 0, face(BACK, y=0)),
+        extrude("e4", "s4", 4, "cut", flip=True),
+        chamfer("c3", line(Y, x=w, z=h), 1),
+    ]
+
+
+def handle(p):
+    """A slot-shaped handle with rounded rims and a hole at each end."""
+    b, h, r = p.get("b", 60), p.get("h", 10), p.get("r", 8)
+    arcs = [
+        {"line": [0, -r, b, -r]},
+        {"arc": [b, 0, r, -90, 90]},
+        {"line": [b, r, 0, r]},
+        {"arc": [0, 0, r, 90, 270]},
+    ]
+    return [
+        sketch("s1", "XY", [{"segments": arcs}]),
+        extrude("e1", "s1", h, "new_body"),
+        fillet("f1", line(X, y=-r, z=h), 2),
+        chamfer("c1", line(X, y=r, z=0), 1),
+        sketch("s2", "XY", [disc("one", 0, 0, 3)], h, face(UP, z=h)),
+        extrude("e2", "s2", 50, "cut", flip=True),
+        chamfer("c2", circle(3, z=h), 0.5),
+        chamfer("c3", circle(3, z=0), 0.5),
+    ]
+
+
+def cup(p):
+    """A drafted tub: draft, rounded uprights, shell, a hole through a wall, a rounded mouth."""
+    w, h, angle = p.get("w", 60), p.get("h", 30), p.get("angle", 2)
+    walls = {"type": "plane", "along": UP, "count": 4}
+    return [
+        sketch("s1", "XY", [rect("base", 0, 0, w, 40)]),
+        extrude("e1", "s1", h, "new_body"),
+        {"op": "sf_draft", "id": "d1", "plane": "XY", "faces": walls, "angle": angle},
+        fillet("f1", {"at": at(z="min"), "type": "line", "parallel": X, "count": 2}, 2),
+        {"op": "sf_shell", "id": "sh", "faces": face(UP, z=h), "inside": 2},
+        sketch("s2", "XY", [disc("foot", 30, 20, 3)], 2, face(UP, z=2)),
+        extrude("e2", "s2", 6),
+        chamfer("c1", circle(3, z=8), 0.5),
+    ]
+
+
+def twin(p):
+    """Half a part, mirrored: the mirrored boss rounded, the seam side bevelled."""
+    w, h = p.get("w", 40), p.get("h", 8)
+    return [
+        sketch("s1", "XY", [rect("base", -w, 0, w, 30)]),
+        extrude("e1", "s1", h, "new_body"),
+        sketch("s2", "XY", [disc("boss", 25, 15, 5)], h, face(UP, z=h)),
+        extrude("e2", "s2", 12),
+        {"op": "fusion_mirror", "id": "m1", "features": ["e2"], "plane": "YZ"},
+        fillet("f1", circle(5, x=-25, z=h + 12), 1),
+        fillet("f2", circle(5, x=25, z=h), 1.5),
+        chamfer("c1", line(Y, x=-w, z=h), 1.5),
+        sketch("s3", "XY", [disc("bore", -25, 15, 2)], h + 12, face(UP, x=-25, z=h + 12)),
+        extrude("e3", "s3", 50, "cut", flip=True),
+    ]
+
+
+def sector(p):
+    """A ring turned part of the way round, its first end drilled, its rim bevelled."""
+    r, h, turn = p.get("r", 40), p.get("h", 10), p.get("turn", 250)
+    pts = [[20, 0], [r, 0], [r, h], [20, h]]
+    return [
+        sketch("s1", "XZ", [{"polyline": pts}]),
+        {"op": "sf_revolve", "id": "r1", "profile": "s1", "axis": "Z", "type": "angle",
+         "angle": turn, "operation": "new_body"},
+        fillet("f1", circle(r, z=h), 1.5),
+        chamfer("c1", circle(20, z=0), 1),
+        sketch("s2", "XZ", [disc("pin", 30, 5, 2)], 0, face(p.get("way", BACK), y=0)),
+        extrude("e1", "s2", 6),
+        chamfer("c2", circle(2, y="min"), 0.5),
+    ]  # fmt: skip
+
+
+def stairs(p):
+    """Two blocks on each other, the step between them rounded, each front edge bevelled, a hole
+    down through both."""
+    h1, h2, w2 = p.get("h1", 10), p.get("h2", 12), p.get("w2", 30)
+    return [
+        sketch("s1", "XY", [rect("low", 0, 0, 80, 40)]),
+        extrude("e1", "s1", h1, "new_body"),
+        sketch("s2", "XY", [rect("high", 0, 0, w2, 40)], h1, face(UP, z=h1)),
+        extrude("e2", "s2", h2),
+        fillet("f1", line(Y, x=w2, z=h1), 3),
+        chamfer("c1", line(X, y=0, z=h1 + h2), 1),
+        chamfer("c2", line(Y, x=80, z=h1), 1),
+        sketch("s3", "XY", [disc("bore", 15, 20, 3)], h1 + h2, face(UP, z=h1 + h2)),
+        extrude("e3", "s3", 100, "cut", flip=True),
+        fillet("f2", circle(3, z=0), 1),
+        sketch("s4", "YZ", [disc("peg", 20, 17, 2)], w2, face(X, x=w2)),
+        extrude("e4", "s4", 5),
+    ]
+
+
+def _off_and_on(target):
+    def change(b, p):
+        b.run({"op": "suppress", "target": target})
+        b.run({"op": "unsuppress", "target": target})
+
+    return change
+
+
+def _reopened(change):
+    def both(b, p):
+        b.run({"op": "reopen"})
+        change(b, p)
+
+    return both
+
+
+def _both(*changes):
+    def change(b, p):
+        for one in changes:
+            one(b, p)
+
+    return change
+
+
+SECOND = [
+    ("pocket_deeper", pocket, {}, edit_extrude("e2", distance=-16.0), {"deep": 16}),
+    ("pocket_wider", pocket, {}, dims("s2", pit_width=30, pit_x=30), {"pocket": (30, 10, 60, 40)}),
+    ("pocket_block_tall", pocket, {}, edit_extrude("e1", distance=70.0), {"h": 70}),
+    ("pocket_block_wide", pocket, {}, dims("s1", base_width=260), {"w": 260}),
+    ("pocket_rounds_deleted", pocket, {}, step(op="delete", target="f1"), {"rounds": False}),
+    ("pocket_rounds_off_on", pocket, {}, _off_and_on("f1"), {}),
+    ("pocket_cut_off_on", pocket, {}, _off_and_on("e2"), {}),
+    ("pocket_reopened", pocket, {}, _reopened(edit_extrude("e1", distance=70.0)), {"h": 70}),
+    ("handle_thick", handle, {}, edit_extrude("e1", distance=45.0), {"h": 45}),
+    ("handle_long", handle, {},
+     lambda b, p: _handle(b, 200, 8), {"b": 200}),
+    ("handle_fat", handle, {}, lambda b, p: _handle(b, 60, 30), {"r": 30}),
+    ("cup_tall", cup, {}, edit_extrude("e1", distance=100.0), {"h": 100}),
+    ("cup_steep", cup, {}, step(op="sf_draft_edit", target="d1", set={"angle": 12}),
+     {"angle": 12}),
+    ("cup_wide", cup, {}, dims("s1", base_width=180), {"w": 180}),
+    ("twin_wide", twin, {}, dims("s1", base_width=160, base_x=-80), {"w": 80}),
+    ("twin_thick", twin, {}, edit_extrude("e1", distance=40.0), {"h": 40}),
+    ("sector_less", sector, {}, step(op="sf_revolve_edit", target="r1", set={"angle": 100}),
+     {"turn": 100}),
+    ("sector_big", sector, {}, move_corners("s1", {(40, 0): (110, 0), (40, 10): (110, 10)}),
+     {"r": 110}),
+    ("sector_high", sector, {}, move_corners("s1", {(40, 10): (40, 45), (20, 10): (20, 45)}),
+     {"h": 45}),
+    ("stairs_low_thick", stairs, {}, edit_extrude("e1", distance=50.0), {"h1": 50}),
+    ("stairs_high_tall", stairs, {}, edit_extrude("e2", distance=60.0), {"h2": 60}),
+    ("stairs_high_wide", stairs, {}, dims("s2", high_width=65), {"w2": 65}),
+    ("stairs_both", stairs, {}, _both(edit_extrude("e1", distance=30.0), dims("s2", high_width=60)),
+     {"h1": 30, "w2": 60}),
+    ("stairs_reopened", stairs, {}, _reopened(dims("s2", high_width=65)), {"w2": 65}),
+    ("bracket_short_reopened", bracket, {},
+     _reopened(move_corners("s1", {(60, 0): (150, 0), (60, 5): (150, 5)})), {"a": 150}),
+    ("shaft_reopened", shaft, {},
+     _reopened(move_corners("s1", {(15, 0): (45, 0), (15, 30): (45, 30), (9, 30): (30, 30),
+                                   (9, 70): (30, 70)})), {"r1": 45, "r2": 30}),
+    ("rail_fewer_pins", rail, {}, step(op="pattern_edit", target="p1", set={"quantity": 2}),
+     {"n": 2}),
+    ("rail_long", rail, {}, dims("s1", base_width=400), {"w": 400}),
+    ("wheel_thick", wheel, {}, edit_extrude("e1", distance=45.0), {"h": 45}),
+    ("posts_deep_plate", posts, {}, dims("s1", base_height=200), {"d": 200}),
+]  # fmt: skip
+
+
+def _handle(b, long, r):
+    s = b.objects["s1"]
+    for i in reversed(range(len(s.Constraints))):
+        s.delConstraint(i)
+    geos = list(s.Geometry)
+    fresh = b.__class__(App.newDocument("Drawn"))
+    fresh.run(handle({"b": long, "r": r})[0])
+    want = list(fresh.objects["s1"].Geometry)
+    for geo, to in zip(geos, want):
+        if hasattr(geo, "Radius"):
+            geo.Center, geo.Radius = to.Center, to.Radius
+            geo.setParameterRange(to.FirstParameter, to.LastParameter)
+        else:
+            geo.StartPoint, geo.EndPoint = to.StartPoint, to.EndPoint
+    s.Geometry = geos
+
+
 GONE = {"posts_one_gone": "f1"}  # the post under this fillet is no longer drawn
 
 
 # -- running --------------------------------------------------------------------------------------
 def _build(name, steps):
     from fission180.ai import ops  # noqa: F401  (every step kind registered)
-    from fission180.ai.ops import core
+    from Fission180Tests.golden.builder import Builder
 
-    builder = core.Builder(App.newDocument(name))
+    builder = Builder(App.newDocument(name))
     for one in steps:
         try:
             builder.run(one)
@@ -538,6 +743,79 @@ def run_case(case):
     return "; ".join(why)
 
 
+def check_gone_and_back():
+    """A corner cut off under a fillet of four edges: the step warns and rounds three; the corner
+    drawn again, all four are round and nothing warns; Undo and Redo walk through both."""
+    from fission180 import picks, some_picks, timeline_ops
+
+    picks.install()
+    p = {"outline": [[0, 0], [80, 0], [80, 50], [0, 50]]}
+    b = _build("Gone", plate(p)[:3])
+    doc, blend = b.doc, b.objects["f1"]
+    doc.UndoMode = 1
+    whole, sketch_of = b.body.Shape.Volume, b.objects["s1"]
+    before = list(sketch_of.Geometry)
+    bad = []
+
+    def expect(ok, what):
+        if not ok:
+            bad.append(what)
+
+    def state(count, warns, volume, what):
+        kind, said = timeline_ops.problem(blend)
+        expect(len(blend.Base[1]) == count, "%s: %d edges" % (what, len(blend.Base[1])))
+        expect(kind == ("warning" if warns else ""), "%s: %s %s" % (what, kind, said))
+        expect(abs(b.body.Shape.Volume - volume) < 1e-3, "%s: %.3f" % (what, b.body.Shape.Volume))
+
+    # 80 x 50 x 12 less the triangle 20 x 20 / 2, three corners of radius 4: 4 * 4 * (1 - pi / 4)
+    # each; whole: four of them
+    corner = 16 * (1 - 3.141592653589793 / 4)
+    expect(abs(whole - 12 * (4000 - 4 * corner)) < 1e-3, "whole: %.3f" % whole)
+    cut = 12 * (4000 - 200 - 3 * corner)
+    doc.openTransaction("Cut the corner")
+    _corner_cut(b, p)
+    timeline_ops.recompute(doc)
+    doc.commitTransaction()
+    state(3, True, cut, "cut off")
+    expect("1 of its 4 edges is no longer there" in timeline_ops.problem(blend)[1], "its words")
+    doc.undo()
+    timeline_ops.recompute(doc)
+    state(4, False, whole, "undone")
+    doc.redo()
+    timeline_ops.recompute(doc)
+    state(3, True, cut, "redone")
+    sketch_of.delGeometry(len(sketch_of.Geometry) - 1)
+    sketch_of.Geometry = before
+    timeline_ops.recompute(doc)
+    state(4, False, whole, "drawn again")
+    expect(not getattr(blend, some_picks.MISSING), "nothing is missing any more")
+    return "; ".join(bad)
+
+
+def check_history_ends():
+    """A mixed-up name never sends the reading of a face's history round for ever."""
+    from fission180 import lineage
+
+    class Loop:
+        class Hasher:
+            @staticmethod
+            def getID(number, _index):
+                class Text:
+                    IsHashed = IsBinary = False
+                    Data = "#%x;:M;CUT;:H5:7,F" % (3 - number)  # 1 is made from 2 and 2 from 1
+
+                return Text
+
+        @staticmethod
+        def getElementMappedName(_name):
+            return "#1;:H4,F"
+
+    return "" if lineage.history(Loop, "Face1") == ([], "") else "it told something"
+
+
+CHECKS = [("gone_and_back", check_gone_and_back), ("history_ends", check_history_ends)]
+
+
 def main():
     from fission180 import picks
 
@@ -545,12 +823,12 @@ def main():
     only = [n for n in os.environ.get("FISSION180_EDITS", "").split(",") if n]
     lost = done = 0
     part, parts = (int(x) for x in os.environ.get("FISSION180_EDITS_PART", "1/1").split("/"))
-    for case in CASES[part - 1 :: parts]:
+    for case in (CASES + SECOND + CHECKS)[part - 1 :: parts]:
         if only and case[0] not in only:
             continue
         done += 1
         try:
-            why = run_case(case)
+            why = case[1]() if len(case) == 2 else run_case(case)
         except Exception as exc:
             traceback.print_exc()
             why = "%s: %s" % (type(exc).__name__, exc)
