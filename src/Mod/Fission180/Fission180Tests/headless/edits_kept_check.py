@@ -8,7 +8,7 @@ no window; run by Fission180Tests/unit/test_edits_kept_freecad.py).
 Every case builds a part (`build(p)`: the steps for the values p), makes one change the way a
 dialog or the sketch does, and is compared with the same part built from the start with the new
 values: no red step, the same volume, area and middle. So what is expected comes from building the
-part, not from the code that finds elements again. CASES came first (6 of 30 lost something before
+part, not from the code that finds elements again. CASES came first (5 of 30 lost something before
 lineage.py and some_picks.py); SECOND was written once they passed, to see that the rule holds
 for parts it was not made on (7 of 30 before, none after). Prints "edits kept BAD <case>: <why>" for every
 case that lost something and "edits kept done <n> lost <k>" at the end.
