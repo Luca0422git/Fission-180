@@ -31,6 +31,7 @@ from . import (
     change_notes,
     formulas,
     geometry_facts,
+    out_of_date,
     plain_errors,
     progress,
     step_words,
@@ -307,6 +308,10 @@ def run(tool, args, host, call_id=None):
         progress.end(token)
     if outer:
         _told(answer)
+    if tool in out_of_date.LOOKS_AT_SHAPES and isinstance(answer.get("text"), str):
+        old = out_of_date.line(App.ActiveDocument) if App.ActiveDocument is not None else ""
+        if old:
+            answer = dict(answer, text=old + "\n" + answer["text"])
     if read_as and isinstance(answer.get("text"), str):
         answer = _with_words(answer, catalog.spellings.said(read_as))
     if answer.get("is_error") and redo:
