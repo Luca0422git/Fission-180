@@ -432,6 +432,9 @@ def create_drawing(ctx, args):
 
     def whole():
         page, views = work()
+        if args.get("parts_list") and not args.get("dimensions"):
+            # (before TechDraw draws anything: a gearbox's views take 40 s, once is enough)
+            _make_room(page, views, args, drawn=False)
         _settle(doc)
         return page, views, _finish_sheet(ctx, page, views, args)
 
@@ -453,7 +456,7 @@ def create_drawing(ctx, args):
 def _finish_sheet(ctx, page, views, args):
     """What goes on a sheet once its views are drawn (inside the call's undo step): places,
     `dimensions`, `parts_list`. The sentences for the answer."""
-    if args.get("dimensions") or args.get("parts_list"):
+    if args.get("dimensions"):  # (how many there are is known once the views are drawn)
         _make_room(page, views, args)
     notes = _layout_notes(page, views)
     if args.get("dimensions"):
@@ -464,7 +467,7 @@ def _finish_sheet(ctx, page, views, args):
     return "".join(" " + n for n in notes if n)
 
 
-def _make_room(page, views, args):
+def _make_room(page, views, args, drawn=True):
     """Lay the views out again so that the dimension lines of the first view and the parts list
     have paper of their own: the block of views moves over, or takes the next smaller scale."""
     from ... import drawing, drawing_core
@@ -508,7 +511,7 @@ def _make_room(page, views, args):
     drawing.set_place(base, *best["base"])
     for view, (cx, cy) in zip(children, best["children"]):
         _set_place(view, cx, cy)
-    if changed:
+    if changed and drawn:
         _settle(page.Document)
 
 
