@@ -1038,7 +1038,10 @@ class Manipulator:
             return None
         v = View3D(self.session)
         best = None
+        _origin, direction = v.ray(pos)
         for plane in core.PLANES:
+            if core.edge_on(direction, plane):
+                continue  # (a line on the screen, and nothing could be drawn on it from here)
             poly = [v.screen(p) for p in self.corners[plane]]
             if core.point_in_polygon(pos.x(), pos.y(), poly):
                 x, y = (sum(c[i] for c in poly) / len(poly) for i in (0, 1))
@@ -1453,6 +1456,13 @@ class Line3D(draw.DrawTool):
     # -- the mouse ----------------------------------------------------------------------------
     def pressed(self, snap, view):
         plane = self.manipulator.plane_at(self.press_pos) if self.press_pos is not None else None
+        last = self.chain[-1][0] if self.chain else None
+        if snap is not None and snap.on == "point" and (
+            last is None or core.length(core.sub(snap.point, last)) > 1e-9
+        ):
+            # (a point under the pointer before the square that begins there: an arc started at
+            # the end of the last line only changed the plane)
+            plane = None
         self._plane_press = plane
 
     def released(self, press_snap, snap, moved):

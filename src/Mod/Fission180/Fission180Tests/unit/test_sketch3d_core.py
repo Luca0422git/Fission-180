@@ -250,5 +250,19 @@ class ClosedCurves(unittest.TestCase):
             core.renumber("2,9", {2: 0})
 
 
+
+class EdgeOn(unittest.TestCase):
+    def test_a_plane_seen_from_its_side_is_not_drawn_on(self):
+        eye = (30.0, -160.0, 220.0)
+        # a laser from x 30 to (30.01, 0, 40): along the YZ plane through x 30, all but
+        along = core.sub((30.01, 0.0, 40.0), eye)
+        self.assertTrue(core.edge_on(along, "YZ"))
+        self.assertIsNone(core.ray_plane(eye, along, (30.0, 0.0, 0.0), "YZ"))
+        hit = core.ray_plane(eye, along, (30.0, 0.0, 0.0), "ZX")
+        self.assertAlmostEqual(hit[2], 40.0)
+        # 6 degrees is enough
+        self.assertFalse(core.edge_on((0.1, 1.0, 0.0), "YZ"))
+
+
 if __name__ == "__main__":
     unittest.main()

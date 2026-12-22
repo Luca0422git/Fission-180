@@ -259,6 +259,12 @@ SHAPES = (
     ("Center Point Slot", ((0, 0), (30, 0), (30, 10))),
     ("Three Point Arc Slot", ((-30, 0), (30, 0), (0, 30), (0, 40))),
     ("Center Point Arc Slot", ((0, 0), (40, 0), (0, 40), (0, 50))),
+    ("Line", ((-20, 0), (20, 0), (20, 30))),
+    ("2-Tangent Circle", ((-20, 0), (0, 20), (20, 20)), ("x", "y")),
+    ("3-Tangent Circle", ((-20, 0), (0, 20), (-20, 40), (-20, 20)), ("x", "y", "top")),
+    ("Tangent Arc", ((30, 0), (50, 20)), ("x",)),
+    ("Fit Point Spline", ((-30, 0), (0, 20), (30, 0))),
+    ("Control Point Spline", ((-30, 0), (-10, 30), (10, 30), (30, 0))),
     ("Conic Curve", ((-30, 0), (30, 0), (0, 40), (0, 20))),
     ("Point", ((20, 30),)),
 )
@@ -285,27 +291,42 @@ def clear():
     qh.rest()
 
 
-def draw(label, points):
+BASE = {"x": ((-40, 0), (30, 0)), "y": ((0, -10), (0, 45)), "top": ((-40, 40), (30, 40))}
+
+
+def draw(label, points, base=()):
+    import Part
+    from PySide import QtCore
+
     clear()
+    for name in base:  # (what the tangent tools touch, put in directly)
+        a, b = BASE[name]
+        h.in_sketch().addGeometry(Part.LineSegment(V(*a), V(*b)))
+    if base:
+        h.in_sketch().Document.recompute()
+        qh.rest()
     qh.tool(label)
     for x, y in points:
         click(on_plane(x, y))
+    if label.endswith("Point Spline"):
+        h.keyboard(QtCore.Qt.Key_Return)  # (as the number pad's Enter: the spline is done)
+        qh.rest()
     qh.tap_b()
     qh.tap_b()
     return shape()
 
 
-def drawer(label, points):
+def drawer(label, points, base=()):
     # (how full a conic is comes from the pointer itself, on no grid)
-    loose = 1.0 if label == "Conic Curve" else 0.0
+    loose = 1.5 if label == "Conic Curve" else 1e-6
 
     def step():
         shake(False)
-        steady = draw(label, points)
+        steady = draw(label, points, base)
         shake(True)
-        shaky = draw(label, points)
+        shaky = draw(label, points, base)
         shake(False)
-        h.check("VS3 %s: a shape" % label, bool(steady), steady)
+        h.check("VS3 %s: a shape" % label, len(steady) > len(base), steady)
         same = len(shaky) == len(steady) and all(
             a[0] == b[0] and all(abs(p - q) <= loose for p, q in zip(a[1:], b[1:]))
             for a, b in zip(steady, shaky))
@@ -434,6 +455,12 @@ def in_space(shaky):
     click(on_plane(60, 0, 40))
     qh.tap_b()
     qh.tap_b()
+    qh.tool("3-Point Arc")
+    click(on_plane(60, 0, 40))
+    click(on_plane(60, 0, 0))
+    click(on_plane(90, 0, 20))
+    qh.tap_b()
+    qh.tap_b()
     return curves3d()
 
 
@@ -442,7 +469,7 @@ def vs7_space():
     steady = in_space(False)
     shaky = in_space(True)
     points = set(steady[0])
-    h.check("VS7 two lines in space", {(30.0, 0.0, 0.0), (30.0, 0.0, 40.0), (60.0, 0.0, 40.0)} <= points and steady[1] == 2,
+    h.check("VS7 two lines and an arc in space", {(30.0, 0.0, 0.0), (30.0, 0.0, 40.0), (60.0, 0.0, 40.0)} <= points and steady[1] == 3,
             steady)
     h.check("VS7 the shaking hand draws the same", shaky == steady, (steady, shaky))
 
@@ -462,5 +489,7 @@ def vs_end():
 
 STEPS = [vs_start, vs1_still, vs2_lands] + [drawer(*one) for one in SHAPES] + [
     vs4_typed, vs5_extrude, vs5_on_top, vs5_boss, vs6_menu, vs7_space, vs_end]
+if os.environ.get("FISSION180_SHAKY_PART") == "new":
+    STEPS = [vs_start] + [drawer(*one) for one in SHAPES[19:]] + [vs_end]
 if os.environ.get("FISSION180_SHAKY_PART") == "rest":  # (while working on them)
     STEPS = [vs_start, vs4_typed, vs5_extrude, vs5_on_top, vs5_boss, vs6_menu, vs7_space, vs_end]

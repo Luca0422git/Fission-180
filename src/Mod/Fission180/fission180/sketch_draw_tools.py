@@ -446,12 +446,15 @@ class TwoTangentCircle(_LinePicker):
 
     def circle(self, snap):
         lines = [self.line_ends(g) for g in self.picks]
-        try:
-            return core.tangent_circle_2lines(
-                lines[0], lines[1], snap.raw, self.boxes.typed("radius")
-            )
-        except ValueError:
-            return None
+        typed = self.boxes.typed("radius")
+
+        def through(point):
+            try:
+                return core.tangent_circle_2lines(lines[0], lines[1], point, typed)
+            except ValueError:
+                return None
+
+        return _across(snap, through)
 
     def build(self, construction):
         centre, r = self.circle(self.snaps[-1])
