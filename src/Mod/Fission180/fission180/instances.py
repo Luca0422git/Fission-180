@@ -558,6 +558,42 @@ def is_copy_body(body):
     return base is not None and is_copy_feature(base)
 
 
+def carried(body):
+    """The matrix that takes a point of the design on the original's solid to the same point on
+    this copy body (InstanceCopy.execute does so with the solid); None for another body."""
+    feature = getattr(body, "BaseFeature", None)
+    if feature is None or not is_copy_feature(feature):
+        return None
+    pattern, root = feature.Pattern, feature.Root
+    if pattern is None:
+        back = root.getGlobalPlacement().inverse() if root is not None else App.Placement()
+        return body.getGlobalPlacement().multiply(back).toMatrix()
+    from . import component_pattern
+
+    moves = list(getattr(pattern, "Moves", []) or [])
+    if feature.Index >= len(moves):
+        return None
+    out = moves[feature.Index].toMatrix()
+    shift = component_pattern.seed_shift(pattern, root)
+    if shift is not None:
+        out = out.multiply(shift.toMatrix())
+    plane = component_pattern.mirror_plane(pattern)
+    if plane is not None:
+        base, normal = App.Vector(plane[0]), App.Vector(plane[1]).normalize()
+        flip = App.Matrix()
+        flip.move(base * -1)
+        n = tuple(normal)
+        turn = App.Matrix()
+        for r in range(3):
+            for c in range(3):
+                value = (1.0 if r == c else 0.0) - 2.0 * n[r] * n[c]
+                setattr(turn, "A%d%d" % (r + 1, c + 1), value)
+        back = App.Matrix()
+        back.move(base)
+        out = back.multiply(turn.multiply(flip.multiply(out)))
+    return out
+
+
 def source_bodies(source):
     """The bodies an instance repeats: every body in the source component, nested ones
     included (Fusion shows the nested occurrences; Fission 180 flattens them into the

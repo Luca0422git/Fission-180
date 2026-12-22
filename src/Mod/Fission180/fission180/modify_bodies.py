@@ -17,7 +17,7 @@ the timeline. In FreeCAD a step belongs to one body, so the step the dialog make
 
 A follower keeps the body as it was (passes its solid through) when its lead is gone. The
 follower kinds are the classes at the end of this file: ShellFollower, DraftFollower,
-ScaleFollower, MirrorFollower and PatternFollower. Saved files store "fission180.modify_bodies.<Class>":
+ScaleFollower, ScaleCopyFollower, MirrorFollower and PatternFollower. Saved files store "fission180.modify_bodies.<Class>":
 keep the names and the properties.
 """
 
@@ -416,11 +416,51 @@ class ScaleFollower(_Follower):
 
     KIND = "ScaleFollower"
 
+    def extra_properties(self, obj):
+        # Where a point of the lead's body is in this body's coordinates, as the two stood when
+        # the step was made (scale.sync_bodies). Read live, a component moved later was scaled
+        # about another point at the next recompute, and jumped.
+        if "Frame" not in obj.PropertiesList:
+            obj.addProperty("App::PropertyMatrix", "Frame", "Follower", "From the lead's body")
+            obj.addProperty("App::PropertyBool", "FrameSet", "Follower", "Frame is worked out")
+
     def build(self, obj, lead, base_shape):
         from . import scale
 
-        point, factors = scale.spec_of(lead, obj)
+        if not obj.FrameSet:  # (made before the frame was kept)
+            point, factors = scale.spec_of(lead, obj)
+        else:
+            point, factors = scale.spec_of(lead)
+            point = obj.Frame.multVec(point)
         return scale.scaled(base_shape, point, factors)
+
+
+class ScaleCopyFollower(ScaleFollower):
+    """Scale of a component that holds a linked copy ("Screw:2") and its original: the copy
+    already shows the original's scaled solid (instances.InstanceCopy), about the original's
+    point; this step takes it to where the scale about the step's own point puts it."""
+
+    KIND = "ScaleCopyFollower"
+
+    def extra_properties(self, obj):
+        super().extra_properties(obj)
+        if "Carried" not in obj.PropertiesList:
+            obj.addProperty(
+                "App::PropertyMatrix", "Carried", "Follower", "The original's point on this copy"
+            )
+
+    def build(self, obj, lead, base_shape):
+        from . import scale
+
+        point, factors = scale.spec_of(lead)
+        if max(factors) - min(factors) > 1e-12:
+            raise FollowerError("a component with linked copies in it scales Uniform only")
+        shift = (obj.Frame.multVec(point) - obj.Carried.multVec(point)) * (1.0 - factors[0])
+        move = App.Matrix()
+        move.move(shift)
+        out = bodies.baked(base_shape)
+        out.transformShape(move, True)
+        return out
 
 
 class MirrorFollower(_Follower):

@@ -386,12 +386,14 @@ define(
 # -- Scale --------------------------------------------------------------------------------------
 def _extra_scale(args, problems):
     if "sketch" in args:
-        if "factors" in args or "bodies" in args:
+        if "factors" in args or "bodies" in args or "component" in args:
             problems.append("a sketch scales uniformly: give factor, without bodies")
         if "factor" not in args:
             problems.append("factor is missing")
     elif ("factor" in args) == ("factors" in args):
         problems.append("give factor (uniform) or factors [x, y, z], one of them")
+    if "component" in args and ("bodies" in args or "factors" in args):
+        problems.append("a component scales uniformly: give factor, without bodies")
     point = args.get("point")
     if isinstance(point, str) and point != "origin":
         problems.append('point must be "origin" or [x, y, z]')
@@ -403,9 +405,10 @@ def _steps_scale(a, sid):
         if isinstance(a.get("point"), list):
             step["point"] = list(a["point"])
         return [step]
-    step = {"op": "sf_scale_bodies" if "bodies" in a else "sf_scale", "id": sid}
+    several = "bodies" in a or "component" in a
+    step = {"op": "sf_scale_bodies" if several else "sf_scale", "id": sid}
     step.update(copy.deepcopy(a))
-    if "bodies" in a and step.get("point") == "origin":
+    if several and step.get("point") == "origin":
         step.pop("point")
     return [step]
 
@@ -429,6 +432,7 @@ define(
                 "description": '"origin" or [x, y, z] (a corner of the part)',
             },
             "bodies": step_ids("several bodies, by a step of each"),
+            "component": step_id("a component: everything in it, nested ones too (factor only)"),
             "sketch": step_id("scale this sketch instead"),
         },
     ),

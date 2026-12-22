@@ -198,8 +198,19 @@ def op_sf_scale_bodies(self, step):
     from fission180 import modify_bodies, scale
 
     what = "sf_scale_bodies %r" % step["id"]
-    members = [_body_of_step(self, name) for name in step["bodies"]]
     options = _scale_options(step)
+    if step.get("component"):
+        from .component_ops import _part
+
+        part = _part(self, step["component"])
+        try:
+            if not options["uniform"]:
+                raise scale.ScaleError(scale.COMPONENT_UNIFORM)
+            members = scale.bodies_of_component(scale.definition_of(part))
+        except scale.ScaleError as exc:
+            raise BuildError("%s: %s" % (what, exc))
+    else:
+        members = [_body_of_step(self, name) for name in step["bodies"]]
     point = _design_point(step)
     body = members[0]
     base = body.Tip
@@ -212,10 +223,8 @@ def op_sf_scale_bodies(self, step):
             raise BuildError("%s: no corner of the first body at %s" % (what, list(point)))
     try:
         feature = scale.make(body, base, ref, options, name=step["id"])
-        modify_bodies.sync(
-            feature, [(b, None) for b in members[1:]], modify_bodies.ScaleFollower, "Scale"
-        )
-    except (scale.ScaleError, modify_bodies.FollowerError) as exc:
+        scale.sync_bodies(feature, members[1:])
+    except ValueError as exc:  # (scale.ScaleError, modify_bodies.FollowerError)
         raise BuildError("%s: %s" % (what, exc))
     self.objects[step["id"]] = feature
     self.ops[step["id"]] = "sf_scale_bodies"
