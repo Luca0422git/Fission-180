@@ -87,6 +87,19 @@ class Cutter:
         self.flutes = float(tool.get("flute_length") or 3 * self.r * 2)
         if self.kind == "tap":  # (its core: the thread is cut into the wall)
             self.core = self.r - 0.5413 * float(tool.get("pitch") or 0.0)
+        if self.kind == "thread":
+            # one row of teeth on a neck: the teeth cut the thread into the wall (that much
+            # slimmer here: `groove`), the neck above them must run free in the hole
+            groove = float(tool.get("groove") or 0.0)
+            neck = float(tool.get("neck_diameter") or 0.0) / 2.0 or self.r
+            shaft = float(tool.get("shaft_diameter") or 0.0) / 2.0 or self.r
+            self.r -= groove
+            tall = max(1.0, 2.0 * groove)
+            self.flutes = tall
+            body = max(float(tool.get("body_length") or 0.0), tall + 5.0)
+            free = max(tall, float(tool.get("shoulder_length") or 0.0))
+            self.above = [(tall, free, neck), (free, max(body, free + 5.0), shaft)]
+            return
         shoulder = max(self.flutes, float(tool.get("shoulder_length") or 0.0))
         body = max(shoulder, float(tool.get("body_length") or 0.0))
         shaft = float(tool.get("shaft_diameter") or 0.0) / 2.0 or self.r

@@ -117,6 +117,46 @@ def cases():
         deeper = {"heights": {"bottom": {"from": "stock_bottom", "offset": -1.5}}}
         add("%s to 1.5 mm under the stock" % kind, kind, picks, tool, deeper)
         add("%s, a tool with short flutes" % kind, kind, picks, _short(tool), {}, "tall")
+    for stock in STOCKS:
+        add(
+            "thread in the through hole, %s stock" % stock,
+            "thread",
+            "through",
+            _thread(6),
+            M9,
+            stock,
+        )
+    add("thread in the blind hole", "thread", "blind", _thread(4.5), M7)
+    add(
+        "thread in the blind hole to 1 mm under it",
+        "thread",
+        "blind",
+        _thread(4.5),
+        core_merge(M7, {"heights": {"bottom": {"from": "hole_bottom", "offset": -1}}}),
+    )
+    add(
+        "thread, heights in tall stock",
+        "thread",
+        "through",
+        _thread(6),
+        core_merge(M9, low),
+        "tall",
+    )
+    add(
+        "thread, a neck wider than the hole",
+        "thread",
+        "through",
+        dict(_thread(6), neck_diameter=5.9),
+        M9,
+    )
+    add(
+        "thread, a neck too short",
+        "thread",
+        "through",
+        dict(_thread(6), shoulder_length=6.0, body_length=8.0, holder={"diameter": 20}),
+        M9,
+    )
+    add("thread, a mill wider than the hole", "thread", "through", _thread(9), M9)
     for ramp in ("plunge", "helix", "profile", "zigzag"):
         for kind, picks in (
             ("pocket2d", "pocket"),
@@ -280,6 +320,30 @@ def cases():
     return out
 
 
+# (no standard thread needs an 8 or a 6 mm hole: custom, 1 mm pitch, 1.0 between the diameters)
+_OWN = {"thread": "custom", "thread_pitch": 1.0, "pitch_diameter_offset": 1.0}
+M9 = {"passes": dict(_OWN)}
+M7 = {"passes": dict(_OWN)}
+
+
+def core_merge(a, b):
+    from fission180 import manufacture_core as core
+
+    return core.merge(a, b)
+
+
+def _thread(d):
+    """A thread mill with a slim neck; `groove`: what its teeth take out of the wall, for the
+    checker (half of the difference of the diameters and the rounding under it)."""
+    sizes = {"neck_diameter": d - 2.0, "shoulder_length": 25, "body_length": 35}
+    from fission180 import manufacture_core as core
+
+    if "thread" not in core.OPERATIONS:
+        return {"type": "thread", "diameter": d}
+    made = _tool("thread", d, shaft_diameter=d, overall_length=60, **sizes)
+    return dict(made, groove=0.7)
+
+
 def _short(tool):
     out = dict(tool, flute_length=4.0, shoulder_length=4.0)
     out["shaft_diameter"] = float(tool["diameter"]) + 2.0
@@ -429,6 +493,16 @@ def programs():
             (up, top[:1]),
             (dict(up, post={"wcs_offset": 2}), top[2:4]),
         ]),
+        ("a hole drilled, then its thread", [(up, [
+            ("face", "", face, {}),
+            ("drill", "through", dict(drill8), {"passes": {"tip_through": True}}),
+            ("thread", "through", dict(_thread(6), number=7), M9),
+        ])]),
+        ("a hole drilled, a thread mill with a short neck", [(up, [
+            ("drill", "through", drill8, {"passes": {"tip_through": True}}),
+            ("thread", "through", dict(_thread(6), number=7, shoulder_length=5.0, body_length=7.0,
+                                       shaft_diameter=12.0), M9),
+        ])]),
         ("two tools of one number", [(up, [
             ("pocket2d", "pocket", mill6, steps),
             ("pocket2d", "groove", dict(mill4, number=1), steps),
@@ -446,15 +520,21 @@ def programs():
     return out
 
 
+def _before_posting(groups):
+    try:
+        from fission180 import manufacture_check
+    except ImportError:  # (the code before 2026-12-22, to compare with: nothing was said)
+        return [], []
+    return manufacture_check.before_posting(groups)
+
+
 def told_of(cam, setup, ops, posted):
     """Every warning a person gets before running the program."""
-    from fission180 import manufacture_check
-
     out = []
     for op in ops:
         out += (cam.result(op) or {}).get("warnings") or []
     out += (cam.frame(setup).warnings or []) if hasattr(cam.frame(setup), "warnings") else []
-    wrong, said = manufacture_check.before_posting([(setup, ops)])
+    wrong, said = _before_posting([(setup, ops)])
     return out + wrong + said + list(posted["check"]["problems"])
 
 
@@ -496,8 +576,6 @@ def judge(name, block, program, tools, told, margin=1.0):
 
 def play_programs(cam, doc, body, folder, only=""):
     """Every whole program: posted (one setup) or as an NC Program (several)."""
-    from fission180 import manufacture_check
-
     count = 0
     for name, setups in programs():
         if only not in name:
@@ -524,7 +602,7 @@ def play_programs(cam, doc, body, folder, only=""):
             for setup, ops in groups:
                 for op in ops:
                     told += (cam.result(op) or {}).get("warnings") or []
-            wrong, said = manufacture_check.before_posting(groups)
+            wrong, said = _before_posting(groups)
             told += wrong + said
             post = os.environ.get("FISSION180_CAM_POST", "linuxcnc")
             posted = cam.post_groups(groups, post, os.environ.get("FISSION180_CAM_UNITS", "mm"))
@@ -534,9 +612,7 @@ def play_programs(cam, doc, body, folder, only=""):
                 "G%d" % (53 + int(cam.setup_options(st)["post"]["wcs_offset"])) for st, _o in groups
             ]
             blocks = [block_of(st, dict(STOCKS["loose"])) for st, _ops in groups]
-            row["verdict"], faults = judge_program(
-                program, blocks, tools, told, offsets
-            )
+            row["verdict"], faults = judge_program(program, blocks, tools, told, offsets)
             row.update(said=told, faults=[list(f) for f in faults])
         except cam.CamError as exc:
             row.update(verdict="refused", said=[str(exc)])
@@ -621,7 +697,11 @@ def main():
     folder = tempfile.mkdtemp()
     doc, body = new_doc()
     count = 0
+    from fission180 import manufacture_core as core
+
     for index, (name, kind, picks, tool, options, stock) in enumerate(cases()):
+        if kind not in core.OPERATIONS:  # (an older code, to compare with)
+            continue
         if index % int(part[1]) != int(part[0]) - 1 or only not in name:
             continue
         count += 1
