@@ -1165,7 +1165,7 @@ def cam_post(ctx, args):
     said = [s for seen in (against or {}).values() for s in seen["wrong"] + seen["said"]]
     if said:
         if not check["problems"]:
-            verdict = "the program itself has no problem, but read this first"
+            verdict = "the checker found no problem in the program itself, but read this first"
         verdict += ": " + " ".join(said).rstrip(".")
     text = "Posted %s to %s (%s, %d lines, %d operation%s): %s. %s" % (
         setup.Label,

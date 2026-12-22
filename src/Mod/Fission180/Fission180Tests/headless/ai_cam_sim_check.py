@@ -166,7 +166,12 @@ def case_cut_into_the_part_is_said():
     text = call("cam_operation", good)
     _print("into the part" not in text, "a right pocket gets no warning: %s" % text[:300])
     posted = call("cam_post", {"path": os.path.join(folder, "good.nc")})
-    _print("found no problem" in posted, "a right program has no problem: %s" % posted[:250])
+    _print(
+        data(posted)["check"]["problems"] == []
+        and "into the part" not in posted
+        and "do not run it" not in posted,
+        "a right program has no problem: %s" % posted[:250],
+    )
     name = data(text)["id"]
     deep = {"heights": {"bottom": {"from": "selection", "offset": -1}}}
     text = call("cam_edit", {"target": name, "options": deep})
@@ -178,7 +183,7 @@ def case_cut_into_the_part_is_said():
     _near(check.get("deepest_gouge_mm"), 1.0, 0.01, "how deep")
     posted = call("cam_post", {"path": os.path.join(folder, "bad.nc")})
     _print(
-        "found no problem" not in posted
+        "do not run it as it is" in posted
         and any("into the part" in p for p in data(posted)["check"]["problems"]),
         "cam_post says it: %s" % posted[:300],
     )
