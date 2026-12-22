@@ -886,6 +886,20 @@ TIPS = {
         ],
         "picture": "solid_configuration_table.png",
     },
+    "Fission180_ExportConfigurations": {
+        "summary": "Writes the configurations you tick, or all of them, to a file each.",
+        "what": "Each file is named after the design and its configuration (Bracket-Long.step). "
+        "The design stays on the configuration it shows.",
+        "steps": [
+            "Click Export Configurations.",
+            "Untick the ones you do not need.",
+            "Choose the Type and the Location, then OK.",
+        ],
+        "tips": [
+            "FILE > Export writes the active configuration.",
+        ],
+        "picture": "solid_export_configurations.png",
+    },
     "Fission180_ComputeAll": {
         "summary": "Computes every parameter and step of the design again and lists the ones that "
         "fail.",

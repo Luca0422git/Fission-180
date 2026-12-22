@@ -327,6 +327,8 @@ CONFIGURE = group(
             note="One design in several variants, kept in a table.",
         ),
         item("Configuration Table", "Fission180_ConfigurationTable", "configuration_table"),
+        # (Fission 180's own: Fusion exports the active configuration only)
+        item("Export Configurations", "Fission180_ExportConfigurations", "export"),
     ],
 )
 

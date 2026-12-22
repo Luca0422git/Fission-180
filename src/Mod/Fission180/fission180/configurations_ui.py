@@ -408,6 +408,12 @@ class ConfigurationTable(QtWidgets.QDialog):
             self.make_theme,
         )
         head.addStretch(1)
+        self.export_button = self._button(
+            head,
+            "Export...",
+            "Write the configurations you tick to a file each (STEP, STL, 3MF, OBJ, USDZ)",
+            lambda: open_export(self.doc),
+        )
         layout_items.add_layout(layout, head)
         self.top = Grid(self)
         layout.addWidget(self.top, 3)
@@ -805,6 +811,125 @@ class SelectDialog(QtWidgets.QDialog):
         QtCore.QTimer.singleShot(0, lambda: self.chosen(picked if self.many else picked[0]))
 
 
+class ExportConfigurationsDialog(SelectDialog):
+    """A file for each ticked configuration, all of them ticked at first."""
+
+    def __init__(self, doc):
+        super().__init__(doc, None, title="Export Configurations", many=True)
+        from . import configurations_export as ce
+        from . import export, export_ui
+
+        self.doc = doc
+        self.setObjectName("Fission180ExportConfigurations")
+        self.resize(560, 480)
+        holder = QtWidgets.QWidget()
+        form = QtWidgets.QFormLayout(holder)
+        form.setContentsMargins(0, 0, 0, 0)
+        self.type = QtWidgets.QComboBox()
+        self.type.setObjectName("Fission180ExportConfigurationsType")
+        self.type.addItems(ce.FORMATS)
+        form.addRow("Type", self.type)
+        self.unit = QtWidgets.QComboBox()
+        self.unit.addItems(export.UNIT_NAMES)
+        export_ui._start_at_design_unit(self.unit, doc)
+        form.addRow("Unit Type", self.unit)
+        self.level = QtWidgets.QComboBox()
+        self.level.addItems([n for n in export.REFINEMENTS if n != "Custom"])
+        self.level.setCurrentText(export.DEFAULT_REFINEMENT)
+        form.addRow("Refinement", self.level)
+        place = QtWidgets.QWidget()
+        row = QtWidgets.QHBoxLayout(place)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.folder = QtWidgets.QLineEdit(export_ui._home(doc))
+        self.folder.setObjectName("Fission180ExportConfigurationsFolder")
+        browse = QtWidgets.QPushButton("Browse...")
+        browse.setAutoDefault(False)
+        browse.clicked.connect(lambda *_: self._browse())
+        row.addWidget(self.folder, 1)
+        row.addWidget(browse)
+        form.addRow("Location", place)
+        self.note = QtWidgets.QLabel("")
+        self.note.setWordWrap(True)
+        form.addRow(self.note)
+        self.layout().insertWidget(2, holder)
+        self.type.currentIndexChanged.connect(lambda *_: self._state())
+        self.folder.textChanged.connect(lambda *_: self._state())
+        self._ready = True
+        self._state()
+
+    def _browse(self):
+        from . import export_ui
+
+        folder = export_ui._folder_dialog("Export Configurations", self.folder.text())
+        if folder:
+            self.folder.setText(folder)
+
+    def _state(self):
+        super()._state()
+        if not getattr(self, "_ready", False):
+            return
+        from . import configurations_export as ce
+        from . import export
+
+        mesh = self.type.currentText() != "STEP"
+        self.unit.setEnabled(export.format_entry(self.type.currentText())[2] not in ("step", "usdz"))
+        self.level.setEnabled(mesh)
+        old = []
+        try:
+            old = ce.replaced(self.doc, self.picked(), self.folder.text(), self.type.currentText())
+        except Exception as exc:
+            warn("Export Configurations: %s" % exc)
+        self.note.setText(
+            ""
+            if not old
+            else "%d file%s there already will be replaced."
+            % (len(old), "" if len(old) == 1 else "s")
+        )
+
+    def accept(self):
+        from . import configurations_export as ce
+        from . import export_ui
+
+        self.message.setText("")
+        QtWidgets.QApplication.setOverrideCursor(QtCore.Qt.WaitCursor)
+        try:
+            done = ce.export_configurations(
+                self.doc,
+                self.picked(),
+                self.folder.text().strip(),
+                self.type.currentText(),
+                level=self.level.currentText(),
+                unit=self.unit.currentText(),
+            )
+        except Exception as exc:
+            self.message.setText("⚠ %s" % exc)
+            return
+        finally:
+            QtWidgets.QApplication.restoreOverrideCursor()
+        if done["failed"]:
+            self.message.setText(
+                "⚠ Not exported: %s" % "; ".join("%s: %s" % item for item in done["failed"])
+            )
+            self._state()
+            return
+        export_ui._remember_folder(self.folder.text())
+        QtWidgets.QDialog.accept(self)
+        commands.tell(
+            "%d configuration%s exported to %s."
+            % (len(done["files"]), "" if len(done["files"]) == 1 else "s", self.folder.text())
+        )
+
+
+def open_export(doc=None):
+    doc = doc or App.ActiveDocument
+    if not _finish_open_command():
+        return None
+    conf.need(doc)
+    _open["select"] = ExportConfigurationsDialog(doc)
+    _open["select"].open()
+    return _open["select"]
+
+
 def select_configuration(other, chosen, current=None, cancelled=None):
     """Select Configuration for the configured design `other`: chosen(row id) on OK."""
     dialog = _open["select"] = SelectDialog(other, chosen, current)
@@ -922,7 +1047,17 @@ class TableCommand(_Command):
         show_table(doc)
 
 
+class ExportConfigurationsCommand(TableCommand):
+    text = "Export Configurations"
+    tip = "Write the configurations you tick, or all of them, to a file each"
+    icon = "export"
+
+    def run(self, doc):
+        open_export(doc)
+
+
 COMMANDS = {
+    "Fission180_ExportConfigurations": ExportConfigurationsCommand,
     "Fission180_CreateConfiguredDesign": CreateCommand,
     "Fission180_ConfigurationTable": TableCommand,
 }

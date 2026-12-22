@@ -906,8 +906,7 @@ def compute_all():
 
 # ---------------------------------------------------------------- CONFIGURE
 def configured_plate():
-    """The demo plate as a configured design of three: its height, a fillet on or off, its
-    material."""
+    """The demo plate as a configured design of three: its height, a fillet on or off."""
     from fission180 import configurations as conf
 
     b = plate()
@@ -919,7 +918,7 @@ def configured_plate():
     sizes = [a for a in wanted if a["kind"] == "model" and "Distance" in a["label"]]
     size = [a for a in sizes if "Extrude" in a["label"]][0]
     off = conf.aspect_for(doc, "suppress", b.objects["f1"])
-    ids = conf.add_columns(doc, [size, off, conf.aspect_for(doc, "material", tp.body())])
+    ids = conf.add_columns(doc, [size, off])
     more = conf.add_rows(doc, 2)
     conf.rename_row(doc, conf.load(doc)["rows"][0]["id"], "Standard")
     for row_id, name, height in zip(more, ("Tall", "Plain"), ("20 mm", "8 mm")):
@@ -927,18 +926,6 @@ def configured_plate():
         conf.set_cell(doc, row_id, ids[0], height)
     conf.set_cell(doc, more[1], ids[1], True)
     return doc
-
-
-def _configuration_picture(columns):
-    from fission180 import configurations_ui
-
-    doc = configured_plate()
-    window = new_window(lambda: configurations_ui.show_table(doc))
-    window.resize(columns, 260)
-    tp.settle()
-    image = tp.grab(window)
-    window.close()
-    return tp.dialog_picture(image, area=(0, 0, min(image.width, tp.px(columns)), tp.px(190)))
 
 
 @picture("solid_create_configured_design.png")
@@ -954,7 +941,28 @@ def create_configured_design():
 
 @picture("solid_configuration_table.png")
 def configuration_table():
-    return _configuration_picture(560)
+    from fission180 import configurations_ui
+
+    doc = configured_plate()
+    window = new_window(lambda: configurations_ui.show_table(doc))
+    window.resize(620, 260)
+    tp.settle()
+    image = tp.grab(window)
+    window.close()
+    return tp.dialog_picture(image, area=(0, 0, image.width, tp.px(170)))
+
+
+@picture("solid_export_configurations.png")
+def export_configurations():
+    from fission180 import configurations_ui
+
+    doc = configured_plate()
+    window = new_window(lambda: configurations_ui.open_export(doc))
+    window.folder.setText("Brackets")
+    tp.settle()
+    image = tp.grab(window)
+    window.close()
+    return tp.dialog_picture(image)
 
 
 # ---------------------------------------------------------------- ASSEMBLE

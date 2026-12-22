@@ -515,8 +515,42 @@ def linked_material():
     near(material.mass(held), material.mass(block), "a linked body weighs what its source does")
 
 
+def exported():
+    """Every configuration to a file, read back; the design stays as it is, saved or not."""
+    from fission180 import configurations_export as ce
+
+    folder = tempfile.mkdtemp()
+    doc, ids, wide, single = _source(folder)
+    first = rows(doc)[0]["id"]
+    conf.set_cell(doc, wide, ids[0], "36 mm")  # (not saved)
+    before = conf.load(doc)
+    out = os.path.join(folder, "out")
+    done = ce.export_configurations(doc, [first, wide, single], out)
+    names = sorted(os.listdir(out))
+    wanted = ["Bracket-Bracket.step", "Bracket-Single.step", "Bracket-Wide.step"]
+    check(names == wanted and not done["failed"], "a file each", (names, done["failed"]))
+    got = {n: Part.read(os.path.join(out, n)).Volume for n in names}
+    near(got["Bracket-Bracket.step"], 920 + 500, "Bracket: both blocks")
+    near(got["Bracket-Wide.step"], 36 * 18 * 5 - 80 + 500, "Wide as it is now, not as saved")
+    near(got["Bracket-Single.step"], 1000, "Single: no hole, Second hidden")
+    check(conf.load(doc) == before, "the design is as it was")
+    near(components.bodies_in(doc, None)[0].Shape.Volume, 920, "and shows what it showed")
+    check(len(ce.replaced(doc, [first, wide], out, "STEP")) == 2, "two would be replaced")
+    done = ce.export_configurations(doc, [single], out, "STL (Binary)")
+    import Mesh
+
+    near(Mesh.Mesh(done["files"][0]).Volume, 1000, "an STL of one of them")
+    refused(lambda: ce.export_configurations(doc, [], out), "at least one", "none ticked")
+    # one that cannot be built does not stop the others
+    height = conf.add_columns(doc, [conf.aspect_for(doc, "model", doc.getObject("Pad"), "Length")])
+    conf.set_cell(doc, wide, height[0], "0 mm")
+    done = ce.export_configurations(doc, [wide, single], os.path.join(folder, "two"))
+    check(len(done["files"]) == 1 and done["failed"][0][0] == "Wide", "Wide says why", done)
+    check(len(App.listDocuments()) == 1, "no copy is left open")
+
+
 def main():
-    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material):
+    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported):
         try:
             part()
         except Exception as exc:
