@@ -57,9 +57,11 @@ FROM_THE_PART = ("Maximum Size",)  # (Select By Size starts with the diagonal of
 
 
 def round_inches(mm):
-    """A length a person in an inch design would type: thousandths or 1/64 in."""
+    """A length a person in an inch design would type: thousandths or 1/64 in, and ten
+    thousandths where it is smaller than those (a tolerance)."""
     value = abs(mm) / IN
-    return any(abs(value * n - round(value * n)) < 1e-6 for n in (1000.0, 64.0))
+    fine = (10000.0,) if value < 0.001 else ()
+    return any(abs(value * n - round(value * n)) < 1e-6 for n in (1000.0, 64.0) + fine)
 
 
 def without_names(text):
@@ -157,9 +159,35 @@ def in_the_view(form):
     ]
 
 
+def feeds(widget):
+    """[(the row's label, text, in/min)] of the visible feedrates."""
+    from fission180 import length_spin
+
+    return [
+        (_row(w), w.text(), w.value() / IN)
+        for w in widget.findChildren(length_spin.InchFeedBox)
+        if w.isVisible()
+    ]
+
+
 def look_at(form, case):
+    """Look at a dialog, each of its tabs in turn (only what is in sight can be read)."""
+    tabs = next((w for w in form.findChildren(QtWidgets.QTabWidget) if w.isVisible()), None)
+    if tabs is None or tabs.count() < 2:
+        return _look(form, case)
+    wrong, first = [], tabs.currentIndex()
+    for i in range(tabs.count()):
+        if tabs.isTabEnabled(i):
+            tabs.setCurrentIndex(i)
+            wrong += _look(form, "%s, tab %s" % (case, tabs.tabText(i)))
+    tabs.setCurrentIndex(first)
+    return wrong
+
+
+def _look(form, case):
     h.settle("the dialog to be laid out")
     entry = {"case": case, "texts": texts(form), "boxes": boxes(form), "wrong": []}
+    entry["feeds"] = feeds(form)
     for w in in_the_view(form):
         entry["texts"].append(("in the view", w.text()))
     entry["wrong"] = [
@@ -171,6 +199,16 @@ def look_at(form, case):
         "%s starts at %s (%.4f mm, %.5f in)" % (row, text, mm, mm / IN)
         for row, text, mm in entry["boxes"]
         if row not in FROM_THE_PART and not round_inches(mm)
+    ]
+    entry["wrong"] += [
+        "%s starts at %s" % (row, text)
+        for row, text, feed in entry["feeds"]
+        if abs(feed - round(feed)) > 1e-6
+    ]
+    entry["wrong"] += [  # (0.0004 in is no "0.000 in")
+        "%s shows %s for %.5f in" % (row, text, mm / IN)
+        for row, text, mm in entry["boxes"]
+        if abs(mm) > 1e-9 and not re.search(r"[1-9]", text)
     ]
     report.append(entry)
     return entry["wrong"]
