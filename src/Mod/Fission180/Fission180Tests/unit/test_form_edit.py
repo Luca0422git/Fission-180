@@ -84,6 +84,28 @@ class Transform(unittest.TestCase):
         self.assertIsNone(fe.frame(self.cage, {}, fe.WORLD))
 
 
+class Symmetry(unittest.TestCase):
+    def setUp(self):
+        self.cage = fc.box(20, 20, 20)
+        self.cage.symmetry = [{"kind": "mirror", "origin": [0, 0, 0], "normal": [1, 0, 0],
+                               "on": [[10, 0, 0]]}]  # fmt: skip
+        self.at = {tuple(p): i for i, p in enumerate(self.cage.points.round(6).tolist())}
+
+    def test_the_other_side_moves_along(self):
+        p, q = self.at[(10, 0, 0)], self.at[(-10, 0, 0)]
+        new = fe.Move(self.cage, {"points": [p]}, fe.Frame((10, 0, 0))).points(values(movex=4, movey=1))
+        np.testing.assert_allclose(new[p], (14, 1, 0), atol=1e-9)
+        np.testing.assert_allclose(new[q], (-14, 1, 0), atol=1e-9)
+        more, on = fe.partners(self.cage, {"points": [p]})
+        self.assertEqual((more["points"], len(on)), ([q], 8))
+
+    def test_new_faces_on_both_sides(self):
+        side = next(f for f, c in enumerate(self.cage.faces) if (self.cage.points[list(c)][:, 0] == 10).all())
+        new, after = fe.pull_out(self.cage, {"faces": [side]})
+        self.assertEqual((new.problems(), len(new.faces)), ([], 32))
+        self.assertIn(side, after["faces"])
+
+
 class Pull(unittest.TestCase):
     def test_a_face_out_of_a_box(self):
         cage = fc.box(20, 20, 20, (3, 3, 3))

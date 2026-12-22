@@ -166,6 +166,7 @@ class Move:
             self.weight = np.zeros(len(cage.points))
             self.weight[self.moving] = 1.0
         self.weight[list(cage.frozen)] = 0.0
+        self.sides = _sides(cage, self.moving)
         self.parts = None
         if space == LOCAL and len(entities(picks)) > 1:
             places = cage.points if places is None else places
@@ -192,10 +193,57 @@ class Move:
                     shift[p] = shift[near]
             new = old + shift[at]
         out[at] = old + (new - old) * self.weight[at][:, None]
+        for side, leader in self.sides:
+            out = side.places(out, leader)
         return out
 
 
+def _sides(cage, moving):
+    """[(form_symmetry.Drag, the point that leads)] for each symmetry the moved points are in."""
+    if not cage.symmetry:
+        return []
+    from . import form_symmetry
+
+    out = []
+    for cluster in form_symmetry.clusters(cage):
+        mine = [p for p in moving if p in cluster.points]
+        if mine:
+            out.append((form_symmetry.Drag(cage, form_symmetry.Partners(cage, cluster)), mine[0]))
+    return out
+
+
+def partners(cage, picks):
+    """What moves along on the other sides: {kind: [...]} without the picks themselves, and the edges
+    on the mirrors: ({}, []) without a symmetry."""
+    if not cage.symmetry:
+        return {}, []
+    from . import form_symmetry
+
+    more, on = {}, []
+    picks = {k: list(v) for k, v in picks.items() if k in form_pick.KINDS and v}
+    for cluster in form_symmetry.clusters(cage):
+        found = form_symmetry.Partners(cage, cluster)
+        for kind, some in found.picks(picks).items():
+            had = set(picks[kind])
+            more[kind] = more.get(kind, []) + [one for one in some if one not in had]
+        for g in range(1, len(found.moves)):
+            if np.linalg.det(found.moves[g][:3, :3]) < 0:
+                still = found.points[g] == np.arange(len(cage.points))
+                on += [e for e in cage.edges() if still[e[0]] and still[e[1]]]
+    return more, on
+
+
 # ---------------------------------------------------------------- Alt + drag: new faces
+def pull_out(cage, picks, keep_creases=False):
+    """extrude, on every side of a symmetrical form."""
+    if not cage.symmetry:
+        return extrude(cage, picks, keep_creases)
+    from . import form_symmetry
+
+    made, after = form_symmetry.apply(lambda c, p, _n: extrude(c, p, keep_creases), cage, picks)
+    return made, after or {}
+
+
 def extrude(cage, picks, keep_creases=False):
     """(new cage, picks): the picked faces lifted off with new faces round them, or new faces on the
     picked rim edges; everything still lies where it was, so a drag pulls it out. The picks after it

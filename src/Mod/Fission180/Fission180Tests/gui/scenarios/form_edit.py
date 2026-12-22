@@ -180,7 +180,12 @@ def e_all():
 
 
 def e_end():
-    f.session().set_mode("Control Frame")
+    f.session().clear()
+    h.press(QtCore.Qt.Key_2, f.ALT)
+
+
+def e_frame():
+    h.check("Alt+2: Control Frame", f.session().view.mode == "Control Frame")
     h.shot("frame")
     h.press(QtCore.Qt.Key_1, f.ALT)
 
@@ -193,5 +198,5 @@ def e_mode():
 h.run("form_edit",
       [i.new_design("FormEdit"), lambda: h.ribbon("Create Form"), lambda: h.ribbon("Box"), a_ok, a_edit,
        a_pick, a_drag, a_moved, a_undone, b_numbers, b_type, b_modes, c_two, c_alt, c_pulled, c_done,
-       d_undone, d_again, d_drag, d_esc, d_as_before, e_soft, e_pick, e_part, e_body, e_all, e_end, e_mode],
+       d_undone, d_again, d_drag, d_esc, d_as_before, e_soft, e_pick, e_part, e_body, e_all, e_end, e_frame, e_mode],
       paced_by="state")  # fmt: skip

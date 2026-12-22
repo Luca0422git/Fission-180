@@ -5,7 +5,7 @@ one block of numbers. Every node here is made and owned here; FreeCAD does not p
 
 import numpy as np
 
-from . import form_look, theme, warn
+from . import form_edit, form_look, log, theme, warn
 from . import form_pick
 from .neon_scene_core import Live
 
@@ -171,11 +171,14 @@ class FormView:
         shared = (coin, self.root, self.coords)
         self.picked_faces = _Faces(*shared, self.normals, self.bind, PICK, 0.15)
         self.hover_faces = _Faces(*shared, self.normals, self.bind, HOVER, 0.45)
+        self.partner_faces = _Faces(*shared, self.normals, self.bind, MIRROR, 0.55)
         self.lines = _Lines(*shared, LINES["dark"], 1.3)
         self.sharp = _Lines(*shared, SHARP["dark"], 3.0)
         self.mirror = _Lines(*shared, MIRROR, 2.6)
         self.held = _Lines(*shared, FROZEN, 2.6)
         self.dots = _Dots(coin, self.root, FRAME["dark"], 5.0)
+        self.partner_lines = _Lines(*shared, MIRROR, 4.0)
+        self.partner_dots = _Dots(coin, self.root, MIRROR, 7.0)
         self.picked_lines = _Lines(*shared, PICK, 5.0)
         self.hover_line = _Lines(*shared, HOVER, 5.0)
         self.picked_dots = _Dots(coin, self.root, PICK, 9.0)
@@ -203,10 +206,12 @@ class FormView:
         self.lines.colour.rgb.setValue(*_colour("LINES" if self.mode != form_look.FRAME else "FRAME"))
         self.sharp.colour.rgb.setValue(*_colour("SHARP"))
         self.dots.colour.rgb.setValue(*_colour("FRAME"))
-        for part, colour in ((self.picked_faces, PICK), (self.hover_faces, HOVER)):
+        for part, colour in ((self.picked_faces, PICK), (self.hover_faces, HOVER),
+                             (self.partner_faces, MIRROR)):  # fmt: skip
             part.paint.diffuseColor.setValue(*colour)
             part.paint.emissiveColor.setValue(*(0.35 * c for c in colour))
-        for part, colour in ((self.mirror, MIRROR), (self.held, FROZEN), (self.picked_lines, PICK),
+        for part, colour in ((self.mirror, MIRROR), (self.partner_lines, MIRROR),
+                             (self.partner_dots, MIRROR), (self.held, FROZEN), (self.picked_lines, PICK),
                              (self.hover_line, HOVER), (self.picked_dots, PICK),
                              (self.hover_dot, HOVER)):  # fmt: skip
             part.colour.rgb.setValue(*colour)
@@ -249,18 +254,19 @@ class FormView:
 
     def _clear(self):
         nothing = np.zeros(0, dtype=np.int64)
-        for part in (self.picked_faces, self.hover_faces):
+        for part in (self.picked_faces, self.hover_faces, self.partner_faces):
             part.show(nothing, nothing)
-        for part in (self.lines, self.sharp, self.mirror, self.held, self.picked_lines, self.hover_line):
+        for part in (self.lines, self.sharp, self.mirror, self.held, self.picked_lines, self.hover_line,
+                     self.partner_lines):  # fmt: skip
             part.show(nothing)
-        for part in (self.picked_dots, self.hover_dot, self.dots):
+        for part in (self.picked_dots, self.hover_dot, self.dots, self.partner_dots):
             part.which = nothing
         self.lit = None
 
     def _places(self):
         _put(self.coords.point, self.look.points)
         _put(self.normals.vector, self.look.normals())
-        for part in (self.dots, self.picked_dots, self.hover_dot):
+        for part in (self.dots, self.picked_dots, self.hover_dot, self.partner_dots):
             part.moved(self.look)
 
     def move(self, points):
@@ -281,6 +287,15 @@ class FormView:
         self.picked_lines.show(look.lines_index(self.picks.get("edges", ())))
         count = len(look.cage.points)
         self.picked_dots.show(look, [p for p in self.picks.get("points", ()) if p < count])
+        more, on = {}, []
+        try:
+            more, on = form_edit.partners(look.cage, self.picks)
+        except Exception as exc:  # (a symmetry that no longer fits: drawn without it)
+            log("Form: the symmetry is not drawn: %s" % exc)
+        self.partner_faces.show(*look.faces_index(more.get("faces", ())))
+        self.partner_lines.show(look.lines_index(more.get("edges", ())))
+        self.partner_dots.show(look, more.get("points", ()))
+        self.mirror.show(look.lines_index(on))
 
     def hover(self, found):
         """found: what form_pick.at gives (or ("bodies", faces)); True when the picture changed."""

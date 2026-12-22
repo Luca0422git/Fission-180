@@ -14,13 +14,14 @@ the middle of that form.
   finish(draft)         every body of the visit becomes a Form step in a body of its own
   cancel(draft)         the design as it was before the visit
 
-The steps themselves are form.py's (steps() below); until it is there, form_standin's."""
+The steps themselves are form.py's."""
 
 import json
 
 import FreeCAD as App
 
 from . import bodies, components, log, transactions
+from . import form
 from . import form_cage as fc
 from . import form_visit
 
@@ -61,20 +62,6 @@ class Draft:
 
     __getstate__ = dumps
     __setstate__ = loads
-
-
-def steps():
-    """The module that makes the steps: form.py, or the stand-in while it is not there."""
-    try:
-        from . import form
-
-        if hasattr(form, "make") and hasattr(form, "together"):
-            return form
-    except ImportError:
-        pass
-    from . import form_standin
-
-    return form_standin
 
 
 def of(doc):
@@ -132,12 +119,12 @@ def open_step(step):
     """Edit Feature: all bodies of the visit that made `step`."""
     from . import edit_rollback
 
-    doc, maker = step.Document, steps()
+    doc = step.Document
     if of(doc) is not None:
         raise fc.FormError("A form is open already: finish it first.")
-    members = maker.together(step)
+    members = form.together(step)
     found = [bodies.body_of(m) for m in members]
-    parts = [(b.Label, m.Name, maker.cage_of(m)) for m, b in zip(members, found)]
+    parts = [(b.Label, m.Name, form.cage_of(m)) for m, b in zip(members, found)]
     with transactions.undo_step(doc, "Edit Form"):
         draft = _new(doc, bodies.body_of(step).getParentGeoFeatureGroup())
         back = {"marker": None, "shown": [b.Name for b in found if bodies.is_shown(b)],
@@ -176,14 +163,14 @@ def _roll(doc, marker, ops, core):
 
 def finish(draft):
     """Finish Form, one undo step. Returns the steps ([]: the form was empty: nothing is made)."""
-    doc, maker, visit = draft.Document, steps(), visit_of(draft)
+    doc, visit = draft.Document, visit_of(draft)
     home = component_of(draft)
     parts = visit.parts()
     with transactions.undo_step(doc, "Finish Form"):
         opened = json.loads(draft.Back or "{}").get("opened", [])
         kept = {b.step for b in visit.bodies}
         gone = [doc.getObject(n) for n in opened if n not in kept]
-        made = maker.make(
+        made = form.make(
             doc, [(b.name, doc.getObject(b.step) if b.step else None, cage) for b, cage in parts],
             home, [g for g in gone if g is not None])  # fmt: skip
         hidden = [bodies.body_of(s) for s, (b, _c) in zip(made, parts) if not b.shown]

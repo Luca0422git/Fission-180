@@ -267,7 +267,7 @@ class EditFormPanel(taskui.Panel):
         if held & QtCore.Qt.AltModifier:
             keep = bool(held & QtCore.Qt.ControlModifier)
             try:
-                cage, after = core.extrude(self.start.copy(self.mover.points(self.values)), self.held, keep)
+                cage, after = core.pull_out(self.start.copy(self.mover.points(self.values)), self.held, keep)
             except fc.FormError as exc:
                 self.message.setText("⚠ %s" % exc)
             else:
