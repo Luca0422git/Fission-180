@@ -554,7 +554,7 @@ def h_idle():
 PHONE_WORKSPACES = ("Design", "Animation", "Drawing", "View")
 GONE_WORKSPACES = ("Simulation", "Manufacture")
 GONE_TABS = ("sim_setup", "sim_results", "cam_milling")
-GONE_KINDS = re.compile(r"^Fission180_(Sim|Cam(?!era)|DrawingExportDWG$)")
+GONE_KINDS = re.compile(r"^Fission180_(Sim|Cam(?!era)|DrawingExportDWG$|DrawingPrint$)")
 
 
 def _phone():
