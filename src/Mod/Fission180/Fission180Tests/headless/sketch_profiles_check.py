@@ -434,6 +434,25 @@ def says_where_open():
            "sides a hair too long are one closed area, open nowhere (%s)" % points)
 
 
+def outline_of_a_loft():
+    """A lofted board's outline as Intersect draws it (replay_03_surfboard): two splines of 1000
+    poles, their ends a millionth apart. Its loose ends took 9 s to look at, at every click."""
+    import os
+    import time
+
+    import Part
+    from fission180 import sketch_regions
+
+    shape = Part.Shape()
+    here = os.path.dirname(os.path.abspath(__file__))
+    shape.importBrep(os.path.join(os.path.dirname(here), "fixtures", "board_outline.brep"))
+    started = time.monotonic()
+    made = sketch_regions.bridges(shape.Edges)
+    took = time.monotonic() - started
+    _print(len(made) == 1 and took < 4.0,
+           "a lofted board's outline: its gap is closed, and quickly (%d, %.1f s)" % (len(made), took))
+
+
 def main():
     from fission180 import sketch_area_fill
 
@@ -451,4 +470,5 @@ def main():
     curves_added_later()
     whole_on_the_front_plane()
     says_where_open()
+    outline_of_a_loft()
     print("profiles check done %d" % _count[0], flush=True)
