@@ -22,6 +22,7 @@ UNITS = (
     "given as a text with its unit, as a person types it (\"1 1/2 in\", \"3/4 in\", "
     "\"38 mm\"); a text without a unit is in the design's units (get_design: design_units)."
 )
+UNITS_SHORT = 'mm and degrees; a length may be a text with its unit ("3/4 in").'
 LENGTH_TEXT = (
     " A text with its unit is taken too (\"1 1/2 in\", \"3/4 in\", \"38 mm\"); without a "
     "unit it is in the design's units."
@@ -91,36 +92,31 @@ SELECTOR_HELP = "\n".join(
 )
 
 SKETCH_HELP = (
-    "Sketch planes are the origin planes: XY (Top: plus is +Z, sketch x/y are X/Y), XZ (Front: "
-    "plus is +Y, away from someone looking at the front, sketch x/y are X/Z) and YZ (Right: "
-    "plus is +X, sketch x/y are Y/Z), as in Fusion and in Fission 180's dialogs. offset moves "
-    "the sketch that way, and a positive extrude distance, box / cylinder / coil height, gear "
-    "thickness, rib One Side or plane offset goes that way too (on a sketch an older step "
-    "already extruded the other way, the extrude keeps that way, as in the dialog; "
-    "get_sketch's extrudes_toward tells). get_sketch's placement normal is that plus side "
-    "(+Y on XZ); own_normal, given when it differs, is the normal the sketch is saved with "
-    "(FreeCAD's, -Y on XZ): holes drill into the part, and the tools that cut or split with a "
-    "plane, or grow a boss's sides from it, use that saved normal, as their dialogs do. Instead "
-    "of a plane you can give face, a selector that picks exactly one flat "
-    "face of the part; the sketch's x/y axes are then the ones Fission 180 gives that face. "
-    "Sketch on the face when the sketch must follow it (holes in a top face whose height may "
-    "change); an origin plane with an offset gives plain coordinates and stays where it is."
+    "Sketch planes are the origin planes, as in Fusion: XY (Top: plus is +Z, sketch x/y are "
+    "X/Y), XZ (Front: plus is +Y, away from someone looking at the front, sketch x/y are X/Z) "
+    "and YZ (Right: plus is +X, sketch x/y are Y/Z). offset moves the sketch that way, and a "
+    "positive extrude distance, box / cylinder / coil height, gear thickness, rib One Side or "
+    "plane offset goes that way too (get_sketch's extrudes_toward tells). On XZ get_sketch's "
+    "own_normal (-Y) is the normal the sketch is saved with: cuts and splits with a plane and "
+    "a boss's sides use that one, as their dialogs do; holes drill into the part. Instead of a "
+    "plane: face, a selector of exactly one flat face of the part; x/y are then the ones "
+    "Fission 180 gives that face. Sketch on the face when the sketch must follow it (holes in "
+    "a top face whose height may change); a plane with an offset gives plain coordinates and "
+    "stays where it is."
 )
 
 GEOMETRY_HELP = (
     "Each geometry item is an object with exactly one of: rect [x0, y0, x1, y1] (two opposite "
     "corners), center_rect [cx, cy, width, height], circle [cx, cy, radius], polyline "
     "[[x, y], ...] (at least 3 corners, always closed), polygon {center: [x, y], radius, sides, "
-    "rotation} (a regular polygon with its corners on that radius; rotation in degrees), slot "
-    "[x1, y1, x2, y2, width] (a straight slot; the two points are the middles of its round ends), line [x0, y0, x1, y1] "
-    "(one open line: it makes no area). Optional name: dimensions <name>.width, <name>.height, "
-    "<name>.x, <name>.y (rectangles) or <name>.diameter, <name>.x, <name>.y (circles). Shapes "
-    "inside each other make separate areas (a circle inside a rectangle makes a ring area and "
-    "a disc area); extrude and revolve without regions use the outer areas with the shapes "
-    "inside them as holes (that rectangle with its circle extrudes as a plate with a hole). "
-    "A number may be a parameter or formula as a text (center_rect [0, 0, \"box_l\", \"box_w\"]): "
-    "the dimensions of rect, center_rect, circle and slot (<name>.width, .x, .y, .x2, .y2) then "
-    "follow it."
+    "rotation} (its corners on that radius; degrees), slot [x1, y1, x2, y2, width] (the two "
+    "points are the middles of its round ends), line [x0, y0, x1, y1] (one open line: it makes "
+    "no area). Optional name: dimensions <name>.width, .height, .x, .y (rectangles) or "
+    "<name>.diameter, .x, .y (circles). Shapes inside each other make separate areas (a circle "
+    "in a rectangle: a ring and a disc); extrude and revolve without regions use the outer "
+    "areas, with the shapes inside them as holes. A number may be a parameter or formula as a "
+    "text (center_rect [0, 0, \"box_l\", \"box_w\"]): the dimensions of rect, center_rect, "
+    "circle and slot then follow it."
 )
 
 MORE_GEOMETRY_HELP = (
@@ -392,6 +388,12 @@ FULL_SELECTOR_SUMMARY = (
     "any_of [selectors], count (always give it: the tool refuses a different number). Example: "
     'the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": '
     '4}. The full rules: the server\'s instructions (Selectors) or get_help topic selectors.'
+)
+
+SELECTOR_SHORT = (
+    "A selector: type, normal, parallel, along, radius, on_faces, not_on_faces, at, loop, near, "
+    'all, any_of, and always count, e.g. {"type": "line", "at": {"axis": "z", "value": "max"}, '
+    '"count": 4} (rules: get_help selectors).'
 )
 
 

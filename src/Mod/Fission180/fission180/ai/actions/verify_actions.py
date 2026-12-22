@@ -356,14 +356,33 @@ def short_bodies(info, rows, drop=(), named=False):
     out = []
     for row in shown:
         row = reply.usual(row, shown=True, closed=True, shells=row.get("solids"))
+        row = reply.usual(row, solids=1, solid=True, valid=True)
         if row.get("faces"):
-            row.pop("vertices", None)
+            for key in ("vertices", "area_mm2", "center_of_mass_mm"):
+                row.pop(key, None)  # (physical_properties has them)
         out.append({k: v for k, v in row.items() if k not in drop})
+    same = {row.get("material") for row in out}
+    if len(out) > 2 and len(same) == 1 and None not in same:
+        info["material"] = "%s: every body" % same.pop()
+        for row in out:
+            row.pop("material")
     info["bodies"] = out
     if left:
         info["more_bodies"] = reply.more(
             left, "inspect_design with bodies tells about them. " + reply.names(rows[len(shown) :])
         )
+
+
+def _named_by_id(row):
+    """A step's row without what its id says already: Extrude1 is an extrude, called Extrude 1
+    until somebody names it."""
+    kind = str(row["id"]).rstrip("0123456789")
+    number = str(row["id"])[len(kind) :]
+    if str(row.get("kind", "")).replace("_", "") == kind.lower():
+        row = {k: v for k, v in row.items() if k != "kind"}
+    if row.get("name") in (row["id"], "%s %s" % (kind, number)):
+        row = {k: v for k, v in row.items() if k != "name"}
+    return row
 
 
 def short_steps(info, steps):
@@ -374,10 +393,16 @@ def short_steps(info, steps):
     for row in shown:
         row = reply.usual(row, state="done", status="ok", body=None)
         row = {k: v for k, v in row.items() if k not in ("index", "type") and v is not None}
+        if row.get("body"):
+            row.pop("component", None)  # (its body's: "bodies" says it)
+        row = _named_by_id(row)
         if row.get("values"):
             row["values"], cut = reply.few(row["values"])
+            row["values"] = reply.values_line(row["values"])
             if cut:
                 row["more_values"] = cut
+            if not row["values"]:
+                row.pop("values")
         out.append(row)
     info["timeline"] = out
     if left:
@@ -387,6 +412,10 @@ def short_steps(info, steps):
 def short_sketches(info):
     """info["sketches"]: the first sketches; the freedom of those that can still move."""
     rows = info["sketches"]
+    fine = [r for r in rows if r.get("fully_constrained") and r.get("closed_areas")]
+    if len(fine) > 2:
+        info["sketches_locked"] = "%d more are fully locked, with closed areas" % len(fine)
+        rows = [r for r in rows if r not in fine]
     shown, left = reply.page(rows, reply.STEPS)
     info["sketches"] = [reply.usual(row, degrees_of_freedom=0) for row in shown]
     if left:
@@ -578,6 +607,9 @@ def inspect_design(ctx, args):
     info["sketches"] = _sketches(doc)
     if detail != "full":
         short_sketches(info)
+        info["parameters"] = reply.parameters_table(
+            [reply.usual(p, unit="mm", expression="", comment="") for p in info["parameters"]]
+        )
     old = out_of_date.bodies(doc) if any(x.get("status") == "error" for x in steps) else []
     if old:
         info["out_of_date"] = [{k: r[k] for k in ("body", "since")} for r in old]
@@ -705,7 +737,7 @@ def query_geometry(ctx, args):
         "shape_of": source.Name,
         "element": element,
         "count": len(names),
-        "elements": rows,
+        "elements": reply.table(rows, "type", digits={"bbox_mm": 3}),
         "note": (
             "use ref in other tools: a selector that finds the element again (as a pick: "
             '{"%s": ref}); names like Face3 change with the model. mm, in %s\'s own coordinates.'

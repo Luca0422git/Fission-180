@@ -1295,10 +1295,17 @@ def list_parameters(ctx, args):
 
     doc = ctx.need_doc()
     out = {
-        "user": [
-            {k: _round(v) if k == "value" else v for k, v in row.items()}
-            for row in parameters.user_parameters(doc)
-        ]
+        "user": reply.parameters_table(
+            [
+                reply.usual(
+                    {k: _round(v) if k == "value" else v for k, v in row.items()},
+                    unit="mm",
+                    expression="",
+                    comment="",
+                )
+                for row in parameters.user_parameters(doc)
+            ]
+        )
     }
     texts = parameters.text_parameters(doc)
     if texts:
@@ -1331,7 +1338,7 @@ def list_parameters(ctx, args):
             rows.append(line)
             if row["owner"] != row["object"]:
                 labels[row["object"]] = row["owner"]
-        out["model"] = rows
+        out["model"] = reply.by_step(rows)
         if labels:
             out["steps"] = labels
         later = len(found) - start - len(rows)

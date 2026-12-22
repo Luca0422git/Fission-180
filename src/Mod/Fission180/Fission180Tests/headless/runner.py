@@ -78,7 +78,12 @@ class Run:
 def json_of(answer):
     text = answer["text"]
     start = text.find("{")
-    return json.loads(text[start:]) if start >= 0 else None
+    data = json.loads(text[start:]) if start >= 0 else None
+    if isinstance(data, dict) and "shape_of" in data:  # (a long list says its keys once)
+        from fission180.ai import reply
+
+        data["elements"] = reply.rows_of(data["elements"], "type")
+    return data
 
 
 def _substitute(value, ids):
@@ -292,7 +297,7 @@ SESSION = [
     {
         "tool": "docs_search",
         "args": {"query": "fillet radius too big", "limit": 3},
-        "check": _json_check(lambda d, r: None if d["results"] else "docs_search found nothing"),
+        "contains": ["matching sections", "fillet"],
     },
     {
         "tool": "docs_read",

@@ -1125,8 +1125,7 @@ define(
     + " "
     + kit.DIMENSIONS_HELP
     + " "
-    "on: the id of a construction plane (construct_plane) to sketch on instead. auto_project "
-    "(with face): the face's edges are projected into the sketch, as Fusion does. " + UNITS,
+    + UNITS,
     schema(
         {
             "plane": {"type": "string", "enum": ["XY", "XZ", "YZ"]},
@@ -1139,9 +1138,13 @@ define(
                 "plane's axes, and follows the face when the part changes (a pocket or a hole "
                 "on a plate's top stays on top when the plate gets thicker)."
             ),
-            "on": string("Instead of plane: the id of a construction plane to sketch on"),
+            "on": string(
+                "Instead of plane: the id of a construction plane (construct_plane) to sketch on"
+            ),
             "dimensions": enum(["sizes", "origin", "none"], kit.DIMENSIONS_ARG, default="sizes"),
-            "auto_project": boolean("with face: project the face's edges into the sketch"),
+            "auto_project": boolean(
+                "with face: project the face's edges into the sketch, as Fusion does"
+            ),
             "geometry": {
                 "type": "array",
                 "items": _GEOMETRY_ITEM,
@@ -1184,17 +1187,13 @@ define(
     "leans away from the material, as Fusion's draft, so a hole in the profile narrows under "
     "a positive taper and widens under a negative one; a taper that closes a hole is "
     "refused). "
-    "More of Fusion's dialog: face (a flat face of the part as the profile, instead of a "
-    "sketch), more_profiles (more sketches extruded together), to (Extent To Object: a plane, "
-    "a face or a body to stop at), extent2 / to2 / taper2 (side two), measurement (symmetric: "
-    "whole or half length), start (profile, offset with start_offset, or object with "
-    "start_from), thin {location side1|center|side2, thickness, location2, thickness2} (a "
-    "Thin Extrude: a wall along the profile; with curves it extrudes open sketch curves), "
-    "bodies (Bodies to Cut / Join: auto or step ids; left out, a join, cut or intersect acts "
+    "More of Fusion's dialog, each told at its argument: face, more_profiles, curves, to (Extent "
+    "To Object), extent2 / to2 / taper2 (side two), measurement, start with start_offset or "
+    "start_from, thin {location side1|center|side2, thickness, location2, thickness2} (a wall "
+    "along the profile), extend, object_offset. bodies left out: a join, cut or intersect acts "
     "on the shown bodies it reaches, a join only on those of the component you work in, "
-    "whichever body is active; a join that reaches none makes a new body, the first solid "
-    "of an empty body goes into it; a cut that reaches none is refused), extend / "
-    "object_offset (To Object). " + UNITS,
+    "whichever body is active; a join that reaches none makes a new body, the first solid of an "
+    "empty body goes into it; a cut that reaches none is refused. " + UNITS,
     schema(
         {
             "profile": {"type": "string", "description": "id of a create_sketch step"},

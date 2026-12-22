@@ -631,11 +631,16 @@ def tool_help(name):
     lengths = any(kit.LENGTH_TEXT in str(s.get("description")) for s in args.values())
     if lengths and kit.UNITS not in entry["description"]:
         lines[0] += " " + kit.UNITS
+    told = {}
     for key, spec in args.items():
         kind = spec.get("type", "")
         kind = " or ".join(kind) if isinstance(kind, list) else kind
+        kind = "length" if kind == "number or string" else kind
         if "enum" in spec:
             kind = " | ".join(str(v) for v in spec["enum"])
+        words = spec.get("description") or ""
+        if len(words) > 60:  # (extrude's to, to2 and start_from took 430 characters each)
+            words = "as %s" % told[words] if words in told else told.setdefault(words, key) and words
         lines.append(
             "  %s%s: %s%s%s"
             % (
@@ -643,7 +648,7 @@ def tool_help(name):
                 " (required)" if key in needed else "",
                 kind,
                 ", default %s" % json.dumps(spec["default"]) if "default" in spec else "",
-                ". " + spec["description"] if spec.get("description") else "",
+                ". " + words if words else "",
             )
         )
     if entry["examples"]:
@@ -653,9 +658,25 @@ def tool_help(name):
     for block in (kit.GEOMETRY_HELP, kit.MORE_GEOMETRY_HELP):  # (its pieces are no sentences)
         first, found, rest = page.partition(block)
         page = first + found + rest.replace(block, "The shapes are described above.")
+    for long, short in _PAGE_SHORT:
+        page = page.replace(long, short)
     return _said_once(page)
 
 
+# what a tool's page says shorter than its documentation: the topics have the full rules
+_PAGE_SHORT = (
+    (kit.UNITS, kit.UNITS_SHORT),
+    (kit.FULL_SELECTOR_SUMMARY, kit.SELECTOR_SHORT),
+    (
+        kit.CURVES_HELP,
+        'Curves: "<sketch id>" (all of it), {"sketch": id, "at": [x, y]} (that curve and the ones '
+        'joined smoothly to it) or {"edge": edge selector} (more: get_help curves)',
+    ),
+    (
+        ": an unnamed body or sketch must be renamed before the next change",
+        " (needed before the next change)",
+    ),
+)
 _SENTENCE = re.compile(r"(?<=[.])[ ]+(?=[A-Z\[])")
 
 

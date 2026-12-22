@@ -11,7 +11,7 @@ import traceback
 
 import FreeCAD as App
 
-from fission180.ai import executor, headless, naming
+from fission180.ai import executor, headless, naming, reply
 
 _COUNT = [0]
 _HOST = []
@@ -506,10 +506,73 @@ def current_step():
     _print("OUT OF DATE" in said, "the body is not", said[:200])
 
 
+def answers_say():
+    """What the answers say of what they did (the readers worked it out by hand)."""
+    new()
+    text = do("create_sketch", plane="XY", name="Outline", geometry=[
+        {"rect": [0, 0, 60, 40]}, {"circle": [20, 20, 2]}, {"circle": [40, 20, 2]}])  # fmt: skip
+    _print("(shown as 'Outline')" in text, "a given name stands beside the id", text)
+    do("extrude", profile="Outline", distance=5, name="Leaf")
+    pressed = {"type": "cylinder", "count": 2}
+    text = do("press_pull", faces=pressed, distance=-0.5)
+    _print("2 round holes are 5 mm across now (before: 4)" in text, "a minus widens holes", text)
+    text = do("press_pull", faces=pressed, distance=0.5)
+    _print("2 round holes are 4 mm across now (before: 5)" in text, "a plus narrows them", text)
+    do("set_parameter", name="Wall", value=1)
+    text = do("shell", faces={"normal": [0, 0, 1], "count": 1}, thickness="Wall")
+    _print("It follows: thickness = Wall" in text, "a size given as a parameter", text)
+    text = do("physical_properties")
+    _print("Nobody chose a material" in text and "pla" in text, "the default material", text)
+    new()
+    do("create_sketch", plane="XY", name="Round", geometry=[{"circle": [0, 0, 5]}])
+    do("extrude", profile="Round", distance=20, name="Pin")
+    text = do("press_pull", faces={"type": "cylinder", "count": 1}, distance=1)
+    _print("The round side is 12 mm across now (before: 10)" in text, "a pin's side", text)
+
+
+def short_answers():
+    """Long lists say their keys once, and lose nothing a call needs (round 2's largest)."""
+    new()
+    for name in "abcdefghijklm":
+        do("set_parameter", name="size_" + name, value=3)
+    circles = [{"circle": [10 * x + 5, 10 * y + 5, "size_a"]} for x in range(5) for y in range(3)]
+    do("create_sketch", plane="XY", name="Outline",
+       geometry=[{"rect": [0, 0, 50, 30], "name": "plate"}] + circles)  # fmt: skip
+    do("extrude", profile="Outline", distance="size_b", name="Sieve")
+    found = data(do("query_geometry", of="Sieve", element="faces", refs=False))
+    rows = reply.rows_of(found["elements"], "type")
+    round_ = [r for r in rows if r["type"] == "cylinder"]
+    _print(
+        isinstance(found["elements"], dict) and len(rows) == found["count"] == 21
+        and len(round_) == 15 and all(r["radius_mm"] == 3 for r in round_),
+        "21 faces in a table, with their sizes", found,
+    )  # fmt: skip
+    listed = data(do("list_parameters"))
+    _print(
+        listed["user"]["size_a"] == 3 and "= size_b" in listed["model"]["Extrude1"]
+        and "plate.width 50" in listed["model"]["Sketch1"],
+        "every size of a step in one line", listed,
+    )  # fmt: skip
+    text = do("inspect_design")
+    seen = data(text)
+    row = [r for r in seen["timeline"] if r["id"] == "Extrude1"][0]
+    _print("= size_b" in row["values"] and "kind" not in row, "a step's row in few words", row)
+    _print(len(text) < 2600, "inspect_design is short", len(text))
+    do("create_drawing", contents="full_assembly", sheet="A4", base_view="Top", scale=1)
+    view = data(do("get_drawing", edges=True))["drawings"][0]["views"][0]
+    _print(
+        len(view["elements"]["circle"]) == 15 and len(view["elements"]["line"]) == 4,
+        "a view's lines and circles by kind", view.get("elements"),
+    )  # fmt: skip
+    spot = view["elements"]["circle"][0][:2]
+    text = do("add_drawing_dimension", view=view["id"], picks=[{"kind": "circle", "near": spot}])
+    _print("6" in text, "and a pick made from them takes the circle", text)
+
+
 CASES = (
     out_of_date, new_sketch, used_up_body, steps_together, where_files_go, bought_part,
     open_lid, as_built_flip, on_the_way, takes_what_it_offers, start_offset, cut_through_two,
-    moved_inside, current_step,
+    moved_inside, current_step, answers_say, short_answers,
 )  # fmt: skip
 
 

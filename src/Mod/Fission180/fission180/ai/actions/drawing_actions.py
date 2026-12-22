@@ -2962,7 +2962,7 @@ def _rounded_info(info):
     return info
 
 
-def _view_row(view, edges=False):
+def _view_row(view, edges=False, named=False):
     from ... import drawing, drawing_breakout, drawing_cut, drawing_exploded, flatpattern_drawing
 
     x, y = drawing.view_position(view)
@@ -3059,9 +3059,16 @@ def _view_row(view, edges=False):
             ]
     except Exception:
         pass
-    if edges:
-        item["elements"] = [_rounded_info(i) for i in view_elements(view)]
-        item["points"] = [_rounded_info(i)["point"] for i in view_vertexes(view)][:400]
+    if edges and named is not True and drawing.is_isometric(view):
+        # (no size goes on it, and it was a third of the answer: blind round 2)
+        item["elements"] = "not listed: an isometric view takes no sizes (view names it: listed)"
+    elif edges:
+        elements = [_rounded_info(i) for i in view_elements(view)]
+        item["elements"] = aicore.short_elements(elements)
+        points = [tuple(_rounded_info(i)["point"]) for i in view_vertexes(view)]
+        item["points"] = aicore.other_points(points, elements)[:400]
+        if not item["points"]:
+            item.pop("points")
     return item
 
 
@@ -3092,6 +3099,16 @@ def _dimension_row(dim):
 
 
 def _annotation_row(obj):
+    """What stands on the sheet, without what its kind and id say already."""
+    row = _annotation_facts(obj)
+    if row.get("kind") not in (None, "other"):
+        row.pop("type", None)
+    if row.get("label") == row["id"]:
+        row.pop("label")
+    return row
+
+
+def _annotation_facts(obj):
     from ... import drawing, drawing_annot, drawing_tools, flatpattern_drawing
 
     entry = {"id": obj.Name, "label": obj.Label, "type": obj.TypeId.split("::")[-1]}
@@ -3147,6 +3164,13 @@ def _annotation_row(obj):
 def _sheet_row(page, edges, only=None):
     from ... import drawing, drawing_sheets
 
+    views = [
+        _view_row(v, edges and (only is None or v.Name == only), named=v.Name == only)
+        for v in drawing.all_views(page)
+    ]
+    for view in views[1:]:
+        if view["shows"] == views[0]["shows"] and len(view["shows"]) > 1:
+            view["shows"] = "as %s" % views[0]["id"]
     row = {
         "id": page.Name,
         "label": page.Label,
@@ -3156,10 +3180,7 @@ def _sheet_row(page, edges, only=None):
         "units": drawing.units_of(page),
         "sheet_size_mm": list(_sheet(page)),
         "title_block": drawing.title(page),
-        "views": [
-            _view_row(v, edges and (only is None or v.Name == only))
-            for v in drawing.all_views(page)
-        ],
+        "views": views,
         "annotations": [_annotation_row(o) for o in drawing.annotations(page)],
     }
     return row
