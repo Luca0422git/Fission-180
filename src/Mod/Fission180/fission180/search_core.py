@@ -279,19 +279,19 @@ def why_greyed(name, note="", facts=None):
     return GENERIC
 
 
-# Commands that take a click on something: in a design with nothing in it yet their dialog asked
-# for clicks where there was nothing to click. What to do first is said instead.
-A_BODY = "%s has nothing to work on yet: make a body first (Create Sketch, then Extrude)."
-TWO_BODIES = "%s works on two bodies or more, and there is none yet: make them first (Create Sketch, then Extrude)."
-A_SKETCH = "%s has nothing to start from yet: draw it with Create Sketch first."
-A_SURFACE = "%s works on a surface, and there is none yet: make one first (SURFACE > Create)."
+# Tools that take a click on something. In a design with nothing in it yet their dialog opens and
+# waits, as every tool's (Fusion), and says what to make first: it asked for clicks where there was
+# nothing to click. (Extrude, Revolve, Hole... say it themselves.)
+A_BODY = "Make a body first (Create Sketch, then Extrude)."
+TWO_BODIES = "Make two bodies first (Create Sketch, then Extrude)."
+A_SKETCH = "Create a sketch first (Create Sketch)."
+A_SURFACE = "Make a surface first (SURFACE > Create)."
 FIRST = {A_BODY: "Move Align OffsetFace ReplaceFace SplitFace SplitBody SilhouetteSplit Remove "
-                 "Thicken BoundaryFill CurvatureCombAnalysis ZebraAnalysis DraftAnalysis CurvatureMapAnalysis "
-                 "IsocurveAnalysis AccessibilityAnalysis MinimumRadiusAnalysis SurfaceOffset "
+                 "Thicken BoundaryFill SurfaceOffset "
                  "Construct_TangentPlane Construct_PlaneAtPoint Construct_AxisCylinder Construct_AxisNormal "
                  "Construct_AxisEdge Construct_PointVertex Construct_PlaneThreePoints Construct_PlaneTwoEdges",
          TWO_BODIES: "Combine Interference",
-         A_SKETCH: "SurfaceExtrude SurfaceRevolve SurfaceSweep SurfaceLoft Patch Ruled Flange",
+         A_SKETCH: "SurfaceExtrude SurfaceRevolve SurfaceSweep SurfaceLoft Patch Ruled Flange Pipe",
          A_SURFACE: "Trim Untrim SurfaceExtend Stitch Unstitch ReverseNormal"}
 NEEDS_FIRST = {"Fission180_" + n: words for words, names in FIRST.items() for n in names.split()}
 

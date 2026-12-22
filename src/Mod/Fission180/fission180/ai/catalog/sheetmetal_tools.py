@@ -152,8 +152,8 @@ define(
     'Thickness, "Thickness * 2", or a parameter, which the rule then follows). active: the rule new flanges start with. bodies: sheet '
     "metal bodies that follow it from now on (they rebuild). delete: removes the design rule "
     "(refused while a body follows it, for the active rule and the last one). Bodies "
-    "following an edited rule rebuild. " + RULES_HELP + " Answers the rule's values and the "
-    "design's rules.",
+    "following an edited rule rebuild. " + RULES_HELP + " Answers what was set with the "
+    "thickness, radius and K factor (every field with rule alone) and the design's rules.",
     schema(
         {
             "rule": string("the rule's name"),
@@ -267,8 +267,9 @@ define(
     "SHEET METAL > CREATE > Flange",
     "Fusion's Flange, the sheet metal body maker, in the active sheet metal rule's thickness. "
     "kind base: the closed areas of a sketch (profile; at: [[x, y], ...] a point in each area "
-    "to use) become a flat plate; orientation side1 (up from the sketch, default) | side2 | "
-    "centered. kind contour: an open chain of sketch lines and arcs (profile; at: a point on "
+    "to use) become a flat plate; orientation side1 (the side a positive "
+    "extrude of the sketch goes, default) | side2 | centered. "
+    "kind contour: an open chain of sketch lines and arcs (profile; at: a point on "
     "each curve to use, default all) becomes a bent strip, every sharp corner bent with the "
     "rule's radius; distance (mm, default 10), direction one_side | symmetric | two_sides "
     "(distance2), flip. Base and contour: operation new_body (default) | new_component (a "
@@ -276,7 +277,9 @@ define(
     "rule; default the active one). kind edge (operation join, default, or new_body: one "
     "edge, a body of its own): a wall bent up from each sheet edge of the "
     "active sheet metal body (edges); height (mm, default 10), angle (degrees, default 90), "
-    "flip (bend the other way), datum (where height is measured from), position (where the "
+    "flip (bend the other way; without it the wall goes to the side of the sheet its edge is on: "
+    "the top face's edge bends up, the bottom face's down), datum (where height "
+    "is measured from), position (where the "
     "wall stands against the edge), "
     "width_type full | symmetric (width) | two_sides (distance1 before the edge's middle, "
     "width2 after it) | two_offsets (distance1 in from the edge's start, width2 from its end, "

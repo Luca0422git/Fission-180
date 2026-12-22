@@ -13,7 +13,7 @@ OpenCASCADE loft's B-spline curves of degree 1, straight as they are. Before, a 
   Measure              no angle between two of them
   Revolve              "The axis must be straight"
   Joint / hole snaps   no midpoint snap on them from a wall
-  Sketch Project       a spline in the sketch (FreeCAD's own projection: core patch #29, a
+  Sketch Project       a spline in the sketch (FreeCAD's own projection: core patch #30, a
                        full build; reported here, not checked: stock FreeCAD gives a spline)
 
 Each check measures the tool's own answer against the edge's ends. Prints "straight edges
@@ -216,7 +216,7 @@ def case_snaps(shape):
 
 
 def case_project(doc, obj, name):
-    """Informative: FreeCAD's projection (core patch #29 makes it a line in a full build)."""
+    """Informative: FreeCAD's projection (core patch #30 makes it a line in a full build)."""
     sketch = doc.addObject("Sketcher::SketchObject", "Project")
     sketch.AttachmentSupport = [(obj, walls(obj.Shape)[0])]
     sketch.MapMode = "FlatFace"

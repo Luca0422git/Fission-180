@@ -266,8 +266,9 @@ class Design(unittest.TestCase):
     def test_a_new_part_without_sizes_asks_for_them(self):
         r = plan("design a bracket for a shelf", EMPTY)
         self.assertEqual(goals(r), ["new_part"])
-        self.assertIn("main_sizes", asked(r))
+        self.assertIn("size", asked(r))  # (what the shelf carries, with ordinary numbers)
         self.assertIn("purpose", asked(r))
+        self.assertIn("main_sizes", asked(plan("design a bracket for a motor", EMPTY)))
         self.assertNotIn("units", asked(r))  # (the design's units are a fact, never asked)
 
     def test_shapes_pick_their_tool(self):
@@ -311,7 +312,7 @@ class Design(unittest.TestCase):
         r = plan("a two part assembly: a hinge with a pin, revolute joint", NONE)
         self.assertEqual(goals(r), ["assembly"])
         steps = route(r)
-        self.assertEqual(steps[:2], ["new_design", "new_component"])
+        self.assertEqual(steps[:4], ["docs_read", "new_design", "set_parameter", "new_component"])
         self.assertLess(steps.index("extrude"), steps.index("as_built_joint"))
 
     # -- the six jobs of 2026-12-22, as an AI app asked for them ---------------------------------
@@ -454,7 +455,8 @@ class SheetMetal(unittest.TestCase):
         r = plan("I want to laser cut a bracket from 2 mm steel", EMPTY)
         self.assertEqual(goals(r), ["sheet"])
         steps = route(r)
-        self.assertEqual(steps[:3], ["sheet_metal_rule", "create_sketch", "flange"])
+        first = ["set_parameter", "sheet_metal_rule", "create_sketch", "flange"]
+        self.assertEqual(steps[:4], first)
         self.assertEqual(steps[-2:], ["flat_pattern", "export_flat_pattern"])
         self.assertNotIn("sheet", asked(r))  # ("2 mm steel" said it)
         self.assertEqual(r["workspaces"][0]["tab"], "sheet_metal")
@@ -472,7 +474,7 @@ class SheetMetal(unittest.TestCase):
         text = "a U-channel of 2 mm aluminium, 200 long, with cut-outs that run across the bends"
         steps = self._always(plan(text, NONE))
         self.assertEqual(goals(plan(text, NONE)), ["sheet"])
-        self.assertEqual(steps[3:7], ["flange", "unfold", "extrude", "refold"])
+        self.assertEqual(steps[4:8], ["flange", "unfold", "extrude", "refold"])
         self.assertNotIn("sheet", goals(plan("a bracket milled from 5 mm steel, no bends", NONE)))
 
     def test_a_chassis_with_its_lid_while_another_part_is_open(self):
@@ -482,7 +484,7 @@ class SheetMetal(unittest.TestCase):
             "vents, and both flat patterns as DXF"
         )
         r = plan(text, dict(PLATE_FACTS, solids=[SHEET]))
-        self.assertEqual(route(r)[:2], ["new_design", "sheet_metal_rule"])
+        self.assertEqual(route(r)[:3], ["new_design", "set_parameter", "sheet_metal_rule"])
         steps = self._always(r)
         self.assertLess(steps.index("new_component"), steps.index("flat_pattern"))
         self.assertIn("hole", steps)
@@ -971,6 +973,95 @@ class QuestionForm(unittest.TestCase):
         self.assertIn("Ask in your reply", text)
         text, _err = A.answers_text(self.QUESTIONS, order, {"action": "cancel"})
         self.assertIn("without answering", text)
+
+
+class BlindRound3(unittest.TestCase):
+    """The requests of blind round 3, and what each plan left out."""
+
+    def test_a_plate_in_inches(self):
+        text = (
+            "I measured an old plate and drew it on paper. Please make it, everything in inches: 4 "
+            "long, 2 1/2 wide and 3/8 thick. Seen from above, the top right corner is cut off at 45 "
+            "degrees, 1/2 along both sides, and the bottom right corner is round with a radius of "
+            "1/2. On the left are two holes of 17/64 right through. On the right is a slot right "
+            "through, 1 1/4 long from end to end and 5/16 wide."
+        )
+        r = plan(text, NONE)
+        steps = {s["tool"]: s for s in r["route"]}
+        self.assertEqual(steps["new_design"]["args"], {"units": "in"})
+        self.assertIn("chamfer", steps)
+        self.assertNotIn("when", steps["fillet"])
+        self.assertTrue(any("slot [x0" in s["why"] for s in r["route"]))
+        self.assertEqual(steps["examples_search"]["args"]["query"], "plate corner holes slot")
+        self.assertIn(A.INCH_NOTE, r["notes"])
+        self.assertFalse(A.in_inches("put a pin in the box of 20 mm"))
+
+    def test_a_winch_of_six_parts_and_its_drawing(self):
+        text = (
+            "Make me a model of a small winch: a base plate of 120 x 80 mm, 8 mm thick; two "
+            "uprights, 8 mm thick, standing on it; a round shaft of 10 mm that goes through both; a "
+            "drum on the shaft; and a crank at one end. When I turn the crank, the shaft and the "
+            "drum have to turn with it. All of steel. I also need a drawing on A4 with a list of "
+            "all the parts."
+        )
+        r = plan(text, NONE)
+        steps = {s["tool"]: s for s in r["route"]}
+        self.assertNotIn("when", steps["copy_component"])
+        self.assertIn("physical_material", steps)
+        self.assertTrue(steps["create_drawing"]["args"]["parts_list"])
+        self.assertIn(A.AT_THE_END, r["notes"])
+
+    def test_a_lid_that_swings_open_has_its_recipe(self):
+        r = plan("Make me a small box with a lid that swings open on a hinge at the back", NONE)
+        self.assertEqual(r["next"]["args"], {"path": "recipes/hinge-with-pin.md"})
+        self.assertIn("shell", route(r))
+
+    def test_which_leaf_stays_is_asked(self):
+        text = (
+            "I got this hinge as a STEP file: two leaves and a pin. Let me open and close it: one "
+            "leaf stays where it is, together with the pin, and the other leaf turns. File: /tmp/h.step"
+        )
+        r = plan(text, NONE)
+        self.assertIn("which", asked(r))
+        self.assertNotIn("copy_component", route(r))  # (the file has both leaves)
+        self.assertNotIn("docs_read", route(r))
+
+    def test_a_lid_for_a_jar_has_its_recipe(self):
+        text = (
+            "My jar has a screw thread on its neck, M64 x 4, and 12 mm of the neck goes into the lid. "
+            "Make me a lid for it that I can 3D print and really screw on, 3 mm thick. On the outside "
+            "it needs grooves or ribs all around."
+        )
+        r = plan(text, NONE)
+        self.assertEqual(r["next"]["args"], {"path": "recipes/jar-with-screw-lid.md"})
+        self.assertIn("circular_pattern", route(r))
+        self.assertNotIn("rectangular_pattern", [s["tool"] for s in r["route"]])
+        self.assertNotIn("new_body", route(r))  # (only the lid is made)
+
+    def test_the_flat_piece_is_shown(self):
+        text = (
+            "a bracket for a small shelf, folded from one piece of sheet metal. I also want to see "
+            "the flat piece as it is before folding"
+        )
+        r = plan(text, NONE)
+        self.assertIn("render", route(r))
+        self.assertIn("size", asked(r))
+        text = "a box folded from 1 mm sheet steel, 40 mm high on the outside, 120 x 80"
+        flange = [s for s in plan(text, NONE)["route"] if s["tool"] == "flange"][0]
+        self.assertIn("datum outer", flange["why"])
+
+    def test_the_load_list_has_what_the_plan_speaks_of(self):
+        known = set(TOOLS)
+        for text in ("a box with a lid that swings open on a hinge", "a bracket 60 x 40 x 5 mm"):
+            r = plan(text, NONE)
+            found = A.tools_to_load(r, known)
+            for name in ("run_steps", "set_parameter", "query_geometry", "check_design", "save"):
+                self.assertIn(name, found, text)
+            self.assertEqual(len(found), len(set(found)))
+            self.assertLessEqual(set(found), known)
+        self.assertIn("activate", A.tools_to_load(plan("two parts with a hinge", NONE), known))
+        r = plan("round the edges", PLATE_FACTS)
+        self.assertEqual(A.tools_to_load(r, known), route(r))  # (one step: nothing beside it)
 
 
 if __name__ == "__main__":

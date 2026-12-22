@@ -9,6 +9,8 @@ ones), in the view's own mm, y up; `vertexes`: [(x, y)] in TechDraw's order (Ver
 
 import math
 
+from .drawing_core_ai import text_middle
+
 TOL = 1e-3
 FIRST = 10.0  # mm on the sheet from the view to the first dimension line ...
 STEP = 10.0  # ... and from one to the next (at 8 the end of a line ran into the next number)
@@ -83,6 +85,33 @@ def _vertex(vertexes, value, axis, side):
     return None if best is None else best[1]
 
 
+def spots_outside(rect, start, size, sides, gap=4.0):
+    """Where the middle of a text of `size` (w, h) may stand on the paper beside a view's
+    outline `rect`, for the leader of a round at `start` (all mm on the sheet): the shortest
+    leader first, the sides the dimension lines stand on (`sides`, as plan's) last."""
+    x0, y0, x1, y1 = rect
+    w, h = size
+    out = []
+    for far in (gap, gap + 8.0, gap + 18.0):
+        box = (x0 - w / 2.0 - far, y0 - h / 2.0 - far, x1 + w / 2.0 + far, y1 + h / 2.0 + far)
+        for turn in range(15, 360, 15):
+            if turn % 90 == 0:
+                continue  # (a leader along the centre mark)
+            c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+            reach = min(
+                ((box[2] if c > 0 else box[0]) - start[0]) / c,
+                ((box[3] if s > 0 else box[1]) - start[1]) / s,
+            )
+            if reach <= 0:
+                continue  # (the round is not inside the outline)
+            spot = (start[0] + c * reach, start[1] + s * reach)
+            busy = (spot[1] > y1 if sides[0] > 0 else spot[1] < y0) or (
+                spot[0] > x1 if sides[1] > 0 else spot[0] < x0
+            )
+            out.append((reach + (200.0 if busy else 0.0), spot))
+    return [spot for _cost, spot in sorted(out)]
+
+
 def _known(known, value, total):
     return any(abs(value - k) < 0.01 or abs(total - value - k) < 0.01 for k in known)
 
@@ -151,7 +180,7 @@ def plan(
             if end is None:
                 continue
             line = edge + side * (FIRST + row * STEP) / s
-            middle = (start + value) / 2.0
+            middle = text_middle(start, value, len("%.6g" % round(value - start, 3)), s)
             out.append(
                 {
                     "type": ("DistanceX", "DistanceY")[axis],
@@ -173,7 +202,15 @@ def _rounds(seen, s, sides):
         for e in seen:
             if e["kind"] != kind:
                 continue
-            found = next((g for g in groups if abs(g[0]["radius"] - e["radius"]) < TOL), None)
+            says = e.get("says", "")  # (a hole 5 deep is not one of the "2x" that go through)
+            found = next(
+                (
+                    g
+                    for g in groups
+                    if abs(g[0]["radius"] - e["radius"]) < TOL and g[0].get("says", "") == says
+                ),
+                None,
+            )
             if found is None:
                 groups.append([e])
             elif not any(
@@ -200,6 +237,7 @@ def _rounds(seen, s, sides):
                     "at": (cx + dx, cy + dy),
                     "value": 2.0 * r if kind == "circle" else r,
                     "count": len(group),
+                    "says": e.get("says", ""),
                 }
             )
     return out

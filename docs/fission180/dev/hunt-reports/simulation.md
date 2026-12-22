@@ -51,7 +51,7 @@ Branch `hunt/simulation`. Checks named "engine/..." are in
     test_the_windows_crash_gets_more_tries; engine/CalculiX stops without a reason (five crashes,
     then solved). Not yet run on Windows itself: the next normal CI run does that.
 
-## Found, not fixed
+## What is left, and why
 
 **Why CalculiX 2.22 for Windows (ccx.exe) crashes.** Three runs by hand of the Windows job (of the
 four allowed; the parent asked to stop there), `tools/fission180/windows_sim.sh --lab`.
@@ -89,12 +89,15 @@ at once when the first normal pass has no crash, and run "as is" and the changed
 has; or let Windows' own page heap (`gflags /p /enable ccx.exe /full`) turn the fault into a crash
 every time. The lasting cure may be a newer ccx.exe (Linux already has 2.23): **needs a full build**.
 
-Smaller things:
+Not to be settled here: it needs a Windows machine that crashes often, or a newer ccx.exe in the bundle (a full
+build). Until then the crash is tried again up to 8 times (14 above).
 
-- A body in several pieces, one of them held only in part, is still found by the solve and not by the
-  pre-check (the message then says "every body").
-- Remove rigid body modes with loads that do not balance: only the general warning, the result does
-  not say by how much they are off.
+Closed since:
+
+- **A body in several pieces, one of them held only in part**: the pre-check says which way that piece could still
+  move (2026-12-22, `sim_depth.half_held_piece`).
+- **Remove rigid body modes with loads that do not balance**: the result says how much is left over, along X, Y and Z
+  (`simulation_balance`; `sim_depth.out_of_balance`).
 
 ## Not reproduced
 

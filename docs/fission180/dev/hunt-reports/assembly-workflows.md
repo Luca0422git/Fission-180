@@ -5,7 +5,7 @@ save / close / open after each. Then the speed of assemblies of 60, 200 and 500 
 
 ## Next
 
-Nothing half done; what is open is under "Not done". For the merge: run `tools/fission180/make_ai_docs.py`.
+Nothing open; what is left, and why, is below. For the merge: run `tools/fission180/make_ai_docs.py`.
 
 ## What was built
 
@@ -84,13 +84,21 @@ the axes are first shown would nearly halve it.
 
 Scenario `assembly_speed` (60 components; `FISSION180_ASSEMBLY_PARTS`, `FISSION180_ASSEMBLY_PROFILE`).
 
-## Not done, not confirmed
+## What is left, and why
 
-- Counting clicks and seconds of the lamp, the drawer unit and the frame with the mouse.
-- Inserting several designs at once.
-- The browser reads every object twice after a click (0.3 s at 200 components): not touched, it is the local
-  helper's area.
-- A nested mirrored part whose original stays outside a pasted assembly comes along as a plain solid.
+- The letters X, Y and Z of hidden axes painted on opening (above): FreeCAD's C++, needs a full build.
+- Clicks and seconds of the lamp, the drawer unit and the frame were not counted: a measurement, no fault.
+
+Closed in the closing round (2026-12-22):
+
+- **Inserting several designs at once**: with several cards selected, Insert into Current Design put in only the
+  one clicked. All go in, side by side, in one undo step (`versions_ui.insert_designs`; scenario
+  `insert_designs_together`).
+- "The browser reads every object twice after a click": measured again, it reads once; the other read was the
+  test's own (`timeline_input` refreshes the browser before it looks for a row).
+- **A nested mirrored part whose original stays outside** a pasted assembly comes with its steps now.
+- Found on the way: **a mirrored component that was moved afterwards** was pasted where the mirror had first put
+  it (`component_parity_check`, "mirrored, then moved").
 
 ## Tests run
 

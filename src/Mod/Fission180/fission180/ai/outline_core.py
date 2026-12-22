@@ -745,8 +745,11 @@ def degrees_left(curves, formulas=None, measure="sizes", near=NEAR):
     return len(outline.values) - len(outline.rank.rows)
 
 
-def words(items, most=10):
-    """The dimensions in words for an answer: "side.width 107, side.h1 9 (y 0 to 9)"."""
+def words(items, most=10, num=None, unit=""):
+    """The dimensions in words for an answer: "side.width 107, side.h1 9 (y 0 to 9)", "arm.y1 34
+    (= box_h)" for an item with the "formula" it follows. num, unit: how a length is written (a
+    design in inches: "3/8", " in")."""
+    num = num or _num
     said = []
     for item in items:
         if "value" not in item:
@@ -755,11 +758,12 @@ def words(items, most=10):
         if item["kind"] == "Angle":
             said.append("%s %s deg" % (item["name"], _num(math.degrees(value))))
             continue
-        text = "%s %s" % (item["name"], _num(value))
+        text = "%s %s%s" % (item["name"], num(value), unit)
         tail = item["name"].rsplit(".", 1)[-1]
         told = tail[:1] == item.get("axis") and tail[1:].isdigit() and abs(item["from"]) < 1e-9
         if "axis" in item and tail not in ("width", "height", "x", "y") and not told:  # ("x1 45")
-            text += " (%s %s to %s)" % (item["axis"], _num(item["from"]), _num(item["to"]))
+            text += " (%s %s to %s)" % (item["axis"], num(item["from"]), num(item["to"]))
+        text += " (= %s)" % item["formula"] if item.get("formula") else ""
         said.append(text)
     more = len(said) - most
     return ", ".join(said[:most]) + (" and %d more (get_sketch)" % more if more > 0 else "")

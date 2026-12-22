@@ -50,7 +50,7 @@ The call:
 The answer:
 
 ```text
-Done: Extrude1 Distance = 12.0. Bodies now: Body1: 28800 mm3, 60 x 40 x 12 mm from (0, 0, 0).
+Done: Extrude1 Distance = 12 mm (was 10 mm). Bodies now: Body1: 28800 mm3, 60 x 40 x 12 mm from (0, 0, 0).
 ```
 
 ## More argument examples

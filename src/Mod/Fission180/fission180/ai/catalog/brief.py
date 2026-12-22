@@ -32,7 +32,8 @@ BRIEF = {
     "screenshot": "A picture of the Fission 180 window's 3D view (needs the window). render "
     "also works without it.",
     "measure": "Distance and angle between two picks a and b (X / Y / Z distances, nearest "
-    "points), or the size of a alone (length, radius, area).",
+    "points), or the size of a alone (length, radius, area). Each picks one element; a alone may "
+    "pick two: from one to the other.",
     "create_sketch": "Draw closed shapes in a new sketch, for extrude, revolve, hole, "
     "emboss... Shapes inside each other: the inner one is a hole. Sketch on a plane (+ offset), "
     "or on a flat face when it must follow the part. Repeated features: draw them all in one "
@@ -42,7 +43,8 @@ BRIEF = {
     "distance goes along the plane's plus side (XY +Z, XZ +Y, YZ +X); flip goes the other way: "
     "a cut from a sketch on top of the part needs flip: true. Without regions the outer areas "
     "are used and shapes inside them are holes. A join or cut acts on the shown bodies it "
-    "reaches; a cut that reaches none is refused.",
+    "reaches, in the active component and in others: bodies names which; a cut that reaches none "
+    "is refused.",
     "revolve": "Revolve a sketch's areas (or a flat face) round an axis: X, Y, Z, sketch_h / "
     'sketch_v (the sketch\'s own axes), {"sketch": id, "at": [x, y]} (its line there), '
     '{"sketch": id, "construction": [[x1, y1], [x2, y2]]} or {"edge": selector}.',
@@ -225,10 +227,11 @@ BRIEF = {
     "measure from or attach to; on: a pick it follows.",
     # -- assemble -----------------------------------------------------------------------------
     "new_component": "Make a new empty component with its own body and make it active: the "
-    "next sketches and features go into it.",
+    "next sketches and features go into it (the first solid fills that body; new_body too).",
     "components_from_bodies": "Put each body into a component of its own, so joints can move "
     "it.",
-    "copy_component": "Copy a component: a linked copy, or new: true for an independent one.",
+    "copy_component": "Copy a component: a linked copy, or new: true for an independent one. dx, dy, "
+    "dz with a parameter follow it.",
     "activate": "Make a body or component the one you work in. Not an undo step.",
     "new_body": "Make a new empty body in the active component and make it active.",
     "joint": "Joint: the first component moves so its snap point meets the second's. Parts "
@@ -272,7 +275,8 @@ BRIEF = {
     # -- inspect ------------------------------------------------------------------------------
     "physical_properties": "Volume, area, mass, density, centre of mass, box of bodies.",
     "center_of_mass": "The centre of mass of bodies together.",
-    "interference": "Which bodies overlap, and by how much (mm3).",
+    "interference": "Which bodies overlap, and by how much (mm3); the smallest gap of those that "
+    "do not.",
     "section_analysis": "Cut the design with a plane and answer the cut's area and the volume "
     "kept; nothing stays.",
     "inspect_design": "Read the whole design as numbers: every body (valid, volume, box, "
@@ -373,7 +377,8 @@ BRIEF = {
     "modify_drawing": "move, rotate or delete items of a drawing (ids from get_drawing). A "
     "view takes its dimensions and marks along; a drawing's id deletes it all.",
     "edit_title_block": "Type into the title block: Title, PartNumber, Description, Material, "
-    "DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision.",
+    "DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision. Or a general "
+    "tolerance and surface finish as a note over it.",
     "drawing_sheet": "Add, rename, move or delete a drawing's sheets. A part's workshop sheet: "
     "add, bodies, dimensions: true.",
     "add_drawing_dimension": "Dimension a view; without type it follows from the picks: a "
@@ -392,7 +397,7 @@ BRIEF = {
     "get_drawing": "Read drawings: sheets, views, dimensions, annotations, tables. edges: "
     "true (with view) lists a view's lines and circles for picks; picture: true a PNG of the "
     "sheet.",
-    "export_drawing": "Export a drawing: pdf (needs the window), dxf, dwg or csv (a table).",
+    "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
     "create_study": "Make a Static Stress study: then add_constraint (where it is held), "
     "add_load, solve_study, study_results. Linear elastic only.",

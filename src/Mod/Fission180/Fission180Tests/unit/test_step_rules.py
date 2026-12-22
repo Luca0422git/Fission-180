@@ -189,8 +189,18 @@ class Rules10ShorterRailsEndSquare(unittest.TestCase):
             step = {"op": "sf_sweep"} if rules is None else {"op": "sf_sweep", "rules": rules}
             self.assertEqual(step_rules.rail_extent(step), wanted, step)
 
-    def test_rules_10_is_the_newest(self):
-        self.assertEqual(step_rules.RULES, 10)
+
+class Rules11FlangesGoAwayFromTheFront(unittest.TestCase):
+    """Rules 11: a flange of a sketch on the Front plane goes to +Y, as an extrude of it (built
+    in FreeCAD by Fission180Tests/headless/sheet_metal_tab_check.py)."""
+
+    def test_from_rules_11_on(self):
+        self.assertFalse(step_rules.flange_front({"op": "sf_flange"}))
+        self.assertFalse(step_rules.flange_front({"op": "sf_flange", "rules": 10}))
+        self.assertTrue(step_rules.flange_front({"op": "sf_flange", "rules": 11}))
+
+    def test_rules_11_is_the_newest(self):
+        self.assertEqual(step_rules.RULES, 11)
 
 
 if __name__ == "__main__":

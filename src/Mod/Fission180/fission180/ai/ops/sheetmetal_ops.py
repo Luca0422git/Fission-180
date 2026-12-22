@@ -22,6 +22,7 @@ format is checked by Fission180Tests/golden/sheetmetal_schema.py.
 import FreeCAD as App
 
 from ... import edge_kind
+from . import step_rules
 from .core import Builder, BuildError, not_a_sketch
 from .primitive_ops import _settle
 
@@ -96,6 +97,36 @@ def _profile_refs(builder, step, where):
     return [(sketch, "Edge%d" % i) for i in range(1, len(edges) + 1)]
 
 
+def _nearest_edges(builder, at, count=3):
+    """The sheet edges nearest to a point, each by a point that picks it: " The nearest sheet
+    edges: [75, 0, 2] (2 mm away), ..."; "" when there are none."""
+    import Part
+
+    from fission180 import sheetmetal
+    from fission180 import sheetmetal_form as form
+
+    shape = builder._tip().Shape
+    thickness = sheetmetal.rule_for_body(builder.body)["thickness"]
+    vertex = Part.Vertex(at)
+    near = [
+        (edge.distToShape(vertex)[0], i, edge)
+        for i, edge in enumerate(shape.Edges, 1)
+        if edge_kind.is_line(edge)
+    ]
+    said = []
+    for away, i, edge in sorted(near, key=lambda row: row[:2]):
+        try:
+            form.edge_frame(shape, "Edge%d" % i, thickness)
+        except form.FormError:
+            continue
+        middle = (edge.Vertexes[0].Point + edge.Vertexes[-1].Point) * 0.5
+        point = ", ".join(_num(v) for v in middle)
+        said.append("[%s] (%s mm away)" % (point, _num(away)))
+        if len(said) == count:
+            break
+    return " The nearest sheet edges: %s" % ", ".join(said) if said else ""
+
+
 def _edge_refs(builder, step, where):
     import Part
 
@@ -115,7 +146,8 @@ def _edge_refs(builder, step, where):
                 best = "Edge%d" % i
                 break
         if best is None:
-            raise BuildError("%s: no straight edge through %r" % (where, point))
+            text = "%s: no straight edge through %r." % (where, point)
+            raise BuildError(text + _nearest_edges(builder, at))
         refs.append((tip, best))
     return refs
 
@@ -253,6 +285,7 @@ def op_sf_flange(self, step):
             target=_target(self, step.get("target"), where),
             offset_refs=[_target(self, spec, where) for spec in step.get("offset_refs") or []],
             edge_operation=step.get("operation", "join") if kind == "edge" else "join",
+            front=step_rules.flange_front(step),
         )
     except flange.FormError as exc:
         raise BuildError("%s: %s" % (where, exc))

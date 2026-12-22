@@ -39,7 +39,7 @@ The call:
 The answer:
 
 ```text
-3 of 1235 matching sections (read one with docs_read and its path):
+3 of 1245 matching sections (read one with docs_read and its path):
 examples/golden-models.md#shell-22  Golden models by feature: shell (22)
   ... outside [fission180-shell, hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] ...
 user/parity/shell-draft-scale.md#shell-modify--shell  Parity spec: Shell, Draft and Scale (outline 7.6): Shell (MODIFY > Shell)

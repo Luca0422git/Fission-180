@@ -3465,6 +3465,72 @@ def insert_design(path=None, configuration=None):
         return None
 
 
+def insert_designs(paths):
+    """Insert into Current Design with several cards selected: each design comes in as a component
+    linked to its file, side by side, in one undo step; then the Move dialog places them all (as
+    exchange_ui.insert_cad_files does with STEP files). A configured design shows its active
+    configuration. One design: insert_design. Returns the components."""
+    paths = [p for k, p in enumerate(paths) if p and p not in paths[:k]]
+    if len(paths) < 2:
+        return insert_design(*paths) if paths else None
+    doc = _active_doc() or App.newDocument("Design")
+    if version_of(doc):
+        commands.tell("This is an older version opened read-only: nothing can be inserted here.")
+        return None
+    if not doc.FileName:
+        commands.tell("Save the design first: a linked design is stored relative to this file.")
+        save_design(doc, after=lambda: insert_designs(paths))
+        return None
+    if not commands.finish_open_dialog():
+        return None
+    from . import components, design_insert, exchange_ui, transactions
+
+    others, refused = [], []
+    for path in paths:  # (all read before the undo step: opening a design would cut it short)
+        name = core.design_name(path)
+        try:
+            if core.same_path(path, doc.FileName):
+                raise ValueError("a design cannot be inserted into itself")
+            if not os.path.isfile(path):
+                raise ValueError("its file was not found")
+            other = next(
+                (d for d in App.listDocuments().values() if core.same_path(d.FileName, path)), None
+            )
+            if other is None or getattr(other, "Partial", False):
+                other = App.openDocument(path, True)
+                _restore_active(doc.Name)
+            others.append((name, other.Name))
+        except Exception as exc:
+            refused.append("%s: %s" % (name, exc))
+    made = []
+    try:
+        doc.openTransaction("Insert Designs")
+        parent = components.active_component(doc)
+        for name, other in others:
+            try:
+                made.append(design_insert.insert_linked(doc, App.getDocument(other), parent))
+            except ValueError as exc:
+                refused.append("%s: %s" % (name, exc))
+        doc.recompute()
+        exchange_ui.lay_side_by_side(made)
+        transactions.close(doc, abort=not made)
+        doc.recompute()
+    except Exception as exc:
+        try:
+            transactions.close(doc, abort=True)
+        except Exception:
+            pass
+        warn("insert designs failed: %s" % exc)
+        commands.tell("The designs could not be inserted: %s" % exc)
+        return None
+    log("inserted %d linked designs, %d refused" % (len(made), len(refused)))
+    text = "Inserted %d designs, each linked to its file: place them, then OK." % len(made)
+    commands.tell(" ".join(([text] if made else []) + ["Not inserted: %s." % r for r in refused]))
+    if made:
+        exchange_ui.place_after(doc.Name, [c.Name for c in made])
+    return made
+
+
 # -- a copy of another design (a card dragged from the Data Panel) ----
 ACTIVE = object()  # insert_copy's `parent`: the design's active component
 

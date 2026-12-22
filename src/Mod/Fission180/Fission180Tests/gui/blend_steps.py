@@ -344,9 +344,18 @@ def top_cut():
     return round(top[0].BoundBox.YMin, 4), round(10 - front[0].BoundBox.ZMax, 4)
 
 
+def _tab_named(tabs, label):
+    """The tab of the design called `label` (a * after it: changes not saved), or else the first
+    one whose name starts with it; None."""
+    names = [tabs.tabText(i).rstrip("*") for i in range(tabs.count())]
+    if label in names:
+        return names.index(label)
+    return next((i for i, name in enumerate(names) if name.startswith(label)), None)
+
+
 def click_tab(label_start):
-    """Click the document tab (at the top, Fusion's place) whose title starts with
-    label_start, as a person does: the press only once that tab is under the pointer (the
+    """Click the document tab (at the top, Fusion's place) called label_start, or whose title
+    starts with it, as a person does: the press only once that tab is under the pointer (the
     bar rebuilds its tabs when a title changes, a design marked as changed: the tab aimed at
     moved during the wait for the pointer and the click took the other design, CI #315
     revolve_qa_more P12), then until FreeCAD shows that design."""
@@ -356,11 +365,7 @@ def click_tab(label_start):
         return False
 
     def wanted():
-        tabs = h.document_tabs()  # (in step with FreeCAD's own tabs)
-        for i in range(tabs.count()):
-            if tabs.tabText(i).startswith(label_start):
-                return i
-        return None
+        return _tab_named(h.document_tabs(), label_start)  # (in step with FreeCAD's own tabs)
 
     for _attempt in range(6):
         index = wanted()
@@ -383,7 +388,7 @@ def click_tab(label_start):
     def shown():
         tabs = h.document_tabs()
         current = tabs.currentIndex()
-        if current >= 0 and tabs.tabText(current).startswith(label_start):
+        if current >= 0 and current == _tab_named(tabs, label_start):
             return True
         # (what a timeout shows: Fission 180's tabs, FreeCAD's own, the active window and design)
         from fission180 import doc_tabs

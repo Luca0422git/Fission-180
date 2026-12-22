@@ -124,10 +124,27 @@ def _size_and_designation(options, step):
     options["designation"] = found.label
 
 
+def check_class(options, what):
+    """Refuse a tolerance class no thread has ("loosest" was taken with "Done", and the thread
+    stayed as it was: blind round 3)."""
+    from fission180 import thread_tables as tables
+
+    wanted, standard = options.get("thread_class"), options.get("standard") or "iso"
+    if not wanted or (standard, True) not in tables.CLASSES:
+        return
+    inside, outside = (tables.classes(standard, internal) for internal in (True, False))
+    if wanted not in inside + outside:
+        raise BuildError(
+            "%s: there is no thread class %r. In a hole: %s; on a shaft: %s"
+            % (what, wanted, ", ".join(inside), ", ".join(outside))
+        )
+
+
 def _hole_options(builder, step):
     from fission180 import hole
 
     options = {k: step[k] for k in HOLE_OPTIONS if k in step}
+    check_class(options, "%s %r" % (step["op"], step["id"]))
     if "tap_depth" in options and "full_tap" not in options:
         options["full_tap"] = False  # (a tap depth alone was dropped without a word)
     _size_and_designation(options, step)
@@ -290,6 +307,7 @@ def op_thread(self, step):
     names = selectors.select(base.Shape, step["faces"], "faces")
     if not names:
         raise BuildError("thread %r: the face selector picked nothing" % step["id"])
+    check_class(step, "thread %r" % step["id"])
     try:
         feature = thread.make(
             self.body,

@@ -29,8 +29,9 @@ CUT = ((30 + 20 + math.sqrt(0.5)) - 49.5) * 9 + (3 * math.pi / 4) * (
 )
 MITER = 1344 + 80 * SEC - 2 * CUT  # the mitred corner by hand, before its corner relief
 # less the rule's 4 mm Round corner relief, cut into the folded corner since 2026-12-18
-# (golden sheetmetal_edge_flange_miter: measured, checked through the flat)
-MITER_RELIEF = MITER - (2222.67736 - 2216.15779)
+# (golden sheetmetal_edge_flange_miter, 2216.05883: 6.51957 mm3 checked through the flat, and the
+# plate's two small teeth beside it)
+MITER_RELIEF = MITER - 6.51957 - sm.CORNER_TEETH
 
 
 def new_design():

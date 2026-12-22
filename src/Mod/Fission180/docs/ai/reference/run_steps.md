@@ -59,6 +59,7 @@ Done: all 4 steps. Bodies now: Plate: 23282.7 mm3, 60 x 40 x 10 mm from (0, 0, 0
 
 ## See also
 
+- Recipe: [a real hinge (knuckles, pin, play), on a lid that swings open](fission180://docs/recipes/hinge-with-pin.md)
 - Recipe: [one-part cover with screw posts](fission180://docs/recipes/one-part-cover.md)
 - Recipe: [pen cup for the 3D printer](fission180://docs/recipes/pen-cup.md)
 - Recipe: [flat plate with a hole in every corner](fission180://docs/recipes/plate-corner-holes.md)

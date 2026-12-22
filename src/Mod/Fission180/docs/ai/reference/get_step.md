@@ -85,7 +85,8 @@ The answer:
 "wall_location2":"side1",
 "wall_thickness2":1,
 "hole_taper":"fusion",
-"expressions":{}}},
+"expressions":{}},
+"goes":"+Z"},
 "edit_step_sets":["bodies","direction","distance","distance2","flip","measurement","object_offset","object_offset2","operation","start_offset","taper","taper2","through_all"],
 "values":{"Distance":10,"Taper":0}}
 ```

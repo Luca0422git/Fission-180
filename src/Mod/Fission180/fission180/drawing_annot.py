@@ -161,6 +161,9 @@ def refresh_dimension_texts(page):
         if dim.TypeId != drawing.DIMENSION:
             continue
         try:
+            from . import drawing_dim_holes  # ("THRU" of a hole that no longer goes through)
+
+            changed |= drawing_dim_holes.follow(dim)
             changed |= apply_dimension_text(dim)
         except Exception as exc:
             warn("dimension %s: %s" % (dim.Label, exc))

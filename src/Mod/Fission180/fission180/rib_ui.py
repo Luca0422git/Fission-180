@@ -784,12 +784,6 @@ def _start(kind):
     try:
         if not commands.finish_open_dialog():
             return
-        if commands.nothing_to_use():
-            commands.tell(
-                "%s needs a part and a sketch curve: make the part first."
-                % ("Web" if kind == "web" else "Rib")
-            )
-            return
         Gui.Control.showDialog(RibPanel(App.ActiveDocument, kind))
         log("%s started" % kind)
     except Exception as exc:

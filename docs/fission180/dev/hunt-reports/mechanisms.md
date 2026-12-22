@@ -6,8 +6,7 @@ lie; every place compared with one worked out by hand).
 
 ## Next
 
-Nothing open from the list. Ideas: a Pin-Slot scissor and a gripper built with clicks as well; chains and
-belts as real parts (Fusion has none either).
+Nothing open (closing round, 2026-12-22).
 
 ## Built
 
@@ -65,14 +64,15 @@ Milliseconds, before and after (a robot: six arms, everything else screwed on; `
 A design whose joints already hold no longer runs FreeCAD's solver at all (it took 2 s for 150 parts, to move
 nothing).
 
-## Not done, not confirmed
+## What is left, and why
 
-- With 150 parts and contact on for everything, a drag takes about 2 s to begin and is not smooth (3 to 4 moves
-  a second). Contact sets of the parts that matter are fast.
-- An impossible joint in a chain of 150 hinges in a row takes about 6 s to be explained.
+- Enable All Contact with 150 parts: 2 to 8 moves a second (fewer while something is in the way), 1.5 s to begin. 5,000 pairs of parts are watched;
+  what was slow in our own code is gone, the rest is comparing outlines. Contact sets of the parts that matter are fast.
 - Every place was compared with a formula, none with Fusion itself (it cannot be run here).
-- Belts and chains are motion links: the belt itself is not a part.
-- Nothing here needs a full build.
+- Belts and chains are motion links: the belt itself is not a part (Fusion has none either).
+
+Closed in the closing round: an impossible joint in a row of 150 hinges is explained in about 1 s (it was 6 s): only
+the joints that hold its two parts to each other are looked at.
 
 ## Tests run
 
@@ -97,7 +97,25 @@ too, with the same failure.
   develop too. Rebuild and recognition: 0 failed.
 - `check_waits`: 0 fixed waits.
 
+Closing round (develop 09528dd1f5 merged): unit tests of the files touched 915, all green, and 717 AI ones, of which
+only the generated documents differ; golden models 727 pass, 2 expected failures; 74 window scenarios PASS;
+`--only headless` AI tools `1216 calls, 0 failed`, agent `212 checks, 0 failed`, documentation examples 280 of 281
+(`thread#1`: develop's answer is worded anew, its recorded page is not); `check_waits` 0.
+
 ## Change list
+
+Closing round:
+
+- Select several designs in the Data Panel and insert them all at once, side by side.
+- A part of a mirrored assembly can be copied into another design; a mirrored part you moved pastes where it stands.
+- Simulation shows shear strains, saves the animation as an MP4 video, and says when one piece of a body is held
+  only in part.
+- Drawings from Claude: the number of a short size stands beside it, no longer across its lines.
+- Change Parameters lists only the joint limits you switched on.
+- Claude can turn gears so that they mesh, and plans moving assemblies part by part.
+- Swinging a part open that rests flat on another works with contact on; big assemblies drag faster.
+
+Before:
 
 - The last joint of a linkage can be added wherever the parts lie: the loop closes by itself.
 - A joint that cannot hold says which joints it fights, and when Flip would cure it.

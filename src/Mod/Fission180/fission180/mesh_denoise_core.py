@@ -21,6 +21,15 @@ def _normals(P, F):
     return cross / np.maximum(size, 1e-300)[:, None], size / 2.0
 
 
+def point_normals(P, F):
+    """Each point's direction: the mean of its triangles'."""
+    N, A = _normals(P, F)
+    flat = np.asarray(F).reshape(-1)
+    way = np.repeat(N * A[:, None], 3, axis=0)
+    out = np.stack([np.bincount(flat, way[:, k], len(P)) for k in range(3)], axis=1)
+    return out / np.maximum(np.linalg.norm(out, axis=1), 1e-300)[:, None]
+
+
 def _beside(F, count):
     """(i, j): every two triangles that share a point, both ways round."""
     owner = np.repeat(np.arange(len(F)), 3)
