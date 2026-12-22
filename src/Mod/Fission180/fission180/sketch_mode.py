@@ -36,7 +36,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import log, theme, warn
-from . import sketch_geometry, sketch_solved
+from . import sketch_geometry, sketch_point_first, sketch_solved
 from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
@@ -1332,6 +1332,7 @@ class SketchSession:
 
         # Fusion: click inside a closed area to pick it as a profile for E / Q
         self.areas = AreaPicker(self)
+        self.point_first = sketch_point_first.PointFirst(self)
         ensure_areas(sketch)  # an older sketch: its areas can be clicked after Finish Sketch
         self.display = DisplayOptions(self)
         self.fixed = FixedColour(self)
@@ -3345,6 +3346,8 @@ class _ViewFilter(QtCore.QObject):
                 return True
             if kind == QtCore.QEvent.MouseButtonPress and event.button() == QtCore.Qt.LeftButton:
                 session.open_spline_step()  # (FreeCAD's spline tool: the points' undo step)
+            if kind == QtCore.QEvent.MouseMove and event.buttons() == QtCore.Qt.NoButton:
+                session.point_first.moved(obj, event)  # (a press takes what the last move lit)
             # Fusion's inference (sketch_infer.py) may hand FreeCAD a copy of the event
             # with the point moved onto a guide; the copy comes back through here.
             if session.infer is not None and session.infer.mouse(obj, event):
