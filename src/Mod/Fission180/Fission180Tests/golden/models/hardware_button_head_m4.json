@@ -54,14 +54,14 @@
         0,
         23.8,
         18.8,
-        12.01792354577798
+        12.2
       ]
     },
     {
       "op": "expect_bodies",
       "bodies": {
         "hw1": {
-          "volume": 174.6481604802753,
+          "volume": 179.51269244041808,
           "solids": 1
         }
       }
@@ -80,6 +80,6 @@
     ],
     "solids": 1,
     "source": "analytic",
-    "note": "Clearance 4.5 through all: V = 12000 - pi 2.25^2 10. Head ISO 7380 M4: a spherical cap dk 7.6 x k 2.2 on the face; the hexagon socket's part inside the dome by quadrature (hardware_core.dome_socket). The socket takes the dome's top: the part is highest at the middle of a socket flat, 1.25 from the axis: 2.2 - R + sqrt(R^2 - 1.25^2), R = (3.8^2 + 2.2^2) / 4.4."
+    "note": "Clearance 4.5 through all: V = 12000 - pi 2.25^2 10. Head ISO 7380 M4, dk 7.6 and k 2.2 high at the highest metal left, the middle of a socket flat (1.25 from the axis): a sphere through (3.8, 0) and (1.25, 2.2), centre c = (k^2 + 1.25^2 - 3.8^2) / 2k; the hexagon socket s 2.5, t 1.3 deep taken out by quadrature."
   }
 }
