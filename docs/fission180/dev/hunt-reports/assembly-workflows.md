@@ -86,7 +86,7 @@ Scenario `assembly_speed` (60 components; `FISSION180_ASSEMBLY_PARTS`, `FISSION1
 
 ## What is left, and why
 
-- The letters X, Y and Z of hidden axes painted on opening (above): FreeCAD's C++, needs a full build.
+- The letters X, Y and Z of hidden axes painted on opening (above): core patch 34 paints each once; needs a full build.
 - Clicks and seconds of the lamp, the drawer unit and the frame were not counted: a measurement, no fault.
 
 Closed in the closing round (2026-12-22):

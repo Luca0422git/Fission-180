@@ -112,8 +112,8 @@ parts), insert_hardware (what, where, which side, held by what, what it runs int
 
 ## What is left, and why
 
-- Drawings of gears take 1 to 2 minutes, and interference between two gears 3 to 5 s: FreeCAD's own hidden-line and
-  solid work (C++; needs a full build).
+- Drawings of gears take 1 to 2 minutes: FreeCAD's face finding, not its hidden lines; core patch 35 makes such views 4 to
+  10 times quicker (needs a full build). Interference between two gears, 3 to 5 s, is OpenCASCADE's solid work and stays.
 - The parts list of a sheet that is too small covers a view: the answer says so and names the ways out; the sheet's
   size stays the person's (or the AI's) choice.
 
