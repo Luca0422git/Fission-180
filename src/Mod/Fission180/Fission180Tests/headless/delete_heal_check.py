@@ -146,8 +146,23 @@ def time_them():
         )
 
 
+def check_half():
+    """A hole and a face that cannot go, deleted together: refused, not half done."""
+    arm = Part.makeBox(80, 30, 6).fuse(Part.makeBox(6, 30, 30, V(74, 0, 6))).removeSplitter()
+    arm = arm.cut(Part.makeCylinder(4, 6, V(10, 8, 0))).cut(Part.makeCylinder(4, 6, V(10, 22, 0)))
+    walls = [f for f in arm.Faces if "Cylinder" in f.Surface.TypeId]
+    top = [f for f in arm.Faces if abs(f.CenterOfMass.z - 36) < 1e-6]
+    _print(len(delete.heal(arm, walls).Faces) == 8, "two holes go together")
+    try:
+        delete.heal(arm, walls + top)
+        refused = False
+    except delete.DeleteError:
+        refused = True
+    _print(refused, "two holes and the arm's end face: refused")
+
+
 def main(timing=False):
-    for check in (check_memo, check_run) + ((time_them,) if timing else ()):
+    for check in (check_memo, check_run, check_half) + ((time_them,) if timing else ()):
         try:
             check()
         except Exception as exc:
