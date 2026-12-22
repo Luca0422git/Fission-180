@@ -153,17 +153,17 @@ class Session:
         self.set_picks(merged(self.picks, found, add))
 
     def spread(self, name):
-        """Grow, Shrink, Loop, Ring, Invert, Next, Previous on what is picked now."""
+        """Grow, Shrink, Loop, Loop Grow, Ring, Invert, Next, Previous on what is picked now."""
         panel, cage = self.panel, self.cage
         picks = panel.picks() if panel is not None else self.picks
         kinds = [k for k in (panel.kinds() if panel is not None else KINDS) if k in KINDS]
         if name == "invert":
             found = form_pick.invert(cage, picks, kinds, self.visit.hidden_faces())
-        elif name in ("loop", "ring"):
+        elif name in ("loop", "loop_grow", "ring"):
             way = getattr(form_pick, name)
             edges = {e for one in picks["edges"] for e in way(cage, one)}
             if not edges:
-                commands.tell("Pick an edge first: %s follows it." % name.capitalize())
+                commands.tell("Pick an edge first: %s follows it." % name.replace("_", " ").title())
                 return
             found = nothing({"edges": sorted(edges)})
         elif name in ("grow", "shrink"):

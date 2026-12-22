@@ -3,7 +3,7 @@
 ## Next
 
 1. The lines on a finished form (a decision, see "Not done").
-2. Row of faces by face + double click, Alt+O (loop grow), Object Snap in Edit Form.
+2. Object Snap in Edit Form.
 3. 30 pictures a second on a real graphics card (cannot be measured here).
 
 ## Built
@@ -12,7 +12,8 @@
   tab alone, with all its entries, icons, tooltips and pictures; Finish Form, Cancel Form; undo and redo inside
   and across Finish Form; the timeline's step opens it again. Checks: `form_first`, `form_bodies`.
 - **The view and picking** (`form_view.py`, `form_look.py`, `form_mouse.py`, `form_pick.py`): Box, Control Frame,
-  Smooth (Alt+1, 2, 3); clicks, Ctrl, Shift, window, lasso, loops, Grow, Shrink, Ring, Invert. Checks:
+  Smooth (Alt+1, 2, 3); clicks, Ctrl, Shift, window, lasso, loops, a row of faces (a face, then a
+  double click on the one beside it), Loop Grow (Alt+O), Grow, Shrink, Ring, Invert. Checks:
   `form_first`, `form_looks` (looked at in Dark, Light and Neon).
 - **Edit Form** (`form_edit.py`, `form_edit_ui.py`): the manipulator, Alt+drag, Soft Modification, symmetry.
   Checks: `form_edit`, `form_arrow`.
@@ -43,7 +44,7 @@ Nothing.
 - **Speed.** On this machine without a graphics card: own work 3.4 to 4.9 ms for each step of a drag with 96, 486 and
   1,944 faces, but only 22 to 25 pictures a second with drawing (an unchanged redraw alone takes 25 to 30 ms).
   The brief's 30 is not shown to be reached; `form_speed` checks our own work only, and now says so.
-- Row of faces, Alt+O, Object Snap: not built. Guesses are marked in the spec.
+- Object Snap: not built. Guesses are marked in the spec.
 - **For C:** Fill Hole on a form with circular symmetry refuses its default way, rightly, but the sentence says "clear
   the symmetry"; "try Fill Star or Collapse" would help more (the knob does that).
 - **For D:** `test_form_script...test_an_open_rim` fails here and on `form/create` itself: a rim at
@@ -57,16 +58,17 @@ Nothing.
 
 After the last merge of `form/solid`, `form/create`, `form/modify`:
 
-- GUI: `form_first` PASS (47), `form_edit` PASS (29), `form_modify` PASS (48), `form_create` PASS (19), `form_bodies`
+- GUI: `form_first` PASS (47), `form_edit` PASS (35), `form_modify` PASS (48), `form_create` PASS (19), `form_bodies`
   PASS (35), `form_looks` PASS (4), `form_speed` PASS (4), `form_body_mouse` PASS (35), `form_body_bottle` PASS (38),
-  `form_body_chair` PASS (32), `form_body_knob` PASS (38).
-- GUI, just before that merge and not since: `form_outside` PASS (15), `form_arrow` PASS (11).
+  `form_body_chair` PASS (32), `form_body_knob` PASS (38), `form_outside` PASS (15), `form_arrow` PASS (11).
+  Loop Grow and the row came after these; since then `form_edit`, `form_first`, `form_bodies` were run again.
 - GUI, early on and not since: `mesh_direct_tab` PASS (56), `move_pick_direction` PASS (46).
-- `ribbon_sweep`, `command_sweep`: started, no result yet when this was written.
+- `ribbon_sweep` PASS (282).
 - Unit: form, tips, ribbon, search, browser, timeline, marking, theme, move, preview, seam: OK, but for
   `test_an_open_rim` (D's, above). With FreeCAD: `test_form_{ai,convert,modify,solid,step}_freecad`: OK.
   `test_parity`: only the committed checklist is out of date (generated).
-- `check_waits`: 0. The other AI tests (`test_ai_*`), which failed earlier, were not run again.
+- `check_waits`: 0. AI tests (`test_ai_*`): green but for `test_ai_docs_contract` (6): the pages in `docs/ai/`
+  do not have D's three new tools yet (238 against 241; generated, not committed here).
 
 ## Change list
 

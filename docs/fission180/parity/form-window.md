@@ -20,8 +20,8 @@ Pages (under `https://help.autodesk.com/cloudhelp/ENU/Fusion-Sculpt/files/`):
 | Undo | Every tool is a step inside the form | Guess | After Finish Form, Ctrl+Z goes back into the form |
 | Edit | The timeline's step opens the form again | Help | Later steps are worked out again at Finish Form |
 | Display | Box, Control Frame, Smooth: Alt+1, 2, 3 | Help | Starts in Smooth |
-| Double click | An edge: its loop. A face: the body. A face, then the one beside it by double click: the row of faces | Help | The row of faces is **not built**. On the rim of an open body the whole rim is taken; a loop stops at star points (Guess) |
-| Keys | Grow Shift+Up, Shrink Shift+Down, loop Alt+P, loop grow Alt+O, Invert Alt+N | Help | Alt+O is **not built**. Ring Alt+L, Select Next / Previous Alt+Right / Left: Guess |
+| Double click | An edge: its loop. A face: the body. A face, then the one beside it by double click: the row of faces | Help | The row crosses four-cornered faces. On the rim of an open body the whole rim is taken; a loop stops at star points (Guess) |
+| Keys | Grow Shift+Up, Shrink Shift+Down, loop Alt+P, loop grow Alt+O, Invert Alt+N | Help | Loop grow takes one more edge at each end: Guess. Ring Alt+L, Select Next / Previous Alt+Right / Left: Guess |
 | Edit Form | One manipulator: arrows, planes, discs, scale cubes; Transform Mode shows some of them | Help | |
 | Coordinate Space | World, View, Selection, Local Per Entity | Help | World first: Guess |
 | Alt+drag | Pulls new faces out; Alt+Ctrl keeps creases | Help | |

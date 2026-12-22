@@ -187,10 +187,55 @@ def e_frame():
 def e_mode():
     h.check("Alt+1: Box", f.session().view.mode == "Box")
     h.shot("box")
+    h.press(QtCore.Qt.Key_3, f.ALT)
+
+
+def f_row():
+    f.session().clear()
+    h.fit()
+    x, y, top = f.cage().points.max(0) - (20, 20, 0)  # (the body was moved)
+    keep["two"] = [f.nearest("faces", x + dx, y - 10, top) for dx in (-10, 10)]
+    h.check("two faces side by side", len(set(keep["two"])) == 2, keep["two"])
+    f.click("faces", keep["two"][0])
+    h.double_click(f.place("faces", keep["two"][1]))
+    row = f.picked("faces")
+    h.check("a face, the next by a double click: their row", 2 < len(row) < len(f.cage().faces)
+            and set(keep["two"]) <= set(row), row)  # fmt: skip
+    h.shot("row")
+
+
+def f_hand():
+    """As a hand does it: the double click's own first click has picked the second face alone."""
+    f.session().clear()
+    f.click("faces", keep["two"][0])
+    f.click("faces", keep["two"][1])
+    h.check("the second alone", f.picked("faces") == [keep["two"][1]], f.picked("faces"))
+    h.double_click(f.place("faces", keep["two"][1]))
+    row = f.picked("faces")
+    h.check("their row again", 2 < len(row) < len(f.cage().faces) and set(keep["two"]) <= set(row), row)
+
+
+def f_body():
+    f.session().clear()
+    f.click("faces", keep["two"][1])
+    h.double_click(f.place("faces", keep["two"][1]))
+    h.check("a double click alone: the body", len(f.picked("faces")) == len(f.cage().faces), len(f.picked("faces")))
+
+
+def f_grow():
+    keep["edge"] = f.nearest("edges", f.cage().points[:, 0].max(), -10, 0)
+    f.click("edges", keep["edge"])
+    h.press(QtCore.Qt.Key_O, f.ALT)
+
+
+def f_grown():
+    got = f.picked("edges")
+    h.check("Alt+O: one edge more at each end", len(got) == 3 and keep["edge"] in got, got)
 
 
 h.run("form_edit",
       [i.new_design("FormEdit"), lambda: h.ribbon("Create Form"), *f.make("Box", f.CUBE), a_edit,
        a_pick, a_drag, a_moved, a_undone, b_numbers, b_type, b_modes, c_two, c_alt, c_pulled, c_done,
-       d_undone, d_again, d_drag, d_esc, d_as_before, e_soft, e_pick, e_part, e_body, e_all, e_end, e_frame, e_mode],
+       d_undone, d_again, d_drag, d_esc, d_as_before, e_soft, e_pick, e_part, e_body, e_all, e_end, e_frame, e_mode,
+       f_row, f_hand, f_body, f_grow, f_grown],
       paced_by="state")  # fmt: skip
