@@ -343,7 +343,8 @@ def match(cage, edges, curve, continuity="G0", face=None, uniform=True, weight=1
     matrix = made.places(unit)[rows]
     corner = fb.Surface(cage)  # (the rim's own points exactly, the places between as near as it goes)
     exact = corner.follow(line)
-    middle = [i * each for i in range(len(line))]
+    place = {int(p): i for i, p in reversed(list(enumerate(rows)))}
+    middle = [place[p] for p in line]  # (a line with T points on it has more places between)
     points = cage.points.copy()
     points[line] += np.linalg.lstsq(exact, goal[middle] - corner.places()[line], rcond=1e-10)[0]
     if not closed or len(line) >= 3:

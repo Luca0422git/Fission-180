@@ -80,7 +80,7 @@ def size_of(cage):
 def flipped(cage):
     """The same cage with its inside out."""
     return fc.Cage(cage.points, [f[::-1] for f in cage.faces], cage.creases, cage.corners,
-                   cage.tees, cage.frozen, cage.symmetry)  # fmt: skip
+                   cage.tees, cage.frozen, cage.symmetry, cage.knots)  # fmt: skip
 
 
 def turned_matrix(origin, x, normal):
@@ -121,6 +121,7 @@ def added(cage, other):
         {**cage.tees, **{k + n: (a + n, b + n) for k, (a, b) in other.tees.items()}},
         list(cage.frozen) + [i + n for i in other.frozen],
         cage.symmetry + [s for s in other.symmetry if s not in cage.symmetry],
+        {**cage.knots, **{(a + n, b + n): k for (a, b), k in other.knots.items()}},
     ), n, len(cage.faces)  # fmt: skip
 
 
@@ -148,7 +149,8 @@ def merged(cage, same):
     tees = {goes(k): fc.edge(goes(a), goes(b)) for k, (a, b) in cage.tees.items()}
     out = fc.Cage(cage.points, faces, creases, map(goes, cage.corners),
                   {k: e for k, e in tees.items() if e in there and k not in e},
-                  map(goes, cage.frozen), cage.symmetry)  # fmt: skip
+                  map(goes, cage.frozen), cage.symmetry,
+                  {(goes(a), goes(b)): k for (a, b), k in cage.knots.items()})  # fmt: skip
     return fc.compact(out)[0]
 
 
@@ -217,7 +219,7 @@ def _agree(cage):
                 elif turn[g] != want:
                     return None
     return fc.Cage(cage.points, [f[::-1] if turn[i] else f for i, f in enumerate(cage.faces)],
-                   cage.creases, cage.corners, cage.tees, cage.frozen, cage.symmetry)  # fmt: skip
+                   cage.creases, cage.corners, cage.tees, cage.frozen, cage.symmetry, cage.knots)  # fmt: skip
 
 
 def joined(cage, other, tolerance=0.01):
@@ -461,7 +463,7 @@ def capped(cage, ring):
                  for i in range(a) for j in range(b)]  # fmt: skip
         points = np.array(points).reshape(-1, 3)
     return fc.Cage(np.vstack([cage.points, points]), cage.faces + faces, cage.creases, cage.corners,
-                   cage.tees, cage.frozen, cage.symmetry)  # fmt: skip
+                   cage.tees, cage.frozen, cage.symmetry, cage.knots)  # fmt: skip
 
 
 # -------------------------------------------------------------------- lines of a sketch
@@ -969,7 +971,7 @@ def face(cage, corners):
     if any((a, b) in ways for a, b in zip(new, new[1:] + new[:1])):
         raise FormError("The faces beside this one look opposite ways. Unify them first.")
     out = fc.Cage(points, cage.faces + [new], cage.creases, cage.corners, cage.tees, cage.frozen,
-                  cage.symmetry)  # fmt: skip
+                  cage.symmetry, cage.knots)  # fmt: skip
     return out, {"faces": [len(cage.faces)]}
 
 

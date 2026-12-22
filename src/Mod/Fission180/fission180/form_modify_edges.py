@@ -355,7 +355,8 @@ def thicken(cage, thickness, kind="sharp", direction=None, faces=None):
             corners = {p for p in corners if p % count not in on_rim}
     tees = {**cage.tees, **{p + count: (a + count, b + count) for p, (a, b) in cage.tees.items()}}
     out = fc.Cage(np.vstack([cage.points, cage.points + step]), faces, creases, corners, tees,
-                  cage.frozen, cage.symmetry)  # fmt: skip
+                  cage.frozen, cage.symmetry,
+                  {**cage.knots, **{(a + count, b + count): k for (a, b), k in cage.knots.items()}})  # fmt: skip
     fb.done(out, "Two parts of the form touch in one point there. Join them or take them apart, then "
             "thicken.")  # fmt: skip
     return out, fb.picked(faces=range(len(cage.faces), 2 * len(cage.faces)))

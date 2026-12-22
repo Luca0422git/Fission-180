@@ -271,7 +271,7 @@ def rebuild(cage, faces, points=None, creases=None, tees=None, corners=None, fro
                   cage.creases if creases is None else creases,
                   cage.corners if corners is None else corners,
                   cage.tees if tees is None else tees,
-                  cage.frozen if frozen is None else frozen, cage.symmetry)  # fmt: skip
+                  cage.frozen if frozen is None else frozen, cage.symmetry, cage.knots)  # fmt: skip
     edges = out.edges()
     out.creases = {e for e in out.creases if e in edges}
     out.tees = {p: side for p, side in out.tees.items() if side in edges}
@@ -300,7 +300,7 @@ def without_tees(cage, faces=None):
         out.append(new)
     return fc.Cage(cage.points, out, creases, cage.corners,
                    {p: s for p, s in cage.tees.items() if p not in gone},
-                   cage.frozen, cage.symmetry)  # fmt: skip
+                   cage.frozen, cage.symmetry, cage.knots)  # fmt: skip
 
 
 def touching(cage, points):
@@ -411,7 +411,7 @@ class Sides:
                     creases.update(fc.edge(bank[x], bank[y]) for x, y in zip(line, line[1:])
                                    if u0 - EPS < (x + y) / 2 < u1 + EPS)  # fmt: skip
         return fc.Cage(np.array(self.points), faces, creases, cage.corners, tees, cage.frozen,
-                       cage.symmetry if symmetry is None else symmetry)  # fmt: skip
+                       cage.symmetry if symmetry is None else symmetry, cage.knots)  # fmt: skip
 
     def clashes(self, wanted):
         """[(key, bank, u)]: where a bank has to be cut too: between two points both banks have,

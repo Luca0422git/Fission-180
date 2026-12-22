@@ -274,7 +274,7 @@ class _Patches:
 def _keep_shape(old, new, where):
     """`new` with the points round its cuts moved to where its surface lies nearest `old`'s: the
     distance across the surface counts, sliding along it hardly (least squares, a few rounds)."""
-    if new.tees or any(len(f) != 4 for f in old.faces):
+    if new.tees or old.tees or old.knots or any(len(f) != 4 for f in old.faces):
         raise fc.FormError("Exact works where every face has four corners and lines run all the way "
                            "round. Use Simple here.")  # fmt: skip
     near = {p for n, (_old, uv) in enumerate(where) if uv != WHOLE for p in new.faces[n]}

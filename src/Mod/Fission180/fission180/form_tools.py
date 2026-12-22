@@ -263,7 +263,7 @@ def together(boxes):
 def join(*cages):
     """One cage with the bodies of all of them, the first one's numbers as they were: what a tool
     that makes a body returns."""
-    points, faces, creases, corners, tees, frozen, symmetry = [], [], [], [], {}, [], []
+    points, faces, creases, corners, tees, frozen, symmetry, knots = [], [], [], [], {}, [], [], {}
     for cage in cages:
         n = len(points)
         points += cage.points.tolist()
@@ -272,8 +272,9 @@ def join(*cages):
         corners += [i + n for i in cage.corners]
         tees.update({k + n: (a + n, b + n) for k, (a, b) in cage.tees.items()})
         frozen += [i + n for i in cage.frozen]
+        knots.update({(a + n, b + n): k for (a, b), k in cage.knots.items()})
         symmetry += [s for s in cage.symmetry if s not in symmetry]
-    return fc.Cage(points, faces, creases, corners, tees, frozen, symmetry)
+    return fc.Cage(points, faces, creases, corners, tees, frozen, symmetry, knots)
 
 
 def part(cage, faces):
@@ -286,7 +287,7 @@ def part(cage, faces):
         cage.points, keep, [e for e in cage.creases if e in sides],
         [i for i in cage.corners if i in used],
         {k: v for k, v in cage.tees.items() if k in used and v in sides},
-        [i for i in cage.frozen if i in used], cage.symmetry,
+        [i for i in cage.frozen if i in used], cage.symmetry, cage.knots,
     )  # fmt: skip
     return fc.compact(alone)
 

@@ -296,7 +296,8 @@ def _lift(cage, faces, keep_creases):
         for p in top:
             if any(p in e for e in cage.creases):
                 creases.add(fc.edge(p, top[p]))
-    out = fc.Cage(points, new, creases, cage.corners, cage.tees, cage.frozen, cage.symmetry)
+    out = fc.Cage(points, new, creases, cage.corners, cage.tees, cage.frozen, cage.symmetry,
+                  cage.knots)  # fmt: skip
     return out, {"faces": faces, "edges": [], "points": []}
 
 
@@ -315,5 +316,6 @@ def _hem(cage, edges, keep_creases):
         after.append(fc.edge(top[a], top[b]))
     if keep_creases:
         creases |= {fc.edge(p, q) for p, q in top.items() if any(p in e for e in cage.creases)}
-    out = fc.Cage(points, new, creases, cage.corners, cage.tees, cage.frozen, cage.symmetry)
+    out = fc.Cage(points, new, creases, cage.corners, cage.tees, cage.frozen, cage.symmetry,
+                  cage.knots)  # fmt: skip
     return out, {"faces": [], "edges": after, "points": []}

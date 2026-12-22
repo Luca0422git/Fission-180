@@ -137,19 +137,23 @@ class InsertEdge(Case):
             self.assertEqual({float(y) for y in cage.points[25:, 1]}, {-15.0})
 
     def test_exact_stays_nearer(self):
-        """A uniform surface cannot take a line exactly; Exact comes at least ten times nearer here."""
+        """Simple moves the surface, Exact does not (form_knots; until the lines of a form had knots it
+        came to 0.05 mm on this box)."""
         simple = apart(self.box, fm.insert_edge(self.box, self.ring, 0.5)[0])
         cage, _picks = self.sound(fm.insert_edge(self.box, self.ring, 0.5, mode="exact"))
         exact = apart(self.box, cage)
-        self.assertLess(exact, simple / 10)
-        self.assertLess(exact, 0.05)  # mm, on a form 20 mm wide
+        self.assertGreater(simple, 0.1)
+        self.assertLess(exact, 1e-9)
         self.assertEqual(counts(cage), (34, 64, 32))
 
-    def test_exact_runs_all_the_way(self):
+    def test_exact_ends_in_t_points(self):
+        """One edge on a sheet of 4 x 4: one face cut in two, a T point at each end, and the surface
+        where it was (it had to run all the way round while forms had no T points: 20 faces)."""
         sheet = fc.sheet(40, 40, (4, 4))
-        cage = self.sound(fm.insert_edge(sheet, [(11, 12)], 0.5, mode="exact"))[0]
-        self.assertEqual((cage.tees, len(cage.faces)), ({}, 20))
-        self.assertLess(abs(cage.points[:, 2]).max(), 1e-9)
+        sheet.points[:, 2] = 3 * np.sin(sheet.points[:, 0] / 9 + sheet.points[:, 1] / 7)
+        cage, picks = self.sound(fm.insert_edge(sheet, [(11, 12)], 0.5, mode="exact"))
+        self.assertEqual((len(cage.tees), len(cage.faces), len(picks["edges"])), (2, 17, 1))
+        self.assertLess(apart(sheet, cage), 1e-9)
 
     def test_refused(self):
         self.refused("on an edge that is there", fm.insert_edge, self.box, self.ring, 0)

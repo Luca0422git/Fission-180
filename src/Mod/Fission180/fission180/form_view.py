@@ -230,7 +230,8 @@ class FormView:
     def show(self, cage, hidden=()):
         look = self.look
         same = (look is not None and look.cage.faces == cage.faces and look.cage.creases == cage.creases
-                and look.cage.tees == cage.tees and look.hidden == set(hidden)
+                and look.cage.tees == cage.tees and look.cage.knots == cage.knots
+                and look.hidden == set(hidden)
                 and look.cage.corners == cage.corners and look.cage.frozen == cage.frozen
                 and look.cage.symmetry == cage.symmetry
                 and look.asked == self.mode and look.was_quick == self.quick)  # fmt: skip

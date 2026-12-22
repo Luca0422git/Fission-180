@@ -216,7 +216,7 @@ def _taken_apart(cage, points):
                     if fc.edge(p, other) in creases:
                         creases.add(fc.edge(new, other))
                 faces[f][k] = new
-    out = fc.Cage(places, faces, (), corners, cage.tees, frozen, cage.symmetry)
+    out = fc.Cage(places, faces, (), corners, cage.tees, frozen, cage.symmetry, cage.knots)
     out.creases = {e for e in creases if e in out.edges()}
     return out
 
