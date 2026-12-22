@@ -33,44 +33,26 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | Rank | ID | Area | Gap | Impact | Effort |
 |---:|---|---|---|---|---|
 | 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
-| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
-| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
-| 6 | G-10 | insert-export | Bodies inside a component come back as Body1, Body2 after a STEP round trip | Medium | S |
 | 7 | G-11 | selection | SELECT > Selection Filters > Components and Select Component Priority are greyed although components exist; no Joint Origins / Canvases filters; no Invert Selection | Medium | S |
-| 9 | G-13 | components | No Mirror of components (also patterns.md) | Medium | M |
-| 10 | G-14 | components | A copy's nested components are flattened | Medium | M |
-| 11 | G-15 | components | Deleting the original freezes its copies | Medium | M |
-| 12 | G-16 | components | No paste between designs | Medium | M |
 | 14 | G-18 | extrude-presspull | Press Pull on a face (an offset) does not snap to a clicked face | Medium | M |
 | 15 | G-19 | extrude-presspull | No snapping to edges or sketch points while dragging an arrow | Medium | M |
-| 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
-| 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
 | 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
 | 22 | G-25 | fillet | Radius points (variable fillet) take plain numbers, no formulas | Low | S |
 | 23 | G-26 | hole-thread | Three screw types in the fastener clearance tables | Low | S |
-| 31 | G-34 | inspect | Analyses other than Zebra refuse mesh bodies (only Zebra is documented for meshes) | Low | S |
 | 32 | G-35 | ui-shell | File menu: no Upload, New Design from File, Save As Latest, New Drawing Template, View submenu (show / hide panels, Reset to Default Layout); ViewCube: no Set Current View as Front / Reset Front | Low | S |
 | 36 | G-88 | selection | Selection Tools: no Select by Size, no Select Boundary; Selection Filters: no Decals | Low | S |
 | 37 | G-90 | ui-shell | The marking menu's overflow list has no Find in Browser, Find in Window or Select Other; the sketch marking menu's has no Fix/Unfix | Low | S |
 | 38 | G-92 | ui-shell | Display Settings: no Enter Full Screen; the timeline's settings have no Display Component Color Swatches (it is INSPECT > Component Color Swatch) | Low | S |
-| 38 | G-92 | ui-shell | Display Settings: no Enter Full Screen; the timeline's settings have no Display Component Color Swatches (it is INSPECT > Component Color Swatch) | Low | S |
 | 45 | G-45 | fillet | Full Round only on a straight rib between parallel walls | Low | M |
 | 46 | G-46 | hole-thread | Taper threads (NPT / BSPT) are cosmetic only | Low | M |
+| 48 | G-59 | mesh | No Convert Face Groups (MODIFY): no sign was found that Fusion has it (`hunt-reports/mesh-parity.md`); the rest of this row was closed on 2026-12-22 | Low | M |
 | 48 | G-48 | bodies | Move Object Faces: faces of one body per Move | Low | M |
 | 49 | G-49 | primitives | No snapping to edge midpoints or to points off the plane | Low | M |
-| 50 | G-50 | shell-draft-scale | Components are not scaled | Low | M |
 | 57 | G-57 | insert-export | A linked copy can be edited in place (Fusion: Edit In Place on a linked component) | Low | M |
-| 58 | G-58 | mesh | No contextual ribbon tab for mesh Direct Edit (one dialog); Move is an arrow, not Fusion's triad | Low | M |
-| 59 | G-59 | mesh | No Remesh / Reduce on picked face groups; no Shift+F face-group colours; no Convert Face Groups (MODIFY) | Low | M |
 | 61 | G-61 | ui-shell | No COMMENTS panel (Fusion's comments are a cloud feature: probably out of scope, ask Luca) | Low | M |
-| 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
-| 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
-| 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
 | 66 | G-91 | browser | A component's right-click menu has no Save Copy As, Open, Edit In Place, Ground to Parent, Rigid Group or Display Detail Control (a body's neither); the Design top node has no Show All Components, Physical Material, Appearance or Properties; a sketch has no Show Profile or Show Dimensions | Low | M |
-| 68 | G-63 | sketch | 3D curves have no constraints, dimensions, arcs or typed length / angle | Low | L |
 | 69 | G-64 | direct-modify | Features in a direct design cannot be edited | Low | L |
 | 70 | G-65 | insert-export | SAT only for bodies with flat faces (how ACIS writes curves is not published); no SMT, SAB, SketchUp, Inventor (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
-| 71 | G-66 | configure | No CONFIGURE panel (Create Configured Design, Configuration Table: variants of one design from a table). (Fusion's two "Axis Perpendicular ... at Point" entries are one in Fission 180, which does both: parity/inspect.md) | Low | L |
 | 72 | G-67 | misc | No adsk add-in API (Fusion's scripts do not run) | Low | L |
 | 73 | G-68 | ui-shell | Dialogs are docked, not floating | Low | L |
 | 74 | G-69 | sweep-loft-rib | Loft Tangent Edges Merge is off by default (OpenCASCADE's volume of a merged side is 5.6 % off) | Low | K |
@@ -195,3 +177,8 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   thin part (`contact.py`); G-29 Create Sketch, CONSTRUCT, Combine and Split Body ask about moved
   components; G-39 the Motion Study graph (built in wave 7; points are dragged now); G-40 Lock /
   Unlock (Animate Joint Relationships: wave 7); G-89 Tangent Relationship (`tangent.py`).
+- **components, configurations, mesh, 3D sketch, drawings** (2026-12-22, each with its report in
+  `hunt-reports/`): G-10 (body names through STEP), G-13 (Mirror), G-14, G-15 (nested components of copies, an
+  original deleted), G-16 (paste between designs), G-22 (an inserted design's tree), G-50 (Scale):
+  `components-parity.md`; G-66: `configurations.md`; G-34, G-58, G-59: `mesh-parity.md`; G-63: `sketch-3d.md`;
+  G-20 (Arrange Dimensions) and G-86 (Create Sketch on a sheet): `drawing_arrange.py`, `drawing_sketch.py`.

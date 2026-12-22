@@ -4588,6 +4588,177 @@
    "is_error": false
   }
  },
+ "find_bodies#1": {
+  "setup": "components",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "new_component",
+    "args": {
+     "label": "Base"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        -30,
+        -30,
+        30,
+        30
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "new_component",
+    "args": {
+     "label": "Wheel"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 20,
+     "geometry": [
+      {
+       "circle": [
+        0,
+        0,
+        15
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   }
+  ],
+  "args": {
+   "max_size": 50
+  },
+  "note": "every body smaller than 50 mm, corner to corner: the wheel, not the base",
+  "answer": {
+   "text": "{\"count\":1,\"bodies\":[{\"id\":\"Body002\",\"label\":\"Body1\",\"size_mm\":42.72,\"component\":\"Wheel\"}]}",
+   "is_error": false
+  }
+ },
+ "move_to_component#1": {
+  "setup": "components",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "new_component",
+    "args": {
+     "label": "Base"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        -30,
+        -30,
+        30,
+        30
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   },
+   {
+    "tool": "new_component",
+    "args": {
+     "label": "Wheel"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 20,
+     "geometry": [
+      {
+       "circle": [
+        0,
+        0,
+        15
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 5
+    }
+   },
+   {
+    "tool": "new_body",
+    "args": {
+     "label": "Pin"
+    }
+   },
+   {
+    "tool": "primitive",
+    "args": {
+     "kind": "cylinder",
+     "diameter": 4,
+     "height": 20
+    }
+   }
+  ],
+  "args": {
+   "targets": [
+    "Pin"
+   ],
+   "component": "Base"
+  },
+  "note": "the pin was made in the wheel; it goes into the base and stays where it stands",
+  "answer": {
+   "text": "Pin moved into Base.",
+   "is_error": false
+  }
+ },
  "pattern_components#1": {
   "setup": "components",
   "setup_calls": [
@@ -14482,7 +14653,7 @@
   },
   "note": "the follower rides on the cam: drive_joint the cam and it goes up and down",
   "answer": {
-   "text": "Done: 'Tangent Relationship 1' (id 'Tangent'): Follower and Cam touch and stay touching. Follower at [0, -10, 0]; Cam at [0, 0, 0]. Bodies now: Body1: 32000 mm3, 80 x 80 x 5 mm; Body1: 1884.96 mm3, 20 x 20 x 6 mm; Body1: 3000 mm3, 50 x 10 x 6 mm.",
+   "text": "Done: 'Tangent Relationship 1' (id 'Tangent'): Follower and Cam touch and stay touching. Follower at [0, -10, 0]; Cam at [0, 0, 0]. Bodies now: Body1: 32000 mm3, 80 x 80 x 5 mm from (-40, -40, 0); Body1: 1884.96 mm3, 20 x 20 x 6 mm from (-6, -10, 5); Body1: 3000 mm3, 50 x 10 x 6 mm from (-25, 10, 5).",
    "is_error": false
   }
  },
