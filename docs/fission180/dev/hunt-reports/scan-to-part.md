@@ -1,10 +1,78 @@
-# From a scan to a real part (helper report, branch parity/mesh-tools)
+# From a scan to a real part (helper report, 2026-12-22, branch `parity/mesh-tools`)
 
 ## Next
 
-- [ ] Fit Curves to Mesh Section (lines, arcs, circles, ellipses, splines on a section): core, dialog, AI tool
-- [ ] Try the whole way on made-up scans: bracket, housing, knob, gear, face
-- [ ] Orienting: Move/Copy on mesh bodies
-- [ ] Insert: PLY, wrong units, far away, inside out, 40 shells, holes, noise
-- [ ] Convert Mesh: what comes out, editing it afterwards
-- [ ] The same through the AI tools
+Nothing half done. If someone goes on, best first:
+
+1. Fit Curves to Mesh Section could offer to make almost-level lines level and to round radii (8.02 -> 8).
+2. A colour map of how far a rebuilt part is from the scan (Fusion has none of its own; now: a section through both).
+3. A knob of 4,000 triangles takes 9 s in Convert Mesh; FILLETS on a converted knob are refused at some edges.
+4. For the parent, after merging: `python3 tools/fission180/make_ai_docs.py` and `python3 tools/fission180/parity.py`.
+
+## How it was tried
+
+Made-up scans of a bracket, a housing, a knob, a printed gear (24 teeth) and a face-like form, and the bracket
+again noisy (0.05 mm), in inches, 50 m from the origin, inside out, with holes, with 39 specks beside it, as
+STL, OBJ and PLY. Each went through the AI tools (section, fitted curves, extrude; Convert Mesh, then Press Pull
+and Fillet on the solid); the steps a person does by hand through the real window.
+
+## Built
+
+| What | How to try it | The check |
+|---|---|---|
+| **Fit Curves to Mesh Section**: real lines, arcs, circles, ellipses and splines on the jagged line of a scan's section, joined end to end, smooth joints tangent. The section line becomes construction, so the new curves are what extrudes | MESH > Create Mesh Section Sketch, edit that sketch, CREATE > Fit Curves to Mesh Section, click a section line, OK | `test_mesh_section_fit_core` (radii known, noise, a notch, a hexagon stays one), scenario `scan_fit_section` (area 2231.97 mm2 worked out by hand) |
+| **Move/Copy for mesh bodies**, a step in the timeline: triad, distances, angles, Create Copy, Center, Move to Ground, and for scans Flat Face (lies on the ground) and Side Face (turns to X or Y), both fitted through the noise | select a mesh body, M; or MESH > MODIFY > Move/Copy | `test_mesh_orient_core`, scenario `scan_stand_square` |
+| **PLY files** in Insert Mesh, File > Open and the AI's import (Fusion takes none; scanner programs write them) | INSERT > Insert Mesh | `test_mesh_files_core` |
+| **Section Analysis cuts mesh bodies** with a filled cut face, so scan and rebuilt part can be compared in one cut | INSPECT > Section Analysis | scenario `scan_section_compare` |
+| **Copy and paste of a mesh body** (it did nothing) | Ctrl+C, Ctrl+V | `scan_section_compare` |
+| AI connector: `fit_mesh_section`, `mesh_modify` kind `move`, `import_file` reads PLY and says size, odd units and far from the origin | | headless `mesh_tools` (83 calls) |
+
+## Fixed
+
+| What went wrong | Cause | Check |
+|---|---|---|
+| **Convert Mesh of a noisy scan gave one face per triangle**: the bracket 17,513 faces after 66 s | faces a few hundredths of a degree off square, so its fillet touched neither of them; its face was refused because the noise had given the border's triangles to the flat faces; folded triangles round the holes | `mesh_fit_check` "bracket scan": 14 faces in 3 s |
+| **Convert Mesh of a knob: 3,226 faces, 39 s** | its flat top was taken for part of the round at its edge (all its corners lie there), and a flute with the seam of its cylinder across it came out inside out | `mesh_fit_check` "knob": 50 faces, 9 s |
+
+## Convert Mesh, what comes out now (Prismatic)
+
+| | faces | the volume against the true part's | Press Pull 2 mm, then Fillet 0.5 mm on the bottom |
+|---|---|---|---|
+| bracket | 14 | exact | both work |
+| bracket, noisy | 14 | 0.03 % | not tried |
+| housing | 39 | exact | both work |
+| gear | 207 | 0.1 % | both work, 5 s and 16 s (before the fixes) |
+| knob | 50 | 0.01 % | Press Pull worked before the fixes; Fillet refused at 9 of 45 edges |
+| face | not finished within 100 s | | |
+
+Faceted (bracket): 668 faces, Press Pull and Fillet both work.
+
+## Closed already
+
+Very small and very big files are asked about; inside out, holes and many shells are named with what to do.
+
+## Not done, not confirmed
+
+- help.autodesk.com does not open from here. Fit Curves to Mesh Section follows what search engines quote of it and
+  productdesignonline.com: Fit Curve Type, closed spline / circle / ellipse, Spline Fit Tolerance, the largest deviation.
+  How Fusion picks an open piece is not confirmed (here: two clicks). "Lines and Arcs" is ours. Fusion shows the command
+  only when the sketch holds a section; here it is always in the menu and says what is missing.
+- That Fusion's Move/Copy and Section Analysis take mesh bodies is from forum threads, not from its help.
+- Measure on a mesh body's points: not built, and not confirmed for Fusion.
+- The Fit Tolerance box shows small values in micrometres (FreeCAD's box, as in every dialog).
+- Section Analysis draws no cut face on a mesh that is not closed.
+
+## Tests run
+
+@@TESTS@@
+
+## Change list
+
+- New: Fit Curves to Mesh Section turns the outline of a scan into lines, arcs, circles and splines you can extrude.
+- New: Move/Copy works on mesh bodies, and can stand a scan square: click a flat face, then a side.
+- New: Insert Mesh opens PLY files.
+- New: Section Analysis cuts mesh bodies too.
+- Copy and paste work on mesh bodies.
+- Convert Mesh recognises the true faces of noisy scans, and of round parts with a flat top.
+- Exporting big meshes is about three to five times faster and can be stopped.
+- Esc and Cancel stop every progress window without FreeCAD's question.
