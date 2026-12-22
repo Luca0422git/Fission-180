@@ -12,8 +12,7 @@ git apply docs/fission180/dev/patches/29-no-identity-location.patch
 
 1. A full build with the patch (it changes `Part`, so a patch release cannot carry it), then the normal
    tests on that build.
-2. The boxes that still take only a number (`parameters-and-speed.md`, "Not done").
-3. Three checks that fail on `develop` ("Found on the way").
+2. Three checks that fail on `develop` ("Found on the way").
 
 ## What it does
 

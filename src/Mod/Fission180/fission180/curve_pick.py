@@ -585,7 +585,10 @@ class RatioField:
         """Why the box cannot hold a number, or ''."""
         if self.widget.minimum() <= value <= self.widget.maximum():
             return ""
-        return "The distance is a share of the path: type a number from 0 to 1 (1 is all of it)."
+        return (
+            "The distance is a share of the path: type a number from %g to 1 (1 is all of it)."
+            % self.widget.minimum()
+        )
 
     def parse(self, text):
         try:

@@ -301,6 +301,8 @@ Checked by `Fission180Tests/headless/sheet_metal_tab_check.py`:
   library rule keeps the number. An addition: people say Fusion's rules take no user parameters
   (a forum post, not checked in today's Fusion).
 - **Another face for a flat pattern.** `edit_step` with `face` lays it from another face, and
-  `get_step` tells which it lies on. In the window it is still deleted and made again.
+  `get_step` tells which it lies on. In the window: Edit Flat Pattern (the FLAT PATTERN tab, or a
+  right-click in the browser), the face as a pick box, the part shown laid flat from it, one undo
+  step. Fusion's help only knows deleting it and making it again (that drops its drawing views).
 - **Many flanges at once.** The tools of a corner relief are worked out once and moved to the
   corners like it; only flanges whose boxes meet are intersected.

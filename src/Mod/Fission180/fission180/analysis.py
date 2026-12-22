@@ -21,7 +21,7 @@ try:
 except ImportError:
     App = V = None
 
-from . import labels, mass_exact  # noqa: E402
+from . import labels, log, mass_exact  # noqa: E402
 
 COM_KIND = "CenterOfMassAnalysis"
 INTERFERENCE_KIND = "InterferenceAnalysis"
@@ -498,6 +498,38 @@ def _common(a, b):
     return first
 
 
+def _threads_common(a, b):
+    """(volume, shape) that two bodies with threads share (a screw in its nut): counted along
+    rays, because OpenCASCADE's answer for flanks that nearly coincide is often wrong (it said
+    "nothing" for 490 mm3) and takes minutes to be checked and tried again. Its shape is taken
+    when it agrees."""
+    from . import overlap_rays
+
+    volume, columns = overlap_rays.overlap(a, b)
+    if columns is None:
+        return 0.0, None
+    try:
+        exact = a.common(b)
+        if abs(exact.Volume - volume) < 0.01 * volume + 0.5 and exact.isValid():
+            return exact.Volume, exact
+    except Exception:
+        pass
+    return volume, columns
+
+
+def _overlap(a, b):
+    """(volume, shape) two solids share; (0.0, None) when nothing."""
+    from . import overlap_rays
+
+    try:
+        if overlap_rays.two_threads(a, b):
+            return _threads_common(a, b)
+    except Exception as exc:  # (an open mesh: the kernel's own answer, checked)
+        log("interference: the threads were not compared by rays (%s)" % exc)
+    common = _common(a, b)
+    return mass_exact.volume(common), common  # (exact, as Measure gives it)
+
+
 def interference(named_shapes, include_coincident=False):
     """[(label 1, label 2, volume, shape)] for every pair of the shapes that overlap (and,
     with include_coincident, that only touch: volume 0, shape = the shared faces)."""
@@ -510,10 +542,9 @@ def interference(named_shapes, include_coincident=False):
             if not boxes[i].intersect(boxes[j]):
                 continue
             try:
-                common = _common(a, b)
+                volume, common = _overlap(a, b)
             except Exception as exc:
                 raise AnalysisError("Could not compare %s and %s: %s" % (la, lb, exc))
-            volume = mass_exact.volume(common)  # (exact, as Measure gives it)
             if volume > VOLUME_EPS:
                 found.append((la, lb, volume, common))
             elif include_coincident:
