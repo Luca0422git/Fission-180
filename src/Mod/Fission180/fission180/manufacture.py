@@ -35,11 +35,12 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, edge_faces, log, os_files, warn
+from . import bodies, design_units, edge_faces, log, os_files, warn
 from . import manufacture_core as core
 from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
 from . import manufacture_post, manufacture_regions, manufacture_side
 from . import manufacture_thread as thread_mill
+from . import manufacture_surface
 from . import manufacture_vcarve
 from . import merge_faces
 
@@ -234,7 +235,7 @@ def create_setup(
     orientation and the origin; `stock`: the body used as stock ("From solid")."""
     if doc is None:
         raise CamError("Open a design first.")
-    opts = core.setup_options(options)
+    opts = core.setup_options(options, design_units.length_unit(doc))
     obj = doc.addObject("App::FeaturePython", "CamSetup")
     SetupProxy(obj)
     bodies.mark(obj, SETUP)
@@ -734,10 +735,10 @@ def add_operation(setup, kind, refs=None, options=None, label=None):
             "%s is not available. %s"
             % (core.op_title(kind) if kind in core.OPERATIONS else kind, why)
         )
-    opts = core.op_options(kind, options)
+    doc = setup.Document
+    opts = core.op_options(kind, options, design_units.length_unit(doc))
     if opts.get("tool"):
         opts["tool"] = core.fit_tool(opts["tool"], setup_options(setup)["machine"])
-    doc = setup.Document
     obj = doc.addObject("App::FeaturePython", "CamOp")
     OpProxy(obj)
     bodies.mark(obj, OP)
@@ -1777,6 +1778,9 @@ def plan(op, fr=None):
         inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
         env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
         _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
+    if options["geometry"]["center"]:
+        middle = fr.placement.inverse().multVec(V(*options["geometry"]["center"][0]))
+        env["center"] = [middle.x, middle.y]
     return {
         "parts": _beside_curves(core.engine_plan(kind, options, env)),
         "heights": heights,
@@ -2245,6 +2249,10 @@ def segments(op):
     if found is not None and found[0] == stamp:
         return found[1]
     made = core.moves(core.iter_gcode(text), feed_scale=60.0)  # (parsed as it is read)
+    if op_data(op)["kind"] in ("parallel",) + core.SURFACE_KINDS:
+        for move in made:  # (up and down over the part is its cut, not a lead-in or a ramp)
+            if move["kind"] == "lead":
+                move["kind"] = "cut"
     if len(_SEGMENTS) > 64:
         _SEGMENTS.clear()
     _SEGMENTS[key] = (stamp, made)
@@ -2345,6 +2353,8 @@ class Run:
             for part in planned["parts"]:  # (areas and curves made for the toolpath: files)
                 if part.get("vcarve"):
                     part["vcarve"]["code"] = manufacture_vcarve.__file__
+                if part.get("surface"):
+                    part["surface"]["code"] = manufacture_surface.__file__
                 names = []
                 for shape in part.get("areas") or []:
                     if shape not in files:

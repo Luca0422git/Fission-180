@@ -335,10 +335,11 @@ def _press_again(widget, key, modifiers, field=None):
 MOST = 1e9  # the largest number a value box takes (a length: 1000 km)
 
 
-def _show_digits(box):
+def _show_digits(box, finer=0):
     """A length box of a design in inches shows three decimals, as Fission 180's sketch boxes
     do (LENGTH_DIGITS): with FreeCAD's two, 3/8 in read "0.38 in" and 0.1 mm "0.00 in". The box
-    keeps the number format of the value it is given first."""
+    keeps the number format of the value it is given first. `finer`: so many decimals more, for
+    a box of small numbers (a tolerance of 0.0004 in read "0.000 in")."""
     try:
         from . import design_units
 
@@ -346,7 +347,7 @@ def _show_digits(box):
         if digits is None:
             return
         value = App.Units.Quantity(0.0, App.Units.Length)
-        value.Format = dict(value.Format, Precision=digits)
+        value.Format = dict(value.Format, Precision=digits + finer)
         box.setProperty("value", value)
     except Exception as exc:
         warn("value box: %s" % exc)
@@ -358,7 +359,7 @@ class DistanceField:
     after a value below 0.1 mm it showed "50.00 µm", and the next "4" typed became 4 µm
     (found by the fillet QA)."""
 
-    def __init__(self, value=0.0, unit="mm", on_change=None):
+    def __init__(self, value=0.0, unit="mm", on_change=None, finer=0):
         self.unit = unit
         self._again = False  # (_FractionEnter: an Enter it sends again)
         self._stepping = False  # (_FractionEnter: an arrow key or the wheel is being handled)
@@ -367,7 +368,7 @@ class DistanceField:
         self.widget.setProperty("minimum", -MOST)
         self.widget.setProperty("maximum", MOST)
         if unit == "mm":
-            _show_digits(self.widget)
+            _show_digits(self.widget, finer)
         self._put(float(value))
         # autoNormalize stays on: switched off, the box re-read its own rounded text when
         # it lost the focus ("12.57 mm" for 4*pi), a silent loss of precision. The cost: the

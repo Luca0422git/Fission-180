@@ -490,7 +490,7 @@ BRIEF = {
     "mm larger, origin at its top centre, Z up. Then cam_operation, cam_simulate, cam_post.",
     "cam_operation": "Add a milling or drilling operation to a setup and make its toolpath. "
     "face needs no pick; pockets: the floor face; contour2d: a face or edges with chain; "
-    "drill, bore, circular: the hole's wall. parallel / contour3d need OpenCAMLib.",
+    "drill, bore, circular: the hole's wall. 3D finish: scallop, then pencil for the corners.",
     "cam_edit": "Change a setup or an operation: only what changes (tool, options, picks, "
     "stock, wcs, order, suppressed). Its arguments are those of cam_setup and "
     "cam_operation.",
