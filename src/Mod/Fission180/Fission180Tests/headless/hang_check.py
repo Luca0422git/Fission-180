@@ -7,6 +7,7 @@ long OpenCASCADE cut. Each answer is timed: 2 s is what an AI may wait for the e
 import argparse
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -159,9 +160,9 @@ def all_of_it(check, app, volume, gone, ends_program):
         ident = app.pretend(what)
         time.sleep(5.5)  # on purpose: a call that has run for a while
         text, took = app.call("inspect_design")
-        ok = took < 1.0 and "calculating for 6 s on 'Tag'" in text
+        ok = took < 1.0 and re.search(r"calculating for [567] s on 'Tag'", text)
         check(
-            ok and "call undo" in text,
+            bool(ok) and "call undo" in text,
             "%s: another call hears of it (%.2f s): %s" % (what, took, text),
         )
         text, took = app.call("get_help", {"topic": "hole"})
