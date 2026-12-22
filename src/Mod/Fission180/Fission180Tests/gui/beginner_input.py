@@ -526,3 +526,5 @@ def end_tool():
 def finish():
     button("Finish Sketch")
     h.settle()
+    if h.in_sketch() is not None:
+        h.check("the click on Finish Sketch closed the sketch", False, said())
