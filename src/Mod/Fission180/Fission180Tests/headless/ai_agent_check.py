@@ -353,7 +353,7 @@ def case_names():
     text = do("extrude", {"profile": "Stud", "distance": 5, "operation": "join", "name": "Peg"})
     _print("shown as 'Peg'" in text, "a name for no new body is the step's: %s" % text[-120:])
     text = do("extrude", {"profile": "Stud", "distance": 6, "operation": "join", "name": "Tile"})
-    _print("'Tile' was not used" in text, "... but not a name a body has: %s" % text[-120:])
+    _print("No new body to call 'Tile'" in text, "... but not a name a body has: %s" % text[-120:])
     # the rule for real AIs: what the call needed (an empty body) is owed once it is a part
     from fission180.ai import naming
 

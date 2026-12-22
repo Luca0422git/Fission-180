@@ -109,12 +109,12 @@ def _add_name_argument():
         props = entry["input_schema"].setdefault("properties", {})
         if "name" in props:
             continue
-        what = "the new sketch" if name in SKETCH_TOOLS else "the new body (several: numbered)"
+        what = "the new sketch" if name in SKETCH_TOOLS else "the new body (several: numbered; no new body: the step)"
         what = NAME_WHAT.get(name, what)
         props["name"] = {
             "type": "string",
-            "description": 'a descriptive name for %s, e.g. "Base plate" (required in effect: '
-            "unnamed bodies and sketches must be renamed before the next change)" % what,
+            "description": "a descriptive name for %s: an unnamed body or sketch must be renamed "
+            "before the next change" % what,
         }
 
 

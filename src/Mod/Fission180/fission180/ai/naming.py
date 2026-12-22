@@ -187,10 +187,7 @@ def unused_note(tool, name, made):
     name = name.strip() if isinstance(name, str) else ""
     if not name or tool not in NAMEABLE or made:
         return ""
-    return (
-        " The name %r was not used: this made no new body or sketch (rename names the step or "
-        "the body)." % name
-    )
+    return " (No new body to call %r: something there has that name already.)" % name
 
 
 def apply_name(tool, name, made):

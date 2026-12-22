@@ -6,6 +6,7 @@ check and "ai blind check done <n>" at the end."""
 
 import json
 import os
+import re
 import traceback
 
 import FreeCAD as App
@@ -87,9 +88,19 @@ def out_of_date():
         _print(rows == [{"body": body, "since": fillet}], "%s: which body, since which step" % tool, rows)
     plan = call("plan_approach", request="make it 5 mm longer")[1]
     _print("1 step is red" in plan and fillet in plan, "plan_approach names the red step", plan[:300])
-    do("edit_step", step=fillet, set={"radius": 10})
+    # (the two rounds at an end meet at 20: the answer gives a size that fits, and it does)
+    text = call("inspect_design")[1].split("\n")[0]
+    found = re.search(r"radius: ([\d.]+) mm fits", text)
+    _print(found and 15 <= float(found.group(1)) < 20.01, "the largest radius that fits", text)
+    size = float(found.group(1)) if found else 10
+    _print(data(call("get_step", step=fillet)[1]).get("largest_that_fits_mm") == size, "...get_step too")
+    text = do("edit_step", step=fillet, set={"radius": size})
+    _print("4 edges, radius %g mm" % size in text, "edit_step says the new radius", text)
     text = call("inspect_design")[1]
     _print("OUT OF DATE" not in text and "out_of_date" not in text, "repaired: nothing is old")
+    edges = data(text)["bodies"][0]["edges"]
+    seen = data(do("query_geometry", element="edges"))["count"]
+    _print(edges == seen, "the same number of edges in both answers", (edges, seen))
     # the reader's own design: the red step keeps the solid of before, 60 wide instead of 40
     here = os.path.dirname(os.path.realpath(__file__))
     path = os.path.normpath(os.path.join(here, *([".."] * 5), "tools/fission180/ai_tasks/data/Cover plate.FCStd"))

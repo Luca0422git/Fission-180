@@ -4,6 +4,9 @@ fails, so every tool that looks at it (sizes, checks, pictures, files) showed th
 were the design of now (blind round 1: a plate made 40 mm wide was checked as 60). Said in one
 place: the executor puts line() before the answers of LOOKS_AT_SHAPES."""
 
+import math
+import time
+
 from .. import warn
 
 LOOKS_AT_SHAPES = frozenset((
@@ -79,6 +82,74 @@ def bodies(doc, red=None):
     return out
 
 
+_LIMITS = {}  # (design, step) -> (what it was asked with, the size found)
+_SECONDS = 2.0  # for the whole search; a part on which one try takes long is not searched
+
+
+def largest_blend(step):
+    """The largest size (mm) a red Fillet or Chamfer can have on the part as it is now, a little
+    under the limit, or None (another step, no size works, or it would take long). Blind round 1:
+    "try a smaller size" without a number cost an AI several tries."""
+    try:
+        fillet = step.TypeId == "PartDesign::Fillet"
+        if not fillet and (step.TypeId != "PartDesign::Chamfer" or step.ChamferType != "Equal distance"):
+            return None
+        base = step.Base[0].Shape
+        size = float(step.Radius if fillet else step.Size)
+        wanted = [str(name).rsplit(".", 1)[-1] for name in step.Base[1]]
+        key = (base.hashCode(), size, tuple(wanted), bool(step.UseAllEdges))
+        slot = (step.Document.Name, step.Name)
+        if slot in _LIMITS and _LIMITS[slot][0] == key:
+            return _LIMITS[slot][1]
+        if step.UseAllEdges:
+            edges = list(base.Edges)
+        else:
+            edges = []
+            for name in wanted:
+                found = base.getElement(name)
+                edges += found.Edges if found.ShapeType == "Face" else [found]
+        limit = _search(base.makeFillet if fillet else base.makeChamfer, edges, size)
+        _LIMITS[slot] = (key, limit)
+        return limit
+    except Exception:
+        return None
+
+
+def _search(make, edges, size):
+    def works(value):
+        try:
+            made = make(value, edges)
+            return not made.isNull() and made.isValid() and made.Volume > 0
+        except Exception:
+            return False
+
+    began = time.monotonic()
+    low, high = 0.0, size
+    for turn in range(12):
+        middle = (low + high) / 2.0
+        if works(middle):
+            low = middle
+        else:
+            high = middle
+        spent = time.monotonic() - began
+        if spent > _SECONDS or (turn == 0 and spent > _SECONDS / 8):
+            break
+    if low <= 0:
+        return None
+    step = 10.0 ** (math.floor(math.log10(low)) - 1)  # (two figures: 19 of 19.99, 0.34 of 0.349)
+    shown = round(math.floor(low / step + 1e-9) * step, 6)
+    return shown if works(shown) else None
+
+
+def _limit_words(doc, ident):
+    step = doc.getObject(ident)
+    limit = largest_blend(step) if step is not None else None
+    if not limit:
+        return ""
+    word = "radius" if step.TypeId == "PartDesign::Fillet" else "distance"
+    return " %s's %s: %g mm fits the part as it is now." % (step.Label, word, limit)
+
+
 def line(doc):
     """ "OUT OF DATE: ..." for the head of an answer, or "" when every body is as it should be."""
     old = bodies(doc)
@@ -93,9 +164,10 @@ def line(doc):
         names = ", ".join(labels[:4]) + (" and %d more" % (len(labels) - 4) if len(labels) > 4 else "")
         name = step if step == ident else "%s (%s)" % (step, ident)
         told.append("%s since %s failed" % (names, name))
-    return "OUT OF DATE: %s. What follows is %s: repair that step first (get_step, edit_step)." % (
+    text = "OUT OF DATE: %s. What follows is %s: repair that step first (get_step, edit_step)." % (
         "; ".join(told),
         "the shape without that step and those after it"
         if without
         else "the last good shape, not the design as it is now",
     )
+    return text + _limit_words(doc, old[0]["since"])

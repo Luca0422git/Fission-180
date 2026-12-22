@@ -296,7 +296,8 @@ BRIEF = {
     "the error), main values, and where the history marker stands.",
     "get_step": "One step's definition: every option with its value and formula. edit_step "
     "takes these names.",
-    "edit_step": "Change an existing step: set {option: value} with the names get_step shows. "
+    "edit_step": "Change an existing step: set {option: value} with the names get_step shows "
+    "(hole {diameter: 6.6}; a joint: {limits: {angle: {min: 0, max: 90}}}, offset, flip). "
     "The steps after it update; what breaks is named. Better than building it again.",
     "roll_timeline": "Move the history marker: new features go in there. Move it back to the "
     "end when done.",
@@ -464,7 +465,7 @@ BRIEF = {
     "ABS 1.5 mm, PC 2 mm, PC/ABS 2 mm, PP 1.5 mm, PA66 1.5 mm, POM 1.5 mm, HIPS 2 mm, HDPE 2 "
     "mm, PBT 1.8 mm, PMMA 2.5 mm, TPE 1.5 mm, FDM PLA 2 mm, FDM PETG 2 mm or the design's.",
     "boss": "Screw bosses joining two halves of a plastic part, at points of a sketch on the "
-    "parting plane between them. " + _SF,
+    "parting plane between them. Posts of one part: circles, extrude to the wall, hole. " + _SF,
     "boss_fastener": "Add screws to a boss, in a component of their own.",
     "rest": "A flat landing on a curved or sloping plastic wall (for a label, a switch). " + _SF,
     "snap_fit": "Cantilever snap hooks between two bodies (a lid and its box) and what they "
