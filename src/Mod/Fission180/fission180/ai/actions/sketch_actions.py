@@ -1310,13 +1310,15 @@ def set_sketch_dimension(ctx, args):
 
     before = _broken(doc)
     were = change_notes.sketch_points(sketch)
+    places = change_notes.places(doc)
     _changed(ctx, sketch, work)
     return ctx.done(
         "Done: %s = %s.%s"
         % (
             c.Name or _dimension_name(sketch, index) or "dimension %d" % index,
             sketch.getDatum(index).UserString,
-            change_notes.moved_words(sketch, were, index),
+            change_notes.moved_words(sketch, were, index)
+            or change_notes.stayed_near_words(doc, places, sketch, index),
         ),
         doc,
         before,

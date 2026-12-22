@@ -7,7 +7,7 @@ An AI app making solid parts from what a person really gives it, through the rea
 
 Round 3 (from the parent session, 2026-12-22):
 
-- [ ] 1. "10 longer" on the box and the pulley says what stayed; the spindle's thread made real.
+- [x] 1. "10 longer" on the box and the pulley says what stayed; the spindle's thread made real.
 - [ ] 2. Other people's designs: own report, `ai-other-peoples-designs.md`.
 - [ ] 3. Broken designs: ten red timelines, same report. Answers stay short.
 

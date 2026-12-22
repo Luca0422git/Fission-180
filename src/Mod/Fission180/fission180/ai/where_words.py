@@ -211,6 +211,8 @@ def words(tool, made):
         return edge_words(made)
     if tool == "revolve":
         return inch_words(made)
+    if tool == "thread" and not getattr(made, "Modeled", True):
+        return " Drawn only, not cut (modeled true cuts it)."
     return ""
 
 

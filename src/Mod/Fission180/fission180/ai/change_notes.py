@@ -289,6 +289,58 @@ def left_behind_words(doc, before):
         return ""
 
 
+def stayed_near_words(doc, before, sketch, index):
+    """ " 4 centres of Posts stay: 8 from the moved side before, 13 now." A side of the sketch
+    moved straight, its outermost one (a wall made thicker is no such side); what sat near it (within a quarter of the sketch's size) and stayed: centres
+    of other sketches, corners of its own. Not what the dimension is measured from."""
+    try:
+        now = places(doc)
+        if not before or set(before) != set(now):
+            return ""
+        own = [key for key in before if key[0] == sketch.Name]
+        ways = {}
+        for key in own:
+            by = now[key] - before[key]
+            if by.Length > 1e-4:
+                ways.setdefault(tuple(round(v, 3) for v in by), []).append(key)
+        c = sketch.Constraints[index]
+        ends = {(c.First, c.FirstPos), (c.Second, c.SecondPos)}
+        what = {"start": 1, "end": 2, "centre": 3}
+        said = {}
+        for by, keys in ways.items():
+            by = App.Vector(*by)
+            way = App.Vector(by).normalize()
+            along = {k: before[k].dot(way) for k in before}
+            side = max(along[k] for k in keys)
+            if side < max(along[k] for k in own) - 1e-4:
+                continue
+            size = max(along[k] for k in own) - min(along[k] for k in own)
+            fixed = [along[k] for k in own if (k[1], what[k[2]]) in ends and k not in keys]
+            for key, was in before.items():
+                gap = side - along[key]
+                if key in own and (
+                    key[2] == "centre" or any(abs(along[key] - f) < 1e-4 for f in fixed)
+                ):
+                    continue
+                if key not in own and key[2] != "centre":
+                    continue
+                if not 1e-4 < gap <= size / 4 or (now[key] - was).Length > 1e-4:
+                    continue
+                spots = said.setdefault((key[0], round(gap, 3), round(gap + by.Length, 3)), set())
+                spots.add(tuple(round(v, 4) for v in was))
+        rows = []
+        for (name, gap, wider), spots in list(said.items())[:3]:
+            kind = "corner" if name == sketch.Name else "centre"
+            rows.append(
+                "%d %s%s of %s stay%s: %s from the moved side before, %s now"
+                % (len(spots), kind, "s" * (len(spots) > 1), doc.getObject(name).Label,
+                   "s" * (len(spots) == 1), _num(gap), _num(wider))
+            )  # fmt: skip
+        return " Look: %s." % "; ".join(rows) if rows else ""
+    except Exception:
+        return ""
+
+
 def _behind(sketch, i, here, to):
     names = []
     for axis, kind in (("x", "DistanceX"), ("y", "DistanceY")):

@@ -105,6 +105,7 @@ def main():
         case_open_again,
         case_one_change,
         case_left_behind,
+        case_stayed_near,
         case_driven,
         case_joins,
         case_meshes,
@@ -816,6 +817,66 @@ def case_left_behind():
         "set_sketch_dimension", {"sketch": "Outline", "constraint": "box.width", "value": 87}
     )
     _print(not error and "free" not in text, "a centred box is not called free: %s" % text)
+
+
+def case_stayed_near():
+    """A side that moves away from posts or a groove near it: said, with both distances."""
+    do("new_design", {"name": "Box"})
+    box = [{"center_rect": [0, 0, 77, 67], "name": "box"}]
+    do("create_sketch", {"plane": "XY", "name": "Outline", "geometry": box})
+    do("extrude", {"profile": "Outline", "distance": 5, "name": "Box"})
+    posts = [{"circle": [x, y, 4]} for x in (-30.5, 30.5) for y in (-25.5, 25.5)]
+    posts.append({"circle": [0, 0, 3]})  # (in the middle: near no side)
+    do("create_sketch", {"plane": "XY", "offset": 5, "name": "Posts", "geometry": posts})
+    do("extrude", {"profile": "Posts", "distance": 10})
+    wider = {"sketch": "Outline", "constraint": "box.width"}
+    text = do("set_sketch_dimension", dict(wider, value=87))
+    _print(
+        "4 centres of Posts stay: 8 from the moved side before, 13 now" in text,
+        "the posts: %s" % text,
+    )
+    text = do(
+        "set_sketch_dimension", {"sketch": "Outline", "constraint": "box.height", "value": 67}
+    )
+    _print("stay" not in text, "nothing moved, nothing said: %s" % text)
+
+    do("new_design", {"name": "Pulley"})
+    for tool, args in _pulley():
+        do(tool, args)
+    names = [
+        c.Name
+        for c in App.ActiveDocument.getObject("Sketch1").Constraints
+        if c.Name and abs(c.Value - 37) < 1e-6
+    ]
+    text = do("set_sketch_dimension", {"sketch": "Half", "constraint": names[0], "value": 42})
+    _print("7 from the moved side before, 12 now" in text, "the groove gets deeper: %s" % text)
+    text = do("set_sketch_dimension", {"sketch": "Half", "constraint": "half.y3", "value": 10})
+    _print("moved side" not in text, "the web alone: %s" % text)
+
+    do("new_design", {"name": "Bracket"})
+    for tool, args in _bracket():
+        do(tool, args)
+    text = do("set_sketch_dimension", {"sketch": "Side", "constraint": "side.w1", "value": 9})
+    _print("moved side" not in text, "a thicker wall is what was asked: %s" % text)
+
+    # a thread says whether it is cut
+    do("new_design", {"name": "Bolt"})
+    do("create_sketch", {"plane": "XY", "name": "Rod", "geometry": [{"circle": [0, 0, 4]}]})
+    do("extrude", {"profile": "Rod", "distance": 12, "name": "Rod"})
+    turn = {"faces": {"type": "cylinder", "count": 1}, "designation": "M8x1.25"}
+    was = volume()
+    text = do("thread", turn)
+    _print("not cut" in text and abs(volume() - was) < 1e-6, "a cosmetic thread: %s" % text)
+    do("undo", {})
+    text = do("thread", dict(turn, modeled=True))
+    # (the basic profile: 0.75 P wide on the mean of the groove, 5/8 H deep, at its middle radius)
+    deep = 0.541266 * 1.25
+    want = (0.875 + 0.25) / 2 * 1.25 * deep * 2 * math.pi * (3.934 - deep * 0.42) * 12 / 1.25
+    want += math.pi * (16 - 3.934**2) * 12  # (turned to the middle of class 6g first)
+    _print(
+        "not cut" not in text and abs(was - volume() - want) < 0.1 * want,
+        "a real one: %.1f, about %.1f" % (was - volume(), want),
+    )
 
 
 def case_driven():
