@@ -18,6 +18,10 @@ TechDraw also draws a line along a hole cut in half where the round face's seam 
 join of its two halves) runs (Fusion draws none): a line of a straight section that only
 such a seam covers, and no other edge of the parts, is switched off the same way.
 
+A cut line with bends (drawing_bent.py) is worked out piece by piece: each run of the line
+has its own depth behind it, and the line TechDraw draws where the cut jogs or folds in
+the middle of cut material is switched off too (Fusion draws none).
+
 The lines are worked out again when the section's lines or the parts change
 (drawing.refresh calls refresh()).
 
@@ -79,7 +83,18 @@ def _fingerprint(whole):
         volume = whole.Volume
     except Exception:
         volume = 0.0
-    return "%.4f %.4f %.4f %.4f %.4f %.4f %.4f" % (
+    # (how the material lies: a boss moved towards the cut changes neither the volume, the box
+    # nor the lines as they are seen, and went on being off, 2026-12-22)
+    lies = []
+    for solid in whole.Solids:
+        try:
+            c, m = solid.CenterOfMass, solid.MatrixOfInertia
+            lies += [c.x, c.y, c.z, m.A11, m.A22, m.A33, m.A12, m.A13, m.A23]
+        except Exception:
+            pass
+    return " ".join("%.7g" % (round(n, 4) + 0.0) for n in lies) + (
+        " | %.4f %.4f %.4f %.4f %.4f %.4f %.4f"
+    ) % (
         volume,
         box.XMin,
         box.YMin,
@@ -145,17 +160,21 @@ _CENTRES = {}  # (document, section) -> (what it was worked out from, the centre
 
 
 def cut_centre(section):
-    """The model point TechDraw centres a straight section on (the middle of the box of
+    """The model point TechDraw centres a straight or offset section on (the middle of the box of
     what lies behind its cut, seen its way), or None. Kept until the parts or the cut
     change."""
+    from . import drawing_bent
     from . import drawing_core as core
 
     whole = _whole(_sources(section))
     if whole is None:
         return None
     key = _key(section)
-    sig = "%s | %s %s %s %s" % (
+    bent = section.TypeId == drawing.COMPLEX
+    line = [tuple(p) for p in drawing_bent.line_points(section)] if bent else []
+    sig = "%s | %s %s %s %s %s" % (
         _fingerprint(whole),
+        line,
         tuple(section.SectionOrigin),
         tuple(section.SectionNormal),
         tuple(section.Direction),
@@ -164,8 +183,11 @@ def cut_centre(section):
     known = _CENTRES.get(key)
     if known is not None and known[0] == sig:
         return known[1]
-    size = max(whole.BoundBox.DiagonalLength * 2.0, 10.0)
-    behind = _common(whole, _slab(section, size, size, FRONT))
+    if bent:
+        behind = drawing_bent.behind(section, whole)
+    else:
+        size = max(whole.BoundBox.DiagonalLength * 2.0, 10.0)
+        behind = _common(whole, _slab(section, size, size, FRONT))
     if behind is None:
         return None
     frame = _Frame(section, behind)
@@ -304,6 +326,7 @@ def section_lines(section):
     getEdgeByIndex gives them (unscaled, from the section's middle)."""
     found = []
     i = 0
+    # (a turned section's edges come turned, drawing.unturned: none was within the depth)
     while i < MAX_LINES + 1:
         try:
             edge = section.getEdgeByIndex(i)
@@ -311,7 +334,7 @@ def section_lines(section):
             break
         if edge is None:
             break
-        found.append((i, edge))
+        found.append((i, drawing.unturned(section, edge)))
         i += 1
     cosmetic = len(drawing._get(section, "CosmeticEdges", []) or []) + len(
         drawing._get(section, "CenterLines", []) or []
@@ -509,12 +532,13 @@ def _repaint(section):
 
 
 def refresh(section, force=False):
-    """Switch off a straight section's lines beyond its depth and on cut holes' seams
+    """Switch off a section's lines beyond its depth and on cut holes' seams
     (again when its lines or the parts changed). True when what shows changed."""
     if not drawing.is_section(section):
         return False
-    if section.TypeId != drawing.SECTION:
-        return clear(section)  # (a bent cut line: TechDraw's own lines)
+    bent = section.TypeId == drawing.COMPLEX
+    if section.TypeId != drawing.SECTION and not bent:
+        return clear(section)
     mode, value = drawing.section_depth(section)
     lines = section_lines(section)
     if not lines:
@@ -526,13 +550,25 @@ def refresh(section, force=False):
     if whole is None:
         return False
     sig = "%s %g | %s | %s" % (mode, value, _signature(lines), _fingerprint(whole))
+    if bent:
+        from . import drawing_bent
+
+        sig += " | %s" % [tuple(p) for p in drawing_bent.line_points(section)]
     if not force and sig == signature(section):
         return False
     try:
-        hidden = hidden_lines(section, lines, whole, mode, value)
+        if bent:
+            hidden = drawing_bent.hidden_lines(section, lines, whole, mode, value)
+        else:
+            hidden = hidden_lines(section, lines, whole, mode, value)
     except Exception as exc:
         # (do no harm: every line shows, the next change tries again)
-        warn("lines of %s: %s" % (section.Label, exc))
+        # (a bent section moved to its line's other side has TechDraw's old lines for a moment:
+        # nothing is wrong, the look after TechDraw's next drawing finds them)
+        from . import drawing_bent
+
+        say = log if isinstance(exc, drawing_bent.NotFound) else warn
+        say("lines of %s: %s" % (section.Label, exc))
         hidden = {}
     data = [[i] + [round(c, 4) for c in _middle(e)] for i, e in sorted(hidden.items())]
     changed = _apply(section, hidden, data)
@@ -557,7 +593,7 @@ def is_hidden(section, edge, scale):
     if not data:
         return False
     try:
-        mx, my = _middle(edge)
+        mx, my = _middle(drawing.unturned(section, edge))
     except Exception:
         return False
     # (getEdgeByIndex gives the same lines unscaled, the same way up)

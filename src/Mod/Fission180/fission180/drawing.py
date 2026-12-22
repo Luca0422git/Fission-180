@@ -272,8 +272,8 @@ def centre_of(view):
     (a copy without the 3D view's mesh); its getGeometricCenter() measures the meshed
     parts instead, which is off by the mesh's sag on curved faces (0.02 mm on an R8
     fillet): marks and cuts made from it missed TechDraw's lines by that much. A
-    straight section is centred on what lies behind its cut."""
-    if getattr(view, "TypeId", "") == SECTION:
+    straight or offset section is centred on what lies behind its cut."""
+    if getattr(view, "TypeId", "") in (SECTION, COMPLEX):
         try:
             from . import drawing_depth
 
@@ -1539,7 +1539,7 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
 
     points: the whole cut line when it has bends (Fusion's half, offset and aligned
     sections): TechDraw's complex section cuts along it (the first segment sets the
-    viewing direction). depth: ("Full" | "Slice" | "Distance", mm) for a straight line."""
+    viewing direction). depth: ("Full" | "Slice" | "Distance", mm)."""
     page = page_of(parent)
     doc = parent.Document
     projection = page.ProjectionType
@@ -1572,11 +1572,6 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
             raise DrawingError("Choose Full, Slice or Distance.")
         if depth[0] == "Distance" and (depth[1] if len(depth) > 1 else 0.0) <= 0:
             raise DrawingError("Type how far behind the cut the section shows (more than 0).")
-        if complex_cut:
-            raise DrawingError(
-                "Section depth works with a straight cut line: choose Full for a line "
-                "with bends."
-            )
     section = doc.addObject(COMPLEX if complex_cut else SECTION, "Section")
     section.Source = _view_sources(parent)
     section.Direction = V(*direction)
@@ -1609,8 +1604,6 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     _style(section, style.get(style_of(parent), style_of(parent)), tangent_of(parent))
     section.Label = section_caption(label)
     apply_caption(section)  # written under the view, also in the PDF
-    if depth is not None and depth[0] != "Full":
-        set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
     if complex_cut:
         # TechDraw draws a complex section's arrows on the parent with the part's size it
         # works out when the section computes, 0 until then: a repaint of the parent before
@@ -1622,6 +1615,10 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
             section.recompute()
         except Exception as exc:
             warn("section %s: %s" % (section.Label, exc))
+        if section_kind == "Aligned":
+            wait_for_detail_cuts()
+    if depth is not None and depth[0] != "Full":
+        set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
     return section
 
 
@@ -1727,7 +1724,8 @@ def section_depth(section):
 
 def set_section_depth(section, mode, value=0.0):
     """Fusion's Section Depth: Full shows everything behind the cut; Slice only what the
-    cut line cuts through; Distance what lies up to `value` mm behind it. TechDraw draws
+    cut line cuts through; Distance what lies up to `value` mm behind it (behind each run
+    of a line with bends: drawing_bent.py). TechDraw draws
     everything behind its cut: the lines that lie deeper are switched off
     (drawing_depth.py)."""
     from . import drawing_depth
@@ -1736,10 +1734,6 @@ def set_section_depth(section, mode, value=0.0):
         raise DrawingError("Choose Full, Slice or Distance.")
     if mode == "Distance" and value <= 0:
         raise DrawingError("Type how far behind the cut the section shows (more than 0).")
-    if section.TypeId == COMPLEX and mode != "Full":
-        raise DrawingError(
-            "Section depth works with a straight cut line: this section's line has bends."
-        )
     _add(
         section,
         "App::PropertyString",
@@ -4078,7 +4072,7 @@ def delete_objects(doc, objects):
                     names.append(copy.Name)
     rank = {DIMENSION: 0, BALLOON: 0, SYMBOL: 0, ANNOTATION: 0}
     order = [doc.getObject(n) for n in names if doc.getObject(n) is not None]
-    if any(o.TypeId == DETAIL for o in order):
+    if any(o.TypeId in (DETAIL, COMPLEX) for o in order):
         wait_for_detail_cuts()
     order.sort(key=lambda o: (rank.get(o.TypeId, 1), -o.ID))
     removed = []
@@ -4105,8 +4099,14 @@ _EVENTS = {}  # (without a window: the Qt application whose events TechDraw wait
 
 def _draw_details_again(page):
     """Without a window: the page's detail views as the design is now (a design changed twice
-    in a row left them at the first change: wait_for_detail_cuts)."""
-    details = [v for v in all_views(page) if v.TypeId == DETAIL]
+    in a row left them at the first change: wait_for_detail_cuts), and its aligned sections
+    (TechDraw lays them flat in a thread: they stayed empty without a window)."""
+    details = [
+        v
+        for v in all_views(page)
+        if v.TypeId == DETAIL
+        or (v.TypeId == COMPLEX and _get(v, "ProjectionStrategy", "") == "Aligned")
+    ]
     if not details:
         return
     wait_for_detail_cuts()

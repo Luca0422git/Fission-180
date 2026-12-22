@@ -70,7 +70,7 @@ def _centre(view):
         if all(a.isSame(b) and p == q for (a, p), (b, q) in zip(old[0], parts)):
             return old[2]
     centre = App.Vector(*drawing.centre_of(view))
-    if view.TypeId != drawing.SECTION:  # (a section's also changes with its cut)
+    if view.TypeId not in (drawing.SECTION, drawing.COMPLEX):  # (a section's also changes with its cut)
         _CENTRES[key] = (parts, way, centre)
     return centre
 
