@@ -629,11 +629,12 @@ def _rule(**values):
                  **{"from": "Steel (mm)"})
 
 
-def _corner(gap, relief, angle=90.0):
+def _corner(gap, relief, angle=90.0, size=8, placement="intersection"):
     """A shelf's web with a flange down its back and one along its top, mitred at the corner."""
     _state["rules"] = ()
     _call("new_design")
-    _rule(miter_gap=gap, corner_relief_2bend_shape=relief, corner_relief_2bend_size=8)
+    _rule(miter_gap=gap, corner_relief_2bend_shape=relief, corner_relief_2bend_size=size,
+          corner_relief_2bend_placement=placement)
     _sheet((0, 0), (0, -120), (-20, -120), (-150, -20), (-150, 0))
     return _edge((0, -60, 2), (-75, 0, 2), height=35, angle=angle, datum="outer",
                  position="inside")
@@ -651,9 +652,12 @@ def flat_folds_back():
 
     rows = [(90.0, gap, relief) for gap in (1, 2, 4) for relief in ("round", "square")]
     rows += [(45.0, 1, "round"), (45.0, 4, "square"), (135.0, 1, "square"), (135.0, 2, "square")]
-    for angle, gap, relief in rows:
-        what = "%g degrees, gap %g mm, %s relief" % (angle, gap, relief)
-        if _corner(gap, relief, angle) is None:
+    # (reliefs that leave a scrap of the bend at a wall's end, or stop within the bend)
+    rows += [(90.0, 0.5, "round", 3, "tangent"), (60.0, 4, "square", 3, "tangent"),
+             (120.0, 4, "round", 8, "intersection")]
+    for angle, gap, relief, *more in rows:
+        what = "%g degrees, gap %g mm, %s relief %s" % (angle, gap, relief, more or "")
+        if _corner(gap, relief, angle, *more) is None:
             _print(False, "%s: %s" % (what, _state["text"][:200]))
             continue
         body = [o for o in _doc().Objects if o.TypeId == "PartDesign::Body"][0]

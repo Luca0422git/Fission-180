@@ -139,9 +139,9 @@ def _on_the_flat(fmap, T, face=None):
 def _strips(faces, fmap, T):
     """The parts of the wall or bend, laid flat, where only the stationary side has material."""
     behind = _far_faces(faces, fmap, T)
-    if not behind:
-        return []
     near = _on_the_flat(fmap, T)
+    if not behind:  # (a scrap of a bend a round relief left at a wall's end: all of it)
+        return [near] if near.Area < T * T else []
     left = near.cut([_on_the_flat(fmap, T, face) for face in behind])
     return [face for face in left.Faces if face.Area > 1e-6 * T * T]
 
@@ -213,8 +213,11 @@ def _past(end, faces, T):
     out = down.cross(along).normalize()
     if (middle - line.valueAt(0.5 * (lo + hi))).dot(out) < 0:
         out = out * -1.0
-    reach = max((p - q).dot(out) for p, q in zip(own, ends))
-    deep = max(reach, (middle - line.valueAt(0.5 * (lo + hi))).dot(out))
+    # (from the straight line between the two ends: on a bend both lines are curved)
+    u0, u1 = end.edge.ParameterRange
+    rows = [place(end.edge.valueAt(u0 + (u1 - u0) * k / 16.0)) for k in range(17)]
+    rows += [line.valueAt(lo + (hi - lo) * k / 16.0) for k in range(17)]
+    deep = max((p - ends[0]).dot(out) for p in rows)
     if not 1e-6 < deep < 20 * T:
         return None
     near = _on_the_flat(fmap, T)
@@ -228,8 +231,6 @@ def _past(end, faces, T):
             more += 0.25 * side
         corners.append(q + away * (max((p - q).dot(away), 0.0) + more))
     wide = out * (1.01 * deep + 1e-3)
-    bow = max((line.valueAt(lo + (hi - lo) * k / 8.0) - ends[0]).dot(out) for k in range(9))
-    wide = wide + out * max(bow, 0.0)
     border = [
         line,
         Part.makeLine(ends[1], corners[1]),
@@ -240,6 +241,28 @@ def _past(end, faces, T):
     ]
     face = Part.Face(Part.Wire(Part.__sortEdges__(border)))
     return face if face.isValid() else None
+
+
+def _reach_far_side(fmap, past, faces, T):
+    """Without the faces of _past the near side is as big as the far one: nothing is left where
+    only the near side has material (a relief may end within the bend: a second, short end)."""
+    left = _on_the_flat(fmap, T).cut(past).Area
+    behind = sum(_on_the_flat(fmap, T, face).Area for face in _far_faces(faces, fmap, T))
+    return left < behind + 1e-3 * T * T
+
+
+def _holds(piece, faces, fmap, T):
+    """A piece cut off a slab has material on both sides of the sheet (no scrap past an end)."""
+    if piece.Volume < 1e-6 * T**3:
+        return False
+    middle = piece.CenterOfMass
+    down = _down(fmap)
+    for behind in _far_faces(faces, fmap, T):
+        flat = _on_the_flat(fmap, T, behind)
+        at = middle - down * (middle - flat.Vertexes[0].Point).dot(down)
+        if flat.isInside(at, 1e-4, True):
+            return True
+    return False
 
 
 def square_ends(solid, faces, adj, result, T):
@@ -254,9 +277,10 @@ def square_ends(solid, faces, adj, result, T):
     strips = []  # [fmap, a face to take off its slab, whether it goes]
     for fmap in {end.fmap.index: end.fmap for end in found}.values():
         own = [end for end in found if end.fmap is fmap]
-        if all(end.meets for end in own):
+        every = all(end.meets for end in own)
+        if every:
             past = [_past(end, faces, T) for end in own]
-            if None not in past:
+            if None not in past and _reach_far_side(fmap, past, faces, T):
                 strips += [[fmap, face, True] for face in past]
                 continue
         for strip in _strips(faces, fmap, T):
@@ -265,8 +289,8 @@ def square_ends(solid, faces, adj, result, T):
                 for end in own
                 if strip.distToShape(Part.Vertex(fmap.map_point(end.middle)))[0] < 1e-3
             ]
-            if at:
-                strips.append([fmap, strip, any(end.meets for end in at)])
+            if at or every:
+                strips.append([fmap, strip, every or any(end.meets for end in at)])
     _share_space(strips, solid, T)
     out, kept = [], 0
     for fmap, slab in slabs:
@@ -278,7 +302,9 @@ def square_ends(solid, faces, adj, result, T):
         if tools:
             cut = slab.cut(tools)
             pieces = sorted(cut.Solids, key=lambda piece: piece.Volume)
-            if pieces and sum(piece.Volume for piece in pieces[:-1]) < 0.01 * T**3:
+            if cut.Volume < 1e-6 * T**3:
+                continue
+            if not any(_holds(piece, faces, fmap, T) for piece in pieces[:-1]):
                 slab = pieces[-1]
             else:
                 kept += len(tools)  # (it would fall apart)
