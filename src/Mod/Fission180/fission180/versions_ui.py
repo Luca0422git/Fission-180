@@ -28,6 +28,8 @@ The logic that needs no Qt or FreeCAD (stores, recovery files, summaries) is ver
 """
 
 import os
+import shutil
+import tempfile
 import time
 
 import FreeCAD as App
@@ -207,6 +209,10 @@ def version_on_close():
 
 def user_dir():
     return App.getUserAppDataDir()
+
+
+def saving_folder():
+    return os.path.join(user_dir(), "Fission180", "saving")
 
 
 def recovery_folder():
@@ -987,6 +993,8 @@ def _write_design(doc, path=None, note=None):
         big = False
     text = "Saving %s to %s" % (core.design_name(target), folder)
     changed = is_modified(doc)
+    if os.path.isfile(target):
+        _keep_what_is_there(target, remote)
     with vr_feedback.busy(note), save_progress.Window(text, big) as window:
 
         def runner(work):
@@ -999,8 +1007,9 @@ def _write_design(doc, path=None, note=None):
                 path,
                 remote=remote,
                 direct=_folder_key(target) in _direct,
-                scratch=os.path.join(user_dir(), "Fission180", "saving"),
+                scratch=saving_folder(),
                 runner=runner,
+                base=locations_ui.base_of(doc),
             )
         except Exception:
             set_modified(doc, changed)
@@ -1014,6 +1023,24 @@ def _write_design(doc, path=None, note=None):
     _saved_by_fission180(doc, saved.path)
     set_modified(doc, meanwhile)
     return saved
+
+
+def _keep_what_is_there(target, remote):
+    """The design file about to be written over becomes a version first when it is none yet: a
+    save whose version a crash cut off, a design another program or computer saved, a design made
+    before Fission 180. Never in the way of the save itself."""
+    try:
+        if _file_key(target) in _awaiting or not design_save.whole(target):
+            return
+        store = store_of(target)
+        if store.backend == "git":
+            info = None if remote else store.keep_unrecorded()
+        else:
+            info = store.keep_unrecorded(by_size=remote)
+        if info is not None:
+            log("%s as it was on the disk kept as %s" % (core.design_name(target), info.label))
+    except Exception as exc:
+        warn("keeping what is on the disk as a version: %s" % exc)
 
 
 def _save_broke_off(doc, path):
@@ -1036,6 +1063,7 @@ def _save_broke_off(doc, path):
 
 # design file -> its finished save, until its version is recorded
 _finished = {}
+_awaiting = set()  # design files just saved whose version is recorded in a moment
 
 
 def _file_key(path):
@@ -1264,6 +1292,7 @@ class _Watch:
             description = _pending.pop(doc.Name, "")
             milestone = _pending_milestone.pop(doc.Name, False)
             name, label = doc.Name, doc.Label
+            _awaiting.add(_file_key(filename))
             QtCore.QTimer.singleShot(
                 0, lambda: _record(name, label, filename, description, milestone)
             )
@@ -1295,6 +1324,7 @@ class _Watch:
 def _record(doc_name, label, path, description, milestone=False):
     """Record the version of a design just saved to `path` (a moment after the save)."""
     saved = _finished.pop(_file_key(path), None)
+    _awaiting.discard(_file_key(path))
     try:
         if description == RECOVERED_DESCRIPTION or doc_name in _recovered:
             key = _recovered.pop(doc_name, None)
@@ -1601,13 +1631,24 @@ def set_milestone(path, info, on=True):
         return False
 
 
+def free_to_open(folder, path, name):
+    """Where in `folder` a read-only copy `name` of the design `path` is put to be opened: a
+    folder of that design (two projects can both hold a "Bracket": the second one's version 1
+    was put over the first's, and the first was shown for it), and a name no open design has."""
+    folder = os.path.join(folder, core.path_key(path))
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, name)
+    while doc_for_file(target) is not None:
+        target = os_files.free_name(target)
+    return target
+
+
 def open_version(path, info):
     """Open version `info` of the design read-only, in its own tab (a copy in the user
     folder). Save is blocked for it; Promote makes it the newest (Fusion's out-of-date
     design)."""
     try:
         dest = os.path.join(user_dir(), "Fission180", core.OPEN_FOLDER)
-        os.makedirs(dest, exist_ok=True)
         for name, (design, number) in list(_version_docs.items()):
             if (
                 core.same_path(design, path)
@@ -1619,7 +1660,9 @@ def open_version(path, info):
                     "%s of %s is already open (read-only)." % (info.label, core.design_name(path))
                 )
                 return App.getDocument(name)
-        file = store_of(path).extract(info, dest)
+        name = "%s %s%s" % (core.design_name(path), info.label, core.DESIGN_SUFFIX)
+        file = free_to_open(dest, path, name)
+        file = store_of(path).extract(info, os.path.dirname(file), os.path.basename(file))
         doc = App.openDocument(file)
         doc.Label = "%s %s" % (core.design_name(path), info.label)
         _version_docs[doc.Name] = (path, info.number)
@@ -1707,8 +1750,6 @@ def volume_of_file(path):
         if core.same_path(open_doc.FileName, path):
             if not is_modified(open_doc):
                 return _bodies_volume(open_doc)
-            import shutil
-            import tempfile
 
             copy_folder = tempfile.mkdtemp(prefix="fission180-volume-")
             copy = os.path.join(copy_folder, os.path.basename(path))
@@ -1736,7 +1777,6 @@ def volume_of_file(path):
             pass
         _restore_active(active)
         if copy_folder is not None:
-            import shutil
 
             shutil.rmtree(copy_folder, ignore_errors=True)
 
@@ -1888,6 +1928,9 @@ class CompareFilesDialog(CompareDialog):
 
 
 # -- recovery copies ----
+RETRY_MS = 10000  # a recovery copy put off because a command runs is tried again after this
+
+
 class Recovery:
     """Writes a recovery copy of every changed design every few minutes (Fusion: the
     recovery save interval, default 5 minutes, not while a command runs), keeps track of
@@ -1898,6 +1941,10 @@ class Recovery:
         self.folder = recovery_folder()
         self.timer = QtCore.QTimer()
         self.timer.timeout.connect(self.tick)
+        self.again = QtCore.QTimer()  # (a command was running: soon again, not in 5 minutes)
+        self.again.setSingleShot(True)
+        self.again.timeout.connect(self.tick)
+        self.told = set()  # designs whose copy could not be written: said once
         self.postponed = False
         self.written = 0  # copies written this session (tests read it)
         self._copied = {}  # design name -> self._epoch() when its last copy was written
@@ -1918,6 +1965,7 @@ class Recovery:
 
     def stop(self):
         self.timer.stop()
+        self.again.stop()
 
     def busy(self):
         """Fusion does not write a recovery copy while a command runs (its dialog is open).
@@ -1942,7 +1990,8 @@ class Recovery:
 
     def tick(self):
         try:
-            self.save_all(forced=False)
+            if self.save_all(forced=False) == -1 and self.timer.isActive():
+                self.again.start(min(RETRY_MS, self.timer.interval()))
         except Exception as exc:
             warn("recovery copy: %s" % exc)
 
@@ -2030,21 +2079,37 @@ class Recovery:
                 # (nothing in a design changes while FreeCAD writes it: only its save signals)
                 self._own_moves += doc_epoch.value() - before
             os_files.replace_file(tmp, copy)
-            core.write_recovery_sidecar(self.folder, key, doc.Label, doc.FileName, self.session)
+            self._sidecar(key, doc)
             self.written += 1
             try:
                 self._copied[doc.Name] = self._epoch()
             except Exception:
                 pass
+            self.told.discard(doc.Name)
             log("recovery copy of %s written" % doc.Label)
             return True
         except Exception as exc:
             warn("recovery copy of %s failed: %s" % (doc.Label, exc))
+            if doc.Name not in self.told:
+                # (the person counts on these copies: nobody reads the log)
+                self.told.add(doc.Name)
+                why = design_save.words(exc) if isinstance(exc, OSError) else exc
+                commands.tell(
+                    "No recovery copy of %s could be kept (%s): save it yourself (Ctrl+S)."
+                    % (doc.Label, str(why).rstrip(". "))
+                )
             try:
                 os.remove(tmp)
             except OSError:
                 pass
             return False
+
+    def _sidecar(self, key, doc):
+        from . import locations_ui
+
+        core.write_recovery_sidecar(
+            self.folder, key, doc.Label, doc.FileName, self.session, locations_ui.base_of(doc)
+        )
 
     def adopt(self, doc, stage):
         """The whole copy a failed save left on this computer (design_save.SaveError.stage)
@@ -2054,7 +2119,7 @@ class Recovery:
         try:
             os.makedirs(self.folder, exist_ok=True)
             core.atomic_copy(stage, copy)
-            core.write_recovery_sidecar(self.folder, key, doc.Label, doc.FileName, self.session)
+            self._sidecar(key, doc)
             return True
         except OSError as exc:
             warn("recovery copy of %s failed: %s" % (doc.Label, exc))
@@ -2088,6 +2153,7 @@ class Recovery:
         for entry in found:
             pid = entry["session"].split("-")[0]
             entry["live"] = pid.isdigit() and crashlog_core.pid_alive(pid)
+            entry["newer"] = _saved_since(entry)
         return found
 
     def crashed(self):
@@ -2117,6 +2183,24 @@ def _interval_words(ms):
     return "%d seconds" % seconds
 
 
+def _saved_since(entry):
+    """The design of a recovery copy was saved after the work in the copy began (Fission 180
+    went down right after a save, or another window or computer saved it since): the copy is
+    not simply the newest any more. (A network drive that does not answer: not known, False.)"""
+    from . import locations_core, locations_ui
+
+    path = entry["file_name"]
+    try:
+        if not path or not locations_ui.isdir_now(os.path.dirname(path)):
+            return False
+        if entry.get("base"):
+            return locations_core.changed_since(entry["base"], path)
+        saved = time.mktime(time.strptime(entry["saved"][:19], "%Y-%m-%dT%H:%M:%S"))
+        return _mtime(path) > saved + 1.0  # (a copy of a Fission 180 before this was noted)
+    except Exception:
+        return False
+
+
 class RecoverDialog(QtWidgets.QDialog):
     """ "Recover unsaved work?": the designs a crashed session left recovery copies of.
     Recover opens the ticked ones (saving puts them back into their own file); Delete
@@ -2144,11 +2228,19 @@ class RecoverDialog(QtWidgets.QDialog):
                 where += "; open in another Fission 180 window now"
             if not entry.get("whole", True):
                 where += "; damaged, only a part can be read"
+            if entry.get("newer"):
+                where += "; the design was saved again after this copy, on %s" % time.strftime(
+                    "%Y-%m-%d %H:%M", time.localtime(_mtime(entry["file_name"]))
+                )
             item = QtWidgets.QListWidgetItem(
                 "%s    (%s, %s)" % (entry["label"], core.pretty_time(entry["saved"]), where)
             )
             item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
-            item.setCheckState(QtCore.Qt.Unchecked if entry.get("live") else QtCore.Qt.Checked)
+            item.setCheckState(
+                QtCore.Qt.Unchecked
+                if entry.get("live") or entry.get("newer")
+                else QtCore.Qt.Checked
+            )
             item.setData(QtCore.Qt.UserRole, entry["key"])
             item.setToolTip(entry.get("copy", ""))
             self.list.addItem(item)
@@ -2190,16 +2282,48 @@ class RecoverDialog(QtWidgets.QDialog):
         self.done(2)
 
 
+def _copy_to_open(copy, original):
+    """The file to open for a recovery copy of the design `original`: (copy, False), or, when it
+    inserts or derives other designs, (a file of its own, True) whose links lead to them from
+    where that file is: they are kept relative to the design's own folder, and FreeCAD looked
+    for the others beside the recovery copies."""
+    if not original:
+        return copy, False
+    folder = None
+    try:
+        xml = core.read_design_xml(copy)
+        here = os.path.dirname(original)
+        if not core.link_targets(xml, here):
+            return copy, False
+        root = os.path.join(user_dir(), "Fission180", core.OPEN_FOLDER)
+        os.makedirs(root, exist_ok=True)
+        folder = tempfile.mkdtemp(prefix="recovered-", dir=root)
+        xml, changed = core.retarget_xml(xml, here, folder)
+        if changed:
+            file = os.path.join(folder, os.path.basename(original))
+            shutil.copyfile(copy, file)
+            core.write_design_xml(file, xml)
+            return file, True
+    except Exception as exc:
+        warn("the links of the recovery copy of %s: %s" % (original, exc))
+    if folder:
+        shutil.rmtree(folder, ignore_errors=True)
+    return copy, False
+
+
 def recover_entry(entry):
     """Open a recovery copy as the design it was made from: the file name points back at
     the design's own file (a never-saved design stays unsaved), it shows as changed, and
     the next Save writes it there as the newest version."""
     try:
-        doc = App.openDocument(entry["copy"])
         original = entry.get("file_name") or ""
+        file, moved = _copy_to_open(entry["copy"], original)
+        doc = App.openDocument(file)
         if original:
             try:
                 doc.FileName = original
+                if moved:
+                    design_save.follow_from(doc, os.path.dirname(file))
             except Exception as exc:
                 warn("could not point the recovered %s at %s: %s" % (entry["label"], original, exc))
         else:
@@ -2207,9 +2331,16 @@ def recover_entry(entry):
                 doc.FileName = ""
             except Exception:
                 pass
+        if moved:
+            shutil.rmtree(os.path.dirname(file), ignore_errors=True)
         doc.Label = entry["label"] or doc.Label
         _recovered[doc.Name] = entry["key"]
         _pending[doc.Name] = RECOVERED_DESCRIPTION
+        if original:
+            from . import locations_ui
+
+            if entry.get("base") or entry.get("newer"):
+                locations_ui.recovered(doc, entry.get("base"))
         set_modified(doc, True)
         try:
             Gui.SendMsgToActiveView("ViewFit")
@@ -2227,12 +2358,46 @@ def recover_entry(entry):
         return None
 
 
+def take_broken_off_saves():
+    """Fission 180 went down in the middle of a save: when the design had been written whole (to
+    its stage) but had not reached its place, that is the newest work there is: it becomes the
+    design's recovery copy. What such saves left beside the designs goes. Returns the labels."""
+    from . import crashlog_core
+
+    taken = []
+    for entry in design_save.broken_off(saving_folder(), crashlog_core.pid_alive):
+        try:
+            if entry["whole"] and entry["design"]:
+                folder = recovery_folder()
+                key = core.recovery_key("", entry["design"])
+                pid = core.recovery_session(folder, key).split("-")[0]
+                if os.path.exists(core.recovery_paths(folder, key)[0]) and pid != str(entry["pid"]):
+                    key += "-save"  # (another session's copy stays)
+                os.makedirs(folder, exist_ok=True)
+                core.atomic_copy(entry["stage"], core.recovery_paths(folder, key)[0])
+                core.write_recovery_sidecar(
+                    folder,
+                    key,
+                    entry["label"] or core.design_name(entry["design"]),
+                    entry["design"],
+                    "%s-save" % entry["pid"],
+                    entry["base"],
+                )
+                taken.append(entry["label"])
+                log("a save of %s was broken off: its work is a recovery copy" % entry["label"])
+            design_save.forget_broken_off(entry)
+        except Exception as exc:
+            warn("a save that was broken off: %s" % exc)
+    return taken
+
+
 def startup_check():
     """Once per session, when Fission 180 comes on: offer the recovery copies another session
     left behind (a crash; a clean save or close removes them)."""
     recovery = _state["recovery"]
     if recovery is None:
         return False
+    take_broken_off_saves()
     entries = recovery.crashed()
     if not entries:
         log("no unsaved work to recover")
@@ -2663,7 +2828,6 @@ def copy_folder(folder, target_parent):
         plan = dp.tree_plan(folder, target_parent, new_name)
         for made in plan["folders"]:
             os.makedirs(made, exist_ok=True)
-        import shutil
 
         for design, there in plan["designs"]:
             new = core.copy_design(design, there)

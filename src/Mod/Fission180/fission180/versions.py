@@ -53,6 +53,7 @@ MILESTONE_TAG = "fission180-milestone-"
 # Commits that only move or rename a design (the Data Panel's Move, Rename): not versions.
 MOVE_MESSAGE = "[Fission 180] moved"
 AUTO_CLOSE_DESCRIPTION = "Automatic version on close"
+UNRECORDED = "The file as it was found"  # (keep_unrecorded)
 
 
 class StoreError(Exception):
@@ -310,6 +311,12 @@ def atomic_write_text(path, text):
         raise
 
 
+def _settle(path):
+    from . import design_save
+
+    design_save.settle(path)
+
+
 def atomic_copy(src, dst, report=None):
     """Copy a file so the target is either the old file or the whole new one, never half.
     report(done, total): how far it is."""
@@ -324,6 +331,7 @@ def atomic_copy(src, dst, report=None):
             from . import design_save
 
             design_save.copy_in_pieces(src, tmp, report)
+        _settle(tmp)
         os_files.replace_file(tmp, dst)
     except Exception:
         try:
@@ -558,12 +566,40 @@ class PlainStore:
         atomic_copy(src, dest)
         return dest
 
+    def keep_unrecorded(self, description=UNRECORDED, by_size=False):
+        """The design file as it is on the disk becomes a version when it is not the newest one
+        (another program or computer saved it, or Fission 180 went down between a save and its
+        version): what is about to be put over it is then never the end of that work. by_size:
+        only the size is compared (a network drive is not read for it). The version, or None."""
+        if not os.path.isfile(self.design):
+            return None
+        entries = self.read_index()["versions"]
+        last = max(entries, key=lambda e: e.get("number", 0)) if entries else None
+        if last is None and by_size:
+            return None
+        if last is not None:
+            size = last.get("size")
+            if size == os.path.getsize(self.design):
+                if by_size:
+                    return None
+                sha = last.get("sha1")
+                kept = os.path.join(self.folder, str(last.get("file")))
+                if not sha and os.path.isfile(kept):  # (an index made again has none)
+                    sha = file_sha1(kept)
+                if sha == file_sha1(self.design):
+                    return None
+        when = time.strftime(
+            "%Y-%m-%dT%H:%M:%S", time.localtime(os.path.getmtime(self.design))
+        )
+        return self.record(description, when=when)
+
     def promote(self, info, description=""):
         """Make version `info` the newest: its copy replaces the design file (whole or not at
         all) and is recorded as the next version."""
         src = self.path_of(info)
         if not os.path.isfile(src):
             raise StoreError("The copy of %s is missing (%s)." % (info.label, src))
+        self.keep_unrecorded()
         atomic_copy(src, self.design)
         return self.record(description or "Promoted %s" % info.label)
 
@@ -858,7 +894,16 @@ class GitStore:
         os_files.replace_file(tmp, dest)
         return dest
 
+    def keep_unrecorded(self, description=UNRECORDED):
+        """(PlainStore.keep_unrecorded)"""
+        if not os.path.isfile(self.design):
+            return None
+        if not _run_git(["status", "--porcelain", "--", self.rel], self.root).strip():
+            return None  # (committed as it is)
+        return self.record(description)
+
     def promote(self, info, description=""):
+        self.keep_unrecorded()
         folder = os.path.dirname(self.design)
         tmp = self.extract(info, folder, ".sf-promote-%s.tmp" % path_key(self.design))
         os_files.replace_file(tmp, self.design)
@@ -995,9 +1040,10 @@ def recovery_paths(folder, key):
     return os.path.join(folder, key + DESIGN_SUFFIX), os.path.join(folder, key + ".json")
 
 
-def write_recovery_sidecar(folder, key, label, file_name, session):
+def write_recovery_sidecar(folder, key, label, file_name, session, base=None):
     """Who the copy belongs to: the design's name, its file (or "" when never saved), when
-    it was written and which Fission 180 session wrote it."""
+    it was written and which Fission 180 session wrote it. `base`: the file the work in the copy
+    began from (locations_core.fingerprint), to tell later whether it was saved since."""
     _, side = recovery_paths(folder, key)
     atomic_write_text(
         side,
@@ -1007,6 +1053,7 @@ def write_recovery_sidecar(folder, key, label, file_name, session):
                 "file_name": file_name or "",
                 "saved": now_iso(),
                 "session": session,
+                "base": base,
             },
             indent=1,
             ensure_ascii=False,
@@ -1044,6 +1091,8 @@ def list_recovery(folder, other_than_session=None):
                 for k in ("label", "file_name", "saved", "session"):
                     if data.get(k):
                         entry[k] = str(data[k])
+                if isinstance(data.get("base"), dict):
+                    entry["base"] = data["base"]
         except (OSError, ValueError):
             pass
         if other_than_session and entry["session"] == other_than_session:
