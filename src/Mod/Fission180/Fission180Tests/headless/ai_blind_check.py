@@ -11,7 +11,7 @@ import traceback
 
 import FreeCAD as App
 
-from fission180.ai import executor, headless
+from fission180.ai import executor, headless, naming
 
 _COUNT = [0]
 _HOST = []
@@ -228,7 +228,56 @@ def where_files_go():
         os.environ["HOME"] = kept or ""
 
 
-CASES = (out_of_date, new_sketch, used_up_body, steps_together, where_files_go)
+def bought_part():
+    """A STEP file of two parts (one with its hole in two halves, as many programs write it):
+    no naming before going on, and a joint in the middle of the hole."""
+    import tempfile
+
+    import Import
+    import Part
+
+    folder = tempfile.mkdtemp(prefix="ai-blind-")
+    path = os.path.join(folder, "Hinge.step")
+    doc = App.newDocument("Made")
+    whole = doc.addObject("App::Part", "Hinge")
+    block = Part.makeBox(40, 20, 10, App.Vector(-20, -10, 0))
+    halves = [
+        Part.makeCylinder(3, 10, App.Vector(0, 0, 0), App.Vector(0, 0, 1), 180) for _ in range(2)
+    ]
+    halves[1].rotate(App.Vector(0, 0, 0), App.Vector(0, 0, 1), 180)
+    halved = block.cut(halves[0]).cut(halves[1])  # (its edges stay in two pieces)
+    for name, shape in (
+        ("Leaf", halved),
+        ("Pin", Part.makeCylinder(3, 30, App.Vector(0, 0, 0))),
+    ):
+        part = doc.addObject("Part::Feature", "Piece")
+        part.Label, part.Shape = name, shape
+        whole.addObject(part)
+    doc.recompute()
+    Import.export([whole], path)
+    new()
+    naming.FORCE = True
+    try:
+        text = do("import_file", path=path)
+        _print("Leaf: " in text and "Pin: " in text, "a bought part's bodies have its names", text)
+        _print("Required next" not in text, "nothing to name after it", text)
+        ok, text = call("ground", component="Leaf")
+        _print(ok, "the next change goes through", text)
+        rim = {"type": "circle", "radius": 3, "at": {"axis": "z", "value": 10}}
+        side = {"component": "Leaf", "edge": rim, "snap": "center"}
+        ok, text = call("as_built_joint", type="revolute", components=["Pin", "Leaf"], position=side)
+        _print(ok and "[0, 0, 10]" in text, "a joint in the middle of a hole in two halves", text)
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+        do("new_component", label="Base plate")  # (it begins a design)
+        do("create_sketch", plane="XY", name="Outline", geometry=[{"rect": [0, 0, 80, 50]}])
+        text = do("extrude", profile="Sketch1", distance=8, name="Base plate")
+        _print("Base plate: 32000" in text and "No new body" not in text, "the first name", text)
+    finally:
+        naming.FORCE = None
+
+
+CASES = (out_of_date, new_sketch, used_up_body, steps_together, where_files_go, bought_part)
 
 
 def main():

@@ -761,6 +761,455 @@ def lidbox(d, answer):
     ]
 
 
+def _teeth(shape, centre, radius, angle):
+    """Where the material begins along a line up at this radius and angle, and how long it is."""
+    b = shape.BoundBox
+    turn = math.radians(angle)
+    start = V(centre.x + radius * math.cos(turn), centre.y + radius * math.sin(turn), b.ZMin - 5)
+    line = Part.makeLine(start, start + UP * (b.ZLength + 10))
+    pieces = []
+    for edge in line.common(shape).Edges:
+        zs = [v.Point.z - b.ZMin for v in edge.Vertexes]
+        pieces.append((min(zs), max(zs) - min(zs)))
+    return sorted(pieces)
+
+
+def jar(d, answer):
+    out = [one_body(d)]
+    if not d.shapes:
+        return out
+    shape = _standing(d.shape, min(box(d.shape)))  # (open side down)
+    b = shape.optimalBoundingBox(False)
+    centre = V((b.XMin + b.XMax) / 2, (b.YMin + b.YMax) / 2, 0)
+    down = walls_along(shape, V(centre.x + 1.3, centre.y + 0.7, b.ZMax + 50), V(0, 0, -1))
+    top = down[0] if down else 0
+    room = b.ZLength - top
+    # M64 x 4: 59.67 to 64 mm; a lid for a printer may have some more room
+    ridges = {a: _teeth(shape, centre, 31.0, a) for a in (0, 90)}
+    inside = {a: [p for p in found if p[0] + p[1] < room - 0.01] for a, found in ridges.items()}
+    pitch, turns = [], None
+    for found in inside.values():
+        whole = max((size for _z, size in found if size < 3.5), default=0)
+        middles = [z + size / 2 for z, size in found if near(size, whole)]  # (no run-out)
+        pitch += [b - a for a, b in zip(middles, middles[1:])]
+        if turns is None:
+            turns = middles
+        elif turns and middles:
+            turns = (middles[0] - turns[0]) % 4  # (a quarter of a turn: up 1 of 4 mm)
+    right = isinstance(turns, float) and near(turns, 1, 0.1)
+    deep = _teeth(shape, centre, 31.8, 0)
+    groove = sum(size for z, size in deep if z < 12) < 11
+    neck = _teeth(shape, centre, 29.5, 0)
+    free = neck[0][0] if neck else 0
+    level = outline(shape, b.ZMin + b.ZLength / 2)
+    radii = []
+    if level:
+        for point in level[0][0].OuterWire.discretize(1440):
+            radii.append(math.hypot(point.x - centre.x, point.y - centre.y))
+    middle = (max(radii) + min(radii)) / 2 if radii else 0
+    grips = sum(a <= middle < b for a, b in zip(radii, radii[1:] + radii[:1]))
+    return out + [
+        ("closed at the top, 3 mm thick", len(down) >= 1 and near(top, 3), down),
+        ("room for 12 mm of the neck", free >= 11.95, [round(free, 2), round(room, 2)]),
+        (
+            "a real right-hand M64 x 4 thread",
+            len(pitch) >= 1 and all(near(p, 4, 0.05) for p in pitch) and right and groove,
+            [[round(p, 3) for p in pitch], turns, groove],
+        ),
+        (
+            "walls of 2.5 mm or more, and not a block",
+            bool(radii) and min(radii) - 32 >= 2.45 and max(radii) <= 45,
+            [round(min(radii), 2), round(max(radii), 2)] if radii else None,
+        ),
+        (
+            "grooves or ribs all around",
+            grips >= 8 and max(radii) - min(radii) >= 0.3,
+            "%d around, %.2f mm deep" % (grips, max(radii) - min(radii) if radii else 0),
+        ),
+    ]
+
+
+def _middle(shape):
+    """The middle of what it weighs (a compound has none of its own)."""
+    whole = sum(s.Volume for s in shape.Solids)
+    middle = V()
+    for solid in shape.Solids:
+        middle += solid.CenterOfMass * (solid.Volume / whole)
+    return middle
+
+
+def _parts_of(d):
+    from fission180 import joints
+
+    return [joints.part_of(b) for b in d.bodies]
+
+
+def _seen_from(parts, base):
+    """How each part stands, seen from parts[base]."""
+    from fission180 import joints
+
+    back = joints.global_placement(parts[base]).inverse()
+    return [back.multiply(joints.global_placement(p)) for p in parts]
+
+
+def _turned(before, after):
+    """How far a part turned, in degrees, and how far its origin went."""
+    way = after.multiply(before.inverse())
+    angle = math.degrees(way.Rotation.Angle) % 360
+    return min(angle, 360 - angle), way.Base.Length
+
+
+def _turning(d):
+    from fission180 import joints
+
+    kinds = ("revolute", "cylindrical")
+    return [j for j in joints.joints(d.doc) if joints.fusion_type(j) in kinds]
+
+
+def hinge(d, answer):
+    from fission180 import joints
+
+    volumes = sorted(round(s.Volume, 1) for s in d.shapes)
+    holes = [h for s in d.shapes for h in round_holes(s) if h["d"] < 5.9]
+    as_it_was = (1696.5, 6449.3, 7616.5)  # (both leaves less 42.4 mm3 for the wider holes)
+    out = [
+        (
+            "the leaves and the pin, nothing else",
+            len(volumes) == 3 and all(near(a, b, 1.0) for a, b in zip(volumes, as_it_was)),
+            volumes,
+        ),
+        (
+            "four 5 mm screw holes right through",
+            len(holes) == 4 and all(near(h["d"], 5) and through(h) for h in holes),
+            [h["d"] for h in holes],
+        ),
+    ]
+    turning = _turning(d)
+    said, ends, stays, clash, limits = "no hinge", None, False, None, None
+    if len(volumes) == 3 and turning and None not in _parts_of(d):
+        joint = turning[0]
+        limits = joints.limits(joint)["angle"]
+        low, high = limits["min"], limits["max"]
+        if low is None or high is None:
+            low, high = 0, 180
+        parts = _parts_of(d)
+        pin, small, large = sorted(range(3), key=lambda i: d.shapes[i].Volume)
+        clash, ends, stays = 0.0, [], True
+        first = None
+        try:
+            for step in range(9):
+                d.tool("drive_joint", joint=joint.Name, angle=low + (high - low) * step / 8.0)
+                shapes, cut = _overlap(d)
+                clash = max(clash, cut)
+                seen = _seen_from(parts, large)
+                first = first or seen
+                # (the pin goes with one leaf: either may be the one that stays)
+                loose = [_turned(a, b)[0] > 0.1 for a, b in zip(first, seen)]
+                if step and not loose[small]:
+                    stays = False
+                if step in (0, 8):
+                    way = _middle(shapes[small]) - _middle(shapes[pin])
+                    other = _middle(shapes[large]) - _middle(shapes[pin])
+                    ends.append(round(math.degrees(way.getAngle(other))))
+            said = "leaves %s degrees apart at the two ends" % ends
+        except Exception as exc:
+            said, stays = str(exc)[:200], False
+    grounded = [p.Label for p in joints.parts(d.doc) if joints.is_grounded(p)]
+    return out + [
+        ("a leaf that turns round the pin", bool(turning) and stays, said),
+        ("one leaf stays where it is", bool(grounded), grounded),
+        (
+            "it stops lying flat and closed",
+            limits is not None
+            and None not in (limits["min"], limits["max"])
+            and near(limits["max"] - limits["min"], 180, 1)
+            and ends is not None
+            and len(ends) == 2
+            and max(ends) > 120
+            and min(ends) < 60,
+            [limits, ends],
+        ),
+        ("it never cuts into itself", clash is not None and clash < 1.0, clash),
+    ]
+
+
+def inches(d, answer):
+    from fission180 import design_units
+
+    inch = 25.4
+    out = [one_body(d)]
+    if not d.shapes:
+        return out
+    sizes = [round(s / inch, 4) for s in box(d.shape)]
+    shape = d.shape.copy()
+    thin = min(range(3), key=lambda i: sizes[i])
+    if thin == 0:
+        shape.rotate(V(0, 0, 0), V(0, 1, 0), 90)
+    elif thin == 1:
+        shape.rotate(V(0, 0, 0), V(1, 0, 0), 90)
+    if shape.BoundBox.XLength < shape.BoundBox.YLength:
+        shape.rotate(V(0, 0, 0), UP, 90)
+    holes = [h for h in round_holes(shape) if near(h["d"], 17 / 64 * inch, 0.02) and through(h)]
+    b = shape.BoundBox
+    left = sum(h["ends"][0].x for h in holes) / len(holes) if holes else 0
+    if left > (b.XMin + b.XMax) / 2:  # (the holes to the left)
+        shape.rotate(b.Center, UP, 180)
+        b = shape.BoundBox
+        holes = [h for h in round_holes(shape) if near(h["d"], 17 / 64 * inch, 0.02)]
+    z = (b.ZMin + b.ZMax) / 2
+
+    def full(x, y):
+        return shape.isInside(V(b.XMin + x * inch, b.YMin + y * inch, z), 1e-6, False)
+
+    # seen from below the plate is its own mirror image: then the cut corner is at the bottom
+    corner = {True: [], False: []}
+    for up in (True, False):
+
+        def at(x, y, up=up):
+            return full(x, y if up else 2.5 - y)
+
+        corner[up] = [
+            not at(3.74, 2.26 + 0.01) and at(3.74, 2.24),  # the bevel's middle: x + y = 6
+            at(3.97, 1.97) and at(3.47, 2.47),
+            not at(3.98, 0.02) and at(3.86, 0.16) and not at(3.87, 0.13),  # the round one
+        ]
+    fine = [up for up, found in corner.items() if all(found)]
+    places = sorted(
+        (round((h["ends"][0].x - b.XMin) / inch, 3), round((h["ends"][0].y - b.YMin) / inch, 3))
+        for h in holes
+    )
+    slots = [
+        [round(v / inch, 3) for v in (f.BoundBox.XMin - b.XMin, f.BoundBox.XMax - b.XMin)]
+        + [round(v / inch, 3) for v in (f.BoundBox.YMin - b.YMin, f.BoundBox.YMax - b.YMin)]
+        + [round(f.Area / inch**2, 4)]
+        for f in openings(shape, z)
+        if f.Area > 0.1 * inch**2
+    ]
+    slot_area = (1.25 - 0.3125) * 0.3125 + math.pi * 0.15625**2
+    slot = (2.125, 3.375, 1.09375, 1.40625, slot_area)
+    area = 10 - 0.125 - 0.25 * (1 - math.pi / 4) - slot_area - 2 * math.pi * (17 / 128) ** 2
+    return out + [
+        ("4 x 2 1/2 x 3/8 in", same_sizes(sizes, (4, 2.5, 0.375), 0.001), sizes),
+        (
+            "the two holes in their places",
+            places == [(0.5, 0.75), (0.5, 1.75)],
+            [places, "%d of 17/64 in" % len(holes)],
+        ),
+        (
+            "the slot in its place",
+            len(slots) == 1 and all(near(a, w, 0.002) for a, w in zip(slots[0], slot)),
+            slots,
+        ),
+        ("one corner cut off, the one below it round", bool(fine), corner),
+        (
+            "the volume",
+            near(shape.Volume / inch**3, area * 0.375, 0.002),
+            [round(shape.Volume / inch**3, 4), round(area * 0.375, 4)],
+        ),
+        ("the design counts in inches", design_units.length_unit(d.doc) == "in", None),
+    ]
+
+
+def tinbox(d, answer):
+    from fission180 import flatpattern, sheetmetal
+    from fission180.sheetmetal_flange import thickness_of
+
+    sheets = [i for i, b in enumerate(d.bodies) if sheetmetal.is_sheet_metal_body(b)]
+    parts = {p.Name for p in _parts_of(d) if p is not None}
+    thick = [round(thickness_of(d.bodies[i]) or 0, 3) for i in sheets]
+    out = [
+        (
+            "two parts of 1 mm sheet",
+            len(d.shapes) == 2 and len(sheets) == 2 and len(parts) == 2 and thick == [1, 1],
+            "%d bodies, %d of sheet metal, %d parts, %s mm"
+            % (len(d.shapes), len(sheets), len(parts), thick),
+        )
+    ]
+    if len(d.shapes) != 2:
+        return out
+    low = min((0, 1), key=lambda i: abs(max(box(d.shapes[i])) - 120))
+    tin, lid = d.shapes[low], d.shapes[1 - low]
+    up = min(range(3), key=lambda i: abs(box(tin)[i] - 40))
+    way = V(*[1 if i == up else 0 for i in range(3)])
+    a, b = tin.optimalBoundingBox(False), lid.optimalBoundingBox(False)
+    if (b.Center - a.Center).dot(way) < 0:
+        way = way * -1
+    # from the middle of the box out: the lid first meets its top, down the box's floor, and at
+    # half its height one wall on each side
+    middle = a.Center
+    above = [walls_along(s, middle, way) for s in (tin, lid)]
+    below = [walls_along(s, middle, way * -1) for s in (tin, lid)]
+    walls, room, hang = [], [], []
+    high = (V(a.XMax, a.YMax, a.ZMax) if max(way) > 0 else V(a.XMin, a.YMin, a.ZMin)).dot(way)
+    lip = middle + way * (high - middle.dot(way) - 5)  # (5 mm under the box's edge)
+    for i in range(3):
+        if i == up:
+            continue
+        for turn in (1, -1):
+            out_way = V(*[turn if k == i else 0 for k in range(3)])
+            walls.append(walls_along(tin, middle, out_way))
+            line = Part.makeLine(lip, lip + out_way * 500)
+            mine = [e for e in line.common(tin).Edges]
+            theirs = [e for e in line.common(lid).Edges]
+            if len(mine) == 1 and len(theirs) == 1:
+                far = max((v.Point - lip).Length for v in mine[0].Vertexes)
+                close = min((v.Point - lip).Length for v in theirs[0].Vertexes)
+                room.append(round(close - far, 3))
+    size = box(lid)[up]
+    lid_top = max(V(*p).dot(way) for p in ((b.XMin, b.YMin, b.ZMin), (b.XMax, b.YMax, b.ZMax)))
+    clash = tin.common(lid).Volume
+    flats = [f for f in flatpattern.all_of(d.doc) if "Invalid" not in f.State]
+    spread = sorted(
+        round(max(box(flatpattern.flat_solid(f)))) for f in flats if flatpattern.flat_solid(f)
+    )
+    return out + [
+        ("the box is 120 x 80 x 40", same_sizes(box(tin), (120, 80, 40)), box(tin)),
+        (
+            "the box is open at the top, with a floor and four sides",
+            above[0] == [] and below[0] == [1] and walls == [[1]] * 4,
+            [above[0], below[0], walls],
+        ),
+        (
+            "the lid fits round the box, with a little room",
+            len(room) == 4 and all(0 < r <= 0.51 for r in room),
+            room,
+        ),
+        (
+            "the lid lies on the box, its sides 12 mm down",
+            above[1] == [1]
+            and below[1] == []
+            and 11 <= size <= 13.1
+            and 0.99 <= lid_top - high <= 2.1
+            and clash < 60,  # (lying flat on the edge, its bends overlap it by 25 mm3)
+            [above[1], size, round(lid_top - high, 3), round(clash, 2)],
+        ),
+        (
+            "the flat shape of both",
+            len(spread) == 2
+            and 190 <= spread[1] <= 200
+            and 15 <= spread[0] - max(box(lid)) <= 27,
+            spread,
+        ),
+    ]
+
+
+def winch(d, answer):
+    parts = _parts_of(d)
+    names = {p.Name for p in parts if p is not None}
+    sizes = [sorted(box(s)) for s in d.shapes]
+    out = [
+        (
+            "six parts",
+            len(d.shapes) == 6 and len(names) == 6,
+            "%d bodies in %d parts" % (len(d.shapes), len(names)),
+        )
+    ]
+    if len(d.shapes) != 6 or len(names) != 6:
+        return out
+
+    def rounds(shape, radius):
+        return [
+            f.Surface
+            for f in shape.Faces
+            if f.Surface.TypeId == "Part::GeomCylinder" and near(f.Surface.Radius, radius, 0.01)
+        ]
+
+    plates = [i for i, s in enumerate(sizes) if same_sizes(s, (8, 80, 120))]
+    drums = [i for i, s in enumerate(d.shapes) if rounds(s, 20) and near(sizes[i][1], 40, 1)]
+    shafts = [
+        i
+        for i, s in enumerate(d.shapes)
+        if rounds(s, 5) and near(sizes[i][0], 10) and near(sizes[i][1], 10) and sizes[i][2] > 76
+    ]
+    out.append(
+        (
+            "a base plate, a 10 mm shaft and a 40 mm drum",
+            len(plates) == 1 and len(drums) == 1 and len(shafts) == 1,
+            [sizes, plates, drums, shafts],
+        )
+    )
+    if not (len(plates) == len(drums) == len(shafts) == 1):
+        return out
+    base, drum, shaft = plates[0], drums[0], shafts[0]
+    others = [i for i in range(6) if i not in (base, drum, shaft)]
+    axis = V(rounds(d.shapes[shaft], 5)[0].Axis).normalize()
+    middle = d.shapes[shaft].BoundBox.Center
+
+    def along(i):
+        b = d.shapes[i].BoundBox
+        ends = [V(b.XMin, b.YMin, b.ZMin).dot(axis), V(b.XMax, b.YMax, b.ZMax).dot(axis)]
+        return min(ends), max(ends)
+
+    # the uprights are the two that touch the base plate, the crank is the one that is left
+    touch = [i for i in others if d.shapes[i].distToShape(d.shapes[base])[0] < 0.01]
+    crank = [i for i in others if i not in touch]
+    gap, high, held = None, None, False
+    if len(touch) == 2 and len(crank) == 1:
+        first, second = sorted(touch, key=along)
+        gap = round(along(second)[0] - along(first)[1], 3)
+        thin = min(range(3), key=lambda i: box(d.shapes[base])[i])
+        flat = d.shapes[base].BoundBox
+        faces = [(flat.XMin, flat.XMax), (flat.YMin, flat.YMax), (flat.ZMin, flat.ZMax)][thin]
+        high = round(min(abs(middle[thin] - f) for f in faces), 3)
+        reach, outside, wound = along(shaft), along(crank[0]), along(drum)
+        held = (
+            reach[0] <= along(first)[0] + 0.01
+            and reach[1] >= along(second)[1] - 0.01
+            and (outside[0] >= along(second)[1] - 0.01 or outside[1] <= along(first)[0] + 0.01)
+            and wound[0] >= along(first)[1] - 0.01
+            and wound[1] <= along(second)[0] + 0.01
+        )
+    thick = [round(along(i)[1] - along(i)[0], 2) for i in touch]
+    clash = _overlap(d)[1]
+    out += [
+        (
+            "two uprights of 8 mm, 60 mm between them",
+            near(gap, 60) and all(near(t, 8) for t in thick),
+            [gap, thick],
+        ),
+        ("the shaft 50 mm above the base plate", near(high, 50), high),
+        ("the drum between the uprights, the crank outside", held, None),
+    ]
+    turning = _turning(d)
+    said, turned = "nothing turns", False
+    if turning and len(crank) == 1:
+        try:
+            before = _seen_from(parts, base)
+            stood = _middle(d.shapes[crank[0]])
+            d.tool("drive_joint", joint=turning[0].Name, angle=90)
+            shapes, cut = _overlap(d)
+            now = [_turned(a, b)[0] for a, b in zip(before, _seen_from(parts, base))]
+            d.tool("drive_joint", joint=turning[0].Name, angle=180)
+            clash = max(clash, cut, _overlap(d)[1])
+            went = (_middle(shapes[crank[0]]) - stood).Length
+            turned = (
+                all(near(now[i], 90, 0.5) for i in (shaft, drum, crank[0]))
+                and all(now[i] < 0.1 for i in touch)
+                and went > 2
+            )
+            said = {parts[i].Label: round(now[i], 1) for i in range(6)}
+        except Exception as exc:
+            said = str(exc)[:200]
+    pages = d.doc.findObjects("TechDraw::DrawPage")
+    size = sorted((round(pages[0].PageWidth), round(pages[0].PageHeight))) if pages else None
+    listed, view = [], False
+    for sheet in d.tool("get_drawing").get("drawings", []) if pages else []:
+        view = view or bool(sheet.get("views"))
+        for note in sheet.get("annotations", []):
+            if note.get("kind") == "parts_list":
+                listed += note.get("rows", [])
+    return out + [
+        ("the crank turns shaft and drum", turned, said),
+        ("nothing cuts into anything", clash < 1.0, round(clash, 2)),
+        ("a drawing on A4", size == [210, 297] and view, size),
+        (
+            "a list of the six parts on it",
+            sum(int(r.get("Qty") or 0) for r in listed) == 6,
+            [[r.get("Qty"), r.get("PartNumber")] for r in listed],
+        ),
+    ]
+
+
 CHECKS = {
     "plate": plate,
     "outline": outline_of_link,
@@ -772,6 +1221,11 @@ CHECKS = {
     "shelf": shelf,
     "cover": cover,
     "lidbox": lidbox,
+    "jar": jar,
+    "hinge": hinge,
+    "inches": inches,
+    "tinbox": tinbox,
+    "winch": winch,
 }
 
 
