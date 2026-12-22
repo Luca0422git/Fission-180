@@ -5,6 +5,7 @@ tested on any system: Fission180Tests/unit/test_windows_files.py).
   * replace_file(): Windows refuses to rename over, or rename, a file another program holds.
     An antivirus, OneDrive or Google Drive holds a new file for a moment; some folders refuse
     every rename (Luca's Documents, 2026-10-19) while new files can be written there.
+  * drop_folder(): nor to delete a folder a program just ended in.
   * reserved(): names Windows keeps for devices (CON, AUX, NUL, COM1...), also as "aux.stl".
   * no_window(): a console program (FreeCADCmd.exe, ccx.exe) started from the window opens a
     black console window unless it is told not to.
@@ -71,6 +72,18 @@ def replace_file(src, dst):
         os.remove(src)
     except OSError:
         pass
+
+
+def drop_folder(path):
+    """Delete a folder of our own with all in it, a program that just ended there included:
+    Windows (its virus scanner too) holds such a folder for a moment, and it stayed on the disk
+    with the parts it was sent. True when it is gone; never raises."""
+    for wait in (WAITS if WINDOWS else ()) + (None,):
+        shutil.rmtree(path, ignore_errors=True)
+        if wait is None or not os.path.isdir(path):
+            break
+        time.sleep(wait)
+    return not os.path.isdir(path)
 
 
 def _other_drive(exc):

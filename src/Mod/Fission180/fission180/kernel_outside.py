@@ -19,7 +19,6 @@ before. When the other program cannot be started or fails, the call runs here to
 
 import json
 import os
-import shutil
 import subprocess
 import tempfile
 import time
@@ -150,7 +149,7 @@ def _outside(op, shapes, what, fuzzy=0.0):
             except Exception:
                 pass
         if not answered:  # (nobody else knows of it, and it holds the parts)
-            shutil.rmtree(folder, ignore_errors=True)
+            os_files.drop_folder(folder)
 
 
 def is_valid(shape, what="checking that the solid is valid (OpenCASCADE)"):
@@ -159,7 +158,7 @@ def is_valid(shape, what="checking that the solid is valid (OpenCASCADE)"):
         found = _outside("is_valid", [shape], what)
         if found is not None:
             answer, folder = found
-            shutil.rmtree(folder, ignore_errors=True)
+            os_files.drop_folder(folder)
             return bool(answer.get("value"))
     STATE["here"] += 1
     return bool(shape.isValid())
@@ -181,7 +180,7 @@ def general_fuse(a, b, fuzzy=0.0, what="splitting both solids by each other (Ope
             except Exception as exc:
                 log("kernel: the split could not be read back (%s)" % exc)
             finally:
-                shutil.rmtree(folder, ignore_errors=True)
+                os_files.drop_folder(folder)
     STATE["here"] += 1
     result, _map = a.generalFuse([b], fuzzy) if fuzzy else a.generalFuse([b])
     return result
