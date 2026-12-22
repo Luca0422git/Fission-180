@@ -19,13 +19,6 @@ from Fission180Tests.gui import insert_steps as i
 keep = {}
 
 
-def a_ok():
-    f.field("direction").setCurrentText("Symmetric")
-    for side in ("length", "width", "height"):
-        f.type_in(side, "40")
-    h.task_button("OK")
-
-
 def a_edit():
     f.session().clear()
     h.fit()
@@ -197,7 +190,7 @@ def e_mode():
 
 
 h.run("form_edit",
-      [i.new_design("FormEdit"), lambda: h.ribbon("Create Form"), lambda: h.ribbon("Box"), f.top_plane, a_ok, a_edit,
+      [i.new_design("FormEdit"), lambda: h.ribbon("Create Form"), *f.make("Box", f.CUBE), a_edit,
        a_pick, a_drag, a_moved, a_undone, b_numbers, b_type, b_modes, c_two, c_alt, c_pulled, c_done,
        d_undone, d_again, d_drag, d_esc, d_as_before, e_soft, e_pick, e_part, e_body, e_all, e_end, e_frame, e_mode],
       paced_by="state")  # fmt: skip

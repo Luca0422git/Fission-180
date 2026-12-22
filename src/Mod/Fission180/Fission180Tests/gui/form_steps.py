@@ -59,6 +59,44 @@ def top_plane():
     plane_input.click_square("XY_Plane")
 
 
+def plane_spot(role="XY"):
+    """A place on one of the origin's squares while a tool waits for a plane."""
+    picker = panel().outside.planes
+    name = next(r for r in picker.objects if r.startswith(role))
+    base, _normal, u, v = picker._frame(name)
+    spots = [base + u * a + v * b for a in np.linspace(-80, 80, 161) for b in np.linspace(-80, 80, 161)
+             if picker.on_square(name, u * a + v * b)]  # fmt: skip
+    clear = [p for p in spots[:: max(1, len(spots) // 60)] if picker.plane_at(_coin(p)) == name]
+    return (clear or spots)[len(clear or spots) // 2]
+
+
+def _coin(p):
+    x, y = h.view().getPointOnViewport(p)
+    return int(x), int(y)
+
+
+def make(label, values, plane="XY"):
+    """Steps: a shape of CREATE on an origin plane, its values typed, OK."""
+    def opened():
+        from Fission180Tests.gui import bodies_steps as s
+
+        s.menu("CREATE", label)
+
+    def typed():
+        for name, value in values.items():
+            if isinstance(value, str):
+                field(name).setCurrentText(value)
+            elif isinstance(value, int):
+                field(name).setValue(value)
+            else:
+                type_in(name, "%g" % value)
+
+    return [opened, lambda: h.click(plane_spot(plane)), typed, lambda: h.task_button("OK")]
+
+
+CUBE = {"length": 40.0, "width": 40.0, "height": 40.0, "direction": "Symmetric"}
+
+
 def field(name):
     return panel().form.findChild(QtWidgets.QWidget, "Fission180Form_" + name)
 

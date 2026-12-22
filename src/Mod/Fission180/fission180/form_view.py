@@ -65,7 +65,7 @@ class _Lines:
         self.node = coin.SoSeparator()
         self.colour = coin.SoBaseColor()
         self.colour.rgb.setValue(*colour)
-        style = coin.SoDrawStyle()
+        self.style = style = coin.SoDrawStyle()
         style.lineWidth.setValue(width)
         light = coin.SoLightModel()
         light.model = coin.SoLightModel.BASE_COLOR
@@ -109,7 +109,7 @@ class _Dots:
         self.node = coin.SoSeparator()
         self.colour = coin.SoBaseColor()
         self.colour.rgb.setValue(*colour)
-        style = coin.SoDrawStyle()
+        self.style = style = coin.SoDrawStyle()
         style.pointSize.setValue(size)
         light = coin.SoLightModel()
         light.model = coin.SoLightModel.BASE_COLOR
@@ -191,6 +191,14 @@ class FormView:
         self.scene = view.getSceneGraph()
         self.scene.addChild(self.root)
 
+    def thicker(self, factor):
+        """All lines and dots this many times as thick (a picture larger than the screen)."""
+        for part in vars(self).values():
+            if isinstance(part, _Lines):
+                part.style.lineWidth.setValue(part.style.lineWidth.getValue() * factor)
+            elif isinstance(part, _Dots):
+                part.style.pointSize.setValue(part.style.pointSize.getValue() * factor)
+
     def remove(self):
         try:
             self.scene.removeChild(self.root)
@@ -225,13 +233,13 @@ class FormView:
                 and look.cage.tees == cage.tees and look.hidden == set(hidden)
                 and look.cage.corners == cage.corners and look.cage.frozen == cage.frozen
                 and look.cage.symmetry == cage.symmetry
-                and look.mode == self.mode and look.was_quick == self.quick)  # fmt: skip
+                and look.asked == self.mode and look.was_quick == self.quick)  # fmt: skip
         if same:
             look.cage = cage
             self.move(cage.points)
             return
         look = form_look.Look(cage, self.mode, hidden, self.quick)
-        look.was_quick, self.look = self.quick, look
+        look.was_quick, look.asked, self.look = self.quick, self.mode, look
         for numbers in (self.faces.coordIndex, self.faces.normalIndex):  # (never numbers past the end)
             _put_int(numbers, [-1])
         self._clear()

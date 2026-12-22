@@ -35,7 +35,7 @@ class Mouse(QtCore.QObject):
     def __init__(self, session):
         super().__init__()
         self.session, self.press, self._skip_release = session, None, False
-        self.modifiers = QtCore.Qt.NoModifier
+        self.modifiers, self.at = QtCore.Qt.NoModifier, QtCore.QPointF(0, 0)
         self.gl = taskui.view_widget()
         self.gl.installEventFilter(self)
         self.keys = _Keys(session)
@@ -136,6 +136,7 @@ class Mouse(QtCore.QObject):
 
     def _pressed(self, event):
         pos = QtCore.QPointF(event.position())
+        self.at = pos
         self.modifiers = event.modifiers()  # (Edit Form: Alt held as a handle is taken)
         self._drop()
         self._skip_release = False
@@ -165,6 +166,7 @@ class Mouse(QtCore.QObject):
 
     def _moved(self, event):
         pos, press = QtCore.QPointF(event.position()), self.press
+        self.at = pos
         if press is None:
             if event.buttons() or not self._ours():
                 return False
@@ -235,6 +237,8 @@ class Mouse(QtCore.QObject):
         if self.on_handle(pos):
             return False
         session, found = self.session, self.under(pos)
+        if session.panel is not None and session.panel.handles_clicks():
+            return self._pressed(event)  # (two quick clicks are two corners of a face)
         if found is None:
             return not self._outside()
         add = "add" if event.modifiers() & (SHIFT | CTRL) else "set"

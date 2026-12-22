@@ -209,4 +209,3 @@ def next_name(draft):
         return "%s%d" % (word, n)
 
     return name
-

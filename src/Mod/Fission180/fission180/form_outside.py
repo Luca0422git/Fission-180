@@ -56,10 +56,9 @@ def _placed(shape, into):
 
 
 def _label(obj, sub):
-    from . import shown_names
+    from .move_ui import _ref_text
 
-    name = shown_names.shown_name(obj)
-    return "%s, %s" % (name, sub) if sub else name
+    return _ref_text(obj, sub).replace("_", " ")
 
 
 def _ends(edge):
@@ -207,7 +206,7 @@ class Picker:
 
         self.panel, self.gui = panel, Gui
         self.drawn = handles3d.Overlay(panel.session.view3d)
-        self.planes = self.axes = None
+        self.planes = self.axes = self.made = None
         Gui.Selection.clearSelection()
         Gui.Selection.addObserver(self)
         self.show()
@@ -234,7 +233,10 @@ class Picker:
     def _body(self):
         from . import commands
 
-        return commands.find_body() or commands.ensure_body()
+        body = commands.find_body()
+        if body is None:
+            body = self.made = commands.ensure_body()
+        return body
 
     def _offer_planes(self):
         from .compat import QtCore
@@ -292,6 +294,17 @@ class Picker:
             panel.message.setText("⚠ %s" % exc)
         except Exception as exc:
             warn("Form, a pick in the design: %s" % exc)
+
+    def release(self):
+        """Before OK's undo step closes: the empty body the planes were shown on goes again."""
+        from . import bodies, commands, components
+
+        self._drop("planes")
+        self._drop("axes")
+        made, self.made = self.made, None
+        if made is not None and bodies.alive(made) and components.is_unused(made):
+            commands._MADE_BODY.pop(made.Document.Name, None)
+            bodies.remove_body(made)
 
     def show(self):
         from .form_view import PICK
