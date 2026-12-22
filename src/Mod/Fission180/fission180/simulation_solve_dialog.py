@@ -199,6 +199,8 @@ class SolveDialog(FocusBack, QtWidgets.QDialog):
 
 def repair_info(study):
     """What stops `study` from solving, for score.repair_step."""
+    from . import simulation_extras
+
     sim = _sim()
     settings = sim.settings(study)
     found = sim.study_bodies(study)
@@ -206,8 +208,10 @@ def repair_info(study):
     info = {
         "bodies": len(found),
         "lost": [i.Label for i in sim.lost_items(study)],
-        "held": len([i for i in sim.items(study, "constraint") if not i.Suppressed]),
-        "suppressed": [i.Label for i in sim.items(study, "constraint") if i.Suppressed],
+        "held": len([i for i in sim.items(study, "constraint") if sim.is_holding(i) and not i.Suppressed]),
+        "suppressed": [
+            i.Label for i in sim.items(study, "constraint") if sim.is_holding(i) and i.Suppressed
+        ],
         "remove_rigid": bool(settings.get("remove_rigid")),
         "loose": [],
         "materials": [],
@@ -218,7 +222,7 @@ def repair_info(study):
             info["loose"] = [b.Label for b in sim.loose_bodies(study)]
         except Exception as exc:
             log("repair: which bodies are held is not known (%s)" % exc)
-    gravity = bool(settings["gravity"].get("on"))
+    gravity = simulation_extras.acts_on_mass(study, sim.active_case(study))
     for body in found:
         name, props, _source = sim.study_material(study, body)
         density = props.get("density")
@@ -229,8 +233,12 @@ def repair_info(study):
     for item in sim.items(study):
         if item.Suppressed:
             continue
-        for obj, _sub in sim._picks(item.References):
+        for role, (obj, _sub) in zip(
+            simulation_extras.roles_of(item), sim._picks(item.References)
+        ):
             body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+            if role == "body" or sim._needs_no_pick(item):
+                continue  # (a point mass leaves its bodies out itself)
             if body is not None and bodies.alive(body) and body.Name not in names:
                 info["outside"].append((item.Label, body.Label))
     return info

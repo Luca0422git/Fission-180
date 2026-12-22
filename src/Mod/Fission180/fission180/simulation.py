@@ -704,6 +704,11 @@ def _link_list(refs):
     return [(grouped[n][0], grouped[n][1] or [""]) for n in order]
 
 
+def is_holding(item):
+    """True for a constraint that holds the model in place (a connector only joins)."""
+    return item_data(item)["category"] == "constraint" and not extras.is_connector(item)
+
+
 def _needs_no_pick(item):
     data = item_data(item)
     return bool(core.kind_info(data["category"], data["kind"]).get("optional"))
