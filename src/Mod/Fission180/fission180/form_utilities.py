@@ -79,8 +79,6 @@ def crossing(cage, levels=None):
     """The faces of the cage whose smooth surface goes through that of another one."""
     if not cage.faces:
         return []
-    if cage.tees:
-        cage = base.without_tees(cage)
     levels = levels or (3 if len(cage.faces) < 60 else 2 if len(cage.faces) < 600 else 1)
     made = fs.Refined(cage, levels)
     q = made.quads
@@ -257,8 +255,8 @@ def uniform(cage, faces=(), convert_tees=False, rounds=60):
     free = np.array(sorted(mine - stay), dtype=int)
     if not len(free):
         return cage
-    skin = _Skin(fs.Refined(flat, 3 if len(flat.faces) < 150 else 2))
-    made, points = fs.Refined(flat, 1), cage.points.copy()
+    skin = _Skin(fs.Refined(cage, 3 if len(flat.faces) < 150 else 2))
+    made, points = fs.Refined(cage, 1), cage.points.copy()
     around = [np.array(there) for there in flat.around()]
     corner = np.array([i for f in flat.faces for i in f])
     owner = np.array([k for k, f in enumerate(flat.faces) for _ in f])

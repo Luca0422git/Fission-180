@@ -429,6 +429,8 @@ def find_tools(query, tools, limit=10):
 #   runner = Fission180Tests/headless/runner.py on small parts (every tool under 1.1 s)
 #   sim = docs/fission180/parity/simulation.md "Big parts" (366 faces, default mesh: 112 s)
 COSTS = {
+    "create_form": (4.0, 0, 0, 0),  # 2026-12-22: 1 to 6 s, the solid most of it
+    "edit_form": (3.0, 0, 0, 0),
     "describe_reference": (1.0, 4.4, 0, 0),  # 4.0.3: 15 s at 3,209 faces
     "compare_to_reference": (0.5, 3.9, 0, 0),  # 4.0.3: 13 s
     "check_design": (0.2, 3.0, 0, 0),  # 4.0.3: 10 s
@@ -1040,9 +1042,7 @@ _SHAPE_HINTS = (
      "a hollow part: a solid block, then shell"),
     (("swept", "sweep", "along a path", "along an arc*", "along a curve*"), "sweep",
      "one profile along a path"),
-    (("t spline*", "tspline*", "sculpt*", "organic", "form workspace", "free ?form", "like clay",
-      "computer mouse", "pebble"), "create_form", "a free shape: a form, pushed and pulled from few faces"),
-    (("handle", "ergonomic", "smooth", "transition", "loft*"), "loft",
+    (("handle", "smooth", "transition", "loft*"), "loft",
      "a smooth shape: loft between profiles or sweep along a path"),
     (("shelled", "shell"), "shell", "hollow: shell, after the shape is whole"),
     (("thread", "threaded", "tapped"), "thread", "real threads"),
@@ -1090,7 +1090,63 @@ def _route_wish(text, facts, target):
     }
 
 
+# A shape nobody draws with lines and arcs. Not what only holds one ("a mouse pad", "a stand for an
+# ergonomic mouse"), nor a word that says how smooth a plain part feels.
+_FREE = re.compile(
+    r"\b(?:ergonomic|organic|sculpt\w*|sculptural|t ?splines?|free ?form|like clay|pebble|palm shaped|"
+    r"(?:computer|pc|gaming|wireless|rounded|usb) mouse|mouse (?:shell|body|housing)|saddles?|"
+    r"(?:bike|bicycle|tractor|motorbike) seats?|(?:chair|seat) shells?|(?:knife|dagger|chisel|tool) handles?|"
+    r"(?:pistol|hand|controller) ?grips?|computer mice)\b"
+)
+_HOLDS_ONE = re.compile(
+    r"\b(?:pads?|mats?|holders?|stands?|hooks?|racks?|brackets?|mounts?|clamps?|cable|bungee|post|blocks?|"
+    r"stamps?|adapters?|plates?|clips?|bags?)\b"
+)
+_BY_FORM = re.compile(r"\b(?:t ?splines?|sculpt\w*|free ?form|like clay|form workspace)\b")
+
+
+def _is_free(text):
+    return bool(_BY_FORM.search(text) or _FREE.search(text) and not _HOLDS_ONE.search(text))
+
+
+def _route_free_shape(text, facts):
+    """A form: made in one call, then the ordinary steps the request has words for."""
+    steps = [_step("docs_read", "how to shape one, with the calls of three like it",
+                   {"path": "recipes/form-objects.md"})]  # fmt: skip
+    steps += _new_design_step(facts)
+    steps.append(_step("create_form", "the whole outside in one call: the nearest shape with few faces, its "
+                       "symmetry, then the edits (reach for sizes that must be exact)"))  # fmt: skip
+    if has(text, "hollow", "walls?", "wall", "shell", "shelled", "halves", "battery", "electronics"):
+        steps.append(_step("shell", "hollow it: body true, shell_type rounded (an open sheet: thicken in the "
+                           "form instead)"))  # fmt: skip
+    if has(text, "halves", "half", "two parts", "two pieces", "split", "halved"):
+        steps.append(_step("construct_plane", "the plane between the halves"))
+        steps.append(_step("split_body", "two bodies, each with a name"))
+    fits = has(text, "tang", "fits?", "fit", "slot", "socket", "shaft", "rod", "tube", "blade")
+    steps.append(_step("primitive", "the room for what goes in, cut out (operation cut), with 0.2 mm of play",
+                       when=None if fits else "when something goes into it"))  # fmt: skip
+    if has(text, *_HOLES):
+        steps.append(_step("hole", "holes as holes: they stay holes in drawings and CAM"))
+    steps.append(_step("render", "look at it from the side and from above: a free shape is judged by eye"))
+    steps.append(_step("check_design", "valid solids, no failed step"))
+    asks = [("fits", "What goes into it: how wide, thick and long is it, and how far does it go in?",
+             "a tang of 16 x 3 mm, 60 mm deep")] if fits else []  # fmt: skip
+    return {
+        "goal": "make a free shape (a form, pushed and pulled like clay)",
+        "workspace": "design",
+        "tab": "solid",
+        "steps": steps,
+        "questions": ["main_sizes", "units"],
+        "asks": asks,
+        "defaults": {},
+        "avoid": ["Do not draw it with sketches and lofts: a form changes later by pulling it."],
+        "size": {},
+    }
+
+
 def _route_new_part(text, facts, target):
+    if _is_free(text):
+        return _route_free_shape(text, facts)
     thing = everyday.thing(text)
     if thing and thing[2]:
         steps = [_step("docs_read", "a tested recipe of one like it", {"path": thing[2]})]

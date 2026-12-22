@@ -13,9 +13,7 @@ from fission180 import form_symmetry as symmetry
 
 BOX = {"do": "box", "length": 60, "width": 40, "height": 20}
 EMPTY = fc.Cage([], [])
-RECIPE = os.path.join(
-    os.path.dirname(__file__), "..", "..", "docs", "ai", "recipes", "form-shapes.md"
-)
+RECIPES = os.path.join(os.path.dirname(__file__), "..", "..", "docs", "ai", "recipes")
 
 
 def made(*edits, start=EMPTY):
@@ -59,6 +57,23 @@ class Picks(unittest.TestCase):
         )[0]
         e = script.resolve(cage, {"edges": [[45, 5, 0]]})["edges"][0]
         self.assertTrue((cage.points[list(e)][:, 1] == 5).all())
+
+    def test_beside_a_t_point(self):
+        """A tilted sheet stays flat, however its lines end: every place lies on it."""
+        cage = made(
+            {"do": "plane", "length": 30, "width": 20, "length_faces": 3, "width_faces": 3}
+        )[0]
+        cage, _ = made({"do": "subdivide", "pick": {"faces": [[0, 0, 0]]}}, start=cage)
+        self.assertEqual(cage.problems(), [])
+        cage.points[:, 2] = cage.points[:, 0] / 2
+        places = script.Places(cage)
+        for kind in ("points", "edges", "faces"):
+            rows = places.of(kind)
+            self.assertLess(abs(rows[:, 2] - rows[:, 0] / 2).max(), 1e-9, kind)
+            self.assertGreater(places.ways[kind][:, 2].min(), 0.89)  # (1 / sqrt(1.25))
+        self.assertGreater(len(cage.tees), 0)
+        cage, _ = made({"do": "reach", "through": [[[0, 0, 0], [0, 0, 3]]]}, start=cage)
+        self.assertLess(np.linalg.norm(script.Places(cage).points - (0, 0, 3), axis=1).min(), 1e-6)
 
     def test_an_open_rim(self):
         cage = made({"do": "cylinder", "diameter": 20, "height": 30})[0]
@@ -142,15 +157,13 @@ class Edits(unittest.TestCase):
         self.assertIn("length_faces (count; 2)", script.told(script.ft.TOOLS[there["box"]]))
 
     def test_the_recipe(self):
-        """The shapes of docs/ai/recipes/form-shapes.md: sound cages of the sizes it says."""
-        with open(RECIPE, encoding="utf-8") as handle:
-            blocks = re.findall(r"```json fission180-calls\n(.*?)```", handle.read(), re.S)
-        sizes = {
-            "Mouse": [110, 62, 40],
-            "Knob": [40, 40, 17.81],
-            "Bottle": None,
-            "Chair shell": None,
-        }
+        """The shapes of docs/ai/recipes/form-*.md: sound cages of the sizes they say."""
+        blocks = []
+        for name in ("form-shapes.md", "form-objects.md"):
+            with open(os.path.join(RECIPES, name), encoding="utf-8") as handle:
+                blocks += re.findall(r"```json fission180-calls\n(.*?)```", handle.read(), re.S)
+        sizes = {"Mouse": ([110, 62, 40], [115, 62, 38]), "Knob": ([40, 40, 17.81],), "Bottle": None,
+                 "Chair shell": None, "Knife handle": ([110, 22, 32.7],), "Saddle": None}  # fmt: skip
         seen = set()
         for block in blocks:
             for one in json.loads(block):
@@ -161,7 +174,7 @@ class Edits(unittest.TestCase):
                     facts = script.facts(cage)
                     self.assertEqual((cage.problems(), facts["closed"]), ([], True), name)
                     if sizes[name]:
-                        self.assertEqual(facts["size"], sizes[name])
+                        self.assertIn(facts["size"], sizes[name])
         self.assertEqual(seen, set(sizes))
 
 

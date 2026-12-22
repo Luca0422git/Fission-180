@@ -17,7 +17,7 @@ import re
 
 import numpy as np
 
-from . import form_cage as fc, form_create as create, form_edit, form_modify_base as base
+from . import form_cage as fc, form_create as create, form_edit
 from . import form_pick, form_subdiv as fs, form_symmetry as symmetry
 from . import form_tools as ft
 
@@ -45,24 +45,31 @@ class Places:
 
     def __init__(self, cage):
         self.cage = cage
-        flat = base.without_tees(cage)
-        made = fs.Refined(flat, 1)
-        count, edges = len(flat.points), flat.edges()
+        made = fs.Refined(cage, 1)
+        count, corners = len(cage.points), made.points[made.quads]
         self.points = made.points[:count]
-        self.faces = made.points[count + len(edges) :]
-        middle = {e: made.points[count + i] for i, e in enumerate(edges)}
         self.edge_names = list(cage.edges())
-        self.edges = np.array(
-            [
-                middle[e] if e in middle else self.points[list(e)].mean(axis=0)
-                for e in self.edge_names
-            ]
-        ).reshape(-1, 3)
-        self.ways = {"faces": np.zeros((len(cage.faces), 3)), "points": np.zeros((count, 3))}
-        for f, face in enumerate(flat.faces):
-            p = self.points[list(face)]
-            n = np.cross(p - p[0], np.roll(p, -1, axis=0) - p[0]).sum(axis=0)
-            self.ways["faces"][f] = n / max(np.linalg.norm(n), 1e-300)
+        lines = [made.points[made.lines[e]] for e in self.edge_names]
+        self.edges = np.array([line[len(line) // 2] for line in lines]).reshape(-1, 3)
+        ways = np.cross(corners[:, 2] - corners[:, 0], corners[:, 3] - corners[:, 1])
+        self.ways = {
+            k: np.zeros((n, 3)) for k, n in (("faces", len(cage.faces)), ("points", count))
+        }
+        np.add.at(self.ways["faces"], made.source, ways)
+        self.ways["faces"] /= np.maximum(np.linalg.norm(self.ways["faces"], axis=1), 1e-300)[
+            :, None
+        ]
+        middle = np.zeros((len(cage.faces), 3))
+        np.add.at(middle, made.source, corners.mean(axis=1))
+        middle /= np.bincount(made.source, minlength=len(cage.faces))[:, None]
+        # (the place on the surface nearest to the middle of the face's small ones)
+        far = np.linalg.norm(corners - middle[made.source][:, None], axis=2)
+        self.faces, least = middle.copy(), np.full(len(cage.faces), np.inf)
+        for q, f in enumerate(made.source.tolist()):
+            k = int(far[q].argmin())
+            if far[q, k] < least[f] - 1e-9:
+                least[f], self.faces[f] = far[q, k], corners[q, k]
+        for f, face in enumerate(cage.faces):
             self.ways["points"][list(face)] += self.ways["faces"][f]
         self.ways["edges"] = np.array(
             [sum(self.ways["faces"][f] for f in there) for there in cage.edges().values()]
@@ -473,8 +480,7 @@ def _reach(cage, edit, name):
     want = places.points.copy()
     for i, goal in goals.items():
         want[i] = goal
-    flat = base.without_tees(cage)
-    points = create.through(flat, want, sorted(goals)).points
+    points = create.through(cage, want, sorted(goals)).points
     out = symmetry.settled(cage, cage.copy(points))
     off = max(float(np.linalg.norm(Places(out).points[i] - g)) for i, g in goals.items())
     if off > 1e-3 * max(places.size, 1.0):
@@ -580,8 +586,7 @@ def _line(number, name, old, new, after, note):
 # -------------------------------------------------------------------- what is there
 def facts(cage):
     """A form body in plain numbers."""
-    flat = base.without_tees(cage)
-    made = fs.Refined(flat, 3 if len(cage.faces) < 300 else 2)
+    made = fs.Refined(cage, 3 if len(cage.faces) < 300 else 2)
     low, high = made.points.min(axis=0), made.points.max(axis=0)
     out = {
         "faces": len(cage.faces),

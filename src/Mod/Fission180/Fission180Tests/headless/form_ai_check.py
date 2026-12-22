@@ -138,6 +138,8 @@ def case_several_bodies():
     call("new_design", name="Four")
     said("two bodies in one go", "create_form", "Pair 2", name="Pair", edits=[
         dict(BOX, symmetry="mirror"), {"do": "sphere", "x": 80, "diameter": 20}])  # fmt: skip
+    labels = [s.getParentGeoFeatureGroup().Label for s in steps()]
+    check("each body its own name", labels == ["Pair", "Pair 2"], labels)
     check(
         "two steps, one entry of the timeline",
         len(steps()) == 2 and steps()[1].Source is steps()[0],

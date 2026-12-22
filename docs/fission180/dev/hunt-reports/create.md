@@ -7,8 +7,9 @@
 - [x] 3. Utilities: `form_utilities.py`, `form_convert.py`
 - [x] 4. Their entries (`form_entries.py`) and placing with the mouse (`form_create_ui.py`)
 - [x] 5. The AI connector: `create_form`, `edit_form`, `get_form`; the recipe; the four things made through it
-- [ ] 6. When A's `form_subdiv.extended` is there: use it for T points in `form_script.Places`, `form_script.facts`,
-  `form_utilities.uniform` and `form_create.on_surface` (they now take a T point as a corner of the large face)
+- [x] 6. T points: picks, `reach`, facts, crossings and Make Uniform use A's surface with T points
+- [x] 8. Three requests in a person's words, each from one sentence to a checked solid; `plan_approach` sends such
+  requests to the form tools
 - [ ] 7. Small ones: Loft's Centre Line and Deviation, a pipe section's angle, 2-Point boxes, size boxes on the canvas
 
 ## Built
@@ -22,6 +23,17 @@
 | `create_form`, `edit_form`, `get_form` | Ask an AI app for a computer mouse | `unit/test_form_script.py`, `headless/form_ai_check.py` (34 checks) |
 | The mouse, a knob with six grips, a bottle with a handle, a chair shell, each in one call; a fillet follows a later edit | `docs/ai/recipes/form-shapes.md` | `docs_runner` runs its 16 calls |
 
+**From one sentence** (`docs/ai/recipes/form-objects.md`, run by `docs_runner`). `new_design` and `check_design` not counted:
+
+| Request | Calls | Tried |
+|---|---|---|
+| "an ergonomic knife handle 110 mm long that fits this blade tang" | 2: form, the room for the tang (size assumed: 15.8 x 2.8, 60 deep) | right the first time |
+| "a rounded computer mouse 115 x 62 x 38, hollow, 2 mm walls, in two halves" | 4: form, shell, plane, split | Shell's sharp type fails on a form, its answer names `rounded`, which works |
+| "a bicycle saddle" | 1 | right the first time |
+
+The same model wrote the tools, so it knew them: a blind try by another one is still to do. `plan_approach` sends these to
+`create_form`, and an L bracket, a mouse pad or a stand for an ergonomic mouse to sketches (`test_ai_approach_core`).
+
 A finished form goes into the design's empty first body, so it is Body1 as in Fusion (was Body2).
 
 ## Changed in files of others (small, please keep when merging)
@@ -32,6 +44,9 @@ A finished form goes into the design's empty first body, so it is Body1 as in Fu
 
 ## For the others
 
+- A and C: with A's T points and C's tools together, `test_form_modify` (`InsertEdge.test_exact_runs_all_the_way`,
+  `test_exact_stays_nearer`) and `test_form_modify_hammer` (`insert_edge`, Exact) fail: `form_knots.insert` gives back
+  only `{"edges": ...}`, C's tools expect `points` too, and the picked edges differ. Neither branch has both yet. I left it.
 - B: `form_edit_ui` should hand its result through `form_symmetry.settled(start, cage)`: a body dragged past another one
   else loses track of which symmetry is its own. `form_tools.part` keeps the symmetries of all bodies (worked
   round in `form_symmetry._its_own`).
@@ -50,16 +65,17 @@ A finished form goes into the design's empty first body, so it is Body1 as in Fu
 
 ## Tests run
 
-- All `unit/test_form_*` without FreeCAD, the other helpers' too: `Ran 211 tests in 25.929s OK`
-- All `unit/test_form_*_freecad`: `Ran 10 tests in 61.085s OK`
-- Scenarios `form_create`, `form_first`, `form_edit`, `form_modify`, `form_outside`, `form_bodies`: `all passed`, each once
-- `docs_runner`, only `recipes/form-shapes.md` and the three tools' examples: `0 failed`
-- `form_speed`, `form_looks`, `form_arrow` and the whole suite were not run here.
+On this branch with `develop` 7c95e7df2f and A, B and C merged:
 
-Red before this work too (the base commit): `test_ai_wire` (`mesh_modify` 4521 > 4300), `test_ai_everyday` (the plant
-pot), 9 cases of `test_ai_approach_requests`, `test_ai_docs_library` (`check_print` has an example without a recorded
-answer). Red until the generators are run: `test_ai_docs_contract`, `test_parity` (the checklist). For B: `test_parity`
-misses FORM > UTILITIES > Display Mode on the work list.
+- `test_form_script`, `_create`, `_entries`, `_utilities`, `_symmetry`: 84 tests, OK; the other helpers' pass but for the two above
+- `form_ai_check`: 35 checks, `form_convert_check`: 24, none BAD
+- `docs_runner` on both recipes (`0 failed, 29 calls`) and the three tools' examples (`0 failed`)
+- `test_ai_wire` (limits unchanged), `test_ai_approach_core`, `_requests`, `test_ai_everyday`, `test_ai_catalog`,
+  `test_ai_docs_library`: `Ran 163 tests ... OK`
+- Scenario `form_create`: `all passed`. Before this merge also `form_first`, `form_edit`, `form_modify`, `form_outside`,
+  `form_bodies`. Not run: `form_speed`, `form_looks`, `form_arrow`, `form_body_mouse`, the whole suite.
+
+Red until the generators are run: `test_ai_docs_contract`, and `test_parity`'s checklist.
 
 ## After the merge
 
