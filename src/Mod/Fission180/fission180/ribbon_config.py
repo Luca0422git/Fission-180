@@ -476,7 +476,28 @@ SELECT = group(
                     toggle="selection_ui:work_geometry_on",
                 ),
                 item(
-                    "Components", None, "new_component", note="Components are not in Fission 180 yet"
+                    "Components",
+                    "Fission180_SelectFilterComponents",
+                    "new_component",
+                    toggle="selection_ui:components_on",
+                ),
+                item(
+                    "Joint Origins",
+                    "Fission180_SelectFilterJointOrigins",
+                    "joint_origin",
+                    toggle="selection_ui:joint_origins_on",
+                ),
+                item(
+                    "Canvases",
+                    "Fission180_SelectFilterCanvases",
+                    "canvas",
+                    toggle="selection_ui:canvases_on",
+                ),
+                item(
+                    "Decals",
+                    "Fission180_SelectFilterDecals",
+                    "decal",
+                    toggle="selection_ui:decals_on",
                 ),
             ],
             "select_filter",
@@ -507,12 +528,37 @@ SELECT = group(
                 ),
                 item(
                     "Select Component Priority",
-                    None,
+                    "Fission180_SelectPriorityComponent",
                     "new_component",
-                    note="Components are not in Fission 180 yet",
+                    note="Only whole components: a click on a body selects its component",
+                    toggle="selection_ui:is_component_priority",
                 ),
             ],
             "select_priority",
+        ),
+        sub(
+            "Selection Tools",
+            [
+                item(
+                    "Invert Selection",
+                    "Fission180_InvertSelection",
+                    "select",
+                    note="Everything of the same kind that is not selected, instead of what is",
+                ),
+                item(
+                    "Select By Size",
+                    "Fission180_SelectBySize",
+                    "measure",
+                    note="The bodies between a smallest and a largest size",
+                ),
+                item(
+                    "Select By Boundary",
+                    "Fission180_SelectByBoundary",
+                    "select_window",
+                    note="The bodies inside or outside a box, a cylinder or a sphere",
+                ),
+            ],
+            "select_filter",
         ),
         SEP,
         item(

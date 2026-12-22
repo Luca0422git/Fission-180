@@ -61,7 +61,34 @@ class FilterTests(unittest.TestCase):
         f.set("faces", False)
         self.assertIsNone(f.priority(), "two kinds off is no priority")
         with self.assertRaises(ValueError):
-            f.apply_priority("component")
+            f.apply_priority("banana")
+
+    def test_component_priority(self):
+        f = core.Filters()
+        self.assertFalse(core.only_components(f), "with everything on a click takes the face")
+        f.apply_priority("component")
+        self.assertEqual(f.priority(), "component")
+        self.assertTrue(core.only_components(f))
+        self.assertFalse(core.only_bodies(f))
+        self.assertEqual(core.box_kinds(f), {"components"})
+        f.set("bodies", True)  # bodies too: a click takes the body, a component the browser
+        self.assertFalse(core.only_components(f))
+        self.assertTrue(core.only_bodies(f))
+
+    def test_a_priority_saved_before_the_new_filters_is_still_that_priority(self):
+        f = core.Filters.decode("faces,edges,vertices,sketch_curves,sketch_points,work_geometry")
+        self.assertEqual(f.priority(), "body")
+        f = core.Filters.decode("faces,edges")
+        self.assertTrue(f.allows("components"))
+        self.assertTrue(f.allows("decals"))
+
+    def test_joint_origins_canvases_and_decals_have_their_own_filter(self):
+        datum = "PartDesign::CoordinateSystem"
+        self.assertEqual(core.kind_of(datum, "", True, "JointOrigin"), "joint_origins")
+        self.assertEqual(core.kind_of(datum, "", True), "work_geometry")
+        self.assertEqual(core.kind_of("App::Plane", "", False, "JointOrigin"), "joint_origins")
+        self.assertEqual(core.kind_of("Image::ImagePlane", "", False), "canvases")
+        self.assertEqual(core.kind_of("App::FeaturePython", "Face1", False, "Decal"), "decals")
 
     def test_equality_and_copy(self):
         a = core.Filters(["faces"], False)

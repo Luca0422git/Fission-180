@@ -347,6 +347,56 @@ def redefine_across():
     App.closeDocument(doc.Name)
 
 
+# -- Selection Tools -------------------------------------------------------------------------------
+def selection_tools():
+    from fission180 import selection_tools as tools
+
+    doc = new_doc("SelTools")
+    doc.openTransaction("setup")
+    arm = part(doc, "Arm")
+    arm.Placement = App.Placement(V(100, 0, 0), App.Rotation(V(0, 0, 1), 45))
+    small = block(doc, "Small", None, size=(3, 4), height=12)  # size 13
+    big = block(doc, "Big", None, at=(0, 50, 0), size=(30, 40), height=120)  # size 130
+    inner = block(doc, "Inner", arm, size=(3, 4), height=12)
+    doc.recompute()
+    doc.commitTransaction()
+    names = lambda found: sorted(o.Label for o in found)
+
+    sizes = {b.Label: round(size, 3) for b, size in tools.sizes(doc)}
+    check("size: from corner to corner", sizes["Small"] == 13 and sizes["Big"] == 130, sizes)
+    check("size: as it stands in the design (turned)", 13.89 < sizes["Inner"] < 13.9, sizes)
+    check("size: 13 to 14", names(tools.between(tools.sizes(doc), 14, 13)) == ["Inner", "Small"])
+
+    shapes = [(b, tools.shape_of(b)) for b in tools.bodies(doc)]
+    find = lambda boundary, **how: names(tools.by_boundary(shapes, boundary, **how))
+    box = tools.Boundary("box", (1.5, 2, 6), (3, 4, 12))
+    check("box: exactly round it is inside", find(box) == ["Small"], find(box))
+    check("box: outside", find(box, inside=False) == ["Big", "Inner"], find(box, inside=False))
+    part_in = tools.Boundary("box", (0, 50, 0), (10, 10, 10))
+    check("box: partly in it is not inside", find(part_in) == [], find(part_in))
+    check("box: ...but is with Intersected", find(part_in, intersected=True) == ["Big"])
+    within = tools.Boundary("box", (15, 70, 60), (2, 2, 2))
+    check("box: all of it in the material counts as intersected", find(within, intersected=True) == ["Big"])
+    ball = tools.Boundary("sphere", (1.5, 2, 6), radius=6.6)
+    check("sphere: round the small one", find(ball) == ["Small"], find(ball))
+    ball = tools.Boundary("sphere", (1.5, 2, 6), radius=6.4)
+    check("sphere: a corner sticks out", find(ball) == [], find(ball))
+    tube = tools.Boundary("cylinder", (100, 0, 6), radius=5.1, height=12, axis="Z")
+    check("cylinder: round the turned one in its component", find(tube) == ["Inner"], find(tube))
+    check("nothing: an empty shape", find(tools.Boundary("sphere", (0, 0, 0), radius=0)) == [])
+
+    # Invert
+    picked = {(small.Name, "")}
+    found = names(o for o, _s in tools.inverted(doc, picked, {"bodies"}))
+    check("invert: the other bodies", found == ["Big", "Inner"], found)
+    top = {(big.Tip.Name, "Face1")}
+    found = tools.inverted(doc, top, {"faces"})
+    check("invert: 17 of 18 faces", len(found) == 17, len(found))
+    found = names(o for o, _s in tools.inverted(doc, set(), {"components"}))
+    check("invert: components", found == ["Arm"], found)
+    App.closeDocument(doc.Name)
+
+
 def redefine_by_ai():
     """edit_step on a sketch takes its plane."""
     call = ai_caller()
@@ -378,7 +428,7 @@ def ai_caller():
     return call
 
 
-CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai]
+CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools]
 
 
 def main(only=None):
