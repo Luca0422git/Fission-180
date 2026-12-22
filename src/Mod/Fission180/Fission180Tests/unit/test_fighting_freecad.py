@@ -32,7 +32,7 @@ class Fighting(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"fighting done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 30, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 31, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"fighting BAD (.*)", self.output), [])

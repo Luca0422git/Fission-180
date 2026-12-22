@@ -101,6 +101,35 @@ def held_twice():
     says(doc, "held twice", "together: Rigid 3 fights Rigid 1")
 
 
+def wrong_way_round():
+    """Bars on each other in a loop, the last joint picked on two faces that both look up: it
+    would have to turn a bar over. Flip, and the loop closes."""
+    from fission180 import joints
+    from Fission180Tests.headless import mechanisms_check as m
+
+    doc = m.design("WrongWay")
+    base, crank = m.bar(doc, "Base", 60), m.bar(doc, "Crank", 20, (10, 35), 25)
+    rod, rocker = m.bar(doc, "Rod", 50, (-10, 65), -10), m.bar(doc, "Rocker", 40, (15, -30), 15)
+    joints.ground(base)
+
+    def up(part, x):
+        way = joints.global_placement(part).Rotation.multVec(V(0, 0, 1)).z
+        return m.rim(part, x, top=way > 0)
+
+    m.joint(doc, "revolute", up(crank, 0), up(base, 0))
+    m.joint(doc, "revolute", up(rod, 0), up(crank, 20))
+    m.joint(doc, "revolute", up(rocker, 40), up(rod, 50))
+    last = joints.create_joint(doc, "cylindrical", *up(rocker, 0), *up(base, 60))
+    says(
+        doc,
+        "the wrong way round",
+        "Cylindrical 1 fights Revolute 1, Revolute 2 and Revolute 3. Flip Cylindrical 1 and it holds;",
+    )
+    joints.set_offset(last, flip=True)
+    code = joints.align(last)
+    check("flipped it holds", code == 0 and not joints.broken_joints(doc), code)
+
+
 def put_back():
     """In an assembly of 30 parts a hinged arm is thrown away and turned over (as a drag of the
     wrong thing or an edit leaves it): all its joints come together again, and soon."""
@@ -147,7 +176,7 @@ def big():
         App.closeDocument(doc.Name)
 
 
-CASES = [three_rigid, one_of_two, locked, held_twice, put_back, big]
+CASES = [three_rigid, one_of_two, locked, held_twice, wrong_way_round, put_back, big]
 
 
 def main(only=None):

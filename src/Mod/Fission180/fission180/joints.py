@@ -2780,6 +2780,7 @@ def own_jcs1(joint):
 
 _LAST_GROUNDED = []  # the labels of the two grounded components a joint pulls at, if any
 _LAST_BROKEN = []  # labels of the joints the last solve could not satisfy
+_LAST_FLIP = [False]  # whether the one that does not hold would when flipped
 _LAST_RIVALS = []  # labels of the joints those cannot hold together with, when known
 
 
@@ -3221,7 +3222,7 @@ class _holding:
 def say_broken(labels):
     """What solve_message then names as fighting each other."""
     _LAST_BROKEN[:] = sorted(set(labels))
-    _LAST_GROUNDED[:], _LAST_RIVALS[:] = [], []
+    _LAST_GROUNDED[:], _LAST_RIVALS[:], _LAST_FLIP[0] = [], [], False
 
 
 def _name_the_fight(doc, code):
@@ -3230,7 +3231,7 @@ def _name_the_fight(doc, code):
     from . import mechanism
 
     try:
-        broken, rivals = mechanism.fight(doc)
+        broken, rivals, _LAST_FLIP[0] = mechanism.fight(doc)
         if not broken:
             return code
         if code == -1:
@@ -3255,7 +3256,7 @@ SOLVER_LINKS = 16
 def solve(doc, keep=None, hold=None, quiet=False):
     """Put every component where its joints (_solve_joints) and tangent relationships
     (mechanism.settle) want it; 0 when that worked, see solve_message."""
-    _LAST_RIVALS[:] = []
+    _LAST_RIVALS[:], _LAST_FLIP[0] = [], False
     if _all_exact(doc):
         code = 0  # (FreeCAD's solver takes 2 s for 150 parts, to move nothing)
         _LAST_BROKEN[:] = []
@@ -3431,7 +3432,7 @@ def solve_message(code):
             "browser > Unground From Parent." % tuple(_LAST_GROUNDED)
         )
     if code == -2:
-        return SOLVE_MESSAGES[-2] % core.fighting(_LAST_BROKEN, _LAST_RIVALS)
+        return SOLVE_MESSAGES[-2] % core.fighting(_LAST_BROKEN, _LAST_RIVALS, _LAST_FLIP[0])
     return SOLVE_MESSAGES.get(code, "The solver could not place the components (code %s)." % code)
 
 

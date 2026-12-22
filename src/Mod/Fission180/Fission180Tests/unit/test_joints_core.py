@@ -273,6 +273,10 @@ class FightingTests(unittest.TestCase):
             core.fighting(["Rigid 3"], ["Revolute 1", "Revolute 2"]),
             ("Rigid 3 fights Revolute 1 and Revolute 2", "Change one of them"),
         )
+        self.assertEqual(
+            core.fighting(["Rigid 3"], ["Revolute 1"], flip=True)[1],
+            "Flip Rigid 3 and it holds; or change one of them",
+        )
         many = ["Revolute %d" % k for k in range(1, 10)]
         self.assertEqual(
             core.fighting(["Rigid 1"], many)[0],

@@ -388,14 +388,17 @@ def and_list(names, most=6):
     return names[0] if len(names) == 1 else "%s and %s" % (", ".join(names[:-1]), names[-1])
 
 
-def fighting(names, against=()):
+def fighting(names, against=(), flip=False):
     """(who fights, what to do about it) of the joints the solver could not satisfy, in plain
     words: for the message under a joint dialog (joints.solve_message). `against`: the joints
-    they cannot hold together with (mechanism.rivals), when that is known."""
+    they cannot hold together with (mechanism.rivals), when that is known; `flip`: turned
+    over it would hold."""
     names = list(names) or ["a joint"]
     verb = "fights" if len(names) == 1 else "fight"
     whom = and_list(against) if against else "the others"
     advice = "Change it" if len(names) == 1 and not against else "Change one of them"
+    if flip:
+        advice = "Flip %s and it holds; or change one of them" % names[0]
     return "%s %s %s" % (and_list(names), verb, whom), advice
 
 

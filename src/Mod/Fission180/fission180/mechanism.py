@@ -90,9 +90,12 @@ class Mechanism:
     the parts push each other (contact.Bumpers), and a joint with a Rest value has a spring.
     `open_`: joints that do not hold yet: what only they hold is put to them, those that close a
     loop are listed (`apart`), to be brought together (mend).
-    `without`: joints left out, as if they were suppressed (rivals)."""
+    `without`: joints left out, as if they were suppressed (rivals). `flipped`: joints taken as
+    if Flip were pressed in their dialog."""
 
-    def __init__(self, part, held=(), loose=False, still=None, push=False, open_=(), without=()):
+    def __init__(
+        self, part, held=(), loose=False, still=None, push=False, open_=(), without=(), flipped=()
+    ):
         if core is None:
             raise joints.JointError("numpy is missing: no whole mechanism can be moved.")
         doc = part.Document
@@ -187,6 +190,7 @@ class Mechanism:
             a, b = self._body[joints.part1(link).Name], self._body[joints.part2(link).Name]
             if a == b:
                 continue
+            turned = np.diag([1.0, -1.0, -1.0, 1.0] if link in flipped else [1.0] * 4)
             lim = joints.limits(link)
             locked = joints.is_locked(link)
             self.has_locks = self.has_locks or locked
@@ -197,7 +201,7 @@ class Mechanism:
                     joints.fusion_type(link),
                     a,
                     b,
-                    core.inverse(poses[a]) @ to_matrix(joints.jcs_global(link, 0)),
+                    core.inverse(poses[a]) @ to_matrix(joints.jcs_global(link, 0)) @ turned,
                     core.inverse(poses[b]) @ to_matrix(joints.jcs_global(link, 1)),
                     joints.slide_axis(link),
                     {k: (lim[k]["min"], lim[k]["max"]) for k in joints.motions_of(link)},
@@ -574,7 +578,7 @@ def _tied(doc, joint):
     return ends[0] == ends[1] or bool(joints.core.between(_edges(others), *ends))
 
 
-def _joined(joint, left, tries, without=(), held=(), until=None):
+def _joined(joint, left, tries, without=(), held=(), until=None, flipped=()):
     """(the mechanism of `joint` with the joints `left` brought together as near as they come,
     how far that is off as a share of its size), or (None, inf). Nothing in the design moves."""
     none = (None, float("inf"))
@@ -583,7 +587,7 @@ def _joined(joint, left, tries, without=(), held=(), until=None):
     )
     if part is None:
         return none
-    mech = Mechanism(part, held=held, open_=left, without=without)
+    mech = Mechanism(part, held=held, open_=left, without=without, flipped=flipped)
     mine = [j for j in mech.apart if j.a in mech.core.index and j.b in mech.core.index]
     if not mech.core.closed or len(mine) < len(mech.apart):
         return none
@@ -614,12 +618,23 @@ def _joined(joint, left, tries, without=(), held=(), until=None):
 RIVAL_TIME = 1.5  # s that looking for the joints that fight may take
 
 
+def _has_flip(joint):
+    """Whether its dialog has a Flip (an as-built joint has none)."""
+    snaps = [joints._json(joint, joints.PROPS[key], {}) or {} for key in ("snap1", "snap2")]
+    return joints.is_joint(joint) and not any(s.get("kind") == "asbuilt" for s in snaps)
+
+
 def fight(doc):
-    """(the joints and rigid groups that do not hold where the parts stand, their rivals)."""
+    """(the joints and rigid groups that do not hold where the parts stand, their rivals, whether
+    Flip in the joint's dialog would make them hold)."""
     torn = _torn(doc)
     names = _named(torn)
     against = _named(rivals(doc, torn))
-    return names, [x for x in against if not any(x is n for n in names)]
+    flip = False
+    if len(torn) == 1 and _has_flip(torn[0]):
+        tries = 3 if len(_links(doc)) < 60 else 1  # (a try takes 2 s with 150 hinges in a row)
+        flip = _joined(torn[0], torn, tries, flipped=torn)[1] < 1e-6
+    return names, [x for x in against if not any(x is n for n in names)], flip
 
 
 def rivals(doc, broken):

@@ -431,7 +431,8 @@ class Mechanism:
             z = fa[:3, 2]
             lean = back @ z
             if lean[2] < 0.0:  # turned over: never a place to settle in
-                lean = lean / max(1e-9, math.hypot(lean[0], lean[1])) * 2.0
+                off = math.hypot(lean[0], lean[1])
+                lean = lean / off * 2.0 if off > 1e-9 else np.array([2.0, 0.0, 0.0])
             move = np.array([cross(spin[:, i], z) for i in range(self.n)]).T
             rest.extend(lean[:2] * self.size)
             rows.extend((back @ move)[:2] * self.size)
@@ -679,6 +680,8 @@ class Mechanism:
                 slack += (1e-5 * self.size) ** 2
             if cost2 > cost + slack:
                 damping = max(damping * 6.0, 1e-3)
+                if not self.springs:  # (what goes home bends the way: less of that)
+                    settle = 0.25 * min(settle, size)
                 if damping > 1e9:
                     break
                 continue
