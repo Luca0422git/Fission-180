@@ -167,16 +167,17 @@ def _inside(face):
     return out
 
 
+def now_blind(doc, before):
+    """The names of the cuts and holes that went through the part before and stop inside now."""
+    if not before:
+        return []
+    now = through(doc)
+    return [name for name, was in before.items() if now.get(name, 0) > was]
+
+
 def blind_words(doc, before):
     """ " Look: Extrude 4 went through the part and now stops inside it..." """
-    if not before:
-        return ""
-    now = through(doc)
-    names = []
-    for name, was in before.items():
-        if now.get(name, 0) > was:
-            obj = doc.getObject(name)
-            names.append(obj.Label if obj is not None else name)
+    names = [doc.getObject(name).Label for name in now_blind(doc, before)]
     if not names:
         return ""
     one = len(names) == 1

@@ -941,10 +941,29 @@ def problem(obj, broken_before=None):
     said = _helper_failure(obj)
     if said:
         return "error", said
+    if _repeats_nothing(obj):
+        return "warning", (
+            "What it repeated was deleted: its copies stay as they were. Edit it and pick a "
+            "feature again, or delete it."
+        )
     from . import idle_steps
 
     idle = idle_steps.problem(obj)
     return ("warning", idle) if idle else ("", "")
+
+
+def _repeats_nothing(obj):
+    """A pattern or mirror of features with none left (FreeCAD keeps its last shape and calls it
+    valid: three copies of a hole that is not there, 2026-12-22)."""
+    try:
+        from . import pattern
+
+        if "Originals" not in obj.PropertiesList or obj.Originals or not pattern.is_pattern(obj):
+            return False
+        options = pattern.read(obj)[1]
+        return options.get("pattern_type") == "features" and not options.get("objects")
+    except Exception:
+        return False
 
 
 def _helper_failure(obj):

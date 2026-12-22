@@ -77,6 +77,7 @@ define(
     schema(
         {
             "step": step_id("the step to change"),
+            "keep_through": boolean("holes and cuts that went through still do", default=False),
             "also": array(step_id("a step"), "more steps of its kind that get the same set"),
             "set": kit.free_object("{option: value}"),
             "add_edges": kit.selector("fillet / chamfer: more edges", "edges"),

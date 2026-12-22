@@ -362,6 +362,7 @@ define(
             "index": integer("the constraint's index (get_sketch)", minimum=0),
             "value": number("mm or degrees"),
             "expression": string("a formula, e.g. width * 2"),
+            "keep_through": boolean("holes and cuts that went through still do", default=False),
         },
         ["sketch"],
     ),

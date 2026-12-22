@@ -108,6 +108,7 @@ def main():
         case_left_behind,
         case_other_peoples_designs,
         case_red_steps,
+        case_keep_through,
         case_stayed_near,
         case_driven,
         case_joins,
@@ -888,6 +889,47 @@ def case_other_peoples_designs():
     near((60 * 10 + 8 * 30) * 30 - 2 * math.pi * 9 * 8, "then none is changed")
 
 
+def case_keep_through():
+    """Thicker, and the holes still go through: one call, one undo, three ways to ask."""
+    _free_design()
+    solid = lambda thick: ((60 * thick) + 8 * (40 - thick)) * 30  # noqa: E731
+    pins = 2 * math.pi * 9
+    outline = {
+        "sketch": "S1",
+        "kind": "distance_y",
+        "items": [{"curve": 1}],
+        "value": 8,
+        "name": "foot",
+    }
+    do("sketch_dimension", outline)
+    up = {"sketch": "S1", "constraint": "foot", "value": 11}
+    text = do("set_sketch_dimension", dict(up, keep_through=True))
+    near(solid(11) - pins * 11, "by a dimension")
+    _print("stop inside" not in text, "nothing left to say: %s" % text)
+    do("undo", {})
+    near(solid(8) - pins * 8, "one undo takes all of it back")
+
+    do("new_design", {"name": "Lid"})
+    do("set_parameter", {"name": "thick", "value": 6})
+    do("create_sketch", {"plane": "XY", "name": "Lid", "geometry": [{"rect": [0, 0, 40, 30]}]})
+    do("extrude", {"profile": "Lid", "distance": "thick", "name": "Lid"})
+    spot = {"at": [10, 10, 6], "diameter": 4, "depth": 6, "drill_point": "flat"}
+    do("hole", dict(spot, face={"normal": [0, 0, 1], "count": 1}))
+    do("create_sketch", {"plane": "XY", "name": "Dent", "geometry": [{"circle": [30, 20, 3]}]})
+    do("extrude", {"profile": "Dent", "distance": 2, "operation": "cut"})
+    do("set_parameter", {"name": "thick", "value": 9, "keep_through": True})
+    near(1200 * 9 - math.pi * 4 * 9 - math.pi * 9 * 2, "by a parameter; the dent stays a dent")
+    do("undo", {})
+    near(1200 * 6 - math.pi * 4 * 6 - math.pi * 9 * 2, "one undo here too")
+
+    plate(40, 30, 5)
+    do("create_sketch", {"plane": "XY", "name": "Pin", "geometry": [{"circle": [20, 15, 3]}]})
+    do("extrude", {"profile": "Pin", "distance": 5, "operation": "cut"})
+    thicker = {"step": "Extrude1", "set": {"distance": 8}, "keep_through": True}
+    do("edit_step", thicker)
+    near(1200 * 8 - math.pi * 9 * 8, "by editing the step")
+
+
 def _saved_again(name):
     """The design as somebody opens it: nothing solved yet, only what the file says."""
     path = os.path.join(tempfile.mkdtemp(prefix="ai_solid_"), name + ".FCStd")
@@ -974,6 +1016,19 @@ def case_red_steps():
     App.ActiveDocument.recompute()
     said = " ".join(data("check_design", {})["problems"])
     _print("not a valid solid since step Shell1" in said, "which step spoiled it: %s" % said)
+
+    # a pattern whose hole was deleted: its copies stay, and it says so
+    plate(80, 50, 10)
+    do("create_sketch", dict(spot, geometry=[{"circle": [10, 10, 3]}]))
+    do("extrude", {"profile": "Spot", "distance": -10, "operation": "cut"})
+    row = {"features": ["Extrude2"], "direction": "X", "quantity": 4, "distance": 60}
+    do("rectangular_pattern", row)
+    _print(not data("check_design", {})["warnings"], "a whole pattern: nothing to say")
+    obj("Body").removeObject(obj("Extrude2"))
+    App.ActiveDocument.removeObject("Extrude2")
+    App.ActiveDocument.recompute()
+    said = " ".join(data("check_design", {})["warnings"])
+    _print("What it repeated was deleted" in said, "a pattern of nothing: %s" % said)
 
     # a formula that names a parameter that is gone
     do("new_design", {"name": "Formula"})

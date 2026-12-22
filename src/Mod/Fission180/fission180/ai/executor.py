@@ -729,6 +729,8 @@ class Context:
         doc.openTransaction(title)
         try:
             value = fn()
+            if self.args.get("keep_through"):
+                self._open_again(doc, self.through)
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
             lost = _lost_solids(doc, broken, had) if looked else []
             if lost:
@@ -761,7 +763,7 @@ class Context:
         places = change_notes.places(doc) if self.tool in LOOKS_AT_PLACES else None
         limited = bool(value_fit.candidates(self.tool, self.args))
         began = time.perf_counter()
-        failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited)
+        failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited, through)
         for _attempt in range(8):  # a step named as get_timeline shows it ("Sketch 1")
             args = _ids_for_names(doc, self.args, self._missing) if failed else None
             if args is None:
@@ -770,7 +772,7 @@ class Context:
             steps = catalog.to_steps(self.tool, args, step_id)
             steps = [_prepared(doc, builder, s) for s in steps]
             began = time.perf_counter()  # (one try: the one with the ids)
-            failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited)
+            failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited, through)
         if failed is not None:
             text, no_change = failed
             if limited and (no_change or value_fit.is_limit(text)):
@@ -839,7 +841,20 @@ class Context:
             "Done: %s.%s %s%s%s%s" % (self.title, named, summary(doc), broke, unchanged, said)
         )
 
-    def _run_steps(self, doc, builder, steps, step_id, before, shapes_before, limited):
+    def _open_again(self, doc, through):
+        """keep_through: the cuts and holes that went through before this change and stop inside
+        the part now go through all of it (in the same Undo step)."""
+        from .actions import timeline_actions
+
+        doc.recompute()
+        for name in change_notes.now_blind(doc, through):
+            step = doc.getObject(name)
+            if step.TypeId == "PartDesign::Hole":
+                timeline_actions._edit_with(doc, step, {"extent": "all"}, "hole")
+            else:
+                timeline_actions._edit_extrude(doc, step, {"through_all": True})
+
+    def _run_steps(self, doc, builder, steps, step_id, before, shapes_before, limited, through):
         """Build the steps as one Undo step. None when done; else (the reason in words,
         True when the steps built but changed no solid: only checked when `limited`, a
         call with a size value that may not fit). A failure takes everything back."""
@@ -857,6 +872,8 @@ class Context:
                     progress.step("building %s" % step.get("op", "a step"), n, len(steps))
                 builder.run(step)
             self._follow_formulas(doc, builder, steps, step_id, names_before)
+            if self.args.get("keep_through"):
+                self._open_again(doc, through)
             if limited and self._changed_nothing(doc, before, shapes_before):
                 raise _NoChange(self.title)  # (a shell thicker than the part)
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
