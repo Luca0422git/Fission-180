@@ -86,7 +86,10 @@ The golden models of the release tags were built and saved with each release's o
 FreeCAD 1.1.4), then opened with today's: volumes, faces and red steps compared as opened, after computing
 everything again, and after save and reopen.
 
-RELEASES
+All 40 releases from 0.1.0-beta to 0.1.0-beta.4.5.2 (the VR previews left out): 6797 designs. Every
+model for 0.1.0-beta, 3.2.1, 3.3, 4.2.0 and 4.5.2, about every sixth for the others. All open whole, look as they
+were saved, and are the same after save and reopen. (The old modules need their tag: this is no test
+that stays; the closure of 13 and `files_open_old_designs` are.)
 
 What differs, only once a step is computed again:
 - Sheet metal with a 2-bend corner relief: a little less material. Meant, and in the changelog of
@@ -103,4 +106,28 @@ What differs, only once a step is computed again:
 - Links between designs in two places are followed when the other place is on this computer, not on a
   network drive.
 - Copying a folder: the copies use the originals' parts, not each other's. Fusion's way is not confirmed.
+- `jobs_close_hunt` failed once in a busy run and passed the second time: a stopped simulation's folder stayed
+  in the temporary files. `simulation.py` removes it once (`shutil.rmtree`, errors ignored) while the solver may still
+  be writing. A lead for the simulation's helper; not changed here.
+- `test_sketch_chamfer_d_freecad` fails on `origin/develop` deb9993d too: its AI calls name nothing, which the
+  connector refuses now (the other checks set FISSION180_AI_NAMES=off).
 - Windows, a real power cut, a real network drive and a real slicer were not tried here.
+
+## Tests run
+
+TESTS
+
+## Change list
+
+- When Fission 180 goes down in the middle of a save, the design as it was being saved is offered again.
+- An older recovery copy says so, is not ticked, and never goes over a newer design without a question.
+- What is on the disk and in no version yet becomes a version before it is written over.
+- Designs of the same name in two folders: Version History opens the right one's versions.
+- A recovered design finds the designs it inserts.
+- Fission 180 says when it cannot keep a recovery copy of your work.
+- Renaming or moving a folder: the designs that use its designs follow, and all versions stay.
+- Move and Rename also look after the designs of a Dropbox or NAS place.
+- Delete names every design that uses the one you delete, also when it is closed.
+- New: Find Design. A part whose file you moved in the file manager is found and connected again.
+- 3D Print and Export: a 3MF carries the colours of your bodies and faces, and exact numbers.
+- A Corner Closure in an older sheet metal design no longer turns red.
