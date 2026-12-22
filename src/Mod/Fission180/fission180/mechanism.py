@@ -13,7 +13,7 @@ their geometry are not in it. Spec: docs/fission180/parity/joints.md, "Dragging 
 
 import FreeCAD as App
 
-from . import joints, tangent, warn
+from . import joints, joints_reach, tangent, warn
 
 try:
     import numpy as np
@@ -85,9 +85,10 @@ class Mechanism:
     """The mechanism `part` is in. `held`: joints that keep the value they have. `loose`: the
     tangent relationships are not kept but listed (`touching`), to be closed (settle). `still`:
     a component that stays where it is, as if it were grounded. `push`: with contact sets on
-    the parts push each other (contact.Bumpers), and a joint with a Rest value has a spring."""
+    the parts push each other (contact.Bumpers), and a joint with a Rest value has a spring.
+    `open_`: joints that do not hold yet; they are listed (`apart`), to be brought together (mend)."""
 
-    def __init__(self, part, held=(), loose=False, still=None, push=False):
+    def __init__(self, part, held=(), loose=False, still=None, push=False, open_=()):
         if core is None:
             raise joints.JointError("numpy is missing: no whole mechanism can be moved.")
         doc = part.Document
@@ -127,7 +128,8 @@ class Mechanism:
         by_name = {link.Name: link for link in links}
         for link in links:
             bodies_ = [self._body[p.Name] for p in (joints.part1(link), joints.part2(link))]
-            chains.join(*bodies_)
+            if not any(link is o for o in open_):
+                chains.join(*bodies_)
             for body in bodies_:
                 if body != WORLD:
                     near.join("j:" + link.Name, "p:" + body)
@@ -167,6 +169,7 @@ class Mechanism:
                 poses[body] = place
             self.parts[name] = (p, body, core.inverse(poses[body]) @ place)
         made = self._anchors(chains, found, poses)
+        self.apart = []
         self.has_locks = False
         names_held = {j.Name for j in held if j is not None}
         for link in self.joints:
@@ -176,7 +179,7 @@ class Mechanism:
             lim = joints.limits(link)
             locked = joints.is_locked(link)
             self.has_locks = self.has_locks or locked
-            made.append(
+            (self.apart if any(link is o for o in open_) else made).append(
                 core.Joint(
                     link.Name,
                     joints.fusion_type(link),
@@ -455,23 +458,72 @@ class Path:
 
 
 def path_for(joint, pairs=()):
-    """A Path when the joint's mechanism has faces that must stay tangent or a locked joint,
-    else None. `pairs`: contact pairs that stop it (None: the design's own contact sets)."""
+    """A Path when the joint's mechanism has a closed loop, faces that must stay tangent or a
+    locked joint, else None. `pairs`: contact pairs that stop it (None: the design's own contact sets)."""
     doc = joint.Document
     pushing = pairs is None and joints.contact_mode(doc) != "off"  # (then parts push)
     if core is None or not (
-        pushing or tangent.tangents(doc) or any(joints.is_locked(j) for j in joints.joints(doc))
+        pushing
+        or tangent.tangents(doc)
+        or any(joints.is_locked(j) for j in joints.joints(doc))
+        or joints_reach.loops(joint)
     ):
         return None
     try:
         path = Path(joint, pairs)
         mech = path.mech
-        return path if mech.tangents or mech.has_locks or mech.bumpers else None
+        needed = mech.tangents or mech.has_locks or mech.bumpers or mech.core.closing
+        return path if needed and mech.core.closed else None
     except joints.JointError:
         raise
     except Exception as exc:
         warn("%s: %s" % (joint.Label, exc))
         return None
+
+
+def mend(doc, tries=8):
+    """The joints FreeCAD's solver could not satisfy (joints.broken_joints), brought together step
+    by step while all the others hold: the last joint of a linkage whose parts lay anywhere. From
+    where the parts stand first, then from other places the mechanism can stand in (it can be
+    folded the wrong way). True when every joint holds then; else nothing moved."""
+    start = joints.placements(doc)
+    left = [j for j in joints.broken_joints(doc) if joints.fusion_type(j) != "rigid"]
+    if core is None or not left:
+        return False
+    try:
+        for joint in left:
+            if joints.satisfied(joint):
+                continue
+            part = next(
+                (p for p in (joints.part1(joint), joints.part2(joint)) if not joints.is_grounded(p)),
+                None,
+            )
+            if part is None:
+                break
+            mech = Mechanism(part, open_=left)
+            mine = [j for j in mech.apart if j.a in mech.core.index and j.b in mech.core.index]
+            if not mine or not mech.core.closed:
+                break
+            goal, best, began = mech.core.joining(mine), None, mech.core.state
+            for attempt in range(tries):
+                mech.core.state = began if attempt == 0 else mech.core.shaken(attempt)
+                if mech.core.state is None:
+                    continue
+                mech.core.tangent, mech.core.damping = None, 1e-3
+                mech.core.go(goal, most=300)
+                miss = float(np.abs(goal(mech.core.state)[0]).max())
+                if best is None or miss < best[0]:
+                    best = (miss, mech.core.state)
+                if miss < 1e-6 * mech.core.size:
+                    break
+            mech.core.state = best[1]
+            mech.write()
+        if not joints.broken_joints(doc):
+            return True
+    except Exception as exc:
+        warn("joints: %s" % exc)
+    joints.apply_placements(doc, start)
+    return False
 
 
 def settle(doc, held=(), moving=None, still=None):

@@ -395,39 +395,47 @@ class Mechanism:
             state.closures = self._work_out(state)
         return state.closures
 
+    def _held_by(self, joint, state):
+        """(residuals, their change per unknown) of what a joint demands of its two bodies."""
+        rest, rows = [], []
+        a, b = self.index[joint.a], self.index[joint.b]
+        fa, fb = state.poses[a] @ joint.fa, state.poses[b] @ joint.fb
+        back = fb[:3, :3].T
+        p = fa[:3, 3]
+        kind = joint.kind
+        free = {
+            "slider": (joint.slide,),
+            "cylindrical": (joint.slide,),
+            "pinslot": (joint.slide,),
+            "planar": (0, 1),
+        }.get(kind, ())
+        keep = [k for k in range(3) if k not in free]
+        r = back @ (p - fb[:3, 3])
+        gone = back @ (self._speed(state.twists[a], p) - self._speed(state.twists[b], p))
+        rest.extend(r[keep])
+        rows.extend(gone[keep])
+        if kind == "ball":
+            return rest, rows
+        spin = state.twists[a][:3] - state.twists[b][:3]
+        if kind in ("slider", "rigid"):
+            rest.extend(spun(back @ fa[:3, :3]) * self.size)
+            rows.extend(back @ spin * self.size)
+        else:
+            z = fa[:3, 2]
+            lean = back @ z
+            if lean[2] < 0.0:  # turned over: never a place to settle in
+                lean = lean / max(1e-9, math.hypot(lean[0], lean[1])) * 2.0
+            move = np.array([cross(spin[:, i], z) for i in range(self.n)]).T
+            rest.extend(lean[:2] * self.size)
+            rows.extend((back @ move)[:2] * self.size)
+        return rest, rows
+
     def _work_out(self, state):
         rest, rows = [], []
         for joint in self.closing:
-            a, b = self.index[joint.a], self.index[joint.b]
-            fa, fb = state.poses[a] @ joint.fa, state.poses[b] @ joint.fb
-            back = fb[:3, :3].T
-            p = fa[:3, 3]
-            kind = joint.kind
-            free = {
-                "slider": (joint.slide,),
-                "cylindrical": (joint.slide,),
-                "pinslot": (joint.slide,),
-                "planar": (0, 1),
-            }.get(kind, ())
-            keep = [k for k in range(3) if k not in free]
-            r = back @ (p - fb[:3, 3])
-            gone = back @ (self._speed(state.twists[a], p) - self._speed(state.twists[b], p))
-            rest.extend(r[keep])
-            rows.extend(gone[keep])
-            if kind == "ball":
-                continue
-            spin = state.twists[a][:3] - state.twists[b][:3]
-            if kind in ("slider", "rigid"):
-                rest.extend(spun(back @ fa[:3, :3]) * self.size)
-                rows.extend(back @ spin * self.size)
-            else:
-                z = fa[:3, 2]
-                lean = back @ z
-                if lean[2] < 0.0:  # turned over: never a place to settle in
-                    lean = lean / max(1e-9, math.hypot(lean[0], lean[1])) * 2.0
-                move = np.array([cross(spin[:, i], z) for i in range(self.n)]).T
-                rest.extend(lean[:2] * self.size)
-                rows.extend((back @ move)[:2] * self.size)
+            r, g = self._held_by(joint, state)
+            rest.extend(r)
+            rows.extend(g)
         for link in self.links:
             v1, g1 = self.motion(self.joints[link.joint1], link.motion1, state)
             v2, g2 = self.motion(self.joints[link.joint2], link.motion2, state)
@@ -623,7 +631,7 @@ class Mechanism:
             return "end"
         if stride is not None:
             most = max(most, 600)
-        state = self.state
+        state = came = self.state
         e, jac = goal(state)
         cost = float(e @ e)
         tiny = (1e-7 * self.size) ** 2
@@ -681,6 +689,8 @@ class Mechanism:
                     state = following
                     break
             state, e, jac, cost = following, e2, jac2, cost2
+        if answer == "end":
+            state = self._back_off(state, came, goal, cost)
         if answer == "end" and self.bumpers is not None:
             # what stands in the way: the parts the goal would still push into each other
             wish, _primary = self._step(state, e, jac, 1e-3, 0.0, blind=True)
@@ -690,6 +700,31 @@ class Mechanism:
         self.damping = min(max(damping, 1e-6), 10.0)
         self.state = state
         return answer
+
+    def _back_off(self, state, came, goal, cost):
+        """At the end of a closed loop's reach two links lie in line, and from there it could go
+        back either way: a hair on this side of it, it goes back the way it came."""
+        if self.nullity != 1 or not self.closing or self._at_bounds(state, 1e-6 * self.size):
+            return state
+        _r, rows = self._closures(state)
+        ways = nullspace(rows, self.n)
+        if ways.shape[1] != 1:
+            return state
+        way = ways[:, 0]
+        if float(np.linalg.norm(goal(state)[1] @ way)) > 0.03 * float(np.abs(way).max()):
+            return state  # (it still moves what is pulled: only the pull has no more to give)
+        toward = float(way @ (came.q - state.q))
+        most = max(float(np.linalg.norm(t[:3] @ way)) for t in state.twists)
+        if abs(toward) < 1e-9 or most < 1e-12:
+            return state
+        ok, there = self._apart(
+            self._moved(state, way * math.copysign(math.radians(0.4) / most, toward))
+        )
+        if not ok:
+            return state
+        e, _jac = goal(there)
+        worse = math.sqrt(float(e @ e)) - math.sqrt(cost)
+        return there if worse < 1.5e-4 * self.size else state
 
     def _step(self, state, e, jac, damping, settle, blind=False):
         """(the next step, whether it brings the goal nearer): limits it would push past are
@@ -894,6 +929,31 @@ class Mechanism:
             )
 
         return goal
+
+    def joining(self, joints):
+        """The goal that brings joints together that are not among the mechanism's own: [Joint]."""
+
+        def goal(state):
+            rest, rows = [], []
+            for joint in joints:
+                r, g = self._held_by(joint, state)
+                rest.extend(r)
+                rows.extend(g)
+            return np.array(rest, dtype=float), np.array(rows, dtype=float).reshape(-1, self.n)
+
+        return goal
+
+    def shaken(self, seed):
+        """Another place this mechanism can stand in, to try again from: its joints turned and
+        slid by some amounts (the same ones for the same `seed`)."""
+        rnd = np.random.RandomState(seed)
+        span = np.zeros(self.n)
+        for joint in self.tree:
+            for k, motion in enumerate(MOTIONS[joint.kind]):
+                turns = motion in ("angle", "rx", "ry", "rz")
+                span[joint.first + k] = self.size * (math.pi if turns else 0.3)
+        ok, state = self._correct(self._moved(self.state, rnd.uniform(-1.0, 1.0, self.n) * span))
+        return state if ok else None
 
     def closing_up(self, contacts):
         """The goal that brings every one of `contacts` to a gap of 0."""

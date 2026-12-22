@@ -3224,6 +3224,12 @@ def solve(doc, keep=None, hold=None, quiet=False):
     """Put every component where its joints (_solve_joints) and tangent relationships
     (mechanism.settle) want it; 0 when that worked, see solve_message."""
     code = _solve_joints(doc, keep, hold, quiet)
+    if code in (-1, -2) and not quiet:
+        from . import mechanism
+
+        if mechanism.mend(doc):
+            log("the joints hold now")
+            code = 0
     if code == 0:
         try:
             from . import mechanism, tangent
@@ -4653,40 +4659,33 @@ def study_pose(doc, data, step):
 
 def pose_joints(doc, targets):
     """Put joints at values together ([(joint, angle or None, slide or None)], within their
-    limits; the links follow), then solve. Closed loops go as far as they reach (joints_reach),
-    tangent faces stay together (mechanism). Returns the solver's code."""
+    limits; the links follow), then solve. Closed loops go as far as they reach and tangent faces
+    stay together: each mechanism goes there as one. Returns the solver's code."""
     from . import joints_reach, mechanism, tangent
 
-    if tangent.active(doc):
-        left = list(targets)
-        while left:
-            path = mechanism.Path(left[0][0])
-            mine = [t for t in left if t[0].Name in path.mech.core.joints] or left[:1]
-            path.go_all(mine)
-            left = [t for t in left if t not in mine]
-        return solve(doc)
-    driven, looped = [], []
+    touching = bool(tangent.active(doc))
+    driven, left = [], []
     for joint, angle, slide in targets:
         try:
-            if joint.JointType in HOLDABLE and joints_reach.loops(joint):
-                looped.append((joint, angle, slide))
+            if touching or (joint.JointType in HOLDABLE and joints_reach.loops(joint)):
+                left.append((joint, angle, slide))
             else:
                 drive(joint, angle=angle, slide=slide, do_solve=False)
-            driven.append(joint)
+                driven.append(joint)
         except JointError as exc:
             log("motion study: %s" % exc)
-    if driven or not looped:
+    if driven or not left:
         code = solve(doc, hold=driven)
         if code != 0 and driven:
             code = solve(doc)
         if code != 0:
             return code
-    if looped:
-        gone, _hit = joints_reach.go(doc, looped)
-        if gone < 1.0 and len(looped) > 1:
-            for target in looped:  # one of them is at its end: the others go on
-                joints_reach.go(doc, [target])
-    return 0
+    while left:
+        path = mechanism.Path(left[0][0])
+        mine = [t for t in left if t[0].Name in path.mech.core.joints] or left[:1]
+        path.go_all(mine)
+        left = [t for t in left if t not in mine]
+    return solve(doc) if needs_solve(doc) else 0
 
 
 ANGLES_KEY = "Fission 180:angles"  # in a placements record: the joints' counted angles
