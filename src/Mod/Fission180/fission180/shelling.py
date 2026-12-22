@@ -1773,8 +1773,28 @@ def build(shape, names, options, tags=None, explain=True):
     refusal is not looked into (is it Rounded that works, does any thickness work: up to
     three more builds), for a caller that only asks whether the wall can be built. The walls
     accepted and refused are the same, only the words of a refusal differ."""
+    from . import shape_id
+
     opts = with_defaults(options)
     inside, outside = thicknesses(opts)
+    if inside > 0 and outside > 0:
+        tagged = tags  # (the walls joined carry the step's tags: _tagged)
+    else:
+        tagged = None
+    key = (shape_id.of(shape), shape.Tag, tuple(names), tuple(sorted(opts.items())), tagged)
+    if key == _BUILT.get("key"):
+        return _BUILT["walls"]
+    walls = _built(shape, names, opts, inside, outside, tags, explain)
+    _BUILT.update(key=key, walls=walls)
+    return walls
+
+
+# The shell built last: the try before the step is changed, the step's own computing and the
+# recompute after it asked for the same walls three times (2026-12-22).
+_BUILT = {}
+
+
+def _built(shape, names, opts, inside, outside, tags, explain):
     if opts["direction"] in ("inside", "both") and inside <= 0:
         raise ShellError("The inside thickness must be more than 0 mm.")
     if opts["direction"] in ("outside", "both") and outside <= 0:

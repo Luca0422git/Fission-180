@@ -325,6 +325,27 @@ class Builder:
 
     def op_sketch(self, step):
         sketch = self.body.newObject("Sketcher::SketchObject", step["id"])
+        self.place_sketch(sketch, step)
+        draw(sketch, step["geometry"], notes=getattr(self, "notes", None))
+        self.objects[step["id"]] = sketch
+        self.ops[step["id"]] = "sketch"
+        self.doc.recompute()
+        if "Invalid" in list(sketch.State):
+            raise BuildError("sketch %r is invalid (over-constrained or conflicting)" % step["id"])
+        return sketch
+
+    def construction_plane(self, step, name):
+        """The construction plane made earlier as `name` (CONSTRUCT > Offset Plane...)."""
+        plane = self.objects.get(name)
+        if plane is None or plane.TypeId not in ("PartDesign::Plane", "App::Plane"):
+            exc = BuildError("%s %r: %r is no construction plane" % (step["op"], step["id"], name))
+            if plane is None:
+                exc.missing = name  # (looked up by the executor: "Halfway", its shown name)
+            raise exc
+        return plane
+
+    def place_sketch(self, sketch, step):
+        """Puts a new sketch on the step's plane, face or construction plane (on)."""
         if "face" in step and "plane" in step:  # on the face, in the plane's axes
             self._sketch_on_face_as_plane(sketch, step)
         elif "face" in step:  # Create Sketch on a flat face of the part as it is now
@@ -333,11 +354,8 @@ class Builder:
             if len(names) != 1:
                 raise BuildError("sketch %r: 'face' must select one face" % step["id"])
             sketch.AttachmentSupport = [(tip, names[0])]
-        elif "on" in step:  # a construction plane made earlier (CONSTRUCT > Offset Plane...)
-            plane = self.objects.get(step["on"])
-            if plane is None or plane.TypeId not in ("PartDesign::Plane", "App::Plane"):
-                raise BuildError("sketch %r: 'on' must name a construction plane" % step["id"])
-            sketch.AttachmentSupport = [(plane, "")]
+        elif "on" in step:
+            sketch.AttachmentSupport = [(self.construction_plane(step, step["on"]), "")]
         else:
             sketch.AttachmentSupport = (self._origin(_PLANE_ROLE[step["plane"]]), [""])
         if "plane" not in step or "face" not in step:
@@ -354,13 +372,6 @@ class Builder:
             # (rules 6: a plus on XZ goes to +Y, as an Offset Plane in the dialog: step_rules)
             offset = step_rules.offset_along(step, step.get("plane"), step["offset"])
             sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
-        draw(sketch, step["geometry"], notes=getattr(self, "notes", None))
-        self.objects[step["id"]] = sketch
-        self.ops[step["id"]] = "sketch"
-        self.doc.recompute()
-        if "Invalid" in list(sketch.State):
-            raise BuildError("sketch %r is invalid (over-constrained or conflicting)" % step["id"])
-        return sketch
 
     def _sketch_on_face_as_plane(self, sketch, step):
         """create_sketch with plane, offset and face: the sketch is attached to the face (so

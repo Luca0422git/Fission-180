@@ -194,8 +194,8 @@ def front_turned(ref, options):
 
 def frame(ref, options=None):
     """Placement of the plane's frame in its body's coordinates: FreeCAD's FlatFace
-    attachment (the frame a sketch on that plane gets); Fusion's frame of the Front plane
-    for a step that counts that way (front_turned)."""
+    attachment (the frame a sketch on that plane gets); with `options`, the frame that step
+    counts in (lift)."""
     import Part
 
     obj, sub = check_ref(ref)
@@ -206,9 +206,7 @@ def frame(ref, options=None):
         place = engine.calculateAttachedPlacement(App.Placement())
     except Exception as exc:
         raise PrimitiveError("Cannot put it on %s: %s" % (ref_label(ref), exc))
-    if front_turned((obj, sub), options):
-        place = place.multiply(FRONT_TURN)
-    return place
+    return place.multiply(lift((obj, sub), options))
 
 
 def body_placement(obj):
@@ -252,8 +250,16 @@ def step_name(obj):
 
 
 # -- options and shapes -----------------------------------------------------------------------
+def lift(ref, options):
+    """From FreeCAD's frame of the plane to the one the step counts in: turned round on the
+    Front plane (front_turned), and `offset` mm up the plane's plus side (a step that starts
+    above or below its plane: the AI tools' offset; the dialogs keep it as it is)."""
+    up = App.Placement(App.Vector(0, 0, float((options or {}).get("offset") or 0.0)), App.Rotation())
+    return FRONT_TURN.multiply(up) if front_turned(ref, options) else up
+
+
 def with_defaults(kind, options):
-    out = dict(DEFAULTS[kind])
+    out = dict(DEFAULTS[kind], offset=0.0)
     out.update({k: v for k, v in (options or {}).items() if v is not None})
     out.setdefault("expressions", {})
     return out
@@ -847,7 +853,7 @@ def attachment_offset(body, support, ref, offset, options=None):
     `ref`, the plane the user clicked: Fusion's frame of the Front plane for a step that
     counts that way) at the same place."""
     if support[0] is ref[0] and (support[1] or "") == (ref[1] or ""):
-        return FRONT_TURN.multiply(offset) if front_turned(ref, options) else offset
+        return lift(ref, options).multiply(offset)
     wanted = global_frame(ref, options).multiply(offset)
     have = body.getGlobalPlacement().multiply(frame(support))
     return have.inverse().multiply(wanted)
@@ -1109,6 +1115,7 @@ def _update(feature, body, kind, ref, options):
     if hasattr(feature, "Refine") and not feature.Refine:
         feature.Refine = True
     _apply_formulas(feature, kind, options)
+    _apply_offset_formula(feature, options, support, ref)
     meta.update(
         {
             "v": 1,
@@ -1236,11 +1243,50 @@ def _apply_formulas(feature, kind, options):
     set_formulas(targets)
 
 
+# The step's height over its support: what a formula on its offset drives.
+UP = "AttachmentOffset.Base.z"
+
+
+def _apply_offset_formula(feature, options, support, ref):
+    """A formula on the offset (and on a height that goes below the plane, which moves the
+    step's corner) drives how high the step sits on its support."""
+    engine = {str(k).lstrip("."): k for k, _v in feature.ExpressionEngine}
+    formulas = options.get("expressions") or {}
+    below = float(options.get("height") or 0.0) < 0
+    text = ""
+    if formulas.get("offset") or (below and formulas.get("height")):
+        flat = App.Placement()
+        body = owner_body(feature)
+        low, high = (
+            attachment_offset(body, support, ref, flat, dict(options, offset=v)).Base
+            for v in (0.0, 1.0)
+        )
+        along = high.z - low.z
+        if abs(abs(along) - 1.0) < 1e-9:  # (else its support does not lie in its plane)
+            text = term(options, "offset", feature)
+            if below:
+                text += " + " + term(options, "height", feature)
+            text = "%r mm %s (%s)" % (low.z + 0.0, "+" if along > 0 else "-", text)
+    if text:
+        from . import parameters, parameters_core
+
+        try:
+            text = parameters_core.to_freecad(text, parameters.user_names(feature.Document))
+            feature.setExpression(UP, text)
+            return
+        except Exception:
+            pass
+    if UP in engine:
+        feature.setExpression(engine[UP], None)
+
+
 def _formula_targets(feature, kind):
+    up = [(feature, UP), (feature, "." + UP)]
     if kind == "torus":
         both = [(feature, "Radius1"), (feature, "Radius2")]
-        return {"inner_diameter": both, "torus_diameter": both}
-    return {key: [(feature, prop)] for key, (prop, _t) in FORMULA_PROPS.get(kind, {}).items()}
+        return {"inner_diameter": both, "torus_diameter": both, "offset": up}
+    found = {key: [(feature, prop)] for key, (prop, _t) in FORMULA_PROPS.get(kind, {}).items()}
+    return dict(found, offset=up)
 
 
 # -- reading back --------------------------------------------------------------------------------------

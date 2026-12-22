@@ -246,6 +246,23 @@ def regions(sketch):
     return found
 
 
+def areas_unchanged(sketch):
+    """The faces of a sketch's closed areas, where they lie, without changing the sketch: the
+    ones it has, else worked out from its curves. (regions() computes a sketch that has none
+    again, and everything built on it with the next recompute: only for a command that uses
+    the areas, not for one that reads the design.)"""
+    from . import sketch_area_fill, sketch_regions
+
+    made = getattr(sketch, "InternalShape", None)
+    on = getattr(sketch, "MakeInternals", True) or sketch_area_fill.own_areas(sketch)
+    if on and made is not None and not made.isNull():
+        return [face for _sub, face in regions(sketch)]
+    found = sketch_regions.sketch_regions(sketch)
+    for face in found:
+        face.Placement = sketch.getGlobalPlacement().multiply(face.Placement)
+    return found
+
+
 def forget(doc_name):
     """A design closed: what was kept of its sketches' areas goes (with the shapes held)."""
     for store in (_EMPTY, _FACE_AREAS, _SLIVERS):

@@ -8,7 +8,7 @@ import re
 import unicodedata
 
 from . import kit
-from .core_tools import GEOMETRY_ITEM, check_geometry
+from .core_tools import GEOMETRY_ITEM, check_geometry, check_sketch_place
 from .kit import UNITS, array, boolean, enum, integer, number, obj, point2, positive, schema
 from .kit import string
 from .registry import define, example
@@ -45,6 +45,7 @@ def _check_curves(items, problems, path="curves"):
 
 
 def _extra_curve_sketch(args, problems):
+    check_sketch_place(args, problems)
     _check_curves(args.get("curves"), problems)
 
 
@@ -64,15 +65,21 @@ define(
         {
             "plane": enum(["XY", "XZ", "YZ"]),
             "offset": number("mm along the plane's normal (XZ: +Y, as in Fusion)", default=0),
+            "face": kit.selector(
+                "Instead of plane: the flat face to sketch on (one face). With plane and "
+                "offset too: on that face, in the plane's axes"
+            ),
+            "on": string("Instead of plane: the id of a construction plane to sketch on"),
             "curves": array(_CURVE_ITEM, "the curves and points", 1),
         },
-        ["plane", "curves"],
+        ["curves"],
     ),
     op="sf_curves",
     extra=_extra_curve_sketch,
     needs=(),
     id_base="Sketch",
-    title_fn=lambda a: "AI: Sketch of curves on %s" % a.get("plane", ""),
+    title_fn=lambda a: "AI: Sketch of curves on %s"
+    % (a.get("plane") or ("a face" if "face" in a else "") or a.get("on", "")),
     examples=[
         example(
             {"plane": "XZ", "curves": [{"line": [0, 0, 0, 40]}, {"arc": [20, 40, 20, 90, 180]}]},
