@@ -98,9 +98,39 @@ def plane_label(ref):
     return obj.Label
 
 
-def plane_frame(ref):
+def of_another_part(ref, base):
+    """True when the plane or face `ref` lies in another body than the step `base`: FreeCAD's
+    Draft reads its numbers as if they were this body's (a wall drafted 28 to 34 mm instead of
+    39.1 to 40.9 from the plane of a moved part, 2026-12-22)."""
+    if ref is None or ref[0] is None or base is None:
+        return False
+    body = owner_body(base)
+    if body is None or owner_body(ref[0]) is body:
+        return False
+    origin = getattr(body, "Origin", None)
+    if origin is not None and any(o is ref[0] for o in origin.OriginFeatures):
+        return False
+    from . import modify_bodies
+
+    there, here = modify_bodies.placement_of(ref[0]), modify_bodies.placement_of(base)
+    return ref[0].TypeId != "App::Plane" or not there.isSame(here, 1e-9)
+
+
+def plane_frame(ref, into=None):
     """(point, FreeCAD's plane axis, default pull direction) of a plane reference
-    (object, element name) in the body's coordinates. Raises DraftError."""
+    (object, element name) in its body's coordinates, or in those of the body of `into` (the
+    step drafted). Raises DraftError."""
+    point, axis, pull = _plane_frame(ref)
+    if into is None or not of_another_part(ref, into):
+        return point, axis, pull
+    return (
+        _to_body(ref[0], into, point=point),
+        _to_body(ref[0], into, vector=axis),
+        _to_body(ref[0], into, vector=pull),
+    )
+
+
+def _plane_frame(ref):
     import FreeCAD as App
 
     obj, sub = ref
@@ -126,9 +156,9 @@ def plane_frame(ref):
     return point, axis, outward
 
 
-def pull_direction(ref, flip=False):
-    """Unit pull direction (body coordinates) for the plane reference."""
-    _point, _axis, pull = plane_frame(ref)
+def pull_direction(ref, flip=False, into=None):
+    """Unit pull direction (body coordinates; into: plane_frame) for the plane reference."""
+    _point, _axis, pull = plane_frame(ref, into)
     return -pull if flip else pull
 
 
@@ -176,14 +206,14 @@ _KIND_WORDS = {
 }
 
 
-def needs_engine(shape, plane_ref, names, options):
+def needs_engine(shape, plane_ref, names, options, into=None):
     """True when some face needs Fission 180's draft_walls (FreeCAD's Draft cannot tilt it)."""
     from . import draft_walls
 
     if shape is None or plane_ref is None or not names:
         return False
     try:
-        pull = pull_direction(plane_ref, bool(options.get("flip")))
+        pull = pull_direction(plane_ref, bool(options.get("flip")), into)
         return bool(draft_walls.engine_names(shape, list(names), pull))
     except Exception:
         return False
@@ -195,8 +225,9 @@ def tangent_faces(shape, names):
     return shelling.tangent_faces(shape, names)
 
 
-def check(shape, plane_ref, names, options):
-    """Raise DraftError if the draft cannot be made (before touching the document)."""
+def check(shape, plane_ref, names, options, into=None):
+    """Raise DraftError if the draft cannot be made (before touching the document). into: the
+    step drafted, for a plane of another part (plane_frame)."""
     if plane_ref is None or plane_ref[0] is None:
         raise DraftError("Pick the fixed plane first (a plane or a flat face).")
     if not names:
@@ -217,7 +248,7 @@ def check(shape, plane_ref, names, options):
             raise DraftError("Move Parting Line is not available yet: use Fix Parting Line.")
         if not options.get("parting"):
             raise DraftError("Pick the parting tool: a plane, a flat face, edges or sketch curves.")
-    pull = pull_direction(plane_ref, bool(options.get("flip")))
+    pull = pull_direction(plane_ref, bool(options.get("flip")), into)
     for name in names:
         reason = why_not(shape, name, pull, plane_ref)
         if reason:
@@ -271,7 +302,7 @@ def _same_box(a, b, tol=1e-4):
 
 
 # -- the angle handle --------------------------------------------------------------------
-def handle_frame(shape, plane_ref, names, options, point0=None):
+def handle_frame(shape, plane_ref, names, options, point0=None, into=None):
     """Where the angle handle goes: (pivot point, turning axis, zero direction) in the
     body's coordinates, or None. The handle turns about the line where the first drafted
     face meets the fixed plane (turning toward axis x zero is a positive angle). `point0`: a
@@ -280,8 +311,8 @@ def handle_frame(shape, plane_ref, names, options, point0=None):
         return None
     try:
         if point0 is None:
-            point0, _axis, _out = plane_frame(plane_ref)
-        pull = pull_direction(plane_ref, bool(options.get("flip")))
+            point0, _axis, _out = plane_frame(plane_ref, into)
+        pull = pull_direction(plane_ref, bool(options.get("flip")), into)
         face = shape.getElement(names[0])
     except Exception:
         return None
@@ -349,17 +380,18 @@ def solid_base(body):
     return shelling.solid_base(body)
 
 
-def needs_own_feature(options, shape=None, plane_ref=None, names=None, probe=False):
+def needs_own_feature(options, shape=None, plane_ref=None, names=None, probe=False, base=None):
     """True when FreeCAD's Draft cannot make it: a Parting Line draft, Two Side / Symmetric
     (both split the faces at a line first), a face only draft_walls can tilt (a free-form
     side wall), or faces FreeCAD's Draft refuses where Fission 180's own draft builds them
     (_native_breaks: a corner that must leave the edge of another face, a prism's foot drafted
     out past the rim of the face it stands on...). Give the base shape, plane and faces to
-    check the last two; `probe`: build FreeCAD's draft to find out when that is not known yet
+    check the last two, and `base` (the step drafted) for a plane of another part
+    (of_another_part); `probe`: build FreeCAD's draft to find out when that is not known yet
     (update() of a step that is Fission 180's own already)."""
     if options.get("draft_type", "fixed") == "parting" or options.get("sides", "one") != "one":
         return True
-    if _plane_not_native(plane_ref):
+    if _plane_not_native(plane_ref) or of_another_part(plane_ref, base):
         return True
     if needs_engine(shape, plane_ref, names, options):
         return True
@@ -511,7 +543,7 @@ def apply(feature, base, plane_ref, names, options, formula="", formula2=""):
     if is_own(feature):
         _apply_own(feature, base, plane_ref, names, options, formula, formula2)
         return
-    if needs_own_feature(options, base.Shape if base else None, plane_ref, names):
+    if needs_own_feature(options, base.Shape if base else None, plane_ref, names, base=base):
         raise DraftError("FreeCAD's draft cannot do this; use update() to switch.")
     old = feature.Base
     if not (old and old[0] is base and [s for s in old[1] if s] == names):
@@ -564,7 +596,7 @@ def make(
     if base is None or base.Shape.isNull() or not base.Shape.Solids:
         raise DraftError("Make a solid first (Create Sketch, then Extrude).")
     if own is None:
-        own = needs_own_feature(options, base.Shape, plane_ref, names)
+        own = needs_own_feature(options, base.Shape, plane_ref, names, base=base)
     if own:
         if before is not None:
             feature = body.Document.addObject(OWN_TYPE, name)
@@ -592,7 +624,7 @@ def update(feature, base, plane_ref, names, options, formula="", formula2=""):
     # to fail: probe; switching back and forth on every angle dragged past where it fails
     # built both kinds each time)
     own = needs_own_feature(
-        options, base.Shape if base else None, plane_ref, names, probe=is_own(feature)
+        options, base.Shape if base else None, plane_ref, names, is_own(feature), base
     )
     if own == is_own(feature):
         apply(feature, base, plane_ref, names, options, formula, formula2)
@@ -1351,9 +1383,9 @@ def trial(shape, plane_ref, names, options, target=None):
     foot drafted out past the rim of the base it stands on, which Fusion builds); both
     answers are kept, so the step then takes Fission 180's own (needs_own_feature) without
     building them again. When neither builds, FreeCAD's refusal is the reason."""
-    check(shape, plane_ref, names, options)
+    check(shape, plane_ref, names, options, target)
     spec = build_spec(plane_ref, options, target)
-    if needs_own_feature(options, shape, plane_ref, names):
+    if needs_own_feature(options, shape, plane_ref, names, base=target):
         return draft_shape(shape, names, spec)
     try:
         return native_shape(shape, names, spec)
