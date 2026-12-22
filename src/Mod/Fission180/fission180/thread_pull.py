@@ -213,8 +213,25 @@ def put_back(step, was):
 def pull(found, distance):
     """Move the sides found by `distance` more (positive: out of the material), as Press Pull
     moves faces from where they are. The caller recomputes."""
-    now = aim(found.step, found.sides)
-    if any(path == "FaceOffset" for path, _text in found.step.ExpressionEngine):
-        found.step.setExpression("FaceOffset", None)
-    found.step.FaceOffset = now + float(distance)
-    return found.step
+    step, now = found.step, aim(found.step, found.sides)
+    followed = [text for path, text in step.ExpressionEngine if path == "FaceOffset"]
+    LAST.update(step=step.Name, before=now, formula=followed[0] if followed else "")
+    if followed:  # (it goes on following its parameter)
+        step.setExpression("FaceOffset", "(%s) + (%r mm)" % (followed[0], float(distance)))
+    else:
+        step.FaceOffset = now + float(distance)
+    return step
+
+
+LAST = {}  # the last pull(): where the faces were, for follow()
+
+
+def follow(step, formula):
+    """The distance of the last pull() of this step was a formula (FreeCAD's spelling): its faces
+    follow the formula from now on. False when it was another step's."""
+    if LAST.get("step") != step.Name:
+        return False
+    before = LAST["formula"] or ("%r mm" % LAST["before"] if abs(LAST["before"]) > 1e-12 else "")
+    step.setExpression("FaceOffset", "(%s) + (%s)" % (before, formula) if before else formula)
+    LAST.clear()
+    return True

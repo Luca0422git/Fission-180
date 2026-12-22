@@ -52,12 +52,17 @@ def _on(face):
 def rows(pair_shapes, common, bodies):
     """[{"box_mm", "depth_mm", "faces": {label: [...]}}] of one overlapping pair. pair_shapes:
     the two bodies' solids in design coordinates; bodies: the two bodies."""
+    from .. import kernel_limit
+
     out = []
     pieces = places_of(common)
     named = [{}, {}]
     kept = []
     for piece in pieces[:MOST_PLACES]:
         owners = [_owners(piece, shape)[:MOST_FACES] for shape in pair_shapes]
+        for i in (0, 1):  # (a thread's faces wind round: nothing is picked or moved by one, and
+            # measuring them all to name one took most of the answer's time)
+            owners[i] = [n for n in owners[i] if not kernel_limit.winds(pair_shapes[i].getElement(n))]
         for i in (0, 1):
             named[i].update(dict.fromkeys(owners[i]))
         kept.append((piece, owners))
