@@ -201,3 +201,6 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   found that says either, so they still refuse a mesh body.
 - **primitives, parameters** (2026-12-22, next/menus; never had a row): the sizes of a Box, Cylinder,
   Sphere and Torus are model parameters (`primitive_sizes.py`); their dialogs show an Offset.
+- **lofts, reports closed 2026-12-23**: G-70, lofts along one or two rails between profiles that turn are exact
+  (`loft.py` `fine_rails`); rails may run into a point; Stitch closes a gap one can see; a body's look is on every
+  copy of its component; a mesh body has a Physical Material; a trail line can be pulled longer.
