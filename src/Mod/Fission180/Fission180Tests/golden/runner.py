@@ -325,6 +325,21 @@ def main():
             "[Fission 180] golden %-6s %s %s\n"
             % (result["status"].upper(), model["id"], "; ".join(result["problems"]))
         )
+    if not report["results"]:  # (a filter that fits no model said "all passed")
+        report["results"].append(
+            {
+                "id": "no-models",
+                "title": "nothing ran",
+                "status": "error",
+                "problems": [
+                    "no model's id contains %r" % os.environ.get("FISSION180_GOLDEN_FILTER", "")
+                ],
+                "seconds": 0.0,
+            }
+        )
+        App.Console.PrintMessage(
+            "[Fission 180] golden ERROR  no-models %s\n" % report["results"][0]["problems"][0]
+        )
     report["summary"] = summarize(report["results"])
     report["passed"] = all(r["status"] in ("pass", "xfail", "xpass") for r in report["results"])
     with open(os.path.join(out_dir, "golden-report.json"), "w", encoding="utf-8") as handle:

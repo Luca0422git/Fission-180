@@ -50,7 +50,9 @@ metal. Rules can use your parameters. A flat pattern says when it may not fold.
 **Plastic:** bosses, snap fits, lips, rests and webs follow sloped and curved walls.
 
 **Mesh:** Reduce and Remesh on the face groups you click; Shift+F shows the groups; Direct Edit has its own tab;
-Move/Copy, copy and paste, Curvature Map; Insert Mesh opens PLY.
+Move/Copy, copy and paste, Curvature Map; Insert Mesh opens PLY. Direct Edit, Erase and Fill and face groups answer
+quickly on meshes with millions of triangles, and Undo no longer works a mesh step out again. A mesh that is too big for
+Convert Mesh is refused with what to do about it; a scan of 4 million triangles, reduced first, now becomes a solid.
 
 **Assemble:** cut and paste into another component, copy a component into another open design, scale a whole
 component, pin a component, mirrored and nested copies that follow, Save Copy As with its joints.
@@ -109,6 +111,8 @@ used in an empty design say in plain words what is missing.
   says so.
 - Thickness refuses the walls that crashed or froze the program, and says what to change.
 - A mirrored part pasted into another design comes in at the right place.
+- Reduce no longer leaves stray faces that stop a mesh from becoming a solid.
+- A quick click while the window is busy no longer opens Select Other.
 - Unstitch is no longer refused with "This cut would remove the whole body", and opens fast on big parts.
 
 ### For AI apps
