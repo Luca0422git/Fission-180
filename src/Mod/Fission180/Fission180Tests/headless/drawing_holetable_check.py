@@ -60,14 +60,14 @@ def main():
     _print(origin is not None, "the plate's corner is a vertex of the view")
     table = drawing_holetable.add_hole_table(page, view, origin, (40.0, 120.0))
     doc.recompute()
-    thru = DIA + "6.60 THRU"
-    tapped = "M6x1 - 6H " + DEPTH + " 8.00  " + DIA + "5.00 " + DEPTH + " 12.00"
+    thru = DIA + "6.6 THRU"
+    tapped = "M6x1 - 6H " + DEPTH + " 8  " + DIA + "5 " + DEPTH + " 12"
     want = [
-        ("A1", "10.00", "40.00", DIA + "8.00 " + DEPTH + " 5.00"),
-        ("B1", "40.00", "40.00", tapped),
-        ("C1", "60.00", "35.00", thru + "  " + CBORE + " " + DIA + "11.00 " + DEPTH + " 6.50"),
-        ("D1", "20.00", "15.00", thru),
-        ("B2", "40.00", "10.00", tapped),
+        ("A1", "10", "40", DIA + "8 " + DEPTH + " 5"),
+        ("B1", "40", "40", tapped),
+        ("C1", "60", "35", thru + "  " + CBORE + " " + DIA + "11 " + DEPTH + " 6.5"),
+        ("D1", "20", "15", thru),
+        ("B2", "40", "10", tapped),
     ]
     _print(_rows(table) == want, "one row per hole, tagged by size", _rows(table))
     tags = drawing_holetable.tags_of(table)
@@ -97,9 +97,9 @@ def main():
     a.Diameter = 9.0
     hole.move_to(a, (25.0, 20.0))
     notes._refresh(doc)
-    row = [r for r in _rows(table) if r[3].startswith(DIA + "9.00")]
+    row = [r for r in _rows(table) if r[3].startswith(DIA + "9")]
     _print(
-        row == [("D1", "25.00", "20.00", DIA + "9.00 THRU")], "A moved and made 9 mm", _rows(table)
+        row == [("D1", "25", "20", DIA + "9 THRU")], "A moved and made 9 mm", _rows(table)
     )
     folder = tempfile.mkdtemp(prefix="fission180_holetable_")
     from fission180 import drawing_export
@@ -107,7 +107,7 @@ def main():
     path = drawing_export.export_csv(table, os.path.join(folder, "holes.csv"))
     with open(path, encoding="utf-8-sig") as handle:
         text = handle.read()
-    _print("TAG,X,Y,SIZE" in text and "B2,40.00,10.00" in text, "Export CSV", text[:200])
+    _print("TAG,X,Y,SIZE" in text and "B2,40,10" in text, "Export CSV", text[:200])
     dxf = os.path.join(folder, "holes.dxf")
     drawing.export_dxf(page, dxf)
     with open(dxf, encoding="utf-8", errors="replace") as handle:

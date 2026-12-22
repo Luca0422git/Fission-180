@@ -10,6 +10,7 @@ The plate of drawing_holenote_check (80 x 50 x 10 from the origin; holes 6.6 thr
 view at 1:1, whose middle is the plate's (40, 25).
 """
 
+import math
 import tempfile
 
 import FreeCAD as App
@@ -35,6 +36,43 @@ def _circle(u, v, radius=None):
         pick["radius"] = radius
     return pick
 
+
+def _where_a_note_goes(doc, page, view, call):
+    """Blind round 1: a leader across its hole and through its own text, a text over the frame
+    without a word, "to" that meant another point than `at`, "root" as DRAWN BY."""
+    from fission180 import drawing, drawing_annot
+
+    x, y = drawing.view_position(view)
+    before = {o.Name for o in drawing.annotations(page)}
+    for where in ((-60.0, 30.0), (60.0, 30.0), (0.0, -60.0)):
+        at = [x - 20 + where[0], y - 10 + where[1]]
+        call("add_drawing_annotation", kind="hole_note", view=view.Name, pick=_circle(-20, -10), at=at)
+        note = [o for o in drawing.annotations(page) if o.Name not in before][-1]
+        before.add(note.Name)
+        tip = drawing_annot.page_point(view, drawing_annot.annotation_data(note)["anchor"])
+        way = (tip[0] - (x - 20)) * where[0] + (tip[1] - (y - 10)) * where[1]
+        size = math.hypot(tip[0] - x + 20, tip[1] - y + 10) * math.hypot(*where)
+        _print(way > 0.999 * size, "the arrow is on the text's side of the hole", (at, tip))
+    said = call("modify_drawing", kind="move", items=[note.Name], to=[x + 10, y - 60])
+    off = drawing_annot.annotation_data(note)["off"]
+    _print(
+        abs(off[0] - 10) < 1e-6 and abs(off[1] + 60) < 1e-6 and "[%g, %g]" % (x + 10, y - 60) in said[1],
+        "to is the text's place, as at was", (said[1], off),
+    )  # fmt: skip
+    said = call("add_drawing_annotation", kind="leader", view=view.Name, pick=_circle(20, 10),
+                text="A long word about this hole", at=[x + 400, y + 30])  # fmt: skip
+    note = [o for o in drawing.annotations(page) if o.Name not in before][-1]
+    frame = drawing.core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page))
+    box = drawing_annot.ac.bbox(drawing_annot.prims_of(note, drawing_annot.annotation_data(note)))
+    _print("Moved in" in said[1] and box[2] < frame[2], "a text over the frame is moved in", (said[1], box))
+    kept = drawing.getpass.getuser
+    try:
+        drawing.getpass.getuser = lambda: "root"
+        first = drawing._author()
+        drawing.getpass.getuser = lambda: "maria"
+        _print((first, drawing._author()) == ("", "maria"), "DRAWN BY: a person or nobody", first)
+    finally:
+        drawing.getpass.getuser = kept
 
 def main():
     from fission180.ai import headless
@@ -65,10 +103,10 @@ def main():
     one(
         "a note on a hole",
         call("add_drawing_annotation", kind="hole_note", view=view.Name, pick=_circle(-20, -10)),
-        DIA + "6.60 THRU",
+        DIA + "6.6 THRU",
     )
     said = call("add_drawing_annotation", kind="hole_note", view=view.Name, pick=_circle(20, 10))
-    _print(CBORE + " " + DIA + "11.00 " + DEPTH + " 6.50" in said[1], "a counterbore", said[1])
+    _print(CBORE + " " + DIA + "11 " + DEPTH + " 6.5" in said[1], "a counterbore", said[1])
     said = call("add_drawing_annotation", kind="hole_note", view=view.Name, pick=_circle(0, 15))
     _print("2x M6x1 - 6H" in said[1], "a thread, twice", said[1])
     said = call(
@@ -81,7 +119,7 @@ def main():
 
     # -- Hole Table
     said = call("add_drawing_annotation", kind="hole_table", view=view.Name)
-    want = "D1 X 20.00 Y 15.00 " + DIA + "6.60 THRU"
+    want = "D1 X 20 Y 15 " + DIA + "6.6 THRU"
     _print(not said[0] and want in said[1], "a hole table from the bottom left corner", said[1])
     table = drawing_holetable.tables_of(page)[0]
     _print(len(drawing_holetable.rows_of(table)) == 5, "five holes")
@@ -95,7 +133,7 @@ def main():
         origin={"kind": "vertex", "near": [40, 25]},
         at=[40, 120],
     )
-    _print("X -60.00 Y -35.00" in said[1], "measured from the top right corner", said[1])
+    _print("X -60 Y -35" in said[1], "measured from the top right corner", said[1])
     table = drawing_holetable.tables_of(page)[0]
 
     # -- Revision Table, Marker, Cloud
@@ -160,9 +198,9 @@ def main():
         for o in drawing.annotations(page)
         if drawing_annot.is_annotation(o) and drawing_annot.annotation_kind(o) == "holenote"
     ]
-    _print([DIA + "9.00 THRU"] in texts, "the note follows its hole", texts)
+    _print([DIA + "9 THRU"] in texts, "the note follows its hole", texts)
     sizes = [r["Size"] for r in drawing_holetable.rows_of(table)]
-    _print(DIA + "9.00 THRU" in sizes, "the table too", sizes)
+    _print(DIA + "9 THRU" in sizes, "the table too", sizes)
 
     # -- a sheet's own size
     said = call("drawing_sheet", action="add")
@@ -180,5 +218,6 @@ def main():
     said = call("export_drawing", format="csv", path=path, table=table.Name)
     with open(path, encoding="utf-8-sig") as handle:
         _print("TAG" in handle.readline().upper(), "the hole table as CSV", said[1])
+    _where_a_note_goes(doc, page, view, call)
     App.closeDocument(doc.Name)
     print("ai notes check done %d" % _count[0], flush=True)

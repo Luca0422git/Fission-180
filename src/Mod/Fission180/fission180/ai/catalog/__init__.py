@@ -664,7 +664,8 @@ SHARED_HELP = (
     "one (ref) for each face or edge. Origin planes: XY (Top, plus is +Z), XZ (Front, plus is "
     "+Y), YZ (Right, plus is +X). Left out: the body is the active one, bodies are all shown "
     "ones, a study, setup, storyboard or drawing is the newest; operation auto is what the "
-    "dialog would pick. An existing file is refused unless overwrite is true."
+    "dialog would pick. A file goes to a full path: the folder the person named, else beside "
+    "the design or in their Documents; an existing one is refused unless overwrite is true."
 )
 ESSENTIALS = (
     "Fission 180 is a parametric CAD program that works like Autodesk Fusion. These tools "
@@ -690,7 +691,8 @@ ESSENTIALS = (
 )
 INSTRUCTIONS = (
     ESSENTIALS
-    + "\n\nThe full rules. Selectors: "
+    + "\n\nThe full rules (an AI app may cut them: get_help selectors and get_help sketches "
+    "give all of it). Selectors: "
     + SELECTOR_HELP.replace("\n", " ")
     + " Sketches: "
     + SKETCH_HELP

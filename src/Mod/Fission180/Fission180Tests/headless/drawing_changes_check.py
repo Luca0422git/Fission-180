@@ -162,7 +162,7 @@ class Expected:
             "detail hole": size(self.r2) if two else GONE,
             "ordinate": float(two[0]) if two else GONE,
             "leader": None if not two else "on 2",
-            "note": "%s%.2f THRU" % (DIA, 2 * self.r2) if two else GONE,
+            "note": "%s%g THRU" % (DIA, 2 * self.r2) if two else GONE,
             "marks": [tuple(map(float, two))] if two else [],
             "section": float(one[1]) if one else 15.0,
             "cut line": float(one[1]) if one else 15.0,
@@ -174,7 +174,7 @@ class Expected:
         }
         holes = [(h, r) for h, r in ((one, self.r1), (two, self.r2)) if h] + self.more
         want["table"] = sorted(
-            (float(h[0]), float(h[1]), "%s%.2f" % (DIA, 2 * r)) for h, r in holes
+            (float(h[0]), float(h[1]), "%s%g" % (DIA, 2 * r)) for h, r in holes
         )
         want.update(self.odd)
         return want

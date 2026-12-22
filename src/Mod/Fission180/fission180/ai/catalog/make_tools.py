@@ -16,8 +16,6 @@ SLICER_IDS = ("prusaslicer", "bambustudio", "orcaslicer", "cura")  # (slicer_cor
 
 def _extra_print(args, problems):
     target = args.get("send_to", "file")
-    if target == "file" and "path" not in args:
-        problems.append('send_to "file" needs path: where to save the print file')
     if target != "file":
         for key in ("path", "unit"):
             if key in args:
