@@ -211,6 +211,7 @@ def _menu_class():
 
             neon_qss_panels.style(self, STYLE, "marking")
             self.ensurePolished()
+            self.remember_spot(center)
             available = registry.available_commands()
             size = 2 * RADIUS + 200
             self.resize(size, size + 220)
