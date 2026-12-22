@@ -169,23 +169,39 @@ def _hit_distance(shape, start, direction, reach):
 def _depth_to_part(base, points, direction, reach):
     """How deep a rib / web goes before it lands on the part: the farthest of the points'
     distances to it, or None when none of them finds it."""
-    hits = [_hit_distance(base, p, direction, reach) for p in points]
+    hits = _hit_distances(base, points, direction, reach)
     hits = [h for h in hits if h is not None and h > 1e-6]
     return max(hits) if hits else None
 
 
+_FOUND = {"base": None, "reach": {}}  # the extensions of the last part looked at
+
+
 def _extension(base, starts, out, direction, depth, reach):
+    """_measured_extension, kept while the part is the same: one OK builds the tool two to
+    four times (the check, the step, a drafted web on its plain one)."""
+    numbers = [v for p in list(starts) + [out, direction] for v in (p.x, p.y, p.z)]
+    key = tuple(round(float(v), 7) for v in numbers + [depth, reach])
+    if _FOUND["base"] is None or not base.isSame(_FOUND["base"]):
+        _FOUND.update(base=base, reach={})
+    kept = _FOUND["reach"]
+    if key not in kept:
+        kept[key] = _measured_extension(base, starts, out, direction, depth, reach)
+    return kept[key]
+
+
+def _measured_extension(base, starts, out, direction, depth, reach):
     """How far a free end runs on along `out` until it meets the part everywhere over the
     `depth` it goes down, or None. A drafted wall leans away below the curve (every moulded
     part): stopping where the wall is nearest left a gap under it. Only a wall that runs on
     without a jump is followed: past a window or a step in it, another wall is not this one."""
     count = 12
     furthest = None
-    for start in starts:
-        hits = []
-        for i in range(count + 1):
-            step = depth * min(0.999, max(0.001, i / float(count)))
-            hits.append(_hit_distance(base, start + direction * step, out, reach))
+    steps = [depth * min(0.999, max(0.001, i / float(count))) for i in range(count + 1)]
+    points = [start + direction * step for start in starts for step in steps]
+    found_all = _hit_distances(base, points, out, reach)
+    for number in range(len(starts)):
+        hits = found_all[number * len(steps) : (number + 1) * len(steps)]
         found = [i for i, h in enumerate(hits) if h is not None]
         if not found:
             continue
@@ -202,6 +218,33 @@ def _extension(base, starts, out, direction, depth, reach):
             furthest = best
     # (a hair into the wall: the samples stop just short of the depth's two ends)
     return furthest + 0.02 if furthest is not None else None
+
+
+def _hit_distances(shape, starts, direction, reach):
+    """_hit_distance of many rays that run the same way, in one boolean (one each took 15 ms
+    on a small knob: 9 s for its three spokes)."""
+    import Part
+
+    best = [None] * len(starts)
+    if shape is None or not starts:
+        return best
+    try:
+        rays = [Part.LineSegment(p, p + direction * reach).toShape() for p in starts]
+        common = shape.common(Part.Compound(rays))
+    except Exception:
+        return [_hit_distance(shape, p, direction, reach) for p in starts]
+    for edge in common.Edges:
+        if edge.Length < 1e-9:
+            continue
+        points = [v.Point for v in edge.Vertexes]
+        for i, start in enumerate(starts):
+            w = points[0] - start
+            if (w - direction * w.dot(direction)).Length > 1e-6:
+                continue
+            d = max(0.0, min((p - start).dot(direction) for p in points))
+            if best[i] is None or d < best[i]:
+                best[i] = d
+    return best
 
 
 def _reach(base, items):

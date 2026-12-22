@@ -124,8 +124,10 @@ def _boss_said(steps, options):
         text += "hole %s mm" % _mm(s["hole_diameter"])
         if s.get("extent") == "through":
             text += " through"
-        elif s.get("hole_depth"):
+        elif s.get("extent") == "from_top":
             text += ", %s mm deep" % _mm(s["hole_depth"])
+        else:
+            text += ", down to %s mm above the end" % _mm(s["hole_depth"])
         if hole != "simple":
             text += ", %s %s mm" % (hole, _mm(s["major_diameter"]))
         said.append(text + ".")
@@ -177,7 +179,7 @@ def op_sf_boss(self, step):
         self._recompute(step, feature)
     said, owners = _boss_said(steps, options)
     self.notes.extend(said)
-    self.notes.append(without_rule(self.doc, owners))
+    self.notes.extend(filter(None, [without_rule(self.doc, owners)]))
     from fission180 import plastic_boss_fastener
 
     fastener = plastic_boss_fastener.find(self.doc, steps[0].BossGroup)

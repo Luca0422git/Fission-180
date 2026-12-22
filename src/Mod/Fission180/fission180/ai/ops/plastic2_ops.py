@@ -94,7 +94,7 @@ def _snap_said(self, step, feature):
         else:
             self.notes.append("%d %s%s in %s." % (count, what, plural, other.Label))
     self.notes.extend(_warned(feature))
-    self.notes.append(without_rule(self.doc, [hook, other]))
+    self.notes.extend(filter(None, [without_rule(self.doc, [hook, other])]))
 
 
 def rim_edges(self, source, body, mate, rim, face=None):
@@ -217,7 +217,7 @@ def _lip_said(self, feature):
     else:
         self.notes.append("On %s: %s (mm)." % (own.Label, lip if o["type"] == "lip" else groove))
     self.notes.extend(_warned(feature))
-    self.notes.append(without_rule(self.doc, [own, mate]))
+    self.notes.extend(filter(None, [without_rule(self.doc, [own, mate])]))
 
 
 def op_sf_lip(self, step):

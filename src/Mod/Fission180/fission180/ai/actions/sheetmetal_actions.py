@@ -332,7 +332,10 @@ def plastic_rule(ctx, args):
             found = components.container_of(found)
         targets = [found]
     else:
-        targets = [components.active_component(doc)]
+        active = components.active_component(doc)
+        if active is None:  # (without the window nobody chose one: where the work goes on)
+            active = components.container_of(ctx.builder(doc).body)
+        targets = [active]
     step = {
         "op": "sf_plastic_rule",
         "rule": name,
@@ -516,6 +519,13 @@ def _more_shown(obj):
             rule = sheetmetal.rule_for_body(bodies.body_of(obj))
             out["bend_radius"] = given if own else rule["bend_radius"]
             out["bend_radius_from"] = "this step" if own else "the rule"
+    if "miter" in out and "setback" in out:  # a hem: only what its type uses
+        from ..catalog.sheetmetal_tools import hem_unused
+
+        for text in hem_unused(out["type"], out):
+            out.pop(text.split(" ")[0], None)
+        if "bend_radius" not in out:
+            out.pop("bend_radius_from", None)
     return out
 
 

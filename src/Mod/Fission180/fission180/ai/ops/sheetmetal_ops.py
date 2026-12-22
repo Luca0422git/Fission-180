@@ -455,6 +455,14 @@ def op_sf_sm_more_edit(self, step):
     feature = self.objects.get(step["target"])
     kind = bodies.kind(feature) if feature is not None else ""
     changes = dict(step["set"])
+    if kind == sh.KIND:
+        from fission180.ai.catalog.sheetmetal_tools import hem_unused
+
+        unused = hem_unused(
+            changes.get("type", sh.options_of(feature)["type"]), step["set"]
+        )
+        if unused:
+            raise BuildError("%s: %s" % (feature.Label, "; ".join(unused)))
     if "bend_radius" in changes and kind in (sb.KIND, sh.KIND):  # (the tools' own name for it)
         value, flag = ("radius", "override_radius") if kind == sb.KIND else RADIUS_OF_HEM
         changes.setdefault(value, changes.pop("bend_radius"))

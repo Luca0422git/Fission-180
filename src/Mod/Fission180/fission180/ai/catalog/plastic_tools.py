@@ -81,8 +81,19 @@ define(
     "reveal_height, clearance, minimum_thickness, maximum_thickness, thickness_variation (%%), "
     "minimum_draft_angle, knife_edge_threshold; lengths in mm or text in Thickness "
     '("Thickness / 2"). Bosses, snap fits, lips and rests whose sizes follow the rule '
-    "update. Answers the rule's values." % ", ".join(LIBRARY_RULES),
-    schema({"rule": string("the rule's name"), "set": _PLASTIC_FIELDS}, ["rule"]),
+    "update. component: who gets it (default the active component; the design itself is "
+    '"design"; "all": the design and every component). A component does not take over the '
+    "rule of the design it is in: give the lid's component its own, or use all, else its "
+    "sizes come from the default rule and its material stays unset. Answers the rule's values "
+    "and which components have a rule." % ", ".join(LIBRARY_RULES),
+    schema(
+        {
+            "rule": string("the rule's name"),
+            "set": _PLASTIC_FIELDS,
+            "component": string('a component, "design" or "all" (default: the active one)'),
+        },
+        ["rule"],
+    ),
     ops=["sf_plastic_rule"],
     own_id=False,
     title_fn=lambda a: "AI: Plastic rule %s" % a.get("rule", ""),

@@ -100,6 +100,12 @@ def normal_at(face, point):
     return n.normalize() if n.Length > 0 else n
 
 
+def plane_normal(face):
+    """The outward normal of a flat face: the same everywhere, so no point is looked for."""
+    n = face.normalAt(0.0, 0.0)
+    return n.normalize() if n.Length > 0 else n
+
+
 def thickness_at(solid, face, point=None):
     """Distance from a point of the face, straight into the material, to the far side."""
     p = point if point is not None else inner_point(face)
@@ -193,7 +199,14 @@ class FaceMap:
         self.normal_in = None  # into the material at the entry line (bends)
         self.came_from = None  # the face it was reached from
         self.leads_on = False  # another face of the sheet follows it (a bend: its wall)
+        self._normal = None
         self.worked = None  # a wall with worked holes: its real material (_find_worked)
+
+    def normal(self):
+        """The outward normal of a wall."""
+        if self._normal is None:
+            self._normal = plane_normal(self.face)
+        return App.Vector(self._normal)
 
     # angle of a point of the bend from its entry line, >= 0 along the face
     def phi(self, point):
@@ -913,7 +926,7 @@ def _find_worked(solid, maps, T, adj):
 
 def _worked_wall(solid, faces, fmap, T, adj, walked, inside):
     wall = fmap.face
-    n = normal_at(wall, inner_point(wall))
+    n = fmap.normal()
     top = wall.Vertexes[0].Point.dot(n)
     border = wall.OuterWire
     windows, holes, worked = [], [], False
@@ -961,7 +974,7 @@ def _worked_wall(solid, faces, fmap, T, adj, walked, inside):
 
 def _slab(fmap, T):
     if fmap.kind == "wall":
-        n = normal_at(fmap.face, inner_point(fmap.face))
+        n = fmap.normal()
         slab = fmap.worked if fmap.worked is not None else fmap.face.extrude(n * (-T))
         out = slab.copy()
         out.transformShape(fmap.rigid)
@@ -1072,8 +1085,10 @@ def flat_top_face(flat_shape):
     for f in flat_shape.Faces:
         if not is_planar(f):
             continue
-        n = normal_at(f, inner_point(f))
-        if n.z > 1 - 1e-6 and abs(f.BoundBox.ZMax) < 1e-4 and abs(f.BoundBox.ZMin) < 1e-4:
+        box = f.BoundBox
+        if abs(box.ZMax) > 1e-4 or abs(box.ZMin) > 1e-4:
+            continue
+        if plane_normal(f).z > 1 - 1e-6:
             if best is None or f.Area > best.Area:
                 best = f
     return best
