@@ -998,8 +998,9 @@ define(
     "the minimum distance (mm) and, where it makes sense, the angle (degrees), like "
     "Fission 180's Measure tool; also the X / Y / Z distances, the two nearest points and what "
     "each pick is (length, area, radius...). Only a: the size of that one pick (an edge's "
-    "length and radius, a face's area and loop length, a body's volume). {\"body\": id} measures a whole body (the "
-    "gap between two bodies), and with a face, edge or vertex beside it that element of it. "
+    "length and radius, a face's area and loop length, a body's volume). "
+    '{"body": id} measures a whole body (the gap between two bodies), and with a face, edge or '
+    "vertex beside it that element of it. "
     + kit.PICK_HELP
     + " "
     + SELECTOR_HELP,

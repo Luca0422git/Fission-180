@@ -91,7 +91,7 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
 - With Curvature and a weight under 0.25 the bend is less exact: about 4 % off at 0.17, 30 % at 0.1.
 - Section views in drawings were not looked at again: they are their own command with their own checks.
 - **For the parent:** the AI's Measure has new text, so `tools/fission180/make_ai_docs.py` must run after the
-  merge (four tests in `test_ai_docs_contract` stay red until then), and
+  merge (two tests in `test_ai_docs_contract` stay red until then), and
   `tools/fission180/parity.py` for the checklist (one test in `test_parity`). Its answer now says `loop_length_mm`
   where it said `perimeter_mm`.
 - Zebra was checked for following its body, not for the look of its stripes against Fusion.
@@ -107,7 +107,7 @@ With `origin/develop` as it is now (nothing newer to merge), on 9d1f2b70:
   summary: 71 parts, 0 failed". The 3 were recorded answers of the AI's Measure and tool list; recorded again
   (`Fission180Tests/docs/tool_results.json`), and those examples pass.
 - unit: "Ran 7062 tests in 2471.888s, FAILED (failures=5, skipped=25)": all five are generated files that are out
-  of date, which the parent makes (see above).
+  of date, which the parent makes. Two of them pass again since the Measure text was shortened.
 
 After that only the measuring of mesh bodies got faster and the AI's Measure text shorter. Run again for it:
 `inspect_depth_check` ("inspect depth done 139", none bad), the scenarios and unit tests that use Measure or the
