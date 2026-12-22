@@ -7,7 +7,7 @@ import sys
 import types
 import unittest
 
-from fission180 import workspace_switch as ws
+from fission180 import config, workspace_switch as ws
 
 
 class Shortcut:
@@ -43,8 +43,9 @@ class Workspace:
 
 class Keys(unittest.TestCase):
     def setUp(self):
-        self.bound = {key.lower(): (None, Shortcut()) for key in ws.DESIGN_KEYS}
-        self.bound["s"] = (None, Shortcut())  # (the command search: never a design key)
+        # (the command each key runs, as shortcuts.apply binds them)
+        named = {key.lower(): config.PREFERRED.get(n, n) for n, key in config.SHORTCUTS.items()}
+        self.bound = {key: (name, Shortcut()) for key, name in named.items()}
         fake = types.ModuleType("fission180.shortcuts")
         fake._bound = self.bound
         fake.normalise = lambda key: key.lower()
@@ -77,6 +78,8 @@ class Keys(unittest.TestCase):
     def test_off_while_a_workspace_shows_and_on_after(self):
         ws.hold_design_keys("manufacture", True)
         self.assertFalse(self.on("Del") or self.on("M") or self.on("E"))
+        still = [k for k in ws.DESIGN_KEYS if k.lower() in self.bound and self.on(k)]
+        self.assertEqual(still, [], "every key that changes the design")
         self.assertTrue(self.on("s"), "the command search stays")
         ws.hold_design_keys("manufacture", False)
         self.assertTrue(self.on("Del") and self.on("M") and self.on("E"))
@@ -111,7 +114,7 @@ class Keys(unittest.TestCase):
 
     def test_shortcuts_bound_again_are_switched_off_on_the_next_hold(self):
         ws.hold_design_keys("simulation", True)
-        self.bound["del"] = (None, Shortcut())  # (the interface switched off and on)
+        self.bound["del"] = (self.bound["del"][0], Shortcut())  # (the interface switched off and on)
         self.assertTrue(self.on("Del"))
         ws.hold_design_keys("simulation", True)
         self.assertFalse(self.on("Del"))
@@ -150,6 +153,49 @@ class Leaving(unittest.TestCase):
         self.use(simulation=Workspace(inside=True, leaves=False))
         self.assertFalse(ws.leave_others("manufacture"))
         self.assertEqual(ws.current(), "simulation")
+
+
+class WhichKeysAreOff(unittest.TestCase):
+    """By the command, not by the key: a person may have put it on another one."""
+
+    def test_by_command(self):
+        off = [
+            ("Fission180_Extrude", "simulation"),
+            ("Fission180_Fillet", "animation"),
+            ("Std_Delete", "manufacture"),
+            ("Fission180_Shell", "simulation"),  # (no key of its own: only one the person gave)
+            ("Fission180_AnimTransform", "simulation"),
+        ]
+        for name, workspace in off:
+            self.assertTrue(ws.is_off(name, workspace), (name, workspace))
+        on = [
+            ("Fission180_AnimTransform", "animation"),
+            ("Std_Undo", "simulation"),
+            ("Fission180_CommandSearch", "manufacture"),
+            ("Fission180_Fit", "animation"),
+            ("Fission180_SimSolve", "simulation"),
+        ]
+        for name, workspace in on:
+            self.assertFalse(ws.is_off(name, workspace), (name, workspace))
+
+
+class OwnSteps(unittest.TestCase):
+    """The undo steps, the latest first."""
+
+    def test_counted(self):
+        self.assertEqual(ws.own_steps(["Fillet", "Extrude"], ["Load", "Fillet", "Extrude"]), 1)
+        self.assertEqual(ws.own_steps(["Fillet", "Extrude"], ["Fillet", "Extrude"]), 0)
+        self.assertEqual(ws.own_steps([], ["Load"]), 1)
+        self.assertEqual(ws.own_steps(["Move", "Move"], ["Move", "Move", "Move"]), 1)
+
+    def test_the_oldest_were_forgotten(self):
+        before = ["Step %d" % i for i in range(100, 0, -1)]
+        now = ["Load", "Load"] + before[:98]
+        self.assertEqual(ws.own_steps(before, now), 2)
+        self.assertEqual(ws.own_steps(before, ["Load"] * 100), 100)
+
+    def test_a_design_step_gone(self):
+        self.assertEqual(ws.own_steps(["Fillet", "Extrude"], ["Extrude"]), 0)
 
 
 if __name__ == "__main__":
