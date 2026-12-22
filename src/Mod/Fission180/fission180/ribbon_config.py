@@ -1428,6 +1428,12 @@ DRAWING_MODIFY = group(
             "dw_title_block",
             note="The title block's fields: where they are, how big; save it as a template.",
         ),
+        item(
+            "Document Settings",
+            "Fission180_DrawingDocumentSettings",
+            "dw_title_block",
+            note="Or right-click a sheet's tab, or the drawing in the browser",
+        ),
         SEP,
         item(
             "Move",

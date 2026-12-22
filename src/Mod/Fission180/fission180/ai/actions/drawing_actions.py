@@ -842,7 +842,7 @@ def add_drawing_view(ctx, args):
 # -- MODIFY > Edit View ----------------------------------------------------------------------------
 @action("edit_drawing_view")
 def edit_drawing_view(ctx, args):
-    from ... import drawing, drawing_breakout, drawing_exploded
+    from ... import drawing, drawing_breakout, drawing_cut, drawing_exploded
 
     view = _view(ctx, args["view"])
     doc = view.Document
@@ -905,10 +905,24 @@ def edit_drawing_view(ctx, args):
         elif "depth" in args and drawing.is_section(view):
             drawing.set_section_depth(view, "Distance", float(args["depth"]))
         if "hatch" in args:
-            if args["hatch"]:
-                drawing._hatch(view)
-            else:
-                view.CutSurfaceDisplay = "Hide"
+            drawing_cut.set_hatched(view, bool(args["hatch"]))
+        if "uncut" in args:
+            if not drawing.is_section(view):
+                raise UserError("uncut is for section views.")
+            names = []
+            for ident in args["uncut"]:
+                rows = [
+                    r
+                    for r in drawing_cut.parts_of(view)
+                    if ident == r["label"] or ident in [b.Name for b in r["bodies"]]
+                ]
+                if not rows:
+                    raise UserError(
+                        "The section shows no part %r: %s."
+                        % (ident, ", ".join(r["label"] for r in drawing_cut.parts_of(view)))
+                    )
+                names += [b.Name for b in rows[0]["bodies"]]
+            drawing_cut.set_uncut(view, names)
         if "gap" in args:
             view.Gap = float(args["gap"])
         if args.get("remove_breakout"):
@@ -1128,6 +1142,14 @@ def drawing_sheet(ctx, args):
                 + (" Now off the sheet (move them): %s." % ", ".join(off) if off else "",)
             )
         )
+    if action_name == "document_settings":
+        from ... import drawing_settings
+
+        wanted = aicore.document_settings(args)
+        _change(ctx, lambda: drawing_settings.set_settings(page, wanted), doc)
+        now = drawing_settings.settings(page)
+        said = ["%s %s" % (k, "by the standard" if v == "" else v) for k, v in sorted(now.items())]
+        return bridge_core.result("Done: every sheet of the drawing now has %s." % ", ".join(said))
     if action_name == "rename":
         _change(ctx, lambda: drawing_sheets.rename_sheet(page, args["name"]), doc)
     elif action_name == "move":
@@ -2367,7 +2389,7 @@ def _rounded_info(info):
 
 
 def _view_row(view, edges=False):
-    from ... import drawing, drawing_breakout, drawing_exploded, flatpattern_drawing
+    from ... import drawing, drawing_breakout, drawing_cut, drawing_exploded, flatpattern_drawing
 
     x, y = drawing.view_position(view)
     hw, hh = drawing.view_extent(view)
@@ -2412,7 +2434,8 @@ def _view_row(view, edges=False):
             "line": [[aicore.r(a, 3) for a in p] for p in drawing.section_points(view)],
             "type": drawing.section_kind_of(view),
             "depth": mode if mode != "Distance" else "%s %g mm" % (mode, value),
-            "hatch": getattr(view, "CutSurfaceDisplay", "") != "Hide",
+            "hatch": drawing_cut.hatched(view),
+            "uncut": drawing_cut.uncut_names(view),
         }
     if view.TypeId == drawing.DETAIL:
         a = view.AnchorPoint
