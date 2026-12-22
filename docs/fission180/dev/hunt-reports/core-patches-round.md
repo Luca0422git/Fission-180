@@ -98,4 +98,8 @@ and brings its rows and its checks along: a build with 29 to 33 only would fail 
 - **Interference between two gears: left as it is.** The overlap of an 18 and a 54 tooth gear is 0.6 s inside
   OpenCASCADE, which already uses several cores for it. Nothing small to change there.
 
-The drawing, joint and assembly tests are running on the patched program; the results come with the next commit.
+On the program with 29 to 35: the 34 patch checks, the 45 drawing tests with FreeCAD and 132 GUI scenarios (drawings, joints,
+assemblies, components, measuring, animation) pass. The other suites were not run again for these two.
+
+Not proven: Windows, and patch 34 inside a full build of the window part. Here the one changed file was compiled alone and
+loaded in front of the stock one.
