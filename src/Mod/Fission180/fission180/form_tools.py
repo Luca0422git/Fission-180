@@ -52,11 +52,12 @@ TOOLS = {}
 
 class Need:
     """One selection box. kinds: one of KINDS or several. name: how `run` finds this box alone
-    (needed with two boxes of the same kind). least / most: how many picks make it full. chain: a
-    click takes the whole loop when the option of that name is ticked. prompt: the words by the
-    pointer while it waits."""
+    (needed with two boxes of the same kind). least / most: how many picks make it full. chain: for
+    curves: a click takes all curves joined to the one clicked (True), that one alone (False), or as
+    the option of this name says (a string: Fusion's Chain Selection). prompt: the words in the box
+    while it is empty."""
 
-    def __init__(self, kinds, label=None, name=None, least=1, most=None, prompt=None):
+    def __init__(self, kinds, label=None, name=None, least=1, most=None, prompt=None, chain=True):
         kinds = (kinds,) if isinstance(kinds, str) else tuple(kinds)
         self.kinds = tuple(ALIASES.get(k, k) for k in kinds)
         wrong = [k for k in self.kinds if k not in KINDS]
@@ -64,7 +65,7 @@ class Need:
             raise ValueError("no such kind to pick: %s" % ", ".join(wrong))
         self.name = name or " or ".join(self.kinds)
         self.label = label or self.name.capitalize()
-        self.least, self.most = int(least), most
+        self.least, self.most, self.chain = int(least), most, chain
         self.prompt = prompt or "Select " + " or ".join(self.kinds)
 
     def full(self, picks):
@@ -213,14 +214,28 @@ class Context:
 
 
 class Outside:
-    """Something picked outside the form. kind: one of KINDS. shape: its Part shape in the form's
-    coordinates (a Mesh for a mesh body). label: how it is called. points: a curve as a row of
-    points (n, 3), a plane or an axis as [origin, origin + its direction]. closed: a curve that ends
-    where it starts. name, sub: the object and its element, for the document."""
+    """Something picked outside the form (form_outside makes them), all in the form's coordinates.
 
-    def __init__(self, kind, shape=None, label="", points=(), closed=False, name="", sub=""):
+    kind: one of KINDS. shape: its Part shape (a Mesh for a mesh body). label: how it is called.
+    curves: points: the places along it, close enough together to read the curve from; corners: the
+        numbers of the places where it has a corner; closed: it ends where it starts (the first
+        place is not repeated); frame: the sketch's plane, or None.
+    plane, axis, model faces that are flat: frame: a 3 x 4 array, the origin and three unit axes
+        in its columns: X, Y and Z (a plane's normal, an axis' direction).
+    name, sub: the object and its element in the document (sub "": all of it)."""
+
+    def __init__(self, kind, shape=None, label="", points=(), corners=(), closed=False, frame=None,
+                 name="", sub=""):  # fmt: skip
         self.kind, self.shape, self.label, self.points = kind, shape, label, points
-        self.closed, self.name, self.sub = closed, name, sub
+        self.corners, self.closed, self.frame = tuple(corners), closed, frame
+        self.name, self.sub = name, sub
+
+    def __eq__(self, other):
+        return isinstance(other, Outside) and (self.kind, self.name, self.sub) == (
+            other.kind, other.name, other.sub)  # fmt: skip
+
+    def __hash__(self):
+        return hash((self.kind, self.name, self.sub))
 
 
 def empty_picks():

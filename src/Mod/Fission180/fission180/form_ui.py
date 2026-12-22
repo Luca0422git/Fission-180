@@ -485,11 +485,15 @@ class ToolPanel(taskui.Panel):
         self.active = name
         for key, field in self.fields.items():
             field.set_active(key == name)
+        if self.outside is not None:
+            self.outside.offer()
         self._show_picks()
 
     def clear_field(self, name):
         self.boxes[name] = nothing()
         self.activate(name)
+        if self.outside is not None:
+            self.outside.show()
         self.schedule()
 
     def picked(self, found, add, whole=False):
@@ -506,7 +510,7 @@ class ToolPanel(taskui.Panel):
                 now[kind] = now[kind][-need.most:]
         self.boxes[need.name] = now
         self._begin()
-        if need.most is not None and need.full(now):
+        if need.most is not None and sum(len(now[k]) for k in need.kinds) >= need.most:
             waiting = self.tool.waiting(self.boxes)
             if waiting is not None:
                 self.activate(waiting.name)
@@ -520,7 +524,10 @@ class ToolPanel(taskui.Panel):
                 some = self.boxes[need.name][kind]
                 if some:
                     word = kind if len(some) != 1 else "body" if kind == "bodies" else kind[:-1]
+                    word = {"axis": "axes", "plane": "planes"}.get(word, word) if len(some) != 1 else word
                     parts.append("%d %s" % (len(some), word))
+                    if kind not in ft.OWN_KINDS and len(some) == 1:
+                        parts[-1] = some[0].label
             self.fields[need.name].set_text(", ".join(parts))
         self.session.base.pick(self.picks())
         self.session.redraw()
