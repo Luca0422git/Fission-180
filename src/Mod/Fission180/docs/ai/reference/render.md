@@ -14,8 +14,8 @@ Take a picture of the design and get the image itself (PNG), to look at what was
 |---|---|---|---|---|---|
 | `view` | `iso` \| `front` \| `back` \| `top` \| `bottom` \| `left` \| `right` |  | `"iso"` |  |  |
 | `direction` | array of 3 numbers |  |  |  | where the camera looks from |
-| `width` | integer |  | `800` | >= 64, <= 2048 | picture width in pixels |
-| `height` | integer |  | `600` | >= 64, <= 2048 | picture height in pixels |
+| `width` | integer |  | `640` | >= 64, <= 2048 | picture width in pixels |
+| `height` | integer |  | `480` | >= 64, <= 2048 | picture height in pixels |
 | `fit` | boolean |  | `true` |  | frame the whole design |
 | `highlight` | object |  |  |  | faces / edges to mark in orange |
 | `highlight.faces` | object |  |  |  | the faces to mark (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -68,7 +68,7 @@ With it, the picture itself: a 400 x 300 PNG (MCP image content).
 
 ## More argument examples
 
-- an iso picture of the whole design, 800 x 600:
+- an iso picture of the whole design, 640 x 480:
   `{}`
 - from the top, the round faces (holes) in orange:
   `{"view": "top", "highlight": {"faces": {"type": "cylinder"}}}`

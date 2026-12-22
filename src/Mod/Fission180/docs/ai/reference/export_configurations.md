@@ -52,19 +52,7 @@ The call:
 The answer:
 
 ```text
-{
- "files": [
-  {
-   "file": "/home/me/fission180/plates/Example-Example.step",
-   "bytes": 6805
-  },
-  {
-   "file": "/home/me/fission180/plates/Example-Thick.step",
-   "bytes": 6805
-  }
- ],
- "not_done": []
-}
+{"files":[{"file":"/home/me/fission180/plates/Example-Example.step","bytes":6805},{"file":"/home/me/fission180/plates/Example-Thick.step","bytes":6805}],"not_done":[]}
 ```
 
 ## More argument examples

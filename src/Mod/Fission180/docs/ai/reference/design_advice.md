@@ -48,24 +48,13 @@ The call:
 The answer:
 
 ```text
-{
- "pull": [0.0, 0.0, 1.0],
- "checks": ["draft"],
- "summary": "Issues: Draft 1",
- "bodies": [{"id": "Body", "label": "Body1", "rule": "Default (mm)"}],
- "counts": {"draft": 1},
- "issues": [
-  {
-   "check": "Draft",
-   "body": "Body",
-   "element": "Face1",
-   "issue": "Draft 0.00 deg",
-   "center_mm": [0.0, 0.0, 5.0],
-   "ref": {"type": "cylinder", "radius": 8.0, "count": 1, "body": "Body"}
-  }
- ],
- "issues_listed": "1 of 1"
-}
+{"pull":[0,0,1],
+"checks":["draft"],
+"summary":"Issues: Draft 1",
+"bodies":[{"id":"Body","label":"Body1","rule":"Default (mm)"}],
+"counts":{"draft":1},
+"issues":[{"check":"Draft","body":"Body","element":"Face1","issue":"Draft 0.00 deg","center_mm":[0,0,5],"ref":{"type":"cylinder","radius":8,"count":1,"body":"Body"}}],
+"issues_listed":"1 of 1"}
 ```
 
 ## More argument examples

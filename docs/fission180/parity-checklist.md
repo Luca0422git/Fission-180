@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 580 / 715 (81.1%)**
+**Fusion commands present: 618 / 713 (86.7%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **580 / 644 (90.1%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **618 / 642 (96.3%)**.
 
 What the number means:
 
@@ -20,7 +20,7 @@ What the number means:
   nothing about whether every option of Fusion's dialog is there, or whether the
   result is as good. The depth check is `docs/fission180/dev/core-workflows.md` (everyday
   workflows, end to end) and the parity docs in `docs/fission180/parity/`.
-- Fusion's list is recorded by hand, by name, from memory of stock Fusion; 139 of its
+- Fusion's list is recorded by hand, by name, from memory of stock Fusion; 115 of its
   names are marked "(not sure)" below and wait for a look at real Fusion.
 - Entries are menu entries: a command in two places (Delete in MODIFY and in the
   marking menu) counts twice; panels Fusion repeats on several tabs count once.
@@ -39,15 +39,15 @@ What the number means:
 | **APPLICATION BAR** | all | **10** | **6** | **60.0%** |
 | | (top level) | 7 | 5 | 71.4% |
 | | Profile menu | 3 | 1 | 33.3% |
-| **FILE MENU** | all | **25** | **10** | **40.0%** |
-| | (top level) | 13 | 8 | 61.5% |
+| **FILE MENU** | all | **24** | **20** | **83.3%** |
+| | (top level) | 12 | 11 | 91.7% |
 | | New Drawing | 2 | 2 | 100.0% |
 | | Share | 2 | 0 | 0.0% |
-| | View | 8 | 0 | 0.0% |
+| | View | 8 | 7 | 87.5% |
 | **WORKSPACES** | all | **8** | **6** | **75.0%** |
 | | (top level) | 6 | 4 | 66.7% |
 | | Drawing | 2 | 2 | 100.0% |
-| **SOLID** | all | **135** | **121** | **89.6%** |
+| **SOLID** | all | **135** | **129** | **95.6%** |
 | | CREATE | 27 | 25 | 92.6% |
 | | FINISH BASE FEATURE | 1 | 1 | 100.0% |
 | | MODIFY | 21 | 21 | 100.0% |
@@ -57,7 +57,7 @@ What the number means:
 | | INSERT | 10 | 7 | 70.0% |
 | | ASSEMBLE | 14 | 13 | 92.9% |
 | | POSITION | 2 | 2 | 100.0% |
-| | SELECT | 26 | 18 | 69.2% |
+| | SELECT | 26 | 26 | 100.0% |
 | **SURFACE** | all | **13** | **13** | **100.0%** |
 | | CREATE | 7 | 7 | 100.0% |
 | | MODIFY | 6 | 6 | 100.0% |
@@ -114,44 +114,44 @@ What the number means:
 | | DISPLAY | 2 | 1 | 50.0% |
 | | INSPECT | 7 | 7 | 100.0% |
 | | FINISH RESULTS | 1 | 1 | 100.0% |
-| **MARKING MENU** | all | **20** | **17** | **85.0%** |
+| **MARKING MENU** | all | **19** | **19** | **100.0%** |
 | | Ring | 9 | 9 | 100.0% |
-| | Overflow list | 9 | 6 | 66.7% |
+| | Overflow list | 8 | 8 | 100.0% |
 | | While a command runs | 2 | 2 | 100.0% |
-| **SKETCH MARKING MENU** | all | **19** | **18** | **94.7%** |
+| **SKETCH MARKING MENU** | all | **19** | **19** | **100.0%** |
 | | Ring | 9 | 9 | 100.0% |
-| | Overflow list | 8 | 7 | 87.5% |
+| | Overflow list | 8 | 8 | 100.0% |
 | | While a command runs | 2 | 2 | 100.0% |
-| **BROWSER** | all | **121** | **105** | **86.8%** |
-| | Design (top node) | 13 | 9 | 69.2% |
+| **BROWSER** | all | **121** | **118** | **97.5%** |
+| | Design (top node) | 13 | 13 | 100.0% |
 | | Units | 1 | 1 | 100.0% |
 | | Named Views | 1 | 1 | 100.0% |
 | | Named view | 3 | 3 | 100.0% |
 | | Origin | 1 | 1 | 100.0% |
 | | Folder (Bodies, Sketches, Construction...) | 1 | 1 | 100.0% |
-| | Component | 30 | 24 | 80.0% |
-| | Body | 20 | 18 | 90.0% |
+| | Component | 30 | 28 | 93.3% |
+| | Body | 20 | 19 | 95.0% |
 | | Mesh body | 5 | 5 | 100.0% |
-| | Sketch | 11 | 8 | 72.7% |
+| | Sketch | 11 | 11 | 100.0% |
 | | Construction plane, axis or point | 6 | 6 | 100.0% |
-| | Joint | 9 | 8 | 88.9% |
+| | Joint | 9 | 9 | 100.0% |
 | | Joint origin | 4 | 4 | 100.0% |
 | | Rigid group | 4 | 4 | 100.0% |
 | | Canvas | 5 | 5 | 100.0% |
 | | Decal | 4 | 4 | 100.0% |
 | | Analysis | 3 | 3 | 100.0% |
-| **TIMELINE** | all | **25** | **24** | **96.0%** |
+| **TIMELINE** | all | **25** | **25** | **100.0%** |
 | | Feature | 10 | 10 | 100.0% |
 | | Group | 6 | 6 | 100.0% |
-| | Settings | 4 | 3 | 75.0% |
+| | Settings | 4 | 4 | 100.0% |
 | | Playback | 5 | 5 | 100.0% |
-| **VIEWCUBE** | all | **9** | **7** | **77.8%** |
-| | (top level) | 7 | 5 | 71.4% |
+| **VIEWCUBE** | all | **9** | **9** | **100.0%** |
+| | (top level) | 7 | 7 | 100.0% |
 | | Set Current View as Home | 2 | 2 | 100.0% |
-| **NAVIGATION BAR** | all | **49** | **42** | **85.7%** |
+| **NAVIGATION BAR** | all | **49** | **43** | **87.8%** |
 | | Orbit | 2 | 2 | 100.0% |
 | | (top level) | 5 | 5 | 100.0% |
-| | Display Settings | 34 | 27 | 79.4% |
+| | Display Settings | 34 | 28 | 82.4% |
 | | Grid and Snaps | 6 | 6 | 100.0% |
 | | Viewports | 2 | 2 | 100.0% |
 | **MANUFACTURE MILLING** | all | **26** | **21** | **80.8%** |
@@ -173,31 +173,9 @@ What the number means:
 Fusion commands Fission 180 does not have (the entries left out on purpose are at the end).
 "greyed": Fission180's menu already shows the entry, greyed out.
 
-### FILE MENU (11)
-
-- New Design from File (not sure)
-- New Drawing Template (not sure)
-- Upload
-- Save As Latest
-- View > Show/Hide Data Panel (not sure)
-- View > Show/Hide Browser (not sure)
-- View > Show/Hide Text Commands (not sure)
-- View > Show/Hide Navigation Bar (not sure)
-- View > Show/Hide ViewCube (not sure)
-- View > Show/Hide Timeline (not sure)
-- View > Reset to Default Layout (not sure)
-
-### SOLID (9)
+### SOLID (1)
 
 - ASSEMBLE > Tangent Relationship (not sure)
-- SELECT > Selection Tools > Invert Selection (not sure)
-- SELECT > Selection Tools > Select by Size (not sure)
-- SELECT > Selection Tools > Select Boundary (not sure)
-- SELECT > Selection Priority > Select Component Priority (greyed)
-- SELECT > Selection Filters > Components (greyed)
-- SELECT > Selection Filters > Joint Origins
-- SELECT > Selection Filters > Canvases (not sure)
-- SELECT > Selection Filters > Decals (not sure)
 
 ### MESH (1)
 
@@ -227,45 +205,13 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 
 - DISPLAY > Wireframe (not sure)
 
-### MARKING MENU (3)
+### BROWSER (3)
 
-- Overflow list > Find in Browser (not sure)
-- Overflow list > Find in Window (not sure)
-- Overflow list > Select Other (not sure)
-
-### SKETCH MARKING MENU (1)
-
-- Overflow list > Fix/Unfix (not sure)
-
-### BROWSER (16)
-
-- Design (top node) > Show All Components (not sure)
-- Design (top node) > Physical Material (not sure)
-- Design (top node) > Appearance (not sure)
-- Design (top node) > Properties (not sure)
-- Component > Cut
-- Component > Ground to Parent (not sure)
-- Component > Rigid Group (not sure)
-- Component > Save Copy As
-- Component > Edit In Place
+- Component > Pin (not sure)
 - Component > Display Detail Control (not sure)
-- Body > Cut
 - Body > Display Detail Control (not sure)
-- Sketch > Redefine Sketch Plane
-- Sketch > Show Profile (not sure)
-- Sketch > Show Dimensions (not sure)
-- Joint > Lock (not sure)
 
-### TIMELINE (1)
-
-- Settings > Display Component Color Swatches (not sure)
-
-### VIEWCUBE (2)
-
-- Set Current View as Front (not sure)
-- Reset Front (not sure)
-
-### NAVIGATION BAR (7)
+### NAVIGATION BAR (6)
 
 - Display Settings > Environment > Soft Light (not sure)
 - Display Settings > Environment > Sharp Highlights (not sure)
@@ -273,7 +219,6 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - Display Settings > Effects > Ground Reflections (not sure)
 - Display Settings > Effects > Ambient Occlusion (greyed)
 - Display Settings > Effects > Anti-Aliasing (not sure)
-- Display Settings > Enter Full Screen (not sure)
 
 ### MANUFACTURE MILLING (1)
 
@@ -348,8 +293,8 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:settings`: Change Active Units
 - `browser:view`: Go to View
 - `browser:origin`: Create Sketch
-- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Get Latest, Switch Configuration, Configure, Move to Component
-- `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground, Paste, Remove Appearance Override, Configure, Move to Component
+- `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Finish Edit In Place, Get Latest, Switch Configuration, Configure, Move to Component
+- `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Paste, Remove Appearance Override, Configure, Move to Component
 - `browser:joint`: Animate Joint Relationships, Rename
 - `browser:rigid_group`: Rename
 - `browser:motion_link`: Edit Motion Link, Suppress, Find in Timeline, Rename, Delete
@@ -367,6 +312,6 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `timeline:group`: Collapse Group, Unsuppress Features
 - `timeline:settings`: Roll History Marker to End
 - `timeline:playback`: Timeline settings
-- `viewcube`: Set Current View as Home
+- `viewcube`: Set Current View as Home, Set Current View as Top
 - `workspace`: Drawing, View
 - `sheets`: Sheet Settings..., Move Left, Move Right

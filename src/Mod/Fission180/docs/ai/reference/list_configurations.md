@@ -46,33 +46,9 @@ The call:
 The answer:
 
 ```text
-{
- "configured": true,
- "columns": [
-  {
-   "id": "c2",
-   "kind": "size",
-   "name": "d1 (Extrude 1 Distance)",
-   "target": "Extrude1"
-  }
- ],
- "configurations": [
-  {
-   "name": "Example",
-   "active": true,
-   "values": {
-    "d1 (Extrude 1 Distance)": "10 mm"
-   }
-  },
-  {
-   "name": "Thick",
-   "active": false,
-   "values": {
-    "d1 (Extrude 1 Distance)": "10 mm"
-   }
-  }
- ]
-}
+{"configured":true,
+"columns":[{"id":"c2","kind":"size","name":"d1 (Extrude 1 Distance)","target":"Extrude1"}],
+"configurations":[{"name":"Example","active":true,"values":{"d1 (Extrude 1 Distance)":"10 mm"}},{"name":"Thick","active":false,"values":{"d1 (Extrude 1 Distance)":"10 mm"}}]}
 ```
 
 ## More argument examples

@@ -62,30 +62,24 @@ The answer:
 
 ```text
 Done: Study 1 - Static Stress's settings changed.
-{
- "study": "Study 1 - Static Stress",
- "id": "SimStudy",
- "mesh_size": 5.0,
- "mesh_size_mm": 0.0,
- "element_order": "parabolic",
- "curved_elements": true,
- "gravity": true,
- "gravity_direction": [
-  0.0,
-  0.0,
-  -1.0
- ],
- "remove_rigid_body_modes": false,
- "contact_tolerance": 0.1,
- "contact_type": "bonded",
- "offset_search": 1.0,
- "contacts": [],
- "thin_walls": true,
- "safety_basis": "yield",
- "keep_results": true,
- "adaptive_refinement": "none",
- "local_mesh_controls": []
-}
+{"study":"Study 1 - Static Stress",
+"id":"SimStudy",
+"mesh_size":5,
+"mesh_size_mm":0,
+"element_order":"parabolic",
+"curved_elements":true,
+"gravity":true,
+"gravity_direction":[0,0,-1],
+"remove_rigid_body_modes":false,
+"contact_tolerance":0.1,
+"contact_type":"bonded",
+"offset_search":1,
+"contacts":[],
+"thin_walls":true,
+"safety_basis":"yield",
+"keep_results":true,
+"adaptive_refinement":"none",
+"local_mesh_controls":[]}
 ```
 
 ## More argument examples

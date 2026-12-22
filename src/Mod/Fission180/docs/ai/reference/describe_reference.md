@@ -55,76 +55,32 @@ The answer:
 
 ```text
 Body1, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in the active body 'Body1 (rebuilt)', compare_to_reference after each feature.
-{
- "reference": "RebuildReference",
- "original": "Body1",
- "original_kind": "body",
- "rebuilt": "Body002",
- "coordinates": "design",
- "summary": {
-  "volume": 23497.345175,
-  "area": 6950.796447,
-  "bbox": [0.0, 0.0, 0.0, 60.0, 40.0, 10.0],
-  "size": [60.0, 40.0, 10.0],
-  "solids": 1,
-  "faces": 7,
-  "edges": 15,
-  "surfaces": {"plane": 6, "cylinder": 1}
- },
- "base": {
-  "kind": "extrude",
-  "plane": "XY",
-  "direction": "Z",
-  "offset": 0.0,
-  "distance": 10.0,
-  "from": 0.0,
-  "to": 10.0,
-  "profile": [
-   [
-    {"line": [0.0, 40.0, 0.0, 0.0]},
-    {"line": [0.0, 0.0, 60.0, 0.0]},
-    {"line": [60.0, 0.0, 60.0, 40.0]},
-    {"line": [60.0, 40.0, 0.0, 40.0]}
-   ]
-  ],
-  "profile_words": "rectangle 60 x 40",
-  "levels": [0.0, 10.0],
-  "steps": [1, 2]
- },
- "features": [
-  {
-   "id": "F1",
-   "kind": "hole",
-   "diameter": 8.0,
-   "through": true,
-   "axis": [0.0, 0.0, -1.0],
-   "start": [30.0, 20.0, 10.0],
-   "steps": [3, 4],
-   "face_count": 1
-  }
- ],
- "plan": [
-  {
-   "step": 1,
-   "tool": "create_sketch",
-   "args": {
-    "plane": "XY",
-    "geometry": [{"rect": [0.0, 0.0, 60.0, 40.0], "name": "base"}],
-    "name": "Base outline"
-   },
-   "why": "The base profile (rectangle 60 x 40) on the XY plane.",
-   "features": [],
-   "id": "Sketch1"
-  },
-  {
-   "step": 2,
-   "tool": "extrude",
-   "args": {"profile": "Sketch1", "distance": 10.0},
-   "why": "Extrude it 10 mm: the base shape.",
-   "features": [],
-   "id": "Extrude1",
-   "uses": {"profile": 1}
-... (29 more lines)
+{"reference":"RebuildReference",
+"original":"Body1",
+"original_kind":"body",
+"rebuilt":"Body002",
+"coordinates":"design",
+"summary":{"volume":23497.345175,"area":6950.796447,"bbox":[0,0,0,60,40,10],"size":[60,40,10],"solids":1,"faces":7,"edges":15,"surfaces":{"plane":6,"cylinder":1}},
+"base":{"kind":"extrude",
+"plane":"XY",
+"direction":"Z",
+"offset":0,
+"distance":10,
+"from":0,
+"to":10,
+"profile":[[{"line":[0,40,0,0]},{"line":[0,0,60,0]},{"line":[60,0,60,40]},{"line":[60,40,0,40]}]],
+"profile_words":"rectangle 60 x 40",
+"levels":[0,10],
+"steps":[1,2]},
+"features":[{"id":"F1","kind":"hole","diameter":8,"through":true,"axis":[0,0,-1],"start":[30,20,10],"steps":[3,4],"face_count":1}],
+"plan":[
+{"step":1,"tool":"create_sketch","args":{"plane":"XY","geometry":[{"rect":[0,0,60,40],"name":"base"}],"name":"Base outline"},"why":"The base profile (rectangle 60 x 40) on the XY plane.","features":[],"id":"Sketch1"},
+{"step":2,"tool":"extrude","args":{"profile":"Sketch1","distance":10},"why":"Extrude it 10 mm: the base shape.","features":[],"id":"Extrude1","uses":{"profile":1}},
+{"step":3,"tool":"create_sketch","args":{"plane":"XY","offset":10,"geometry":[{"circle":[30,20,4],"name":"hole"}],"face":{"normal":[0,0,1],"at":{"axis":"z","value":10},"count":1},"name":"Hole centres"},"why":"The centre of the hole d 8 on the XY plane at 10 mm, where the hole starts, on that face (it follows the face).","features":[],"id":"Sketch2"},
+{"step":4,"tool":"hole","args":{"sketch":"Sketch2","diameter":8,"through_all":true},"why":"Drill the hole d 8 through the part.","features":["F1"],"id":"Hole1","uses":{"sketch":3}}],
+"unrecognized":[],
+"confidence":1,
+"notes":[]}
 ```
 
 ## More argument examples

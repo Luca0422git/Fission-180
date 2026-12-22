@@ -120,9 +120,16 @@ the button and the row, Get Latest, save and open again, Open and a change saved
 Break Link; 65 checks).
 
 Still open: a component's own sub-components inside the other design still come in flat;
-Fusion's Edit In Place (changing the external component inside this design's context) is not
-built (Open, change it there, Get Latest); New Component > External (an empty component saved
+New Component > External (an empty component saved
 as its own design) stays greyed.
+
+Edit In Place (2026-12-22, `design_insert.start_in_place` / `write_back`, `edit_in_place_ui.py`):
+right-click an inserted component > Edit In Place: its design's bodies come in with every step,
+the component is active, a bar over the view has Finish Edit In Place (the changes go to that
+design's file as a new version, every copy here follows) and Discard Changes; Ctrl+S saves both.
+The changed bodies take the place of the old ones in the other design, so it is refused, with the
+names, when a parameter, another body, a joint or a drawing there hangs together with them: Open
+is the way then. Tests: `external_components_check.py`, scenario `external_edit_in_place`.
 
 ## Part 3 (export-report, 2026-10-21): what an export leaves out, what an import skipped
 

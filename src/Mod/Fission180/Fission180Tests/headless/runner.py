@@ -2034,7 +2034,9 @@ def run_session(run, session=SESSION, text_filter=""):
             problems.append("should have failed: %s" % answer["text"][:300])
         if expect in ("ok", "error"):
             for text in entry.get("contains", []):
-                if text not in answer["text"]:
+                # (answers are JSON without spaces after ":" and ","; a check may write them)
+                tight = text.replace('": ', '":').replace('", ', '",')
+                if text not in answer["text"] and tight not in answer["text"]:
                     problems.append("the answer lacks %r: %s" % (text, answer["text"][:400]))
         made = _ids_from(answer)
         for key in ("save", "save_component", "save_drawing", "save_joint", "save_group"):

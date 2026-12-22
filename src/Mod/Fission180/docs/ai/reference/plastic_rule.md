@@ -30,7 +30,7 @@ Assign a plastic rule to a component (Fusion's Assign Plastic Rule): the wall th
 
 ## Answer
 
-A plain sentence, then JSON with: `rule`, `assigned_to`, `design_rules`. The example below shows a real one.
+A plain sentence, then JSON with: `rule`, `assigned_to`, `components`, `design_rules`. The example below shows a real one.
 
 ## Errors
 
@@ -59,37 +59,32 @@ The answer:
 
 ```text
 Done: AI: Plastic rule PC 2 mm. No solid body yet.
-{
- "rule": {
-  "name": "PC 2 mm",
-  "units": "mm",
-  "material": "Polycarbonate",
-  "thickness": "2.0",
-  "draft_angle": "1.0",
-  "nominal_radius": "Thickness / 2",
-  "reveal_height": "Thickness / 2",
-  "clearance": "0.1",
-  "minimum_thickness": "1.0",
-  "maximum_thickness": "3.8",
-  "thickness_variation": "25",
-  "minimum_draft_angle": "0.5",
-  "knife_edge_threshold": "Thickness / 4",
-  "values": {
-   "thickness": 2.0,
-   "nominal_radius": 1.0,
-   "reveal_height": 1.0,
-   "clearance": 0.1,
-   "minimum_thickness": 1.0,
-   "maximum_thickness": 3.8,
-   "knife_edge_threshold": 0.5,
-   "draft_angle": 1.0,
-   "thickness_variation": 25.0,
-   "minimum_draft_angle": 0.5
-  }
- },
- "assigned_to": "the design (its root component)",
- "design_rules": ["PC 2 mm"]
-}
+{"rule":{"name":"PC 2 mm",
+"units":"mm",
+"material":"Polycarbonate",
+"thickness":"2.0",
+"draft_angle":"1.0",
+"nominal_radius":"Thickness / 2",
+"reveal_height":"Thickness / 2",
+"clearance":"0.1",
+"minimum_thickness":"1.0",
+"maximum_thickness":"3.8",
+"thickness_variation":"25",
+"minimum_draft_angle":"0.5",
+"knife_edge_threshold":"Thickness / 4",
+"values":{"thickness":2,
+"nominal_radius":1,
+"reveal_height":1,
+"clearance":0.1,
+"minimum_thickness":1,
+"maximum_thickness":3.8,
+"knife_edge_threshold":0.5,
+"draft_angle":1,
+"thickness_variation":25,
+"minimum_draft_angle":0.5}},
+"assigned_to":["the design"],
+"components":{"the design":"PC 2 mm"},
+"design_rules":["PC 2 mm"]}
 ```
 
 ## More argument examples
