@@ -49,6 +49,11 @@ def parts():
     h.fit(iso=False)
 
 
+# (the plate's grey, not the background's 42: the colour read next is what "normal" is told by)
+parts.done = lambda: min(a.color_at(LIT)) > 90
+parts.done_what = "the plate to be drawn, seen from above"
+
+
 def off_effects():
     return {e for e in ALL if not ui().effect_on(e)}
 

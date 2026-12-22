@@ -60,6 +60,9 @@ on in one, and the timeline of the 2000 parts, which now stands at its end, wher
 - **A selection box missed imported parts inside a component**, looked for the parts of a moved component where
   they were before the move, and took bodies and sketches of a hidden component. (`selection_box_components`)
 - **Section Analysis left imported parts inside a component whole** when the cut faces were made.
+- **A picture saved with an effect on crashed Fission, or came without its shadow.** Made by this work itself: the light's
+  pass used the window's stored parts in the picture's own OpenGL context. Found by the last full run, fixed before
+  anybody got it. (`ai_display_settings`, `display_effects`)
 - **Hiding a part of a component made the timeline read the design again.** Found by the new guard scenario.
 
 ## Closed already
@@ -78,7 +81,31 @@ on in one, and the timeline of the 2000 parts, which now stands at its end, wher
 
 ## Tests run
 
-@@TESTS@@
+On the finished code; the branch holds all of `develop` (0.1.0-beta.4.5.3).
+
+- Scenarios, all PASS: big_assembly_work (12), draw_cache_pictures (22), selection_box (47), selection_box_components (6),
+  selection_filters (76), selection_dialogs (37), selection_other (30), seam_lines (39), seam_point_picks (18),
+  inspect_section (85), hunt_section_components (13), book_modifyc_section (28), display_effects (57),
+  display_effects_cut (8), ai_display_settings (15), ai_tools_gui (37), misc_capture (25), navbar_viewports (58),
+  inspect_analysis_components (29), inspect_analysis_zebra (75), neon_bodies (68), neon_scene (71), neon_switch (27),
+  neon_views (10), neon_effects (46), book_components_active (95), components2_move (349),
+  component_color_copies (20), browser_opacity_hover (46), browser_multi_select (86), appearance_texture_blend (13),
+  appearance_material_edit (34), perf_big_model (33), look_unchanged (13), hunt_inspect_components (34),
+  hunt_look_careless (324), hunt_undo (119), video_close_hunt (22), vr_app (439), vr_menus (309), vr_pointer (42).
+- Two were flaky in that run, both the test's fault, both mended. `display_effects_safe` (48): its three other Fissions
+  shared one screen and one covered another; they start one after another now: 4 of 4. `navbar_display` (72): it did
+  not wait for the camera to change after a click; it does now: 2 of 2.
+- After that run the timeline's row was changed once more (a rule about layouts, `test_layout_items_source`). Run again
+  since, all PASS: big_assembly_work, layout_items_released (14), polish2_timeline_groups (50), navbar_display,
+  display_effects_safe, timeline_browser (92), timeline_hunt_gaps (75), timeline_roll_view (6), components2_marker (209),
+  component_timeline_owner (49), neon_panels (68).
+- Unit: `Ran 7062 tests in 3007.702s`, `FAILED (failures=8, errors=1, skipped=24)`. Not run as a whole again.
+  - **7 need the parent to regenerate files this branch must not commit**: `python3 tools/fission180/make_ai_docs.py`
+    and `python3 tools/fission180/parity.py` (test_ai_docs_contract x6, test_parity's checklist).
+  - 1 was mine and is fixed (test_layout_items_source: 3 passed).
+  - 1 is a time limit this machine misses now and then, **on `develop` as well**: "the rims of 176 holes found again",
+    allowed 25 s: `develop` 31.8 and 21.7 s, this branch 34.8 and 22.4 s, run in turns.
+- Not run: golden and headless suites, `xr_check.sh`, the other scenarios.
 
 New scenarios: `big_assembly_work` (counts the work instead of timing it), `draw_cache_pictures`, `selection_box_components`.
 Changed: the harness and the Quest check compare the timeline with `doc_epoch.key(eyes=False)`, as the timeline does.
@@ -90,6 +117,9 @@ Changed: the harness and the Quest check compare the timeline with `doc_epoch.ke
 - An object's own `Shape` is read-only: `shape.transformed(matrix)`, not `shape.Placement = ...`.
 - `shape.Faces` builds a Python object for each face: to count, use `shape.countElement("Face")`.
 - A design saved without the window opens with every part hidden: make test designs in the window.
+- A `SoGLRenderAction` made inside a drawing takes its cache context from that drawing's state
+  (`SoGLCacheContextElement.get(action.getState())`), never from the view: a saved picture has a context of its own.
+- Test Fissions started side by side on one screen cover each other: one after another.
 - A speed test must check that the thing was done: the first box timings were fast because nothing was picked.
 - Guard speed by counting work (calls, reads, booleans), not with a clock.
 

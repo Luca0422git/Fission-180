@@ -198,6 +198,7 @@ CARDS = {
     "crashed": {},
 }
 _jobs = {}
+_waiting = []  # [(card, its job)] still to be started
 
 
 def _freecad():
@@ -237,14 +238,24 @@ def other_cards():
         job.setProcessEnvironment(env)
         job.setProcessChannelMode(QtCore.QProcess.MergedChannels)
         job.setStandardOutputFile(os.path.join(out, "scenario-display_safe_%s.log" % card))
-        job.start(_freecad(), [os.path.join(HERE, "scenario_launcher.py")])
+        job.finished.connect(lambda *_args: _next_card())
+        _waiting.append((card, job))
         _jobs[card] = (job, os.path.join(out, "display_safe_%s-result.json" % card), copy)
     group.RemString("EffectsTest")
     for effect in ("ObjectShadow", "GroundReflection", "GroundPlane"):
         group.SetBool(effect, False)
+    _next_card()
 
 
-other_cards.done = lambda: len(_jobs) == 3 and all(
+def _next_card():
+    """One at a time: they share one screen, and the window of one that started late covered the
+    picture another was looking at."""
+    if _waiting:
+        _card, job = _waiting.pop(0)
+        job.start(_freecad(), [os.path.join(HERE, "scenario_launcher.py")])
+
+
+other_cards.done = lambda: len(_jobs) == 3 and not _waiting and all(
     j.state() == QtCore.QProcess.NotRunning for j, _r, _p in _jobs.values()
 )
 other_cards.done_what = "the three other FreeCADs to finish"

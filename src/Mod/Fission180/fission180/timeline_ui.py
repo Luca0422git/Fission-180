@@ -1108,9 +1108,11 @@ class TimelineWidget(QtWidgets.QWidget):
         self._row.setEnabled(False)
         try:
             self._fill_row()
-            for i in range(self._row.count()):
-                widget = self._row.itemAt(i).widget()
-                if widget is not None and widget.isHidden():
+            # (through the row's own children: itemAt() leaves Python objects behind, layout_items)
+            for widget in self._row.parentWidget().findChildren(
+                QtWidgets.QWidget, options=QtCore.Qt.FindDirectChildrenOnly
+            ):
+                if widget.isHidden() and self._row.indexOf(widget) >= 0:
                     widget.show()
         finally:
             self._row.setEnabled(True)
