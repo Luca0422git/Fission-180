@@ -151,7 +151,7 @@ def case_inch_design():
     _print(len(App.ActiveDocument.Objects) == count, "... and nothing is built")
 
     # a metric design keeps mm answers only
-    call("new_design", {"name": "Metric", "units": "mm"})
+    call("new_design", {"name": "Metric"})
     call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 10, 10]}]})
     text, error = call("extrude", {"profile": "Sketch1", "distance": "1 in"})
     _print(
@@ -235,3 +235,14 @@ def case_reader():
     _print(not error and _design()["design_units"] == "mm", "the design's units changed: %s" % text)
     text, _e = call("check_design")
     _print("person_unit" not in text, "a design in mm says nothing more")
+
+    # a design in mm made while one in inches was the last used (no window: FreeCAD's own unit
+    # stayed inches, and the answer said "1.97 in")
+    call("design_units", {"units": "in"})
+    call("new_design", {"name": "Metric"})
+    corner = [{"polyline": [[0, 0], [50, 0], [50, 30]]}]
+    call("create_sketch", {"plane": "XY", "geometry": corner})
+    text, error = call(
+        "set_sketch_dimension", {"sketch": "Sketch1", "constraint": "g0.width", "value": 60}
+    )
+    _print("60.00 mm" in text, "a design in mm after one in inches: %s" % text)
