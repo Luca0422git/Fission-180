@@ -29,7 +29,7 @@ EDGE = "edge selector"
 # The first selector of a tool shows one: an AI app that hides the instructions from its
 # model still gives it the form.
 FACE_FIRST = 'face selector, e.g. {"normal": [0, 0, 1], "count": 1}'
-EDGE_FIRST = 'edge selector, e.g. {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}'
+EDGE_FIRST = 'edge selector, e.g. {"type": "line", "parallel": [0, 0, 1], "count": 4}'
 PICK = (
     '{"face" | "edge": selector}, {"vertex": [x, y, z]}, {"plane": "XY"}, '
     '{"axis": "X"}, {"origin": true} or {"construct": id}'

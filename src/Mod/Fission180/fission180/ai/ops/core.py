@@ -854,6 +854,21 @@ class Builder:
         self._recompute(step, feature)
         return feature
 
+    def _text_parameter(self, name, text, comment):
+        from fission180 import parameters
+
+        if name in parameters.own_names(self.doc):
+            parameters.set_unit(self.doc, name, "text")
+            parameters.set_user(self.doc, name, text)
+        else:
+            parameters.add_user(self.doc, name, "text", text, comment)
+        self.ops[name] = "parameter"
+        self.doc.recompute()
+        self.notes.append(
+            "%s is the text %r. Use it in a sketch text: 'Rev ' + %s."
+            % (name, parameters.parameters_text.value(self.doc, name), name)
+        )
+
     def op_parameter(self, step):
         """A user parameter (Change Parameters > +): value may be an expression."""
         from fission180 import parameters
@@ -873,10 +888,13 @@ class Builder:
                 lengths = parameters.core.LENGTH_UNITS
                 if unit in lengths and now in lengths:
                     unit = None
+        if unit == "text" or (unit is None and name in parameters.parameters_text.names(self.doc)):
+            self._text_parameter(name, text, step.get("comment", ""))
+            return
         if unit is not None and unit not in core_units():
             raise BuildError(
-                "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad or "
-                '"" (a plain number)' % unit
+                "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad, "
+                'text or "" (a plain number)' % unit
             )
         old = name in parameters.user_names(self.doc)
         if old:

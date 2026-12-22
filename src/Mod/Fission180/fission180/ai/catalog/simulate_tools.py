@@ -46,7 +46,7 @@ def _study():
 
 
 def _load_case():
-    return string("the load case it belongs to (name; default: the study's active one)")
+    return string("its load case (name; default: the active one)")
 
 
 def _picks(description):

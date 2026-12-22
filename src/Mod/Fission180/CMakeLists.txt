@@ -54,6 +54,9 @@ FILE(GLOB_RECURSE Fission180_Tests RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGUR
 # (files only: the VEX test parts' generator sits in a sub-folder, installed with the tests)
 FILE(GLOB Fission180_Fixtures LIST_DIRECTORIES false RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     CONFIGURE_DEPENDS Fission180Tests/fixtures/*)
+# (files other programs wrote: Blender, ezdxf, lib3mf ...; Fission180Tests/fixtures/exchange/)
+FILE(GLOB Fission180_ExchangeFixtures LIST_DIRECTORIES false RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+    CONFIGURE_DEPENDS Fission180Tests/fixtures/exchange/*)
 
 # What the Home tab's welcome line opens offline: the cheat sheet (a copy of
 # docs/fission180/cheat-sheet.md; a unit test keeps the two the same) and the Raspberry Pi 5
@@ -91,5 +94,6 @@ INSTALL(DIRECTORY Fission180Tests DESTINATION Mod/Fission180
     FILES_MATCHING PATTERN "*.py" PATTERN "*.json" PATTERN "*.md" PATTERN "*.txt"
     PATTERN "__pycache__" EXCLUDE)
 INSTALL(FILES ${Fission180_Fixtures} DESTINATION Mod/Fission180/Fission180Tests/fixtures)
+INSTALL(FILES ${Fission180_ExchangeFixtures} DESTINATION Mod/Fission180/Fission180Tests/fixtures/exchange)
 INSTALL(DIRECTORY docs examples DESTINATION Mod/Fission180
     FILES_MATCHING PATTERN "*.md" PATTERN "*.FCStd")

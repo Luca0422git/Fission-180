@@ -14,7 +14,7 @@ import base64
 import copy
 import time
 
-from .. import bridge_core, geometry_facts, progress, reply
+from .. import bridge_core, geometry_facts, overlap_facts, progress, reply
 from ..executor import UserError, json_result
 from . import action
 
@@ -481,8 +481,11 @@ def keep_snapshot(doc, numbers=None):
 
 def before_change(doc):
     """The executor calls this before a call that changes the design: a record, or None."""
+    from ... import timeline_ops
+
     try:
-        return record(doc) if doc is not None else None
+        with timeline_ops.one_read():
+            return record(doc) if doc is not None else None
     except Exception:
         return None
 
@@ -986,8 +989,9 @@ def check_design(ctx, args):
         if len(solid) >= 2:
             progress.step("looking for bodies that overlap (%d bodies)" % len(solid))
             try:
-                pairs = analysis.interference([(b.Label, bodies.global_shape(b)) for b in solid])
-                overlap = [{"body1": a, "body2": b, "volume_mm3": _r(v)} for a, b, v, _s in pairs]
+                shapes = [bodies.global_shape(b) for b in solid]
+                pairs = analysis.interference(list(zip([b.Label for b in solid], shapes)))
+                overlap = overlap_facts.add(pairs, solid, shapes)
                 biting = _threads_biting(doc, solid, pairs)
             except Exception as exc:
                 biting = []
@@ -1007,8 +1011,13 @@ def check_design(ctx, args):
                 if pair.get("thread"):
                     continue
                 problems.append(
-                    "Bodies %s and %s overlap by %.6g mm3."
-                    % (pair["body1"], pair["body2"], pair["volume_mm3"])
+                    "Bodies %s and %s overlap by %.6g mm3%s."
+                    % (
+                        pair["body1"],
+                        pair["body2"],
+                        pair["volume_mm3"],
+                        overlap_facts.words(pair),
+                    )
                 )
     others = []
     for obj in doc.Objects:

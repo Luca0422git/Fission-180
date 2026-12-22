@@ -657,7 +657,7 @@ def kind_of(obj):
         return "Construction Points"
     if type_id == "Image::ImagePlane":
         return "Canvases"
-    if type_id == "Mesh::Feature":
+    if type_id in ("Mesh::Feature", "Mesh::FeaturePython"):  # (the second: a mesh step's body)
         return "Mesh Bodies"
     return ""
 

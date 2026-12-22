@@ -530,6 +530,90 @@ def _verdict(stats, bodies_out, target):
     return low, body, at, text
 
 
+def _worth(study, summary, target):
+    """(facts, sentences) about what the result is worth (ai/stress_facts): a peak at a
+    support or in a sharp corner, what the supports carry, bending too far for a linear
+    calculation, a part held only in its holes. Never stops an answer."""
+    from .. import stress_facts
+
+    core, sim = _core(), _sim()
+    facts, said = {}, []
+    try:
+        data = _result_data(study)
+        case = summary.get("case")
+        supports, faces = [], []
+        for item in sim.items(study, "constraint", case):
+            if item.Suppressed:
+                continue
+            nodes = []
+            for body, sub in sim._picks(item.References):
+                if sub:
+                    nodes += list(_element_nodes(data, body, sub))
+                    faces.append((sim.item_data(item), body, sub))
+            supports.append((item.Label, sorted(set(int(n) for n in nodes))))
+        from ... import bodies
+
+        shapes = [bodies.global_shape(b, copy=False) for b in sim.study_bodies(study)]
+        facts = stress_facts.about(data, supports, shapes, target)
+        text = stress_facts.words(facts, core.fmt, target)
+        if text:
+            said.append(text)
+        if faces and all(_in_a_hole(d, b, s) for d, b, s in faces):
+            facts["held_only_in_holes"] = True
+            said.append(
+                "It is held only in its holes: the wall or plate it is bolted to is not in the "
+                "study, so it bends as if nothing stood behind it. If it leans on something, "
+                "hold that face too (add_constraint fixed, only the axis into it)."
+            )
+        moved = float((summary["stats"].get("displacement") or {}).get("max") or 0.0)
+        if moved > 0.05 * float(data.diagonal or 0.0) > 0.0:
+            facts["large_displacement"] = True
+            said.append(
+                "It moves %s mm, a lot for its size: the calculation is linear (small movements), "
+                "so the numbers are rough." % core.fmt(moved, 4)
+            )
+    except Exception as exc:
+        from ... import warn
+
+        warn("simulation: what the result is worth could not be worked out: %s" % exc)
+    force = stress_facts.carried(summary.get("reactions"))
+    if force is not None:
+        total, xyz, largest, label = force
+        facts["supports_carry"] = {"total_n": total, "xyz_n": xyz}
+        if total > 1e-3 * largest:
+            said.append(
+                "The supports carry %s N in all (%s): that must be the load you meant."
+                % (
+                    core.fmt(total, 4),
+                    ", ".join(core.fmt(0.0 if abs(c) < 1e-3 * total else c, 4) for c in xyz),
+                )
+            )
+        elif largest > 1e-6:  # (a face moved by a constraint, or loads that balance)
+            said.append(
+                "The supports' forces balance each other; the largest is %s N at %r."
+                % (core.fmt(largest, 4), label)
+            )
+    return facts, said
+
+
+def _in_a_hole(data, body, sub):
+    """Is a constraint's pick the wall of a round hole, held in every direction?"""
+    from ... import bodies
+
+    if data["kind"] != "fixed" or not sub.startswith("Face"):
+        return False
+    face = bodies.global_shape(body, copy=False).getElement(sub)
+    if face.Surface.TypeId != "Part::GeomCylinder":
+        return False
+    u0, u1, v0, v1 = face.ParameterRange
+    point = face.valueAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+    normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+    surface = face.Surface
+    out = point - surface.Center
+    out = out - surface.Axis * out.dot(surface.Axis)
+    return normal.dot(out) < 0.0
+
+
 def _window_alive():
     """With the window up: a function that lets it repaint and run its timers while a solve
     runs from the AI (no mouse or keys, so nothing can change the design under the solve);
@@ -608,6 +692,8 @@ def solve_study(ctx, args):
             core.fmt(disp.get("max"), 4),
         )
     )
+    _facts, said = _worth(study, summary, 2.0)
+    text += "".join(" " + sentence for sentence in said)
     if summary.get("notes"):
         text += " Notes: " + " ".join(summary["notes"])
     return bridge_core.result(text)
@@ -694,6 +780,9 @@ def study_results(ctx, args):
         if plot is not None:
             out["convergence"] = plot
     text = verdict
+    if case == sim.active_case(study) and not out["out_of_date"]:
+        out["worth"], said = _worth(study, summary, target)
+        text += "".join(" " + sentence for sentence in said)
     if out["out_of_date"]:
         text = "OUT OF DATE (the design or the study changed since the solve: solve again). " + text
     return json_result(out, text)

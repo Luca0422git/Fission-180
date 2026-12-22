@@ -14,7 +14,7 @@ Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Join
 |---|---|---|---|---|---|
 | `type` | `rigid` \| `revolute` \| `slider` \| `cylindrical` \| `pinslot` \| `planar` \| `ball` |  | `"rigid"` |  |  |
 | `components` (required) | array of 2 strings |  |  |  | the two components, as they stand |
-| `position` | object |  |  |  | one side of a joint: a component and an element of it with a snap point |
+| `position` | object |  |  |  | a component and an element of it with a snap point |
 | `position.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
 | `position.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `position.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |

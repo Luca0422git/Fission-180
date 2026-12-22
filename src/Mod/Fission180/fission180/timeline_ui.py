@@ -21,7 +21,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import _remember, components, doc_epoch, hidden_helpers, opened_look
-from . import plane_resize, plane_size
+from . import picks, plane_resize, plane_size
 from . import timeline_core as core, undo_fast
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, theme, ui_icon, warn
@@ -931,7 +931,8 @@ class TimelineWidget(QtWidgets.QWidget):
             stale = bool(undo_fast.touched(doc))
             # (undo_fast: when FreeCAD put back every shape built from the values it restored,
             # the design is already as built: no rebuild, which took 15-23 s on big designs)
-            if stale and not undo_fast.settle_without_rebuild(doc):
+            rebuild = stale and not undo_fast.settle_without_rebuild(doc)
+            if rebuild or picks.waiting(doc):
                 ops.recompute_kept(doc)
             ops.remember_references(doc)  # (nothing was rebuilt: what the next edit starts from)
             ops.show_marker_state(doc)  # sketches/planes drawn as the marker says

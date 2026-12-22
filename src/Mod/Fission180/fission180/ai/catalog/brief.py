@@ -548,6 +548,9 @@ ARGS = {
     "create_curve_sketch.face": 'instead of plane: face selector, e.g. {"normal": [0, 0, 1], '
     '"count": 1}',
     "create_curve_sketch.on": "instead of plane: a construction plane's id",
+    "hole.concentric": "a round edge: the hole sits at its centre and stays there",
+    "hole.fastener": "clearance: the fastener it is for",
+    "more_faces": "with faces: faces of other bodies that move too",
     "create_sketch.face": "instead of plane: a face selector (one flat face). With plane + "
     "offset too: drawn in the plane's axes, and it follows the face",
     "create_sketch.geometry": "the shapes",
