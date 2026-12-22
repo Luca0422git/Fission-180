@@ -71,5 +71,5 @@ Done: AI: Fillet 5 mm. Its id is 'Fillet1': 4 edges. Bodies now: Body1: 23785.4 
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md)
 - Recipe: [cantilever snap-fit hook](fission180://docs/recipes/snap-fit.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature`, `blend_fillet_edit_radius`, `blend_fillet_presspull_radius`, `blend_fillet_slot_chain`, `blend_fillet_top_face`, `blend_insert_chamfer_before_fillet`, `book_carabiner_full_round_4`, `book_tesla_inlet_round`, `carabiner_full_round`, `export_report_design`, `live_blend_fillet_boss_feature` and 5 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature`, `blend_fillet_edit_radius`, `blend_fillet_presspull_radius`, `blend_fillet_slot_chain`, `blend_fillet_top_face`, `blend_insert_chamfer_before_fillet`, `book_carabiner_full_round_4`, `book_tesla_inlet_round`, `carabiner_full_round`, `deep_edit_flange`, `deep_edit_motor_bracket` and 9 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

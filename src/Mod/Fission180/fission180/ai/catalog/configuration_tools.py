@@ -10,8 +10,12 @@ ACTIONS = (
     "create", "add_columns", "remove_column", "add", "duplicate", "set", "activate", "rename",
     "move", "delete", "switch",
 )  # fmt: skip
-KINDS = ("parameter", "size", "suppress", "visibility", "material", "appearance")
+KINDS = (
+    "parameter", "size", "suppress", "visibility", "material", "appearance", "insert",
+    "part_number", "description", "sheet_metal_rule", "plastic_rule",
+)  # fmt: skip
 FORMATS = ("STEP", "STL (Binary)", "STL (ASCII)", "3MF", "OBJ", "USDZ")
+NO_TARGET = ("part_number", "description", "plastic_rule")
 NEEDS = {
     "add_columns": ("columns",),
     "remove_column": ("column",),
@@ -30,7 +34,11 @@ def _extra_edit(args, problems):
         if key not in args:
             problems.append("action %s needs %s" % (args["action"], key))
     for i, column in enumerate(args.get("columns") or []):
-        if isinstance(column, dict) and column.get("kind") == "size" and "size" not in column:
+        if not isinstance(column, dict):
+            continue
+        if column.get("kind") not in NO_TARGET and "target" not in column:
+            problems.append("columns[%d]: kind %s needs target" % (i, column.get("kind")))
+        if column.get("kind") == "size" and "size" not in column:
             problems.append("columns[%d]: kind size needs size (the label, e.g. Distance)" % i)
 
 
@@ -60,14 +68,17 @@ define(
     "(what differs between the configurations: columns of kind parameter (target: a user "
     "parameter's name), size (target: a step, size: its label, e.g. Distance, as "
     "list_parameters says), suppress (target: a step or component), visibility (a body or "
-    "component), material or appearance (a body)) | remove_column | add (a new configuration "
+    "component), material or appearance (a body), insert (a component inserted from a design with "
+    "configurations: which of them each row has), part_number or description (of the "
+    "configuration itself, no target), sheet_metal_rule (a body), plastic_rule (a component, or "
+    "no target: the design)) | remove_column | add (a new configuration "
     "called name, a copy of the active one, with values) | duplicate | set (values of one "
     "configuration) | activate (the design becomes it) | rename | move (to position, 1 is the "
     "top one below the original) | delete | switch (a component that shows a configuration of "
     "another design shows another one). values: {column: value}, the column by its id or "
     "name; a size is a number in mm / degrees or text (a formula or a value with its unit), "
-    "suppress and visibility take true / false (suppressed, shown), material and appearance a "
-    "name of the libraries. Only the active configuration changes the design; a size that "
+    "suppress and visibility take true / false (suppressed, shown), material, appearance and the "
+    "rules a name of the libraries, insert a configuration's name of the inserted design. Only the active configuration changes the design; a size that "
     "would break it is refused with the reason. Values changed with other tools belong to "
     "the active configuration. The first configuration cannot be moved or deleted. One undo "
     "step a call. To insert one into another design: import_file with configuration.",
@@ -84,7 +95,7 @@ define(
                         "target": string("the parameter's name, or the step's, body's or component's id"),
                         "size": string("kind size: the size's label (Distance, Radius...)"),
                     },
-                    ["kind", "target"],
+                    ["kind"],
                 ),
                 "add_columns: what differs",
                 min_items=1,

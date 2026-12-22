@@ -36,7 +36,7 @@ to be checked against Fusion):
 | C2 | Optimized: identical copies, fastest (the feature's faces copied) | The copies are FreeCAD's pattern of the feature (its tool moved): identical copies | A (1) |
 | C3 | Identical: identical copies of the feature's result | Same as Optimized (the same result; there is nothing slower to choose in FreeCAD) | A (1), G (same result) |
 | C4 | Adjust: every copy computed again where it lands, e.g. an extrude To Object ends on the object at every copy | An extrude (Fission 180's Extrude, FreeCAD's Pad / Pocket) is run again for every copy: its profile moved to the copy, the same extent (Distance, To Object, All, Through All); the object it goes to stays where it is. The copies are then joined or cut like the original | A (1), F (3) |
-| C5 | Adjust on a feature that has nothing to adjust | Holes, revolves, fillets and other features: their copies stay identical (no message) | G |
+| C5 | Adjust on other features | A hole with Extents To ends on its face or plane at every copy, a revolve To Object turns to its object, a plain fillet or equal chamfer picked with one of them (or an extrude) goes on each copy's own edges (2026-12-22). What ends the same everywhere (a hole of a set depth or through all, a full revolve) stays identical, no message | A (1), F (3), G (fillets) |
 | C6 | A copy that cannot be computed where it lands | The pattern step says which copy and why ("Copy 2 of Extrude 2: ..."); the dialog shows it and OK waits | G |
 | C7 | Compute Option shown for Pattern Type Features only | Same (hidden for Faces and Bodies) | G |
 | P1 | Pattern on Path: Start Point, where along the path the pattern starts (0 = the path's start, 1 = its end) | A Start Point field (0 to 1, 3 decimals). The Distance is counted from that point along the path; every copy is moved by the step from the start point to its own point (Orientation Path Direction also turns it by the change of the path's direction there) | A (4), F (5) |
@@ -135,12 +135,12 @@ two-direction patterns are right on stock FreeCAD and in old files too (golden
 | Mirror: Objects, Mirror Plane (origin plane, flat face, construction plane), Operation for bodies | Same. The origin planes are the big squares of Create Sketch; a square in front of the part takes the click, the part takes it where it is in front |
 | Values take parameters and formulas | Same for the distances, the angle and the quantities; a symmetric pattern's gaps are expressions of its spacing, so the copies follow a parameter change. A quantity that follows a parameter is rounded to a whole number; a pattern with one is built by Fission 180's `PatternFeature` (FreeCAD's features cannot change their number of copies from a parameter); the arrows of the Quantity box make it a plain number again. A pattern of bodies or of components follows its quantity too: copies are added or taken away after the recompute (`pattern.follow_counts`, `component_pattern.follow_counts`) |
 | Live preview of the copies | Same (FreeCAD's feature, recomputed 60 ms after a change) |
-| Compute Option Optimized / Identical / Adjust (Features) | Same: see C1-C7 above (Adjust runs an extrude again at every copy) |
+| Compute Option Optimized / Identical / Adjust (Features) | Same: see C1-C7 above (Adjust runs an extrude, a hole To or a revolve To again at every copy) |
 | Blue arrows to drag the distances; a handle for the angle | One blue arrow per direction (Rectangular), one along the path (Path), a curved one for Total Angle (Circular, Angle/Symmetric, dragged round up to a full turn). Drawn on top of the part |
 | Errors shown in the dialog, OK waits | Same; nothing is printed to the Report view while the dialog is open. **Fission 180 limit:** at most 2500 instances in one pattern (50 x 50 holes take about 20 s to build here); more is refused with the count, so a typo cannot freeze Fission 180. A quantity is taken when the field is left (typing 1000 does not build 1, 10 and 100 copies on the way) |
 | OK / Enter, Cancel / Esc, one undo step, Ctrl+Z in the dialog cancels it | Same |
 | Double-click in the timeline edits it | Same (all four kinds, every Pattern Type) |
-| Deleting a pattern of bodies deletes its bodies | Same (they go a moment later, as their own undo step) |
+| Deleting a pattern of bodies deletes its bodies; Delete on one of its copies deletes the whole pattern (source 12) | Same, one undo step (2026-12-22); Remove takes one copy |
 | Suppression: a dot on every copy, click one to leave that copy out | Same for Rectangular, Circular and Path patterns (dots drawn over the part; a left-out copy's dot turns grey; clicking it again puts the copy back; unticking Suppression makes every copy again). FreeCAD's pattern features cannot leave a copy out, so a pattern with suppressed copies is built by Fission 180's `PatternFeature` (same result otherwise); a pattern of bodies simply makes fewer bodies |
 | Objects picked in any order (the hole in a boss before the boss) | Repeated in timeline order, like Fusion (FreeCAD repeats them in list order: the copied boss filled its own hole) |
 | Fusion has no active body: a feature of any body can be picked | Same: the dialog takes the body of what is clicked (and makes it active); features of two bodies in one pattern are refused with the reason |
@@ -154,12 +154,11 @@ two-direction patterns are right on stock FreeCAD and in old files too (golden
 | Fusion option | Why not yet |
 |---|---|
 | Mirror of components (Pattern Type Components in Mirror) | Not built: greyed with the reason (the patterns of components are) |
-| Adjust for features other than extrudes (a hole reaching a slanted face, a revolve To Object) | Their copies stay identical: only extrudes are run again at every copy (`pattern_adjust.py`) |
+| Adjust of a hole with a modeled or tapered thread, a fillet with several sets, a two-distance chamfer | Their copies stay identical |
 | A pattern of an extrude that intersected several bodies | The cut through several bodies is repeated in each (M1); an Intersect's other bodies are not intersected again (a Join merged its bodies into one, so its pattern is in that body anyway) |
 | Optimized faster than Identical | Both are FreeCAD's pattern of the feature's tool: the same result at the same speed |
 | Faces: copies "heal" into different surroundings | The closed faces are copied as they are (a hole copied into a thicker area stays as deep as the original). Faces that do not close up with one face around each opening (a fillet's face) are refused with the reason |
 | A pattern of bodies whose references lie in another body with a moved placement | The references are read in the copied body's coordinates |
-| Delete on one copy of a pattern of bodies (Fusion: deletes the whole pattern, source 12; Remove takes one) | Fission 180 deletes that copy only; a later edit of the pattern does not make it again (its hidden copy step stays). Not changed by the 2026-10-16 fix |
 | Editing a pattern of bodies shows the body as it is now, not as it was at the pattern (Fusion rolls the design back to the step being edited) | An edge a later step made or moved is refused with the reason ("That was made after this pattern..."); origin axes and planes always work |
 | Pattern on Path: Start Point dragged along the path in the view | Typed in its field only (no handle on the path yet) |
 | Timeline icon of Pattern on Path | Named "Pattern on Path", shown with the Rectangular Pattern's icon (there is no icon of its own yet) |

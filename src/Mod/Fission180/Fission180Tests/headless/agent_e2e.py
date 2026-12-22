@@ -601,15 +601,16 @@ def _rows(node):
 
 
 def long_run(agent):
-    """More steps than FreeCAD's Undo list keeps without a window: said, not hidden."""
+    """A run of more steps than FreeCAD's own 20 is one undo without a window too, as with it
+    (undo_depth.py; what Undo cannot reach is said: ai_places_check)."""
     a = agent
     a.call("new_design", {"name": "Long"})
     box = {"kind": "box", "length": 5, "width": 5, "height": 5, "operation": "new_body"}
     steps = [{"tool": "primitive", "args": dict(box, x=10 * i, name="B%d" % i)} for i in range(23)]
     text = text_of(a.call("run_steps", {"steps": steps}))
-    a.check("a run longer than the Undo list says so", "the first 3 changes" in text, text[:300])
+    a.check("a run of 23 steps is within Undo's reach", "does not reach" not in text, text[:300])
     text = text_of(a.call("undo"))
-    a.check("... and one undo takes what it can", "(20 steps)" in text, text)
+    a.check("... and one undo takes all of it", "(23 steps). No solid body yet" in text, text)
 
 
 def plastic_part(agent):
@@ -692,7 +693,7 @@ def one_call(agent):
     # nothing is taken for something else without a word: a point off the face, a name twice
     beside = {"face": dict(UP), "at": [220, 20, 6], "diameter": 6, "through_all": True}
     text = text_of(a.call("hole", beside, expect_error=True))
-    a.check("a hole beside the part is refused", "is not on that face" in text, text)
+    a.check("a hole beside the part is refused", "is not on the face picked" in text, text)
     twin = {"plane": "XY", "geometry": [{"rect": [200, 0, 240, 40]}], "name": "Plate outline"}
     a.call("create_sketch", twin)
     text = text_of(

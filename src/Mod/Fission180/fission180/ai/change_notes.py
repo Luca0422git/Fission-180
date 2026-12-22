@@ -11,6 +11,8 @@ import FreeCAD as App
 
 MAX_CUTS = 24  # cuts looked at per change (each point asked costs a reading of the solid)
 MAX_FACES = 1500  # faces of a part beyond which its cuts are not looked at
+MAX_SKETCHES = 60  # sketches, and points of each, whose places are compared after a change
+MAX_POINTS = 400
 STEP = 0.01  # mm past a cut's end that is asked: material there means it stops inside
 
 
@@ -70,6 +72,7 @@ def _overlap_words(feature, o):
         return ""
     distance = abs(float(o["distance"]))
     gap = distance if o["distribution"] == "spacing" else distance / (count - 1)
+    tool = pattern.add_sub_shape(picked[0][0])
     moved = tool.copy()
     moved.translate(direction * gap)
     if tool.common(moved).Volume <= 1e-6 * max(tool.Volume, 1e-9):
@@ -91,7 +94,7 @@ def through(doc):
     asked again (_ENDS, as the design is now): asking all of them before and after each edit
     was a third of an edit's time in a case of 13 cuts (2026-12-22)."""
     global _ENDS
-    from .. import shape_id
+    from .. import pattern, shape_id
 
     out, known, _ENDS = {}, _ENDS, {}
     try:
@@ -105,11 +108,15 @@ def through(doc):
                 solid = base.Shape
                 if solid.isNull() or solid.countSubElements("Face") > MAX_FACES:
                     continue
-                key = (shape_id.of(tool), shape_id.of(solid))
+                place = cut.Placement
+                where = tuple(round(v, 9) for v in (*place.Base, *place.Rotation.Q))
+                key = (shape_id.of(tool), where, shape_id.of(solid))
                 if key in known:
                     out[cut.Name] = _ENDS[key] = known[key]
                     continue
                 box = solid.BoundBox
+                # (its own shape is in the step's frame: a part begun on Front has it turned)
+                tool = pattern.add_sub_shape(cut)
                 axis = _axis(cut)
                 inside = 0
                 for face in tool.Faces:
@@ -163,6 +170,19 @@ def blind_words(doc, before):
     )
 
 
+def text_words(obj, sketch):
+    """ " Its letters lie from (-17.4, 27) to (17.4, 33)." (sketch coordinates)"""
+    try:
+        shape = obj.Shape.copy()
+        shape.Placement = sketch.getGlobalPlacement().inverse().multiply(obj.getGlobalPlacement())
+        box = shape.optimalBoundingBox(False)
+        return " Its letters lie from (%s, %s) to (%s, %s) in the sketch." % tuple(
+            "%.3g" % (round(v, 2) + 0.0) for v in (box.XMin, box.YMin, box.XMax, box.YMax)
+        )
+    except Exception:
+        return ""
+
+
 def sketch_points(sketch):
     """[(curve index, what, x, y)] of a sketch's ends and centres, construction left out."""
     rows = []
@@ -179,6 +199,84 @@ def sketch_points(sketch):
     return rows
 
 
+def places(doc):
+    """{(sketch name, curve index, what): (global x, y, z)} of the sketches' ends and centres."""
+    out = {}
+    try:
+        sketches = [o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"]
+        for sketch in sketches[-MAX_SKETCHES:]:
+            put = sketch.getGlobalPlacement()
+            for i, what, x, y in sketch_points(sketch)[:MAX_POINTS]:
+                out[(sketch.Name, i, what)] = put.multVec(App.Vector(x, y, 0))
+    except Exception:
+        return {}
+    return out
+
+
+def left_behind_words(doc, before):
+    """What sat exactly where a moved point was (seen along its own sketch) and did not come
+    along: " Look: the centre of curve 1 of Feet stays at (98, 0)...". A dimension moves its own
+    sketch; a hole drawn at the same numbers in another one does not know of it."""
+    if not before:
+        return ""
+    try:
+        now = places(doc)
+        moved = [
+            (key, was, now[key])
+            for key, was in before.items()
+            if key in now and now[key].distanceToPoint(was) > 1e-4
+        ]
+        if not moved:
+            return ""
+        gone = {key for key, _was, _to in moved}
+        said, seen = [], set()
+        for key, was in before.items():
+            name, i, what = key
+            if what != "centre" or key in gone or key not in now:
+                continue
+            sketch = doc.getObject(name)
+            back = sketch.getGlobalPlacement().inverse()
+            here = back.multVec(now[key])
+            for other, old, to in moved:
+                old, to = back.multVec(old), back.multVec(to)
+                if other[0] == name or math.hypot(old.x - here.x, old.y - here.y) > 1e-4:
+                    continue
+                if math.hypot(to.x - here.x, to.y - here.y) < 1e-4:
+                    continue
+                spot = (name, round(here.x, 4), round(here.y, 4))
+                if spot not in seen:
+                    seen.add(spot)
+                    said.append(_behind(sketch, i, here, to))
+                break
+        if not said:
+            return ""
+        more = " and %d more" % (len(said) - 4) if len(said) > 4 else ""
+        return (
+            " Look: not everything that sat at the place that moved came along: %s%s. Move it "
+            "too if it belongs there (set_sketch_dimension)." % ("; ".join(said[:4]), more)
+        )
+    except Exception:
+        return ""
+
+
+def _behind(sketch, i, here, to):
+    names = []
+    for axis, kind in (("x", "DistanceX"), ("y", "DistanceY")):
+        if abs(getattr(here, axis) - getattr(to, axis)) < 1e-4:
+            continue
+        for c in sketch.Constraints:
+            if (
+                c.Type == kind
+                and c.Name
+                and (i, 3) in ((c.First, c.FirstPos), (c.Second, c.SecondPos))
+            ):
+                names.append(c.Name)
+    return "the centre of curve %d of %s stays at (%s, %s), it would be (%s, %s) now%s" % (
+        i, sketch.Label, _num(here.x), _num(here.y), _num(to.x), _num(to.y),
+        " (%s)" % ", ".join(names) if names else "",
+    )  # fmt: skip
+
+
 def _measured_curves(sketch, index):
     c = sketch.Constraints[index]
     return {n for n in (c.First, c.Second, c.Third) if n is not None and n >= 0}
@@ -191,8 +289,11 @@ def _shift(old, now, key):
 def moved_words(sketch, before, index):
     """What else a dimension moved in a sketch that was free to move: " It also moved: the
     centre of curve 4 from (0, 34) to (0, 35.08)..."; "" when what moved went along with the
-    one end of the measured curves that had to move."""
+    one end of the measured curves that had to move, or when nothing was free: a fully defined
+    sketch moves as its constraints say (a centred box grows both ways)."""
     try:
+        if sketch.solve() == 0 and sketch.DoF == 0:
+            return ""
         now = {(i, what): (x, y) for i, what, x, y in sketch_points(sketch)}
         old = {(i, what): (x, y) for i, what, x, y in before}
         if set(now) != set(old) or not old:

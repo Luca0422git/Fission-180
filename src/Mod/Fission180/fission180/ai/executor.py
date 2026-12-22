@@ -33,8 +33,8 @@ from . import (
     geometry_facts,
     plain_errors,
     progress,
-    step_words,
     value_fit,
+    where_words,
 )
 
 DEFAULT_IDS = {
@@ -327,6 +327,13 @@ LOOKS_AT_CUTS = (
     "set_sketch_dimension",
     "sketch_dimension",
     "press_pull",
+)
+# tools that move points of a sketch: what sat there in another sketch may stay behind
+LOOKS_AT_PLACES = (
+    "set_parameter",
+    "set_model_parameter",
+    "set_sketch_dimension",
+    "sketch_dimension",
 )
 LOST_SOLID = (
     "it left %s without any solid (the geometry kernel lost it, with no error of its own). Often "
@@ -749,6 +756,8 @@ class Context:
         title = title or self.title
         if self.tool in LOOKS_AT_CUTS:
             self.through = change_notes.through(doc)
+        if self.tool in LOOKS_AT_PLACES:
+            self.places = change_notes.places(doc)
         looked = self.tool in LOOKS_AT_CUTS
         had = _bodies_with_solid(doc) if looked else {}
         broken = _broken(doc) if looked else {}
@@ -784,6 +793,7 @@ class Context:
         before = _broken(doc)
         shapes_before = shape_signature(doc) if self.tool not in KEEPS_SHAPES else None
         through = change_notes.through(doc) if self.tool in LOOKS_AT_CUTS else None
+        places = change_notes.places(doc) if self.tool in LOOKS_AT_PLACES else None
         limited = bool(value_fit.candidates(self.tool, self.args))
         began = time.perf_counter()
         failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited)
@@ -849,18 +859,21 @@ class Context:
         ):
             unchanged = NOTHING_CHANGED
             log("%s changed no solid" % self.title)
-        facts = step_words.words(made) if made is not None and _alive(made) else ""
+        facts = where_words.facts(made) if made is not None and _alive(made) else ""
         if facts:
             named = named.rstrip(".") + ": %s." % facts
         said = ""
         for note in dict.fromkeys(getattr(builder, "notes", None) or []):
             said += " " + note
         if made is not None and _alive(made):
-            said += change_notes.pattern_words(made)
+            said += change_notes.pattern_words(made) + where_words.words(self.tool, made)
         said += change_notes.blind_words(doc, through)
-        return bridge_core.result(
-            "Done: %s.%s %s%s%s%s" % (self.title, named, summary(doc), broke, unchanged, said)
-        )
+        said += change_notes.left_behind_words(doc, places)
+        told = summary(doc)
+        if unchanged and told.endswith(AS_BEFORE):  # (said once, with what it may come from)
+            told = ""
+        text = (told + broke + unchanged + said).strip()
+        return bridge_core.result(("Done: %s.%s %s" % (self.title, named, text)).rstrip())
 
     def _run_steps(self, doc, builder, steps, step_id, before, shapes_before, limited):
         """Build the steps as one Undo step. None when done; else (the reason in words,
@@ -872,6 +885,7 @@ class Context:
         body = builder.body  # (a failed step that made a new body takes it with it)
         names_before = {o.Name for o in doc.Objects} if self.formulas else None
         solids_before = _bodies_with_solid(doc)
+        builder.given, builder.tied = dict(self.formulas or {}), {}
         doc.openTransaction(self.title)
         try:
             for n, step in enumerate(steps):
@@ -934,7 +948,10 @@ class Context:
             made = builder.objects.get(step_id)
             if made is not None and made not in new:
                 new.append(made)
+            tied = getattr(builder, "tied", None) or {}
             for step in steps:
+                if step.get("id") in tied:
+                    formulas.bind_tied(builder.objects[step["id"]], tied[step["id"]], left)
                 if step.get("op") == "sketch" and step.get("geometry"):
                     formulas.bind_geometry(builder.objects[step["id"]], step["geometry"], left)
             formulas.bind_steps(doc, new, left)
@@ -1042,6 +1059,7 @@ class Context:
         if doc is not None:
             tail = " " + summary(doc) + (broke_text(doc, before) if before is not None else "")
             tail += change_notes.blind_words(doc, getattr(self, "through", None))
+            tail += change_notes.left_behind_words(doc, getattr(self, "places", None))
         return bridge_core.result(text.rstrip() + tail)
 
 
@@ -1459,7 +1477,8 @@ def _in_design(obj):
 # bodies was told whole after every step (one screw put in: the enclosure, the lid and every
 # other screw again). "calls": how deep the call running now is (a call inside a batch).
 _TELLING = {"calls": 0, "seen": {}, "now": {}}
-LISTED = 3  # so many bodies are always told
+AS_BEFORE = " as before."
+LISTED = 3  # so many bodies are all told when one of them changed
 
 
 def _told(answer):
@@ -1499,7 +1518,7 @@ def summary(doc):
 
     if _TELLING.get("quiet"):
         return ""
-    parts, same = [], []
+    parts, same = [], 0  # (what is told, how many bodies are as they were told last)
     seen = _TELLING["seen"].get(doc.Name) or {}
     now = {}
     try:
@@ -1529,15 +1548,15 @@ def summary(doc):
             )
         text += " from (%s)" % _corner(box)  # (where it stands: its lowest corner)
         now[body.Name] = text
-        if len(found) > LISTED and seen.get(body.Name) == text:
-            same.append(body.Label)
-        else:
+        known = seen.get(body.Name) == text
+        same += known
+        if not known or len(found) <= LISTED:
             parts.append("%s: %s" % (body.Label, text))
     _TELLING["now"][doc.Name] = now
-    if same and parts:
-        parts.append("%d other%s as before" % (len(same), "" if len(same) == 1 else "s"))
-    elif same:
-        return "The %d bodies are as before." % len(same)
+    if same and same == len(found) == len(seen):  # (a sketch, a plane: the sizes told last still hold)
+        return ("The body is" if same == 1 else "The %d bodies are" % same) + AS_BEFORE
+    if same and len(found) > LISTED:
+        parts.append("%d other%s as before" % (same, "" if same == 1 else "s"))
     return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."
 
 
@@ -1579,12 +1598,10 @@ KEEPS_SHAPES = frozenset(
     )
 )
 NOTHING_CHANGED = (
-    " Warning: no solid changed (every body has the same volume, area, faces and size as "
-    "before), so this step did nothing to the part. Usual causes: it points away from the "
-    "part (an extrude goes along its sketch's normal, so a cut from a sketch on the top face "
-    "needs flip: true; a hole drills into the part from its sketch, and flip: true makes it "
-    "drill along the sketch's normal), a size that cannot fit (a wall thicker than the part), or a pick that missed. "
-    "Undo takes it back; diff_design since last_change confirms."
+    " Warning: no solid changed, so this step did nothing to the part. Usual causes: it points "
+    "away from the part (a cut goes along its sketch's normal: from a sketch on the top face it "
+    "needs flip: true; a hole goes against it, with flip: true along it), a size that cannot "
+    "fit (a wall thicker than the part), or a pick that missed. Undo takes it back."
 )
 
 

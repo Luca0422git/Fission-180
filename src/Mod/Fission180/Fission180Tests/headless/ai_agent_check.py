@@ -415,7 +415,8 @@ def case_answers():
 
     do("new_design", {"name": "Free"})
     corners = [[0, 0], [60, 0], [60, 5], [5, 5], [5, 50], [0, 50]]
-    do("create_sketch", {"plane": "XY", "geometry": [{"polyline": corners}], "name": "L"})
+    loose = {"plane": "XY", "geometry": [{"polyline": corners}], "name": "L", "dimensions": "none"}
+    do("create_sketch", loose)
     left = []
     for curve, size in ((1, 5), (4, 5), (0, 60), (5, 50)):
         one = {"sketch": "L", "kind": "distance", "items": [{"curve": curve}], "value": size}

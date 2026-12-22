@@ -6,6 +6,33 @@ Source: Fusion's documented behaviour and everyday use. Not yet checked against 
 screen captures (outline 2.4). Implemented in `src/Mod/Fission180/fission180/sketch_*.py` on top of
 FreeCAD 1.1.4's Sketcher. Status: **first pass + QA pass, not yet signed off**.
 
+## 3D curves held by constraints and dimensions (gap G-63, branch parity/sketch-3d, 2026-12-22)
+
+Why Fission 180 solves these itself, how, and the limits: `docs/fission180/dev/hunt-reports/sketch-3d.md`.
+Sources: the method names of Fusion's programming interface (addCoincidentToSurface,
+addLineOnPlanarSurface, addLineParallelToPlanarSurface, addPerpendicularToSurface,
+addDistanceBetweenLineAndPlanarSurfaceDimension), seen in search results only (Autodesk's help
+cannot be opened from the sandbox); the forum on Extrude ("always perpendicular to the plane the
+sketch is on": Sweep is the way along a line). **Guess** where marked. All of it with 3D Sketch on in the
+palette, in a sketch that has 3D curves.
+
+| Fusion | Fission 180 |
+|---|---|
+| A 3D line takes typed values | Boxes at the line: length, angle in the drawing plane (from its first axis), rise out of that plane; Tab goes on, Enter places. Typed values hold: a Length; Parallel to an axis when it runs along one; else the angle (**Guess**: Fusion's own boxes) |
+| Sketch Dimension on 3D curves | D: a line's length; two points (right-click: Aligned, Along X, Y or Z); a point and a line, plane or face; two parallel lines; the angle of two lines or of a line and a plane; an arc's radius, a circle's diameter. Its box takes formulas and `Name = value`; Change Parameters lists it; a size set already is driven (in brackets); right-click > Toggle Driven |
+| Constraints in 3D | Coincident (points, a point on a line, arc, plane or face, a line on a flat one), Parallel and Perpendicular (lines, planes, flat faces, edges), Horizontal/Vertical (along the nearest of X, Y, Z: **Guess**), Collinear, Tangent (at shared ends; a line touching a circle), Equal, Midpoint, Concentric, Fix/Unfix. The sketch's planes are the small squares at the first pick. One that cannot be, or says a thing again, is refused, names what is in its way and lights it |
+| Fillet between 3D lines | MODIFY > Fillet on the corner: move or type the radius. Tangent at both ends, a radius dimension, the corner kept as a point. A flat sketch line at the corner becomes a 3D line first (a flat curve cannot end where a 3D arc says) |
+| Arcs | CREATE > Arc > 3-Point Arc: start, end, a point on it or the radius typed. On the sketch plane it is an ordinary sketch arc |
+| Tangent handles of a 3D spline | Pick the spline or one of its points: grey handles; drag a dot and the handle is made; Delete on its end takes it away. A handle can be constrained and dimensioned like a line |
+| Moving a point | Its triad: arrows, three plane squares, the point itself (as seen); typed distance, Tab for the next axis. What is constrained follows; a held point says so |
+| Fully constrained | The palette's "left to define" and the padlock count the 3D curves |
+| Sweep, pipe and loft rail along them | As before, and they follow every dimension. Extrude has no direction in Fusion: Sweep with Orientation Parallel along the 3D line does it |
+
+Files: `sketch3d_solve_core.py` (solver), `sketch3d_constrain.py` (document), `sketch3d_marks.py` (what is
+drawn, the value box), `sketch3d_tools.py` (the tools); AI tool `sketch_in_space`. Tests:
+`test_sketch3d_solve_core`, `sketch3d_constrain_check.py`, scenarios `sketch3d_typed`,
+`sketch3d_constraints`, `sketch3d_shapes`, `sketch3d_uses`.
+
 ## Include 3D Geometry keeps its place in space (Luca, 2026-12-17)
 
 Luca: "when I'm making a 3D sketch, it would be cool to be able to project a surface that's
@@ -939,7 +966,7 @@ code (no handle). Done: unit `test_sketch_spline_handle`, scenario `sketch_splin
 | 2-Tangent / 3-Tangent Circle tangent to arcs and circles | Lines only (Fusion's 3-Tangent Circle is lines only too: Forum) |
 | Guides (inference) for the width click of the slots and the 3-Point Rectangle, the conic's rho | Not built (as for FreeCAD's tools above) |
 | Fusion's constraint glyph look | FreeCAD's glyphs, recoloured (no red) |
-| 3D Sketch: the manipulator's rotation handles (turn the drawing plane), the plane cycled by a key, typed lengths and angles of a 3D line, constraints and dimensions on 3D curves, 3D arcs and other 3D tools | Not built: the 3D curves are points placed on planes and moved by the triad; a 3D point keeps its place unless it sits on a point of the flat sketch (then it follows it). FreeCAD's solver cannot hold 3D constraints: the curves live outside the sketch (`sketch3d.py`) |
+| 3D Sketch: the manipulator's rotation handles (turn the drawing plane), the plane cycled by a key | Not built: click the manipulator's plane, or type the angle and the rise of a line |
 | 3D Sketch: a spline whose points all lie on the sketch plane, drawn with the box checked, is a curve of the sketch | It is a 3D curve (no profile); turn 3D Sketch off for a flat spline (lines on the plane are sketch lines) |
 | A projected edge or corner that FreeCAD's naming loses when its body changes (vertical edges and corners of a padded sketch that got wider) | Stock FreeCAD 1.1.4 drops the reference (Report: "missing element reference"), the projected curve stays where it was; project it again (Fusion follows). Reproduced without Fission 180; a repair by geometry is not built (FreeCAD offers no Python call to re-point one external reference in place) |
 | Linetype Centerline | Built in wave 7 (`sketch_centerline.py`, see the wave 7 section at the top) |

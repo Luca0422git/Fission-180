@@ -465,7 +465,7 @@ DRAWING [in=tab:drawing]
     Break View
     Breakout Section View
     Exploded View?
-    Create Sketch?
+    Create Sketch
   MODIFY
     Edit View?
     Edit Title Block?
@@ -529,19 +529,19 @@ SIMULATION SETUP [in=tab:sim_setup]
     Manage Physical Materials?
   CONSTRAINTS
     Structural Constraints
+    Bolt Connector
+    Rigid Body Connector
   LOADS
     Structural Loads
     Linear Global Load
     Angular Global Load
     Toggle Gravity On/Off
     Point Mass (Auto)
-    Point Mass (Manual)?
+    Point Mass (Manual)
   CONTACTS
     Automatic Contacts
     Manual Contacts [out=outline 7.18 and 8: contact types other than bonded need nonlinear analysis; touching bodies are bonded automatically]
     Contact Manager
-    Bolt Connector?
-    Rigid Body Connector?
   DISPLAY
     DOF View
   SOLVE
@@ -570,7 +570,7 @@ SIMULATION RESULTS [in=tab:sim_results]
     Adjusted x 5?
   DISPLAY
     Show Mesh?
-    Wireframe?
+    Wireframe
   INSPECT
     Surface Probes
     Point Probes
@@ -847,7 +847,7 @@ NAVIGATION BAR [in=nav]
     Effects
       Ground Shadow
       Object Shadow?
-      Ground Reflections?
+      Ground Reflection
       Ambient Occlusion
       Anti-Aliasing?
     Object Visibility

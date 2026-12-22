@@ -170,7 +170,8 @@ def _loose_helpers(sk):
 
 def _conic_design(host, name):
     _call(host, "new_design", {"name": name})
-    _call(host, "create_sketch", {"plane": "XY", "geometry": [{"line": [-10, 5, 50, 5]}]})
+    _call(host, "create_sketch", {"plane": "XY", "dimensions": "none",
+                                  "geometry": [{"line": [-10, 5, 50, 5]}]})
     r = _call(
         host,
         "sketch_draw",
@@ -572,7 +573,8 @@ def _with_handle(host):
     from fission180 import sketch_spline_handle as handles
 
     _call(host, "new_design", {"name": "HuntHandle"})
-    _call(host, "create_sketch", {"plane": "XY", "geometry": [{"line": [-10, -30, 60, -30]}]})
+    _call(host, "create_sketch", {"plane": "XY", "dimensions": "none",
+                                  "geometry": [{"line": [-10, -30, 60, -30]}]})
     points = [[0, 0], [20, 15], [40, -5], [60, 20]]
     _call(host, "sketch_draw", {"sketch": "Sketch1", "kind": "fit_point_spline", "points": points})
     handles.activate(_sketch(), 1, (20, 15))

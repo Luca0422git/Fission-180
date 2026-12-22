@@ -18,6 +18,7 @@ import contextlib
 import math
 import os
 import re
+import shutil
 import tempfile
 
 from . import log, warn
@@ -44,7 +45,8 @@ TYPE_CONVERT = "ConvertMesh"
 TYPE_STEP = "InsertSTEP"
 TYPE_CANVAS = "Canvas"
 
-MESH_EXTENSIONS = (".stl", ".obj", ".3mf")
+MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".fbx", ".usdz", ".usda", ".usdc", ".usd")
+OWN_READERS = (".3mf", ".fbx", ".usdz", ".usda", ".usdc", ".usd")  # their files name their unit
 STEP_EXTENSIONS = (".step", ".stp")
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff")
 
@@ -59,8 +61,10 @@ UNITS = [
 UNIT_NAMES = [name for name, _ in UNITS]
 UNIT_BY_SHORT = {"mm": "Millimeter", "cm": "Centimeter", "m": "Meter", "in": "Inch", "ft": "Foot"}
 
-# DXF $INSUNITS codes -> mm (the file says what its numbers mean).
-DXF_UNITS = {1: 25.4, 2: 304.8, 4: 1.0, 5: 10.0, 6: 1000.0, 8: 0.0254, 9: 0.0254 * 1000}
+# DXF $INSUNITS codes -> mm (the file says what its numbers mean; 8 microinches, 9 mils: they
+# counted a thousand times too big until 2026-12-22).
+DXF_UNITS = {1: 25.4, 2: 304.8, 3: 1609344.0, 4: 1.0, 5: 10.0, 6: 1000.0, 7: 1e6, 8: 2.54e-5}
+DXF_UNITS.update({9: 0.0254, 10: 914.4, 11: 1e-7, 12: 1e-6, 13: 1e-3, 14: 100.0, 15: 1e4, 16: 1e5})
 
 METHODS = ["Faceted", "Prismatic", "Organic"]
 OPERATIONS = ["Parametric", "Base Feature"]
@@ -99,13 +103,33 @@ def design_unit(doc):
     return UNIT_BY_SHORT.get(short or "mm", "Millimeter")
 
 
-def dxf_file_unit(path):
-    """mm per unit the DXF file declares ($INSUNITS), or None when it says nothing."""
+def _dxf_of(path):
+    """A DWG's drawing as a DXF (dwg.as_dxf); any other file as it is. InsertError: why not."""
+    from . import dwg
+
     try:
-        with open(path, "r", errors="replace") as handle:
+        return dwg.as_dxf(path)
+    except dwg.DwgError as exc:
+        raise InsertError(str(exc))
+
+
+def dxf_file_unit(path):
+    """mm per unit the DXF (or DWG) file declares ($INSUNITS), or None when it says nothing."""
+    try:
+        path = _dxf_of(path)
+        with open(path, "rb") as handle:
             head = handle.read(200000)
     except OSError:
         return None
+    from . import dxf_read_core
+
+    if head.startswith(dxf_read_core.BINARY):
+        try:
+            with open(path, "rb") as handle:
+                return _dxf_unit_of(dxf_read_core.read(handle.read()))
+        except dxf_read_core.DxfError:
+            return None
+    head = head.decode("latin-1").replace("\r", "")
     match = re.search(r"\$INSUNITS\s*\n\s*70\s*\n\s*(\d+)", head)
     if not match:
         # Fission 180's own drawing and flat pattern DXFs are R12, which has no unit
@@ -113,8 +137,20 @@ def dxf_file_unit(path):
         # an inch design came in 25.4 times too big)
         if re.search(r"^\s*999\s*\n\s*Fission 180 DXF: units millimetres", head, re.M):
             return 1.0
+        # an older file that only says English or metric (AutoCAD R14)
+        match = re.search(r"\$MEASUREMENT\s*\n\s*70\s*\n\s*(\d+)", head)
+        if match:
+            return 1.0 if int(match.group(1)) else 25.4
         return None
     return DXF_UNITS.get(int(match.group(1)))
+
+
+def _dxf_unit_of(drawing):
+    code = drawing.unit_code()
+    if code is not None:
+        return DXF_UNITS.get(code)
+    measurement = str(drawing.header.get("$MEASUREMENT", "")).strip()
+    return {"0": 25.4, "1": 1.0}.get(measurement)
 
 
 def dxf_unit_factor(file_unit, chosen=None, design=1.0):
@@ -190,7 +226,7 @@ READ_NOTE = {"text": "", "path": None}
 
 
 def read_mesh(path):
-    """The triangles of an STL / OBJ / 3MF file, in the file's own numbers. Triangles with a
+    """The triangles of an STL / OBJ / 3MF / FBX / USD file, in the file's own numbers. Triangles with a
     corner that is no number are left out, and a binary STL that stops early (a download that
     broke off) gives the whole triangles in it: READ_NOTE says so."""
     import Mesh
@@ -200,7 +236,9 @@ def read_mesh(path):
         raise InsertError("The file was not found: %s" % (path or "(no file)"))
     ext = os.path.splitext(path)[1].lower()
     if ext not in MESH_EXTENSIONS:
-        raise InsertError("Choose an STL, OBJ or 3MF file (%s is not one)." % (ext or "no ending"))
+        raise InsertError(
+            "Choose an STL, OBJ, 3MF, FBX or USD file (%s is not one)." % (ext or "no ending")
+        )
     mesh, failed = _read_here(path, ext), None
     if mesh is None:
         try:
@@ -226,39 +264,72 @@ def read_mesh(path):
 
 
 def _read_here(path, ext):
-    """A 3MF, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a mesh; None:
-    FreeCAD reads it (also a file this reader cannot make sense of)."""
+    """A 3MF, FBX or USD, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a
+    mesh; None: FreeCAD reads it (also a file this reader cannot make sense of; FreeCAD does not
+    know FBX and USD: InsertError says what is wrong with one)."""
     if ext == ".stl":
         return None
-    import FreeCAD as App
     import Mesh
 
+    from . import mesh as mesh_steps
     from . import mesh_files_core
 
     try:
         if ext == ".3mf":
             points, facets, facts = mesh_files_core.read_3mf(path)
             _FACTS_3MF.update(key=_file_key(path), facts=facts)
+        elif ext in OWN_READERS:
+            points, facets = _read_scene(path, ext)
         else:
             with open(path, "rb") as handle:
                 if not mesh_files_core.obj_needs_care(handle.read()):
                     return None
             points, facets = mesh_files_core.read_obj(path)
         if not len(facets):
+            if ext in OWN_READERS[1:]:
+                raise InsertError("The file holds no meshes. %s" % READ_NOTE["text"])
             return None
-        mesh = Mesh.Mesh(([App.Vector(*p) for p in points.tolist()],
-                          list(map(tuple, facets.tolist()))))
+        mesh = mesh_steps.from_topology(points, facets)
         if mesh.CountFacets == len(facets):
             return mesh
         # (a list of points and facets drops the facets at an edge more than two share)
         corners = points[facets].reshape(-1, 3).tolist()
         return Mesh.Mesh(corners)
+    except InsertError:
+        raise
     except Exception as exc:
+        if ext in OWN_READERS[1:]:
+            raise InsertError("The file could not be read: %s." % str(exc).rstrip("."))
         log("Insert Mesh: %s is read by FreeCAD instead (%s)" % (os.path.basename(path), exc))
         return None
 
 
-# the last 3MF read: which file, and what mesh_files_core.read_3mf said of it (reading a big one
+def _read_scene(path, ext):
+    """(points, facets) of an FBX or USD file, Z up; what of it does not come in is said."""
+    if ext == ".fbx":
+        from . import fbx_core
+
+        points, facets, facts = fbx_core.read_fbx(path)
+    else:
+        from . import usd_core
+
+        points, facets, facts = usd_core.read_usd(path)
+        if facts["left_out"]:
+            kinds = sorted(facts["left_out"].items())
+            _read_note(
+                "Left out, because they are no meshes: %s."
+                % ", ".join("%d %s" % (count, kind) for kind, count in kinds)
+            )
+        if facts["missing"]:
+            _read_note(
+                "Parts of it are in other files that were not found: %s."
+                % ", ".join(str(m) for m in facts["missing"][:5])
+            )
+    _FACTS_3MF.update(key=_file_key(path), facts=facts)
+    return points, facets
+
+
+# the last 3MF, FBX or USD read: which file, and what mesh_files_core.read_3mf said of it (reading a big one
 # again for its unit, and again for the import report, took longer than reading its mesh)
 _FACTS_3MF = {"key": None, "facts": None}
 
@@ -272,14 +343,17 @@ def _file_key(path):
 
 
 def facts_of_3mf(path):
-    """{objects, colours, file_unit} of a 3MF read just now (read_mesh), or None."""
+    """{objects, colours, file_unit} of a 3MF, FBX or USD read just now (read_mesh), or None."""
     key = _file_key(path)
     if key is None or key != _FACTS_3MF["key"]:
         return None
     from . import export_report_core
 
     facts = _FACTS_3MF["facts"]
-    return dict(facts, file_unit=export_report_core.unit_of_3mf(facts["unit"]))
+    unit = facts["unit"]  # (FBX and USD: a Unit Type already)
+    if unit not in UNIT_NAMES:
+        unit = export_report_core.unit_of_3mf(unit)
+    return dict(facts, file_unit=unit)
 
 
 def _read_note(text):
@@ -351,14 +425,18 @@ def _without_broken_corners(mesh):
 
 
 def mesh_file_unit(path):
-    """The Unit Type a mesh file names itself, or None. A 3MF says its unit (`<model
+    """The Unit Type a mesh file names itself, or None. FBX and USD say it. A 3MF says its unit (`<model
     unit="inch">`, millimetre when it says none); STL and OBJ say nothing. FreeCAD reads the
     numbers as they are, so Insert Mesh starts at the unit the file names: a 3MF exported in
     inches came back 25.4 times too small (files bug hunt, 2026-12-18)."""
-    if os.path.splitext(path or "")[1].lower() != ".3mf":
+    ext = os.path.splitext(path or "")[1].lower()
+    if ext not in OWN_READERS:
         return None
     try:
         known = facts_of_3mf(path)
+        if known is None and ext != ".3mf":
+            _read_scene(path, ext)
+            known = facts_of_3mf(path)
         if known is not None:
             return known["file_unit"] if known["file_unit"] in UNIT_NAMES else None
         import zipfile
@@ -1184,13 +1262,72 @@ def _layer_of(obj, layers):
     return None
 
 
+_SVG_ROOT = re.compile(rb"<(?:[\w-]+:)?svg\b(?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
+_SVG_SIZE = re.compile(rb"\s(width|height)\s*=\s*(\"[^\"]*\"|'[^']*')")
+
+
+def _svg_without_percent(path):
+    """The bytes of an SVG whose width or height is "100%" (most made for the web) without the
+    two: its numbers are pixels then, 96 to the inch. FreeCAD took a percent for 100 mm, and a
+    30 mm logo came in 9 metres wide. None: nothing to change."""
+    with open(path, "rb") as handle:
+        data = handle.read()
+    root = _SVG_ROOT.search(data)
+    if root is None:
+        return None
+    sizes = [v[1:-1].strip() for _name, v in _SVG_SIZE.findall(root.group(0))]
+    if not any(v.endswith(b"%") for v in sizes):
+        return None
+    return data[: root.start()] + _SVG_SIZE.sub(b"", root.group(0)) + data[root.end() :]
+
+
+class _svg_centimetres:
+    """FreeCAD's SVG reader counts a length in cm (a rectangle's width="2cm") a hundred times too
+    small: it is given in mm while the file is read."""
+
+    def __init__(self, module):
+        self.module = module
+        self.was = getattr(module, "getsize", None)
+
+    def __enter__(self):
+        was = self.was
+        if was is None:
+            return self
+
+        def getsize(length, mode="discard", base=1):
+            if isinstance(length, str) and mode.startswith("css"):
+                match = re.fullmatch(r"\s*([-+0-9.eE]+)\s*cm\s*", length)
+                if match:
+                    length = "%rmm" % (float(match.group(1)) * 10.0)
+            return was(length, mode, base)
+
+        self.module.getsize = getsize
+        return self
+
+    def __exit__(self, *exc):
+        if self.was is not None:
+            self.module.getsize = self.was
+        return False
+
+
 def _read_curves_file(path, ext, doc):
     """FreeCAD's importer on the file (a DXF's facts, None for an SVG)."""
     if ext == ".svg":
         import importSVG
 
-        with _svg_question_off(importSVG):
-            importSVG.insert(path, doc.Name)
+        folder = None
+        try:
+            fixed = _svg_without_percent(path)
+            if fixed is not None:
+                folder = tempfile.mkdtemp(prefix="fission180-svg-")
+                path = os.path.join(folder, "drawing.svg")
+                with open(path, "wb") as handle:
+                    handle.write(fixed)
+            with _svg_question_off(importSVG), _svg_centimetres(importSVG):
+                importSVG.insert(path, doc.Name)
+        finally:
+            if folder is not None:
+                shutil.rmtree(folder, ignore_errors=True)
         return None
     import importDXF
 
@@ -1252,9 +1389,14 @@ def read_curves(path, notes=None):
     FreeCAD cannot read, texts and dimensions, points, pictures, curves not flat)."""
     if not path or not os.path.isfile(path):
         raise InsertError("The file was not found: %s" % (path or "(no file)"))
+    path = _dxf_of(path)
     ext = os.path.splitext(path)[1].lower()
     if ext not in (".svg", ".dxf"):
-        raise InsertError("Choose an SVG or DXF file.")
+        raise InsertError("Choose an SVG, DXF or DWG file.")
+    if ext == ".dxf":
+        found = _read_dxf(path, notes)
+        if found is not None:
+            return found
     doc, active = _temp_document()
     try:
         try:
@@ -1308,6 +1450,94 @@ def read_curves(path, notes=None):
         return [(layer, found[layer]) for layer in order if found[layer]]
     finally:
         _close_temp(doc, active)
+
+
+def _read_dxf(path, notes=None):
+    """read_curves() of a DXF by Fission 180's own reader (dxf_read_core says why); None when it
+    cannot make sense of the file: FreeCAD's reader tries."""
+    from . import dxf_read_core as core
+    from . import export_report_core
+
+    try:
+        with open(path, "rb") as handle:
+            drawing = core.read(handle.read())
+        scale = dxf_file_unit(path) or 1.0
+        found, flattened = {}, 0
+        for layer, curve in drawing.curves:
+            edge = _dxf_edge(curve, scale)
+            if edge is None:
+                continue
+            found.setdefault(layer, []).append(edge)
+            if edge.BoundBox.ZLength > 1e-6:
+                flattened += 1
+    except Exception as exc:
+        log("Insert DXF: %s is read by FreeCAD instead (%s)" % (os.path.basename(path), exc))
+        return None
+    if notes is not None:
+        stats = {"entityCounts": drawing.counts}
+        stats["unsupportedFeatures"] = {"'%s'" % k: n for k, n in drawing.unsupported.items()}
+        notes.update(export_report_core.dxf_facts(stats))
+        if flattened:
+            notes["flattened"] = flattened
+    return list(found.items())
+
+
+def _dxf_edge(curve, scale):
+    """A curve of dxf_read_core as an edge in mm; None for one without a length."""
+    import FreeCAD as App
+    import Part
+
+    from . import dxf_read_core as core
+
+    def vec(p):
+        return App.Vector(*p) * scale
+
+    kind = curve[0]
+    if kind == "line":
+        a, b = vec(curve[1]), vec(curve[2])
+        return Part.makeLine(a, b) if (a - b).Length > 1e-7 else None
+    if kind == "conic":
+        _k, centre, u, v, t0, t1 = curve
+        long, short, shift = core.main_axes(u, v)
+        c, a, b = vec(centre), vec(long), vec(short)
+        if b.Length < 1e-7:
+            return None
+        whole = abs(t1 - t0) >= core.FULL - 1e-9
+        if abs(a.Length - b.Length) <= 1e-9 * a.Length:
+            u, v = vec(u), vec(v)
+            if whole:
+                return Part.Circle(c, u.cross(v), a.Length).toShape()
+            on = [c + u * math.cos(t) + v * math.sin(t) for t in (t0, (t0 + t1) / 2.0, t1)]
+            return Part.Arc(*on).toShape() if (on[0] - on[2]).Length > 1e-7 else None
+        ellipse = Part.Ellipse(c + a, c + b, c)
+        return (
+            ellipse.toShape()
+            if whole
+            else Part.ArcOfEllipse(ellipse, t0 - shift, t1 - shift).toShape()
+        )
+    spline = Part.BSplineCurve()
+    if kind == "through":
+        points = [vec(p) for p in curve[1]]
+        points = [p for i, p in enumerate(points) if not i or (p - points[i - 1]).Length > 1e-7]
+        if len(points) < 2:
+            return None
+        if (points[0] - points[-1]).Length <= 1e-7 and len(points) > 3:
+            spline.interpolate(points[:-1], PeriodicFlag=True)
+        else:
+            spline.interpolate(points)
+        return spline.toShape()
+    _k, degree, knots, poles, weights = curve
+    values, times = [], []
+    for knot in knots:
+        if values and knot - values[-1] <= 1e-9 * max(1.0, abs(knots[-1] - knots[0])):
+            times[-1] += 1
+        else:
+            values.append(knot)
+            times.append(1)
+    points = [vec(p) for p in poles]
+    spline.buildFromPolesMultsKnots(points, times, values, False, degree, weights or [1.0] * len(points))
+    # (knots that are not doubled at the ends: the curve is only what lies between these two)
+    return spline.toShape(knots[degree], knots[-degree - 1])
 
 
 def _insert_dxf(importDXF, path, doc_name):

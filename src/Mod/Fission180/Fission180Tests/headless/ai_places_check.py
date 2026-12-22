@@ -10,6 +10,7 @@ undo        thirty changes in a run and one undo; what is said when Undo keeps f
 reading     get_design and get_sketch of an opened design leave nothing to build again; an
             undo puts the shapes back without building them again; what it leaves is right
 shell       a shell is worked out once for a change, not three times
+said        an answer says each fact once: a body's size, where a sketch lies, a step's edges
 """
 
 import json
@@ -278,7 +279,28 @@ def shell():
         shelling._walls = real
 
 
-CASES = (curves, starts, undo, reading, shell)
+def said():
+    do("new_design", {"name": "Said"})
+    plate = {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]}
+    do("create_sketch", plate)
+    text = do("extrude", {"profile": "Sketch1", "distance": 10, "operation": "new_body"})
+    check("60 x 40 x 10 mm" in text and "It adds" not in text, "a body's size is said once: %s" % text)
+    text = do("create_sketch", {"face": TOP, "geometry": [{"circle": [15, 20, 5]}]})
+    check("The body is as before." in text and "mm3" not in text, "... not with a sketch: %s" % text)
+    check("Its x, y are the body's" in text, "a face's sketch says how it lies")
+    text = do("extrude", {"profile": "Sketch2", "distance": 8, "operation": "join"})
+    check("It adds x 10 to 20, y 15 to 25, z 10 to 18." in text, "what a second one adds is said")
+    text = do("chamfer", {"edges": {"at": "top", "type": "circle"}, "distance": 1})
+    check(text.count("1 edge") == 1 and "z 18" in text, "a chamfer's edges once: %s" % text)
+    text = do("edit_step", {"step": "Chamfer1", "set": {"distance": 2}})
+    check("1 edge, at x 10 to 20, y 15 to 25, z 18" in text, "... and where, after an edit: %s" % text)
+    far = {"kind": "box", "x": 100, "length": 5, "width": 5, "height": 5, "operation": "new_body"}
+    do("primitive", far)
+    text = do("undo")
+    check("as before" not in text and "mm3" in text, "a body that went is no 'as before': %s" % text)
+
+
+CASES = (curves, starts, undo, reading, shell, said)
 
 
 def main():

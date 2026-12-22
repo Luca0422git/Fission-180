@@ -231,6 +231,14 @@ class Palette(theme.OwnBackground, QtWidgets.QFrame):
         from . import sketch_explain_core
 
         state = solver_state(self.session.sketch, getattr(self, "solver_label", None))
+        from . import sketch3d_constrain
+
+        in_space = sketch3d_constrain.freedom_of(self.session.sketch)
+        if in_space is not None:  # its 3D curves count too
+            state = dict(state)
+            flat = self.session.sketch.GeometryCount > 0
+            state["dof"] = (max(0, state["dof"] or 0) if flat else 0) + in_space
+            state["locked"] = in_space == 0 and (state["locked"] or not flat)
         text = sketch_explain_core.freedom_note(
             state["dof"],
             state["locked"],

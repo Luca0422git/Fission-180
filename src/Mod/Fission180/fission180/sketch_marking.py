@@ -87,8 +87,11 @@ def _dimension_entries():
         session = _session()
         if session is None:
             return []
-        from . import sketch_dimension_tool
+        from . import sketch3d_ui, sketch_dimension_tool
 
+        layer = sketch3d_ui.layer(session, create=False)
+        if layer is not None and layer.dimension_at_hand(remember=True) is not None:
+            return [item("Toggle Driven", "Fission180_SketchToggleDriven", "sk_dimension")]
         if sketch_dimension_tool.remember_at_hand(session.sketch):
             return [item("Toggle Driven", "Fission180_SketchToggleDriven", "sk_dimension")]
     except Exception as exc:
@@ -162,6 +165,13 @@ def _placing_entries():
         can = getattr(tool, "can_force", None)
         if can is None or not can():
             return []
+        from . import sketch3d_tools
+
+        if isinstance(tool, sketch3d_tools.Dimension3D):
+            return [item("Aligned", "Fission180_SketchDimensionAligned", "sk_dimension")] + [
+                item("Along %s" % k, "Fission180_Sketch3DDimension%s" % k, "sk_dimension")
+                for k in "XYZ"
+            ]
         return [
             item("Aligned", "Fission180_SketchDimensionAligned", "sk_dimension"),
             item("Horizontal", "Fission180_SketchDimensionHorizontal", "sk_dimension"),

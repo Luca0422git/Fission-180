@@ -461,6 +461,24 @@ def _selection_set_update(obj, picks):
         warn("selection set: %s" % exc)
 
 
+def _decal_copies(row, obj):
+    """A decal is part of its component, so each copy of the component lists it too (Fusion);
+    every row is the one decal."""
+    try:
+        from . import decal
+
+        owner = components.container_of(obj)
+        name = owner.Label if owner is not None else obj.Document.Label
+        note = "The decal of %s: a change here is a change in every copy" % name
+        return [
+            dict(row, component=copy.Name, copy_in=copy.Name, describe=note)
+            for copy in decal.copies_of(obj)
+        ]
+    except Exception as exc:
+        warn("browser: decals of copies: %s" % exc)
+        return []
+
+
 def _linked_row(row, obj):
     try:
         from . import design_insert
@@ -580,6 +598,8 @@ def _objects(doc):
                     if kind:
                         row[kind] = reason
             rows.append(row)
+            if row["fission180_type"] == "Decal":
+                rows += _decal_copies(row, obj)
         except Exception:
             continue
     _timeline_names(doc, rows)

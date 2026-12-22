@@ -19,12 +19,13 @@ from .neon_scene_core import Live
 
 PICKED = Live((0.94, 0.34, 0.30), "cut")  # the picked faces: red, they go away
 PICKED_GLOW = Live((0.45, 0.10, 0.08), "cut_glow")
+CHOSEN = (Live((0.12, 0.53, 0.90), "pick"), Live((0.06, 0.26, 0.45), "pick_glow"))  # picked, they stay
 
 
 class FacetMarks:
-    """The picked faces drawn in red over the body."""
+    """The picked faces drawn over the body: red (they go away), or `colours` (diffuse, glow)."""
 
-    def __init__(self, view):
+    def __init__(self, view, colours=None):
         from pivy import coin
 
         self.view = view
@@ -37,8 +38,9 @@ class FacetMarks:
         offset.units.setValue(-2.0)
         self.root.addChild(offset)
         material = coin.SoMaterial()
-        material.diffuseColor.setValue(*PICKED)
-        material.emissiveColor.setValue(*PICKED_GLOW)
+        diffuse, glow = colours or (PICKED, PICKED_GLOW)
+        material.diffuseColor.setValue(*diffuse)
+        material.emissiveColor.setValue(*glow)
         material.transparency.setValue(0.25)
         self.root.addChild(material)
         self.coords = coin.SoCoordinate3()
@@ -60,6 +62,16 @@ class FacetMarks:
         if coords:
             self.coords.point.setValues(0, len(coords), coords)
             self.faces.numVertices.setValues(0, len(picked), [3] * len(picked))
+
+    def show_triangles(self, corners):
+        """The same from the corners (numpy, (3 per face, 3)): no Python object per face."""
+        import numpy as np
+
+        self.faces.numVertices.setNum(0)
+        self.coords.point.setNum(0)
+        if len(corners):
+            self.coords.point.setValues(0, len(corners), np.asarray(corners, dtype=np.float32))
+            self.faces.numVertices.setValues(0, len(corners) // 3, [3] * (len(corners) // 3))
 
     def remove(self):
         try:

@@ -1542,6 +1542,16 @@ TIPS = {
         "tips": [],
         "picture": "solid_component_swatch.png",
     },
+    "Fission180_MeshShowFaceGroups": {
+        "summary": "Shows the face groups of mesh bodies in colours; again to hide the colours.",
+        "what": "Face groups are areas of a mesh picked as one. Only the display changes.",
+        "steps": [
+            "Press Shift+F (or click Display Mesh Face Groups).",
+            "Press it again to see the body's own look.",
+        ],
+        "tips": ["No colours yet? Run PREPARE > Generate Face Groups first."],
+        "picture": "mesh_face_groups.png",
+    },
     "Fission180_Properties": {
         "summary": "Shows mass, volume, area, centre of mass and size of the selected bodies.",
         "what": "Lists the physical values of what is selected (the whole design when nothing is): "
@@ -1612,7 +1622,7 @@ TIPS = {
         "picture": "solid_insert_dxf.png",
     },
     "Fission180_InsertMesh": {
-        "summary": "Brings an STL, OBJ or 3MF file in as a mesh body.",
+        "summary": "Brings an STL, OBJ, 3MF, FBX or USD file in as a mesh body.",
         "what": "Set the Unit Type the file was made in, place it (Center, Move to Ground, the "
         "arrows), then OK. A mesh is triangles: use Convert Mesh (MESH tab) to make it a solid "
         "you can model on.",

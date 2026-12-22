@@ -2076,6 +2076,20 @@ EXAMPLES += [
         "args": {"sketch": "Sketch2", "projected": [0]},
         "note": "one projected edge of the plate's outline becomes the sketch's own line",
     },
+    {
+        "tool": "sketch_in_space",
+        "setup": "sketch_lines",
+        "args": {
+            "sketch": "Sketch1",
+            "curves": [{"line": [[0, 0, 0], [0, 0, 30], [20, 0, 30]]}],
+            "fillets": [{"at": [0, 0, 30], "radius": 5}],
+            "constraints": [
+                {"kind": "parallel", "items": ["l0", "Z"]},
+                {"kind": "parallel", "items": ["l1", "X"]},
+            ],
+        },
+        "note": "a pipe path that goes up and turns, its corner rounded",
+    },
 ]
 
 # -- MESH (wave 8, builder ai-mesh) -------------------------------------------------------------

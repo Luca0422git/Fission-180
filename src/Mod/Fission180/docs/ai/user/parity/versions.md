@@ -171,8 +171,8 @@ own components are not copied.
   moving a whole folder, Fusion's "Get Latest Version" of one reference (Get Latest takes
   all).
 - Compare is Fission 180's own addition (Fusion has none).
-- An inserted design comes in as one component (exchange-2), but its own components come
-  in flat (its bodies in that one component). Since `feat/selection-sets-external`
+- An inserted design comes in as one component (exchange-2) with its own components inside it
+  (2026-12-22; before, their bodies came in flat). Since `feat/selection-sets-external`
   (2026-12-18) the component shows when it is out of date, right-click > Get Latest brings
   it up to date, a design opened after its linked design changed is brought up to date with
   a notice, and it is not edited in place until Break Link (parity/insert-export.md Part 4).

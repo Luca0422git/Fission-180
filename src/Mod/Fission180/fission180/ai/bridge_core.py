@@ -170,6 +170,7 @@ IN_SKETCH_TOOLS = frozenset(
         "set_sketch_dimension",
         "sketch_delete",
         "sketch_break_link",
+        "sketch_in_space",
         "sketch_polygon",
         "sketch_trim",
         "sketch_text",

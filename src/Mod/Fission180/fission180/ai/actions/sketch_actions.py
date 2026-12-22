@@ -7,11 +7,12 @@ again and the answer names the constraints it conflicts with or repeats, in the 
 sketch tools use (sketch_explain.py; idea 1 of docs/fission180/dev/cadcraft-lessons.md)."""
 
 import math
+import re
 
 import FreeCAD as App
 
 from ... import warn
-from .. import change_notes, reply
+from .. import bridge_core, change_notes, outlines, reply
 from ..executor import UserError, json_result
 from . import action, sketch_checks
 
@@ -224,6 +225,11 @@ def get_sketch(ctx, args):
     kept = _kept_rows(sketch)
     if kept:
         info["kept_curves"] = kept
+    from . import sketch3d_actions
+
+    in_space = sketch3d_actions.listing(sketch)
+    if in_space:
+        info["curves_3d"] = in_space
     _page_sketch(info, int(args.get("start", 0)), args.get("limit", reply.CURVES))
     return json_result(info)
 
@@ -428,16 +434,27 @@ def add_to_sketch(ctx, args):
     def work(merge=True):
         first = len(sketch.Geometry)
         left = ctx.untied = dict(ctx.formulas)  # (a parameter given as a size drives it)
+        full = later = None
+        if args.get("dimensions", "sizes") != "none" and not construction:
+            full = outlines.Full(args.get("dimensions", "sizes"), left, notes)
+            later = outlines.Full(args.get("dimensions", "sizes"), left, notes)
         if args.get("geometry"):
-            core.draw(sketch, args["geometry"], first_index=number, notes=notes)
+            core.draw(sketch, args["geometry"], first_index=number, notes=notes, full=full)
             formulas.bind_geometry(sketch, args["geometry"], left, number)
         if args.get("curves"):
-            draw_curves(sketch, args["curves"], "add_to_sketch")
+            draw_curves(sketch, args["curves"], "add_to_sketch", full=later)
         added = list(range(first, len(sketch.Geometry)))
         if construction:
             for index in added:
                 sketch.setConstruction(index, True)
         merged = _merge_twins(sketch, added) if merge else []
+        for part in (full, later):  # (lines merged into others: joined only, as drawn)
+            if part is not None and merged:
+                core.join_curves(sketch, first)
+                break
+            if part is not None:
+                part.finish(sketch)
+                formulas.bind_tied(sketch, part.tied, left)
         added = list(range(first, len(sketch.Geometry)))
         doc.recompute()
         if "Invalid" in list(sketch.State):
@@ -798,13 +815,106 @@ def _add_checked(ctx, sketch, constraints, title):
         for index in sorted(added, reverse=True):
             sketch.delConstraint(index)
         sketch.solve()
-        if text:
-            raise UserError(text)
-        raise UserError(
-            "%s: not added, it does not fit the sketch's other constraints "
+        error = UserError(
+            text
+            or "%s: not added, it does not fit the sketch's other constraints "
             "(over-constrained)." % title
         )
+        error.finding = finding
+        raise error
     return added
+
+
+class _AlreadySo(Exception):
+    """The dimension asked for is there already: nothing to do (its words)."""
+
+
+def _give_way(ctx, sketch, constraints, title, now=None, formula=None):
+    """_add_checked, where what an outline got by itself (outlines.define) gives way to what is
+    asked for: the dimension that says the same is taken out for it (an L drawn with its
+    thickness as a side, then "that side is t"); else all of it, and what still fits is put
+    back. Returns (constraints added, a sentence or ""). now: what the new dimension measures
+    at present; formula: the one it is to follow."""
+    try:
+        return _add_checked(ctx, sketch, constraints, title), ""
+    except UserError as exc:
+        refused = exc
+    own = {
+        i: c.Name for i, c in outlines.own(sketch).items() if not _in_a_formula(sketch, c.Name)
+    }
+    finding = getattr(refused, "finding", None)
+    sizes = [i for i in own if sketch.Constraints[i].Type in DIMENSION_TYPES]
+    if now is None and finding and finding.kind == "redundant":
+        if not set(sizes) & set(finding.culprits):
+            raise refused  # (its shape says so already, not a dimension)
+    if now is not None:
+        same = [
+            i
+            for i, c in enumerate(sketch.Constraints)
+            if c.Type in DIMENSION_TYPES
+            and c.Type != "Angle"
+            and abs(abs(sketch.getDatum(i).Value) - abs(now)) < 1e-6
+        ]
+        if formula is not None:
+            held = dict(sketch.ExpressionEngine)
+            for i in same:
+                name = sketch.Constraints[i].Name
+                text = held.get(".Constraints[%d]" % i) or held.get("Constraints[%d]" % i)
+                text = text or held.get(".Constraints.%s" % name) or held.get("Constraints." + name)
+                if text and _bare_formula(text) == _bare_formula(formula):
+                    raise _AlreadySo("%s = %s" % (name or "constraint %d" % i, formula))
+        # (by name: one tried and put back gets a new number, and so do those after it)
+        for name in [own[i] for i in sizes if i in same]:
+            took = outlines.take_out(sketch, [name])
+            try:
+                added = _add_checked(ctx, sketch, constraints, title)
+            except UserError:
+                outlines.put_back(sketch, took)
+                continue
+            return added, " It takes the place of the outline's own %s." % name
+    again = lambda: (_add_checked(ctx, sketch, constraints, title), "")
+    return _all_give_way(sketch, again, refused)
+
+
+def _all_give_way(sketch, again, refused):
+    """Everything an outline got by itself taken out, what was asked for tried `again` (->
+    (constraints added, a note)), and what still fits put back. `refused` is raised when it
+    does not fit even so."""
+    own = [c.Name for c in outlines.own(sketch).values() if not _in_a_formula(sketch, c.Name)]
+    if not own:
+        raise refused
+    took = outlines.take_out(sketch, own)
+    try:
+        added, said = again()
+    except UserError:
+        outlines.put_back(sketch, took)
+        raise refused
+    gone = outlines.put_back(sketch, took)
+    sketch.Document.recompute()  # (a formula among the new ones is worked out only here)
+    if sketch.solve() != 0:
+        gone = [row[0] for row in outlines.take_out(sketch, own)] + gone
+        sketch.Document.recompute()
+        if sketch.solve() != 0:
+            raise refused
+    if gone:
+        said += " The outline's own %s gave way to it." % ", ".join(gone[:6])
+    return added, said
+
+
+def _bare_formula(text):
+    """A formula without spaces, brackets and the parameters' table: "<<Parameters>>.t" = "t"."""
+    return re.sub(r"<<[^>]*>>\.|\b[A-Za-z_]\w*\.(?=[A-Za-z_])|\bF180_|[\s()]", "", str(text)).lower()
+
+
+def _in_a_formula(sketch, name):
+    """Whether a formula somewhere uses this constraint by its name, or drives it."""
+    if not name:
+        return False
+    for obj in sketch.Document.Objects:
+        for path, text in getattr(obj, "ExpressionEngine", None) or []:
+            if "Constraints.%s" % name in text or (obj is sketch and path.endswith(name)):
+                return True
+    return False
 
 
 def _tool_constraint(ctx, sketch, kind, items):
@@ -899,7 +1009,7 @@ def sketch_constraint(ctx, args):
                     if added
                     else " in %s" % sketch.Name
                 ),
-                (" (%s)" % note.rstrip(".")) if note and note != "freed" else "",
+                (" (%s)" % note.strip().rstrip(".")) if note and note != "freed" else "",
             ),
             doc,
             before,
@@ -912,11 +1022,13 @@ def sketch_constraint(ctx, args):
         solved = sketch.solve() == 0  # (in the undo step: a solve moves loose curves a little)
         tool = _by_tool(sketch, kind, refs)
         if tool is not None:
-            added, said = _constrain_by_tool(ctx, sketch, tool, refs)
+            try:
+                added, said = _constrain_by_tool(ctx, sketch, tool, refs)
+            except UserError as refused:
+                again = lambda: _constrain_by_tool(ctx, sketch, _by_tool(sketch, kind, refs), refs)
+                added, said = _all_give_way(sketch, again, refused)
         else:
-            added, said = _add_checked(
-                ctx, sketch, _constraint(sketch, kind, refs), _title(kind)
-            ), ""
+            added, said = _give_way(ctx, sketch, _constraint(sketch, kind, refs), _title(kind))
         doc.recompute()
         if solved and sketch.solve() != 0:
             # (it fitted when it was tried, and not when the sketch was solved again: a sketch
@@ -928,7 +1040,7 @@ def sketch_constraint(ctx, args):
     added, said = _changed(ctx, sketch, work)
     note = " (tangent: the solver keeps G1 here)" if kind == "smooth" else ""
     if said:
-        note += " (%s)" % said.rstrip(".")
+        note += " (%s)" % said.strip().rstrip(".")
     return ctx.done(
         "Done: %s%s, constraint %s of %s.%s"
         % (ctx.title, note, _span(added), sketch.Name, _freedom(sketch)),
@@ -1066,9 +1178,13 @@ def sketch_dimension(ctx, args):
         # (the formula first: a wrong one was answered with what the dimension fights)
         sketch_checks.size(kind, _formula_value(doc, args["expression"], kind == "angle"), arc)
         value = _measured(sketch, kind, refs)
+    now = None if kind == "angle" else _measured(sketch, kind, refs)
+    gave_way = []
 
     def work():
-        added = _add_checked(ctx, sketch, [_dimension(kind, refs, value)], "Dimension")
+        new = [_dimension(kind, refs, value)]
+        added, note = _give_way(ctx, sketch, new, "Dimension", now, args.get("expression"))
+        gave_way.append(note)
         index = added[0]
         if args.get("name"):
             sketch.renameConstraint(index, args["name"])
@@ -1083,7 +1199,12 @@ def sketch_dimension(ctx, args):
 
     before = _broken(doc)
     were = change_notes.sketch_points(sketch)
-    index = _changed(ctx, sketch, work)
+    try:
+        index = _changed(ctx, sketch, work)
+    except _AlreadySo as exc:
+        return bridge_core.result(
+            "Done already: %s in %s, nothing was changed." % (exc, sketch.Name)
+        )
     shown = sketch.getDatum(index)
     return ctx.done(
         "Done: %s, constraint %d of %s = %s.%s%s"
@@ -1093,7 +1214,7 @@ def sketch_dimension(ctx, args):
             sketch.Name,
             shown.UserString,
             _freedom(sketch),
-            change_notes.moved_words(sketch, were, index),
+            "".join(gave_way) + change_notes.moved_words(sketch, were, index),
         ),
         doc,
         before,
@@ -1400,6 +1521,15 @@ def sketch_text(ctx, args):
         if key in args:
             spec[key] = args[key]
     spec["corner"] = tuple(args.get("corner", (0.0, 0.0)))
+    if "path" in args:
+        index = args["path"]["curve"]
+        if index >= sketch.GeometryCount:
+            raise UserError(
+                "%s has no curve %d to write along (get_sketch lists them)." % (sketch.Label, index)
+            )
+        spec["type"] = "path"
+        spec["path_id"] = text.geo_id(sketch, index)
+        spec["above"] = args["path"].get("side", "above") == "above"
     note = ""
     if args.get("font"):
         # (a font that is not on this computer is replaced: the answer said nothing of it)
@@ -1436,8 +1566,8 @@ def sketch_text(ctx, args):
     before = _broken(doc)
     obj = _changed(ctx, sketch, work)
     return ctx.done(
-        "Done: %s. Its id is %r: extrude it with profile %r.%s"
-        % (ctx.title, obj.Name, obj.Name, note),
+        "Done: %s. Its id is %r: extrude it with profile %r.%s%s"
+        % (ctx.title, obj.Name, obj.Name, change_notes.text_words(obj, sketch), note),
         doc,
         before,
     )

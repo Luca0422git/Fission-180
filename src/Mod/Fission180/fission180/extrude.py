@@ -86,6 +86,7 @@ import json
 
 import FreeCAD as App
 from . import merge_faces
+from .bodies import has_result
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 DIRECTIONS = ("one_side", "two_sides", "symmetric")
@@ -2568,9 +2569,9 @@ def _structure(feature, profiles, options, participants=None):
             target = created
         elif op == "new_component":
             target = None  # always a new component with a new body in it
-        elif feature is not None and owner_body(feature) is src and not _has_solid(src, feature):
+        elif feature is not None and owner_body(feature) is src and not has_result(src, feature):
             target = src  # the first solid of a body is already a new body
-        elif not _has_solid(src) and (feature is None or owner_body(feature) is not src):
+        elif not has_result(src) and (feature is None or owner_body(feature) is not src):
             # an empty sketch body (a sketch in a new component) holds the new solid; also
             # when the dialog's automatic Join had put the preview in a touched body of
             # another component first (else that empty body stayed beside a second one)

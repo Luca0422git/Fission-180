@@ -330,14 +330,14 @@ class _Copy:
         folder = os.path.dirname(os.path.abspath(self.path))
         self.copy = core.copy_name(folder, token)
         try:
-            shutil.copyfile(self.path, self.copy)
+            self._write(self.copy)
         except OSError:
             import tempfile
 
             # A folder that cannot be written (a read-only share): a temporary folder.
             self.folder = tempfile.mkdtemp(prefix="fission180-derive-")
             self.copy = core.copy_name(self.folder, token)
-            shutil.copyfile(self.path, self.copy)
+            self._write(self.copy)
         try:
             self.doc = App.openDocument(self.copy, True)  # hidden: no tab of its own
         except Exception as exc:
@@ -346,6 +346,10 @@ class _Copy:
                 "%s could not be read: %s" % (core.design_name(self.path), exc)
             ) from exc
         return self.doc
+
+    def _write(self, target):
+        """The copy itself (configurations.py: of a design as it is in memory)."""
+        shutil.copyfile(self.path, target)
 
     def __exit__(self, *exc):
         try:

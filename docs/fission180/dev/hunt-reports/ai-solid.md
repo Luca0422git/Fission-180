@@ -7,12 +7,11 @@ An AI app making solid parts from what a person really gives it, through the rea
 
 Round 2 (from the parent session, 2026-12-22):
 
-- [ ] 1. Outlines the AI draws (polyline, segments, other free forms) end fully defined: constraints for what
-  is plainly meant, named dimensions, parameters taken; never over-constrained, nothing moved; an option to
-  leave a sketch free. Measure on the eight parts and their 24 requests.
-- [ ] 2. Five harder parts from pictures or drawings: turned with grooves and thread; casting with draft and
-  fillets; compound angle; two not quite equal halves; text and slots on a curve.
-- [ ] 3. Habit mistakes: wrong "top" face, sketch side on Front / Right, cut the wrong way, inches.
+- [x] 1. Outlines the AI draws come fully defined, measured ("Round 2, outlines" below).
+- [x] 2. Five harder parts rebuilt from their drawings ("Round 2, five harder parts").
+- [x] 3. Habit mistakes refused or said ("Round 2, habit mistakes").
+- [ ] After the merge: `make_ai_docs.py` (new arguments: `dimensions`, `path`, picks of sketch lines).
+- [ ] Ideas: "Not done" below.
 
 Round 1:
 
@@ -22,6 +21,78 @@ Round 1:
 - [ ] The AI docs must be made again after the merge (`tools/fission180/make_ai_docs.py`): `render` has two
   new arguments. Not committed here, as the brief says.
 - [ ] Ideas not started: "Not done" below, the first one first.
+
+## Round 2, outlines
+
+A polyline, segments, lines, arcs, a path: what is plainly meant is held (level, upright, smooth, symmetric
+about the origin, equal walls, on an axis) and the rest gets named dimensions (`side.width`, `side.w1`,
+`side.r`), told in the answer. A coordinate may be a parameter ("wall"). `dimensions: origin` measures from the
+axes (a profile to revolve), `none` leaves the sketch free. FreeCAD's solver confirms each outline; when it does
+not agree, none of it is kept. A dimension asked for later takes the place of the outline's own.
+
+The same eight parts and 24 requests, each sent as **one** call, on this code:
+
+| | Round 1, after | Now |
+|---|---|---|
+| One call, right | 21 | 23 |
+| One call, and the answer says what more is needed | 3 | 1 (the bracket's cut that no longer goes through) |
+
+"Make it 10 longer" (new, one call for each part): right for the bracket, hook, bearing block and knob. The
+handle and the lever: the outline is longer, and the answer names the foot / hole in another sketch that stayed
+behind and the dimension that moves it. The box is longer but its posts stay, and the pulley is wider but its
+groove deeper: neither is said. An AI that uses one parameter for both has none of these.
+
+Found by it and fixed, each with a check:
+
+- A dimension moved its outline and left a hole drawn at the same spot in another sketch behind: "Done". Now said.
+- "The sketch was free there" was said of sketches that are fully defined.
+- A rebuilt part opened again without the window: "there is no solid yet" (the empty first body was taken).
+- On a part begun on the Front plane, a buried hole was not noticed and copies "overlapped" that did not.
+- A STEP's plan put a bearing block's holes at a height, not on the feet: 2 mm thicker buried them.
+
+## Round 2, five harder parts
+
+Again made by a script with random sizes nobody looked at, given only as a drawing (views and ordinate
+dimensions; the casting with a section). The same model wrote the script, so it knew the kind of part.
+
+| Part | First try | In the end | What was in the way |
+|---|---|---|---|
+| Spindle: M16 thread, relief, two grooves, cone, bore | exact | exact | the plan did not say revolve |
+| Casting: 3 degree draft, hollow, 2.5 rounds on every edge | exact (one name refused) | exact | planned as "make a drawing" |
+| Angle block: top leaning 7 and 8 degrees, hole square to it | not possible as Fusion does it | exact | no plane through a sketch line; which way it leans was not said |
+| Fork: two arms, one 6 longer with a bigger hole | 0.3 % short: one fillet refused | exact | a selector left its outer filters out |
+| Dial: 7 curved slots on an arc, engraved text | text refused, then in the wrong place and size | 0.01 % off, letters of the font | five things, below |
+
+The fork's arms were drawn one by one; mirroring one and then changing the copy was not tried. The spindle's
+thread is Fusion's cosmetic one, so "exact" says nothing of the thread's groove.
+
+Causes fixed, each with a check that names the case:
+
+1. **A selector with `any_of` and other filters beside it ignored those filters**, without a word: it could
+   round the wrong edges whenever the count happened to fit. They count now.
+2. "Spindle from the drawing: ..." was planned as making a drawing. Any thing described with "from the
+   drawing" is a part now, also with "engraved"; spindle, axle, bushing plan a revolve; a flange 85 x 58 does not.
+3. `construct_plane` / axis / point take a sketch's line or corner, as Fusion does; the answer says where the
+   plane goes through and which way it faces. Extrude goes to a construction plane by `{"construct": id}`.
+4. `circular_pattern` with an angle and no type means that angle.
+5. Text: a sketch may start empty; the sketch itself can be the profile; text runs along a curve (`path`,
+   Fusion's Text on Path, which only the window had); the answer says where the letters lie. The
+   description said the corner was the top-left: it is the bottom-left, and said so now.
+
+## Round 2, habit mistakes
+
+| Habit | Before | Now |
+|---|---|---|
+| "Top" is the post's end, not the plate | hole asked at (30, 20) drilled at (10, 20), "Done" | refused: not on that face |
+| "Top" finds two faces | "must select one face" | the refusal lists them with their places |
+| Sketch or fillet on the wrong top | "Done" | says which face or edges, and that a bigger face lies elsewhere |
+| Sketch sides on Front, Right or a face | "Done" | says where (0, 0) is, where x and y go, which way an extrude goes |
+| Cut the wrong way | refused already when it hits nothing | the same, and every extrude and hole says what it adds or takes away: "takes away x 12 to 18, y 0 to 5, z 2 to 8" |
+| Inches as plain numbers | a 3 x 2 x 0.25 mm plate, "OK" | the answer asks whether inches were meant; a plan for a request in inches says how to give them |
+
+The inch notice is a guess (at most 24 mm long and 1 mm thick, with a sixteenth of an inch among the sizes):
+a 3 x 2 x 1/2 inch block passes without it. A cut that hits something, but the wrong thing, is only described.
+The part's checker (`check_design`) says nothing of inches.
 
 ## How it was tried
 
@@ -96,8 +167,8 @@ The buried holes have a cause that was fixed after that round (Fixed 6): they fo
 
 ## Not done, not confirmed
 
-- **Outlines (`polyline`, `segments`) have no dimensions**, and take no parameter: later "2 mm thicker"
-  needs a dimension put on first. A Fusion user would dimension them. The best next step for this area.
+- "10 longer" moves only what shares its dimension. A hole at the same spot is named; posts placed near an
+  edge are not. Best next step: offer to tie such holes to the outline (Fusion users project the edge).
 - Before 3, an existing design in which such a Pad already gave nothing is not repaired by opening it;
   editing the extrude repairs it. A parameter change that newly runs into it is not rebuilt either: for
   set_parameter through the AI it is refused, for a person the part goes empty as before.
@@ -116,6 +187,29 @@ The buried holes have a cause that was fixed after that round (Fixed 6): they fo
   an R and a diameter text can land on the same spot; the title block's large text touches its label.
 
 ## Tests run
+
+Round 2, on the final code unless said:
+
+- AI solid check: 326 checks, 0 BAD; ai agent check 213, ai sketch check 207, 0 BAD.
+- golden summary: {'pass': 720, 'xfail': 2}. Once more with every golden sketch's outline fully defined (a
+  scratch copy, before the last changes): 719 pass, 1 error, which counts the dimensions of a DXF.
+- headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing; docs summary: 259 items, 0 failed
+  (14 answers have new sentences, recorded again); agent 81, rebuild 178, rebuild-mcp 15 checks, 0 failed
+- recognize summary: 71 parts, 0 failed
+- unit without FreeCAD: 7051 tests (those from h to z before the last small edits), 4 failures, all "the generated AI docs are not current" (after the merge);
+  `test_flat_render` failed once in a batch that also had an import error of mine, and passed since.
+- unit with FreeCAD (AI, sketch, hole, selectors, construct, pattern, text, recognition): 49 files, 107 tests OK
+- GUI scenarios, PASS: ai_design_sketch, ai_sketch_open, ai_undo_steps, ai_plan_approach, ai_mesh_relic,
+  ai_render_window, ai_tools_gui, ai_agent_e2e, ai_chat, rebuild_start, rebuild_compare_finish,
+  rebuild_mesh_reopen, rebuild_chat, journey_rebuild, journey_rebuild_mesh, journey_rebuild_reopen,
+  sketch_text_path, text_on_face, inspect_construct. The others were not run.
+- Old checks changed: `ai_sketch_open` counted constraints; it now asks for the Horizontal on that line. Four
+  checks assumed a free outline (`ai_agent_check`, `ai_sketch_hunt_check`, `sketch_fillet_tab_check`,
+  `sketch_modify_hunt_check`): they draw with `dimensions: none`. The golden format knows the new keys.
+- The other 27 checks that draw through the AI (`headless/*_check.py`): 0 BAD. By hand they need
+  `FISSION180_AI_NAMES=off` and a UTF-8 locale, or they are refused by the naming rule.
+
+Round 1:
 
 - AI solid check: 138 checks, 0 BAD (the same check on the code before: 38 BAD of 106).
 - golden summary: {'pass': 720, 'xfail': 2}
@@ -136,6 +230,20 @@ The buried holes have a cause that was fixed after that round (Fixed 6): they fo
   it is exactly 100 % now and the check asks for that.
 
 ## Change list
+
+Round 2:
+
+- AI: outlines it draws are fully dimensioned, so "2 mm thicker" is one change; `dimensions: none` leaves them free.
+- AI: the answer says what a changed dimension left behind in other sketches.
+- AI: the answer says which face, which axes and which way, and from where to where an extrude or hole went.
+- AI: a hole that is not on the face it was asked on is refused instead of drilled at the face's edge.
+- AI: sizes that look like inches are noticed.
+- AI: text along a curve; construction planes through a sketch line; extrude to a construction plane.
+- AI: a selector with several alternatives keeps its other filters.
+- AI: a rebuilt part can be edited straight after opening it again without the window.
+- Auto Timeline: holes on the feet of a part drawn from the side follow the feet.
+
+Round 1:
 
 - AI: "make the holes fit M5" makes them fit M5, and the answer says the size.
 - AI: a saved design can be edited straight after it is opened.

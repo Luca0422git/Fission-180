@@ -1,0 +1,434 @@
+{
+  "id": "deep_edit_flange",
+  "title": "A gearbox flange: its thickness, then its diameter, changed 20 steps later",
+  "tags": [
+    "reference-stability",
+    "edit",
+    "flange"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            40
+          ],
+          "name": "disc"
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 10,
+      "operation": "new_body"
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            15
+          ]
+        }
+      ],
+      "offset": 10,
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 10
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 20,
+      "operation": "join"
+    },
+    {
+      "op": "blend_chamfer",
+      "id": "c1",
+      "edges": {
+        "type": "circle",
+        "radius": 15,
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 30
+          }
+        ]
+      },
+      "distance": 1
+    },
+    {
+      "op": "sketch",
+      "id": "s3",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            6
+          ]
+        }
+      ],
+      "offset": 30,
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 30
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e3",
+      "profile": "s3",
+      "distance": 200,
+      "operation": "cut",
+      "flip": true
+    },
+    {
+      "op": "sketch",
+      "id": "s4",
+      "plane": "XY",
+      "geometry": [
+        {
+          "rect": [
+            -2,
+            0,
+            2,
+            8.5
+          ]
+        }
+      ],
+      "offset": 30,
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 30
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e4",
+      "profile": "s4",
+      "distance": 200,
+      "operation": "cut",
+      "flip": true
+    },
+    {
+      "op": "sketch",
+      "id": "s5",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            10
+          ]
+        }
+      ],
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          -1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e5",
+      "profile": "s5",
+      "distance": 3,
+      "operation": "cut"
+    },
+    {
+      "op": "blend_fillet",
+      "id": "f1",
+      "edges": {
+        "type": "circle",
+        "radius": 15,
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 10
+          }
+        ]
+      },
+      "radius": 3
+    },
+    {
+      "op": "sketch",
+      "id": "s6",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            28,
+            0,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e6",
+      "profile": "s6",
+      "distance": 200,
+      "operation": "cut"
+    },
+    {
+      "op": "circular_pattern",
+      "id": "p1",
+      "features": [
+        "e6"
+      ],
+      "axis": "Z",
+      "quantity": 6
+    },
+    {
+      "op": "sketch",
+      "id": "s7",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            28,
+            0,
+            5
+          ]
+        }
+      ],
+      "offset": 10,
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 10
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e7",
+      "profile": "s7",
+      "distance": 3,
+      "operation": "cut",
+      "flip": true
+    },
+    {
+      "op": "circular_pattern",
+      "id": "p2",
+      "features": [
+        "e7"
+      ],
+      "axis": "Z",
+      "quantity": 6
+    },
+    {
+      "op": "sketch",
+      "id": "s8",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            24.248711305964285,
+            14,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e8",
+      "profile": "s8",
+      "distance": 200,
+      "operation": "cut"
+    },
+    {
+      "op": "circular_pattern",
+      "id": "p3",
+      "features": [
+        "e8"
+      ],
+      "axis": "Z",
+      "quantity": 6
+    },
+    {
+      "op": "blend_chamfer",
+      "id": "c2",
+      "edges": {
+        "type": "circle",
+        "radius": 40,
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 10
+          }
+        ]
+      },
+      "distance": 1.5
+    },
+    {
+      "op": "blend_chamfer",
+      "id": "c3",
+      "edges": {
+        "type": "circle",
+        "radius": 40,
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 0
+          }
+        ]
+      },
+      "distance": 1.5
+    },
+    {
+      "op": "sketch",
+      "id": "s9",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            31.176914536239792,
+            18,
+            2
+          ]
+        }
+      ],
+      "offset": 10,
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 10
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e9",
+      "profile": "s9",
+      "distance": 4,
+      "operation": "join"
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 54143.10190948973,
+        "solids": 1,
+        "source": "analytic"
+      }
+    },
+    {
+      "op": "edit",
+      "target": "e1",
+      "set": {
+        "distance": 22
+      }
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 107324.22010247334,
+        "solids": 1,
+        "source": "analytic"
+      }
+    },
+    {
+      "op": "edit",
+      "target": "s1",
+      "constraint": "disc.diameter",
+      "value": 130
+    }
+  ],
+  "expect": {
+    "volume": 288397.76667375496,
+    "bbox": [
+      -65,
+      -65,
+      0,
+      65,
+      65,
+      42
+    ],
+    "solids": 1,
+    "source": "analytic",
+    "note": "Outline 2.3: a part edited at step 2 after 23 more steps (G-01). Hand: disc + hub (radius 15, 20 high, 1 mm bevel) less the bore (radius 6) with its keyway (4 wide to y 8.5: 34 less the part of the bore under it) through both, less the recess (radius 10, 3 deep) beyond the bore, plus the 3 mm round at the hub's foot (its section 9 (1 - pi/4) turned at its own centre), less six bolt holes, six counterbores 3 deep, six holes of radius 4, the two 1.5 mm rim bevels, plus a dowel. 10 thick, then 22; radius 40, then 65."
+  }
+}

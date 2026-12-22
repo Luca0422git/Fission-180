@@ -193,6 +193,22 @@ def _follow(view, copy):
             target.Source = [copy]
 
 
+def set_for_drawing(page, row_id):
+    """Every base view of the drawing, on all its sheets, shows configuration `row_id` ("": the
+    design as it is): Fusion's Switch Configuration with the scope Drawing. A view of a storyboard
+    stays one. A view placed later starts with it too. Returns how many views changed."""
+    from . import drawing_sheets
+
+    count = 0
+    for sheet in drawing_sheets.sheets(page):
+        drawing._add(sheet, "App::PropertyString", "Fission180Configuration", row_id or "")
+        for view in drawing.base_views(sheet):
+            if drawing_exploded.storyboard_of(view):
+                continue
+            count += bool(set_configuration(view, row_id))
+    return count
+
+
 def choices(doc):
     """[(row id, name)] for a dialog's list, [] when the design has no configurations."""
     table = conf.stored(doc)

@@ -17,6 +17,7 @@ Fusion's Scale: make the current body (or bodies: several step ids, one step; or
 | `factors` | array of 3 numbers |  |  |  | [x, y, z] factors |
 | `point` | string or array |  |  |  | "origin" or [x, y, z] (a corner of the part) |
 | `bodies` | array of strings |  |  | at least 1 item(s) | several bodies, by a step of each |
+| `component` | string |  |  |  | a component: everything in it, nested ones too (factor only) |
 | `sketch` | string |  |  |  | scale this sketch instead |
 
 ## Answer
