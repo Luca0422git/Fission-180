@@ -147,6 +147,56 @@ class NumberBox(_Reads, QtWidgets.QDoubleSpinBox):
         self._start()
 
 
+class FormulaBox(NumberBox):
+    """A NumberBox that takes a parameter or a formula too ("gap", "gap / 2"): it shows the value,
+    `formula` is the text behind it ("" for a plain number). took() is called when that changes."""
+
+    def __init__(self, doc, took=None):
+        super().__init__()
+        self.doc, self.took = doc, took
+        self.formula = ""
+        self.setKeyboardTracking(False)  # (a formula is read when it is done, not by the letter)
+
+    def _understood(self, text):
+        value, why = super()._understood(text)
+        self._read = ""
+        if value is not None or not re.search(r"[^\W\d]", self._bare(text)):
+            return value, why
+        from . import parameters
+
+        try:
+            got = parameters.read(self.doc, self._bare(text), "number")
+        except Exception as exc:
+            return None, str(exc)
+        value, unit = float(got.value), self.suffix()
+        if not self.minimum() <= value <= self.maximum():
+            why = "'%s' is %g%s: the value must be from %g to %g%s."
+            return None, why % (got.formula, value, unit, self.minimum(), self.maximum(), unit)
+        self._read = got.formula
+        return value, ""
+
+    def _bare(self, text):
+        text, unit = str(text).strip(), self.suffix().strip()
+        return text[: -len(unit)].strip() if unit and text.endswith(unit) else text
+
+    def _finished(self):
+        typed = self._typed
+        super()._finished()
+        if typed is not None and not self.refused:
+            self._understood(typed)
+            self._follow(self._read)
+
+    def stepBy(self, steps):
+        super().stepBy(steps)
+        self._follow("")  # (the arrows or the wheel: a plain number again)
+
+    def _follow(self, formula):
+        if formula != self.formula:
+            self.formula = formula
+            if self.took is not None:
+                self.took()
+
+
 class WholeBox(_Reads, QtWidgets.QSpinBox):
     """A box for a whole number (copies, percent)."""
 

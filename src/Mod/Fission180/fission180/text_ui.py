@@ -33,7 +33,7 @@ from . import text_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
 from . import pointer
-from .number_box import NumberBox
+from .number_box import FormulaBox
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180/SketchText"
 LINE = Live((0.36, 0.70, 1.0), "sketch_free")  # the sketch's blue for curves that can still move
@@ -1001,6 +1001,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         self.plan = None
         self.error = ""
         self.formula = text.formula_of(target, "TextHeight") if target is not None else ""
+        self.spread = text.formula_of(target, "CharacterSpacing") if target is not None else ""
         self._build()
         if panel is not None and panel.layout() is not None:
             panel.layout().insertWidget(0, self)
@@ -1123,7 +1124,8 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         self.v_label = QtWidgets.QLabel("Vertical")
         form.addRow(self.v_label, row)
 
-        self.spacing = NumberBox()
+        # (a parameter or a formula too; the box shows its value, the line under it the formula)
+        self.spacing = FormulaBox(self.doc, took=self._spacing_took)
         self.spacing.setObjectName("Fission180TextSpacing")
         self.spacing.setRange(core.MIN_SPACING, core.MAX_SPACING)
         self.spacing.setDecimals(1)
@@ -1131,6 +1133,9 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         self.spacing.setToolTip("Percent of the font's own spacing (0 keeps it)")
         self.spacing.valueChanged.connect(self._changed)
         form.addRow("Character Spacing", self.spacing)
+        self.spacing_formula = QtWidgets.QLabel("")
+        self.spacing_formula.setStyleSheet("color: #b8c7d9;")
+        form.addRow("", self.spacing_formula)
 
         row = QtWidgets.QHBoxLayout()
         self.flip_h = self._toggle("Horizontal", "Mirror the text left to right", row)
@@ -1223,6 +1228,8 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
             self.h_buttons[spec["h_align"]].setChecked(True)
             self.v_buttons[spec["v_align"]].setChecked(True)
             self.spacing.setValue(spec["spacing"])
+            self.spacing.formula = self.spread
+            self._show_spacing_formula()
             self.flip_h.setChecked(spec["flip_h"])
             self.flip_v.setChecked(spec["flip_v"])
             (self.above if spec["above"] else self.below).setChecked(True)
@@ -1280,6 +1287,7 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
             if button.isChecked():
                 spec["v_align"] = name
         spec["spacing"] = float(self.spacing.value())
+        self.spread = self.spacing.formula
         spec["flip_h"] = self.flip_h.isChecked()
         spec["flip_v"] = self.flip_v.isChecked()
         spec["above"] = self.above.isChecked()
@@ -1318,6 +1326,16 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
         if self.closed:
             return
         self._timer.start()
+
+    @_safe
+    def _spacing_took(self):
+        self._show_spacing_formula()
+        self._changed()
+
+    def _show_spacing_formula(self):
+        text = self.spacing.formula
+        self.spacing_formula.setText("Character Spacing = %s" % text if text else "")
+        self.spacing_formula.setVisible(bool(text))
 
     @_safe
     def _type_changed(self, _index):
@@ -1645,9 +1663,9 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
                 elif obj.TextType == "Text" and obj.FrameIds:
                     text.remove_frame(self.sketch, list(obj.FrameIds))
                     spec["frame_ids"] = []
-                text.set_height_formula(obj, self.formula)  # (before: a number replaces it)
+                self._set_formulas(obj)  # (before: a number replaces it)
                 text.apply_spec(obj, spec)
-            text.set_height_formula(obj, self.formula)
+            self._set_formulas(obj)
             _keep_frame_values(obj)
             obj.recompute()
             if "Invalid" in list(obj.State):
@@ -1657,6 +1675,10 @@ class TextDialog(theme.OwnBackground, QtWidgets.QFrame):
             raise
         transactions.close(doc)
         return obj
+
+    def _set_formulas(self, obj):
+        text.set_formula(obj, "TextHeight", self.formula)
+        text.set_formula(obj, "CharacterSpacing", self.spread)
 
     @_safe
     def reject(self):
