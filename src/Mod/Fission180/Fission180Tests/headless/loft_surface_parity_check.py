@@ -170,6 +170,27 @@ def rails_to_a_point():
     d.close()
 
 
+def straight_profiles_and_rails():
+    """Two straight profiles (not parallel) with two straight rails: the ruled surface between
+    the rails, flat to the last digit. It rippled 0.23 mm off it at first."""
+    from fission180 import curves
+    from fission180 import surface_geom as geom
+
+    def line(a, b):
+        return Part.makeLine(V(*a), V(*b))
+
+    profiles = [Part.Wire(line((0, 20, 20), (5, 0, 20))), Part.Wire(line((0, 40, 0), (10, 0, 0)))]
+    edges = [line((0, 20, 20), (0, 40, 0)), line((5, 0, 20), (10, 0, 0))]
+    ruled = Part.makeRuledSurface(*edges)
+    third = line((2.5, 10, 20), (5, 20, 0))
+    for name, rails in (("two", edges), ("three", edges + [third])):
+        made = geom.loft_surface(profiles, {}, [curves.Path([e]) for e in rails])
+        near(made.Area, ruled.Area, 1e-6, "%s straight rails: the ruled surface's area" % name)
+        points = made.tessellate(0.01)[0]
+        off = max(ruled.distToShape(Part.Vertex(p))[0] for p in points[:: max(1, len(points) // 200)])
+        _print(off < 1e-5, "%s straight rails: on it (%.7f mm off)" % (name, off))
+
+
 def one_and_two_rails_that_turn():
     """A square turned a quarter round between two arcs, r 20 and r 30: 100 x 25 x pi / 2. With
     the rules (and in designs) from before it stays the 3889 it was."""
@@ -1034,6 +1055,7 @@ CASES = (
     three_rails,
     rails_to_a_point,
     one_and_two_rails_that_turn,
+    straight_profiles_and_rails,
     rails_edit_and_reopen,
     rails_refused,
     closed_with_guides,

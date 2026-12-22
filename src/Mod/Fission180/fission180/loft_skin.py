@@ -574,12 +574,24 @@ def rail_sections(profiles, skin, rails, closed):
         tip = profiles[order[i]].path is None or profiles[order[i + 1]].path is None
         if tip:
             extra = max(extra, TIP_STATIONS)
-        for k in range(1, extra + 1):
-            t = k / float(extra + 1)
-            if tip:
-                t = _tip_share(rails[0], i, t, turn)
+        ts = [k / float(extra + 1) for k in range(1, extra + 1)]
+        if tip:
+            ts = [_tip_share(rails[0], i, t, turn) for t in ts]
+        # One way for the whole span: sections some of which stand in their plane and some at a
+        # share of the rails' lengths went back and forth, and the loft rippled.
+        level = all(
+            abs(core.dot(core.sub(p, middles[j]), normals[j])) < TOUCH * max(1.0, size)
+            for j in (i, i + 1)
+            for size in (profiles[order[j]].size,)
+            for p in touch[j]
+        )
+        cuts = [_plane_cuts(rails, i, turn.middle(t), turn.normal(t)) for t in ts] if level else []
+        if not level or None in cuts:
+            cuts = [[r.lengths[i] + (r.lengths[i + 1] - r.lengths[i]) * t for r in rails] for t in ts]
+        for t, places in zip(ts, cuts):
             middle, normal = turn.middle(t), turn.normal(t)
-            there, along = _on_rails(rails, i, t, middle, normal)
+            there = [_tuple(r.point(s)) for r, s in zip(rails, places)]
+            along = sum(s - r.lengths[i] for r, s in zip(rails, places)) / len(rails)
             line = _unflat(base.at(vs[i] + along))
             for before in turns[:i]:
                 line = [before.vector(p, 1.0) for p in line]
@@ -629,23 +641,18 @@ def _way(profiles, rails, index):
     return _tuple(n if n.dot(way) >= 0 else n * -1.0)
 
 
-def _on_rails(rails, i, t, middle, normal):
-    """(where the section at share t of span i meets every rail, how far along them that is):
-    where its plane cuts them, or (a rail that does not cross it once) the same share of the
-    way along each."""
+def _plane_cuts(rails, i, middle, normal):
+    """Where the plane of a section of span i cuts every rail (lengths along them), or None when
+    a rail does not cross it once."""
     at, n = _vec(middle), _vec(normal)
     found = []
     for r in rails:
         a, b = r.lengths[i], r.lengths[i + 1]
         cuts = _crossings(r.path, at, n, a, b)
         if len(cuts) != 1 or not a + 1e-9 < cuts[0] < b - 1e-9:
-            found = None
-            break
+            return None
         found.append(cuts[0])
-    if found is None:
-        found = [r.lengths[i] + (r.lengths[i + 1] - r.lengths[i]) * t for r in rails]
-    along = sum(s - r.lengths[i] for r, s in zip(rails, found)) / len(rails)
-    return [_tuple(r.point(s)) for r, s in zip(rails, found)], along
+    return found
 
 
 def centerline_sections(profiles, skin, line, closed):
