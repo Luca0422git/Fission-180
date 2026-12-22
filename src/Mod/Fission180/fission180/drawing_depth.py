@@ -343,9 +343,33 @@ def section_lines(section):
         if len(found) != due[0] + cosmetic and time.monotonic() - due[1] < STALE_S:
             return []  # (lines taken off are still in TechDraw's drawing: not drawn yet)
         del _DUE[_key(section)]
+    if cosmetic and not _added_drawn(section, len(found), cosmetic):
+        # (an undo brings a view's added lines back before TechDraw has drawn them)
+        since = _UNDRAWN.setdefault(_key(section), time.monotonic())
+        if time.monotonic() - since < STALE_S:
+            return []
+    else:
+        _UNDRAWN.pop(_key(section), None)
     return found[: max(len(found) - cosmetic, 0)]
 
 
+def _added_drawn(view, count, cosmetic):
+    """The view's last `cosmetic` lines are the ones added to it, as the view lists them."""
+    if count < cosmetic:
+        return False
+    return all(_is_added(view, "Edge%d" % i) for i in (count - cosmetic, count - 1))
+
+
+def _is_added(view, name):
+    if drawing.cosmetic_of(view, name) is not None:
+        return True
+    try:
+        return view.getCenterLineBySelection(name) is not None
+    except Exception:
+        return False
+
+
+_UNDRAWN = {}  # (document, view) -> since when its added lines are not the ones drawn
 STALE_S = 3.0  # s at most to wait for TechDraw to draw a view again without lines taken off
 _DUE = {}  # (document, view) -> (how many lines of its own it has, when lines were taken off)
 

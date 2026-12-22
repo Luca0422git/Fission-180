@@ -676,8 +676,8 @@ def _watch_depth(doc_name, step=0, gen=None):
     try:
         for page in drawing.all_pages(doc):
             for view in drawing.all_views(page):
-                if view.TypeId == drawing.SECTION:
-                    found = True
+                if view.TypeId == drawing.DETAIL or drawing.is_section(view):
+                    found = True  # (a bent section and a detail of a section too)
                     drawing.refresh_depth(view)
     except Exception as exc:
         warn("section depth: %s" % exc)

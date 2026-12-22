@@ -116,7 +116,9 @@ def main():
         )
     )  # fmt: skip
     box = section_box(section)
-    across = [near.gap(0.0, y) for y in (box[1] + 10.0, box[1] + 16.0, box[3] - 10.0, box[3] - 16.0)]
+    across = [
+        near.gap(0.0, y) for y in (box[1] + 10.0, box[1] + 16.0, box[3] - 10.0, box[3] - 16.0)
+    ]
     _print(min(across) > 0.5, "no line of the plates runs through it", across)
     sides = [near.gap(x, y) for x in (-3.0, 3.0) for y in (box[1] + 1.0, 0.0, box[3] - 1.0)]
     _print(max(sides) < 0.05, "its sides show from foot to head", sides)
@@ -134,7 +136,9 @@ def main():
         "inside its circle, not on the whole pin",
         rows,
     )
-    gaps = sorted({round((r[1] - r[0]) * 0.70710678 * 4.0, 2) for r in rows if _angles([r]) == [45]})
+    gaps = sorted(
+        {round((r[1] - r[0]) * 0.70710678 * 4.0, 2) for r in rows if _angles([r]) == [45]}
+    )
     steps = {round(b - a, 1) for a, b in zip(gaps, gaps[1:])}
     _print(bool(steps) and steps <= {4.0, 8.0, 12.0}, "4 mm apart on the paper", (gaps, steps))
 
@@ -162,9 +166,7 @@ def main():
     with open(path) as handle:
         words = [line.strip() for line in handle]
     layers = [c for a, b, c in zip(words, words[1:], words[2:]) if (a, b) == ("LINE", "8")]
-    _print(
-        layers.count("HATCH") >= len(before), "the DXF has them on HATCH", layers.count("HATCH")
-    )
+    _print(layers.count("HATCH") >= len(before), "the DXF has them on HATCH", layers.count("HATCH"))
     drawing_cut.set_uncut(section, ["Pin"])
     doc.recompute()
     drawing.refresh(page)

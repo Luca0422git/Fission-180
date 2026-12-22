@@ -36,6 +36,13 @@ def _on_screw():
     return [r for r in _rows() if abs((r[0] + r[2]) / 2.0) < 2.9]
 
 
+def _off():
+    """(how many lines of its own the section has, how many are switched off)"""
+    from fission180 import drawing_depth
+
+    return len(drawing_depth.section_lines(_view())), len(drawing_depth.stored(_view()))
+
+
 def make():
     from fission180 import components, drawing, drawing_ui, hardware
 
@@ -136,6 +143,7 @@ def cancel():
 def whole_again():
     h.wait_for(lambda: _rows() and not _on_screw(), "Cancel: the screw is whole again")
     state["count"] = len(_rows())
+    state["off"] = _off()
 
 
 def fewer():
@@ -150,6 +158,7 @@ def undo():
 
 def back():
     h.wait_for(lambda: len(_rows()) == state["count"], "Ctrl+Z: Upper is cut again")
+    h.wait_for(lambda: _off() == state["off"], "Ctrl+Z: the same lines are switched off again")
 
 
 h.run(
