@@ -355,6 +355,12 @@ def ai():
     check("30 x 30 x 20 mm" in text, "set by its name: %s" % text)
     text = _tool("undo", {})
     check("10 x 10 x 20 mm" in text, "one undo step: %s" % text)
+    _tool("set_parameter", {"name": "size", "value": 12})
+    arguments = {"step": "Primitive1", "label": "Diameter", "value": "size * 2"}
+    text = _tool("set_model_parameter", arguments)
+    check("24 x 24 x 20 mm" in text, "a formula: %s" % text)
+    text = _tool("set_parameter", {"name": "size", "value": 15})
+    check("30 x 30 x 20 mm" in text, "the size follows the parameter: %s" % text)
 
 
 CASES = (listed, set_, named, renamed, kept, older, refused, rows, ai)

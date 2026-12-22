@@ -124,7 +124,8 @@ reference is in the file, the names are kept with each sketch (14c), so both com
 
 A step's size (an Extrude's distance d7, a fillet's radius, a pattern's quantity...) is
 written into the formula as FreeCAD's own spelling of it (`Extrude.Length`; an offset plane's
-`DatumPlane.AttachmentOffset.Base.z`; a coil's size as the property that holds it), and shown
+`DatumPlane.AttachmentOffset.Base.z`; a coil's size as the property that holds it; a primitive's as a hidden number
+that is the one its dialog shows, `Cylinder.Fission180Diameter`, not FreeCAD's radius), and shown
 back by its name. `Extrude.Length` typed FreeCAD's way is the same formula, so it keeps working
 and shows `d7`. A coil's size outside Change Parameters is shown in FreeCAD's spelling.
 
