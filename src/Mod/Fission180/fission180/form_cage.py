@@ -34,9 +34,14 @@ class Cage:
     clockwise seen from outside. creases: the edges held sharp. corners: points held sharp.
     tees: {point: (a, b)}: the point lies on the side a-b of a face that does not list it (its
     line of the cage ends there). frozen: points no tool moves. symmetry: a list of plain dicts
-    (form_symmetry's). Nothing else changes a Cage after it was made: use copy()."""
+    (form_symmetry's). knots: {edge: its stretch of knots}, only for those a tool set (Insert Edge
+    Exact: half an edge counts half); an edge without one counts as much as the edges across the
+    faces beside it, 1 when none of them has one (form_knots). A tool that makes other faces passes
+    it on: names of edges that are not there any more do no harm. Nothing else changes a Cage after
+    it was made: use copy()."""
 
-    def __init__(self, points, faces, creases=(), corners=(), tees=None, frozen=(), symmetry=()):
+    def __init__(self, points, faces, creases=(), corners=(), tees=None, frozen=(), symmetry=(),
+                 knots=None):  # fmt: skip
         self.points = np.array(points, dtype=float).reshape(-1, 3)
         self.faces = [tuple(int(i) for i in face) for face in faces]
         self.creases = {edge(*map(int, e)) for e in creases}
@@ -44,12 +49,13 @@ class Cage:
         self.tees = {int(k): edge(*map(int, v)) for k, v in (tees or {}).items()}
         self.frozen = {int(i) for i in frozen}
         self.symmetry = [dict(s) for s in symmetry]
+        self.knots = {edge(*map(int, e)): float(k) for e, k in (knots or {}).items()}
         self._edges = None
 
     def copy(self, points=None):
         """The same cage, with other places for its points when given."""
         return Cage(self.points if points is None else points, self.faces, self.creases,
-                    self.corners, self.tees, self.frozen, self.symmetry)  # fmt: skip
+                    self.corners, self.tees, self.frozen, self.symmetry, self.knots)  # fmt: skip
 
     # ---------------------------------------------------------------- what touches what
     def edges(self):
@@ -161,6 +167,7 @@ class Cage:
             ("tees", [[k, *v] for k, v in sorted(self.tees.items())]),
             ("frozen", sorted(self.frozen)),
             ("symmetry", self.symmetry),
+            ("knots", [[*e, k] for e, k in sorted(self.knots.items())]),
         ):
             if value:
                 data[name] = value
@@ -176,7 +183,7 @@ class Cage:
                 )
             return cls(data["points"], data["faces"], data.get("creases", ()), data.get("corners", ()),
                        {t[0]: (t[1], t[2]) for t in data.get("tees", ())}, data.get("frozen", ()),
-                       data.get("symmetry", ()))  # fmt: skip
+                       data.get("symmetry", ()), {(k[0], k[1]): k[2] for k in data.get("knots", ())})
         except FormError:
             raise
         except Exception as err:
@@ -196,6 +203,7 @@ def compact(cage):
          if k in new and a in new and b in new},
         [new[i] for i in cage.frozen if i in new],
         cage.symmetry,
+        {(new[a], new[b]): k for (a, b), k in cage.knots.items() if a in new and b in new},
     )  # fmt: skip
     return out, new
 
