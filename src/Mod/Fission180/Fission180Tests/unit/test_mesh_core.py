@@ -407,13 +407,6 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(sorted(found), [3, 7])
         self.assertEqual(lost, 1)
 
-    def test_brush_takes_the_faces_nearby(self):
-        pts, facets = sphere(10.0, 16)
-        few = mc.facets_near(pts, facets, 0, 2.0)
-        self.assertIn(0, few)
-        self.assertLess(len(few), len(facets) // 10)
-        self.assertEqual(len(mc.facets_near(pts, facets, 0, 100.0)), len(facets))
-
     def test_match_points_2d(self):
         targets = [(0.0, 0.0), (1.0, 0.0)]
         self.assertEqual(mc.match_points_2d(targets, [(1.0000001, 0.0), (5.0, 5.0)], 1e-4), {0: 1})
@@ -584,6 +577,81 @@ class PlanarRegionsAtSize(unittest.TestCase):
             want = convert.planar_regions(*lists, tolerance)
             self.assertEqual(
                 convert._planar_regions_many(points, facets, tolerance, convert.ANGLE), want)
+
+
+class AtSize(unittest.TestCase):
+    """A big mesh is worked on in numpy arrays: the same answers as in lists."""
+
+    def setUp(self):
+        import numpy as np
+
+        self.np, self.rng = np, np.random.default_rng(6)
+        self.points, facets = sphere(10.0, 14)
+        self.points = [tuple(c + 0.3 * x for c, x in zip(p, self.rng.normal(size=3).tolist()))
+                       for p in self.points]
+        self.facets = [facets[i] for i in self.rng.permutation(len(facets)).tolist()]
+        self.size = mc.MANY_FACETS
+
+    def tearDown(self):
+        mc.MANY_FACETS = self.size
+
+    def both(self, work):
+        mc.MANY_FACETS = 10**9
+        one = work()
+        mc.MANY_FACETS = 1
+        return one, work()
+
+    def test_find_facets(self):
+        centres = [mc.centroid(self.points, f) for f in self.facets]
+        near = [tuple(c + d for c, d in zip(p, self.rng.uniform(-1.4, 1.4, 3).tolist()))
+                for p in centres[:200]]
+        for quantum in (0.7, 0.05):  # (faces that share a cell, and faces that do not)
+            picks = [tuple(quantum * c for c in p) for p in near]
+            picks = [tuple(a + quantum * (n - a) for a, n in zip(p, q))
+                     for p, q in zip(centres, near)] + [(99.0, 0.0, 0.0)] + picks[:5]
+            one, many = self.both(lambda: mc.find_facets(self.points, self.facets, picks, quantum))
+            self.assertEqual(one, many)
+            self.assertGreater(one[1], 0)
+            self.assertGreater(len(one[0]), 50)
+        far = [centres[0], (1e9, 0.0, 0.0)]  # (too far apart for the numbers)
+        self.assertEqual(mc.find_facets(self.points, self.facets, far, 1e-6), ([0], 1))
+
+    def test_split_long_edges(self):
+        tags = list(range(len(self.facets)))
+        some = self.facets + [self.facets[0][:2] + (len(self.points) - 1,)]  # three on an edge
+        for facets, options in (
+            (self.facets, {}),
+            (self.facets, {"tags": tags}),
+            (self.facets, {"tags": tags, "only": range(0, len(tags), 5)}),
+            (some, {}),
+            (self.facets, {"max_facets": 900}),
+        ):
+            one, many = self.both(
+                lambda: mc.split_long_edges(self.points, facets, 0.8, **options))
+            self.assertGreater(len(one[1]), 1.2 * len(facets))
+            self.assertEqual(one, many)
+
+    def test_open_edges(self):
+        np = self.np
+        self.assertEqual(len(mc.open_places(np.array(self.facets))), 0)
+        turned = [f[::-1] if i % 9 == 0 else f for i, f in enumerate(self.facets)]
+        for facets in (turned, self.facets[8:], turned[:200], self.facets * 2, self.facets[:1]):
+            mc.MANY_FACETS = 10**9
+            want = mc.boundary_edges(facets)
+            f = np.array(facets)
+            at = mc.open_places(f)
+            self.assertEqual(want, list(zip(f[at // 3, at % 3].tolist(),
+                                            f[at // 3, (at % 3 + 1) % 3].tolist())))
+
+    def test_compact_and_doubles(self):
+        some = [f for f in self.facets if 5 not in f]
+        facets = some + some[50:60] + [some[70][::-1], (3, 3, 4)]
+        one, many = self.both(lambda: mc.compact(self.points, facets))
+        self.assertEqual(one, many)
+        self.assertLess(len(one[0]), len(self.points))
+        one, many = self.both(lambda: mc.drop_degenerate(facets))
+        self.assertEqual(one, many)
+        self.assertEqual(len(one), len(some))
 
 
 if __name__ == "__main__":

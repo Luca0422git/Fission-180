@@ -2563,6 +2563,16 @@ def _names(names):
     return [names] if isinstance(names, str) else list(names)
 
 
+def _note_suppressed(obj, info):
+    """Writes down what went off with a step. Only a note, nothing is built from it: the step
+    stays as up to date as it was (left touched, Redo built the design again)."""
+    fresh = not any(state in obj.State for state in ("Touched", "Invalid", "Error"))
+    _add_prop(obj, "App::PropertyString", SUPPRESS_INFO, "Suppressed together with this")
+    setattr(obj, SUPPRESS_INFO, info)
+    if fresh:
+        obj.purgeTouched()
+
+
 @_picks_paused
 def suppress(doc, names):
     """Suppress steps and, like Fusion, the steps that depend on them, as one undo
@@ -2616,8 +2626,7 @@ def suppress(doc, names):
         info = json.dumps({"with": sorted(group - set(names)), "links": links, "pressed": pressed})
         for n in names:
             obj = doc.getObject(n)
-            _add_prop(obj, "App::PropertyString", SUPPRESS_INFO, "Suppressed together with this")
-            setattr(obj, SUPPRESS_INFO, info)
+            _note_suppressed(obj, info)
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)
@@ -2669,7 +2678,7 @@ def unsuppress(doc, names):
         for n in names:
             obj = doc.getObject(n)
             if SUPPRESS_INFO in obj.PropertiesList:
-                setattr(obj, SUPPRESS_INFO, "")
+                _note_suppressed(obj, "")
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)

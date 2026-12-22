@@ -23,17 +23,41 @@ def _np():
     return numpy
 
 
-def _blocks(count, work, threads=None):
-    """work(first, last) for every block of `count` triangles, on a few threads."""
-    spans = [(k, min(count, k + BLOCK)) for k in range(0, count, BLOCK)]
-    threads = threads or min(4, os.cpu_count() or 1, len(spans) or 1)
+def on_threads(work, jobs, threads=None):
+    """[work(job)] on a few threads (numpy lets them run side by side)."""
+    jobs = list(jobs)
+    threads = threads or min(4, os.cpu_count() or 1, len(jobs) or 1)
     if threads <= 1:
-        for first, last in spans:
-            work(first, last)
-        return
+        return [work(job) for job in jobs]
     with ThreadPoolExecutor(threads) as pool:
-        for _done in pool.map(lambda span: work(*span), spans):
-            pass
+        return list(pool.map(work, jobs))
+
+
+def _blocks(count, work, threads=None, step=BLOCK):
+    """work(first, last) for every block of `count` triangles, on a few threads."""
+    spans = [(k, min(count, k + step)) for k in range(0, count, step)]
+    on_threads(lambda span: work(*span), spans, threads)
+
+
+MANY_KEYS = 1 << 19  # numbers: more of them are sorted on a few threads
+
+
+def order_of(key):
+    """numpy's argsort(key, kind="stable"); millions of numbers in four parts side by side."""
+    np = _np()
+    if len(key) < MANY_KEYS:
+        return np.argsort(key, kind="stable")
+    some = np.sort(key[:: len(key) // 4096])
+    cuts = some[[len(some) // 4, len(some) // 2, 3 * len(some) // 4]]
+    part = np.zeros(len(key), dtype=np.uint8)
+    for cut in cuts:
+        part += key >= cut
+
+    def one(k):
+        which = np.flatnonzero(part == k)
+        return which[np.argsort(key[which], kind="stable")]
+
+    return np.concatenate(on_threads(one, range(4)))
 
 
 # -- the order and the pieces ---------------------------------------------------------------------
@@ -382,6 +406,40 @@ def _around(probe, a, b, c, part, count, middle):
         hit = (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0)
     times = np.bincount(part[hit], minlength=count)
     return [int(j) for j in np.flatnonzero(times % 2)]
+
+
+def look_closer(found, points, faces):
+    """Puts in check()'s answer what a dialog says about a body too: faces of no area
+    (`degenerate`), second copies of a face (`duplicated`), `parts` also of an open body."""
+    from . import mesh_core
+
+    np = _np()
+    p, f = np.asarray(points, dtype=np.float64), np.asarray(faces, dtype=np.int64)
+    twice = (f[:, 0] == f[:, 1]) | (f[:, 1] == f[:, 2]) | (f[:, 0] == f[:, 2])
+    a, b, c = (p[f[:, k]] for k in range(3))
+    areas = 0.5 * np.linalg.norm(np.cross(b - a, c - a), axis=1)
+    found["degenerate"] = int(np.count_nonzero(areas <= 1e-12))
+    found["duplicated"] = int(len(f) - np.count_nonzero(twice) - len(mesh_core._good_facets(f)))
+    if not found["parts"]:
+        ends = np.concatenate((f[:, 0], f[:, 1])), np.concatenate((f[:, 1], f[:, 2]))
+        found["parts"] = int(len(np.unique(labels(len(p), *ends)[f[:, 0]])))
+
+
+def analysis(found):
+    """check()'s answer after look_closer in the words of mesh.analyze."""
+    turned, parts = found["inside_out"], found["parts"]
+    return {
+        "closed": found["closed"],
+        "holes": found["holes"],
+        "open_edges": found["open_edges"],
+        "non_manifold": found["crowded"],
+        "flipped": found["flipped"],
+        "shells": parts,
+        "degenerate": found["degenerate"],
+        "duplicated": found["duplicated"],
+        "inside_out": bool(turned) and turned == parts,
+        "inside_out_parts": turned if turned != parts else 0,
+    }
 
 
 def note(found):

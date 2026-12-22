@@ -30,10 +30,11 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, insert_ui, log, mesh, mesh_pick_ui, mesh_ui, taskui, warn
+from . import commands, insert_ui, log, mesh, mesh_near, mesh_pick_ui, mesh_ui, taskui, warn
 from . import mesh_core as core
 from . import mesh_edit_core as ec
 from .compat import QtCore, QtGui, QtWidgets
+from .mesh_near_core import Faces, of_groups
 from . import pointer
 from .number_box import NumberBox
 
@@ -268,14 +269,12 @@ class DirectEditPanel(mesh_ui.MeshPanel):
 
     # -- rows ---------------------------------------------------------------------------
     def build(self):
-        self.selected = []  # facet indices of the step's current mesh
+        self.selected = Faces()  # of the step's current mesh
         self.edits = []
         self.marks = None
         self.mouse = None
         self.keys = None
         self.move_handle = None
-        self._work = None  # (stamp, EditState, neighbours, FreeCAD mesh) of the step's mesh
-        self._hold_work = False  # True while one paint move is handled: work() is not re-read
         self._move_on = False
         self._move_picks = None  # the moved faces' centres before the move being set up
         self._triad_start = None  # the fields as the triad's drag began
@@ -440,10 +439,9 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         return "faces"
 
     def after_body(self):
-        self._work = None
         if not self.editing:
             try:
-                size = mesh.size_of(mesh.global_mesh(self.body))
+                size = mesh.size_of(self.body.Mesh)
                 self.brush.set_value(round(max(size * ec.BRUSH_FRACTION, 0.1), 2))
             except Exception:
                 pass
@@ -477,71 +475,36 @@ class DirectEditPanel(mesh_ui.MeshPanel):
 
     # -- the working mesh ---------------------------------------------------------------
     def work(self):
-        """(EditState, facet neighbours, FreeCAD mesh) of the body as the step shows it now
-        (every edit so far, and a move being dragged)."""
-        if self.step is None:
-            return None
-        if getattr(self, "_hold_work", False) and self._work is not None:
-            # (one paint move: read once; a change the panel makes drops _work, read again)
-            return self._work[1:]
-        try:
-            fc = self.step.Mesh
-            stamp = (fc.CountFacets, fc.CountPoints, round(fc.Area, 9), round(fc.BoundBox.ZMax, 9))
-        except Exception:
-            return None
-        if self._work is None or self._work[0] != stamp:
-            shown = mesh.global_mesh(self.step)
-            groups = list(getattr(self.step, "FaceGroups", []) or [])
-            state = mesh.edit_state(shown, groups)
-            self._work = (stamp, state, core.facet_neighbours(state.facets), shown)
-        return self._work[1:]
+        """The faces of the body as the step shows it now, every edit so far and a move being
+        dragged (mesh_near_core.Near); None without a body."""
+        return mesh_near.of(self.step) if self.step is not None else None
 
-    def _facet_under(self, gl, pos, work=None):
+    def _groups(self):
+        return mesh_near.groups_of(self.step)
+
+    def _facet_under(self, gl, pos):
         """The face of the body under widget pixel `pos` (the nearest along the mouse ray),
-        or None. `work`: work() when the caller read it already."""
+        or None."""
         from .profile_pick import mouse_ray
 
-        if work is None:
-            work = self.work()
+        near = self.work()
         view = _view_for(gl)
-        if work is None or view is None:
+        if near is None or view is None:
             return None
-        state, _near, shown = work
         x, y = _coin_pixel(gl, pos)
         point, ray = mouse_ray(view, (int(round(x)), int(round(y))))
         if ray.Length < 1e-12:
             return None
         ray = V(ray)
         ray.normalize()
-        size = shown.BoundBox.DiagonalLength
-        start = point - ray * (size * 4.0 + 1.0)
-        rot = view.getCameraOrientation()
-        right, up = rot.multVec(V(1, 0, 0)), rot.multVec(V(0, 1, 0))
-        # A ray right through a corner (a sphere's pole) can slip between the faces there
-        # (FreeCAD's float test) and meet the far side first: four rays a hair apart, and the
-        # nearest face any of them meets is the one under the pointer.
-        nudge = max(size * 2e-5, 1e-6)
-        best = None
-        for dx, dy in ((0.0, 0.0), (1.0, 0.6), (-0.8, 1.0), (0.6, -1.0)):
-            origin = start + right * (dx * nudge) + up * (dy * nudge)
-            try:
-                hit = shown.nearestFacetOnRay(tuple(origin), tuple(ray))
-            except Exception:
-                hit = None
-            if not hit:
-                continue
-            index, where = list(hit.items())[0]
-            depth = (V(*where) - origin).Length
-            if best is None or depth < best[0] - 1e-9:
-                best = (depth, int(index))
-        if best is None:
+        look, eye = self._camera(view)
+        start = point - ray * (near.size() * 4.0 + 1.0) if eye is None else eye
+        hit = near.hit(tuple(start), tuple(ray))
+        if hit is None:
             return None
-        index = best[1]
-        if not self.back_faces.isChecked():
-            look, eye = self._camera(view)
-            if not ec.facing(state.points, state.facets, [index], look, eye):
-                return None
-        return index
+        if not self.back_faces.isChecked() and not len(near.facing([hit[0]], look, eye)):
+            return None
+        return hit[0]
 
     def _camera(self, view):
         look = tuple(view.getViewDirection())
@@ -557,25 +520,15 @@ class DirectEditPanel(mesh_ui.MeshPanel):
     def paint_at(self, gl, pos, remove):
         """Paint selection: the faces within the Brush Size around the face under the mouse
         join the pick (Ctrl: leave it). True when the mouse is over the body."""
-        # The mesh as it is is read once for the whole move (each read sums the area of every
-        # facet, and this ran 3 or 4 times a move); a change the panel makes on the way (a
-        # Move applied) drops it and it is read again, as before.
-        work = self.work()
-        self._hold_work = True
-        try:
-            seed = self._facet_under(gl, pos, work)
-            if seed is None:
-                return False
-            state, near, _shown = self.work()
-            radius = max(float(self.brush.value()), 0.0)
-            found = core.facets_near(state.points, state.facets, seed, radius, near)
-            if not self.back_faces.isChecked():
-                look, eye = self._camera(_view_for(gl))
-                found = ec.facing(state.points, state.facets, found, look, eye) or [seed]
-            self._take(found, remove, quiet=True)
-            return True
-        finally:
-            self._hold_work = False
+        seed = self._facet_under(gl, pos)
+        if seed is None:
+            return False
+        near = self.work()
+        found = near.around(seed, max(float(self.brush.value()), 0.0))
+        if not self.back_faces.isChecked():
+            found = near.facing(found, *self._camera(_view_for(gl)))
+        self._take(found if len(found) else [seed], remove, quiet=True)
+        return True
 
     def painted(self):
         """A paint stroke ended: the dialog says what is picked."""
@@ -595,107 +548,57 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         drawn right to left: the faces it touches). With Select Back Faces off only faces
         turned towards you and in view are taken."""
         view = _view_for(gl)
-        work = self.work()
-        if view is None or work is None or len(polygon) < 3:
+        near = self.work()
+        if view is None or near is None or len(polygon) < 3:
             return
-        state, _near, shown = work
+        from .selection_ui import _camera_matrix
+
         ratio = gl.devicePixelRatioF()
         coin_polygon = [(x * ratio, (gl.height() - y) * ratio) for x, y in polygon]
-        screen = self._project(view, state.points)
-        found = ec.in_polygon(screen, state.facets, coin_polygon, crossing)
+        found = near.in_polygon(*_camera_matrix(view), coin_polygon, crossing)
         if not self.back_faces.isChecked():
             look, eye = self._camera(view)
-            found = ec.facing(state.points, state.facets, found, look, eye)
-            found = self._in_view(state, shown, found, look, eye)
+            found = near.facing(found, look, eye)
+            found = self._long(
+                "Looking for the faces in view...",
+                lambda report: near.in_view(found, look, eye, tick=report),
+            )
+            if found is None:
+                return
         self._take(found, remove)
         log("Direct Edit: %s took %d faces" % ("crossing" if crossing else "window", len(found)))
 
-    def _project(self, view, points):
-        """Coin pixel of every point (an orthographic view: one exact affine map)."""
-        if not points:
-            return []
-        try:
-            orthographic = view.getCameraType() != "Perspective"
-        except Exception:
-            orthographic = True
-        if not orthographic:
-            out = []
-            for p in points:
-                try:
-                    x, y = view.getPointOnViewport(V(*p))
-                    out.append((float(x), float(y)))
-                except Exception:
-                    out.append(None)
-            return out
-        c = core.scale(core.add(*core.bounds(points)), 0.5)
-        base = view.getPointOnViewport(V(*c))
-        cols = []
-        for axis in ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)):
-            q = view.getPointOnViewport(V(*core.add(c, axis)))
-            cols.append((q[0] - base[0], q[1] - base[1]))
-        bx, by = float(base[0]), float(base[1])
-        out = []
-        for p in points:
-            dx, dy, dz = p[0] - c[0], p[1] - c[1], p[2] - c[2]
-            out.append(
-                (
-                    bx + cols[0][0] * dx + cols[1][0] * dy + cols[2][0] * dz,
-                    by + cols[0][1] * dx + cols[1][1] * dy + cols[2][1] * dz,
-                )
-            )
-        return out
+    def _long(self, title, work):
+        """work(report) on a big body, beside the window, with a progress window when it takes
+        longer than a second. None: it was cancelled."""
+        from .mesh_boolean_core import Cancelled
+        from .mesh_progress import _Run
 
-    def _in_view(self, state, shown, found, look, eye):
-        """The faces of `found` nothing of the body hides (the first face the line of sight
-        to its centre meets is the face itself)."""
-        size = shown.BoundBox.DiagonalLength
-        tol = max(size * 1e-4, 1e-6)
-        out = []
-        for i in found:
-            centre = core.centroid(state.points, state.facets[i])
-            if eye is not None:
-                ray = core.sub(centre, eye)
-            else:
-                ray = look
-            try:
-                ray = core.unit(ray)
-            except core.MeshError:
-                continue
-            start = core.sub(centre, core.scale(ray, size * 2.0 + 1.0))
-            try:
-                hit = shown.nearestFacetOnRay(start, ray)
-            except Exception:
-                hit = None
-            if not hit:
-                out.append(i)
-                continue
-            index, point = list(hit.items())[0]
-            if int(index) == i:
-                out.append(i)
-                continue
-            depth = core.dot(core.sub(tuple(point), centre), ray)
-            if depth >= -tol:
-                out.append(i)  # the hit lies at the centre's depth: a neighbour, not in front
-        return out
+        run = _Run()
+        run.title = title
+        try:
+            return run.run(work)
+        except Cancelled:
+            self.message.setText("Cancelled.")
+            return None
+        finally:
+            run.close()
 
     def _take(self, found, remove, quiet=False):
         if self._move_on:
             self.commit_move()
         if self.select_filter.currentText() == "Face Groups":
-            state = self.work()[0]
-            found = ec.expand_to_groups(state.groups, found)
-        current = set(self.selected)
-        if remove:
-            current -= set(found)
-        else:
-            current |= set(found)
-        self.set_selection(sorted(current), quiet)
+            found = of_groups(self._groups(), found)
+        self.set_selection(self.selected.joined(found, remove), quiet)
 
-    def set_selection(self, indices, quiet=False):
-        self.selected = list(indices)
-        count = len(self.selected)
+    def set_selection(self, faces, quiet=False):
+        faces = faces if isinstance(faces, Faces) else Faces(faces)
+        same = faces is self.selected  # (a paint move over faces that are picked already)
+        self.selected = faces
+        count = len(faces)
         self.faces_field.set_text("%d face%s" % (count, "" if count == 1 else "s") if count else "")
-        self.draw_marks()
+        if not same:
+            self.draw_marks()
         if not quiet:
             self._selection_changed()
 
@@ -717,29 +620,33 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         if name == "clear":
             self.clear_selection()
             return
-        work = self.work()
-        if work is None:
+        near = self.work()
+        if near is None:
             return
-        state, near, _shown = work
         if name == "invert":
-            found = ec.invert(len(state.facets), self.selected)
+            found = near.others(self.selected)
         elif not self.selected:
             self.message.setText("⚠ Pick faces first (click or paint them on the body).")
             return
         elif name == "grow":
-            found = ec.grow(state.facets, self.selected)
+            found = near.grow(self.selected)
         elif name == "shrink":
-            found = ec.shrink(state.facets, self.selected)
+            found = near.shrink(self.selected)
         elif name == "expand_groups":
-            if core.group_count(state.groups) < 2:
+            if core.group_count(self._groups()) < 2:
                 self.message.setText(
                     "⚠ The body has no face groups yet: Create Face Group, or PREPARE > "
                     "Generate Face Groups."
                 )
                 return
-            found = ec.expand_to_groups(state.groups, self.selected)
+            found = of_groups(self._groups(), self.selected.array)
         elif name == "expand_connected":
-            found = ec.expand_connected(state.facets, self.selected, near)
+            found = self._long(
+                "Looking for the joined faces...",
+                lambda _report: near.connected(self.selected),
+            )
+            if found is None:
+                return
         else:
             return
         if self._move_on:
@@ -753,18 +660,15 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         try:
             if self.marks is None:
                 self.marks = mesh_pick_ui.FacetMarks(self.view)
-            work = self.work()
-            if work is not None:
-                state = work[0]
-                self.marks.show(state.points, state.facets, self.selected)
+            near = self.work()
+            if near is not None:
+                self.marks.show(near, self.selected)
         except Exception as exc:
             log("face marks: %s" % exc)
 
     def picked_centres(self):
-        work = self.work()
-        if work is None:
-            return []
-        return work[0].centres(self.selected)
+        near = self.work()
+        return [] if near is None else near.centres(self.selected)
 
     # -- the tools ----------------------------------------------------------------------
     def do_edit(self, op):
@@ -792,26 +696,22 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self._add_edit(edit, keep_selection=keep)
 
     def _can_do(self, edit):
-        """Try the edit on a copy first: one that cannot be done says why and is left out."""
-        work = self.work()
-        if work is None:
-            self.message.setText("⚠ " + self.wait_text)
-            return False
-        trial = work[0].copy()
+        """Try the edit first: one that cannot be done says why and is left out."""
         try:
-            ec.apply(trial, edit)
+            mesh.try_edit(self.step, edit)
         except core.MeshError as exc:
             self.message.setText("⚠ %s" % exc)
             return False
         return True
 
     def _add_edit(self, edit, keep_selection=False):
-        kept = list(self.selected) if keep_selection else []
+        if not keep_selection:
+            self.selected = Faces()  # (the faces are numbered anew)
         self.edits.append(edit)
         self.message.setText("")
         self._commit_step()
         self._show_edits()
-        self.set_selection(kept, quiet=True)
+        self.set_selection(self.selected, quiet=True)
         log("Direct Edit: %s" % ec.describe(edit))
 
     def _commit_step(self):
@@ -819,14 +719,11 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             return
         self.write(self.step)
         self.step.touch()
-        self._work = None
         self._recompute_now()
 
     def _recompute_now(self):
         self._timer.stop()
         self._recompute()
-        self._work = None
-        self.draw_marks()
 
     def remove_last(self):
         if self._move_on:
@@ -835,9 +732,10 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             self.message.setText("⚠ There is no edit to take back.")
             return
         gone = self.edits.pop()
+        self.selected = Faces()
         self._commit_step()
         self._show_edits()
-        self.set_selection([], quiet=True)
+        self.set_selection(self.selected, quiet=True)
         self.report()
         log("Direct Edit: took back %s" % ec.describe(gone))
 
@@ -855,8 +753,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
 
     def _filter_changed(self):
         if self.select_filter.currentText() == "Face Groups" and self.selected:
-            state = self.work()[0]
-            self.set_selection(ec.expand_to_groups(state.groups, self.selected))
+            self.set_selection(of_groups(self._groups(), self.selected.array))
 
     # -- Move -----------------------------------------------------------------------------
     def _show_move_rows(self):
@@ -907,11 +804,8 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self._show_move_rows()
 
     def _move_normal(self):
-        work = self.work()
-        if work is None or not self.selected:
-            return None
-        state = work[0]
-        return ec.mean_normal(state.points, state.facets, self.selected)
+        near = self.work()
+        return None if near is None or not self.selected else near.mean_normal(self.selected)
 
     def _direction_vector(self, normal=None):
         """The unit direction of the move: the picked faces' mean normal (as they were
@@ -927,17 +821,15 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self._remove_handle()
         if not self._move_on or not self.selected or self.view is None:
             return
-        work = self.work()
-        if work is None:
+        near = self.work()
+        if near is None:
             return
-        state = work[0]
         distance = float(self.distance.value())
-        centre = ec.centre_of(state.points, state.facets, self.selected)
-        normal = ec.mean_normal(state.points, state.facets, self.selected)
+        centre, normal = near.centre_of(self.selected), near.mean_normal(self.selected)
         if self._pending_edit() is None:
             self._base_centre, self._base_normal = centre, normal
         if self.free_move():
-            self._place_triad(work[2])
+            self._place_triad()
             return
         direction = self._direction_vector(self._base_normal)
         if direction is None or self._base_centre is None:
@@ -949,7 +841,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
 
         try:
             origin = V(*self._base_centre)
-            size = taskui.handle_size_at(self.view, origin, hi=mesh.size_of(work[2]) * 0.6)
+            size = taskui.handle_size_at(self.view, origin, hi=self._body_size() * 0.6)
             self.move_handle = handles3d.LinearHandle(
                 origin,
                 V(*direction),
@@ -967,7 +859,10 @@ class DirectEditPanel(mesh_ui.MeshPanel):
     def _triad_centre(self):
         return V(*self._base_centre) + V(*self._free_values("move"))
 
-    def _place_triad(self, shown):
+    def _body_size(self):
+        return mesh.size_of(self.step.Mesh)
+
+    def _place_triad(self):
         """Fusion's Move/Copy triad on the picked faces."""
         from . import move_ui
 
@@ -975,7 +870,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
             return
         try:
             centre = self._triad_centre()
-            size = taskui.handle_size_at(self.view, centre, hi=max(mesh.size_of(shown) * 0.6, 1e-3))
+            size = taskui.handle_size_at(self.view, centre, hi=max(self._body_size() * 0.6, 1e-3))
             self.move_handle = move_ui.Triad(
                 self.view,
                 centre,
@@ -1171,7 +1066,6 @@ class DirectEditPanel(mesh_ui.MeshPanel):
     def _recompute(self):
         super()._recompute()
         if not getattr(self, "_closed", False):
-            self._work = None
             self.draw_marks()
 
     # -- finishing ----------------------------------------------------------------------
@@ -1200,11 +1094,17 @@ class DirectEditPanel(mesh_ui.MeshPanel):
                 "to draw round them), then Delete, Move, Smooth..."
             )
 
+    def result_health(self):
+        if self._pending_edit() is not None and self.step.Mesh.CountFacets >= mesh.NOTE_BIG:
+            return ""  # (a big body is not looked at again for every step of a drag)
+        return mesh_ui.MeshPanel.result_health(self)
+
     def cleanup(self):
         _show_tab(False)
         try:
             if self.step is not None:
                 mesh.set_pending(self.step, None)
+                mesh.forget_edits(self.step)
         except Exception:
             pass
         for holder in ("mouse", "keys"):
