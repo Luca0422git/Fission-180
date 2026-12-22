@@ -69,3 +69,19 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 - `look_unchanged` and the end of `neon_switch` fail before this branch too (0.65 %: the CONFIGURE panel, the window's own buttons and
   Press Pull's icon are not in the pictures of the look): new pictures are the owner's call.
 
+## Change list
+
+- Ctrl+Tab goes through the open tabs in order; V, Shift+J, Ctrl+[, Ctrl+], Ctrl++ and Ctrl+- do what they do in Fusion.
+- L, C, R and the other drawing keys start a sketch first when none is open.
+- With Home in front, no key changes the design behind it, and Ctrl+N, Ctrl+O, Ctrl+S always work there.
+- A dialog or an open sketch stays with its own design when you change tabs, and is there when you come back.
+- An opened design stays in front; closing another tab leaves Home where it is; tabs show plain names.
+- S: tools are found by what they do ("round", "subtract", "weight").
+- Right click on a face, an edge or a curve: the menu is about that thing, and its list shows every row, with Select Other.
+- A dialog can be dragged by its title anywhere over the 3D view; Reset to Default Layout puts it back.
+- Files dropped on the window open as with File > Open, several at once, each in its own tab.
+- Tools started too early say what to do first; a cut that would remove the whole part, a size made smaller to fit and a deleted
+  sketch that something needs are said in plain words.
+- A design's name is saved as typed; a letter no file name can hold is said, not left out.
+- Designs in inches: masses in pounds, and sizes in inches in the sentences of the dialogs too.
+- Home's icon and the browser's x can be seen after a change of look; after a crash Home says it once.
