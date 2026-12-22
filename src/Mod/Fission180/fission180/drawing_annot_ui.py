@@ -18,6 +18,7 @@ from . import drawing_fits as fits
 from . import drawing_sketch_core as sketch
 from .compat import QtCore, QtWidgets
 from .drawing_ui import DrawingPanel, _combo, _later, pick_at, view_at
+from . import typed_number
 
 LINEAR = ("DistanceX", "DistanceY", "Distance")
 STACK_SPACING = 8.0  # mm between stacked baseline dimensions (on the paper)
@@ -144,7 +145,7 @@ def _line(text=""):
 
 def _float(text, default=None):
     try:
-        return float(str(text).strip().replace(",", ".").replace("±", ""))
+        return typed_number.plain(str(text).replace("±", ""))
     except (TypeError, ValueError):
         return default
 

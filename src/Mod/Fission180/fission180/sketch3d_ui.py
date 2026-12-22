@@ -35,6 +35,7 @@ from . import sketch3d_core as core
 from . import sketch_draw as draw
 from .compat import QtCore, QtWidgets
 from . import pointer
+from . import typed_number
 
 COLOURS = {"XY": (0.30, 0.55, 1.0), "YZ": (1.0, 0.35, 0.35), "ZX": (0.35, 0.85, 0.40)}
 AXIS_COLOURS = {"X": (1.0, 0.35, 0.35), "Y": (0.35, 0.85, 0.40), "Z": (0.30, 0.55, 1.0)}
@@ -922,7 +923,7 @@ def _signed(field, text):
     text = (text or "").strip()
     negative = text.startswith("-")
     try:
-        if float(text.replace(",", ".")) == 0.0:
+        if typed_number.plain(text) == 0.0:
             return 0.0  # back to where it was (a field's own rule: a length is above 0)
     except ValueError:
         pass

@@ -1291,7 +1291,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         # out: "Visibility" was 1 mm, "Label" a raw error, 2026-12-21 hunt.)
         try:
             # Nor a sign no formula has: FreeCAD's reader leaves it out ("w!" was w).
-            if isinstance(mine, (core.UnknownName, core.UnknownSign)):
+            if isinstance(mine, (core.UnknownName, core.UnknownSign, core.DoubtfulNumber)):
                 raise mine
             names = user_names(doc)
             if skip is not None and skip in names:

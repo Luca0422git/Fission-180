@@ -139,7 +139,7 @@ class WhatWasMeant(unittest.TestCase):
         for text in ("1,000", "1,000 N", "12,500 N"):
             with self.assertRaises(core.SimulationError) as caught:
                 s.parse_quantity(text, "force")
-            self.assertIn("thousand", str(caught.exception))
+            self.assertIn("can mean", str(caught.exception))
         cases = {
             "1,000.5 N": 1000.5,
             "1.000,5 N": 1000.5,

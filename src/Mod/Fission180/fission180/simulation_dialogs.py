@@ -20,6 +20,7 @@ from . import simulation_setup_core as score
 from .compat import QtCore, QtWidgets
 from . import layout_items
 from .taskui import Panel
+from .number_box import NumberBox
 
 OPEN = {"new_study": None, "dialogs": []}  # the open windows (tests, and to keep them alive)
 NOTE_STYLE = "color: #9aa4b2;"
@@ -397,7 +398,7 @@ def new_study_dialog():
 
 # -- Study Settings -----------------------------------------------------------------------------
 def _spin(name, low, high, value, decimals=1, suffix="", step=1.0, tip=""):
-    box = QtWidgets.QDoubleSpinBox()
+    box = NumberBox()
     box.setObjectName(name)
     box.setRange(low, high)
     box.setDecimals(decimals)
@@ -417,7 +418,7 @@ def design_units(doc):
     return simulation_panels.doc_units(doc)
 
 
-class LengthSpin(QtWidgets.QDoubleSpinBox):
+class LengthSpin(NumberBox):
     """A length in the design's unit (the engine keeps mm); left untouched it gives back the
     exact value it was given (no rounding through the unit)."""
 
@@ -1381,7 +1382,7 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
                             "These bodies do not touch (a gap): only Offset Bonded acts "
                             "across it."
                         )
-            friction = QtWidgets.QDoubleSpinBox()
+            friction = NumberBox()
             friction.setObjectName("Fission180SimContactManagerFriction%d" % row)
             friction.setRange(0.0, 10.0)
             friction.setDecimals(2)

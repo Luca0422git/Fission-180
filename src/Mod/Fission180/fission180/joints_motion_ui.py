@@ -26,6 +26,7 @@ from .bodies_panel import edit as _edit, start as _start
 from .compat import QtCore, QtWidgets
 from .joints_ui import NeedsPick, _JointsPanel, attach_views
 from .taskui import DistanceField
+from .number_box import NumberBox, WholeBox
 
 PLAY_MS = 40
 # Save Video: the file chosen (a test answers here instead of Qt's file dialog:
@@ -899,7 +900,7 @@ class MotionStudyPanel(_JointsPanel):
     def build_form(self):
         self.form_box(self.layout, "joints", "Joints", "Select")
         self.joint_box, _ = self.form_combo(self.layout, "Joint", [], None, self._joint_changed)
-        self.step = QtWidgets.QSpinBox()
+        self.step = WholeBox()
         self.step.setObjectName("Fission180Study_step")
         self.step.setRange(0, motion_core.STUDY_STEPS)
         self.layout.addRow(QtWidgets.QLabel("Step"), self.step)
@@ -944,7 +945,7 @@ class MotionStudyPanel(_JointsPanel):
             "once",
             self._mode_changed,
         )
-        self.speed = QtWidgets.QDoubleSpinBox()
+        self.speed = NumberBox()
         self.speed.setObjectName("Fission180Study_speed")
         self.speed.setRange(0.25, 4.0)
         self.speed.setSingleStep(0.25)

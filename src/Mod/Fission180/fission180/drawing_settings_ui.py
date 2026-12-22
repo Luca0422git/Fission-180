@@ -6,6 +6,7 @@ drawing has (drawing_settings.py). They show on the sheet at once; one undo step
 from . import commands, drawing, drawing_settings, drawing_ui, warn
 from . import drawing_dims_core as dc
 from .drawing_ui import DrawingPanel, QtWidgets, _combo
+from .number_box import NumberBox
 
 SIZE_NAMES = {2.5: "Small (2.5 mm)", 3.5: "Medium (3.5 mm)", 5.0: "Large (5 mm)"}
 OWN = "Custom"
@@ -49,7 +50,7 @@ class DocumentSettingsPanel(DrawingPanel):
         height = now["text"] or drawing_settings.DEFAULTS["text"]
         self.size = _combo(list(SIZE_NAMES.values()) + [OWN], SIZE_NAMES.get(height, OWN))
         self.size.setObjectName("Fission180SettingsTextSize")
-        self.height = QtWidgets.QDoubleSpinBox()
+        self.height = NumberBox()
         self.height.setObjectName("Fission180SettingsTextHeight")
         self.height.setRange(drawing_settings.LOWEST, drawing_settings.HIGHEST)
         self.height.setDecimals(1)

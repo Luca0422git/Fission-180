@@ -18,6 +18,7 @@ from . import plastic_hold, profile_pick, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
+from .number_box import WholeBox
 
 safe = curve_pick.safe("boss")
 
@@ -282,7 +283,7 @@ class BossPanel(Panel):
         self.rib_side.setObjectName("Fission180Boss_rib_side")
         self.rib_side.currentIndexChanged.connect(lambda *_a: self._show_ribs())
         grid.addRow("Edit the ribs of", self.rib_side)
-        self.rib_count = QtWidgets.QSpinBox()
+        self.rib_count = WholeBox()
         self.rib_count.setRange(1, 36)
         self.rib_count.setObjectName("Fission180Boss_rib_count")
         self.rib_count.valueChanged.connect(lambda *_a: self._rib_typed("rib_count"))

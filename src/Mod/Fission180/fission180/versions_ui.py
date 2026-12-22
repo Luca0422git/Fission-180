@@ -37,6 +37,7 @@ from . import commands, design_save, dialog_enter, log, os_files, theme, ui_icon
 from . import versions as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
+from .number_box import WholeBox
 
 # Tests put a function() -> path here instead of the Data Panel's Upload file dialog.
 UPLOAD_PICKER = None
@@ -3995,7 +3996,7 @@ class SettingsDialog(QtWidgets.QDialog):
         row.addWidget(self.folder, 1)
         row.addWidget(browse)
         form.addRow("Project folder", row)
-        self.minutes = QtWidgets.QSpinBox()
+        self.minutes = WholeBox()
         self.minutes.setObjectName("Fission180SettingsMinutes")
         self.minutes.setRange(core.MIN_AUTOSAVE_MINUTES, core.MAX_AUTOSAVE_MINUTES)
         self.minutes.setValue(autosave_minutes())

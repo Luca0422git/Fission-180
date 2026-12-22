@@ -19,7 +19,7 @@ import keyword
 import re
 import unicodedata
 
-from . import parameters_logic
+from . import parameters_logic, typed_number
 
 CONTAINER = "Parameters"
 _IDENT = re.compile(r"[^\W\d]\w*")  # (any language's letters: Gr\u00f6\u00dfe, \u00c9paisseur)
@@ -132,6 +132,11 @@ class UnknownName(ParameterError):
     def __init__(self, message, name):
         super().__init__(message)
         self.name = name
+
+
+class DoubtfulNumber(ParameterError):
+    """A number that can be read two ways ("1,000"), or is written like none. Never handed to
+    FreeCAD's own reader: that one made 1 of it in every value box."""
 
 
 class UnknownSign(ParameterError):
@@ -512,8 +517,8 @@ class _Token:
 
 _NUMBER = re.compile(r"(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?")
 _NUMBER_COMMA = re.compile(r"(\d+,\d+|,\d+)([eE][-+]?\d+)?")
-# "1,000", "12,500", "1,234,567", "1,000.5": commas between groups of three digits
-_THOUSANDS = re.compile(r"[1-9]\d{0,2}(,\d{3})+(\.\d+)?(?![\d,])")
+# "1,000", "12,500": one comma before exactly three digits
+_THOUSANDS = re.compile(r"[1-9]\d{0,2},\d{3}(?![\d.,])")
 _OPS = ("==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "^", "%", "(", ")", ";", ",")
 _OPS += ("?", ":", ".", "[", "]")
 _UNIT_SIGNS = ("µm", "°", '"', "'")
@@ -524,32 +529,15 @@ def _is_unit(word):
     return word in FREECAD_WORDS and word not in _NOT_UNITS
 
 
-def decimal_comma():
-    """True when this computer writes two and a half as "2,5" (its language's setting)."""
-    try:
-        from .compat import QtCore
-
-        return str(QtCore.QLocale().decimalPoint()) == ","
-    except Exception:
-        return False
-
-
 def _refuse_thousands(text, i):
     """"1,000" was read as 1 without a word, a thousandth of what was meant (2026-12-21 hunt):
-    who writes decimals with a dot is asked. With a decimal comma it is 1 (and "1,000.5" or
-    "1,234,567" is no number in either)."""
+    refused in every box, whatever the computer's language (typed_number)."""
     match = _THOUSANDS.match(text, i)
-    if match is None:
-        return
-    typed = match.group(0)
-    whole = typed.replace(",", "")
-    if "." in whole or typed.count(",") > 1:
-        raise ParameterError("Type %s without the commas: %s." % (typed, whole))
-    if not decimal_comma():
-        raise ParameterError(
-            "'%s' can mean %s or %s: type it without the comma."
-            % (typed, whole, _number(float(typed.replace(",", "."))))
-        )
+    if match is not None:
+        raise DoubtfulNumber(typed_number.doubt(match.group(0)))
+    spaced = typed_number.SPACED.match(text, i)
+    if spaced is not None:
+        raise DoubtfulNumber(typed_number.spaced(spaced.group(0)))
 
 
 def _tokens(text):
@@ -580,8 +568,10 @@ def _tokens(text):
         match = None
         if not (calls and calls[-1]):
             _refuse_thousands(text, i)
-            match = _NUMBER_COMMA.match(text, i)
+            match = typed_number.GROUPED.match(text, i) or _NUMBER_COMMA.match(text, i)
         match = match or _NUMBER.match(text, i)
+        if match and not (calls and calls[-1]) and re.match(r"[.,]\d", text[match.end() :]):
+            raise DoubtfulNumber("'%s' is not a number." % text.strip())  # ("1,5,5", "1.5,5")
         if match:
             out.append(_Token("number", match.group(0), i, match.end()))
             i = match.end()
@@ -860,9 +850,10 @@ class _Reader:
     def _dim(self, node):
         kind = node.kind
         if kind == "number":
-            if "," in node.text:
+            plain = typed_number.dotted(node.text)
+            if plain != node.text:
                 end = node.start + len(node.text)
-                self.swaps.append((node.start, end, node.text.replace(",", ".")))
+                self.swaps.append((node.start, end, plain))
             if node.unit is None:
                 return NONE
             base = _dim_of_unit(node.unit)
@@ -1125,7 +1116,7 @@ def _whole_number(node):
         node = node.parts[0]
     if node.kind == "number" and node.unit is None:
         try:
-            value = float(node.text.replace(",", "."))
+            value = float(typed_number.dotted(node.text))
         except ValueError:
             return None
         return int(value) if value == int(value) else None
@@ -1326,7 +1317,7 @@ def read(
             typed_unit = reader.unit_text(dim)
         if typed_unit is None or typed_unit in LENGTH_UNITS or typed_unit in ANGLE_UNITS:
             out.plain = True
-            out.value = sign * float(number.text.replace(",", ".")) * per_unit(typed_unit)
+            out.value = sign * float(typed_number.dotted(number.text)) * per_unit(typed_unit)
             refuse_endless(text, out.value, out.kind)
     return out
 

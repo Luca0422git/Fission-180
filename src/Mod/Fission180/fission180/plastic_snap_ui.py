@@ -24,6 +24,7 @@ from . import plastic_snap_core as core
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
+from . import typed_number
 
 safe = curve_pick.safe("snap fit")
 
@@ -310,9 +311,12 @@ class SnapFitPanel(Panel):
     def _angles_typed(self, *_):
         if self._quiet or self._closed:
             return
-        text = self.angles.text().replace(";", ",")
+        text = self.angles.text()
         try:
-            values = [float(t) for t in text.split(",") if t.strip()]
+            if ";" in text:  # (then a comma is a decimal comma)
+                values = [typed_number.plain(t) for t in text.split(";") if t.strip()]
+            else:
+                values = [float(t) for t in text.split(",") if t.strip()]
         except ValueError:
             self.message.setText("⚠ Angles: numbers separated by commas, e.g. 0, 90, 180")
             return
