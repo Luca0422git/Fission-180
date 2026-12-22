@@ -1781,6 +1781,89 @@ TIPS = {
         "tips": [],
         "picture": "solid_filter_work.png",
     },
+    "Fission180_SelectFilterComponents": {
+        "summary": "Whole components can be selected in the 3D view.",
+        "what": "A selection filter: with Bodies, Body Faces, Body Edges and Body Vertices off, a click takes the whole component.",
+        "steps": [
+            "Open SELECT > Selection Filters.",
+            "Click Components to tick or untick it.",
+        ],
+        "tips": ["Select Component Priority sets this in one click."],
+        "picture": "solid_new_component.png",
+    },
+    "Fission180_SelectFilterJointOrigins": {
+        "summary": "Joint origins can be selected (untick to leave them out).",
+        "what": "A selection filter: with it off, a click does not take a joint origin that is in the way.",
+        "steps": [
+            "Open SELECT > Selection Filters.",
+            "Click Joint Origins to tick or untick it.",
+        ],
+        "tips": [],
+        "picture": "solid_joint_origin.png",
+    },
+    "Fission180_SelectFilterCanvases": {
+        "summary": "Canvases can be selected (untick to leave them out).",
+        "what": "A selection filter: with it off, the picture you draw over does not get picked.",
+        "steps": [
+            "Open SELECT > Selection Filters.",
+            "Click Canvases to tick or untick it.",
+        ],
+        "tips": [],
+        "picture": "solid_canvas.png",
+    },
+    "Fission180_SelectFilterDecals": {
+        "summary": "Decals can be selected (untick to leave them out).",
+        "what": "A selection filter: with it off, a click on a decal does not take it.",
+        "steps": [
+            "Open SELECT > Selection Filters.",
+            "Click Decals to tick or untick it.",
+        ],
+        "tips": [],
+        "picture": "solid_decal.png",
+    },
+    "Fission180_SelectPriorityComponent": {
+        "summary": "Only whole components: a click on a body selects its component (again: every "
+        "filter on).",
+        "what": "Use it before Move, Joint or Appearance on whole components.",
+        "steps": [
+            "Open SELECT > Selection Priority.",
+            "Click Select Component Priority; click it again to go back.",
+        ],
+        "tips": ["A body that is in no component is not taken: its row in the browser is."],
+        "picture": "solid_new_component.png",
+    },
+    "Fission180_InvertSelection": {
+        "summary": "Everything of the same kind that is not selected, instead of what is.",
+        "what": "Faster than picking nearly everything: select the few you do not want.",
+        "steps": [
+            "Select one or more bodies, components, faces, edges or sketch curves.",
+            "Open SELECT > Selection Tools > Invert Selection.",
+        ],
+        "tips": ["Hidden bodies are left alone."],
+        "picture": "solid_priority_body.png",
+    },
+    "Fission180_SelectBySize": {
+        "summary": "The bodies between a smallest and a largest size.",
+        "what": "Finds the screws and washers of a big design to hide or remove them at once.",
+        "steps": [
+            "Open SELECT > Selection Tools > Select By Size.",
+            "Set Minimum Size and Maximum Size: the bodies found light up.",
+            "OK keeps them selected.",
+        ],
+        "tips": ["The size is from one corner of a body's bounding box to the opposite one."],
+        "picture": "solid_filter_bodies.png",
+    },
+    "Fission180_SelectByBoundary": {
+        "summary": "The bodies inside or outside a box, a cylinder or a sphere.",
+        "what": "Takes one area of a big design without picking its parts one by one.",
+        "steps": [
+            "Open SELECT > Selection Tools > Select By Boundary.",
+            "Choose the shape, its center and its size.",
+            "Choose Inside or Outside; OK keeps the selection.",
+        ],
+        "tips": ["Tick Intersected for bodies that lie partly in the shape too."],
+        "picture": "solid_select_window.png",
+    },
     "Fission180_SelectPriorityBody": {
         "summary": "Only whole bodies: a click on a face selects its body (again: every filter "
         "on).",
