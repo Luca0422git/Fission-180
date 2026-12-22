@@ -454,7 +454,9 @@ def outline_of_a_loft():
     # the lighter copy Extrude's start test cuts the parts with (one cut took 13 s)
     from fission180 import extrude_bodies
 
-    face = sketch_regions.regions(shape.Edges)[0]
+    edge = shape.Edges[0]
+    chord = Part.LineSegment(edge.Vertexes[-1].Point, edge.Vertexes[0].Point).toShape()
+    face = Part.Face(Part.Wire([edge, chord]))
     light = extrude_bodies._light_face(face)
     poles = max(getattr(e.Curve, "NbPoles", 0) for e in light.Edges)
     off = max(light.OuterWire.distToShape(Part.Vertex(p))[0] for p in face.OuterWire.discretize(97))
