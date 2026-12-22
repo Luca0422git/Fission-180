@@ -553,11 +553,12 @@ def dxf_profiles(fp, options=None):
     def entities(wires):
         return [_edge_entity(e, opts) for wire in wires for e in wire.OrderedEdges]
 
+    outline, only_up, only_down = sheetmetal_pockets.outline(solid, top, float(fp.Thickness))
     return {
-        "outer": entities([top.OuterWire]),
+        "outer": entities([outline]),
         "interior": entities(through),
-        "up": entities(up),
-        "down": entities(down),
+        "up": entities(up) + [_edge_entity(e, opts) for e in only_up],
+        "down": entities(down) + [_edge_entity(e, opts) for e in only_down],
     }
 
 
