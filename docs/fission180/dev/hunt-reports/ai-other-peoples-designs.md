@@ -73,7 +73,17 @@ A person sees the same sentences in the timeline. The second row went wrong only
 
 ## Tests run
 
-TESTS
+- AI solid check: 463 checks, 0 BAD; ai agent check 213, ai sketch check 207, 0 BAD
+- golden summary: {'pass': 720, 'xfail': 2} (before the last wording of three messages)
+- headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing; docs summary: 259 items, 0 failed; agent 81,
+  rebuild 178, rebuild-mcp 15 checks, 0 failed; recognize summary: 71 parts, 0 failed
+- unit without FreeCAD: 7051 tests, 4 failures, all "the generated AI docs are not current" (after the merge)
+- unit with FreeCAD (AI, sketch, hole, timeline, pattern, pipe...): 52 files, 114 tests OK
+- 34 more headless checks that draw through the AI or read messages: 0 BAD
+- GUI scenarios, PASS: ai_design_sketch, ai_sketch_open, ai_undo_steps, fillet, hole_sketch, sweep_menu_timeline,
+  timeline_browser, timeline_hunt_fixes, timeline_hunt_gaps, lost_references_edit. The others were not run.
+- Old check changed: `lost_references_edit` expected "pick them again"; it now expects the edge's place and "pick it
+  again". `tool_results.json` recorded again.
 
 ## Change list
 
