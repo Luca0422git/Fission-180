@@ -263,18 +263,18 @@ def _writer():
 
 # -- STEP / IGES -------------------------------------------------------------------------------
 def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
-    """Write STEP (with the component structure) or IGES (the solids, flat: IGES keeps no
-    assemblies). Returns the path written."""
+    """Write STEP (with the component structure), IGES (the solids, flat: IGES keeps no
+    assemblies) or SAT (the same, flat faces only). Returns the path written."""
     if kind not in core.CAD_KINDS:
         raise core.ExchangeError("Not a CAD type: %s" % kind)
-    extension = ".step" if kind == "step" else ".igs"
-    if not path.lower().endswith((".step", ".stp", ".igs", ".iges")):
+    extension = {"step": ".step", "iges": ".igs", "sat": ".sat"}[kind]
+    if not path.lower().endswith((".step", ".stp", ".igs", ".iges", ".sat")):
         path += extension
     folder = os.path.dirname(path)
     if folder and not os.path.isdir(folder):
         os.makedirs(folder, exist_ok=True)
     frame = None
-    if kind == "iges" and scope != "bodies":
+    if kind in ("iges", "sat") and scope != "bodies":
         chosen = _bodies_of_scope(doc, scope, target)
         if scope == "component":  # in the component's own coordinates, as STEP is
             frame = component_frame(target)
@@ -284,6 +284,8 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
         with export.whole(path, core.ExchangeError) as part:
             if kind == "iges":
                 _write_iges(tops, part)
+            elif kind == "sat":
+                _write_sat(tops, part)
             else:
                 _writer().export(tops, part)
     finally:
@@ -292,6 +294,17 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
         raise core.ExchangeError("The file could not be written: %s" % path)
     log("export: %s (%s)" % (path, kind.upper()))
     return path
+
+
+def _write_sat(tops, path):
+    from . import sat_shapes
+
+    try:
+        text = sat_shapes.text_of([(top.Label, top.Shape) for top in tops])
+    except sat_shapes.SatError as exc:
+        raise core.ExchangeError(str(exc))
+    with open(path, "w", encoding="ascii", errors="replace", newline="\n") as handle:
+        handle.write(text)
 
 
 def export_design(doc, path):

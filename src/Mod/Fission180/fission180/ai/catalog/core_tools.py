@@ -602,6 +602,10 @@ EXPORT_EXTENSIONS = {
     "stl_ascii": (".stl",),
     "3mf": (".3mf",),
     "obj": (".obj",),
+    "fbx": (".fbx",),
+    "usdz": (".usdz",),
+    "usda": (".usda",),
+    "sat": (".sat",),
     "brep": (".brep", ".brp"),
     "dxf": (".dxf",),
 }
@@ -625,7 +629,7 @@ def _extra_export(args, problems):
         problems.append("give sketch or face, not both")
     if "face" in args:
         kit.check_selector(args["face"], "face", "faces", problems)
-    if fmt not in ("stl", "stl_ascii", "3mf", "obj"):
+    if fmt not in ("stl", "stl_ascii", "3mf", "obj", "fbx", "usdz", "usda"):
         for key in ("refinement", "unit", "one_file_per_body"):
             if key in args:
                 problems.append("%s is only used with mesh formats (stl, 3mf, obj)" % key)
@@ -1545,7 +1549,8 @@ define(
     "Export the design's bodies to a file: format step (.step / .stp), stl "
     "or 3mf (for 3D printing). path is a full path; a file that is already there is "
     "replaced only with overwrite true (else refused, naming it; nobody is asked). Also: "
-    "iges (.igs), stl_ascii, obj, brep, and dxf "
+    "iges (.igs), stl_ascii, obj, brep, fbx, usdz and usda (meshes with names and colours), "
+    "sat (bodies with flat faces only, else refused), and dxf "
     "(one sketch, or one flat face, as 2D curves: give sketch or face). bodies: step ids of "
     "the bodies to write (default every visible body); mesh formats take refinement Low | "
     "Medium | High (Fusion's presets), unit (Millimeter, Centimeter, Meter, Inch, Foot) and "
@@ -1559,7 +1564,10 @@ define(
         {
             "format": {
                 "type": "string",
-                "enum": ["step", "stl", "3mf", "iges", "stl_ascii", "obj", "brep", "dxf"],
+                "enum": [
+                    "step", "stl", "3mf", "iges", "stl_ascii", "obj", "brep", "dxf", "fbx",
+                    "usdz", "usda", "sat",
+                ],  # fmt: skip
             },
             "path": {"type": "string"},
             "bodies": kit.step_ids("the bodies to write (default: every visible body)"),

@@ -334,7 +334,7 @@ class _MeshDialog(QtWidgets.QDialog):
 WHOLE = "Whole design"
 SELECTED = "Selected bodies"
 COMPONENT = "A component"
-MESH_KINDS = ("stl", "stl_ascii", "3mf", "obj", "usdz")
+MESH_KINDS = ("stl", "stl_ascii", "3mf", "obj", "usdz", "usda", "fbx")
 
 
 class ExportDialog(_MeshDialog):
@@ -532,6 +532,16 @@ class ExportDialog(_MeshDialog):
             note = "STEP keeps the components, their names and colours."
         elif kind == "iges":
             note = "IGES keeps the solids, not the components."
+        elif kind == "sat":
+            note = (
+                "SAT keeps the solids, not the components, and takes bodies with flat faces only "
+                "(how curved ones are written is not published): for those export STEP."
+            )
+        elif kind == "fbx":
+            note = (
+                "FBX (Blender, Unity, 3ds Max...): the bodies as meshes with their names and "
+                "colours. The file says its unit and that Z is up."
+            )
         elif kind == "design":
             note = (
                 "The whole design with its timeline, sketches, parameters and hidden bodies, "
@@ -546,6 +556,11 @@ class ExportDialog(_MeshDialog):
             note = (
                 "USDZ is for AR viewers (a phone's AR view): the bodies as meshes with their "
                 "colours, in metres with Y up whatever the Unit Type."
+            )
+        elif kind == "usda":
+            note = (
+                "USDA is USD as text (Blender, Omniverse...): the bodies as meshes with their "
+                "names and colours, in metres with Y up whatever the Unit Type."
             )
         elif flat:
             note = (

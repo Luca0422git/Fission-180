@@ -52,15 +52,19 @@ FORMAT_NAMES = {
     "3mf": "3MF",
     "obj": "OBJ",
     "usdz": "USDZ",
+    "usda": "USDA",
+    "fbx": "FBX",
+    "sat": "SAT",
     "brep": "BREP",
     "dxf": "DXF",
     "dwg": "DWG",
     "drawing_pdf": "PDF",
     "drawing_dxf": "DXF",
 }
-SOLID_FORMATS = ("step", "iges", "stl", "stl_ascii", "3mf", "obj", "usdz", "brep")
-EXACT_FORMATS = ("step", "iges", "brep")  # exact solids only (no mesh bodies)
-MESH_FORMATS = ("stl", "stl_ascii", "3mf", "obj", "usdz")
+SOLID_FORMATS = ("step", "iges", "stl", "stl_ascii", "3mf", "obj", "usdz", "usda", "fbx")
+SOLID_FORMATS += ("brep", "sat")
+EXACT_FORMATS = ("step", "iges", "brep", "sat")  # exact solids only (no mesh bodies)
+MESH_FORMATS = ("stl", "stl_ascii", "3mf", "obj", "usdz", "usda", "fbx")
 FLAT_FORMATS = ("dxf", "dwg")
 DRAWING_FORMATS = ("drawing_pdf", "drawing_dxf")
 _ALIASES = {
@@ -340,14 +344,14 @@ def items(fmt, facts, purpose="file"):
                         "the names of %s (they come back as Body1, Body2 ...)" % _bodies(n),
                     )
                 )
-        elif fmt in ("iges", "brep") and _n(facts, "names_lost"):
+        elif fmt in ("iges", "brep", "sat") and _n(facts, "names_lost"):
             n = _n(facts, "names_lost")
             out.append(
                 _item(
                     "names",
                     n,
                     "the names of %s (%s holds unnamed shapes)" % (_bodies(n), FORMAT_NAMES[fmt])
-                    if fmt == "brep"
+                    if fmt in ("brep", "sat")
                     # the IGES file has them (other programs read them): Fission 180's reader
                     # does not bring them back
                     else "the names of %s when Fission 180 opens the file (they come back as "
@@ -356,8 +360,8 @@ def items(fmt, facts, purpose="file"):
             )
         looks = _n(facts, "looks")
         colours_kept = fmt == "step" and bool(facts.get("colours_written"))
-        if fmt == "usdz":
-            looks = 0  # USDZ keeps each body's colour and how see-through it is
+        if fmt in ("usdz", "usda", "fbx"):
+            looks = 0  # they keep each body's colour and how see-through it is
         if looks and not colours_kept:
             reason = (
                 "FreeCAD writes STEP colours only with the window open"

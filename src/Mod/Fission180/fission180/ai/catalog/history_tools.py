@@ -427,9 +427,10 @@ define(
 def _extra_import(args, problems):
     path = args.get("path")
     if isinstance(path, str) and not path.lower().endswith(
-        (".step", ".stp", ".igs", ".iges", ".stl", ".obj", ".3mf", ".dxf", ".fcstd")
+        (".step", ".stp", ".igs", ".iges", ".sat", ".stl", ".obj", ".3mf", ".fbx", ".usdz")
+        + (".usda", ".usdc", ".usd", ".dxf", ".fcstd")
     ):
-        problems.append("path must be STEP, IGES, STL, OBJ, 3MF, DXF or FCStd")
+        problems.append("path must be STEP, IGES, SAT, STL, OBJ, 3MF, FBX, USD, DXF or FCStd")
     if "sketch_plane" in args and not str(path).lower().endswith(".dxf"):
         problems.append("sketch_plane is only used for DXF files")
 
@@ -440,8 +441,9 @@ define(
     "import_export",
     "INSERT > Insert Mesh / Insert DXF / Insert STEP, and Insert into Current Design",
     "Bring a file into the active design: STEP / IGES (one component with the file's "
-    "structure, its bodies and colours), STL / OBJ / 3MF (a mesh body; unit: the file's "
-    "unit; a 3MF comes in at the unit it names), DXF (its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to "
+    "structure, its bodies and colours), SAT (flat-faced bodies), STL / OBJ / 3MF / FBX / USD "
+    "(a mesh body; unit: the file's "
+    "unit; a 3MF, FBX or USD comes in at the unit it names), DXF (its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to "
     "extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else "
     "in the design's unit), FCStd (another design's bodies as a component). label names what is made. "
     "The answer also lists what the file had that did not come in or came in changed "

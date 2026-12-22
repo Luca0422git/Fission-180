@@ -42,7 +42,8 @@ TYPE_CONVERT = "ConvertMesh"
 TYPE_STEP = "InsertSTEP"
 TYPE_CANVAS = "Canvas"
 
-MESH_EXTENSIONS = (".stl", ".obj", ".3mf")
+MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".fbx", ".usdz", ".usda", ".usdc", ".usd")
+OWN_READERS = (".3mf", ".fbx", ".usdz", ".usda", ".usdc", ".usd")  # their files name their unit
 STEP_EXTENSIONS = (".step", ".stp")
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff")
 
@@ -188,7 +189,7 @@ READ_NOTE = {"text": "", "path": None}
 
 
 def read_mesh(path):
-    """The triangles of an STL / OBJ / 3MF file, in the file's own numbers. Triangles with a
+    """The triangles of an STL / OBJ / 3MF / FBX / USD file, in the file's own numbers. Triangles with a
     corner that is no number are left out, and a binary STL that stops early (a download that
     broke off) gives the whole triangles in it: READ_NOTE says so."""
     import Mesh
@@ -198,7 +199,9 @@ def read_mesh(path):
         raise InsertError("The file was not found: %s" % (path or "(no file)"))
     ext = os.path.splitext(path)[1].lower()
     if ext not in MESH_EXTENSIONS:
-        raise InsertError("Choose an STL, OBJ or 3MF file (%s is not one)." % (ext or "no ending"))
+        raise InsertError(
+            "Choose an STL, OBJ, 3MF, FBX or USD file (%s is not one)." % (ext or "no ending")
+        )
     mesh, failed = _read_here(path, ext), None
     if mesh is None:
         try:
@@ -224,8 +227,9 @@ def read_mesh(path):
 
 
 def _read_here(path, ext):
-    """A 3MF, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a mesh; None:
-    FreeCAD reads it (also a file this reader cannot make sense of)."""
+    """A 3MF, FBX or USD, or an OBJ with what FreeCAD's reader leaves out (mesh_files_core), as a
+    mesh; None: FreeCAD reads it (also a file this reader cannot make sense of; FreeCAD does not
+    know FBX and USD: InsertError says what is wrong with one)."""
     if ext == ".stl":
         return None
     import FreeCAD as App
@@ -237,12 +241,16 @@ def _read_here(path, ext):
         if ext == ".3mf":
             points, facets, facts = mesh_files_core.read_3mf(path)
             _FACTS_3MF.update(key=_file_key(path), facts=facts)
+        elif ext in OWN_READERS:
+            points, facets = _read_scene(path, ext)
         else:
             with open(path, "rb") as handle:
                 if not mesh_files_core.obj_needs_care(handle.read()):
                     return None
             points, facets = mesh_files_core.read_obj(path)
         if not len(facets):
+            if ext in OWN_READERS[1:]:
+                raise InsertError("The file holds no meshes. %s" % READ_NOTE["text"])
             return None
         mesh = Mesh.Mesh(([App.Vector(*p) for p in points.tolist()],
                           list(map(tuple, facets.tolist()))))
@@ -251,12 +259,41 @@ def _read_here(path, ext):
         # (a list of points and facets drops the facets at an edge more than two share)
         corners = points[facets].reshape(-1, 3).tolist()
         return Mesh.Mesh(corners)
+    except InsertError:
+        raise
     except Exception as exc:
+        if ext in OWN_READERS[1:]:
+            raise InsertError("The file could not be read: %s." % str(exc).rstrip("."))
         log("Insert Mesh: %s is read by FreeCAD instead (%s)" % (os.path.basename(path), exc))
         return None
 
 
-# the last 3MF read: which file, and what mesh_files_core.read_3mf said of it (reading a big one
+def _read_scene(path, ext):
+    """(points, facets) of an FBX or USD file, Z up; what of it does not come in is said."""
+    if ext == ".fbx":
+        from . import fbx_core
+
+        points, facets, facts = fbx_core.read_fbx(path)
+    else:
+        from . import usd_core
+
+        points, facets, facts = usd_core.read_usd(path)
+        if facts["left_out"]:
+            kinds = sorted(facts["left_out"].items())
+            _read_note(
+                "Left out, because they are no meshes: %s."
+                % ", ".join("%d %s" % (count, kind) for kind, count in kinds)
+            )
+        if facts["missing"]:
+            _read_note(
+                "Parts of it are in other files that were not found: %s."
+                % ", ".join(str(m) for m in facts["missing"][:5])
+            )
+    _FACTS_3MF.update(key=_file_key(path), facts=facts)
+    return points, facets
+
+
+# the last 3MF, FBX or USD read: which file, and what mesh_files_core.read_3mf said of it (reading a big one
 # again for its unit, and again for the import report, took longer than reading its mesh)
 _FACTS_3MF = {"key": None, "facts": None}
 
@@ -270,14 +307,17 @@ def _file_key(path):
 
 
 def facts_of_3mf(path):
-    """{objects, colours, file_unit} of a 3MF read just now (read_mesh), or None."""
+    """{objects, colours, file_unit} of a 3MF, FBX or USD read just now (read_mesh), or None."""
     key = _file_key(path)
     if key is None or key != _FACTS_3MF["key"]:
         return None
     from . import export_report_core
 
     facts = _FACTS_3MF["facts"]
-    return dict(facts, file_unit=export_report_core.unit_of_3mf(facts["unit"]))
+    unit = facts["unit"]  # (FBX and USD: a Unit Type already)
+    if unit not in UNIT_NAMES:
+        unit = export_report_core.unit_of_3mf(unit)
+    return dict(facts, file_unit=unit)
 
 
 def _read_note(text):
@@ -349,14 +389,18 @@ def _without_broken_corners(mesh):
 
 
 def mesh_file_unit(path):
-    """The Unit Type a mesh file names itself, or None. A 3MF says its unit (`<model
+    """The Unit Type a mesh file names itself, or None. FBX and USD say it. A 3MF says its unit (`<model
     unit="inch">`, millimetre when it says none); STL and OBJ say nothing. FreeCAD reads the
     numbers as they are, so Insert Mesh starts at the unit the file names: a 3MF exported in
     inches came back 25.4 times too small (files bug hunt, 2026-12-18)."""
-    if os.path.splitext(path or "")[1].lower() != ".3mf":
+    ext = os.path.splitext(path or "")[1].lower()
+    if ext not in OWN_READERS:
         return None
     try:
         known = facts_of_3mf(path)
+        if known is None and ext != ".3mf":
+            _read_scene(path, ext)
+            known = facts_of_3mf(path)
         if known is not None:
             return known["file_unit"] if known["file_unit"] in UNIT_NAMES else None
         import zipfile

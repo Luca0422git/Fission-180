@@ -52,7 +52,10 @@ FORMATS = [
     ("OBJ", ".obj", "obj"),
     # (wave 7) for AR viewers: the bodies as meshes with their colours (export_usd.py)
     ("USDZ", ".usdz", "usdz"),
+    ("USDA", ".usda", "usda"),
+    ("FBX", ".fbx", "fbx"),
 ]
+SCENE_KINDS = ("usdz", "usda", "fbx")  # bodies with their names and looks (_export_scene)
 MESH_FORMATS = ["STL (Binary)", "STL (ASCII)", "3MF", "OBJ"]
 PRINT_FORMATS = ["3MF", "STL (Binary)", "STL (ASCII)", "OBJ"]
 STRUCTURES = ["One File", "One File Per Body"]
@@ -350,6 +353,14 @@ def cut_off(path, triangles=None):
         return tail.splitlines()[-1].strip() != b"EOF"
     if kind == ".pdf":
         return b"%%EOF" not in tail
+    if kind == ".fbx":
+        from . import fbx_core
+
+        return not tail.endswith(fbx_core.FOOT_END.rstrip())
+    if kind == ".usda":
+        return not tail.endswith(b"}")
+    if kind == ".sat":
+        return not tail.endswith(b"-data")
     if kind == ".obj" and triangles is not None:
         with open(path, "rb") as handle:
             return sum(1 for line in handle if line[:2] == b"f ") < triangles
@@ -554,8 +565,11 @@ def export_mesh_files(
     path = with_extension(path, extension)
     meshes = []
     inverse = frame.inverse().toMatrix() if frame is not None and not frame.isIdentity() else None
-    if format_entry(fmt)[2] == "usdz":
-        return _export_usdz(doc, body_list, path, level, surface, normal, per_body, inverse)
+    kind = format_entry(fmt)[2]
+    if kind in SCENE_KINDS:
+        return _export_scene(
+            doc, body_list, path, level, surface, normal, per_body, inverse, kind, unit
+        )
     for body in body_list:
         mesh = body_mesh(body, surface, normal, level)
         if inverse is not None:
@@ -579,7 +593,7 @@ def export_mesh_files(
     return written
 
 
-# -- USDZ (AR) --------------------------------------------------------------------------------
+# -- USDZ (AR), USDA, FBX --------------------------------------------------------------------------------
 DEFAULT_LOOK = {"color": (0.8, 0.8, 0.8), "opacity": 1.0}
 
 
@@ -680,9 +694,20 @@ def usd_parts(body, surface=None, normal=None, level=DEFAULT_REFINEMENT, inverse
     return [part]
 
 
-def _export_usdz(doc, body_list, path, level, surface, normal, per_body, inverse):
-    from . import export_usd
+def _export_scene(
+    doc, body_list, path, level, surface, normal, per_body, inverse, kind="usdz", unit="Millimeter"
+):
+    """USDZ, USDA (metres, Y up) or FBX (`unit`, Z up; the file says both)."""
+    from . import export_usd, fbx_core
 
+    def write(file_path, parts, label):
+        if kind == "fbx":
+            return fbx_core.write_fbx(file_path, parts, label, unit)
+        return (export_usd.write_usdz if kind == "usdz" else export_usd.write_usda)(
+            file_path, parts, label
+        )
+
+    extension = "." + kind
     name = os.path.splitext(os.path.basename(path))[0]
     per = []
     for body in body_list:
@@ -691,16 +716,17 @@ def _export_usdz(doc, body_list, path, level, surface, normal, per_body, inverse
     try:
         if per_body and len(per) > 1:
             folder = os.path.dirname(path)
-            files = body_file_names([label for label, _p in per], folder, name, ".usdz")
+            files = body_file_names([label for label, _p in per], folder, name, extension)
             for file_path, (label, parts) in zip(files, per):
-                written.append((file_path, export_usd.write_usdz(file_path, parts, label)))
+                written.append((file_path, write(file_path, parts, label)))
         else:
             parts = [part for _label, group in per for part in group]
-            written.append((path, export_usd.write_usdz(path, parts, name)))
-    except export_usd.UsdError as exc:
+            written.append((path, write(path, parts, name)))
+    except (export_usd.UsdError, fbx_core.FileError) as exc:
         raise ExportError(str(exc))
     for file_path, count in written:
-        log("export: %s (%d triangles, USDZ in metres, Y up)" % (file_path, count))
+        how = "%s, Z up" % unit if kind == "fbx" else "metres, Y up"
+        log("export: %s (%d triangles, %s)" % (file_path, count, how))
     return written
 
 

@@ -14,6 +14,7 @@ from ..executor import UserError, json_result, summary
 from . import action
 
 MESH_LABELS = {"stl": "STL (Binary)", "stl_ascii": "STL (ASCII)", "3mf": "3MF", "obj": "OBJ"}
+MESH_LABELS.update({"fbx": "FBX", "usdz": "USDZ", "usda": "USDA"})
 MESH_UNITS = {"mm": "Millimeter", "cm": "Centimeter", "m": "Meter", "in": "Inch", "ft": "Foot"}
 
 
@@ -433,7 +434,7 @@ def export_file(ctx, args):
             whole=not args.get("bodies"),
         )
         return bridge_core.result("Exported %s.%s" % (files, lost))
-    if fmt in ("step", "iges"):
+    if fmt in ("step", "iges", "sat"):
         _check_overwrite(ctx, path)
         if args.get("bodies"):
             chosen = _bodies_for_export(ctx, doc, args)
@@ -509,7 +510,7 @@ def import_file(ctx, args):
 
         body = ctx.host.find_body(doc)
         parent = components.container_of(body) if body is not None else None
-        if ext in (".step", ".stp", ".igs", ".iges"):
+        if ext in exchange_core.CAD_EXTENSIONS:
             made = step_import.import_file(doc, path, exchange_core.INSERT, parent, label)
             doc.recompute()
             step_import.apply_looks(made)
@@ -523,7 +524,7 @@ def import_file(ctx, args):
                     os.path.basename(path),
                 ),
             ), (made.top.Name if made.top is not None else None)
-        if ext in (".stl", ".obj", ".3mf"):
+        if ext in insert.MESH_EXTENSIONS:
             mesh = insert.read_mesh(path)
             # a 3MF names its unit and comes in at it (unit, often "mm" by habit, would make
             # a 3MF in inches 25.4 times too small); STL / OBJ count in unit

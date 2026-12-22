@@ -28,8 +28,10 @@ FILE_PICKER = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 
 FILTERS = {
-    "mesh": "Mesh files (*.stl *.obj *.3mf *.STL *.OBJ *.3MF);;All files (*)",
-    "step": "STEP and IGES files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;"
+    "mesh": "Mesh files (*.stl *.obj *.3mf *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF "
+    "*.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)",
+    "step": "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat "
+    "*.SAT);;"
     "All files (*)",
     "svg": "SVG files (*.svg *.SVG);;All files (*)",
     "dxf": "DXF files (*.dxf *.DXF);;All files (*)",
