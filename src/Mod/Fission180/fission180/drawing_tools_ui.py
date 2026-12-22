@@ -7,12 +7,13 @@ import FreeCADGui as Gui
 
 from . import drawing, drawing_tools, drawing_ui, taskui
 from .compat import QtCore, QtWidgets
+from .number_box import NumberBox, WholeBox
 
 DrawingPanel = drawing_ui.DrawingPanel
 
 
 def _spin(lo, hi, value=0.0, step=1.0, suffix="", decimals=2):
-    box = QtWidgets.QDoubleSpinBox()
+    box = NumberBox()
     box.setRange(lo, hi)
     box.setDecimals(decimals)
     box.setSingleStep(step)
@@ -311,7 +312,7 @@ class RenumberPanel(DrawingPanel):
                 "Renumber changes the parts list's item numbers: make the parts list first "
                 "(TABLES > Parts List)."
             )
-        self.number = QtWidgets.QSpinBox()
+        self.number = WholeBox()
         self.number.setRange(1, 9999)
         self.number.setValue(1)
         self.number.setObjectName("Fission180DrawingRenumberNumber")

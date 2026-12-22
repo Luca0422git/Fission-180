@@ -17,6 +17,8 @@ import math
 import operator
 import re
 
+from . import typed_number
+
 # Bend relief at the ends of a bend that does not run the whole edge (Fusion's
 # BendReliefShapes: Straight, Tear, Round).
 BEND_RELIEF_SHAPES = ("straight", "tear", "round")
@@ -152,7 +154,7 @@ def parse_length(text, units):
             text = text[: -len(unit)].strip()
             break
     evaluate_expression(text, 1.0)  # raises ValueError with a reason
-    return text
+    return typed_number.with_dots(text)
 
 
 def rule_text(value, units, read):
@@ -207,6 +209,7 @@ def evaluate_expression(text, thickness=None):
     if not text:
         raise ValueError("empty value")
     names = {} if thickness is None else {"Thickness": thickness}
+    text = typed_number.with_dots(text)
     try:
         tree = ast.parse(text, mode="eval")
     except SyntaxError:

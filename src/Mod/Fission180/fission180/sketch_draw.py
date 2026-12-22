@@ -40,6 +40,7 @@ from . import transactions
 from . import sketch_infer_core as icore
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
+from . import typed_number
 
 PRESSES = (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonDblClick)
 VERTEX_POSITIONS = {
@@ -513,7 +514,7 @@ class Field:
             raise ValueError("Type a value.")
         if self.kind in (COUNT, RATIO):
             try:
-                value = float(text.replace(",", "."))
+                value = typed_number.plain(text)
             except ValueError:
                 # "2*3", "1/3", a number parameter: read as every value box reads
                 from . import parameters

@@ -25,6 +25,8 @@ import math
 import re
 from xml.sax.saxutils import escape
 
+from . import typed_number
+
 STANDARDS = ("ASME", "ISO")
 UNITS = ("mm", "in")
 MM_PER_IN = 25.4
@@ -176,16 +178,16 @@ def parse_scale(text):
     """A scale typed by a person: "1:2", "2:1", "1/2", "0.5", "2" -> a number > 0, or None."""
     if text is None:
         return None
-    s = str(text).strip().replace(",", ".")
+    s = str(text).strip()
     if not s:
         return None
     try:
-        match = re.match(r"^([0-9.]+)\s*[:/]\s*([0-9.]+)$", s)
+        match = re.match(r"^([0-9.,]+)\s*[:/]\s*([0-9.,]+)$", s)
         if match:
-            a, b = float(match.group(1)), float(match.group(2))
+            a, b = (typed_number.plain(part) for part in match.groups())
             value = a / b if b > 0 else None
         else:
-            value = float(s)
+            value = typed_number.plain(s)
     except (ValueError, ZeroDivisionError):
         return None
     if value is None or not (1e-6 < value < 1e6) or math.isnan(value):

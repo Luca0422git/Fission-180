@@ -23,6 +23,7 @@ from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
 from .simulation_dialogs import FocusBack
+from .number_box import NumberBox
 
 OPEN = {"library": None, "editor": None}
 COLUMNS = (
@@ -131,7 +132,7 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         self.fields[key] = box
 
     def _spin(self, form, key, label, value, low=0.0, high=100000.0, decimals=4, suffix=""):
-        box = QtWidgets.QDoubleSpinBox()
+        box = NumberBox()
         box.setObjectName("Fission180CamTool_" + key)
         box.setRange(low, high)
         box.setDecimals(decimals)

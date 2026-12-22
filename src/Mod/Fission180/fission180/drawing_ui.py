@@ -31,6 +31,8 @@ from . import (
 )
 from . import drawing_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from .number_box import NumberBox
+from . import typed_number
 
 PAGE_VIEW = "TechDrawGui::MDIViewPage"
 PICK_PIXELS = 8  # how near (screen pixels) a click must be to an edge to pick it
@@ -1363,7 +1365,7 @@ def units_text(mm, page):
     return core._short(round(to_units(mm, page), 4))
 
 
-class LengthBox(QtWidgets.QDoubleSpinBox):
+class LengthBox(NumberBox):
     """A length box in the drawing's units (an inch drawing read " mm" everywhere: wave
     7, the params builder's list). mm() / set_mm() talk millimetres with the code."""
 
@@ -2648,10 +2650,19 @@ class SectionPanel(DrawingPanel):
     def _depth_value(self):
         mode = self.depth.currentText()
         try:
-            value = from_units(float(self.distance.text().replace(",", ".")), self.page)
+            value = from_units(typed_number.plain(self.distance.text()), self.page)
         except ValueError:
             value = 0.0
         return (mode, value)
+
+    def _no_depth(self):
+        """Why what is typed is no distance."""
+        try:
+            typed_number.plain(self.distance.text())
+        except ValueError as exc:
+            if "can mean" in str(exc):
+                return str(exc)
+        return "Type how far behind the cut the section shows (more than 0)."
 
     def _depth(self, *_args):
         if self._closed:
@@ -2660,6 +2671,9 @@ class SectionPanel(DrawingPanel):
         if self.section is None:
             return
         mode, value = self._depth_value()
+        if mode == "Distance" and value <= 0:
+            self.message.setText(self._no_depth())
+            return
         try:
             drawing.set_section_depth(self.section, mode, value)
             self.message.setText("")
@@ -2725,7 +2739,7 @@ class SectionPanel(DrawingPanel):
             return False
         mode, value = self._depth_value()
         if mode == "Distance" and value <= 0:
-            self.message.setText("Type how far behind the cut the section shows (more than 0).")
+            self.message.setText(self._no_depth())
             return False
         return super().accept()
 

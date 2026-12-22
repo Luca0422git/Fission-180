@@ -29,6 +29,7 @@ from . import surface_analysis as sa
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField
+from .number_box import NumberBox, WholeBox
 
 STRIPE_TEXELS = 64
 
@@ -1346,13 +1347,13 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
             )
             return box
         if widget_kind == "int":
-            box = QtWidgets.QSpinBox()
+            box = WholeBox()
             box.setRange(*extra)
             box.setValue(int(value))
             box.valueChanged.connect(lambda v, p=prop: self._changed(p, int(v)))
             return box
         if widget_kind == "float":
-            box = QtWidgets.QDoubleSpinBox()
+            box = NumberBox()
             box.setRange(*extra)
             box.setDecimals(2)
             box.setSingleStep(0.1)

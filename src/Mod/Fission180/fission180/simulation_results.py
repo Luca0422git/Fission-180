@@ -418,10 +418,11 @@ def moment_unit(doc):
 
 def doubt(study, case=None):
     """Why these results are not to be trusted yet: loads and reactions that do not add up, or
-    more movement than a linear study is right for ("" when neither)."""
+    more movement than a linear study is right for, 4-node elements ("" when none)."""
     found = balance(study, case)
     said = simulation_balance.sentence(found, *force_unit(study.Document)) if found else ""
-    return said or simulation.summary(study, case).get("moves_far") or ""
+    done = simulation.summary(study, case)
+    return said or done.get("moves_far") or sim.linear_doubt(done.get("mesh"))
 
 
 def reaction_moments(study, case=None):

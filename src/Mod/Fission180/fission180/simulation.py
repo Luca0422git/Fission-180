@@ -473,6 +473,7 @@ def clone_study(study, label=None):
         obj.Label = "%s %d" % (title, _label_number(_all_item_labels(doc, obj), title))
         obj.Suppressed = bool(item.Suppressed)
         _save(obj, ITEM_PROP, d)
+        _copy_direction(item, obj)
     _clean(copy)
     return copy
 
@@ -572,26 +573,111 @@ def direction_angles(item, opts):
     return [float(a) for a in angles]
 
 
+# A Bearing Load whose direction is a flat face's normal or a straight edge (Fusion's Reference):
+# the pick; it counts while ANGLES_PROP says so, with the vector it gave, as for the angles
+REFERENCE_PROP = "DirectionFrom"
+
+
+def direction_reference(item, opts):
+    """(object, element name) the direction of the item is taken from, or None."""
+    meta = bodies.load_meta(item, ANGLES_PROP)
+    vector, now = meta.get("vector"), opts.get("vector")
+    if not meta.get("reference") or not vector or not now:
+        return None
+    if any(abs(float(a) - float(b)) > 1e-9 for a, b in zip(vector, now)):
+        return None
+    picks = _picks(getattr(item, REFERENCE_PROP, None))
+    return picks[0] if picks else (None, "")
+
+
+def reference_direction(pick):
+    """The unit direction a flat face (into its body) or a straight edge gives, or None."""
+    obj, name = pick
+    try:
+        element = bodies.global_shape(obj, copy=False).getElement(name.split(".")[-1])
+        if element.ShapeType == "Face" and not _flat(element):
+            return None
+        if element.ShapeType == "Edge" and "Line" not in element.Curve.TypeId:
+            return None
+        found = extras.element_axis(element)
+    except Exception:  # (gone: "?Face5", or its body)
+        return None
+    return None if found is None else list(found[1])
+
+
+def keep_direction(item, angles=None, reference=None):
+    """Remember what the direction of `item` is counted from: the turns (degrees) from its first
+    face, or the pick (object, element name) it is taken from; neither: a plain vector."""
+    if angles is None and reference is None:
+        if getattr(item, ANGLES_PROP, None):
+            bodies.save_meta(item, ANGLES_PROP, {})
+        return
+    meta = {"vector": item_data(item)["options"].get("vector")}
+    if reference is not None:
+        meta["reference"] = True
+        if REFERENCE_PROP not in item.PropertiesList:
+            item.addProperty("App::PropertyLinkSubListGlobal", REFERENCE_PROP, "Fission180", "")
+        setattr(item, REFERENCE_PROP, [(reference[0], reference[1])])
+    else:
+        meta["angles"] = list(angles)
+    bodies.save_meta(item, ANGLES_PROP, meta)
+
+
+def _copy_direction(source, target):
+    meta = bodies.load_meta(source, ANGLES_PROP)
+    if meta:
+        bodies.save_meta(target, ANGLES_PROP, meta)
+    if meta.get("reference"):
+        target.addProperty("App::PropertyLinkSubListGlobal", REFERENCE_PROP, "Fission180", "")
+        setattr(target, REFERENCE_PROP, getattr(source, REFERENCE_PROP))
+
+
+REFERENCE_LOST = "%s: the face or edge that gives its direction is gone: edit it and pick again."
+
+
+def angle_base(kind, refs):
+    """Where a direction given by angles starts, for the picks `refs`: into the first face for a
+    force, out of it for a moment's axis, across the hole for a bearing load; None without a
+    face."""
+    if kind == "bearing":
+        axis = round_axis(refs)
+        return None if axis is None else core.across_axis(axis)
+    for obj, name in _picks(refs):
+        name = name.split(".")[-1]
+        if not name.startswith("Face"):
+            continue
+        try:
+            face = bodies.global_shape(obj, copy=False).getElement(name)
+            n = face.normalAt(*_middle_uv(face))
+        except Exception:
+            continue
+        side = -1.0 if kind == "force" else 1.0  # (a force pushes into its face)
+        return [side * c for c in n]
+    return None
+
+
 def current_options(item):
-    """An item's options as the design is now: a direction given as an Angle from a face turns
-    with that face (a component turned after the load was made kept the old direction, and the
-    results looked fine)."""
+    """An item's options as the design is now: a direction given as an Angle from a face, or
+    taken from a face or an edge, turns with it (a component turned after the load was made
+    kept the old direction, and the results looked fine)."""
     data = item_data(item)
     opts = core.options(data["category"], data["kind"], data["options"])
+    reference = direction_reference(item, opts)
+    if reference is not None:
+        found = reference_direction(reference)
+        if found is None:
+            raise SimulationError(REFERENCE_LOST % item.Label)
+        opts["vector"] = found
+        return opts
     angles = direction_angles(item, opts)
     if angles is None:
         return opts
     from . import simulation_setup_core
 
-    for obj, names, _moved in resolve_picks(item):
-        for name in names:
-            if not name.startswith("Face"):
-                continue
-            face = bodies.global_shape(obj, copy=False).getElement(name)
-            n = face.normalAt(*_middle_uv(face))
-            side = -1.0 if data["kind"] == "force" else 1.0  # (a force pushes into its face)
-            opts["vector"] = simulation_setup_core.turned([side * c for c in n], angles)
-            return opts
+    picks = [(obj, name) for obj, names, _moved in resolve_picks(item) for name in names]
+    base = angle_base(data["kind"], picks)
+    if base is not None:
+        opts["vector"] = simulation_setup_core.turned(base, angles)
     return opts
 
 
@@ -779,6 +865,10 @@ def lost_items(study):
         if not resolved and _needs_no_pick(item):
             continue
         if not resolved or any(not names for _obj, names, _moved in resolved):
+            lost.append(item)
+            continue
+        reference = direction_reference(item, item_data(item)["options"])
+        if reference is not None and reference_direction(reference) is None:
             lost.append(item)
     return lost
 
@@ -1675,6 +1765,21 @@ def _held_rows(item):
     kind = data["kind"]
     opts = core.options("constraint", kind, data["options"])
     axes = ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
+    if kind == "remote":  # (its point, not its faces, is what does not move)
+        at = tuple(float(c) for c in opts["point"])
+        # (faces of two bodies are held as one patch, which keeps neither of them alone: only
+        # the first counts as held, and the other has to be joined to it)
+        found = [
+            obj if bodies.is_body(obj) else (bodies.body_of(obj) or obj)
+            for obj, names, _moved in resolve_picks(item)
+            if names
+        ]
+        return [
+            (body, at if k < 3 else None, axes[k % 3])
+            for body in found[:1]
+            for k, key in enumerate(core.REMOTE_HOLDS)
+            if opts.get(key)
+        ]
     out = []
     shapes = {}  # (one copy per moved body, not one per pick: S12-06)
     for obj, names, _moved in resolve_picks(item):
@@ -3136,6 +3241,8 @@ def _constraint_rows(item, model, mesh, subs):
         face = _model_element(model, sub)
         face_nodes = mesh.nodes_of(model, sub)
         nodes.update(face_nodes)
+        if kind == "remote":
+            continue  # (held as a whole: _remote_equations)
         if kind == "pin":
             centre, axis, _sign = _cylinder_frame(face)
             for node in face_nodes:
@@ -3162,6 +3269,25 @@ def _constraint_rows(item, model, mesh, subs):
                 n = normal if flat else _face_normal_at(face, mesh.point(node))
                 rows.append((node, source, "eq", tuple(n)))
     return rows, nodes
+
+
+def _remote_equations(item, model, mesh, subs, blocked):
+    """([equations as term lists], {(node, dof) they work out}) of a Remote constraint."""
+    opts = core.options("constraint", "remote", item_data(item)["options"])
+    weights, _owner = _weights_on(mesh, model, [s for s in subs if s.startswith("Face")])
+    nodes = sorted(weights)
+    try:
+        return xcore.held_as_a_whole(
+            nodes,
+            [mesh.point(n) for n in nodes],
+            [weights[n] for n in nodes],
+            [float(c) for c in opts["point"]],
+            [k for k in range(3) if opts.get("xyz"[k])],
+            [k for k in range(3) if opts.get("r" + "xyz"[k])],
+            blocked,
+        )
+    except SimulationError as exc:
+        raise SimulationError("%s: %s" % (item.Label, exc))
 
 
 def _load_forces(item, model, mesh, subs):
@@ -3399,7 +3525,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
     rows, reactions, notes = [], {}, []
     held = set()
     directions = {}  # node -> [(constraint label, direction it holds there)]
-    model_lines, print_lines = [], []
+    model_lines, print_lines, remotes, tied = [], [], [], set()
     constraint_items = [i for i in extras.holding(study, case) if not i.Suppressed]
     for index, item in enumerate(constraint_items, 1):
         item_rows, nodes = _constraint_rows(item, model, mesh, subs[item.Name])
@@ -3416,6 +3542,12 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
             else:
                 d = list(data)
             directions.setdefault(node, []).append((item.Label, tuple(d)))
+        if item_data(item)["kind"] == "remote":
+            remotes.append(item)
+            for node in nodes:  # (what its faces feel is its reaction, whatever way)
+                directions.setdefault(node, []).extend(
+                    (item.Label, axis) for axis in ((1.0, 0, 0), (0, 1.0, 0), (0, 0, 1.0))
+                )
         name = "SFR%d" % index
         reactions[name] = item.Label
         model_lines.append("*NSET,NSET=%s" % name)
@@ -3435,6 +3567,13 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
                 % (first, second, first)
             )
     model_lines += core.inp_equations(merged["equations"])
+    blocked = {(n, dof + 1) for n, values in merged["spc"].items() for dof in values}
+    blocked |= {(n, dof) for n, _terms in merged["equations"] for dof in (1, 2, 3)}
+    for item in remotes:
+        found, used = _remote_equations(item, model, mesh, subs[item.Name], blocked | tied)
+        tied |= used
+        for terms in found:
+            model_lines += xcore.equation(terms)
     connectors = extras.connector_cards(study, model, mesh, subs, case, directions)
     if connectors is not None:
         model_lines += connectors.model_lines()
@@ -3479,6 +3618,7 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         "held": directions,
         "points": {n: mesh.point(n) for n in directions},
         "notes": notes,
+        "tied": tied,
         "equations": len(merged["equations"]),
     }
 
@@ -4597,7 +4737,9 @@ class Job:
             "print": "\n".join(cards["print"] + ["**"]) + "\n",
         }
         self._equation_nodes = set(connectors.mesh_nodes) if connectors is not None else set()
+        self._equation_nodes |= {n for n, _dof in cards["tied"]}
         taken = set(connectors.used) if connectors is not None else set()
+        taken |= cards["tied"]
         if self._contact_info is None and self._case_index == 0:
             self.notes.append(
                 "Netgen made the mesh, so Fission 180 could not tell the bodies' elements apart: "
@@ -5593,7 +5735,11 @@ def _item_key(item):
     remember, which are refreshed at every solve)."""
     data = {k: v for k, v in item_data(item).items() if k != "sigs"}
     refs = [(o.Name, s) for o, s in _picks(item.References)]
-    return [data, refs, bool(item.Suppressed)]
+    key = [data, refs, bool(item.Suppressed)]
+    reference = direction_reference(item, data["options"])
+    if reference is not None:  # (it may be on a body the study does not have)
+        key.append([round(c, 9) for c in reference_direction(reference) or []])
+    return key
 
 
 def out_of_date(study):

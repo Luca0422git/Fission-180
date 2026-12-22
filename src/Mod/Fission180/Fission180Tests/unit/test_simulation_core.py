@@ -60,7 +60,7 @@ class Items(unittest.TestCase):
     def test_checks(self):
         face = ("faces", "plane")
         self.assertEqual(core.check("constraint", "fixed", {}, [face]), [])
-        self.assertIn("needs at least one pick", core.check("constraint", "fixed", {}, [])[0])
+        self.assertIn("a face, an edge or a corner", core.check("constraint", "fixed", {}, [])[0])
         self.assertTrue(
             core.check("constraint", "fixed", {"x": False, "y": False, "z": False}, [face])
         )
@@ -1063,6 +1063,20 @@ class MovesFar(unittest.TestCase):
         self.assertIn("36 % of its size", far)
         self.assertFalse(some)
         self.assertEqual(core.moves_far(None, 100.0), ("", ""))
+
+
+class PlainWords(unittest.TestCase):
+    """What a first-time person reads (the walk of 2026-12-22)."""
+
+    def test_big_numbers_are_written_out(self):
+        self.assertEqual(core.fmt(200000.0), "200000")
+        self.assertEqual(core.fmt(27412.0), "27410")
+        self.assertEqual(core.fmt(3.2e9), "3.2e9")
+
+    def test_the_next_step(self):
+        self.assertIn("CONSTRAINTS", core.next_step([], []))
+        self.assertIn("LOADS", core.next_step(["Fixed 1"], []))
+        self.assertIn("SOLVE", core.next_step(["Fixed 1"], ["Force 1"]))
 
 
 if __name__ == "__main__":

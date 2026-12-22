@@ -12,6 +12,7 @@ import FreeCADGui as Gui
 
 from . import commands, log, ui_icon, ui_icon_path, warn
 from .compat import QtCore, QtWidgets
+from .number_box import WholeBox
 
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 # Tests put a function(title, start, filter) -> path here instead of the save dialog.
@@ -53,9 +54,9 @@ class ImageOptions(QtWidgets.QDialog):
             self.preset.addItem(label, value)
         self.preset.currentIndexChanged.connect(lambda *_: _safely(self._preset_changed))
         form.addRow("Image Resolution", self.preset)
-        self.width = QtWidgets.QSpinBox()
+        self.width = WholeBox()
         self.width.setObjectName("Fission180ImageWidth")
-        self.height = QtWidgets.QSpinBox()
+        self.height = WholeBox()
         self.height.setObjectName("Fission180ImageHeight")
         for box in (self.width, self.height):
             box.setRange(16, 8192)
