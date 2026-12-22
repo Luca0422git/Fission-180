@@ -45,7 +45,8 @@ if sys.path and os.path.abspath(sys.path[0] or os.curdir) == _HERE:
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from fission180.ai import bridge_core, catalog, mcp_core, progress, tools_core  # noqa: E402,F401
+from fission180 import os_files  # noqa: E402
+from fission180.ai import bridge_core, catalog, journal, mcp_core, progress, tools_core  # noqa: E402,F401
 from fission180.ai.catalog import core_set  # noqa: E402
 
 TIMEOUT = 120.0  # seconds; one design step can take a while to compute
@@ -57,6 +58,8 @@ TIMEOUT = 120.0  # seconds; one design step can take a while to compute
 # the answer. What AI apps do with them differs (docs/fission180/parity/ai.md, wave 8).
 PROGRESS_FIRST = 1.0
 PROGRESS_EVERY = 2.0
+LOOK_TIMEOUT = 0.7  # the same, when somebody waits for what it says
+BACK_WAIT = 90.0  # seconds a window that was ended has to be back with its designs
 STATUS_TIMEOUT = 3.0  # seconds for /status and /stop (answered on the bridge's own thread)
 # (Luca, 2026-11-23: an AI screenshot froze Fission 180 for good and the AI app gave up only
 # after 15 minutes) While a window tool (bridge_core.WINDOW_TOOLS: well under a second of work)
@@ -187,6 +190,8 @@ class BridgeClient:
         self.status_timeout = STATUS_TIMEOUT
         self.patience = PATIENCE
         self.still_every = STILL_EVERY
+        self.session = ""  # the folder of the window's journal (bridge.json; window_safe.py)
+        self.stopping = {}  # call_id -> why, of the calls that were asked to stop
         self.silent_since = None  # time.monotonic() since when Fission 180 answers nothing
         # 127.0.0.1 must never go through a proxy set in the environment (HTTP_PROXY ...)
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -201,9 +206,44 @@ class BridgeClient:
     def _bridge(self):
         path = find_bridge_file(self.bridge_file)
         info = bridge_core.read_bridge_file(path) if path else None
-        if info is None or not bridge_core.pid_alive(info["pid"]):
+        if info is None or not journal.running(info["pid"]):
             return None
+        self.session = info.get("session") or self.session
         return info
+
+    def _session_file(self, name):
+        """What the window or its nurse wrote (running.json, again.json...), or None."""
+        try:
+            with open(os.path.join(self.session, name), "r", encoding="utf-8") as handle:
+                return json.load(handle)
+        except (OSError, ValueError):
+            return None
+
+    def _runs_there(self, call_id):
+        """Whether the window works on this very call: its file says so also while it cannot."""
+        call = self._session_file("running.json") if self.session else None
+        return bool(call and call.get("id") == call_id and journal.running(call.get("pid")))
+
+    def _come_back(self):
+        """The window was ended with a call in it: wait for the new one. A sentence for the
+        answer, or "" when there is none coming."""
+        end = time.monotonic() + BACK_WAIT
+        while self.session and time.monotonic() < end:
+            again = self._session_file("again.json")
+            if again is None and self._session_file("running.json") is None:
+                return ""
+            if again is not None and again.get("failed"):
+                return ""
+            ready = self._session_file("ready.json")
+            if ready is not None and self._bridge() is not None:
+                if ready.get("stopped_at"):
+                    return "Not everything came back: it stopped at %s." % ready["stopped_at"]
+                return (
+                    "%s, so Fission 180 was started again: the designs are as before that step."
+                    % (again or {}).get("words", "It ended")
+                )
+            time.sleep(0.1)
+        return ""
 
     def _post(self, info, path, payload, timeout):
         request = urllib.request.Request(
@@ -222,21 +262,38 @@ class BridgeClient:
             info = self._bridge()
             if info is None:
                 return None
-            return bridge_core.decode_status(
-                self._post(info, bridge_core.STATUS_PATH, {}, STATUS_TIMEOUT)
-            )
+            call = self._session_file("running.json") if self.session else None
+            design = {"design": call["design"]} if call and call.get("design") else {}
+            try:
+                body = self._post(info, bridge_core.STATUS_PATH, {}, LOOK_TIMEOUT)
+            except Exception:
+                if not call:
+                    return None
+                # (it calculates and cannot say anything itself)
+                seconds = time.time() - call.get("at", time.time())
+                return dict(
+                    design, working=True, tool=call["tool"], call_id=call["id"], seconds=seconds
+                )
+            return dict(bridge_core.decode_status(body), **design)
         except Exception:
             return None
 
     def stop(self, call_id, reason="the AI app cancelled it"):
-        """Ask Fission 180 to stop the call `call_id` (bridge._stop says when it does). The
-        answer ({"stopped", "running"}) or None. Never raises."""
+        """Ask Fission 180 to stop the call `call_id` (bridge._stop), and its nurse to end the
+        program when it does not (nurse.py). The answer ({"stopped", "running"}) or None. Never
+        raises."""
         try:
             info = self._bridge()
             if info is None:
                 return None
+            self.stopping[call_id] = reason
+            if self._runs_there(call_id):
+                part = os.path.join(self.session, "stop.%d.part" % os.getpid())
+                with open(part, "w", encoding="utf-8") as handle:
+                    json.dump({"id": call_id, "why": reason, "at": time.time()}, handle)
+                os_files.replace_file(part, os.path.join(self.session, "stop.json"))
             body = self._post(
-                info, bridge_core.STOP_PATH, {"call_id": call_id, "reason": reason}, STATUS_TIMEOUT
+                info, bridge_core.STOP_PATH, {"call_id": call_id, "reason": reason}, LOOK_TIMEOUT
             )
             return json.loads(body.decode("utf-8"))
         except Exception:
@@ -246,10 +303,23 @@ class BridgeClient:
         """A lost reply: read-only tools are asked again, changing tools never are."""
         read_only = catalog.is_read_only(name)
         attempt = 0
+        began = time.monotonic()
         while True:
             try:
                 return self._call(name, args, call_id)
             except _LostReply as lost:
+                why = self.stopping.pop(call_id, None)
+                if why is not None and not lost.timed_out:  # (its program was ended for it)
+                    return bridge_core.error_result(
+                        progress.stopped_text(name, why, time.monotonic() - began)
+                    )
+                if self.session and not lost.timed_out:
+                    said = self._come_back()
+                    if said:
+                        return bridge_core.error_result(
+                            "%s was not done. %s The same call may break it again: do it in "
+                            "another way or in smaller steps." % (name, said)
+                        )
                 # (not after a time-out: Fission 180 is busy, and asking again only queued
                 # more work behind the long call: Luca's Relic design, 2026-11-13)
                 if read_only and attempt < self.retries and not lost.timed_out:
@@ -290,6 +360,9 @@ class BridgeClient:
 
     def _call(self, name, args, call_id=None):
         info = self._bridge()
+        if info is None and self.session:
+            self._come_back()
+            info = self._bridge()
         if info is None:
             return bridge_core.error_result(bridge_core.NOT_RUNNING)
         if self.silent_since is not None:  # (it answered nothing last time: look first)
@@ -366,6 +439,7 @@ class BridgeClient:
             waited = time.monotonic() - began
             status = self.status()
             still = bool(status and status.get("working") and status.get("call_id") == call_id)
+            still = still or self._runs_there(call_id)
             if still and waited < self.patience:
                 if wait == self.timeout:
                     log(

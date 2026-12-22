@@ -51,6 +51,7 @@ _SERVER_MODULES = (
     "bridge_core.py",
     "fission180_mcp.py",
     "approach_core.py",  # (wave 8, ai-behaviour: the catalogue and mcp_core plan with it)
+    "journal.py",  # (fission180_mcp.py: whether the window's program still runs, and its journal)
     "everyday.py",  # (approach_core reads it: requests in everyday words)
     "progress.py",  # (wave 8, ai-speed: fission180_mcp's progress notifications import it)
     "reply.py",  # (bridge_core and mcp_resources write JSON with it)
@@ -284,6 +285,7 @@ def mcpb_files(mod_root):
     files["server/fission180/ai/__init__.py"] = os.path.join(
         mod_root, "fission180", "ai", "__init__.py"
     )
+    files["server/fission180/os_files.py"] = os.path.join(mod_root, "fission180", "os_files.py")
     for name in _SERVER_MODULES:
         files["server/fission180/ai/" + name] = os.path.join(mod_root, "fission180", "ai", name)
     # the tool catalogue (tools_core and the server read it): the whole package

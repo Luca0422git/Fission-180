@@ -2427,8 +2427,8 @@ def startup_check():
     """Once per session, when Fission 180 comes on: offer the recovery copies another session
     left behind (a crash; a clean save or close removes them)."""
     recovery = _state["recovery"]
-    if recovery is None:
-        return False
+    if recovery is None or os.environ.get("FISSION180_AI_RESTORE"):
+        return False  # (ai/window_safe.py brings the designs back first, then asks here)
     take_broken_off_saves()
     entries = recovery.crashed()
     if not entries:

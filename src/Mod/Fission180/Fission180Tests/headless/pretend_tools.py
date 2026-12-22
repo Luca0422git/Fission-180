@@ -59,3 +59,13 @@ def _boolean(balls):
         )
         tools.append(Part.makeSphere(6, at))
     Part.makeBox(100, 100, 20).cut(tools)
+
+
+def allow_in_window():
+    """A window for a test: AI control on, kept for the window that takes over, nobody asked."""
+    import FreeCAD as App
+    from fission180.ai import bridge
+
+    bridge.ASK = lambda title, text: True
+    bridge.set_allowed(True)
+    App.saveParameter()

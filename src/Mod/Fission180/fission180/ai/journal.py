@@ -13,6 +13,8 @@ a saved copy would not. Copies are taken only when doing the calls again would t
 One folder per running program, one JSON object per line in journal.jsonl:
   {"k": "start", "pid", "front": pid of the server that started it or 0, "kind", "at"}
   {"k": "base", "copies": [{"name", "copy", "path", "label"}], "active", "n"}  the designs, saved
+      ("must": the person had changed them, so no earlier row will do)
+  {"k": "gap", "n"}  the person changed something and it was not saved: nothing can come back
   {"k": "begin", "n", "tool", "args", "at"}, {"k": "end", "n", "ok", "s"}  (a save's: "path",
       "label": what the design was called after it)
   {"k": "kept", "path", "copy", "n"}  a file that call n was about to replace, as it was
@@ -124,8 +126,8 @@ def matters(tool, entry):
 
 
 def plan(found, limit=REPLAY):
-    """({"copies", "active"} or None, [the calls to do again], whether that is all of them) of
-    a journal's rows: from the earliest saved copies whose calls take at most `limit` seconds."""
+    """({"copies", "active"} or None, [the calls to do again], whether Undo goes back as far as
+    it did) of a journal's rows: from the earliest saved copies whose calls take at most `limit` seconds."""
     ends = {r["n"]: r for r in found if r.get("k") == "end"}
     for row in found:
         if row.get("k") == "void":
@@ -139,18 +141,22 @@ def plan(found, limit=REPLAY):
         # (a run of steps that stopped half way left the steps before it standing)
         if end.get("ok") or row["tool"] == "run_steps":
             calls.append(dict(end, **row))
-    choice, rest = None, calls
+    from_here = [r for r in found if r.get("k") == "gap" or r.get("must")][-1:]
+    if from_here and (from_here[0]["k"] == "gap" or not _whole(from_here[0])):
+        return None, [], False
     bases = [r for r in found if r.get("k") == "base" and _whole(r)]
-    if sum(c["s"] for c in calls) > limit:
-        for base in bases:
-            choice, rest = base, [c for c in calls if c["n"] > base["n"]]
-            if sum(c["s"] for c in rest) <= limit:
-                break
-    elif any(b.get("first") for b in bases):  # (designs that were there before the first call)
-        choice = next(b for b in bases if b.get("first"))
-        rest = [c for c in calls if c["n"] > choice["n"]]
+    choice, rest = None, calls
+    if from_here:
+        bases = bases[bases.index(from_here[0]) :]
+        choice, rest = bases[0], [c for c in calls if c["n"] > bases[0]["n"]]
+    whole = len(rest)
+    for base in bases:
+        if sum(c["s"] for c in rest) <= limit:
+            break
+        choice, rest = base, [c for c in calls if c["n"] > base["n"]]
     rest = [dict(c, args=_as_kept(c["args"], c["n"], kept), asked=c["args"]) for c in rest]
-    return choice, rest, len(rest) == len(calls)
+    everything = len(rest) == whole and not (choice and choice["copies"])
+    return choice, rest, everything
 
 
 def _whole(base):

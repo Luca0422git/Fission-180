@@ -521,6 +521,13 @@ def enable():
     except Exception as exc:
         warn("AI: %s" % exc)
     bridge.apply()
+    try:  # (this window goes on for one that was ended: ai/window_safe.py)
+        if os.environ.get("FISSION180_AI_RESTORE"):
+            from .ai import window_safe
+
+            QtCore.QTimer.singleShot(800, window_safe.come_back)
+    except Exception as exc:
+        warn("AI: %s" % exc)
 
 
 def disable():

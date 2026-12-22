@@ -90,6 +90,17 @@ def _runs(facts):
     return text + (" (%s)" % facts["doing"] if facts.get("doing") else "")
 
 
+def person_text(facts, stops):
+    """The nurse's small window: what runs, for a person."""
+    text = "An AI's step is still being calculated: %s." % _runs(facts)
+    if stops:
+        return text + (
+            " Fission 180's window cannot answer until it is done. Stop it: Fission 180 starts "
+            "again with your designs as before this step."
+        )
+    return text + " Fission 180's window answers again when it is done."
+
+
 def calculating_text(tool, facts):
     """(The MCP server) A call that came while another one runs: what runs, and what can be
     done."""
@@ -295,8 +306,9 @@ def make_key():
     return secrets.token_urlsafe(32)
 
 
-def bridge_info(port, key, pid=None):
+def bridge_info(port, key, pid=None, session=""):
     return {
+        "session": session,  # (the journal's folder: fission180/ai/window_safe.py)
         "format": FORMAT,
         "port": int(port),
         "key": key,
@@ -334,7 +346,7 @@ def write_bridge_file(path, info):
 
 
 def read_bridge_file(path):
-    """{"port", "key", "pid"} from the file, or None when it is missing or not usable.
+    """{"port", "key", "pid", "session"} from the file, or None when it is missing or not usable.
     Never raises."""
     try:
         with open(path, encoding="utf-8-sig") as stream:
@@ -350,7 +362,13 @@ def read_bridge_file(path):
         return None
     if pid is not None and (isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0):
         pid = None
-    return {"port": port, "key": key, "pid": pid}
+    session = info.get("session")
+    return {
+        "port": port,
+        "key": key,
+        "pid": pid,
+        "session": session if isinstance(session, str) else "",
+    }
 
 
 def remove_bridge_file(path, pid=None):
