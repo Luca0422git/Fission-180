@@ -91,10 +91,11 @@ def setup():
 def a_order():
     groups = ribbon().page_groups["solid"]
     titles = [g.group["title"] for g in groups]
-    want = ["CREATE", "MODIFY", "ASSEMBLE", "CONSTRUCT", "INSPECT", "INSERT", "SELECT"]
+    want = ["CREATE", "MODIFY", "ASSEMBLE", "CONFIGURE", "CONSTRUCT", "INSPECT"]
+    want += ["INSERT", "SELECT"]
     h.check("A SOLID's groups in Fusion's order", titles == want, titles)
     xs = [g.mapToGlobal(QtCore.QPoint(0, 0)).x() for g in groups if g.isVisible()]
-    h.check("A ... drawn from left to right in that order", xs == sorted(xs) and len(xs) == 7, xs)
+    h.check("A ... drawn from left to right in that order", xs == sorted(xs) and len(xs) == 8, xs)
 
 
 # -- B ---------------------------------------------------------------------------------------

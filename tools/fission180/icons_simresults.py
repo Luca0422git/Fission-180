@@ -134,6 +134,20 @@ def _():
     return out + line(6, 24, 42, 24, DARK, 0.9)
 
 
+@icon("simr_wireframe")
+def _():
+    # a box drawn as coloured lines, its hidden edges too
+    front = ((7, 17), (31, 17), (31, 41), (7, 41))
+    back = tuple((x + 10, y - 10) for x, y in front)
+    out = ""
+    for a, b in zip(front, back):
+        out += line(a[0], a[1], b[0], b[1], GOLD[1], 1.8)
+    for ring, colour in ((back, BLUE[2]), (front, RED)):
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            out += line(a[0], a[1], b[0], b[1], colour, 1.8)
+    return out
+
+
 @icon("simr_ghost")
 def _():
     return (

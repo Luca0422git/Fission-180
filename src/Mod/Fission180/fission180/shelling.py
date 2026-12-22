@@ -2410,6 +2410,9 @@ def _replace(old, base, names, options, formulas):
     from . import modify_bodies
 
     modify_bodies.move_followers(old, new)  # its steps in other bodies (modify-2)
+    from . import configurations
+
+    configurations.step_replaced(old, new)  # (its columns in the configuration table)
     try:
         body.removeObject(old)
     except Exception:

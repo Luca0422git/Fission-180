@@ -474,6 +474,13 @@ def _run(doc, found, title, heal):
         raise DeleteError(found.get("refused") or "Select what to delete.")
     if not doc.UndoMode:
         doc.UndoMode = 1
+    from . import pattern
+
+    makers, rest = pattern.makers_of(found["bodies"])
+    labels = [m.Label for m in makers]
+    if makers:  # (a pattern's copy: the pattern goes, with every copy)
+        steps = list(found["steps"]) + [m for m in makers if m not in found["steps"]]
+        found = dict(found, bodies=rest, steps=steps)
     timeline_ops.remember_references(doc)  # the steps after the gap keep their places (settle)
     doc.openTransaction(timeline_ops.transaction_title(title))  # (an AI call names it)
     made = []
@@ -492,6 +499,7 @@ def _run(doc, found, title, heal):
                 made.append(delete_faces_open(feature, names))
         if found["steps"]:
             delete_steps(doc, found["steps"])
+            pattern.remove_orphans(doc)  # (its copies in this undo step, not in one of their own)
         if found["bodies"]:
             delete_bodies(doc, found["bodies"])
             from . import components
@@ -513,6 +521,8 @@ def _run(doc, found, title, heal):
         App.closeActiveTransaction()
     except Exception:
         pass
+    if labels:
+        pattern.say_deleted(labels)
     return made
 
 
@@ -692,6 +702,69 @@ def _heal_for_step(shape, faces, refine):
     return _heal(shape, faces, refine)
 
 
+def groups(faces):
+    """The faces in lists that touch each other (a hole's wall and its floor)."""
+    beside = {}
+    for i, face in enumerate(faces):
+        for edge in face.Edges:
+            beside.setdefault(edge.hashCode(), []).append(i)
+    root = list(range(len(faces)))
+
+    def find(i):
+        while root[i] != i:
+            i = root[i]
+        return i
+
+    for touching in beside.values():
+        for other in touching[1:]:
+            root[find(other)] = find(touching[0])
+    out = {}
+    for i, face in enumerate(faces):
+        out.setdefault(find(i), []).append(face)
+    return list(out.values())
+
+
+def _left_standing(shape, faces, healed):
+    """True when some of `faces` are still on `healed`: OpenCASCADE takes off the groups of
+    faces it can and says nothing of the others (a hole and an end face, deleted together:
+    the hole went, the end face stayed, and the step said it had worked)."""
+    import Part
+
+    apart = groups(faces)
+    if len(apart) < 2:
+        return False
+    now = [(f, type(f.Surface), f.BoundBox) for f in healed.Faces]
+    for group in apart:
+        face = group[0]
+        kind, box = type(face.Surface), face.BoundBox
+        box.enlarge(1e-4)
+        points = [Part.Vertex(p) for p in _points_inside(face)]
+        if not any(
+            k is kind and box.intersect(b) and all(f.distToShape(p)[0] < 1e-5 for p in points)
+            for f, k, b in now
+        ):
+            continue
+        # it lies there still, or a neighbour in the same plane grew over it: asked alone
+        try:
+            alone = shape.defeaturing(group)
+            if len(alone.Faces) == len(shape.Faces) and abs(alone.Volume - shape.Volume) < 1e-9:
+                return True
+        except Exception:
+            return True
+    return False
+
+
+def _points_inside(face):
+    """A few points inside a face."""
+    u0, u1, v0, v1 = face.ParameterRange
+    out = []
+    for a, b in ((0.5, 0.5), (0.3, 0.4), (0.7, 0.6), (0.2, 0.8), (0.8, 0.2), (0.1, 0.1)):
+        u, v = u0 + (u1 - u0) * a, v0 + (v1 - v0) * b
+        if face.isPartOfDomain(u, v):
+            out.append(face.valueAt(u, v))
+    return out[:3] or [face.CenterOfMass]
+
+
 def _heal(shape, faces, refine=True):
     from . import direct_core
 
@@ -728,6 +801,8 @@ def _heal(shape, faces, refine=True):
         or (len(healed.Faces) == len(shape.Faces) and abs(healed.Volume - shape.Volume) < 1e-9)
     ):
         healed = other_ways()
+    elif len(faces) > 1 and _left_standing(shape, faces, healed):
+        raise DeleteError(refusal())
     if refine:
         try:
             healed = merge_faces.refined(healed)

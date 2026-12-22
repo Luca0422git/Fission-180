@@ -102,6 +102,13 @@ def setup():
     h.fit(iso=False)
 
 
+def levels(sk, curve):
+    """How many Horizontal constraints hold this one curve level."""
+    return len(
+        [c for c in sk.Constraints if c.Type == "Horizontal" and c.First == curve and c.Second < 0]
+    )
+
+
 def _sketch_ready():
     sess = session()
     return sess is not None and sess.sketch is sketch() and si.palette() is not None
@@ -139,8 +146,13 @@ def a_in_sketch():
     )
     h.check(
         "A: ... a Horizontal constraint was added",
-        sk.ConstraintCount == 9 and sk.Constraints[8].Type == "Horizontal",
-        [c.Type for c in sk.Constraints],
+        levels(sk, 4) == 1,
+        [(c.Type, c.First, c.Name) for c in sk.Constraints],
+    )
+    # (since 2026-12-22 a drawn line comes with its own dimensions: the height gives way)
+    h.check(
+        "A: ... and nothing is over-constrained",
+        not sk.RedundantConstraints + sk.ConflictingConstraints,
     )
     count = sk.GeometryCount
     answer = ai.call(
@@ -218,15 +230,21 @@ def b_works_again():
         {"sketch": sk.Name, "kind": "move_copy", "curves": [0], "dy": 30, "copy": True},
     )
     ok("B: sketch_pattern copies the bottom side 30 up, onto the top side", answer)
-    h.check("B: ... the copy stays (one line more)", sk.GeometryCount == count + 1,
-            sk.GeometryCount - count)
+    h.check(
+        "B: ... the copy stays (one line more)",
+        sk.GeometryCount == count + 1,
+        sk.GeometryCount - count,
+    )
     h.press("z", QtCore.Qt.ControlModifier)
 
 
 def b_copy_undone():
     sk = sketch()
-    h.check("B: Ctrl+Z takes the copy back", sk.GeometryCount == s["b_count"],
-            sk.GeometryCount - s["b_count"])
+    h.check(
+        "B: Ctrl+Z takes the copy back",
+        sk.GeometryCount == s["b_count"],
+        sk.GeometryCount - s["b_count"],
+    )
 
 
 # == C: Trim (Fission 180's own tool) running =======================================================
@@ -255,10 +273,14 @@ c_refused.done_what = "Esc ended Trim"
 
 def c_works_again():
     sk = sketch()
-    count = sk.ConstraintCount
+    h.check("C: ... the line is not held level yet", levels(sk, s["b_line"]) == 0)
     answer = ai.call("sketch_constraint", s["level"])
     ok("C: after Esc, sketch_constraint works again", answer)
-    h.check("C: ... the constraint is there", sk.ConstraintCount == count + 1, sk.ConstraintCount)
+    h.check(
+        "C: ... the constraint is there",
+        levels(sk, s["b_line"]) == 1,
+        [(c.Type, c.First, c.Name) for c in sk.Constraints],
+    )
 
 
 # == D: FreeCAD's own drawing tool running ==========================================================

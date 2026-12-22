@@ -238,6 +238,26 @@ def work_geometry_on():
     return filter_on("work_geometry")
 
 
+def components_on():
+    return filter_on("components")
+
+
+def joint_origins_on():
+    return filter_on("joint_origins")
+
+
+def canvases_on():
+    return filter_on("canvases")
+
+
+def decals_on():
+    return filter_on("decals")
+
+
+def is_component_priority():
+    return priority() == "component"
+
+
 def is_body_priority():
     return priority() == "body"
 
@@ -273,6 +293,19 @@ def _in_body(obj):
         return False
 
 
+def _own_type(obj):
+    """The Fission180Type of a picked object; a joint origin's for one of its axes or planes."""
+    try:
+        own = getattr(obj, "Fission180Type", "")
+        if not own and obj.TypeId in ("App::Plane", "App::Line", "App::Point"):
+            for user in obj.InList:
+                if getattr(user, "Fission180Type", "") in core.OWN_KINDS:
+                    return user.Fission180Type
+        return own
+    except Exception:
+        return ""
+
+
 def _resolve(obj, sub):
     """(leaf object, element) of a gate question or a pick: FreeCAD names the top object
     (a Body) and a path ("Pad.Face6")."""
@@ -294,9 +327,32 @@ def kind_of_pick(obj, sub):
         leaf, short = _resolve(obj, sub)
         if leaf is None:
             return None
-        return core.kind_of(leaf.TypeId, short, _in_body(leaf))
+        return core.kind_of(leaf.TypeId, short, _in_body(leaf), _own_type(leaf))
     except Exception:
         return None
+
+
+WHOLE_KINDS = ("joint_origins", "canvases", "decals")  # selected as whole objects
+
+
+def _refused_whole(info):
+    """True (and it is said) for a click on a joint origin, canvas or decal filtered out."""
+    kind = _kind_of_info(info)
+    if kind not in WHOLE_KINDS or filters().allows(kind):
+        return False
+    _tell(core.filter_message(kind))
+    return True
+
+
+def kind_of_whole(obj):
+    """The filter kind of a whole object selected: "components", "bodies"..., or None."""
+    from . import components
+
+    if components.is_component(obj):
+        return "components"
+    if obj.TypeId == "Part::Feature" and _solid_owner(obj) is obj:
+        return "bodies"
+    return kind_of_pick(obj, "")
 
 
 class FilterGate:
@@ -629,7 +685,7 @@ def _kind_of_info(info):
     obj = _pick_object(info)
     if obj is None:
         return None
-    return core.kind_of(obj.TypeId, info.get("Component", ""), _in_body(obj))
+    return core.kind_of(obj.TypeId, info.get("Component", ""), _in_body(obj), _own_type(obj))
 
 
 def _solid_owner(obj):
@@ -682,6 +738,49 @@ def _body_target(info):
 def _body_of_info(info):
     found = _body_target(info)
     return found[0] if found else None
+
+
+def _component_target(info):
+    """(component, root, sub) for what is under the pointer: the component its body is in (the
+    innermost one, as Fusion takes the occurrence that holds the body), and how to select it
+    in the 3D view. None for a body of the design itself."""
+    from . import components
+
+    found = _body_target(info)
+    comp = components.component_of(found[0]) if found else None
+    return _whole_target(comp) if comp is not None else None
+
+
+def _component_element(info):
+    """The _Element a Component priority click or paint selects, or None."""
+    found = _component_target(info)
+    if found is None:
+        return None
+    comp, root, sub = found
+    return _Element(comp.Document.Name, root.Name, sub, comp, "", "components")
+
+
+def _components_of(elements, whole):
+    """Component elements for the body elements a box took. `whole`: every shown body of the
+    component must be among them (a box from left to right)."""
+    from . import body_visibility, components
+
+    taken = {el.feature.Name for el in elements}
+    found = {}
+    for el in elements:
+        comp = components.component_of(el.feature)
+        if comp is None or comp.Name in found:
+            continue
+        others = [
+            b
+            for b in comp.Group
+            if b.TypeId == core.BODY_TYPE and body_visibility.body_shown(b)
+        ]
+        if whole and not all(b.Name in taken for b in others):
+            continue
+        _comp, root, sub = _whole_target(comp)
+        found[comp.Name] = _Element(el.doc, root.Name, sub, comp, "", "components")
+    return list(found.values())
 
 
 def _body_element(info):
@@ -1223,6 +1322,34 @@ def _face_samples(face):
     return samples
 
 
+def _placed(obj, shape):
+    """The shape where the design shows it: a body's Shape has the body's own place, not that
+    of the component it is in (a box round a part of a moved component missed it, and took
+    it where the part would be without the move: found 2026-12-22)."""
+    try:
+        parent = obj.getParentGeoFeatureGroup()
+        place = parent.getGlobalPlacement() if parent is not None else None
+        if place is None or place.isIdentity():
+            return shape
+        return shape.transformed(place.toMatrix())
+    except Exception:
+        return shape
+
+
+def _box_path(obj):
+    """(object to select by, path down to `obj`): itself, or for a thing inside a component the
+    top component and the way down ("Body001."), so that the 3D view lights it there."""
+    from . import components
+
+    try:
+        if components.container_of(obj) is not None:
+            _obj, root, sub = _whole_target(obj)
+            return root.Name, sub
+    except Exception:
+        pass
+    return obj.Name, ""
+
+
 def _candidates(doc):
     """[(object to select by, feature with the shape, shape, selection path prefix)] of the
     visible things a box can take: bodies (their Tip's shape), loose Part features,
@@ -1396,24 +1523,31 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
     poly = [(x * ratio, (height - y) * ratio) for x, y in polygon_qt]
     box_mode = "crossing" if crossing else "window"
     kinds = core.box_kinds(filters_)
+    if "components" in kinds:
+        bodies = core.Filters([k for k in core.KINDS if k != "bodies"], filters_.select_through)
+        return _components_of(_elements_in(view, gl, polygon_qt, crossing, bodies), not crossing)
     to_screen = _project(view)
     found = []
     started = time.perf_counter()
     for obj, feature, shape, prefix in _candidates(doc):
+        shape = _placed(obj, shape)
+        root, path = _box_path(obj)
+        prefix = path + prefix
         is_sketch = obj.TypeId == core.SKETCH_TYPE
         doc_name = obj.Document.Name
         if is_sketch:
             if "sketch_curves" not in kinds:
                 continue
             for i, edge in enumerate(shape.Edges, start=1):
-                el = _Element(doc_name, obj.Name, "Edge%d" % i, obj, "Edge%d" % i, "sketch_curves")
+                short = "Edge%d" % i
+                el = _Element(doc_name, root, path + short, obj, short, "sketch_curves")
                 el.points = [to_screen(p) for p in _edge_points(edge)]
                 el.segments = _polyline(el.points)
                 el.samples = [edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2.0)]
                 found.append(el)
             continue
         if "bodies" in kinds:
-            el = _Element(doc_name, obj.Name, "", obj, "", "bodies")
+            el = _Element(doc_name, root, path, obj, "", "bodies")
             el.points = [to_screen(v.Point) for v in shape.Vertexes]
             faces = []
             el.faces, el.samples = [], None  # (their samples when asked: sample_points)
@@ -1428,7 +1562,7 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
         if "faces" in kinds:
             for i, face in enumerate(shape.Faces, start=1):
                 short = "Face%d" % i
-                el = _Element(doc_name, obj.Name, prefix + short, feature, short, "faces")
+                el = _Element(doc_name, root, prefix + short, feature, short, "faces")
                 el.points, el.segments, el.outline = _face_geometry(face, to_screen)
                 el.faces, el.samples = [face], None  # (its samples when asked: sample_points)
                 found.append(el)
@@ -1440,7 +1574,7 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
                 if i in seams:
                     continue
                 short = "Edge%d" % i
-                el = _Element(doc_name, obj.Name, prefix + short, feature, short, "edges")
+                el = _Element(doc_name, root, prefix + short, feature, short, "edges")
                 el.points = [to_screen(p) for p in _edge_points(edge)]
                 el.segments = _polyline(el.points)
                 try:
@@ -1451,7 +1585,7 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
         if "vertices" in kinds:
             for i, vertex in enumerate(shape.Vertexes, start=1):
                 short = "Vertex%d" % i
-                el = _Element(doc_name, obj.Name, prefix + short, feature, short, "vertices")
+                el = _Element(doc_name, root, prefix + short, feature, short, "vertices")
                 el.points = [to_screen(vertex.Point)]
                 el.samples = [vertex.Point]
                 found.append(el)
@@ -1623,6 +1757,9 @@ ROW_ICONS = {
     "sketch_curves": "select_sketch",
     "sketch_points": "select_sketch",
     "work_geometry": "select_work",
+    "joint_origins": "joint_origin",
+    "canvases": "canvas",
+    "decals": "decal",
 }
 
 
@@ -1649,7 +1786,7 @@ def _rows_under(view, gl, pos):
         if obj is None:
             continue
         short = info.get("Component", "")
-        kind = core.kind_of(obj.TypeId, short, _in_body(obj))
+        kind = core.kind_of(obj.TypeId, short, _in_body(obj), _own_type(obj))
         if not filters().allows(kind):
             continue
         doc_name, obj_name, sub = _pick_target(info)
@@ -1680,6 +1817,16 @@ def _rows_under(view, gl, pos):
                     body.Document.Name, body.Name, "", body, "", "bodies", body.Label, "select_body"
                 )
             )
+    if filters().allows("components"):
+        seen = set()
+        for info in infos:
+            found = _component_target(info)
+            if found is None or found[0].Name in seen:
+                continue
+            comp, root, sub = found
+            seen.add(comp.Name)
+            row = (comp.Document.Name, root.Name, sub, comp, "", "components", comp.Label)
+            parents.append(_Row(*row, "new_component"))
     return rows + ([None] + parents if parents else [])
 
 
@@ -2126,6 +2273,10 @@ class _ViewFilter(QtCore.QObject):
             el = _body_element(info)
             if el is None:
                 return
+        elif "components" in box_kinds:
+            el = _component_element(info)
+            if el is None:
+                return
         else:
             if kind not in box_kinds:
                 return
@@ -2231,9 +2382,16 @@ class _ViewFilter(QtCore.QObject):
         ctrl = bool(event.modifiers() & CTRL)
         pos = QtCore.QPointF(event.position())
         info = _info_at(view, gl, pos)
-        if core.only_bodies(filters()):
-            el = _body_element(info) if info else None
+        components_only = core.only_components(filters())
+        if components_only or core.only_bodies(filters()):
+            find = _component_element if components_only else _body_element
+            el = find(info) if info else None
             if el is None:
+                if info and components_only and _body_of_info(info) is not None:
+                    _tell("This body is in no component (Select Component Priority is on).")
+                    return True
+                if info and _refused_whole(info):
+                    return True
                 if info:
                     return False  # not a body's element: FreeCAD's own click
                 if shift or ctrl:
@@ -2298,7 +2456,8 @@ class _ViewFilter(QtCore.QObject):
             kind = _kind_of_info(info)
             if kind is not None and not filters().allows(kind):
                 _tell(core.filter_message(kind))
-                return False
+                # (a canvas, a decal: picked whole, where the gate does not look)
+                return kind in WHOLE_KINDS
         if shift and not ctrl:
             if not info:
                 return True  # Shift on empty space keeps the selection
@@ -2512,7 +2671,7 @@ def _whole_bodies_wanted():
     """Why the hover lights whole bodies now: "priority" (the Body priority), "dialog"
     (the open command's active selection box takes bodies) or None (FreeCAD's own face /
     edge highlight)."""
-    if core.only_bodies(filters()):
+    if core.only_bodies(filters()) or core.only_components(filters()):
         return "priority"
     from . import body_hover
 
@@ -2703,7 +2862,9 @@ def _hover_moved(view, info):
                 target = _dialog_target(found, target)
         else:
             position = info.get("Position")
-            target = _body_target(view.getObjectInfo(tuple(position))) if position else None
+            under = view.getObjectInfo(tuple(position)) if position else None
+            by_component = core.only_components(filters())
+            target = _component_target(under) if by_component else _body_target(under)
         _preselect_body(target)
     except Exception as exc:
         warn("selection hover: %s" % exc)
@@ -3098,6 +3259,34 @@ class FilterWorkGeometryCommand(_FilterCommand):
     kind = "work_geometry"
 
 
+class FilterComponentsCommand(_FilterCommand):
+    title = "Components"
+    tip = "Whole components can be selected in the 3D view (Select Component Priority)"
+    icon = "new_component"
+    kind = "components"
+
+
+class FilterJointOriginsCommand(_FilterCommand):
+    title = "Joint Origins"
+    tip = "Joint origins can be selected"
+    icon = "joint_origin"
+    kind = "joint_origins"
+
+
+class FilterCanvasesCommand(_FilterCommand):
+    title = "Canvases"
+    tip = "Canvases (pictures to draw over) can be selected"
+    icon = "canvas"
+    kind = "canvases"
+
+
+class FilterDecalsCommand(_FilterCommand):
+    title = "Decals"
+    tip = "Decals (pictures on a face) can be selected"
+    icon = "decal"
+    kind = "decals"
+
+
 class _PriorityCommand(_Command):
     name = "body"
 
@@ -3124,6 +3313,13 @@ class PriorityEdgeCommand(_PriorityCommand):
     tip = "Only edges of bodies (again: every filter on)"
     icon = "select_edge"
     name = "edge"
+
+
+class PriorityComponentCommand(_PriorityCommand):
+    title = "Select Component Priority"
+    tip = "Only whole components: a click on a body selects its component (again: every filter on)"
+    icon = "new_component"
+    name = "component"
 
 
 class SelectOtherCommand(_Command):
@@ -3168,6 +3364,11 @@ COMMANDS = {
     "Fission180_SelectFilterSketchCurves": FilterSketchCurvesCommand,
     "Fission180_SelectFilterSketchPoints": FilterSketchPointsCommand,
     "Fission180_SelectFilterWorkGeometry": FilterWorkGeometryCommand,
+    "Fission180_SelectFilterComponents": FilterComponentsCommand,
+    "Fission180_SelectFilterJointOrigins": FilterJointOriginsCommand,
+    "Fission180_SelectFilterCanvases": FilterCanvasesCommand,
+    "Fission180_SelectFilterDecals": FilterDecalsCommand,
+    "Fission180_SelectPriorityComponent": PriorityComponentCommand,
     "Fission180_SelectPriorityBody": PriorityBodyCommand,
     "Fission180_SelectPriorityFace": PriorityFaceCommand,
     "Fission180_SelectPriorityEdge": PriorityEdgeCommand,

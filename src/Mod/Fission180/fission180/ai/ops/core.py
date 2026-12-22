@@ -32,7 +32,6 @@ import Sketcher
 from . import selectors, step_rules
 
 
-
 def _red_before(obj):
     """True when a solid step before obj in its body is red (Invalid / Error)."""
     try:
@@ -51,8 +50,53 @@ def _red_before(obj):
     return False
 
 
+def unknown_step(name, where=""):
+    """The error for a step the builder does not know: `missing` tells the executor which
+    name it was, so a step or body called by its label ("Lid") is found and tried again."""
+    exc = BuildError("%sunknown step %r" % (where, name))
+    exc.missing = name
+    return exc
+
+
+def not_a_sketch(name, known, where):
+    """The error for a name that is no sketch; one nothing has (`known` False) is looked up by
+    the executor, as unknown_step's."""
+    exc = BuildError("%s: %r is not a sketch step" % (where, name))
+    if not known:
+        exc.missing = name
+    return exc
+
+
 class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
+
+
+def _one_face(shape, names, what):
+    """Refuse a selector that does not pick exactly one face, naming the ones it picks."""
+    if len(names) == 1:
+        return
+    from .. import where_words
+
+    if not names:
+        raise BuildError("%s: 'face' picked no face (query_geometry lists them)" % what)
+    raise BuildError(
+        "%s: 'face' must select one face, it picks %d: %s. Say which with at (for the first: a "
+        "place along an axis)" % (what, len(names), where_words.several_faces(shape, names))
+    )
+
+
+def _texts_for(sketches):
+    """A sketch that holds nothing but text means its text (the sketch itself has no area:
+    "Close the sketch's outline" was said of a sketch with only LEVEL 9 in it)."""
+    from fission180 import text
+
+    out = []
+    for sketch in sketches:
+        drawn = sketch.TypeId != "Sketcher::SketchObject" or any(
+            not sketch.getConstruction(i) for i in range(sketch.GeometryCount)
+        )
+        out += [sketch] if drawn else text.texts_of(sketch) or [sketch]
+    return out
 
 
 def sketch_edge(sketch, spec, what, default=""):
@@ -149,6 +193,9 @@ _EDIT_PROPS = {
 }
 
 
+MAX_SKETCH_FACES = 8  # faces a sketch's selector picked that are tried
+
+
 class Builder:
     def __init__(self, doc):
         from fission180 import picks
@@ -191,6 +238,25 @@ class Builder:
                     self.objects[key] = obj
                     if type_id == "Sketcher::SketchObject":
                         self.ops[key] = "sketch"
+        self._names_as_they_are()
+
+    def _names_as_they_are(self):
+        """A label is the object's that has it now (one renamed since it was learnt is not),
+        and one that two objects have is nobody's: the step is refused with both ids (AI
+        executor.resolve) instead of taking the first (2026-12-22)."""
+        by_label = {}
+        for obj in self.doc.Objects:
+            by_label.setdefault(obj.Label, []).append(obj)
+        for label, objs in by_label.items():
+            if self.doc.getObject(label) is not None:
+                continue  # (it is an object's own id)
+            if len(objs) == 1:
+                self.objects[label] = objs[0]
+                if objs[0].TypeId == "Sketcher::SketchObject":
+                    self.ops[label] = "sketch"
+            else:
+                self.objects.pop(label, None)
+                self.ops.pop(label, None)
 
     # -- helpers --------------------------------------------------------
     def _origin(self, role):
@@ -202,8 +268,29 @@ class Builder:
     def _tip(self):
         tip = self.body.Tip
         if tip is None or tip.Shape.isNull():
-            raise BuildError("there is no solid yet to pick edges or faces from")
+            self.work_in_the_solid("pick edges or faces from")
+            tip = self.body.Tip
         return tip
+
+    def work_in_the_solid(self, what):
+        """Go on in the body that holds the solid when the one worked in holds none: a design
+        opened again starts in its first body, and that may hold only the sketch of a
+        Boundary Fill (its Shell was refused: "there is no solid yet", 2026-12-22). Several
+        of them: the AI says which."""
+        from fission180 import bodies
+
+        if bodies.has_solid(self.body):
+            return
+        found = bodies.solid_bodies(self.doc, visible_only=True) or bodies.solid_bodies(self.doc)
+        found = [b for b in found if b.Tip is not None and not b.Tip.Shape.isNull()]
+        if not found:
+            raise BuildError("there is no solid yet to %s" % what)
+        if len(found) > 1:
+            raise BuildError(
+                "%s has no solid to %s. Say which body with the activate tool first: %s"
+                % (self.body.Label, what, ", ".join(b.Label for b in found))
+            )
+        self.body = found[0]
 
     def _recompute(self, step, obj):
         self.doc.recompute()
@@ -257,8 +344,17 @@ class Builder:
 
     # A step put in with the history marker rolled back: the steps after it keep the faces and
     # edges they use (follow.py), as the window's dialogs do (pickpanel.follow_later).
-    NOT_INSERTS = ("roll", "edit", "reopen", "parameter", "use_body", "suppress", "unsuppress",
-                   "delete", "move")
+    NOT_INSERTS = (
+        "roll",
+        "edit",
+        "reopen",
+        "parameter",
+        "use_body",
+        "suppress",
+        "unsuppress",
+        "delete",
+        "move",
+    )
 
     def _later_steps(self, step):
         if step["op"] in self.NOT_INSERTS:
@@ -291,8 +387,7 @@ class Builder:
         elif "face" in step:  # Create Sketch on a flat face of the part as it is now
             tip = self._tip()
             names = selectors.select(tip.Shape, step["face"], "faces")
-            if len(names) != 1:
-                raise BuildError("sketch %r: 'face' must select one face" % step["id"])
+            _one_face(tip.Shape, names, "sketch %r" % step["id"])
             sketch.AttachmentSupport = [(tip, names[0])]
         elif "on" in step:  # a construction plane made earlier (CONSTRUCT > Offset Plane...)
             plane = self.objects.get(step["on"])
@@ -315,13 +410,30 @@ class Builder:
             # (rules 6: a plus on XZ goes to +Y, as an Offset Plane in the dialog: step_rules)
             offset = step_rules.offset_along(step, step.get("plane"), step["offset"])
             sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
-        draw(sketch, step["geometry"], notes=getattr(self, "notes", None))
+        full = self._full(step)
+        draw(sketch, step["geometry"], notes=getattr(self, "notes", None), full=full)
+        self._finish_full(sketch, step, full)
         self.objects[step["id"]] = sketch
         self.ops[step["id"]] = "sketch"
         self.doc.recompute()
         if "Invalid" in list(sketch.State):
             raise BuildError("sketch %r is invalid (over-constrained or conflicting)" % step["id"])
         return sketch
+
+    def _full(self, step):
+        """What makes a sketch step's shapes fully defined (outlines.Full), or None: only a
+        step that asks for it (the AI's tools: dimensions "sizes" or "origin")."""
+        measure = step.get("dimensions")
+        if measure not in ("sizes", "origin"):
+            return None
+        from fission180.ai import outlines
+
+        return outlines.Full(measure, getattr(self, "given", None), getattr(self, "notes", None))
+
+    def _finish_full(self, sketch, step, full):
+        if full is not None:
+            full.finish(sketch)
+            self.tied = dict(getattr(self, "tied", None) or {}, **{step["id"]: full.tied})
 
     def _sketch_on_face_as_plane(self, sketch, step):
         """create_sketch with plane, offset and face: the sketch is attached to the face (so
@@ -340,9 +452,10 @@ class Builder:
                 names = selectors.select(tip.Shape, step["face"], "faces")
             except Exception:
                 names = []
-        if len(names) == 1:
+        # (several faces in one plane, four post tops: the first of them that lies in it)
+        for name in names[:MAX_SKETCH_FACES]:
             try:
-                sketch.AttachmentSupport = [(tip, names[0])]
+                sketch.AttachmentSupport = [(tip, name)]
                 sketch.MapMode = "FlatFace"
                 sketch.AttachmentOffset = App.Placement()
                 sketch.positionBySupport()
@@ -356,6 +469,17 @@ class Builder:
         sketch.AttachmentSupport = (origin, [""])
         sketch.MapMode = "FlatFace"
         sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, along), App.Rotation())
+        notes = getattr(self, "notes", None)
+        if notes is not None:
+            notes.append(
+                "%s stays on the %s plane at %g mm and does not follow the face: %s."
+                % (
+                    step["id"],
+                    step["plane"],
+                    along,
+                    "no face it picked lies in that plane" if names else "the selector picked none",
+                )
+            )
 
     def op_extrude(self, step):
         """Fission 180's Fusion-style Extrude (fission180/extrude.py), as the E command builds it."""
@@ -419,6 +543,8 @@ class Builder:
         else:
             sketches = [self.objects[step["profile"]]]
             sketches += [self.objects[name] for name in step.get("more_profiles", [])]
+            if "regions" not in step:
+                sketches = _texts_for(sketches)
             if "regions" in step:  # Fusion: click inside sketch areas
                 profile = [self._region(step, sketches, point) for point in step["regions"]]
             elif len(sketches) > 1:
@@ -536,7 +662,7 @@ class Builder:
             if len(names) != 1:
                 raise BuildError("extrude %r: the face selector must pick one face" % step["id"])
             return (tip, names[0])
-        return (self.objects[spec["step"]], "")
+        return (self.objects[spec["construct" if "construct" in spec else "step"]], "")
 
     def op_revolve(self, step):
         operation = step.get("operation", "join")
@@ -689,10 +815,12 @@ class Builder:
 
         if not bodies.has_solid(self.body):  # (beta 3 QA: FreeCAD said "No base set, sketch
             # support is not Part::Feature", e.g. on a rebuild whose base was not read)
-            raise BuildError(
-                "hole %r: there is no solid in %s to drill into: build its base shape first "
-                "(an extrude or a revolve)" % (step["id"], self.body.Label)
-            )
+            if not bodies.solid_bodies(self.doc):
+                raise BuildError(
+                    "hole %r: there is no solid in %s to drill into: build its base shape first "
+                    "(an extrude or a revolve)" % (step["id"], self.body.Label)
+                )
+            self.work_in_the_solid("drill into")
         feature = self._add(step, "PartDesign::Hole")
         feature.Profile = self.objects[step["sketch"]]
         feature.Diameter = step["diameter"]
@@ -781,21 +909,25 @@ class Builder:
                 self.doc, name, "mm" if unit is None else unit, text, step.get("comment", "")
             )
         self.ops[name] = "parameter"
+        if step.get("several") == "more":  # (one call: the design is computed once, at the end)
+            return
         self.doc.recompute()
         if old and not parameters.users_of(self.doc, name):
             self.notes.append(
-                "Nothing uses %s yet, so no size changed: give its name as a value (\"distance\": "
-                "\"%s\"), or tie a size to it with set_model_parameter or set_sketch_dimension "
+                'Nothing uses %s yet, so no size changed: give its name as a value ("distance": '
+                '"%s"), or tie a size to it with set_model_parameter or set_sketch_dimension '
                 "(expression)." % (name, name)
             )
         now = parameters.unit_of_parameter(self.doc, name)
         words = {"deg": "in degrees", "rad": "in radians", "": "a plain number (no unit)"}
         words.update({"in": "in inches", "ft": "in feet", "m": "in metres"})
-        if not old or now != "mm" or step.get("unit") is not None:
+        if now == "mm" and step.get("several"):
+            pass
+        elif not old or now != "mm" or step.get("unit") is not None:
             self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
         if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
             self.notes.append(
-                "Its name says an angle but it is %s: give unit \"deg\" for an angle."
+                'Its name says an angle but it is %s: give unit "deg" for an angle.'
                 % words.get(now, "in " + now)
             )
 
@@ -989,11 +1121,12 @@ class Builder:
 
 
 # -- sketch geometry with Fusion-like dimensions --------------------------
-def draw(sketch, geometry, first_index=0, notes=None):
+def draw(sketch, geometry, first_index=0, notes=None, full=None):
     """Add create_sketch geometry items (rect, center_rect, circle, polyline, polygon, slot,
     line, ellipse, spline_loop, segments) to a sketch, with Fusion-style named dimensions.
     Used by the "sketch" step and by the AI tool that draws in an existing sketch. notes: a
-    list that gets what the answer should also say (a spline that swings out)."""
+    list that gets what the answer should also say (a spline that swings out). full (an
+    outlines.Full): the shapes without dimensions of their own are left to it (full.finish)."""
     # (wave 8, ai-speed) the circles' dimensions are added together, before the next item
     # (so every constraint keeps its number): FreeCAD solves the whole sketch after each
     # constraint added alone, and a sketch of 320 circles took 216 s to draw (0.2 s a solve);
@@ -1014,7 +1147,16 @@ def draw(sketch, geometry, first_index=0, notes=None):
         elif "circle" in item:
             _circle(sketch, name, *item["circle"])
         elif "polyline" in item:
-            _polyline(sketch, item["polyline"])
+            if full is None:
+                _polyline(sketch, item["polyline"])
+            else:
+                pts = item["polyline"]
+                if len(pts) > 3 and _same_place(pts[0], pts[-1]):
+                    pts = pts[:-1]
+                start = len(sketch.Geometry)
+                for a, b in zip(pts, pts[1:] + pts[:1]):
+                    sketch.addGeometry(Part.LineSegment(_v(*a), _v(*b)))
+                full.chain(start, len(pts), name, i)
         elif "polygon" in item:
             spec = item["polygon"]
             cx, cy = spec["center"]
@@ -1029,24 +1171,38 @@ def draw(sketch, geometry, first_index=0, notes=None):
             ]
             # (its corners joined only: two of a hexagon's six sides held level stay behind as
             # construction lines when a Fillet uses them up)
-            _lines_closed(sketch, pts)
+            start = _lines_closed(sketch, pts)
+            if full is not None:
+                full.others.append(("polygon", (start, n, name)))
         elif "slot" in item:
             _slot(sketch, name, *item["slot"])
         elif "line" in item:  # one open line (a line across a face to find its middle)
             x0, y0, x1, y1 = item["line"]
-            sketch.addGeometry(Part.LineSegment(_v(x0, y0), _v(x1, y1)))
+            curve = sketch.addGeometry(Part.LineSegment(_v(x0, y0), _v(x1, y1)))
+            if full is not None:
+                full.line(curve, name, i)
         elif "ellipse" in item:  # [cx, cy, major radius (along X), minor radius]
             cx, cy, major, minor = item["ellipse"]
-            sketch.addGeometry(Part.Ellipse(_v(cx, cy), major, minor))
+            if minor > major:  # (taller than wide: its long axis is along Y)
+                shape = Part.Ellipse(_v(cx, cy + minor), _v(cx + major, cy), _v(cx, cy))
+            else:
+                shape = Part.Ellipse(_v(cx, cy), major, minor)
+            curve = sketch.addGeometry(shape)
+            if full is not None:
+                full.others.append(("ellipse", (curve, cx, cy, major, minor, name)))
         elif "spline_loop" in item:  # a closed smooth B-spline through the points
             curve = Part.BSplineCurve()
             pts = item["spline_loop"]
             if len(pts) > 3 and _same_place(pts[0], pts[-1]):
                 pts = pts[:-1]  # (it closes by itself)
             curve.interpolate([_v(x, y) for x, y in pts], PeriodicFlag=True)
-            sketch.addGeometry(curve)
+            index = sketch.addGeometry(curve)
+            if full is not None:
+                full.others.append(("hold", (index,)))
         elif "control_spline" in item:  # a spline by its control points (spline_def)
-            sketch.addGeometry(_control_spline(item["control_spline"]))
+            index = sketch.addGeometry(_control_spline(item["control_spline"]))
+            if full is not None:
+                full.others.append(("hold", (index,)))
         elif "segments" in item:  # a closed chain of lines, arcs and open splines
             start = len(sketch.Geometry)
             pieces = [_segment(segment, notes) for segment in item["segments"]]
@@ -1056,7 +1212,10 @@ def draw(sketch, geometry, first_index=0, notes=None):
                 loose = _loose_ends(pieces)
                 if loose:
                     notes.append(loose)
-            join_curves(sketch, start)
+            if full is None:
+                join_curves(sketch, start)
+            else:
+                full.chain(start, len(pieces), name, i)
     _add_named(sketch, pending)
 
 
@@ -1074,7 +1233,8 @@ def _loose_ends(pieces):
             if (a - b).Length > 1e-4:
                 ends += [a, b]
         loose = [
-            p for i, p in enumerate(ends)
+            p
+            for i, p in enumerate(ends)
             if not any(i != j and (p - q).Length <= 1e-4 for j, q in enumerate(ends))
         ]
         if not loose:
@@ -1343,12 +1503,13 @@ def _ends(geo):
 CHAIN_LIMIT = 80
 
 
-def join_curves(sketch, first):
+def join_curves(sketch, first, count=None):
     """The curves just drawn (from curve `first`: an outline of `segments`, a path): the ends
     that meet joined, smoothly where they run on smoothly, level and upright lines kept so, an
     end drawn on the origin held there. Without it the first dimension on a side pulled the
     outline or path open, and the extrude or pipe of it failed (hunt of 2026-12-21)."""
-    count = len(sketch.Geometry) - first
+    if count is None:
+        count = len(sketch.Geometry) - first
     if count > CHAIN_LIMIT:
         return
     lines, plain, smooth = [], [], []

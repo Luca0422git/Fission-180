@@ -51,19 +51,7 @@ The answer:
 
 ```text
 Done: Body1 is Aluminum-Generic in Study 1 - Static Stress (units MPa, kg/m3).
-{
- "material": "Aluminum-Generic",
- "from": "this study",
- "youngs_mpa": 70000.0,
- "poisson": 0.3499999940395355,
- "density": 2700.0,
- "yield_mpa": 95.0,
- "ultimate_mpa": 310.0,
- "filled_in": [
-  "yield_mpa"
- ],
- "safety_basis": "yield"
-}
+{"material":"Aluminum-Generic","from":"this study","youngs_mpa":70000,"poisson":0.3499999940395355,"density":2700,"yield_mpa":95,"ultimate_mpa":310,"filled_in":["yield_mpa"],"safety_basis":"yield"}
 ```
 
 ## More argument examples

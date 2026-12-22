@@ -126,6 +126,12 @@ define(
             "twist": angle("twist angle", default=0),
             "orientation": enum(["perpendicular", "parallel"], default="perpendicular"),
             "scaling": enum(["scale", "stretch", "none"], "type rail", default="scale"),
+            "rail_extent": enum(
+                ["perpendicular", "full"],
+                "type rail, a rail shorter than the path: perpendicular ends square to the path "
+                "where the rail ends, full goes on to the path's end",
+                default="perpendicular",
+            ),
             "operation": _OPERATION_AUTO,
             "bodies": _BODIES,
             "expressions": _EXPRESSIONS,
@@ -189,8 +195,11 @@ define(
     'Loft through profiles in order (Fusion\'s Loft). Each profile is {"profile": sketch id} '
     '(its one area, else the whole sketch), {"profile": id, "region": [x, y]} (one area), '
     '{"face": selector} or {"point": {"sketch": id, "at": [x, y]}} (a sketch point, first or '
-    "last only). rails: guide rails (each a curves spec), or centerline: one centre line. "
-    "closed: the loft comes back to the first profile. start_* / end_*: Fusion's end "
+    "last only). rails: any number of guide rails (each a curves spec, touching every "
+    "profile), or centerline: one centre line. closed: the loft comes back smoothly to the "
+    "first profile (3 profiles or more; its rails or centerline are closed curves). "
+    "start_points: against a twist, one place per profile that loft to each other: [x, y] in "
+    "its sketch (a face: [x, y, z]) or null. start_* / end_*: Fusion's end "
     "conditions of the first / last profile (free, direction, tangent, curvature, "
     "point_tangent) with weight 0.1..2 and angle. merge: merge tangent edges. operation, "
     "bodies. " + kit.CURVES_HELP,
@@ -202,6 +211,15 @@ define(
             "guide": enum(["rails", "centerline"], default="rails"),
             "closed": boolean(default=False),
             "merge": boolean("merge tangent edges", default=False),
+            "start_points": array(
+                {
+                    "type": ["array", "null"],
+                    "items": {"type": "number"},
+                    "description": "[x, y], [x, y, z] or null",
+                },
+                "one per profile",
+                2,
+            ),
             "start_condition": _END,
             "start_weight": number(
                 "how strongly the start condition pulls (0.1..2)", default=1, minimum=0.1, maximum=2
@@ -714,8 +732,19 @@ define(
 def _extra_circ(args, problems):
     _check_what(args, problems)
     kit.check_axis_or_pick(args.get("axis"), "axis", problems)
-    if args.get("type", "full") == "full" and "angle" in args:
+    if args.get("type") == "full" and "angle" in args and abs(args["angle"]) != 360:
         problems.append("a full circular pattern takes no angle (type angle or symmetric)")
+
+
+def _steps_circ(a, step_id):
+    """An angle with no type means that angle (refused before: a full pattern takes none)."""
+    step = dict(copy.deepcopy(a), op="circular_pattern", id=step_id)
+    if "angle" in a and a.get("type", "full") == "full":
+        if abs(a["angle"]) == 360:
+            step.pop("angle")
+        else:
+            step["type"] = "angle"
+    return [step]
 
 
 define(
@@ -725,7 +754,8 @@ define(
     "SOLID > CREATE > Pattern > Circular Pattern",
     "Fusion's Circular Pattern dialog: repeat features, faces or the whole body around an "
     'axis: X | Y | Z, {"edge": selector} (a straight edge) or {"face": selector} (a round '
-    "face's axis). quantity; type full (360 degrees) | angle (the total angle) | symmetric. "
+    "face's axis). quantity; type full (360 degrees; the default without an angle) | "
+    "angle (the total angle) | symmetric. "
     + EXPRESSION_HELP,
     schema(
         dict(
@@ -737,7 +767,8 @@ define(
         ),
         ["axis"],
     ),
-    op="circular_pattern",
+    ops=["circular_pattern"],
+    steps=_steps_circ,
     extra=_extra_circ,
     needs=("solid",),
     id_base="Pattern",

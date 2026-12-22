@@ -103,6 +103,23 @@ TIPS = {
         ],
         "picture": "drawing_break_view.png",
     },
+    "Fission180_DrawingSketch": {
+        "summary": "Draw lines, rectangles, circles and texts of your own.",
+        "what": "Adds what the design does not show: a frame round a detail, a mark, a word on "
+        "a view. A sketch on a view moves, grows and turns with it; one on the sheet stays "
+        "where it is. It does not change the design.",
+        "steps": [
+            "Click the view to draw on, or an empty place of the sheet.",
+            "Choose Line, Rectangle, Circle or Text and click the points.",
+            "Move and Delete change what is drawn. Click OK.",
+        ],
+        "tips": [
+            "Clicks near an end, a corner or a centre go exactly there; a nearly level line "
+            "becomes level.",
+            "Double-click a line of the sketch to go on with it.",
+        ],
+        "picture": "drawing_sketch.png",
+    },
     "Fission180_DrawingBreakoutView": {
         "summary": "Take material away inside a boundary on a view, to show what lies inside.",
         "what": "Cuts a pocket into a view, inside a boundary you draw, down to a depth you set. "
@@ -461,6 +478,21 @@ TIPS = {
         ],
         "picture": "drawing_hole_table.png",
     },
+    "Fission180_DrawingConfigurationTable": {
+        "summary": "List the design's configurations with their values.",
+        "what": "One drawing for all the variants of a design: a row for each configuration and a "
+        "column for each value you tick. A size typed as a formula shows its value. The table "
+        "changes when the design's configuration table does.",
+        "steps": [
+            "Untick the columns you do not need and drag the others into order.",
+            "Click where the table's top left corner goes, then OK.",
+        ],
+        "tips": [
+            "Double-click the table to change its columns.",
+            "CONFIGURE > Create Configured Design makes the configurations.",
+        ],
+        "picture": "drawing_configuration_table.png",
+    },
     "Fission180_DrawingRevisionMarker": {
         "summary": "Mark where the drawing changed.",
         "what": "Puts a small triangle with a revision letter next to what changed, so the "
@@ -643,6 +675,21 @@ TIPS = {
             "Make the parts list first (TABLES > Table).",
         ],
         "picture": "drawing_balloon.png",
+    },
+    "Fission180_DrawingArrangeDimensions": {
+        "summary": "Space dimensions evenly, or put them on one line.",
+        "what": "Tidies dimensions that measure in the same direction (or angles about one "
+        "corner). Stack puts them the same distance apart, the shortest nearest the part; "
+        "Align puts them all on the base dimension's line.",
+        "steps": [
+            "Click the base dimension: it stays where it is.",
+            "Click the others; they move at once.",
+            "Choose Stack and its Spacing, or Align. Click OK.",
+        ],
+        "tips": [
+            "Click one again to let it go.",
+        ],
+        "picture": "drawing_arrange_dimensions.png",
     },
     "Fission180_DrawingRenumber": {
         "summary": "Give balloons other item numbers; the parts list sorts to match.",

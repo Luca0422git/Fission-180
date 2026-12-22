@@ -237,7 +237,7 @@ def _line_of_datum(obj):
     if obj.TypeId == "App::Line":
         base, x, _z = _datum_frame(obj)
         return base, x
-    if obj.TypeId == "Part::DatumLine":
+    if obj.TypeId in ("PartDesign::Line", "Part::DatumLine"):
         # the line through its placement along its Z: exact (its shape is a line 1e100
         # long, whose start lost the point's place: z 7 came back as -4e84)
         base, _x, z = _datum_frame(obj)
@@ -251,8 +251,10 @@ def _line_of_datum(obj):
 
 
 def _plane_of_datum(obj):
-    if obj.TypeId in ("App::Plane", "Part::DatumPlane"):
-        base, _x, z = _datum_frame(obj)  # (a Part datum plane's shape is 1e100 wide)
+    if obj.TypeId in ("App::Plane", "PartDesign::Plane", "Part::DatumPlane"):
+        # (a construction plane's shape is 1e100 wide: the middle of one that is not square to
+        # the axes came out 1e84 off, and the mirrored part with it, 2026-12-22)
+        base, _x, z = _datum_frame(obj)
         return base, z
     faces = obj.Shape.Faces if not obj.Shape.isNull() else []
     if faces:
@@ -542,12 +544,13 @@ def quantity_formulas(options):
 
 def adjusts(options):
     """True when Compute Option Adjust has something to compute again: a pattern of
-    features with an extrude among them (other features' copies are identical anyway)."""
+    features with one among them that ends elsewhere at another place (an extrude, a hole or a
+    revolve To Object: pattern_adjust.runner; other features' copies are identical anyway)."""
     if options.get("compute") != "adjust" or options.get("pattern_type") != "features":
         return False
     from . import pattern_adjust
 
-    return any(pattern_adjust.extrude_spec(f) is not None for f in _features(options))
+    return any(pattern_adjust.runner(f) is not None for f in _features(options))
 
 
 def implementation(kind, options):
@@ -1633,21 +1636,30 @@ def _surface_join(obj, base):
 
 
 def _adjusted(obj, base_shape, moves):
-    """Compute Option Adjust: every extrude built again at each copy (pattern_adjust.py),
-    the other features' copies identical."""
+    """Compute Option Adjust: every feature that ends elsewhere there built again at each copy
+    (pattern_adjust.py), a fillet or chamfer of theirs put on it, the other features' copies
+    identical."""
     from . import pattern_adjust
 
-    per_copy = []
+    per_copy, runs, copies, blends = [], [], [], []
     for feature in in_timeline_order(list(obj.Originals)):
         if not alive(feature) or _suppressed(feature):
             continue
         tools = pattern_adjust.adjusted_tools(feature, moves, base_shape)
         if tools is not None:
             per_copy += tools
+            runs.append((feature, pattern_adjust.runner(feature)))
+            copies.append([tool for tool, _how in tools])
+            continue
+        plan = pattern_adjust.blend_plan(feature, runs, base_shape) if moves else None
+        if plan is not None:
+            blends.append((feature, plan))
             continue
         for tool, how in feature_tools(feature):
             per_copy += [(_moved(tool, move), how) for move in moves]
     result = pattern_adjust.apply_adjusted(base_shape, per_copy, refine=obj.Refine)
+    for feature, plan in blends:
+        result = pattern_adjust.blended(result, base_shape, feature, plan, copies)
     if result.isNull() or not result.Solids:
         raise PatternError("The pattern leaves no solid.")
     solids = result.Solids
@@ -3105,9 +3117,11 @@ class BodyCopyFeature:
         # design coordinates -> the new body's own (a body in a moved component: components-2)
         body = _body_of_copy(obj)
         if body is not None:
-            from . import bodies
+            from . import bodies, sheetmetal
 
             obj.Shape = bodies.to_local(copy, body)
+            sources = source_bodies(definition)
+            sheetmetal.follow_copied(body, sources[obj.Index % len(sources)])
         else:
             obj.Shape = copy
 
@@ -3546,6 +3560,31 @@ def _remove_body_copies(definition):
         definition.Document.removeObject(definition.Name)
     except Exception:
         pass
+
+
+def makers_of(bodies_):
+    """(pattern and mirror steps, the other bodies) of bodies picked for Delete. Fusion: Delete on
+    a body takes away the step that made it, so on one of a pattern's copies the whole pattern
+    with every copy; Remove takes just that body (Autodesk forum, "Unable to delete part of
+    pattern-generated bodies"). The copied body itself stays (it was made by its own steps)."""
+    definitions, rest = [], []
+    for body in bodies_:
+        copy = getattr(body, "BaseFeature", None)
+        definition = copy.Pattern if is_body_copy(copy) else None
+        if definition is None:
+            rest.append(body)
+        elif definition not in definitions:
+            definitions.append(definition)
+    return definitions, rest
+
+
+def say_deleted(labels):
+    from . import log
+
+    log(
+        "%s deleted with all the bodies it made (Modify > Remove takes away one body)"
+        % ", ".join(labels)
+    )
 
 
 def orphan_copies(doc):

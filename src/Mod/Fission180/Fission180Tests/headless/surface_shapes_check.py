@@ -2,7 +2,7 @@
 """SURFACE tools on shapes the golden models do not have, in real FreeCAD without a window
 (Fission180Tests/unit/test_surface_shapes_freecad.py runs it): a patch through curves that go
 from rim to rim, a cone extended to its tip and past it, a ball and a ring thickened, a sweep
-whose rail is longer than its path, and a bottle and a tray edited, saved and opened again.
+whose rail is longer or shorter than its path, and a bottle and a tray edited, saved and opened again.
 Made with the same code as the dialogs and compared with sizes worked out here by hand.
 
 Prints "surface shapes OK|BAD <what>" and "surface shapes done <n>"."""
@@ -183,7 +183,7 @@ def _flare(z):
     return 5 if z < 20 else 65 - math.sqrt(3600 - (z - 20) ** 2)
 
 
-def _vase(rail, solid, height=30, scaling="scale"):
+def _vase(rail, solid, height=30, scaling="scale", **more):
     App.newDocument()
     path = _curves({"line": [0, 0, 0, height]}, plane="XZ")
     side = _curves(*rail, plane="XZ")
@@ -207,6 +207,7 @@ def _vase(rail, solid, height=30, scaling="scale"):
         rail={"sketch": side, "at": [middle.x, middle.z]},
         type="rail",
         scaling=scaling,
+        **more
     )
 
 
@@ -264,6 +265,37 @@ def tube_round_a_bend_with_a_rail():
             5 * (r - 40) / 20,
             0.002,
         )
+
+
+def where_a_shorter_rail_ends_it():
+    """The solid Sweep's Extent row: a rail 20 high beside a path of 30. Perpendicular to Path
+    ends at 20, the blue ball there; Full Extents goes to the path's end, the ball at 30."""
+    from fission180 import sweep
+
+    low = [{"line": [5, 0, 11, 20]}]
+    cone = PI * 20 / 3 * (25 + 55 + 121)  # radius 5 at the bottom, 11 at the top, 20 high
+
+    def ball(ident):
+        profiles, path, rail, options = sweep.read(App.ActiveDocument.getObject(ident))
+        plan = sweep.plan(profiles, path, options, rail)
+        return plan.path.point_at(plan.path.length).z, options["rail_extent"]
+
+    name = _vase(low, True)
+    _near("Extent not said: volume of the cone", _shape(name).Volume, cone, 0.5)
+    at, extent = ball(name)
+    _near("...the ball where the sweep ends", at, 20, 1e-6)
+    _print(extent == "perpendicular", "...read back as Perpendicular to Path: %s" % extent)
+    name = _vase(low, True, rail_extent="full")
+    shape = _healthy("Full Extents", name)
+    _print(shape.BoundBox.ZMax > 29, "...it passes the rail's end: %.3f" % shape.BoundBox.ZMax)
+    _near("...the ball at the path's end", ball(name)[0], 30, 1e-6)
+    _reopened()
+    at, extent = ball(name)
+    _print(extent == "full" and abs(at - 30) < 1e-6, "...the same after saving and opening")
+    step = App.ActiveDocument.getObject(name)
+    sweep.update(step, options={"rail_extent": "perpendicular"})
+    App.ActiveDocument.recompute()
+    _near("...edited to Perpendicular to Path", _shape(name).Volume, cone, 0.5)
 
 
 def older_sweeps_keep_their_shape():
@@ -375,6 +407,7 @@ CASES = (
     balls_and_rings,
     vases_follow_their_rail,
     tube_round_a_bend_with_a_rail,
+    where_a_shorter_rail_ends_it,
     older_sweeps_keep_their_shape,
     tray_edited,
     bottle_edited,

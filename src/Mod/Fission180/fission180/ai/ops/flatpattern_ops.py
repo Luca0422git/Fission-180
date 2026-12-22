@@ -15,6 +15,8 @@ A flat pattern with "measure": true makes the model measure the flat pattern's s
 flat part) instead of the folded body, until a later step changes the body.
 """
 
+import FreeCAD as App
+
 from . import selectors
 from .core import Builder, BuildError
 
@@ -50,6 +52,7 @@ def op_sf_sm_convert(self, step):
 def op_sf_flat_pattern(self, step):
     from fission180 import flatpattern
 
+    self.work_in_the_solid("unfold")
     shape = self.body.Shape
     face = _one(shape, step["face"], "faces", step, "face")
     try:
@@ -63,6 +66,33 @@ def op_sf_flat_pattern(self, step):
     self.ops[step["id"]] = "sf_flat_pattern"
     self.flat_measure = fp if step.get("measure", True) else None
     return fp
+
+
+def _bends_said(self, feature, most=12):
+    """Where the bends an Unfold laid flat are now (design coordinates): what a cut across
+    them is drawn from."""
+    from fission180 import bodies
+
+    bends = getattr(feature.Proxy, "bends", None) or []
+    if not bends:
+        return "No bend was laid flat."
+    place = bodies.body_of(feature).getGlobalPlacement()
+
+    def pt(p):
+        q = place.multVec(App.Vector(*p))
+        return "[%s]" % ", ".join(("%.3f" % (v + 0.0)).rstrip("0").rstrip(".") or "0" for v in q)
+
+    rows = [
+        "%d) from %s-%s to %s-%s" % ((i,) + tuple(pt(p) for p in bend["start"] + bend["end"]))
+        for i, bend in enumerate(bends[:most], 1)
+    ]
+    return (
+        "Laid flat, the bends lie between these pairs of lines (design coordinates, mm): %s%s."
+        % (
+            "; ".join(rows),
+            "; and %d more" % (len(bends) - most) if len(bends) > most else "",
+        )
+    )
 
 
 def op_sf_unfold(self, step):
@@ -82,6 +112,7 @@ def op_sf_unfold(self, step):
     self.objects[step["id"]] = feature
     self.ops[step["id"]] = "sf_unfold"
     self._recompute(step, feature)
+    self.notes.append(_bends_said(self, feature))
     self.flat_measure = None
     return feature
 
