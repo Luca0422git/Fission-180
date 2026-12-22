@@ -6,7 +6,8 @@ were fixed in the sheet metal and plastic tools and in the features, and the six
 
 ## Next
 
-@@NEXT@@
+Nothing is half done. What could come next, none of it urgent: the wishes for the shared parts below, a hole countersunk
+from both sides in the DXF, faster corner reliefs.
 
 ## The six parts, before and after
 
@@ -16,14 +17,22 @@ answer did not say them. Seconds are the server's own time, headless, on the san
 
 | Part | Calls | Failed | Wrong, said fine | Open | Seconds |
 |---|---|---|---|---|---|
-@@TABLE@@
+| Bracket with hems and countersunk holes | 31 -> 15 | 4 -> 0 | 3 -> 0 | 4 -> 0 | 5.0 -> 2.2 |
+| U-channel cut across its bends | 16 -> 13 | 1 -> 0 | 1 -> 0 | 2 -> 0 | 4.6 -> 4.0 |
+| Chassis and lid, two DXF files | 41 -> 28 | 2 -> 0 | 0 -> 0 | 2 -> 1 | 55.6 -> 29.5 |
+| Snap-fit battery box | 20 -> 14 | 0 -> 0 | 3 -> 0 | 3 -> 0 | 3.4 -> 3.2 |
+| Raspberry Pi case | 44 -> 28 | 3 -> 0 | 3 -> 0 | 3 -> 0 | 23.3 -> 15.1 |
+| Knob with a web and draft | 19 -> 17 | 1 -> 0 | 1 -> 0 | 1 -> 0 | 5.8 -> 5.7 |
+| **All** | **171 -> 115** | **11 -> 0** | **11 -> 0** | **15 -> 1** | **97.7 -> 59.7** |
 
-How to read it honestly: the second run was made by someone who had made the parts before. Of the 11 failed calls
-of the first run, 9 were argument names I guessed wrong (query_geometry, render, undo, a pattern, "extent" of
-extrude, "name" for a sketch dimension, one deliberate probe); knowing the names removes those, not my fixes. Two
-were real: a rim that needed five selectors (`lip`), and a web that landed in the wrong body. In the chassis,
-the first lid overlaps the box in both runs (the lid's bend is rounder than the box's corner; my geometry): the
-check found it both times. The columns that measure the fixes are "Wrong, said fine", "Open" and the seconds.
+How to read it honestly: the second run is a script of the first one's working calls, made by someone who had made the
+parts before, so it has no looking around and no wrong guesses. Of the 11 failed calls of the first run, 8 were
+argument names I guessed wrong (query_geometry twice, render, undo, a pattern, extrude, a sketch dimension, one deliberate probe)
+and 2 were tries I made to see the answer (a hem on an edge that was gone, a web turned the wrong way): knowing better
+removes those, not my fixes. One was real: `lip` with the whole rim. Part of the saved calls and seconds is the same (in the
+chassis 4 of the 8 lid dimension changes, 3 s each). The first lid overlaps the box in both runs (its bend is rounder than the box's
+corner: my geometry) and the check found it both times. The columns that measure the fixes are "Wrong, said fine" and "Open";
+of the seconds, the flat pattern (6.3 -> 2.3).
 
 What went wrong in the first run, part by part:
 
@@ -33,7 +42,7 @@ What went wrong in the first run, part by part:
   than the sheet, what the DXF really cuts.
 - **U-channel**: "5 bends" for two bends interrupted by cut-outs. Open: where the bends lie after Unfold (what a
   cut across them is drawn from); how many strokes "5 bends" are.
-- **Chassis and lid**: nothing wrong; a flat pattern took 6.3 s. Open: where the overlap is (still open: shared).
+- **Chassis and lid**: nothing wrong; a flat pattern took 6.3 s. Open: whether 40 mm of height is inside or outside; where the overlap is (still open: a shared tool).
 - **Battery box**: the snap hooks overlapped the box by 2.6 mm3 (their base fillet ran into the wall); the lid
   stayed Steel, with default sizes, though the design had the ABS rule; Design Advice checked the box only. Open:
   which body got hooks and which grooves, in what size, and why the bodies overlap.
@@ -56,7 +65,7 @@ Features (also for a person in the window):
    for the sheet's.
 3. **DXF: only what goes through the sheet is on the cutting layers**; mouths and pockets are on
    FEATURE_PROFILES_UP / FEATURE_PROFILES_DOWN, written only when needed.
-4. **Flat pattern three times faster**: making one unfolded the part three times.
+4. **Flat pattern nearly three times faster** (6.3 s to 2.3 s for the chassis): making one unfolded the part three times.
 5. **A Flange shows the rule's values while an override is off** (Bend Radius, reliefs), also after the rule changes.
 6. **A Snap Fit's base fillet no longer runs into the wall** the catch goes into, nor into a panel's slot.
 
@@ -77,8 +86,8 @@ AI tools:
     a DXF what is not cut; boss, snap fit and lip which body got what, in what size, and the step's own warnings.
 13. get_step on a flange or hem lists only what its choices use.
 
-Checks: `Fission180Tests/headless/ai_sheet_plastic_check.py` (52, numbers by hand; run by
-`unit/test_ai_sheet_plastic_freecad.py`). On develop, 46 of its checks are BAD.
+Checks: `Fission180Tests/headless/ai_sheet_plastic_check.py` (56, numbers by hand; run by
+`unit/test_ai_sheet_plastic_freecad.py`). On develop 50 of them were BAD.
 
 ## Decided (Fusion not confirmed)
 
@@ -123,7 +132,7 @@ Checks: `Fission180Tests/headless/ai_sheet_plastic_check.py` (52, numbers by han
 - Webs and ribs reach drafted walls and round hubs without a hairline gap, and Extend works in shallow parts.
 - Flat patterns keep countersinks, counterbores and pockets; before, such a hole was as wide as its mouth.
 - The DXF for the laser cuts a countersunk hole at its narrow size; the mouth is on a layer of its own.
-- Creating a flat pattern is up to three times faster.
+- Creating a flat pattern is up to nearly three times faster.
 - A flange shows the bend radius and reliefs it is really made with.
 - A snap fit's hooks no longer run into the wall beside them.
 - AI: changing a flange's or hem's bend radius works, instead of saying Done and doing nothing.
