@@ -517,10 +517,11 @@ def corner_reliefs():
     square = {"override_corner_relief": True, "corner_shape": "square", "corner_size": 4.0}
     tight = {"override_bend_radius": True, "bend_radius": 0.05}
     try:
-        # (four corners, two bends each: the same corner turned is worked out once)
+        # (four corners, two bends each: the same corner turned is worked out once; a round
+        # relief takes 4 x 0.09896 more since it goes on to the bends' ends, _tips)
         for what, options, volume, faces, made in (
-            ("round", {"height": 20}, 17116.5582, 66, 2),
-            ("round, higher flanges", {"height": 25}, 19068.2739, 66, 0),
+            ("round", {"height": 20}, 17116.1624, 58, 2),
+            ("round, higher flanges", {"height": 25}, 19067.8781, 58, 0),
             ("square", dict(square, height=20), 17106.3428, 62, 2),
             ("round, a bend radius of 0.05", dict(tight, height=20), 17279.7441, 50, 2),
         ):
