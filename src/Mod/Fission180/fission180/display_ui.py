@@ -416,7 +416,12 @@ def _effects(doc):
     if want is not None and want["mirror"]:
         ground = ground_z(_owners(doc))
     colours = component_colors_ui.node_of(doc)
-    view_effects.update(doc, want, ground, [colours] if colours is not None else [])
+    extra = [colours] if colours is not None else []
+    if want is not None:
+        from . import section_ui
+
+        extra += section_ui.cut_nodes(doc)  # (a cut part looked hollow in the reflection)
+    view_effects.update(doc, want, ground, extra)
 
 
 def recolour():

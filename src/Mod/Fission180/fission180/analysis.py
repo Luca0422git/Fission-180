@@ -113,13 +113,15 @@ def center_of_mass(shapes, densities=None):
 
 
 def _parts(shape):
-    """[(volume, centre)] of the solids of a shape that have a volume, in order."""
+    """[(volume, centre)] of the solids of a shape that have a volume, in order. Free-form ones
+    exactly, as Properties gives them (up to 2 s for a big one, once per change of that body:
+    measure_com keeps what it measured)."""
     parts = []
     for solid in shape.Solids:
-        volume = solid.Volume
-        if volume <= 0:
+        found = mass_exact.solid_properties(solid)
+        if found["volume"] <= 0:
             continue
-        parts.append((volume, solid.CenterOfMass))
+        parts.append((found["volume"], V(*found["center"])))
     return parts
 
 

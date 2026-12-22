@@ -1187,9 +1187,24 @@ def trail_lines(doc, board, t=None, steps=12):
                 at = start + (stop - start) * i / float(count)
                 place = _chain_placement(board, chain, moved, acts, at)
                 points.append(place.multVec(centre))
+            _pulled(points, act, stop >= end)
             if (points[0] - points[-1]).Length > 1e-6 or count > 1:
                 lines.append(points)
     return lines
+
+
+def _pulled(points, act, arrived):
+    """A trail line pulled longer (core.TRAIL_ENDS): on in the direction it ends (once the
+    component is there) and begins."""
+    more, before = (float(act.get(key) or 0.0) for key in core.TRAIL_ENDS)
+    if more > 0.0 and arrived:
+        way = points[-1] - points[-2]
+        if way.Length > 1e-9:
+            points[-1] = points[-1] + way * (more / way.Length)
+    if before > 0.0:
+        way = points[0] - points[1]
+        if way.Length > 1e-9:
+            points[0] = points[0] + way * (before / way.Length)
 
 
 def _chain_placement(board, chain, moved, acts, t):

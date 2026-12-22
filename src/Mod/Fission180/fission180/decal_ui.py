@@ -839,6 +839,20 @@ def install_watch():
     if _WATCH["observer"] is None and App.GuiUp:
         _WATCH["observer"] = _Watch()
         App.addDocumentObserver(_WATCH["observer"])
+        from . import doc_opened
+
+        doc_opened.on_opened(_opened)
+
+
+def _opened(doc):
+    """An older design's pictures are cut anew; that alone does not make it unsaved."""
+    try:
+        gdoc = Gui.getDocument(doc.Name)
+        was = gdoc.Modified if gdoc is not None else True
+        if decal.renew(doc) and not was and gdoc.Modified:
+            gdoc.Modified = False
+    except Exception as exc:
+        warn("decals of an opened design: %s" % exc)
 
 
 # -- commands -------------------------------------------------------------------------------------

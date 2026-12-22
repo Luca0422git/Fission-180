@@ -75,18 +75,17 @@ Appearance and Physical Material, display settings, the Animation workspace, INS
     size. The same for a piece split off a body (its faces are looked for on the body it came from) and
     the new body of a Combine. Check: K.
 
-## Found, not fixed
+## Closed on 2026-12-23
 
-- Center of Mass uses OpenCASCADE's own centre for free-form bodies: about 2e-5 of the part's size off
-  (0.0002 mm on a 20 mm spline block). The exact measuring takes 1-2 s for a big free-form body, and this
-  runs after every recompute, so it was left.
-
-- Painting the original after a copy was made does not paint the copies (in Fusion occurrences share their
-  look). A change of behaviour, for Luca to decide.
-- A decal in an older design keeps its old picture (with the stray stripe) until its body is computed again.
-
-- Display Component Colors: deleting a component moves the colours of the ones made after it one on (the
-  colour comes from a component's place in the list). Read in the code, not changed.
+- **Center of Mass of free-form bodies** is exact, the same number as Properties. On the way: the exact
+  measuring itself was up to 7e-5 off for a wavy block as long as wide, because it cut the block along its waves
+  only. It now also cuts across.
+- **Painting a body paints every copy of its component**, faces too, whichever copy is clicked. A look dropped on
+  one component's row stays on that copy. Source: Autodesk API help (occurrences; `Occurrence.appearance`).
+- **A decal in an older design** gets its picture cut again when the design is opened.
+- **Display Component Colors after deleting a component**: already gone, the colour comes from the component's
+  own number.
+- Checks: `reports_closed_check` `looks_of_copies`, `centre_of_a_wavy_block`, `older_decal`.
 
 ## Not reproduced
 

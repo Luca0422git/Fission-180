@@ -148,7 +148,7 @@ def _fail(where, msg):
 # The step language's rules (fission180/ai/ops/step_rules.py): a model or a step that says
 # "rules": N builds with them; one that says nothing with rules 1, as it always did. Only a
 # NEW model asks for newer rules: an existing one must keep building what it built.
-RULES_MAX = 11
+RULES_MAX = 12
 
 
 def _check_rules(where, value):

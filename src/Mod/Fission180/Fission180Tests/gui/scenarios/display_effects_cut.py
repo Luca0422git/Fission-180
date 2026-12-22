@@ -86,6 +86,12 @@ def cut_look():
     from fission180 import section_ui
 
     h.check("the block in its component is cut", section_ui._has_clips(App.ActiveDocument.Block))
+    # (the effects drew a cut part hollow: its cut faces were not among what they draw)
+    from fission180 import view_effects
+
+    held = view_effects._BODIES[App.ActiveDocument.Name].group
+    faces = st["cut"].ViewObject.Proxy.content
+    h.check("the effects draw the cut faces too", held.findChild(faces) >= 0)
     h.check("6 mm of the block still do", dark(NEAR), (shade(NEAR), st["lit"]))
     h.shot("1-cut")
 
