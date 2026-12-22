@@ -457,13 +457,31 @@ def sketch_hover():
     h.view_drawn()
 
 
+def finger_time(t):
+    """The fingers' time stands at t (seconds), or goes on by itself (None)."""
+    from fission180 import touch_ui
+
+    fingers = touch_ui._state["filter"]
+    if t is None:
+        fingers.__dict__.pop("now", None)
+    else:
+        fingers.now = lambda: t
+
+
 def sketch_finger_down():
+    # A tap whatever the machine takes to draw in between: with over half a second of real time
+    # it was a long press (a right click), and the menu opened.
+    finger_time(100.0)
     touch([{1: _at(0, 15)}])  # (the middle of the top edge, far from that corner)
     h.view_drawn("the 3D view to draw what is under the finger")
 
 
 def sketch_finger_up():
-    touch([{1: None}])
+    try:
+        finger_time(100.1)
+        touch([{1: None}])
+    finally:
+        finger_time(None)
 
 
 sketch_finger_up.done = lambda: bool(Gui.Selection.getSelectionEx())
