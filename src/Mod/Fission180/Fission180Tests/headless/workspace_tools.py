@@ -163,8 +163,8 @@ def libraries(*expected, any_document=False):
             rows.pop("document", None)
         if tuple(rows) != expected:
             return "libraries %s, expected %s" % (list(rows), list(expected))
-        # (43 + 26 before the taps: 7 metric, 7 UNC)
-        if rows["sample:mm"] != 50 or rows["sample:in"] != 33:
+        # (43 + 26 before the taps: 7 metric, 7 UNC; 50 + 33 before the thread mills: 6 and 5)
+        if rows["sample:mm"] != 56 or rows["sample:in"] != 38:
             return "the sample libraries have %s tools" % rows
         if "document" in rows and rows["document"] != 3:
             return "the design uses %s tools, expected 3" % rows["document"]

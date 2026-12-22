@@ -1013,6 +1013,12 @@ def _open_drawing(page):
     drawing_ui.open_drawing(page)
 
 
+def _drawing_settings(page):
+    from . import drawing_sheets_ui
+
+    drawing_sheets_ui.document_settings(page)
+
+
 def _delete_drawings(doc, names):
     """Delete whole drawings (their views, dimensions and sheet), one undo step."""
     from . import drawing, drawing_sheets, drawing_ui
@@ -2445,6 +2451,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     "canvas",
                     "decal",
                     "flat_pattern",
+                    "sketch_curves",  # (its sketch opens, Intersection Curves with their panel)
                 )
                 and obj is not None
             ):
@@ -2892,6 +2899,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Configure": lambda: _configure(obj),
             "Switch Configuration": lambda: _switch_configuration(obj),
             "Open Drawing": lambda: _open_drawing(obj),
+            "Document Settings": lambda: _drawing_settings(obj),
             "Copy": lambda: _clipboard_action("copy", node, obj, selected_nodes, self),
             "Cut": lambda: _clipboard_action("cut", node, obj, selected_nodes, self),
             "Paste": lambda: _clipboard_action("paste", node, obj, selected_nodes, self),

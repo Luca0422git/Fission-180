@@ -30,13 +30,11 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 
 | Rank | ID | Area | Gap | Impact | Effort |
 |---:|---|---|---|---|---|
-| 2 | G-02 | sketch | Projected curves cannot be dimensioned and have no Break Link; FreeCAD loses some projections when the source edge moves (re-project by hand) | High | M |
+| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
 | 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
 | 4 | G-05 | joints | A drag pulls one joint at a time: no whole-mechanism drag solver | High | L |
-| 5 | G-09 | sketch | No Centerline line type | Medium | S |
 | 6 | G-10 | insert-export | Bodies inside a component come back as Body1, Body2 after a STEP round trip | Medium | S |
 | 7 | G-11 | selection | SELECT > Selection Filters > Components and Select Component Priority are greyed although components exist; no Joint Origins / Canvases filters; no Invert Selection | Medium | S |
-| 8 | G-12 | sketch | Editing an older sketch rolls back only its own body in the drawing (Fusion rolls back the other bodies too) | Medium | M |
 | 9 | G-13 | components | No Mirror of components (also patterns.md) | Medium | M |
 | 10 | G-14 | components | A copy's nested components are flattened | Medium | M |
 | 11 | G-15 | components | Deleting the original freezes its copies | Medium | M |
@@ -47,26 +45,16 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
 | 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
 | 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
-| 20 | G-07 | timeline | An edit opened by a double-click in the 3D view does not roll the design back to the step (the view providers' `doubleClicked` opens the dialog directly, not through `taskui.edit_object`); it nearly always opens the last step, where nothing is rolled away. Edits from the timeline and the browser roll back, patterns included (narrowed 2026-10-22, `gaps_edit_rollback.py`) | Low | S |
-| 21 | G-24 | drawings | One sheet size per drawing (no per-sheet size) | Low | S |
 | 22 | G-25 | fillet | Radius points (variable fillet) take plain numbers, no formulas | Low | S |
 | 23 | G-26 | hole-thread | Three screw types in the fastener clearance tables | Low | S |
 | 26 | G-29 | components | No "position pending" question | Low | S |
-| 27 | G-30 | shell-draft-scale | No non-uniform scale of a sketch | Low | S |
-| 29 | G-32 | insert-export | DWG needs a free converter (none bundled) | Low | S |
-| 30 | G-33 | insert-export | The decal's scale arrow has no value box | Low | S |
-| 28 | G-31 | surface | Surface Extrude All counts the bodies visible when the step was made | Low | S |
 | 31 | G-34 | inspect | Analyses other than Zebra refuse mesh bodies (only Zebra is documented for meshes) | Low | S |
 | 32 | G-35 | ui-shell | File menu: no Upload, New Design from File, Save As Latest, New Drawing Template, View submenu (show / hide panels, Reset to Default Layout); ViewCube: no Set Current View as Front / Reset Front | Low | S |
-| 34 | G-37 | timeline-browser | Groups cannot nest; no New Body command | Low | S |
-| 33 | G-36 | inspect | No Cycle Component Color | Low | S |
-| 35 | G-38 | versions | No Move / Copy of whole folders; Get Latest updates every out-of-date reference at once; FreeCAD's Close All Documents still asks FreeCAD's question | Low | S |
 | 36 | G-88 | selection | Selection Tools: no Select by Size, no Select Boundary; Selection Filters: no Decals | Low | S |
 | 37 | G-90 | ui-shell | The marking menu's overflow list has no Find in Browser, Find in Window or Select Other; the sketch marking menu's has no Fix/Unfix | Low | S |
 | 38 | G-92 | ui-shell | Display Settings: no Enter Full Screen; the timeline's settings have no Display Component Color Swatches (it is INSPECT > Component Color Swatch) | Low | S |
 | 39 | G-39 | joints | No Motion Study graph | Low | M |
 | 40 | G-40 | joints | No Lock Motion (the browser's joint Lock), no Animate Joint Relationships | Low | M |
-| 44 | G-44 | sketch | Suppressing a Move also suppresses a sketch on its face | Low | M |
 | 45 | G-45 | fillet | Full Round only on a straight rib between parallel walls | Low | M |
 | 46 | G-46 | hole-thread | Taper threads (NPT / BSPT) are cosmetic only | Low | M |
 | 48 | G-48 | bodies | Move Object Faces: faces of one body per Move | Low | M |
@@ -77,7 +65,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 59 | G-59 | mesh | No Remesh / Reduce on picked face groups; no Shift+F face-group colours; no Convert Face Groups (MODIFY) | Low | M |
 | 61 | G-61 | ui-shell | No COMMENTS panel (Fusion's comments are a cloud feature: probably out of scope, ask Luca) | Low | M |
 | 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
-| 64 | G-87 | sketch | No Project / Include > Intersection Curve; no AutoConstrain | Low | M |
+| 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
 | 65 | G-89 | joints | ASSEMBLE: no Tangent Relationship | Low | M |
 | 66 | G-91 | browser | A component's right-click menu has no Save Copy As, Open, Edit In Place, Ground to Parent, Rigid Group or Display Detail Control (a body's neither); the Design top node has no Show All Components, Physical Material, Appearance or Properties; a sketch has no Show Profile or Show Dimensions | Low | M |
 | 68 | G-63 | sketch | 3D curves have no constraints, dimensions, arcs or typed length / angle | Low | L |
@@ -196,3 +184,10 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   does, folder cards dragged; Move / Copy of folders was there since wave 7), G-32 (DWG in and out through a
   free converter, with help to get one), G-33 (value box on the decal's scale arrow), G-60 (decals listed in
   every copy, kept when a face moves and changes shape at once), G-65 but for curved SAT (FBX, USD, flat SAT).
+- **sketch** (2026-12-22, `parity/sketch`): G-87 AutoConstrain, Finish with AutoConstrain and
+  Intersection Curve; G-44 a sketch stays on when its face is there without the suppressed step;
+  G-02 the last piece, a driven size between two parallel projected edges (Break Link, sizes to
+  projected edges and projections found again were built between 2026-11 and 2026-12-18). Found
+  closed already: G-09 Centerline (wave 7), G-12 (every body rolls back while an older sketch is
+  open, 2026-12-18). G-30 was no gap: Fusion scales a sketch uniformly only (its API: "if the scaling
+  is non-uniform, this collection cannot contain sketches"); Fission 180 says so in words.

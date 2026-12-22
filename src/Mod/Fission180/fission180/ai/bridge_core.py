@@ -166,6 +166,7 @@ IN_SKETCH_TOOLS = frozenset(
         "add_to_sketch",
         "get_sketch",
         "sketch_constraint",
+        "sketch_autoconstrain",
         "sketch_dimension",
         "set_sketch_dimension",
         "sketch_delete",

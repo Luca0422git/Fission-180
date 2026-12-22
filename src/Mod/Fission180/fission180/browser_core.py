@@ -862,7 +862,7 @@ MENUS = {
         "Rename",
         "Delete",
     ],
-    "sketch_curves": ["Show/Hide", "Find in Window", "-", "Delete"],
+    "sketch_curves": ["Edit Feature", "-", "Show/Hide", "Find in Window", "-", "Delete"],
     "construction": [
         "Edit Feature",
         "-",
@@ -909,7 +909,7 @@ MENUS = {
         "Rename",
         "Delete",
     ],
-    "drawing": ["Open Drawing", "-", "Rename", "Delete"],
+    "drawing": ["Open Drawing", "Document Settings", "-", "Rename", "Delete"],
     "flat_pattern": [
         "Edit Flat Pattern",
         "Export DXF",

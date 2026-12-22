@@ -978,6 +978,7 @@ COVERAGE = {
         "Include 3D Geometry": "sketch_project (include_3d)",
         "Project to Surface": "sketch_project (project_to_surface)",
         "Isoparametric Curve": "sketch_project (isoparametric)",
+        "Intersection Curve": "sketch_project (intersection_curve)",
         "Sketch Dimension": "sketch_dimension",
     },
     "k_modify": {
@@ -1004,10 +1005,12 @@ COVERAGE = {
         "Curvature": "sketch_constraint (curvature)",
         "Equal": "sketch_constraint (equal)",
         "Symmetry": "sketch_constraint (symmetric)",
+        "AutoConstrain": "sketch_autoconstrain",
     },
     "k_finish": {
         "Finish Sketch": "no tool: the AI's sketch tools never leave a sketch open (each call "
         "draws and closes)",
+        "Finish with AutoConstrain": "sketch_autoconstrain",
         "Toggle Construction": "sketch_modify (toggle_construction)",
     },
 }

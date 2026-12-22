@@ -760,9 +760,9 @@ def _hatched(view):
     from . import drawing
 
     if drawing.is_section(view):
-        return (
-            view.TypeId == drawing.SECTION and drawing._get(view, "CutSurfaceDisplay", "") != "Hide"
-        )
+        from . import drawing_cut
+
+        return drawing_cut.hatched(view)
     try:
         return bool(drawing.has_breakout(view))
     except Exception:
