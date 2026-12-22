@@ -5,7 +5,11 @@ Fusion's FLAT PATTERN > Export DXF writes the part's outline for a laser or wate
 every kind of line on its own layer so the shop can switch the bend lines off:
 
     OUTER_PROFILES          the outline of the part
-    INTERIOR_PROFILES       holes and cut-outs
+    INTERIOR_PROFILES       holes and cut-outs: what goes through the sheet
+    FEATURE_PROFILES        outlines of what does not go through as it is drawn on the face
+                            shown: a pocket, engraved text, the mouth of a countersink (not to
+                            be cut out)
+    FEATURE_PROFILES_DOWN   ... in the other face
     BEND_CENTER_LINES_UP    centre line of each bend that folds toward the stationary face's side
     BEND_CENTER_LINES_DOWN  ... that folds away from it
     BEND_EXTENT_LINES       the two lines where each bend starts and ends
@@ -24,6 +28,8 @@ from .drawing_core import DxfWriter, read_dxf_entities
 
 OUTER = "OUTER_PROFILES"
 INTERIOR = "INTERIOR_PROFILES"
+FEATURE = "FEATURE_PROFILES"
+FEATURE_DOWN = "FEATURE_PROFILES_DOWN"
 BEND_UP = "BEND_CENTER_LINES_UP"
 BEND_DOWN = "BEND_CENTER_LINES_DOWN"
 EXTENT = "BEND_EXTENT_LINES"
@@ -31,6 +37,8 @@ TEXT = "TEXT"
 LAYERS = (
     (OUTER, 7, "CONTINUOUS"),
     (INTERIOR, 7, "CONTINUOUS"),
+    (FEATURE, 4, "CONTINUOUS"),
+    (FEATURE_DOWN, 6, "CONTINUOUS"),
     (BEND_UP, 1, "CENTER"),
     (BEND_DOWN, 5, "CENTER"),
     (EXTENT, 8, "HIDDEN"),
@@ -74,14 +82,16 @@ class FlatDxfWriter(DxfWriter):
         self.entities.append(("SPLINE", codes))
 
 
-def write(outer, interior, bends, options=None):
+def write(outer, interior, bends, options=None, features=((), ())):
     """The DXF text. outer / interior: lists of entity tuples. bends: dicts with "up",
-    "centre" [(x, y), (x, y)], "start" and "end" lines, "angle", "radius"."""
+    "centre" [(x, y), (x, y)], "start" and "end" lines, "angle", "radius". features: the
+    entities of what is not cut through, in the face shown and in the other one."""
     opts = dict(DEFAULT_OPTIONS, **(options or {}))
     dxf = FlatDxfWriter()
     for name, color, linetype in LAYERS:
         dxf.layer(name, color, linetype)
-    for layer, items in ((OUTER, outer), (INTERIOR, interior)):
+    up, down = features
+    for layer, items in ((OUTER, outer), (INTERIOR, interior), (FEATURE, up), (FEATURE_DOWN, down)):
         for item in items:
             _put(dxf, item, layer)
     for bend in bends:

@@ -379,12 +379,7 @@ class CreateFlatPatternPanel(SheetPanel):
             return
         try:
             flatpattern.check_folded(self.body)
-            result = unfolder.unfold(
-                self.base.Shape,
-                face,
-                _k(self.body),
-                sharp_radius=sheetmetal_flat.sharp_folds(self.body),
-            )
+            result = flatpattern.laid_flat(self.body, face, self.base.Shape)
         except (unfolder.UnfoldError, flatpattern.FlatPatternError) as exc:
             self.say("⚠ %s" % exc)
             return
