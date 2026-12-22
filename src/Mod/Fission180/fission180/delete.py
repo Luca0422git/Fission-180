@@ -474,6 +474,13 @@ def _run(doc, found, title, heal):
         raise DeleteError(found.get("refused") or "Select what to delete.")
     if not doc.UndoMode:
         doc.UndoMode = 1
+    from . import pattern
+
+    makers, rest = pattern.makers_of(found["bodies"])
+    labels = [m.Label for m in makers]
+    if makers:  # (a pattern's copy: the pattern goes, with every copy)
+        steps = list(found["steps"]) + [m for m in makers if m not in found["steps"]]
+        found = dict(found, bodies=rest, steps=steps)
     timeline_ops.remember_references(doc)  # the steps after the gap keep their places (settle)
     doc.openTransaction(timeline_ops.transaction_title(title))  # (an AI call names it)
     made = []
@@ -492,6 +499,7 @@ def _run(doc, found, title, heal):
                 made.append(delete_faces_open(feature, names))
         if found["steps"]:
             delete_steps(doc, found["steps"])
+            pattern.remove_orphans(doc)  # (its copies in this undo step, not in one of their own)
         if found["bodies"]:
             delete_bodies(doc, found["bodies"])
             from . import components
@@ -513,6 +521,8 @@ def _run(doc, found, title, heal):
         App.closeActiveTransaction()
     except Exception:
         pass
+    if labels:
+        pattern.say_deleted(labels)
     return made
 
 
@@ -771,15 +781,16 @@ def _heal(shape, faces, refine=True):
         # the neighbours cannot simply be extended: a round of a network of rounds, a dome's
         # ball, a slot's round end are healed the ways Fusion does (delete_heal.py); the
         # refusal stays where none of them gives a closed valid solid
-        from . import delete_heal
-
         found = delete_heal.heal(shape, list(faces))
         if found is None:
             raise DeleteError(refusal())
         return found
 
+    from . import delete_heal
+
+    healed = delete_heal.carried_on(shape, list(faces))
     try:
-        healed = shape.defeaturing(faces)
+        healed = healed or shape.defeaturing(faces)
     except Exception:
         healed = None
     if (

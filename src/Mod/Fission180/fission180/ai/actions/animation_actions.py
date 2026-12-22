@@ -230,9 +230,15 @@ def anim_storyboard(ctx, args):
             made,
             "clean" if args.get("clean", True) else "starting where the previous one ends",
         )
+    elif what == "paste":
+        made = _run(animation.paste_storyboard, doc, title)
+        text = "Done: storyboard %r pasted; it is the active one." % made
     else:
         name = _board_name(ctx, args.get("storyboard"), must_exist=True)
-        if what == "duplicate":
+        if what == "copy":
+            _run(animation.copy_storyboard, doc, name)
+            text = "Done: %r is copied; action paste makes a storyboard of it." % name
+        elif what == "duplicate":
             made = _run(animation.duplicate_storyboard, doc, name, title)
             text = "Done: %r is a copy of %r; it is the active one." % (made, name)
         elif what == "reverse":
@@ -622,6 +628,7 @@ def _window_camera(doc):
 
 @action("anim_view")
 def anim_view(ctx, args):
+    from ... import front
     from .. import workspaces_core as wc
 
     animation = _animation()
@@ -637,12 +644,15 @@ def anim_view(ctx, args):
     def run(data):
         board = animation._board(data, name)  # (the recording functions' own rule)
         box = _boxes_at(doc, board, at, chosen)
+        looks_from, up = front.eye(doc, args.get("view", "iso"))
+        if args.get("direction"):
+            looks_from, up = args["direction"], None
         try:
             camera = wc.camera_for(
                 box,
-                args.get("view", "iso"),
-                args.get("direction"),
-                args.get("up"),
+                "iso",
+                looks_from,
+                args.get("up") or up,
                 float(args.get("zoom", 1.0)),
                 bool(args.get("perspective", False)),
             )
@@ -651,7 +661,10 @@ def anim_view(ctx, args):
         before = None
         if board["start"].get("camera") is None and not core.in_scratch(at):
             before = _window_camera(doc) or wc.camera_for(
-                _boxes_at(doc, board, 0.0), "iso", perspective=bool(args.get("perspective"))
+                _boxes_at(doc, board, 0.0),
+                "iso",
+                *front.eye(doc, "iso"),
+                perspective=bool(args.get("perspective")),
             )
         found["box"] = box
         found["camera"] = camera
@@ -721,8 +734,31 @@ def anim_action(ctx, args):
             % (count, "" if count == 1 else "s", name, animation.duration(doc, name)),
             compact=True,
         )
-    if len(ids) != 1 and ("start" in args or "end" in args):
-        raise UserError("start / end change one action: give one id (or shift for several).")
+    single = [k for k in ("start", "end", "duration", "move", "angle", "text") if k in args]
+    if len(ids) != 1 and single:
+        raise UserError(
+            "%s changes one action: give one id (or shift for several)." % " / ".join(single)
+        )
+    if "copy_to" in args:
+        onto = _components(ctx, [args["onto"]])[0] if args.get("onto") else None
+
+        def paste():
+            kept = animation.COPIED["actions"]  # (what the person copied stays theirs)
+            try:
+                animation.copy_actions(doc, name, ids)
+                return animation.paste_actions(
+                    doc, name, float(args["copy_to"]), bool(args.get("reversed")), onto, ctx.title
+                )
+            finally:
+                animation.COPIED["actions"] = kept
+
+        made = _run(paste)
+        return json_result(
+            {"storyboard": name, "actions": [_action_row(doc, a) for a in made]},
+            "Done: %d action%s pasted on %r; it is %g s long now."
+            % (len(made), "" if len(made) == 1 else "s", name, animation.duration(doc, name)),
+            compact=True,
+        )
 
     def edit(data):
         target = animation._board(data, name)
@@ -731,10 +767,18 @@ def anim_action(ctx, args):
             act = core.action(target, ident)
             if "shift" in args:
                 core.move_action(target, ident, float(act["start"]) + float(args["shift"]))
-            if "start" in args or "end" in args:
+            if "start" in args or "end" in args or "duration" in args:
                 start = float(args.get("start", act["start"]))
                 end = args.get("end", act.get("end"))
+                if "duration" in args:
+                    end = start + float(args["duration"])
                 core.set_span(target, ident, start, end)
+            if "move" in args or "angle" in args:
+                animation.set_move(doc, target, act, args.get("move"), args.get("angle"))
+            if "text" in args:
+                if act["kind"] != "callout" or not str(args["text"]).strip():
+                    raise core.AnimationError("text is what a callout says: it cannot be empty.")
+                act["text"] = str(args["text"]).strip()
             made.append(core.action(target, ident))
         return made
 

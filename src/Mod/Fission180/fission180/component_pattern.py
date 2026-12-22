@@ -340,6 +340,14 @@ def check(kind, options):
     if len(found) > 1:
         raise PatternError("Select one component: each component gets its own %s." % verb)
     source = found[0]
+    from . import design_insert
+
+    if design_insert.is_linked_row(source):
+        linked = design_insert.linked_around(source)
+        raise PatternError(
+            "%s is part of %s, which is linked to another design: %s the whole %s."
+            % (source.Label, linked.Label, verb, linked.Label)
+        )
     if components.is_holder(source):
         # (wave 7, components-2) a part inside a copy of a subassembly stands for the
         # original's part: that one is patterned (every copy then shows its copies)

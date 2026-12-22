@@ -6,7 +6,7 @@ Fusion: BROWSER > a component > Ground. Category: Assemble. Changes the design (
 
 ## What it does
 
-Ground a component (it never moves when joints solve) or unground it (ground: false).
+Ground a component (it never moves when joints solve) or unground it (ground: false). pin: true fixes it in the design itself, false unpins it.
 
 ## Arguments
 
@@ -14,6 +14,7 @@ Ground a component (it never moves when joints solve) or unground it (ground: fa
 |---|---|---|---|---|---|
 | `component` (required) | string |  |  |  | the component or body |
 | `ground` | boolean |  | `true` |  |  |
+| `pin` | boolean |  |  |  |  |
 
 ## Answer
 

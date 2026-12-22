@@ -106,8 +106,12 @@ class ImpossibleValues(unittest.TestCase):
             "Ramp Angle",
             _problems("pocket2d", self.FLAT, linking={"ramp": "helix", "ramp_angle": 0}),
         )
-        self.assertRefused("Ramp Angle", _problems("adaptive2d", self.FLAT, linking={"ramp_angle": 95}))
-        self.assertRefused("Optimal Load", _problems("adaptive2d", self.FLAT, passes={"optimal_load": 0}))
+        self.assertRefused(
+            "Ramp Angle", _problems("adaptive2d", self.FLAT, linking={"ramp_angle": 95})
+        )
+        self.assertRefused(
+            "Optimal Load", _problems("adaptive2d", self.FLAT, passes={"optimal_load": 0})
+        )
         self.assertRefused("Tolerance", _problems("pocket2d", self.FLAT, passes={"tolerance": 0}))
         self.assertRefused(
             "Chamfer Width",
@@ -116,7 +120,9 @@ class ImpossibleValues(unittest.TestCase):
         self.assertRefused(
             "finishing passes", _problems("contour2d", self.FLAT, passes={"finishing_passes": -1})
         )
-        self.assertRefused("Pass Extension", _problems("face", self.FLAT, passes={"pass_extension": -2}))
+        self.assertRefused(
+            "Pass Extension", _problems("face", self.FLAT, passes={"pass_extension": -2})
+        )
 
     def test_fields_another_operation_uses_are_left_alone(self):
         self.assertEqual(_problems("face", self.FLAT, passes={"peck_depth": -1, "pitch": 0}), [])
@@ -197,7 +203,9 @@ class ToolChangeStops(unittest.TestCase):
         self.assertEqual(lines[0], "( M6 T1 )")  # (the first tool goes in before the start)
         at = lines.index("M0")
         self.assertEqual(lines[at - 2], "M5")
-        self.assertEqual(lines[at - 1], "(Tool change: put in T2 6 mm flat end mill, then Cycle Start)")
+        self.assertEqual(
+            lines[at - 1], "(Tool change: put in T2 6 mm flat end mill, then Cycle Start)"
+        )
         self.assertEqual(lines[at + 1], "M3 S10610")  # (the post's own spindle start)
         self.assertNotIn("( M6 T2 )", lines)
 

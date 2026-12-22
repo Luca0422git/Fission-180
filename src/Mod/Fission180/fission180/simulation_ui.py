@@ -283,35 +283,6 @@ def _apply(on, tab=None):
         )
 
 
-# Keys that change the design (Fusion's design shortcuts do nothing in Simulation): Press
-# Pull, Extrude, Fillet, Hole, Move, Joint, Appearance, copy / paste, Compute All, Delete and
-# the sketch tools. Delete made a Delete Face step from a face picked in the view (or deleted
-# a body DOF View had selected); the browser takes Del itself, so a study item is still
-# deleted there.
-DESIGN_KEYS = (
-    "Del",
-    "Backspace",
-    "Q",
-    "E",
-    "F",
-    "H",
-    "M",
-    "J",
-    "A",
-    "Ctrl+C",
-    "Ctrl+V",
-    "Ctrl+B",
-    "D",
-    "L",
-    "C",
-    "R",
-    "T",
-    "X",
-    "O",
-    "P",
-)
-
-
 def _hold_design_keys(on):
     """In SIMULATION the design's keys are off (Fusion does not change the design from
     there); one rule for every workspace (workspace_switch, wave 7)."""
@@ -895,6 +866,19 @@ class AutoContactsCommand(_SetupCommand):
             simulation_dialogs.open_contacts(study)
 
 
+class ManualContactsCommand(_SetupCommand):
+    TEXT = "Manual Contacts"
+    TIP = "Click two bodies and choose how they act on each other"
+    ICON = "sim_manual_contacts"
+
+    def run(self):
+        from . import simulation_contact_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_contact_ui.open_manual(study)
+
+
 class ContactManagerCommand(_SetupCommand):
     TEXT = "Contact Manager"
     TIP = "Every pair of touching bodies, with a contact type per pair"
@@ -1040,6 +1024,7 @@ COMMANDS = {
     "Fission180_SimRigidConnector": RigidConnectorCommand,
     "Fission180_SimBoltConnector": BoltConnectorCommand,
     "Fission180_SimAutoContacts": AutoContactsCommand,
+    "Fission180_SimManualContacts": ManualContactsCommand,
     "Fission180_SimContactManager": ContactManagerCommand,
     "Fission180_SimDOFView": DOFViewCommand,
     "Fission180_SimSettings": SettingsCommand,

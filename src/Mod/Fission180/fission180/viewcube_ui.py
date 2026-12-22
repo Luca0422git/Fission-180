@@ -30,7 +30,7 @@ import time
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import log, neon_shell_paint as neon, viewcube, warn
+from . import front, log, neon_shell_paint as neon, viewcube, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 NAME = "Fission180ViewCube"
@@ -189,7 +189,49 @@ def home_of(doc):
         text = doc.Meta.get(HOME_KEY) if doc is not None else None
     except Exception:
         text = None
-    return viewcube.decode_home(text) or viewcube.default_home()
+    home = viewcube.decode_home(text)
+    if home is None:
+        home = viewcube.default_home()
+        home["rotation"] = viewcube.out_of_frame(frame_of(doc), home["rotation"])
+    return home
+
+
+def frame_of(doc):
+    """How the design's cube is turned against its axes (front.py)."""
+    return front.frame_of(doc)
+
+
+def set_front(view, doc, face="front"):
+    """The current view becomes the cube's `face`, the other faces follow (saved with the design,
+    like Home). The model itself and its axes stay as they are."""
+    front.set_front(doc, orientation_of(view), face)
+    log("ViewCube: this view is %s now" % viewcube.FACE_LABELS[face])
+    _turned()
+
+
+def reset_front(doc):
+    front.reset(doc)
+    log("ViewCube: Front is the design's own again")
+    _turned()
+
+
+def _turned():
+    """The cubes show the new directions at once."""
+    for cube in _cubes():
+        try:
+            cube.set_orientation(orientation_of(cube.view))
+        except Exception:
+            continue  # (its view was closed)
+
+
+def look(name):
+    """Turn the active view to the cube's "front", "top"... or to Home (the browser's Named
+    Views: the same directions as the cube's faces)."""
+    view, doc = Gui.ActiveDocument.ActiveView, App.ActiveDocument
+    if name == "home":
+        go_home(view, doc)
+    else:
+        front.turn(view, name, doc)
 
 
 def set_home(view, doc, fit):
@@ -272,7 +314,9 @@ class ViewCube(QtWidgets.QWidget):
         self.resize(WIDTH, HEIGHT)
         self.view = view
         self.doc_name = doc_name
-        self.q = None
+        self.camera = None  # the view's camera orientation
+        self.frame = viewcube.STRAIGHT  # how the cube is turned (Set Current View as Front)
+        self.q = None  # the camera orientation as the turned cube sees it
         self.parts = []  # visible cube parts, back to front (viewcube.layout)
         self.buttons = []  # the house, plus the arrows while a face is straight on
         self.face = None  # the face seen straight on, if any
@@ -302,23 +346,27 @@ class ViewCube(QtWidgets.QWidget):
         self.view = view
         self.place()
         q = orientation_of(view)
-        if self.q is None or not viewcube.same_orientation(q, self.q, 1e-9):
+        if self.camera is None or not viewcube.same_orientation(q, self.camera, 1e-9):
             self.set_orientation(q)
         elif getattr(self, "face_from_aim", False) and self._turning_to(q) is None:
             # The arrows were kept for a turn that is over or was stopped (a zoom or a pan
             # stops FreeCAD's animation part way): only a face seen straight on has them.
             self.set_orientation(q)
 
-    def set_orientation(self, q):
-        self.q = q
+    def set_orientation(self, camera):
+        """Drawn for this camera orientation."""
+        self.camera = camera
+        self.frame = frame_of(_document(self.doc_name))
+        q = self.q = viewcube.in_frame(self.frame, camera)
         self.parts = viewcube.layout(q, CX, CY, SIZE)
         self.face = viewcube.face_on(q)
         self.face_from_aim = False
         if self.face is None:
             # An arrow click is still turning the view to a face: the arrows stay, so a
             # quick second click adds up (and does not fall through to the model).
-            aim = self._turning_to(q)
-            self.face = viewcube.face_on(aim) if aim is not None else None
+            aim = self._turning_to(camera)
+            if aim is not None:
+                self.face = viewcube.face_on(viewcube.in_frame(self.frame, aim))
             self.face_from_aim = self.face is not None
         self.buttons = [
             c
@@ -474,7 +522,7 @@ class ViewCube(QtWidgets.QWidget):
         ox, oy = TRIAD_AT
         found = []
         for letter, direction in (("X", (1, 0, 0)), ("Y", (0, 1, 0)), ("Z", (0, 0, 1))):
-            local = viewcube.project(self.q, direction)
+            local = viewcube.project(self.camera, direction)
             path = QtGui.QPainterPath(QtCore.QPointF(ox, oy))
             path.lineTo(ox + local[0] * TRIAD_LENGTH, oy - local[1] * TRIAD_LENGTH)
             found.append((path, QtGui.QColor(NEON_AXIS[letter]), 1.6))
@@ -638,7 +686,7 @@ class ViewCube(QtWidgets.QWidget):
         ox, oy = TRIAD_AT
         axes = []
         for letter, direction in (("X", (1, 0, 0)), ("Y", (0, 1, 0)), ("Z", (0, 0, 1))):
-            local = viewcube.project(self.q, direction)
+            local = viewcube.project(self.camera, direction)
             axes.append((local[2], letter, local))
         lit = neon.on()
         if lit:
@@ -779,14 +827,16 @@ class ViewCube(QtWidgets.QWidget):
         elif target.startswith("roll-"):
             self.step(lambda q: viewcube.roll(q, target == "roll-cw"))
         else:
-            self.view.setCameraOrientation(tuple(viewcube.target_orientation(target)))
+            aim = viewcube.out_of_frame(self.frame, viewcube.target_orientation(target))
+            self.view.setCameraOrientation(tuple(aim))
 
     def step(self, change):
         """An arrow click: turn from the current view, or from where the previous arrow
         click is still taking it (quick clicks add up, like FreeCAD's cube)."""
         current = orientation_of(self.view)
         aim = self._turning_to(current)
-        new = change(aim if aim is not None else current)
+        turned = viewcube.in_frame(self.frame, aim if aim is not None else current)
+        new = viewcube.out_of_frame(self.frame, change(turned))
         self.target = (new, time.time())
         self.view.setCameraOrientation(tuple(new))
 
@@ -826,6 +876,21 @@ class ViewCube(QtWidgets.QWidget):
             "Fixed Distance", lambda: _safely(lambda: set_home(view, _document(doc_name), False))
         )
         menu.addAction("Reset Home", lambda: _safely(lambda: reset_home(_document(doc_name))))
+        menu.addSeparator()
+
+        # Fusion: which way the cube is turned (a model drawn lying on its back)
+        def turned(face):
+            return lambda: _safely(lambda: set_front(view, _document(doc_name), face))
+
+        menu.addAction("Set Current View as Front", turned("front"))
+        menu.addAction("Set Current View as Top", turned("top"))
+        seen = viewcube.nearest_face(self.q or orientation_of(view))
+        if seen not in ("front", "top"):
+            menu.addAction("Set Current View as %s" % seen.capitalize(), turned(seen))
+        reset = menu.addAction(
+            "Reset Front", lambda: _safely(lambda: reset_front(_document(doc_name)))
+        )
+        reset.setEnabled(frame_of(_document(doc_name)) != viewcube.STRAIGHT)
         menu.exec_(global_pos)
         menu.deleteLater()
 

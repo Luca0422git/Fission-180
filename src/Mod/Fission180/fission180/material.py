@@ -20,7 +20,7 @@ again (restore_user_materials).
 """
 
 from . import appearance, bodies
-from . import transactions
+from . import transactions, typed_number
 
 # (key, label, FreeCAD library material, look key, group)
 LIBRARY = [
@@ -407,9 +407,9 @@ def copy_values(values):
         if text is None or str(text).strip() == "":
             continue
         try:
-            number = float(str(text).replace(",", "."))
-        except ValueError:
-            raise MaterialError("%s is a number." % label) from None
+            number = typed_number.number(str(text).strip())
+        except ValueError as exc:
+            raise MaterialError("%s: %s" % (label, exc)) from None
         if number != number or number in (float("inf"), float("-inf")):
             raise MaterialError("%s is a number." % label)
         if prop == "PoissonRatio":
@@ -455,9 +455,9 @@ def _checked_density(value):
     """A density typed (g/cm^3) as a number, or MaterialError. ("nan" and "1e400" are numbers
     to Python: a body made of such a material had no mass or an endless one.)"""
     try:
-        number = float(str(value).replace(",", "."))
-    except (TypeError, ValueError):
-        raise MaterialError("The density is a number in g/cm³.") from None
+        number = typed_number.number(str(value).strip())
+    except (TypeError, ValueError) as exc:
+        raise MaterialError("The density is a number in g/cm³ (%s)" % exc) from None
     if number != number:
         raise MaterialError("The density is a number in g/cm³.")
     if number <= 0:
@@ -791,6 +791,33 @@ def default_key():
     return key if entry(key) is not None else DEFAULT_KEY
 
 
+def _rule_key(body):
+    """The material of the plastic rule the body's component follows (Fusion: the rule controls
+    the component's material). A body made after the rule was assigned was weighed as Steel."""
+    try:
+        from . import components, plastic
+
+        name = plastic.assigned_rule_name(body.Document, components.container_of(body))
+        if not name:
+            return None
+        rule = plastic.find_rule(body.Document, name) or plastic.library_rule(name)
+        key = plastic.material_key(rule)
+        return key if key and entry(key) else None
+    except Exception:
+        return None
+
+
+def _copied(body):
+    """The body a linked copy repeats (None: no copy). A screw's copies are made before the
+    screw has its material: they were listed as Steel (default)."""
+    try:
+        from . import instances
+
+        return instances.source_body(body)
+    except Exception:
+        return None
+
+
 def effective(body):
     """(label, density kg/mm^3) the body counts with: its material, or the default material
     (Steel unless the Preferences say otherwise) while it is still on FreeCAD's Default."""
@@ -803,6 +830,12 @@ def effective(body):
     except Exception:
         uuid = ""
     if uuid == FREECAD_DEFAULT_UUID or not name or name == "Default":
+        original = _copied(body)
+        if original is not None:
+            return effective(original)
+        ruled = _rule_key(body)
+        if ruled:
+            return entry(ruled)["label"], density_of(ruled)
         default = default_key()
         return entry(default)["label"] + " (default)", density_of(default)
     return name, bodies.density(body)

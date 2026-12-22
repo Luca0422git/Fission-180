@@ -573,6 +573,29 @@ def p_hole_table(c):
     yield
 
 
+def p_configuration_table(c):
+    from fission180 import configurations as conf
+    from fission180 import drawing_configtable
+
+    view = c.base()
+    conf.create(c.doc)
+    wanted = [e["aspect"] for e in conf.aspects(c.doc)]
+    number = [a for a in wanted if a["kind"] == "property"][0]
+    corner = [a for a in wanted if a["kind"] == "model"][0]  # the rounded corner
+    columns = conf.add_columns(c.doc, [number, corner])
+    rows = [conf.load(c.doc)["rows"][0]["id"]] + conf.add_rows(c.doc, 2)
+    sizes = (("Small", "PL-4", "4 mm"), ("Medium", "PL-8", "8 mm"), ("Large", "PL-16", "16 mm"))
+    for row, (name, part, radius) in zip(rows, sizes):
+        conf.rename_row(c.doc, row, name)
+        conf.set_cell(c.doc, row, columns[0], part)
+        conf.set_cell(c.doc, row, columns[1], radius)
+    c.doc.recompute()
+    yield
+    drawing_configtable.add(c.page, columns, c.at(view, -40.0, -40.0))
+    c.doc.recompute()
+    yield
+
+
 def p_revision_marker(c):
     view = c.base()
     yield
@@ -916,6 +939,7 @@ PICTURES = {
     "Fission180_DrawingHoleNote": ("plate", p_hole_note),
     "Fission180_DrawingRevisionTable": ("plate", p_revision_table),
     "Fission180_DrawingHoleTable": ("plate", p_hole_table),
+    "Fission180_DrawingConfigurationTable": ("plate", p_configuration_table),
     "Fission180_DrawingRevisionMarker": ("plate", p_revision_marker),
     "Fission180_DrawingRevisionCloud": ("plate", p_revision_cloud),
     "Fission180_DrawingWeldingSymbol": ("plate", p_welding_symbol),

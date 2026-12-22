@@ -25,7 +25,7 @@ VALUE_BOX_CLASSES = ("ArrowValueBox", "ValueBox")
 VALUE_BOX_NAMES = ("Fission180DimensionValue",)
 VALUE_BOX_PARENTS = ("CountBox",)
 
-_FRAGMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
+_FRAGMENT = re.compile(r"[^\W\d]\w*$")
 
 
 def fragment(text, cursor):

@@ -53,44 +53,13 @@ The call:
 The answer:
 
 ```text
-Done: 2 toolpaths of Setup1 generated (Face1, 2D Contour1).
-{
- "setup": "Setup1",
- "id": "CamSetup",
- "generated": ["Face1", "2D Contour1"],
- "operations": [
-  {
-   "id": "CamOp",
-   "name": "Face1",
-   "kind": "face",
-   "title": "Face",
-   "tool": "#1 - 10 mm flat end mill",
-   "state": "valid",
-   "toolpath": {
-    "cut_length": 1839.0,
-    "rapid_length": 17.0,
-    "time_s": 109.2,
-    "min_cut_z": -2.0,
-    "bounds": [0.0, 0.0, -2.0, 104.0, 64.0, 15.0]
-   }
-  },
-  {
-   "id": "CamOp001",
-   "name": "2D Contour1",
-   "kind": "contour2d",
-   "title": "2D Contour",
-   "tool": "#6 - 6 mm flat end mill",
-   "state": "valid",
-   "toolpath": {
-    "cut_length": 355.85,
-    "rapid_length": 27.0,
-    "time_s": 23.26,
-    "min_cut_z": -12.0,
-    "bounds": [-1.0, -1.0, -12.0, 105.0, 65.0, 15.0]
-   }
-  }
- ]
-}
+Done: 2 toolpaths of Setup1 generated (Face1, 2D Contour1). WARNING: 2D Contour1 cuts 12 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps.
+{"setup":"Setup1",
+"id":"CamSetup",
+"generated":["Face1","2D Contour1"],
+"operations":[
+{"id":"CamOp","name":"Face1","kind":"face","title":"Face","tool":"#1 - 10 mm flat end mill","state":"valid","toolpath":{"cut_length":1846,"rapid_length":24,"time_s":109.7,"min_cut_z":-2,"bounds":[0,0,-2,111,64,15]}},
+{"id":"CamOp001","name":"2D Contour1","kind":"contour2d","title":"2D Contour","tool":"#6 - 6 mm flat end mill","state":"valid","toolpath":{"cut_length":355.85,"rapid_length":27,"time_s":23.26,"min_cut_z":-12,"bounds":[-1,-1,-12,105,65,15]},"warnings":["2D Contour1 cuts 12 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps."]}]}
 ```
 
 ## More argument examples

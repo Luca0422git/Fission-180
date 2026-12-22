@@ -25,6 +25,7 @@ import FreeCAD as App
 from . import drawing
 from . import drawing_annot_core as ac
 from . import drawing_dims_core as dc
+from . import drawing_settings
 from . import drawing_sketch_core as sketch
 from . import log, warn
 
@@ -85,7 +86,11 @@ def dimension_texts(dim, data=None):
     page = drawing.page_of(dim)
     units = drawing.units_of(page) if page is not None else "mm"
     return dc.texts(
-        value, dimension_kind(dim), units, dimension_settings(dim) if data is None else data
+        value,
+        dimension_kind(dim),
+        units,
+        dimension_settings(dim) if data is None else data,
+        drawing_settings.settings(page),
     )
 
 
@@ -105,6 +110,12 @@ def _set(obj, prop, value):
     return True
 
 
+def _formatted(page):
+    """The drawing itself says how values are written (TechDraw's own way is not enough)."""
+    now = drawing_settings.settings(page)
+    return any(now[key] != value for key, value in dc.DOCUMENT.items())
+
+
 def apply_dimension_text(dim):
     """TechDraw's text properties from the settings. A dimension without settings in the
     drawing's own units keeps TechDraw's formatting; any other one writes its text (it
@@ -117,7 +128,7 @@ def apply_dimension_text(dim):
     kind = dimension_kind(dim)
     native = kind == "Angle" or drawing.schema_length_unit() == units
     changed = False
-    if dc.is_default(data) and native:
+    if dc.is_default(data) and native and not _formatted(page):
         if drawing._get(dim, "Arbitrary", False) and drawing._get(dim, "Fission180OwnText", False):
             changed |= _set(dim, "Arbitrary", False)
             changed |= _set(
@@ -169,6 +180,9 @@ def _line_sig(info):
 def elements(view):
     """[(name, info)] of every edge and vertex of a view (drawing.edge_info), unscaled
     view coordinates."""
+    from . import drawing_cut
+
+    hatching = drawing_cut.hatch_tags(view)
     found = []
     i = 0
     while i < 5000:
@@ -179,6 +193,10 @@ def elements(view):
         if edge is None:
             break
         info = drawing.edge_info(view, "Edge%d" % i)
+        if info is not None and hatching:
+            cosmetic = drawing.cosmetic_of(view, "Edge%d" % i)
+            if cosmetic is not None and str(cosmetic.Tag) in hatching:
+                info = None  # (a hatch line is no line of the part)
         if info is not None and drawing.is_detail_rim(view, edge):
             info = None  # (a detail's cut rim, under its matting: no line of the part)
         if info is not None:
@@ -397,7 +415,7 @@ def _tangent_on_page(view, anchor):
 
 def value_text(page, value_mm):
     units = drawing.units_of(page) if page is not None else "mm"
-    return dc.number(value_mm, None, units)
+    return dc.value_text(value_mm, units, drawing_settings.settings(page))
 
 
 def prims_of(obj, data=None, page=None, spoken=False):
@@ -413,21 +431,24 @@ def prims_of(obj, data=None, page=None, spoken=False):
     anchor = data.get("anchor")
     anchor_pt = page_point(view, anchor) if anchor else None
     kind = data.get("kind")
+    s = drawing_settings.text_height(page)
     if kind == "leader":
         if anchor_pt is None:
-            return ac.text_lines(data.get("lines") or [""], place[0], place[1])
-        return ac.leader(anchor_pt, place, data.get("lines") or [""])
+            return ac.text_lines(data.get("lines") or [""], place[0], place[1], s)
+        return ac.leader(anchor_pt, place, data.get("lines") or [""], s)
     if kind == "sketch":
         put = (lambda p: drawing.local_to_page(view, p)) if view is not None else tuple
         scale = (drawing.scale_of(view) or 1.0) if view is not None else 1.0
         return [p for one in data.get("shapes") or [] for p in sketch.prims_of(one, put, scale)]
     if kind == "weld":
-        return ac.weld_symbol(anchor_pt, place, data.get("weld") or {})
+        return ac.weld_symbol(anchor_pt, place, data.get("weld") or {}, s)
     if kind == "revmark":
-        return ac.revision_marker(place[0], place[1], data.get("rev") or "A")
+        return ac.revision_marker(place[0], place[1], data.get("rev") or "A", s)
     if kind == "revcloud":
         w, h = data.get("size") or [10.0, 10.0]
-        return ac.revision_cloud(place[0], place[1], place[0] + w, place[1] + h, data.get("rev"))
+        return ac.revision_cloud(
+            place[0], place[1], place[0] + w, place[1] + h, data.get("rev"), s=s
+        )
     if kind == "holetags":
         from . import drawing_holetable
 
@@ -440,11 +461,11 @@ def prims_of(obj, data=None, page=None, spoken=False):
             return [
                 p
                 for i, runs in enumerate(lines)
-                for p in hc.draw_line(runs, place[0], place[1] - i * ac.TEXT * 1.5, spoken=spoken)
+                for p in hc.draw_line(runs, place[0], place[1] - i * s * 1.5, s, spoken)
             ]
-        return hc.note(anchor_pt, place, lines, spoken=spoken)
+        return hc.note(anchor_pt, place, lines, s, spoken)
     if kind == "fcf":
-        prims, _box = ac.feature_control(anchor_pt, place, data.get("fcf") or {}, spoken=spoken)
+        prims, _box = ac.feature_control(anchor_pt, place, data.get("fcf") or {}, s, spoken)
         return prims
     if kind == "datum":
         return ac.datum_identifier(
@@ -452,28 +473,29 @@ def prims_of(obj, data=None, page=None, spoken=False):
             place,
             data.get("letter", "A"),
             tangent=_tangent_on_page(view, anchor) if anchor else None,
+            s=s,
         )
     if kind == "texture":
-        return ac.surface_texture(anchor_pt, place, data.get("texture") or {}, standard)
+        return ac.surface_texture(anchor_pt, place, data.get("texture") or {}, standard, s)
     if kind == "ordinate":
         origin = data.get("origin")
         if view is None or not origin or not anchor:
             return []
-        s = drawing.scale_of(view) or 1.0
+        scale = drawing.scale_of(view) or 1.0
         o = drawing.local_to_page(view, centre_point(origin))
         f = drawing.local_to_page(view, centre_point(anchor))
         axis = data.get("axis", "x")
-        value = ac.ordinate_value(o, f, axis, s)
+        value = ac.ordinate_value(o, f, axis, scale)
         o = _shown_page_point(view, centre_point(origin))
         f = _shown_page_point(view, centre_point(anchor))
-        return ac.ordinate(f, place, axis, value_text(page, value), standard)
+        return ac.ordinate(f, place, axis, value_text(page, value), standard, s)
     if kind == "arc":
         if view is None or not anchor:
             return []
         sig = anchor.get("sig") or []
         if len(sig) < 6:
             return []
-        s = drawing.scale_of(view) or 1.0
+        scale = drawing.scale_of(view) or 1.0
         centre = drawing.local_to_page(view, (sig[0], sig[1]))
         a0, a1, am = sig[3], sig[4], sig[5]
         # counter-clockwise from a0 must pass through the middle
@@ -482,9 +504,8 @@ def prims_of(obj, data=None, page=None, spoken=False):
         rotation = drawing._value(getattr(view, "Rotation", 0.0))
         sweep = math.radians((a1 - a0) % 360.0)
         length = sig[2] * sweep
-        return ac.arc_length(
-            centre, sig[2] * s, a0 + rotation, a1 + rotation, place, value_text(page, length)
-        )
+        text = value_text(page, length)
+        return ac.arc_length(centre, sig[2] * scale, a0 + rotation, a1 + rotation, place, text, s)
     return []
 
 

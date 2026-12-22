@@ -50,14 +50,12 @@ The answer:
 
 ```text
 Measured: distance 10 mm, angle 0 degrees.
-{
- "a": {"kind": "face", "properties": {"area_mm2": 2349.734518, "perimeter_mm": 200.0}},
- "b": {"kind": "plane", "properties": {"x_mm": 0.0, "y_mm": 0.0, "z_mm": 0.0}},
- "distance_mm": 10.0,
- "angle_deg": 0.0,
- "delta_mm": [0.0, 0.0, 10.0],
- "nearest_points_mm": [[0.0, 0.0, 10.0], [0.0, 0.0, 0.0]]
-}
+{"a":{"kind":"face","properties":{"area_mm2":2349.7345,"perimeter_mm":200}},
+"b":{"kind":"plane","properties":{"x_mm":0,"y_mm":0,"z_mm":0}},
+"distance_mm":10,
+"angle_deg":0,
+"delta_mm":[0,0,10],
+"nearest_points_mm":[[0,0,10],[0,0,0]]}
 ```
 
 ## Example 2: the size of one pick: the hole's round face
@@ -84,12 +82,7 @@ The answer:
 
 ```text
 Measured a (face): area 251.327 mm2, radius 4 mm, diameter 8 mm, perimeter 50.2655 mm.
-{
- "a": {
-  "kind": "face",
-  "properties": {"area_mm2": 251.327412, "radius_mm": 4.0, "diameter_mm": 8.0, "perimeter_mm": 50.265482}
- }
-}
+{"a":{"kind":"face","properties":{"area_mm2":251.3274,"radius_mm":4,"diameter_mm":8,"perimeter_mm":50.265482}}}
 ```
 
 ## More argument examples

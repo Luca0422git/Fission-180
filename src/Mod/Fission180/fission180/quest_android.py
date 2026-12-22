@@ -253,7 +253,7 @@ def apply_designs_folder(environ=None):
             _warn_once("looking for designs left in the app's own folder", exc)
     else:
         warn("Quest mode: designs are saved in the app's own folder %s, not in the shared Documents "
-             "folder (%s): %s" % (folder, place["why"], core.GRANT_WITH_ADB))
+             "folder (%s): %s" % (folder, place["why"], core.GRANT_IN_SETTINGS))
         _notice(place["notice"])
     _refresh()
     return folder

@@ -786,6 +786,19 @@ TOOL_SHAPE = (
 )
 
 
+def same_cutter(a, b):
+    """Are two tools the same cutter (every size that shapes it: TOOL_SHAPE)?"""
+    a, b = tool(a), tool(b)
+    return all(
+        (
+            round(float(a[k]), 4) == round(float(b[k]), 4)
+            if isinstance(a[k], (int, float)) and isinstance(b[k], (int, float))
+            else a[k] == b[k]
+        )
+        for k in TOOL_SHAPE
+    )
+
+
 def tool_number_clashes(uses):
     """Tool numbers given to different cutters in one program: `uses` are (tool, operation
     label) pairs. The machine loads one cutter for a number, so the other's toolpath would be
@@ -2205,6 +2218,9 @@ def lead_problems(kind, options):
     return out
 
 
+FACE_CLEAR = 2.0  # mm between a face mill's edge and the stock where it goes down
+
+
 def thread_cut(options, diameter, internal):
     """manufacture_thread.cut() of a Thread operation's options, its refusals as CamError."""
     try:
@@ -2314,6 +2330,8 @@ def engine_plan(kind, options, env):
             "feed": float(speeds["ramp_feed"]),  # mm/min
             "diameter": d,
             "top": parts[-1]["props"]["StartDepth"],
+            # (a clearing round beside one cut at this depth: in from there, sideways)
+            "near": min(1.5 * stepover(options), 0.9 * d) if kind == "pocket3d" else 0.0,
         }
 
     if kind == "face":
@@ -2336,6 +2354,12 @@ def engine_plan(kind, options, env):
                 },
                 source,
             )
+            if env.get("stock"):
+                # (down beside the stock, not into it: manufacture_leads.from_outside)
+                parts[-1]["from_outside"] = {
+                    "box": list(env["stock"]),
+                    "reach": d / 2.0 + FACE_CLEAR,
+                }
     elif kind in ("adaptive2d", "adaptive3d"):
         helix = linking.get("helix_diameter")
         for source in given:
@@ -2880,6 +2904,20 @@ def _arc_points(p0, p1, centre, clockwise, tol=0.02):
         )
     out[-1] = tuple(p1)
     return out, math.hypot(r * sweep, p1[2] - p0[2])
+
+
+def way_in(commands, start):
+    """The rapid moves of a toolpath before its place is fully known (moves() leaves them out:
+    "G0 Z-14.5", then "G0 X20 Y-10"), from the place `start` the tool is at before it: the
+    operation before it ended there."""
+    first, seen = [], set()
+    for command, params, line in commands:
+        first.append((command, params, line))
+        if command in MOTION or command in CYCLES or command == "":
+            seen |= {a for a in "XYZ" if a in params}
+        if len(seen) == 3 or command in CYCLES:
+            break
+    return [m for m in moves(first, start=start) if m["kind"] == "rapid"]
 
 
 def moves(commands, feed_scale=1.0, start=None):

@@ -475,14 +475,23 @@ f_ok.done_what = "the Section View dialog closed"
 
 
 def f_made():
-    from fission180 import drawing
+    import json
+
+    from fission180 import drawing, drawing_cut
 
     found = sections()
     if not h.check("F one section view", len(found) == 1, found):
         return
     sec = found[0]
     h.check("F SECTION A-A", sec.Label == "SECTION A-A", sec.Label)
-    h.check("F hatched", sec.CutSurfaceDisplay == "PatHatch", sec.CutSurfaceDisplay)
+    # (an assembly's parts are hatched by Fission 180, each its own way: the lines on the view)
+    lines = [
+        r
+        for r in json.loads(drawing._get(sec, drawing_cut.KEY, "") or "[]")
+        if abs(r[4] - drawing_cut.core_weight()) < 1e-6
+    ]
+    drawn = [t for t in drawing_cut.hatch_tags(sec) if sec.getCosmeticEdge(t) is not None]
+    h.check("F hatched", len(lines) > 3 and len(drawn) == len(lines), (len(lines), len(drawn)))
     h.check("F it has lines", d.visible_edge_count(sec) > 0)
     half_w, half_h = drawing.view_extent(sec)
     h.check(

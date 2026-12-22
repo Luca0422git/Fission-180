@@ -53,7 +53,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Press Pull 5 mm. Its id is 'PressPull1'. Bodies now: Body1: 36000 mm3, 60 x 40 x 15 mm.
+Done: AI: Press Pull 5 mm. Its id is 'PressPull1'. Bodies now: Body1: 36000 mm3, 60 x 40 x 15 mm from (0, 0, 0).
 ```
 
 ## More argument examples

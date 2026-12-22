@@ -55,7 +55,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Boss fastener. Its id is 'Fastener'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm; Body2: 8531.15 mm3, 60 x 40 x 10 mm; Screw: 392.306 mm3, 46 x 26 x 22.35 mm.
+Done: AI: Boss fastener. Its id is 'Fastener'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm from (0, 0, 0); Body2: 8531.15 mm3, 60 x 40 x 10 mm from (0, 0, 20); Screw: 392.306 mm3, 46 x 26 x 22.35 mm from (7, 7, 1.5).
 ```
 
 ## More argument examples

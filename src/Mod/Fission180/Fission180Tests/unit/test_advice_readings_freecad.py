@@ -13,7 +13,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = 26  # 13 for each unit
+CHECKS = 32  # 13 for each unit, 3 for each of two parts with even walls
 
 
 def _command():

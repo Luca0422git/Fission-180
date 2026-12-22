@@ -50,7 +50,7 @@ The call:
 The answer:
 
 ```text
-Done: Break Link in Sketch2: 1 projected curve(s) became its own curves (curve 1); they no longer follow the model. Indexes have moved: call get_sketch again. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
+Done: Break Link in Sketch2: 1 projected curve(s) became its own curves (curve 1); they no longer follow the model. Indexes have moved: call get_sketch again. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

@@ -320,9 +320,6 @@ class ParallelWallSteps(unittest.TestCase):
             pos = end
 
     def test_smooth_and_long_slopes_are_kept(self):
-        dome = ["G0 X0 Y0 Z5"] + [
-            "G1 F10 X%d Y0 Z%.4f" % (i, -0.05 * i * i) for i in range(0, 10)
-        ]
+        dome = ["G0 X0 Y0 Z5"] + ["G1 F10 X%d Y0 Z%.4f" % (i, -0.05 * i * i) for i in range(0, 10)]
         g = "\n".join(dome + ["G1 F10 X30 Y0 Z-30"])  # (FreeCAD joins a flat slope: 1 cut)
         self.assertEqual(core.wall_steps(g, 1.0), g)
-

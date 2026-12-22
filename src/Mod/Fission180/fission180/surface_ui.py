@@ -17,7 +17,8 @@ surface_pick.py.
 import FreeCAD as App
 
 
-from . import bodies, curve_pick, curves, preview, surface, taskui, ui_icon_path, value_limits
+from . import bodies, curve_pick, curves, loft_dots_ui, preview, surface, taskui, ui_icon_path
+from . import value_limits
 from . import warn
 from . import surface_core as core
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
@@ -1454,21 +1455,11 @@ class ExtrudePanel(_HeldNumber, SurfacePanel):
         return refs
 
     def through_bodies(self):
-        """Extent All: the visible bodies (not the one this dialog makes)."""
-        mine = None
-        if self.step is not None and _alive(self.step):
-            mine = surface.created_body(self.step)
-        found = []
-        for body in bodies.list_bodies(self.doc):
-            if body is mine or not bodies.is_shown(body):
-                continue
-            try:
-                if body.Shape.isNull() or not body.Shape.Faces:
-                    continue
-            except Exception:
-                continue
-            found.append((body, ""))
-        return found
+        """Extent All: the visible bodies before this step (not the one this dialog makes)."""
+        from . import surface_through_all
+
+        step = self.step if self.step is not None and _alive(self.step) else None
+        return surface_through_all.visible(self.doc, step)
 
     def check(self, options):
         if options["extent"] == "all" and not self.through_bodies():
@@ -1876,11 +1867,18 @@ class LoftPanel(SurfacePanel):
 
     def __init__(self, doc, feature=None):
         self.groups = []  # [[(obj, sub)...] one per profile, in loft order]
+        self.starts = {}  # first pick of a profile -> its start point, once one was dragged
+        self.dots = loft_dots_ui.Dots(self._start_moved)
         self.end_kinds = {}
         super().__init__(doc, feature)
 
     def load_extra(self, feature, refs, options):
         self.groups = surface.loft_groups(refs.get("refs") or [], options.get("groups"))
+        spots = options.get("start_points") or []
+        if len(spots) == len(self.groups):
+            self.starts = {
+                self._group_key(g): s for g, s in zip(self.groups, spots) if s is not None
+            }
 
     def build_rows(self):
         self.box("sections")
@@ -1911,6 +1909,15 @@ class LoftPanel(SurfacePanel):
             "Tangent Edges Merge",
             "Profile curves joined smoothly loft into one side face (off: one face per curve)",
         )
+        reset = QtWidgets.QPushButton("Reset Start Points")
+        reset.setObjectName("Fission180Surface_reset_starts")
+        reset.setToolTip(
+            "Every profile starts where Fission 180 puts it again. (Drag the balls on the "
+            "profiles to choose which places loft to each other.)"
+        )
+        reset.clicked.connect(lambda *_: self._guarded(self._reset_starts))
+        self.layout.addRow("", reset)
+        self.reset_starts = reset
         for end, title in END_ROWS:
             self.add_combo(end + "_condition", title, loft_ends_labels("sketch"))
             self.add_number(end + "_weight", "Takeoff Weight", "")
@@ -1932,6 +1939,59 @@ class LoftPanel(SurfacePanel):
 
     def _flat(self):
         return [p for g in self.groups for p in g]
+
+    # -- start points: a ball on every closed profile (loft_dots_ui.py) ------------------------
+    @staticmethod
+    def _group_key(group):
+        return (group[0][0].Name, group[0][1])
+
+    def _start_moved(self, key, start):
+        if self._closed:
+            return
+        if not self.starts:
+            self.starts = self.dots.starts()  # the others stay where they are shown
+        if self.starts.get(key) == start:
+            return
+        self.busy()
+        self.starts[key] = start
+        self.update_visibility()
+        self.changed()
+
+    def _reset_starts(self):
+        self.starts = {}
+        self.update_visibility()
+        self.changed()
+
+    def _spots(self):
+        spots = [self.starts.get(self._group_key(g)) for g in self.groups]
+        return spots if any(s is not None for s in spots) else []
+
+    def sync_handles(self):
+        super().sync_handles()
+        if self._closed or self.dots.dragging():
+            return
+        places = []
+        if self.active == "sections" and len(self.groups) >= 2:
+            try:
+                options = dict(self.options, start_points=self._spots())
+                places = [
+                    (self._group_key(self.groups[i]), shape, point)
+                    for i, shape, point in surface.loft_start_places(self.groups, options)
+                ]
+            except Exception:
+                places = []  # (the profiles do not loft: the dialog says why)
+        self.dots.show(places if len(places) >= 2 else [])
+
+    def box_activated(self, name):
+        super().box_activated(name)
+        self.sync_handles()
+
+    def handles_busy(self):
+        return self.dots.busy() or super().handles_busy()
+
+    def restore_view(self):
+        self.dots.remove()
+        super().restore_view()
 
     def show_picks(self):
         self.picks["sections"] = self._flat()
@@ -2025,6 +2085,9 @@ class LoftPanel(SurfacePanel):
     def build_options(self):
         options = super().build_options()
         options["groups"] = [len(g) for g in self.groups]
+        options["start_points"] = self._spots()
+        if not options.get("closed"):  # (an old closed loft keeps its corner)
+            self.options["smooth_close"] = options["smooth_close"] = True
         if options.get("closed"):
             options["end_condition"] = "free"  # the loop goes on from the last profile
         return options
@@ -2049,6 +2112,7 @@ class LoftPanel(SurfacePanel):
             "rails" if rails else "centerline"
         ):
             self.activate("sections")
+        self.reset_starts.setVisible(bool(self.starts))
         closed = bool(self.options.get("closed"))
         for end, _title in END_ROWS:
             group = None
@@ -2103,6 +2167,12 @@ def loft_ends_labels(kind):
 
 
 # -- CREATE: Patch ---------------------------------------------------------------------------------
+WEIGHT_TIP = (
+    "How far the patch goes on the way the faces round it lean before it turns over: 0.1 (flat) "
+    "to 2 (full); 0.5 to start with. For Tangent and Curvature."
+)
+
+
 class PatchPanel(SurfacePanel):
     kind = "patch"
     boxes = (
@@ -2118,7 +2188,7 @@ class PatchPanel(SurfacePanel):
         self.add_check(
             "group_edges",
             "Group Edges",
-            "On: one Continuity for every edge. Off: a Continuity for each edge",
+            "On: one Continuity and one Tangency Weight for every edge. Off: each edge has its own",
         )
         self.add_combo(
             "continuity",
@@ -2133,12 +2203,9 @@ class PatchPanel(SurfacePanel):
         self.layout.addRow(caption, self.edge_rows)
         self.rows["edge_rows"] = (self.edge_rows, caption)
         self.edge_combos = []
+        self.edge_weights = []
         weight = self.add_number("weight", "Tangency Weight", "")
-        weight.widget.setEnabled(False)
-        weight.widget.setToolTip(
-            "OpenCASCADE's patch has no tangency weight (its plate surface only matches the "
-            "faces' direction), so the weight cannot change the shape in Fission 180."
-        )
+        weight.widget.setToolTip(WEIGHT_TIP)
         self.add_check("reverse", "Reverse Normal", "The patch faces the other way")
         flip = QtWidgets.QPushButton("Flip")
         flip.setObjectName("Fission180Surface_flip")
@@ -2161,39 +2228,77 @@ class PatchPanel(SurfacePanel):
         group = self.options.get("continuity", "connected")
         return [stored[i] if i < len(stored) else group for i in range(len(picks))]
 
+    def per_weight(self):
+        """Each boundary pick's Tangency Weight (Group Edges off)."""
+        picks = self.picks.get("boundary") or []
+        stored = list(self.options.get("edge_weight") or [])
+        group = float(self.options.get("weight", core.PATCH_WEIGHT))
+        return [float(stored[i]) if i < len(stored) else group for i in range(len(picks))]
+
     def _refill_edges(self):
         while self.edge_form.rowCount():
             self.edge_form.removeRow(0)
         self.edge_combos = []
+        self.edge_weights = []
         pairs = _pairs(core.CONTINUITY_LABELS, ("connected", "tangent", "curvature"))
         values = self.per_edge()
+        weights = self.per_weight()
         self.options["edge_continuity"] = values
+        self.options["edge_weight"] = weights
         for index, (obj, sub) in enumerate(self.picks.get("boundary") or []):
             box = curve_pick.combo(pairs, values[index])
             box.setObjectName("Fission180Surface_edge_%d" % (index + 1))
             box.currentIndexChanged.connect(
                 lambda *_a, i=index: self._guarded(lambda: self._edge_chosen(i))
             )
+            weight = QtWidgets.QDoubleSpinBox()
+            weight.setObjectName("Fission180Surface_edge_weight_%d" % (index + 1))
+            weight.setToolTip(WEIGHT_TIP)
+            weight.setRange(*core.WEIGHT_RANGE)
+            weight.setSingleStep(0.1)
+            weight.setDecimals(3)
+            weight.setValue(weights[index])
+            weight.setEnabled(values[index] != "connected" and not curves.is_sketch(obj))
+            weight.valueChanged.connect(
+                lambda *_a, i=index: self._guarded(lambda: self._weight_chosen(i))
+            )
+            row = QtWidgets.QWidget()
+            both = QtWidgets.QHBoxLayout(row)
+            both.setContentsMargins(0, 0, 0, 0)
+            both.addWidget(box, 1)
+            both.addWidget(weight)
             noun = "Curve" if curves.is_sketch(obj) else "Edge"
-            self.edge_form.addRow(QtWidgets.QLabel("%s %d" % (noun, index + 1)), box)
+            self.edge_form.addRow(QtWidgets.QLabel("%s %d" % (noun, index + 1)), row)
             self.edge_combos.append(box)
+            self.edge_weights.append(weight)
 
     def _edge_chosen(self, index):
         values = self.per_edge()
         values[index] = self.edge_combos[index].currentData()
         self.options["edge_continuity"] = values
+        self.edge_weights[index].setEnabled(
+            values[index] != "connected"
+            and not curves.is_sketch(self.picks["boundary"][index][0])
+        )
+        self.changed()
+
+    def _weight_chosen(self, index):
+        values = self.per_weight()
+        values[index] = round(float(self.edge_weights[index].value()), 3)
+        self.options["edge_weight"] = values
         self.changed()
 
     def option_changed(self, key):
         if key == "group_edges" and not self.options["group_edges"]:
-            self.options["edge_continuity"] = [self.options["continuity"]] * len(
-                self.picks.get("boundary") or []
-            )
+            count = len(self.picks.get("boundary") or [])
+            self.options["edge_continuity"] = [self.options["continuity"]] * count
+            self.options["edge_weight"] = [float(self.options["weight"])] * count
             self._refill_edges()
 
     def update_visibility(self):
         group = bool(self.options.get("group_edges", True))
         self.show_option("continuity", group)
+        self.show_option("weight", group and self.options.get("continuity") != "connected")
         self.show_option("edge_rows", not group)
 
     def picks_changed(self, name):
@@ -2204,6 +2309,7 @@ class PatchPanel(SurfacePanel):
     def build_options(self):
         options = super().build_options()
         options["edge_continuity"] = self.per_edge()
+        options["edge_weight"] = self.per_weight()
         return options
 
     def missing(self):

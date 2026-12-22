@@ -1126,6 +1126,15 @@ def open_manual_explode(doc):
 
 
 # -- Create Callout ------------------------------------------------------------------------------
+def _pinned(doc, board, comp, point, at):
+    """(target, point) of a callout at `point` (design coordinates) on `comp` (None: in space),
+    as the storyboard has the components at time `at`."""
+    if comp is None:
+        return "", list(point)
+    world = animation.global_of(doc, animation.placements_of(doc, board, at))
+    return comp.Name, list(world[comp.Name].inverse().multVec(V(point)))
+
+
 class CalloutPanel(AnimPanel):
     title = "Create Callout"
     icon = "anim_callout"
@@ -1180,13 +1189,8 @@ class CalloutPanel(AnimPanel):
             QtCore.QTimer.singleShot(0, self._synced)
 
     def _record(self, board, text):
-        where = V(self.point)
-        target = ""
-        if self.comp is not None:
-            local = animation.placements_of(self.doc, board, self.at)
-            where = animation.global_of(self.doc, local)[self.comp.Name].inverse().multVec(where)
-            target = self.comp.Name
-        return core.record_callout(board, target, tuple(where), text, self.at)
+        target, where = _pinned(self.doc, board, self.comp, self.point, self.at)
+        return core.record_callout(board, target, where, text, self.at)
 
     def preview_board(self):
         if self.point is None:
@@ -1216,9 +1220,12 @@ def open_callout(doc):
     return _open(CalloutPanel, doc)
 
 
-# -- Edit Start/End (and a visibility action's transition, a callout's text) -----------------------
+# -- Edit Start/End (Edit Action for a light bulb) -------------------------------------------------
 class EditActionPanel(AnimPanel):
-    title = "Edit Start/End"
+    """When an action starts and ends and how long it takes, and what it does: how far a
+    component moves and turns, how a light bulb switches, a callout's text and point."""
+
+    title = "Edit Action"
     icon = "anim_storyboard"
 
     def __init__(self, doc, action_id):
@@ -1227,19 +1234,24 @@ class EditActionPanel(AnimPanel):
             raise core.AnimationError("That action is gone.")
         self.action_id = action_id
         self.kind = act["kind"]
+        self._linking = False
+        self._given = (float(act["start"]), act.get("end"))
         self.title = "Edit Action" if self.kind == "visibility" else "Edit Start/End"
         super().__init__(doc, self.title)
         what = core.title(act)
+        self.comp = animation.component(doc, act.get("target"))
         if self.kind in ("transform", "visibility"):
             what += " of %s" % animation.label(doc, act["target"])
         self.layout.addRow("Action", self.named(QtWidgets.QLabel(what), "what"))
-        self.transition = None
-        self.text = None
+        self.transition = self.text = self.to_end = self.where = None
+        self.point = None  # a callout's new point (design coordinates) and what it is on
+        self.point_on = None
+        self.distances, self.angle = [], None
         if self.kind == "callout":
-            self.text = self.named(QtWidgets.QLineEdit(act.get("text", "")), "text")
-            self.text.textChanged.connect(lambda *_a: self.changed())
-            self.layout.addRow("Text", self.text)
-        self.start = self._time("start", float(act["start"]))
+            self._callout_rows(act)
+        if self.kind == "transform" and self.comp is not None:
+            self._move_rows(act)
+        self.start = self._time("start", float(act["start"]), self._start_changed)
         self.layout.addRow("Start", self.start)
         end = act.get("end")
         instant = end is not None and float(end) - float(act["start"]) < 1e-9
@@ -1253,7 +1265,6 @@ class EditActionPanel(AnimPanel):
             )
             self.transition.currentIndexChanged.connect(lambda *_a: self._transition_changed())
             self.layout.addRow("Transition", self.transition)
-        self.to_end = None
         if self.kind == "callout":
             self.to_end = self.named(QtWidgets.QCheckBox(), "to_end")
             self.to_end.setChecked(end is None)
@@ -1261,15 +1272,54 @@ class EditActionPanel(AnimPanel):
             self.to_end.toggled.connect(lambda *_a: self._transition_changed())
             self.layout.addRow("To the end", self.to_end)
         shown_end = float(act["start"]) + 1.0 if end is None else float(end)
-        self.end = self._time("end", shown_end)
+        self.end = self._time("end", shown_end, self._end_changed)
         self.layout.addRow("End", self.end)
-        self.length = self.named(QtWidgets.QLabel(""), "length")
-        self.length.setStyleSheet(HINT_STYLE)
-        self.layout.addRow(self.length)
+        self.length = self._time("duration", shown_end - float(act["start"]), self._length_changed)
+        self.length.setToolTip("How long it takes: another duration moves the end")
+        self.layout.addRow("Duration", self.length)
         self.finish_layout()
         self._transition_changed()
+        if self.kind == "callout":
+            self.observer = _Observer(self)
+            Gui.Selection.addObserver(self.observer)
 
-    def _time(self, key, value):
+    def _callout_rows(self, act):
+        self.text = self.named(QtWidgets.QLineEdit(act.get("text", "")), "text")
+        self.text.textChanged.connect(lambda *_a: self.changed())
+        self.layout.addRow("Text", self.text)
+        on = "On %s" % self.comp.Label if self.comp is not None else "In space"
+        self.where = self.named(QtWidgets.QLabel(on), "where")
+        self.where.setToolTip("Click another point on the model to move the callout there")
+        self.layout.addRow("Point", self.where)
+
+    def _world(self, board, t):
+        return animation.global_of(self.doc, animation.placements_of(self.doc, board, t))
+
+    def _move_rows(self, act):
+        """The distances along the design's axes, as Transform Components shows them."""
+        from . import components
+
+        parent = components.container_of(self.comp)
+        shown = V(*act["move"])
+        if parent is not None:
+            world = self._world(ui.board(self.doc), float(act["start"]))
+            shown = world[parent.Name].Rotation.multVec(shown)
+        for index, label in enumerate(("X Distance", "Y Distance", "Z Distance")):
+            field = taskui.DistanceField(shown[index], on_change=lambda _v: self.changed())
+            self.named(field.widget, "d" + "xyz"[index])
+            self.layout.addRow(label, field.widget)
+            self.distances.append(field)
+        self._shown = [f.value() for f in self.distances]
+        if abs(float(act["angle"])) > 1e-9:
+            self.angle = taskui.DistanceField(
+                float(act["angle"]), unit="deg", on_change=lambda _v: self.changed()
+            )
+            self.named(self.angle.widget, "angle")
+            self.angle.widget.setToolTip("How far it turns, about the axis it was given")
+            self.layout.addRow("Angle", self.angle.widget)
+            self._shown.append(self.angle.value())
+
+    def _time(self, key, value, changed):
         box = self.named(QtWidgets.QDoubleSpinBox(), key)
         box.setRange(0.0, 36000.0)
         box.setDecimals(2)
@@ -1277,25 +1327,75 @@ class EditActionPanel(AnimPanel):
         box.setSuffix(" s")
         box.setValue(value)
         box.setKeyboardTracking(False)
-        box.valueChanged.connect(lambda *_a: self.changed())
+        box.valueChanged.connect(lambda *_a: self._linked(changed))
         return box
+
+    def _linked(self, follow):
+        """Start, End and Duration follow each other: the one changed last counts."""
+        if self._linking:
+            return
+        self._linking = True
+        try:
+            follow()
+        finally:
+            self._linking = False
+        self.changed()
+
+    def _start_changed(self):
+        """The end stays, unless the start went past it: then the duration does."""
+        if self.end.value() - self.start.value() < 1e-9:
+            self.end.setValue(self.start.value() + self.length.value())
+        else:
+            self.length.setValue(self.end.value() - self.start.value())
+
+    def _end_changed(self):
+        self.length.setValue(max(0.0, self.end.value() - self.start.value()))
+
+    def _length_changed(self):
+        self.end.setValue(self.start.value() + self.length.value())
 
     def _transition_changed(self):
         fixed = (self.transition is not None and self.transition.currentData() == "instant") or (
             self.to_end is not None and self.to_end.isChecked()
         )
         self.end.setEnabled(not fixed)
+        self.length.setEnabled(not fixed)
         if self.transition is not None and not fixed and self.end.value() <= self.start.value():
             self.end.setValue(self.start.value() + 1.0)
         self.changed()
 
+    def point_clicked(self, comp, point):
+        if self.kind != "callout":
+            return False
+        self.point, self.point_on = V(point), comp
+        self.where.setText("On %s" % comp.Label if comp is not None else "In space")
+        self.message.setText("")
+        self.changed()
+        return True
+
+    def component_clicked(self, comp):
+        pass  # (a row of the browser: a callout needs a point on the model)
+
+    def _show_picks(self):
+        self._syncing = True
+        try:
+            Gui.Selection.clearSelection()
+        finally:
+            QtCore.QTimer.singleShot(0, self._synced)
+
+    def _seconds(self, box, given):
+        """A box's time; what the action had where it was not changed (the box shows two
+        decimals: a third of a second must not become 0.33 because its text was edited)."""
+        value = float(box.value())
+        return float(given) if given is not None and abs(value - given) < 0.00501 else value
+
     def span(self):
-        start = float(self.start.value())
+        start = self._seconds(self.start, self._given[0])
         if self.transition is not None and self.transition.currentData() == "instant":
             return start, start
         if self.to_end is not None and self.to_end.isChecked():
             return start, None
-        return start, float(self.end.value())
+        return start, self._seconds(self.end, self._given[1])
 
     def apply_to(self, board):
         start, end = self.span()
@@ -1305,16 +1405,22 @@ class EditActionPanel(AnimPanel):
             if not text:
                 raise core.AnimationError("Type the callout's text first.")
             act["text"] = text
+        if self.point is not None:
+            act["target"], act["point"] = _pinned(self.doc, board, self.point_on, self.point, self.at)
+        if self.distances:
+            values = [f.value() for f in self.distances]
+            turn = None if self.angle is None else self.angle.value()
+            animation.set_move(  # (what was not changed stays as it was, to the last digit)
+                self.doc,
+                board,
+                act,
+                None if values == self._shown[:3] else values,
+                None if turn is None or turn == self._shown[3] else turn,
+            )
         return act
 
     def preview_board(self):
         temp = copy.deepcopy(self.board())
-        start, end = self.span()
-        self.length.setText(
-            "Shown from %s on." % core.time_text(start)
-            if end is None
-            else "Length: %s." % core.time_text(end - start)
-        )
         self.apply_to(temp)
         return temp
 

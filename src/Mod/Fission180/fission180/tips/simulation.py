@@ -258,6 +258,24 @@ TIPS = {
         ],
         "picture": "sim_auto_contacts.png",
     },
+    "Fission180_SimManualContacts": {
+        "summary": "Click two bodies and choose how they act on each other.",
+        "what": (
+            "Gives one pair of bodies a contact type of its own: glued, free to slide, free to "
+            "open, or none. The contact acts wherever the two bodies meet. Bodies with a gap "
+            "between them can only be glued across it (Offset Bonded); any other type is refused, "
+            "because it would do nothing."
+        ),
+        "steps": [
+            "Click Manual Contacts and choose the Contact Type.",
+            "Click a face of the first body, then a face of the second.",
+            "Click OK. Contact Manager lists the pair with the others.",
+        ],
+        "tips": [
+            "Set a pair back to Automatic in Contact Manager.",
+        ],
+        "picture": "sim_manual_contacts.png",
+    },
     "Fission180_SimContactManager": {
         "summary": "See every pair of touching bodies and change how each pair acts.",
         "what": (

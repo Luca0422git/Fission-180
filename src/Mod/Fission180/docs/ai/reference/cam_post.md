@@ -58,24 +58,20 @@ The call:
 The answer:
 
 ```text
-Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 108 lines, 2 operations): the checker found no problem. Check a program before it runs on a machine: simulate it, read it, make the first run above the part.
-{
- "file": "/home/me/fission180/plate.nc",
- "post": "Grbl",
- "units": "mm",
- "program": "1001",
- "operations": ["Face1", "2D Contour1"],
- "check": {
-  "problems": [],
-  "notes": [],
-  "units": "mm",
-  "min_z": -11.0,
-  "max_z": 15.0,
-  "bounds_xy": [-1.0, -1.0, 105.0, 65.0],
-  "tools": [],
-  "lines": 108
- }
-}
+Posted Setup1 to /home/me/fission180/plate.nc (Grbl, 110 lines, 2 operations): the checker found no problem in the program itself, but read this first: 2D Contour1 cuts 11 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps. Check a program before it runs on a machine: simulate it, read it, make the first run above the part.
+{"file":"/home/me/fission180/plate.nc",
+"post":"Grbl",
+"units":"mm",
+"program":"1001",
+"operations":["Face1","2D Contour1"],
+"check":{"problems":[],
+"notes":["2D Contour1 cuts 11 mm deep in one pass and its tool's stepdown is 3 mm: Multiple Depths (passes.multiple_depths) takes it in steps."],
+"units":"mm",
+"min_z":-11,
+"max_z":15,
+"bounds_xy":[-1,-1,111,65],
+"tools":[],
+"lines":110}}
 ```
 
 ## More argument examples
