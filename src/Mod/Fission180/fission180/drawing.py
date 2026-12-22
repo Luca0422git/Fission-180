@@ -4955,11 +4955,15 @@ def dxf_object(dxf, obj):
         lines = list(obj.Text)
         size = _value(obj.TextSize)
         x, y = _value(obj.X), _value(obj.Y)
+        room = _value(_get(obj, "MaxWidth", 0.0))
+        if room > 0.0:  # (a note in a box: wrapped in it, from its left edge)
+            lines = [part for line in lines for part in _wrapped(line, size, room)]
         top = y - 0.7 * size + (len(lines) - 1) * size * NOTE_LINE / 2.0
         # (several lines start under one another, as on the sheet)
-        many = len(lines) > 1
+        many = len(lines) > 1 or room > 0.0
         align = "left" if many else "center"
-        left = x - max(text_width(line, size) for line in lines) / 2.0 if many else x
+        wide = room if room > 0.0 else max(text_width(line, size) for line in lines)
+        left = x - wide / 2.0 if many else x
         for i, line in enumerate(lines):
             dxf.text(left, top - i * size * NOTE_LINE, size, line, "TEXT", align)
     elif obj.TypeId == BALLOON:
@@ -5299,21 +5303,42 @@ def text_width(text, high):
     return font.width(text) / 1000.0 * high * core.FONT_SIZE
 
 
-TOLERANCE = 0.6  # a stacked tolerance's height, x its dimension's (measured on the window's PDF)
+def _wrapped(line, high, room):
+    """A line of a note cut at its spaces into lines no wider than `room` mm."""
+    out = [""]
+    for word in line.split(" "):
+        longer = word if not out[-1] else out[-1] + " " + word
+        if out[-1] and text_width(longer, high) > room:
+            out.append(word)
+        else:
+            out[-1] = longer
+    return out
 
 
-def _stacked(dxf, dim, middle, angle, high, layer):
-    """A dimension with its upper and lower tolerance over one another, as on the sheet, for a
-    writer that wants them so (SheetInk; a DXF has them in one line). True when done."""
+# A dimension with its two tolerances over one another, measured on the window's PDF (x the
+# number's height h): their height, how far behind the number, their feet above the number's middle,
+# how much lower the dimension's line runs.
+TOLERANCE, TOL_GAP, TOL_OVER, TOL_UNDER, TOL_DROP = 0.65, 0.42, 0.22, -0.83, 0.31
+
+
+def _stack_of(dxf, dim):
+    """{"main", "over", "under"} for a writer that sets tolerances over one another (SheetInk; a
+    DXF has them in one line), or None."""
     if not getattr(dxf, "stacks", False):
-        return False
+        return None
     from . import drawing_annot
 
     texts = drawing_annot.dimension_texts(dim)
-    if not texts or not (texts["over"] or texts["under"]) or texts["framed"] or texts["lines"]:
-        return False
+    if not texts or not (texts["over"] or texts["under"]):
+        return None
+    return None if texts["framed"] or len(texts["lines"]) > 1 else texts
+
+
+def _stacked(dxf, texts, middle, angle, high, layer):
     small = TOLERANCE * high
     first = text_width(texts["main"], high)
+    behind = max(text_width(texts[k] or "0", small) for k in ("over", "under"))
+    start = -(first + TOL_GAP * high + behind) / 2.0
     c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
 
     def put(along, up, size, text):
@@ -5321,12 +5346,10 @@ def _stacked(dxf, dim, middle, angle, high, layer):
         y = middle[1] + along * s + up * c
         dxf.text(x, y, size, text, layer, "left", angle)
 
-    # (TechDraw centres the number itself; its tolerances stand behind it)
-    put(-first / 2.0, -high / 2.0, high, texts["main"])
-    behind = first / 2.0 + 0.3 * high
-    put(behind, 0.12 * high, small, texts["over"] or "0")
-    put(behind, -0.12 * high - small, small, texts["under"] or "0")
-    return True
+    put(start, -high / 2.0, high, texts["main"])
+    start += first + TOL_GAP * high
+    put(start, TOL_OVER * high, small, texts["over"] or "0")
+    put(start, TOL_UNDER * high, small, texts["under"] or "0")
 
 
 def _dxf_centred(dxf, middle, angle, high, text, layer):
@@ -5413,7 +5436,8 @@ def _dxf_dimension(dxf, dim):
     text = dimension_text(dim)
     lx, ly = ox + _value(dim.X), oy + _value(dim.Y)
     layer = "DIMENSIONS"
-    drop = DIM_DROP * high
+    stack = _stack_of(dxf, dim) if dim.Type in core.LINEAR_TYPES else None
+    drop = (DIM_DROP + (TOL_DROP if stack else 0.0)) * high
     if drawing_settings.level(page_of(dim)) and _dxf_level(dxf, dim, (ox, oy), (lx, ly), high, text):
         return
     if dim.Type in core.LINEAR_TYPES:
@@ -5444,7 +5468,9 @@ def _dxf_dimension(dxf, dim):
         dxf.line(a2[0], a2[1], b2[0], b2[1], layer)
         _arrow(dxf, a2, (a2[0] - b2[0], a2[1] - b2[1]), layer)
         _arrow(dxf, b2, (b2[0] - a2[0], b2[1] - a2[1]), layer)
-        if not _stacked(dxf, dim, (lx, ly), angle, high, layer):
+        if stack:
+            _stacked(dxf, stack, (lx, ly), angle, high, layer)
+        else:
             _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
     elif dim.Type in ("Radius", "Diameter"):
         name = dim.References2D[0][1]
