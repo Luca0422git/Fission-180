@@ -6,7 +6,8 @@ typed in its first number box that shows, OK clicked with the mouse, then Cancel
 
 Then a Fillet with Enter pressed again while OK still computes: made once, no error (the second
 one closed the dialog under the first: "QLabel already deleted", 2026-12-22), and Esc there drops
-it without an error."""
+it without an error. Then Extrude and that Fillet opened with Edit Feature in the timeline's
+menu: a number and Enter typed at once count, without a click in the view first."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -14,6 +15,7 @@ from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import hole_steps
 
 s = {}
 DIALOGS = (
@@ -179,5 +181,42 @@ def esc_meanwhile():
 steps = [setup]
 for command in DIALOGS:
     steps += [opened(command), wrong(command), cancel]
+
+
+def edited(title, number, read):
+    """Edit Feature on the timeline's button, then `number` and Enter from the keyboard."""
+
+    def menu():
+        hole_steps.timeline_menu(title, "Edit Feature")
+
+    menu.done = lambda: panel() is not None
+    menu.done_what = "the dialog of %s" % title
+
+    def typed():
+        for letter in number:
+            h.keyboard(getattr(QtCore.Qt, "Key_" + letter))
+        h.settle()
+        h.keyboard(QtCore.Qt.Key_Return)
+        h.settle()
+
+    typed.done = lambda: panel() is None
+    typed.done_what = "Enter closed the dialog of %s" % title
+
+    def made():
+        h.check("%s: %s typed after Edit Feature in the timeline" % (title, number), abs(read() - float(number)) < 1e-6,
+                read())
+
+    return [menu, typed, made]
+
+
+def height():
+    return h.body().Shape.BoundBox.ZLength
+
+
+def radius():
+    return min(f.Surface.Radius for f in h.body().Shape.Faces if type(f.Surface).__name__ == "Cylinder")
+
+
 steps += [fillet_open, enter_twice, esc_open, esc_meanwhile]
+steps += edited("Extrude 1", "12", height) + edited("Fillet 1", "3", radius)
 h.run("value_box_wrong_then_ok", steps, paced_by="state")
