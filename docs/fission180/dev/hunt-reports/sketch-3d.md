@@ -2,10 +2,9 @@
 
 ## Next
 
-1. Solver core `sketch3d_solve_core.py` with unit tests (in work).
-2. Document side: constraints, dimensions, arcs, fillets, spline handles in `sketch3d.py`.
-3. Window: typed length and angles, D, the constraint tools, labels, Fillet, arc, handles, the triad.
-4. Uses: sweep, pipe, loft rail, extrude; edit afterwards. AI tool. Scenarios.
+Everything on the list is built. Open: "Not done, not confirmed" below. The parent session has to run
+`tools/fission180/make_ai_docs.py` after merging (one new AI tool, `sketch_in_space`, one new parity section):
+until then `test_ai_docs_contract` and `test_ai_docs_library` say the pages are out of date.
 
 ## Decision: which solver (written before building on it)
 
@@ -49,3 +48,49 @@ a 3D sketch takes besides the flat ones: point on a surface, line on a flat surf
 flat surface, curve perpendicular to a surface, distance from a line to a flat surface (Autodesk's help
 for the Fusion API, `GeometricConstraints` and `SketchDimensions`, seen in search results only:
 help.autodesk.com cannot be opened from here).
+
+## Built (closes G-63)
+
+How to try all of it: Create Sketch, tick **3D Sketch** in the Sketch Palette.
+
+| What | How to try it | Check |
+|---|---|---|
+| Typed length and angles of a 3D line | L, click the origin, type `20`, Tab, Tab, `90`, Enter: 20 straight up. The boxes are the length, the angle in the drawing plane and the rise out of it. The typed values hold the line | `sketch3d_typed` A |
+| Dimensions that drive 3D curves | D, click a 3D line, click beside it, type. Two lines: their angle. A point and a line, plane or face: the distance. An arc: its radius. A formula or `Reach = 18` works; Change Parameters lists them; double-click a dimension to change it; drag its text; Delete | `sketch3d_typed` B-I |
+| Constraints in 3D | The CONSTRAINTS group on 3D curves; a plane is picked on the small coloured squares, a face or edge by clicking the part. What cannot be is refused, says why and lights up what is in the way | `sketch3d_constraints` A-E, H |
+| Fillet between 3D lines | MODIFY > Fillet, click the corner, `3`, Enter. Also between a flat sketch line and a 3D line | `sketch3d_constraints` F-G, `sketch3d_shapes` G |
+| Arcs | CREATE > Arc > 3-Point Arc: two ends, then a point on it or its radius | `sketch3d_shapes` A |
+| Splines with handles | Click a 3D spline: grey handles at its points; drag a dot | `sketch3d_shapes` C-D |
+| Moving points | Click a point: arrows, three plane squares, the point itself; type a distance, Tab for the next axis. Held points say so | `sketch3d_shapes` E-F |
+| Sweep, pipe, loft rail; edited afterwards | A pipe along a dimensioned, rounded path; 30 made 40 in the sketch: the pipe is 10 longer | `sketch3d_uses` |
+| Fully constrained | The palette's note and the padlock count the 3D curves | `sketch3d_typed` |
+| AI connector | `sketch_in_space` draws, holds, rounds, dimensions, moves and deletes 3D curves in one undo step; `get_sketch` lists them; sweep, pipe and loft take them as a path | `sketch3d_constrain_check` 13 |
+
+The solver: `test_sketch3d_solve_core` (33 tests, the numbers worked out by hand, and 100 random pipes);
+in the real program without a window: `sketch3d_constrain_check` (76 checks: also the model changing
+under a constraint, a moved component, save and open, an old design left as it was).
+
+## Decided
+
+- A point drawn on the sketch's origin stays on it (it was free: a dimension would have moved the start).
+- Typed values hold the line; a line drawn without typing is held by nothing, as before.
+- Horizontal/Vertical on a 3D line means along the nearest of X, Y and Z.
+- Seen from straight above, where a flat and a 3D curve lie on each other, a click takes the flat one.
+- A fillet keeps its corner as a point, so another radius finds the same corner.
+- Extrude got no direction box: Fusion's has none ("Extrude is defined to always be perpendicular to the
+  plane the sketch is on", Autodesk forum). Sweep with Orientation Parallel along the 3D line does it, tested.
+
+## Fixed on the way
+
+- A 3D line drawn from a point that had moved since (a sketch corner it was tied to) did not join it.
+- 3D arcs could not be picked, deleted or snapped to in the window with 3D Sketch on.
+
+## Not done, not confirmed
+
+- Autodesk's help cannot be opened from here: the exact look of Fusion's 3D value boxes, and whether Fusion
+  adds constraints to a typed 3D line, are guesses (marked in `parity/sketch.md`).
+- Symmetry and Curvature between 3D curves: not built (both still work on flat curves).
+- Extrude > To Object on the end of a 3D line takes its height at that moment and does not follow it later
+  (so for every corner picked there, 3D or not).
+- The manipulator has no turning handles: a slanted plane is reached by typing the angle and the rise.
+- Nothing here needs a full build.
