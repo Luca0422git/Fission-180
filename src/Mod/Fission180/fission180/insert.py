@@ -769,11 +769,32 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     return solid
 
 
-def free_form_note():
-    """What to say after Prismatic met a free-form body: nothing in it is flat or round."""
+def scan_note():
+    """What Prismatic did with the noisy scan it converted last, or ""."""
     from . import mesh_fit
 
-    if ((mesh_fit.STATE.get("last") or {}).get("free_form") or 0.0) < 0.5:
+    if (mesh_fit.STATE.get("last") or {}).get("rounded") is None:
+        return ""
+    return convert_note()
+
+
+def convert_note():
+    """What to say after Prismatic made something else than expected: of a noisy scan its
+    faces with sharp edges; of a free-form body (nothing in it flat or round) facets."""
+    from . import mesh_fit
+
+    last = mesh_fit.STATE.get("last") or {}
+    rounded = last.get("rounded")
+    if rounded is not None:
+        text = "The scan's noise (about %.2g mm) was cleaned off." % (last.get("noise") or 0.0)
+        if rounded.get("radius"):
+            text += (
+                " Its small rounded edges (radius about %.2g mm, %.0f mm of them in all) were left "
+                "sharp: put them back with Fillet."
+                % (rounded["radius"], rounded["length"])
+            )
+        return text
+    if (last.get("free_form") or 0.0) < 0.5:
         return ""
     return (
         "This is mostly a free-form body: where nothing flat or round fits, Prismatic makes one "

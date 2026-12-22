@@ -524,7 +524,7 @@ def a_free_form_body_is_seen_at_once():
     solid, took, stats = _convert(mesh)
     if len(solid.Faces) != mesh.CountFacets or not stats.get("free_form", 0) > 0.95:
         _bad("free form: %d faces, %s" % (len(solid.Faces), stats))
-    if "Organic" not in insert.free_form_note():
+    if "Organic" not in insert.convert_note():
         _bad("free form: Organic is not offered")
     _say("free form %d triangles in %.2f s" % (mesh.CountFacets, took))
     mesh = sculpted(True)

@@ -644,26 +644,20 @@ def _solid(mesh, tolerance, progress, organic=False):
     return out, stats
 
 
-NOISY_TILT = 6.0  # degrees: noise tilting the triangles this much hides the surfaces
-NOISY_FROM = 5000  # triangles
-
-
 def _cleaned(points, facets, progress, stats):
     """(points, noise) of a dense noisy scan with its noise taken out (mesh_denoise_core), or
     None for a mesh that needs none: 0.05 mm on triangles of 1.2 mm tilts them by 4 degrees and
     the fitting copes; on 0.3 mm by 15, and fillets broke into pieces."""
     import numpy as np
 
-    from . import mesh_denoise_core, mesh_fit_core as fc
+    from . import mesh_ai_core, mesh_denoise_core, mesh_fit_core as fc
 
-    if len(facets) < NOISY_FROM:
-        return None
     P, F = np.asarray(points, float), np.asarray(facets, int)
-    off = fc.noise(fc.Mesh(P, F, np.arange(len(F))))
-    edge = float(np.median(np.linalg.norm(P[F[:, 1]] - P[F[:, 0]], axis=1)))
-    tilt = math.degrees(math.atan(1.7 * off / max(edge, 1e-9)))
-    if tilt < NOISY_TILT:
+    rough = fc.roughness(P, F)
+    if not mesh_ai_core.is_scan(len(facets), rough):
         return None
+    edge = float(np.median(np.linalg.norm(P[F[:, 1]] - P[F[:, 0]], axis=1)))
+    off = 0.02 * rough * edge
 
     def tick(fraction):
         if progress is not None and progress(0.0) is False:

@@ -2394,7 +2394,8 @@ def region_areas(mesh, found):
 
 def roughness(points, facets):
     """How rough (noisy) a mesh is, 0 (a CAD export) to 1 (a scan whose noise is a fiftieth
-    of its edges or more): noise() over the typical edge. Quick (no regions are worked out):
+    of its edges) and more (fine triangles: from 3.1 Convert Mesh cleans it first,
+    mesh_ai_core.is_scan): noise() over the typical edge. Quick (no regions are worked out):
     the AI's time estimate of a conversion uses it."""
     P = np.asarray(points, float).reshape(-1, 3)
     F = np.asarray(facets, int).reshape(-1, 3)
@@ -2414,7 +2415,7 @@ def roughness(points, facets):
     edge = float(np.median(np.linalg.norm(b - a, axis=1)))
     if edge <= 0:
         return 0.0
-    return float(min(1.0, noise(light) / edge / 0.02))
+    return float(noise(light) / edge / 0.02)
 
 
 def chord_slack(found):
