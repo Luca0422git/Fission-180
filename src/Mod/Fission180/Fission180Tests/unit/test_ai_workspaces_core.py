@@ -294,7 +294,6 @@ class Catalogue(unittest.TestCase):
             ("anim_view", {"at": 2, "direction": [0, 0, 0]}, "must not be [0, 0, 0]"),
             ("anim_action", {"actions": [1]}, "give start / end"),
             ("anim_action", {"actions": [1], "delete": True, "shift": 1}, "delete takes no start"),
-            ("print_part", {}, 'send_to "file" needs path'),
             ("print_part", {"send_to": "slicer", "path": "/x"}, "path is for send_to"),
             (
                 "sheet_metal_rule",

@@ -1580,10 +1580,29 @@ def _arc_length(ctx, view, info, args):
     )
 
 
-def _anchor_of(view, info):
-    from ... import drawing_annot
+def _anchor_of(view, info, toward=None):
+    """The point an arrow or a measure takes on a picked element. toward: the text's place on
+    the sheet, for a leader: it touches a circle on that side, not across it."""
+    from ... import drawing, drawing_annot
 
-    return drawing_annot.make_anchor(view, info["name"], aicore.element_point(info))
+    point = aicore.element_point(info)
+    if toward is not None and info.get("kind") in ("circle", "arc"):
+        point = drawing.page_to_local(view, toward)
+    return drawing_annot.make_anchor(view, info["name"], point)
+
+
+def _on_the_sheet(page, start, at, width, height=4.0):
+    """(place, words): a note's place moved in as far as its text (`width` mm, written away
+    from the arrow at `start`) needs to stay inside the frame, and what to say about it."""
+    x0, y0, x1, y1 = drawing_core_frame(page)
+    side = 1.0 if at[0] >= start[0] else -1.0
+    room = width + 5.0  # (the landing and a gap)
+    low, high = (x0 + 1.0, x1 - 1.0 - room) if side > 0 else (x0 + 1.0 + room, x1 - 1.0)
+    x = min(max(at[0], low), high) if low < high else at[0]
+    y = min(max(at[1], y0 + height), y1 - 4.0)
+    if abs(x - at[0]) < 1e-6 and abs(y - at[1]) < 1e-6:
+        return (at[0], at[1]), ""
+    return (x, y), " (Moved in from [%g, %g]: its text ran over the sheet's frame.)" % (at[0], at[1])
 
 
 def _ordinate(ctx, args):
@@ -1848,8 +1867,11 @@ def add_drawing_annotation(ctx, args):
         info = _find(view, view_elements(view), args["pick"], 0, "pick")
         anchor = _anchor_of(view, info)
         start = drawing_annot.page_point(view, anchor)
-        room = max(drawing_annot_core.text_width(t, 3.5) for t in str(args["text"]).split("\n"))
+        lines = str(args["text"]).split("\n")
+        room = max(drawing_annot_core.text_width(t, 3.5) for t in lines)
         at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0, room)
+        at, moved = _on_the_sheet(page, start, at, room, 5.3 * len(lines))
+        anchor = _anchor_of(view, info, at)
         base = drawing.view_position(view)
         data = {
             "kind": "leader",
@@ -1859,13 +1881,14 @@ def add_drawing_annotation(ctx, args):
         }
         obj = _change(ctx, lambda: drawing_annot.add_annotation(page, data, view), doc)
         return bridge_core.result(
-            "Done: leader %r on %s, its arrow on %s, its text at [%g, %g]."
+            "Done: leader %r on %s, its arrow on %s, its text at [%g, %g].%s"
             % (
                 obj.Name,
                 view.Label,
                 aicore.element_text(info),
                 aicore.r(at[0], 2),
                 aicore.r(at[1], 2),
+                moved,
             )
         )
 
@@ -1884,15 +1907,19 @@ def add_drawing_annotation(ctx, args):
         )
 
     if kind == "hole_note":
-        from ... import drawing_holenote
+        from ... import drawing_holenote, drawing_holenote_core
 
         info = _find(view, view_elements(view), args["pick"], 0, "pick")
         anchor = _anchor_of(view, info)
         start = drawing_annot.page_point(view, anchor)
-        at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0, 45.0)
+        lines = drawing_holenote.lines_for(view, anchor) or []
+        room = max([drawing_holenote_core.runs_width(runs) for runs in lines] or [45.0])
+        at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0, room)
+        at, moved = _on_the_sheet(page, start, at, room, 5.3 * max(1, len(lines)))
+        anchor = _anchor_of(view, info, at)
         obj = _change(ctx, lambda: drawing_holenote.add_note(page, view, anchor, at), doc)
         return bridge_core.result(
-            "Done: hole note %r on %s (%s), at [%g, %g]: %s."
+            "Done: hole note %r on %s (%s), at [%g, %g]: %s.%s"
             % (
                 obj.Name,
                 view.Label,
@@ -1900,6 +1927,7 @@ def add_drawing_annotation(ctx, args):
                 aicore.r(at[0], 2),
                 aicore.r(at[1], 2),
                 " / ".join(drawing_annot.annotation_data(obj).get("text") or []),
+                moved,
             )
         )
 

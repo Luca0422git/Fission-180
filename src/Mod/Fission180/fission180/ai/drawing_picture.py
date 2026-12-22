@@ -129,8 +129,11 @@ GLYPHS = {
 GLYPHS["Ø"] = GLYPHS["⌀"]  # (Ø)
 GLYPHS["∅"] = GLYPHS["⌀"]  # (∅)
 _BOX = [[(0.5, 0), (3.5, 0), (3.5, 5), (0.5, 5), (0.5, 0)]]
-GLYPH_WIDTH = 0.85  # the grid's x scaled: a glyph is 3.4 units wide
-ADVANCE = 4.6  # units from one character to the next (a capital's height is 6)
+GLYPH_WIDTH = 0.68  # the grid's x scaled: a glyph is 2.7 units wide
+# units from one character to the next (a capital's height is 6): as wide as the sheet reckons
+# its texts (drawing_annot_core.CHAR_WIDTH). Wider, a note left of its hole ran into its own
+# leader in the picture and not on the sheet (blind round 1)
+ADVANCE = 6.0 * 0.6
 
 
 def glyph(char):
