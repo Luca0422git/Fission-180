@@ -26,6 +26,11 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 | A sketch open, another design's tab | the sketch waits in its design | the Sketch Palette and the SKETCH tab stood over the design with no sketch | fixed: they go and come back with it (C) |
 | The tab's text | the design's name | "Untitled : 1" (FreeCAD's window number) | fixed: the number only when a design has two windows |
 | Right-click menu's list | Select Other (G-90) | missing | added: what is under the spot that was right-clicked |
+| Open, a tab or Home right after something was selected | it stays in front | within 0.1 s of a selection the old design came back (FreeCAD's hidden tree; `exchange_get_latest` flaky in CI) | fixed (`tab_after_selection`) |
+| The x of a tab that is not in front | the one in front stays | on Home, the last design came to the front | fixed (`tabs_left_behind` D) |
+| Save under a name that is taken; Save As | says so in the window, nothing lost | "There is already a design called Plate in this folder. Choose another name." | ok |
+| Recent files: one that is gone | says so, with a way on | "Not found" on its tile; a double-click says where it was and to Locate or Remove it | ok |
+| Headset scenario `vr_app`, `ai_menu_over_home` and `ai_type` | | the AI panel takes the dock's new size with its next picture; the test aimed before that | test fixed: it waits for the panel to have the dock's size (made slow on purpose: failed at both steps, passes now, 439 checks) |
 | Shift+H (Autodesk Assistant), Ctrl+Alt+A (comments) | need Autodesk's cloud | nothing | left out |
 | Ctrl+W | not in Autodesk's list | nothing | left as it is |
 | `drawing_deleted_hole`: "said in one plain sentence []" (GitHub, run 51024792666) | - | the test: the sentence comes with the sheet's later look (up to 1.5 s after the hole went), the check did not wait for it | fixed: the step waits for the sentence |

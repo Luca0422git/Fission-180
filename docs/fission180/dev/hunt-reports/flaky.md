@@ -72,7 +72,17 @@ exactly that failure. Which of the two hit in a given run cannot be told afterwa
 
 ## Found, not fixed
 
-### exchange_get_latest [l6_opened]: GitHub's failure is not explained yet
+### exchange_get_latest [l6_opened]: explained and fixed on 2026-12-22 (`next/shell`)
+
+- **The cause**: FreeCAD's own model tree lives on, hidden behind the browser. Its Sync View (on by
+  default) brings the design with the selection to the front 0.1 s after every change of the
+  selection (`TreeWidget::onSelectTimer` > `selectItems` > `syncView`). The right-click selected
+  Wheel's row in Cart at about 100 ms, Open ran at 120 ms, the timer at 202 ms: Cart was back. Not the
+  menu and not the window's keyboard. Opening 0.03 s after a selection showed it every time, 0.3 s never.
+- **The fix**: Sync View is off while the browser stands in for that tree (`browser_ui._tree_sync`; the
+  user's own value comes back with FreeCAD's tree). The second `_to_front` a moment later is gone.
+  Check: `tab_after_selection` (without the fix: "Two stays in front: One").
+- What was tried before that:
 
 - **The fix on develop did nothing, and its explanation was wrong.** `versions_ui._keep_in_front` (the
   0.25 s window) starts by asking for the open menu and gives up when there is none. Qt has always

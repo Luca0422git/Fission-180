@@ -116,6 +116,7 @@ class DocumentTabs(QtWidgets.QTabBar):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._front = None  # the tab to keep in front while another one closes
         self.setObjectName("Fission180DocumentTabs")
         self.setTabsClosable(True)
         self.setDocumentMode(True)
@@ -163,6 +164,7 @@ class DocumentTabs(QtWidgets.QTabBar):
     def _clicked(self, index):
         if self._syncing or index < 0:
             return
+        self._front = None  # (another tab is wanted now)
         try:
             bar = mdi_tabs()
             if bar is not None and bar.currentIndex() != index:
@@ -216,6 +218,27 @@ class DocumentTabs(QtWidgets.QTabBar):
         except Exception as exc:
             warn("close all: %s" % exc)
 
+    def _keep_front(self, area, index):
+        """The x of a tab that is not in front: the one in front stays there (FreeCAD brought
+        the last design to the front, away from Home). The close may wait for an answer."""
+        subs = area.subWindowList(QtWidgets.QMdiArea.CreationOrder)
+        front = self._front = area.activeSubWindow()
+        if not 0 <= index < len(subs) or front is None or subs[index] is front:
+            self._front = None
+            return
+
+        def back():
+            try:
+                if self._front is front and front in area.subWindowList():
+                    if area.activeSubWindow() is not front:
+                        area.setActiveSubWindow(front)
+            except RuntimeError:
+                pass  # (that one is closed too)
+            except Exception as exc:
+                warn("document tab in front: %s" % exc)
+
+        subs[index].destroyed.connect(lambda *_: QtCore.QTimer.singleShot(0, back))
+
     def _close(self, index):
         try:
             bar = mdi_tabs()
@@ -223,6 +246,7 @@ class DocumentTabs(QtWidgets.QTabBar):
             if bar is None or area is None or not 0 <= index < bar.count():
                 return
             log("document tab closed: %s" % self.tabText(index))
+            self._keep_front(area, index)
             # the same as FreeCAD's own x: its tab bar asks the MDI area to close that window
             bar.tabCloseRequested.emit(index)
             QtCore.QTimer.singleShot(0, self.sync)
