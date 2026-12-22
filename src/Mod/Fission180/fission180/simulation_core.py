@@ -104,6 +104,7 @@ ADAPTIVE_RESULTS = ("von_mises", "displacement", "principal_1", "principal_3")
 
 MESH_ORDERS = ("parabolic", "linear")
 SAFETY_BASES = ("yield", "ultimate")
+REMOTE_HOLDS = ("x", "y", "z", "rx", "ry", "rz")  # (movement, then turning, of a Remote)
 PER_BODY = "per_body"  # (the summary's basis when the study's bodies differ)
 
 
@@ -249,6 +250,24 @@ CONSTRAINTS = {
         "targets": TARGETS_ANY,
         # None = free in that direction; a number = moved by that many mm (design axes)
         "options": {"x": 0.0, "y": None, "z": None},
+        "built": True,
+    },
+    "remote": {
+        "title": "Remote",
+        "targets": ("faces",),
+        # The faces held from a point away from them, as Remote Force pushes from one: their
+        # movement and turn as a whole, carried to `point` (mm, design coordinates), is nothing
+        # in the directions that are on; the faces stay deformable. (Fusion has a Remote
+        # constraint; its fields are not documented: these are Fission 180's choice.)
+        "options": {
+            "x": True,
+            "y": True,
+            "z": True,
+            "rx": True,
+            "ry": True,
+            "rz": True,
+            "point": [0.0, 0.0, 0.0],
+        },
         "built": True,
     },
     # Connectors (Fusion keeps them with the constraints): they join faces, edges and corners
@@ -641,6 +660,14 @@ def check(category, kind, opts, picks, roles=None):
     if category == "constraint" and kind == "fixed":
         if not any(opts.get(axis) for axis in ("x", "y", "z")):
             problems.append("Fixed holds nothing with X, Y and Z all off: switch one on.")
+    if category == "constraint" and kind == "remote":
+        if not any(opts.get(key) for key in REMOTE_HOLDS):
+            problems.append("Remote holds nothing with every direction off: switch one on.")
+        point = opts.get("point")
+        if not (
+            isinstance(point, (list, tuple)) and len(point) == 3 and all(map(_number_ok, point))
+        ):
+            problems.append("Remote needs the point it holds from: three numbers (mm).")
     if category == "constraint" and kind == "pin":
         if not any(opts.get(axis) for axis in ("radial", "axial", "tangential")):
             problems.append(
@@ -762,6 +789,12 @@ def describe(category, kind, opts):
         if kind == "fixed":
             axes = [a.upper() for a in ("x", "y", "z") if opts.get(a)]
             return title if len(axes) == 3 else "%s (%s)" % (title, ", ".join(axes))
+        if kind == "remote":
+            names = ("Ux", "Uy", "Uz", "Rx", "Ry", "Rz")
+            held = [n for n, key in zip(names, REMOTE_HOLDS) if opts.get(key)]
+            if len(held) < 6:
+                title = "%s (%s)" % (title, ", ".join(held))
+            return "%s from (%s) mm" % (title, ", ".join(fmt(c) for c in opts["point"]))
         if kind == "displacement":
             parts = [
                 "%s %s mm" % (a.upper(), fmt(opts[a]))
@@ -1758,7 +1791,8 @@ RIGID_WORDS = ("slide along X", "slide along Y", "slide along Z")
 
 def free_modes(rows, centre, size):
     """The rigid movements `rows` leave free. rows: [(point (x, y, z), direction (cx, cy,
-    cz))]: that point cannot move along that direction. centre: the middle of the piece,
+    cz))]: that point cannot move along that direction; with None for the point, the piece
+    cannot turn about that direction (Remote). centre: the middle of the piece,
     size: its size (mm, to weigh turns against slides). Returns [(kind "slide" / "turn",
     direction [x, y, z], point on the axis [x, y, z] or None)]."""
     size = max(float(size), 1e-9)
@@ -1769,9 +1803,10 @@ def free_modes(rows, centre, size):
         if length <= 1e-12:
             continue
         c = [v / length for v in c]
-        r = _sub(point, centre)
-        turn = _cross(r, c)
-        a = c + [v / size for v in turn]
+        if point is None:
+            a = [0.0, 0.0, 0.0] + c
+        else:
+            a = c + [v / size for v in _cross(_sub(point, centre), c)]
         for i in range(6):
             if a[i] == 0.0:
                 continue

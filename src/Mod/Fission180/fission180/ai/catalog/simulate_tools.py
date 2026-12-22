@@ -11,7 +11,7 @@ from .kit import array, boolean, enum, free_object, number, positive, schema, st
 from .registry import define, example
 
 CONNECTORS = ("rigid_connector", "bolt_connector")
-CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement") + CONNECTORS
+CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement", "remote") + CONNECTORS
 MASS_LOADS = ("linear_global", "angular_global", "point_mass", "point_mass_auto")
 LOAD_KINDS = (
     "force",
@@ -106,6 +106,8 @@ def _extra_constraint(args, problems):
         return _extra_family(args, problems, "constraint")
     if not args.get("on"):
         problems.append("on is missing: what the constraint holds")
+    if kind == "remote":
+        return _extra_family(args, problems, "constraint")
     for axis in ("x", "y", "z"):
         if axis not in args:
             continue
@@ -210,7 +212,8 @@ define(
     "radial keeps the hole's size and place, axial stops sliding along it, tangential stops "
     "turning about it; default radial and axial, so it can turn like a hinge), frictionless "
     "(faces: no movement across the face, free to slide along it: a symmetry plane or a "
-    "smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free). "
+    "smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free), remote (faces "
+    "held as a whole from options.point [x, y, z]; options x y z rx ry rz false free one). "
     + PICKS_HELP
     + " "
     + STUDY_HELP

@@ -12,6 +12,7 @@ import Part
 from fission180 import configurations as conf
 from fission180 import simulation as sim
 from fission180 import simulation_results as results
+from fission180 import simulation_setup_core
 from Fission180Tests.headless.sim_benchmarks import _gapped, make_body, near, one_face
 
 _count = [0]
@@ -284,6 +285,67 @@ def angle_follows():
     App.closeDocument(doc.Name)
 
 
+def bearing_directions():
+    """A Bearing Load of 500 N in a hole along Z: straight along a side face's normal
+    (Reference), then with the component turned 30 degrees about Z; by an angle from the default
+    direction (-Y); and with the face it was taken from gone."""
+    doc = App.newDocument("SimBearing")
+    plate = Part.makeBox(60, 30, 10).cut(Part.makeCylinder(5, 10, V(45, 15, 0)))
+    lug = make_body(doc, plate, "Lug")
+    part = doc.addObject("App::Part", "Holder")
+    part.addObject(lug)
+    doc.recompute()
+    study = study_of(doc, lug)
+    hole = (lug, one_face(lug, lambda f: "Cylinder" in f.Surface.TypeId))
+    end = face(lug, "x", 60)
+    into = sim.reference_direction(end)
+    close(into, (-1, 0, 0), "J: a face gives the way into its body")
+    item = load(study, "bearing", [hole], magnitude=500, vector=into)
+    sim.keep_direction(item, reference=end)
+    got, _turn = took_by(study)
+    close(got, (500, 0, 0), "J: along the face's normal", 1.0)
+    copy = sim.clone_study(study)
+    part.Placement = App.Placement(V(), App.Rotation(V(0, 0, 1), 30))
+    doc.recompute()
+    a = math.radians(30)
+    for which, what in ((study, "turned with the part"), (copy, "in a cloned study too")):
+        got, _turn = took_by(which)
+        close(got, (500 * math.cos(a), 500 * math.sin(a), 0), "J: %s" % what, 1.0)
+    # by an angle: from -Y, 90 degrees about Z: +X
+    vector = simulation_setup_core.turned(sim.angle_base("bearing", [hole]), [0, 0, 90])
+    close(vector, (1, 0, 0), "J: an angle from across the hole")
+    sim.update_item(item, opts={"vector": [0, 1, 0]})
+    check(
+        sim.direction_reference(item, sim.item_data(item)["options"]) is None,
+        "J: a vector given since is what counts",
+    )
+    sim.update_item(item, opts={"vector": into})
+    setattr(item, sim.REFERENCE_PROP, [(lug, "Edge999")])
+    check([i.Label for i in sim.lost_items(study)] == [item.Label], "J: its face gone: lost")
+    refused(lambda: sim.solve(study), "", "J: and the study is not solved")
+    App.closeDocument(doc.Name)
+
+
+def remote_free():
+    """A Remote that holds the movement only leaves the bar free to turn about its point: the
+    pre-check says so."""
+    doc = App.newDocument("SimRemote")
+    bar = make_body(doc, Part.makeBox(100, 10, 10), "Bar")
+    study = study_of(doc, bar, None)
+    load(study, "force", [face(bar, "x", 100)], magnitude=10, direction="normal")
+    item = sim.add_item(study, "constraint", "remote", [face(bar, "x", 0)], {"point": [-20, 5, 5]})
+    errors = lambda: [t for level, t in sim.precheck(study) if level == "error"]  # noqa: E731
+    check(not errors(), "K: all held: nothing to say", errors())
+    sim.update_item(item, opts={"rx": False, "ry": False, "rz": False})
+    check(any("turn" in t for t in errors()), "K: free to turn: refused", errors())
+    refused(
+        lambda: sim.update_item(item, opts={"x": False, "y": False, "z": False}),
+        "holds nothing",
+        "K: nothing held at all is refused",
+    )
+    App.closeDocument(doc.Name)
+
+
 def linear_elements():
     """A bar bent by 100 N, solved with 4-node elements: its stress is a quarter of M c / I, and
     the result says it is not to be trusted; with 10-node elements it does not."""
@@ -351,7 +413,7 @@ def of_a_configuration():
 
 
 def main():
-    for step in (balance, out_of_balance, new_loads, basis_per_body, angle_follows, linear_elements, moves_far, of_a_configuration, glued_across_a_gap):
+    for step in (balance, out_of_balance, new_loads, basis_per_body, angle_follows, bearing_directions, remote_free, linear_elements, moves_far, of_a_configuration, glued_across_a_gap):
         try:
             step()
         except Exception as exc:

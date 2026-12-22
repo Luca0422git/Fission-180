@@ -214,6 +214,49 @@ def point_mass(doc, mesh):
 
 
 @case
+def remote_support(doc, mesh):
+    """The held end from a point 40 mm behind it: with every direction on, as good as Fixed."""
+    bar = Bar(doc, mesh)
+    held = sim.items(bar.study, "constraint")[0]
+    sim.delete_item(held)
+    sim.add_item(
+        bar.study, "constraint", "remote", [face(bar.body, "x", 0)], {"point": [-40, 0, 0]}
+    )
+    bar.load("force", [bar.end()], magnitude=100.0, direction="vector", vector=[0, 0, -1])
+    bar.solve()
+    sag = 100 * bar.L**3 / 3 / bar.E / bar.I
+    yield "Remote constraint, all held: sag, F L^3 / 3 E I", "mm", sag, bar.sag()
+
+
+@case
+def remote_hinges(doc, mesh):
+    """A bar on two hinges 50 mm beyond its ends, joined to them by stiff arms, 400 N on a spot in
+    the middle: only the bar bends, from 50 to 150 mm from each hinge."""
+    bar = Bar(doc, mesh)
+    sim.delete_item(sim.items(bar.study, "constraint")[0])
+    for x, at in ((0, -50.0), (bar.L, bar.L + 50.0)):
+        free = {"point": [at, 0, 0], "ry": False}
+        if x:
+            free["x"] = False
+        sim.add_item(bar.study, "constraint", "remote", [face(bar.body, "x", x)], free)
+    F, mid = 400.0, bar.L / 2
+    spot = {"direction": "vector", "vector": [0, 0, -1], "limit": 4.0, "point": [mid, 0, bar.h / 2]}
+    bar.load("force", [face(bar.body, "z", bar.h / 2)], magnitude=F, **spot)
+    bar.solve()
+    sag = F / 6 / bar.E / bar.I * (150.0**3 - 50.0**3)
+    under = nodes(bar.study, lambda p: abs(p.x - mid) < 6 and abs(p.z + bar.h / 2) < 1e-6)
+    yield "Remote hinges beyond both ends: sag in the middle", "mm", sag, -mean(
+        r[4].z for r in under
+    )
+    row = sim.summary(bar.study)["reactions"]["Remote 1"]
+    yield "Remote hinge: its share of the load, F / 2", "N", F / 2, row["z"]
+    # (its force goes through the hinge: about the origin it turns 50 mm x F / 2)
+    yield "Remote hinge: where its force acts, moment / force", "mm", 50.0, (
+        row["origin"][1] / row["z"]
+    )
+
+
+@case
 def bearing(doc, mesh):
     L, b, h, F = 200.0, 20.0, 10.0, 2000.0
     shape = Part.makeBox(L, b, h, V(0, -b / 2, -h / 2)).cut(

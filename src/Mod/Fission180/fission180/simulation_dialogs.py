@@ -1521,7 +1521,10 @@ def _where(item):
 
 def _direction_text(data, item=None):
     kept = core.options(data["category"], data["kind"], data["options"])
-    opts = kept if item is None else _sim().current_options(item)
+    try:
+        opts = kept if item is None else _sim().current_options(item)
+    except core.SimulationError as exc:
+        return str(exc)
     if data["category"] != "load" or core.kind_info("load", data["kind"]).get("roles"):
         return ""
     if data["kind"] == "point_mass":
@@ -1552,6 +1555,8 @@ def _direction_text(data, item=None):
             angles = None
             if item is not None:
                 angles = _sim().direction_angles(item, kept)
+                if _sim().direction_reference(item, kept) is not None:
+                    text = "Along the picked face or edge: %s" % text
             if angles:
                 turns = ", ".join(
                     "%s %s deg" % (a, core.fmt(d, 4)) for a, d in zip("XYZ", angles) if d

@@ -512,6 +512,14 @@ def glyphs_for(
                     )
                     count += 1
                 count += _pin_rod(sep, centre, axis, refs)
+        elif kind == "remote":
+            at = App.Vector(*opts["point"])
+            sep.addChild(_place(at, App.Vector(0, 0, -1), _model("ground")))
+            count += 1
+            for p, _n, _k in _anchors(refs, spacing, most=3):
+                sep.addChild(_place(p, App.Vector(0, 0, -1), _model("dot")))
+                sep.addChild(_polyline([tuple(at), tuple(p)], color or base, 1.5))
+                count += 1
         else:
             model = {"fixed": "ground", "frictionless": "roller"}.get(kind, "ground")
             for p, n, _k in _anchors(refs, spacing):
@@ -814,7 +822,7 @@ def refresh(doc, study, force=False):
                     doc,
                     data["category"],
                     data["kind"],
-                    simulation.current_options(item),
+                    data["options"] if item.Name in lost else simulation.current_options(item),
                     item.References,
                     lost=item.Name in lost,
                     roles=simulation_extras.roles_of(item),
