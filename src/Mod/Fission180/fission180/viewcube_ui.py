@@ -890,14 +890,16 @@ class ViewCube(QtWidgets.QWidget):
         )
         menu.addAction("Reset Home", lambda: _safely(lambda: reset_home(_document(doc_name))))
         menu.addSeparator()
+
         # Fusion: which way the cube is turned (a model drawn lying on its back)
-        faces = ["front", "top"]
+        def turned(face):
+            return lambda: _safely(lambda: set_front(view, _document(doc_name), face))
+
+        menu.addAction("Set Current View as Front", turned("front"))
+        menu.addAction("Set Current View as Top", turned("top"))
         seen = viewcube.nearest_face(self.q or orientation_of(view))
-        for face in faces + ([seen] if seen not in faces else []):
-            menu.addAction(
-                "Set Current View as %s" % face.capitalize(),
-                lambda f=face: _safely(lambda: set_front(view, _document(doc_name), f)),
-            )
+        if seen not in ("front", "top"):
+            menu.addAction("Set Current View as %s" % seen.capitalize(), turned(seen))
         reset = menu.addAction(
             "Reset Front", lambda: _safely(lambda: reset_front(_document(doc_name)))
         )

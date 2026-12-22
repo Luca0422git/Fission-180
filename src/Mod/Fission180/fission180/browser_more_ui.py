@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Commands for right-click entries of the browser that had none, so that Command Search finds
 them too (they act on what is selected): Lock / Unlock a joint (joint_lock.py), Show Profile and
-Show Dimensions of a sketch (sketch_show.py), Show All Components."""
+Show Dimensions of a sketch (sketch_show.py), Show All Components; and Find in Browser, Find in
+Window for the 3D view's right-click menu."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -98,6 +99,56 @@ def show_all_components(doc):
     components_ui.ISOLATED.pop(doc.Name, None)
 
 
+def _picked():
+    """The bodies, components, sketches... selected: a face or edge counts as its body."""
+    from . import bodies
+
+    found = []
+    for obj in Gui.Selection.getSelection():
+        whole = obj if obj.TypeId == "App::Part" else (bodies.body_of(obj) or obj)
+        if whole not in found:
+            found.append(whole)
+    return found
+
+
+class _FindCommand(_Command):
+    def IsActive(self):
+        return bool(Gui.Selection.hasSelection())
+
+    def run(self):
+        found = _picked()
+        if not found:
+            commands.tell("Select a body, component or sketch first.")
+            return
+        self.find(found)
+
+
+class FindInBrowserCommand(_FindCommand):
+    title = "Find in Browser"
+    tip = "Show what is selected in the browser: its folders open and its row lights up"
+    icon = "folder"
+
+    def find(self, found):
+        from . import browser_ui, layout_ui
+
+        if not layout_ui.browser_shown():
+            layout_ui.show_browser(True)
+        if not browser_ui.find(found[0].Name):
+            commands.tell("%s has no row in the browser." % found[0].Label)
+
+
+class FindInWindowCommand(_FindCommand):
+    title = "Find in Window"
+    tip = "Bring what is selected to the middle of the view, as large as fits"
+    icon = "nav_zoom"
+
+    def find(self, found):
+        from . import view_fit
+
+        if not view_fit.fit_objects(found):
+            commands.tell("There is nothing of %s to show yet." % found[0].Label)
+
+
 def refresh():
     from . import browser_ui
 
@@ -111,6 +162,8 @@ COMMANDS = {
     "Fission180_ShowProfile": ShowProfileCommand,
     "Fission180_ShowSketchDimensions": ShowDimensionsCommand,
     "Fission180_ShowAllComponents": ShowAllComponentsCommand,
+    "Fission180_FindInBrowser": FindInBrowserCommand,
+    "Fission180_FindInWindow": FindInWindowCommand,
 }
 
 if App.GuiUp:

@@ -2745,6 +2745,9 @@ MARKING_LIST = [
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
     SEP,
+    item("Find in Browser", "Fission180_FindInBrowser", "folder"),
+    item("Find in Window", "Fission180_FindInWindow", "nav_zoom"),
+    SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
 ]

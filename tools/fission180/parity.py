@@ -369,6 +369,14 @@ CODE_MENUS = [
         None,
     ),
     (
+        "timeline:settings",
+        ("Timeline", "settings"),
+        "timeline_ui.py",
+        "_swatch_entry",
+        None,
+        None,
+    ),
+    (
         "timeline:playback",
         ("Timeline", "buttons"),
         "timeline_ui.py",

@@ -14,6 +14,9 @@ A component Wall (a tall block at x 100) and, at the root, a plate with a round 
   T1 The design's own row: Show All Components shows the hidden Wall; Physical Material starts
      with every body of the design; Properties opens on the whole design.
   G1 Right-click Wall > Rigid Group: the dialog starts with Wall in it.
+  F1 A click on the plate, then the 3D view's right-click > Find in Browser, with the browser
+     hidden and Bodies folded: the browser shows, the plate's row is selected and seen. Find in
+     Window: the plate fills the view.
   V1 Right-click Wall > Save Copy As: the Save dialog has its name; Save writes the design; the
      open design stays the one shown.
 """
@@ -24,9 +27,11 @@ import tempfile
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
+from PySide6 import QtTest
 
 from Fission180Tests.gui import book_components_steps as k
 from Fission180Tests.gui import harness as h
+from Fission180Tests.gui import rebuild_steps as r
 from Fission180Tests.gui import timeline_input as t
 
 s = {}
@@ -304,6 +309,52 @@ def g1_dialog():
     h.keyboard(QtCore.Qt.Key_Escape)
 
 
+# -- the marking menu ------------------------------------------------------------------------------
+CORNER = App.Vector(3, 3, 10)  # on the plate's top
+
+
+def f1_hide():
+    from fission180 import layout_ui
+
+    layout_ui.show_browser(False)
+    h.fit()
+
+
+def f1_pick():
+    gl = h.gl_widget()
+    pos = h.screen_point(CORNER)
+    h.pointer_to(gl, pos)
+    QtTest.QTest.mouseClick(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, pos)
+
+
+def f1_find():
+    h.check("F1 the plate's top is selected", bool(Gui.Selection.getSelection()), h.seen_now())
+    menu = r.open_marking_menu(CORNER)
+    if menu is not None:
+        r.click_marking_row(menu, "Find in Browser")
+
+
+def f1_found():
+    from fission180 import layout_ui
+
+    h.check("F1 the browser is back", layout_ui.browser_shown())
+    h.check("F1 the plate's row is selected", [x.split()[0] for x in t.selected_rows()] == ["Plate"], t.selected_rows())
+    s["wide"] = seen_width()
+    menu = r.open_marking_menu(CORNER)
+    if menu is not None:
+        r.click_marking_row(menu, "Find in Window")
+
+
+def seen_width():
+    """How wide the plate is on the screen, in pixels."""
+    corners = [h.screen_point(App.Vector(x, y, 0)) for x in (0, 40) for y in (0, 30)]
+    return max(p.x() for p in corners) - min(p.x() for p in corners)
+
+
+def f1_window():
+    h.check("F1 the plate fills the view", seen_width() > 1.5 * s["wide"], (s["wide"], seen_width()))
+
+
 # -- Save Copy As ------------------------------------------------------------------------------
 def v1_menu():
     s["folder"] = tempfile.mkdtemp()
@@ -363,6 +414,11 @@ STEPS = [
     t1_whole,
     g1_rigid,
     g1_dialog,
+    f1_hide,
+    f1_pick,
+    f1_find,
+    f1_found,
+    f1_window,
     v1_menu,
     v1_save,
     v1_saved,
