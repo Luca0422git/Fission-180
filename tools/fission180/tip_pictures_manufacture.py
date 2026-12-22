@@ -409,6 +409,34 @@ def contour3d():
         leave()
 
 
+BALL6 = {"type": "ball", "diameter": 6}
+
+
+@tp.picture("cam_scallop.png")
+def scallop():
+    b = round_part()
+    return toolpath_picture(b, operation(b, "scallop", BALL6, options={"passes": {"stepover": 2}}))
+
+
+@tp.picture("cam_pencil.png")
+def pencil():
+    b = block()
+    return toolpath_picture(b, operation(b, "pencil", {"type": "ball", "diameter": 10}))
+
+
+@tp.picture("cam_spiral.png")
+def spiral():
+    b = round_part()
+    return toolpath_picture(b, operation(b, "spiral", BALL6, options={"passes": {"stepover": 2}}))
+
+
+@tp.picture("cam_radial.png")
+def radial():
+    b = round_part()
+    options = {"passes": {"angular_step": 10, "inner_limit": 3}}
+    return toolpath_picture(b, operation(b, "radial", BALL6, options=options))
+
+
 # -- DRILLING ----------------------------------------------------------------------------------
 @tp.picture("cam_drill.png")
 def drill():

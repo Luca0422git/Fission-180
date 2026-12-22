@@ -627,6 +627,32 @@ class Engine:
             self.notes.append("wide")
         return Path.Path(text)
 
+    def _own(self, path):
+        """A module of Fission 180 that needs no FreeCAD, with the ones it needs itself, from
+        their files (this process may know nothing of the rest of Fission 180)."""
+        import importlib
+        import types
+
+        folder, name = os.path.split(path)
+        package = "fission180_own"
+        if package not in sys.modules:
+            sys.modules[package] = types.ModuleType(package)
+        sys.modules[package].__path__ = [folder]
+        return importlib.import_module("%s.%s" % (package, os.path.splitext(name)[0]))
+
+    def _surface(self, part):
+        """Scallop, Pencil, Spiral, Radial: Fission 180's own (manufacture_surface.py)."""
+        import Path
+
+        spec = part["surface"]
+        module = self._own(spec["code"])
+        points, triangles = [], []
+        for model in self.models:
+            some, facets = model.Shape.tessellate(max(0.001, 0.4 * float(spec["tolerance"])))
+            triangles += [tuple(i + len(points) for i in facet) for facet in facets]
+            points += [(p.x, p.y, p.z) for p in some]
+        return Path.Path(module.path(points, triangles, spec))
+
     def _part(self, part, controller, label):
         import importlib
 
@@ -636,6 +662,8 @@ class Engine:
             return Path.Path(part["gcode"]), None
         if part.get("vcarve"):
             return self._vcarve(part), None
+        if part.get("surface"):
+            return self._surface(part), None
         module = importlib.import_module("Path.Op.%s" % part["module"])
         self.chooser.controller = controller
         self._tolerance(part.get("tolerance") or 0.01)

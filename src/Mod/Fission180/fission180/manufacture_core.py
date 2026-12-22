@@ -1598,13 +1598,56 @@ OPERATIONS = {
         "what": "Machining Boundary",
         "ocl": True,
     },
+    "scallop": {
+        "curves": True,  # (the Machining Boundary's)
+        "title": "Scallop",
+        "group": "3d",
+        "engine": "Surface",  # (Fission 180's own: manufacture_surface)
+        "geometry": (),
+        "needs": False,
+        "tools": ("ball", "bull", "flat"),
+        "bottom": "model_bottom",
+        "what": "Machining Boundary",
+    },
+    "pencil": {
+        "curves": True,  # (the Machining Boundary's)
+        "title": "Pencil",
+        "group": "3d",
+        "engine": "Surface",  # (Fission 180's own: manufacture_surface)
+        "geometry": (),
+        "needs": False,
+        "tools": ("ball", "bull", "flat"),
+        "bottom": "model_bottom",
+        "what": "Machining Boundary",
+    },
+    "spiral": {
+        "curves": True,  # (the Machining Boundary's)
+        "title": "Spiral",
+        "group": "3d",
+        "engine": "Surface",  # (Fission 180's own: manufacture_surface)
+        "geometry": (),
+        "needs": False,
+        "tools": ("ball", "bull", "flat"),
+        "bottom": "model_bottom",
+        "what": "Machining Boundary",
+    },
+    "radial": {
+        "curves": True,  # (the Machining Boundary's)
+        "title": "Radial",
+        "group": "3d",
+        "engine": "Surface",  # (Fission 180's own: manufacture_surface)
+        "geometry": (),
+        "needs": False,
+        "tools": ("ball", "bull", "flat"),
+        "bottom": "model_bottom",
+        "what": "Machining Boundary",
+    },
 }
+# the 3D strategies FreeCAD's CAM has not: Fission 180's own (manufacture_surface)
+SURFACE_KINDS = ("scallop", "pencil", "spiral", "radial")
+CENTER_KINDS = ("spiral", "radial")  # (with a Center Point)
 # Fusion's entries Fission 180 lists greyed, with why (kind -> (title, group, reason))
 NOT_BUILT = {
-    "scallop": ("Scallop", "3d", "FreeCAD's engine has no constant-scallop strategy."),
-    "pencil": ("Pencil", "3d", "FreeCAD's engine has no pencil strategy."),
-    "spiral": ("Spiral", "3d", "FreeCAD's engine has no 3D spiral strategy."),
-    "radial": ("Radial", "3d", "FreeCAD's engine has no radial strategy."),
     "steep_shallow": ("Steep and Shallow", "3d", "A Fusion extension; FreeCAD's engine has none."),
 }
 OCL_MISSING = (
@@ -1643,7 +1686,7 @@ COMPENSATIONS = (
 MACHINE_COMP = ("control", "wear", "inverse_wear")
 
 # the 3D strategies that cut the whole part, and Fusion's Machining Boundary for them
-BOUNDARY_KINDS = ("adaptive3d", "parallel", "contour3d")
+BOUNDARY_KINDS = ("adaptive3d", "parallel", "contour3d") + SURFACE_KINDS
 BOUNDARIES = (
     ("none", "None"),
     ("box", "Bounding Box"),
@@ -1657,7 +1700,14 @@ CONTAINMENTS = (
 )
 # Rest Machining: only what a tool before (or the operations before) left
 REST_KINDS = ("pocket2d", "adaptive2d", "adaptive3d", "pocket3d", "parallel", "contour3d")
+REST_KINDS += SURFACE_KINDS
 REST_SOURCES = (("tool", "From Tool"), ("operations", "From Operations Before"))
+
+# Scallop, Spiral, Radial: which end of the surface is cut first
+ORDERS = (("outside_in", "Outside In"), ("inside_out", "Inside Out"))
+# Scallop's passes lie closer than the ridge between two flat ones asks: where a pass turns a
+# corner the way to the next one is longer (measured: 1.17 times at a right angle)
+CUSP_CLOSER = 0.85
 
 # Trace: where the tool runs, seen along the cut
 SIDEWAYS = (("center", "Center"), ("left", "Left"), ("right", "Right"))
@@ -1677,6 +1727,7 @@ OP_DEFAULTS = {
         "boundary": "none",  # 3D: Machining Boundary (BOUNDARIES)
         "containment": "center",  # where the tool stays at it (CONTAINMENTS)
         "boundary_offset": 0.0,  # out from it; with the tool inside: in from it
+        "center": [],  # Spiral, Radial: [x, y, z] in design coordinates; none: the part's middle
         "tabs": {
             "on": False,
             "shape": "rectangular",
@@ -1800,6 +1851,27 @@ KIND_DEFAULTS = {
         "passes": {"multiple_depths": True},
         "heights": {"bottom": {"from": "model_bottom", "offset": 0.0}},
     },
+    "scallop": {
+        "passes": {"order": "outside_in", "cusp_height": None},  # (instead of the Stepover)
+        "heights": {"bottom": {"from": "model_bottom", "offset": 0.0}},
+    },
+    "pencil": {
+        "passes": {"bitangency": 20.0, "overthickness": 0.0, "pencil_stepovers": 0},
+        "heights": {"bottom": {"from": "model_bottom", "offset": 0.0}},
+    },
+    "spiral": {
+        "passes": {"order": "inside_out", "inner_limit": 0.0, "outer_limit": 0.0},
+        "heights": {"bottom": {"from": "model_bottom", "offset": 0.0}},
+    },
+    "radial": {
+        "passes": {
+            "order": "inside_out",
+            "angular_step": 2.0,
+            "inner_limit": 0.0,
+            "outer_limit": 0.0,  # 0: as far as the part goes
+        },
+        "heights": {"bottom": {"from": "model_bottom", "offset": 0.0}},
+    },
 }
 
 
@@ -1815,7 +1887,7 @@ TOLERANCE_KINDS = (
     "pocket3d",
     "parallel",
     "contour3d",
-)
+) + SURFACE_KINDS
 TOLERANCE_MIN, TOLERANCE_MAX = 0.001, 1.0
 # Operations whose FreeCAD engine FreeCAD itself calls experimental: the dialog and the
 # browser say so, and point at Simulate (3D Adaptive Clearing: Adaptive's
@@ -1962,8 +2034,9 @@ _OPTIONAL_NUMBERS = (
     "lead_radius",
     "lead_linear",
     "helix_diameter",
+    "cusp_height",
 )
-_WHOLE_NUMBERS = ("finishing_passes", "roughing_count", "count")
+_WHOLE_NUMBERS = ("finishing_passes", "roughing_count", "count", "pencil_stepovers")
 
 
 def _numbers_of(values, base):
@@ -1986,6 +2059,48 @@ def _numbers_of(values, base):
                 raise CamError("%s is a whole number." % key.replace("_", " ").capitalize())
             number = int(number)
         values[key] = number
+
+
+def _center(value):
+    """The middle of Spiral and Radial: [] or one point, [x, y, z] in design coordinates."""
+    if value and not isinstance(value[0] if isinstance(value, (list, tuple)) else value, (list, tuple)):
+        value = [value]  # (a point by itself)
+    try:
+        found = tab_points(value)
+    except CamError:
+        found = [None, None]
+    if len(found) > 1:
+        raise CamError("The center is one point [x, y, z].")
+    return found
+
+
+def corner_of(t):
+    """The corner radius a tool's ridges between two passes are round with (0: a flat one)."""
+    radius = float(t["diameter"]) / 2.0
+    return {"ball": radius, "bull": min(float(t.get("corner_radius") or 0.0), radius)}.get(
+        t["type"], 0.0
+    )
+
+
+def cusp_of(t, over):
+    """Scallop: how high the ridges between its passes are at the most, for a Stepover."""
+    r, half = corner_of(t), float(over) / CUSP_CLOSER / 2.0
+    return r - math.sqrt(max(r * r - half * half, 0.0))
+
+
+def stepover_of_cusp(t, height):
+    """Scallop: the Stepover that keeps the ridges under a height."""
+    r, height = corner_of(t), float(height)
+    if r <= 0:
+        raise CamError(
+            "Cusp Height needs a ball or bull nose end mill: a flat one leaves steps. Set the "
+            "Stepover instead."
+        )
+    if not 0.0 < height <= r + EPS:
+        raise CamError(
+            "The Cusp Height is between 0 and the tool's corner radius (%s mm)." % fmt(r)
+        )
+    return CUSP_CLOSER * 2.0 * math.sqrt(max(2.0 * r * height - height * height, 0.0))
 
 
 REST_NUMBERS = ("rest_diameter", "rest_corner", "rest_ignore", "boundary_offset")
@@ -2042,6 +2157,12 @@ def op_options(kind, given=None):
         raise CamError("The cut direction is climb or conventional.")
     if kind in CLIMB_ONLY:  # (a design kept while the dialog still offered it)
         passes["direction"] = "climb"
+    if passes.get("order", "inside_out") not in [k for k, _t in ORDERS]:
+        raise CamError("Order is outside_in or inside_out.")
+    out["geometry"]["center"] = _center(out["geometry"].get("center"))
+    if passes.get("cusp_height") is not None and out.get("tool"):
+        passes["stepover"] = stepover_of_cusp(out["tool"], passes["cusp_height"])
+        passes["cusp_height"] = None
     if passes["sideways"] not in [k for k, _t in SIDEWAYS]:
         raise CamError("Sideways Compensation is center, left or right.")
     if passes["cycle"] not in [k for k, _t, _b in DRILL_CYCLES]:
@@ -2163,8 +2284,12 @@ def limits_of(kind, options, h, speeds, source, stock_top=None):
     engine gets it as the area it clears), its rest, which way its rounds go (3D Contour), and
     how the tool goes between the pieces."""
     geometry, passes = options["geometry"], options["passes"]
-    loops = source.get("boundary") if kind != "adaptive3d" else None
+    # (Fission 180's own 3D strategies begin at their boundary: nothing to take away)
+    own = kind in SURFACE_KINDS
     rest = rests(kind, options)
+    if own and not rest:
+        return None
+    loops = source.get("boundary") if kind != "adaptive3d" and not own else None
     flat = kind == "parallel"
     if not loops and not rest and not flat and kind != "contour3d":
         return None
@@ -2179,8 +2304,8 @@ def limits_of(kind, options, h, speeds, source, stock_top=None):
         "rest": None,
         "lift": h["feed"] if h["feed"] > highest + EPS else h["retract"],
         "top": highest,
-        "hop": 1.6 * stepover(options) if flat else 0.0,
-        "link": flat,
+        "hop": 1.6 * stepover(options) if flat else float(options["tool"]["diameter"]) * own,
+        "link": flat or own,
         "deep": down if flat else None,  # (each level lies right under the one before)
         "ramp": float(options["linking"].get("ramp_angle") or 2.0) if flat and down else None,
         "ramp_over": down,
@@ -2196,6 +2321,70 @@ def limits_of(kind, options, h, speeds, source, stock_top=None):
             "floors": source.get("floors"),
             "bottom": source.get("bottom"),
         }
+    return out
+
+
+def surface_spec(kind, options, env, source, speeds):
+    """What manufacture_surface.path makes the toolpath of Scallop, Pencil, Spiral or Radial
+    from (lengths in mm, feeds in mm/s, places in the setup's coordinates)."""
+    h, passes, t = env["heights"], options["passes"], options["tool"]
+    leave = passes.get("stock_to_leave")
+    highest = max([h["top"]] + list(env.get("stock") or [])[-1:])
+    order, climb = passes.get("order") or "inside_out", passes["direction"] == "climb"
+    outward, both = order == "inside_out", bool(passes.get("both_ways", True))
+    return {
+        "kind": kind,
+        "tool": {k: t.get(k) for k in ("type", "diameter", "corner_radius")},
+        "tolerance": tolerance(kind, options),
+        "loops": source.get("boundary"),
+        "off": boundary_off(options),
+        "bottom": h["bottom"],
+        "top": h["top"],
+        "radial": float(passes["radial_stock"]) if leave else 0.0,
+        "axial": float(passes["axial_stock"]) if leave else 0.0,
+        "lift": h["feed"] if h["feed"] > highest + EPS else max(h["retract"], highest + 1.0),
+        "feed": float(speeds["cutting_feed"]) / 60.0,
+        "plunge": float(speeds["plunge_feed"]) / 60.0,
+        "stepover": stepover(options),
+        "order": order,
+        "direction": passes["direction"],
+        # (climb: what is still to cut on the right. Spiral: outside the turns when it goes
+        # outwards. Radial: where the next pass will be)
+        "left": climb == outward if kind == "spiral" else climb != outward or both,
+        "both_ways": both,
+        "center": env.get("center"),
+        "angle": float(passes.get("angular_step") or 2.0),
+        "inner": float(passes.get("inner_limit") or 0.0),
+        "outer": float(passes.get("outer_limit") or 0.0),
+        "bitangency": float(passes.get("bitangency") or 20.0),
+        "thick": float(passes.get("overthickness") or 0.0),
+        "stepovers": int(passes.get("pencil_stepovers") or 0),
+    }
+
+
+def _surface_problems(kind, options):
+    passes = options["passes"]
+    d = float((options.get("tool") or {}).get("diameter") or 0.0)
+    out = []
+    if kind != "radial" and (kind != "pencil" or passes["pencil_stepovers"]):
+        over = stepover(options) if d else 1.0
+        if d and not 0.001 <= over <= d + EPS:
+            out.append("The Stepover is between 0 and the tool's diameter (%s mm)." % fmt(d))
+    if kind == "radial" and not 0.05 - EPS <= passes["angular_step"] <= 90.0 + EPS:
+        out.append("The Angular Step is between 0.05 and 90 degrees (Passes tab).")
+    if kind in ("radial", "spiral"):
+        inner, outer = passes["inner_limit"], passes["outer_limit"]
+        if inner < 0 or outer < 0:
+            out.append("The Inner and the Outer Limit cannot be less than 0 (Passes tab).")
+        elif 0 < outer <= inner:
+            out.append("The Outer Limit must be bigger than the Inner Limit (Passes tab).")
+    if kind == "pencil":
+        if not 1.0 - EPS <= passes["bitangency"] <= 90.0 + EPS:
+            out.append("The Bitangency Angle is between 1 and 90 degrees (Passes tab).")
+        if not 0.0 <= passes["overthickness"] <= max(d, 1.0) * 5.0:
+            out.append("The Overthickness is between 0 and %s mm (Passes tab)." % fmt(5.0 * d))
+        if not 0 <= passes["pencil_stepovers"] <= 20:
+            out.append("The Number of Stepovers is between 0 and 20 (Passes tab).")
     return out
 
 
@@ -2351,6 +2540,8 @@ def value_problems(kind, options):
             "V-Carve needs a chamfer mill (a V bit): pick one on the Tool tab, or untick V-Carve "
             "(Passes tab) to follow the lines with this tool."
         )
+    if kind in SURFACE_KINDS:
+        out += _surface_problems(kind, options)
     if kind == "chamfer2d":
         if float(passes.get("chamfer_width") or 0.0) <= 0.0:
             out.append("The Chamfer Width must be more than 0.")
@@ -3042,6 +3233,10 @@ def engine_plan(kind, options, env):
                 source,
             )
             parts[-1]["scan_margin"] = waterline_margin(d)
+    elif kind in SURFACE_KINDS:
+        for source in given:
+            part({}, source)
+            parts[-1]["surface"] = surface_spec(kind, options, env, source, speeds)
     else:
         raise CamError("%s has no engine yet." % info["title"])
     if kind in REST_KINDS and kind != "pocket2d":
