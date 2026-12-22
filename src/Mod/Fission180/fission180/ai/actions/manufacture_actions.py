@@ -9,8 +9,6 @@ cam_setup / cam_operation / cam_edit (fission180/ai/ops/manufacture_ops.py: what
 models run). Toolpaths are no part of the undo history (like a solve's results): they are
 generated after the step is closed."""
 
-import math
-
 from .. import bridge_core
 from ..executor import UserError, _clean, _plain, json_result
 from . import action
@@ -364,190 +362,20 @@ def _pick_keys(ctx, args, step):
         step["of"] = _body_name(ctx, args["of"])
 
 
-# operations that may cut below the model on purpose: an engraving or a chamfer nobody drew
-_MARKS = ("engrave", "trace", "chamfer2d", "slot")
-_MOST_MOVES = 60000  # (a longer program is not simulated in every answer: cam_simulate)
-
-
-def _on_purpose(op):
-    data = _cam().op_data(op)
-    return data["kind"] in _MARKS or (data["options"].get("tool") or {}).get("type") == "spot"
-
-
-def _play(setup, play, model, only=None):
-    """Play a setup's operations one after the other: [{"name", "id", "removed_mm3", and with
-    `model` (the part's heights) "new_gouge_mm2", "deepest_gouge_mm", "gouge_at" of what
-    the operation itself cut into the part}]. `only`: the ids to compare with the part."""
+def _play(setup, play, model):
+    """manufacture_check.play with the AI's Stop between the operations."""
     from .. import workspaces_core as wc
+    from ... import manufacture_check
 
-    rows = []
-    last = play.stock.start_volume() - play.stock.volume()  # (what was cut before these)
-    for at, item in enumerate(play.operations):
-        wc.safe_point("simulating %s" % item["label"], at, len(play.operations))
-        look = model is not None and (only is None or item["name"] in only)
-        before = play.stock.heights.copy() if look else None
-        while not play.done() and play.steps[play.at][0] <= at:
-            play.step_moves(1)
-        removed = play.stock.start_volume() - play.stock.volume()
-        row = {"name": item["label"], "id": item["name"], "removed_mm3": _r(removed - last, 1)}
-        last = removed
-        if look:
-            found = _cam().compare_with_part(play.stock, model, before)["gouges"]
-            if found["cells"]:
-                row["new_gouge_mm2"] = found["area_mm2"]
-                row["deepest_gouge_mm"] = found["deepest_mm"]
-                row["gouge_at"] = found["at"]
-        rows.append(row)
-    return rows
-
-
-_TOPS = {}  # the part's heights of the last setup asked about (_model_heights)
-_PLAYED = {}  # {which operations, as they were: (the stock's heights after them, the part's)}
-
-
-def _mark(setup, ops):
-    """Which toolpaths these are: the design, the setup and every operation's fingerprint (of
-    its geometry, options, tool and setup)."""
-    return (
-        setup.Document.Uid,
-        setup.Name,
-        tuple((o.Name, _cam().result(o).get("fingerprint")) for o in ops),
-    )
+    return manufacture_check.play(setup, play, model, tick=wc.safe_point)
 
 
 def _against_part(setup, ops):
-    """What the toolpaths of `ops` do to the part, played after the setup's operations
-    before them: {operation id: {"said": [sentences], "wrong": [those that are a mistake
-    whatever was meant], "numbers"}} of the ones with something to say; None when that
-    could not be worked out (the answers then say so)."""
-    cam, core = _cam(), _core()
-    names = [o.Name for o in ops]
-    every = [o for o in cam.operations(setup) if cam.state(o, setup) == "valid"]
-    asked = [i for i, o in enumerate(every) if o.Name in names]
-    if not asked:
-        return {}
-    every = every[: asked[-1] + 1]
-    try:
-        # (from the stock the operations before it left the last time, when they are the same)
-        whole = _mark(setup, every)
-        done = [_mark(setup, every[:n]) for n in range(asked[0] + 1)]
-        n = next((n for n in range(asked[0], 0, -1) if done[n] in _PLAYED), 0)
-        play = cam.playback(setup, every[n:])
-        if len(play.steps) > _MOST_MOVES:
-            return None
-        every = every[n:]
-        model = None
-        if n:
-            heights, model = _PLAYED[done[n]]
-            play.stock.heights[:, :] = heights
-        if model is None:
-            model = _model_heights(setup, play.stock)
-        rows = _play(setup, play, model, names)
-        while len(_PLAYED) > 5:
-            _PLAYED.pop(next(iter(_PLAYED)))
-        _PLAYED[whole] = (play.stock.heights.copy(), model)
-    except Exception as exc:
-        from ... import warn
+    """manufacture_check.against_part (the same words as the window's Post Process)."""
+    from .. import workspaces_core as wc
+    from ... import manufacture_check
 
-        warn("manufacture: the toolpaths were not checked against the part: %s" % exc)
-        return None
-    out = {}
-    fr = cam.frame(setup)
-    for index, (op, row) in enumerate(zip(every, rows)):
-        if op.Name not in names:
-            continue
-        said, wrong, numbers = [], [], {}
-        data = cam.op_data(op)
-        tool = data["options"].get("tool") or {}
-        if row.get("new_gouge_mm2"):
-            numbers = {
-                "gouge_mm2": row["new_gouge_mm2"],
-                "deepest_gouge_mm": row["deepest_gouge_mm"],
-                "gouge_at": row["gouge_at"],
-            }
-            text = (
-                "%s cuts into the part: %s mm2 of it, up to %s mm deep at %s (setup coordinates)"
-                % (
-                    op.Label,
-                    core.fmt(row["new_gouge_mm2"]),
-                    core.fmt(row["deepest_gouge_mm"]),
-                    row["gouge_at"],
-                )
-            )
-            if _on_purpose(op):
-                said.append(
-                    text + ". Right only if that mark is meant and is not drawn in the model; "
-                    "else raise its Bottom Height or pick a smaller tool."
-                )
-            else:
-                wrong.append(text + ": check its picks, Bottom Height, tool and stock to leave.")
-        crashes = [c for c in play.collisions if c["operation"] == index]
-        if crashes:
-            deepest = max(crashes, key=lambda c: c["depth"])
-            numbers["rapids_into_stock"] = len(crashes)
-            wrong.append(
-                "%s moves into the stock at rapid speed (%s mm deep at %s): raise its Retract / "
-                "Feed Height or change the order."
-                % (op.Label, core.fmt(deepest["depth"]), deepest["point"])
-            )
-        hits = [c for c in play.hits if c["operation"] == index]
-        if hits:
-            deepest = max(hits, key=lambda c: c["depth"])
-            numbers["holder_hits"] = len(hits)
-            wrong.append(
-                "%s: the tool's %s runs into the stock, %s mm deep at %s (only the flutes cut): "
-                "use a longer tool, or clear the stock above first."
-                % (op.Label, deepest["part"], core.fmt(deepest["depth"]), deepest["point"])
-            )
-        if tool.get("type") == "tap" and row["removed_mm3"] > 0:
-            radius = float(tool["diameter"]) / 2.0
-            # (more than a turn's depth of solid metal a hole: a tap cannot drill)
-            holes = max(1, len(cam.op_picks(op)))
-            turn = math.pi * radius * radius * float(tool.get("pitch") or 1.0)
-            if row["removed_mm3"] > holes * turn:
-                numbers["tap_into_solid_mm3"] = row["removed_mm3"]
-                wrong.append(
-                    "%s runs into solid material: its hole is not drilled as wide or as deep "
-                    "before it (a tap breaks). Drill it first, deeper than the tap goes." % op.Label
-                )
-        if data["kind"] == "drill":
-            lowest = ((cam.result(op).get("stats") or {}).get("min_cut_z")) or 0.0
-            under = fr.stock_box[2] - lowest
-            if under > 0.01:
-                said.append(
-                    "%s goes %s mm below the stock: keep that clear (a board under it, no vise "
-                    "parallels there)." % (op.Label, core.fmt(under))
-                )
-        deep = _deep_pass(op, row["removed_mm3"])
-        if deep:
-            said.append(deep)
-        if said or wrong:
-            out[op.Name] = {"said": said, "wrong": wrong, "numbers": numbers}
-    return out
-
-
-def _deep_pass(op, removed):
-    """A sentence when an operation takes more than its tool's stepdown in one pass, of
-    material: `removed` mm3 (a finishing pass along walls roughed before takes a sliver)."""
-    core = _core()
-    data = _cam().op_data(op)
-    options = data["options"]
-    if data["kind"] not in ("face", "contour2d", "pocket2d", "pocket3d", "slot"):
-        return ""
-    if options["passes"].get("multiple_depths") or not options.get("tool"):
-        return ""
-    heights = (_cam().result(op).get("stats") or {}).get("heights") or _cam().op_heights(op)
-    depth, step = heights["top"] - heights["bottom"], core.stepdown(options)
-    if depth <= 1.5 * step + 1e-6:  # (a little over it is no harm)
-        return ""
-    length = float((_cam().result(op).get("stats") or {}).get("cut_length") or 0.0)
-    if removed < 0.1 * float(options["tool"]["diameter"]) * depth * length:
-        return ""
-    return (
-        "%s cuts %s mm deep in one pass and its tool's stepdown is %s mm: "
-        "passes.multiple_depths true (options) takes it in steps."
-        % (op.Label, core.fmt(depth), core.fmt(step))
-    )
+    return manufacture_check.against_part(setup, ops, tick=wc.safe_point)
 
 
 def _with_edit(text):
@@ -920,23 +748,9 @@ def cam_simulate(ctx, args):
 
 # == wave 8, ai-workspaces: gouges, the Setup Sheet and the Tool Library =========================
 def _model_heights(setup, stock):
-    """The model's top over the simulation's stock grid (setup coordinates; None when the
-    model cannot be read: the answer then has no gouge numbers)."""
-    from .. import workspaces_core as wc
+    from ... import manufacture_check
 
-    try:
-        cam = _cam()
-        # (kept while the setup, its bodies and the grid are the same: a second on a big part)
-        key = (setup.Document.Uid, setup.Name, cam.setup_signature(setup))
-        key += (tuple(stock.box), stock.cell)
-        if _TOPS.get("key") != key:
-            _TOPS.update(key=key, heights=cam.part_heights(setup, stock))
-        return _TOPS["heights"]
-    except Exception as exc:
-        from ... import warn
-
-        warn("cam_simulate: the model's heights could not be worked out: %s" % exc)
-        return None
+    return manufacture_check.model_heights(setup, stock)
 
 
 def _compare(stock, model):
