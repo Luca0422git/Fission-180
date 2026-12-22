@@ -74,7 +74,7 @@ Done: Force 1 is now Force 1000 N.
 "kind":"force",
 "what":"Force 1000 N",
 "on":"Body1: 1 face",
-"options":{"direction":"vector","flip":false,"magnitude":1000,"per_entity":false,"vector":[0,0,-1]},
+"options":{"direction":"vector","flip":false,"limit":0,"magnitude":1000,"per_entity":false,"point":[0,0,0],"vector":[0,0,-1]},
 "suppressed":false}
 ```
 

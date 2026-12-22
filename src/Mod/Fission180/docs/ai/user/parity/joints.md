@@ -186,6 +186,20 @@ it solves Fission 180 holds each group of jointed parts that nothing grounds by 
 helper that is pointed at nothing again right after (`joints.free_anchors`,
 `_hold_free_groups`). Nothing is grounded in the design, nothing shows in the browser.
 
+### Pin / Unpin
+
+Autodesk (blog *Introducing Ground to Parent*): the old Ground is Pin since 2024; Ground to Parent
+ties a component to the one it is in, Pin "fixes the component in place in the design itself".
+Here: right-click a component > Pin (or Command Search "Pin"). A nested component that is grounded
+to its parent goes along when the parent is dragged; one that is pinned does not, so the components
+around it are held too, and say which one is pinned (`joints.pin`, the reasons on the Ground:
+`Fission180Holds`). The rows of pinned components have a drawing pin. The AI: `ground` with `pin`.
+
+### Save Copy As of a component
+
+The joints between its parts go along with their limits, lock, motion links and rigid groups
+(`joints_copy.py`); those to something outside it stay behind and are named.
+
 ### Rigid Group
 
 Pick two or more components, Include Child Components, OK: a Rigid Group step; the components
@@ -244,7 +258,9 @@ records the new positions as a step in the timeline ("Position N"; made with a c
 active, it is that component's step, like every feature: before 2026-12-18 it went to the
 design's timeline only, so the active component's showed nothing after the click); Revert returns the
 components to the last captured position (or, without one, to where the joints had put them).
-A command that depends on positions (Joint, As-built Joint, Joint Origin, Rigid Group) first
+A command that depends on positions (Joint, As-built Joint, Joint Origin, Rigid Group, Tangent Relationship, Duplicate With Joints; since
+2026-12-22 also Create Sketch, every CONSTRUCT command, Combine and Split Body: tutorials show Fusion
+asking for a sketch on a component's face, the others are a **Guess**) first
 asks: Fission 180 shows a question "Some components were moved since the last captured position"
 with Capture Position (records it, then the command opens), Revert (puts them back, then the
 command opens) and Cancel (**Fission180**: Fusion's buttons are Capture Position / Continue,
@@ -263,16 +279,70 @@ Align back (VEX journey, beta 3: G, as Fusion's Align is a timeline step).
 | Press on a component in the canvas and drag: it moves within the freedom its joints leave it | Autodesk (blog 11), Forum (11) | Same (`joints_drag.py`): the drag holds the point that was pressed; a Revolute turns by the angle the pointer goes round its axis (seen edge-on: to the point of the circle under the pointer), a Slider slides to the point of its line nearest the pointer, Cylindrical / Pin-Slot do both, Planar slides in its plane, Ball turns about its centre, all live |
 | A component held by nothing moves freely | Forum (11) | It moves in the plane facing you through the pressed point (**Guess**: the plane) |
 | Grounded parts stay; parts rigidly held to them stay | Noble (12) | Same; a note says why ("grounded: it does not move"); the drag makes no undo step and draws no box |
-| A part chained to the ground through several joints | **Guess** | The first joint with a motion on the way from the pressed part to the ground moves (with everything beyond it); the solver brings the rest of a closed loop along, and the drag stops where the joints cannot follow ("Closed loops") |
+| A part chained to the ground through several joints, or in a closed loop | Autodesk (11: "so that joint-based mechanisms can be tested by dragging") | The whole mechanism moves so that the pressed point stays under the pointer ("Dragging a mechanism"); a part on one joint turns or slides on it as above |
 | A group of jointed parts with nothing grounded | **Guess** | Dragging the part the group hangs on (component 2 of its oldest joint) moves the whole group in the view plane; dragging any other part moves it on its joint |
 | Joint limits stop a drag | Autodesk (7) | Same (the joint is clamped to its limits) |
-| Contact sets stop a drag where parts touch | Autodesk (17) | Same while Enable Contact Sets (or All Contact) is on: the move is cut back to where the parts only touch (bounding boxes, then the solids' distance and common volume, halving the move twelve times) |
+| Contact sets stop a drag where parts touch | Autodesk (17) | Same while Enable Contact Sets (or All Contact) is on: see "Contact" |
 | Motion links make the linked joint follow | Autodesk (16) | Same |
 | Only components drag; a drag on a body draws a window box | Forum (11) | Components (`App::Part`) always drag; a body at the root drags only when it stands in for a component in the assembly (jointed, grounded, in a rigid group or a contact set) (**Fission180**: Fission 180's joints take root bodies as components); a plain body: the window box as before |
 | SELECT > Component Drag | Autodesk (11) | A tick in the SELECT menu (on by default, remembered); off, a drag that starts on a component draws a window box. **(Fission 180)**: shown in every design; Fusion shows it for direct designs |
 | One undo step per drag; the POSITION panel then offers Capture / Revert | Autodesk (6, 13) | Same: one step "Drag <component>"; Esc during the drag puts everything back; Capture Position / Revert get enabled |
 | Shift / Ctrl + drag | **Guess** | A selection box (adds / toggles) as before |
 | Inside a command | **Guess** | No component drag (a drag there is the command's box) |
+
+### Dragging a mechanism (2026-12-22, G-05)
+
+`mechanism_core.py` (numpy only) and `mechanism.py` (reads the design, writes it back). Everything
+the pressed part can take along is one mechanism: chained by joints, tied by motion links or tangent
+relationships, or one component inside another. Parts that rigid joints or a rigid group hold together
+are one body; the grounded ones are the fixed body (a group nothing grounds hangs on the part named
+under "Ground / Unground").
+
+- The unknowns are the joints' own motions along a tree from the fixed body, so these joints cannot
+  come apart; the joints left over (closed loops), motion links and locked joints are equations, limits
+  are bounds.
+- The pressed point goes as near the pointer as it can, in steps in which no body turns more than 8
+  degrees, each corrected until everything holds again. So nothing jumps into its mirrored place; past
+  its reach the mechanism stops, and comes back the way it went.
+- What the pointer leaves open (an arm has more joints than it needs) stays as near as it can to how
+  it stood when the button went down: back at the start, everything stands as it did.
+- Where two ways meet (the arms of a parallelogram in line) it goes on as it came; a piston at the end
+  of its stroke can be pulled back in, to the side it came from.
+- Limits stop a joint and the others go on; a motion link's follower at its limit stops its leader.
+- **Guess**: how Fusion shares a pull between several joints. Fission 180 takes the smallest motion.
+
+FreeCAD's solver is not asked while the mouse moves; when the button comes up the joints are
+checked as after every command. Checks: `mechanism_check.py` (a four-bar linkage, a crank and
+slider, a parallelogram, a six-joint arm, gears on a carrier), `test_mechanism_core.py`,
+scenario `joints_chain_lock`.
+
+### Lock (2026-12-22, G-40)
+
+| Fusion | Evidence | Fission 180 |
+|---|---|---|
+| Right-click a joint > Lock: "locks the current position and settings of the joint" | Autodesk (21) | Lock in the joint's browser menu (not for a Rigid joint); it says Unlock while it is locked, the row shows a padlock and its tooltip says "(locked)". One undo step, saved with the design |
+| "You can still edit the joint and its limits, but you can not move the joint until you unlock" | Autodesk (21) | Same: drags, Drive Joints, animations, motion links, motion studies and Rest leave it; the rest of the mechanism moves round it. Drive Joints, Animate Joint and a drag that could only move it say that it is locked |
+
+### Tangent Relationship (ASSEMBLE; 2026-12-22, G-89)
+
+26. Autodesk Fusion help, *Create a tangent relationship* (ASM-TANGENT-RELATIONSHIP) and *Constrain
+    components* (CONSTRAIN-COMPONENTS), read through search excerpts: Design > Solid > Assemble >
+    Tangent Relationship; pick a face on component 1, then a face on component 2; "the components move
+    to display a preview of the tangent relationship"; newer versions call it a Tangent constraint, with
+    All Faces for the old behaviour and Flip. Autodesk Community, *How to assemble/animate barrel cam*:
+    one face each; "if all the faces are tangent, it will normally bridge from the one you select".
+
+| Fusion | Evidence | Fission 180 |
+|---|---|---|
+| A face on component 1, a face on component 2, a preview | Autodesk (26) | Same (`tangent_ui.py`, `tangent.py`): component 1 comes to component 2, which stays; where its joints do not let component 1 come all the way, both move. A free component turns so that the faces look at each other |
+| Faces that run on tangentially are taken too | Forum (26) | Same |
+| Flip | Autodesk (26) | Component 1 touches the other side: both faces then look the same way |
+| It holds while the parts move | Autodesk (26) | In drags, Drive Joints, Animate, motion studies and after every rebuild; a follower also stays down on its cam when it is pulled (**Guess**) |
+| A free component on a face | **Guess** | It slides on it, facing the same way (it does not roll or tip) |
+| In the timeline and the browser | **Guess** at the folder | A step "Tangent Relationship 1", listed in the Joints folder: Edit, Suppress, Find in Timeline, Rename, Delete; it goes with its component |
+
+The touching point is followed on the faces themselves (`tangent.Touch`), so it is exact: a flat
+follower on a disc 4 mm off its centre stands at 10 + 4 sin(angle) to 0.002 mm.
 
 ### Position modes (Joint, As-built Joint, Joint Origin; wave 4)
 
@@ -313,7 +383,9 @@ Align back (VEX journey, beta 3: G, as Fusion's Align is a timeline step).
 |---|---|---|
 | Disable Contact / Enable Contact Sets / Enable All Contact, one of them on | Autodesk (17) | Three ticked entries of the ASSEMBLE menu, saved with the design (one undo step each); off at first |
 | New Contact Set: two or more components | Autodesk (17) | Same; "Contact Set 1" in the browser's Contacts folder (not in the timeline, **Guess**); Edit, Suppress, Rename, Delete from its menu |
-| The components of an active set stop where they touch | Autodesk (17) | While dragging and in Drive Joints (it says which parts touch); parts that already overlap when the move starts do not stop it |
+| The components of an active set stop where they touch | Autodesk (17) | While dragging, in Drive Joints, in every animation that plays more than the joint alone (the dialogs' Animate, Preview Motion with All Limits, Animate Joint Relationships) and in motion studies; it says which parts touch. Parts that already overlap when the move starts do not stop it |
+| Nothing is jumped over | **Guess** | The way is looked at in pieces thinner than the thinnest part (`contact.py`), so a fast drag or a big value typed does not carry a part through a thin wall. Parts that move against each other stop each other too, and so does what a motion link takes along |
+| A motion study with contact | Autodesk Community: *Enabling Contact Sets locks motion study* | A joint is held where its parts touch and goes on once its line leads away again (`contact.StudyRun`) |
 
 ### Motion Study (ASSEMBLE > Motion Study; wave 4)
 
@@ -368,6 +440,16 @@ type demands) and treats a broken one as a failure: the dialog says **"The joint
 be satisfied together: <joint> fights the others"** (several: "Rigid 1 and Rigid 2 fight the
 others"), OK is refused, Cancel puts everything
 back. (Fusion shows a similar warning and leaves the joint red.)
+
+**With which joints** (2026-12-22, `mechanism.rivals`): the message names them: "Rigid 3 fights
+Revolute 1 and Revolute 2". Named are the joints of which each one, left out, lets the rest hold;
+a joint that hangs on one of the parts but has no share in it is not named, a locked joint is
+marked "(locked)". When no single one is to blame, the joints on the shortest way between the two
+components are named. When the joint would hold turned over, the message says so ("Flip
+Cylindrical 1 and it holds"). FreeCAD's solver needed 6 to 12 s for 40 to 60 parts, and
+minutes for 150, to give up, with the window standing still: with more than 16 joints our own
+solver goes first, and FreeCAD's is asked only when that one cannot tell. Checks:
+`headless/fighting_check.py`, scenarios `joints_asbuilt_group`, `four_bar_clicks`.
 
 ## Wave 7: the book parity report (0.1.0-beta.4.0.0, branch `sf/book-joints`)
 
@@ -495,6 +577,24 @@ The repair also runs while another dialog is open (its own joint is left to it).
 | Animate Joint Relationships: with the other joints, grounds and contact sets | Autodesk (21) | A second menu entry: everything tied to the joint follows, contact sets stop it where parts touch (`drive_until_contact`) |
 | Esc stops; the components stand where they were | Autodesk (9) | Same |
 
+### Contact that pushes (2026-12-22)
+
+| Fusion | Evidence | Fission 180 |
+|---|---|---|
+| With contact on, a component that is driven into another moves it when its joints allow it | **Guess**: no source found for how Fusion pushes (its forum advice found is to use motion links and motion studies) | Same, in drags, Drive Joints, animations that play more than the joint alone and motion studies. A part no joint lets go further stops the move, and the dialog says which parts touch |
+| A cam's follower comes back | **Guess** | A joint with a Rest value acts as a spring while contact is on: it goes back as far as what it touches lets it |
+| Parts drawn into each other | **Guess** | Contact cannot count between them: the move says so once ("... already overlap, so contact does not count between them") instead of showing a wrong motion |
+
+How (`contact.Bumpers`, asked by `mechanism_core`): where two parts are near each other, the
+places of nearest approach and the way between them are kept as limits that push but never pull;
+after each small step they are looked at again. When all joints move in one plane (most linkages,
+Geneva drives, ratchets, cams on parallel axes) the parts' outlines are compared
+(`outline_core.py`: lines and arcs, exact), which takes milliseconds; otherwise the geometry
+kernel measures face against face. Parts that push stand within about 0.01 mm of each other. It is
+shape only: no weight, no friction, no bounce; a part that is pushed stays where it was pushed to.
+Checks: `headless/pushing_check.py` (a pushed block, a Geneva drive's quarter turn for each turn of its crank, a ratchet both
+ways, a cam against its lift, a study), scenario `pushing_contact`.
+
 ### Motion Link > Link with Same Joint
 
 | Fusion | Evidence | Fission 180 |
@@ -525,6 +625,7 @@ the place where they lie in line (0 and 180 degrees). Checks: `joints_reach_chec
 | Fusion | Evidence | Fission 180 |
 |---|---|---|
 | A graph of each joint over the steps; click a joint's line at a step to place a point | Autodesk (23) | The graph (`StudyGraph`): a line per joint (each scaled to its own values), dots at the key points, the playhead; a click on a line picks that joint and step and puts the keyboard in the value box. The table of points stays under it (**Fission 180**: Fusion has no table) |
+| Moving a point | no source found; **Guess** | A dot dragged on the graph moves to another step (between its neighbours) and value (within the joint's limits), and the model follows; right-click it > Delete Point |
 | Type the value, press Enter: the model updates | Autodesk (23) | Enter in the Step or value box sets the point and shows the model at that step; it no longer presses OK (which lost a half-made study) |
 
 ## How it is built (FreeCAD 1.1.4's Assembly solver underneath)
@@ -609,17 +710,15 @@ Merge notes for the Components work (both branches touch `browser_core.py`,
 | Fusion | Why not (yet) |
 |---|---|
 | Between Two Faces with faces of two bodies of one component | the two faces (and the snap) must be on one body |
-| A drag through several joints at once (Fusion's solver drags the whole mechanism toward the pointer) | the first joint with a motion on the way to the ground moves; the rest of a closed loop follows it (wave 7: the dragged joint is held at its value for the solve) |
-| Contact in a motion study and in Animate Joint (alone) | contact stops drags, Drive Joints and Animate Joint Relationships; Animate Joint is the joint alone by definition |
+| Contact in Animate Joint (alone) | Animate Joint is the joint alone by definition; everything else stops where parts touch |
+| Contact with friction, weight or a bounce | contact pushes by shape alone ("Contact that pushes"): nothing falls, slips or keeps going |
 | Limit flags (Fusion's own flag look) | a faint ghost of the part at Minimum and Maximum; the Rest has no ghost |
 | Cylindrical: drag its slide limits | the handle and the part drag set the angle; the slide limits are typed |
 | Pin-Slot and Ball limits; Planar (no limits in Fusion either) | FreeCAD limits exist for Revolute, Slider and Cylindrical only |
 | Ball: Pitch / Yaw axis choices, Pin-Slot custom axes | a Ball turns about its origin whatever the axes; Pin-Slot takes Slide X or Y of the joint origin |
 | The POSITION toolbar panel that appears after a move | Capture Position / Revert are menu entries, greyed while nothing moved |
-| Lock Motion | not built (Animate Joint Relationships: built in wave 7) |
 | Components back where they were before a joint while the marker is rolled back before it | they stay where the joint put them; the joint itself is rolled back (does nothing) |
 | A joint origin on an imported solid that is not in a component | Joint Origin needs a body or a component to hold it; the Joint dialog snaps to such a solid directly |
-| Dragging a point on Motion Study's graph | the graph is drawn and clicked (wave 7); a point is moved by setting it again or deleting it |
 | Motion Link with more than two joints, links to a Motion Study's own drivers | two joints per link (Fusion's too); links chain |
 | Joint names "Rigid1", "Rev1"... | Fission 180 names them "Rigid 1", "Revolute 1", ... **(assumed)** |
 | Joint origins listed inside the component | the browser has a document-level "Joint Origins" folder (bodies have no child rows yet) |
@@ -651,5 +750,10 @@ Merge notes for the Components work (both branches touch `browser_core.py`,
 | `book_joints_survive` | two joints made by clicks, then the part edited: a fillet, a higher block, the hole widened and moved, a chamfer and a rename, the body moved to another component, the marker rolled back and forward (a joint made meanwhile goes in at the marker), the hole deleted (the joint says it is lost, nothing jumps), Edit Joint picks the side again, undo / redo, reopen (90) |
 | `book_joints_ground` | with "First component Ground to Parent" on: the first component is grounded; a drag of it is refused with the reason; J with it picked first ungrounds it and moves it (Cancel and Ctrl+Z ground it again); a grounded second component keeps its ground; As-built Joint ungrounds nothing (60) |
 | `book_joints_study` | Motion Study's graph, Enter setting a point (value box, Step box), a click on a joint's line, Play; the browser rows of components inside a subassembly in As-built Joint and Rigid Group (57) |
+| `joints_chain_lock` | a chain of three arms dragged by its end (it stays under the mouse, one undo step), Lock / Unlock, what a locked joint refuses, reopen (43) |
+| `tangent_cam` | Tangent Relationship by clicks: a follower on a cam driven, dragged, pulled, flipped, suppressed, reopened, deleted (65) |
+| `pushing_contact` | two blocks on one wall: without contact one goes through the other; Enable All Contact: dragged and driven, it pushes the other along; dragged back, the other stays; undo, Cancel (20) |
+| `four_bar_clicks` | a four-bar linkage put together by clicks from bars lying about, pulled aside, a last joint that cannot hold (the names, OK refused, Cylindrical, the Flip hint), dragged, a longer rod, reopened, driven (61) |
+| `position_question` | the question before Create Sketch, Offset Plane and Combine: Cancel, Revert, Capture Position (23) |
 | `joints_limits_drag` | Edit Joint Limits: the angle handle on the axis; tick Maximum, drag the disc to 90 (the block turns, Maximum follows, a ghost); tick Minimum, drag to -45 (two ghosts); OK keeps both, no ghost left, Ctrl+Z; again: drag the block itself to 60 (Maximum and the handle follow, not a new pick), Cancel puts it all back (48) |
 

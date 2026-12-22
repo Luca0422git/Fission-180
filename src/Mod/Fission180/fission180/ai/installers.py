@@ -51,6 +51,7 @@ _SERVER_MODULES = (
     "bridge_core.py",
     "fission180_mcp.py",
     "approach_core.py",  # (wave 8, ai-behaviour: the catalogue and mcp_core plan with it)
+    "everyday.py",  # (approach_core reads it: requests in everyday words)
     "progress.py",  # (wave 8, ai-speed: fission180_mcp's progress notifications import it)
     "reply.py",  # (bridge_core and mcp_resources write JSON with it)
 )

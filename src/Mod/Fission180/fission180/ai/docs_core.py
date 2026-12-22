@@ -611,15 +611,19 @@ class Library:
                 tools = []
                 for _line, calls in blocks:
                     for call in calls:
-                        if call["tool"] not in tools:
-                            tools.append(call["tool"])
+                        inside = [s.get("tool") for s in (call.get("args") or {}).get("steps", [])
+                                  if isinstance(s, dict)] if call["tool"] == "run_steps" else []  # fmt: skip
+                        for name in [call["tool"]] + inside:
+                            if name and name not in tools:
+                                tools.append(name)
                 tags = []
                 summary = ""
-                for line in doc.text.split("\n"):
+                for part in doc.text.split("\n\n"):  # (the first paragraph says what it is)
+                    line = " ".join(part.split())
                     if line.lower().startswith("tags:"):
                         tags = [t.strip() for t in line[5:].split(",") if t.strip()]
-                    elif not summary and line.strip() and not line.startswith(("#", "<!--")):
-                        summary = line.strip()
+                    elif not summary and line and not line.startswith(("#", "<!--")):
+                        summary = line
                 found.append(
                     {
                         "kind": "recipe",
@@ -646,7 +650,9 @@ class Library:
                 weighted += [(w, 1) for w in words(ex["note"])]
                 if ex["kind"] == "recipe":
                     weighted += [(w, 1) for w in words("recipe step by step tool calls")]
-                units.append(_Unit(ex["uri"], "", ex["title"], 0, ex["note"], weighted, ex))
+                # (a recipe is what an AI can copy; a golden model proves one feature)
+                rank = 1.0 if ex["kind"] == "recipe" else 0.5
+                units.append(_Unit(ex["uri"], "", ex["title"], 0, ex["note"], weighted, ex, rank))
             self._example_index = _Index(units)
         return self._example_index
 
@@ -943,7 +949,7 @@ def index_text(lib=None):
     return "\n".join(lines) + "\n"
 
 
-def examples(query="", tool=None, op=None, tag=None, kind="all", limit=10, lib=None):
+def examples(query="", tool=None, op=None, tag=None, kind="all", limit=3, lib=None):
     """examples_search: recipes (tested tool-call sequences) and golden models (design-step
     lists with measured results) that match. Returns {results: [...], total}."""
     lib = lib or library()
@@ -1010,13 +1016,12 @@ def prompt_index(lib=None, max_chars=3000):
         lines.append("- recipes/<name>.md, tested step-by-step tool calls: %s" % ", ".join(recipes))
     if reference:
         lines.append(
-            "- reference/<tool>.md: one page per tool (%d), every argument with its type, "
-            "unit, default and limits, the errors, and a complete example call with its "
-            "real answer" % reference
+            "- reference/<tool>.md: one page per tool (%d): every argument, the errors and a "
+            "complete example call with its real answer" % reference
         )
     if user:
         lines.append(
-            "- user/...: Fission 180's own documentation for people (%d documents: cheat sheet, "
+            "- user/...: the documentation for people (%d documents: cheat sheet, "
             "known issues, feature outline, one Fusion parity spec per feature)" % user
         )
     text = "\n".join(lines)
@@ -1120,6 +1125,20 @@ def _first_sentence(text, longest=240):
     return sentence
 
 
+def _example_row(ex, most=170):
+    """One example in one line: its path, what it is, what it shows, the tools in it."""
+    note = _first_sentence(ex.get("note") or "", most)
+    tools = [t for t in ex["tools"] if t not in ("new_design", "check_design", "inspect_design")]
+    row = "- %s: %s%s. Tools: %s%s" % (
+        ex["uri"].replace("fission180://docs/", "").replace(GOLDEN_URI, "golden/"),
+        ex["title"].replace("Recipe: ", ""),
+        ". " + note.rstrip(".") if note and note != ex["title"] else "",
+        ", ".join(tools[:8]) or "none",
+        ", ..." if len(tools) > 8 else "",
+    )
+    return row + (" (known gap: %s)" % ex["known_gap"] if ex.get("known_gap") else "")
+
+
 # -- the tools ------------------------------------------------------------------------------------
 TOOLS = ("docs_search", "docs_read", "examples_search")
 
@@ -1195,7 +1214,7 @@ def tool_answer(tool, args, lib=None):
                 args.get("op"),
                 args.get("tag"),
                 args.get("kind", "all"),
-                int(args.get("limit", 10)),
+                int(args.get("limit", 3)),
                 lib=lib,
             )
             if not found["results"]:
@@ -1203,12 +1222,13 @@ def tool_answer(tool, args, lib=None):
                     "No example matches. Try fewer words, or kind recipe / golden alone.",
                     False,
                 )
-            head = (
-                "%d of %d examples (read one with docs_read and its uri; a golden model's "
-                "steps are design steps, the tools that build them are listed):"
-                % (len(found["results"]), found["total"])
+            rows = [_example_row(ex) for ex in found["results"]]
+            head = "%d of %d examples, best first (docs_read with its path gives all its calls)%s:" % (
+                len(rows),
+                found["total"],
+                "; more with limit" if found["total"] > len(rows) else "",
             )
-            return head + "\n" + _compact(found), False
+            return head + "\n" + "\n".join(rows), False
         return "There is no documentation tool called %r." % tool, True
     except NotFound as exc:
         return str(exc), True

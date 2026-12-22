@@ -1020,7 +1020,7 @@ def sweep_curves(profile_edges, path, options, rail=None, guide=None):
     if with_rail and rail.closed != path.closed:
         raise SurfaceError("The guide rail must be open or closed like the path.")
     if with_rail:
-        path, rail = _rail_extent(path, rail, o, at_end=s_p > 0.5 * path.length)
+        path, rail = rail_extent(path, rail, o, at_end=s_p > 0.5 * path.length)
         try:
             point = path.wire().distToShape(Part.Vertex(centre))[1][0][0]
         except Exception:
@@ -1039,21 +1039,28 @@ def sweep_curves(profile_edges, path, options, rail=None, guide=None):
     except Exception as exc:
         raise SurfaceError(str(exc))
     perpendicular = o["orientation"] == "perpendicular"
+    follow = False
+    if with_rail and o.get("rail_square", False):
+        # Full Extents runs a rail that ends past the path's end to its own end, spread out
+        level = sweep_core.level_ends(path, rail, plan.at_end)
+        follow = level or o.get("rail_extent", "perpendicular") == "perpendicular"
     faces = []
     for spine, sign in plan.side_paths():
-        aux = None
+        aux = square = None
         sections_for = None
         try:
             if with_surface:
                 size = max(1.0, bound_box(wires).DiagonalLength)
                 aux = sweep_core._surface_aux(spine, guide, size)
             elif with_rail:
-                part = sweep_core._rail_part(rail, path, plan, spine, sign)
+                part, square = sweep_core.rail_beside(rail, path, plan, spine, sign, follow)
                 aux = part.wire()
+                if square is not None:
+                    aux = sweep_core.square_guide(spine, part, square)
                 if o["scaling"] != "none":
                     count = 2 if (spine.is_straight() and part.is_straight()) else STATIONS
                     sections_for = sweep_core._rail_sections(
-                        spine, part, o["orientation"], o["scaling"], count
+                        spine, part, o["orientation"], o["scaling"], count, square
                     )
             else:
                 total = max(plan.side1 + plan.side2, 1e-9)
@@ -1076,7 +1083,7 @@ def sweep_curves(profile_edges, path, options, rail=None, guide=None):
 STATIONS = 9  # sections along a guide rail that does not keep a straight course
 
 
-def _rail_extent(path, rail, o, at_end=False):
+def rail_extent(path, rail, o, at_end=False):
     """Path + Guide Rail: the path and rail the sweep runs along. Guide Rail Distance takes
     that share of the rail (from the end the profile sits at); Perpendicular to Path stops
     square to the path where the shorter of the two ends: the rail is cut by the plane square
@@ -1084,7 +1091,7 @@ def _rail_extent(path, rail, o, at_end=False):
     end; Full Extents runs each to its own end. at_end: the
     profile sits at the path's end (the sweep runs back along it)."""
     if at_end and not path.closed:
-        back_path, back_rail = _rail_extent(path.reversed(), rail.reversed(), o)
+        back_path, back_rail = rail_extent(path.reversed(), rail.reversed(), o)
         return back_path.reversed(), back_rail.reversed()
     share = float(o.get("rail_distance", 1.0))
     if share < 1e-6:
@@ -1188,8 +1195,25 @@ def _taper_sections(spine, wires, o, aux):
 
 
 def _pipe(spine, sections, orientation, aux=None):
+    """(a second try with path and rail as splines: sweep._pipe_once)"""
+    from . import sweep as sweep_core
+
     if not isinstance(sections, (list, tuple)):
         sections = [sections]
+    try:
+        return _pipe_try(spine, sections, orientation, aux)
+    except SurfaceError:
+        if aux is None:
+            raise
+        try:
+            lines = [sweep_core.as_splines(w) for w in (spine, aux)]
+            return _pipe_try(lines[0], sections, orientation, lines[1])
+        except Exception:
+            pass
+        raise  # (the first reason)
+
+
+def _pipe_try(spine, sections, orientation, aux=None):
     try:
         mk = Part.BRepOffsetAPI.MakePipeShell(spine)
         mk.setTolerance(1e-6, 1e-4, 1e-2)
@@ -1697,6 +1721,32 @@ def _occ_order(order):
     return 3 if order >= 2 else order
 
 
+def _off_the_boundary(edge, wire):
+    """An inner curve of a patch, its ends taken back a hair (0.5 % of it) where they lie on
+    the boundary: OpenCASCADE's filling took a curve from rim to rim (the crown of a dome)
+    into the patch's outline and the face came out broken. The boundary holds the patch
+    there."""
+    first, last = edge.FirstParameter, edge.LastParameter
+    start, end = first, last
+    try:
+        if edge.isClosed():
+            return edge
+        back = 0.005 * edge.Length
+        for at_start in (True, False):
+            point = edge.valueAt(first if at_start else last)
+            if wire.distToShape(Part.Vertex(point))[0] > 1e-4:
+                continue
+            if at_start:
+                start = edge.getParameterByLength(back)
+            else:
+                end = edge.getParameterByLength(edge.Length - back)
+        if (start, end) == (first, last):
+            return edge
+        return edge.Curve.toShape(start, end)
+    except Exception:
+        return edge
+
+
 def _fill(wire, boundary, order, interior, points):
     if any(o >= 2 and f is not None for _e, f, o in boundary) and not g2_available():
         raise SurfaceError(
@@ -1716,7 +1766,7 @@ def _fill(wire, boundary, order, interior, points):
         else:
             mk.add(edge, 0, True)
     for edge in interior:
-        mk.add(edge, 0, False)
+        mk.add(_off_the_boundary(edge, wire), 0, False)
     for point in points:
         mk.add(vec(point.Point if hasattr(point, "Point") else point))
     try:
@@ -1732,6 +1782,11 @@ def _fill(wire, boundary, order, interior, points):
         raise SurfaceError("The boundary cannot be patched (%s)." % exc)
     face = shape.Faces[0] if shape.Faces else None
     if face is None or not face.isValid():
+        if order == 0:
+            raise SurfaceError(
+                "The patch came out broken: this boundary%s cannot be filled with one smooth "
+                "surface." % (" with its inner curves and points" if interior or points else "")
+            )
         raise SurfaceError("The patch came out broken. Try Continuity Connected.")
     if order > 0 and any(f is not None and o > 0 for _e, f, o in boundary):
         # OpenCASCADE's patch bends a flat sheet along its normal: it cannot turn to meet
@@ -1792,8 +1847,9 @@ def _weighed(face, wire, boundary, weights, held):
             face, flat, base, own, flat[1] if flat else normal, any(o > 1 for _e, _f, o in smooth)
         )
         off = _tangency_off(made, [(e, f) for e, f, _o in smooth])
-        fine = made.isValid() and off <= max(TANGENCY_TOLERANCE, 1.5 * _tangency_off(
-            face, [(e, f) for e, f, _o in smooth]))
+        fine = made.isValid() and off <= max(
+            TANGENCY_TOLERANCE, 1.5 * _tangency_off(face, [(e, f) for e, f, _o in smooth])
+        )
     except Exception:
         fine = False
     if not fine:
@@ -1977,9 +2033,7 @@ def _corner_face(v, ra, rb, ta, tb, d, mitered):
                     return Part.Face(Part.makePolygon([v, pa, m, pb, v]))
                 # bands at an angle: each carried on to the line where they meet (one face
                 # through the four points is not flat, so the corner was left open)
-                return compound(
-                    [Part.Face(Part.makePolygon([v, q, m, v])) for q in (pa, pb)]
-                )
+                return compound([Part.Face(Part.makePolygon([v, q, m, v])) for q in (pa, pb)])
         if ra.cross(rb).Length < 1e-9:
             return None
         mid = unit(ra + rb)
@@ -2156,6 +2210,8 @@ def thicken(faces, thickness, direction="one_side", thicken_type="sharp"):
         raise NeedsPick("Drag the arrow or type a thickness.")
     solids = []
     for piece in shells_or_faces(sew(faces)):
+        if piece.ShapeType == "Face" and not free_edges(piece):
+            piece = Part.Shell([piece])  # a whole ball or ring: closed, though one face only
         depths = (t / 2.0, -t / 2.0) if direction == "symmetric" else (t,)
         for depth in depths:
             radius = folds_at(piece, depth)
@@ -2606,6 +2662,10 @@ def _natural_face(face, extend):
         a, b = u0 - du, u1 + du
         if b - a >= 2 * math.pi - 1e-9:
             a, b = 0.0, 2 * math.pi
+        if extend and _past_the_axis(surface, u0, 0.5 * (v0 + v1), (v0 - extend, v1 + extend)):
+            raise SurfaceError(
+                "The extension would run past the face's tip. Use a smaller distance."
+            )
         return surface.toShape(a, b, v0 - extend, v1 + extend)
     try:
         b = surface.bounds()
@@ -2831,6 +2891,33 @@ def _grow_by(surface, u, v, along_u, sign, d):
     return t if t > 0 and math.isfinite(t) else first
 
 
+def _past_the_axis(surface, u, v, ends):
+    """True when a cone (or a revolved curve) carried on from v to one of `ends` crosses its
+    own axis: past its tip it would open again on the other side, a second skirt."""
+    kind = surface.TypeId
+    try:
+        if kind == "Part::GeomCone":
+            origin, axis = surface.Center, surface.Axis
+        elif kind == "Part::GeomSurfaceOfRevolution":
+            origin, axis = surface.Location, surface.Direction
+        else:
+            return False
+
+        def out(at):
+            away = surface.value(u, at) - origin
+            return away - axis * (away.dot(axis) / axis.dot(axis))
+
+        here = out(v)
+        for end in ends:
+            for i in range(1, 65):
+                there = out(v + (end - v) * i / 64.0)
+                if there.dot(here) < -1e-9 * max(1.0, here.Length**2):
+                    return True
+    except Exception:
+        pass
+    return False
+
+
 def _grow_rectangle(face, picked, d):
     """Natural Extend of a face that is its surface's parameter rectangle: the rectangle
     made bigger past each picked side by about `d` mm along the surface. Analytic surfaces
@@ -2884,6 +2971,8 @@ def _grow_rectangle(face, picked, d):
         raise SurfaceError(
             "The extension would run past the sphere's pole. Use a smaller distance."
         )
+    if _past_the_axis(surface, um, vm, (c_, e)):
+        raise SurfaceError("The extension would run past the face's tip. Use a smaller distance.")
     if kind == "Part::GeomToroid" and e - c_ > 2 * math.pi + 1e-9:
         raise SurfaceError(
             "The extension would wrap the torus round onto itself. Use a smaller distance."

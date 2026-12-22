@@ -8,8 +8,9 @@ import re
 
 import FreeCAD as App
 
+from .. import assembly_facts as facts
 from .. import bridge_core
-from ..executor import UserError
+from ..executor import UserError, json_result
 from . import action
 
 
@@ -82,6 +83,69 @@ def activate(ctx, args):
 
 
 # -- joints -------------------------------------------------------------------------------------
+def _body_with(side, found):
+    """Which of a component's bodies a side means: the one its selector (or corner) picks one
+    element of, else the first."""
+    from ... import joints
+    from ..ops import selectors
+
+    if len(found) == 1:
+        return found[0]
+    for body in found:
+        try:
+            shape, _local = joints.geometry(body)
+            if "vertex" in side:
+                probe, place = App.Vector(*side["vertex"]), body.getGlobalPlacement()
+                if any((place.multVec(v.Point) - probe).Length < 1e-6 for v in shape.Vertexes):
+                    return body
+                continue
+            kind = "faces" if "face" in side else "edges"
+            picked = side["face" if "face" in side else "edge"]
+            names, _note = selectors.select_in_design(
+                shape, picked, kind, joints.global_placement(body), lambda n: _one_of(shape, n)
+            )
+            if len(names) == 1:
+                return body
+        except Exception:
+            continue
+    return found[0]
+
+
+def _one_of(shape, names):
+    """The names, or only the first when all are pieces of one round edge or one round face: a
+    STEP file often has a hole in halves, and either half gives the same middle and axis."""
+    if len(names) < 2:
+        return names
+    first = None
+    try:
+        for name in names:
+            piece = shape.getElement(name)
+            round_one = piece.Surface if name.startswith("Face") else piece.Curve
+            if round_one.TypeId not in ("Part::GeomCircle", "Part::GeomCylinder"):
+                return names
+            axis, middle = App.Vector(round_one.Axis).normalize(), App.Vector(round_one.Center)
+            if first is None:
+                first = (round_one.TypeId, round_one.Radius, axis, middle)
+                continue
+            apart = middle - first[3]
+            if round_one.TypeId == "Part::GeomCylinder":
+                apart = apart - first[2] * apart.dot(first[2])
+            if (
+                round_one.TypeId != first[0]
+                or abs(round_one.Radius - first[1]) > 1e-6
+                or abs(abs(axis.dot(first[2])) - 1.0) > 1e-9
+                or apart.Length > 1e-6
+            ):
+                return names
+    except Exception:
+        return names
+    return names[:1]
+
+
+# a snap point by another word: the middle of a round edge is its "circle", of a line "midpoint"
+_SAME_SNAP = {"centre": ("circle", "midpoint"), "circle": ("centre",), "midpoint": ("centre",)}
+
+
 def _part_and_pick(ctx, side, what):
     from ... import bodies, components, joints
     from ..ops import selectors
@@ -108,21 +172,28 @@ def _part_and_pick(ctx, side, what):
     if components.is_component(part):
         body = obj if bodies.is_body(obj) else None
         if body is None:
-            found = [
+            found = [  # (not a body a join used up: blind round 1, "Box" for the box's body)
                 b
-                for b in components.bodies_in(obj.Document, part, recursive=True)
+                for b in components.present_bodies_in(obj.Document, part, recursive=True)
                 if bodies.has_solid(b)
             ]
             if not found:
                 raise UserError("%s: %s has no solid body." % (what, part.Label))
-            body = found[0]
+            body = _body_with(side, found)
     else:
         body = obj if bodies.is_body(obj) else bodies.body_of(obj) or part
     shape, _local = joints.geometry(body)
     element = ""
     if "face" in side or "edge" in side:
         kind = "faces" if "face" in side else "edges"
-        names = selectors.select(shape, side["face" if "face" in side else "edge"], kind)
+        picked = dict(side["face" if "face" in side else "edge"])
+        wanted = picked.pop("count", None)  # (the pieces of one round edge count as one)
+        place = joints.global_placement(body)
+        names, _note = selectors.select_in_design(
+            shape, picked, kind, place, lambda found: _one_of(shape, found)
+        )
+        if len(names) != 1 and wanted is not None:
+            names, _note = selectors.select_in_design(shape, dict(picked, count=wanted), kind, place)
         if len(names) != 1:
             raise UserError(
                 "%s: the selector must pick one element of %s (it picked %d)."
@@ -147,7 +218,9 @@ def _part_and_pick(ctx, side, what):
     if not snaps:
         raise UserError("%s: no snap point on that element." % what)
     if "snap" in side:
-        wanted = [s for s in snaps if s["kind"] == side["snap"]]
+        wanted = []
+        for word in (side["snap"],) + _SAME_SNAP.get(side["snap"], ()):
+            wanted = wanted or [s for s in snaps if s["kind"] == word]
         if not wanted:
             raise UserError(
                 "%s: that element has no %s snap (it has %s)."
@@ -229,53 +302,17 @@ def _limit_formulas_of(ctx):
 
 
 def _limit_words(joint):
-    """", limits 0 to 180 degrees" of a joint that has them ("" for none)."""
-    from ... import joints
-
-    found = joints.limits(joint)
-    parts = []
-    for motion, unit, _kind in _MOTIONS:
-        low, high, rest = (found[motion][k] for k in _LIMIT_KEYS)
-        if low is not None and high is not None:
-            text = "%.6g to %.6g %s" % (low, high, unit)
-        elif low is not None or high is not None:
-            word, value = ("from", low) if high is None else ("up to", high)
-            text = "%s %.6g %s" % (word, value, unit)
-        elif rest is not None:
-            text = "none"
-        else:
-            continue
-        parts.append(text + (", rest at %.6g" % rest if rest is not None else ""))
-    return "limits %s" % " and ".join(parts) if parts else ""
-
-
-def joint_facts(joint):
-    """What get_step and get_design tell of a joint: its type, parts, limits and offset."""
-    from ... import joints
-
-    kind = joints.fusion_type(joint)
-    angle, slide = joints.value(joint)
-    facts = {"type": kind}
-    facts["components"] = [p.Label for p in (joints.part1(joint), joints.part2(joint)) if p]
-    if joints.has_angle(joint):
-        facts["angle"] = round(angle, 4) + 0.0
-    if joints.has_slide(joint):
-        facts["slide"] = round(slide, 4) + 0.0
-    limits = {
-        motion: {k: v for k, v in values.items() if v is not None}
-        for motion, values in joints.limits(joint).items()
-    }
-    limits = {motion: values for motion, values in limits.items() if values}
-    if limits:
-        facts["limits"] = limits
-    return facts
+    """"limits 0 to 180 degrees" of a joint that has them ("" for none)."""
+    text = facts.limits_text(joint)
+    return "limits " + text if text else ""
 
 
 _JOINT_SET = ("limits", "offset", "angle", "flip")
 
 
 def edit_joint(ctx, joint, changes):
-    """edit_step on a joint: its limits; its offset, angle and flip (what Edit Joint shows)."""
+    """edit_joint, and edit_step on a joint: its limits; its offset, angle and flip (what Edit
+    Joint shows)."""
     from ... import joints
     from .. import formulas as texts
     from ..catalog import spellings
@@ -293,7 +330,10 @@ def edit_joint(ctx, joint, changes):
     given, follow = {}, {}
     if "limits" in changes:
         for motion, _unit, kind in _MOTIONS:
-            side = (changes["limits"] or {}).get(motion) or {}
+            side = (changes["limits"] or {}).get(motion)
+            if side == {}:  # (none of this motion's limits)
+                given[motion] = {k: None for k in _LIMIT_KEYS}
+            side = side or {}
             unknown = [k for k in side if k not in _LIMIT_KEYS]
             if unknown:
                 raise UserError("limits.%s takes min, max and rest, not %s." % (motion, unknown[0]))
@@ -314,34 +354,35 @@ def edit_joint(ctx, joint, changes):
     offset = _joint_offset(changes)
     if offset and getattr(joint, "Fission180Type", "") == "AsBuiltJoint":
         raise UserError("An as-built joint has no offset: its parts stand where they were put.")
-    part_places = {p.Name: App.Placement(p.Placement) for p in joints.parts(doc)}
+    before = facts.places(doc)
 
     def work():
         def apply():
             if offset:
+                kept = {k: v for k, v in joints.offset_formulas(joint).items() if k not in offset}
                 joints.set_offset(joint, **offset)
+                joints.set_offset_formulas(joint, kept, joints.offsets(joint))
             if given:
                 _set_limits(joint, given, follow)
             code = joints.align(joint) if offset else joints.solve(doc)
             if code == 0:
                 joints.keep_in_limits(joint)
+            joints.save_baseline(doc)
             return code
 
         return _joint_error(apply)
 
     code = ctx.change(work)
-    text = "Done: %s (%s joint)" % (joint.Label, joints.fusion_type(joint))
-    said = _limit_words(joint)
-    text += ": %s." % said if said else ": no limits."
-    moved = [
-        p
-        for p in joints.parts(doc)
-        if p.Name in part_places and not p.Placement.isSame(part_places[p.Name], 1e-6)
-    ]
-    if moved:
-        text += " Moved: %s." % "; ".join(_moved_words(p, part_places[p.Name]) for p in moved)
+    text = "Done: %s (%s joint, %s): %s. It stands %s." % (
+        joint.Label,
+        joints.fusion_type(joint),
+        " - ".join(p.Label for p in (joints.part1(joint), joints.part2(joint)) if p is not None),
+        _limit_words(joint) or "no limits",
+        facts.value_text(joint),
+    )
     problem = joints.solve_message(code)
-    return ctx.done(text + (" " + problem if problem else ""), doc)
+    text += " " + problem if problem else ""
+    return ctx.done(text + facts.moved_text(doc, before), doc)
 
 
 def _joint_offset(args):
@@ -396,32 +437,89 @@ def joint(ctx, args):
     if moved:
         text += " Moved: %s." % "; ".join(_moved_words(p, before[p.Name]) for p in moved)
     problem = joints.solve_message(code)
-    if problem:
-        text += " " + problem
-    return ctx.done(text, doc)
+    text += " " + (problem or "It holds.")
+    if args.get("limits"):
+        text += " Limits %s." % facts.limits_text(made)
+    if kind != "rigid" or moved:
+        hits = facts.overlaps_between(doc, pick1.part, pick2.part)
+        if hits:
+            text += (
+                " Warning: %s there. If they should lie against each other, flip: %s (undo, or "
+                "edit_joint) turns %s over, or pick its other side."
+                % (
+                    facts.overlap_text(hits),
+                    "false" if args.get("flip") else "true",
+                    pick1.part.Label,
+                )
+            )
+    text += _whole_component(ctx, [args["first"]["component"], args["second"]["component"]])
+    return _told(text + facts.twin_text(made))
+
+
+def _told(text):
+    """A joint changes no solid: the list of every body's volume the other tools end with was
+    most of these answers, and said nothing."""
+    return bridge_core.result(text)
+
+
+def _whole_component(ctx, idents):
+    """A body named as one side of a joint, in a component with other bodies: the joint moves
+    them all, said (a mirrored finger jointed by its name moved the finger it was made from)."""
+    from ... import bodies, components, joints
+
+    said = ""
+    for ident in idents:
+        obj = ctx.resolve(ident, "component or body")
+        part = joints.part_of(obj)
+        if not bodies.is_body(obj) or part is None or part is obj:
+            continue
+        others = [
+            b.Label
+            for b in components.bodies_in(obj.Document, part)
+            if b is not obj and bodies.has_solid(b)
+        ]
+        if others:
+            said += (
+                " Note: %s is a body inside the component %s: the joint moves all of it (%s too). "
+                "To move %s by itself, undo and give it a component of its own first "
+                "(components_from_bodies)." % (obj.Label, part.Label, ", ".join(others), obj.Label)
+            )
+    return said
+
+
+@action("edit_joint")
+def edit_joint_tool(ctx, args):
+    joint = _joint(ctx, args["joint"], "joint")
+    return edit_joint(ctx, joint, {k: v for k, v in args.items() if k != "joint"})
 
 
 @action("drive_joint")
 def drive_joint(ctx, args):
-    from ... import joint_lock, joints
+    from ... import joints
 
     doc = ctx.need_doc()
     obj = ctx.resolve(args["joint"], "joint")
     if not joints.is_joint(obj):
         raise UserError("%r is not a joint." % args["joint"])
+    moves = args.get("angle") is not None or args.get("slide") is not None
+    if moves and joints.is_locked(obj) and args.get("lock") is not False:
+        raise UserError("%s is locked: give lock: false to move it." % obj.Label)
+
+    before = facts.places(doc)
+    values = {j.Name: facts.joint_value(j) for j in joints.joints(doc) if j is not obj}
 
     def work():
         try:
             if args.get("lock") is False:
-                joint_lock.unlock(obj)
-            if args.get("angle") is None and args.get("slide") is None:
+                joints.set_locked(obj, False)
+            if not moves:
                 got = tuple(joints.value(obj)) + (None,)
             else:
                 # (wave 8) the Drive Joints dialog's code: with contact sets on, the parts stop
                 # where they touch (joints.drive_until_contact; plain drive() went through them)
                 got = joints.drive_until_contact(obj, args.get("angle"), args.get("slide"))
             if args.get("lock"):
-                joint_lock.lock(obj)
+                joints.set_locked(obj)
             return got
         except joints.JointError as exc:
             raise UserError(str(exc))
@@ -429,12 +527,17 @@ def drive_joint(ctx, args):
     angle, slide, hit = ctx.change(work)
     got = None if hit is not None else (angle, slide)
     stops = joints.past_limits(obj, args.get("angle"), args.get("slide"), got)
-    now = []  # (only the ways it moves, and no -7.1e-15 for a zero)
-    if joints.has_angle(obj) or not joints.has_slide(obj):
-        now.append("angle %.6g degrees" % (round(angle or 0.0, 6) + 0.0))
-    if joints.has_slide(obj):
-        now.append("slide %.6g mm" % (round(slide or 0.0, 6) + 0.0))
-    text = "Done: %s at %s." % (obj.Label, ", ".join(now))
+    text = "Done: %s %s." % (obj.Label, facts.value_text(obj))
+    for asked, has, word in (
+        ("angle", joints.has_angle(obj), "turn"),
+        ("slide", joints.has_slide(obj), "slide"),
+    ):
+        if asked in args and not has:
+            text += " A %s joint does not %s: %s was not used." % (
+                joints.fusion_type(obj),
+                word,
+                asked,
+            )
     if stops:
         text += " " + stops
     if hit is not None:
@@ -442,9 +545,19 @@ def drive_joint(ctx, args):
             hit[0].Label,
             hit[1].Label,
         )
+    text += facts.moved_text(doc, before)
+    others = [
+        "%s (%s) now %s" % (j.Label, j.Name, facts.value_text(j))
+        for j in joints.joints(doc)
+        if j.Name in values and facts.joint_value(j) != values[j.Name]
+    ]
+    if others:
+        text += " Other joints: %s." % "; ".join(others[:8])
+    if args.get("interference"):
+        text += " There, %s." % facts.overlap_text(facts.overlaps(doc))
     if "lock" in args:
-        text += " It is %s." % ("locked there" if joint_lock.is_locked(obj) else "free to move")
-    return ctx.done(text, doc)
+        text += " It is %s." % ("locked there" if joints.is_locked(obj) else "free to move")
+    return ctx.done(text, doc)  # (where the moved bodies stand now)
 
 
 @action("ground")
@@ -457,6 +570,11 @@ def ground(ctx, args):
     if part is None:
         raise UserError("%r is not a component or body." % args["component"])
     on = args.get("ground", True)
+    if args.get("pin") is not None:
+        ctx.change(lambda: _joint_error(lambda: joints.pin(part, bool(args["pin"]))))
+        return bridge_core.result(
+            "%s is %s." % (part.Label, "pinned" if joints.is_pinned(part) else "not pinned")
+        )
 
     def work():
         try:
@@ -466,6 +584,94 @@ def ground(ctx, args):
 
     ctx.change(work)
     return bridge_core.result("%s is %s." % (part.Label, "grounded" if on else "not grounded"))
+
+
+@action("move_to_component")
+def move_to_component(ctx, args):
+    from ... import components, joints, timeline_ops
+
+    doc = ctx.need_doc()
+    moving = []
+    for ident in args["targets"]:
+        obj = ctx.resolve(ident, "body or component")
+        if not components.is_component(obj):
+            obj = _body_of(obj) or obj
+        if not (components.is_component(obj) or components.is_body(obj)):
+            raise UserError("%s is not a body or component." % ident)
+        moving.append(obj)
+    target = None
+    if args.get("component"):
+        target = ctx.resolve(args["component"], "component")
+        if not components.is_component(target):
+            raise UserError("%s is not a component." % args["component"])
+    why = components.why_not_into(target, moving)
+    if why:
+        raise UserError(why)
+
+    def holding():
+        return {j.Name for j in joints.joints(doc) if not getattr(j, "Suppressed", False)}
+
+    before = holding()
+
+    def work():
+        moved = [o.Label for o in moving if components.place(o, target)]
+        if moved:
+            components.keep_root_origin(doc)
+        timeline_ops.recompute(doc)
+        return moved
+
+    moved = ctx.change(work)
+    where = target.Label if target is not None else "the design's top level"
+    if not moved:
+        return bridge_core.result("They are in %s already." % where)
+    text = "%s moved into %s." % (", ".join(moved), where)
+    off = [doc.getObject(n).Label for n in sorted(before - holding()) if doc.getObject(n)]
+    if off:
+        text += " Switched off, as both sides are in one component now: %s." % ", ".join(off)
+    return bridge_core.result(text)
+
+
+def _body_of(obj):
+    from ... import bodies
+
+    try:
+        return bodies.body_of(obj)
+    except Exception:
+        return None
+
+
+@action("find_bodies")
+def find_bodies(ctx, args):
+    import FreeCAD as App
+
+    from ... import components, selection_tools
+
+    doc = ctx.need_doc()
+    found = sorted(selection_tools.sizes(doc), key=lambda row: row[1])
+    if "min_size" in args or "max_size" in args:
+        high = args["max_size"] if "max_size" in args else float("inf")
+        low = args.get("min_size", 0.0)
+        if low > high:
+            raise UserError("min_size is above max_size.")
+        kept = {b.Name for b in selection_tools.between(found, low, high)}
+        found = [row for row in found if row[0].Name in kept]
+    if args.get("inside"):
+        a, b = App.Vector(*args["inside"][:3]), App.Vector(*args["inside"][3:])
+        size = [abs(v) for v in (b - a)]
+        box = selection_tools.Boundary("box", (a + b) / 2.0, size=size)
+        if box.is_empty():
+            raise UserError("inside is a box with no room in it: give two opposite corners.")
+        shapes = [(body, selection_tools.shape_of(body)) for body, _size in found]
+        kept = {b.Name for b in selection_tools.by_boundary(shapes, box)}
+        found = [row for row in found if row[0].Name in kept]
+    rows = []
+    for body, size in found:
+        home = components.container_of(body)
+        row = {"id": body.Name, "label": body.Label, "size_mm": round(size, 3)}
+        if home is not None:
+            row["component"] = home.Label
+        rows.append(row)
+    return json_result({"count": len(rows), "bodies": rows})
 
 
 # -- wave 8 (ai-design): the rest of ASSEMBLE --------------------------------------------------
@@ -556,14 +762,17 @@ def as_built_joint(ctx, args):
     if position[1] is not None:
         at = position[1]["point"]
         text += " Its origin is at %s." % _xyz(at)
-    said = _limit_words(joint)
-    if said:
-        text += " L" + said[1:] + "."
+        if kind in ("revolute", "slider", "cylindrical", "pinslot", "planar"):
+            line = joints.jcs_global(joint, 0).Rotation.multVec(App.Vector(0, 0, 1))
+            text += " Its axis is along %s." % _xyz(line)
     problem = joints.solve_message(code)
     text += (" " + problem) if problem else " It holds."
+    if args.get("limits"):
+        text += " Limits %s." % facts.limits_text(joint)
     if kind != "rigid":
         text += " Next: drive_joint %s to move it." % joint.Name
-    return ctx.done(text, doc)
+    text += _whole_component(ctx, args["components"])
+    return _told(text + facts.twin_text(joint))
 
 
 @action("joint_origin")
@@ -594,7 +803,7 @@ def joint_origin(ctx, args):
     import json
 
     use = json.dumps({"component": pick.part.Name, "joint_origin": made.Name})
-    return ctx.done(
+    return _told(
         "Done: joint origin %r on %s at [%.6g, %.6g, %.6g], its Z along [%.4g, %.4g, %.4g]. Its "
         "id is %r; use it in joint or as_built_joint as %s."
         % (
@@ -609,7 +818,6 @@ def joint_origin(ctx, args):
             made.Name,
             use,
         ),
-        doc,
     )
 
 
@@ -633,7 +841,7 @@ def rigid_group(ctx, args):
 
     group, code = ctx.change(work)
     problem = joints.solve_message(code)
-    return ctx.done(
+    return _told(
         "Done: rigid group %r (id %r) locks %s together where they stand; they now move as "
         "one.%s"
         % (
@@ -642,7 +850,6 @@ def rigid_group(ctx, args):
             ", ".join(p.Label for p in parts),
             (" " + problem) if problem else "",
         ),
-        doc,
     )
 
 
@@ -653,6 +860,34 @@ def _joint(ctx, ident, what):
     if not joints.is_joint(obj):
         raise UserError("%s: %r is not a joint (get_design lists the joints)." % (what, ident))
     return obj
+
+
+@action("tangent_relationship")
+def tangent_relationship(ctx, args):
+    from ... import joints, tangent
+
+    doc = ctx.need_doc()
+    one, _snap = _part_and_pick(ctx, args["first"], "first")
+    other, _snap = _part_and_pick(ctx, args["second"], "second")
+
+    def work():
+        # (the Tangent Relationship dialog's apply and OK: tangent_ui.TangentPanel)
+        def make():
+            made = tangent.create(doc, one, other, bool(args.get("flip", False)))
+            code = tangent.bring_together(made)
+            if code != 0:
+                raise joints.JointError(joints.solve_message(code))
+            joints.save_baseline(doc)
+            return made
+
+        return _joint_error(make)
+
+    made = ctx.change(work)
+    return ctx.done(
+        "Done: %r (id %r): %s and %s touch and stay touching. %s."
+        % (made.Label, made.Name, one.part.Label, other.part.Label, _where([one.part, other.part])),
+        doc,
+    )
 
 
 @action("motion_link")
@@ -678,7 +913,7 @@ def motion_link(ctx, args):
     data = joints.link_data(link)
     ratio = motion_core.link_ratio(data["value1"], data["value2"], data["reverse"])
     unit = {"angle": "degree", "slide": "mm"}
-    return ctx.done(
+    return _told(
         "Done: motion link %r (id %r): when %s moves 1 %s (%s), %s moves %.6g %s (%s). Next: "
         "drive_joint %s and check that %s follows."
         % (
@@ -694,7 +929,6 @@ def motion_link(ctx, args):
             first.Name,
             second.Name,
         ),
-        doc,
     )
 
 
@@ -731,7 +965,7 @@ def contact(ctx, args):
         if mode == "off":
             text += " Contact is off: the set acts once mode is sets."
     text += " Contact sets: %s." % ("; ".join(sets) if sets else "none")
-    return ctx.done(text, doc)
+    return _told(text)
 
 
 @action("position")
@@ -755,7 +989,7 @@ def position(ctx, args):
     parts = [p for p in joints.parts(doc) if getattr(p, "TypeId", "") == "App::Part"]
     if parts:
         text += " Components: %s." % _where(parts)
-    return ctx.done(text, doc)
+    return _told(text)
 
 
 @action("duplicate_with_joints")
@@ -810,7 +1044,7 @@ def duplicate_with_joints(ctx, args):
                 for c in copies
             )
         )
-    return ctx.done(
+    return _told(
         "Done: %d duplicate%s of %s joined like %s: %s."
         % (
             len(made),
@@ -819,13 +1053,51 @@ def duplicate_with_joints(ctx, args):
             joint.Label,
             "; ".join(rows),
         ),
-        doc,
     )
+
+
+def _study_misses(study, step, picked):
+    """{joint: [asked, reached]} where a joint did not come as far as its keys ask (a limit, a
+    linkage at its end): the numbers alone read as if that was what was asked."""
+    from ... import joints, motion_core
+
+    out = {}
+    try:
+        data = joints.study_data(study)
+        for joint in picked:
+            keys = (data.get("keys") or {}).get(joint.Name)
+            if not keys:
+                continue
+            asked = motion_core.study_value(keys, step)
+            index = 0 if joints.has_angle(joint) else 1
+            got = joints.value(joint)[index]
+            if asked is not None and abs(asked - got) > 0.01:
+                out[joint.Name] = [facts.number(asked), facts.number(got)]
+    except Exception:
+        pass
+    return out
+
+
+def _study_words(rows, looked):
+    text = ""
+    short = [r for r in rows if r.get("stopped_short")]
+    if short:
+        text += " At step %s a joint did not come as far as asked (stopped_short)." % ", ".join(
+            "%g" % r["step"] for r in short
+        )
+    if looked:
+        hits = ["%g" % r["step"] for r in rows if r["overlaps"]]
+        text += (
+            " Parts overlap at step %s (overlaps)." % ", ".join(hits)
+            if hits
+            else " Nothing overlaps at any of the %d steps." % len(rows)
+        )
+    return text
 
 
 @action("motion_study")
 def motion_study(ctx, args):
-    from ... import joints
+    from ... import contact, joints
     from ..executor import json_result
 
     doc = ctx.need_doc()
@@ -851,21 +1123,38 @@ def motion_study(ctx, args):
         study = joints.create_motion_study(doc, data)
         rows = []
         start = joints.placements(doc)
+        began = facts.places(doc)
         try:
+            run = contact.StudyRun(doc, joints.study_data(study), start)
             for step in report:  # (its playback: MotionStudyPanel._pose)
-                joints.apply_placements(doc, start)
-                code = joints.study_pose(doc, joints.study_data(study), step)
-                rows.append(
-                    {
-                        "step": step,
-                        "joints": {j.Name: [round(v, 4) for v in joints.value(j)] for j in picked},
-                        "components": {
-                            p.Label: [round(v, 4) for v in p.getGlobalPlacement().Base]
-                            for p in parts
-                        },
-                        "solved": code == 0,
-                    }
-                )
+                code = run.pose(step)
+                now = facts.places(doc)
+                stand = {  # (without what only goes along with the component it is in)
+                    p.Label: facts.place_row(now[p.Name])
+                    for p in parts
+                    if not facts.rides(p, began, now) and p.Name in now
+                }
+                row = {
+                    "step": step,
+                    "joints": {j.Name: [facts.number(v) for v in joints.value(j)] for j in picked},
+                    "components": {label: place["at_mm"] for label, place in stand.items()},
+                    # (an arm that turns about its own origin stood at [0, 0, 0] all along)
+                    "turned": {
+                        label: place["turned"] for label, place in stand.items() if "turned" in place
+                    },
+                    "solved": code == 0,
+                }
+                short = _study_misses(study, step, picked)
+                if short:
+                    row["stopped_short"] = short
+                if args.get("interference"):
+                    row["overlaps"] = [
+                        {"body1": a, "body2": b, "volume_mm3": facts.number(v)}
+                        for a, b, v in facts.overlaps(doc)
+                    ]
+                if run.hit is not None:  # (contact is on: the parts stopped where they touch)
+                    row["touching"] = [p.Label for p in run.hit]
+                rows.append(row)
         finally:  # (its OK: the assembly as it was)
             joints.apply_placements(doc, start)
             joints.solve(doc)
@@ -878,11 +1167,17 @@ def motion_study(ctx, args):
             "label": study.Label,
             "mode": data["mode"],
             "note": "joints: [angle (degrees), slide (mm)] at each step; components: where "
-            "each one's origin stands (mm)",
+            "each one's origin stands (mm); turned: how each is turned from the design's axes",
             "at_steps": rows,
         },
-        "Done: motion study %r (id %r) with %d joint%s; the assembly is back as it was."
-        % (study.Label, study.Name, len(picked), "" if len(picked) == 1 else "s"),
+        "Done: motion study %r (id %r) with %d joint%s; the assembly is back as it was.%s"
+        % (
+            study.Label,
+            study.Name,
+            len(picked),
+            "" if len(picked) == 1 else "s",
+            _study_words(rows, bool(args.get("interference"))),
+        ),
         compact=True,
     )
 

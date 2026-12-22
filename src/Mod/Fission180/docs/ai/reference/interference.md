@@ -6,7 +6,7 @@ Fusion: INSPECT > Interference. Category: Inspect and measure. Read-only. Needs 
 
 ## What it does
 
-Find where bodies overlap (Fusion's Interference): every pair that overlaps with the overlapping volume (mm3). bodies: step ids (default every body); include_coincident: count bodies that only touch.
+Find where bodies overlap (Fusion's Interference): every pair that overlaps with the overlapping volume (mm3) and where: places, the biggest first, each with its box (design coordinates), its thinnest side (about how far to move) and the faces of either body that bound it. bodies: step ids (default every body); include_coincident: count bodies that only touch.
 
 ## Arguments
 
@@ -47,8 +47,9 @@ The call:
 The answer:
 
 ```text
-1 pair(s) overlap, 4000 mm3 in all.
-{"pairs":[{"body1":"Body1","body2":"Body2","volume_mm3":4000}]}
+1 pair(s) overlap, 4000 mm3 in all. Body1 and Body2 at x 40 to 60, y 10 to 30, z 0 to 10 (10 mm along z).
+{"pairs":[
+{"body1":"Body1","body2":"Body2","volume_mm3":4000,"ids":["Body","Body001"],"count":1,"places":[{"volume_mm3":4000,"box_mm":{"min":[40,10,0],"max":[60,30,10]},"thinnest_mm":10,"thinnest_along":"z","faces":{"Body":[{"name":"Face5","type":"plane","normal":[0,0,-1],"ref":{"type":"plane","normal":[0,0,-1],"count":1,"body":"Body"}},{"name":"Face6","type":"plane","normal":[0,0,1],"ref":{"type":"plane","normal":[0,0,1],"count":1,"body":"Body"}}],"Body001":[{"name":"Face5","type":"plane","normal":[0,0,-1],"ref":{"type":"plane","normal":[0,0,-1],"count":1,"body":"Body001"}},{"name":"Face4","type":"plane","normal":[0,1,0],"ref":{"type":"plane","normal":[0,1,0],"count":1,"body":"Body001"}}]}}]}]}
 ```
 
 ## More argument examples

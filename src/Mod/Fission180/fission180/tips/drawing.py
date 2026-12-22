@@ -733,6 +733,22 @@ TIPS = {
         "picture": "drawing_align_balloons.png",
     },
     # ------------------------------------------------------------------ EXPORT
+    "Fission180_DrawingPrint": {
+        "summary": "Print the drawing at its real size.",
+        "what": "Opens your computer's print dialog for all sheets, the current one or some of "
+        "them. A sheet on paper of its own size is printed 1:1, so a ruler on the paper reads "
+        "what the drawing's scale says.",
+        "steps": [
+            "Click Print (Ctrl+P).",
+            "Choose the printer and the pages, then click Print.",
+            "On smaller paper, choose Fit (smaller, nothing cut off) or 1:1.",
+        ],
+        "tips": [
+            "An A3 sheet on an A4 printer: Fit prints it at 71 %.",
+            "On Windows the sheets open in your PDF viewer: print there at Actual size.",
+        ],
+        "picture": "drawing_export_pdf.png",
+    },
     "Fission180_DrawingExportPDF": {
         "summary": "Save the drawing as a PDF file to print or send.",
         "what": "Writes the sheets as one sharp PDF, each page its sheet's size. Its text can "

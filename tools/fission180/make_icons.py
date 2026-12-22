@@ -1025,6 +1025,29 @@ def _():
     return _two_blocks() + circle(26, 30, 4, ORANGE) + path("M20 10 L25 15 L34 5", GREEN, 2.4)
 
 
+@icon("joint_locked")
+def _():
+    # a joint that is locked where it stands: a padlock on it
+    return (
+        _two_blocks()
+        + path("M33 32 V28 Q33 23 38 23 Q43 23 43 28 V32", STROKE, 2.4)
+        + poly([(30, 32), (46, 32), (46, 45), (30, 45)], ORANGE)
+        + circle(38, 38, 2, DARK)
+    )
+
+
+@icon("tangent_relationship")
+def _():
+    # a cam and the flat follower that stays on it
+    return (
+        block(0, 0, 0, 14, 8, 8, GREY, 22, 16)
+        + circle(24, 34, 10, "none", STROKE, 2.4)
+        + circle(24, 34, 2.5, ORANGE)
+        + line(10, 23, 38, 23, GREEN, 2.6)
+        + circle(24, 24, 3, POINT)
+    )
+
+
 @icon("joint_origin")
 def _():
     return (
@@ -1056,6 +1079,16 @@ def _():
         + path("M30 36 Q38 46 46 36", ORANGE, 2.4)
         + circle(38, 21, 3, "none", ORANGE, 2.2)
         + line(32, 28, 44, 28, ORANGE, 2.4)
+    )
+
+
+@icon("pinned")
+def _():
+    # a body fixed where it is: a drawing pin in it
+    return (
+        block(0, 0, 0, 16, 16, 12, GREY, 22, 32)
+        + line(38, 32, 38, 44, ORANGE, 2.4)
+        + poly([(34, 18), (42, 18), (41, 26), (46, 32), (30, 32), (35, 26)], ORANGE)
     )
 
 
@@ -1439,6 +1472,17 @@ def _():
 def _():
     return poly([(6, 18), (30, 10), (42, 26), (18, 34)], GREY[1], 'fill-opacity="0.8"') + line(
         10, 30, 38, 18, POINT, 2.4
+    )
+
+
+@icon("sk_spun")
+def _():
+    # a part on its axis, the turn arrow, the outline it sweeps on one side
+    return (
+        poly([(16, 16), (26, 12), (30, 34), (16, 38)], GREY[1])
+        + line(20, 4, 20, 44, ORANGE, 1.6, 'stroke-dasharray="5 3"')
+        + path("M20 10 L38 10 L38 38 L20 38", POINT, 2.4)
+        + path("M10 8 Q20 1 30 6", STROKE, 1.8)
     )
 
 
@@ -2516,6 +2560,18 @@ def _():
         + path("M11 14 H25 V24 H11 Z", INK, 1.6)
         + rect(24, 28, 18, 10, RED, 2)
         + arrow(30, 18, 41, 18, WHITE, 2.2, 5)
+    )
+
+
+@icon("dw_print")
+def _():
+    return (
+        path("M14 6 H34 V18 H14 Z", INK, 1.8)
+        + rect(7, 17, 34, 16, "#6f7a88", 3)
+        + rect(14, 26, 20, 14, PAPER, 1)
+        + line(18, 31, 30, 31, INK, 1.6)
+        + line(18, 35, 27, 35, INK, 1.6)
+        + rect(33, 20, 4, 3, "#9be08a", 1)
     )
 
 

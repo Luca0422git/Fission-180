@@ -55,7 +55,7 @@ closed-loft corners, Environmental Map Analysis). **G** = Fission 180's guess.
 Implemented in `surface_core.py` (the choices, `LEGACY` / `with_saved` for files saved
 before, `turn_angle` / `two_sided_to`, `corner_shift`, the isocurve fractions: unit tested),
 `surface_geom.py` (`offset_faces` join type, `patch` per-edge orders and reverse,
-`untrim_loops`, `project_axis`, `_rail_extent`, `match_corners`, `_grow_rectangle` / `_refit`,
+`untrim_loops`, `project_axis`, `rail_extent`, `match_corners`, `_grow_rectangle` / `_refit`,
 `_aligned_extend`,
 `stitched_operation`), `surface.py` (Keep Copy's piece body, the guide faces, the stitch
 target), `surface_ui.py` (the rows), `surface_analysis*.py` (Environmental Map),
@@ -113,6 +113,26 @@ whose sides would overlap: refused, OK waits, Esc leaves nothing; Environmental 
 redone). Also checked by probe: Sweep Path + Guide Surface on a curved guide (a radial
 profile along a wavy path round a cylinder stays radial within 0.01 mm; Single Path tilts it
 1 mm).
+
+### Unusual shapes (branch `next/plastic-surface`, 2026-12-22)
+
+Checked by hand numbers in `headless/surface_shapes_check.py` (57 checks). Fixed:
+
+- **A sweep did not follow its guide rail** (SURFACE and SOLID, one code: `sweep.py`). The rail
+  was taken at the same share of its length as the path, but a bowed rail is longer than the
+  path: a vase was 0.1 mm off its rail, a tube round a bend 0.9 mm, and a solid whose rail was
+  higher than the path leaned over at the end (45.8 mm high for 30). Now the profile meets the
+  rail in its own plane, square to the path (`square_rail`), at 25 places closer together where
+  the rail runs away fast: 0.000 to 0.002 mm off. The solid stops square to the path where the
+  shorter of the two ends, as Fusion's default Extent does (its dialog has no Extent row yet).
+  Steps of older designs keep their shape until they are edited (`rail_square`, `FollowsRail`).
+  A rail that turns back, or Full Extents with a rail of another height, is still spread evenly.
+- **Patch through a curve from rim to rim** (an arch over a round opening, as Interior Rails)
+  came out broken: OpenCASCADE took the curve's ends into the outline. They are now taken back
+  0.5 % (`_off_the_boundary`); the patch is within 0.004 mm of the curve.
+- **Extend of a cone past its tip** opened a second skirt on the other side. Refused with the
+  reason, as for a ball's pole.
+- **Thicken of a whole ball or ring** (one closed face) was refused with "a smaller thickness".
 
 ## Values past what fits stop at the limit (Luca's decision, 2026-10-21)
 

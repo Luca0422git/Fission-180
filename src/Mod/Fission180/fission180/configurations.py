@@ -22,7 +22,7 @@ import FreeCAD as App
 
 from . import appearance, bodies, body_visibility, components, log, material, parameters
 from . import configurations_core as core
-from . import parameters_core, timeline_ops, warn
+from . import parameters_core, primitive_sizes, timeline_ops, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
@@ -209,7 +209,7 @@ def _place(doc, column):
         return None if found is None else (obj, found.split(":", 1)[1])
     if path in obj.PropertiesList or path == parameters.OFFSET_PATH:
         return obj, path
-    if path.startswith(parameters.COIL_PATH):
+    if path.startswith((parameters.COIL_PATH, primitive_sizes.PATH)):
         return obj, path
     # another kind of the step (step_replaced) keeps the same size under another name
     same = [
@@ -505,6 +505,8 @@ def checked_value(doc, column, value):
             got = _read(doc, text, obj, path, user)
         except parameters_core.ParameterError as exc:
             raise Error(str(exc))
+        if kind == "model":
+            _refuse_size(obj, path, got)
         # a number without a unit gets the one it was typed in: the design's units may change
         return number_text(got.value, unit) if got.plain and _BARE.match(text) else text
     if kind in core.SWITCHES:
@@ -527,6 +529,29 @@ def checked_value(doc, column, value):
     if value and find_look(doc, value) is None:
         raise Error("There is no appearance '%s' in the libraries or this design." % value)
     return value or ""
+
+
+def _refuse_size(obj, path, got):
+    """Raises Error for a size of a step that can never stand in a row."""
+    if path.startswith(".Constraints["):
+        # (typed on a sketch dimension by hand, a minus turns it to the other side, and the
+        # number typed next keeps that side: in a table a row's shape depended on the rows
+        # shown before it)
+        if got.value < 0:
+            raise Error("A size of a sketch cannot be less than 0 in a configuration.")
+        return
+    if path not in obj.PropertiesList:  # (a coil's or a box's size: its own check says no)
+        return
+    if got.plain and "Integer" in obj.getTypeIdOfProperty(path):
+        from . import pattern_sizes
+
+        whole = int(round(got.value))
+        if abs(whole - got.value) > 1e-9:
+            raise Error("%g is not a whole number: type one, for example %d." % (got.value, whole))
+        try:
+            pattern_sizes.refuse_quantity(obj, path, whole)
+        except parameters_core.ParameterError as exc:
+            raise Error(str(exc))
 
 
 def find_look(doc, key):
@@ -820,7 +845,17 @@ def _switch(doc, table, row_id):
 
 
 def _broken_words(doc, name, before):
-    after = parameters.broken_problems(doc)
+    from . import instances
+
+    # (the copies of a component that is off are empty on purpose: no step of theirs fails)
+    instances.follow_suppressed(doc)
+    empty = {
+        step.Name
+        for body in bodies.list_bodies(doc)
+        if instances.emptied(body)
+        for step in [body] + list(body.Group)
+    }
+    after = {k: v for k, v in parameters.broken_problems(doc).items() if k not in empty}
     labels = parameters._step_names(doc)
     parts = []
     for step, found in after.items():
@@ -1075,8 +1110,9 @@ class Variants:
 
     def parts(self, row_id):
         """[{"name", "label", "shape", "look", "material"}] of the bodies configuration
-        `row_id` has: those with a solid that its table does not hide. In the design's own
-        coordinates."""
+        `row_id` has: those with a solid that its table does not hide. "shape" is in the
+        design's own coordinates; "local" in those of the component the body is in, "inside" the
+        components around it, the outermost first: [(name, label, placement)]."""
         from . import design_insert
 
         self.use(row_id)
@@ -1090,6 +1126,11 @@ class Variants:
                     "name": body.Name,
                     "label": body.Label,
                     "shape": bodies.global_shape(body).copy(),
+                    "local": bodies.baked(body.Shape).copy(),
+                    "inside": [
+                        (c.Name, c.Label, App.Placement(c.Placement))
+                        for c in design_insert._chain(body)
+                    ],
                     "look": getattr(body, appearance.PROP, ""),
                     "material": material.key_of(body),
                 }

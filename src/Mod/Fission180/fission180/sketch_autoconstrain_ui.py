@@ -16,6 +16,7 @@ from . import sketch_autoconstrain as engine
 from . import sketch_autoconstrain_core as core
 from . import sketch_infer_core as icore
 from .compat import QtCore, QtGui, QtWidgets
+from .number_box import NumberBox
 
 SIZE_COLOUR, SIGN_COLOUR, BACKING = "#9fd4ff", "#ffc04d", "#232830"
 MAX_SIGNS = 300  # beyond: the sizes alone (a drawing of hundreds of curves is no picture then)
@@ -438,7 +439,7 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
         self.modify.setFocusPolicy(QtCore.Qt.NoFocus)
         self.modify.toggled.connect(lambda on: self._set("modify", bool(on)))
         layout.addRow(self.modify)
-        self.tolerance = QtWidgets.QDoubleSpinBox()
+        self.tolerance = NumberBox()
         self.tolerance.setObjectName("Fission180AutoConstrainTolerance")
         self.tolerance.setDecimals(3)
         self.tolerance.setRange(0.001, engine.MAX_TOLERANCE)

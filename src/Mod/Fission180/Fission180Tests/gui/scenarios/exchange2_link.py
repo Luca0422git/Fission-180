@@ -16,8 +16,9 @@ P3  Browser: right-click Wheel > Break Link: Wheel's body with its Box step is c
 P4  Ctrl+Z: linked again; Ctrl+Y: independent again.
 P5  Wheel inserted a second time ("Wheel (2)", linked; Esc in the Move dialog), Cart saved;
     Wheel.FCStd taken away; Cart opened again: says the linked design was not found; the
-    independent Wheel is whole (1000); right-click Wheel (2) > Break Link is refused with
-    the reason (the design is not there to copy its features from).
+    independent Wheel is whole (1000); right-click Wheel (2) > Break Link: there are no
+    features to copy in, so its solid stays (1000) as a part of Cart, and it says so (until
+    2026-12-22 it was refused, while Get Latest told the person to do it: a dead end).
 P6  The menu offers Break Link only on linked components (not on the plate's body).
 """
 
@@ -278,9 +279,15 @@ def p5_reopened():
 
 def p5_check():
     second = wheel_comp("Wheel (2)")
-    h.check("P5 Break Link refused: still linked", second is not None and linked(second))
+    h.check("P5 Break Link: no longer linked", second is not None and not linked(second))
+    body = wheel_body("Wheel (2)")
+    h.check(
+        "P5 its solid stays",
+        body is not None and x.near(body.Shape.Volume, 1000.0),
+        body and body.Shape.Volume,
+    )
     msg = x.told()
-    h.check("P5 it says why", "not found" in msg and "Wheel" in msg, msg)
+    h.check("P5 it says it has no features", "not found" in msg and "no features" in msg, msg)
 
 
 # -- P6 ----------------------------------------------------------------------------------------

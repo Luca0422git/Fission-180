@@ -14,19 +14,19 @@ Fusion's Mirror: mirror features, faces or the whole body about a plane: XY | XZ
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `features` | array of strings |  |  | at least 1 item(s) | Pattern Type Features: the steps to repeat |
-| `faces` | object |  |  |  | Pattern Type Faces: faces of the part to repeat (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `body` | boolean |  |  |  | Pattern Type Bodies: the whole current body (the copies are new bodies) |
+| `faces` | object |  |  |  | Pattern Type Faces: the faces to repeat (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `body` | boolean |  |  |  | Pattern Type Bodies: the whole body (copies: new bodies) |
 | `bodies` | array of strings |  |  | at least 1 item(s) | Pattern Type Bodies of several bodies at once: a step id in each body (one step, every body copied; Mirror join: each body joined with its own mirror image) |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
-| `suppressed` | array of integers |  |  |  | copies left out, by their number among the copies (Suppression) |
+| `suppressed` | array of integers |  |  |  | Suppression: numbers of the copies left out |
 | `compute` | `optimized` \| `identical` \| `adjust` |  |  |  | Compute Option |
 | `plane` (required) | string or object |  |  |  | XY, XZ, YZ or {"face": selector} |
 | `operation` | `join` \| `new_body` |  | `"new_body"` |  | body mirror only |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 

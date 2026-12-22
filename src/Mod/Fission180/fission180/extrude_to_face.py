@@ -20,14 +20,9 @@ NEAR_PIXELS = 6  # hits this close (in depth, at the screen's scale) to the fron
 
 def vertex_point(obj, short):
     """The vertex `short` of `obj` in design coordinates, or None."""
-    try:
-        vertex = obj.Shape.getElement(short)
-    except Exception:
-        return None
-    try:
-        return App.Vector(extrude._to_global(vertex, obj).Point)
-    except Exception:
-        return None
+    from . import extrude_to_point
+
+    return extrude_to_point.where(obj, short)
 
 
 def target(obj, short, point=None):
@@ -89,11 +84,12 @@ def _info_ref(info):
     return obj, short, App.Vector(info["x"], info["y"], info["z"])
 
 
-def hits_at(view, pixel, scale):
+def hits_at(view, pixel, scale, sketches=False):
     """[(object, element, point)] under the Coin pixel at the front-most spot: the first
     thing the line of sight meets and whatever lies within a few pixels of it there (a
-    vertex at a face's corner). Sketches are left out (their lines are no target). `scale`:
-    millimetres per pixel at that depth."""
+    vertex at a face's corner). Sketches are left out (their lines are no target); with
+    `sketches` their points and lines count (what they fill does not), and a construction
+    plane is looked through. `scale`: millimetres per pixel at that depth."""
     try:
         infos = list(view.getObjectsInfo((int(round(pixel[0])), int(round(pixel[1])))) or [])
     except Exception:
@@ -104,7 +100,9 @@ def hits_at(view, pixel, scale):
         if ref is None:
             continue
         obj = ref[0]
-        if extrude.is_sketch(obj) or extrude.is_text(obj):
+        if extrude.is_text(obj) or (sketches and obj.TypeId in extrude.PLANE_TYPES):
+            continue
+        if extrude.is_sketch(obj) and not (sketches and ref[1].startswith(("Vertex", "Edge"))):
             continue
         if first is None:
             first = ref[2]

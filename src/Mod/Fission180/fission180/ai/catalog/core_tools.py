@@ -33,6 +33,21 @@ from .kit import (
 )
 from .registry import define, example, mm
 
+# fission180/hole_tables.FASTENER_KEYS, typed again: the catalogue ships without the tables in the
+# Claude extension (a unit test keeps the two alike)
+FASTENER_KEYS = (
+    "socket_head",
+    "hex_head",
+    "button_head",
+    "low_head",
+    "pan_head",
+    "slotted_pan_head",
+    "cheese_head",
+    "hex_flange",
+    "countersunk",
+    "countersunk_machine",
+)
+
 _NUMBER = {"type": "number"}
 _POINT2 = numbers(2)
 _VECTOR3 = numbers(3)
@@ -131,7 +146,9 @@ _EXTRUDE_REF = {
     "type": "object",
     "description": 'what an extent goes to or a start is measured from: {"plane": "XY"|"XZ"|'
     '"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face '
-    'of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of '
+    'of another body), {"construct": id} (a construction plane), {"point": [x, y, z], "of": id} (a '
+    'corner of that step, or a point of that sketch or its 3D curves; extents only, it follows the '
+    'point) or {"step": id} (the solid of '
     "that step's body)",
 }
 GEOMETRY_KINDS = (
@@ -286,7 +303,7 @@ def _check_control_spline(spec, where, problems):
         problems.append("%s.weights must all be above 0" % where)
 
 
-def _extra_create_sketch(args, problems):
+def check_sketch_place(args, problems):
     given = [k for k in ("plane", "face", "on") if k in args]
     # plane and face together: on the face, in the plane's axes (it follows the face)
     if len(given) != 1 and set(given) != {"plane", "face"}:
@@ -296,6 +313,10 @@ def _extra_create_sketch(args, problems):
         )
     if "face" in args:
         kit.check_selector(args["face"], "face", "faces", problems)
+
+
+def _extra_create_sketch(args, problems):
+    check_sketch_place(args, problems)
     if args.get("auto_project") and "face" not in args:
         problems.append("auto_project projects the edges of the sketch's face: give face")
     check_geometry(args.get("geometry"), problems)
@@ -323,20 +344,25 @@ _EXTRUDE_NEW = (
 
 
 def _check_extrude_ref(spec, path, problems):
-    if not isinstance(spec, dict) or len({"plane", "face", "construct", "step"} & set(spec)) != 1:
+    if (
+        not isinstance(spec, dict)
+        or len({"plane", "face", "construct", "step", "point"} & set(spec)) != 1
+    ):
         problems.append(
-            '%s must be {"plane": ...}, {"face": selector}, {"construct": id} or {"step": id}'
-            % path
+            '%s must be {"plane": ...}, {"face": selector}, {"construct": id}, {"point": [x, y, z], '
+            '"of": id} or {"step": id}' % path
         )
         return
-    if set(spec) - {"plane", "face", "construct", "step", "of"}:
-        problems.append("%s takes plane, face (and of), construct or step" % path)
+    if set(spec) - {"plane", "face", "construct", "step", "of", "point"}:
+        problems.append("%s takes plane, face (and of), construct, point (and of) or step" % path)
+    if "point" in spec and (not kit.are_numbers(spec["point"], 3) or "of" not in spec):
+        problems.append('%s.point is [x, y, z], with "of": the step or sketch it is of' % path)
     if "plane" in spec and spec["plane"] not in kit.PLANES:
         problems.append("%s.plane must be XY, XZ or YZ" % path)
     if "face" in spec:
         kit.check_selector(spec["face"], path + ".face", "faces", problems)
-    if "of" in spec and "face" not in spec:
-        problems.append("%s.of goes with face" % path)
+    if "of" in spec and not {"face", "point"} & set(spec):
+        problems.append("%s.of goes with face or point" % path)
 
 
 def _extra_extrude(args, problems):
@@ -500,6 +526,10 @@ def _extra_hole(args, problems):
         problems.append("give sketch (a sketch with the hole centres) or face + at")
     if "references" in args and not placed:
         problems.append("references go with a single hole (face + at)")
+    if "concentric" in args:
+        if not placed or args.get("references"):
+            problems.append("concentric goes with a single hole (face + at), without references")
+        kit.check_selector(args["concentric"], "concentric", "edges", problems)
     for i, ref in enumerate(args.get("references") or []):
         if isinstance(ref, dict) and "edge" in ref:
             kit.check_selector(ref["edge"], "references[%d].edge" % i, "edges", problems)
@@ -660,8 +690,24 @@ def _extra_export(args, problems):
 
 def _extra_measure(args, problems):
     for key in ("a", "b"):
+        spec = args.get(key)
+        if isinstance(spec, dict) and "body" in spec:
+            spec = {name: value for name, value in spec.items() if name != "body"}
+            if not spec:
+                continue  # the whole body
         if key in args:
-            kit.check_pick(args[key], key, problems)
+            kit.check_pick(spec, key, problems)
+
+
+def _measure_pick(description):
+    """A pick, or a whole body, or a pick on a named body (two bodies measured together)."""
+    found = pick(description)
+    found["properties"]["body"] = {
+        "type": "string",
+        "description": "a body's id: alone the whole body, with face, edge or vertex that "
+        "element of it (coordinates in the body's component)",
+    }
+    return found
 
 
 # -- design steps ---------------------------------------------------------------------------
@@ -704,7 +750,8 @@ def _steps_create_sketch(a, step_id):
     if a.get("offset"):
         step["offset"] = a["offset"]
     step["geometry"] = _copy_geometry(a["geometry"])
-    if any(not DIMENSIONED & set(item) for item in a["geometry"]):
+    middles = sum(1 for item in a["geometry"] if {"circle", "slot"} & set(item))  # (may share one)
+    if middles > 1 or any(not DIMENSIONED & set(item) for item in a["geometry"]):
         step["dimensions"] = a.get("dimensions", "sizes")
     return [step]
 
@@ -825,6 +872,8 @@ def _steps_hole(a, step_id):
         step["at"] = list(a["at"])
         if "references" in a:
             step["references"] = copy.deepcopy(a["references"])
+        if "concentric" in a:
+            step["concentric"] = copy.deepcopy(a["concentric"])
         step.update(_fusion_hole_options(a))
         return [step]
     if any(k in a for k in HOLE_FUSION):  # From Sketch with the dialog's options
@@ -1035,8 +1084,19 @@ define(
     "the minimum distance (mm) and, where it makes sense, the angle (degrees), like "
     "Fission 180's Measure tool; also the X / Y / Z distances, the two nearest points and what "
     "each pick is (length, area, radius...). Only a: the size of that one pick (an edge's "
-    "length and radius, a face's area and perimeter). " + kit.PICK_HELP + " " + SELECTOR_HELP,
-    schema({"a": pick("the first pick"), "b": pick("the second pick (optional)")}, ["a"]),
+    "length and radius, a face's area and loop length, a body's volume). "
+    '{"body": id} measures a whole body (the gap between two bodies), and with a face, edge or '
+    "vertex beside it that element of it. "
+    + kit.PICK_HELP
+    + " "
+    + SELECTOR_HELP,
+    schema(
+        {
+            "a": _measure_pick("the first pick"),
+            "b": _measure_pick("the second pick (optional)"),
+        },
+        ["a"],
+    ),
     changes=False,
     needs=("design",),
     extra=_extra_measure,
@@ -1045,7 +1105,8 @@ define(
         example(
             {"a": {"face": TOP_FACE}, "b": {"plane": "XY"}},
             "the height of the top face above the XY plane",
-        )
+        ),
+        example({"a": {"body": "Body"}, "b": {"body": "Body001"}}, "the gap between two bodies"),
     ],
 )
 define(
@@ -1079,7 +1140,7 @@ define(
                 "on a plate's top stays on top when the plate gets thicker)."
             ),
             "on": string("Instead of plane: the id of a construction plane to sketch on"),
-            "dimensions": enum(["sizes", "origin", "none"], default="sizes"),
+            "dimensions": enum(["sizes", "origin", "none"], kit.DIMENSIONS_ARG, default="sizes"),
             "auto_project": boolean("with face: project the face's edges into the sketch"),
             "geometry": {
                 "type": "array",
@@ -1337,11 +1398,12 @@ define(
     "depth or through_all. Optional counterbore {diameter, depth} or countersink {diameter, angle} (angle in degrees, default 90). "
     "Single Hole instead of a sketch: face (the flat face clicked) and at ([x, y, z] on it), "
     "with up to two references [{edge: edge selector, distance}] that place the centre from "
-    "straight edges. All of Fusion's Hole dialog: hole_type simple | counterbore | countersink "
+    "straight edges, or concentric (a round edge: the hole sits at its centre and stays there). "
+    "All of Fusion's Hole dialog: hole_type simple | counterbore | countersink "
     "(cbore_diameter, cbore_depth, csink_diameter, csink_angle), extent distance | all | to "
     "(to: a plane or face), drill_point flat | angle (drill_angle), tap_type simple | "
     "clearance | tapped | taper, standard iso | ansi, size / designation (e.g. M6x1, 1/4-20 "
-    "UNC), fit close | normal | loose, fastener socket_head | hex_head | countersunk, "
+    "UNC), fit close | normal | loose, fastener (its head: see the field), "
     "fastener_head (head pocket sized for it), taper_kind npt | bspt with taper_size, "
     "thread_class, thread_direction right | left, modeled (real thread), full_tap, "
     "tap_depth, flip. " + UNITS,
@@ -1379,6 +1441,10 @@ define(
                 "Single Hole: up to two edges that place the centre",
                 max_items=2,
             ),
+            "concentric": kit.selector(
+                "Single Hole: a round edge level with the face; the hole goes to its centre",
+                "edges",
+            ),
             "hole_type": enum(["simple", "counterbore", "countersink"], default="simple"),
             "cbore_diameter": positive("counterbore diameter (mm)"),
             "cbore_depth": positive("counterbore depth (mm)"),
@@ -1394,8 +1460,9 @@ define(
             "designation": string("thread designation, e.g. M6x1 or 1/4-20 UNC"),
             "fit": enum(["close", "normal", "loose"], "clearance hole fit", default="normal"),
             "fastener": enum(
-                ["socket_head", "hex_head", "countersunk"],
-                "clearance: the " "fastener the hole is for",
+                list(FASTENER_KEYS),
+                "clearance: the fastener the hole is for (countersunk and countersunk_machine for "
+                "a countersink, the others for a counterbore; hex_flange and cheese_head: iso)",
             ),
             "fastener_head": boolean("size the counterbore / countersink for that fastener"),
             "taper_kind": enum(["npt", "bspt"]),
@@ -1536,7 +1603,8 @@ define(
     "MODIFY > Change Parameters (User Parameters, +)",
     "Create or change a user parameter (Fission 180's Change Parameters). "
     'value is a number or an expression using other parameters, e.g. "width / 4". '
-    "unit: mm (default), deg or empty for a plain number. Everything that uses the "
+    "unit: mm (default), deg, empty for a plain number or text ('Rev ' + version, for a sketch "
+    "text). Everything that uses the "
     "parameter updates.",
     schema(
         {
@@ -1544,6 +1612,7 @@ define(
             "value": {"type": ["number", "string"]},
             "unit": {"type": "string", "default": "mm"},
             "comment": string("a note shown in Change Parameters"),
+            "keep_through": boolean("holes and cuts that went through still do", default=False),
             "parameters": kit.free_object('several at once: {"width": 80, "gap": "width / 4"}'),
         },
     ),
@@ -1651,6 +1720,14 @@ define(
         example(
             {"format": "dxf", "path": "/home/me/outline.dxf", "sketch": "Sketch1"},
             "Sketch1 as a DXF for a laser cutter",
+        ),
+        example(
+            {
+                "format": "dxf",
+                "path": "/home/me/plate.dxf",
+                "face": {"normal": [0, 0, 1], "count": 1},
+            },
+            "a flat plate for a laser cutter: its top face",
         ),
     ],
 )

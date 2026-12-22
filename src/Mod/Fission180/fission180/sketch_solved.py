@@ -74,6 +74,8 @@ def solve(sketch):
         return sketch.solve()
     try:
         if _state["observer"] is None:
+            import FreeCAD as App  # (here: what plans without FreeCAD imports this file too)
+
             _state["observer"] = _Observer()
             import FreeCAD as App  # (not above: the unit tests load this file without it)
 

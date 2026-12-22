@@ -805,8 +805,36 @@ class SizeForHoleTests(unittest.TestCase):
         self.assertEqual(core.size_for_hole("asme_ss_cup", 3.8), "#10")  # a #25 tap drill
         self.assertEqual(core.size_for_hole("iso4029", 2.5), "3")
 
+    def test_a_plain_hole_is_no_counterbore(self):
+        """ISO 273's middle row: the clearance hole of each size, clicked with nothing at its
+        mouth. 11 mm (M10) gave M6, 20 and 26 the sizes whose heads are that wide."""
+
+        def place(hole, mouth=None, depth=None, cone=None):
+            return {
+                "is_hole": True,
+                "hole_diameter": hole,
+                "diameter": mouth or hole,
+                "cbore_depth": depth,
+                "cone": cone,
+            }
+
+        for hole, size in (
+            (3.4, "3"), (4.5, "4"), (5.5, "5"), (6.6, "6"), (9.0, "8"), (11.0, "10"),
+            (13.5, "12"), (17.5, "16"), (22.0, "20"), (26.0, "24"),
+        ):  # fmt: skip
+            self.assertEqual(core.size_for_place("iso4762", place(hole)), size, hole)
+            self.assertEqual(core.size_for_place("iso4017", place(hole)), size, hole)
+        # a hole no screw goes in, at the bottom of an M6 head's counterbore: the counterbore says
+        self.assertEqual(core.size_for_place("iso4762", place(1.0, 11.0, 6.0)), "6")
+        # an M6 hole in a counterbore 13.5 wide (M12's clearance): the hole says
+        self.assertEqual(core.size_for_place("iso4762", place(6.6, 13.5, 6.0)), "6")
+
     def test_counterbore_rim(self):
         self.assertEqual(core.size_for_hole("iso4762", 6.5), "3")
+        # a plain hole that happens to be as wide as a smaller screw's counterbore
+        for diameter, size in ((4.4, "4"), (6.5, "6")):
+            found = core.size_for_hole("iso4762", diameter, recess=False)
+            self.assertEqual(found, size, diameter)
         self.assertTrue(core.head_fits_rim("iso4762", "3", 6.5))
         self.assertFalse(core.head_fits_rim("iso4762", "3", 3.4))
 
@@ -948,6 +976,17 @@ class VolumeTests(unittest.TestCase):
         # a very flat, wide dome: the whole prism
         flat = core.dome_socket(1000.0, 1.0, 2.0, 0.5)
         self.assertAlmostEqual(flat, core.hex_area(2.0) * 0.5, places=4)
+
+    def test_button_heads_are_as_high_as_the_standard_says(self):
+        """The height is met where the socket's flats end, not by a dome the socket cuts off."""
+        for standard in ("iso7380", "asme_bhcs"):
+            for size in core.sizes(standard):
+                d = core.dims(standard, size)
+                top = core.dome_top(d["dk"], d["k"], d["s"])
+                big = core.cap_radius(d["dk"] / 2, top)
+                at_flats = top - big + math.sqrt(big**2 - (d["s"] / 2) ** 2)
+                self.assertAlmostEqual(at_flats, d["k"], places=9, msg=(standard, size))
+                self.assertGreater(top, d["k"])
 
     def test_oring_is_a_torus(self):
         ring_r, tube_r = (0.364 + 0.070) / 2 * INCH, 0.035 * INCH

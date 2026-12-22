@@ -420,9 +420,14 @@ def section_7():
                 poly(sk, [(x, y), (x + 10, y), (x + 10, y + 7), (x, y + 7)])
 
     doc, sk = new(draw=many)
-    t = time.monotonic()
-    results = A.propose(sk)
-    took = time.monotonic() - t
+    # (its own working time, and no limit on the clock: a busy machine must not change the answer)
+    budget, A.BUDGET = A.BUDGET, 600.0
+    t = time.process_time()
+    try:
+        results = A.propose(sk)
+    finally:
+        A.BUDGET = budget
+    took = time.process_time() - t
     _print(
         results[0].left == 0 and results[0].whole, "7 480 lines: fully constrained", results[0].text
     )
@@ -485,7 +490,10 @@ def section_8():
         _print(clean(sk), "8 %s: the sketch is sound" % name, text)
         if whole:
             _print(
-                sk.DoF == 0 and "Fully constrained" in text, "8 %s: fully constrained" % name, text
+                # (an offset and a mirror hold already: the tool then says so)
+                sk.DoF == 0 and "ully constrained" in text,
+                "8 %s: fully constrained" % name,
+                text,
             )
         else:
             _print(

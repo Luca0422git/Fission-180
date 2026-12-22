@@ -180,7 +180,7 @@ values; a step that cannot be done says why in the dialog and OK waits.
 | MODIFY > Convert Face Groups | not built: no Autodesk page, API page or forum thread found that names it (2026-12-22); face groups count in Convert Mesh | not confirmed to exist |
 | Big meshes: a step works a while | from about a second on: a small window "Remesh: 1,000,000 faces..." with a bar; Cancel or Esc stops the step, the body stays as it was and the dialog says so (2026-12-22) | Guess |
 | Scale Mesh: a mesh body scaled by a factor | MODIFY > Scale Mesh (2026-12-21): Scale Type Uniform (one factor) / Non Uniform (X, Y, Z), Stays in Place: the middle of the body, of its bottom, or its component's origin; factors above 0 only; face groups kept; one timeline step. SOLID > Scale with a mesh body selected opens it | Guess (the rows) |
-| Move/Copy of a mesh body | not in Move/Copy yet (it says so): the arrows and turn handles are in its Insert Mesh dialog | gap |
+| Move/Copy of a mesh body | MODIFY > Move/Copy, or M with a mesh body selected (2026-12-22, `mesh_move_ui.py`): the triad, X / Y / Z Distance and Angle, Create Copy, a step in the timeline; ours: Flat Face (lies on the ground), Side Face (turns square), Center, Move to Ground | forum (that it moves mesh bodies); Guess (the rest) |
 | Shell: Thickness, Preview | same; Thickness starts at 2 mm; the inside wall is the surface moved in by exactly the thickness (corners too), facing in; a wall that does not fit is refused with the most that fits ("under 2.50 mm"), one whose inside would cross itself too | Autodesk (rows); Guess (2 mm) |
 
 ### Plane Cut (MODIFY)
@@ -234,6 +234,7 @@ values; a step that cannot be done says why in the dialog and OK waits.
 | The solid is converted on OK | the solid is used up (hidden, not listed, no longer the active body: a new sketch goes into a body that is shown, made if needed); the mesh body takes its name; Ctrl+Z brings the solid back | Autodesk (blog) |
 | Aspect Ratio, Create Quads | not built (FreeCAD's mesher has no aspect setting; FreeCAD meshes are triangles) | gap |
 | Create Mesh Section Sketch: the body, a plane, the section moved | same: the origin squares, Distance arrow; the section drawn over the part as you move it and counted; OK makes a sketch "Mesh Section name" on that plane with the section's lines, fixed (green) | Autodesk |
+| Fit Curves to Mesh Section (in the sketch): Fit Curve Type, a click on the section line, Spline Fit Tolerance, the largest deviation | SKETCH > CREATE > Fit Curves to Mesh Section (2026-12-22, `sketch_fit_section_tool.py`): Closed Spline, Circle, Ellipse; Line, Arc, Open Spline between two clicks; Lines and Arcs (ours) finds what the section is made of; the section line becomes construction | Autodesk as quoted by search engines, productdesignonline.com; Guess (open pieces) |
 | Fusion's section is a special curve; Fit Curves to Mesh Section draws over it | Fission 180's sketch holds plain fixed line segments (simplified within 0.02 % of the size), which a closed section can be extruded from straight away; no Fit Curves | gap |
 | A plane that misses the body | the dialog says so; OK waits | Guess |
 | The sketch needs no body | Fission 180 puts every sketch in a body: a design of mesh bodies only gets an empty "Body" for it | deliberate (Fission 180's sketches live in bodies) |

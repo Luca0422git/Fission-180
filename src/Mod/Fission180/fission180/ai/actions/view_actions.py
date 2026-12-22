@@ -11,20 +11,12 @@ work is window work (progress.window_work): stuck there, the AI app is answered 
 
 import contextlib
 
+from ... import front
 from .. import bridge_core, progress
 from ..executor import UserError, json_result
 from . import action
 
 META_VIEW = "Fission180.NamedView."  # (browser_ui.META_VIEW: the browser's Named Views)
-ORIENTATIONS = {
-    "iso": "viewIsometric",
-    "front": "viewFront",
-    "back": "viewRear",
-    "top": "viewTop",
-    "bottom": "viewBottom",
-    "left": "viewLeft",
-    "right": "viewRight",
-}
 
 
 def _view(ctx):
@@ -70,11 +62,11 @@ def _no_animation(view):
 @action("screenshot")
 def screenshot(ctx, args):
     doc, view = _view(ctx)
-    turn = ORIENTATIONS.get(args.get("view") or "")
+    turn = args.get("view")
     width, height = int(args.get("width", 800)), int(args.get("height", 600))
     with still_camera(view, "turning the 3D view and taking its picture"):
         if turn:
-            getattr(view, turn)()
+            front.turn(view, turn, doc)
             view.fitAll()
         data = ctx.host.screenshot(doc, width, height)
     return bridge_core.result(
@@ -91,19 +83,29 @@ def set_view(ctx, args):
         return _set_view(ctx, args, doc, view)
 
 
+def _home(view, doc):
+    """The design's Home, as a click on the little house beside the ViewCube."""
+    try:
+        from ... import viewcube_ui
+
+        home = viewcube_ui.home_of(doc)
+        view.setCameraOrientation(tuple(home["rotation"]))
+        if home["fit"]:
+            view.fitAll()
+        else:
+            view.setCamera(home["camera"])
+    except Exception:
+        front.turn(view, "iso", doc)
+
+
 def _set_view(ctx, args, doc, view):
     done = []
     orientation = args.get("orientation")
     if orientation == "home":
-        try:
-            import FreeCADGui as Gui
-
-            Gui.runCommand("Std_ViewHome")
-        except Exception:
-            view.viewIsometric()
+        _home(view, doc)
         done.append("home view")
     elif orientation:
-        getattr(view, ORIENTATIONS[orientation])()
+        front.turn(view, orientation, doc)
         done.append("%s view" % orientation)
     if args.get("camera"):
         try:
@@ -135,6 +137,77 @@ def _set_view(ctx, args, doc, view):
     return bridge_core.result("View: %s." % (", ".join(done) or "unchanged"))
 
 
+EFFECTS = {  # the tool's name -> display_ui's
+    "ground_plane": "GroundPlane",
+    "ground_shadow": "GroundShadow",
+    "ground_reflection": "mirror",
+    "object_shadow": "shadow",
+    "ambient_occlusion": "occlusion",
+    "anti_aliasing": "samples",
+}
+
+
+@action("display_settings")
+def display_settings(ctx, args):
+    from ... import display_ui, view_effects
+
+    doc, _view_ = _view(ctx)
+    if "ground_reflection" in args.get("effects", ()) and "ground_plane" not in args["effects"]:
+        args = dict(args, effects=list(args["effects"]) + ["ground_plane"])
+    if args.get("visual_style"):
+        display_ui.put("VisualStyle", args["visual_style"])
+    if args.get("environment"):
+        display_ui.put("Environment", args["environment"])
+    if "effects" in args:
+        for name, key in EFFECTS.items():
+            on = name in args["effects"]
+            if key.startswith("Ground"):
+                display_ui.put(key, on)
+            elif on != display_ui.effect_on(key):
+                if on:
+                    view_effects.try_again(key)
+                display_ui.put_effect(key, on)
+    if args:
+        display_ui.apply_all()
+        display_ui.draw(doc)
+    on = [n for n, k in EFFECTS.items() if (display_ui.get(k) if k[0] == "G" else display_ui.effect_on(k))]
+    answer = {
+        "visual_style": display_ui.get("VisualStyle"),
+        "environment": display_ui.get("Environment"),
+        "effects": on,
+    }
+    why = view_effects.refused()
+    cannot = {n: why or view_effects._STATE["off"].get(k) for n, k in EFFECTS.items() if k[0] != "G"}
+    cannot = {n: w for n, w in cannot.items() if w}
+    if cannot:
+        answer["not_drawn_here"] = cannot
+    return json_result(answer)
+
+
+@contextlib.contextmanager
+def with_look(doc, look):
+    """Inside it the 3D views of `doc` have `look` (display_settings' arguments), for a picture;
+    then the person's own again. Nothing is stored."""
+    from ... import display_ui
+
+    if not look:
+        yield
+        return
+    values = {}
+    if look.get("visual_style"):
+        values["VisualStyle"] = look["visual_style"]
+    if look.get("environment"):
+        values["Environment"] = look["environment"]
+    if "effects" in look:
+        for name, key in EFFECTS.items():
+            if key != "samples":
+                values[display_ui.EFFECT_KEYS.get(key, key)] = name in look["effects"]
+        if values["GroundReflection"]:
+            values["GroundPlane"] = True
+    with display_ui.only_now(doc, values):
+        yield
+
+
 def _named(doc):
     try:
         meta = doc.Meta
@@ -146,13 +219,14 @@ def _named(doc):
 @action("get_view")
 def get_view(ctx, args):
     doc, view = _view(ctx)
-    return json_result(
-        {
-            "camera": view.getCamera(),
-            "projection": view.getCameraType(),
-            "named_views": sorted(_named(doc)),
-        }
-    )
+    data = {
+        "camera": view.getCamera(),
+        "projection": view.getCameraType(),
+        "named_views": sorted(_named(doc)),
+    }
+    if front.frame_of(doc) != front.viewcube.STRAIGHT:
+        data["front_seen_from"] = [round(c, 4) for c in front.eye(doc, "front")[0]]
+    return json_result(data)
 
 
 @action("named_view")
@@ -163,6 +237,12 @@ def named_view(ctx, args):
     views = _named(doc)
     if what == "list":
         return json_result({"named_views": sorted(views)})
+    own = name.lower() if name.lower() in ("front", "top", "home") else ""
+    if what == "delete" and own:
+        from ... import viewcube_ui
+
+        (viewcube_ui.reset_home if own == "home" else viewcube_ui.reset_front)(doc)
+        return bridge_core.result("%s is as the axes give it again." % own.capitalize())
     if what == "delete":
         if name not in views:
             raise UserError("There is no named view %r." % name)
@@ -171,6 +251,19 @@ def named_view(ctx, args):
         doc.Meta = meta
         return bridge_core.result("Deleted the named view %s." % name)
     doc, view = _view(ctx)
+    if what == "save" and own:
+        from ... import viewcube_ui
+
+        if own == "home":
+            viewcube_ui.set_home(view, doc, True)
+        else:
+            viewcube_ui.set_front(view, doc, own)
+        ctx.host.after_change(doc)
+        return bridge_core.result("This view is the design's %s now." % own.capitalize())
+    if what == "go" and own:
+        with still_camera(view):
+            _set_view(ctx, {"orientation": own}, doc, view)
+        return bridge_core.result("Turned the view to %s." % own.capitalize())
     if what == "save":
         meta = dict(doc.Meta)
         meta[META_VIEW + name] = view.getCamera()

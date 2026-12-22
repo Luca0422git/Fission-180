@@ -11,9 +11,17 @@ from .kit import array, boolean, enum, free_object, number, positive, schema, st
 from .registry import define, example
 
 CONNECTORS = ("rigid_connector", "bolt_connector")
-CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement") + CONNECTORS
+CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement", "remote") + CONNECTORS
 MASS_LOADS = ("linear_global", "angular_global", "point_mass", "point_mass_auto")
-LOAD_KINDS = ("force", "pressure", "moment", "bearing", "remote_force") + MASS_LOADS
+LOAD_KINDS = (
+    "force",
+    "pressure",
+    "moment",
+    "bearing",
+    "remote_force",
+    "remote_moment",
+    "hydrostatic",
+) + MASS_LOADS
 RESULT_KEYS = (
     "safety",
     "von_mises",
@@ -46,7 +54,7 @@ def _study():
 
 
 def _load_case():
-    return string("the load case it belongs to (name; default: the study's active one)")
+    return string("its load case (name; default: the active one)")
 
 
 def _picks(description):
@@ -98,6 +106,8 @@ def _extra_constraint(args, problems):
         return _extra_family(args, problems, "constraint")
     if not args.get("on"):
         problems.append("on is missing: what the constraint holds")
+    if kind == "remote":
+        return _extra_family(args, problems, "constraint")
     for axis in ("x", "y", "z"):
         if axis not in args:
             continue
@@ -129,9 +139,15 @@ def _extra_load(args, problems):
             problems.append("%s is missing" % key)
     if kind == "remote_force" and "point" not in args:
         problems.append("a remote force needs point: where it acts from [x, y, z] (mm)")
-    if kind != "remote_force" and "point" in args:
-        problems.append("point only applies to a remote force")
-    if kind in ("bearing", "remote_force"):
+    if kind == "hydrostatic" and "point" not in args:
+        problems.append("a hydrostatic load needs point: any point of the fluid's surface (mm)")
+    if "limit" in args and (kind != "force" or "point" not in args):
+        problems.append("limit goes with a force and point, the middle of its circle on the face")
+    if kind not in ("remote_force", "hydrostatic") and "point" in args and "limit" not in args:
+        problems.append("point only applies to a remote force, a hydrostatic load or a limit")
+    if kind == "hydrostatic" and args.get("direction") == "normal":
+        problems.append("a hydrostatic load takes vector, the way down (default [0, 0, -1])")
+    if kind in ("bearing", "remote_force", "remote_moment"):
         if args.get("direction") == "normal":
             problems.append("a %s takes a vector direction, not normal" % kind.replace("_", " "))
         if "vector" not in args:
@@ -196,7 +212,8 @@ define(
     "radial keeps the hole's size and place, axial stops sliding along it, tangential stops "
     "turning about it; default radial and axial, so it can turn like a hinge), frictionless "
     "(faces: no movement across the face, free to slide along it: a symmetry plane or a "
-    "smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free). "
+    "smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free), remote (faces as "
+    "one, held from options.point [x, y, z]; options x..rz false: free). "
     + PICKS_HELP
     + " "
     + STUDY_HELP
@@ -227,7 +244,7 @@ define(
             "axial": boolean("pin: no sliding along the pin", default=True),
             "tangential": boolean("pin: no turning about the pin", default=False),
             "options": free_object("connectors: their options"),
-            "label": string("its name (default: Fixed 1, Pin 1...)"),
+            "label": string("its name (default: Fixed 1)"),
         },
         required=("kind",),
     ),
@@ -276,7 +293,11 @@ define(
     "keeps them deformable; per_entity: each face gets the whole moment), bearing (N, round "
     "faces: a pin or shaft pressing along vector, most in the middle of the loaded half and "
     "never pulling), remote_force (N along vector acting from point [x, y, z] mm, carried to "
-    "the faces with its lever arm). flip reverses it. "
+    "the faces with its lever arm), remote_moment (N mm about vector, carried to the faces), "
+    "hydrostatic (a fluid against the faces: magnitude is its density in kg/m3, water 1000; "
+    "point is any point of its surface, vector the way down; the pressure grows with depth and "
+    "is nothing above the surface). limit (mm): a force along vector only on the circle of that "
+    "radius about point on one face (Fusion's Limit Target: a foot, a washer). flip reverses it. "
     + PICKS_HELP
     + " "
     + STUDY_HELP
@@ -292,7 +313,8 @@ define(
             "kind": enum(LOAD_KINDS, "the kind of load"),
             "on": _picks("where it pushes"),
             "magnitude": number(
-                "N (force, bearing, remote_force), MPa (pressure) or N mm (moment)"
+                "N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment) "
+                "or kg/m3 (hydrostatic)"
             ),
             "direction": enum(
                 ("normal", "vector"),
@@ -300,11 +322,17 @@ define(
                 default="normal",
             ),
             "vector": dict(kit.vector3("the direction [x, y, z] (design axes)")),
-            "point": dict(kit.point3("remote_force: where the force acts from (mm)")),
+            "point": dict(
+                kit.point3(
+                    "remote_force: where it acts from; hydrostatic: a point of the fluid's "
+                    "surface; with limit: the middle of the circle (mm)"
+                )
+            ),
+            "limit": kit.positive("force: only within this radius of point (mm)"),
             "per_entity": boolean("force / moment: every pick gets the whole value", default=False),
             "options": free_object("mass loads: their options"),
             "flip": boolean("reverse the direction", default=False),
-            "label": string("its name (default: Force 1, Pressure 1...)"),
+            "label": string("its name (default: Force 1)"),
         },
         required=("kind",),
     ),
@@ -357,6 +385,17 @@ define(
             },
             "100 N hanging 50 mm beyond the end face",
         ),
+        example(
+            {
+                "kind": "force",
+                "on": [{"face": {"normal": [0, 0, 1], "count": 1}}],
+                "magnitude": 50,
+                "vector": [0, 0, -1],
+                "limit": 4,
+                "point": [20, 10, 10],
+            },
+            "50 N on an 8 mm wide spot of the top face",
+        ),
     ],
 )
 
@@ -400,8 +439,8 @@ define(
     "design keeps its own): material is a key of the material library (steel, stainless, "
     "iron, aluminium, aluminium_6061, copper, titanium, abs, pla, pet, nylon, polycarbonate, "
     "acetal, acrylic, polypropylene, ptfe, peek, wood, glass) or same_as_model to go back to "
-    "the body's physical material. safety_basis: what the safety factor divides for the "
-    "whole study (yield: yield strength / von Mises, Fusion's default; ultimate: ultimate "
+    "the body's physical material. safety_basis: what this body's safety factor "
+    "divides (study_settings sets it for every body; yield: yield strength / von Mises, Fusion's default; ultimate: ultimate "
     "tensile strength / 1st principal stress, or the 3rd where the part is pushed together "
     "harder than pulled). Answers the values the study uses (E, "
     "Poisson's ratio, density, yield and ultimate strength). " + STUDY_HELP,
@@ -441,7 +480,8 @@ define(
     "a type for one pair ([{bodies: [a, b], type, friction}], Fusion's Contact Manager; "
     "automatic = back to contact_type; friction for separation only; offset_bonded also for "
     "two bodies with a gap within offset_search); thin_walls: elements at "
-    "most twice a thin wall's thickness (on); safety_basis yield / ultimate; keep_results: keep the mesh and results in the "
+    "most twice a thin wall's thickness (on); safety_basis yield / ultimate for every body "
+    "(set_study_material sets one body's; per_body = they differ); keep_results: keep the mesh and results in the "
     "design file (on; off keeps only the numbers, the file stays small); adaptive_refinement "
     "(Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress "
     "changes the most, solve again until the peak von Mises stress changes by less than "
@@ -460,6 +500,33 @@ define(
                 "items": {"type": "object"},
                 "description": "SIMPLIFY: what this study does without (the design keeps it): "
                 '[{"step": id}, {"face": selector, "of": body}]; [] = nothing',
+            },
+            "replace_with_primitives": {
+                "type": "array",
+                "description": "SIMPLIFY > Replace with Primitives: a plain solid stands for "
+                "bodies in this study (all its replacements; [] = none)",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "bodies": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "one or more, replaced by one solid (the first one's "
+                            "material)",
+                        },
+                        "shape": enum(("box", "cylinder", "sphere"), "its shape"),
+                        "axis": enum(
+                            ("auto", "x", "y", "z"), "the cylinder's (auto: the best fit)"
+                        ),
+                        "size": {
+                            "type": "array",
+                            "items": {"type": "number"},
+                            "description": "mm: box [x, y, z], cylinder [diameter, height], "
+                            "sphere [diameter]; 0 or left out: round the bodies",
+                        },
+                    },
+                    "required": ["bodies", "shape"],
+                },
             },
             "gravity": boolean("switch gravity on or off"),
             "gravity_direction": dict(kit.vector3("which way gravity pulls [x, y, z]")),
@@ -554,9 +621,7 @@ define(
     schema(
         {
             "study": _study(),
-            "action": enum(
-                ("list", "new", "clone", "rename", "delete", "activate"), "what to do"
-            ),
+            "action": enum(("list", "new", "clone", "rename", "delete", "activate"), "what to do"),
             "load_case": string("the load case (name or id; default: the active one)"),
             "name": string("new / clone / rename: its name (default: Load Case N)"),
         },

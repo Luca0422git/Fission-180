@@ -120,7 +120,7 @@ excerpts), Forum = Autodesk Community or a third-party tutorial, Guess = not doc
 | 16 | Rule Fillet's **Rounds / Fillets**: rounds on outside edges, fillets on inside edges, or both | Autodesk (Create a fillet) | Built: two check boxes; nothing left by the rule is explained |
 | 17 | The rule re-applies after the model changes (new edges of the picked faces / features are rounded) | Autodesk (the "rule" idea) / Guess (exact behaviour) | Built: the edges are found again at every compute |
 | 18 | **Full Round Fillet**: hover a face, its side faces highlight; click the centre face; "+" for another full round | Autodesk (Create a fillet) | Built: a click on the centre face finds its two side faces by itself; each full round is a row |
-| 19 | When the centre face has tangent faces, they are rounded too | Autodesk (API FullRoundFilletFaceSet) | Not built (one flat centre face between flat parallel walls) |
+| 19 | When the centre face has tangent faces, they are rounded too | Autodesk (API FullRoundFilletFaceSet) | Built (2026-12-22; a step saved before keeps its one face) |
 | 20 | **Corner Type** Rolling Ball / Setback | Autodesk | Rolling Ball (OpenCASCADE's corner); Setback greyed: kernel limit (below) |
 | 21 | **Continuity** Tangent (G1) / Curvature (G2), tangency weight | Autodesk | G1; G2 greyed: kernel limit (below) |
 | 22 | Radius Type **Asymmetric**: "a unique radius value on each side along an entire fillet" (Fillet reference); API (November 2025) `addAsymmetricRadiusEdgeSet(entities, offsetOne, offsetTwo, isTangentChain)`, `isFlipped` reverses which direction each offset applies to, continuity G1 only; Luca: "Fusion just has 2 distances" | Autodesk (Fillet reference, API AsymmetricFilletEdgeSet; read through search excerpts) | Built (2026-12-15): Radius Type Asymmetric, **Distance 1**, **Distance 2**, **Flip** (below) |
@@ -163,10 +163,23 @@ How it is built:
   half the width between the side faces, is cut away (exact half round, one face). Refused
   with the reason: a face not between two flat parallel walls, a face that does not span
   the whole width, walls lower than the radius.
+- **Full Round beyond a straight rib** (G-45, 2026-12-22, `full_round.py`; "tangent to three adjacent
+  faces sets (with one or more faces tangent)", Autodesk Inventor help, read through search; that Fusion
+  takes each of these shapes is not confirmed on a page): three flat faces that lean or close in on
+  each other (a drafted rib: a cylinder; a fin that gets thinner: a cone), walls round one axis (a
+  drafted ring: a torus), a flat top of one width between walls square to it (a curved rib, a loop,
+  a rib along a spline, also running into a boss), and a rim between two flat parallel sides (a disc,
+  a slotted link: one click takes the whole outside). The size is said in the dialog ("r changes along
+  it" for a cone). Refused with the reason: a face wider than its sides (the top of a T), sides lower
+  than the round, a width that changes between curved walls, leaning ends on a curved rib, an L-shaped
+  rib's top (its walls turn a sharp corner). Checks: `modify_parity_check.py` (volumes by hand),
+  scenario `fillet_full_round_curved`.
 - **Formulas**: each set's size is a property of the step (`Size1`, `SizeB1`, `Angle1`...),
   so a parameter or formula typed in a box drives it like FreeCAD's own fillet's radius; the
-  parameters table lists them (`Set 1 Size`...). The positions and radii of variable points
-  are plain numbers.
+  parameters table lists them (`Set 1 Size`...). A Variable set's Start and End Radius and each
+  radius point's radius and position take formulas too (G-25, 2026-12-22: `StartRadius1`,
+  `PointRadius1_1`, `PointPosition1_1`...; a formula moves with its point when points are added,
+  sorted or taken away; before, one typed for the start or end radius was lost at OK).
 - **Element names**: the throw-away document's names are kept in plain text (its string
   table goes away with it) and the throw-away input's tag in them is replaced by the part's
   own, the way FreeCAD's own makeFillet names a result: stable through recomputes and

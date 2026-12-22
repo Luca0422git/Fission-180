@@ -41,11 +41,11 @@ Fusion's Snap Fit: a cantilever hook at each point between two bodies (a lid and
 | `loop_thickness` | number or string |  |  | > 0 | type loop (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `hook_body` | string |  |  |  | the body that gets the hooks (a step in it) |
 | `groove_body` | string |  |  |  | the body that gets the grooves (a step in it) |
-| `name` | string |  |  |  | a descriptive name for what this makes: its sketch of the hook points becomes "<name> sketch", e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for what this makes: its sketch of the hook points becomes "<name> sketch": an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -78,7 +78,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Snap fit (parallel). Its id is 'SnapFit1'. Bodies now: Body1: 11690.2 mm3, 60 x 40 x 20 mm from (0, 0, 0); Body2: 4953.18 mm3, 60 x 40 x 14 mm from (0, 0, 8). 1 hook on Body2: beam 12 long x 6 wide x 2 thick, catch 1 deep (mm). 1 groove in Body1.
+Done: AI: Snap fit (parallel). Its id is 'SnapFit1'. Bodies now: Body1: 11688 mm3, 60 x 40 x 20 mm from (0, 0, 0); Body2: 4954.65 mm3, 60 x 40 x 14 mm from (0, 0, 8). 1 hook on Body2: beam 12 long x 6 wide x 2 thick, catch 1 deep (mm). 1 groove in Body1.
 ```
 
 ## More argument examples

@@ -98,7 +98,7 @@ item 11).
 
 | Fusion | Fission 180 |
 |---|---|
-| Pick tangent edges | Click the rim's edges; **Tangent Chain** (on) takes the edges joined smoothly to the one clicked (a filleted rim in one click); a click on the rim's flat face takes its inside edge, the face's inner loop (Fission 180's shortcut: the brief's "edges / faces"; Fusion's help only speaks of edges). Edges of one body; they must lie on the flat rim (the parting face, one plane) and join end to end (a closed loop or an open chain). |
+| Pick tangent edges | Click the rim's edges; **Tangent Chain** (on) takes the edges joined smoothly to the one clicked (a filleted rim in one click); a click on the rim's face takes its inside edge, the face's inner loop (Fission 180's shortcut: the brief's "edges / faces"; Fusion's help only speaks of edges). Edges of one body; they must lie on the rim (the parting face, flat, curved or stepped) and join end to end (a closed loop or an open chain). |
 | Lip / Groove / Lip And Groove | **Lip**: a lip stands on the rim from the picked edges towards the wall. **Groove**: a groove cut into the rim (its own Groove Width / Depth). **Lip And Groove**: the lip on this body and the groove (lip + Clearance each side, + Clearance Height deeper, the same drafts) in the body touching the rim, found and named in the dialog, or picked in its **Other Body** box; **Swap Lip and Groove** puts the lip on the other body. |
 | Guide Type | **Pull Direction**: the section is extruded along the rim's normal, or along a direction picked in the **Direction** box (a plane, flat face or straight edge; one along the rim is refused). **Face Guide**: the section leans with the wall beside the edges (a drafted wall: the lip's faces go on at the wall's angle, the groove's too); walls of different draft along the chain are refused with the reason. |
 | Advanced | Lip Width, Lip Height, Inner Draft, Outer Draft, Clearance, Clearance Height, Groove Width, Groove Depth, Tip Radius (round on the lip's top edges), Root Radius (blend where the lip meets the rim; the groove's mouth gets the same round, so the clearance is kept). Shown, not typed: the wall at the edges and the shoulder (reveal) left beside the lip (research: Shoulder Width = wall - lip width, derived). |
@@ -214,6 +214,11 @@ Fixed:
   fit to another point without a word. They are now also kept by the sketch's own
   geometry ids (kept through deletes, saved with the file); a snap fit whose picked
   points were all deleted is refused with the reason instead of taking the others.
+- **Design Advice called an even wall thin or uneven because it leaned or curved** (2026-12-22):
+  a reading taken through a wall that leaves by a face more than 60 degrees off square is no
+  longer used, and a strip under 0.5 mm wide on a round face is no draft problem. Checked with a
+  real thin rib, a wedge and a side hole, which are still told
+  (`headless/advice_readings_check.py`).
 - **Design Advice checked the whole design again for a Display change and again on OK**
   (seconds to tens of seconds on a big part). Display is now an output property (no
   recompute; the colours are redrawn from the results kept), and OK only checks again
@@ -243,6 +248,10 @@ Behaviour that differs from the research, kept on purpose:
   on either side of the edge (A-LIP). There is no Guide Face box: the face beside an
   inside rim edge is the only wall there.
 - Default Guide Type is Pull Direction (the research's guess was Face Guide, G).
+- **Snap Fit on sloped and curved walls** (2026-12-22): the hook's block and the loop's frame end
+  on the wall itself (no gap, nothing out of the part); the rounding at the hook's base gets its
+  room in the other part's rim, the clearance kept, so the two parts close. Checked by
+  `headless/plastic_walls_check.py` (Boss, Snap Fit and Lip against sizes worked out by hand).
 
 ## Known gaps
 
@@ -252,9 +261,13 @@ Behaviour that differs from the research, kept on purpose:
 - **Face Guide** leans the section with the wall when the wall has one draft along the whole
   chain; walls of different draft along one chain are refused (Fusion's per-wall behaviour
   there is not documented).
-- **Lip edges must lie in one plane** (the usual flat parting face; several faces in that
-  plane are fine). A parting line that steps up and down or runs over a curved face is
-  refused with the reason.
+- **A Lip on a parting line that is not flat** (since 2026-12-22, `plastic_lip_curved`): curved,
+  stepped with slopes, or both. The direction the parts come apart is an axis, or is found from
+  the walls beside the edges, or is the one picked in Direction; the widths are measured square
+  to it and the heights along it. Where the line runs straight up along that direction no lip
+  fits: refused with the reason (a lip on each side of the riser). A drafted section on such a
+  line has the widths by hand at the rim and at the top; Fusion's own section there could not
+  be looked up.
 - **Snap Fit "visibility controls"** (S13): meaning unknown; Fission 180's reading is Hide
   Other Body.
 - **Aligned to a plane or face** uses the face's centre as a point; a picked straight edge

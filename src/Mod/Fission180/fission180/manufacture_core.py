@@ -146,7 +146,20 @@ SETUP_DEFAULTS = {
         "axis": "z",  # round stock: along the setup's Z, X or Y
     },
     "post": {"program": "1001", "comment": "", "wcs_offset": 1},
+    # what the machine can do (0: no limit): fills the speeds of a picked tool, warns beyond it
+    "machine": {"kind": "", "min_spindle": 0.0, "max_spindle": 0.0, "max_feed": 0.0},
 }
+# Setup > Machine: (key, title, slowest and fastest spindle rpm, fastest feed mm/min). Sizes
+# common to hobby machines of each kind, no maker's data; the three numbers can be typed over.
+MACHINES = (
+    ("", "Not set", 0.0, 0.0, 0.0),
+    ("engraver", "Small engraver", 1000.0, 10000.0, 1000.0),
+    ("router", "Hobby router", 10000.0, 30000.0, 4000.0),
+    ("spindle_router", "Router with a spindle", 6000.0, 24000.0, 8000.0),
+    ("mill", "Small milling machine", 100.0, 3000.0, 800.0),
+    ("vmc", "Machining center", 100.0, 10000.0, 10000.0),
+)
+MACHINE_KEYS = ("min_spindle", "max_spindle", "max_feed")
 
 
 def setup_options(given=None):
@@ -195,7 +208,70 @@ def setup_options(given=None):
         opts["post"]["wcs_offset"] = max(1, min(6, int(opts["post"].get("wcs_offset") or 1)))
     except (TypeError, ValueError):
         opts["post"]["wcs_offset"] = 1
+    machine = opts["machine"]
+    known = {row[0]: row[2:] for row in MACHINES}
+    if machine["kind"] not in known:
+        raise CamError("Unknown machine %r." % (machine["kind"],))
+    asked = (given or {}).get("machine") or {}
+    for key, usual in zip(MACHINE_KEYS, known[machine["kind"]]):
+        value = usual if key not in asked else asked[key]
+        machine[key] = max(0.0, _number(value, key))
+    if 0 < machine["max_spindle"] < machine["min_spindle"]:
+        raise CamError("The machine's fastest spindle speed is less than its slowest.")
     return opts
+
+
+def fit_machine(cutting, machine):
+    """Cutting data a machine can run: the spindle speed inside its range, every feedrate with
+    it (each tooth keeps its bite), and a feedrate over the machine's fastest brought down
+    together with the spindle, so that the tool goes on cutting instead of rubbing."""
+    out = dict(cutting)
+    low, high, fastest = (float((machine or {}).get(k) or 0.0) for k in MACHINE_KEYS)
+    speed = float(out["spindle_speed"])
+    feeds_of = ("cutting_feed", "leadin_feed", "plunge_feed", "ramp_feed")
+    if speed <= 0 or not (low or high or fastest):
+        return out
+
+    def turn(rpm):
+        """The spindle at `rpm`, inside the machine's range."""
+        rpm = max(rpm, low)
+        return min(rpm, high) if high else rpm
+
+    rpm = turn(speed)
+    top = max(float(out[k]) for k in feeds_of)
+    if fastest and top * rpm / speed > fastest:
+        rpm = turn(speed * fastest / top)
+    for key in feeds_of:
+        feed = float(out[key]) * rpm / speed
+        out[key] = min(feed, fastest) if fastest else feed
+        if rpm != speed:
+            out[key] = float(max(10.0, math.floor(out[key] / 10.0 + EPS) * 10.0))
+    out["spindle_speed"] = round(rpm / 10.0) * 10.0
+    return out
+
+
+def machine_problems(f, machine):
+    """What of an operation's speeds the setup's machine cannot do (sentences)."""
+    machine = machine or {}
+    low, high, fastest = (float(machine.get(k) or 0.0) for k in MACHINE_KEYS)
+    out = []
+    if high and f["spindle_speed"] > high + EPS:
+        out.append(
+            "The spindle speed (%s rpm) is more than the setup's machine reaches (%s rpm)."
+            % (fmt(f["spindle_speed"], 0), fmt(high, 0))
+        )
+    if low and f["spindle_speed"] < low - EPS:
+        out.append(
+            "The spindle speed (%s rpm) is less than the setup's machine can run (%s rpm)."
+            % (fmt(f["spindle_speed"], 0), fmt(low, 0))
+        )
+    top = max(float(f[k]) for k in ("cutting_feed", "leadin_feed", "plunge_feed", "ramp_feed"))
+    if fastest and top > fastest + EPS:
+        out.append(
+            "A feedrate (%s mm/min) is more than the setup's machine reaches (%s mm/min)."
+            % (fmt(top, 0), fmt(fastest, 0))
+        )
+    return out
 
 
 def _number(value, what="value"):
@@ -710,6 +786,19 @@ TOOL_SHAPE = (
 )
 
 
+def same_cutter(a, b):
+    """Are two tools the same cutter (every size that shapes it: TOOL_SHAPE)?"""
+    a, b = tool(a), tool(b)
+    return all(
+        (
+            round(float(a[k]), 4) == round(float(b[k]), 4)
+            if isinstance(a[k], (int, float)) and isinstance(b[k], (int, float))
+            else a[k] == b[k]
+        )
+        for k in TOOL_SHAPE
+    )
+
+
 def tool_number_clashes(uses):
     """Tool numbers given to different cutters in one program: `uses` are (tool, operation
     label) pairs. The machine loads one cutter for a number, so the other's toolpath would be
@@ -830,8 +919,96 @@ def cutting_data(tool_type, diameter, flutes=2, material="Carbide", pitch=0.0):
     }
 
 
-def make_tool(tool_type, diameter, unit="mm", number=1, **more):
-    """A tool of sensible proportions for its diameter (mm), with cutting_data()."""
+# Presets: a tool's cutting data for what is being cut (Fusion's Tool tab > Preset, which a tool
+# library fills). Fission 180 works them out for any tool, on the careful side for a light
+# machine. Key: (title, surface speed m/min of a carbide mill, most rpm, chip a tooth as a part
+# of the diameter, stepdown and stepover as parts of the diameter, drills: m/min in HSS and the
+# feed a turn as a part of the diameter). Chip loads: the low end of published router charts
+# (1/8 and 1/4 in cutters); metals: half to three quarters of handbook values for a rigid mill.
+STOCK_MATERIALS = {
+    "foam": ("Foam and wax", 600.0, 18000.0, 0.018, 1.0, 0.5, 60.0, 0.03),
+    "softwood": ("Softwood", 500.0, 18000.0, 0.012, 0.5, 0.45, 60.0, 0.025),
+    "hardwood": ("Hardwood", 450.0, 18000.0, 0.009, 0.35, 0.4, 50.0, 0.02),
+    "sheet": ("Plywood and MDF", 450.0, 18000.0, 0.012, 0.5, 0.45, 60.0, 0.025),
+    "plastic": ("Acrylic and plastics", 300.0, 16000.0, 0.012, 0.35, 0.4, 30.0, 0.015),
+    "aluminum": ("Aluminum", 200.0, 24000.0, 0.006, 0.25, 0.35, 60.0, 0.018),
+    "brass": ("Brass", 150.0, 24000.0, 0.006, 0.2, 0.35, 45.0, 0.018),
+    "steel": ("Mild steel", 80.0, 24000.0, 0.005, 0.15, 0.3, 20.0, 0.012),
+}
+CUSTOM_PRESET = ""  # the tool's own cutting data, as its library has it
+
+
+def preset_data(t, key):
+    """The cutting data of tool `t` for one of STOCK_MATERIALS (a tap keeps its own: its feed is
+    its pitch)."""
+    if key not in STOCK_MATERIALS:
+        raise CamError("Unknown preset %r." % (key,))
+    out = dict(t["cutting"])
+    if t["type"] == "tap":
+        return out
+    _title, surface, most, chip, down, over, drill_speed, drill_feed = STOCK_MATERIALS[key]
+    d = max(float(t["diameter"]), 0.1)
+    if t["type"] in ("drill", "spot"):
+        speed = drill_speed * (1.5 if t["material"] == "Carbide" else 1.0)
+        rpm = round(min(most, 1000.0 * speed / (math.pi * d)) / 10.0) * 10.0
+        feed = rpm * drill_feed * d * (0.5 if t["type"] == "spot" else 1.0)
+        plunge = feed
+    else:
+        if t["material"] != "Carbide":
+            surface *= 0.35
+        slow = 0.5 if t["type"] == "thread" else 1.0
+        rpm = round(min(most, 1000.0 * surface * slow / (math.pi * d)) / 10.0) * 10.0
+        part = 0.5 if t["type"] in ("chamfer", "thread") else 1.0
+        # (a big cutter's teeth do not bite in proportion to it)
+        feed = rpm * max(1, int(t["flutes"])) * min(0.15, chip * d) * part
+        plunge = feed / 3.0
+    feed = max(10.0, round(feed / 10.0) * 10.0)
+    face = 0.5 if t["type"] == "face" else 1.0
+    out.update(
+        spindle_speed=rpm,
+        cutting_feed=feed,
+        leadin_feed=feed,
+        plunge_feed=max(10.0, round(plunge / 10.0) * 10.0),
+        ramp_feed=max(10.0, round(feed / 20.0) * 10.0),
+        stepdown=round(d * down * face, 3),
+        stepover=round(d * (0.6 if t["type"] == "face" else over), 3),
+    )
+    return out
+
+
+def with_preset(t, key, machine=None):
+    """Tool `t` with the cutting data of a preset (CUSTOM_PRESET: the tool's own), as far as the
+    setup's machine reaches. The tool's own data is kept in it, for the way back."""
+    out = merge(t, None)
+    own = out.pop("own_cutting", None)
+    if own:
+        out["cutting"] = dict(own)
+    kept = dict(out["cutting"])
+    if key:
+        out["cutting"] = preset_data(out, key)
+    out["cutting"] = fit_machine(out["cutting"], machine) if t["type"] != "tap" else kept
+    if out["cutting"] != kept:
+        out["own_cutting"] = kept
+    out["preset"] = key or CUSTOM_PRESET
+    return out
+
+
+def fit_tool(t, machine):
+    """Tool `t` with its cutting data brought into the machine's reach (itself when it is)."""
+    if t["type"] == "tap":
+        return t
+    fitted = fit_machine(t["cutting"], machine)
+    if fitted == t["cutting"]:
+        return t
+    out = merge(t, None)
+    out.setdefault("own_cutting", dict(t["cutting"]))
+    out["cutting"] = fitted
+    return out
+
+
+def make_tool(tool_type, diameter, unit="mm", number=1, preset=None, **more):
+    """A tool of sensible proportions for its diameter (mm), with cutting_data() or the data
+    of a preset (STOCK_MATERIALS), the values given in `cutting` over them."""
     d = float(diameter)
     flutes = int(more.pop("flutes", 2 if tool_type != "face" else 4))
     material = more.pop("material", "HSS" if tool_type in ("drill", "spot") else "Carbide")
@@ -885,7 +1062,13 @@ def make_tool(tool_type, diameter, unit="mm", number=1, **more):
             tip_width=round(0.01 * d, 3),
         )
         base["cutting"] = cutting_data(tool_type, d, 3, material)
+    given = more.pop("cutting", None)
     base.update(more)
+    if preset:
+        base["cutting"] = preset_data(tool(base), preset)
+        base["preset"] = preset
+    if given:
+        base["cutting"] = merge(base["cutting"], given)
     made = tool(base)
     if tool_type == "tap" and made["pitch"] > 0:
         feed = round(made["cutting"]["spindle_speed"] * made["pitch"], 3)
@@ -1158,7 +1341,7 @@ def from_fctb(data):
 GROUPS = (("2d", "2D"), ("3d", "3D"), ("drilling", "DRILLING"))
 # kind -> what it is. "engine": FreeCAD's Path.Op module; "geometry": what can be picked;
 # "needs": whether a pick is needed; "tools": tool types it cuts with; "bottom": where its
-# Bottom Height is measured from by default.
+# Bottom Height is measured from by default; "curves": sketch curves and texts can be picked too.
 OPERATIONS = {
     "face": {
         "title": "Face",
@@ -1171,6 +1354,7 @@ OPERATIONS = {
         "what": "Stock Contours",
     },
     "adaptive2d": {
+        "curves": True,
         "title": "2D Adaptive Clearing",
         "group": "2d",
         "engine": "Adaptive",
@@ -1181,6 +1365,7 @@ OPERATIONS = {
         "what": "Pocket Selection",
     },
     "pocket2d": {
+        "curves": True,
         "title": "2D Pocket",
         "group": "2d",
         "engine": "PocketShape",
@@ -1191,6 +1376,7 @@ OPERATIONS = {
         "what": "Pocket Selection",
     },
     "contour2d": {
+        "curves": True,
         "title": "2D Contour",
         "group": "2d",
         "engine": "Profile",
@@ -1201,6 +1387,7 @@ OPERATIONS = {
         "what": "Contour Selection",
     },
     "slot": {
+        "curves": True,
         "title": "Slot",
         "group": "2d",
         "engine": "Slot",
@@ -1211,6 +1398,7 @@ OPERATIONS = {
         "what": "Slot Selection",
     },
     "trace": {
+        "curves": True,
         "title": "Trace",
         "group": "2d",
         "engine": "Engrave",
@@ -1221,6 +1409,7 @@ OPERATIONS = {
         "what": "Curve Selection",
     },
     "engrave": {
+        "curves": True,
         "title": "Engrave",
         "group": "2d",
         "engine": "Engrave",
@@ -1373,6 +1562,8 @@ OP_DEFAULTS = {
     "geometry": {
         "flip_side": False,
         "same_diameter": False,
+        "rest": False,  # 2D Pocket: only what a bigger tool before it left
+        "rest_diameter": 6.0,
         "tabs": {
             "on": False,
             "shape": "rectangular",
@@ -1393,7 +1584,13 @@ OP_DEFAULTS = {
         "optimal_load": None,  # adaptive: None = the tool's stepover
         "multiple_depths": False,
         "stepdown": None,  # None: the tool's
+        "even_stepdowns": False,  # every step the same depth, none thin at the end
+        "roughing_passes": False,  # 2D Contour: passes further off the contour, cut first
+        "roughing_stepover": None,  # None: the tool's stepover
+        "roughing_count": 1,
         "finishing_passes": 0,
+        "finish_final": False,  # the finishing passes once, at the full depth
+        "repeat_finish": False,  # the last pass once more
         "finishing_stepover": 0.5,
         "stock_to_leave": False,
         "radial_stock": 0.5,
@@ -1409,6 +1606,7 @@ OP_DEFAULTS = {
         "tip_through": False,
         "break_through": 1.0,
         "pitch": None,  # bore / circular: None = the tool's stepdown
+        "v_carve": None,  # engrave: None = with a chamfer mill (op_options)
     },
     "linking": {
         "lead_in": False,
@@ -1430,7 +1628,7 @@ KIND_DEFAULTS = {
         "passes": {"stock_to_leave": True, "multiple_depths": False, "tolerance": 0.1},
         "linking": {"ramp": "helix"},
     },
-    "pocket2d": {"linking": {"ramp": "helix"}},
+    "pocket2d": {"linking": {"ramp": "helix", "keep_down": True}},
     "contour2d": {"linking": {"lead_in": True, "lead_out": True}},
     "trace": {
         "passes": {"compensation": "off"},
@@ -1438,8 +1636,9 @@ KIND_DEFAULTS = {
     },
     "engrave": {
         "passes": {"compensation": "off"},
-        "heights": {"bottom": {"from": "selection", "offset": -0.5}},
+        "heights": {"bottom": {"from": "selection", "offset": -2.0}},
     },
+    "slot": {"linking": {"ramp": "zigzag"}},
     "chamfer2d": {},
     "thread": {
         "passes": {
@@ -1448,6 +1647,10 @@ KIND_DEFAULTS = {
             "thread_pitch": 1.5,  # custom only
             "pitch_diameter_offset": 1.624,  # custom only: major less minor diameter
             "thread_passes": 1,
+            "thread_stepover": 0.0,  # 0: every pass takes the same amount
+            "repeat_finish": False,  # the last pass once more, for a thread that is not tight
+            "multiple_threads": False,
+            "thread_starts": 2,  # threads side by side: each turn climbs pitch x this
         },
         "heights": {
             "top": {"from": "hole_top", "offset": 0.0},
@@ -1510,13 +1713,25 @@ EXPERIMENTAL = {
         "stock and cuts into the part before you machine it."
     )
 }
-RAMP_KINDS = ("pocket2d", "pocket3d", "contour2d")  # a Ramp Type on the Linking tab
+RAMP_KINDS = (
+    "pocket2d",
+    "pocket3d",
+    "contour2d",
+    "slot",
+    "trace",
+)  # a Ramp Type on the Linking tab
 HELIX_KINDS = ("adaptive2d", "adaptive3d")  # always enter on a helix
+
+
+def v_carve(kind, options):
+    """Does this Engrave carve the picked areas with a V bit (manufacture_vcarve), as Fusion's
+    does? Off: the tip follows the picked lines at the Bottom Height."""
+    return kind == "engrave" and bool(options["passes"].get("v_carve"))
 
 
 def tolerance(kind, options):
     """The operation's Tolerance in mm, or None when its engine has none to set."""
-    if kind not in TOLERANCE_KINDS:
+    if kind not in TOLERANCE_KINDS and not v_carve(kind, options):
         return None
     value = options["passes"].get("tolerance")
     return float(value) if value is not None else 0.01  # (0 is refused, not taken as 0.01)
@@ -1566,7 +1781,7 @@ def unused_fields(kind, options):
     this operation's toolpath does not use: "tolerance", "leadin_feed", "ramp_feed". The
     dialog greys them with the reason; a field that is not listed reaches the toolpath."""
     out = {}
-    if kind not in TOLERANCE_KINDS:
+    if tolerance(kind, options) is None:
         out["tolerance"] = (
             "Not used here: this operation follows the picked edges and circles exactly."
         )
@@ -1634,7 +1849,7 @@ _OPTIONAL_NUMBERS = (
     "lead_linear",
     "helix_diameter",
 )
-_WHOLE_NUMBERS = ("finishing_passes", "count")
+_WHOLE_NUMBERS = ("finishing_passes", "roughing_count", "count")
 
 
 def _numbers_of(values, base):
@@ -1662,6 +1877,12 @@ def _numbers_of(values, base):
 def op_options(kind, given=None):
     """An operation's options, complete: OP_DEFAULTS, the kind's own defaults, `given`."""
     op_info(kind)
+    given = dict(given or {})
+    for group in ("geometry", "heights", "passes", "linking", "feeds"):
+        if group in given and not isinstance(given[group], dict):
+            raise CamError("%s is a group of options." % group.capitalize())
+    if isinstance((given.get("geometry") or {}).get("tabs"), bool):  # (true: tabs as they come)
+        given["geometry"] = dict(given["geometry"], tabs={"on": given["geometry"]["tabs"]})
     out = merge(merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind)), given)
     tabs = out["geometry"]["tabs"]
     defaults = merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind))
@@ -1685,6 +1906,10 @@ def op_options(kind, given=None):
             )
         spec["offset"] = _number(spec.get("offset", 0.0), HEIGHT_TITLES[key])
     passes = out["passes"]
+    if passes.get("v_carve") is None:
+        passes["v_carve"] = bool(
+            kind == "engrave" and (out.get("tool") or {}).get("type") in (None, "chamfer")
+        )
     if passes["direction"] not in ("climb", "conventional"):
         raise CamError("The cut direction is climb or conventional.")
     if passes["cycle"] not in [k for k, _t, _b in DRILL_CYCLES]:
@@ -1732,6 +1957,55 @@ def stepdown(options):
     if value is None:
         value = t["cutting"].get("stepdown") or 0.5 * t["diameter"]
     return float(value)
+
+
+def even_steps(total, down):
+    """The step down that takes `total` in steps of one depth, none deeper than `down`."""
+    if down <= EPS or total <= down:
+        return down
+    return total / math.ceil(total / down - 1e-6)
+
+
+ONE_STEP = 10000.0  # mm: a step down deeper than any cut (one pass at the final depth)
+
+
+def wall_passes(options):
+    """The passes along a wall, in the order they are cut: [{"extra": stock left on the wall
+    (on top of Stock to Leave), "passes", "over": how far each is off the next, "full": at the
+    final depth only}]. The last ones finish it."""
+    p = options["passes"]
+    deep = bool(p.get("multiple_depths"))
+    final = bool(p.get("finish_final")) and deep
+    finishing = max(0, int(p.get("finishing_passes") or 0))
+    over = float(p.get("finishing_stepover") or 0.0)
+    if final:
+        finishing = max(1, finishing)
+    rough = max(0, int(p.get("roughing_count") or 0)) if p.get("roughing_passes") else 0
+    wide = p.get("roughing_stepover")
+    wide = float(wide) if wide is not None else stepover(options)
+    if not (rough or final or p.get("repeat_finish")):  # (all of them on every level)
+        return [{"extra": 0.0, "passes": 1 + finishing, "over": over, "full": False}]
+    out = [{"extra": finishing * over, "passes": 1 + rough, "over": wide, "full": False}]
+    if finishing:
+        out.append({"extra": 0.0, "passes": finishing, "over": over, "full": final})
+    if p.get("repeat_finish"):
+        out.append({"extra": 0.0, "passes": 1, "over": 0.0, "full": final})
+    return out
+
+
+def pocket_walls(options):
+    """2D Pocket's finishing passes: (the stock the clearing leaves on the walls for them, their
+    wall_passes())."""
+    p = options["passes"]
+    finishing = max(0, int(p.get("finishing_passes") or 0))
+    if not finishing:
+        return 0.0, []
+    over = float(p.get("finishing_stepover") or 0.0)
+    final = bool(p.get("finish_final")) or not p.get("multiple_depths")
+    out = [{"extra": 0.0, "passes": finishing, "over": over, "full": final}]
+    if p.get("repeat_finish"):
+        out.append({"extra": 0.0, "passes": 1, "over": 0.0, "full": final})
+    return finishing * over, out
 
 
 def op_problems(kind, options, picks=None):
@@ -1843,9 +2117,7 @@ def value_problems(kind, options):
     if kind in HELIX_KINDS:
         load = optimal_load(options)
         if load <= 0.0 or load > d + EPS:
-            out.append(
-                "The Optimal Load is between 0 and the tool's diameter (%s mm)." % fmt(d)
-            )
+            out.append("The Optimal Load is between 0 and the tool's diameter (%s mm)." % fmt(d))
     if kind == "contour2d":
         finishing = passes.get("finishing_passes") or 0
         if finishing < 0:
@@ -1854,6 +2126,11 @@ def value_problems(kind, options):
             out.append(
                 "The Finishing Stepover is between 0 and the tool's diameter (%s mm)." % fmt(d)
             )
+    if v_carve(kind, options) and options["tool"]["type"] != "chamfer":
+        out.append(
+            "V-Carve needs a chamfer mill (a V bit): pick one on the Tool tab, or untick V-Carve "
+            "(Passes tab) to follow the lines with this tool."
+        )
     if kind == "chamfer2d":
         if float(passes.get("chamfer_width") or 0.0) <= 0.0:
             out.append("The Chamfer Width must be more than 0.")
@@ -1868,6 +2145,14 @@ def value_problems(kind, options):
         and not 1 <= int(passes.get("thread_passes") or 0) <= thread_mill.MAX_PASSES
     ):
         out.append("The Number of Passes is between 1 and %d." % thread_mill.MAX_PASSES)
+    if kind == "thread" and float(passes.get("thread_stepover") or 0.0) < 0.0:
+        out.append("The Stepover cannot be less than 0.")
+    if (
+        kind == "thread"
+        and passes.get("multiple_threads")
+        and not 2 <= int(passes.get("thread_starts") or 0) <= thread_mill.MAX_STARTS
+    ):
+        out.append("The Number of Threads is between 2 and %d." % thread_mill.MAX_STARTS)
     if kind == "drill":
         cycle = passes.get("cycle")
         peck = passes.get("peck_depth")
@@ -1933,11 +2218,21 @@ def lead_problems(kind, options):
     return out
 
 
+FACE_CLEAR = 2.0  # mm between a face mill's edge and the stock where it goes down
+
+
 def thread_cut(options, diameter, internal):
     """manufacture_thread.cut() of a Thread operation's options, its refusals as CamError."""
     try:
         width = float((options.get("tool") or {}).get("tip_width") or 0.0)
         return thread_mill.cut(options["passes"], diameter, internal, width)
+    except thread_mill.ThreadError as exc:
+        raise CamError(str(exc))
+
+
+def thread_depths(options, depth):
+    try:
+        return thread_mill.pass_depths(options["passes"], depth)
     except thread_mill.ThreadError as exc:
         raise CamError(str(exc))
 
@@ -1998,10 +2293,17 @@ def engine_plan(kind, options, env):
             )
             if kind in ("adaptive2d", "pocket2d", "pocket3d"):
                 merged["FinalDepth"] += axial
+        if passes.get("multiple_depths") and passes.get("even_stepdowns"):
+            if kind not in ("parallel", "contour3d", "bore", "circular") and "StepDown" in merged:
+                total = float(merged["StartDepth"]) - float(merged["FinalDepth"])
+                if merged["StepDown"] < total:
+                    merged["StepDown"] = even_steps(total, float(merged["StepDown"]))
         made = {
             "module": module or info["engine"],
             "props": merged,
             "base": source.get("base") or [],
+            "areas": list(source.get("areas") or []),  # shapes made for it (manufacture.py)
+            "curves": bool(source.get("curves")),  # (they are a sketch's curves)
             "locations": source.get("locations") or [],
             "dressups": dressups or [],
             "label": info["title"],
@@ -2016,21 +2318,21 @@ def engine_plan(kind, options, env):
             made["ramp_feed"] = float(speeds["ramp_feed"])
         parts.append(made)
 
-    def ramp_dressup():
-        method = {"helix": "Helix", "profile": "RampMethod1", "zigzag": "RampMethod3"}.get(
-            linking["ramp"]
-        )
-        if method is None:
-            return []
-        angle = max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0)))
-        props = {
-            "Method": method,
-            "Angle": angle,
-            # the Ramp Feedrate (FreeCAD: the ramp's own "Custom" feed rate)
-            "RampFeedRate": "Custom",
-            "CustomFeedRate": "%.6f mm/min" % float(speeds["ramp_feed"]),
+    def ramped():
+        """The Ramp Type of the last part made: down along the path itself, not straight
+        (manufacture_pocket.ramped, on the finished toolpath. FreeCAD's own ramp went down a
+        circle at 45 degrees when 3 were asked, and never came to an end on a round slot)."""
+        if linking.get("ramp", "plunge") == "plunge":
+            return
+        parts[-1]["ramped"] = {
+            "kind": linking["ramp"],
+            "angle": max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0))),
+            "feed": float(speeds["ramp_feed"]),  # mm/min
+            "diameter": d,
+            "top": parts[-1]["props"]["StartDepth"],
+            # (a clearing round beside one cut at this depth: in from there, sideways)
+            "near": min(1.5 * stepover(options), 0.9 * d) if kind == "pocket3d" else 0.0,
         }
-        return [{"module": "RampEntry", "props": props}]
 
     if kind == "face":
         over = percent(stepover(options), d)
@@ -2052,6 +2354,12 @@ def engine_plan(kind, options, env):
                 },
                 source,
             )
+            if env.get("stock"):
+                # (down beside the stock, not into it: manufacture_leads.from_outside)
+                parts[-1]["from_outside"] = {
+                    "box": list(env["stock"]),
+                    "reach": d / 2.0 + FACE_CLEAR,
+                }
     elif kind in ("adaptive2d", "adaptive3d"):
         helix = linking.get("helix_diameter")
         for source in given:
@@ -2081,6 +2389,7 @@ def engine_plan(kind, options, env):
                 # the tool wider than the part: manufacture_engine._wide_scan)
                 parts[-1]["scan_margin"] = adaptive_margin(d)
     elif kind in ("pocket2d", "pocket3d"):
+        left, walls = pocket_walls(options) if kind == "pocket2d" else (0.0, [])
         for source in given:
             part(
                 {
@@ -2088,13 +2397,70 @@ def engine_plan(kind, options, env):
                     "StepOver": percent(stepover(options), d),
                     "StepDown": down,
                     "CutMode": "Climb" if climb else "Conventional",
-                    "ExtraOffset": radial,
+                    "ExtraOffset": radial + left,
                     "StartAt": "Center",
-                    "KeepToolDown": bool(linking.get("keep_down")),
+                    "KeepToolDown": bool(linking.get("keep_down")) and kind != "pocket2d",
                 },
                 source,
-                ramp_dressup(),
             )
+            if kind == "pocket3d":
+                ramped()
+            else:
+                # (down and from round to round: manufacture_pocket, on the finished toolpath)
+                helix = linking.get("helix_diameter")
+                parts[-1]["link"] = {
+                    "floors": source.get("floors") or [],
+                    "cleared": source.get("cleared") or [],  # (by the bigger tool before)
+                    "off": d / 2.0 + radial + left,
+                    "step": stepover(options),
+                    "keep": bool(linking.get("keep_down")),
+                    "lift": h["feed"],
+                    "top": h["top"],
+                    "turn": "G3" if climb else "G2",
+                    "diameter": d,
+                    "ramp": {
+                        "kind": linking.get("ramp", "plunge"),
+                        "angle": max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0))),
+                        "size": float(helix) / 2.0 if helix is not None else 0.475 * d,
+                        "feed": float(speeds["ramp_feed"]),  # mm/min
+                    },
+                }
+            # Finishing Passes: along the walls, then round the islands, each with its leads
+            for wall in walls:
+                for island in (False, True) if source.get("islands") else (False,):
+                    part(
+                        {
+                            "Side": "Inside",
+                            "Direction": "CCW" if climb else "CW",
+                            "UseComp": True,
+                            "OffsetExtra": radial + wall["extra"],
+                            "StepDown": ONE_STEP if wall["full"] else down,
+                            "NumPasses": wall["passes"],
+                            "Stepover": wall["over"] if wall["passes"] > 1 else 0.0,
+                            "processPerimeter": not island,
+                            "processHoles": island,
+                            "processCircles": island,
+                            "HandleMultipleFeatures": "Individually",
+                        },
+                        source,
+                        module="Profile",
+                    )
+                    parts[-1]["leads"] = {
+                        "inside": not island,
+                        "lead_in": True,
+                        "lead_out": True,
+                        "radius": d / 4.0,
+                        "sweep": 90.0,
+                        "linear": 0.0,
+                        "lift": h["feed"],
+                        "comp": "computer",
+                        "tool_radius": d / 2.0,
+                        "lead_feed": float(speeds["leadin_feed"]),
+                        "register": int(t.get("number") or 1),
+                        "top": h["top"],
+                        "entries": [],
+                        "entry_reach": d,
+                    }
     elif kind == "contour2d":
         tabs = geometry["tabs"]
         for source in given:
@@ -2129,9 +2495,6 @@ def engine_plan(kind, options, env):
                     }
                 )
             ours = own_leads(kind, options)
-            if not ours:
-                dressups += ramp_dressup()
-            finishing = max(0, int(passes.get("finishing_passes") or 0))
             # outside, climb milling goes clockwise around the part (spindle turning
             # clockwise); inside a pocket or hole it goes anticlockwise
             clockwise = climb != inside
@@ -2171,33 +2534,56 @@ def engine_plan(kind, options, env):
                         ),
                         "feed": float(speeds["ramp_feed"]),  # mm/min
                     }
-            part(
-                {
-                    "Side": "Inside" if inside else "Outside",
-                    "Direction": "CW" if clockwise else "CCW",
-                    "UseComp": passes.get("compensation") != "off",
-                    "OffsetExtra": radial,
-                    "StepDown": down,
-                    "NumPasses": 1 + finishing,
-                    "Stepover": (
-                        float(passes.get("finishing_stepover") or 0.0) if finishing else 0.0
-                    ),
-                    "processPerimeter": True,
-                    "processHoles": False,
-                    "processCircles": False,
-                    "HandleMultipleFeatures": "Individually",
-                },
-                source,
-                dressups,
-            )
-            if leads is not None:
-                parts[-1]["leads"] = leads
+            for wall in wall_passes(options):
+                part(
+                    {
+                        "Side": "Inside" if inside else "Outside",
+                        "Direction": "CW" if clockwise else "CCW",
+                        "UseComp": passes.get("compensation") != "off",
+                        "OffsetExtra": radial + wall["extra"],
+                        "StepDown": ONE_STEP if wall["full"] else down,
+                        "NumPasses": wall["passes"],
+                        "Stepover": wall["over"] if wall["passes"] > 1 else 0.0,
+                        "processPerimeter": True,
+                        "processHoles": False,
+                        "processCircles": False,
+                        "HandleMultipleFeatures": "Individually",
+                    },
+                    source,
+                    dressups,
+                )
+                if leads is not None:
+                    parts[-1]["leads"] = leads
+                else:
+                    ramped()
     elif kind == "slot":
         for source in given:
-            part({"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"}, source)
+            part(
+                {"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"},
+                source,
+            )
+            ramped()
+    elif v_carve(kind, options):
+        for source in given:
+            part({"StepDown": down}, source)
+            made = parts[-1]
+            made["vcarve"] = {
+                "bottom": made["props"]["FinalDepth"],
+                "half_angle": float(t["taper_angle"]),
+                "tip_radius": float(t.get("tip_diameter") or 0.0) / 2.0,
+                "tool_radius": d / 2.0,
+                "tolerance": max(TOLERANCE_MIN, tol),
+                "stepdown": made["props"]["StepDown"] if passes.get("multiple_depths") else 0.0,
+                "safe": h["feed"],
+                "clearance": h["retract"],
+                "feed": float(speeds["cutting_feed"]) / 60.0,  # mm/s, as the engine's paths
+                "plunge": float(speeds["plunge_feed"]) / 60.0,
+            }
     elif kind in ("trace", "engrave"):
         for source in given:
             part({"StepDown": down}, source)
+            if kind == "trace":
+                ramped()
     elif kind == "chamfer2d":
         for source in given:
             props = {
@@ -2215,27 +2601,45 @@ def engine_plan(kind, options, env):
             inside = source.get("internal", True)
             size = float(source["diameter"])
             found = thread_cut(options, size, inside)
-            major, minor = thread_mill.freecad_diameters(size, found["depth"], inside)
-            part(
-                {
-                    "ThreadType": "CustomInternal" if inside else "CustomExternal",
-                    "ThreadOrientation": "LeftHand" if found["left"] else "RightHand",
-                    "MajorDiameter": major,
-                    "MinorDiameter": minor,
-                    "Pitch": found["pitch"],
-                    "TPI": 0,
-                    "Passes": int(passes["thread_passes"]),
-                    "Direction": "Climb" if climb else "Conventional",
-                    "LeadInOut": True,
-                },
-                source,
-            )
-            # (as bore: FreeCAD goes down beside the thread at rapid speed)
-            parts[-1]["feed_below"] = {
-                "z": h["feed"],
-                "plunge": float(speeds["plunge_feed"]),  # mm/min
-                "cut": float(speeds["cutting_feed"]),
-            }
+            starts = thread_mill.starts(passes)
+            count = int(passes["thread_passes"])
+            depths = thread_depths(options, found["depth"])
+            if count > 1 and not float(passes.get("thread_stepover") or 0.0):
+                # (passes of one amount each: FreeCAD's own rule, in one go)
+                rounds = [(count, found["depth"])] + [(1, d_) for d_ in depths[count:]]
+            else:
+                rounds = [(1, d_) for d_ in depths]
+            # several threads: hole by hole, each thread turned on from the one before it
+            singles = source.get("singles") if starts > 1 else None
+            for one in singles or [None]:
+                for start in range(starts if one else 1):
+                    for times, deep in rounds:
+                        major, minor = thread_mill.freecad_diameters(size, deep, inside)
+                        part(
+                            {
+                                "ThreadType": "CustomInternal" if inside else "CustomExternal",
+                                "ThreadOrientation": "LeftHand" if found["left"] else "RightHand",
+                                "MajorDiameter": major,
+                                "MinorDiameter": minor,
+                                "Pitch": found["pitch"] * starts,
+                                "TPI": 0,
+                                "Passes": times,
+                                "Direction": "Climb" if climb else "Conventional",
+                                "LeadInOut": True,
+                            },
+                            dict(source, base=one["base"]) if one else source,
+                        )
+                        # (as bore: FreeCAD goes down beside the thread at rapid speed)
+                        parts[-1]["feed_below"] = {
+                            "z": h["feed"],
+                            "plunge": float(speeds["plunge_feed"]),  # mm/min
+                            "cut": float(speeds["cutting_feed"]),
+                        }
+                        if start:
+                            parts[-1]["turned"] = {
+                                "center": list(one["center"]),
+                                "angle": 360.0 * start / starts,
+                            }
     elif kind in ("bore", "circular"):
         pitch = passes.get("pitch")
         pitch = float(pitch) if pitch is not None else stepdown(options)
@@ -2246,7 +2650,9 @@ def engine_plan(kind, options, env):
                     "StepOver": 100 if kind == "bore" else percent(stepover(options), d),
                     "StartSide": "Inside",
                     "CutMode": "Climb" if climb else "Conventional",
-                    "OffsetExtra": -radial,
+                    # (FreeCAD takes it off the hole's radius: more is a smaller hole. It adds
+                    # it to the inner radius too: the engine takes that back, _helix_middle)
+                    "OffsetExtra": radial,
                 },
                 source,
             )
@@ -2498,6 +2904,20 @@ def _arc_points(p0, p1, centre, clockwise, tol=0.02):
         )
     out[-1] = tuple(p1)
     return out, math.hypot(r * sweep, p1[2] - p0[2])
+
+
+def way_in(commands, start):
+    """The rapid moves of a toolpath before its place is fully known (moves() leaves them out:
+    "G0 Z-14.5", then "G0 X20 Y-10"), from the place `start` the tool is at before it: the
+    operation before it ended there."""
+    first, seen = [], set()
+    for command, params, line in commands:
+        first.append((command, params, line))
+        if command in MOTION or command in CYCLES or command == "":
+            seen |= {a for a in "XYZ" if a in params}
+        if len(seen) == 3 or command in CYCLES:
+            break
+    return [m for m in moves(first, start=start) if m["kind"] == "rapid"]
 
 
 def moves(commands, feed_scale=1.0, start=None):
@@ -2878,6 +3298,37 @@ def feeds_below(gcode, z, plunge, cut):
     return "\n".join(out)
 
 
+def turn_path(gcode, center, angle):
+    """A toolpath (FreeCAD's G-code: G0 to G3, arcs in the XY plane) turned by `angle` degrees
+    round `center`: the second thread of a double one starts half a turn on."""
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    out = []
+    pos = [None, None]
+    for raw in str(gcode).splitlines():
+        for cmd, params, _n in iter_gcode(raw):
+            if cmd not in MOTION or not any(k in params for k in "XYIJ"):
+                break
+            pos = [params.get("X", pos[0]), params.get("Y", pos[1])]
+            if None in pos:
+                break
+            dx, dy = pos[0] - center[0], pos[1] - center[1]
+            words = [cmd]
+            words.append("X%.6f" % (center[0] + c * dx - s * dy))
+            words.append("Y%.6f" % (center[1] + s * dx + c * dy))
+            if "Z" in params:
+                words.append("Z%.6f" % params["Z"])
+            if cmd in ("G2", "G3"):
+                i, j = params.get("I", 0.0), params.get("J", 0.0)
+                words.append("I%.6f J%.6f" % (c * i - s * j, s * i + c * j))
+                if "K" in params:
+                    words.append("K%.6f" % params["K"])
+            if "F" in params:
+                words.append("F%.6f" % params["F"])
+            raw = " ".join(words)
+        out.append(raw)
+    return "\n".join(out)
+
+
 def lift_rapids(gcode, z):
     """A toolpath (FreeCAD's G-code) whose rapid moves (G0) that end below the height `z` end
     at `z` instead. FreeCAD's Tapping goes to 3 mm over the hole's top at rapid speed, whatever
@@ -3177,6 +3628,8 @@ NC_DEFAULTS = {
     "units": "mm",
     "folder": "",  # the output folder
     "file": "",  # the file's name ("": from the name and the post's extension)
+    "retract": "clearance",  # Safe Retracts (manufacture_post.SAFE_RETRACTS)
+    "split": "none",  # Split File: "tool" makes a file for each tool
     "operations": [],  # the operations' object names, in any order (posted in browser order)
 }
 
@@ -3194,6 +3647,13 @@ def nc_options(given=None):
     refused = units_refusal(out["post"], out["units"])
     if refused:
         raise CamError(refused)
+    from . import manufacture_post
+
+    refused = manufacture_post.retract_refusal(out["post"], out["retract"])
+    if refused:
+        raise CamError(refused)
+    if out["split"] not in [k for k, _t in manufacture_post.SPLITS]:
+        raise CamError("Split File is none or tool.")
     out["operations"] = [str(n) for n in out.get("operations") or []]
     out["file"] = str(out.get("file") or "").strip()
     out["folder"] = str(out.get("folder") or "").strip()
@@ -3616,6 +4076,8 @@ MENUS = {
     "sim_cam_programs": ["New NC Program"],
     "sim_cam_document": ["Rename"],
     "sim_cam_model": [],
+    "sim_cam_body": ["Show/Hide"],
+    "sim_cam_sketch": ["Show/Hide"],
 }
 
 
@@ -3627,12 +4089,23 @@ def menu_for(node):
 
 
 def tree_nodes(
-    doc_label, units, setups, views=(), node=None, folder=None, named_views=(), programs=()
+    doc_label,
+    units,
+    setups,
+    views=(),
+    node=None,
+    folder=None,
+    named_views=(),
+    programs=(),
+    model_bodies=(),
+    sketches=(),
 ):
     """The MANUFACTURE browser: Document Settings, Named Views, then Setups with their
     operations in order. `setups`: [{"name", "label", "suppressed", "state", "tip",
     "operations": [{"name", "label", "kind", "state", "tip", "tool_number"}]}]; `node`:
-    browser_core._node (passed in: this module imports nothing of the browser)."""
+    browser_core._node (passed in: this module imports nothing of the browser), `folder` its
+    _folder. `model_bodies`, `sketches`: [{"name", "label", "visible"}], Fusion's Models: each
+    with its eye (a sketch the design used is hidden there: shown here to pick its curves)."""
     settings = node(
         "settings",
         "Document Settings",
@@ -3706,6 +4179,43 @@ def tree_nodes(
         node("views", "Named Views", "folder", "views", children=named),
         setups_node,
     ]
+    model = []
+    for key, title, icon, items in (
+        ("body", "Bodies", "box", model_bodies),
+        ("sketch", "Sketches", "sk_rectangle", sketches),
+    ):
+        if items and folder is not None:
+            model.append(
+                folder(
+                    "sim_cam_%s_rows" % key,
+                    title,
+                    [
+                        node(
+                            "sim_cam_%s:%s" % (key, item["name"]),
+                            item["label"],
+                            icon,
+                            "sim_cam_" + key,
+                            item["name"],
+                            item.get("visible"),
+                            object_label=item["label"],
+                        )
+                        for item in items
+                    ],
+                )
+            )
+    if model:
+        children.insert(
+            2,
+            node(
+                "sim_cam_model",
+                "Models",
+                "folder",
+                "sim_cam_model",
+                children=model,
+                tip="The design: click an eye to show a body, or a sketch whose curves you want "
+                "to machine",
+            ),
+        )
     if programs:
         # (Fusion: NC Programs, each the operations of one or more setups and its post)
         children.append(

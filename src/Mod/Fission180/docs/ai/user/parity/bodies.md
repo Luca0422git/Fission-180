@@ -155,12 +155,26 @@ assumed); the multiplication of body and component values (Fusion is said to let
 component win; for a body at 100 % that is the same). Not built: Fusion's Active Component
 Visibility preference (inactive components shown see-through automatically).
 
+### Display Detail Control (browser right-click, 2026-12-22)
+
+Source: search excerpts only (autodesk.com cannot be read here): Fusion offers Adaptive and three
+fixed levels, low, medium and high, for a body. How it treats a component is not confirmed.
+
+| Fusion | Fission 180 |
+|---|---|
+| Right-click a body > Display Detail Control > Adaptive, or a fixed level | Bodies and components: **Adaptive**, **Fixed: Low**, **Fixed: Medium**, **Fixed: High**, the current one ticked; one undo step; saved with the design. Greyed, with the reason, where there is no body to draw |
+| A component's detail (not confirmed) | goes to the bodies in it; a body given its own afterwards keeps it |
+
+It changes only how finely the 3D view draws a body, never its shape, its mass or an export. A decal
+is drawn as finely as the body it lies on. The three levels are Fission 180's own numbers
+(`display_detail.FIXED`). Scenario `menus_by_clicks` D1-D4.
+
 ## Known gaps (never faked: listed here)
 
 | Fusion behaviour | Why not (yet) |
 |---|---|
 | Set Pivot turning the manipulator | Set Pivot only re-places the pivot; Fusion's manipulator can also be turned while setting it (its axes then follow): Fission 180's axes stay the design's X / Y / Z |
-| Move Object Faces of several bodies at once | the faces of one body per Move (the dialog says so when a face of another body is clicked) |
+| Move Object Faces of several bodies at once | Built (G-48, 2026-12-22): faces of any number of bodies in one Move; each body gets a Move Face step, kept together (either opens the dialog with all the faces, a value set on one is set on all), as a Move of several bodies. Fusion's one timeline entry for them is two here |
 | The timeline's and the browser's own Delete re-route dependants like Fission 180's Delete | they belong to the timeline/browser module; they delete the bodies a Split Body or a copy made (bodies_gui.Watch), and flag what breaks |
 | Rolling the timeline marker back before a Create Copy hides the copy | the copy's step sits outside the bodies, so the marker does not hide it (a body copy inside a component sits in that component since components-2, so it is placed right in a moved component) |
 | Physical material shown in the browser | the browser module shows no material; the Physical Material dialog lists them ("In This Design") with each body's mass |

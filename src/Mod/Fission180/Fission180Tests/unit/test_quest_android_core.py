@@ -42,7 +42,8 @@ class DesignsPlaceTest(unittest.TestCase):
         notice = place["notice"]
         self.assertIn("Android deletes that folder when Fission 180 is uninstalled", notice)
         self.assertIn("Settings > Apps > Fission 180 > All files access", notice)
-        self.assertIn("adb shell appops set --uid org.fission180.Fission180 MANAGE_EXTERNAL_STORAGE allow", notice)
+        self.assertNotIn("adb", notice)  # (everything is done in the headset)
+        self.assertNotIn("PC", notice)
         self.assertIn("no all-files access", place["why"])
         self.assertIn(core.SHARED_DOCUMENTS_DEFAULT, notice)
 

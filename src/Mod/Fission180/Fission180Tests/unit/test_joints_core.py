@@ -268,6 +268,35 @@ class FightingTests(unittest.TestCase):
         )
         self.assertEqual(core.fighting([])[0], "a joint fights the others")
 
+    def test_with_whom(self):
+        self.assertEqual(
+            core.fighting(["Rigid 3"], ["Revolute 1", "Revolute 2"]),
+            ("Rigid 3 fights Revolute 1 and Revolute 2", "Change one of them"),
+        )
+        self.assertEqual(
+            core.fighting(["Rigid 3"], ["Revolute 1"], flip=True)[1],
+            "Flip Rigid 3 and it holds; or change one of them",
+        )
+        many = ["Revolute %d" % k for k in range(1, 10)]
+        self.assertEqual(
+            core.fighting(["Rigid 1"], many)[0],
+            "Rigid 1 fights Revolute 1, Revolute 2, Revolute 3, Revolute 4, Revolute 5 and 4 more",
+        )
+
+    def test_the_joints_between_two_components(self):
+        edges = [
+            ("a", "1", "2"),
+            ("b", "2", "3"),
+            ("c", "3", "4"),
+            ("hangs", "3", "5"),
+            ("e", "2", "6"),
+            ("f", "6", "3"),
+            ("beyond", "4", "7"),
+        ]
+        self.assertEqual(core.between(edges, "1", "4"), ["a", "b", "c", "e", "f"])
+        self.assertEqual(core.between(edges, "1", "nowhere"), [])
+        self.assertEqual(core.between([("x", "1", "2"), ("y", "2", "1")], "1", "2"), ["x", "y"])
+
 
 class LinkedLimitTests(unittest.TestCase):
     def test_a_limit_of_another_joint_is_named(self):

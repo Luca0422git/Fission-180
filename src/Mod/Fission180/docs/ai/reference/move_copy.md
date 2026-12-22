@@ -15,6 +15,7 @@ Fusion's Move/Copy. What moves: bodies (step ids), faces (a selector: the faces 
 |---|---|---|---|---|---|
 | `bodies` | array of strings |  |  | at least 1 item(s) | the bodies |
 | `faces` | object |  |  |  | the faces (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `more_faces` | array of objects |  |  |  | with faces: faces of other bodies that move with them |
 | `components` | array of strings |  |  | at least 1 item(s) | the components |
 | `move_type` | `free` \| `translate` \| `rotate` \| `point_to_point` \| `point_to_position` |  |  |  |  |
 | `dx` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
@@ -33,11 +34,11 @@ Fusion's Move/Copy. What moves: bodies (step ids), faces (a selector: the faces 
 | `pz` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `copy` | boolean |  | `false` |  |  |
 | `capture` | boolean |  | `false` |  | components: a Move step in the timeline |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 

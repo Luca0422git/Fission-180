@@ -283,7 +283,7 @@ INSERT = group(
             "Insert Mesh",
             "Fission180_InsertMesh",
             "insert_mesh",
-            note="An STL, OBJ or 3MF file as a mesh body.",
+            note="An STL, OBJ, 3MF or PLY file as a mesh body.",
         ),
         SEP,
         item(
@@ -356,6 +356,12 @@ ASSEMBLE = group(
         item("As-built Joint", "Fission180_AsBuiltJoint", "joint_asbuilt"),
         item("Joint Origin", "Fission180_JointOrigin", "joint_origin"),
         item("Rigid Group", "Fission180_RigidGroup", "rigid_group"),
+        item(
+            "Tangent Relationship",
+            "Fission180_TangentRelationship",
+            "tangent_relationship",
+            note="Keep a face of one component touching a face of another (a cam's follower).",
+        ),
         # owner: vex (beta 3): Fusion's Duplicate With Joints (a jointed screw into more holes)
         item(
             "Duplicate With Joints",
@@ -963,6 +969,7 @@ MESH_MODIFY = group(
         ),
         item("Shell", "Fission180_MeshShell", "mesh_shell"),
         item("Smooth", ("Fission180_MeshSmooth", "Mesh_Smoothing"), "mesh_smooth"),
+        item("Move/Copy", "Fission180_MeshMove", "move"),
         item(
             "Scale Mesh",
             "Fission180_MeshScale",
@@ -1160,6 +1167,12 @@ UTIL_UTILITY = group(
         SEP,
         item("Version History", "Fission180_VersionHistory", "document"),
         item("Recover Documents", "Fission180_RecoverDocuments", "document"),
+        item(
+            "Find Design",
+            "Fission180_FindDesign",
+            "document",
+            note="Inserted or derived designs whose file is not where it was",
+        ),
         item("Save As", "Fission180_SaveAs", "qa_save"),
         SEP,
         item("Fission 180 Diagnostics", "Fission180_Diagnostics", "compute"),
@@ -1279,12 +1292,14 @@ SKETCH_CREATE = group(
                 ),
                 item("Include 3D Geometry", "Fission180_SketchInclude3D", "sk_project"),
                 item("Project to Surface", "Fission180_SketchProjectToSurface", "sk_project"),
+                item("Spun Profile", "Fission180_SketchSpunProfile", "sk_spun"),
                 item(
                     "Isoparametric Curve", "Fission180_SketchIsoparametricCurve", "isocurve"
                 ),  # owner: surface-3
                 item("Intersection Curve", "Fission180_SketchIntersectionCurve", "sk_intersect"),
             ],
         ),
+        item("Fit Curves to Mesh Section", "Fission180_SketchFitSection", "mesh_section"),
         item(
             "Sketch Dimension",
             ("Fission180_SketchDimension", "Sketcher_Dimension"),
@@ -1649,6 +1664,7 @@ DRAWING_EXPORT = group(
     "EXPORT",
     ["Export PDF", "Export DXF"],
     [
+        item("Print", "Fission180_DrawingPrint", "dw_print", "Ctrl+P"),
         item("Export PDF", "Fission180_DrawingExportPDF", "dw_export_pdf"),
         item("Export DXF", "Fission180_DrawingExportDXF", "dw_export_dxf"),
         item(
@@ -1687,6 +1703,7 @@ SIM_SIMPLIFY = group(
     ["Simplify"],
     [
         item("Simplify", "Fission180_SimSimplify", "sim_simplify"),
+        item("Replace with Primitives", "Fission180_SimReplacePrimitives", "sim_primitives"),
     ],
 )
 SIM_MATERIALS = group(
@@ -1737,13 +1754,7 @@ SIM_CONTACTS = group(
     ["Automatic Contacts"],
     [
         item("Automatic Contacts", "Fission180_SimAutoContacts", "sim_contacts"),  # owner: sim-ui
-        item(
-            "Manual Contacts",
-            None,
-            "sim_manual_contacts",
-            note=_SIM_LATER + ": bodies that touch are found automatically; Contact Manager "
-            "gives a pair its type (Bonded, Separation, Sliding, Rough, No Contact)",
-        ),
+        item("Manual Contacts", "Fission180_SimManualContacts", "sim_manual_contacts"),
         item(
             "Contact Manager", "Fission180_SimContactManager", "sim_contact_manager"
         ),  # owner: sim-ui
@@ -2271,6 +2282,27 @@ CAM_MARKING_LIST = [
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
 ]
 
+# Right-click on a drawing's sheet (drawing_menu_ui.py puts Edit ... of the thing under the mouse
+# on top of the list). Which commands Fusion's ring holds there could not be looked up.
+DRAWING_MARKING_MENU = [
+    item("Repeat", "__repeat__", "compute"),
+    item("Dimension", "Fission180_DrawingDimension", "dw_dimension", "D"),
+    item("Projected View", "Fission180_DrawingProjectedView", "dw_projected_view"),
+    item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
+    item("Text", "Fission180_DrawingText", "dw_text"),
+    item("Center Mark", "Fission180_DrawingCenterMark", "dw_center_mark"),
+    item("Undo", "Std_Undo", "qa_undo", "Ctrl+Z"),
+    item("Delete", "Fission180_DrawingDelete", "delete", "Del"),
+]
+DRAWING_MARKING_LIST = [
+    item("Arrange Dimensions", "Fission180_DrawingArrangeDimensions", "dw_dimension"),
+    item("Create Sketch", "Fission180_DrawingSketch", "sketch_create"),
+    item("Move", "Fission180_DrawingMove", "move"),
+    item("Base View", "Fission180_DrawingBaseView", "dw_base_view"),
+    SEP,
+    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
+]
+
 # -- ANIMATION workspace (wave 7, animation: storyboards, exploded views, Publish Video) --------
 # Fusion's ANIMATION toolbar: STORYBOARD, TRANSFORM, ANNOTATION, VIEW, PUBLISH
 # (docs/fission180/parity/animation.md). owner: animation (animation_ui.py); the tab is added
@@ -2417,6 +2449,7 @@ FILE_MENU = [
     item("Export", ("Fission180_Export", "Std_Export"), "export"),
     item("3D Print", "Fission180_3DPrint", "print_3d"),
     item("Export Everything", "Fission180_ExportEverything", "export_all"),
+    item("Print", "Fission180_DrawingPrint", "dw_print", "Ctrl+P", note="A drawing's sheets"),
     item("Capture Image", ("Fission180_CaptureImage", "Std_ViewScreenShot"), "canvas"),
     SEP,
     item("Insert Mesh", "Fission180_InsertMesh", "insert_mesh"),

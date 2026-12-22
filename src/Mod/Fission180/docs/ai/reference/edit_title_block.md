@@ -6,14 +6,16 @@ Fusion: DRAWING > MODIFY > Title Block (or double-click the title block). Catego
 
 ## What it does
 
-Type into the title block: values {field: text} with the fields Title, PartNumber, Description, Material, DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision. Fission 180 fills Title, PartNumber, Material, Scale, Size, Sheet and Units from the design until a field is typed: a typed field keeps its text on every sheet of the drawing. A sheet made with title_block false has none (refused).
+Type into the title block: values {field: text} with the fields Title, PartNumber, Description, Material, DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision. Fission 180 fills Title, PartNumber, Material, Scale, Size, Sheet and Units from the design until a field is typed: a typed field keeps its text on every sheet of the drawing. fields {name: text} fills fields a person added in Title Block Layout; logo puts a picture file of theirs in every title block. A sheet made with title_block false has none (refused).
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `drawing` | string |  |  |  | the drawing or one of its sheets (default: the newest) |
-| `values` (required) | object |  |  |  | {field: text}, e.g. {"Description": "Bracket"} |
+| `values` | object |  |  |  | {field: text}, e.g. {"Description": "Bracket"} |
+| `fields` | object |  |  |  | a person's own fields, e.g. {"Project": "P-42"} |
+| `logo` | string |  |  |  | full path of a picture (PNG, JPEG...); "" takes the logo out |
 
 ## Answer
 
@@ -22,7 +24,7 @@ A plain sentence. The example below shows a real one.
 ## Errors
 
 - Without a drawing: `The design has no drawing yet: call create_drawing first.`
-- Called without arguments, the arguments are refused before anything runs: `Not done: values is missing.`
+- Called without arguments, the arguments are refused before anything runs: `Not done: give values, fields or logo.`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 

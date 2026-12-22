@@ -18,7 +18,8 @@ that continue a picked one smoothly. Draft Sides: One Side tilts the faces one w
 Line: only the pull side of the line), Two Side splits them at the plane or line and tilts
 each side away from it (Angle 1 toward the pull direction, Angle 2 the other way),
 Symmetric the same with one angle. Drag the blue curved handle or type the angle; a positive
-angle makes the part narrower toward the pull direction. Faces that cannot be tilted do not
+angle makes the part narrower toward the pull direction. Angle Mode (Fixed Plane): Relative adds
+the angle to how each face leans now, Absolute measures it from the pull direction. Faces that cannot be tilted do not
 light up. An angle dragged or typed past what the faces can take stops at the steepest one
 that works and the dialog says so (Luca, 2026-10-21; Fusion refuses it: value_limits.py); a
 draft that cannot be made otherwise (or an angle from a formula) is explained in the dialog
@@ -145,6 +146,15 @@ SIDE_ITEMS = [
     ("One Side", "one", True, "Every picked face turns the same way"),
     ("Two Side", "two", True, "The faces are split at the plane or line; each side has its angle"),
     ("Symmetric", "symmetric", True, "Both sides tilt away from the plane or line by one angle"),
+]
+ANGLE_ITEMS = [
+    ("Relative", "relative", True, "The angle is added to how each face leans now"),
+    (
+        "Absolute",
+        "absolute",
+        True,
+        "The angle is measured from the pull direction, however the face leans now",
+    ),
 ]
 MODE_ITEMS = [
     ("Fix Parting Line", "fix", True, "The parting line stays where it is"),
@@ -273,6 +283,10 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         self.sides = pickpanel.combo(SIDE_ITEMS, self.options.get("sides", "one"))
         self.sides.currentIndexChanged.connect(self._sides_changed)
         self.layout.addRow("Draft Sides", self.sides)
+        self.angle_mode = pickpanel.combo(ANGLE_ITEMS, self.options.get("angle_mode", "relative"))
+        self.angle_mode.currentIndexChanged.connect(self._angle_mode_changed)
+        self.angle_mode_label = QtWidgets.QLabel("Angle Mode")
+        self.layout.addRow(self.angle_mode_label, self.angle_mode)
         self.angle = DistanceField(self.options["angle"], unit="deg", on_change=self._typed)
         self.angle.widget.setProperty("minimum", -89.9)
         self.angle.widget.setProperty("maximum", 89.9)
@@ -300,6 +314,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         two = self.sides.currentData() == "two"
         for widget in (self.parting_label, self.parting_box.widget, self.mode_label, self.mode):
             widget.setVisible(parting)
+        for widget in (self.angle_mode_label, self.angle_mode):  # (Fusion: Fixed Plane only)
+            widget.setVisible(not parting)
         for widget in (self.angle2_label, self.angle2.widget):
             widget.setVisible(two)
         self.angle_label.setText("Angle 1" if two else "Angle")
@@ -472,16 +488,9 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         if self.plane_ref is None:
             return None
         try:
-            return drafting.pull_direction(self.plane_ref, self.flip.isChecked())
+            return drafting.pull_direction(self.plane_ref, self.flip.isChecked(), self.base)
         except drafting.DraftError:
             return None
-
-    def _in_body(self, obj):
-        if obj is None or self.body is None:
-            return False
-        if obj.TypeId == "App::Plane":
-            return any(o is obj for o in self.body.Origin.OriginFeatures)
-        return drafting.owner_body(obj) is self.body
 
     def _flat(self, obj, short):
         try:
@@ -534,13 +543,14 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         if self.active == "parting":
             return self._allow_parting(obj, short)
         if not short or drafting.is_plane_object(obj):
-            if not (drafting.is_plane_object(obj) and self._in_body(obj)):
+            if not drafting.is_plane_object(obj):
                 return False
             # A construction or origin plane is a pull direction: the Pull Direction box
             # takes it. In the Faces box a plane drawn in front of the part lets the click
             # through to the face behind it (selection_ui._behind_glyphs; known issue
             # "Construction geometry can be in the way": it became the pull direction). The
             # pull plane chosen stays shown selected (_sync).
+            # (another part's plane too: it was refused without a word)
             if self.active == "plane":
                 return True
             return bool(getattr(self, "_syncing", False)) and self._is_pull_plane(obj)
@@ -569,9 +579,9 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         return self.plane_ref is not None and obj is self.plane_ref[0] and not self.plane_ref[1]
 
     def _allow_parting(self, obj, short):
+        if drafting.is_plane_object(obj):
+            return True
         if not short:
-            if drafting.is_plane_object(obj):
-                return self._in_body(obj)
             return obj.TypeId == "Sketcher::SketchObject"
         if obj.TypeId == "Sketcher::SketchObject":
             return short.startswith("Edge")
@@ -623,7 +633,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
                 if follow is not None:
                     self._follow(*follow)
             if not short:
-                if drafting.is_plane_object(obj) and self._in_body(obj):
+                if drafting.is_plane_object(obj):
                     changed = self._set_plane((obj, "")) or changed
             elif short.startswith("Face") and obj is self.base:
                 if self.active == "plane":
@@ -690,7 +700,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
         pull = self._pull()
         if pull is None:
             return None
-        return modify_bodies.vector_between(pull, self.plane_ref[0], member.base)
+        return modify_bodies.vector_between(pull, self.base, member.base)
 
     def _add_member_face(self, obj, short):
         join = self._joinable(obj)
@@ -791,6 +801,16 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self.schedule()
         except Exception as exc:
             warn("Draft Sides: %s" % exc)
+
+    def _angle_mode_changed(self, *_):
+        try:
+            self.options["angle_mode"] = self.angle_mode.currentData()
+            self.limit_cancel()
+            self._hide_live()
+            self._update_handles()
+            self.schedule()
+        except Exception as exc:
+            warn("Draft Angle Mode: %s" % exc)
 
     # -- values -------------------------------------------------------------------------------
     def _typed(self, value):
@@ -1007,8 +1027,8 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             placement = self.body.getGlobalPlacement() if self.body else App.Placement()
             shape = self.base.Shape
             diag = shape.BoundBox.DiagonalLength
-            pull = drafting.pull_direction(self.plane_ref, self.options["flip"])
-            point, _axis, _out = drafting.plane_frame(self.plane_ref)
+            pull = drafting.pull_direction(self.plane_ref, self.options["flip"], self.base)
+            point, _axis, _out = drafting.plane_frame(self.plane_ref, self.base)
             if not self.plane_ref[1]:
                 center = shape.BoundBox.Center
                 point = center - pull * (center - point).dot(pull)
@@ -1022,7 +1042,12 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             if not self.names():
                 return
             frame = drafting.handle_frame(
-                shape, self.plane_ref, self.names(), self.options, self._hinge_point(shape)
+                shape,
+                self.plane_ref,
+                self.names(),
+                self.options,
+                self._hinge_point(shape),
+                self.base,
             )
             if frame is None:
                 return
@@ -1137,7 +1162,7 @@ class DraftPanel(pickpanel.PickPanel, value_limits.LimitedValues):
             self.show_status()
             return
         try:
-            drafting.check(self.base.Shape, self.plane_ref, names, self.options)
+            drafting.check(self.base.Shape, self.plane_ref, names, self.options, self.base)
         except drafting.DraftError as exc:
             reason = str(exc)
             # The handle may reach Draft's own 89.9 degree stop: a dragged / typed angle there

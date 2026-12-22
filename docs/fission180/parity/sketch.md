@@ -26,6 +26,18 @@ palette, in a sketch that has 3D curves.
 | Fully constrained | The palette's "left to define" and the padlock count the 3D curves |
 | Sweep, pipe and loft rail along them | As before, and they follow every dimension. Extrude has no direction in Fusion: Sweep with Orientation Parallel along the 3D line does it |
 
+Second round (2026-12-22):
+
+| Fusion | Fission 180 |
+|---|---|
+| Symmetry between 3D curves | CONSTRAINTS > Symmetry: two points, lines or arcs, then the line or the plane between them (about a line: turned half round it) |
+| Curvature at a 3D spline's end | CONSTRAINTS > Curvature: the spline and the line, arc or spline it joins; it starts along it and bent as much |
+| Intersection Curve ("intersecting the selected sketch geometry with the selected faces or other sketch geometry"; not two curves of one sketch: Autodesk help) | Built by branch parity/sketch (`sketch_intersection.py`, its own section); here also: a plane as what it meets, and a part moved later |
+| Spun Profile (geometry, axis, tolerance, flip: Autodesk help) | CREATE > Project / Include > Spun Profile: bodies, Next, the axis (one of the sketch's own, an edge, a round face, another sketch's line). Purple curves that close a profile; follows the body (`sketch_spun.py`). An axis beside the plane is always moved onto it. Bodies only: single faces are not offered. A line of the open sketch itself cannot be the axis |
+| Project to Surface, Along Vector: an edge, a face, a sketch line or a construction line gives the direction (Autodesk API `Sketch.projectToSurface`) | The panel's Direction button; without it the sketch's normal. The result is drawn before OK |
+| A part moved after the sketch: "the projected geometry will compute before the component is moved" (Autodesk staff, forum) | What a sketch takes from another component follows its changes, not its later moves; included again, it is taken where the part is now (`sketch_places.py`) |
+| Offset of a curve on a curved face, or in a 3D sketch | Neither in Fusion (Autodesk: Offset takes flat sketch curves only) nor here |
+
 Files: `sketch3d_solve_core.py` (solver), `sketch3d_constrain.py` (document), `sketch3d_marks.py` (what is
 drawn, the value box), `sketch3d_tools.py` (the tools); AI tool `sketch_in_space`. Tests:
 `test_sketch3d_solve_core`, `sketch3d_constrain_check.py`, scenarios `sketch3d_typed`,

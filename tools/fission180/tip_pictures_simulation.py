@@ -380,6 +380,17 @@ def simplify():
     return _extra_picture(add)
 
 
+@tp.picture("sim_primitives.png")
+def primitives():
+    def add(study, body):
+        from fission180 import simulation_simplify
+
+        row = {"bodies": [body.Name], "shape": "box"}
+        simulation_simplify.set_picks(study, [], [row])
+
+    return _extra_picture(add)
+
+
 @tp.picture("sim_rigid_connector.png")
 def rigid_connector():
     def add(study, body):
@@ -434,6 +445,24 @@ def auto_contacts():
                 button.click()
         tp.settle()
         return tp.dialog_picture(ws.trim_panel(tp.grab(panel)))
+    finally:
+        leave()
+
+
+@tp.picture("sim_manual_contacts.png")
+def manual_contacts():
+    from fission180 import bodies, simulation, simulation_contact_ui
+
+    body, study = bracket(extra=two_bodies)
+    enter()
+    try:
+        panel = simulation_contact_ui.open_manual(study)
+        panel.kind.setCurrentIndex(panel.kind.findData("sliding"))
+        pair = [b for b in simulation.study_bodies(study) if bodies.has_solid(b)][:2]
+        panel.picks_changed([(b, "Face1", None) for b in pair[:1]], [])
+        panel.picks_changed([(b, "Face1", None) for b in pair[1:]], [])
+        tp.settle()
+        return tp.dialog_picture(ws.trim_panel(tp.grab(tp.wait_for_panel())))
     finally:
         leave()
 

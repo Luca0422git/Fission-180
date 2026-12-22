@@ -285,7 +285,7 @@ class Design(unittest.TestCase):
         r = plan("a two part assembly: a hinge with a pin, revolute joint", NONE)
         self.assertEqual(goals(r), ["assembly"])
         steps = route(r)
-        self.assertEqual(steps[0], "new_component")
+        self.assertEqual(steps[:2], ["new_design", "new_component"])
         self.assertLess(steps.index("extrude"), steps.index("as_built_joint"))
 
     # -- the six jobs of 2026-12-22, as an AI app asked for them ---------------------------------
@@ -329,7 +329,8 @@ class Design(unittest.TestCase):
                 always = [row["tool"] for row in r["route"] if not row.get("when")]
                 self.assertEqual([t for t in always if t in tools], tools, request)
                 self.assertNotIn("convert_to_sheet_metal", route(r))
-                self.assertEqual("new_design" in route(r), facts is PLATE_FACTS, request)
+                self.assertIn("new_design", route(r), request)
+                self.assertNotIn("new_design", route(plan(request, EMPTY)), request)
 
     def test_changes_of_the_open_design_edit_its_steps(self):
         r = plan(
@@ -392,6 +393,17 @@ class Design(unittest.TestCase):
         self.assertEqual(r["workspaces"][0]["tab"], "plastic")
 
 
+    def test_two_halves_get_one_rule(self):
+        r = plan("a plastic box 60 x 36 x 21 mm and a lid that clicks on with snap hooks", EMPTY)
+        self.assertEqual(goals(r), ["plastic"])
+        steps = route(r)
+        self.assertLess(steps.index("new_component"), steps.index("plastic_rule"))
+        rule = [s for s in r["route"] if s["tool"] == "plastic_rule"][0]
+        self.assertEqual(rule["args"], {"component": "all"})
+        self.assertNotIn("when", [s for s in r["route"] if s["tool"] == "snap_fit"][0])
+        self.assertNotIn("new_component", route(plan("a molded cover, 2 mm walls", NONE)))
+
+
 class SheetMetal(unittest.TestCase):
     def test_a_bracket_for_the_laser_from_nothing(self):
         r = plan("I want to laser cut a bracket from 2 mm steel", EMPTY)
@@ -406,6 +418,36 @@ class SheetMetal(unittest.TestCase):
         r = plan("flat pattern DXF for the laser", dict(PLATE_FACTS, solids=[SHEET]))
         self.assertEqual(route(r), ["flat_pattern", "export_flat_pattern"])
         self.assertNotIn("cutter_file", asked(r))  # ("DXF")
+
+    def _always(self, r):
+        return [s["tool"] for s in r["route"] if not s.get("when")]
+
+    def test_a_channel_cut_across_its_bends(self):
+        # (it was "one change: bend")
+        text = "a U-channel of 2 mm aluminium, 200 long, with cut-outs that run across the bends"
+        steps = self._always(plan(text, NONE))
+        self.assertEqual(goals(plan(text, NONE)), ["sheet"])
+        self.assertEqual(steps[3:7], ["flange", "unfold", "extrude", "refold"])
+        self.assertNotIn("sheet", goals(plan("a bracket milled from 5 mm steel, no bends", NONE)))
+
+    def test_a_chassis_with_its_lid_while_another_part_is_open(self):
+        # (its "flat patterns as DXF" made it the open part's flat pattern)
+        text = (
+            "an electronics chassis of 1 mm steel, 160 x 100 x 40 mm, screw tabs, a separate lid, "
+            "vents, and both flat patterns as DXF"
+        )
+        r = plan(text, dict(PLATE_FACTS, solids=[SHEET]))
+        self.assertEqual(route(r)[:2], ["new_design", "sheet_metal_rule"])
+        steps = self._always(r)
+        self.assertLess(steps.index("new_component"), steps.index("flat_pattern"))
+        self.assertIn("hole", steps)
+        self.assertNotIn("new_design", self._always(plan(text, EMPTY)))
+
+    def test_hems_and_holes_are_named(self):
+        r = plan("a sheet metal bracket, 1.5 mm steel, hems on the edges, two M4 holes", NONE)
+        self.assertIn("hem", self._always(r))
+        self.assertIn("hole", self._always(r))
+        self.assertNotIn("new_component", route(r))
 
     def test_a_flat_plate_is_converted(self):
         r = plan("laser cut this plate", dict(PLATE_FACTS, solids=[THIN]), THIN)
@@ -593,11 +635,11 @@ class Rules(unittest.TestCase):
         self.assertIn("Relic", text)
         self.assertIn("8,486 triangles", text)
         self.assertIn("inspect_mesh -> ", text)
-        self.assertIn("Ask the person first, in one message", text)
+        self.assertIn("ask the person in one message", text)
         self.assertIn("Next: inspect_mesh", text)
         single = A.plan_text(plan("round the edges with 2 mm", PLATE_FACTS))
         self.assertIn("A single step: just call fillet", single)
-        self.assertIn("Nothing to ask", single)
+        self.assertIn("None of the usual questions is open", single)
 
     def test_words(self):
         self.assertEqual(A.normalise("Mill it, 3-D print it!"), " mill it 3d print it ")
@@ -662,12 +704,26 @@ class FindTools(unittest.TestCase):
         ("plan the job", "plan_approach"),
         ("weight in aluminium", "physical_material"),
         ("hinge between two parts", "joint"),
+        ("pen holder 3D printed", "create_sketch"),
+        ("pen holder for a desk, 3D printed", "extrude"),
+        ("a cup for my pens", "shell"),
+        ("change the limits of a joint", "edit_step"),
+        ("engrave my name on the front face", "sketch_text"),
+        ("posts for screws in a one part cover", "extrude"),
+        ("3D print the bracket", "print_part"),
     )
 
     def test_goals_find_their_tool_first_or_close(self):
         for words, tool in self.CASES:
             found = [name for name, _s in A.find_tools(words, TOOLS, limit=4)]
             self.assertIn(tool, found, (words, found))
+
+    def test_the_first_one_is_the_tool_to_use(self):
+        for words, tool in (("pen holder for a desk, 3D printed", "create_sketch"),
+                            ("change the limits of a joint", "edit_step"),
+                            ("engrave my name on the front face", "sketch_text"),
+                            ("3D print the bracket", "print_part")):  # fmt: skip
+            self.assertEqual(A.find_tools(words, TOOLS)[0][0], tool, words)
 
     def test_catalogue_search(self):
         rows = catalog.tool_list(None, goal="round the edges")

@@ -289,6 +289,25 @@ def global_place(obj):
     return start.multiply(drawn_place(obj))
 
 
+def at_point(body, point):
+    """The shown decal whose picture lies on `body` at `point` (its component's coordinates), the
+    last one laid first, or None. (The picture itself is never picked in the 3D view: it lies on
+    a face.)"""
+    for obj in reversed(decals(body.Document)):
+        try:
+            if obj.Body is not body or not obj.ViewObject.Visibility or not obj.MeshPoints:
+                continue
+            here = drawn_place_in_home(obj).inverse().multVec(App.Vector(point))
+            corners, flat = obj.MeshPoints, obj.MeshTriangles
+            reach = max(0.05, 1e-3 * body_shape(body).BoundBox.DiagonalLength)
+            for i in range(0, len(flat), 3):
+                if core.in_triangle(here, [corners[n] for n in flat[i : i + 3]], reach):
+                    return obj
+        except Exception:
+            continue
+    return None
+
+
 def _normal_at(face, point):
     return normal_function(face)(point)
 
@@ -314,34 +333,34 @@ MESH_ANGLE = 0.5
 _MESHES = []  # [(face key, face, tolerance, (vertices, triangles))], newest last
 
 
-def face_mesh(face, tolerance):
+def face_mesh(face, tolerance, angle=MESH_ANGLE):
     """(vertices [App.Vector], triangles [(a, b, c)]) of `face`, `tolerance` mm from it and
-    MESH_ANGLE. Kept for the last few faces: each change in the decal's dialog rebuilds it
+    `angle` radians. Kept for the last few faces: each change in the decal's dialog rebuilds it
     on the same face (the kept face cannot be reused meanwhile, so the same hash code and
     isSame are the same face, as in _mass). The triangulation also stays on the face
     (OpenCASCADE stores it in the shape), so the 3D view takes it as it is."""
     try:
-        key = (face.hashCode(), round(float(tolerance), 9))
+        key = (face.hashCode(), round(float(tolerance), 9), round(float(angle), 9))
         for k, kept, _tol, found in _MESHES:
             if k == key and kept.isSame(face):
                 return list(found[0]), list(found[1])
     except Exception:
         key = None
-    found = _face_mesh(face, tolerance)
+    found = _face_mesh(face, tolerance, angle)
     if key is not None:
         _MESHES.append((key, face, tolerance, found))
         del _MESHES[:-8]
     return list(found[0]), list(found[1])
 
 
-def _face_mesh(face, tolerance):
+def _face_mesh(face, tolerance, angle):
     try:
         import MeshPart
 
         mesh = MeshPart.meshFromShape(
             Shape=face,
             LinearDeflection=float(tolerance),
-            AngularDeflection=MESH_ANGLE,
+            AngularDeflection=float(angle),
             Relative=False,
         )
         points, facets = mesh.Topology
@@ -1078,11 +1097,14 @@ def mesh(obj, shape=None):
     uvs_of = round_function(obj) if _on_cylinder(obj) else None
     looks = facing_function(obj)
     size = max(obj.BaseWidth * obj.ScaleX, obj.BaseHeight * obj.ScaleY, 1.0)
+    from . import display_detail
+
     tolerance = max(0.002, size / 1000.0)
+    tolerance, angle = display_detail.mesh_as(obj.Body, tolerance, MESH_ANGLE)
     points, uvs, normals, tris = [], [], [], []
     for f in faces:
         try:
-            verts, triangles = face_mesh(f, tolerance)
+            verts, triangles = face_mesh(f, tolerance, angle)
         except Exception:
             continue
         if not triangles:

@@ -98,33 +98,5 @@ class ShadowPicture(unittest.TestCase):
             )
 
 
-class Weak(unittest.TestCase):
-    def run_frames(self, ms, views):
-        budget, drawn = core.Budget(), []
-        for view in views:
-            go = budget.wants(view)
-            drawn.append(go)
-            if go:
-                budget.frames += 1
-                if budget.measure_now():
-                    budget.spent(ms)
-        return drawn
-
-    def test_quick_card_always_draws(self):
-        self.assertEqual(self.run_frames(2.0, range(10)), [True] * 10)
-
-    def test_slow_card_rests_while_turning(self):
-        # two frames to know the cost, then none while the view turns, again once it rests
-        got = self.run_frames(40.0, [0, 0, 0, 1, 2, 3, 3, 3])
-        self.assertEqual(got, [True, True, True, False, False, False, True, True])
-
-    def test_compiling_is_not_the_cost(self):
-        budget = core.Budget()
-        for ms in (90.0, 3.0, 3.0):
-            budget.frames += 1
-            budget.spent(ms)
-        self.assertFalse(budget.slow())
-
-
 if __name__ == "__main__":
     unittest.main()

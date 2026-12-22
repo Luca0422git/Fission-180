@@ -195,7 +195,7 @@ class Player(FocusBack, QtWidgets.QDialog):
             manufacture_view.drop("setup")
             manufacture_view.drop("paths")
             manufacture_view.show_simulation(
-                self.doc, self.frame, play.stock, play.tool(), play.position
+                self.doc, self.frame, play.stock, play.tool(), play.position, play.walls
             )
         except Exception as exc:
             warn("simulate: %s" % exc)
@@ -276,6 +276,8 @@ class Player(FocusBack, QtWidgets.QDialog):
         if self.compared is None:
             self.compared = ""
             try:
+                from . import manufacture_check
+
                 cam = _cam()
                 model = cam.part_heights(self.setup, self.playback.stock)
                 found = cam.compare_with_part(self.playback.stock, model)["gouges"]
@@ -286,12 +288,10 @@ class Player(FocusBack, QtWidgets.QDialog):
                         if op is not None and cam.is_op(op):
                             kinds.add(cam.op_data(op)["kind"])
                     self.compared = (
-                        "The tool cut into the part: up to %s mm deep over %s mm2, the deepest at "
-                        "(%s). Check the operations' picks, heights and stock to leave."
-                        % (
-                            core.fmt(found["deepest_mm"], 2),
-                            core.fmt(found["area_mm2"], 1),
-                            ", ".join(core.fmt(c, 1) for c in found["at"]),
+                        "The tool cut into the part: %s. Check the operations' picks, heights "
+                        "and stock to leave."
+                        % manufacture_check.cut_words(
+                            found["area_mm2"], found["deepest_mm"], found["at"]
                         )
                     )
                     if kinds & set(cam.INTENDED_CUTS):

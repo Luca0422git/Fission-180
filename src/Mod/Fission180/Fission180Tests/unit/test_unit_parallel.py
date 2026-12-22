@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The unit tests run several files at a time (tools/fission180/unit_parallel.py): a file that
+fails, crashes, hangs or runs nothing must make the run red, and say why.
+
+    cd src/Mod/Fission180 && python3 -m unittest Fission180Tests.unit.test_unit_parallel
+"""
+
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 5))
+sys.path.insert(0, os.path.join(ROOT, "tools", "fission180"))
+import unit_parallel as up  # noqa: E402
+
+HEAD = "import os, sys, time, unittest\n\n\nclass T(unittest.TestCase):\n    def test_it(self):\n        "
+FILES = {
+    "test_good.py": HEAD + "self.assertTrue(True)\n",
+    "test_bad.py": HEAD + "self.assertEqual(1, 2, 'one is not two')\n",
+    "test_crash.py": HEAD + "print('last words', flush=True); os._exit(3)\n",
+    "test_hang.py": HEAD + "time.sleep(60)\n",
+    "test_empty.py": "import unittest\n",
+    "test_broken.py": "import not_a_module\n",
+    "test_skips.py": HEAD + "self.skipTest('no FreeCAD')\n",
+    "test_alone.py": "ALONE = True\n" + HEAD + "self.assertTrue(True)\n",
+}
+
+
+class Runner(unittest.TestCase):
+    def play(self, *names):
+        """(exit code, what it printed) of a run over those files."""
+        with tempfile.TemporaryDirectory() as folder:
+            unit = os.path.join(folder, "Fission180Tests", "unit")
+            os.makedirs(unit)
+            for name in names:
+                with open(os.path.join(unit, name), "w", encoding="utf-8") as handle:
+                    handle.write(FILES[name])
+            out = io.StringIO()
+            with mock.patch.multiple(up, MODULE=folder, UNIT=unit, LIMIT=5):
+                with contextlib.redirect_stdout(out):
+                    code = up.main(["--jobs", "3", "--log", os.path.join(folder, "log")])
+        return code, out.getvalue()
+
+    def test_all_good(self):
+        code, said = self.play("test_good.py", "test_skips.py", "test_alone.py")
+        self.assertEqual(code, 0, said)
+        self.assertIn("Ran 3 tests", said)
+        self.assertIn("OK (skipped=1)", said)
+
+    def test_every_way_to_fail_is_red_and_says_why(self):
+        for name, words in (
+            ("test_bad.py", "one is not two"),
+            ("test_crash.py", "last words"),
+            ("test_hang.py", "took more than 5 s"),
+            ("test_empty.py", "ran no test"),
+            ("test_broken.py", "not_a_module"),
+        ):
+            with self.subTest(name):
+                code, said = self.play("test_good.py", name)
+                self.assertEqual(code, 1)
+                self.assertIn(words, said)
+                self.assertIn("FAILED: " + name, said)
+
+    def test_the_real_files_are_found_and_the_slow_ones_go_first(self):
+        paths = [os.path.join(up.UNIT, n) for n in os.listdir(up.UNIT) if n.startswith("test_")]
+        first = os.path.basename(up.order(paths)[0])
+        self.assertGreater(len(paths), 500)
+        self.assertIn("freecad", first)
+
+
+if __name__ == "__main__":
+    unittest.main()

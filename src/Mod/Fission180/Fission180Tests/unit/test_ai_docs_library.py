@@ -226,6 +226,19 @@ class Examples(unittest.TestCase):
         self.assertTrue(tagged)
         ranked = docs_core.examples("flange bolt circle", limit=3, lib=LIB)["results"]
         self.assertEqual(ranked[0]["id"], "flange-bolt-pattern")
+        for asked, best in (  # (blind round 1: ten long hits, none of them the part asked for)
+            ("flat plate long wide thick needs hole every corner", "plate-corner-holes"),
+            ("something for my desk to put pens in 3D printer", "pen-cup"),
+            ("plastic cover circuit board posts screw", "one-part-cover"),
+            ("box with a lid", "enclosure-with-lid"),
+            ("bolt circle flange", "flange-bolt-pattern"),
+        ):
+            found = docs_core.examples(asked, lib=LIB)["results"]
+            self.assertEqual(found[0]["id"], best, asked)
+            text, _failed = docs_core.tool_answer("examples_search", {"query": asked}, lib=LIB)
+            self.assertLess(len(text), 1500, asked)
+            self.assertLessEqual(text.count("\n- "), 3)
+            self.assertIn("recipes/%s.md" % best, text.split("\n")[1])
         text, failed = docs_core.tool_answer("examples_search", {"query": "zzqqxx"}, lib=LIB)
         self.assertFalse(failed)
         self.assertIn("No example matches", text)

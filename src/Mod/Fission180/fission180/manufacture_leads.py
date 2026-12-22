@@ -258,6 +258,43 @@ def passes(items):
     return out
 
 
+def from_outside(text, box, reach):
+    """A Face toolpath that goes down beside the stock and feeds in from there, as Fusion's
+    does (FreeCAD's goes straight down with the cutter's middle on the stock's edge: half of a
+    face mill, which cannot cut downwards, into the material). `box`: the stock in the
+    setup's coordinates; `reach`: how far outside it the tool's middle must be."""
+    items = read(text)
+    out = []
+    for index, m in enumerate(items):
+        if not _is_plunge(m) or m.end[2] >= box[5] - EPS:
+            out.append(m)
+            continue
+        x, y, low = m.end
+        after = next((k for k in items[index + 1 :] if isinstance(k, Move) and k.xy_moves()), None)
+        ahead = after.tangent() if after is not None else (0.0, 0.0)
+        sides = (
+            (box[3] + reach - x, (1.0, 0.0)),
+            (x - box[0] + reach, (-1.0, 0.0)),
+            (box[4] + reach - y, (0.0, 1.0)),
+            (y - box[1] + reach, (0.0, -1.0)),
+        )
+        if min(s[0] for s in sides) <= EPS:
+            out.append(m)  # (outside already)
+            continue
+        # (the nearest side; at a corner the one the first cut comes from)
+        far, way = min(sides, key=lambda s: (round(s[0], 3), _dot(s[1], ahead)))
+        beside = _add((x, y), way, far)
+        high = m.start[2]
+        feed = after.feed if after is not None and after.feed else m.feed
+        clear = high >= box[5] - EPS
+        out.append(
+            Move("G0" if clear else "G1", m.start, beside + (high,), feed=None if clear else feed)
+        )
+        out.append(Move("G1", beside + (high,), beside + (low,), feed=m.feed))
+        out.append(Move("G1", beside + (low,), m.end, feed=feed))
+    return write(out)
+
+
 def _signed_area(loop):
     pts = []
     for m in loop:

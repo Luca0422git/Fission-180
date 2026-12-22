@@ -83,8 +83,9 @@ Community answer; Guess = no source found, to check in real Fusion)
   its components, nested, named, placed and with the part number they have there
   (`design_insert.LINKED_OF`). The rows are locked with the rest (open that design, or Break
   Link), it moves and is jointed as one part, Get Latest brings rows in line, and Break Link
-  brings the components in with their features. A design inserted before that stays flat
-  until Break Link (its joints keep their faces).
+  brings the components in with their features. A design inserted before that grows its
+  tree at the next Get Latest, its joints and places kept. A linked file moved to another folder of the
+  project is found by itself; when it is gone, Break Link keeps the solids without features.
 - Fixed on `feat/selection-sets-external` (2026-12-18): a linked copy is no longer changed in
   this design, and the out-of-date mark and Get Latest are built (Part 4 below).
 - Insert STEP is a one-off import (not linked to the STEP file).
@@ -131,9 +132,20 @@ Edit In Place (2026-12-22, `design_insert.start_in_place` / `write_back`, `edit_
 right-click an inserted component > Edit In Place: its design's bodies come in with every step,
 the component is active, a bar over the view has Finish Edit In Place (the changes go to that
 design's file as a new version, every copy here follows) and Discard Changes; Ctrl+S saves both.
-The changed bodies take the place of the old ones in the other design, so it is refused, with the
-names, when a parameter, another body, a joint or a drawing there hangs together with them: Open
-is the way then. Tests: `external_components_check.py`, scenario `external_edit_in_place`.
+Everything the other design is made of comes in (components, bodies, sketches, planes,
+parameters: `design_sync.copy_in`); what each property said is remembered, and only what differs
+is written into the objects it came from (`put_back`), so parameters, other bodies, joints and
+drawings there stay tied. New steps go over in their order, deleted ones go. Change Parameters
+shows the other design's own parameters meanwhile (`parameters.container`). A step that uses
+something of the design around (an edge of the neighbour) takes a fixed, hidden copy of it along.
+Changed there meanwhile: both changes are kept; the same value on both sides: the one made here,
+and it says so. Refused at the start only for a file that is missing, read-only or open with
+changes not saved. Meanwhile no body or component of the design around goes into it or out of it,
+and it is not copied, unlinked or saved as a copy half changed (each says why); with every body
+in it deleted there is nothing to save, and Finish says so. The file is written beside itself, read again, then replaced; put back when
+the save goes wrong. Joints and drawings of the other design are not shown while editing in
+place; what is joined to a part that grew follows at Finish. Tests:
+`external_components_check.py`, scenario `external_edit_in_place`.
 
 ## Part 3 (export-report, 2026-10-21): what an export leaves out, what an import skipped
 
@@ -160,7 +172,7 @@ claim proven by writing the file and reading it back, `golden/export_checks.py`)
 | STEP | written body by body (Export > Selected bodies, Export Everything, the AI's STEP export with the window open) it is flat: no components; File > Export of the whole design or a component keeps components, copies, body names and colours (colours with the window open; FreeCAD's headless writer has none); see-through looks come out opaque; a second body of the same name in a component is numbered; mesh bodies cannot go in |
 | IGES | no components, no colours; the body names are in the file (other programs read them) but Fission 180's own reader brings them back as Body1, Body2 ...; mesh bodies cannot go in |
 | STL | one mesh (several bodies merged: no names, no parts), no colours, no unit; curved faces become triangles |
-| 3MF | names and unit kept; no colours, no components; curved faces become triangles |
+| 3MF | names, unit and the colours of bodies and faces kept (how see-through too); no components; curved faces become triangles |
 | OBJ | names kept (groups, in UTF-8: FreeCAD's writer wrote "Pi\xe8ce" for "Pièce", fixed by `export._utf8_obj_names`, files bug hunt 2026-12-18); no colours (no material file), no unit, no components |
 | DXF / DWG of a sketch | dimensions, constraints, construction curves, points, projected curves that are only references (Project and Auto project make "defining" curves, which are written); flat in the sketch's own X and Y |
 | Drawing DXF | dimensions and symbols as plain lines and text, curves that are not circles / arcs as short lines, hatching as separate lines, no named font; hidden views; the other sheets with Current Sheet |
@@ -390,6 +402,7 @@ Tests: `book_shell_ribbon` (H: USDZ through the Export dialog, read back; I: Sav
 | DWG | Autodesk (same) | Insert DXF takes .dwg, Export writes it, both through a free converter (`dwg.py`); without one a window says why and helps to get it (`dwg_ui.py`) |
 | A mirrored shape in a DXF stands where the other program shows it | the DXF Reference (extrusion direction) | `dxf_read_core.py` reads DXF now, FreeCAD's reader only when it cannot: mirrored arcs, polylines and blocks, blocks without a name, block arrays, each block once, DOS code pages, binary files |
 | An SVG's size | the SVG standard (96 pixels to the inch) | `width="100%"` counts in pixels (it was 100 mm to the percent), cm are cm |
+| What an SVG draws | the SVG standard | `svg_tidy.py` puts right what FreeCAD's reader gets wrong before it reads (2026-12-22): arc flags written together (the drawing came in empty); clip paths, masks, patterns, markers, symbols and hidden parts came in as curves; a symbol or an SVG inside the SVG had the wrong size and place; a link's transform was lost; corners rounder than half the rectangle folded over; only a width or only a height gave another scale. Of a style sheet, only rules on a tag, a class or an id are looked at for what is hidden. That Fusion treats each of these the same way: **not confirmed**. Test: `insert_svg_check` (59 drawings with hand-worked sizes) |
 
 Tests: `test_exchange_formats_core`, `test_dxf_read_core`, `test_dwg`, `exchange_formats_check`,
 `real_files_check` (files of Blender, Pixar's USD, ezdxf, lib3mf, trimesh, OCCT), `exchange_dwg`.

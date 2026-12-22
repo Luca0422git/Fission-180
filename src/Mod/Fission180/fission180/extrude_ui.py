@@ -35,7 +35,7 @@ import FreeCADGui as Gui
 
 from . import commands, cut_preview, drag_guard, extrude, log, preview, profile_pick, taskui
 from . import bodies, extrude_bodies, extrude_to_face, protractor, text, ui_icon_path, warn
-from . import extrude_finish, live_shapes, sketch_open_ends, value_limits
+from . import drag_snap, extrude_finish, live_shapes, sketch_open_ends, value_limits
 from . import extrude_bodies_core as bodies_core
 from . import extrude_to_face_core as to_face
 from . import plastic  # plastic rule defaults (plastic-1)
@@ -1586,8 +1586,14 @@ class ExtrudePanel(
         """A pick for Start / To Object: a plane, a face or a whole body."""
         if obj.TypeId in extrude.PLANE_TYPES:
             return (obj, "")
+        if short.startswith("Vertex") and self.active != "start_object":
+            # Fusion's To Object takes a vertex: a corner, a sketch point, a 3D line's end
+            if self._ours(obj) and not self._base_has_vertex(obj, short):
+                self.message.setText("That corner belongs to this extrude itself.")
+                return None
+            return (obj, short)
         if extrude.is_sketch(obj):
-            self.message.setText("Pick a face, a plane or a body.")
+            self.message.setText("Pick a face, a plane, a point or a body.")
             return None
         if short.startswith("Face"):
             ref = self._base_face(obj, short)
@@ -1609,7 +1615,7 @@ class ExtrudePanel(
                 self.message.setText("Pick a face of this body, a plane, or another body.")
                 return None
             return (body.Tip, "") if body.Tip is not None else None
-        self.message.setText("Pick a face, a plane or a body.")
+        self.message.setText("Pick a face, a plane, a point or a body.")
         return None
 
     def _base_face(self, obj, short):
@@ -1876,7 +1882,8 @@ class ExtrudePanel(
         return self._snap_now(key, held=True)
 
     def _snap_now(self, key, held):
-        if self._mouse is None or not self.profiles:
+        # (Ctrl held: the arrow goes free, as the angle handles do)
+        if self._mouse is None or not self.profiles or protractor.ctrl_held():
             self._clear_snap_mark()
             return None
         try:
@@ -1912,31 +1919,59 @@ class ExtrudePanel(
             scale = taskui.mm_per_pixel(view, near)
         except Exception:
             scale = 0.1
-        hits = extrude_to_face.hits_at(view, pixel, scale)
-        # At the front-most spot, a corner first (Fusion snaps to points too), else the face.
-        hits = [h for h in hits if h[1].startswith("Vertex")] + [
-            h for h in hits if h[1].startswith("Face")
-        ]
-        if not hits:
-            return None
-        obj, short, point = hits[0]
+        hits = extrude_to_face.hits_at(view, pixel, scale, sketches=True)
+        # At the front-most spot, a corner first (Fusion snaps to points too), then an edge,
+        # else the face.
+        near = drag_snap.nearer(view, pixel)
+        for obj, short, point in drag_snap.ordered(hits):
+            if short.startswith("Edge") or extrude.is_sketch(obj):
+                found = self._snap_line(obj, short, point, near)
+            else:
+                found = self._snap_end(obj, short, point)
+            if found is None:
+                continue
+            level, what, ref, mark = found
+            direction = self.direction.currentData()
+            measurement = self.measurement.currentData()
+            value = to_face.drag_value(key, level, direction, measurement)
+            if value is None:
+                continue
+            words = to_face.snap_note(key, value, direction, measurement, what)
+            mark = drag_snap.mark_shape(what, mark, scale)
+            return value, words, (extrude.key(ref), round(value, 6)), mark
+        return None
+
+    def _snap_end(self, obj, short, point):
+        """(level, what, reference, thing to mark) of a parallel face or a corner, or None."""
         found = self._end_target(obj, short, point)
         if found is None:
             return None
         target, level, kind, what, ref = found
         if kind != "height" or target["shape"] not in ("flat", "vertex"):
             return None  # only a parallel face or a point gives the arrow a height
-        direction = self.direction.currentData()
-        measurement = self.measurement.currentData()
-        value = to_face.drag_value(key, level, direction, measurement)
-        if value is None:
+        thing = target["point"] if target["shape"] == "vertex" else target["shape_obj"]
+        return level, what, ref, thing
+
+    def _snap_line(self, obj, short, point, near):
+        """The same for an edge at one height, the middle of a slanted edge, or a point or
+        line of a shown sketch (G-19). What lies in a profile's plane gives no height."""
+        normal, first, levels = self._profile_frame()
+        measure = drag_snap.Along(first, normal)
+        if extrude.is_sketch(obj) or not self._ours(obj):
+            found = drag_snap.level_of(obj, short, measure, near)
+        else:  # the preview: only an edge the part had before it
+            base = self._base_feature()
+            if base is None or base.Shape.isNull():
+                return None
+            shape = extrude._to_global(base.Shape, base)
+            edge = drag_snap.own_element(shape, obj, short, point)
+            found = None if edge is None else drag_snap.shape_level(edge, short, measure, near)
+        if found is None:
             return None
-        words = to_face.snap_note(key, value, direction, measurement, what)
-        if target["shape"] == "vertex":
-            mark = extrude_to_face.point_mark(target["point"], scale)
-        else:
-            mark = target["shape_obj"]
-        return value, words, (extrude.key(ref), round(value, 6)), mark
+        here = drag_snap.core.clean(found[0])
+        if to_face.in_profile_plane(here, levels):
+            return None
+        return here - self._start_level(), found[1], (obj, short), found[2]
 
     def _show_snap_mark(self, key, shape):
         if self.snap_mark is None:
@@ -3657,6 +3692,8 @@ def _ref_text(ref):
     obj, sub = ref
     if obj.TypeId in extrude.PLANE_TYPES:
         return obj.Label
+    if sub.startswith("Vertex"):
+        return "Point of %s" % obj.Label
     if sub:
         return "%s of %s" % (sub.rstrip("0123456789") or sub, obj.Label)
     body = extrude.owner_body(obj)

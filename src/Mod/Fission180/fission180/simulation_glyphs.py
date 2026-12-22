@@ -26,6 +26,7 @@ HOLD = (0.10, 0.62, 0.66)  # constraints: teal
 HOLD_PART = (0.38, 0.78, 0.82)  # a Fixed that holds only some directions
 JOIN = (0.45, 0.55, 0.62)  # bolt and rigid body connectors: steel grey
 GONE = (0.90, 0.16, 0.12)  # faces Simplify takes off: red
+STAND_IN = (0.25, 0.62, 0.86)  # what stands in for a body (Replace with Primitives): blue
 PUSH = (0.96, 0.52, 0.10)  # forces, moments, bearing loads
 PRESS = (0.90, 0.30, 0.22)  # pressure
 WEIGHT = (0.58, 0.40, 0.88)  # gravity
@@ -512,6 +513,14 @@ def glyphs_for(
                     )
                     count += 1
                 count += _pin_rod(sep, centre, axis, refs)
+        elif kind == "remote":
+            at = App.Vector(*opts["point"])
+            sep.addChild(_place(at, App.Vector(0, 0, -1), _model("ground")))
+            count += 1
+            for p, _n, _k in _anchors(refs, spacing, most=3):
+                sep.addChild(_place(p, App.Vector(0, 0, -1), _model("dot")))
+                sep.addChild(_polyline([tuple(at), tuple(p)], color or base, 1.5))
+                count += 1
         else:
             model = {"fixed": "ground", "frictionless": "roller"}.get(kind, "ground")
             for p, n, _k in _anchors(refs, spacing):
@@ -539,7 +548,19 @@ def glyphs_for(
             sep.addChild(_push(p, n, n if pull else n * -1.0, "short_arrow", 0.55))
             count += 1
         return sep, count
-    if kind == "moment":
+    if kind == "hydrostatic":
+        # (longer the deeper it is, none above the surface)
+        down = _load_direction(opts)
+        top = App.Vector(*(opts.get("point") or [0, 0, 0]))
+        found = [(p, n, (p - top).dot(down)) for p, n, _k in _anchors(refs, spacing * 0.7, most=5)]
+        deepest = max([d for _p, n, d in found if n is not None] + [0.0])
+        for p, n, depth in found:
+            if n is None or depth <= 0:
+                continue
+            sep.addChild(_push(p, n, n * -1.0, "short_arrow", 0.25 + 0.45 * depth / deepest))
+            count += 1
+        return sep, count
+    if kind in ("moment", "remote_moment"):
         centre = _centroid(refs)
         if centre is not None:
             axis = App.Vector(*(opts.get("vector") or [0, 0, 1]))
@@ -564,6 +585,8 @@ def glyphs_for(
     # force, bearing and anything else that pushes along a direction
     d = None if opts.get("direction") == "normal" else _load_direction(opts)
     pull = bool(opts.get("flip")) != (float(opts.get("magnitude") or 0) < 0)
+    if d is not None and float(opts.get("limit") or 0) > 0:  # (Limit Target: its circle)
+        return _limited(sep, refs, opts, d, color or base), 1
     for p, n, _k in _anchors(refs, spacing):
         if d is None:
             if n is None:
@@ -575,6 +598,15 @@ def glyphs_for(
             sep.addChild(_push(p, n, d, "arrow", 1.0))
         count += 1
     return sep, count
+
+
+def _limited(sep, refs, opts, d, color):
+    """A Force with a Limit Target: its circle on the face and one arrow at its middle."""
+    middle, normal = App.Vector(*opts["point"]), _first_normal(refs) or App.Vector(0, 0, 1)
+    ring = score.arc_points(tuple(middle), tuple(normal), float(opts["limit"]), 360.0, 48)
+    sep.addChild(_polyline([tuple(p) for p in ring], color, 2.0))
+    sep.addChild(_push(middle, normal, d, "arrow", 1.0))
+    return sep
 
 
 def _extra(sep, doc, kind, opts, refs, roles, color):
@@ -791,7 +823,7 @@ def refresh(doc, study, force=False):
                     doc,
                     data["category"],
                     data["kind"],
-                    data["options"],
+                    data["options"] if item.Name in lost else simulation.current_options(item),
                     item.References,
                     lost=item.Name in lost,
                     roles=simulation_extras.roles_of(item),
@@ -806,6 +838,10 @@ def refresh(doc, study, force=False):
         if away:
             content.addChild(_removed(away))
             STATE["counts"]["simplify"] = sum(len(names) for _b, names, _g in away.values())
+        rows = simulation_simplify.replacements(study)
+        if rows:
+            content.addChild(_primitives(doc, rows))
+            STATE["counts"]["primitives"] = len(rows)
         gravity = simulation.settings(study)["gravity"]
         if gravity.get("on"):
             coin = _coin()
@@ -926,6 +962,33 @@ def _removed(plan):
             cut_preview._mesh_node(_coin(), faces, "SimRemoved_" + body.Name, GONE, GONE, 0.4, GONE)
         )
     return sep
+
+
+def _primitives(doc, rows):
+    """The primitives a study has for its bodies (Replace with Primitives), see-through."""
+    from . import cut_preview, simulation_simplify
+
+    sep = _coin().SoSeparator()
+    sep.setName("SimGlyph_primitives")
+    for row in rows:
+        solid = simulation_simplify.primitive(doc, row)
+        name = "SimPrimitive_" + row["bodies"][0]
+        sep.addChild(
+            cut_preview._mesh_node(_coin(), solid, name, STAND_IN, STAND_IN, 0.55, STAND_IN)
+        )
+    return sep
+
+
+def preview_primitive(doc, row):
+    """What an open Replace with Primitives dialog would put in, replacing its preview."""
+    clear_preview()
+    root = _ensure_root(doc) if doc is not None else None
+    if root is None or row is None:
+        return 0
+    holder = _primitives(doc, [row])
+    root.addChild(holder)
+    STATE["preview"], STATE["preview_count"] = holder, 1
+    return 1
 
 
 def preview_removed(doc, plan):

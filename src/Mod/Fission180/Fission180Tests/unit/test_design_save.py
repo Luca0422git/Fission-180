@@ -233,5 +233,70 @@ class Saving(unittest.TestCase):
         self.assertEqual(ds.damage(os.path.join(self.root, "hole.FCStd"), full=False), "")
 
 
+class BrokenOff(unittest.TestCase):
+    """The notes of running saves: what a crash in the middle leaves can be found."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.design = os.path.join(self.root, "Part.FCStd")
+        self.scratch = os.path.join(self.root, "scratch")
+        self.doc = Doc()
+
+    def crash(self, where):
+        """Fission 180 goes down at `where` of a save: nothing after it runs."""
+
+        class Gone(BaseException):
+            pass
+
+        def die(*_args, **_more):
+            raise Gone()
+
+        with mock.patch.object(ds, where, die), mock.patch.object(ds, "_remove"):
+            with self.assertRaises(Gone):
+                ds.save(self.doc, self.design, scratch=self.scratch, base={"size": 7})
+
+    def test_nothing_is_left_after_a_save(self):
+        ds.save(self.doc, self.design, scratch=self.scratch).done()
+        self.assertEqual(os.listdir(self.scratch), [])
+
+    def test_a_whole_stage_is_the_newest_work(self):
+        self.crash("publish")
+        found = ds.broken_off(self.scratch, lambda _pid: False)
+        self.assertEqual([(e["design"], e["whole"], e["base"]) for e in found], [(self.design, True, {"size": 7})])
+        self.assertEqual(text_of(found[0]["stage"]), "one")
+        ds.forget_broken_off(found[0])
+        self.assertEqual((os.listdir(self.root), os.listdir(self.scratch)), (["scratch"], []))
+
+    def test_a_save_still_running_in_another_window_is_left_alone(self):
+        self.crash("publish")
+        self.assertEqual(ds.broken_off(self.scratch, lambda _pid: True), [])
+
+    def test_a_stage_cut_off_is_no_work(self):
+        self.crash("settle")
+        found = ds.broken_off(self.scratch, lambda _pid: False)
+        with open(found[0]["stage"], "r+b") as handle:
+            handle.truncate(100)
+        self.assertEqual([e["whole"] for e in ds.broken_off(self.scratch, lambda _pid: False)], [False])
+
+    def test_a_note_cut_off(self):
+        os.makedirs(self.scratch)
+        with open(os.path.join(self.scratch, "save-1.json"), "w") as handle:
+            handle.write('{"desi')
+        found = ds.broken_off(self.scratch, lambda _pid: False)
+        self.assertEqual([e["whole"] for e in found], [False])
+        ds.forget_broken_off(found[0])
+        self.assertEqual(os.listdir(self.scratch), [])
+
+    def test_only_a_stage_folder_is_ever_removed(self):
+        os.makedirs(self.scratch)
+        note = os.path.join(self.scratch, "save-1.json")
+        open(note, "w").close()
+        mine = os.path.join(self.root, "mine", "design.FCStd")
+        os.makedirs(os.path.dirname(mine))
+        ds.forget_broken_off({"stage": mine, "note": note})
+        self.assertTrue(os.path.isdir(os.path.dirname(mine)))
+
+
 if __name__ == "__main__":
     unittest.main()

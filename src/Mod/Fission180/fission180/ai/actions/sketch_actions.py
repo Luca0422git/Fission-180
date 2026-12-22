@@ -12,7 +12,7 @@ import re
 import FreeCAD as App
 
 from ... import warn
-from .. import bridge_core, change_notes, outlines, reply
+from .. import bridge_core, change_notes, outlines, reply, stretch, where_words
 from ..executor import UserError, json_result
 from . import action, sketch_checks
 
@@ -214,7 +214,7 @@ def get_sketch(ctx, args):
             info[key + "_constraints"] = [n - 1 for n in found]  # (FreeCAD counts from 1)
     areas = []
     try:
-        for sub, face in extrude.regions(sketch):
+        for face in extrude.areas_unchanged(sketch):
             areas.append({"area_mm2": round(face.Area, 6), "point_inside": _inside(sketch, face)})
     except Exception:
         pass
@@ -467,6 +467,10 @@ def add_to_sketch(ctx, args):
     before = _broken(doc)
     added, merged = _change_merged(ctx, sketch, work)
     said = "".join(" " + note for note in dict.fromkeys(notes + merged))
+    own = {
+        item.get("name") or "g%d" % (i + number) for i, item in enumerate(args.get("geometry") or [])
+    }
+    said += where_words.size_words(sketch, said, own or {""})
     return ctx.done(
         "Done: %s. New curves %s in %s.%s" % (ctx.title, _span(added), sketch.Name, said),
         doc,
@@ -1284,11 +1288,12 @@ def sketch_dimension(ctx, args):
     )
 
 
-@action("set_sketch_dimension")
-def set_sketch_dimension(ctx, args):
+def _dimension_change(ctx, sketch, args):
+    """One change of set_sketch_dimension, checked: {"index", "said", "put", "conflict"}. put()
+    gives the dimension its value or formula (no recompute); conflict() is the refusal in
+    words when the sketch cannot take it."""
     from ... import parameters
 
-    sketch = _sketch(ctx, args["sketch"])
     doc = sketch.Document
     if "constraint" in args:
         found = [i for i, c in enumerate(sketch.Constraints) if c.Name == args["constraint"]]
@@ -1373,8 +1378,7 @@ def set_sketch_dimension(ctx, args):
         text = sketch_explain_core.value_conflict(words)
         return UserError(_explained(ctx, sketch, text, culprits))
 
-    def work():
-        solved_before = sketch.solve() == 0
+    def put():
         if "value" in args:
             parameters.set_expression(sketch, path, None)
             unit = "deg" if c.Type == "Angle" else "mm"
@@ -1386,20 +1390,58 @@ def set_sketch_dimension(ctx, args):
             parameters._set(sketch, path, args["expression"], parameters.user_names(doc))
         else:
             parameters.set_expression(sketch, path, None)
+
+    def said():
+        name = c.Name or _dimension_name(sketch, index) or "dimension %d" % index
+        return "%s = %s" % (name, sketch.getDatum(index).UserString)
+
+    return {"index": index, "said": said, "put": put, "conflict": conflict}
+
+
+def _put_all(changes):
+    """Every change in turn; one that only fits after another waits for it (a width that must
+    grow before the hole's distance in it can)."""
+    waiting = list(changes)
+    while waiting:
+        refused = []
+        for change in waiting:
+            try:
+                change["put"]()
+            except UserError as exc:
+                refused.append((change, exc))
+        if len(refused) == len(waiting):
+            raise refused[0][1]
+        waiting = [change for change, _exc in refused]
+
+
+@action("set_sketch_dimension")
+def set_sketch_dimension(ctx, args):
+    sketch = _sketch(ctx, args["sketch"])
+    doc = sketch.Document
+    wanted = args["set"] if "set" in args else [args]
+    changes = [_dimension_change(ctx, sketch, one) for one in wanted]
+    twice = [c for i, c in enumerate(changes) if c["index"] in [x["index"] for x in changes[:i]]]
+    if twice:
+        raise UserError("%s is given twice in set." % twice[0]["said"]().split(" = ")[0])
+
+    def work():
+        solved_before = sketch.solve() == 0
+        _put_all(changes)
         doc.recompute()
         if "Invalid" in list(sketch.State) or (solved_before and sketch.solve() != 0):
-            raise conflict()
+            raise changes[-1]["conflict"]()
 
     before = _broken(doc)
     were = change_notes.sketch_points(sketch)
+    places = change_notes.places(doc)
     _changed(ctx, sketch, work)
+    moved = ""
+    if len(changes) == 1:
+        index = changes[0]["index"]
+        moved = change_notes.moved_words(sketch, were, index)
+        moved = moved or change_notes.stayed_near_words(doc, places, sketch, index)
     return ctx.done(
-        "Done: %s = %s.%s"
-        % (
-            c.Name or _dimension_name(sketch, index) or "dimension %d" % index,
-            sketch.getDatum(index).UserString,
-            change_notes.moved_words(sketch, were, index),
-        ),
+        "Done: %s.%s" % (", ".join(c["said"]() for c in changes), moved),
         doc,
         before,
     )
@@ -2458,14 +2500,16 @@ def sketch_pattern(ctx, args):
             ids = tools.moving_group(sketch, _once(args["curves"]))
             pivot = _xy2(args.get("about", (0.0, 0.0)))
             mover = tools.SketchMove._copy if args.get("copy") else tools.SketchMove._move
+            by = [float(args.get(key, 0)) for key in ("dx", "dy", "rotate")]
             try:
-                result = mover(
+                result = None
+                if not args.get("copy") and not by[2]:
+                    result = stretch.move(sketch, tool, ids, by[0], by[1])
+                result = result or mover(
                     tool,
                     ids,
                     pivot,
-                    float(args.get("dx", 0)),
-                    float(args.get("dy", 0)),
-                    float(args.get("rotate", 0)),
+                    *by,
                 )
             except RuntimeError as exc:
                 raise UserError("move_copy: %s." % exc)
@@ -2587,6 +2631,34 @@ def _not_projected(sketch, obj, sub):
     except Exception as exc:
         warn("sketch_project: %s" % exc)
     return "it cannot be laid flat onto the sketch's plane"
+
+
+def _spun(ctx, sketch, args):
+    """spun_profile: words."""
+    from ... import sketch_external, sketch_spun
+
+    body = ctx.body_of(args["of"])
+    if body is None:
+        raise UserError("spun_profile: %r is no body." % args["of"])
+    at_body, at_step = sketch_external.design_step(sketch, body)
+    part = at_step if at_body is not None else (getattr(body, "Tip", None) or body)
+    if part is None:
+        raise UserError(
+            "spun_profile: nothing solid of %s exists yet where %s is in the timeline. Use a sketch "
+            "made after it." % (body.Label, sketch.Name)
+        )
+    if args["axis"] in ("H", "V"):
+        axis = (sketch, args["axis"] + "_Axis")
+    else:
+        axis = (ctx.resolve(args["axis"], "axis"), "")
+    try:
+        count = sketch_spun.make(
+            sketch, [part], axis, args.get("tolerance", sketch_spun.TOLERANCE), args.get("flip", False)
+        )
+    except ValueError as exc:
+        raise UserError("spun_profile: %s." % str(exc).rstrip("."))
+    sketch.Document.recompute()
+    return "%d curves of the outline %s sweeps" % (count, body.Label)
 
 
 def _intersection_curve(ctx, sketch, args):
@@ -2745,6 +2817,8 @@ def sketch_project(ctx, args):
                     sketch_include3d.LABEL,
                 )
             return words, sketch_include3d.curves_of(sketch) if in_space else None
+        if kind == "spun_profile":
+            return _spun(ctx, sketch, args), None
         picks, _body = _model_picks(
             ctx, sketch, {k: args[k] for k in ("faces", "of") if k in args}, ("faces",)
         )

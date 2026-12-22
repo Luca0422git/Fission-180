@@ -54,11 +54,45 @@ class ClearanceTests(unittest.TestCase):
 class FastenerTests(unittest.TestCase):
     def test_types_by_hole_type(self):
         cbore = [f.key for f in holes.fasteners("iso", "counterbore")]
-        self.assertEqual(cbore, ["socket_head", "hex_head"])
+        self.assertEqual(cbore[:2], ["socket_head", "hex_head"])
+        more = ["button_head", "low_head", "pan_head", "slotted_pan_head"]
+        self.assertEqual(cbore[2:], more + ["cheese_head", "hex_flange"])
+        inch = [f.key for f in holes.fasteners("ansi", "counterbore")]
+        self.assertEqual(inch, ["socket_head", "hex_head"] + more)
         csink = [f.key for f in holes.fasteners("iso", "countersink")]
-        self.assertEqual(csink, ["countersunk"])
-        self.assertEqual(len(holes.fasteners("iso", "simple")), 3)
-        self.assertEqual(len(holes.fasteners("ansi", "simple")), 3)
+        self.assertEqual(csink, ["countersunk", "countersunk_machine"])
+        self.assertEqual(len(holes.fasteners("iso", "simple")), 10)
+        self.assertEqual(len(holes.fasteners("ansi", "simple")), 8)
+
+    def test_other_heads(self):
+        # an M6 button head (ISO 7380-1) is 10.5 x 3.3: 1 mm of room, DIN 974-1's 0.4 deeper
+        cut = holes.head_cut("iso", "button_head", "6")
+        self.assertEqual((cut["diameter"], round(cut["depth"], 6)), (11.5, 3.7))
+        # M5 cross recessed pan head (ISO 7045): 9.5 x 3.7
+        cut = holes.head_cut("iso", "pan_head", "5")
+        self.assertEqual((cut["diameter"], round(cut["depth"], 6)), (10.5, 4.1))
+        # M8 hex flange bolt: flange 18, head 8.1
+        cut = holes.head_cut("iso", "hex_flange", "8")
+        self.assertEqual((cut["diameter"], round(cut["depth"], 6)), (19.0, 8.7))
+        # M4 countersunk machine screw: 9.4 sharp, 90 degrees
+        cut = holes.head_cut("iso", "countersunk_machine", "4")
+        self.assertEqual((cut["diameter"], cut["angle"]), (9.4, 90.0))
+        # #10 pan head (ASME B18.6.3): 0.373 in wide, 1/32 in of room, 0.133 in high
+        cut = holes.head_cut("ansi", "pan_head", "#10")
+        self.assertAlmostEqual(cut["diameter"], (0.373 + 1 / 32.0) * 25.4, 3)
+        self.assertAlmostEqual(cut["depth"], 0.133 * 25.4, 3)
+        cut = holes.head_cut("ansi", "countersunk_machine", "1/4")
+        self.assertAlmostEqual(cut["diameter"], 0.507 * 25.4, 3)
+        self.assertEqual(cut["angle"], 82.0)
+
+    def test_the_hardware_library_cuts_the_same(self):
+        from fission180 import hardware_core
+
+        for standard, key in (("iso7380", "button_head"), ("iso7045", "pan_head")):
+            options = {"kind": "screw", "standard": standard, "size": "6", "sink_head": True}
+            self.assertEqual(
+                hardware_core.head_cut(options), holes.head_cut("iso", key, "6"), standard
+            )
 
     def test_socket_head_m6(self):
         # DIN 974-1: an M6 socket head cap screw (ISO 4762, head 10 x 6) sits in an
@@ -190,6 +224,13 @@ class ClassTests(unittest.TestCase):
         self.assertGreater(turned, plain)
         bored = core.removed_area(3.0, 1.0, True, 2.4, limit=2.5)
         self.assertGreater(bored, core.removed_area(3.0, 1.0, True, 2.5, limit=2.5))
+
+
+class CatalogueCopy(unittest.TestCase):
+    def test_the_ai_catalogue_names_the_same_fasteners(self):
+        from fission180.ai.catalog import core_tools
+
+        self.assertEqual(core_tools.FASTENER_KEYS, holes.FASTENER_KEYS)
 
 
 if __name__ == "__main__":

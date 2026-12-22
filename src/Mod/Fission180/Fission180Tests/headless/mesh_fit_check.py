@@ -340,6 +340,60 @@ def a_noisy_turned_scan():
         _say("%s: %d triangles -> %d faces in %.2f s" % (what, mesh.CountFacets, len(solid.Faces), took))
 
 
+def knob():
+    """A knob 36 across and 14 high, its top edge rounded by 3, twelve flutes, a hole of 6."""
+    import FreeCAD as App
+    import Part
+
+    V = App.Vector
+    shape = Part.makeCylinder(18, 14)
+    shape = shape.makeFillet(3, [e for e in shape.Edges if e.CenterOfMass.z > 13])
+    for k in range(12):
+        a = math.pi * k / 6.0
+        shape = shape.cut(Part.makeCylinder(3, 30, V(20 * math.cos(a), 20 * math.sin(a), -5)))
+    return shape.cut(Part.makeCylinder(3, 10, V(0, 0, -1)))
+
+
+@case
+def a_knobs_flat_top_is_not_its_round():
+    """The flat top has corners only on the rim, where the round touches it: it was taken for
+    part of the round, and the 3,000 triangles there came out as faces of their own. A flute
+    with the surface's seam across it came out inside out."""
+    part = knob()
+    mesh = _stl(part, linear=0.05, angular=0.3)
+    solid, took, stats = _convert(mesh)
+    if not _solid_ok("knob", solid, part, 1e-3):
+        return
+    kinds = _kinds(solid)
+    if kinds.get("toroid") != 1 or kinds.get("cylinder", 0) < 24 or len(solid.Faces) > 60:
+        _bad("knob: faces %s, want 1 round, 12 flutes, 12 lands, the hole (%s)" % (kinds, stats.get("why")))
+    flutes = [r for r in _radii(solid, "Cylinder") if abs(r - 3.0) < 5e-3]
+    if len(flutes) != 13:
+        _bad("knob: %d cylinders of radius 3, want 12 flutes and the hole" % len(flutes))
+    _say("knob %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
+
+
+@case
+def a_noisy_bracket_scan():
+    """Triangles of 1.2 mm moved by noise of 0.05 mm: the faces a few hundredths of a degree
+    off square, the fillet's border anywhere near its true line, triangles folded over at the
+    holes' rims. All 17,500 triangles came out as faces of their own."""
+    part = bracket()
+    mesh = _stl(part, max_length=1.2, noise=0.05, seed=3)
+    solid, took, stats = _convert(mesh)
+    if not _solid_ok("bracket scan", solid, part, 3e-3):
+        return
+    kinds = _kinds(solid)
+    if kinds != {"plane": 8, "cylinder": 6}:
+        _bad("bracket scan: faces %s, want 8 planes, 6 cylinders (%s)" % (kinds, stats.get("why")))
+    radii = _radii(solid, "Cylinder")
+    for got, want in zip(radii, [3.0, 3.0, 4.0, 4.0, 4.0, 5.0]):
+        if abs(got - want) > 0.35:
+            _bad("bracket scan: cylinder radii %s" % radii)
+            break
+    _say("bracket scan %d triangles -> %d faces in %.2f s" % (mesh.CountFacets, len(solid.Faces), took))
+
+
 @case
 def one_bad_region_goes_back_alone():
     """A region whose face cannot be made (here the bore's, made to fail) becomes triangles

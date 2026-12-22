@@ -37,7 +37,9 @@ def entered():
     h.check("the timeline is hidden", not cam.timeline_visible())
     labels = cam.browser_labels()
     h.check("the browser shows Setups", "Setups" in labels, labels)
-    h.check("the browser does not show the design's Bodies folder", "Bodies" not in labels, labels)
+    # (the design's bodies and sketches are under Models, above the Setups: to pick from)
+    order = [w for w in labels if w in ("Models", "Bodies", "Setups")]
+    h.check("the design's bodies are under Models", order == ["Models", "Bodies", "Setups"], labels)
 
 
 def new_setup():

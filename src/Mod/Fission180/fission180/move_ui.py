@@ -736,7 +736,7 @@ class MovePanel(BodyPanel):
 
     def read_feature(self, feature):
         if move_face.is_move_face(feature):
-            return move_face.read(feature), [feature]
+            return move_face.read_all(feature)
         options, steps = move.read(feature)
         options["move_object"] = "bodies"
         return options, steps
@@ -984,7 +984,7 @@ class MovePanel(BodyPanel):
             self.steps = []
             self.target = None
         self.options["bodies"] = []
-        self.options["faces"] = None
+        move_face.with_groups(self.options, [])
         self.options["pivot"] = None
         if self._faces_mode():
             self.options["copy"] = False
@@ -999,10 +999,17 @@ class MovePanel(BodyPanel):
         from . import bodies_gui
 
         if self._faces_mode():
-            faces = self.options.get("faces")
-            count = len(faces[1]) if faces else 0
+            groups = move_face.groups(self.options)
+            count = sum(len(names) for _source, names in groups)
             self.fields["objects"].set_text(
-                "%d face%s" % (count, "" if count == 1 else "s") if count else ""
+                "%d face%s%s"
+                % (
+                    count,
+                    "" if count == 1 else "s",
+                    " of %d bodies" % len(groups) if len(groups) > 1 else "",
+                )
+                if count
+                else ""
             )
             self._show_marks()
         else:
@@ -1128,8 +1135,7 @@ class MovePanel(BodyPanel):
         """What the dialog moves: the bodies, or the picked faces (Move Object Faces); the
         components in the components dialog."""
         if self._faces_mode():
-            faces = self.options.get("faces")
-            return list(faces[1]) if faces and faces[1] else []
+            return [name for _source, names in move_face.groups(self.options) for name in names]
         return self.options["bodies"]
 
     def _object_kind(self):
@@ -1237,7 +1243,7 @@ class MovePanel(BodyPanel):
         if name == "objects":
             self._finish_pivot()
             self.options["bodies"] = []
-            self.options["faces"] = None
+            move_face.with_groups(self.options, [])
         elif name == "axis":
             self.options["axis_point"] = self.options["axis_dir"] = None
             self.options["axis_label"] = ""
@@ -1267,7 +1273,7 @@ class MovePanel(BodyPanel):
         if self.active == "objects":
             body = bodies.body_of(obj)
             if body is None:
-                _tell_mesh(obj)
+                _tell_mesh(obj, self)
             if body is None or self._is_copy_body(body):
                 return
             first = not self.options["bodies"]
@@ -1361,8 +1367,8 @@ class MovePanel(BodyPanel):
         return body.Tip
 
     def _face_picked(self, obj, short):
-        """Fusion's Move Object Faces: a click on a face picks it (again: drops it). The faces
-        are those of one body, as it is before this Move."""
+        """Fusion's Move Object Faces: a click on a face picks it (again: drops it), on any body
+        (G-48), as the body is before this Move."""
         if not short.startswith("Face"):
             self.message.setText("Move Object is Faces: click faces of a body.")
             return
@@ -1373,13 +1379,8 @@ class MovePanel(BodyPanel):
             return
         if plain:
             obj = body.Tip  # its base feature has the same faces
-        faces = self.options.get("faces")
-        if faces and bodies.body_of(faces[0]) is not body:
-            self.message.setText(
-                "Move the faces of one body at a time (they are on %s)."
-                % bodies.body_of(faces[0]).Label
-            )
-            return
+        groups = move_face.groups(self.options)
+        mine = next((g for g in groups if bodies.body_of(g[0]) is body), None)
         base = self._face_base(body)
         if base is None or base.Shape.isNull():
             return
@@ -1387,14 +1388,18 @@ class MovePanel(BodyPanel):
         if name is None:
             self.message.setText("That face is not on the part before this Move.")
             return
-        names = list(faces[1]) if faces else []
+        names = list(mine[1]) if mine else []
         if name in names:
             names.remove(name)
         else:
             names.append(name)
-        self.options["faces"] = (base, names) if names else None
+        now = [(base, names) if g is mine else g for g in groups]
+        if mine is None:
+            now.append((base, names))
+        now = [g for g in now if g[1]]
+        move_face.with_groups(self.options, now)
         self.message.setText("")
-        first = len(names) == 1 and name in names
+        first = len(now) == 1 and names == [name]
         self._new_pivot()
         self._show_picks()
         if first and self._next_box():
@@ -1434,10 +1439,8 @@ class MovePanel(BodyPanel):
                 from .pattern_ui import Marks
 
                 self.marks = Marks(self.view)
-            faces = self.options.get("faces")
             shapes = []
-            if faces and self._faces_mode():
-                base, names = faces
+            for base, names in move_face.groups(self.options) if self._faces_mode() else []:
                 body = bodies.body_of(base)
                 place = body.getGlobalPlacement() if body is not None else App.Placement()
                 try:  # the faces are shaded where the movement puts them, like in Fusion
@@ -1548,20 +1551,17 @@ class MovePanel(BodyPanel):
         """The bodies' solids as they are before this move (design coordinates); the picked
         faces for Move Object Faces."""
         if self._faces_mode():
-            faces = self.options.get("faces")
-            if not faces:
-                return []
-            base, names = faces
-            body = bodies.body_of(base)
-            place = body.getGlobalPlacement() if body is not None else App.Placement()
             found = []
-            for name in names:
-                try:
-                    face = base.Shape.getElement(name).copy()
-                    face.transformShape(place.toMatrix(), True)
-                    found.append(face)
-                except Exception:
-                    continue
+            for base, names in move_face.groups(self.options):
+                body = bodies.body_of(base)
+                place = body.getGlobalPlacement() if body is not None else App.Placement()
+                for name in names:
+                    try:
+                        face = base.Shape.getElement(name).copy()
+                        face.transformShape(place.toMatrix(), True)
+                        found.append(face)
+                    except Exception:
+                        continue
             return found
         shapes = []
         for body in self.options["bodies"]:
@@ -1947,7 +1947,7 @@ class MovePanel(BodyPanel):
             self._finishing = False
 
     def _apply_faces(self):
-        """Move Object Faces: one Move step (move_face.py) in the faces' body."""
+        """Move Object Faces: a Move step (move_face.py) in the body of the faces, one each."""
 
         def drop():
             if self.steps and not self.editing:
@@ -1962,10 +1962,8 @@ class MovePanel(BodyPanel):
         except move.NeedsPick:
             drop()
             raise
-        current = self.steps[0] if self.steps and bodies.alive(self.steps[0]) else None
-        step = move_face.build(self.options, current)
-        self.steps = [step]
-        self.target = step
+        self.steps = move_face.build_all(self.options, self.steps)
+        self.target = self.steps[0]
         self._show_marks()
 
     def after_recompute(self):
@@ -2127,16 +2125,31 @@ def _ref_text(obj, sub):
     return "%s of %s" % (sub.rstrip("0123456789"), where)
 
 
-def _tell_mesh(obj):
-    """A click on a mesh body did nothing, without a word: say how a mesh body is moved."""
+def _tell_mesh(obj, panel=None):
+    """A click on a mesh body: with nothing picked yet its own Move/Copy (mesh_move_ui) takes
+    over; else it is said that the two kinds are moved apart."""
     try:
         from . import commands, mesh
 
-        if mesh.is_mesh(obj):
-            commands.tell(
-                "Move/Copy moves solid bodies. A mesh body moves in its Insert Mesh dialog: "
-                "double-click its Insert Mesh in the timeline and drag the arrows."
-            )
+        if not mesh.is_mesh(obj):
+            return
+        if panel is None or panel.editing or panel.options["bodies"]:
+            commands.tell("Move/Copy moves mesh bodies and solid bodies apart: click a solid body.")
+            return
+        name, doc_name = obj.Name, obj.Document.Name
+
+        def switch():
+            try:
+                if panel._closed:
+                    return
+                panel.reject()
+                Gui.Selection.clearSelection()
+                Gui.Selection.addSelection(doc_name, name)
+                QtCore.QTimer.singleShot(0, lambda: Gui.runCommand("Fission180_MeshMove"))
+            except Exception as exc:
+                warn("Move/Copy: %s" % exc)
+
+        QtCore.QTimer.singleShot(0, switch)
     except Exception as exc:
         warn("Move/Copy: %s" % exc)
 
@@ -2157,6 +2170,11 @@ class MoveCommand:
         try:
             if _in_sketch():
                 Gui.runCommand("Fission180_SketchMove")  # M in a sketch moves sketch curves
+                return
+            from .scale_ui import _mesh_selected
+
+            if _mesh_selected():
+                Gui.runCommand("Fission180_MeshMove")  # (a mesh body has a Move/Copy of its own)
                 return
             _start(panel_for_selection())
         except Exception as exc:

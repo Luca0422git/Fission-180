@@ -140,7 +140,9 @@ class EditState(unittest.TestCase):
     def tearDown(self):
         self.t.executor.shape_signature = self._signature
         for name in set(sys.modules) - self._before:
-            del sys.modules[name]
+            # (ours only: numpy, for one, cannot be loaded twice in one process)
+            if name.split(".")[0] == "fission180":
+                del sys.modules[name]
         for name, module in self._saved.items():
             if module is None:
                 sys.modules.pop(name, None)

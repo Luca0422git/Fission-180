@@ -1004,6 +1004,20 @@ TIPS = {
         "tips": [],
         "picture": "solid_drive_joints.png",
     },
+    "Fission180_TangentRelationship": {
+        "summary": "Keeps a face of one component touching a face of another while they move.",
+        "what": "Pick a face on each of two components: the first comes to touch the second, and "
+        "from then on they stay together: turn a cam and its follower goes up and down. Faces "
+        "that run on smoothly from the picked one count too, so one click takes a whole cam.",
+        "steps": [
+            "Click Tangent Relationship.",
+            "Click a face of the component that should move.",
+            "Click the face it should touch.",
+            "Tick Flip to put it on the other side, then click OK.",
+        ],
+        "tips": ["Give the cam a Revolute joint and the follower a Slider joint first."],
+        "picture": "solid_tangent.png",
+    },
     "Fission180_MotionLink": {
         "summary": "Ties two joints together: when one moves, the other follows by a ratio (gear "
         "and rack).",
@@ -1622,7 +1636,7 @@ TIPS = {
         "picture": "solid_insert_dxf.png",
     },
     "Fission180_InsertMesh": {
-        "summary": "Brings an STL, OBJ, 3MF, FBX or USD file in as a mesh body.",
+        "summary": "Brings an STL, OBJ, 3MF, PLY, FBX or USD file in as a mesh body.",
         "what": "Set the Unit Type the file was made in, place it (Center, Move to Ground, the "
         "arrows), then OK. A mesh is triangles: use Convert Mesh (MESH tab) to make it a solid "
         "you can model on.",

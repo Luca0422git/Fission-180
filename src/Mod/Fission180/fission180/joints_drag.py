@@ -16,7 +16,7 @@ what moves in joints.drag_plan. Spec: docs/fission180/parity/joints.md, "Draggin
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import joints, joints_reach, log, motion_core, preview, warn
+from . import contact, joints, joints_reach, log, mechanism, motion_core, preview, tangent, warn
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY = "ComponentDrag"
@@ -242,9 +242,24 @@ class DragSession:
             self.slide_dir = j2.Rotation.multVec(App.Vector(*slide_axis))
         else:
             self.joint = None
-        self.pairs = joints.free_pairs(joints.contact_pairs(doc, movers))
         self.path = None
-        if (
+        self.whole = self._whole_mechanism()
+        if self.whole is not None:
+            self.kind = "mechanism"
+            joints.remember_places(doc, [p for p, _body, _seen in self.whole.parts.values()])
+            pairs = []  # (it minds its own: mechanism.Mechanism.bumpers)
+            said = contact.ignored_text(self.whole.watch)
+            if said:
+                self._tell(said)
+        else:
+            moving = contact.moved_by(joint) if joint is not None else {}
+            moving.update({p.Name: "dragged" for p in movers})
+            pairs = contact.pairs_between(doc, moving)
+        self.contact = contact.Watcher(pairs)
+        self.pairs = self.contact.pairs
+        if self.whole is not None:
+            pass
+        elif (
             joint is not None
             and joints.motions_of(joint)
             and getattr(joint, "JointType", "") in joints.HOLDABLE
@@ -252,12 +267,24 @@ class DragSession:
         ):
             # a closed loop goes where its other joints let it, and back the same way
             self.path = joints_reach.LoopPath(
-                joint, self.plan.get("anchor"), self._place, pairs=self.pairs
+                joint, self.plan.get("anchor"), self._place, pairs=self.contact
             )
         log(
             "Component Drag: %s (%s%s)"
             % (part.Label, self.kind, ", %s" % joint.Label if joint is not None else "")
         )
+
+    def _whole_mechanism(self):
+        """The mechanism.Mechanism this drag moves, or None when one joint (or none) does."""
+        movers = self.plan.get("movers") or [self.part]
+        if self.joint is None and not any(tangent.of_part(p) for p in movers):
+            return None
+        try:
+            whole = mechanism.Mechanism(self.part, push=True)
+            return whole if whole.whole() else None
+        except Exception as exc:
+            warn("Component Drag: one joint at a time: %s" % exc)
+            return None
 
     def _tell(self, text):
         if self.told:
@@ -278,7 +305,9 @@ class DragSession:
         try:
             origin, direction = ray(self.view, self.gl, pos)
             o, d = _t(origin), _t(direction)
-            if self.kind == "free":
+            if self.whole is not None:
+                self._along_mechanism(o, d)
+            elif self.kind == "free":
                 self._free(o, d)
             else:
                 self._along_joint(o, d)
@@ -291,6 +320,16 @@ class DragSession:
 
     def _restore(self):
         joints.apply_placements(self.doc, self.start_places)
+
+    def _along_mechanism(self, o, d):
+        """Everything that hangs together moves so that the pressed point comes as near the
+        pointer as it can (mechanism_core)."""
+        whole = self.whole
+        goal = whole.core.grab(whole.body, _t(self.grab), o, d)
+        self.blocked_by = whole.go(goal)
+        whole.write()
+        if self.joint is not None:
+            self.values = joints.value(self.joint)
 
     def _free(self, o, d):
         move = motion_core.free_move_from_ray(_t(self.grab), _t(self.view_dir), o, d)
@@ -383,7 +422,7 @@ class DragSession:
                     )
                     joints.move_parts(movers, about)
 
-            self._with_contact(put)
+            self._with_contact(put, turned=turn is not None)
         else:
             return
         code = joints.solve(self.doc, keep=self.plan.get("anchor"), hold=joint)
@@ -397,23 +436,31 @@ class DragSession:
             return
         self.values = joints.value(joint)
 
-    def _with_contact(self, put):
+    def _with_contact(self, put, turned=False):
         """Put the parts at the whole move, or (contact sets on and they run into each
-        other) at the last fraction of it where they still only touch."""
+        other) at the last place on the way there where they still only touch."""
+        if not self.contact:
+            put(1.0)
+            return
+        # (how far the parts go: a ball turns them, everything else moves them all alike)
+        put(0.0)
+        reach = 2.0 * self.contact.reach(self.center) if turned else 0.0
+        before = [joints.global_placement(p) for p in self.plan["movers"]]
         put(1.0)
-        if not self.pairs:
-            return
-        hit = joints.blocked(self.doc, self.pairs)
-        if hit is None:
-            self.blocked_by = None
-            return
-        self.blocked_by = hit
+        after = [joints.global_placement(p) for p in self.plan["movers"]]
+        way = max([(a.Base - b.Base).Length for a, b in zip(after, before)] or [0.0]) + reach
+        touched = []
 
         def blocked(fraction):
             put(fraction)
-            return joints.blocked(self.doc, self.pairs) is not None
+            pair = self.contact.blocked()
+            if pair is not None:
+                touched[:] = [pair]
+            return pair is not None
 
-        fraction = motion_core.last_free(blocked, steps=12)
+        pieces = motion_core.pieces_for(way, self.contact.thin)
+        fraction = motion_core.first_touch(blocked, pieces)
+        self.blocked_by = touched[0] if fraction < 1.0 and touched else None
         put(fraction)
 
     # -- the end ------------------------------------------------------------------------------
@@ -426,10 +473,18 @@ class DragSession:
         if self.kind == "held" or self.start_places is None:
             return
         try:
+            if self.moved and self.whole is not None:
+                self.whole.count_turns()
+                if joints.needs_solve(self.doc):  # (never seen: the joints hold as they are)
+                    joints.solve(self.doc, keep=self.plan.get("anchor"))
             if self.moved:
                 # Fusion's Rest: a joint with a rest position goes back to it once its
                 # component is let go (only the joints this drag moved)
-                back = joints.settle_rest(self.doc, self.rest_before)
+                if self.whole is not None and self.whole.bumpers:
+                    self.whole.let_go()  # (it pushes on its way back, and may be held)
+                    back = []
+                else:
+                    back = joints.settle_rest(self.doc, self.rest_before)
                 if back:
                     self.rested = [j.Name for j in back]
             moved = self.moved and self._changed()
@@ -497,6 +552,8 @@ class DragSession:
             )
 
     def _refresh(self):
+        if not App.GuiUp:
+            return
         try:
             from . import joints_ui
 

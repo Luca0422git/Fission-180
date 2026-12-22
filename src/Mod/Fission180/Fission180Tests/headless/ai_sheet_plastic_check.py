@@ -18,6 +18,8 @@ expected number is worked out by hand (the formula is in the case).
 7. plastic_rule never reached the lid's component; design_advice left the lid out without a word.
 8. What the answers left open: where the bends lie after an Unfold, how many bends a cut-up
    bend is, which body got which side of a boss.
+9. The second list: where two bodies overlap, several dimensions in one call, holes countersunk
+   from both sides or over the sheet's edge, a tray's corner reliefs made once.
 """
 
 import json
@@ -57,6 +59,10 @@ def main():
         case_lip,
         case_snap_fit,
         case_boss_and_rules,
+        case_overlap_says_where,
+        case_several_dimensions,
+        case_both_sides_and_edges,
+        case_corner_reliefs_once,
     ):
         try:
             case()
@@ -389,6 +395,8 @@ def case_lip():
     around = 2 * (52 + 28) + 2 * math.pi * 2
     _near(volume("Box") - box, around + math.pi, 1e-3, "rim inner: a lip all round the inside")
     _print("On Box: lip 1 wide x 1 high; on Lid: groove" in said, "who got what: %s" % said[-160:])
+    # (the groove follows from the lip and its room: 0.1 on each side, 0.2 below by default)
+    _print("groove 1.2 wide x 1.1 deep" in said, "the groove as it was cut: %s" % said[-260:])
     call(
         "create_sketch",
         {"plane": "XY", "offset": 27, "geometry": [{"circle": [30, 18, 2]}], "name": "LED"},
@@ -448,3 +456,119 @@ def case_boss_and_rules():
         data(said)["components"] == {"the design": "PC 2 mm", "Lid": "PC 2 mm"},
         "all: the design and every component",
     )
+
+
+# -- the second list ------------------------------------------------------------------------------
+def case_overlap_says_where():
+    call("new_design", {"name": "Overlap"})
+    call("create_sketch", {"plane": "XY", "geometry": [rect(0, 0, 40, 30)], "name": "A"})
+    call("extrude", {"profile": "A", "distance": 10, "name": "Low"})
+    call("new_component", {"label": "Top"})
+    three = [rect(30, 0, 60, 30), rect(-5, 0, 5, 30), rect(-5, 40, 60, 50)]
+    call("create_sketch", {"plane": "XY", "offset": 9, "geometry": three, "name": "B"})
+    call("extrude", {"profile": "B", "distance": 10, "name": "Top"})
+    said = call("interference")
+    pair = data(said)["pairs"][0]
+    # 10 x 30 x 1 at x 30 to 40, and 5 x 30 x 1 at x 0 to 5
+    _near(pair["volume_mm3"], 450, 1e-6, "two places overlap")
+    boxes = [(p["box_mm"]["min"], p["box_mm"]["max"]) for p in pair["places"]]
+    want = [([30, 0, 9], [40, 30, 10]), ([0, 0, 9], [5, 30, 10])]
+    _print(boxes == want, "each with its box, the biggest first: %s" % boxes)
+    first = pair["places"][0]
+    _print(
+        (first["thinnest_mm"], first["thinnest_along"]) == (1, "z"), "how far to move: 1 along z"
+    )
+    lower = first["faces"][pair["ids"][0]][0]
+    _print(lower["normal"] == [0, 0, 1], "the top of the lower body bounds it: %s" % lower)
+    picked = data(call("query_geometry", {"of": pair["ids"][0], "select": lower["ref"]}))
+    _print(picked["count"] == 1, "and its ref picks it")
+    said = call("check_design")
+    _print("x 30 to 40, y 0 to 30, z 9 to 10" in said, "check_design says it too: %s" % said[:200])
+
+
+def case_several_dimensions():
+    call("new_design", {"name": "Dimensions"})
+    shapes = [dict(rect(0, 0, 40, 30), name="a"), {"circle": [30, 15, 4], "name": "h"}]
+    call("create_sketch", {"plane": "XY", "geometry": shapes, "name": "Outline"})
+    call("extrude", {"profile": "Outline", "distance": 10, "name": "Plate"})
+    doc = App.ActiveDocument
+    steps = doc.UndoCount
+    several = [
+        {"constraint": "a.width", "value": 60},
+        {"constraint": "h.x", "value": 50},
+        {"constraint": "a.height", "expression": "10 mm * 2"},
+        {"constraint": "h.y", "value": 10},
+    ]
+    said = call("set_sketch_dimension", {"sketch": "Outline", "set": several})
+    _near(volume("Plate"), (60 * 20 - math.pi * 16) * 10, 1e-6, "four dimensions in one call")
+    _print(doc.UndoCount == steps + 1, "one undo step: %d" % (doc.UndoCount - steps))
+    _print("a.width = 60" in said and "h.y = 10" in said, "each is said: %s" % said[:120])
+    twice = [{"constraint": "a.width", "value": 5}, {"constraint": "a.width", "value": 6}]
+    call("set_sketch_dimension", {"sketch": "Outline", "set": twice}, fails=True)
+    bad = [{"constraint": "a.width", "value": 70}, {"constraint": "h.diameter", "value": -3}]
+    call("set_sketch_dimension", {"sketch": "Outline", "set": bad}, fails=True)
+    _near(volume("Plate"), (60 * 20 - math.pi * 16) * 10, 1e-6, "a refused one changes none")
+    call("undo")
+    _near(volume("Plate"), (40 * 30 - math.pi * 16) * 10, 1e-6, "undo takes all four back")
+
+
+def _cone(a, b, high):
+    return math.pi * high / 3 * (a * a + a * b + b * b)
+
+
+def case_both_sides_and_edges():
+    t = 3.0
+    _bracket(t)
+    _wall_hole(t, {"countersink": {"diameter": 6, "angle": 90}})
+    back = {"normal": [0, 1, 0], "at": {"axis": "y", "value": 50}, "count": 1}
+    args = {"face": back, "at": [40, 50, 30], "diameter": 5, "through_all": True}
+    said = call("hole", args)  # (the point lies in the first hole: drilled there all the same)
+    _print("x 37.5 to 42.5" in said, "on the first hole's centre, not its rim: %s" % said[-130:])
+    call("undo")
+    args = {"plane": "XZ", "offset": 50, "geometry": [{"circle": [40, 30, 1]}], "name": "Back"}
+    call("create_sketch", args)
+    args = {"sketch": "Back", "diameter": 4, "through_all": True}
+    call("hole", dict(args, countersink={"diameter": 7, "angle": 90}))
+    # both mouths: 3 to 2 over 1 mm, 3.5 to 2 over 1.5 mm, and 0.5 mm of bore between them
+    cut = _cone(3, 2, 1) + _cone(3.5, 2, 1.5) + math.pi * 4 * 0.5
+    facts = data(_flat(t))
+    _near(facts["volume_mm3"], _flat_area(t) * t - cut, 0.01, "countersunk from both sides")
+    said, circles = _dxf()
+    want = {
+        "INTERIOR_PROFILES": [2.0],
+        "FEATURE_PROFILES_UP": [3.0],
+        "FEATURE_PROFILES_DOWN": [3.5],
+    }
+    _print(circles == want, "cut at the waist, a mouth on each side: %s" % circles)
+
+    from fission180 import flatpattern
+
+    _bracket(t)
+    face = {"normal": [0, 0, 1], "at": {"axis": "z", "value": t}, "count": 1}
+    args = {"face": face, "at": [0, 20, t], "diameter": 4, "through_all": True}
+    call("hole", dict(args, countersink={"diameter": 8, "angle": 90}))
+    # half of it, the centre on the shelf's edge: 4 to 2 over 2 mm, then 1 mm of bore
+    cut = (_cone(4, 2, 2) + math.pi * 4) / 2
+    facts = data(_flat(t))
+    _near(facts["volume_mm3"], _flat_area(t) * t - cut, 0.01, "a countersink over the edge")
+    fp = flatpattern.all_of(App.ActiveDocument)[0]
+    found = flatpattern.dxf_profiles(fp)
+    arcs = sorted({round(e[3], 4) for e in found["outer"] if e[0] == "arc"})
+    _print(arcs == [2.0], "the outline is cut at the bore, not at the mouth: %s" % arcs)
+    arcs = sorted({round(e[3], 4) for e in found["up"] if e[0] == "arc"})
+    _print(arcs == [4.0], "the mouth is on its own layer: %s" % arcs)
+
+
+def case_corner_reliefs_once():
+    from fission180 import sheetmetal_relief
+
+    call("new_design", {"name": "Tray"})
+    call("create_sketch", {"plane": "XY", "geometry": [rect(0, 0, 160, 100)], "name": "Floor"})
+    call("flange", {"kind": "base", "profile": "Floor", "name": "Tray"})
+    sheetmetal_relief._KEPT.clear()
+    edges = {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}
+    call("flange", {"kind": "edge", "edges": edges, "height": 20})
+    _print(len(sheetmetal_relief._KEPT) == 1, "a tray's four corners share one relief")
+    middle = body("Tray").Shape.CenterOfMass
+    _near(middle.x, 80, 1e-6, "and are cut the same: the middle in x")
+    _near(middle.y, 50, 1e-6, "and in y")

@@ -145,6 +145,8 @@ export FREECAD_USER_HOME="${PROFILE}"
 # The same virtual screen, fonts and Qt settings as on CI (tools/fission180/gui_env.sh)
 # shellcheck source=gui_env.sh
 source "${REPO}/tools/fission180/gui_env.sh"
+XDG_CONFIG_HOME="$(own_documents "${PROFILE}")"
+export XDG_CONFIG_HOME
 # No test goes online: the update check (fission180/update_core.py) refuses every address but
 # this computer's own (the tests' fake GitHub), and does not even start by itself.
 export FISSION180_NO_INTERNET=1
@@ -160,14 +162,9 @@ fi
 
 run_unit() {
     echo "== [Fission 180] unit tests"
-    (cd "${MODULE}" && python3 -m unittest discover -s Fission180Tests/unit -v) > "${OUT}/unit.log" 2>&1
-    local rc=$?
-    tail -3 "${OUT}/unit.log"
-    if [ $rc -ne 0 ]; then
-        # The failures themselves, so a CI log says which test failed and why
-        sed -n '/^======/,/^Ran [0-9]* tests/p' "${OUT}/unit.log" | head -200
-        FAILED+=("unit")
-    fi
+    # several files at a time; it prints the failures themselves, so a CI log says which test
+    # failed and why (unit.log has everything)
+    python3 "${REPO}/tools/fission180/unit_parallel.py" --log "${OUT}/unit.log" || FAILED+=("unit")
 }
 
 need_freecad() {
@@ -230,6 +227,12 @@ EOF3
         "${MODULE}/Fission180Tests/headless/agent_e2e.py" --out "${OUT}" \
         > "${OUT}/agent-e2e.log" 2>&1 || FAILED+=("agent e2e")
     grep -aoE "\[Fission 180\] agent (FAIL|summary).*" "${OUT}/agent-e2e.log"
+    # The ten tasks that measure how well an AI works with Fission 180 (docs/fission180/dev/
+    # ai-try.md): each one's scripted solution passes its checks, its wrong ones are caught.
+    echo "== [Fission 180] AI tasks: scripted solutions and mistakes (MCP, headless)"
+    FISSION180_FREECAD="${FREECAD_DIR}" timeout 900 python3 "${REPO}/tools/fission180/ai_try.py" \
+        prove --in "${OUT}/ai-try" > "${OUT}/ai-try.log" 2>&1 || FAILED+=("AI tasks")
+    grep -aoE "\[Fission 180\] ai_try (FAIL|prove).*" "${OUT}/ai-try.log"
     # --- at-tools (beta 3): Auto Timeline, parts without a timeline rebuilt only through the
     # AI tools, in-process and through the real MCP server (Fission180Tests/headless/rebuild_e2e.py)
     echo "== [Fission 180] Auto Timeline end to end (headless)"
@@ -401,7 +404,7 @@ run_one_scenario() {
     # leaving FreeCAD open until the timeout. The harness ends a stuck step itself (with
     # what was on screen) long before this 15-minute kill.
     FREECAD_USER_HOME="${profile}" FISSION180_SCENARIO="${name}" FISSION180_SCENARIO_FILE="${file}" \
-        FISSION180_SMOKE_OUT="${out}" \
+        FISSION180_SMOKE_OUT="${out}" XDG_CONFIG_HOME="$(own_documents "${profile}")" \
         timeout 900 "${PIN[@]}" xvfb-run -a -s "${FISSION180_XVFB_ARGS}" \
         "${FC_GUI[@]}" "${MODULE}/Fission180Tests/gui/scenario_launcher.py" \
         > "${out}/scenario-${name}.log" 2>&1

@@ -50,7 +50,7 @@ ANIMATION_MS = 40
 ANIMATION_SECONDS = 1.8
 AXIS_KEYS = {"Rotate": "rotate", "Slide": "slide", "Normal": "rotate"}
 # steps drawn with bodies_gui.StepViewProvider (icon, double-click edits)
-STEP_TYPES = ("Position", "MotionLink", "ContactSet", "MotionStudy")
+STEP_TYPES = ("Position", "Tangent", "MotionLink", "ContactSet", "MotionStudy")
 
 
 class NeedsPick(joints.JointError):
@@ -727,6 +727,7 @@ class Animator:
         self.angle0, self.slide0 = joints.value(joint)
         self.span = core.default_span(joints.part_size(joints.part1(joint)))
         self.path = None
+        self.watch = None  # contact.Watcher of a Ball or Planar joint
         self.clock = time.perf_counter  # (a test plays it by a clock of its own)
         self.started = self.clock()
         self.timer = QtCore.QTimer()
@@ -769,6 +770,7 @@ class Animator:
                 joints.wobble(self.joint, phase, self.span, alone=self.alone)
                 if not self.alone:
                     joints.solve(self.doc)
+                    self._stop_at_contact()
             else:
                 angle = slide = None
                 wanted = self.motions
@@ -780,18 +782,40 @@ class Animator:
                     slide = core.sweep(phase, self.slide0, s["min"], s["max"], self.span)
                 if self.alone:
                     joints.drive_alone(self.joint, angle=angle, slide=slide)
-                elif joints.contact_mode(self.doc) != "off":
-                    self._drive(joints.drive_until_contact, angle, slide)
                 else:
-                    self._drive(joints.drive, angle, slide)
+                    self._drive(angle, slide)
         except Exception as exc:
             warn("joint animation: %s" % exc)
             self.stop()
 
-    def _drive(self, how, angle, slide):
-        if self.path is None:  # a closed loop keeps to one way through all the frames
+    def _drive(self, angle, slide):
+        """The joint goes there with everything tied to it; with contact on (Fusion) only as far
+        as the parts let it. A closed loop keeps to one way through all the frames."""
+        if self.path is None:
             self.path = joints.loop_path(self.joint) or False
-        how(self.joint, angle=angle, slide=slide, path=self.path or None)
+        if self.path:
+            self.path.go(*joints.clamp_values(self.joint, angle, slide))
+        else:
+            joints.drive(self.joint, angle=angle, slide=slide)
+
+    def _stop_at_contact(self):
+        """A Ball or Planar joint's play with contact on: where parts would run into each other
+        they wait at the last free place."""
+        from . import contact
+
+        if self.watch is None:
+            pairs = contact.pairs_between(self.doc, contact.moved_by(self.joint))
+            now = joints.placements(self.doc)
+            joints.apply_placements(self.doc, self.start_places)
+            self.watch = contact.Watcher(pairs)
+            joints.apply_placements(self.doc, now)
+            self.last_free = self.start_places
+        if not self.watch:
+            return
+        if self.watch.blocked() is None:
+            self.last_free = joints.placements(self.doc)
+        else:
+            joints.apply_placements(self.doc, self.last_free)
 
     def stop(self):
         was = self.running
@@ -847,6 +871,9 @@ def animate(joint, loop=True, alone=True):
                 ),
             )
         )
+        return None
+    if joints.is_locked(joint):
+        commands.tell(joints.locked_text(joint))
         return None
     animator = Animator(joint, on_done=stop_animation, loop=loop, alone=alone)
     if not animator.start():
@@ -2810,6 +2837,9 @@ class DrivePanel(_JointsPanel):
         if joints.fusion_type(joint) == "rigid":
             self.refuse("%s is rigid: it has no motion to drive." % joint.Label)
             return
+        if joints.is_locked(joint):
+            self.refuse(joints.locked_text(joint))
+            return
         self.joint = joint
         self.path = None
         self.fields["joint"].set_text(joint.Label)
@@ -2926,7 +2956,13 @@ class DrivePanel(_JointsPanel):
         else:
             # (a value past a limit stops at it: the box shows the limit, this says why)
             got = (got_angle, got_slide)
-            self.note.setText(joints.past_limits(self.joint, angle, slide, got))
+            said = joints.past_limits(self.joint, angle, slide, got)
+            mech = getattr(self.path, "mech", None)
+            if not said and mech is not None:
+                from . import contact
+
+                said = contact.ignored_text(mech.watch)
+            self.note.setText(said)
 
     def _fit_slider(self, slider, value, scale):
         """The slider shows `value`, its range widened when the value goes past it (a joint
@@ -2985,6 +3021,54 @@ def toggle_ground(obj):
     except Exception as exc:
         _close_step(doc, abort=True)
         warn("Ground: %s" % exc)
+        commands.tell(str(exc))
+        return False
+    _close_step(doc)
+    _refresh_browser()
+    return True
+
+
+def toggle_pin(obj):
+    """Pin / Unpin a component (browser right-click, the Pin command): Fusion's old Ground."""
+    part = joints.part_of(obj) if obj is not None else None
+    if part is None:
+        commands.tell("Pick a body or component to pin.")
+        return False
+    if not commands.finish_open_dialog():
+        return False
+    stop_animation()
+    doc = part.Document
+    on = not joints.is_pinned(part)
+    doc.openTransaction("%s %s" % ("Pin" if on else "Unpin", part.Label))
+    try:
+        joints.pin(part, on)
+        attach_views(doc)
+        joints.solve(doc)
+        preview.recompute(doc)
+    except Exception as exc:
+        _close_step(doc, abort=True)
+        warn("Pin: %s" % exc)
+        commands.tell(str(exc))
+        return False
+    _close_step(doc)
+    _refresh_browser()
+    return True
+
+
+def toggle_lock(joint):
+    """Lock / Unlock a joint where it stands (browser right-click, Fusion)."""
+    if joint is None or not joints.is_joint(joint):
+        return False
+    if not commands.finish_open_dialog():
+        return False
+    stop_animation()
+    doc = joint.Document
+    on = not joints.is_locked(joint)
+    doc.openTransaction("%s %s" % ("Lock" if on else "Unlock", joint.Label))
+    try:
+        joints.set_locked(joint, on)
+    except Exception as exc:
+        _close_step(doc, abort=True)
         commands.tell(str(exc))
         return False
     _close_step(doc)
@@ -3528,6 +3612,20 @@ class GroundCommand(_Command):
         toggle_ground(entries[0][0])
 
 
+class PinCommand(_Command):
+    text = "Pin / Unpin"
+    tip = "Fix the selected component where it is in this design (or free it again)."
+    icon = "pinned"
+
+    def run(self):
+        doc = App.ActiveDocument
+        entries = _selection_entries(doc) if doc is not None else []
+        if not entries:
+            commands.tell("Select a body or component first (click it, or its browser row).")
+            return
+        toggle_pin(entries[0][0])
+
+
 class CapturePositionCommand(_Command):
     text = "Capture Position"
     tip = "Record where the components stand now as a step in the timeline."
@@ -3609,11 +3707,6 @@ def drive(joint):
     """Drive Joints on one joint (browser right-click)."""
     if not commands.finish_open_dialog():
         return None
-    from . import joint_lock
-
-    if joint_lock.is_locked(joint):
-        commands.tell("%s is locked where it stands. Right-click it > Unlock first." % joint.Label)
-        return None
     try:
         from .bodies_panel import _open
 
@@ -3630,6 +3723,7 @@ COMMANDS = {
     "Fission180_RigidGroup": RigidGroupCommand,
     "Fission180_DriveJoints": DriveJointsCommand,
     "Fission180_Ground": GroundCommand,
+    "Fission180_Pin": PinCommand,
     "Fission180_CapturePosition": CapturePositionCommand,
     "Fission180_RevertPosition": RevertPositionCommand,
 }

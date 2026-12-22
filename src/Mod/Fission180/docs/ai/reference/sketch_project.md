@@ -2,18 +2,18 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fusion: SKETCH > CREATE > Project / Include (Project, Intersect, Include 3D Geometry, Project to Surface, Isoparametric Curve, Intersection Curve). Category: Sketch. Changes the design (one undo step). Its undo step is named like "AI: Project". Needs an open design.
+Fusion: SKETCH > CREATE > Project / Include (Project, Intersect, Include 3D Geometry, Project to Surface, Isoparametric Curve, Intersection Curve, Spun Profile). Category: Sketch. Changes the design (one undo step). Its undo step is named like "AI: Project". Needs an open design.
 
 ## What it does
 
-Bring model geometry into a sketch; it follows the model. project: edges / faces (their outline) / body (every edge) of body of (default: the sketch's body; another body or component works too) flattened onto the sketch (purple, they make profiles); include_3d: the same as reference curves (no profiles) kept where they are in space (what leaves the sketch plane goes into the sketch's Included Curves, 3D curves that follow the model; 3D Sketch lines snap to their points), also construction points and axes (work: their ids); a sketch edited from the timeline takes its own body as it is at the sketch (later steps do not exist there yet); intersect: where the sketch plane cuts faces / edges / body; project_to_surface: the sketch's curves (indexes) landed on faces as 3D curves (along closest | normal); isoparametric: U or V curves of one face (direction, fraction 0..1 or count spread evenly); intersection_curve: the 3D curve where curves of one sketch (curves, of from_sketch, default this one) meet curves of another sketch at an angle to it (with_sketch, with_curves) or faces, each stretched along its sketch's normal: a side view and a top view give the path for sweep or pipe. Answers what came in.
+Bring model geometry into a sketch; it follows the model. project: edges / faces (their outline) / body (every edge) of body of (default: the sketch's body; another body or component works too) flattened onto the sketch (purple, they make profiles); include_3d: the same as reference curves (no profiles) kept where they are in space (what leaves the sketch plane goes into the sketch's Included Curves, 3D curves that follow the model; 3D Sketch lines snap to their points), also construction points and axes (work: their ids); a sketch edited from the timeline takes its own body as it is at the sketch (later steps do not exist there yet); intersect: where the sketch plane cuts faces / edges / body; project_to_surface: the sketch's curves (indexes) landed on faces as 3D curves (along closest | normal); isoparametric: U or V curves of one face (direction, fraction 0..1 or count spread evenly); intersection_curve: the 3D curve where curves of one sketch (curves, of from_sketch, default this one) meet curves of another sketch at an angle to it (with_sketch, with_curves) or faces, each stretched along its sketch's normal: a side view and a top view give the path for sweep or pipe; spun_profile: the outline body of sweeps when spun about axis, as closed purple curves. Answers what came in.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch |
-| `kind` (required) | `project` \| `include_3d` \| `intersect` \| `project_to_surface` \| `isoparametric` \| `intersection_curve` |  |  |  |  |
+| `kind` (required) | `project` \| `include_3d` \| `intersect` \| `project_to_surface` \| `isoparametric` \| `intersection_curve` \| `spun_profile` |  |  |  |  |
 | `of` | string |  |  |  | the body the selectors look at (default: the sketch's body) |
 | `edges` | object |  |  |  | model edges (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `faces` | object |  |  |  | model faces (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -24,6 +24,9 @@ Bring model geometry into a sketch; it follows the model. project: edges / faces
 | `from_sketch` | string |  |  |  | intersection_curve: the sketch curves are in (default: sketch) |
 | `with_sketch` | string |  |  |  | intersection_curve: the other sketch |
 | `with_curves` | array of integers |  |  | at least 1 item(s) | intersection_curve: curve indexes of with_sketch |
+| `axis` | string |  |  |  | spun_profile: H or V (the sketch's own horizontal or vertical axis), or the id of a construction or origin axis |
+| `tolerance` | number or string |  |  | >= 0.001, <= 10 | spun_profile: how far the outline may lie from the body, mm (default 0.01) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `flip` | boolean |  | `false` |  | spun_profile: the other side of the axis |
 | `along` | `closest` \| `normal` |  | `"closest"` |  | project_to_surface |
 | `direction` | `U` \| `V` |  | `"U"` |  | isoparametric |
 | `fraction` | number | 0..1 |  | >= 0, <= 1 | isoparametric: 0..1 across the face |
@@ -62,7 +65,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Project: 4 curves into Sketch2. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Done: AI: Project: 4 curves into Sketch2. The body's size and place are as before.
 ```
 
 ## Example 2: the bent wire whose side view and top view are drawn

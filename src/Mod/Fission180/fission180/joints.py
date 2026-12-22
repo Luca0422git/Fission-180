@@ -453,7 +453,9 @@ def any_element_ref(part, but=None):
     candidates = [part]
     try:
         if part.TypeId == "App::Part":
-            inside = list(part.OutListRecursive)
+            # (only what is in it: a copy of a sub-assembly links the original's bodies too, and
+            # a joint on the copy named one of those)
+            inside = [o for o in part.OutListRecursive if part_within(o, part)]
             # its own bodies first: a body of a nested component moves with that one, and a
             # reference through it would drag this component's place along
             own = [o for o in inside if part_of(o) is part]
@@ -1274,12 +1276,39 @@ def _owner_and_path(ref):
     return obj, path
 
 
+def _own_reference(joint, index):
+    """A side that keeps its place on its component, and names an element that is not in that
+    component (until 2026-12-22: the original's, for a copy of a sub-assembly), names one that is,
+    its joint origin where it stands. True when the reference changed."""
+    prop = "Reference1" if index == 0 else "Reference2"
+    key = PROPS["snap1" if index == 0 else "snap2"]
+    ref = getattr(joint, prop, None)
+    if not ref or ref[0] is None or ref[0].TypeId != "App::Part":
+        return False
+    record = _json(joint, key)
+    if record.get("kind") != "asbuilt":
+        return False
+    first = ref[0].Document.getObject((ref[1][0] if ref[1] else "").split(".")[0])
+    if first is None or part_within(first, ref[0]):
+        return False
+    frame = jcs_global(joint, index)
+    new = any_element_ref(ref[0])
+    record["local"] = _plc_list(global_of(new).inverse() * frame)
+    record["frame"] = _plc_list(frame)
+    _set_json(joint, key, record)
+    setattr(joint, prop, new)
+    log("joint %s: tied to %s itself now, not to its original" % (joint.Label, ref[0].Label))
+    return True
+
+
 def _repair_as_built(joint, index):
     """A side that keeps its place on its component only needs some element of it to name
     (FreeCAD wants one in every reference): when the one it names is gone (its "Vertex1"
     went with an edit), it names another. True when the reference changed."""
     prop = "Reference1" if index == 0 else "Reference2"
     key = PROPS["snap1" if index == 0 else "snap2"]
+    if _own_reference(joint, index):
+        return True
     ref = getattr(joint, prop, None)
     obj, path = _owner_and_path(ref)
     if obj is None:
@@ -1319,7 +1348,59 @@ def _repair_as_built(joint, index):
     return True
 
 
+_SOUND = {}  # (design, joint, side) -> (the shape, the reference, the record) found in order
+
+
+def _in_order(joint, index):
+    """What repair_side looked at, when nothing of it changed since it last found the side in
+    order (None otherwise), and the key and state to remember. (After every change of a design
+    each side of each joint was measured anew: 0.8 s in an assembly of 50 joints.)"""
+    prop = "Reference1" if index == 0 else "Reference2"
+    ref = getattr(joint, prop, None)
+    if not ref:
+        return False, None, None
+    obj, _path_down = _owner_and_path(ref)
+    if obj is None:
+        return False, None, None
+    shape, _to_local = geometry(obj)
+    text = getattr(joint, PROPS["snap1" if index == 0 else "snap2"], "")
+    key = (joint.Document.Name, joint.Name, index)
+    now = (shape, (obj.Name, tuple(ref[1])), text)
+    old = _SOUND.get(key)
+    same = old is not None and old[1:] == now[1:] and old[0].isEqual(shape)
+    return same, key, now
+
+
+def forget_order(doc_names):
+    """Drop what is remembered of designs that are closed (`doc_names`: the open ones)."""
+    for key in [k for k in _SOUND if k[0] not in doc_names]:
+        del _SOUND[key]
+
+
 def repair_side(joint, index):
+    """_repair_side, unless the side was in order and neither its shape, its reference nor its
+    record changed since."""
+    try:
+        same, key, _now = _in_order(joint, index)
+    except Exception:
+        same, key = False, None
+    if same:
+        return False
+    moved = _repair_side(joint, index)
+    if key is not None:
+        _SOUND.pop(key, None)
+        if not moved:
+            try:
+                _same, key, now = _in_order(joint, index)
+                record = _json(joint, PROPS["snap1" if index == 0 else "snap2"])
+                if key is not None and not now[0].isNull() and not record.get("lost"):
+                    _SOUND[key] = now
+            except Exception:
+                pass
+    return moved
+
+
+def _repair_side(joint, index):
     """Make one side of a joint name the elements it was made on, on the shape as it is now
     (see above), and remember where they are now for the next edit. An element whose name
     is lost, or now belongs to something else, is looked for where it was: exactly, then
@@ -1448,6 +1529,7 @@ def repair_references(doc, skip=None):
     """repair_side on both sides of every joint that is not rolled back; the joints whose
     references moved. `skip`: a joint left alone (the one an open dialog edits)."""
     fixed = []
+    forget_order(App.listDocuments())
     links = [o for o in _python_objects(doc) if getattr(o, PROPS["role"], "") == MEMBER_ROLE]
     for joint in joints(doc) + links:
         try:
@@ -2465,7 +2547,12 @@ def ground(part):
         raise JointError("%s is not a component or body that joints can move." % part.Label)
     found = ground_of(part)
     if found is not None:
+        _hold(part, GROUNDED, True)
         return found
+    return _make_ground(part)
+
+
+def _make_ground(part):
     doc = part.Document
     group = joint_group(doc, create=True)
     obj = group.newObject("App::FeaturePython", "Ground")
@@ -2478,12 +2565,93 @@ def ground(part):
 
 
 def unground(part):
-    found = ground_of(part)
-    if found is None:
+    if not _hold(part, GROUNDED, False):
         return False
-    found.Document.removeObject(found.Name)
     log("%s ungrounded" % part.Label)
     return True
+
+
+# -- Pin (Fusion's old Ground: the component keeps its place in the design itself, whatever is
+# around it; Ground to Parent only ties it to the component it is in, which may move) -------------
+HOLDS = "Fission180Holds"  # on a Ground: why it is there (no such property: grounded to its parent)
+GROUNDED, PINNED, AROUND = "parent", "pin", "around"  # AROUND: it holds a pinned component
+
+
+def _holds(obj):
+    if obj is None:
+        return set()
+    if HOLDS not in obj.PropertiesList:
+        return {GROUNDED}
+    return set(getattr(obj, HOLDS))
+
+
+def _hold(part, reason, on):
+    """Add or take away one reason a component does not move; without any it is free."""
+    obj = ground_of(part)
+    now = _holds(obj)
+    wanted = now | {reason} if on else now - {reason}
+    if wanted == now:
+        return False
+    if not wanted:
+        obj.Document.removeObject(obj.Name)
+        return True
+    if obj is None:
+        obj = _make_ground(part)
+    bodies.add_prop(obj, "App::PropertyStringList", HOLDS, "Fission180")
+    setattr(obj, HOLDS, sorted(wanted))
+    return True
+
+
+def is_pinned(part):
+    return part is not None and PINNED in _holds(ground_of(part))
+
+
+def is_grounded_to_parent(part):
+    return part is not None and GROUNDED in _holds(ground_of(part))
+
+
+def pin(part, on=True):
+    """Pin or unpin a component (the caller holds the undo step). True when that changed it."""
+    if on and not is_part(part):
+        raise JointError("%s is not a component or body that joints can move." % part.Label)
+    changed = _hold(part, PINNED, on)
+    if changed:
+        _hold_around_pinned(part.Document)
+        log("%s %s" % (part.Label, "pinned" if on else "unpinned"))
+    return changed
+
+
+def _hold_around_pinned(doc):
+    """The components a pinned one is in do not move either: it would go along."""
+    pinned = [g.ObjectToGround for g in grounds(doc) if PINNED in _holds(g)]
+    around = {a.Name for p in pinned if p is not None for a in ancestors(p)}
+    for ground_ in grounds(doc):
+        part = ground_.ObjectToGround
+        if part is not None and AROUND in _holds(ground_) and part.Name not in around:
+            _hold(part, AROUND, False)
+    for name in around:
+        _hold(doc.getObject(name), AROUND, True)
+
+
+def held_text(part):
+    """Why a grounded or pinned component does not move, and what to do."""
+    why = _holds(ground_of(part))
+    if PINNED in why:
+        return (
+            "%s is pinned, so it cannot move. Right-click it in the browser > Unpin." % part.Label
+        )
+    if GROUNDED in why:
+        return (
+            "%s is grounded to its parent, so it cannot move. Right-click it in the "
+            "browser > Unground From Parent." % part.Label
+        )
+    inside = [
+        g.ObjectToGround
+        for g in grounds(part.Document)
+        if PINNED in _holds(g) and part in ancestors(g.ObjectToGround)
+    ]
+    name = inside[0].Label if inside else "A component in it"
+    return "%s is pinned, so %s around it cannot move. Unpin it first." % (name, part.Label)
 
 
 def _with_helpers(joint):
@@ -2571,9 +2739,51 @@ def move_part(part, transform, joint=None):
 
 
 def move_parts(targets, transform):
-    """Apply a global transform to parts (a part inside another one moves with it)."""
-    for target in top_movers(targets):
+    """Apply a global transform to parts (a part inside another one moves with it, unless its
+    own joints hold it to something that does not move)."""
+    movers = top_movers(targets)
+    held = _held_inside(movers, targets)
+    for target in movers:
         set_global_placement(target, transform * global_placement(target))
+    for part, stood in sorted(held, key=lambda h: _depth(h[0])):
+        set_global_placement(part, stood)
+
+
+def _held_inside(movers, targets):
+    """[(part, its place)] of the parts inside `movers` that do not go along: jointed only to
+    parts that stay. A mirrored finger made into a component inside the finger it came from, on
+    a hinge of its own, was carried round the other finger's hinge, and the solver then put it
+    back on its own at any angle (31 degrees for -30)."""
+    doc = next((m.Document for m in movers), None)
+    if doc is None:
+        return []
+    names = {t.Name for t in targets}
+    moving = {m.Name for m in movers} | names
+    inside = {}
+    links = [(part1(j), part2(j)) for j in active_links(doc)]
+    for pair in links:
+        for part in pair:
+            if part.Name not in moving and any(a.Name in moving for a in ancestors(part)):
+                inside[part.Name] = part
+    held = {}
+    again = bool(inside)
+    while again:
+        again = False
+        for name, part in inside.items():
+            if name in held:
+                continue
+            others = [b if a is part else a for a, b in links if part in (a, b)]
+            goes = [
+                o
+                for o in others
+                if o.Name not in held
+                and (o.Name in moving or any(a.Name in moving for a in ancestors(o)))
+            ]
+            stays = [o for o in others if o not in goes]
+            if stays and not goes:
+                held[name] = part
+                again = True
+    return [(part, App.Placement(global_placement(part))) for part in held.values()]
 
 
 def mates(joint):
@@ -2630,6 +2840,8 @@ def align(joint, first=False):
                 refresh_placements(joint)
     sync_helper(joint)
     mark_seated(joint)
+    if is_locked(joint):
+        keep_lock_here(joint)
     return solve(joint.Document)
 
 
@@ -2701,6 +2913,36 @@ def _keep_stand(joint):
         warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
 
 
+def _stays_as_built(joint, old1, old2):
+    """An As-built Joint with a motion joins two components where they stand. One of its joint
+    origins sits on geometry (a hole, the middle of an edge), the other is that same place kept
+    on the second component. When a rebuild moves the geometry (`old1` / `old2`: the joint
+    origins before it), the joint origin goes there and the kept place goes along, so the
+    components stay where they were modelled and the joint keeps its value. It went the other way
+    round: a drawer slide whose members grew from 300 to 400 mm shifted its middle member back
+    by half of that, out of the cabinet member. True when done. (Not for a Rigid one: a screw
+    held on its hole's edge goes with the hole.)"""
+    if getattr(joint, TYPE_PROP, "") != "AsBuiltJoint" or fusion_type(joint) == "rigid":
+        return False
+    records = [_json(joint, PROPS["snap1"], {}), _json(joint, PROPS["snap2"], {})]
+    kept = [i for i in (0, 1) if records[i].get("kind") == "asbuilt" and records[i].get("local")]
+    if len(kept) != 1:
+        return False
+    index = kept[0]
+    refs = (joint.Reference1, joint.Reference2)
+    old = (old1, old2)
+    live = 1 - index
+    was = _utils().getJcsGlobalPlc(old[live], refs[live])
+    stood = _utils().getJcsGlobalPlc(old[index], refs[index])
+    now = jcs_global(joint, live) * (was.inverse() * stood)
+    records[index]["local"] = _plc_list(global_of(refs[index]).inverse() * now)
+    records[index]["frame"] = _plc_list(now)
+    _set_json(joint, PROPS["snap1" if index == 0 else "snap2"], records[index])
+    refresh_placements(joint)
+    log("%s: its joint origin moved with its geometry, the components stay" % joint.Label)
+    return True
+
+
 def follow_geometry(doc, skip=None):
     """After a rebuild: the free component of every joint whose joint origins moved on their
     components goes along, the joint keeping its value (see above). `skip`: a joint left
@@ -2721,6 +2963,9 @@ def follow_geometry(doc, skip=None):
             if same_place(old1, joint.Placement1, 1e-9) and same_place(
                 old2, joint.Placement2, 1e-9
             ):
+                continue
+            if _stays_as_built(joint, old1, old2):
+                mark_seated(joint)
                 continue
             side = None if in_loop(joint) else moving_side(joint)
             if side is not None:
@@ -2764,6 +3009,36 @@ def follow_geometry(doc, skip=None):
     return moved
 
 
+def after_rebuild(doc):
+    """Without the window: what joints_ui.Watch does a moment after a rebuild (joints find their
+    faces again, parts go along with the geometry they are joined at, the rest is solved). Nobody
+    did it there: a design changed by the command line or an AI kept its parts where they were
+    until the next drive, which then moved them by surprise. Quick when there are no joints."""
+    if App.GuiUp or assembly(doc) is None:
+        return
+    try:
+        if repair_references(doc):
+            doc.recompute()
+        note_lost(doc)
+        follow_geometry(doc)
+        if needs_solve(doc):
+            solve(doc)
+    except Exception as exc:
+        warn("joints after a rebuild: %s" % exc)
+
+
+def own_solver_off():
+    """Without the window: FreeCAD's own solve at every recompute off, as theme.VIEWER_SETTINGS
+    has it in the window. It reads the place of a component inside another as a place in the
+    design and put such a component back turned at random."""
+    try:
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Assembly")
+        if group.GetBool("SolveOnRecompute", True):
+            group.SetBool("SolveOnRecompute", False)
+    except Exception as exc:
+        warn("the Assembly settings: %s" % exc)
+
+
 def _offset_args(joint):
     data = offsets(joint)
     return (data["x"], data["y"], data["z"]), data["angle"], mates(joint)
@@ -2778,12 +3053,15 @@ def own_jcs1(joint):
 
 _LAST_GROUNDED = []  # the labels of the two grounded components a joint pulls at, if any
 _LAST_BROKEN = []  # labels of the joints the last solve could not satisfy
+_LAST_FLIP = [False]  # whether the one that does not hold would when flipped
+_LAST_RIVALS = []  # labels of the joints those cannot hold together with, when known
 
 
-def satisfied(joint, tol=1e-4):
+def satisfied(joint, tol=1e-4, lean=1e-6):
     """True when the joint's two (stored) joint origins sit as its type demands. FreeCAD's
     solver reports success on a flipped or torn arrangement when joints fight each other
-    (its equations accept a half turn), so every solve is checked against this."""
+    (its equations accept a half turn), so every solve is checked against this. `tol` mm, `lean`:
+    1 - the cosine of how far two axes may be apart."""
     try:
         j1, j2 = jcs_global(joint, 0), jcs_global(joint, 1)
     except Exception:
@@ -2795,12 +3073,19 @@ def satisfied(joint, tol=1e-4):
     x1, x2 = j1.Rotation.multVec(xv), j2.Rotation.multVec(xv)
 
     def same(a, b):
-        return a.dot(b) > 1.0 - 1e-6
+        return a.dot(b) > 1.0 - lean
 
     def on_axis():
         return (d - z2 * d.dot(z2)).Length < tol
 
     kind = getattr(joint, "JointType", "")
+    if is_locked(joint):
+        rel = from_frame(core.relative(to_frame(j1), to_frame(j2)))
+        held = _plc_from_list(locked_at(joint)["place"])
+        turned = held.Rotation.inverted().multiply(rel.Rotation).Angle
+        return (rel.Base - held.Base).Length < tol and min(
+            turned, 2 * math.pi - turned
+        ) < math.sqrt(2.0 * lean) + 1e-9
     if kind == "Fixed":
         return d.Length < tol and same(z1, z2) and same(x1, x2)
     if kind == "Revolute":
@@ -2934,7 +3219,9 @@ def takes_part_in_assembly(part):
     for group in rigid_groups(doc) + contact_sets(doc):
         if any(m is part for m in group.Members):
             return True
-    return False
+    from . import tangent
+
+    return bool(tangent.of_part(part))
 
 
 def _graph(doc):
@@ -3006,8 +3293,7 @@ def drag_plan(part):
     if is_grounded(part):
         return {
             "kind": "held",
-            "why": "%s is grounded to its parent: it does not move. Right-click it in the "
-            "browser > Unground From Parent to drag it." % part.Label,
+            "why": held_text(part),
         }
     graph = _graph(doc)
     held = {g.ObjectToGround.Name for g in grounds(doc) if g.ObjectToGround is not None}
@@ -3026,8 +3312,12 @@ def drag_plan(part):
     chain = _chain_to(graph, part, goals)
     if chain is None:
         return {"kind": "free", "movers": [part]}
+    locked = None
     for link, near, far in chain:
         if link.JointType == "Fixed" or fusion_type(link) == "rigid":
+            continue
+        if is_locked(link):
+            locked = locked or link
             continue
         movers = [p for p in _reach(graph, near, cut=link, stop=goals) if p.Name not in goals]
         if any(p.Name in held for p in movers):
@@ -3036,6 +3326,8 @@ def drag_plan(part):
         return {"kind": "joint", "joint": link, "side": side, "movers": movers, "anchor": anchor}
     if anchor is not None:
         return {"kind": "free", "movers": group}
+    if locked is not None:
+        return {"kind": "held", "why": locked_text(locked)}
     return {
         "kind": "held",
         "why": "%s is held by rigid joints to a grounded component: it does not move." % part.Label,
@@ -3093,8 +3385,51 @@ def _nested_solver_parts(doc):
     return sorted(found.values(), key=_depth)
 
 
+def riders(doc):
+    """[(component, part, [parts])] of the groups of jointed parts that nothing grounds and that
+    hang (by `part`) on nothing but the component they sit in."""
+    held = {g.ObjectToGround.Name for g in grounds(doc) if g.ObjectToGround is not None}
+    found = []
+    for members, links in clusters(doc):
+        if not links or held & {m.Name for m in members}:
+            continue
+        anchor = _group_anchor(members, links)
+        home = container_of(anchor)
+        if home is not None and not any(m is home or part_within(home, m) for m in members):
+            found.append((home, anchor, members))
+    return found
+
+
+def _riding_groups(doc):
+    """[(component, where it stands, [parts])] of the free groups held for this solve (see
+    _hold_free_groups) by a part that sits inside a component: a nut on a screw, both in a
+    clamp's arm. Such a group hangs on nothing but its component, so it goes where that goes."""
+    anchors = [g.ObjectToGround for g in auto_grounds(doc) if g.ObjectToGround is not None]
+    homes = {a.Name: container_of(a) for a in anchors}
+    if not any(homes.values()):
+        return []
+    found = []
+    for members, _links in clusters(doc):
+        home = next((homes[m.Name] for m in members if homes.get(m.Name) is not None), None)
+        if home is None or any(m is home or part_within(home, m) for m in members):
+            continue
+        found.append((home, global_placement(home), members))
+    return sorted(found, key=lambda ride: _depth(ride[0]))
+
+
+def _ride_along(rides, solved):
+    """Put each riding group where its component went (`solved`: {name: place} the solver gave,
+    in design coordinates)."""
+    for home, stood, members in rides:
+        way = global_placement(home) * stood.inverse()
+        for p in sorted(members, key=_depth):
+            set_global_placement(p, way * solved[p.Name])
+
+
 def _run_solver(asm, doc):
     nested = _nested_solver_parts(doc)
+    rides = _riding_groups(doc) if nested else []
+    riding = {p.Name for _home, _stood, members in rides for p in members}
     saved = {p.Name: App.Placement(p.Placement) for p in nested}
     places = {p.Name: global_placement(p) for p in nested}  # before any of them changes
     for p in nested:
@@ -3112,10 +3447,16 @@ def _run_solver(asm, doc):
             return int(asm.solve())
     finally:
         solved = {p.Name: App.Placement(p.Placement) for p in nested}
+        for _home, _stood, members in rides:
+            for p in members:  # (those at the top of the design too)
+                solved.setdefault(p.Name, App.Placement(p.Placement))
         for p in nested:
             p.Placement = saved[p.Name]
-        for p in nested:  # parents first: their own place is final when a child is set
-            set_global_placement(p, solved[p.Name])
+        for _round in range(2 if rides else 1):
+            for p in nested:  # parents first: their own place is final when a child is set
+                if p.Name not in riding:
+                    set_global_placement(p, solved[p.Name])
+            _ride_along(rides, solved)
 
 
 # -- a joint held at its value while the solver closes a loop --------------------------------------
@@ -3151,11 +3492,10 @@ class _holding:
         self.held = []
         for joint in held or ():
             try:
-                if (
-                    joint is not None
-                    and getattr(joint, "JointType", "") in HOLDABLE
-                    and not getattr(joint, PROPS["role"], "")
-                    and in_loop(joint)
+                if joint is None or getattr(joint, PROPS["role"], ""):
+                    continue
+                if is_locked(joint) or (
+                    getattr(joint, "JointType", "") in HOLDABLE and in_loop(joint)
                 ):
                     self.held.append((joint, joint.JointType))
             except Exception:
@@ -3166,12 +3506,16 @@ class _holding:
             try:
                 # (at its value exactly: what a solve leaves, up to 0.0001 mm beside
                 # the axis, would be kept and add up over the steps of a drag)
-                angle, slide = core.joint_value(
-                    to_frame(jcs_global(joint, 0)), to_frame(jcs_global(joint, 1))
-                )
-                rel = core.motion_frame(
-                    0.0 if kind == "Slider" else angle, 0.0 if kind == "Revolute" else slide
-                )
+                one, other = to_frame(jcs_global(joint, 0)), to_frame(jcs_global(joint, 1))
+                angle, slide = core.joint_value(one, other)
+                if is_locked(joint):
+                    rel = to_frame(_plc_from_list(locked_at(joint)["place"]))
+                    if kind == "Revolute":
+                        rel = core.motion_frame(core.joint_value(rel, core.frame())[0], 0.0)
+                else:
+                    rel = core.motion_frame(
+                        0.0 if kind == "Slider" else angle, 0.0 if kind == "Revolute" else slide
+                    )
                 _HOLD[joint.Name] = core.inverse(rel)
                 joint.JointType = "Fixed"
                 # (FreeCAD's solve reads the stored joint origin; findPlacement adds the
@@ -3196,7 +3540,97 @@ class _holding:
         return False
 
 
+def say_broken(labels):
+    """What solve_message then names as fighting each other."""
+    _LAST_BROKEN[:] = sorted(set(labels))
+    _LAST_GROUNDED[:], _LAST_RIVALS[:], _LAST_FLIP[0] = [], [], False
+
+
+def _name_the_fight(doc, code):
+    """After a solve that failed, with every part where it was: which joints do not hold there,
+    and which others they cannot hold together with (solve_message)."""
+    from . import mechanism
+
+    try:
+        broken, rivals, _LAST_FLIP[0] = mechanism.fight(doc)
+        if not broken:
+            return code
+        if code == -1:
+            _LAST_GROUNDED[:] = []
+        _LAST_BROKEN[:] = sorted({b.Label for b in broken})
+        _LAST_RIVALS[:] = [
+            "%s (locked)" % j.Label if is_locked(j) else j.Label for j in rivals
+        ]
+        log("%s cannot hold with: %s" % (", ".join(_LAST_BROKEN), ", ".join(_LAST_RIVALS) or "?"))
+        return -2
+    except Exception as exc:
+        warn("joints: which fight: %s" % exc)
+        return code
+
+
+#: with more joints than this, joints that do not hold are brought together by our own solver
+#: first: FreeCAD's takes 10 s for 60 parts (minutes for 150) to say that they cannot hold, and
+#: the window stands still meanwhile
+SOLVER_LINKS = 16
+
+
 def solve(doc, keep=None, hold=None, quiet=False):
+    """Put every component where its joints (_solve_joints) and tangent relationships
+    (mechanism.settle) want it; 0 when that worked, see solve_message."""
+    _LAST_RIVALS[:], _LAST_FLIP[0] = [], False
+    if _all_exact(doc):
+        code = 0  # (FreeCAD's solver takes 2 s for 150 parts, to move nothing)
+        _LAST_BROKEN[:] = []
+    else:
+        code = None
+        held = list(hold) if isinstance(hold, (list, tuple)) else [hold]
+        if keep is None and len(active_links(doc)) > SOLVER_LINKS:
+            from . import mechanism
+
+            _LAST_GROUNDED[:] = []
+            mended = mechanism.mend(doc, held=held)
+            code = 0 if mended else -2 if mended is False else None
+            if code == -2:
+                _LAST_BROKEN[:] = sorted({b.Label for b in broken_joints(doc)})
+                if not quiet:
+                    code = _name_the_fight(doc, code)
+                return code
+        if code is None:
+            code = _solve_joints(doc, keep, hold, quiet)
+    if code in (-1, -2) and not quiet:
+        from . import mechanism
+
+        if mechanism.mend(doc):
+            log("the joints hold now")
+            code = 0
+        else:
+            code = _name_the_fight(doc, code)
+    if code == 0:
+        try:
+            from . import mechanism, tangent
+
+            if tangent.tangents(doc):
+                stood = placements(doc)
+                held = hold if isinstance(hold, (list, tuple)) else [hold]
+                code = mechanism.settle(doc, held)
+                if code != 0:
+                    apply_placements(doc, stood)
+        except Exception as exc:
+            warn("tangent relationships: %s" % exc)
+    return code
+
+
+def _all_exact(doc):
+    """True when every joint holds to the last digits already: nothing is left to solve."""
+    if assembly(doc) is None:
+        return True
+    try:
+        return all(satisfied(j, 1e-7, 1e-13) for j in active_links(doc))
+    except Exception:
+        return False
+
+
+def _solve_joints(doc, keep=None, hold=None, quiet=False):
     """Run FreeCAD's solver; 0 when it worked (see solve_message): -2 when it said it did
     but the joints are not all satisfied. A group of jointed parts that nothing grounds is
     held by one of its parts for the solve (`keep`, or its oldest joint's component 2).
@@ -3209,8 +3643,10 @@ def solve(doc, keep=None, hold=None, quiet=False):
     pool, stood = [], []
     held = hold if isinstance(hold, (list, tuple)) else ([hold] if hold is not None else [])
     try:
+        _hold_around_pinned(doc)  # (one was moved into another component, or deleted)
         stood = _standing(doc)
         pool = _hold_free_groups(doc, keep)
+        held = list(held) + [j for j in active_links(doc) if is_locked(j) and j not in held]
         with _holding(held):
             code = _run_solver(asm, doc)
         if code == 0:
@@ -3290,7 +3726,11 @@ def _put_back(stood):
 def needs_solve(doc):
     """True when an active joint is not satisfied (geometry changed under it, an undo...)."""
     try:
-        return assembly(doc) is not None and bool(broken_joints(doc))
+        if assembly(doc) is None:
+            return False
+        from . import tangent
+
+        return bool(broken_joints(doc)) or (bool(tangent.tangents(doc)) and bool(tangent.broken(doc)))
     except Exception:
         return False
 
@@ -3314,7 +3754,7 @@ def solve_message(code):
             "browser > Unground From Parent." % tuple(_LAST_GROUNDED)
         )
     if code == -2:
-        return SOLVE_MESSAGES[-2] % core.fighting(_LAST_BROKEN)
+        return SOLVE_MESSAGES[-2] % core.fighting(_LAST_BROKEN, _LAST_RIVALS, _LAST_FLIP[0])
     return SOLVE_MESSAGES.get(code, "The solver could not place the components (code %s)." % code)
 
 
@@ -3535,6 +3975,74 @@ def has_slide(joint):
     return fusion_type(joint) in core.HAS_DISTANCE
 
 
+LOCK_PROP = "Fission180Locked"  # Fusion's Lock: the joint stays at the value it has
+LOCK_PLACE = "Fission180LockedAt"  # JSON: where that is (locked_at)
+
+
+def is_locked(joint):
+    """True when the joint is locked where it stands (Fusion's Lock): it can be edited, and its
+    limits, but nothing moves it until it is unlocked."""
+    try:
+        return bool(getattr(joint, LOCK_PROP, False))
+    except Exception:
+        return False
+
+
+def set_locked(joint, on=True):
+    """Lock or unlock a joint (the caller holds the undo step). True when that changed it."""
+    if on and fusion_type(joint) == "rigid":
+        raise JointError("%s is rigid: it has no motion to lock." % joint.Label)
+    if is_locked(joint) == bool(on):
+        return False
+    bodies.add_prop(joint, "App::PropertyBool", LOCK_PROP, "Fission180")
+    bodies.add_prop(joint, "App::PropertyString", LOCK_PLACE, "Fission180")
+    setattr(joint, LOCK_PROP, bool(on))
+    keep_lock_here(joint)
+    log("%s %s" % (joint.Label, "locked" if on else "unlocked"))
+    return True
+
+
+def keep_lock_here(joint):
+    """A locked joint is locked where it stands now (just locked, or its dialog moved it)."""
+    if LOCK_PLACE not in joint.PropertiesList:
+        return
+    held = {}
+    if is_locked(joint):
+        angle, slide = value(joint)
+        one, other = to_frame(jcs_global(joint, 0)), to_frame(jcs_global(joint, 1))
+        held = {
+            "place": _plc_list(from_frame(core.relative(one, other))),
+            "angle": angle,
+            "slide": slide,
+        }
+    _set_json(joint, LOCK_PLACE, held)
+
+
+def locked_at(joint):
+    """{"place": joint origin 1 seen from joint origin 2, "angle", "slide"} of a locked joint."""
+    held = _json(joint, LOCK_PLACE)
+    if "place" not in held:
+        keep_lock_here(joint)
+        held = _json(joint, LOCK_PLACE)
+    return held
+
+
+def locked_text(joint):
+    """Why a locked joint does not move, and what to do."""
+    return "%s is locked: right-click it in the browser > Unlock to move it." % joint.Label
+
+
+def bounds(joint):
+    """limits(joint) as a move finds them: a locked joint stays where it is."""
+    out = limits(joint)
+    if is_locked(joint):
+        held = locked_at(joint)
+        angle, slide = held["angle"], held["slide"]
+        out["angle"].update(min=angle, max=angle)
+        out["slide"].update(min=slide, max=slide)
+    return out
+
+
 def driven_part(joint):
     """The side a drive moves (the free one), with the index of its joint origin. When both
     sides are held by other joints (a closed loop) the side that is not grounded moves and
@@ -3600,10 +4108,8 @@ def past_limits(joint, angle=None, slide=None, got=None):
     joint its motion links take along (it stops at them): Drive Joints' note and the AI's
     drive_joint answer say the same. `got`: what the joint reads now (value): a closed loop
     that could not follow so far says so too. "" if none."""
-    from . import joint_lock
-
-    if joint_lock.is_locked(joint):
-        return "%s is locked where it stands: right-click it in the browser > Unlock." % joint.Label
+    if is_locked(joint):
+        return locked_text(joint)
     try:
         lim = reach_limits(joint)
         for side in lim.values():
@@ -3633,7 +4139,7 @@ def reach_limits(joint):
     """limits(joint), narrowed to where every joint its motion links take along stays inside
     its own Minimum and Maximum: a follower at its limit stops the joint that leads it (each
     side also says "by": the joint whose limit it is, None for its own)."""
-    out = limits(joint)
+    out = bounds(joint)
     for motion in motions_of(joint):
         low, high = out[motion]["min"], out[motion]["max"]
         if low is not None and high is not None and low > high:
@@ -3670,7 +4176,7 @@ def reach_limits(joint):
                 queue.append((other, theirs, k, c))
                 if getattr(other, "Suppressed", False):
                     continue
-                lim = limits(other)[theirs]
+                lim = bounds(other)[theirs]
                 ends = [None if v is None else (v - c) / k for v in (lim["min"], lim["max"])]
                 if None not in ends:
                     ends.sort()
@@ -3691,7 +4197,7 @@ def clamp_values(joint, angle=None, slide=None, lead=None, links=True):
     take along (`links`, see reach_limits); None for a motion it does not have. A joint whose
     own motions are tied (tie_own_motions) keeps them tied: a limit reached by one stops the
     other too."""
-    lim = reach_limits(joint) if links else limits(joint)
+    lim = reach_limits(joint) if links else bounds(joint)
     tied = own_ratio(joint) is not None and (angle is not None or slide is not None)
     if tied:
         angle, slide = tie_own_motions(joint, angle, slide, lead)
@@ -3734,6 +4240,14 @@ def drive(joint, angle=None, slide=None, do_solve=True, links=True, keep=None, p
 
     angle, slide = clamp_values(joint, angle, slide, links=links)
     part, side = driven_part(joint)
+    if do_solve and links and path is None:
+        from . import mechanism
+
+        path = mechanism.path_for(joint)
+        if path is not None:
+            return path.go(angle, slide)
+    elif do_solve and links and not isinstance(path, joints_reach.LoopPath):
+        return path.go(angle, slide)
     if do_solve and links and joint.JointType in HOLDABLE and joints_reach.loops(joint):
         return (path or joints_reach.LoopPath(joint, keep)).go(angle, slide)
     before = _standing(joint.Document) if do_solve else []
@@ -3772,58 +4286,29 @@ def drive_alone(joint, angle=None, slide=None):
 
 
 def loop_path(joint):
-    """A joints_reach.LoopPath for a dialog that drives the joint again and again (contact
-    sets count, when on), or None when it is in no closed loop."""
-    from . import joints_reach
+    """For a dialog or an animation that drives the joint again and again: a
+    joints_reach.LoopPath (a closed loop) or a mechanism.Path (tangent faces, a locked joint, parts
+    it can push or run into with contact sets on); None when it just goes there."""
+    from . import joints_reach, mechanism
 
+    path = mechanism.path_for(joint, pairs=None)
+    if path is not None:
+        return path
     if joint.JointType not in HOLDABLE or not joints_reach.loops(joint):
         return None
-    part, _side = driven_part(joint)
-    pairs = free_pairs(contact_pairs(joint.Document, [part] + downstream(part, joint)))
-    return joints_reach.LoopPath(joint, pairs=pairs)
+    return joints_reach.LoopPath(joint)
 
 
 def drive_until_contact(joint, angle=None, slide=None, path=None):
     """drive(), but with contact sets on the parts stop where they touch: the joint goes
-    the part of the way it can. `path`: see drive. Returns (angle, slide, blocked pair or
+    the part of the way it can. `path`: see loop_path. Returns (angle, slide, blocked pair or
     None)."""
-    doc = joint.Document
     path = path or loop_path(joint)
-    if path is not None:
-        got = path.go(*clamp_values(joint, angle, slide))
-        return got[0], got[1], path.hit
-    part, _side = driven_part(joint)
-    movers = [part] + downstream(part, joint)
-    pairs = free_pairs(contact_pairs(doc, movers))
-    if not pairs:
+    if path is None:
         got = drive(joint, angle, slide)
         return got[0], got[1], None
-    start = placements(doc)
-    a0, s0 = value(joint)
-    angle, slide = clamp_values(joint, angle, slide)
-
-    def put(fraction):
-        apply_placements(doc, start)
-        drive(
-            joint,
-            None if angle is None else a0 + (angle - a0) * fraction,
-            None if slide is None else s0 + (slide - s0) * fraction,
-            do_solve=False,
-        )
-
-    put(1.0)
-    hit = blocked(doc, pairs)
-    if hit is not None:
-
-        def stuck(fraction):
-            put(fraction)
-            return blocked(doc, pairs) is not None
-
-        put(motion_core.last_free(stuck))
-    if solve(doc, hold=joint) != 0:
-        solve(doc)
-    got = value(joint)
-    return got[0], got[1], hit
+    got = path.go(*clamp_values(joint, angle, slide))
+    return got[0], got[1], path.hit
 
 
 def place_joint(joint, angle=None, slide=None, side=0, part=None, movers=None):
@@ -4203,6 +4688,8 @@ def settle_rest(doc, before=None):
         try:
             if getattr(joint, "Suppressed", False) or rolled_back(joint) or lost_reference(joint):
                 continue
+            if is_locked(joint):
+                continue
             lim = limits(joint)
             angle = lim["angle"]["rest"] if has_angle(joint) else None
             slide = lim["slide"]["rest"] if has_slide(joint) else None
@@ -4346,35 +4833,6 @@ def create_contact_set(doc, members):
     return obj
 
 
-def contact_pairs(doc, moving):
-    """The pairs of parts whose touching stops a move of `moving` (parts): every moving
-    part with every still one of a shared active contact set, or with every still part
-    when all contact is on; nothing while contact is off."""
-    mode = contact_mode(doc)
-    if mode == "off":
-        return []
-    names = {p.Name for p in moving}
-    pairs = []
-    if mode == "all":
-        still = [p for p in parts(doc) if p.Name not in names]
-        for a in moving:
-            for b in still:
-                if not _related(a, b):
-                    pairs.append((a, b))
-        return pairs
-    for group in contact_sets(doc):
-        if getattr(group, "Suppressed", False):
-            continue
-        members = [m for m in group.Members if m is not None]
-        for a in members:
-            if a.Name not in names:
-                continue
-            for b in members:
-                if b.Name not in names and not _related(a, b):
-                    pairs.append((a, b))
-    return pairs
-
-
 def _related(a, b):
     """One part sits inside the other (a nested component): they never collide."""
     return any(x is b for x in ancestors(a)) or any(x is a for x in ancestors(b))
@@ -4468,20 +4926,6 @@ def overlapping(a, b, tol=1e-3):
         return False
     smallest = min(_volume(sa), _volume(sb))
     return _volume(common) > max(1e-6, 1e-5 * smallest)
-
-
-def free_pairs(pairs):
-    """The pairs that do not run into each other now: parts that already overlap when a
-    move starts (built that way) must not stop every move."""
-    return [(a, b) for a, b in pairs if not overlapping(a, b)]
-
-
-def blocked(doc, pairs):
-    """The first pair of `pairs` that runs into each other now, or None."""
-    for a, b in pairs:
-        if overlapping(a, b):
-            return (a, b)
-    return None
 
 
 # -- motion studies --------------------------------------------------------------------------------
@@ -4578,12 +5022,9 @@ def forget_in_studies(doc, name):
             log("%s: the deleted joint is out of it" % study.Label)
 
 
-def study_pose(doc, data, step):
-    """Put every joint of a study at its value for `step` (the links follow), then solve.
-    Closed loops go as far as they reach (joints_reach). Returns the solver's code."""
-    from . import joints_reach
-
-    driven, looped = [], []
+def study_targets(doc, data, step):
+    """[(joint, angle or None, slide or None)] of a study at `step`, within their limits."""
+    out = []
     for name in data.get("joints", []):
         joint = doc.getObject(name)
         if joint is None or not is_joint(joint) or getattr(joint, "Suppressed", False):
@@ -4593,30 +5034,46 @@ def study_pose(doc, data, step):
         target = motion_core.study_value(data.get("keys", {}).get(name, []), step)
         if target is None:
             continue
-        motion = default_motion(joint)
+        angle, slide = (target, None) if default_motion(joint) == "angle" else (None, target)
+        out.append((joint,) + clamp_values(joint, angle, slide))
+    return out
+
+
+def study_pose(doc, data, step):
+    """Put every joint of a study at its value for `step`; see pose_joints (contact.StudyRun
+    plays a study with contact sets on)."""
+    return pose_joints(doc, study_targets(doc, data, step))
+
+
+def pose_joints(doc, targets):
+    """Put joints at values together ([(joint, angle or None, slide or None)], within their
+    limits; the links follow), then solve. Closed loops go as far as they reach and tangent faces
+    stay together: each mechanism goes there as one. Returns the solver's code."""
+    from . import joints_reach, mechanism, tangent
+
+    touching = bool(tangent.active(doc))
+    driven, left = [], []
+    for joint, angle, slide in targets:
         try:
-            if joint.JointType in HOLDABLE and joints_reach.loops(joint):
-                angle, slide = (target, None) if motion == "angle" else (None, target)
-                looped.append((joint,) + clamp_values(joint, angle, slide))
-            elif motion == "angle":
-                drive(joint, angle=target, do_solve=False)
-            elif motion == "slide":
-                drive(joint, slide=target, do_solve=False)
-            driven.append(joint)
+            if touching or (joint.JointType in HOLDABLE and joints_reach.loops(joint)):
+                left.append((joint, angle, slide))
+            else:
+                drive(joint, angle=angle, slide=slide, do_solve=False)
+                driven.append(joint)
         except JointError as exc:
             log("motion study: %s" % exc)
-    if driven or not looped:
+    if driven or not left:
         code = solve(doc, hold=driven)
         if code != 0 and driven:
             code = solve(doc)
         if code != 0:
             return code
-    if looped:
-        gone, _hit = joints_reach.go(doc, looped)
-        if gone < 1.0 and len(looped) > 1:
-            for target in looped:  # one of them is at its end: the others go on
-                joints_reach.go(doc, [target])
-    return 0
+    while left:
+        path = mechanism.Path(left[0][0])
+        mine = [t for t in left if t[0].Name in path.mech.core.joints] or left[:1]
+        path.go_all(mine)
+        left = [t for t in left if t not in mine]
+    return solve(doc) if needs_solve(doc) else 0
 
 
 ANGLES_KEY = "Fission 180:angles"  # in a placements record: the joints' counted angles
@@ -5151,6 +5608,9 @@ def remove_joints_of(part):
                 unlocked.append(group)
             group.Members = left
     doomed.extend(links_of_joints(doc, doomed))
+    from . import tangent
+
+    doomed.extend(tangent.of_part(part))
     for group in contact_sets(doc):
         if any(m is part for m in group.Members):
             left = [m for m in group.Members if m is not None and m is not part]
@@ -5228,7 +5688,11 @@ def reroot(doc):
     for obj in doc.Objects:
         if not (is_joint(obj) or is_helper(obj)):
             continue
-        for prop in ("Reference1", "Reference2"):
+        for index, prop in enumerate(("Reference1", "Reference2")):
+            try:
+                _own_reference(obj, index)
+            except Exception as exc:
+                warn("joint %s: %s" % (obj.Label, exc))
             ref = getattr(obj, prop, None)
             new = _rerooted(ref) if ref else None
             if new is not None:
@@ -5253,6 +5717,7 @@ def reroot(doc):
             new = part_of(target)
             if new is not None and new is not target:
                 g.ObjectToGround = new
+    _hold_around_pinned(doc)
     for group in rigid_groups(doc) + contact_sets(doc):
         members, seen = [], set()
         for m in group.Members:
@@ -5384,6 +5849,9 @@ def tidy(doc):
                 elif len(members) != len(obj.Members):
                     obj.Members = members
                     rebuild_rigid_group(obj)
+            elif getattr(obj, TYPE_PROP, "") == "Tangent":
+                if not obj.Side1 or not obj.Side2 or None in (obj.Side1[0], obj.Side2[0]):
+                    removed.append(obj.Name)
             elif is_motion_link(obj):
                 if obj.Joint1 is None or obj.Joint2 is None:
                     removed.append(obj.Name)
@@ -5416,7 +5884,8 @@ def describe(joint):
     p1, p2 = part1(joint), part2(joint)
     kind = core.TITLES.get(fusion_type(joint), "Joint")
     names = " - ".join(p.Label for p in (p1, p2) if p is not None)
-    return "%s joint: %s" % (kind, names) if names else kind
+    said = "%s joint: %s" % (kind, names) if names else kind
+    return said + " (locked)" if is_locked(joint) else said
 
 
 try:

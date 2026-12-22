@@ -117,6 +117,7 @@ def click_radio(label):
     item = tree.row(label)
     if not h.check("browser row %r" % label, item is not None, tree.labels()):
         return False
+    tree.scrollToItem(item)  # as a person does first (no events in between: rows stay)
     w.click(tree.viewport(), tree.radio_point(item))
     return True
 

@@ -380,9 +380,10 @@ def posted():
         lines[:3],
     )
     # (the contour 3 mm out round the plate, -1 to 115 and -1 to 65; its lead arcs, on a
-    # straight side, 3 mm further)
+    # straight side, 3 mm further; the 10 mm face mill goes down 5 + 2 mm beside the stock, which
+    # ends at 114: 121)
     check = core.check_gcode(
-        text, {"units": "mm", "min_z": -11.0, "safe_z": 0.0, "bounds": [-4, -4, 118, 68]}
+        text, {"units": "mm", "min_z": -11.0, "safe_z": 0.0, "bounds": [-4, -4, 121, 68]}
     )
     h.check(
         "millimetres, spindle on before cutting, safe rapids, inside the box",
@@ -407,7 +408,7 @@ def posted():
     stops = [i for i, ln in enumerate(lines) if ln.strip() == "M0"]
     h.check(
         "three tools: the first named, a stop to change to each of the other two",
-        text.count("M6 T") == 1
+        sum("before you start)" in ln for ln in lines) == 1
         and len(stops) == 2
         and all(lines[i - 2] == "M5" and "(Tool change: put in T" in lines[i - 1] for i in stops),
         [lines[i - 1] for i in stops],
@@ -423,6 +424,27 @@ def posted():
         opts["program"] == "2042" and opts["comment"] == "longboard",
         opts,
     )
+    retract = cam.post_widget("retract")
+    h.check("Marlin", cam.post_choose("post", "Marlin"))
+    h.check("its Safe Retracts is the Clearance Height", not retract.isEnabled())
+    h.check("Grbl again", cam.post_choose("post", "Grbl"))
+    h.check("where there is a choice", retract.isEnabled())
+    h.check("one file for each tool", cam.post_choose("split", "One file for each tool"))
+
+
+def post_split():
+    h.shot("cam_post_split")
+    cam.post_click("go")
+
+
+def posted_split():
+    names = sorted(n for n in os.listdir(cam.out_dir()) if n.startswith("2042_"))
+    h.check("three tools, three files", len(names) == 3, names)
+    h.check("they are named", "Wrote 3 files" in cam.post_widget("result").text())
+    for name in names:
+        text = open(os.path.join(cam.out_dir(), name)).read()
+        h.check(name + ": no stop inside", "\nM0\n" not in text and "\nM5\n" in text)
+    cam.post_choose("split", "One file")
     h.check("LinuxCNC", cam.post_choose("post", "LinuxCNC (EMC2)"))
     h.check("inches", cam.post_choose("units", "Inches (G20)"))
 
@@ -659,6 +681,8 @@ h.run(
         post_opened,
         post_go,
         posted,
+        post_split,
+        posted_split,
         post_inch,
         posted_inch,
         sheet,

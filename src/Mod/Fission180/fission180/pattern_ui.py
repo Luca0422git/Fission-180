@@ -39,6 +39,7 @@ from .compat import QtCore, QtGui, QtWidgets
 from .pattern_core import PatternError, default_distance
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
+from .number_box import NumberBox
 
 PATTERN_TYPES = [
     ("Faces", "faces"),
@@ -391,6 +392,8 @@ def front_planes():
     from .sketch_ui import PlanePicker
 
     class FrontPlanePicker(PlanePicker):
+        yields = None  # yields(position): the part in front of a square leaves it the click
+
         def front_plane_at(self, position):
             best = None
             for role in self.objects:
@@ -408,7 +411,8 @@ def front_planes():
             if origin_look.part_takes_click(depth, best[1], best[2]):
                 # the part is in front of the square, or lies in its plane (a face made by
                 # a split with that plane): the click is the part's
-                return None
+                if self.yields is None or not self.yields(position):
+                    return None
             return best[0]
 
         def _moved(self, info):
@@ -693,6 +697,7 @@ class PatternPanel(Panel):
         # The value box next to each handle (distance, distance 2, angle); a number typed
         # over the view goes to the handle used last, else to the distance.
         self.value_boxes = ValueBoxes(self, default="distance")
+        self._count_field = None
         self.dots = None
         self.marks = None
         # Heavy copies (the book's knurl) are previewed light: shaded faces at every copy,
@@ -829,6 +834,26 @@ class PatternPanel(Panel):
         spin.valueChanged.connect(on_change)
         return spin
 
+    # -- a number typed over the 3D view ---------------------------------------------------
+    def _count_first(self):
+        """A full circle asks only how many, unless its handle was used (it makes an angle of
+        it): the axis picked and "4" typed made an Angle pattern of 4 degrees, four holes in one."""
+        return (
+            self.kind == "circular"
+            and self.options.get("circular_type") == "full"
+            and self.value_boxes.last is None
+        )
+
+    def typing_box(self):
+        return None if self._count_first() else super().typing_box()
+
+    def typing_field(self):
+        if not self._count_first():
+            return super().typing_field()
+        if self._count_field is None:  # (one and the same: taskui follows a burst of keys by it)
+            self._count_field = _CountAdapter(self.quantity)
+        return self._count_field
+
     def _kind_fields(self):
         form = self.layout
         if self.kind == "rectangular":
@@ -872,7 +897,7 @@ class PatternPanel(Panel):
             self.circular_type.currentIndexChanged.connect(self._circular_type_changed)
         elif self.kind == "path":
             self._selection("path", "Select", "Path")
-            self.start_point = QtWidgets.QDoubleSpinBox()
+            self.start_point = NumberBox()
             self.start_point.setRange(0.0, 1.0)
             self.start_point.setDecimals(3)
             self.start_point.setSingleStep(0.05)

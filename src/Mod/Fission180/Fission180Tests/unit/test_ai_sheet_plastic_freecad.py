@@ -13,7 +13,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODULE = os.path.dirname(os.path.dirname(HERE))
-CHECKS = 56  # every check of the cases (a raised case prints one BAD instead)
+CHECKS = 77
 
 
 def _command():

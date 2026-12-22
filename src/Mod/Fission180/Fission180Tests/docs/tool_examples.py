@@ -185,7 +185,16 @@ SETUPS = {
             "create_curve_sketch",
             plane="XY",
             curves=[{"line": [0, 0, 40, 2]}, {"line": [40, 2, 40, 30]}],
-            dimensions="none",  # (left free: its examples add what is missing)
+            dimensions="none",  # (what these examples add is what is still missing)
+        )
+    ],
+    "sketch_loose": EMPTY
+    + [
+        call(
+            "create_sketch",
+            plane="XY",
+            dimensions="none",
+            geometry=[{"polyline": [[0, 0], [40, 2], [40, 30]]}],
         )
     ],
     "sweep": EMPTY
@@ -404,6 +413,12 @@ EXAMPLES = [
     },
     {"tool": "check_design", "setup": "plate_hole", "args": {}, "note": "is the design sound"},
     {
+        "tool": "check_print",
+        "setup": "plate_hole",
+        "args": {"up": [1, 0, 0]},
+        "note": "printed on its side: what needs support",
+    },
+    {
         "tool": "render",
         "setup": "plate_hole",
         "args": {"width": 400, "height": 300, "highlight": {"faces": {"type": "cylinder"}}},
@@ -452,13 +467,13 @@ EXAMPLES = [
     },
     {
         "tool": "sketch_autoconstrain",
-        "setup": "sketch_lines",
+        "setup": "sketch_loose",
         "args": {"sketch": "Sketch1", "preview": True},
         "note": "what it would add (nothing is changed yet)",
     },
     {
         "tool": "sketch_autoconstrain",
-        "setup": "sketch_lines",
+        "setup": "sketch_loose",
         "args": {"sketch": "Sketch1"},
         "note": "the constraints and dimensions the lines still miss, in one step",
     },
@@ -904,6 +919,22 @@ EXAMPLES = [
     },
     {"tool": "ground", "setup": "components", "args": {"component": "Base"}, "note": "fix Base"},
     {
+        "tool": "find_bodies",
+        "setup": "components",
+        "args": {"max_size": 50},
+        "note": "every body smaller than 50 mm, corner to corner: the wheel, not the base",
+    },
+    {
+        "tool": "move_to_component",
+        "setup": "components",
+        "setup_extra": [
+            call("new_body", label="Pin"),
+            call("primitive", kind="cylinder", diameter=4, height=20),
+        ],
+        "args": {"targets": ["Pin"], "component": "Base"},
+        "note": "the pin was made in the wheel; it goes into the base and stays where it stands",
+    },
+    {
         "tool": "pattern_components",
         "setup": "components",
         "args": {"component": "Wheel", "kind": "circular", "axis": "Z", "quantity": 3},
@@ -1061,6 +1092,12 @@ EXAMPLES = [
         "note": "make another open design the active one",
     },
     {
+        "tool": "find_design",
+        "setup": "saved",
+        "args": {},
+        "note": "are inserted or derived designs missing, and where may they be",
+    },
+    {
         "tool": "export",
         "setup": "plate_hole",
         "args": {"format": "stl", "path": "{tmp}/plate.stl"},
@@ -1121,6 +1158,13 @@ EXAMPLES = [
         "setup": "plate",
         "args": {"orientation": "top"},
         "note": "look from the top (needs the Fission 180 window)",
+        "gui": True,
+    },
+    {
+        "tool": "display_settings",
+        "setup": "plate",
+        "args": {"visual_style": "Shaded with Hidden Edges"},
+        "note": "hidden edges dashed (needs the Fission 180 window)",
         "gui": True,
     },
     {
@@ -1877,6 +1921,35 @@ ASM_SLIDER = ASM_HINGED + [
         },
     ),
 ]
+# a disc turning about a point 4 mm beside its centre, and a block that slides along Y
+ASM_CAM = EMPTY + [
+    call("new_component", label="Base"),
+    call("create_sketch", plane="XY", geometry=[{"rect": [-40, -40, 40, 40]}]),
+    call("extrude", profile="Sketch1", distance=5),
+    call("ground", component="Base"),
+    call("new_component", label="Cam"),
+    call("create_sketch", plane="XY", offset=5, geometry=[{"circle": [4, 0, 10]}]),
+    call("extrude", profile="Sketch2", distance=6),
+    call("new_component", label="Follower"),
+    call("create_sketch", plane="XY", offset=5, geometry=[{"rect": [-25, 20, 25, 30]}]),
+    call("extrude", profile="Sketch3", distance=6),
+    call(
+        "as_built_joint",
+        type="revolute",
+        components=["Cam", "Base"],
+        position={"component": "Base", "face": TOP, "snap": "centre"},
+    ),
+    call(
+        "as_built_joint",
+        type="slider",
+        components=["Follower", "Base"],
+        position={
+            "component": "Base",
+            "face": {"normal": [0, 1, 0], "count": 1},
+            "snap": "centre",
+        },
+    ),
+]
 ASM_PIN = ASM_ARM + [
     call("new_component", label="Pin"),
     call("create_sketch", plane="XY", offset=10, geometry=[{"circle": [80, 30, 2]}]),
@@ -1918,6 +1991,7 @@ SETUPS.update(
         "asm_hinged": ASM_HINGED,
         "asm_moved": ASM_HINGED + [call("drive_joint", joint="Joint", angle=20)],
         "asm_slider": ASM_SLIDER,
+        "asm_cam": ASM_CAM,
         "asm_pin": ASM_PIN,
         "master_saved": MASTER_SAVED,
         "sketch_circle": SKETCH_CIRCLE,
@@ -1933,6 +2007,12 @@ SETUPS.update(
     }
 )
 EXAMPLES += [
+    {
+        "tool": "edit_joint",
+        "setup": "asm_hinged",
+        "args": {"joint": "Joint", "limits": {"angle": {"min": -90, "max": 30}}},
+        "note": "the arm turns from -90 to 30 degrees; drive_joint and drags stop there",
+    },
     {
         "tool": "as_built_joint",
         "setup": "asm_arm",
@@ -1960,6 +2040,15 @@ EXAMPLES += [
         "setup": "asm_slider",
         "args": {"joints": ["Joint", "Joint001"], "values": [360, 36]},
         "note": "a turn of the arm slides the block 36 mm",
+    },
+    {
+        "tool": "tangent_relationship",
+        "setup": "asm_cam",
+        "args": {
+            "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+            "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+        },
+        "note": "the follower rides on the cam: drive_joint the cam and it goes up and down",
     },
     {
         "tool": "contact",
@@ -2134,6 +2223,9 @@ MESH_PLATE = PLATE_HOLE + [
     call("import_file", path="{tmp}/plate.stl"),
 ]
 SETUPS.update({"mesh_plate": MESH_PLATE})
+SETUPS["mesh_plate_section"] = MESH_PLATE + [
+    {"tool": "mesh_section_sketch", "args": {"plane": "XY", "distance": 5}},
+]
 EXAMPLES += [
     {
         "tool": "inspect_mesh",
@@ -2174,5 +2266,11 @@ EXAMPLES += [
         "setup": "mesh_plate",
         "args": {"plane": "XY", "distance": 5},
         "note": "a sketch of the plate's outline and hole at 5 mm",
+    },
+    {
+        "tool": "fit_mesh_section",
+        "setup": "mesh_plate_section",
+        "args": {},
+        "note": "four lines and a circle on that section, ready to extrude",
     },
 ]
