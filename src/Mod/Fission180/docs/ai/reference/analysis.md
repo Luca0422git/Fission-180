@@ -83,7 +83,7 @@ Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 d
 {"face":"Face7","type":"cylinder","area_mm2":251.327,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"cylinder","radius":4,"count":1,"body":"Body"}}],
 "more":0}],
 "kind":"draft",
-"seconds":0.011}
+"seconds":0.03}
 ```
 
 ## More argument examples

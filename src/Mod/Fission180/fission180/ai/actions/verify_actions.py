@@ -988,13 +988,16 @@ def check_design(ctx, args):
             solid = [b for b in solid if b.Name not in rebuilt]
         if len(solid) >= 2:
             progress.step("looking for bodies that overlap (%d bodies)" % len(solid))
+            biting = []
             try:
                 shapes = [bodies.global_shape(b) for b in solid]
                 pairs = analysis.interference(list(zip([b.Label for b in solid], shapes)))
-                overlap = overlap_facts.add(pairs, solid, shapes)
-                biting = _threads_biting(doc, solid, pairs)
+                try:
+                    biting = _threads_biting(doc, solid, pairs)
+                except Exception as exc:  # (then every overlap is told as a clash)
+                    warnings.append("Screws in their holes could not be told apart: %s" % exc)
+                overlap = overlap_facts.add(pairs, solid, shapes, biting)
             except Exception as exc:
-                biting = []
                 warnings.append("Interference could not be checked: %s" % exc)
             if biting:  # (as it should be: the screw cuts its thread in the hole's wall)
                 notes.append(
@@ -1003,9 +1006,7 @@ def check_design(ctx, args):
                     % ", ".join("%s in %s" % pair for pair in biting)
                 )
                 for pair in overlap:
-                    if (pair["body1"], pair["body2"]) in biting:
-                        pair["thread"] = True
-                    elif (pair["body2"], pair["body1"]) in biting:
+                    if overlap_facts.among(pair["body1"], pair["body2"], biting):
                         pair["thread"] = True
             for pair in overlap:
                 if pair.get("thread"):
