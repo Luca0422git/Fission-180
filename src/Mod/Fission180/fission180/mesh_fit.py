@@ -741,7 +741,11 @@ def _scan(points, facets, progress, stats):
     edge = float(np.median(np.linalg.norm(P[F[:, 1]] - P[F[:, 0]], axis=1)))
     off = 0.02 * rough * edge  # (how far the scan's points lie off the part, typically)
     out = {"found": None, "why": "", "edge": edge, "off": off}
-    P = mesh_denoise_core.denoised(P, F, part(0.0, 0.2))
+    clean = mesh_denoise_core.denoised(P, F, part(0.0, 0.2))
+    # (strong noise hides itself from roughness, which looks at smooth places only: 0.15 mm was
+    # taken for 0.08. What the cleaning took off says it)
+    off = max(off, 1.4826 * float(np.median(np.abs(((P - clean) * mesh_denoise_core.point_normals(clean, F)).sum(axis=1)))))
+    P, out["off"] = clean, off
     region, models, tol, m = fc.segment(
         fc.Mesh(P, F, None, 0.2 * off), None, 1.4 * off, part(0.2, 0.7)
     )

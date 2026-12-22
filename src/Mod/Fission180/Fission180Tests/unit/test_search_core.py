@@ -225,7 +225,7 @@ class FirstWordsTests(unittest.TestCase):
         there = {n for i in ribbon_config.all_items() if i["command"]
                  for n in ([i["command"]] if isinstance(i["command"], str) else i["command"])}
         self.assertEqual(sorted(set(search_core.NEEDS_FIRST) - there), [])
-        self.assertIn("Move/Copy has nothing", search_core.NEEDS_FIRST["Fission180_Move"] % "Move/Copy")
+        self.assertIn("Make a body first", search_core.NEEDS_FIRST["Fission180_Move"])
 
 
 class WordsTests(unittest.TestCase):

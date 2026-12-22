@@ -2666,9 +2666,6 @@ class RevolveCommand:
             sketch = _sketch_in_edit()  # Revolve started in a sketch: revolve that sketch
             if not commands.finish_open_dialog():
                 return
-            if commands.nothing_to_use():
-                commands.tell("Revolve needs a sketch: use Create Sketch first.")
-                return
             Gui.Control.showDialog(RevolvePanel(App.ActiveDocument, sketch=sketch))
             log("revolve started")
         except Exception as exc:

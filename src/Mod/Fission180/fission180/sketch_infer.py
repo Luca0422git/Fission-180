@@ -222,6 +222,8 @@ class Inference:
         # Luca on the Quest); never for the mouse (pointer.in_event)
         self._held_snap = None
         self._held_grid = None
+        self._held_result = None  # the guide or direction it was on (sketch_infer_core.Options.held)
+        self._held_curve = None  # the curve it was on (_on_held_curve)
         self._hold = False  # this event may keep them (the VR laser, not swept on: _plan)
         self._last_raw = None  # the pointer at the event before (sketch mm)
         self.overlay = Overlay(session)
@@ -251,10 +253,14 @@ class Inference:
         self.last_step = None
         self.last_move = None
         self.last_start = None
-        self._held_snap = self._held_grid = None
+        self._let_go()
         self._last_raw = None
         self.arc.reset()
         self.overlay.clear()
+
+    def _let_go(self):
+        """Nothing holds the pointer any more: the next point is caught afresh."""
+        self._held_snap = self._held_grid = self._held_result = self._held_curve = None
 
     def close(self):
         self.reset()
@@ -264,7 +270,7 @@ class Inference:
         """The pointer left the 3D view: no guide or mark stays behind (an arc being
         dragged keeps the button held, so no Leave comes while it runs)."""
         try:
-            self._held_snap = self._held_grid = None
+            self._let_go()
             self.overlay.clear()
             self.last = None
         except Exception as exc:
@@ -286,7 +292,7 @@ class Inference:
             elif event.type() == QtCore.QEvent.MouseButtonRelease:
                 # the click placed its point (where the press went, held or not): the next
                 # point is caught afresh, never held on the one just placed
-                self._held_snap = self._held_grid = None
+                self._let_go()
         except Exception as exc:
             warn("sketch inference: %s" % exc)
             self.overlay.clear()
@@ -374,7 +380,7 @@ class Inference:
             return SWALLOW
         step = self._step(start) if tool is not None else None
         if ctrl and setting("CtrlFree"):
-            self._held_snap = self._held_grid = None
+            self._let_go()
             self.overlay.clear()
             self.last = None
             self.last_move = None  # Ctrl: no inference, also not for a typed length
@@ -389,7 +395,7 @@ class Inference:
             self.overlay.clear()
             return None
         if step is None:  # the tool asks for a size now (a radius, a width): no guides
-            self._held_snap = self._held_grid = None
+            self._let_go()
             self.overlay.clear()
             self.last, self.last_step = None, None
             return self._grid_plan(obj, event)
@@ -401,6 +407,7 @@ class Inference:
         reach = snap_pixels(view.ratio) * view.px
         self._hold = pointer.in_event() and not core.moving_on(view.raw, self._last_raw, reach)
         self._last_raw = view.raw
+        at, view = self._on_held_curve(obj, view)
         result, grid = self._infer(view, start)
         if (
             result is None
@@ -437,7 +444,7 @@ class Inference:
         if (step and kind in PRESSES and self.kind not in ("line", "spline")
                 and self._no_size(result, view, grid)):
             return SWALLOW
-        self._held_grid = self._grid_lines(result, view, grid)
+        self._held_grid, self._held_result = self._grid_lines(result, view, grid), result
         self.last, self.last_px, self.last_step = result, view.px, step
         if kind == QtCore.QEvent.MouseMove:
             self.last_move = (result, view.px, step)
@@ -448,7 +455,7 @@ class Inference:
             spot = self._freecad_snap(view)
             if spot is not None:
                 self.overlay.show_dot(spot, view.px)
-            return None
+            return (at, False, False, None, view.px) if at is not None else None
         pos = view.pixel_for(result.point)
         if pos is None:
             self.overlay.clear()
@@ -674,7 +681,9 @@ class Inference:
         if len(under) != 1 or under[0] not in core.AXES:
             return None
         axis = 0 if under[0] == -1 else 1
-        at = core.grid_snap(raw[axis], grid, reach)
+        margin = core.grid_hold_margin(grid, reach, snap_pixels(view.ratio) * view.px)
+        at = core.held_line(raw[axis], axis, self._held_grid if self._hold else None, grid, reach, margin)
+        at = core.grid_snap(raw[axis], grid, reach) if at is None else at
         point = (at, 0.0) if axis == 0 else (0.0, at)
         previous = start if start is not None else (self.placed[-1] if self.placed else None)
         if step and previous is not None and core.dist(point, previous) <= 1e-6 * grid:
@@ -698,7 +707,7 @@ class Inference:
             if not grid:
                 return None
             if result is not None:
-                return list(result.grid) if result.grid else None
+                return list(result.grid or result.beside_grid or ()) or None
             if self._freecad_snap(view) is not None:
                 return None
             # (FreeCAD's own grid rule places it: the same as ours where grid_capped said None)
@@ -853,6 +862,9 @@ class Inference:
             grid=_grid_size(self.session),
             grid_reach=grid_reach(view.px),
         )
+        if self._hold:  # (the VR laser at rest: a guide or a direction holds as a snap point does)
+            opt.held, opt.held_grid = self._held_result, self._held_grid
+            opt.held_margin = core.grid_hold_margin(opt.grid, opt.grid_reach, reach)
         # hovering a point acquires it (Fusion keeps the last 3), a line likewise
         keep = max(0, int(setting("MaxHovered")))
         hit = core.nearest_vertex(raw, verts, reach)
@@ -881,6 +893,34 @@ class Inference:
             geos = self._curve_geos
             result.on_curve_geo = geos[result.on_curve] if result.on_curve < len(geos) else None
         return result, opt.grid
+
+    def _on_held_curve(self, obj, view):
+        """(where the pointer is taken to be, or None: where it is; the view there): the VR laser at
+        rest, just out of reach of the curve it was on at the event before, is still on it (up to
+        RELEASE times the reach: a trembling hand flipped the point between the curve and the
+        grid). FreeCAD then puts the point on the curve as if the laser had not moved off it."""
+        held, self._held_curve = self._held_curve if self._hold else None, None
+        try:
+            _verts, curves, _lines, _keyed = self._geometry()
+            hits = [(g, c) for g, c in zip(self._curve_geos, curves) if g not in (None, -1, -2)]
+            pick = _pick_pixels(view.ratio) * view.px
+            under = [(core.curve_distance(view.raw, c), g) for g, c in hits if core.near_curve(view.raw, c, pick)]
+            if under:
+                self._held_curve = min(under)[1]
+                return None, view
+            curve = next((c for g, c in hits if g == held), None) if held is not None else None
+            if curve is None or not core.near_curve(view.raw, curve, pick * core.RELEASE):
+                return None, view
+            point = core.nearest_on_curve(view.raw, curve)
+            at = view.pixel_for(point) if point is not None else None
+            there = _ViewMap(self.session, obj, at) if at is not None else None
+            if there is None or not there.ok:
+                return None, view
+            self._held_curve = held
+            return at, there
+        except Exception as exc:
+            warn("sketch inference: %s" % exc)
+            return None, view
 
     def _freecad_snap(self, view):
         """Where FreeCAD's own snapping puts the point when Fission 180 leaves it alone: a
@@ -2136,13 +2176,16 @@ class TangentArc:
         self.end = None  # where its free end is
         self.end_key = None  # a sketch vertex the free end snapped to
         self.guides = []
+        self.last_raw = None  # the pointer at the event before
+        self.held = (None, None, None)  # what its end sat on there: point, Result, grid lines
 
     def reset(self):
         was = self.state
         self.state = None
         self.press = self.start = self.tangent = self.prev = None
-        self.arc = self.end = self.end_key = None
+        self.arc = self.end = self.end_key = self.last_raw = None
         self.guides = []
+        self.held = (None, None, None)
         if was is not None:
             self.infer.overlay.clear()
 
@@ -2229,12 +2272,20 @@ class TangentArc:
         a guide crossing, or the grid."""
         infer = self.infer
         raw = view.raw
+        pick = snap_pixels(view.ratio) * view.px
+        # (the VR laser at rest holds what the end sat on, as every other point does: _plan)
+        hold = pointer.in_event() and not core.moving_on(raw, self.last_raw, pick)
+        held_key, held_result, held_grid = self.held if hold else (None, None, None)
+        self.last_raw, self.held = raw, (None, None, None)
         if ctrl and setting("CtrlFree"):
             return raw, None, []
         verts, _curves, _lines, keyed = infer._geometry()
-        pick = snap_pixels(view.ratio) * view.px
         hit = core.nearest_vertex(raw, verts, pick)
+        if hit is None and held_key in keyed:
+            if core.dist(raw, keyed[held_key]) <= core.RELEASE * pick:
+                hit = (held_key, keyed[held_key])
         if hit is not None and core.dist(hit[1], self.start) > pick:
+            self.held = (hit[0], None, None)
             return hit[1], hit[0], []
         opt = core.Options(
             guide_px=setting("GuidePixels"),
@@ -2242,17 +2293,22 @@ class TangentArc:
             grid=_grid_size(infer.session),
             grid_reach=grid_reach(view.px),
         )
+        reach = opt.grid_reach
+        margin = core.grid_hold_margin(opt.grid, reach, pick)
+        opt.held, opt.held_grid, opt.held_margin = held_result, held_grid, margin
         keys = list(infer.tool_points) + [k for k in infer.acquired if k not in infer.tool_points]
         acquired = [(k, keyed[k]) for k in keys if k in keyed]
         result = core.infer(raw, None, acquired, [], [], [], view.px, opt, (), [self.start])
         if result is not None and result.guides:
+            self.held = (None, result, infer._grid_lines(result, view, opt.grid))
             return result.point, None, list(result.guides)
-        reach = opt.grid_reach
-        return (
-            (core.grid_snap(raw[0], opt.grid, reach), core.grid_snap(raw[1], opt.grid, reach)),
-            None,
-            [],
-        )
+        free = core.grid_held(raw, held_grid, opt.grid, reach, margin)
+        if free is None:
+            at = [core.grid_snap(raw[i], opt.grid, reach) for i in (0, 1)]
+            free = core.Result(tuple(at))
+            free.grid = [(i, at[i]) for i in (0, 1) if at[i] != raw[i]]
+        self.held = (None, None, free.grid)
+        return free.point, None, []
 
     def _place(self, arc, prev, end_key, guides):
         """Add the arc with its tangency (and the constraints of its free end) in one

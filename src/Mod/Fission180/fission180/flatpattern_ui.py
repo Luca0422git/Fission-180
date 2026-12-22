@@ -354,6 +354,7 @@ class CreateFlatPatternPanel(SheetPanel):
     icon = "sm_flat_pattern"
     SLOTS = (("face", "Stationary Face", planar_face, False),)
     ASK = "Pick a flat top or bottom face of a wall: it lies on XY."
+    square = True
 
     def __init__(self, doc):
         self.made = None
@@ -379,7 +380,7 @@ class CreateFlatPatternPanel(SheetPanel):
             self.info.setText(self.ASK)
             return
         flat = result.shape.copy()
-        flat.transformShape(unfolder.flat_frame(result))
+        flat.transformShape(unfolder.flat_frame(result, self.square))
         bb = flat.BoundBox
         self.say("")
         self.info.setText(
@@ -491,6 +492,7 @@ class EditFlatPatternPanel(CreateFlatPatternPanel):
 
     def __init__(self, fp, opened=False, shown=()):
         self.flat = fp
+        self.square = getattr(fp, flatpattern.SQUARE, False)
         self.opened = opened  # the flat pattern was open: back to it after Cancel too
         self.unhidden = list(shown)  # shown to pick on: hidden again when the dialog closes
         super().__init__(fp.Document)

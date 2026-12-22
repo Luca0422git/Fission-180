@@ -1037,7 +1037,9 @@ def element_signature(shape, element):
                 sig["dir"] = list(_tuple(el.tangentAt(middle)))
             return sig
         if kind == "Vertex":
-            return {"type": "Vertex", "point": list(_tuple(el.Point))}
+            sig = {"type": "Vertex", "point": list(_tuple(el.Point))}
+            normals = _corner_normals(shape, el)
+            return dict(sig, corner=normals) if len(normals) >= 3 else sig
     except Exception:
         return None
     return None
@@ -1182,6 +1184,26 @@ def _same_way(shape, element, sig):
             if (dot if key == "normal" else abs(dot)) < ALIKE_DOT:
                 return False
     return True
+
+
+def _corner_normals(shape, vertex):
+    """The normals of the flat faces that meet at a corner, in a fixed order."""
+    import Part
+
+    found = []
+    for face in shape.ancestorsOfType(vertex, Part.Face):
+        if face.Surface.TypeId == "Part::GeomPlane":
+            found.append([round(c, 4) + 0.0 for c in _tuple(face.normalAt(0.0, 0.0))])
+    return sorted(found)
+
+
+def _same_corner(shape, element, sig):
+    """True when `element` is a corner between flat faces that look the same ways as those at
+    the one `sig` describes."""
+    normals = sig.get("corner") or []
+    if len(normals) < 3 or sig.get("type") != "Vertex":
+        return False
+    return (element_signature(shape, element) or {}).get("corner") == normals
 
 
 def find_alike(shape, sig):
@@ -1478,6 +1500,8 @@ def _repair_side(joint, index):
                     changed = True
                 continue
             found = find_alike(shape, sig)
+        if found is None and lost and same_count and _same_corner(shape, name, sig):
+            found = name  # (a corner a resize moved far: FreeCAD lost its name, 2026-12-23)
         if found is None:
             # gone for good, or its name now belongs to something else: the joint says so
             # (note_lost) and stays where it is, rather than jump onto another face

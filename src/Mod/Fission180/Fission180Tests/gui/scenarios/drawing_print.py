@@ -164,6 +164,20 @@ def d_no_plugin():
     drawing_print_ui.ASK.update(dialog=None, small=None)
     state["reach"] = drawing_print_ui.printers_reachable
     h.check("this computer's Qt has its printer plug-in", state["reach"]())
+    # on Windows Qt is asked for the printers: there is no plug-in folder to look for
+    from types import SimpleNamespace as Fake
+
+    real, support = drawing_print_ui.sys, drawing_print_ui._support
+    names = []
+    info = Fake(availablePrinterNames=lambda: names)
+    try:
+        drawing_print_ui.sys = Fake(platform="win32")
+        drawing_print_ui._support = lambda: Fake(QPrinterInfo=info)
+        h.check("Windows without a printer: the PDF", not state["reach"]())
+        names.append("Microsoft Print to PDF")
+        h.check("Windows with one: the print dialog", state["reach"]())
+    finally:
+        drawing_print_ui.sys, drawing_print_ui._support = real, support
     drawing_print_ui.printers_reachable = lambda: False
     state["opened"] = d.record_opener()
     w.menu("EXPORT", "Print")

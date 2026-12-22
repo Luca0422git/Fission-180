@@ -94,6 +94,7 @@ class Skin:
         """(mm2 on the bed, {face number: [mm2 over nothing, a point of it]})."""
         up = App.Vector(*up).normalize()
         self.bridges = {}  # face number -> mm it spans, of the last way up asked for
+        self.flanks = 0.0  # mm2 of upright threads' flanks, which print without support
         limit = -math.sin(math.radians(angle + 1.0))  # (a slope made at that angle passes)
         low = min(p.dot(up) for row in self.rows for p in row[1:4])
         bed, under = 0.0, {}
@@ -111,6 +112,10 @@ class Skin:
                 row = under.setdefault(i, [0.0, middle])
                 row[0] += area
         for i in list(under):
+            axis = getattr(self, "threads", {}).get(i)
+            if axis is not None and abs(axis.dot(up)) > 0.98:
+                self.flanks += under.pop(i)[0]
+                continue
             if under[i][0] < LEDGE or self._hole_roof(i):
                 del under[i]
                 continue
@@ -127,6 +132,7 @@ class Skin:
         mesh = Mesh.Mesh([[a, b, c] for _i, a, b, c, _n, _r in self.rows])
         if mesh.CountFacets != len(self.rows):
             return None  # (triangles it threw away: the numbers no longer fit)
+        self.looked = True
         total = sum(row[5] for row in self.rows) or 1.0
         found = {}
         rays = max(300, min(RAYS, int(2e7 / len(self.rows))))  # (each ray looks at all of them)

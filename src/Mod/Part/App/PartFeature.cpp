@@ -1602,6 +1602,12 @@ const std::vector<std::string>& Feature::searchElementCache(
 TopLoc_Location Feature::getLocation() const
 {
     Base::Placement pl = this->Placement.getValue();
+    // FISSION180: a feature at the origin has no location. A location made of an identity is not
+    // empty for OCCT and never cancels: every step left one more on each face of the body, and long
+    // timelines got slower with every step (docs/fission180/core-patches.md).
+    if (pl.toMatrix() == Base::Matrix4D()) {
+        return TopLoc_Location();
+    }
     Base::Rotation rot(pl.getRotation());
     Base::Vector3d axis;
     double angle;

@@ -483,7 +483,10 @@ def _columns_fit(page):
     """(names cut, keys cut, widths) of the Keyboard Shortcuts list as laid out on the screen."""
     table = page.table
     fm = table.fontMetrics()
-    margin = 8  # (the cell's own margins)
+    # (what the cell keeps free: Qt's text margin on both sides and the grid's line. A fixed 8 said
+    # that "Ctrl+Shift+Tab" was cut in a column made exactly for it)
+    style = table.style()
+    margin = 2 * (style.pixelMetric(QtWidgets.QStyle.PM_FocusFrameHMargin, None, table) + 1) + int(table.showGrid())
     name_width, key_width = table.columnWidth(0), table.columnWidth(1)
     names = [row[0] for row in page.rows if fm.horizontalAdvance(row[0]) + margin > name_width]
     keys = [row[1] for row in page.rows if fm.horizontalAdvance(row[1]) + margin > key_width]

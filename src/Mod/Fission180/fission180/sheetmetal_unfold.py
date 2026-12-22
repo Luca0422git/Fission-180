@@ -1117,19 +1117,47 @@ def bends_text(count):
     return "%s bend%s" % (count or "no", "" if count == 1 else "s")
 
 
-def flat_frame(result):
+def longest_fold(bends):
+    """The direction of the longest fold line, or None: a fold that cut-outs interrupt is one
+    line, as long as its pieces together."""
+    lines = []
+    for bend in bends:
+        a, b = bend.centre
+        length = (b - a).Length
+        if length < 1e-6:
+            continue
+        way = (b - a) * (1.0 / length)
+        for line in lines:
+            if line[1].cross(way).Length < 1e-6 and line[1].cross(a - line[2]).Length < 1e-3:
+                line[0] += length
+                break
+        else:
+            lines.append([length, way, a])
+    return max(lines, key=lambda line: line[0])[1] if lines else None
+
+
+def flat_frame(result, square=True):
     """A placement that lays the result on XY: the stationary face at z = 0 facing +Z, its
-    longest straight edge along +X, the outline's lower-left corner at the origin."""
+    longest straight edge along +X, the outline's lower-left corner at the origin. `square`:
+    the longest edge that runs along or across the longest fold, so the blank is no bigger than
+    it has to be (a triangular web lay on its slanted edge); False: flat patterns made before."""
     face = result.stationary
     n = App.Vector(result.normal).normalize()
+    fold = longest_fold(result.bends) if square else None
     best = None
     for e in face.Edges:
-        if isinstance(e.Curve, (Part.Line, Part.LineSegment)) and (
-            best is None or e.Length > best.Length
-        ):
+        if not isinstance(e.Curve, (Part.Line, Part.LineSegment)):
+            continue
+        if fold is not None:
+            way = e.tangentAt(e.FirstParameter)
+            if min(abs(way.dot(fold)), way.cross(fold).Length) > 1e-6:
+                continue
+        if best is None or e.Length > best.Length:
             best = e
     if best is not None:
         x = best.Vertexes[-1].Point - best.Vertexes[0].Point
+    elif fold is not None:
+        x = fold
     else:
         x = App.Vector(1, 0, 0) if abs(n.x) < 0.9 else App.Vector(0, 1, 0)
     x = x - n * x.dot(n)

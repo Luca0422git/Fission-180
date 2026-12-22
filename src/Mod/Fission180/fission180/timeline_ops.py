@@ -1742,6 +1742,20 @@ def joined(doc, title):
     transactions.close(doc)
 
 
+@contextlib.contextmanager
+def inside(doc):
+    """This module's operations as a part of the undo step the caller has open already: they
+    neither open nor close one."""
+    if doc.Name in _JOINED:
+        yield
+        return
+    _JOINED.append(doc.Name)
+    try:
+        yield
+    finally:
+        _JOINED.remove(doc.Name)
+
+
 def end_transaction(doc, abort=False):
     """Close the undo step _transaction opened (inside `joined`: left to the whole. Suppress and
     Unsuppress closed it themselves: a size changed after them in the same action, a switch of
@@ -3591,6 +3605,8 @@ def repair_references(doc):
         if ref is None:
             continue
         linked, subs = ref
+        if linked is not None and linked is not base and linked.Name != key[0]:
+            continue  # put on something else since, a plane or another step's face (its dialog): that counts
         state = list(getattr(obj, "State", []))
         lost = any(s.startswith("?") for s in subs)
         broken = "Invalid" in state or "Error" in state

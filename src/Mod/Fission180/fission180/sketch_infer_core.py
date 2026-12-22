@@ -108,6 +108,12 @@ class Options:
         # how far (mm) a grid line pulls a coordinate: a distance on the screen (the
         # sketch's GridSnapPixels), never a share of the spacing alone (grid_snap)
         self.grid_reach = None
+        # the VR laser at rest only (sketch_infer, sketch_draw): what placed the point at the
+        # event before, so a trembling hand does not flip it (RELEASE): that Result, the grid
+        # lines [(axis, value)] it sat on, and how far (mm) past their reach those hold
+        self.held = None
+        self.held_grid = None
+        self.held_margin = 0.0
         for name, value in values.items():
             if not hasattr(self, name):
                 raise AttributeError(name)
@@ -157,6 +163,9 @@ class Result:
         # degrees from the line it starts on, onto an arc): the index of that curve in the
         # `curves` given to infer(), or None
         self.on_curve = None
+        # the grid lines [(axis, value)] a point with a guide or a level / upright direction
+        # sits on with its other coordinate (held at the next event: Options.held_grid)
+        self.beside_grid = None
         # a free point the grid alone placed (grid_capped): the (axis, value) pairs of
         # the coordinates on a grid line, [] when none is; None for every other result
         self.grid = None
@@ -722,6 +731,21 @@ def sticky_snap(raw, held, found, points, tol, release=None):
     return current
 
 
+def held_line(value, axis, held, grid, reach, margin):
+    """The grid line of `held` ([(axis, value)]) that coordinate `axis` stays on: `value` (mm) is
+    within the line's own reach (grid_snap's: half the spacing with FULL) plus `margin` of it.
+    None: no such line (or none of this grid: the spacing changed meanwhile, the zoom)."""
+    if not held or not grid or grid <= 0 or reach is None:
+        return None
+    catch = grid / 2.0 if reach == FULL else min(grid / 5.0, reach)
+    for a, line in held:
+        if a != axis or abs(line - grid_line(line, grid)) > 1e-9 * max(1.0, abs(line)):
+            continue
+        if abs(value - line) <= catch + max(float(margin), 0.0):
+            return line
+    return None
+
+
 def grid_held(raw, held, grid, reach, margin):
     """Where the free point at `raw` goes when it sat on the grid lines `held` ([(axis,
     value)], a Result's `grid`) at the event before: each of those coordinates stays on its
@@ -731,14 +755,12 @@ def grid_held(raw, held, grid, reach, margin):
     None (no line held, or none made a difference)."""
     if not held or not grid or grid <= 0 or reach is None:
         return None
-    catch = grid / 2.0 if reach == FULL else min(grid / 5.0, reach)
     point = [grid_snap(raw[0], grid, reach), grid_snap(raw[1], grid, reach)]
     kept = False
-    for axis, value in held:
-        if abs(value - grid_line(value, grid)) > 1e-9 * max(1.0, abs(value)):
-            continue  # (no line of this grid: the spacing changed meanwhile, the zoom)
-        if point[axis] != value and abs(raw[axis] - value) <= catch + max(float(margin), 0.0):
-            point[axis] = value
+    for axis in (0, 1):
+        line = held_line(raw[axis], axis, held, grid, reach, margin)
+        if line is not None and point[axis] != line:
+            point[axis] = line
             kept = True
     if not kept:
         return None
@@ -900,7 +922,7 @@ def infer(raw, start, acquired, lines, vertices, curves, px, opt, parallel_lines
         return result  # None: FreeCAD snaps onto that curve
     direction = None
     if start is not None and dist(raw, start) >= opt.min_len_px * px:
-        direction = _direction(raw, start, lines, parallel_lines, px, opt)
+        direction = _held_direction(raw, start, lines, parallel_lines, px, opt)
     best_x, best_y = _guides(raw, start, acquired, px, opt, anchors)
     result = _combine(raw, start, direction, best_x, best_y, px, opt)
     if result is not None:
@@ -955,7 +977,7 @@ def direction_meets_curve(raw, start, lines, parallel_lines, curves, px, opt):
 
     The meeting point must be about as near the pointer as the direction's own snap
     allows (its angle tolerance at the pointer's distance, plus the pick radius)."""
-    direction = _direction(raw, start, lines, parallel_lines, px, opt)
+    direction = _held_direction(raw, start, lines, parallel_lines, px, opt)
     if direction is None:
         return None
     kind, d, other, corner, along = direction
@@ -1107,23 +1129,69 @@ def _direction(raw, start, lines, parallel_lines, px, opt):
     return None
 
 
+def _held_direction(raw, start, lines, parallel_lines, px, opt):
+    """_direction, with the direction of the event before holding against a small wobble
+    (Options.held: the VR laser at rest). It stays up to RELEASE times its own angle, and never
+    more than RELEASE - 1 times a guide's reach (on the screen) further off than that angle
+    allows; another direction takes over only when the held one is out of its own angle or the
+    new one is SWITCH times nearer."""
+    fresh = _direction(raw, start, lines, parallel_lines, px, opt)
+    held = opt.held
+    if held is None or held.kind is None or held.direction is None or held.start is None or held.on_line:
+        return fresh  # (on_line: the foot of a perpendicular on another line, no direction of its own)
+    if dist(held.start, start) > 1e-9 * max(1.0, abs(start[0]), abs(start[1])):
+        return fresh  # (another line's)
+    if held.other is not None and all(geo != held.other for geo, _a, _b in list(lines) + list(parallel_lines)):
+        return fresh  # (the line it was square to is gone)
+    if fresh is not None and fresh[0] == held.kind and angle_between(fresh[1], held.direction) < 1e-9:
+        return fresh
+    degrees = {HORIZONTAL: opt.hv_deg, VERTICAL: opt.hv_deg, PERPENDICULAR: opt.perp_deg,
+               DIAGONAL: opt.diag_deg, PARALLEL: opt.parallel_deg}.get(held.kind, 0.0)
+    own = math.radians(degrees)
+    v = sub(raw, start)
+    off = angle_between(v, held.direction)
+    slack = math.asin(min(1.0, (RELEASE - 1.0) * opt.guide_px * px / max(length(v), 1e-9)))
+    if own <= 0.0 or off > min(own * RELEASE, own + slack):
+        return fresh
+    if fresh is not None and (off > own or angle_between(v, fresh[1]) < SWITCH * off):
+        return fresh
+    return (held.kind, held.direction, held.other, held.corner, held.along)
+
+
 def _guides(raw, start, acquired, px, opt, anchors=()):
-    """The nearest vertical guide (same x) and horizontal guide (same y), or None."""
+    """The nearest vertical guide (same x) and horizontal guide (same y), or None. A guide the
+    point was on at the event before (Options.held) holds as a snap point does (sticky_snap)."""
     tol = opt.guide_px * px
     eps = max(1e-4, 0.05 * px)
     near = opt.pick_px * px  # anchors are where FreeCAD put them, known to a pixel or so
-    best_x = best_y = None
+    found = {SAME_X: [], SAME_Y: []}  # axis: (distance, Guide)
     for key, point in acquired:
         if start is not None and dist(point, start) <= eps:
             continue  # the line's own start: level/upright covers it
         if any(dist(point, a) <= near for a in anchors):
             continue  # a point of the shape being drawn
-        dx, dy = abs(raw[0] - point[0]), abs(raw[1] - point[1])
-        if dx <= tol and (best_x is None or dx < best_x[0]):
-            best_x = (dx, Guide(key, point, SAME_X))
-        if dy <= tol and (best_y is None or dy < best_y[0]):
-            best_y = (dy, Guide(key, point, SAME_Y))
-    return (best_x[1] if best_x else None), (best_y[1] if best_y else None)
+        for i, axis in ((0, SAME_X), (1, SAME_Y)):
+            d = abs(raw[i] - point[i])
+            if d <= tol or (d <= RELEASE * tol and _on_guide(opt.held, key, axis)):
+                found[axis].append((d, Guide(key, point, axis)))
+    return _guide_of(found[SAME_X], tol, opt.held), _guide_of(found[SAME_Y], tol, opt.held)
+
+
+def _on_guide(held, key, axis):
+    """The Result `held` (or None) has its point on the guide of `key` along `axis`."""
+    return held is not None and any(g.key == key and g.axis == axis for g in held.guides)
+
+
+def _guide_of(found, tol, held):
+    """The Guide to take of `found` [(distance, Guide)]: the nearest, unless the held one is there
+    and still within its own reach `tol` and not SWITCH times further than the nearest."""
+    if not found:
+        return None
+    near = min(found, key=lambda item: item[0])
+    kept = next((item for item in found if _on_guide(held, item[1].key, item[1].axis)), None)
+    if kept is None or kept is near:
+        return near[1]
+    return near[1] if kept[0] > tol or near[0] < SWITCH * kept[0] else kept[1]
 
 
 def _combine(raw, start, direction, guide_x, guide_y, px, opt):
@@ -1142,26 +1210,40 @@ def _combine(raw, start, direction, guide_x, guide_y, px, opt):
                 continue
             point = add(start, mul(d, t))
             gap = dist(point, raw)
-            if gap <= 2 * tol and (best is None or gap < best[0]):
+            wide = RELEASE if _on_guide(opt.held, guide.key, guide.axis) else 1.0
+            if gap <= 2 * tol * wide and (best is None or gap < best[0]):
                 best = (gap, point, guide)
         if best is not None:
             result = Result(best[1], [best[2]], kind, d, other)
         else:
             t = dot(sub(raw, start), d)
             point = add(start, mul(d, t))
-            if kind == HORIZONTAL:
-                point = (grid_snap(point[0], opt.grid, opt.grid_reach), point[1])
-            elif kind == VERTICAL:
-                point = (point[0], grid_snap(point[1], opt.grid, opt.grid_reach))
+            free = {HORIZONTAL: 0, VERTICAL: 1}.get(kind)  # (the coordinate the grid may place)
+            loose = point
+            if free is not None:
+                at = _grid_or_held(point[free], free, opt)
+                point = (at, point[1]) if free == 0 else (point[0], at)
             result = Result(point, [], kind, d, other)
+            result.beside_grid = [(free, point[free])] if point != loose else None
         if kind == PERPENDICULAR:
             result.corner, result.along = corner, along
         return result
     if guide_x is None and guide_y is None:
         return None
-    x = guide_x.anchor[0] if guide_x else grid_snap(raw[0], opt.grid, opt.grid_reach)
-    y = guide_y.anchor[1] if guide_y else grid_snap(raw[1], opt.grid, opt.grid_reach)
-    return Result((x, y), [g for g in (guide_x, guide_y) if g is not None])
+    x = guide_x.anchor[0] if guide_x else _grid_or_held(raw[0], 0, opt)
+    y = guide_y.anchor[1] if guide_y else _grid_or_held(raw[1], 1, opt)
+    result = Result((x, y), [g for g in (guide_x, guide_y) if g is not None])
+    result.beside_grid = [
+        (axis, at) for axis, at, guide in ((0, x, guide_x), (1, y, guide_y)) if not guide and at != raw[axis]
+    ] or None
+    return result
+
+
+def _grid_or_held(value, axis, opt):
+    """One free coordinate on the grid line it sat on at the event before (held_line), else where
+    the grid snap puts it."""
+    line = held_line(value, axis, opt.held_grid, opt.grid, opt.grid_reach, opt.held_margin)
+    return grid_snap(value, opt.grid, opt.grid_reach) if line is None else line
 
 
 def locked_values(result, start=None):

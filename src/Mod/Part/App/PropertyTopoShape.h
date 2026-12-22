@@ -311,6 +311,10 @@ private:
 private:
     std::unordered_map<std::string, TopoShape> cache;
     boost::signals2::scoped_connection connChanged;
+    // FISSION180: what puts shapes back without a change here (docs/fission180/core-patches.md)
+    boost::signals2::scoped_connection connUndo;
+    boost::signals2::scoped_connection connRedo;
+    boost::signals2::scoped_connection connAbort;
 };
 
 }  // namespace Part
