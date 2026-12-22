@@ -1046,6 +1046,9 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         " selection-background-color: #3fa9f5; selection-color: #ffffff; }"
     )
 
+    STAYS_ON_SCREEN = False  # with its place off the screen: hidden (True: at the edge)
+    SCREEN_EDGE = 40  # px from the view's edge it then sits
+
     def __init__(self, text, commit, parent=None, cancel=None, other_side=False, past_tip=False):
         super().__init__(parent if parent is not None else view_widget())
         self.other_side = other_side  # starts on the arrow's other side (arrow_box_core.spot)
@@ -1114,7 +1117,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         the screen, never over it (nor over the dialog's other handles, `avoid`: their
         (tail, tip, radius) in pixels, nor over its other boxes, `avoid_rects`), so an
         arrow that points sideways (a side face in the Front view) stays grabbable. Hidden
-        when the anchor is off screen."""
+        when the anchor is off screen, unless it is being typed in (or STAYS_ON_SCREEN)."""
         from . import arrow_box_core
 
         parent = self.parentWidget()
@@ -1131,8 +1134,16 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         anchor = App.Vector(anchor)
         ax, ay = pixel(anchor)
         if not (0 <= ax < parent.width() and 0 <= ay < height):
-            self.hide()
-            return
+            if self.isVisible() and (self.edited or self.hasFocus()):
+                # (the preview of what is typed drew its arrow off the screen: hidden, the box
+                # lost the keyboard, and "60 Tab 60" for a Box became a length of 6060)
+                return
+            if not self.STAYS_ON_SCREEN:
+                self.hide()
+                return
+            edge = self.SCREEN_EDGE
+            ax = min(max(ax, edge), max(parent.width() - edge, edge))
+            ay = min(max(ay, edge), max(height - edge, edge))
         self.anchor = QtCore.QPoint(int(ax), int(ay))
         tail_px = pixel(App.Vector(tail))
         tip_px = pixel(App.Vector(tip))

@@ -308,6 +308,10 @@ d_sizes.done_what = "the box placed, waiting for its height"
 
 
 def d_height():
+    # (the first side runs off the screen as soon as it is previewed: its box kept the keyboard)
+    p = pi.panel("BoxPanel")
+    sizes = [p.fields[name].value() for name in ("length", "width")]
+    h.check("D 60, Tab, 60: 60 x 60", sizes == [60.0, 60.0], sizes)
     keyboard("120")
     h.caught_up(pi.panel("BoxPanel"))
 
