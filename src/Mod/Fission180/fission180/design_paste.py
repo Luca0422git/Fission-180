@@ -176,6 +176,40 @@ def _belongs(obj, tops):
     return False
 
 
+def _own_mirrored(doc, tops, new):
+    """A mirrored component whose original (and mirror step) stay outside the copied things: its
+    solids stay as they are, and it is a component of its own, not a copy of anything."""
+    from . import component_pattern, instances, pattern
+
+    for obj in [doc.getObject(n) for n in new]:
+        if obj is None or not instances.is_instance(obj) or not _belongs(obj, tops):
+            continue
+        step = instances.pattern_of(obj)
+        if step is None or pattern.kind_of(step) != "mirror":
+            continue
+        source = component_pattern.source_of(step)
+        if source is not None and _belongs(source, tops):
+            continue
+        for feature, _body in instances.copy_features(obj):
+            feature.Source = feature.Root = feature.Pattern = None
+        for part in [obj] + instances.nested_holders(obj):
+            if part is not obj:
+                part.Fission180Timeline = True
+            for prop in (
+                instances.INSTANCE_OF,
+                instances.PATTERN,
+                instances.INDEX,
+                instances.NESTED,
+                instances.NESTED_OF,
+            ):
+                if prop in part.PropertiesList:
+                    if "Link" in part.getTypeIdOfProperty(prop):
+                        setattr(part, prop, None)  # (FreeCAD keeps the user listed otherwise)
+                    part.removeProperty(prop)
+        if getattr(obj, "Fission180Timeline", True) is False:
+            obj.Fission180Timeline = True
+
+
 def cut_loose(doc, tops, new):
     """Clear away what `doc.copyObject` brought along from outside the copied things `tops`
     (see the module's text). `new`: the names of everything the copy made."""
@@ -188,6 +222,7 @@ def cut_loose(doc, tops, new):
     if not loose:
         return
     names = {o.Name for o in loose}
+    _own_mirrored(doc, tops, new)
     for obj in [o for o in (doc.getObject(n) for n in new) if o is not None]:
         if obj.Name in names or not components.is_reference(obj):
             continue
@@ -219,32 +254,23 @@ def cut_loose(doc, tops, new):
         log("came along, still used: %s" % ", ".join(left[:10]))
 
 
-def twins(source, copied):
-    """[(object, its copy)] for `source` and every component and body in it. FreeCAD copies a
-    component's content in the same order, so this holds whatever it is called."""
-    kinds = (components.PART, components.BODY)
-    found = [(source, copied)]
-    if components.is_component(source):
-        there = [o for o in source.Group if o.TypeId in kinds]
-        here = [o for o in copied.Group if o.TypeId in kinds]
-        for a, b in zip(there, here):
-            found += twins(a, b)
-    return found
-
-
 def _same_labels(source, copied):
     """FreeCAD numbers a copy's label when the name is taken (Body001): the copies keep the
     names they have in their own design (Body1 in every component, as in Fusion)."""
-    for original, made in twins(source, copied):
+    from . import joints_carry
+
+    for original, made in joints_carry.twins(source, copied):
+        if original.TypeId not in (components.PART, components.BODY):
+            continue
         if made.Label != original.Label:
             made.Label = original.Label
 
 
 # -- the copy ----------------------------------------------------------------------------------
-def copy_between(doc, sources):
+def copy_between(doc, sources, names=None):
     """``doc.copyObject`` of `sources`, objects of another open design, with what they use,
     tidied up (see the module's text). Returns the copies, in order. The caller holds the undo
-    step and recomputes."""
+    step and recomputes. `names` (a dict): filled with the parameters' names here."""
     other = sources[0].Document
     before = {o.Name for o in doc.Objects}
     made_set = False
@@ -258,9 +284,12 @@ def copy_between(doc, sources):
     new = [o for o in doc.Objects if o.Name not in before]
     for source, copied in zip(sources, copies):
         _same_labels(source, copied)
-    names = [o.Name for o in new if o.Name != parameters_core.CONTAINER]
-    cut_loose(doc, copies, names)
-    merge_parameters(doc, other, [o for o in (doc.getObject(n) for n in names) if o is not None])
+    made_names = [o.Name for o in new if o.Name != parameters_core.CONTAINER]
+    cut_loose(doc, copies, made_names)
+    left = [o for o in (doc.getObject(n) for n in made_names) if o is not None]
+    found = merge_parameters(doc, other, left)
+    if names is not None:
+        names.update(found)
     own = parameters.container(doc)
     if made_set and own is not None and not parameters.user_names(doc):
         doc.removeObject(own.Name)
@@ -282,24 +311,56 @@ def _relink_files(source, copied):
             setattr(new, design_insert.LINKED_FILE, design_insert._relative(copied.Document, path))
 
 
+def _worked_on(part):
+    """True when a mirrored copy has steps of its own on top of the mirrored solids."""
+    from . import instances
+
+    for _feature, body in instances.copy_features(part):
+        if body is not None and any(o.TypeId != "PartDesign::FeatureBase" for o in body.Group):
+            return True
+    return False
+
+
+def _mirror_of(part):
+    """(placement of the original's copy, a point of the mirror plane, its normal) that show
+    the mirrored component `part`; None for any other component."""
+    from . import component_pattern, instances, mirrored_part
+
+    if not components.is_component(part) or not instances.is_mirrored(part):
+        return None
+    plane = component_pattern.mirror_plane(instances.pattern_of(part))
+    pairs = [b for _f, b in instances.copy_features(part) if b is not None]
+    carried = instances.carried(pairs[0]) if pairs else None
+    if plane is None or carried is None:
+        raise ValueError("The mirror plane of %s is gone: it cannot be copied." % part.Label)
+    rigid = App.Placement(mirrored_part._reflection(*plane).multiply(carried))
+    place = rigid.multiply(instances.global_placement(instances.source_of(part)))
+    return place, plane[0], plane[1]
+
+
 def paste(doc, sources, parent=None):
     """Copies of `sources` (components or bodies of another open design) in `parent` (None:
     the root) of `doc`, each with its own features, standing where the copied one stands in its
     design. Raises ValueError with the reason. No undo step of its own, not recomputed.
     Returns the copies."""
-    from . import design_insert, instances
+    from . import instances, joints_carry, mirrored_part
 
     wanted, origins = [], []
     for source in sources:
         if source.Document is doc:
             raise ValueError("That is in this design already.")
         if components.is_component(source):
-            if instances.is_mirrored(source) or instances.is_nested_holder(source):
-                raise ValueError(
-                    "%s is a mirrored copy or a part inside a copy, with no features of its own: "
-                    "copy the original (or the whole component it is in)." % source.Label
-                )
-            real = instances.definition(source)
+            if instances.is_nested_holder(source):
+                if instances.mirror_around(source) is not None:
+                    raise ValueError(
+                        "%s is part of a mirrored copy: copy the whole %s."
+                        % (source.Label, instances.mirror_around(source).Label)
+                    )
+                real = instances.definition(instances.nested_source(source) or source)
+            elif instances.is_mirrored(source) and _worked_on(source):
+                real = source  # (its own steps come along, on the solid as it is)
+            else:
+                real = instances.definition(source)
         else:
             real = instances.source_body(source) or source
         if real is None:
@@ -310,20 +371,33 @@ def paste(doc, sources, parent=None):
     made = []
     for source, real in wanted:  # one by one: two copies of one component are two parts here
         labels = {c.Label for c in components.list_components(doc)}
-        copied = copy_between(doc, [real])[0]
+        names = {}
+        copied = copy_between(doc, [real], names)[0]
         current = components.container_of(copied)
         if current is not None and current is not parent:
             current.removeObject(copied)
         if parent is not None and components.container_of(copied) is not parent:
             parent.addObject(copied)
         outer = components._container_placement(parent)
-        copied.Placement = outer.inverse().multiply(instances.global_placement(source))
+        turned = _mirror_of(source) if real is not source else None
+        if turned is not None:
+            place, base, normal = turned
+        else:
+            place = instances.global_placement(source)
+        copied.Placement = outer.inverse().multiply(place)
         if components.is_component(copied):
             components.mark(copied)
             _relink_files(real, copied)
+            if turned is not None:
+                copied.Label = source.Label
+                doc.recompute()
+                mirrored_part.turn_over(copied, base, normal)
             if copied.Label in labels:
                 copied.Label = core.paste_new_label(copied.Label, labels)
             instances._step_before_its_features(copied)
+            if turned is None and joints_carry.needs(real):  # (a Mirror has no joints either)
+                doc.recompute()
+                joints_carry.carry_inside(real, copied, names)
         else:
             taken = [b.Label for b in components.bodies_in(doc, parent) if b is not copied]
             if copied.Label in taken:
