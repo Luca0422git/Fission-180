@@ -1203,14 +1203,17 @@ def draw(sketch, geometry, first_index=0, notes=None, full=None):
             made = _circle_constraints(sketch, name, *item["circle"])
             pending += shared.circle(sketch, i, name, item["circle"], made)
             continue
-        _add_named(sketch, pending)
         if "rect" in item:
             x0, y0, x1, y1 = item["rect"]
-            _rect(sketch, name, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
-        elif "center_rect" in item:
-            cx, cy, w, h = item["center_rect"]
-            _center_rect(sketch, name, cx, cy, w, h)
-        elif "circle" in item:
+            pending += _rect_constraints(
+                sketch, name, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+            )
+            continue
+        if "center_rect" in item:
+            pending += _center_rect_constraints(sketch, name, *item["center_rect"])
+            continue
+        _add_named(sketch, pending)
+        if "circle" in item:
             _circle(sketch, name, *item["circle"])
         elif "polyline" in item:
             if full is None:
@@ -1358,42 +1361,43 @@ def _named(sketch, constraint, name):
     return index
 
 
-def _rect(sketch, name, x0, y0, x1, y1):
+def _rect_constraints(sketch, name, x0, y0, x1, y1):
     """Rectangle dimensioned like Fusion: <name>.width, <name>.height, and its
-    corner located from the origin by <name>.x / <name>.y."""
-    g = _lines_closed(sketch, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-    sketch.addConstraint(
-        [
-            Sketcher.Constraint("Horizontal", g),
-            Sketcher.Constraint("Horizontal", g + 2),
-            Sketcher.Constraint("Vertical", g + 1),
-            Sketcher.Constraint("Vertical", g + 3),
-        ]
-    )
-    _named(sketch, Sketcher.Constraint("DistanceX", g, 1, g, 2, x1 - x0), name + ".width")
-    _named(sketch, Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, y1 - y0), name + ".height")
-    _named(sketch, Sketcher.Constraint("DistanceX", -1, 1, g, 1, x0), name + ".x")
-    _named(sketch, Sketcher.Constraint("DistanceY", -1, 1, g, 1, y0), name + ".y")
+    corner located from the origin by <name>.x / <name>.y. Drawn; what holds it is not added
+    yet: FreeCAD solves the whole sketch each time something is (49 rectangles: 25 s)."""
+    g, out = _box_drawn(sketch, x0, y0, x1, y1)
+    return out + [
+        (Sketcher.Constraint("DistanceX", g, 1, g, 2, x1 - x0), name + ".width"),
+        (Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, y1 - y0), name + ".height"),
+        (Sketcher.Constraint("DistanceX", -1, 1, g, 1, x0), name + ".x"),
+        (Sketcher.Constraint("DistanceY", -1, 1, g, 1, y0), name + ".y"),
+    ]
 
 
-def _center_rect(sketch, name, cx, cy, w, h):
+def _box_drawn(sketch, x0, y0, x1, y1):
+    """(its first line, [(constraint, None)] that keep it a box)"""
+    pts = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    g = sketch.GeometryCount
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(_v(*pts[i]), _v(*pts[(i + 1) % 4])))
+    held = [Sketcher.Constraint("Coincident", g + i, 2, g + (i + 1) % 4, 1) for i in range(4)]
+    held += [Sketcher.Constraint("Horizontal", g), Sketcher.Constraint("Horizontal", g + 2)]
+    held += [Sketcher.Constraint("Vertical", g + 1), Sketcher.Constraint("Vertical", g + 3)]
+    return g, [(c, None) for c in held]
+
+
+def _center_rect_constraints(sketch, name, cx, cy, w, h):
     """Center rectangle: editing width/height keeps the centre fixed, as in Fusion."""
     x0, y0, x1, y1 = cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0
-    g = _lines_closed(sketch, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-    sketch.addConstraint(
-        [
-            Sketcher.Constraint("Horizontal", g),
-            Sketcher.Constraint("Horizontal", g + 2),
-            Sketcher.Constraint("Vertical", g + 1),
-            Sketcher.Constraint("Vertical", g + 3),
-        ]
-    )
+    g, out = _box_drawn(sketch, x0, y0, x1, y1)
     center = sketch.addGeometry(Part.Point(_v(cx, cy)), True)
-    sketch.addConstraint(Sketcher.Constraint("Symmetric", g, 1, g + 1, 2, center, 1))
-    _named(sketch, Sketcher.Constraint("DistanceX", g, 1, g, 2, w), name + ".width")
-    _named(sketch, Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, h), name + ".height")
-    _named(sketch, Sketcher.Constraint("DistanceX", -1, 1, center, 1, cx), name + ".x")
-    _named(sketch, Sketcher.Constraint("DistanceY", -1, 1, center, 1, cy), name + ".y")
+    return out + [
+        (Sketcher.Constraint("Symmetric", g, 1, g + 1, 2, center, 1), None),
+        (Sketcher.Constraint("DistanceX", g, 1, g, 2, w), name + ".width"),
+        (Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, h), name + ".height"),
+        (Sketcher.Constraint("DistanceX", -1, 1, center, 1, cx), name + ".x"),
+        (Sketcher.Constraint("DistanceY", -1, 1, center, 1, cy), name + ".y"),
+    ]
 
 
 def _circle(sketch, name, cx, cy, r):
