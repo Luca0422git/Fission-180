@@ -566,6 +566,23 @@ def options(category, kind, data=None):
     return out
 
 
+def _places(targets):
+    """"a face, an edge or a corner": what of a model something can go on."""
+    names = {"faces": "a face", "edges": "an edge", "vertices": "a corner", "bodies": "a body"}
+    words = [names[t] for t in targets if t in names]
+    return " or ".join(filter(None, [", ".join(words[:-1]), words[-1]]))
+
+
+def next_step(held, pushed):
+    """What a person who makes a first study does next: said once when the study is made, when
+    the first thing holds it and when the first thing pushes it."""
+    if not held:
+        return "Next: CONSTRAINTS, to click where the part is held."
+    if not pushed:
+        return "Next: LOADS, to click where something pushes or pulls on it."
+    return "Ready: SOLVE works out how it bends and whether it holds."
+
+
 def check(category, kind, opts, picks, roles=None):
     """Problems with a constraint or load, as sentences (an empty list when it is fine).
     `picks`: [(element kind "faces"/"edges"/"vertices"/"bodies", surface "plane"/
@@ -580,7 +597,7 @@ def check(category, kind, opts, picks, roles=None):
     if info.get("roles"):
         problems += _check_roles(info, picks, roles)
     elif not picks and not info.get("optional"):
-        problems.append("%s needs at least one pick." % title)
+        problems.append("Click where the %s goes first: %s." % (title, _places(info["targets"])))
     for element, surface in picks:
         if element not in info["targets"]:
             problems.append(
@@ -836,6 +853,8 @@ def fmt(value, digits=4):
     if value == 0 or not math.isfinite(value):
         return "0" if value == 0 else str(value)
     text = "%.*g" % (digits, value)
+    if "e+" in text and abs(value) < 1e7:  # (200000 MPa, not 2e5: few read that)
+        return "%d" % float(text)
     if "e" in text:
         mantissa, exponent = text.split("e")
         mantissa = mantissa.rstrip("0").rstrip(".") if "." in mantissa else mantissa

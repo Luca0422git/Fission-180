@@ -212,8 +212,8 @@ define(
     "radial keeps the hole's size and place, axial stops sliding along it, tangential stops "
     "turning about it; default radial and axial, so it can turn like a hinge), frictionless "
     "(faces: no movement across the face, free to slide along it: a symmetry plane or a "
-    "smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free), remote (faces "
-    "held as a whole from options.point [x, y, z]; options x y z rx ry rz false free one). "
+    "smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free), remote (faces as "
+    "one, held from options.point [x, y, z]; options x..rz false: free). "
     + PICKS_HELP
     + " "
     + STUDY_HELP

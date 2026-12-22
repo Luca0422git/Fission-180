@@ -1127,7 +1127,10 @@ class ItemPanel(pickpanel.PickPanel):
             self.say("It could not be kept: %s" % exc, error=True)
             return False
         label = self.made.Label
+        tell_next = not self.editing and self.category in ("constraint", "load")
         self.finish_ok()
+        if tell_next:
+            say_next(self.study, self.category)
         log("%s %s" % ("edited" if self.editing else "added", label))
         _ui().refresh()
         return True
@@ -1159,6 +1162,18 @@ def _flush_picks(panel):
 
 # Direction Type Angle and Reference: the engine keeps the direction they give (a vector); what
 # it was counted from is kept beside it, so that Edit shows it again (simulation.keep_direction).
+def say_next(study, category=None):
+    """The next step of a first study, next to the mouse (simulation_core.next_step): when it
+    was just made, or when its first constraint or load was."""
+    sim = _sim()
+    case = sim.active_case(study)
+    held = [i for i in sim.items(study, "constraint", case) if sim.is_holding(i)]
+    pushed = sim.items(study, "load", case)
+    first = {"constraint": held, "load": pushed, None: sim.studies(study.Document)}[category]
+    if len(first) == 1:
+        commands.tell(core.next_step(held, pushed or sim.settings(study)["gravity"]["on"]))
+
+
 def keep_angles(item, angles):
     """Remember the Angle direction's turns of `item` (None: it has no Angle direction)."""
     _sim().keep_direction(item, angles)

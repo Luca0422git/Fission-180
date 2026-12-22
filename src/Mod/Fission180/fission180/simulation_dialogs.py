@@ -357,6 +357,9 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
             log("new study: %s" % self.study.Label)
             self.accept()
             _ui().set_active_study(self.study)
+            from . import simulation_panels
+
+            simulation_panels.say_next(self.study)
         except core.SimulationError as exc:
             self.message.setText(str(exc))
         except Exception as exc:
@@ -894,7 +897,7 @@ def _props_text(name, props, basis, units=None):
         else:
             text = "%s: %s" % (label, core.fmt(value))
         if key in filled:
-            text += "  (FreeCAD's card has none: Fission 180 filled in a typical value)"
+            text += "  (a typical value: this material came without one)"
         lines.append(text)
     if core.strength(props, basis) is None:
         lines.append(
@@ -978,6 +981,9 @@ class MaterialsPanel(_SimPanel):
             self.table.setItem(row, 2, model)
             combo = QtWidgets.QComboBox()
             combo.setObjectName("Fission180SimStudyMaterial_%s" % body.Name)
+            # (as wide as its longest material it ran out of the panel)
+            combo.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(14)
             combo.addItem(SAME, None)
             for label, key in self.choices:
                 combo.addItem(label, key)
@@ -992,6 +998,10 @@ class MaterialsPanel(_SimPanel):
             basis.currentIndexChanged.connect(lambda _i, r=row: self._basis_changed(r))
             self.table.setCellWidget(row, 4, basis)
             self.bases.append(basis)
+        alone = len(self.bodies) == 1
+        if alone:  # (it cannot be left out, and the box under the table is its safety factor)
+            self.table.setColumnHidden(1, True)
+            self.table.setColumnHidden(4, True)
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setStretchLastSection(True)  # (no blank header end)
         self.table.setMinimumHeight(60 + 28 * min(len(self.bodies), 6))
@@ -1002,7 +1012,7 @@ class MaterialsPanel(_SimPanel):
         self.basis = _basis_combo("Fission180SimSafetyBasis")
         self._show_shared_basis(data["settings"]["safety_basis"])
         self.basis.currentIndexChanged.connect(lambda *_a: self._basis_for_all())
-        self.layout.addRow("Safety Factor, All", self.basis)
+        self.layout.addRow("Safety Factor" if alone else "Safety Factor, All", self.basis)
         self.props = QtWidgets.QLabel()
         self.props.setObjectName("Fission180SimMaterialProps")
         self.props.setWordWrap(True)
