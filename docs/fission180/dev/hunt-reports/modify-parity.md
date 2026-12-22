@@ -63,7 +63,7 @@ G-64, Delete Face on one wall. `origin/develop` is merged. Next: the full test r
   in the middle of the part opened out at the side, one near an end, beside a second pocket, beside a
   step or cut right through the plate was filled whole, the other walls with it. Now the pocket always
   opens out through the side the wall stood on (`delete_heal.carried_on`). Checks:
-  `modify_parity_check.py` case wall (9, volumes by hand; 5 of them fail without the fix).
+  `modify_parity_check.py` case wall (12, volumes by hand; 5 of them fail without the fix).
 - A formula typed for the Start or End Radius of a Variable fillet was lost without a word at OK (the
   number stayed). It is kept now.
 

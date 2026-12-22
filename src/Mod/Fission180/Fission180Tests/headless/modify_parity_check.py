@@ -775,6 +775,18 @@ def case_wall():
     gone("a pocket near the end: the same", near_end, (35, 20, 16), near_end.Volume - 35 * 16 * 8)
     gone("its short way out", near_end, (55, 20, 16), near_end.Volume - 5 * 16 * 8)
     gone("a pocket's floor: open below", pocket, (30, 20, 12), pocket.Volume - 20 * 16 * 12)
+    # a plate's top with something standing on it is no pocket's floor: refused, nothing cut
+    round_boss = box.fuse(Part.makeCylinder(5, 5, V(30, 20, 20))).removeSplitter()
+    square_boss = box.fuse(Part.makeBox(10, 10, 5, V(25, 15, 20))).removeSplitter()
+    for what, plate in (("round", round_boss), ("square", square_boss)):
+        top = [f for f in plate.Faces if abs(f.CenterOfMass.z - 20) < 1e-6 and f.Area > 2000]
+        try:
+            delete.heal(plate, top)
+            check("a plate's top under a %s boss is refused" % what, False)
+        except delete.DeleteError:
+            check("a plate's top under a %s boss is refused" % what, len(top) == 1)
+    cup = box.cut(Part.makeCylinder(8, 8, V(30, 20, 12)))
+    gone("a round pocket's floor: open below", cup, (30, 20, 12), 48000 - math.pi * 64 * 20)
     hole = box.cut(Part.makeCylinder(5, 20, V(30, 20, 0)))
     gone("a hole's wall still closes the hole", hole, (30, 20, 10), box.Volume)
 
