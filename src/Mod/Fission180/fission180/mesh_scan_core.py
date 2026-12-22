@@ -150,12 +150,9 @@ def sharpened(m, region, models, tol, tick=None):
         if whole and wide < TALL * edge:
             continue
         if model.kind != "plane" and not (whole and model.kind == "cylinder"):
-            flat = simplest(X, m.normal[facets], m.centroid[facets], tol, ("plane",))
-            if flat is not None:  # (a cylinder of 680 mm radius is a flat face)
-                model = flat
+            # (a cylinder of 680 mm radius is a flat face, a cone that hardly narrows a cylinder)
+            model = simplest(X, m.normal[facets], m.centroid[facets], tol, ("plane", "cylinder")) or model
         strong[r] = {"model": model, "sense": _sense(m, model, facets), "kind": model.kind}
-    if len(strong) < 2:
-        return None
     _joined(m, label, strong, f, g, tol)
     keep = np.isin(label, sorted(strong))
     label[~keep] = -1
@@ -227,6 +224,8 @@ def sharpened(m, region, models, tol, tick=None):
     fc._square(m, label, out, tol)
     _touching(m, label, mine, out, tol)
     fc._tangent(m, label, out, tol)
+    if len(out) < 2:
+        return None
     P = moved(m, label, out)
     info = {"area": float(m.area[~keep].sum())}
     info["radius"], info["length"] = rounds(m, label, out, f, g, a, b, 2.0 * tol)
