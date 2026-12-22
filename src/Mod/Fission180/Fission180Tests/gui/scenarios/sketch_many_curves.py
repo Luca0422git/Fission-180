@@ -108,7 +108,9 @@ def build(n):
 
 
 def open_it():
-    timed("open", lambda: Gui.ActiveDocument.setEdit(s["sk"].Name), lambda: st.session() is not None)
+    timed(
+        "open", lambda: Gui.ActiveDocument.setEdit(s["sk"].Name), lambda: st.session() is not None
+    )
     h.check("%d: open" % s["n"], h.in_sketch() is s["sk"])
     h.fit(iso=False)
     # close to the first rows, as a person works
@@ -149,7 +151,9 @@ def drag():
         QtWidgets.QApplication.processEvents()
         moves.append((time.perf_counter() - t) * 1000.0)
     ROWS.append((s["n"], "drag: one move", statistics.median(moves)))
-    print("[Fission 180] many curves: %d drag: one move: %.0f ms" % (s["n"], ROWS[-1][2]), flush=True)
+    print(
+        "[Fission 180] many curves: %d drag: one move: %.0f ms" % (s["n"], ROWS[-1][2]), flush=True
+    )
     timed(
         "drag: let go",
         lambda: QtTest.QTest.mouseRelease(gl, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, b),
@@ -217,8 +221,12 @@ def report():
     lines.append("|---|%s" % ("---:|" * len(SIZES)))
     for what in actions:
         row = [next((ms for n, w, ms in ROWS if n == size and w == what), None) for size in SIZES]
-        lines.append("| %s | %s |" % (what, " | ".join("" if v is None else "%.0f" % v for v in row)))
-    path = os.path.join(os.environ.get("FISSION180_SMOKE_OUT") or os.getcwd(), "sketch-many-curves.md")
+        lines.append(
+            "| %s | %s |" % (what, " | ".join("" if v is None else "%.0f" % v for v in row))
+        )
+    path = os.path.join(
+        os.environ.get("FISSION180_SMOKE_OUT") or os.getcwd(), "sketch-many-curves.md"
+    )
     with open(path, "w", encoding="utf-8") as out:
         out.write("\n".join(lines) + "\n\n" + "\n".join(PROFILES))
     for text in lines:

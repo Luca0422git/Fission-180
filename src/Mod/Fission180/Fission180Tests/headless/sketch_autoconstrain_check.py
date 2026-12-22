@@ -373,6 +373,14 @@ def section_5():
     said = A.curve_words(sk, r.loose)
     _print("Spline 1" in said, "5 by its name", said)
     _print("Fully" not in r.text, "5 and the text does not say fully constrained", r.text)
+    r = A.propose(sk, fix_splines=True)[0]
+    _print(
+        r.left == 0 and ("Block", 0) in r.accepted, "5 fixed in place: fully constrained", r.text
+    )
+    before = [tuple(p) for p in sk.Geometry[0].getPoles()]
+    A.apply(sk, r)
+    now = [tuple(p) for p in sk.Geometry[0].getPoles()]
+    _print(before == now and clean(sk) and sk.DoF == 0, "5 and the spline did not move", sk.DoF)
     App.closeDocument(doc.Name)
 
 
@@ -463,6 +471,14 @@ def section_8():
             "8 %s drawn" % name,
             made,
         )
+        sk = App.ActiveDocument.getObject("Sketch1")
+        # (create_curve_sketch gives the two lines their sizes: loose again)
+        for i in reversed(range(sk.ConstraintCount)):
+            c = sk.Constraints[i]
+            if c.Type in ("DistanceX", "DistanceY", "Distance") and c.First in (0, 1, -1):
+                if c.Second in (0, 1) or c.Second < -100:
+                    sk.delConstraint(i)
+        sk.solve()
         answer = call("sketch_autoconstrain", sketch="Sketch1")
         text = answer["text"] if isinstance(answer, dict) else answer.text
         sk = App.ActiveDocument.getObject("Sketch1")

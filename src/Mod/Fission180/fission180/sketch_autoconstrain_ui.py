@@ -27,6 +27,7 @@ SIGNS = {
     "Equal": "=",
     "Tangent": "tangent",
     "Symmetric": "sym",
+    "Block": "fixed",
 }
 
 
@@ -43,7 +44,7 @@ def signs(result):
         if c["kind"] == "line":
             (ax, ay), (bx, by) = c["pts"][1], c["pts"][2]
             return ((ax + bx) / 2.0, (ay + by) / 2.0)
-        return c["pts"].get(3)
+        return c["pts"].get(3, c["pts"].get(1))
 
     def point(ref):
         if tuple(ref) == core.ORIGIN:
@@ -124,6 +125,7 @@ class AutoConstrain(draw.DrawTool):
         self.datum = core.ORIGIN
         self.modify = False
         self.tolerance = engine.DEFAULT_TOLERANCE
+        self.fix_splines = False
         self.results = []
         self.chosen = 0
         self.problem = ""
@@ -185,7 +187,9 @@ class AutoConstrain(draw.DrawTool):
         QtWidgets.QApplication.setOverrideCursor(QtGui.QCursor(QtCore.Qt.WaitCursor))
         try:
             tolerance = self.tolerance if self.modify else 0.0
-            self.results = engine.propose(self.sketch, self.datum, tolerance)
+            self.results = engine.propose(
+                self.sketch, self.datum, tolerance, fix_splines=self.fix_splines
+            )
         except engine.AutoConstrainError as exc:
             self.problem = str(exc)
             log("AutoConstrain: %s" % exc)
@@ -334,9 +338,7 @@ class AutoConstrain(draw.DrawTool):
         transactions.close(doc)
         text = "AutoConstrain: %s added." % core.said(result.accepted, 0).split(". ")[0]
         if result.left:
-            text += " Still free to move: %s (give it a size, or Fix it)." % engine.curve_words(
-                self.sketch, result.loose
-            )
+            text += " Still free: %s." % engine.curve_words(self.sketch, result.loose)
         else:
             text += " The sketch is fully constrained."
         finish = self.finish_after and stop
@@ -447,6 +449,15 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
         self.tolerance.valueChanged.connect(lambda v: self._set("tolerance", float(v)))
         self.tolerance_caption = QtWidgets.QLabel("Tolerance")
         layout.addRow(self.tolerance_caption, self.tolerance)
+        self.splines = QtWidgets.QCheckBox("Fix splines in place")
+        self.splines.setObjectName("Fission180AutoConstrainFixSplines")
+        self.splines.setToolTip(
+            "Sizes hold a spline's ends, not its middle. Ticked, the spline is fixed where it is; "
+            "Fix/Unfix frees it again"
+        )
+        self.splines.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.splines.toggled.connect(lambda on: self._set("fix_splines", bool(on)))
+        layout.addRow(self.splines)
         self.hint = QtWidgets.QLabel("")
         self.hint.setObjectName("Fission180AutoConstrainHint")
         self.hint.setWordWrap(True)
@@ -505,6 +516,10 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
             self.datum.setText("Point at %.3g, %.3g" % place)
         for widget in (self.tolerance, self.tolerance_caption):
             widget.setVisible(tool.modify)
+        result = tool.result()
+        self.splines.setVisible(
+            tool.fix_splines or (result is not None and engine.free_spline(tool.sketch, result))
+        )
         self.hint.setText(self._words())
         self.ok.setEnabled(tool.result() is not None)
 
@@ -517,10 +532,9 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
         if result is not None and not result.whole:
             said.append("This is a big sketch: the search stopped before the end.")
         if result is not None and result.left:
-            said.append(
-                "Still free to move: %s. Give it a size, or Fix it."
-                % engine.curve_words(tool.sketch, result.loose)
-            )
+            said.append("Still free: %s." % engine.curve_words(tool.sketch, result.loose))
+            if not engine.free_spline(tool.sketch, result):
+                said.append("Give it a size, or Fix it.")
         if result is not None and result.moved:
             n = len(result.moved)
             said.append("%d curve%s a little (drawn blue)." % (n, " moves" if n == 1 else "s move"))

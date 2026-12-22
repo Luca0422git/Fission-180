@@ -20,8 +20,9 @@ hole, radius 3, at (15, 15). Worked out by hand: 4 joined corners and 4 level or
   D  A plate drawn a little wrong (corners up to 0.05 apart, sides not quite level): the panel
      says so; Modify Geometry ticked: the sides are level and the corners joined, 30 x 20
      needs two sizes; OK.
-  E  Finish with AutoConstrain: a spline and a line. The spline's middle stays free and the panel
-     names it; OK closes the sketch, the sizes are in it. On a sketch with nothing missing it
+  E  Finish with AutoConstrain: a spline and a line. The spline's middle stays free: the panel
+     names it and offers to fix it; ticked, the result is fully constrained; unticked and OK: the
+     sketch closes, the sizes are in it. On a sketch with nothing missing it
      just finishes.
 """
 
@@ -249,6 +250,13 @@ def rough():
     drawing(*lines([(0.02, 0.03), (30, 0.0), (30.05, 20), (0, 20.04)]))
 
 
+def tick(name):
+    box = named(name)
+    spot = QtCore.QPoint(8, box.height() // 2)
+    h.pointer_to(box, spot)
+    QtTest.QTest.mouseClick(box, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, spot)
+
+
 def d_says():
     t = tool()
     h.check("D the panel says lines are nearly level", "nearly level" in hint(), hint())
@@ -302,9 +310,23 @@ def finish_start():
 
 def e_shown():
     h.check("E the panel is open", named("OK") is not None)
-    h.check("E it names what stays free", "Still free to move: Spline 1" in hint(), hint())
+    h.check("E it names what stays free", "Still free: Spline 1." in hint(), hint())
+    h.check("E it offers to fix the spline", named("FixSplines") is not None)
     h.check("E the sketch is still open", h.in_sketch() is not None)
     h.shot("e-finish")
+    tick("FixSplines")
+
+
+def e_fixed():
+    t = tool()
+    h.check("E ticked: fully constrained", t.result().left == 0, t.result().text)
+    h.check("E the spline is marked fixed", any("fixed" in x for x in t.shown), t.shown)
+    h.check("E still nothing in the sketch", sk().ConstraintCount == 0)
+    tick("FixSplines")
+
+
+def e_free_again():
+    h.check("E unticked: free again", tool().result().left > 0, tool().result().text)
     press_enter()
 
 
@@ -375,6 +397,8 @@ h.run(
         spline,
         finish_start,
         e_shown,
+        e_fixed,
+        e_free_again,
         e_finished,
         e_open_again,
         e_whole,
