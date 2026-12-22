@@ -68,9 +68,11 @@ def reset():
     """A fresh Fission 180: every design closed, the AI tools' memory of them dropped."""
     import FreeCAD as App
 
+    from fission180 import direct
     from fission180.ai import executor
     from fission180.ai.actions import verify_actions
 
+    direct.SESSIONS.clear()  # (an open base feature; in the window direct_ui watches the designs)
     for name in list(App.listDocuments()):
         try:
             App.closeDocument(name)

@@ -162,6 +162,52 @@ def evaluate(expr, lookup=None):
     return "".join(parts)
 
 
+def _name_spans(expr):
+    """[(start, end)] of the names outside quotes in the Text box form `expr`."""
+    found, i = [], 0
+    while i < len(expr):
+        ch = expr[i]
+        if ch in QUOTES:
+            i += 1
+            while i < len(expr) and expr[i] not in QUOTES:
+                i += 2 if expr[i] == "\\" else 1
+            i += 1
+        elif ch.isalpha() or ch == "_":
+            j = i
+            while j < len(expr) and (expr[j].isalnum() or expr[j] in "_."):
+                j += 1
+            found.append((i, j))
+            i = j
+        else:
+            i += 1
+    return found
+
+
+QUOTES = "'\u2018\u2019"
+
+
+def names_in(expr, known=None):
+    """The parameter names a Text box uses. Without a quote it is one only when the whole box is a
+    name (in `known`, when given: LUCA is a text until there is a parameter LUCA)."""
+    expr = expr or ""
+    if is_expression(expr):
+        return {expr[a:b].split("Parameters.", 1)[-1] for a, b in _name_spans(expr)}
+    name = expr.strip().split("Parameters.", 1)[-1]
+    return {name} if name and known is not None and name in known else set()
+
+
+def rename(expr, old, new):
+    """`expr` with the parameter `old` called `new`; what is in quotes stays."""
+    expr = expr or ""
+    if not is_expression(expr):
+        return new if expr.strip() == old else expr
+    for a, b in reversed(_name_spans(expr)):
+        word = expr[a:b]
+        if word.split("Parameters.", 1)[-1] == old:
+            expr = expr[:a] + word[: len(word) - len(old)] + new + expr[b:]
+    return expr
+
+
 def literal(text):
     """The Text box form of plain text (quoted, quotes escaped): Fusion's own spelling."""
     return "'" + (text or "").replace("\\", "\\\\").replace("'", "\\'") + "'"

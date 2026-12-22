@@ -403,6 +403,17 @@ def _():
     )
 
 
+@icon("sim_primitives")
+def _():
+    return (
+        _bracket(18, 26)
+        + ellipse(35, 18, 8.5, 4, "none", ORANGE, 2.4)
+        + line(26.5, 18, 26.5, 39, ORANGE, 2.4)
+        + line(43.5, 18, 43.5, 39, ORANGE, 2.4)
+        + path("M 26.5 39 A 8.5 4 0 0 0 43.5 39", ORANGE, 2.4)
+    )
+
+
 @icon("sim_global_linear")
 def _():
     return (

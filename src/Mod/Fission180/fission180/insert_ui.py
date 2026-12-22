@@ -22,14 +22,16 @@ from . import (
 from .compat import QtCore, QtGui, QtWidgets
 from .neon_scene_core import Live
 from . import pointer
+from .number_box import NumberBox, WholeBox
+from . import typed_number
 
 # Tests put a function(kind) -> path here instead of the file dialog.
 FILE_PICKER = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 
 FILTERS = {
-    "mesh": "Mesh files (*.stl *.obj *.3mf *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF "
-    "*.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)",
+    "mesh": "Mesh files (*.stl *.obj *.3mf *.ply *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF "
+    "*.PLY *.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)",
     "step": "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat "
     "*.SAT);;"
     "All files (*)",
@@ -235,7 +237,7 @@ class _InsertPanel(taskui.Panel):
         return field
 
     def spin(self, label, value, lo, hi, on_change, decimals=3, step=0.1):
-        box = QtWidgets.QDoubleSpinBox()
+        box = NumberBox()
         box.setDecimals(decimals)
         box.setRange(lo, hi)
         box.setSingleStep(step)
@@ -515,9 +517,12 @@ class _PlaneHandles:
 
     def _typed_scale(self, text):
         try:
-            value = float(str(text).replace(",", ".").strip().split()[0])
-        except (ValueError, IndexError):
-            self.message.setText("⚠ The scale is a number, like 2 or 0.5.")
+            value = typed_number.plain(text)
+        except ValueError as exc:
+            doubtful = "can mean" in str(exc)
+            self.message.setText(
+                "⚠ %s" % (exc if doubtful else "The scale is a number, like 2 or 0.5.")
+            )
             return
         if value <= 0:
             self.message.setText("⚠ The scale must be more than 0.")
@@ -1551,7 +1556,7 @@ class CanvasPanel(_PlaneHandles, _InsertPanel):
         self.plane_label = QtWidgets.QLabel("")
         if feature is None:
             self.layout.addRow(QtWidgets.QLabel("Face"), self.plane_label)
-        self.opacity = QtWidgets.QSpinBox()
+        self.opacity = WholeBox()
         self.opacity.setRange(0, 100)
         self.opacity.setSuffix(" %")
         self.opacity.setValue(options["opacity"])
@@ -1936,7 +1941,7 @@ class _Command:
 
 class InsertMeshCommand(_Command):
     text = "Insert Mesh"
-    tip = "An STL, OBJ or 3MF file as a mesh body"
+    tip = "An STL, OBJ, 3MF or PLY file as a mesh body"
     icon = "insert_mesh"
 
     def run(self):

@@ -3,6 +3,7 @@
 faces of many corners. Pure numpy, no FreeCAD."""
 
 import os
+import struct
 import tempfile
 import unittest
 import zipfile
@@ -135,6 +136,61 @@ class ThreeMF(unittest.TestCase):
     def test_points_that_are_not_there(self):
         with self.assertRaises(files.FileError):
             self.read(model(cube(1).replace('v1="7"', 'v1="70"').replace('v3="7"', 'v3="70"'), item(1)))
+
+
+class Ply(unittest.TestCase):
+    """What 3D scanners write: text or binary, colours, faces of any number of corners."""
+
+    CUBE = [(x, y, z) for z in (0, 2) for x, y in ((0, 0), (3, 0), (3, 1), (0, 1))]
+    SIDES = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+
+    def write(self, data):
+        path = os.path.join(tempfile.mkdtemp(prefix="fission180-ply-"), "scan.ply")
+        with open(path, "wb") as handle:
+            handle.write(data)
+        return path
+
+    def header(self, form, faces):
+        return (
+            "ply\nformat %s 1.0\ncomment made by a scanner\nelement vertex 8\n"
+            "property float x\nproperty float y\nproperty float z\nproperty uchar red\n"
+            "element face %d\nproperty list uchar int vertex_indices\nend_header\n" % (form, faces)
+        ).encode()
+
+    def volume(self, points, facets):
+        a, b, c = (points[facets[:, k]] for k in range(3))
+        return float((a * np.cross(b, c)).sum() / 6.0)
+
+    def test_text_with_colours_and_four_corners(self):
+        text = "".join("%g %g %g 200\n" % p for p in self.CUBE)
+        text += "".join("4 %d %d %d %d\n" % s for s in self.SIDES)
+        points, facets = files.read_ply(self.write(self.header("ascii", 6) + text.encode()))
+        self.assertEqual(facets.shape, (12, 3))
+        self.assertAlmostEqual(self.volume(points, facets), 6.0)
+
+    def test_binary_both_ways_round_and_mixed_faces(self):
+        mixed = [s for s in self.SIDES[1:]] + [(3, 2, 1), (3, 1, 0)]
+        for form, order in (("binary_little_endian", "<"), ("binary_big_endian", ">")):
+            for faces in (self.SIDES, mixed):
+                data = b"".join(struct.pack(order + "3fB", *p, 200) for p in self.CUBE)
+                data += b"".join(
+                    struct.pack(order + "B%di" % len(s), len(s), *s) for s in faces
+                )
+                points, facets = files.read_ply(self.write(self.header(form, len(faces)) + data))
+                self.assertEqual(len(facets), 12)
+                self.assertAlmostEqual(self.volume(points, facets), 6.0)
+
+    def test_points_only_and_broken_files_say_so(self):
+        text = "".join("%g %g %g 200\n" % p for p in self.CUBE).encode()
+        for data, words in (
+            (self.header("ascii", 0) + text, "only points"),
+            (self.header("ascii", 6) + text[:20], "stops early"),
+            (self.header("binary_little_endian", 6) + b"\0" * 30, "stops early"),
+            (b"solid x\n", "not a PLY"),
+        ):
+            with self.assertRaises(files.FileError) as caught:
+                files.read_ply(self.write(data))
+            self.assertIn(words, str(caught.exception))
 
 
 class Obj(unittest.TestCase):

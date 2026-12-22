@@ -158,8 +158,10 @@ def _settle(doc):
     their parents' lines."""
     from ... import drawing
 
+    waiting = drawing.waiting_views(doc)
     doc.recompute()
     _idle(doc)
+    drawing.just_drawn(waiting)
     for page in drawing.all_pages(doc):
         try:
             drawing.refresh(page)
@@ -249,29 +251,9 @@ def _view_info(view):
 
 def _blocked(page, skip=()):
     """Rectangles on the sheet something already covers (views, tables, the title block)."""
-    from ... import drawing, drawing_core, drawing_tools
+    from ... import drawing_tools
 
-    rects = []
-    for view in drawing.all_views(page):
-        if view.Name in skip or not getattr(view, "Visibility", True):
-            continue
-        try:
-            rects.append(drawing.view_rect(view))
-        except Exception:
-            pass
-    for obj in drawing.annotations(page):
-        try:
-            if drawing_tools._is_table(obj):
-                rects.append(drawing_tools.table_rect(obj))
-        except Exception:
-            pass
-    if getattr(page, "Fission180TitleBlock", False):
-        rects.append(
-            drawing_core.title_block_rect(
-                drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
-            )
-        )
-    return rects
+    return drawing_tools.taken(page, skip)
 
 
 def _place_free(view, page, prefer=None):
@@ -322,6 +304,134 @@ def _overlap_note(view):
         " Note: %s: move it (modify_drawing kind move), give it a smaller scale "
         "(edit_drawing_view) or a bigger sheet." % "; ".join(notes)
     )
+
+
+def _only_view(page, kind):
+    """The view a table or centre marks are for when the call names none: the sheet's only
+    one, for bends the only one of a flat pattern."""
+    from ... import drawing, flatpattern_drawing
+
+    views = [v for v in drawing.all_views(page) if getattr(v, "Visibility", True)]
+    if kind in ("bend_table", "bend_note"):
+        views = [v for v in views if flatpattern_drawing.flat_of(v) is not None]
+    if len(views) == 1:
+        return views[0]
+    raise UserError(
+        "%s needs view: %s has %s."
+        % (kind, page.Label, ", ".join("%s (%s)" % (v.Name, v.Label) for v in views) or "none")
+    )
+
+
+def _sheet_note(page, objects=None, how=True):
+    """What a machine shop would send the sheet back for (drawing_check.py): with `objects`
+    only what they have a part in. "" when nothing is wrong."""
+    from ... import drawing_check
+
+    try:
+        if objects is None:
+            found = drawing_check.problems(page)
+        else:
+            found = drawing_check.about(page, [o for o in objects if o is not None])
+    except Exception as exc:
+        warn("AI drawing check: %s" % exc)
+        return ""
+    if not found:
+        return ""
+    fix = ": move it (modify_drawing kind move), or use a smaller scale or a bigger sheet"
+    return " Look at the sheet: %s%s." % (drawing_check.words(found), fix if how else "")
+
+
+def _settle_place(page, obj, spots, put):
+    """A new thing placed without `at`: to the first spot where it covers nothing."""
+    from ... import drawing_check
+
+    try:
+        page.Document.recompute()
+        _idle(page.Document)
+        drawing_check.clear(page, obj, spots, put)
+    except Exception as exc:
+        warn("AI drawing place of %s: %s" % (obj.Label, exc))
+
+
+def _material_note(bodies):
+    """Said when a drawing or a parts list names a material nobody chose."""
+    from ... import material
+
+    names = []
+    for body in bodies:
+        try:
+            said = material.effective(body)[0]
+        except Exception:
+            continue
+        if said.endswith("(default)"):
+            names.append((body.Label, said.replace(" (default)", "")))
+    if not names:
+        return ""
+    return " %s is only the default material, nobody chose it for %s (physical_material)." % (
+        names[0][1],
+        ", ".join(n for n, _m in names[:5]) + (" and others" if len(names) > 5 else ""),
+    )
+
+
+def _table_corner(page, layout, side, full=()):
+    """The top left corner of a table placed without `at`: on empty paper, near the top left
+    or right; the notes and dimensions count as covered too. No empty place: that corner of the
+    sheet all the same, or `full` when that is None."""
+    from ... import drawing_check
+
+    tw, th = layout["width"], layout["height"]
+    x0, _y0, x1, y1 = _area(page)
+    blocked = _blocked(page) + drawing_check.note_rects(page)
+    prefer = (x1 - tw / 2.0, y1 - th / 2.0) if side == "right" else None
+    for margin in (aicore.FREE_MARGIN, 3.0):
+        spot = aicore.free_spot(_area(page), blocked, (tw, th), prefer, margin=margin)
+        if spot:
+            return (spot[0] - tw / 2.0, spot[1] + th / 2.0)
+    # (left of the title block too: a narrow strip of an A4 is free there only)
+    whole = drawing_core_frame(page)
+    inner = (whole[0] + 3.0, whole[1] + 3.0, whole[2] - 3.0, whole[3] - 3.0)
+    spot = aicore.free_spot(inner, blocked, (tw, th), prefer, margin=3.0)
+    if spot:
+        return (spot[0] - tw / 2.0, spot[1] + th / 2.0)
+    if full is None:
+        return None
+    return (max(x0, x1 - tw), y1) if side == "right" else (x0, y1)
+
+
+def _place_annotation(page, view, obj, anchor, first):
+    """A symbol, leader or note placed without `at` (first: where it stands, page mm)."""
+    from ... import drawing_annot
+
+    now = [first]
+
+    def put(spot):
+        _move_symbol(obj, spot[0] - now[0][0], spot[1] - now[0][1])
+        now[0] = spot
+
+    start = drawing_annot.page_point(view, anchor)
+    if start is not None:
+        _settle_place(page, obj, aicore.symbol_spots(start, first), put)
+
+
+def _arrow_to(view, info, obj, first):
+    """The arrow of a leader or note that got a free spot, on its text's side of the hole."""
+    from ... import drawing_annot
+
+    data = drawing_annot.annotation_data(obj)
+    anchor = _anchor_of(view, info, _stands(obj, view, first))
+    if anchor != data.get("anchor"):
+        drawing_annot.update_annotation(obj, dict(data, anchor=anchor))
+
+
+def _stands(obj, view, first):
+    """Where an annotation stands now (page mm)."""
+    from ... import drawing, drawing_annot
+
+    off = drawing_annot.annotation_data(obj).get("off")
+    if not off or view is None:
+        return first
+    x, y = drawing.view_position(view)
+    return x + off[0], y + off[1]
 
 
 def _bodies(ctx, idents):
@@ -454,13 +564,15 @@ def create_drawing(ctx, args):
         drawing._add(page, "App::PropertyBool", "Fission180AutoFits", bool(fits))
         return page, views
 
-    page, views = _change(ctx, work, doc)
-    note = ""
-    if getattr(page, "Fission180AutoFits", True) is False:
-        note = (
-            " The design is too big for this sheet even at 1:200: the views overlap; choose a "
-            "bigger sheet or a smaller scale (edit_drawing_view)."
-        )
+    def whole():
+        page, views = work()
+        if args.get("parts_list") and not args.get("dimensions"):
+            # (before TechDraw draws anything: a gearbox's views take 40 s, once is enough)
+            _make_room(page, views, args, drawn=False)
+        _settle(doc)
+        return page, views, _finish_sheet(ctx, page, views, args)
+
+    page, views, note = _change(ctx, whole, doc)
     return bridge_core.result(
         "Done: drawing %r (id %r) on a %s %s sheet, scale %s; views %s.%s"
         % (
@@ -470,9 +582,354 @@ def create_drawing(ctx, args):
             drawing.sheet_of(page),
             _scale_text(drawing.scale_of(views[0])),
             ", ".join("%s (%s)" % (v.Name, v.Label) for v in views),
-            note,
+            (note or _sheet_note(page)) + _material_note(sources),
         )
     )
+
+
+def _finish_sheet(ctx, page, views, args):
+    """What goes on a sheet once its views are drawn (inside the call's undo step): places,
+    `dimensions`, `parts_list`. The sentences for the answer."""
+    if args.get("dimensions"):  # (how many there are is known once the views are drawn)
+        _make_room(page, views, args)
+    notes = _layout_notes(page, views)
+    if args.get("dimensions"):
+        notes.append(_dimension_views(ctx, page, views, _inside))
+    if args.get("parts_list"):
+        text = _parts_list(ctx, page, views[0], {}, _inside)
+        notes.append(text[0].upper() + text[1:])
+    return "".join(" " + n for n in notes if n)
+
+
+def _make_room(page, views, args, drawn=True):
+    """Lay the views out again so that the dimension lines of the first view and the parts list
+    have paper of their own: the block of views moves over, or takes the next smaller scale."""
+    from ... import drawing, drawing_core
+
+    if args.get("at") or args.get("scale") or len(views) < 2:
+        return  # (the caller's own place or scale stays)
+    base, children = views[0], views[1:]
+    x0, y0, x1, y1 = _area(page)
+    before = drawing.scale_of(base)
+    if args.get("dimensions"):
+        from .. import drawing_auto
+
+        planned = _auto_plan(base)["dimensions"]
+        up, side = (
+            drawing_auto.room(sum(1 for d in planned if d["type"] == kind))
+            for kind in ("DistanceX", "DistanceY")
+        )
+        if page.ProjectionType == "First angle":
+            y1, x1 = y1 - up, x1 - side
+        else:  # (they stand below and to the left)
+            y0, x0 = y0 + up, x0 + side
+    areas = [(x0, y0, x1, y1)]
+    if args.get("parts_list"):
+        layout = drawing_core.table_layout(drawing.parts_rows_for(base))
+        w, h = layout["width"] + 8.0, layout["height"] + 8.0
+        areas = [(x0, y0, x1, y1 - h), (x0, y0, x1 - w, y1)]
+    kids = [(drawing._get(v, "Fission180Kind", "") or "Right", _size_model(v)) for v in children]
+    scales = [a / float(b) for a, b in drawing_core.SCALES if a / float(b) <= before + 1e-9]
+    best = None
+    for area in areas:
+        plan = aicore.layout_views(
+            _size_model(base), kids, page.ProjectionType, area, scales or [before]
+        )
+        if plan["fits"] and (best is None or plan["scale"] > best["scale"] + 1e-9):
+            best = plan
+    if best is None:
+        return
+    changed = abs(best["scale"] - before) > 1e-12
+    if changed:
+        drawing.set_scale(base, best["scale"])
+    drawing.set_place(base, *best["base"])
+    for view, (cx, cy) in zip(children, best["children"]):
+        _set_place(view, cx, cy)
+    if changed and drawn:
+        _settle(page.Document)
+
+
+def _only_component(sources):
+    """The one component all the bodies are in, or None."""
+    from ... import components
+
+    homes = {components.component_of(b) for b in sources}
+    return homes.pop() if len(homes) == 1 else None
+
+
+def _part_note(page, sources):
+    """The name, material and number of the part a sheet is for, written at its top left: the
+    title block is the whole drawing's."""
+    from ... import drawing
+
+    shown = drawing.components_of(sources)
+    if not shown:
+        return
+    counts = {}
+    for comp in drawing.components_of(drawing.design_bodies(page.Document, visible_only=True)):
+        counts[comp["name"]] = counts.get(comp["name"], 0) + 1
+    lines = [
+        ", ".join(
+            [c["name"]]
+            + [c[k] for k in ("description", "material") if c.get(k)]
+            + ["Qty %d" % counts.get(c["name"], 1)]
+        )
+        for c in shown
+    ]
+    x0, _y0, _x1, y1 = _area(page)
+    drawing.add_text(page, lines, (x0 + 5.0 + 1.1 * max(len(t) for t in lines), y1 - 5.0), 5.0)
+
+
+def _layout_notes(page, views):
+    """What a new drawing's views lie on or reach past, as they stand on the sheet (it said "too
+    big even at 1:200" of a base view placed by hand whose isometric view left the sheet)."""
+    if getattr(page, "Fission180AutoFits", True) is not False:
+        return []
+    notes = []
+    for view in views:
+        if _overlap_note(view):
+            _place_free(view, page)  # (an isometric view stands anywhere; the others are
+            _keep_on_line(view)  # put back on their parent's line)
+        said = _overlap_note(view)
+        if said:
+            notes.append("%s:%s" % (view.Name, said.replace(" Note:", "", 1)))
+    return notes
+
+
+def _keep_on_line(view):
+    from ... import drawing, drawing_core
+
+    kind = drawing._get(view, "Fission180Kind", "")
+    if kind and not drawing_core.is_iso_kind(kind):
+        drawing.keep_aligned(drawing.page_of(view))
+
+
+# -- the sizes a workshop needs, in one call -------------------------------------------------------
+def _shown_elements(view):
+    """The view's visible lines, circles and arcs (an arc with its two ends) for
+    drawing_auto.plan."""
+    from ... import drawing
+
+    found = []
+    for info in view_elements(view):
+        if info.get("hidden"):
+            continue
+        if info["kind"] == "arc":
+            ends = [v.Point for v in drawing.view_edge(view, info["name"]).Vertexes]
+            if len(ends) > 1:
+                info["p1"], info["p2"] = (ends[0].x, ends[0].y), (ends[-1].x, ends[-1].y)
+        elif info["kind"] == "curve":  # (a round seen from the side: a straight spline)
+            edge = drawing.view_edge(view, info["name"])
+            ends = [v.Point for v in edge.Vertexes]
+            if len(ends) == 2 and edge.Length - (ends[1] - ends[0]).Length < 1e-6:
+                info["kind"] = "line"
+                info["p1"], info["p2"] = (ends[0].x, ends[0].y), (ends[1].x, ends[1].y)
+        found.append(info)
+    return found
+
+
+def _auto_plan(view, known=((), ()), rounds=((), ()), kind=""):
+    from ... import drawing
+    from .. import drawing_auto
+
+    page = drawing.page_of(view)
+    first = page.ProjectionType == "First angle"
+    # the sides no projected view stands on (ISO puts the top view below, the right one left); a
+    # projected view's own are away from the base view
+    up, right = (1, 1) if first else (-1, -1)
+    if kind in ("Top", "Bottom"):
+        up = 1 if (kind == "Top") != first else -1
+    elif kind in ("Right", "Left"):
+        right = 1 if (kind == "Right") != first else -1
+    return drawing_auto.plan(
+        _shown_elements(view),
+        drawing._all_vertexes(view),
+        drawing.scale_of(view),
+        (up, right),
+        known,
+        rounds,
+    )
+
+
+def _make_planned(view, planned):
+    from ... import drawing, drawing_annot
+
+    made = []
+    for one in planned:
+        if "vertexes" in one:
+            refs = ["Vertex%d" % i for i in one["vertexes"]]
+        else:
+            refs = [one["element"]]
+        if _same_dimension(view, refs, one["type"]) is not None:
+            continue
+        dim = drawing.add_dimension(
+            view, refs, one["type"], drawing.local_to_page(view, one["at"])
+        )
+        if one.get("count", 1) > 1:
+            data = drawing_annot.dimension_settings(dim)
+            data["prefix"] = "%dx " % one["count"]
+            drawing_annot.set_dimension_settings(dim, data)
+        made.append(dim)
+    return made
+
+
+def _inside(ctx, fn, doc):
+    """_change for work that is part of a call's one undo step already."""
+    value = fn()
+    _settle(doc)
+    return value
+
+
+def _dimension_views(ctx, page, views, change=_change):
+    """Dimension type auto on each view that takes dimensions, no size twice: the sentence
+    for the answer. (The first view gives width and height; the others what it cannot show.)"""
+    from ... import drawing, drawing_core
+    from .. import drawing_auto
+
+    doc = page.Document
+    _idle(doc)
+    along = {"width": [], "height": [], "depth": []}
+    # what a view's x and y are, seen from the base view
+    ways = {
+        "": ("width", "height"),
+        "Top": ("width", "depth"),
+        "Bottom": ("width", "depth"),
+        "Right": ("depth", "height"),
+        "Left": ("depth", "height"),
+    }
+    rounds, plans, left = set(), [], []
+    sides = {"width": [], "height": [], "depth": []}
+    for view in views:
+        kind = drawing._get(view, "Fission180Kind", "")
+        if drawing.is_isometric(view) or drawing_core.is_iso_kind(kind) or kind not in ways:
+            continue
+        across, up = ways[kind]
+        lined = (tuple(sides[across]), tuple(sides[up]))
+        found = _auto_plan(view, (along[across], along[up]), lined, kind)
+        shown = _shown_elements(view)  # (seen from the side in the views after it)
+        for way, axis in ((across, 0), (up, 1)):
+            for value in drawing_auto.round_sides(shown, axis):
+                sides[way] += [value, -value] if way == "depth" else [value]
+        planned = []
+        for one in found["dimensions"]:
+            if one["type"] in ("Diameter", "Radius"):
+                key = (one["type"], round(one["value"], 3))
+                if key in rounds:
+                    continue
+                rounds.add(key)
+            planned.append(one)
+        for one in planned:
+            if one["type"] in ("DistanceX", "DistanceY"):
+                along[across if one["type"] == "DistanceX" else up].append(one["value"])
+        plans.append((view, planned))
+        left += ["%s: %s" % (view.Name, text) for text in found["left"]]
+
+    def work():
+        return [(view, _make_planned(view, planned)) for view, planned in plans]
+
+    made = change(ctx, work, doc)
+    said = [
+        "%s: %s" % (view.Name, ", ".join(drawing.dimension_text(d) for d in dims))
+        for view, dims in made
+        if dims
+    ]
+    text = "Dimensions: %s." % ("; ".join(said) if said else "none needed")
+    if left:
+        text += " Not dimensioned: %s." % "; ".join(left)
+    return text + _dimension_room(page, [d for _v, dims in made for d in dims])
+
+
+def _dimension_room(page, dims):
+    """Dimensions whose text stands off the sheet or on another view, named."""
+    from ... import drawing
+
+    x0, y0, x1, y1 = _area(page)
+    off, on = [], []
+    for dim in dims:
+        view = dim.References2D[0][0]
+        vx, vy = drawing.view_position(view)
+        x, y = vx + drawing._value(dim.X), vy + drawing._value(dim.Y)
+        if not (x0 <= x <= x1 and y0 <= y <= y1):
+            off.append(dim.Name)
+            continue
+        for other in drawing.all_views(page):
+            if drawing.same(other, view):
+                continue
+            if aicore.overlaps((x - 3, y - 2, x + 3, y + 2), drawing.view_rect(other)):
+                on.append("%s (on %s)" % (dim.Name, other.Name))
+                break
+    text = ""
+    if off:
+        text += " Off the sheet: %s: move the view (modify_drawing) or draw it smaller." % (
+            ", ".join(off)
+        )
+    if on:
+        text += " On another view: %s: move that view away (modify_drawing)." % ", ".join(on)
+    return text
+
+
+def _parts_list(ctx, page, view, args, change=_change):
+    """The parts list of a view (add_drawing_annotation parts_list, create_drawing parts_list):
+    where nothing stands yet unless a place was given; the sentence for the answer."""
+    from ... import drawing, drawing_core, drawing_settings, drawing_tools
+
+    if drawing.parts_list_of(page) is not None:
+        raise UserError(
+            "%s already has a parts list (id %r): modify_drawing moves or deletes it."
+            % (page.Label, drawing.parts_list_of(page).Name)
+        )
+    layout = drawing_core.table_layout(
+        drawing.parts_rows_for(view), text=drawing_settings.table_text(page)
+    )
+    size = (layout["width"], layout["height"])
+    free = _table_corner(page, layout, "right", None)
+    at = args.get("at") or free or _table_corner(page, layout, "right")
+    want = args.get("balloons", True)
+
+    def work():
+        made = drawing.add_parts_list(page, view, tuple(at), want)
+        over = drawing_tools.table_rect(made[0])[2] - (drawing_core_frame(page)[2] - 4.0)
+        if "at" not in args and over > 0:  # (a wide table ran through an A3's frame)
+            drawing_tools.move_to(page.Document, drawing_tools.places_of([made[0]]), -over, 0.0)
+        return made
+
+    table, balloons = change(ctx, work, page.Document)
+    rows = drawing.table_rows(table)
+    rect = drawing_tools.table_rect(table)
+    at = (rect[0], rect[3])
+    text = "parts list %r with %d rows (%s) and %d balloons on %s, at [%g, %g], %g x %g mm." % (
+        table.Name,
+        len(rows),
+        ", ".join("%s %s x%s" % (r.get("Item"), r.get("PartNumber"), r.get("Qty")) for r in rows),
+        len(balloons),
+        view.Label,
+        aicore.r(at[0], 1),
+        aicore.r(at[1], 1),
+        aicore.r(size[0], 1),
+        aicore.r(size[1], 1),
+    )
+    missing = len(rows) - len(balloons) if want else 0
+    if missing > 0:
+        text += " %d rows' parts are hidden in this view: no balloon." % missing
+    hits = [
+        "%s (%s)" % (v.Name, v.Label)
+        for v in drawing.all_views(page)
+        if getattr(v, "Visibility", True) and aicore.overlaps(rect, drawing.view_rect(v))
+    ]
+    w, h = _sheet(page)
+    if rect[0] < 0 or rect[1] < 0 or rect[2] > w or rect[3] > h:
+        hits.append("the sheet's edge")
+    if hits:
+        text += " It covers %s: %s." % (
+            ", ".join(hits),
+            (
+                "there is no free place for it on this sheet: a bigger sheet, or a sheet of its own"
+                if free is None
+                else "its free place is [%g, %g] (modify_drawing kind move, or leave at out)"
+                % (aicore.r(free[0], 1), aicore.r(free[1], 1))
+            ),
+        )
+    return text
 
 
 def _size1(view):
@@ -844,7 +1301,13 @@ def add_drawing_view(ctx, args):
         extra = " It shows storyboard %r at its end." % drawing_exploded.storyboard_of(view)
     return bridge_core.result(
         "Done: %s view: %s on %s.%s%s"
-        % (kind, _view_info(view), page.Label, extra, _overlap_note(view))
+        % (
+            kind,
+            _view_info(view),
+            page.Label,
+            extra,
+            _sheet_note(page, [view]) or _overlap_note(view),
+        )
     )
 
 
@@ -976,6 +1439,15 @@ def _item_place(obj):
     if obj.TypeId == drawing.DIMENSION and obj.References2D:
         x, y = drawing.view_position(obj.References2D[0][0])
         return x + drawing._value(obj.X), y + drawing._value(obj.Y)
+    if _symbol(obj):  # (its text's or frame's place, what `at` was; its X is the picture's middle)
+        from ... import drawing_annot
+
+        data = drawing_annot.annotation_data(obj)
+        view = drawing_annot.annotation_view(obj, data)
+        off = data.get("off")
+        if view is not None and off and data.get("kind") != "sketch":
+            x, y = drawing.view_position(view)
+            return x + off[0], y + off[1]
     return drawing._value(obj.X), drawing._value(obj.Y)
 
 
@@ -1063,7 +1535,8 @@ def modify_drawing(ctx, args):
             rot = ", turned %g°" % aicore.r(drawing._value(getattr(obj, "Rotation", 0.0)), 2)
         parts.append("%s at [%g, %g]%s" % (obj.Name, aicore.r(x, 2), aicore.r(y, 2), rot))
     note = " ".join(t for t in turn_note if t)
-    return bridge_core.result("Done: %s.%s" % ("; ".join(parts), " " + note if note else ""))
+    note = (" " + note if note else "") + _sheet_note(_sheet_of_item(items[0]), items)
+    return bridge_core.result("Done: %s.%s" % ("; ".join(parts), note))
 
 
 def _symbol(obj):
@@ -1090,12 +1563,36 @@ def edit_title_block(ctx, args):
     page = _page(ctx, args.get("drawing"))
     if drawing.title_template(page) is None or not getattr(page, "Fission180TitleBlock", True):
         raise UserError("This sheet has no title block (it was made with title_block false).")
-    values = {k: str(v) for k, v in args["values"].items()}
-    _change(ctx, lambda: drawing_sheets.set_title_everywhere(page, values), page.Document)
+    values = {k: str(v) for k, v in (args.get("values") or {}).items()}
+    own = {k: str(v) for k, v in (args.get("fields") or {}).items()}
+    unknown = sorted(set(own) - set(drawing.title(page)))
+    if unknown:
+        mine = sorted(set(drawing.title(page)) - set(drawing.core.TITLE_KEYS))
+        raise UserError(
+            "This title block has no field %s (its own fields: %s). A person adds one with "
+            "MODIFY > Title Block Layout." % (", ".join(unknown), ", ".join(mine) or "none")
+        )
+    values.update(own)
+    logo = None
+    if args.get("logo"):
+        try:
+            logo = drawing_sheets.logo_from(args["logo"])
+        except (OSError, ValueError) as exc:
+            raise UserError("The logo %s cannot be used: %s" % (args["logo"], exc))
+
+    def change():
+        if "logo" in args:
+            drawing_sheets.set_logo(page, logo)
+        if values:
+            drawing_sheets.set_title_everywhere(page, values)
+
+    _change(ctx, change, page.Document)
     now = drawing.title(page)
+    said = ["%s %r" % (k, now.get(k, "")) for k in values]
+    if "logo" in args:
+        said.append("the logo %s" % ("in every title block" if logo else "taken out"))
     return bridge_core.result(
-        "Done: title block of %s: %s."
-        % (page.Label, ", ".join("%s %r" % (k, now.get(k, "")) for k in values))
+        "Done: title block of %s: %s." % (page.Label, ", ".join(said))
     )
 
 
@@ -1128,12 +1625,30 @@ def drawing_sheet(ctx, args):
     doc = page.Document
     action_name = args["action"]
     if action_name == "add":
-        made = _change(ctx, lambda: drawing_sheets.add_sheet(page, args.get("index")), doc)
+        sources = _bodies(ctx, args["bodies"]) if args.get("bodies") else []
+
+        def add():
+            sheet = drawing_sheets.add_sheet(page, args.get("index"))
+            if args.get("name"):  # (it was dropped without a word: "Sheet 2")
+                drawing_sheets.rename_sheet(sheet, args["name"])
+            if not sources:
+                return sheet, [], ""
+            views = drawing.add_automatic_views(sheet, sources, part=_only_component(sources))
+            _part_note(sheet, sources)
+            _settle(doc)
+            return sheet, views, _finish_sheet(ctx, sheet, views, args)
+
+        made, views, note = _change(ctx, add, doc)
         _gui_sheet_bars(made)
-        return bridge_core.result(
-            "Done: sheet %r (id %r) added. Sheets: %s."
-            % (drawing_sheets.sheet_name(made), made.Name, "; ".join(_sheet_rows(made)))
-        )
+        text = "Done: sheet %r (id %r) added." % (drawing_sheets.sheet_name(made), made.Name)
+        if views:
+            text += " Views of %s at %s: %s." % (
+                ", ".join(b.Label for b in sources),
+                _scale_text(drawing.scale_of(views[0])),
+                ", ".join("%s (%s)" % (v.Name, v.Label) for v in views),
+            )
+            text += note
+        return bridge_core.result("%s Sheets: %s." % (text, "; ".join(_sheet_rows(made))))
     if action_name == "settings":
         off = _change(
             ctx,
@@ -1469,6 +1984,18 @@ def add_drawing_dimension(ctx, args):
         return _ordinate(ctx, args)
     if forced in ("baseline", "chain"):
         return _stacked(ctx, args, forced == "chain")
+    if forced == "auto":
+        view = _view(ctx, args["view"])
+        _idle(view.Document)
+        _need_flat(view)
+        from ... import drawing
+
+        found = _auto_plan(view)
+        made = _change(ctx, lambda: _make_planned(view, found["dimensions"]), view.Document)
+        text = "Done: %d dimensions on %s: %s." % (len(made), view.Label, _dimension_answer(made))
+        if found["left"]:
+            text += " Not dimensioned: %s." % "; ".join(found["left"])
+        return bridge_core.result(text + _dimension_room(drawing.page_of(view), made))
     from ... import drawing, drawing_core
 
     view = _view(ctx, args["view"])
@@ -1515,9 +2042,20 @@ def add_drawing_dimension(ctx, args):
         position = drawing.local_to_page(view, local)
     page = drawing.page_of(view)
     twin = _same_dimension(view, refs, result["type"])
-    dim = _change(
-        ctx, lambda: drawing.add_dimension(view, refs, result["type"], position), page.Document
-    )
+
+    def work():
+        made = drawing.add_dimension(view, refs, result["type"], position)
+        if "at" not in args:
+            spots = [
+                drawing.local_to_page(view, spot)
+                for spot in aicore.dimension_spots(
+                    result["type"], infos, _local_extent(view), drawing.scale_of(view), local
+                )
+            ]
+            _settle_place(page, made, spots, lambda at: drawing.place_dimension(made, at))
+        return made
+
+    dim = _change(ctx, work, page.Document)
     text = "Done: dimension on %s: %s; it measures %s." % (
         view.Label,
         _dimension_answer([dim]),
@@ -1531,7 +2069,7 @@ def add_drawing_dimension(ctx, args):
             '(modify_drawing kind "delete" with items ["%s"] takes this one away).'
             % (twin.Name, dim.Name)
         )
-    return bridge_core.result(text)
+    return bridge_core.result(text + _sheet_note(page, [dim]))
 
 
 def _same_dimension(view, refs, dim_type):
@@ -1589,10 +2127,29 @@ def _arc_length(ctx, view, info, args):
     )
 
 
-def _anchor_of(view, info):
-    from ... import drawing_annot
+def _anchor_of(view, info, toward=None):
+    """The point an arrow or a measure takes on a picked element. toward: the text's place on
+    the sheet, for a leader: it touches a circle on that side, not across it."""
+    from ... import drawing, drawing_annot
 
-    return drawing_annot.make_anchor(view, info["name"], aicore.element_point(info))
+    point = aicore.element_point(info)
+    if toward is not None and info.get("kind") in ("circle", "arc"):
+        point = drawing.page_to_local(view, toward)
+    return drawing_annot.make_anchor(view, info["name"], point)
+
+
+def _on_the_sheet(page, start, at, width, height=4.0):
+    """(place, words): a note's place moved in as far as its text (`width` mm, written away
+    from the arrow at `start`) needs to stay inside the frame, and what to say about it."""
+    x0, y0, x1, y1 = drawing_core_frame(page)
+    side = 1.0 if at[0] >= start[0] else -1.0
+    room = width + 5.0  # (the landing and a gap)
+    low, high = (x0 + 1.0, x1 - 1.0 - room) if side > 0 else (x0 + 1.0 + room, x1 - 1.0)
+    x = min(max(at[0], low), high) if low < high else at[0]
+    y = min(max(at[1], y0 + height), y1 - 4.0)
+    if abs(x - at[0]) < 1e-6 and abs(y - at[1]) < 1e-6:
+        return (at[0], at[1]), ""
+    return (x, y), " (Moved in from [%g, %g]: its text ran over the sheet's frame.)" % (at[0], at[1])
 
 
 def _ordinate(ctx, args):
@@ -1765,7 +2322,9 @@ def edit_drawing_dimension(ctx, args):
                 raise UserError(str(exc))
 
     _change(ctx, work, page.Document)
-    return bridge_core.result("Done: %s." % _dimension_answer(dims))
+    return bridge_core.result(
+        "Done: %s.%s" % (_dimension_answer(dims), _sheet_note(page, dims))
+    )
 
 
 # -- TEXT and TABLES -------------------------------------------------------------------------------
@@ -1817,6 +2376,8 @@ def add_drawing_annotation(ctx, args):
     _idle(doc)
     if view is not None and not drawing.same(drawing.page_of(view), page):
         raise UserError("%s is on another sheet than %s." % (view.Label, page.Label))
+    if view is None and kind not in ("text", "sketch", "revision_table", "configuration_table"):
+        view = _only_view(page, kind)
 
     if kind == "text":
         at = args.get("at", (0.1 * w, 0.12 * h))
@@ -1836,7 +2397,8 @@ def add_drawing_annotation(ctx, args):
             doc,
         )
         return bridge_core.result(
-            "Done: text %r on %s at [%g, %g]." % (note.Name, page.Label, at[0], at[1])
+            "Done: text %r on %s, its middle at [%g, %g].%s"
+            % (note.Name, page.Label, at[0], at[1], _sheet_note(page, [note]))
         )
 
     if kind == "configuration_table":
@@ -1857,8 +2419,11 @@ def add_drawing_annotation(ctx, args):
         info = _find(view, view_elements(view), args["pick"], 0, "pick")
         anchor = _anchor_of(view, info)
         start = drawing_annot.page_point(view, anchor)
-        room = max(drawing_annot_core.text_width(t, 3.5) for t in str(args["text"]).split("\n"))
+        lines = str(args["text"]).split("\n")
+        room = max(drawing_annot_core.text_width(t, 3.5) for t in lines)
         at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0, room)
+        at, moved = _on_the_sheet(page, start, at, room, 5.3 * len(lines))
+        anchor = _anchor_of(view, info, at)
         base = drawing.view_position(view)
         data = {
             "kind": "leader",
@@ -1866,15 +2431,25 @@ def add_drawing_annotation(ctx, args):
             "off": [at[0] - base[0], at[1] - base[1]],
             "lines": str(args["text"]).split("\n"),
         }
-        obj = _change(ctx, lambda: drawing_annot.add_annotation(page, data, view), doc)
+
+        def work():
+            made = drawing_annot.add_annotation(page, data, view)
+            if "at" not in args:
+                _place_annotation(page, view, made, anchor, at)
+                _arrow_to(view, info, made, at)
+            return made
+
+        obj = _change(ctx, work, doc)
+        at = _stands(obj, view, at)
         return bridge_core.result(
-            "Done: leader %r on %s, its arrow on %s, its text at [%g, %g]."
+            "Done: leader %r on %s, its arrow on %s, its text at [%g, %g].%s"
             % (
                 obj.Name,
                 view.Label,
                 aicore.element_text(info),
                 aicore.r(at[0], 2),
                 aicore.r(at[1], 2),
+                moved + _sheet_note(page, [obj]),
             )
         )
 
@@ -1893,15 +2468,28 @@ def add_drawing_annotation(ctx, args):
         )
 
     if kind == "hole_note":
-        from ... import drawing_holenote
+        from ... import drawing_holenote, drawing_holenote_core
 
         info = _find(view, view_elements(view), args["pick"], 0, "pick")
         anchor = _anchor_of(view, info)
         start = drawing_annot.page_point(view, anchor)
-        at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0, 45.0)
-        obj = _change(ctx, lambda: drawing_holenote.add_note(page, view, anchor, at), doc)
+        lines = drawing_holenote.lines_for(view, anchor) or []
+        room = max([drawing_holenote_core.runs_width(runs) for runs in lines] or [45.0])
+        at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0, room)
+        at, moved = _on_the_sheet(page, start, at, room, 5.3 * max(1, len(lines)))
+        anchor = _anchor_of(view, info, at)
+
+        def work():
+            made = drawing_holenote.add_note(page, view, anchor, at)
+            if "at" not in args:
+                _place_annotation(page, view, made, anchor, at)
+                _arrow_to(view, info, made, at)
+            return made
+
+        obj = _change(ctx, work, doc)
+        at = _stands(obj, view, at)
         return bridge_core.result(
-            "Done: hole note %r on %s (%s), at [%g, %g]: %s."
+            "Done: hole note %r on %s (%s), at [%g, %g]: %s.%s"
             % (
                 obj.Name,
                 view.Label,
@@ -1909,6 +2497,7 @@ def add_drawing_annotation(ctx, args):
                 aicore.r(at[0], 2),
                 aicore.r(at[1], 2),
                 " / ".join(drawing_annot.annotation_data(obj).get("text") or []),
+                moved + _sheet_note(page, [obj]),
             )
         )
 
@@ -1932,23 +2521,25 @@ def add_drawing_annotation(ctx, args):
             at = tuple(args["at"])
         else:  # (on empty paper, near the top left)
             rows, _marks, _origin = drawing_holetable.work_out(view, anchor)
-            layout = drawing_core.table_layout(rows, columns=drawing_holetable.COLUMNS)
-            tw, th = layout["width"], layout["height"]
-            x0, _y0, _x1, y1 = _area(page)
-            spot = aicore.free_spot(_area(page), _blocked(page), (tw, th))
-            at = (spot[0] - tw / 2.0, spot[1] + th / 2.0) if spot else (x0 + 4.0, y1 - 4.0)
+            from ... import drawing_settings
+
+            layout = drawing_core.table_layout(
+                rows, columns=drawing_holetable.COLUMNS, text=drawing_settings.table_text(page)
+            )
+            at = _table_corner(page, layout, "left")
         table = _change(
             ctx, lambda: drawing_holetable.add_hole_table(page, view, anchor, at), doc
         )
         rows = drawing_holetable.rows_of(table)
         return bridge_core.result(
-            "Done: hole table %r of %s, X and Y from (%g, %g): %s."
+            "Done: hole table %r of %s, X and Y from (%g, %g): %s.%s"
             % (
                 table.Name,
                 view.Label,
                 aicore.r(point[0]),
                 aicore.r(point[1]),
                 "; ".join("%s X %s Y %s %s" % (r["Tag"], r["X"], r["Y"], r["Size"]) for r in rows),
+                _sheet_note(page, [table]),
             )
         )
 
@@ -1988,36 +2579,13 @@ def add_drawing_annotation(ctx, args):
         )
 
     if kind == "parts_list":
-        at = args.get("at", (0.62 * w, 0.95 * h))
-
-        def work():
-            from ... import drawing_tools
-
-            made = drawing.add_parts_list(page, view, at, args.get("balloons", True))
-            over = drawing_tools.table_rect(made[0])[2] - (drawing_core_frame(page)[2] - 4.0)
-            if "at" not in args and over > 0:  # (a wide table ran through an A3's frame)
-                drawing_tools.move_to(doc, drawing_tools.places_of([made[0]]), -over, 0.0)
-            return made
-
-        table, balloons = _change(ctx, work, doc)
-        rows = drawing.table_rows(table)
-        missing = len(rows) - len(balloons) if args.get("balloons", True) else 0
+        if view is None:  # (Fusion: a drawing with one base view does not ask which)
+            bases = [v for v in drawing.all_views(page) if drawing.kind(v) == "BaseView"]
+            if not bases:
+                raise UserError("%s has no base view to list the parts of." % page.Label)
+            view = bases[0]
         return bridge_core.result(
-            "Done: parts list %r with %d rows (%s) and %d balloons on %s.%s"
-            % (
-                table.Name,
-                len(rows),
-                ", ".join(
-                    "%s %s x%s" % (r.get("Item"), r.get("PartNumber"), r.get("Qty")) for r in rows
-                ),
-                len(balloons),
-                view.Label,
-                (
-                    (" %d rows' parts are hidden in this view: no balloon." % missing)
-                    if missing > 0
-                    else ""
-                ),
-            )
+            "Done: " + _parts_list(ctx, page, view, args) + _material_note(drawing._view_sources(view))
         )
 
     if kind == "bend_table":
@@ -2026,16 +2594,13 @@ def add_drawing_annotation(ctx, args):
                 "%s does not show a flat pattern: a bend table needs a flat pattern view "
                 "(create_drawing or add_drawing_view with flat_pattern)." % view.Label
             )
-        x0, _y0, _x1, y1 = drawing_core.drawing_area(
-            drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
-        )
-        at = args.get("at", (x0 + 4.0, y1 - 4.0))
+        at = args.get("at")  # (none: on empty paper)
         table, balloons = _change(
             ctx, lambda: flatpattern_drawing.add_bend_table(page, view, at), doc
         )
         rows = drawing.table_rows(table)
         return bridge_core.result(
-            "Done: bend table %r with %d bends (%s) and their identifiers on %s."
+            "Done: bend table %r with %d bends (%s) and their identifiers on %s.%s"
             % (
                 table.Name,
                 len(rows),
@@ -2044,6 +2609,7 @@ def add_drawing_annotation(ctx, args):
                     for r in rows
                 ),
                 view.Label,
+                _sheet_note(page, [table] + list(balloons)),
             )
         )
 
@@ -2099,7 +2665,7 @@ def add_drawing_annotation(ctx, args):
             spot = tuple(args["at"])
         else:
             spot = drawing_core.balloon_layout(
-                drawing.view_rect(view),
+                drawing.balloon_box(view),
                 [anchor],
                 _blocked(page, skip=(view.Name,)),
                 drawing_core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page)),
@@ -2323,15 +2889,23 @@ def add_drawing_symbol(ctx, args):
                 "Datum %s is used already on this drawing: take another letter." % letter
             )
         data["letter"] = letter
-    obj = _change(ctx, lambda: drawing_annot.add_annotation(page, data, view), doc)
+
+    def work():
+        made = drawing_annot.add_annotation(page, data, view)
+        if "at" not in args and view is not None:
+            _place_annotation(page, view, made, anchor, at)
+        return made
+
+    obj = _change(ctx, work, doc)
     return bridge_core.result(
-        "Done: %s %r on %s%s: %s."
+        "Done: %s %r on %s%s: %s.%s"
         % (
             kind.replace("_", " "),
             obj.Name,
             view.Label if view is not None else page.Label,
             (" (%s)" % aicore.element_text(info)) if info else "",
             drawing_annot.describe(obj),
+            _sheet_note(page, [obj]),
         )
     )
 
@@ -2621,6 +3195,27 @@ def sheet_picture(page, width=1200):
     return drawing_picture.render(entities, _sheet(page), width)
 
 
+def _faults(sheets):
+    """get_drawing's "to_correct" (what lies over what, or outside the frame) and
+    "sizes_not_given" (drawing_check.py)."""
+    from ... import drawing_check, drawing_sheets
+
+    row = {}
+    try:
+        found = []
+        for sheet in sheets:
+            before = "%s: " % drawing_sheets.sheet_name(sheet) if len(sheets) > 1 else ""
+            found += [before + p["text"] for p in drawing_check.problems(sheet)]
+        if found:
+            row["to_correct"] = found[:12]
+        missing = drawing_check.missing_sizes(sheets)
+        if missing:
+            row["sizes_not_given"] = missing[:20]
+    except Exception as exc:
+        warn("AI drawing check: %s" % exc)
+    return row
+
+
 @action("get_drawing")
 def get_drawing(ctx, args):
     from ... import drawing, drawing_sheets
@@ -2653,6 +3248,7 @@ def get_drawing(ctx, args):
         board = drawing._get(main, "Fission180Storyboard", "")
         if board:
             row["storyboard"] = board
+        row.update(_faults(sheets))
         if len(sheets) > 1:
             row["more_sheets"] = [_sheet_row(s, args.get("edges"), only) for s in sheets[1:]]
         out.append(row)
@@ -2734,8 +3330,23 @@ def export_drawing(ctx, args):
         which="current" if (fmt != "pdf" and sheets == "current") else "all",
     )
     return bridge_core.result(
-        "Exported %s to %s.%s" % (page.Label, ", ".join(map(str, written)), lost)
+        "Exported %s to %s.%s%s"
+        % (page.Label, ", ".join(map(str, written)), _before_sending(page, which), lost)
     )
+
+
+def _before_sending(page, which):
+    """What is wrong with the sheets just exported, and the sizes they do not give."""
+    from ... import drawing_sheets
+
+    sheets = drawing_sheets.sheets(page) if which == "all" else [page]
+    row = _faults(sheets)
+    text = ""
+    if row.get("to_correct"):
+        text += " Before you send it: %s." % "; ".join(row["to_correct"][:6])
+    if row.get("sizes_not_given"):
+        text += " No dimension or note gives %s." % ", ".join(row["sizes_not_given"][:8])
+    return text
 
 
 def _csv_table(ctx, page, ident):

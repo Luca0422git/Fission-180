@@ -23,12 +23,24 @@ import time
 SAFETY = 5.0  # seconds: the longest a poll trusts an unchanged key
 
 _count = [0]
+_eyes = [0]  # how many of them were only something shown or hidden
 _observers = {"app": None, "gui": None}
 
 
 def bump(*_args):
     """Something changed (any FreeCAD signal routed here)."""
     _count[0] += 1
+
+
+# _GroupTouched: FreeCAD's mark on a component when one of its parts is shown or hidden (a part
+# put in or taken out changes Group too)
+_EYES = ("Visibility", "_GroupTouched")
+
+
+def _changed_object(_obj=None, prop=None):
+    _count[0] += 1
+    if prop in _EYES:
+        _eyes[0] += 1
 
 
 def value():
@@ -96,7 +108,10 @@ _GUI_SLOTS = (
 
 
 def _watcher(slots):
-    cls = type("Fission180EpochWatch", (), {name: staticmethod(bump) for name in slots})
+    calls = {name: staticmethod(bump) for name in slots}
+    if "slotChangedObject" in calls:
+        calls["slotChangedObject"] = staticmethod(_changed_object)
+    cls = type("Fission180EpochWatch", (), calls)
     return cls()
 
 
@@ -147,9 +162,10 @@ def installed():
     return _observers["app"] is not None
 
 
-def key():
-    """What a panel's poll compares: the counter, the active document, its active body and
-    component slot and the object in edit. None when the watch is not installed (then every
+def key(eyes=True):
+    """What a panel's poll compares (eyes False: one that does not show what is hidden, the
+    timeline: hiding a part made it read an assembly of 2000 again, 0.2 s): the counter, the
+    active document, its active body and component slot and the object in edit. None when the watch is not installed (then every
     poll reads the design, as before)."""
     if not installed():
         return None
@@ -172,7 +188,7 @@ def key():
             except Exception:
                 pass
         return (
-            _count[0],
+            _count[0] if eyes else _count[0] - _eyes[0],
             doc.Name if doc is not None else None,
             gdoc.Document.Name if gdoc is not None else None,
             type(view).__name__ if view is not None else None,

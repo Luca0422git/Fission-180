@@ -1588,8 +1588,14 @@ class ExtrudePanel(
         """A pick for Start / To Object: a plane, a face or a whole body."""
         if obj.TypeId in extrude.PLANE_TYPES:
             return (obj, "")
+        if short.startswith("Vertex") and self.active != "start_object":
+            # Fusion's To Object takes a vertex: a corner, a sketch point, a 3D line's end
+            if self._ours(obj) and not self._base_has_vertex(obj, short):
+                self.message.setText("That corner belongs to this extrude itself.")
+                return None
+            return (obj, short)
         if extrude.is_sketch(obj):
-            self.message.setText("Pick a face, a plane or a body.")
+            self.message.setText("Pick a face, a plane, a point or a body.")
             return None
         if short.startswith("Face"):
             ref = self._base_face(obj, short)
@@ -1611,7 +1617,7 @@ class ExtrudePanel(
                 self.message.setText("Pick a face of this body, a plane, or another body.")
                 return None
             return (body.Tip, "") if body.Tip is not None else None
-        self.message.setText("Pick a face, a plane or a body.")
+        self.message.setText("Pick a face, a plane, a point or a body.")
         return None
 
     def _base_face(self, obj, short):
@@ -3690,6 +3696,8 @@ def _ref_text(ref):
     obj, sub = ref
     if obj.TypeId in extrude.PLANE_TYPES:
         return obj.Label
+    if sub.startswith("Vertex"):
+        return "Point of %s" % obj.Label
     if sub:
         return "%s of %s" % (sub.rstrip("0123456789") or sub, obj.Label)
     body = extrude.owner_body(obj)

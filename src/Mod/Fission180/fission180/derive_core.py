@@ -193,6 +193,14 @@ def resolve_source(design_file, relative, absolute, exists=os.path.isfile):
     return None
 
 
+def expected_source(design_file, relative, absolute):
+    """Where resolve_source looks first: the path to name when the source is not there."""
+    if relative and design_file:
+        folder = os.path.dirname(os.path.abspath(design_file))
+        return os.path.normpath(os.path.join(folder, relative))
+    return absolute or ""
+
+
 def stamp(mtime, size, digest=""):
     """What a Derive remembers of the source file it read: "mtime|size|sha1"."""
     return "%.6f|%d|%s" % (float(mtime), int(size), digest or "")

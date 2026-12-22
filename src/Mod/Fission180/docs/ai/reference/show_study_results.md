@@ -30,7 +30,7 @@ Show a solved study's results in the window as the RESULTS tab does, so the pers
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `result`, `unit`, `legend`, `deformation`, `drawn_times_true_size`, `mesh`, `undeformed_model`, `loads`, `min_max`, `slice`, `iso_surface`, `animate`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `result`, `unit`, `legend`, `deformation`, `drawn_times_true_size`, `mesh`, `wireframe`, `undeformed_model`, `loads`, `min_max`, `slice`, `iso_surface`, `animate`. The example below shows a real one.
 
 ## Errors
 
@@ -65,21 +65,20 @@ The answer:
 
 ```text
 Done: Study 1 - Static Stress shows Stress: Von Mises (MPa) in the window, Adjusted x 2. render or screenshot shows it; study_probe reads the numbers.
-{
- "study": "Study 1 - Static Stress",
- "result": "von_mises",
- "unit": "MPa",
- "legend": [0.87046, 163.21],
- "deformation": "adjusted_2",
- "drawn_times_true_size": 34.338,
- "mesh": false,
- "undeformed_model": false,
- "loads": false,
- "min_max": true,
- "slice": null,
- "iso_surface": null,
- "animate": false
-}
+{"study":"Study 1 - Static Stress",
+"result":"von_mises",
+"unit":"MPa",
+"legend":[0.87046,163.21],
+"deformation":"adjusted_2",
+"drawn_times_true_size":34.338,
+"mesh":false,
+"wireframe":false,
+"undeformed_model":false,
+"loads":false,
+"min_max":true,
+"slice":null,
+"iso_surface":null,
+"animate":false}
 ```
 
 ## More argument examples

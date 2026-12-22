@@ -92,9 +92,31 @@ def _check_bbox(step, feature):
         )
 
 
+def _name_body(feature):
+    """The body of a part the AI put in is called after its component ("Body1" said nothing, and
+    the AI's next change was refused until it had given it a name of its own)."""
+    from fission180 import hardware
+
+    body, component = hardware.body_of(feature), hardware.component_of(feature)
+    if body is not None and component is not None and body.Label.startswith("Body"):
+        body.Label = "%s body" % component.Label
+
+
+def _name_body(feature):
+    """The body of a part the AI put in is called after its component ("Body1" said nothing, and
+    the AI's next change was refused until it had given it a name of its own)."""
+    from fission180 import hardware
+
+    body, component = hardware.body_of(feature), hardware.component_of(feature)
+    if body is not None and component is not None and body.Label.startswith("Body"):
+        body.Label = "%s body" % component.Label
+
+
 def _settle(self, step, feature):
     from fission180 import hardware
 
+    if step["op"] == "sf_hardware":
+        _name_body(feature)
     self.doc.recompute()
     for obj in (feature, hardware.hole_of(feature)):
         if obj is None:
@@ -107,6 +129,88 @@ def _settle(self, step, feature):
             )
     _check_bbox(step, feature)
     return feature
+
+
+def _pick_names(self, tip, spec, element):
+    """What a place selector picks, its numbers in design coordinates like `at`
+    (selectors.select_in_design)."""
+    from fission180 import bodies
+
+    body = bodies.body_of(tip)
+    place = body.getGlobalPlacement() if body is not None else None
+    names, note = selectors.select_in_design(tip.Shape, spec, element, place)
+    if note:
+        _note(self, note)
+    return names
+
+
+def _note(self, text):
+    notes = getattr(self, "notes", None)
+    if notes is not None:
+        notes.append(text)
+
+
+def _say_where(self, feature, pick):
+    """Notes for the AI's answer: what came in, where each one stands and points, what holds it,
+    and what it runs into. "Done: Hardware iso4017" said none of it, and three screws went in from
+    the wrong side unseen."""
+    if getattr(self, "notes", None) is None:
+        return
+    import FreeCAD as App
+
+    from fission180 import analysis, bodies, components, hardware, hardware_core, joints
+    from fission180.ai import assembly_facts as facts
+
+    options = hardware.read(feature)[1]
+    parts = hardware.occurrences(feature)
+    held = {joints.part1(j).Name: j for j in hardware.joints_of(feature) if joints.part1(j)}
+    rows = []
+    for part in parts[:12]:
+        place = joints.global_placement(part)
+        out = place.Rotation.multVec(App.Vector(0, 0, 1))
+        text = "%s (component %s) at [%s], its outer side along [%s]" % (
+            part.Label,
+            part.Name,
+            ", ".join("%g" % c for c in facts.xyz(place.Base)),
+            ", ".join("%g" % c for c in facts.xyz(out, 3)),
+        )
+        joint = held.get(part.Name)
+        home = components.container_of(part)
+        if joint is not None:
+            text += ", held to %s by a rigid joint (%s)" % (joints.part2(joint).Label, joint.Name)
+        elif home is not None:
+            text += ", inside the component %s and moving with it" % home.Label
+        else:
+            text += ", held by nothing (joint: true joins it)"
+        rows.append(text)
+    more = "" if len(parts) <= 12 else "; and %d more" % (len(parts) - 12)
+    _note(
+        self,
+        "Put in %d x %s: %s%s." % (len(parts), hardware_core.name(options), "; ".join(rows), more),
+    )
+    # what it runs into, but for the part its hole is in and the screw it is on
+    skip = {p.Name for p in parts}
+    target = bodies.body_of(pick[0]) if pick is not None else None
+    if target is not None:
+        skip.add(target.Name)
+    hits = []
+    others = [
+        b
+        for b in bodies.present_bodies(self.doc)
+        if bodies.has_solid(b)
+        and b.Name not in skip
+        and not any(components.is_inside(b, p) or components.container_of(b) is p for p in parts)
+    ]
+    for part in parts[:12]:
+        for own in components.bodies_in(self.doc, part):
+            shape = bodies.global_shape(own)
+            for other in others:
+                pairs = analysis.interference(
+                    [(part.Label, shape), (other.Label, bodies.global_shape(other))]
+                )
+                hits += [(a, b, v) for a, b, v, _s in facts.split_pairs(pairs)[0]]
+    if hits:
+        _note(self, "Warning: %s." % facts.overlap_text(hits[:8]))
 
 
 def op_sf_hardware(self, step):
@@ -122,26 +226,28 @@ def op_sf_hardware(self, step):
             raise BuildError("sf_hardware %r: %s" % (step["id"], exc))
         self.objects[step["id"]] = feature
         self.ops[step["id"]] = "sf_hardware"
-        return _settle(self, step, feature)
+        _settle(self, step, feature)
+        _tell(self, feature, None)
+        return feature
     if "onto" in step:
         pick = _onto(self, step)
     elif "sketch" in step:
         pick = _sketch_point(self, step)
     elif "edge" in step:
         tip = self._tip()
-        names = selectors.select(tip.Shape, step["edge"], "edges")
+        names = _pick_names(self, tip, step["edge"], "edges")
         if len(names) != 1:
             raise BuildError(_one(step, "edge", names, "edges"))
         pick = (tip, names[0], None)
     elif "wall" in step:
         tip = self._tip()
-        names = selectors.select(tip.Shape, step["wall"], "faces")
+        names = _pick_names(self, tip, step["wall"], "faces")
         if len(names) != 1:
             raise BuildError(_one(step, "wall", names, "faces"))
         pick = (tip, names[0], App.Vector(*step["at"]) if "at" in step else None)
     else:
         tip = self._tip()
-        names = selectors.select(tip.Shape, step["face"], "faces")
+        names = _pick_names(self, tip, step["face"], "faces")
         if len(names) != 1:
             raise BuildError(_one(step, "face", names, "faces"))
         pick = (tip, names[0], App.Vector(*step["at"]))
@@ -189,7 +295,17 @@ def op_sf_hardware(self, step):
             "sf_hardware %r: the part stands on %d places, expected %d"
             % (step["id"], len(hardware.occurrences(feature)), want)
         )
+    _tell(self, feature, pick)
     return feature
+
+
+def _tell(self, feature, pick):
+    try:
+        _say_where(self, feature, pick)
+    except Exception as exc:  # (the part is in; only its description is missing)
+        from fission180 import warn
+
+        warn("AI hardware: what was put in could not be described: %s" % exc)
 
 
 def _one(step, key, names, element):
@@ -266,7 +382,9 @@ def op_sf_hardware_edit(self, step):
         feature = hardware.update(target, options=options)
     except hardware_core.HardwareError as exc:
         raise BuildError("sf_hardware_edit %r: %s" % (step["target"], exc))
-    return _settle(self, step, feature)
+    _settle(self, step, feature)
+    _tell(self, feature, hardware.pick_of(feature))
+    return feature
 
 
 Builder.op_sf_hardware = op_sf_hardware

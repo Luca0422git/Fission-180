@@ -173,6 +173,11 @@ def cases():
         [circle(0, 0, 10), line(-20, 10, 20, 10)], [100 * pi])
     found["a line from a corner outwards"] = (
         rect(0, 0, 40, 20) + [line(40, 20, 60, 40)], [800.0])
+    # an old drawing: corners that miss by a hair, two sides that meet in one drawn twice
+    # (their ends touch their own copies: no gap was seen there, the outline stayed open)
+    twice = [line(40.0004, 20, 0, 20), line(0, 19.9996, 0, 0)]
+    found["a rectangle with hair gaps and two sides drawn twice"] = (
+        [line(0, 0, 40, 0), line(40, 0, 40, 20)] + twice + twice, [800.0])
     # other curves
     found["an ellipse"] = ([ellipse(0, 0, 10, 5)], [50 * pi])
     found["an ellipse cut by a line"] = (
@@ -419,6 +424,14 @@ def says_where_open():
         _print("no closed area" in str(exc) and "open at (0, 0), (0, 0.5)." in str(exc),
                "an open outline is refused, with where it is open: %s" % exc)
     App.closeDocument(doc.Name)
+    # two sides a hair too long: they cross there, so that corner is closed
+    long = [e.toShape() for e in (line(0, 0, 40.0004, 0), line(40, -0.0004, 40, 20),
+                                  line(40, 20, 0, 20), line(0, 20, 0, 0))]
+    from fission180 import sketch_regions
+
+    points = sketch_regions.open_ends(long)
+    _print(len(sketch_regions.regions(long)) == 1 and not points,
+           "sides a hair too long are one closed area, open nowhere (%s)" % points)
 
 
 def main():

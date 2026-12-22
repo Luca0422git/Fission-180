@@ -38,6 +38,8 @@ from .primitives_ui import (
 )
 from .taskui import DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
+from .number_box import NumberBox
+from . import typed_number
 
 SECTION_LABELS = [("Circular", "circular"), ("Square", "square"), ("Triangular", "triangular")]
 PATH_COLOR = Live((0.12, 0.53, 0.90), "pick")
@@ -267,7 +269,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
         self.info.setWordWrap(True)
         self.info.setStyleSheet("color: #8cc4ff;")
         form.addRow(self.info)
-        self.distance = QtWidgets.QDoubleSpinBox()
+        self.distance = NumberBox()
         self.distance_box = _Field(self.distance)  # where numbers typed over the view go
         self.distance.setObjectName("Fission180Pipe_distance")
         self.distance.setDecimals(2)
@@ -967,7 +969,7 @@ class PipePanel(Panel, value_limits.LimitedValues):
         if self._closed:
             return
         try:
-            value = float(text.strip().replace(",", "."))
+            value = typed_number.plain(text)
         except ValueError:
             self.message.setText("⚠ Type a number between 0 and 1 (how far along the path).")
             return

@@ -9,7 +9,7 @@ import re
 import unicodedata
 
 from . import kit
-from .core_tools import GEOMETRY_ITEM, check_geometry
+from .core_tools import GEOMETRY_ITEM, check_geometry, check_sketch_place
 from .kit import UNITS, array, boolean, enum, integer, number, obj, point2, positive, schema
 from .kit import string
 from .registry import define, example
@@ -46,6 +46,7 @@ def _check_curves(items, problems, path="curves"):
 
 
 def _extra_curve_sketch(args, problems):
+    check_sketch_place(args, problems)
     _check_curves(args.get("curves"), problems)
 
 
@@ -67,10 +68,15 @@ define(
         {
             "plane": enum(["XY", "XZ", "YZ"]),
             "offset": number("mm along the plane's normal (XZ: +Y, as in Fusion)", default=0),
+            "face": kit.selector(
+                "Instead of plane: the flat face to sketch on (one face). With plane and "
+                "offset too: on that face, in the plane's axes"
+            ),
+            "on": string("Instead of plane: the id of a construction plane to sketch on"),
             "curves": array(_CURVE_ITEM, "the curves and points", 1),
-            "dimensions": enum(["sizes", "origin", "none"], default="sizes"),
+            "dimensions": enum(["sizes", "origin", "none"], kit.DIMENSIONS_ARG, default="sizes"),
         },
-        ["plane", "curves"],
+        ["curves"],
     ),
     steps=lambda a, step_id: [
         dict(copy.deepcopy(a), op="sf_curves", id=step_id, dimensions=a.get("dimensions", "sizes"))
@@ -79,7 +85,8 @@ define(
     extra=_extra_curve_sketch,
     needs=(),
     id_base="Sketch",
-    title_fn=lambda a: "AI: Sketch of curves on %s" % a.get("plane", ""),
+    title_fn=lambda a: "AI: Sketch of curves on %s"
+    % (a.get("plane") or ("a face" if "face" in a else "") or a.get("on", "")),
     examples=[
         example(
             {"plane": "XZ", "curves": [{"line": [0, 0, 0, 40]}, {"arc": [20, 40, 20, 90, 180]}]},
@@ -120,7 +127,7 @@ define(
             "geometry": array(GEOMETRY_ITEM, "closed shapes", 1),
             "curves": array(_CURVE_ITEM, "open curves and points", 1),
             "construction": boolean("construction geometry", default=False),
-            "dimensions": enum(["sizes", "origin", "none"], default="sizes"),
+            "dimensions": enum(["sizes", "origin", "none"], kit.DIMENSIONS_ARG, default="sizes"),
         },
         ["sketch"],
     ),
@@ -285,8 +292,8 @@ define(
     "(every place from the datum), symmetric (halves held alike; only when the drawing is). "
     "datum: the point places are measured from (default the sketch origin). tolerance: Modify "
     "Geometry, how far (mm) curves may move so that nearly level lines become level and ends "
-    "that nearly meet are joined. preview true lists the results and changes nothing. A spline "
-    "stays free: the answer names what can still move. Use it on a sketch drawn with "
+    "that nearly meet are joined. preview true lists the results and changes nothing. Sizes do not "
+    "hold a spline's middle: the answer names it; fix_splines true fixes it in place. Use it on a sketch drawn with "
     "add_to_sketch or taken from an SVG / DXF, before extruding.",
     schema(
         {
@@ -294,6 +301,7 @@ define(
             "result": enum(["best", "sizes", "datum", "symmetric"], "which result", default="best"),
             "datum": _POINT_REF,
             "tolerance": number("Modify Geometry's tolerance in mm (0: no curve moves)", minimum=0, maximum=5),
+            "fix_splines": boolean("fix a spline that stays free where it is", default=False),
             "preview": boolean("list the results, change nothing", default=False),
         },
         ["sketch"],
@@ -533,7 +541,7 @@ _XYZ = kit.lengths(3, "[x, y, z] in the sketch's coordinates: x, y on its plane,
 CURVES_3D = ("line", "arc", "circle", "spline")
 KINDS_3D = (
     "coincident", "midpoint", "fix", "parallel", "perpendicular", "collinear", "tangent",
-    "equal", "concentric",
+    "equal", "concentric", "symmetric", "curvature",
 )
 SKETCH_3D_KEYS = ("curves", "fillets", "handles", "constraints", "dimensions", "values", "move",
                   "delete")
@@ -601,11 +609,13 @@ define(
                 obj(
                     {
                         "kind": enum(KINDS_3D),
-                        "items": array({"type": ["string", "object"]}, "what it is on", 1, 2),
+                        "items": array({"type": ["string", "object"]}, "what it is on", 1, 3),
                     },
                     ["kind", "items"],
                 ),
-                "parallel / perpendicular also take a plane or flat face; coincident a face",
+                "parallel / perpendicular also take a plane or flat face; coincident a face; "
+                "symmetric: the two things, then the line or plane between them; curvature: a "
+                "spline and the line, arc or spline it joins",
             ),
             "dimensions": array(
                 obj(
@@ -1006,6 +1016,7 @@ KIND_TITLES = {  # the SKETCH tab's names of sketch_modify / sketch_pattern / sk
     "include_3d": "Include 3D Geometry",
     "intersect": "Intersect",
     "project_to_surface": "Project to Surface",
+    "spun_profile": "Spun Profile",
     "isoparametric": "Isoparametric Curve",
     "intersection_curve": "Intersection Curve",
 }
@@ -1213,6 +1224,7 @@ PROJECT_KINDS = (
     "project_to_surface",
     "isoparametric",
     "intersection_curve",
+    "spun_profile",
 )
 
 
@@ -1222,6 +1234,7 @@ PROJECT_USES = {
     "intersect": ("faces", "edges", "body", "of"),
     "project_to_surface": ("faces", "curves", "of", "along"),
     "isoparametric": ("faces", "of", "direction", "fraction", "count"),
+    "spun_profile": ("of", "axis", "tolerance", "flip"),
     "intersection_curve": (
         "curves",
         "from_sketch",
@@ -1239,7 +1252,7 @@ def _extra_project(args, problems):
         kit.unused(
             args, PROJECT_USES[kind], kind, problems,
             common=("sketch", "kind", "name", "work"),
-            defaults={"body": False, "linked": True, "along": "closest", "direction": "U"},
+            defaults={"body": False, "linked": True, "along": "closest", "direction": "U", "flip": False},
         )
     if kind == "isoparametric" and "count" in args and "fraction" in args:
         problems.append("give fraction (one curve) or count (curves spread evenly), not both")
@@ -1254,6 +1267,8 @@ def _extra_project(args, problems):
         problems.append("intersect needs faces, edges or body")
     if kind == "project_to_surface" and not ("faces" in args and "curves" in args):
         problems.append("project_to_surface needs faces (to land on) and curves (indexes)")
+    if kind == "spun_profile" and not ("of" in args and "axis" in args):
+        problems.append("spun_profile needs of (the body that is spun) and axis")
     if kind == "isoparametric" and "faces" not in args:
         problems.append("isoparametric needs faces (one face)")
     if kind == "intersection_curve":
@@ -1270,7 +1285,7 @@ define(
     "Project / Include",
     "sketch",
     "SKETCH > CREATE > Project / Include (Project, Intersect, Include 3D Geometry, Project to "
-    "Surface, Isoparametric Curve, Intersection Curve)",
+    "Surface, Isoparametric Curve, Intersection Curve, Spun Profile)",
     "Bring model geometry into a sketch; it follows the model. project: edges / faces (their "
     "outline) / body (every edge) of body of (default: the sketch's body; another body or "
     "component works too) flattened onto the sketch (purple, they make profiles); "
@@ -1284,8 +1299,8 @@ define(
     "of one face (direction, fraction 0..1 or count spread evenly); intersection_curve: the "
     "3D curve where curves of one sketch (curves, of from_sketch, default this one) meet curves of "
     "another sketch at an angle to it (with_sketch, with_curves) or faces, each stretched along its "
-    "sketch's normal: a side view and a top view give the path for sweep or pipe. Answers "
-    "what came in.",
+    "sketch's normal: a side view and a top view give the path for sweep or pipe; spun_profile: "
+    "the outline body of sweeps when spun about axis, as closed purple curves. Answers what came in.",
     schema(
         {
             "sketch": kit.step_id("the sketch"),
@@ -1311,6 +1326,16 @@ define(
             "with_curves": array(
                 integer(minimum=0), "intersection_curve: curve indexes of with_sketch", 1
             ),
+            "axis": string(
+                "spun_profile: H or V (the sketch's own horizontal or vertical axis), or the id of "
+                "a construction or origin axis"
+            ),
+            "tolerance": number(
+                "spun_profile: how far the outline may lie from the body, mm (default 0.01)",
+                minimum=0.001,
+                maximum=10,
+            ),
+            "flip": boolean("spun_profile: the other side of the axis", default=False),
             "along": enum(["closest", "normal"], "project_to_surface", default="closest"),
             "direction": enum(["U", "V"], "isoparametric", default="U"),
             "fraction": number("isoparametric: 0..1 across the face", minimum=0, maximum=1),

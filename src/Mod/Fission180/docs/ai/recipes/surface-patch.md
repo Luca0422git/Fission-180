@@ -51,13 +51,13 @@ the surface (so the solid is a little larger than 40 x 30).
   {"tool": "surface", "args": {"kind": "thicken", "refs": [{"step": "Surface1"}],
     "options": {"thickness": 2}},
    "expect": {"contains": ["Its id is 'Surface2'"]}},
-  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true, "warnings.#": 2},
-   "contains": ["is empty", "a surface body"]}}
+  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true, "warnings.#": 1},
+   "contains": ["a surface body"]}}
 ]
 ```
 
-`check_design` is OK with two warnings that are expected here: the empty first body and the
-surface body (keep it to edit the patch later, or hide it with `show_hide`).
+`check_design` is OK with one warning that is expected here: the surface body (keep it to edit
+the patch later, or hide it with `show_hide`).
 
 ## 3. Check the shape
 

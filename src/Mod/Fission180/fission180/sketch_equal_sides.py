@@ -11,6 +11,7 @@ again. It changes nothing in a sketch where no two lines are Equal, and never ra
 import functools
 
 from . import log, warn
+from . import sketch_solved
 
 LINE = "Part::GeomLineSegment"
 
@@ -81,7 +82,7 @@ def restore(sketch, groups):
                 made += 1
             else:
                 sketch.delConstraint(index, True)
-                sketch.solve()
+                sketch_solved.solve(sketch)
     if made:
         log("%d side(s) tied equal to each other again" % made)
     return made

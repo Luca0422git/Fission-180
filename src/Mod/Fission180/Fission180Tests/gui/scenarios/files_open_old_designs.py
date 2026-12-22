@@ -15,11 +15,17 @@ with a space and an accent in its name:
   - every timeline step is fine (none red);
   - the views of Fission 180's own steps have their Python side (their icons, double-click);
   - saved again under a new name and opened again, it is the same.
+
+And a design with a component inside a component, saved without a window (as the AI's headless
+server does): the components' own eyes are on too. They stayed off (drawing hunt 2026-12-22): the
+parts were not drawn, and an exploded view of a storyboard, which starts with the design's eyes,
+came out empty.
 """
 
 import os
 import shutil
 import tempfile
+import zipfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -120,8 +126,46 @@ def steps_for(name):
     return [opened, looks, save_again, same]
 
 
+def component_design():
+    """A block in a component in a component, its file without the window's part."""
+    from fission180 import components
+
+    d = App.newDocument("Assembly")
+    outer = components.new_component(d, "Outer")
+    inner = components.new_component(d, "Inner", outer)
+    body = components.new_body_in(d, inner, "Block")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    d.recompute()
+    st["parts"] = [outer.Name, inner.Name, body.Name, box.Name]
+    whole = os.path.join(st["folder"], "whole.FCStd")
+    d.saveAs(whole)
+    App.closeDocument(d.Name)
+    st["bare"] = os.path.join(st["folder"], "assembly.FCStd")
+    with zipfile.ZipFile(whole) as old, zipfile.ZipFile(st["bare"], "w") as new:
+        for name in old.namelist():
+            if name != "GuiDocument.xml":
+                new.writestr(name, old.read(name))
+    App.openDocument(st["bare"])
+
+
+def component_looks():
+    from fission180 import animation
+
+    d = doc()
+    eyes = {n: d.getObject(n).ViewObject.Visibility for n in st["parts"]}
+    h.check("a component design saved without a window: every eye is on", all(eyes.values()), eyes)
+    h.check(
+        "a storyboard starts with its components shown",
+        all(animation.design_eyes(d).values()),
+        animation.design_eyes(d),
+    )
+    h.check("the component design: not marked as changed", not Gui.ActiveDocument.Modified)
+    App.closeDocument(d.Name)
+
+
 STEPS = [setup]
 for _name in DESIGNS:
     STEPS += steps_for(_name)
+STEPS += [component_design, component_looks]
 
 h.run("files_open_old_designs", STEPS, paced_by="state")

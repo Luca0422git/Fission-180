@@ -6,6 +6,7 @@ drawing has (drawing_settings.py). They show on the sheet at once; one undo step
 from . import commands, drawing, drawing_settings, drawing_ui, warn
 from . import drawing_dims_core as dc
 from .drawing_ui import DrawingPanel, QtWidgets, _combo
+from .number_box import NumberBox
 
 SIZE_NAMES = {2.5: "Small (2.5 mm)", 3.5: "Medium (3.5 mm)", 5.0: "Large (5 mm)"}
 OWN = "Custom"
@@ -49,7 +50,7 @@ class DocumentSettingsPanel(DrawingPanel):
         height = now["text"] or drawing_settings.DEFAULTS["text"]
         self.size = _combo(list(SIZE_NAMES.values()) + [OWN], SIZE_NAMES.get(height, OWN))
         self.size.setObjectName("Fission180SettingsTextSize")
-        self.height = QtWidgets.QDoubleSpinBox()
+        self.height = NumberBox()
         self.height.setObjectName("Fission180SettingsTextHeight")
         self.height.setRange(drawing_settings.LOWEST, drawing_settings.HIGHEST)
         self.height.setDecimals(1)
@@ -58,6 +59,19 @@ class DocumentSettingsPanel(DrawingPanel):
         self.height.setValue(height)
         self.layout.addRow("Text height", self.size)
         self.layout.addRow("Height", self.height)
+        by_standard = "By the standard (%s)" % (
+            "level" if drawing.standard_of(page) == "ASME" else "aligned"
+        )
+        self.lay = _combo([by_standard, "Aligned with the line (ISO)", "Level, in the line (ASME)"])
+        self.lay.setObjectName("Fission180SettingsLayout")
+        self.lay.setCurrentIndex(drawing_settings.LAYOUTS.index(now["layout"]))
+        self.layout.addRow("Dimension text", self.lay)
+        self.fraction = _combo(["Decimal"] + ["Fractions to %s" % f for f in dc.FRACTIONS[1:]])
+        self.fraction.setObjectName("Fission180SettingsFraction")
+        self.fraction.setCurrentIndex(dc.FRACTIONS.index(now["fraction"]))
+        self.fraction.setToolTip("1 3/8 instead of 1.375. A dimension's own precision goes first.")
+        self.layout.addRow("Inches", self.fraction)
+        self.inches = units == "in"
         names = precision_names(units)
         self.linear = _combo(names, now["linear"])
         self.linear.setObjectName("Fission180SettingsLinear")
@@ -88,7 +102,8 @@ class DocumentSettingsPanel(DrawingPanel):
         self.layout.addRow("Line width", self.line)
         self.keep = _box("Use these for new drawings too", "Fission180SettingsKeep", False)
         self.layout.addRow(self.keep)
-        for combo in (self.projection, self.size, self.linear, self.angular, self.alt_precision):
+        lists = (self.projection, self.size, self.linear, self.angular, self.alt_precision)
+        for combo in lists + (self.lay, self.fraction):
             combo.currentIndexChanged.connect(self.changed)
         self.line.currentIndexChanged.connect(self.changed)
         for box in (self.leading, self.trailing, self.units_shown, self.alternate):
@@ -102,6 +117,8 @@ class DocumentSettingsPanel(DrawingPanel):
         for widget, on in (
             (self.height, self.size.currentText() == OWN),
             (self.alt_precision, self.alternate.isChecked()),
+            (self.fraction, self.inches),
+            (self.linear, not (self.inches and self.fraction.currentIndex() > 0)),
         ):
             try:
                 self.layout.setRowVisible(widget, on)
@@ -117,6 +134,8 @@ class DocumentSettingsPanel(DrawingPanel):
         return {
             "projection": projection if projection in drawing_settings.PROJECTIONS else "",
             "text": named.get(self.size.currentText(), self.height.value()),
+            "layout": drawing_settings.LAYOUTS[max(0, self.lay.currentIndex())],
+            "fraction": dc.FRACTIONS[max(0, self.fraction.currentIndex())],
             "linear": precision(self.linear),
             "angular": precision(self.angular),
             "alt_precision": precision(self.alt_precision),

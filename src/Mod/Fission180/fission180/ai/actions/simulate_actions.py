@@ -204,6 +204,9 @@ def add_constraint(ctx, args):
         return _made(_add(ctx, args, "constraint", kind, opts))
     if kind == "fixed":
         opts = {axis: bool(args.get(axis, True)) for axis in ("x", "y", "z")}
+    elif kind == "remote":
+        opts = dict(args.get("options") or {})
+        opts.update({axis: bool(args[axis]) for axis in ("x", "y", "z") if axis in args})
     elif kind == "displacement":
         opts = {axis: args.get(axis) for axis in ("x", "y", "z")}
     elif kind == "pin":
@@ -234,8 +237,10 @@ def add_load(ctx, args):
         opts["per_entity"] = bool(args.get("per_entity", False))
     if "vector" in args:
         opts["vector"] = [float(c) for c in args["vector"]]
-    if kind == "remote_force":
+    if "point" in args:
         opts["point"] = [float(c) for c in args["point"]]
+    if "limit" in args:
+        opts["limit"] = float(args["limit"])
     item, study, text, where = _add(ctx, args, "load", kind, opts)
     return bridge_core.result(
         "Done: %s %r (id %r) in %s, on %s." % (text, item.Label, item.Name, study.Label, where)
@@ -279,7 +284,7 @@ def set_study_material(ctx, args):
     def work():
         sim.set_study_material(study, body, key)
         if args.get("safety_basis"):
-            sim.set_settings(study, {"safety_basis": args["safety_basis"]})
+            sim.set_body_basis(study, body, args["safety_basis"])
 
     try:
         ctx.change(work)
@@ -287,7 +292,7 @@ def set_study_material(ctx, args):
         raise UserError(str(exc))
     name, props, source = sim.study_material(study, body)
     row = _material_row(name, props, source)
-    row["safety_basis"] = sim.settings(study)["safety_basis"]
+    row["safety_basis"] = sim.body_basis(study, body)
     return json_result(
         row, "Done: %s is %s in %s (units MPa, kg/m3)." % (body.Label, name, study.Label)
     )
@@ -317,6 +322,28 @@ def _taken_off(ctx, rows):
         else:
             faces += _refs(ctx, [row])
     return steps, faces
+
+
+def _stand_ins(ctx, study, args):
+    """study_settings' replace_with_primitives as the study keeps it, or None when not given."""
+    if "replace_with_primitives" not in args:
+        return None
+    known = {b.Name for b in _sim().chosen_bodies(study)}
+    out, used = [], set()
+    for row in args["replace_with_primitives"] or []:
+        found = [ctx.body_of(n) for n in row.get("bodies") or []]
+        if not found:
+            raise UserError("replace_with_primitives: name the bodies to replace.")
+        for body in found:
+            if body.Name not in known:
+                raise UserError("%s is not in %s." % (body.Label, study.Label))
+            if body.Name in used:
+                raise UserError("%s is in two replacements: one is enough." % body.Label)
+            used.add(body.Name)
+        if any(float(s or 0.0) < 0.0 for s in row.get("size") or []):
+            raise UserError("replace_with_primitives: a size cannot be less than 0.")
+        out.append(dict(row, bodies=[b.Name for b in found]))
+    return out
 
 
 @action("study_settings")
@@ -360,7 +387,8 @@ def study_settings(ctx, args):
             )
         pairs.append((a, b, kind, row.get("friction"), row.get("penetration")))
     gone = _taken_off(ctx, args["simplify"]) if "simplify" in args else None
-    if change or pairs or gone is not None:
+    stand_ins = _stand_ins(ctx, study, args)
+    if change or pairs or gone is not None or stand_ins is not None:
 
         def work():
             if gone is not None:
@@ -370,6 +398,11 @@ def study_settings(ctx, args):
                 if bad:
                     raise UserError(" ".join(simulation_simplify.refusal(b, w) for b, w in bad))
                 simulation_simplify.set_picks(study, [(s, "") for s in gone[0]] + gone[1])
+            if stand_ins is not None:
+                from ... import simulation_simplify
+
+                taken = simulation_simplify.picked(simulation_simplify.item_of(study))
+                simulation_simplify.set_picks(study, taken, stand_ins)
             if change:
                 sim.set_settings(study, change)
             for a, b, kind, friction, penetration in pairs:
@@ -404,7 +437,7 @@ def study_settings(ctx, args):
             for a, b, _k in sim.contacts(study)
         ],
         "thin_walls": s["mesh"]["thin_walls"],
-        "safety_basis": s["safety_basis"],
+        "safety_basis": sim.study_basis(study),
         "keep_results": s["keep_results"],
         "adaptive_refinement": s["adaptive"]["level"],
         "local_mesh_controls": [i.Label for i in sim.items(study, "mesh")],
@@ -481,6 +514,15 @@ def precheck_study(ctx, args):
         "cannot solve": "it cannot solve yet",
     }[verdict]
     return json_result(out, "%s: %s." % (study.Label, words))
+
+
+def _doubted(summary, verdict):
+    """The sentence of a solve whose loads and reactions do not add up starts with that."""
+    from ... import simulation_balance
+
+    doubt = simulation_balance.sentence(summary.get("balance")) or summary.get("moves_far")
+    doubt = doubt or _core().linear_doubt(summary.get("mesh"))
+    return "NOT TO BE TRUSTED YET: %s As it was solved: %s" % (doubt, verdict) if doubt else verdict
 
 
 def _verdict(stats, bodies_out, target):
@@ -676,6 +718,7 @@ def solve_study(ctx, args):
     summary = job.summary
     stats = summary["stats"]
     low, body, at, verdict = _verdict(stats, summary.get("bodies"), 2.0)
+    verdict = _doubted(summary, verdict)
     vm = stats.get("von_mises", {})
     disp = stats.get("displacement", {})
     text = (
@@ -739,6 +782,7 @@ def study_results(ctx, args):
             "max_at": st.get("max_at"),
         }
     low, body, at, verdict = _verdict(summary["stats"], summary.get("bodies"), target)
+    verdict = _doubted(summary, verdict)
     out = {
         "study": study.Label,
         "id": study.Name,
@@ -749,6 +793,8 @@ def study_results(ctx, args):
         "results": results,
         "bodies": summary.get("bodies", {}),
         "reactions": summary.get("reactions", {}),
+        "loads_total": (summary.get("balance") or {}).get("loads"),
+        "loads_arrived": (summary.get("balance") or {}).get("ok"),
         **({"bolts": summary["bolts"]} if summary.get("bolts") else {}),
         "mesh": summary.get("mesh", {}),
         "safety_basis": summary.get("safety_basis"),
@@ -1254,7 +1300,12 @@ def _item_row(item):
     """A constraint, load or mesh control as Load Case Attributes lists it."""
     sim = _sim()
     data = sim.item_data(item)
-    options = {k: v for k, v in data["options"].items() if v is not None}
+    options = dict(data["options"])
+    try:
+        options["vector"] = sim.current_options(item).get("vector")
+    except _core().SimulationError:
+        pass  # (what gave its direction is gone: the pre-check says so)
+    options = {k: v for k, v in options.items() if v is not None}
     return {
         "id": item.Name,
         "label": item.Label,

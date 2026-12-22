@@ -10,7 +10,19 @@ Properties and Interference; here they come back as JSON. Pure Python (the work 
 fission180/ai/actions/verify_actions.py)."""
 
 from . import kit
-from .kit import boolean, enum, integer, number, obj, schema, selector, step_id, step_ids, string
+from .kit import (
+    array,
+    boolean,
+    enum,
+    integer,
+    number,
+    obj,
+    schema,
+    selector,
+    step_id,
+    step_ids,
+    string,
+)
 from .registry import define, example
 
 VIEWS = ("iso", "front", "back", "top", "bottom", "left", "right")
@@ -156,6 +168,21 @@ def _extra_render(args, problems):
             problems.append("highlight needs faces and / or edges (selectors)")
 
 
+def _extra_look(args, problems):
+    """look's names, from display_settings' own lists."""
+    from .history_tools import LOOK
+
+    look = args.get("look") or {}
+    lists = {"visual_style": LOOK["visual_style"]["enum"], "environment": LOOK["environment"]["enum"]}
+    for key, names in lists.items():
+        if look.get(key) and look[key] not in names:
+            problems.append("look.%s must be one of: %s" % (key, ", ".join(names)))
+    names = LOOK["effects"]["items"]["enum"]
+    for name in look.get("effects") or ():
+        if name not in names:
+            problems.append("look.effects takes: %s (not %s)" % (", ".join(names), name))
+
+
 define(
     "render",
     "Render",
@@ -176,8 +203,8 @@ define(
         {
             "view": enum(VIEWS, default="iso"),
             "direction": dict(kit.vector3("where the camera looks from")),
-            "width": integer("picture width in pixels", default=640, minimum=64, maximum=2048),
-            "height": integer("picture height in pixels", default=480, minimum=64, maximum=2048),
+            "width": integer("pixels", default=640, minimum=64, maximum=2048),
+            "height": integer("pixels", default=480, minimum=64, maximum=2048),
             "fit": boolean("frame the whole design", default=True),
             "highlight": obj(
                 {
@@ -198,11 +225,19 @@ define(
             ),
             "of": step_id("draw only this body, step or rebuild reference, hidden or not"),
             "renderer": enum(("auto", "window", "software"), default="auto"),
+            "look": obj(  # (names checked by _extra_look: their lists are in one schema only)
+                {
+                    "visual_style": string(),
+                    "environment": string(),
+                    "effects": array(string()),
+                },
+                description="as display_settings, this picture only",
+            ),
         }
     ),
     changes=False,
     needs=("design",),
-    extra=_extra_render,
+    extra=lambda args, problems: (_extra_render(args, problems), _extra_look(args, problems)),
     examples=[
         example({}, "an iso picture of the whole design, 640 x 480"),
         example(

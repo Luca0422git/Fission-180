@@ -6,7 +6,7 @@ Fusion: ASSEMBLE > Motion Study. Category: Assemble. Changes the design (one und
 
 ## What it does
 
-Fusion's Motion Study: joints driven together over steps 0..100 by key values, kept in the design to play back (browser). joints: the joints; keys: [{joint, step, value}] (degrees or mm; between keys the value goes straight from one to the next; a joint without a key at 0 starts where it is); mode once | loop | pingpong, speed. report: the steps whose component positions the answer gives (default [0, 50, 100]); after it the assembly is put back as it was. Checks a mechanism's travel without moving it.
+Fusion's Motion Study: joints driven together over steps 0..100 by key values, kept in the design to play back (browser). joints: the joints; keys: [{joint, step, value}] (degrees or mm; between keys the value goes straight from one to the next; a joint without a key at 0 starts where it is); mode once | loop | pingpong, speed. report: the steps whose component positions and turns the answer gives (default [0, 50, 100]), with interference true also the parts that overlap there; after it the assembly is put back as it was. Checks a mechanism's travel without moving it.
 
 ## Arguments
 
@@ -17,6 +17,7 @@ Fusion's Motion Study: joints driven together over steps 0..100 by key values, k
 | `mode` | `once` \| `loop` \| `pingpong` |  | `"once"` |  |  |
 | `speed` | number |  | `1` | > 0 | playback speed (1: 4 s for 100 steps) |
 | `report` | array of numbers | 0..1 |  | at least 1 item(s), at most 11 item(s) | steps to report (0..100) |
+| `interference` | boolean |  |  |  | look for overlapping parts at each reported step |
 
 ## Answer
 

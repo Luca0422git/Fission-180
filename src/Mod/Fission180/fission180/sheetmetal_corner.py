@@ -758,10 +758,13 @@ class CornerClosureFeature:
         )
         if add("App::PropertyBool", "Refine", "Merge faces that end up in one plane"):
             obj.Refine = True
+        if add("App::PropertyVectorList", PICKED, "Where the picked edges were last"):
+            obj.setEditorMode(PICKED, 2)
         bodies.mark(obj, KIND)
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        remember_picks(obj)
         show_used(obj)
 
     def onChanged(self, obj, prop):
@@ -825,11 +828,55 @@ def options_of(obj):
     }
 
 
+PICKED = "PickedLines"  # the ends of the dominant and the submissive edge, two points each
+
+
+def remember_picks(obj):
+    """Where the two picked edges are, while the step before still has them by name (also when a
+    design is opened: nothing is computed yet)."""
+    try:
+        points = []
+        for link in (obj.DominantEdge, obj.SubmissiveEdge):
+            edge = link[0].Shape.getElement(link[1][0])
+            points += [edge.Vertexes[0].Point, edge.Vertexes[-1].Point]
+        if [tuple(p) for p in getattr(obj, PICKED)] != [tuple(p) for p in points]:
+            setattr(obj, PICKED, points)
+    except Exception:
+        pass  # (an edge is gone: where it was stays known)
+
+
+def find_picks(obj):
+    """A picked edge whose name is gone from the step before is taken again where it was. (Designs
+    from before 0.1.0-beta.4.5.1: the flange before gets its corner relief in the folded part once
+    it is computed again, its edges get other names, and the closure turned red.)"""
+    points = list(getattr(obj, PICKED, None) or [])
+    if len(points) != 4:
+        return
+    for name, ends in (("DominantEdge", points[:2]), ("SubmissiveEdge", points[2:])):
+        link = getattr(obj, name)
+        if not link or not link[1]:
+            continue
+        shape = link[0].Shape
+        try:
+            if shape.getElement(link[1][0]) is not None:
+                continue
+        except Exception:
+            pass
+        found = _on_line(shape, *ends)
+        if found is not None:
+            setattr(obj, name, (link[0], [found]))
+            log("corner closure: %s taken again where it was (%s)" % (name, found))
+
+
 def _same_edge(shape, edge):
     """The name of shape's straight edge on the same line as edge and overlapping it most."""
+    return _on_line(shape, edge.Vertexes[0].Point, edge.Vertexes[-1].Point)
+
+
+def _on_line(shape, a, b):
+    """The name of shape's straight edge on the line from a to b that overlaps it most, or None."""
     import Part
 
-    a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
     d = b - a
     if d.Length < 1e-9:
         return None
@@ -919,6 +966,8 @@ def build(obj):
         raise sb.SheetMetalError("There is no sheet before this step.")
     body = bodies.body_of(obj)
     thickness, _r, k_factor, rule = sb.rule_values(body)
+    find_picks(obj)
+    remember_picks(obj)
     d, s = obj.DominantEdge, obj.SubmissiveEdge
     if not d or not d[1] or not s or not s[1]:
         raise sb.SheetMetalError("Pick the Dominant Edge and the Submissive Edge.")

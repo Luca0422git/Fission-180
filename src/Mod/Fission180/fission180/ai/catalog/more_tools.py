@@ -450,9 +450,15 @@ define(
     "assemble",
     "BROWSER > a body > Create Components from Bodies",
     "Put bodies into components of their own (one component per body), so joints can move "
-    "them. bodies: step ids; label names the component (one body).",
+    "them. bodies: step ids; label names the component (one body). The component goes where "
+    "its body was (inside the component that holds it), or into parent.",
     schema(
-        {"bodies": step_ids("the bodies"), "label": string("the new component's name")}, ["bodies"]
+        {
+            "bodies": step_ids("the bodies"),
+            "label": string("the new component's name"),
+            "parent": string('a component\'s id, or "top" for the top of the design'),
+        },
+        ["bodies"],
     ),
     op="components_from_bodies",
     id_base="Component",
@@ -577,6 +583,14 @@ JOINT_LIMITS = obj(
 )
 
 
+_EDIT_LIMITS = {
+    "type": "object",
+    "properties": {"angle": {"type": "object"}, "slide": {"type": "object"}},
+    "description": "{angle: {min, max, rest}}, slide in mm: null switches one off, {} all, one "
+    "left out stays. Counted from where it was joined (0); a number or a parameter",
+}
+
+
 def _extra_joint(args, problems):
     for key in ("first", "second"):
         side = args.get(key)
@@ -601,8 +615,10 @@ define(
     "{component, face | edge | vertex | joint_origin, snap, point}: the element is found on "
     "that component with a selector, snap picks which of its snap points (centre of a circle "
     "or face, vertex, midpoint...). Parts already in place: as_built_joint. offset x / y / z "
-    "(mm), angle (degrees), flip; rotate / slide: the motion axis x | y | z. Answers where "
-    "the component went and whether the joint holds.",
+    "(mm), angle (degrees), flip; rotate / slide: the motion axis x | y | z; limits: how far it "
+    "moves. Selectors, vertex and point are in design coordinates, as inspect_design gives them "
+    "(a query_geometry ref works too). Answers where the component went and whether the joint "
+    "holds.",
     schema(
         {
             "type": enum(
@@ -644,6 +660,46 @@ define(
 )
 
 
+def _extra_edit_joint(args, problems):
+    if len(args) < 2:
+        problems.append("give limits, offset, angle or flip")
+
+
+define(
+    "edit_joint",
+    "Edit joint",
+    "assemble",
+    "BROWSER > a joint > Edit Joint Limits / Edit Joint",
+    "Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slides; "
+    "drive_joint and drags stop there, a joint outside goes to the nearest one, and a motion "
+    "link's other joint stops with it), or a joint's offset, angle and flip (not an as-built "
+    "joint's). Answers the limits, where it stands and what moved.",
+    schema(
+        {
+            "joint": step_id("the joint"),
+            "limits": _EDIT_LIMITS,
+            "offset": kit.numbers(3, "[x, y, z] offset of the joint origin (mm)"),
+            "angle": angle(),
+            "flip": boolean(),
+        },
+        ["joint"],
+    ),
+    extra=_extra_edit_joint,
+    own_id=False,
+    title_fn=lambda a: "AI: Edit joint %s" % a.get("joint", ""),
+    examples=[
+        example(
+            {"joint": "Joint", "limits": {"angle": {"min": -90, "max": 0}}},
+            "the arm turns from -90 to 0 degrees",
+        ),
+        example(
+            {"joint": "Joint", "limits": {"slide": {"min": 0, "max": 250}}},
+            "a drawer that opens 250 mm",
+        ),
+    ],
+)
+
+
 def _extra_drive(args, problems):
     if not any(key in args for key in ("angle", "slide", "lock")):
         problems.append("give angle and / or slide, or lock")
@@ -654,11 +710,19 @@ define(
     "Drive joint",
     "assemble",
     "ASSEMBLE > Drive Joints",
-    "Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; "
-    "what hangs on it follows. joint: its id. lock: true holds it where it stands then (nothing "
-    "moves it), false frees it first.",
+    "Put a joint at an angle (degrees) and / or slide distance (mm), within its limits "
+    "(edit_joint sets them); what hangs on it follows. Answers where the joint stands, which "
+    "components moved and how far, the other joints that turned with it and, with interference "
+    "true, which parts overlap there. lock: true holds it where it stands then (nothing moves "
+    "it), false frees it first.",
     schema(
-        {"joint": step_id("the joint"), "angle": angle(), "slide": length(), "lock": boolean()},
+        {
+            "joint": step_id("the joint"),
+            "angle": angle(),
+            "slide": length(),
+            "lock": boolean(),
+            "interference": boolean("also answer which parts overlap there", default=False),
+        },
         ["joint"],
     ),
     extra=_extra_drive,

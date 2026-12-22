@@ -10,4 +10,5 @@ inch_dialogs.run(
     ("nothing", "face"),
     skip_groups=("INSPECT", "SELECT"),
     workspace="manufacture",
+    skip=("Tool Library",),  # (a tool is shown in its own units: a 6 mm mill stays one)
 )

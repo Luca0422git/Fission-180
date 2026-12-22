@@ -116,11 +116,7 @@ def draw_curves(sketch, curves, where="curves", construction=False, full=None):
 
 def op_sf_curves(self, step):
     sketch = self.body.newObject("Sketcher::SketchObject", step["id"])
-    sketch.AttachmentSupport = (self._origin(_PLANE_ROLE[step["plane"]]), [""])
-    sketch.MapMode = "FlatFace"
-    if step.get("offset"):  # (rules 6: a plus on XZ goes to +Y: step_rules.offset_along)
-        offset = step_rules.offset_along(step, step["plane"], step["offset"])
-        sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
+    self.place_sketch(sketch, step)  # (as create_sketch: a plane, a face, a construction plane)
     full = self._full(step)
     draw_curves(sketch, step["curves"], "sf_curves %r" % step["id"], full=full)
     self._finish_full(sketch, step, full)

@@ -179,10 +179,10 @@ def draw_line(runs, x, cy, s=ac.TEXT, spoken=False):
     for run in runs:
         if run[0] == "t":
             if spoken and pending:
-                out.append(("text", start, cy - s * 0.35, s, pending + run[1], "start", 0.0))
+                out.append(("text", start, cy - s * 0.5, s, pending + run[1], "start", 0.0))
                 pending = ""
             else:
-                out.append(("text", x, cy - s * 0.35, s, run[1], "start", 0.0))
+                out.append(("text", x, cy - s * 0.5, s, run[1], "start", 0.0))
             x += ac.text_width(run[1], s)
         else:
             out += _symbol(run[0], x, cy, s)
@@ -191,7 +191,7 @@ def draw_line(runs, x, cy, s=ac.TEXT, spoken=False):
             pending += CHARS.get(run[0], "")
             x += s * SYMBOL_W
     if spoken and pending:
-        out.append(("text", start, cy - s * 0.35, s, pending, "start", 0.0))
+        out.append(("text", start, cy - s * 0.5, s, pending, "start", 0.0))
     return out
 
 

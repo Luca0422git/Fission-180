@@ -46,6 +46,7 @@ LEFT_OUT_COMMANDS = frozenset((
     "Fission180_NewDrawingFromAnimation",
     "Fission180_NewDrawingTemplate",
     "Fission180_DrawingExportDWG",
+    "Fission180_DrawingPrint",  # (no printer there: Export PDF)
     "Fission180_AnimPublishVideo",  # (and the 3D view renders no frames on the Quest anyway)
     "Fission180_VR",  # VR is the only screen: it is on and cannot be ended (quest_mode)
     "Fission180_Sim",  # (the workspaces' own entry commands)

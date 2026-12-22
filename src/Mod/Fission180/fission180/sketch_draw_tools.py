@@ -46,6 +46,18 @@ def _plain(snap, point):
     return Snap(point, snap.raw if snap is not None else point, result=result)
 
 
+def _across(snap, measure):
+    """A shape's width from the pointer (`measure`: point -> the shape or the width, None or 0
+    when there is none): from where the point snaps (the grid, an end, a guide), as every other
+    click is; where that gives no width at all, from the pointer itself. (It was always the
+    pointer itself: with the grid on, a slot meant to be 20 wide came out 18.59, and 16.95 with a
+    hand that shakes: hunt report vr-sketching, 2026-12-22.)"""
+    made = measure(snap.point)
+    if made is None or (isinstance(made, float) and made <= 1e-6):
+        return measure(snap.raw)
+    return made
+
+
 class _Directed(draw.DrawTool):
     """A tool whose second point is the end of a length and angle from the first (the
     boxes "length" and "angle"); the typed values move the point."""
@@ -190,7 +202,8 @@ class ThreePointRectangle(_Directed):
 
     def corners(self, snap):
         p1, p2 = self.snaps[0].point, self.snaps[1].point
-        return core.rectangle_3point(p1, p2, snap.raw, self.boxes.typed("width"))
+        typed = self.boxes.typed("width")
+        return _across(snap, lambda p: core.rectangle_3point(p1, p2, p, typed))
 
     def adjust(self, snap):
         if self.step == 1:
@@ -235,9 +248,7 @@ class ThreePointRectangle(_Directed):
 
     def build(self, construction):
         p1_snap, p2_snap, p3_snap = self.snaps
-        corners = core.rectangle_3point(
-            p1_snap.point, p2_snap.point, p3_snap.raw, self.boxes.typed("width")
-        )
+        corners = self.corners(p3_snap)
         shape = build.add_rectangle_3point(self.sketch, corners, construction)
         anchors = shape["anchors"]
         out = self.snap_constraints(anchors["p1"], p1_snap)
@@ -435,12 +446,15 @@ class TwoTangentCircle(_LinePicker):
 
     def circle(self, snap):
         lines = [self.line_ends(g) for g in self.picks]
-        try:
-            return core.tangent_circle_2lines(
-                lines[0], lines[1], snap.raw, self.boxes.typed("radius")
-            )
-        except ValueError:
-            return None
+        typed = self.boxes.typed("radius")
+
+        def through(point):
+            try:
+                return core.tangent_circle_2lines(lines[0], lines[1], point, typed)
+            except ValueError:
+                return None
+
+        return _across(snap, through)
 
     def build(self, construction):
         centre, r = self.circle(self.snaps[-1])
@@ -759,7 +773,7 @@ class LinearSlot(_Directed):
         if found is None:
             return None
         c1, c2, _r = found
-        return core.slot_width_from_pointer(c1, c2, snap.raw)
+        return _across(snap, lambda p: core.slot_width_from_pointer(c1, c2, p))
 
     def accept(self, snap):
         if self.step == 1:
@@ -888,7 +902,7 @@ class ThreePointArcSlot(draw.DrawTool):
             probe = core.arc_slot(c1, c2, through, 1e-3)
             if probe is None:
                 return None
-            typed = core.arc_slot_width_from_pointer(probe, snap.raw)
+            typed = _across(snap, lambda p: core.arc_slot_width_from_pointer(probe, p))
         return core.arc_slot(c1, c2, through, typed)
 
     def accept(self, snap):

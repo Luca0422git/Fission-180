@@ -36,6 +36,7 @@ from . import mesh_core as core
 from . import mesh_edit_core as ec
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
+from .number_box import NumberBox
 
 V = App.Vector
 LEFT = QtCore.Qt.LeftButton
@@ -343,7 +344,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self.fill.addItems(core.ERASE_FILL_TYPES)
         self.fill.currentIndexChanged.connect(lambda *_: self.guarded(self._fill_changed))
         form.addRow("Erase and Fill Type", self.fill)
-        self.density = QtWidgets.QDoubleSpinBox()
+        self.density = NumberBox()
         self.density.setObjectName("Fission180DirectEdit_density")
         self.density.setRange(0.0, 1.0)
         self.density.setSingleStep(0.05)
@@ -381,7 +382,7 @@ class DirectEditPanel(mesh_ui.MeshPanel):
         self.apply_move.clicked.connect(lambda _=False: self.guarded(self.commit_move))
         form.addRow(self.apply_move)
         # Smooth
-        self.smoothness = QtWidgets.QDoubleSpinBox()
+        self.smoothness = NumberBox()
         self.smoothness.setObjectName("Fission180DirectEdit_smoothness")
         self.smoothness.setRange(0.0, 1.0)
         self.smoothness.setDecimals(2)

@@ -40,12 +40,9 @@ the second unit in square brackets behind the value (ASME Y14.5's way); drawing-
 units (Fusion has it per dimension, no excerpt says drawing-wide); a drawing made before this
 keeps its look (dimensions 5 mm) until its Document Settings are changed.
 
-Still different: leaders, symbols, tables and the title block are written in a sans-serif font whose
-capitals are 0.73 of the set height (3.5 mm gives 2.55 mm), dimensions and notes in osifont at the
-full height; an ASME drawing's dimensions are turned along their lines as ISO's are (Fusion's ASME
-way unconfirmed: level, in the line); Fusion's dimension format Fractional / Architectural for inches; the font; text
-height of tables, of view labels and section letters; hole notes keep their own decimals; the AI
-cannot fill a title block field a person added, nor choose a logo; a DXF (R12) has no logo.
+Still different: the font; text height of view labels and section letters; hole notes keep their own
+decimals. What else stood here (text height in leaders, tables and the title block, ASME layout,
+fractions, the AI's title fields and logo, the DXF's logo) is done: `drawing-workflows.md`.
 
 ## A design that changes after its drawing was made
 
@@ -62,7 +59,7 @@ the 20 changes left something wrong), 400 of 400 after.** What was wrong:
 - The hole note of a round hole that is no Hole step vanished when the hole moved.
 - Hole notes and hole tables found no hole in a body that was itself moved.
 
-Not covered: a cut line with bends does not follow a hole (its place in the design stays).
+A cut line with bends follows the hole each of its runs goes through (since).
 
 ## What comes out, against the sheet on the screen
 

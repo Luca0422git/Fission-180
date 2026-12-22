@@ -283,35 +283,6 @@ def _apply(on, tab=None):
         )
 
 
-# Keys that change the design (Fusion's design shortcuts do nothing in Simulation): Press
-# Pull, Extrude, Fillet, Hole, Move, Joint, Appearance, copy / paste, Compute All, Delete and
-# the sketch tools. Delete made a Delete Face step from a face picked in the view (or deleted
-# a body DOF View had selected); the browser takes Del itself, so a study item is still
-# deleted there.
-DESIGN_KEYS = (
-    "Del",
-    "Backspace",
-    "Q",
-    "E",
-    "F",
-    "H",
-    "M",
-    "J",
-    "A",
-    "Ctrl+C",
-    "Ctrl+V",
-    "Ctrl+B",
-    "D",
-    "L",
-    "C",
-    "R",
-    "T",
-    "X",
-    "O",
-    "P",
-)
-
-
 def _hold_design_keys(on):
     """In SIMULATION the design's keys are off (Fusion does not change the design from
     there); one rule for every workspace (workspace_switch, wave 7)."""
@@ -785,6 +756,19 @@ class SimplifyCommand(_SetupCommand):
             simulation_simplify_ui.open_simplify(study)
 
 
+class ReplacePrimitivesCommand(_SetupCommand):
+    TEXT = "Replace with Primitives"
+    TIP = "A box, cylinder or sphere instead of complicated bodies, in this study only"
+    ICON = "sim_primitives"
+
+    def run(self):
+        from . import simulation_primitives_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_primitives_ui.open_replace(study)
+
+
 class _ExtraCommand(_SetupCommand):
     """A command with a dialog of its own (simulation_extras_ui)."""
 
@@ -880,6 +864,19 @@ class AutoContactsCommand(_SetupCommand):
         study = require_study()
         if study is not None:
             simulation_dialogs.open_contacts(study)
+
+
+class ManualContactsCommand(_SetupCommand):
+    TEXT = "Manual Contacts"
+    TIP = "Click two bodies and choose how they act on each other"
+    ICON = "sim_manual_contacts"
+
+    def run(self):
+        from . import simulation_contact_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_contact_ui.open_manual(study)
 
 
 class ContactManagerCommand(_SetupCommand):
@@ -1019,6 +1016,7 @@ COMMANDS = {
     "Fission180_SimLoads": LoadsCommand,
     "Fission180_SimGravity": GravityCommand,
     "Fission180_SimSimplify": SimplifyCommand,
+    "Fission180_SimReplacePrimitives": ReplacePrimitivesCommand,
     "Fission180_SimLinearLoad": LinearLoadCommand,
     "Fission180_SimAngularLoad": AngularLoadCommand,
     "Fission180_SimPointMassAuto": PointMassAutoCommand,
@@ -1026,6 +1024,7 @@ COMMANDS = {
     "Fission180_SimRigidConnector": RigidConnectorCommand,
     "Fission180_SimBoltConnector": BoltConnectorCommand,
     "Fission180_SimAutoContacts": AutoContactsCommand,
+    "Fission180_SimManualContacts": ManualContactsCommand,
     "Fission180_SimContactManager": ContactManagerCommand,
     "Fission180_SimDOFView": DOFViewCommand,
     "Fission180_SimSettings": SettingsCommand,

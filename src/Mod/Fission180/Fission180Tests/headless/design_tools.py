@@ -156,6 +156,21 @@ def _vec(p):
     return App.Vector(*p)
 
 
+def _touch(label, y, tol=1e-4):
+    """The body's lowest y in the design is `y`: it stands against a side there."""
+
+    def check(answer, run):
+        import FreeCAD as App
+
+        from fission180 import bodies
+
+        body = next(o for o in bodies.solid_bodies(App.ActiveDocument) if o.Label == label)
+        low = bodies.global_shape(body).optimalBoundingBox(False).YMin
+        return None if abs(low - y) < tol else "%s ends at y = %s, not %s" % (label, low, y)
+
+    return check
+
+
 def _copy_at(point, tol=1e-4):
     def check(answer, run):
         import FreeCAD as App
@@ -530,6 +545,17 @@ ASSEMBLY = (
         },
         # -- a motion study ------------------------------------------------------------------------
         {
+            "tool": "edit_joint",
+            "args": {"joint": "$j_arm", "limits": {"angle": {"min": 0, "max": 90}}},
+            "contains": ["limits 0 to 90 degrees", "at angle 20 degrees"],
+        },
+        {
+            "tool": "edit_joint",
+            "args": {"joint": "$j_arm", "limits": {"slide": {"max": 5}}},
+            "expect": "error",
+            "contains": ["no slide limits"],
+        },
+        {
             "tool": "motion_study",
             "args": {
                 "joints": ["$j_arm"],
@@ -553,6 +579,163 @@ ASSEMBLY = (
             "args": {"on": True},
             "expect": "error",
             "contains": ["without one"],
+        },
+    ]
+)
+
+def _rides(answer, run):
+    """The follower stands on the cam: a disc of radius 10 turning about a point 4 mm beside its
+    centre holds a flat face at 10 + 4 sin(its angle). (The follower was drawn at y = 20.)"""
+    import FreeCAD as App
+
+    cam = _part(run, "Cam").Placement.Rotation.multVec(App.Vector(1, 0, 0))
+    want = 10 + 4 * cam.y
+    got = 20 + _part(run, "Follower").Placement.Base.y
+    return None if abs(got - want) < 0.005 else "follower at %.6g, expected %.6g" % (got, want)
+
+
+# (a design of its own, run after the others: runner.py)
+TANGENT_SESSION = (
+    [{"tool": "new_design", "args": {"name": "Cam"}}]
+    + _block("Base", [-40, -40, 40, 40], 0, 5)
+    + [
+        {"tool": "ground", "args": {"component": "Base"}},
+        {"tool": "new_component", "args": {"label": "Cam"}},
+        {
+            "tool": "create_sketch",
+            "save": "s_Cam",
+            "args": {"plane": "XY", "offset": 5, "geometry": [{"circle": [4, 0, 10]}]},
+        },
+        {"tool": "extrude", "args": {"profile": "$s_Cam", "distance": 6}},
+    ]
+    + _block("Follower", [-25, 20, 25, 30], 5, 6)
+    + [
+        {
+            "tool": "as_built_joint",
+            "save_joint": "j_cam",
+            "args": {
+                "type": "revolute",
+                "components": ["Cam", "Base"],
+                "position": {"component": "Base", "face": TOP_FACE, "snap": "centre"},
+            },
+        },
+        {
+            "tool": "as_built_joint",
+            "args": {
+                "type": "slider",
+                "components": ["Follower", "Base"],
+                "position": {
+                    "component": "Base",
+                    "face": {"normal": [0, 1, 0], "count": 1},
+                    "snap": "centre",
+                },
+            },
+        },
+        {
+            "tool": "tangent_relationship",
+            "args": {
+                "first": {"component": "Follower"},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "expect": "error",
+            "contains": ["first.face is missing"],
+        },
+        {
+            "tool": "tangent_relationship",
+            "args": {
+                "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "contains": ["stay touching"],
+            "check": _rides,
+        },
+        {"tool": "drive_joint", "args": {"joint": "$j_cam", "angle": 90}, "check": _rides},
+        {
+            "tool": "drive_joint",
+            "args": {"joint": "$j_cam", "lock": True},
+            "contains": ["locked there"],
+        },
+        {
+            "tool": "drive_joint",
+            "args": {"joint": "$j_cam", "angle": 10},
+            "expect": "error",
+            "contains": ["is locked"],
+        },
+        {
+            "tool": "drive_joint",
+            "args": {"joint": "$j_cam", "lock": False, "angle": 200},
+            "check": _rides,
+        },
+    ]
+)
+
+
+_TOP = {"normal": [0, 0, 1], "count": 1}
+_BACK = {"normal": [0, 1, 0], "count": 1}
+
+
+def _one_solid(label, **size):
+    """A component with one solid in it."""
+    return [
+        {"tool": "new_component", "args": {"label": label}},
+        {"tool": "primitive", "args": dict(size, name=label + "Body")},
+    ]
+
+
+# A flat follower on a round cam that turns about a point 4 mm beside its middle; then the
+# small body among them is found by its size and put into another component.
+CAM = (
+    [{"tool": "new_design", "args": {"name": "Cam AI"}}]
+    + _one_solid("CamBase", kind="box", x=-40, y=-40, length=80, width=80, height=5)
+    + [{"tool": "ground", "args": {"component": "CamBase"}}]
+    + _one_solid("Cam", kind="cylinder", x=4, y=0, offset=5, diameter=20, height=6)
+    + _one_solid("Follower", kind="box", x=-25, y=20, offset=5, length=50, width=10, height=6)
+    + [
+        {
+            "tool": "as_built_joint",
+            "args": {
+                "type": "revolute",
+                "components": ["Cam", "CamBase"],
+                "position": {"component": "CamBase", "face": _TOP, "snap": "centre"},
+            },
+        },
+        {
+            "tool": "as_built_joint",
+            "args": {
+                "type": "slider",
+                "components": ["Follower", "CamBase"],
+                "position": {"component": "CamBase", "face": _BACK, "snap": "centre"},
+            },
+        },
+        {
+            # (the cam reaches y 10: the follower comes down from y 20 to it)
+            "tool": "tangent_relationship",
+            "args": {
+                "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "contains": ["touch and stay touching", "50 x 10 x 6 mm from (-25, 10, 5)"],
+        },
+        {
+            "tool": "find_bodies",
+            "args": {"max_size": 40},
+            "contains": ['"count":1', "CamBody"],
+        },
+        {
+            "tool": "find_bodies",
+            "args": {"min_size": 40, "max_size": 30},
+            "expect": "error",
+        },
+        {"tool": "new_component", "args": {"label": "Loose"}},
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["Loose"], "component": "CamBase"},
+            "contains": ["moved into CamBase"],
+        },
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["CamBase"], "component": "Loose"},
+            "expect": "error",
         },
     ]
 )
@@ -606,6 +789,41 @@ INSERT = [
         "check": _ucs,
     },
     {"tool": "compute_all", "args": {}, "contains": ["Compute All:", "steps in"]},
+    # -- a roller kept on a plate's side, a part found by its size and put into another ----------
+    {"tool": "new_design", "args": {"name": "Roller"}},
+    {
+        "tool": "primitive",
+        "args": {"kind": "box", "length": 40, "width": 30, "height": 10, "operation": "new_body"},
+    },
+    {
+        "tool": "primitive",
+        "args": {"kind": "cylinder", "diameter": 10, "height": 20, "x": 20, "y": 60,
+                 "name": "Roll", "operation": "new_body"},
+    },
+    {
+        "tool": "primitive",
+        "args": {"kind": "box", "length": 40, "width": 4, "height": 4, "x": 60, "name": "Bar",
+                 "operation": "new_body"},
+    },
+    {"tool": "components_from_bodies", "args": {"bodies": ["Primitive1"], "label": "Slab"}},
+    {"tool": "components_from_bodies", "args": {"bodies": ["Roll"], "label": "Roller"}},
+    {"tool": "ground", "args": {"component": "Slab"}},
+    {
+        "tool": "tangent_relationship",
+        "args": {
+            "first": {"component": "Roller", "face": {"type": "cylinder", "count": 1}},
+            "second": {"component": "Slab", "face": {"normal": [0, 1, 0], "count": 1}},
+        },
+        "contains": ["Roller and Slab touch and stay touching"],
+        "check": _touch("Roll", 30.0),  # (the slab ends at y = 30)
+    },
+    # (the roll is 10 x 10 x 20: 24.5 mm from corner to corner; the slab 51, the bar 40.4)
+    {"tool": "find_bodies", "args": {"max_size": 25}, "contains": ['"count":1', "Roll"]},
+    {
+        "tool": "move_to_component",
+        "args": {"targets": ["Bar"], "component": "Slab"},
+        "contains": ["Bar moved into Slab"],
+    },
     # -- Derive: a master design saved, then derived into another ----------
     {"tool": "new_design", "args": {"name": "Master"}},
     {"tool": "set_parameter", "args": {"name": "width", "value": 40}},
@@ -1401,12 +1619,14 @@ SKETCH = [
         "save": "auto",
         "args": {
             "plane": "XY",
+            "dimensions": "none",  # (AutoConstrain's work here)
             "curves": [
                 {"line": [5, 5, 45, 5]},
                 {"line": [45, 5, 45, 25]},
                 {"line": [45, 25, 5, 25]},
                 {"line": [5, 25, 5, 5]},
             ],
+            "dimensions": "none",
         },
     },
     {
@@ -1525,6 +1745,43 @@ SKETCH = [
         "contains": ["V curve"],
     },
     {
+        "tool": "create_curve_sketch",
+        "save": "k8",
+        "args": {"plane": "XZ", "curves": [{"line": [40, 30, 80, 40]}]},
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "k9",
+        "args": {"plane": "XY", "offset": 60, "curves": [{"circle": [60, 0, 3]}]},
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$k9", "kind": "intersection_curve", "curves": [0],
+            "with_sketch": "$k8", "with_curves": [0],
+        },
+        "contains": ["1 3D curve where they meet"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$k9", "kind": "intersection_curve", "curves": [0],
+            "of": "$cyl", "faces": {"normal": [0, 0, 1], "count": 1},
+        },
+        "contains": ["3D curve"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {"sketch": "$k9", "kind": "spun_profile", "of": "$cyl", "axis": "H"},
+        "contains": ["curves of the outline"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {"sketch": "$k9", "kind": "spun_profile", "of": "$cyl", "axis": "Z_Axis"},
+        "expect": "error",
+        "contains": ["does not run along the sketch plane"],
+    },
+    {
         "tool": "sketch_project",
         "args": {"sketch": "$k6", "kind": "project"},
         "expect": "error",
@@ -1533,7 +1790,7 @@ SKETCH = [
 ]
 
 
-SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH
+SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH + CAM
 
 
 def main():

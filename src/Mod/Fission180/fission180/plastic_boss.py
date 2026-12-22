@@ -51,6 +51,8 @@ from .plastic_boss_core import (  # noqa: F401  (the Boss's settings, re-exporte
     FASTENER_HEADS,
     RIB_EACH,
     RULE_LINKS,
+    SCREW,
+    SCREW_INCH,
     rib_extents,
     BossError,
     side_defaults,

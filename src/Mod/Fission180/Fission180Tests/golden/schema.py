@@ -1003,6 +1003,7 @@ def validate(model):  # noqa: F811  (adds the CONSTRUCT / INSPECT checks)
 _PRIMITIVE_OPTIONS = {
     "x",
     "y",
+    "offset",
     "sx",
     "sy",
     "length",
@@ -1048,6 +1049,9 @@ def _check_primitive_plane(here, step):
     if isinstance(plane, str):
         if plane not in PLANES:
             _fail(here, "'plane' must be XY, XZ, YZ or {'face': selector}")
+    elif isinstance(plane, dict) and set(plane) == {"construct"}:  # (a construction plane)
+        if not isinstance(plane["construct"], str):
+            _fail(here, "'construct' is the id of a construction plane step")
     elif not isinstance(plane, dict) or set(plane) != {"face"}:
         _fail(here, "'plane' must be XY, XZ, YZ or {'face': selector}")
 
@@ -1165,7 +1169,10 @@ def validate(model):  # noqa: F811  (adds the primitive / coil / pipe checks)
 
 # -- Fusion Sweep / Loft / Rib / Web (golden/sweep_loft_ops.py; fission180/sweep.py, loft.py,
 # rib.py, the same code as their dialogs) ------------------------------------------------------
-STEP_KEYS["sf_curves"] = ({"id", "plane", "curves"}, {"offset", "dimensions", "comment"})
+STEP_KEYS["sf_curves"] = (
+    {"id", "curves"},
+    {"plane", "face", "on", "offset", "dimensions", "comment"},
+)
 STEP_KEYS["sf_sweep"] = (
     {"id", "path"},
     {
@@ -1244,7 +1251,10 @@ def _check_sweep_loft_steps(model):
         here = "%s.steps[%d]" % (where, i)
         op = step["op"]
         if op == "sf_curves":
-            if step["plane"] not in PLANES:
+            given = {k for k in ("plane", "face", "on") if k in step}
+            if len(given) != 1 and given != {"plane", "face"}:
+                _fail(here, "sf_curves needs 'plane', 'face' or 'on', or 'plane' with 'face'")
+            if "plane" in step and step["plane"] not in PLANES:
                 _fail(here, "'plane' must be one of %s" % (PLANES,))
             if not isinstance(step["curves"], list) or not step["curves"]:
                 _fail(here, "'curves' is a non-empty list")
@@ -1790,7 +1800,7 @@ def _check_fillet2_steps(model):
 # Whole components (golden/component_ops.py; fission180/components.py, component_move.py,
 # instances.py, component_pattern.py: the same code as their dialogs). components-2.
 _COMPONENT_MOVE_KEYS = {"move_type", "dx", "dy", "dz", "rx", "ry", "rz", "pivot", "axis", "angle"}
-STEP_KEYS["components_from_bodies"] = ({"id", "bodies"}, {"label", "comment"})
+STEP_KEYS["components_from_bodies"] = ({"id", "bodies"}, {"label", "parent", "comment"})
 STEP_KEYS["component_move"] = (
     {"id", "components"},
     _COMPONENT_MOVE_KEYS | {"capture", "comment"},

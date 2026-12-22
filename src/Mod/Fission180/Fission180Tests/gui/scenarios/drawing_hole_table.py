@@ -5,9 +5,9 @@ Top view at 1:1 (local: outline x -40..40, y -25..25).
 
 A  TABLES > Hole Table: a click on empty paper is refused (click a view); the view, then its
    bottom left corner (the origin), then a place below the view: the table A1 (60, 35) and A2
-   (20, 15), both "⌀10.00 THRU", tags A1 / A2 on the view; OK.
+   (20, 15), both "⌀10 THRU", tags A1 / A2 on the view; OK.
 B  Ctrl+Z takes it away (with its tags), Ctrl+Y brings it back.
-C  Hole 1 made 12 across in the design (by script, one undo step): its row says ⌀12.00 and
+C  Hole 1 made 12 across in the design (by script, one undo step): its row says ⌀12 and
    it has a letter of its own.
 """
 
@@ -75,8 +75,8 @@ def a_place():
 
 def a_made():
     want = [
-        ("A1", "60.00", "35.00", DIA + "10.00 THRU"),
-        ("A2", "20.00", "15.00", DIA + "10.00 THRU"),
+        ("A1", "60", "35", DIA + "10 THRU"),
+        ("A2", "20", "15", DIA + "10 THRU"),
     ]
     h.check("two holes, one size: A1 and A2 from the corner", rows() == want, rows())
     from fission180 import drawing_annot, drawing_holetable
@@ -118,7 +118,7 @@ def c_change():
 
 
 def c_followed():
-    want = ("20.00", "15.00", DIA + "12.00 THRU")
+    want = ("20", "15", DIA + "12 THRU")
     h.wait_for(lambda: any(r[1:] == want for r in rows()), "the hole table to follow the hole")
     tags = {r[3]: r[0][0] for r in rows()}
     h.check("hole 1 has a letter of its own", len(set(tags.values())) == 2, rows())

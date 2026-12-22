@@ -43,7 +43,7 @@ SAT_EXTENSIONS = (".sat",)
 CAD_EXTENSIONS = STEP_EXTENSIONS + IGES_EXTENSIONS + SAT_EXTENSIONS
 # File > Open (and Home's Open) of a mesh file: a new design holding it as a mesh body (Fusion
 # opens an uploaded STL or OBJ as a design; insert / export hunt, 2026-12-18: they were refused)
-MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".fbx", ".usdz", ".usda", ".usdc", ".usd")
+MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".ply", ".fbx", ".usdz", ".usda", ".usdc", ".usd")
 DESIGN_EXTENSION = ".fcstd"
 NOT_READ = {
     ".sab": "SAB is the binary form of SAT (ACIS), which is not published. Save the part as STEP "
@@ -89,7 +89,7 @@ def file_kind(path):
         raise ExchangeError(NOT_READ[ext])
     raise ExchangeError(
         "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and "
-        "mesh (.stl, .obj, .3mf, .fbx, .usdz, .usda) files%s." % ((", not %s" % ext) if ext else "")
+        "mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files%s." % ((", not %s" % ext) if ext else "")
     )
 
 

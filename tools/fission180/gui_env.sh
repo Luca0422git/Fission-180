@@ -113,3 +113,12 @@ if [ "${1:-}" = "--print" ]; then
         echo "${var}=${!var:-}"
     done
 fi
+
+# own_documents PROFILE: prints the XDG_CONFIG_HOME under which Qt's Documents folder is
+# PROFILE/Documents, so no test saves into (or finds designs in) the Documents of whoever runs it:
+#   XDG_CONFIG_HOME="$(own_documents "${profile}")" ... freecad
+own_documents() {
+    mkdir -p "$1/config" "$1/Documents"
+    echo "XDG_DOCUMENTS_DIR=\"$1/Documents\"" > "$1/config/user-dirs.dirs"
+    echo "$1/config"
+}

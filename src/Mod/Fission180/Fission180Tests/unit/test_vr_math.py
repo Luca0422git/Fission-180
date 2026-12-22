@@ -10,6 +10,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from Fission180Tests.gui import vr_shake  # noqa: E402
 from fission180 import vr_math as m  # noqa: E402
 
 QUARTER_UP = m.axis_angle((0, 1, 0), math.pi / 2)
@@ -602,6 +603,61 @@ class Fit(unittest.TestCase):
     def test_within_the_zoom_s_limits(self):
         self.assertEqual(self.size(1.0)[0].scale, m.WorldGrab.MAX_SCALE)
         self.assertEqual(self.size(1e9)[0].scale, m.WorldGrab.MIN_SCALE)
+
+
+class SteadyHand(unittest.TestCase):
+    """The laser of a hand that shakes (Fission180Tests/gui/vr_shake.py), 2026-12-22."""
+
+    def test_the_hands_place_loses_its_tremor(self):
+        steady, raw, drawn = m.SteadyPoint(), [], []
+        for f in range(720):
+            place = vr_shake.place(f / 72.0)
+            out = steady.update(place, 1 / 72.0, 0.3)
+            if f > 72:
+                raw.append(place[0])
+                drawn.append(out[0])
+        self.assertGreater((max(raw) - min(raw)) / (max(drawn) - min(drawn)), 5.0)
+
+    def test_a_moving_hand_is_followed_at_once(self):
+        steady = m.SteadyPoint()
+        for f in range(72):
+            at = (f / 72.0, 0.0, 0.0)  # a metre a second
+            out = steady.update(at, 1 / 72.0, 0.3)
+            self.assertLessEqual(m.length(m.sub(out, at)), m.SteadyPoint.LIMIT + 1e-12)
+        self.assertIsNone(steady.update(None, 1 / 72.0, 0.3))
+        self.assertEqual(steady.update((5.0, 0.0, 0.0), 1 / 72.0, 0.3), (5.0, 0.0, 0.0))
+        self.assertEqual(steady.update((6.0, 0.0, 0.0), 1 / 72.0, 0.0), (6.0, 0.0, 0.0), "smoothing off")
+
+    def pulled(self, trigger, turn=lambda f: 0.0, frames=40):
+        """[the laser's direction] over frames: the hand creeps 0.01 degrees a frame (+ turn)."""
+        hold, out = m.PullHold(), []
+        for f in range(frames):
+            a = math.radians(0.01 * f + turn(f))
+            way = (math.sin(a), 0.0, -math.cos(a))
+            got = hold.update((0.0, 0.0, 0.0), way, way, trigger(f), 1 / 72.0)[1]
+            out.append(round(math.degrees(math.asin(got[0])), 4))
+        return out
+
+    def test_the_press_goes_where_the_laser_was_before_the_pull(self):
+        # the finger closes from frame 20 on, 0.2 a frame: the press counts at frame 22 (0.6)
+        out = self.pulled(lambda f: min(max(f - 19, 0) * 0.2, 1.0), lambda f: 0.4 * max(f - 19, 0) if f < 23 else 1.0)
+        self.assertAlmostEqual(out[19], 0.19, 3)
+        self.assertEqual(len(set(out[20:23])), 1)
+        self.assertLess(out[22], 0.19)
+        self.assertGreater(out[22], 0.15)
+        self.assertGreater(out[23], 1.0, "after the press the laser is the hand's again")
+
+    def test_a_resting_finger_does_not_stop_the_laser(self):
+        out = self.pulled(lambda f: 0.2 if f > 5 else 0.0, frames=80)
+        self.assertAlmostEqual(out[79], 0.79, 3)
+        # ... and a pull from there holds it all the same
+        out = self.pulled(lambda f: 0.0 if f < 5 else 0.2 if f < 150 else min(0.2 + 0.2 * (f - 149), 1.0), frames=160)
+        self.assertEqual(out[150], out[151])
+        self.assertLess(out[151], 1.5)
+
+    def test_a_hand_on_its_way_is_not_held(self):
+        out = self.pulled(lambda f: min(max(f - 19, 0) * 0.05, 1.0), lambda f: 1.5 * max(f - 19, 0), frames=26)
+        self.assertGreater(out[23], 5.0)
 
 
 if __name__ == "__main__":

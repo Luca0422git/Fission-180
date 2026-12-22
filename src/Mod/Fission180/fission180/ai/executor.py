@@ -31,9 +31,9 @@ from . import (
     change_notes,
     formulas,
     geometry_facts,
+    out_of_date,
     plain_errors,
     progress,
-    step_words,
     value_fit,
     where_words,
 )
@@ -272,6 +272,7 @@ def run(tool, args, host, call_id=None):
     call (a cancel names it: progress.request_stop)."""
     if args is None:
         args = {}
+    tool = catalog.registry.bare(tool)
     # (core before any other ops module: it registers every step on the builder. An action that
     # imported another one first left most steps unregistered for the whole session: opening a
     # saved design and editing it at once failed, 2026-12-22)
@@ -307,6 +308,10 @@ def run(tool, args, host, call_id=None):
         progress.end(token)
     if outer:
         _told(answer)
+    if tool in out_of_date.LOOKS_AT_SHAPES and isinstance(answer.get("text"), str):
+        old = out_of_date.line(App.ActiveDocument) if App.ActiveDocument is not None else ""
+        if old:
+            answer = dict(answer, text=old + "\n" + answer["text"])
     if read_as and isinstance(answer.get("text"), str):
         answer = _with_words(answer, catalog.spellings.said(read_as))
     if answer.get("is_error") and redo:
@@ -559,15 +564,14 @@ def _run(tool, args, host, found=None, step_name=None):
         if not answer.get("is_error") and entry["changes_design"]:
             if tool == "new_design" or ctx.began_design:
                 made_before = set()  # its empty body is the AI's too
-            elif doc is None and entry["kind"] == "steps":
-                made_before = set()  # (the call began a design: all of it is the AI's)
             elif App.ActiveDocument is not doc:
                 made_before = None  # another design opened: nothing of it was made here
         if made_before is not None and not answer.get("is_error"):
             now = App.ActiveDocument
             made = naming.wait_for_solid(now, tool, naming.made_since(now, made_before))
             try:
-                told = summary(now) if args.get("name") else ""
+                told = summary(now) if args.get("name") or tool in naming.FROM_FILE else ""
+                naming.name_by_file(tool, made)
                 naming.apply_name(tool, args.get("name"), made)
                 unused = "" if ctx.named_step else naming.unused_note(tool, args.get("name"), made)
                 unused += _name_twice(App.ActiveDocument, args.get("name"), made_before)
@@ -632,6 +636,10 @@ def settled_recompute(doc):
         from .. import timeline_ops
 
         timeline_ops.recompute(doc)
+        if not App.GuiUp:  # (with the window its watch does this: joints_ui.Watch)
+            from .. import joints
+
+            joints.after_rebuild(doc)
     except Exception as exc:
         warn("AI: settling the design after a change: %s" % exc)
         try:
@@ -655,7 +663,7 @@ class Context:
     formulas = {}  # {path: (formula, value)}: the values given as a parameter (formulas.py)
     untied = {}  # the ones of them nothing follows: said in the answer
     _why_not = ""  # why the call's value did not fit, in the kernel's or the tool's words
-    began_design = False  # run_steps made the design it works in
+    began_design = False  # the call (a step of run_steps) made the design it works in
     step_name = None  # the "name" given to a tool that makes a step (a hole, a pattern)
     made_before = None  # the bodies and sketches there were before the call (naming.snapshot)
     named_step = False  # the call's name went to its step
@@ -678,6 +686,7 @@ class Context:
             doc = self.host.new_document("Untitled")
             self.host.ready(doc)
             self.host.ensure_body(doc)
+            self.began_design = True
             log("AI: new design %s" % doc.Name)
         if doc is None:
             raise UserError(catalog.NEEDS["design"])
@@ -849,7 +858,7 @@ class Context:
             if made.Label not in (made.Name, step_id):
                 named = " Its id is %r (shown as %r)." % (made.Name, made.Label)
         log(self.title)
-        tl = _timeline(doc)  # (one read of the timeline for both questions: S02-09)
+        tl = _timeline(doc)  # (one read of the timeline for all three questions: S02-09)
         broke = broke_text(doc, before, tl)
         unchanged = ""
         if (
@@ -860,20 +869,23 @@ class Context:
         ):
             unchanged = NOTHING_CHANGED
             log("%s changed no solid" % self.title)
-        facts = step_words.words(made) if made is not None and _alive(made) else ""
+        facts = where_words.facts(made) if made is not None and _alive(made) else ""
         if facts:
             named = named.rstrip(".") + ": %s." % facts
         said = ""
         for note in dict.fromkeys(getattr(builder, "notes", None) or []):
             said += " " + note
         if made is not None and _alive(made):
-            said += change_notes.pattern_words(made) + change_notes.plane_words(made)
-            said += where_words.words(self.tool, made)
+            said += change_notes.pattern_words(made) + where_words.words(self.tool, made)
+            if self.tool == "create_sketch":
+                said += where_words.size_words(made, said)
         said += change_notes.blind_words(doc, through)
         said += change_notes.left_behind_words(doc, places)
-        return bridge_core.result(
-            "Done: %s.%s %s%s%s%s" % (self.title, named, summary(doc), broke, unchanged, said)
-        )
+        told = summary(doc, tl)
+        if unchanged and told.endswith(AS_BEFORE):  # (said once, with what it may come from)
+            told = ""
+        text = (told + broke + unchanged + said).strip()
+        return bridge_core.result(("Done: %s.%s %s" % (self.title, named, text)).rstrip())
 
     def _run_steps(self, doc, builder, steps, step_id, before, shapes_before, limited):
         """Build the steps as one Undo step. None when done; else (the reason in words,
@@ -1477,7 +1489,8 @@ def _in_design(obj):
 # bodies was told whole after every step (one screw put in: the enclosure, the lid and every
 # other screw again). "calls": how deep the call running now is (a call inside a batch).
 _TELLING = {"calls": 0, "seen": {}, "now": {}}
-LISTED = 3  # so many bodies are always told
+AS_BEFORE = " are as before."
+LISTED = 3  # so many bodies are all told when one of them changed
 
 
 def _told(answer):
@@ -1508,24 +1521,45 @@ def _place_of(body):
         return None
 
 
+def _names(found):
+    """{body id: its name}, with the component's where two bodies share one: an imported STEP
+    file has a "Body1" in each of its components."""
+    from .. import components
+
+    labels = [b.Label for b in found]
+    names = {}
+    for body in found:
+        names[body.Name] = body.Label
+        if labels.count(body.Label) > 1:
+            try:
+                holder = components.container_of(body)
+            except Exception:
+                holder = None
+            if holder is not None:
+                names[body.Name] = "%s of %s" % (body.Label, holder.Label)
+    return names
+
+
 def _corner(box):
     return ", ".join("%.4g" % (round(v, 6) + 0.0) for v in (box.XMin, box.YMin, box.ZMin))
 
 
-def summary(doc):
+def summary(doc, tl=None):
+    """What bodies there are now. tl: the timeline just read (the design unchanged since)."""
     from .. import bodies, timeline_ops
 
     if _TELLING.get("quiet"):
         return ""
-    parts, same = [], []
+    parts, same = [], 0  # (what is told, how many bodies are as they were told last)
     seen = _TELLING["seen"].get(doc.Name) or {}
     now = {}
     try:
         # (not the copies of a pattern, mirror or paste the history marker stands before)
-        found = timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc))
+        found = timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc), tl)
     except Exception:
         found = []
     unit, per = _design_unit(doc)
+    names = _names(found)
     for body in found:
         shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
         box = geometry_facts.placed_box(shape, _place_of(body))  # (in the design: a hinge's leaf)
@@ -1547,15 +1581,17 @@ def summary(doc):
             )
         text += " from (%s)" % _corner(box)  # (where it stands: its lowest corner)
         now[body.Name] = text
-        if len(found) > LISTED and seen.get(body.Name) == text:
-            same.append(body.Label)
-        else:
-            parts.append("%s: %s" % (body.Label, text))
+        known = seen.get(body.Name) == text
+        same += known
+        if not known or len(found) <= LISTED:
+            parts.append("%s: %s" % (names[body.Name], text))
     _TELLING["now"][doc.Name] = now
-    if same and parts:
-        parts.append("%d other%s as before" % (len(same), "" if len(same) == 1 else "s"))
-    elif same:
-        return "The %d bodies are as before." % len(same)
+    if same and same == len(found) == len(seen):  # (a sketch, a plane: the sizes told last still hold)
+        # (size and place: a pin turned about its own axis did move, and is told so elsewhere)
+        whose = "The body's size and place" if same == 1 else "The %d bodies' sizes and places" % same
+        return whose + AS_BEFORE
+    if same and len(found) > LISTED:
+        parts.append("%d other%s as before" % (same, "" if same == 1 else "s"))
     return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."
 
 
@@ -1597,12 +1633,10 @@ KEEPS_SHAPES = frozenset(
     )
 )
 NOTHING_CHANGED = (
-    " Warning: no solid changed (every body has the same volume, area, faces and size as "
-    "before), so this step did nothing to the part. Usual causes: it points away from the "
-    "part (an extrude goes along its sketch's normal, so a cut from a sketch on the top face "
-    "needs flip: true; a hole drills into the part from its sketch, and flip: true makes it "
-    "drill along the sketch's normal), a size that cannot fit (a wall thicker than the part), or a pick that missed. "
-    "Undo takes it back; diff_design since last_change confirms."
+    " Warning: no solid changed, so this step did nothing to the part. Usual causes: it points "
+    "away from the part (a cut goes along its sketch's normal: from a sketch on the top face it "
+    "needs flip: true; a hole goes against it, with flip: true along it), a size that cannot "
+    "fit (a wall thicker than the part), or a pick that missed. Undo takes it back."
 )
 
 
