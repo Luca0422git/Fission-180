@@ -1366,7 +1366,7 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
 
     # -- start ---------------------------------------------------------------------------------------
     def _start(self):
-        if self.body is None:
+        if self.body is None and commands.nothing_to_build_on():
             self.message.setText("Create a sketch first (Create Sketch).")
             return
         profiles, axis = selected(self.body)
@@ -2690,7 +2690,7 @@ class RevolveCommand:
             sketch = _sketch_in_edit()  # Revolve started in a sketch: revolve that sketch
             if not commands.finish_open_dialog():
                 return
-            if commands.find_body() is None:
+            if commands.nothing_to_build_on():
                 commands.tell("Revolve needs a sketch: use Create Sketch first.")
                 return
             Gui.Control.showDialog(RevolvePanel(App.ActiveDocument, sketch=sketch))

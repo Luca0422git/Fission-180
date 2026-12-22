@@ -98,6 +98,14 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 
     Check for 22 and 23: `sweep_loft_sound_check` (now 36).
 
+24. **Revolve, Sweep, Loft and Pipe refused to start in a new, empty component**: "needs a sketch: use
+    Create Sketch first", with a sketch of the design in plain view. They open and take it, as Extrude
+    does; Extrude opened there but did not take the one area in view, or one clicked before the
+    command, by itself. Check: scenario `create_other_component` (the old code fails).
+    `book_extrude_picking` failed on `develop` because of it, and passes now.
+25. **A hole on a curved face**: with fix 11 its sketch lost what keeps it on the face when it was made
+    again. My own mistake, found by the golden models before it left this branch.
+
 ## Found, not fixed
 
 - **Emboss over a hole in the face** closes the hole, as it should, but with a skin that reaches 0.005 mm
@@ -109,7 +117,21 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - **Emboss and Loft do not take a whole sketch selected in the browser** before the command; clicking
   its areas works.
 
+- **Fails on `develop` too, not from this branch** (each was run there): `dimension_names_steps` (a
+  warning in Trim the scenario does not expect); `first_hours_bracket` ("Fillet could not finish: Internal
+  C++ object (QLabel) already deleted", after 100 and Enter); `replay_13_tesla_turbine` ("five 1/16
+  holes": a sketch pattern set to Symmetric runs sideways now, it ran upwards);
+  `insert_damaged_check` (two damaged .stl files) and `shape_id_check` (`seam_edges` has no `_stamp`).
+  The last two were seen on `develop` of 22:25 and pass on the later one.
+- `first_hours_name_tag` failed twice on a very busy machine and passes on a quiet one: it types a size
+  right after the double click on Sketch 1, without waiting for the sketch to open.
+- `docs/ai` has to be made again after merging (`tools/fission180/make_ai_docs.py`): the parity page
+  `extrude-presspull.md` changed, so two tests of `test_ai_docs_contract` fail until then.
+
 ## Not reproduced
+
+- `fillet_live` failed twice in the first wide run ("no exact rebuild between the moves") with the
+  machine fully busy, and passes since.
 
 ## Tests run
 
@@ -155,3 +177,4 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - A sketch with overlapping or touching shapes: Extrude, Revolve and Sweep take the whole of it.
 - Extrude, Two Sides: the second arrow can be dragged past the sketch.
 - Loft: profiles in one plane, or a centerline that stops short, say so instead of making a wrong step.
+- Revolve, Sweep, Loft and Pipe start in a new, empty component and take a sketch of the design.

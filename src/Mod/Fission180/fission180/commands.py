@@ -474,6 +474,17 @@ def _cannot(cmd, name):
     return False
 
 
+def nothing_to_build_on():
+    """True when a command that starts from a sketch has none to take: no body in the active
+    component, and no sketch in the design either. A sketch of another component is enough, as in
+    Fusion (with a new, empty component active Revolve, Sweep, Loft and Pipe asked for a sketch
+    while one was in view; Extrude took it)."""
+    if find_body() is not None:
+        return False
+    doc = App.ActiveDocument
+    return doc is None or not doc.findObjects("Sketcher::SketchObject")
+
+
 def ensure_body():
     """Make sure a document and an active PartDesign body exist, like Fusion
     quietly creating a component. Returns the body or None."""

@@ -1211,7 +1211,7 @@ class ExtrudePanel(
 
     # -- start ----------------------------------------------------------------------------
     def _start(self, given=None):
-        if self.body is None:
+        if self.body is None and commands.nothing_to_build_on():
             self.message.setText("Create a sketch first (Create Sketch).")
             return
         by_itself = False  # the areas were not chosen by the person

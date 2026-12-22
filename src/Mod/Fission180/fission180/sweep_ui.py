@@ -467,7 +467,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
 
     # -- start ---------------------------------------------------------------------------------------
     def _start(self):
-        if self.body is None:
+        if self.body is None and commands.nothing_to_build_on():
             self.message.setText("Create a sketch first (Create Sketch).")
             return
         profiles, path = selected(self.body)
@@ -1188,7 +1188,7 @@ class SweepCommand:
         try:
             if not commands.finish_open_dialog():
                 return
-            if commands.find_body() is None:
+            if commands.nothing_to_build_on():
                 commands.tell("Sweep needs a profile and a path: use Create Sketch first.")
                 return
             Gui.Control.showDialog(SweepPanel(App.ActiveDocument))
