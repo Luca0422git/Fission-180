@@ -774,6 +774,8 @@ def _containers(parts, volumes=None):
 
 def outward(mesh):
     """The closed mesh with every part facing out: itself, or a turned copy."""
+    if mesh.countComponents() < 2 and signed_volume(mesh) >= 0:
+        return mesh
     copy = mesh.copy()
     try:
         return copy if _turn_outward(copy) else mesh
@@ -959,7 +961,7 @@ def repair_mesh(
         _orient_outward(work)
         points, facets = topology(work)
         tick(0.3)
-        new_points, new_facets = core.rebuild(points, facets, density, rebuild_type)
+        new_points, new_facets = aside(lambda: core.rebuild(points, facets, density, rebuild_type))
         tick(0.8)
         work = from_topology(new_points, new_facets)
         work.removeDuplicatedPoints()
@@ -1103,7 +1105,7 @@ class _Deviation:
 
         self.tolerance = tolerance
         points, facets = _arrays(original)
-        self.surface = distance.Surface(points[facets], tolerance)
+        self.surface = aside(lambda: distance.Surface(points[facets], tolerance))
         self.points = points[:: max(1, len(points) // most)]
 
     def strays(self, reduced):
@@ -1115,9 +1117,11 @@ class _Deviation:
         tris = points[facets]
         # (cheapest first: the result's corners, then its face centres, then the original's
         # corners, each stopping at the first point too far)
-        if self.surface.strays(points) or self.surface.strays(tris.mean(axis=1)):
-            return True
-        return distance.Surface(tris, self.tolerance).strays(self.points)
+        return aside(
+            lambda: self.surface.strays(points)
+            or self.surface.strays(tris.mean(axis=1))
+            or distance.Surface(tris, self.tolerance).strays(self.points)
+        )
 
 
 FAST_READ = 5000  # faces: a bigger mesh is read through a file in memory's format (_arrays)
@@ -1260,7 +1264,9 @@ def _uniform_surface(mesh, edge, sharp=False):
     size = size_of(mesh)
     density = core.clamp(size / max(edge, 1e-9), core.REBUILD_DENSITY[0], core.REBUILD_DENSITY[1])
     kind = "Preserve Sharp Edges" if sharp else "Accurate"
-    new_points, new_facets = core.rebuild(points, facets, density, kind, join=False)
+    new_points, new_facets = aside(
+        lambda: core.rebuild(points, facets, density, kind, join=False)
+    )
     work = from_topology(new_points, new_facets)
     work.removeDuplicatedPoints()
     return work
@@ -1324,8 +1330,8 @@ def remesh_mesh(
         if wanted > work.CountFacets:
             points, facets = topology(work)
             fine = edge if remesh_type == "Uniform" else edge * 0.5
-            points, facets, _done = core.split_long_edges(
-                points, facets, fine, max_facets=4 * wanted
+            points, facets, _done = aside(
+                lambda: core.split_long_edges(points, facets, fine, max_facets=4 * wanted)
             )
             work = from_topology(points, facets)
         tick(0.2)
@@ -1355,10 +1361,11 @@ def _onto_surface(original, work, edge, closed):
         return work
     tick(0.6)
     mine, faces = _arrays(work)
-    moved = distance.nearest(mine, points[facets], max(0.5 * edge, 1e-6))
+    moved = aside(lambda: distance.nearest(mine, points[facets], max(0.5 * edge, 1e-6)))
     tick(0.9)
     if closed:
-        moved = core.keep_volume(moved, faces, signed_volume(original), as_array=True)
+        want = signed_volume(original)
+        moved = aside(lambda: core.keep_volume(moved, faces, want, as_array=True))
     result = from_topology(moved, faces)
     if closed and not is_closed(result):
         return work  # (never a broken body: as FreeCAD made it)
@@ -2061,9 +2068,11 @@ CANCELLED_WORDS = "Cancelled: the bodies were not combined."
 STOPPED = "Cancelled: the body is as it was."
 
 
-def _in_background(work, title, cancelled=STOPPED):
+def _in_background(work, title, cancelled=STOPPED, here=False):
     """work(report) with the window's progress and Cancel (PROGRESS), on a worker thread when
-    there is a window: plain numbers only in `work`, no FreeCAD object. Cancel: MeshError."""
+    there is a window: plain numbers only in `work`, no FreeCAD object. Cancel: MeshError.
+    `here`: FreeCAD objects are made in it, so on this thread; the window answers at each
+    report(how far, 0..1)."""
     from .mesh_boolean_core import Cancelled
 
     progress = running = _RUNNING[0]
@@ -2074,6 +2083,8 @@ def _in_background(work, title, cancelled=STOPPED):
     except Exception as exc:
         log("mesh: no progress shown (%s)" % exc)
     try:
+        if here:
+            return work(progress or (lambda _fraction: None))
         if progress is not None and hasattr(progress, "run"):
             return progress.run(work)
         return work(progress)
@@ -3107,6 +3118,15 @@ def tick(fraction):
     here when Cancel or Esc was pressed in it."""
     if _RUNNING[0] is not None:
         _RUNNING[0](fraction)
+
+
+def aside(work):
+    """work() of plain numbers (no FreeCAD object in it): while a step's progress window is up, on
+    a worker thread, so the window answers and Cancel counts at once."""
+    running = _RUNNING[0]
+    if running is None or not hasattr(running, "run"):
+        return work()
+    return running.run(lambda _report: work(), leave=True)
 
 
 def compute(obj, step_kind):

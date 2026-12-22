@@ -625,10 +625,10 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     round area, cannot make a right solid of it, or is cancelled, the flat faces are built."""
     if mesh is None or mesh.CountFacets == 0:
         raise InsertError("The mesh body has no triangles.")
-    if not mesh.isSolid():
-        raise InsertError(NOT_WATERTIGHT)
     from . import mesh as mesh_steps
 
+    if not mesh_steps.is_closed(mesh):
+        raise InsertError(NOT_WATERTIGHT)
     if tolerance is None:
         tolerance = max(1e-4, 1e-5 * mesh.BoundBox.DiagonalLength)
     mesh = mesh_steps.outward(mesh)
@@ -655,6 +655,8 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
             return fitted
     try:
         solid = _solid_from_regions(mesh, method != "Faceted", tolerance)
+    except _Stopped:
+        raise
     except Exception as exc:  # (never a wrong body: the old way instead, said in the log)
         solid = None
         clean = False
@@ -669,6 +671,26 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
             "(MESH tab > Repair, Rebuild)."
         )
     return solid
+
+
+class _Stopped(InsertError):
+    """Cancel or Esc in the progress window while the solid was built."""
+
+    def __init__(self):
+        super().__init__("Cancelled: the mesh was not converted.")
+
+
+def _long(work, title, here=False):
+    """work(report) of a conversion, with the progress window when it takes over a second
+    (mesh._in_background: on a worker thread, or `here`). Raises _Stopped after Cancel."""
+    from . import mesh as mesh_steps
+
+    try:
+        return mesh_steps._in_background(work, "Convert Mesh: " + title, "stopped", here)
+    except mesh_steps.MeshError as exc:
+        if str(exc) == "stopped":
+            raise _Stopped()
+        raise
 
 
 NOT_WATERTIGHT = (
@@ -736,22 +758,23 @@ def _untangled(mesh):
     pushed into each other often is) as the one body it encloses, by the exact mesh
     booleans; the mesh itself when it does not, or when that cannot be worked out. (As a
     solid, crossing faces make an invalid shape.) Returns (mesh, known not to cut itself)."""
-    import Mesh
-
+    from . import mesh as mesh_steps
     from . import mesh_boolean_core
 
     try:
-        points, facets = mesh.Topology
-        found = mesh_boolean_core.untangle([(p.x, p.y, p.z) for p in points], facets)
+        points, facets = mesh_steps._arrays(mesh)
+        found = _long(
+            lambda report: mesh_boolean_core.untangle(points, facets, report),
+            "looking for faces that cross...",
+        )
+    except _Stopped:
+        raise
     except Exception as exc:
         log("Convert Mesh: crossings not looked for (%s)" % exc)
         return mesh, False
     if found is None:
         return mesh, True
-    import FreeCAD as App
-
-    fixed = Mesh.Mesh(([App.Vector(*p) for p in found[0].tolist()],
-                       [tuple(f) for f in found[1].tolist()]))
+    fixed = mesh_steps.from_topology(*found)
     log(
         "Convert Mesh: the mesh cuts itself; converted as the body it encloses "
         "(%d -> %d triangles)" % (mesh.CountFacets, fixed.CountFacets)
@@ -807,14 +830,33 @@ def _solid_from_faces(mesh, prismatic, tolerance, apart):
     import FreeCAD as App
     import Part
 
+    from . import mesh as mesh_steps
     from . import mesh_convert_core
 
-    points_v, facets_t = mesh.Topology
-    points = [(p.x, p.y, p.z) for p in points_v]
-    facets = [tuple(f) for f in facets_t]
+    points, facets = mesh_steps._arrays(mesh)
     if not mesh_convert_core.closed_two_manifold(facets):
         raise ValueError("the mesh is not a closed two-manifold")
-    found, stats = mesh_convert_core.faces(points, facets, prismatic, tolerance, apart)
+    points = list(map(tuple, points.tolist()))
+    facets = list(map(tuple, facets.tolist()))
+    found, stats = _long(
+        lambda _report: mesh_convert_core.faces(points, facets, prismatic, tolerance, apart),
+        "finding the flat faces...",
+    )
+    return _long(
+        lambda report: _solid_of_faces(mesh, points, found, stats, report),
+        "building %s flat faces..." % format(len(found), ","),
+        here=True,
+    )
+
+
+REPORT_EVERY = 250  # faces built between two looks at the progress window
+
+
+def _solid_of_faces(mesh, points, found, stats, report):
+    """_solid_from_faces' OpenCASCADE part."""
+    import FreeCAD as App
+    import Part
+
     vertices = {}
     edges = {}
 
@@ -835,6 +877,8 @@ def _solid_from_faces(mesh, prismatic, tolerance, apart):
     made = []
     not_flat = set()
     for (loops, normal), members in zip(found, stats["members"]):
+        if len(made) % REPORT_EVERY == 0:
+            report(0.8 * len(made) / len(found))
         wires = [
             Part.Wire([edge(a, b) for a, b in zip(loop, loop[1:] + loop[:1])]) for loop in loops
         ]
@@ -859,6 +903,7 @@ def _solid_from_faces(mesh, prismatic, tolerance, apart):
         made.append(face)
     if not_flat:
         raise _NotFlat(not_flat)
+    report(0.8)  # (from here on OpenCASCADE works on the whole solid at once: no Cancel)
     if all(len(loops) == 1 for loops, _normal in found):
         shells = [Part.Shell(made)]
     else:
@@ -870,10 +915,10 @@ def _solid_from_faces(mesh, prismatic, tolerance, apart):
         shells = joined.Shells
     if len(shells) != 1 or not shells[0].isClosed() or len(shells[0].Faces) != len(made):
         raise ValueError("the faces do not close into one shell")
+    from . import mesh as mesh_steps
     from .shell_solid import solid_of
 
     solid = solid_of(shells[0])
-    from . import mesh as mesh_steps
 
     volume = mesh_steps.volume(mesh)  # (right far from the origin too)
     if volume > 0 and abs(solid.Volume - volume) > 0.005 * volume + 1e-9:

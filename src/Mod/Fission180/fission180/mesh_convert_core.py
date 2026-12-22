@@ -312,6 +312,14 @@ def _loop_area(points, loop):
 def closed_two_manifold(facets):
     """True when every edge has exactly two facets running it opposite ways (a closed mesh
     the shared-edge build can make into a solid)."""
+    if len(facets) >= core.MANY_FACETS:
+        import numpy as np
+
+        f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+        a, b = f.reshape(-1), f[:, (1, 2, 0)].reshape(-1)
+        many = int(f.max()) + 1
+        one = np.sort(a * many + b)
+        return not (one[1:] == one[:-1]).any() and bool((one == np.sort(b * many + a)).all())
     directed = set()
     for a, b, c in facets:
         for edge in ((a, b), (b, c), (c, a)):
