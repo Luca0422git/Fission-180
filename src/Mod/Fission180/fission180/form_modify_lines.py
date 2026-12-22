@@ -294,13 +294,19 @@ def _keep_shape(old, new, where):
     rows, first = np.unique(surface.quads[chosen], return_index=True)
     uv = uv[chosen].reshape(-1, 2)[first]
     faces = np.array([n for n, _uv in where])[surface.source[chosen]].repeat(4)[first]
-    columns = []
-    for i in range(0, len(free), 200):
-        some = free[i : i + 200]
-        unit = np.zeros((len(new.points), len(some)))
-        unit[some, np.arange(len(some))] = 1.0
-        columns.append(surface.places(unit)[rows])
-    matrix, patches = np.hstack(columns), _Patches(old)
+    count, place_of = len(free), np.full(len(new.points), -1)
+    place_of[free] = np.arange(count)
+    row, col, val = surface.sums(rows)
+    known = place_of[col] >= 0
+    row, col, val = row[known], place_of[col[known]], val[known]
+    # every two points in one row, once for all rounds: where they go in the system, and their product
+    many = np.bincount(row, minlength=len(rows))
+    first = np.cumsum(many) - many
+    one = np.repeat(np.arange(len(row)), many[row])
+    two = np.repeat(first[row], many[row]) + np.arange(len(one)) - np.repeat(
+        np.cumsum(many[row]) - many[row], many[row])  # fmt: skip
+    pair, product, pair_row = col[one] * count + col[two], val[one] * val[two], row[one]
+    patches = _Patches(old)
     points = new.points.copy()
     rim = {p for e in new.rim() for p in surface.lines[e]} | {
         p for e in new.creases for p in surface.lines[e]}  # fmt: skip
@@ -312,16 +318,17 @@ def _keep_shape(old, new, where):
         across = np.divide(across, size, out=np.zeros_like(across), where=size > 1e-12)
         off = place - surface.places(points)[rows]
         # the distance across fully, along the surface with the weight SLIDE (rims and creases: both)
-        count = matrix.shape[1]
         system, right = np.zeros((3 * count, 3 * count)), np.zeros(3 * count)
         weights = (hold[:, :, None] ** 2) * np.eye(3) + (1 - hold[:, :, None] ** 2) * (
             across[:, :, None] * across[:, None, :])  # fmt: skip
         for a in range(3):
             here = slice(a * count, (a + 1) * count)
-            right[here] = matrix.T @ np.einsum("kb,kb->k", weights[:, a], off)
+            pull = np.einsum("kb,kb->k", weights[:, a], off)
+            right[here] = np.bincount(col, val * pull[row], minlength=count)
             for b in range(a, 3):
                 there = slice(b * count, (b + 1) * count)
-                system[here, there] = matrix.T @ (matrix * weights[:, a, b, None])
+                system[here, there] = np.bincount(
+                    pair, product * weights[pair_row, a, b], minlength=count * count).reshape(count, count)  # fmt: skip
                 system[there, here] = system[here, there].T
         system[np.diag_indices(3 * count)] += 1e-9 * np.trace(system) / (3 * count)
         step = np.linalg.solve(system, right).reshape(3, count).T
