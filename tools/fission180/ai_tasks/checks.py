@@ -804,7 +804,8 @@ def jar(d, answer):
             turns = (middles[0] - turns[0]) % 4  # (a quarter of a turn: up 1 of 4 mm)
     right = isinstance(turns, float) and near(turns, 1, 0.1)
     deep = _teeth(shape, centre, 31.8, 0)
-    groove = sum(size for z, size in deep if z < 12) < 11
+    # (only up to the roof: the last ridge runs into it, and the roof was counted as thread)
+    groove = sum(min(z + size, room) - z for z, size in deep if z < room) < 0.92 * room
     neck = _teeth(shape, centre, 29.5, 0)
     free = neck[0][0] if neck else 0
     level = outline(shape, b.ZMin + b.ZLength / 2)
