@@ -805,11 +805,14 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
             log("Convert Mesh: the crossings are only folds of the noise; fitting the mesh as it came")
             fitted = _fitted_solid(original, method == "Organic")
         # (a noisy scan that made no solid makes none with its folds cut apart either)
-        scan = tried and bool((mesh_fit.STATE.get("last") or {}).get("noise"))
+        scan = tried and first is None and bool((mesh_fit.STATE.get("last") or {}).get("noise"))
         if fitted is None and not (tried and mesh is original) and not scan:
             fitted = _fitted_solid(mesh, method == "Organic")
         if fitted is not None:
             return fitted
+        last = mesh_fit.STATE.get("last") or {}
+        if last.pop("rounded", None) is not None:  # (fitted, but its faces cut each other)
+            last["why"] = "the fitted faces cut each other"
     try:
         solid = _solid_from_regions(mesh, method != "Faceted", tolerance, 0.9 if fit else 0.1)
     except (ConvertStopped, _TooManyFaces):
