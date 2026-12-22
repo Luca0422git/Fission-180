@@ -867,6 +867,12 @@ def _edit_object(obj):
     taskui.edit_object(obj)
 
 
+def _redefine_sketch_plane(sketch):
+    from . import sketch_plane_ui
+
+    sketch_plane_ui.start(sketch)
+
+
 def _open_drawing(page):
     from . import drawing_ui
 
@@ -2677,6 +2683,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Delete": lambda: self.delete(targets),
             "Edit Sketch": lambda: _edit_object(obj),
             "Edit Feature": lambda: _edit_object(obj),
+            "Redefine Sketch Plane": lambda: _redefine_sketch_plane(obj),
             "Activate Body": lambda: self._activate(obj),
             "Activate": lambda: self.activate_component(
                 obj if node["kind"] == "component" else None

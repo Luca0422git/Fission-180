@@ -170,7 +170,215 @@ def cut_and_paste():
     App.closeDocument(doc.Name)
 
 
-CASES = [cut_and_paste]
+# -- Redefine Sketch Plane -------------------------------------------------------------------------
+def circle_on(doc, body, target, at, radius, name):
+    """A sketch made as Create Sketch makes it (Auto project on), a dimensioned circle in it."""
+    import Sketcher
+
+    from fission180 import sketch_ui
+
+    sketch = sketch_ui.create_sketch(body, target)
+    sketch.Label = name
+    index = sketch.addGeometry(Part.Circle(V(at[0], at[1], 0), V(0, 0, 1), radius))
+    sketch.addConstraint(Sketcher.Constraint("Radius", index, radius))
+    doc.recompute()
+    return sketch
+
+
+def face_towards(obj, way):
+    """ "FaceN" of a step whose outward normal is `way` and that lies farthest that way."""
+    best = None
+    for i, face in enumerate(obj.Shape.Faces, 1):
+        n = face.normalAt(*[sum(face.ParameterRange[k : k + 2]) / 2.0 for k in (0, 2)])
+        if n.dot(V(*way)) > 0.999:
+            far = face.CenterOfMass.dot(V(*way))
+            if best is None or far > best[0]:
+                best = (far, "Face%d" % i)
+    return best[1]
+
+
+def boss(doc, body, sketch, at, height, **options):
+    """An extrude of the sketch's area round `at`, as the Extrude dialog makes it."""
+    from fission180 import extrude
+
+    spot = sketch.Placement.multVec(V(at[0], at[1], 0))
+    areas = [s for s, face in extrude.regions(sketch) if face.isInside(spot, 1e-6, True)]
+    pad = extrude.make(body, [(sketch, areas[0])], dict(options, distance=height))
+    doc.recompute()
+    return pad
+
+
+def redefine_plane():
+    import tempfile
+
+    from fission180 import construct, sketch_auto_project, sketch_plane, timeline_ops
+
+    doc = new_doc("Redefine")
+    doc.openTransaction("setup")
+    body = block(doc, "Block", None, size=(40, 30), height=20)
+    doc.recompute()
+    base = body.Tip
+    side = face_towards(base, (1, 0, 0))
+    top = face_towards(base, (0, 0, 1))
+    late = construct.make(body, "OffsetPlane", [(body.Origin.OriginFeatures[3], "")], {"distance": 60})
+    doc.recompute()
+    doc.commitTransaction()
+    sketch = circle_on(doc, body, (base, top), (10, 10), 4, "Circle")
+    projected = len(sketch.ExternalGeo) - 2
+    doc.openTransaction("boss")
+    pad = boss(doc, body, sketch, (10, 10), 6.0, operation="join")
+    doc.commitTransaction()
+    volume = 40 * 30 * 20 + 3.14159265 * 16 * 6
+    check("setup: the boss stands on the top", abs(body.Shape.Volume - volume) < 0.1)
+    check("setup: ...z up to 26", abs(body.Shape.BoundBox.ZMax - 26) < 1e-6)
+    steps = doc.UndoCount
+
+    check("plane: nothing failed", sketch_plane.redefine(sketch, (base, side)) == [], said())
+    box = body.Shape.BoundBox
+    check("plane: the boss followed to the side", abs(box.XMax - 46) < 1e-6, box)
+    check("plane: ...and is gone from the top", abs(box.ZMax - 20) < 1e-6, box)
+    check("plane: ...the same boss", abs(body.Shape.Volume - volume) < 0.1, body.Shape.Volume)
+    check("plane: the circle keeps its size", sketch.Constraints[0].Value == 4)
+    check(
+        "plane: the edges of the new face are projected, not the old one's",
+        projected == 4
+        and len(sketch.ExternalGeo) - 2 == 4
+        and sketch_auto_project.source(sketch) == (base, side),
+        sketch_auto_project.source(sketch),
+    )
+    check("plane: one undo step", doc.UndoCount == steps + 1, doc.UndoNames[:3])
+    check("plane: ...by its name", doc.UndoNames[0] == "Redefine Sketch Plane", doc.UndoNames[:2])
+    path = tempfile.mkdtemp() + "/redefine.FCStd"
+    doc.saveAs(path)
+    doc.undo()
+    check("undo: the boss is on the top again", abs(body.Shape.BoundBox.ZMax - 26) < 1e-6)
+    check("undo: ...and nothing is broken", not timeline_ops._errors(doc), timeline_ops._errors(doc))
+    doc.redo()
+    check("redo: the boss is on the side", abs(body.Shape.BoundBox.XMax - 46) < 1e-6)
+
+    # an origin plane; a face its own boss made; a plane that comes later in the timeline
+    front = [o for o in body.Origin.OriginFeatures if o.Role == "XZ_Plane"][0]
+    sketch_plane.redefine(sketch, (front, ""))
+    check("origin plane: the sketch lies on it", sketch.AttachmentSupport[0][0] is front)
+    check("origin plane: no old edges are left in it", len(sketch.ExternalGeo) == 2)
+    check("origin plane: the boss followed", not timeline_ops._errors(doc) and pad.Shape.isValid())
+    sketch_plane.redefine(sketch, (base, top))
+    end = face_towards(pad, (0, 0, 1))
+    refused = ""
+    try:
+        sketch_plane.redefine(sketch, (pad, end))
+    except sketch_plane.PlaneRefused as exc:
+        refused = str(exc)
+    check("its own boss's face: refused, with the reason", "timeline" in refused, refused)
+    check("its own boss's face: nothing changed", sketch.AttachmentSupport[0][0] is base)
+    first = block_sketch(body)
+    refused = ""
+    try:
+        sketch_plane.redefine(first, (late, ""))
+    except sketch_plane.PlaneRefused as exc:
+        refused = str(exc)
+    check("a plane made after the sketch: refused", "drag its step" in refused, refused)
+
+    # a dimension to a projected edge: the edge stays
+    import Sketcher
+
+    held = circle_on(doc, body, (base, top), (30, 20), 2, "Held")
+    held.addConstraint(Sketcher.Constraint("DistanceX", -3, 1, 0, 3, 5.0))
+    doc.recompute()
+    count = len(held.Constraints)
+    sketch_plane.redefine(held, (late, ""))
+    check("held edge: the dimension is kept", len(held.Constraints) == count)
+    check("held edge: ...the sketch still works", not timeline_ops._errors(doc))
+    App.closeDocument(doc.Name)
+
+    doc = App.openDocument(path)
+    doc.recompute()
+    body = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][0]
+    check("saved and opened: the boss is on the side", abs(body.Shape.BoundBox.XMax - 46) < 1e-6)
+    App.closeDocument(doc.Name)
+
+
+def block_sketch(body):
+    return [o for o in body.Group if o.TypeId == "Sketcher::SketchObject"][0]
+
+
+def redefine_across():
+    from fission180 import components, sketch_plane, timeline_ops
+
+    doc = new_doc("RedefineAcross")
+    doc.openTransaction("setup")
+    wall, box = part(doc, "Wall"), part(doc, "Box")
+    wall.Placement.Base = V(100, 0, 0)
+    w = block(doc, "W", wall, size=(10, 40), height=50)
+    other = block(doc, "Other", box, at=(0, 60, 0), size=(20, 20), height=12)
+    b = block(doc, "B", box, size=(30, 30), height=5)
+    doc.recompute()
+    doc.commitTransaction()
+    sketch = block_sketch(b)
+    # another component's face
+    failed = sketch_plane.redefine(sketch, (w.Tip, face_towards(w.Tip, (0, 0, 1))))
+    check("across: nothing failed", failed == [], failed)
+    z = b.Shape.BoundBox.ZMin
+    check("across: the block stands on the wall's top", abs(z - 50) < 1e-6, z)
+    check("across: the sketch stays in its body", timeline_ops.body_of(sketch) is b)
+    ref = sketch.AttachmentSupport[0][0]
+    group = list(b.Group)
+    check(
+        "across: a hidden reference before it",
+        components.is_reference(ref) and group.index(ref) < group.index(sketch),
+        [o.Name for o in group],
+    )
+    w.Tip.Length = 70
+    doc.recompute()
+    check("across: it follows the wall's height", abs(b.Shape.BoundBox.ZMin - 70) < 1e-6)
+    # another body of the same component: its face, and its origin plane (the same place)
+    failed = sketch_plane.redefine(sketch, (other.Tip, face_towards(other.Tip, (0, 0, 1))))
+    check("other body: on its top", failed == [] and abs(b.Shape.BoundBox.ZMin - 12) < 1e-6)
+    plane = [o for o in other.Origin.OriginFeatures if o.Role == "XY_Plane"][0]
+    sketch_plane.redefine(sketch, (plane, ""))
+    check(
+        "other body's origin plane: the body's own stands in",
+        timeline_ops.body_of(sketch) is b
+        and sketch.AttachmentSupport[0][0] in b.Origin.OriginFeatures
+        and abs(b.Shape.BoundBox.ZMin) < 1e-6,
+        sketch.AttachmentSupport,
+    )
+    check("why not: no sketch", "Select a sketch" in sketch_plane.why_not(None))
+    App.closeDocument(doc.Name)
+
+
+def redefine_by_ai():
+    """edit_step on a sketch takes its plane."""
+    call = ai_caller()
+    call("new_design", {"name": "Ai"})
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [0, 0, 40, 20]}]})
+    call("extrude", {"profile": "Sketch1", "distance": 10})
+    text, error = call("edit_step", {"step": "Sketch1", "set": {"plane": "XZ"}})
+    doc = App.ActiveDocument
+    body = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][0]
+    box = body.Shape.BoundBox
+    check("ai: the sketch and its extrude go to XZ", not error and abs(box.ZLength - 20) < 1e-6, text)
+    check("ai: ...10 mm along Y", abs(box.YLength - 10) < 1e-6, box)
+    text, error = call("edit_step", {"step": "Sketch1", "set": {"plane": "Extrude1"}})
+    check("ai: a step without a face is refused in words", error and "flat faces" in text, text)
+    text, error = call("edit_step", {"step": "Sketch1", "set": {"plane": "Extrude1.Face1"}})
+    check("ai: its own extrude's face too", error and "timeline" in text, text)
+    App.closeDocument(doc.Name)
+
+
+def ai_caller():
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, args):
+        answer = headless.call(tool, args, host)
+        return answer["text"], bool(answer["is_error"])
+
+    return call
+
+
+CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai]
 
 
 def main(only=None):

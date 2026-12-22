@@ -569,6 +569,32 @@ class _Unchanged(UserError):
     """An edit that left the step exactly as it was (taken back: no Undo step)."""
 
 
+def _redefine_sketch_plane(ctx, sketch, plane):
+    """Right-click a sketch > Redefine Sketch Plane: what was made from it follows."""
+    from ... import sketch_plane, timeline_ops
+
+    plane = str(plane)
+    roles = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
+    if plane.upper() in roles:
+        role, body = roles[plane.upper()], timeline_ops.body_of(sketch)
+        found = [f for f in body.Origin.OriginFeatures if f.Role == role] if body else []
+        if not found:
+            raise UserError("%s is in no body, so its plane cannot be changed." % sketch.Label)
+        target = (found[0], "")
+    else:
+        name, _dot, face = plane.partition(".")
+        target = (ctx.resolve(name), face)
+        if not face and target[0].TypeId not in ("PartDesign::Plane", "App::Plane"):
+            raise UserError('%s is no plane: name one of its flat faces ("%s.Face1").' % (name, name))
+    doc = sketch.Document
+    before = _broken(doc)
+    try:
+        ctx.change(lambda: sketch_plane.place(sketch, target))
+    except sketch_plane.PlaneRefused as exc:
+        raise UserError("%s Nothing was changed." % exc)
+    return ctx.done("Done: %s." % ctx.title, doc, before)
+
+
 @action("edit_step")
 def edit_step(ctx, args):
     from ... import parameters_core
@@ -581,9 +607,12 @@ def edit_step(ctx, args):
     if kind is None:
         raise UserError("Fission 180 cannot edit a %s step here." % obj.TypeId.split("::")[-1])
     if kind == "sketch":
+        if set(changes) == {"plane"}:
+            return _redefine_sketch_plane(ctx, obj, changes["plane"])
         raise UserError(
             "A sketch is changed with add_to_sketch, set_sketch_dimension, "
-            "sketch_constraint and sketch_delete."
+            "sketch_constraint and sketch_delete; edit_step takes only its plane "
+            '({"plane": "XZ"}, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
         )
     if kind == "fillet_sets":
         raise UserError(
