@@ -212,6 +212,11 @@ Fixed:
   fit to another point without a word. They are now also kept by the sketch's own
   geometry ids (kept through deletes, saved with the file); a snap fit whose picked
   points were all deleted is refused with the reason instead of taking the others.
+- **Design Advice called an even wall thin or uneven because it leaned or curved** (2026-12-22):
+  a reading taken through a wall that leaves by a face more than 60 degrees off square is no
+  longer used, and a strip under 0.5 mm wide on a round face is no draft problem. Checked with a
+  real thin rib, a wedge and a side hole, which are still told
+  (`headless/advice_readings_check.py`).
 - **Design Advice checked the whole design again for a Display change and again on OK**
   (seconds to tens of seconds on a big part). Display is now an output property (no
   recompute; the colours are redrawn from the results kept), and OK only checks again

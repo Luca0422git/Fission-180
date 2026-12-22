@@ -156,6 +156,10 @@ point, and the root radius is built there too. Checked by `headless/plastic_wall
   run them To Next"); before, the whole boss was refused, and the default ribs of a boss
   10 mm from the case's edge (7.75 mm long, 0.25 mm short of the inside wall) hit it. If the
   rest still cannot be rounded the dialog refuses as before. Fusion rounds them.
+- (built 2026-12-22, `headless/plastic_walls_check.py`) **A Rest where the wall bulges past the
+  Rest's plane** gets side walls in that pocket: before, its hole ran into the hollow part and a
+  strip of wall hung inside. **A Web's free ends** are carried on to the wall at every height: at
+  a leaning or curved wall they left a gap of up to 1.1 mm.
 - **Rest clearance** (Inventor's Rest has one; Fusion's is unconfirmed) and a drafted rest on a
   profile with holes (refused with the reason: set the draft to 0).
 - **Boss and Rest values in Change Parameters**: not listed (a rule-linked value would
