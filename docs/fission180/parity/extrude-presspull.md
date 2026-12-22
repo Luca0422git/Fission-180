@@ -721,6 +721,8 @@ sketches, a profile in another body) a hidden SubShapeBinder carries it into the
     healed (now tested). Left: one chamfer of a box chamfered on every edge heals with its two
     corner triangles kept as they were (23372 instead of the 23377.3 of Chamfer on the other
     11 edges); what Fusion makes of those corners is not known.
+  - **Delete Face, one wall of a pocket** (2026-12-22): the pocket opens out through that side, wherever
+    it sits (G: no source says what Fusion does; `dev/hunt-reports/modify-parity.md`, Decisions).
   - **Offset Type Automatic** (known difference, sourced): Fusion's Automatic edits the feature
     that made the face when it can (an extrude's end face pulled: the extrude is longer, no new
     step; Autodesk Community "Press pull behavior changed recently", Autodesk support
@@ -731,10 +733,7 @@ sketches, a profile in another body) a hidden SubShapeBinder carries it into the
   Still open: whether Fusion's Offset Face (not Press Pull) on a fillet face also changes the
   radius is a guess.
 
-- **Click a face to end the extrude** (2026-10-16): Press Pull on a *face* (an offset, not an
-  extrude) does not snap its arrow to a clicked face yet (Fusion does once the drag started,
-  Forum); the dragged arrow snaps to parallel faces and vertices, not to edges, sketch points
-  or construction planes (a plane works with a click); the arrow itself jumps to the face
+- **Click a face to end the extrude** (2026-10-16): the arrow itself jumps to the face
   only when let go (Coin's dragger, see the section at the top); a copy of a component (an
   App::Link instance) gives the height of the original's place, like every face pick of the
   extrude; a sketch area of another sketch at another height is still taken as a profile, as
@@ -776,3 +775,25 @@ sketches, a profile in another body) a hidden SubShapeBinder carries it into the
   body beside it; the empty sketch body takes the new solid now. Open question: a Join
   touching only another component's body joins into it (documented above); Fusion keeps a
   feature's new bodies in the active component (G), where New Body may be the better guess.
+
+## Arrows snap everywhere, Press Pull ends level with a clicked face (branch `parity/modify`, 2026-12-22)
+
+G-18 and G-19. Sources: **Forum** "How to pull face that it aligns / snaps with offset plane?" (Jeff
+Strater, Autodesk): "once you start the drag, clicking a face will cause the face being dragged to
+snap to the clicked face"; a work plane too; before the drag, or with Ctrl, a click adds the face.
+**Forum** "Extrude to Face / Edge / Vertex", IdeaStation "Snap offset plane to sketch point": in
+Fusion the arrows take faces and corners of solids; people ask for edges and sketch points. Fission
+180 takes those too (more than Fusion; asked for in G-19).
+
+| What the mouse is over while an arrow is held | The value |
+|---|---|
+| A corner, or the end of a sketch line, or a sketch point | exactly level with it |
+| An edge or sketch line that lies at one height all along (a straight one across the arrow, a circle around it) | exactly level with it |
+| The middle of a slanted edge (within 9 pixels) | exactly level with it |
+| A flat face parallel to the pulled one | level with it. Press Pull, Shell, Offset Plane: only on the side the arrow is pulled to (**Guess**), so that pulling a boss up does not throw it down onto its plate |
+| Anything with Ctrl held, or nothing | the arrow goes free (Ctrl as for the angle handles) |
+
+What it is on is marked in blue and named in the dialog. The moved face and new corners of the
+preview are no targets. On a cylinder Press Pull measures the radius: a point gives its distance to
+the axis, a wall around the same axis its radius. Rules: `drag_snap_core.py` (unit
+`test_drag_snap_core`), 3D side: `drag_snap.py`, scenario `arrow_snap`.

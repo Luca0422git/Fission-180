@@ -12,6 +12,9 @@ triangles' size when that is bigger), so a point farther than that is simply "to
 import numpy as np
 
 
+AT_ONCE = 200000  # triangles put on the grid in one go (Surface)
+
+
 def strays(points, tri_points, tolerance):
     """Whether any of `points` (n, 3) lies farther than `tolerance` from the surface of the
     triangles `tri_points` (m, 3, 3)."""
@@ -23,23 +26,60 @@ def nearest(points, tri_points, reach):
     when none is that near. Looked for close by first, then farther out for the points still
     without one: a reach of many triangles' size (Remesh of a million faces: half of the new,
     big faces) looked at thousands of triangles for every point, 94 s."""
-    points = np.asarray(points, dtype=float).reshape(-1, 3)
-    tris = np.asarray(tri_points, dtype=float).reshape(-1, 3, 3)
-    out = points.copy()
-    if not len(points) or not len(tris):
+    return Nearest(tri_points)(points, reach)
+
+
+class Nearest:
+    """`nearest` of the same triangles, asked many times: each grid of cells is made once."""
+
+    def __init__(self, tri_points):
+        self.tris = np.asarray(tri_points, dtype=float).reshape(-1, 3, 3)
+        self.grids = {}
+
+    def __call__(self, points, reach):
+        points, tris = np.asarray(points, dtype=float).reshape(-1, 3), self.tris
+        out = points.copy()
+        if not len(points) or not len(tris):
+            return out
+        left = np.arange(len(points))
+        near = 0.5 * float(np.median((tris.max(axis=1) - tris.min(axis=1)).max(axis=1)))
+        near = max(near, 1e-3 * reach)
+        while len(left):
+            near = reach if near >= 0.5 * reach else near
+            found, ok = self._grid(points[left], near)._closest_of(points[left])
+            out[left[ok]] = found[ok]
+            left = left[~ok]
+            if near >= reach:
+                break
+            near *= 4.0
         return out
-    left = np.arange(len(points))
-    near = 0.5 * float(np.median((tris.max(axis=1) - tris.min(axis=1)).max(axis=1)))
-    near = max(near, 1e-3 * reach)
-    while len(left):
-        near = reach if near >= 0.5 * reach else near
-        found, ok = Surface(tris, near)._closest_of(points[left])
-        out[left[ok]] = found[ok]
-        left = left[~ok]
-        if near >= reach:
-            break
-        near *= 4.0
-    return out
+
+    def _grid(self, points, near):
+        """The grid for these points: of all the triangles (kept), or only of those near them when
+        they are few (a grid of a million triangles takes gigabytes, for the last few points)."""
+        if near in self.grids:
+            return self.grids[near]
+        lo, hi = self.tris.min(axis=1), self.tris.max(axis=1)
+        extent = (hi - lo).max(axis=1)
+        usual = float(np.median(extent))
+        cell = max(near + usual, 1e-12)
+        origin = np.minimum(points.min(axis=0), lo.min(axis=0)) - 2.0 * cell
+        dims = np.floor((np.maximum(points.max(axis=0), hi.max(axis=0)) - origin) / cell).astype(
+            np.int64) + 3
+        if float(dims[0]) * float(dims[1]) * float(dims[2]) < 4e18:
+            step = np.array([1, dims[0], dims[0] * dims[1]])
+            here = np.unique(np.floor((points - origin) / cell).astype(np.int64) @ step)
+            around = np.array([(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1)
+                               for z in (-1, 0, 1)]) @ step
+            wanted = np.unique((here[:, None] + around[None, :]).reshape(-1))
+            keys = np.floor((0.5 * (lo + hi) - origin) / cell).astype(np.int64) @ step
+            at = np.minimum(np.searchsorted(wanted, keys), len(wanted) - 1)
+            # (a triangle's middle is in a cell beside the point's, unless it is a big one)
+            close = (wanted[at] == keys) | (extent > 2.0 * usual)
+            if 2 * int(close.sum()) < len(close):
+                return Surface(self.tris[close], near)
+        self.grids[near] = Surface(self.tris, near)
+        return self.grids[near]
 
 
 class Surface:
@@ -56,20 +96,29 @@ class Surface:
         self.lo, self.hi = lo - tol, hi + tol
         self.size = size = max(tol, float(np.median((hi - lo).max(axis=1))), 1e-12)
         self.origin = lo.min(axis=0) - tol - size
-        c0 = np.floor((lo - tol - self.origin) / size).astype(np.int64)
-        c1 = np.floor((hi + tol - self.origin) / size).astype(np.int64)
-        self.dims = c1.max(axis=0) + 2
-        span = c1 - c0 + 1
-        count = span.prod(axis=1)
-        owner = np.repeat(np.arange(len(tris)), count)
-        local = np.arange(int(count.sum())) - np.repeat(np.cumsum(count) - count, count)
-        sx, sy = span[owner, 0], span[owner, 1]
-        cx = c0[owner, 0] + local % sx
-        cy = c0[owner, 1] + (local // sx) % sy
-        cz = c0[owner, 2] + local // (sx * sy)
-        keys = cx + self.dims[0] * (cy + self.dims[1] * cz)
+        self.dims = np.floor((hi.max(axis=0) + tol - self.origin) / size).astype(np.int64) + 2
+        # (a part of the triangles at a time, in small numbers where they fit: a grid of four
+        # million triangles at once took 6 GB)
+        cells = float(self.dims[0]) * float(self.dims[1]) * float(self.dims[2])
+        small = np.int32 if cells < 2**31 else np.int64
+        keys, owners = [], []
+        for start in range(0, len(tris), AT_ONCE):
+            part = slice(start, start + AT_ONCE)
+            c0 = np.floor((lo[part] - tol - self.origin) / size).astype(np.int64)
+            c1 = np.floor((hi[part] + tol - self.origin) / size).astype(np.int64)
+            span = c1 - c0 + 1
+            count = span.prod(axis=1)
+            owner = np.repeat(np.arange(len(span)), count)
+            local = np.arange(int(count.sum())) - np.repeat(np.cumsum(count) - count, count)
+            sx, sy = span[owner, 0], span[owner, 1]
+            cx = c0[owner, 0] + local % sx
+            cy = c0[owner, 1] + (local // sx) % sy
+            cz = c0[owner, 2] + local // (sx * sy)
+            keys.append((cx + self.dims[0] * (cy + self.dims[1] * cz)).astype(small))
+            owners.append((start + owner).astype(np.int32))
+        keys, owners = np.concatenate(keys), np.concatenate(owners)
         order = np.argsort(keys, kind="stable")
-        self.keys, self.owner = keys[order], owner[order]
+        self.keys, self.owner = keys[order], owners[order]
 
     def closest(self, points, chunk=100000):
         """For each point the nearest point of the triangles within the tolerance (the
@@ -85,6 +134,7 @@ class Surface:
         cell = np.floor((points - self.origin) / self.size).astype(np.int64)
         inside = np.all((cell >= 0) & (cell < self.dims), axis=1)
         pkey = cell[:, 0] + self.dims[0] * (cell[:, 1] + self.dims[1] * cell[:, 2])
+        pkey = pkey.astype(self.keys.dtype)  # (points outside the grid are not asked)
         first = np.searchsorted(self.keys, pkey, side="left")
         last = np.searchsorted(self.keys, pkey, side="right")
         many = np.where(inside, last - first, 0)
@@ -124,6 +174,7 @@ class Surface:
         if np.any(cell < 0) or np.any(cell >= self.dims):
             return True  # outside the grid: farther than the tolerance from every triangle
         pkey = cell[:, 0] + self.dims[0] * (cell[:, 1] + self.dims[1] * cell[:, 2])
+        pkey = pkey.astype(self.keys.dtype)  # (points outside the grid are not asked)
         first = np.searchsorted(self.keys, pkey, side="left")
         last = np.searchsorted(self.keys, pkey, side="right")
         many = last - first

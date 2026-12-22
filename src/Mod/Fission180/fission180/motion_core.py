@@ -274,6 +274,37 @@ def last_free(blocked, steps=14):
     return lo
 
 
+def first_touch(blocked, pieces=1, steps=12, start=0.0, room=None):
+    """The largest fraction reached of a move from `start` (free) to 1 that is looked at in
+    `pieces` parts, so that nothing thinner than a part is jumped over: 1.0 when none of them
+    is blocked, else the place just before the first that is, found by halving. `room()`: how much further
+    (as a fraction) it is surely free from the place just looked at."""
+    piece = (1.0 - start) / max(1, int(pieces))
+    good = float(start)
+    while good < 1.0:
+        at = good + max(piece, room() if room is not None and good > start else 0.0)
+        at = 1.0 if at > 1.0 - 1e-9 else at
+        if not blocked(at):
+            good = at
+            continue
+        bad = at
+        for _ in range(steps):
+            mid = 0.5 * (good + bad)
+            if blocked(mid):
+                bad = mid
+            else:
+                good = mid
+        break
+    return good
+
+
+def pieces_for(way, thin, most=90):
+    """How many parts a move of `way` mm is looked at in past things `thin` mm thick."""
+    if way <= 0.0:
+        return 1
+    return int(min(most, max(1, math.ceil(way / max(0.4 * thin, 1e-3)))))
+
+
 def boxes_meet(a, b, tol=0.0):
     """Two boxes (xmin, ymin, zmin, xmax, ymax, zmax) overlap or touch (within tol)."""
     return all(a[i] <= b[i + 3] + tol and b[i] <= a[i + 3] + tol for i in range(3))
@@ -416,13 +447,14 @@ def graph_y(value, low, high, height, margin):
     return margin + span * (1.0 - (float(value) - low) / (high - low))
 
 
-def graph_line(keys, width, height, margin, steps=STUDY_STEPS):
+def graph_line(keys, width, height, margin, steps=STUDY_STEPS, span=None):
     """The pixel points of a joint's line over all steps: flat before its first and after
-    its last key point, straight between them (what study_value gives)."""
+    its last key point, straight between them (what study_value gives). `span`: the lowest
+    and highest value drawn (graph_range's by default)."""
     ordered = sorted((float(a), float(b)) for a, b in keys)
     if not ordered:
         return []
-    low, high = graph_range(ordered)
+    low, high = span or graph_range(ordered)
     points = []
     if ordered[0][0] > 0:
         points.append((0.0, ordered[0][1]))
@@ -432,6 +464,43 @@ def graph_line(keys, width, height, margin, steps=STUDY_STEPS):
     return [
         (graph_x(a, width, margin, steps), graph_y(b, low, high, height, margin)) for a, b in points
     ]
+
+
+def graph_value(y, low, high, height, margin):
+    """The value at pixel y (graph_y the other way round), rounded to what a pixel can tell:
+    a drag gives 45, not 44.8717."""
+    span = max(1.0, float(height) - 2.0 * margin)
+    value = low + (high - low) * (1.0 - (float(y) - margin) / span)
+    pixel = abs(high - low) / span
+    if pixel <= 0.0:
+        return value
+    digit = 10.0 ** math.floor(math.log10(pixel))
+    grain = next(k * digit for k in (1.0, 2.0, 5.0, 10.0) if k * digit >= pixel * (1.0 - 1e-9))
+    return round(round(value / grain) * grain, 9)
+
+
+def graph_point(lanes, x, y, width, height, margin, near=7.0):
+    """The key point under pixel (x, y): (index in `lanes`, its step), or None."""
+    best = None
+    for index, keys in enumerate(lanes):
+        low, high = graph_range(keys)
+        for step, value in keys:
+            dx = graph_x(step, width, margin) - float(x)
+            dy = graph_y(value, low, high, height, margin) - float(y)
+            d = math.hypot(dx, dy)
+            if d <= near and (best is None or d < best[0]):
+                best = (d, index, float(step))
+    return None if best is None else best[1:]
+
+
+def move_key(keys, step, to_step, value, steps=STUDY_STEPS):
+    """Key points with the one at `step` moved to (to_step, value): it stays between its
+    neighbours (a whole step away from each) and on the graph. Returns (keys, its step)."""
+    others = drop_key(keys, step)
+    low = max([s for s, _v in others if s < step] or [-1.0]) + 1.0
+    high = min([s for s, _v in others if s > step] or [steps + 1.0]) - 1.0
+    there = float(min(max(round(float(to_step)), low), high)) if low <= high else float(step)
+    return set_key(others, there, value), there
 
 
 def graph_lane(lanes, step, y, height, margin):

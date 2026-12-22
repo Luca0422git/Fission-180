@@ -14,7 +14,7 @@ import FreeCAD as App
 
 from . import parameters_core as core
 
-NAMED = re.compile(r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s)\." % (core.CONTAINER, core.CONTAINER))
+NAMED = r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s)\."
 _INDEX = re.compile(r"^\.?Constraints\[(\d+)\]$")
 _NAMED_CONSTRAINT = re.compile(r"^\.?Constraints\.(.+)$")
 _watch = {"observer": None}
@@ -47,25 +47,28 @@ def _right(obj, container):
     """True when everything `obj` takes from the parameters is what it holds already."""
     if "Invalid" in obj.State or "Error" in obj.State:
         return False
-    uses = False
+    uses, named = False, re.compile(NAMED % (re.escape(container.Label), container.Name))
     for path, expr in obj.ExpressionEngine:
-        if NAMED.search(expr):
+        if named.search(expr):
             uses = True
             if not _same(_held(obj, path), obj.evalExpression(expr)):
                 return False
     if getattr(obj, "Fission180Type", "") == "SketchText":  # (its Text names them, by a link)
         from . import parameters_text, text_core
 
-        return obj.ResolvedText == text_core.evaluate(obj.Text, parameters_text.lookup(obj.Document))
+        return obj.ResolvedText == text_core.evaluate(obj.Text, parameters_text.lookup(obj.Document, holder=container))
     return uses
 
 
 def settle(doc):
     """Before a recompute of `doc`: the parameters worked out, and touched only the steps that hold
     another value than their formula gives now."""
-    container = doc.getObject(core.CONTAINER)
-    if container is None or container.TypeId != "App::VarSet" or "Touched" not in container.State:
-        return
+    for container in doc.findObjects("App::VarSet"):  # (an inserted design brings its own)
+        if container.Name.startswith(core.CONTAINER) and "Touched" in container.State:
+            _settle(container)
+
+
+def _settle(container):
     # (a parameter that uses a size of the design waits for that step: FreeCAD's own order)
     if container.OutList:
         return

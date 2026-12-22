@@ -4,11 +4,12 @@ as the Joint dialog: a pick on each component, a snap point on it, align, solve)
 Physical Material (material.py) and Appearance (appearance.py)."""
 
 import math
+import re
 
 import FreeCAD as App
 
 from .. import bridge_core
-from ..executor import UserError
+from ..executor import UserError, json_result
 from . import action
 
 
@@ -177,6 +178,183 @@ def _moved_words(part, was):
     return text + ")"
 
 
+# -- joint limits --------------------------------------------------------------------------------
+_LIMIT_KEYS = ("min", "max", "rest")
+_MOTIONS = (("angle", "degrees", "angle"), ("slide", "mm", "length"))
+
+
+def _check_limits(kind, given):
+    """The limits asked for ({"angle": {min, max, rest}, "slide": {...}}) suit the joint type."""
+    from ...joints_core import ANGLE_LIMITS, LENGTH_LIMITS
+
+    for motion, types in (("angle", ANGLE_LIMITS), ("slide", LENGTH_LIMITS)):
+        if given.get(motion) and kind not in types:
+            raise UserError(
+                "A %s joint takes no %s limits (%s joints do)."
+                % (kind, motion, " and ".join(sorted(types)))
+            )
+
+
+def _set_limits(joint, given, formulas=None):
+    """Set the limits given; the others stay (null switches one off). formulas: {motion:
+    {key: text}} for the ones that follow a parameter."""
+    from ... import joints
+
+    now = joints.limits(joint)
+    follow = joints.limit_formulas(joint)
+    sets = {}
+    for motion, _unit, _kind in _MOTIONS:
+        new = given.get(motion)
+        if not new:
+            continue
+        sets[motion] = dict(now[motion], **new)
+        low, high = sets[motion]["min"], sets[motion]["max"]
+        if low is not None and high is not None and low > high:
+            raise UserError("limits.%s: min %.6g is above max %.6g." % (motion, low, high))
+        follow[motion] = {k: v for k, v in follow[motion].items() if k not in new}
+        follow[motion].update((formulas or {}).get(motion, {}))
+    joints.set_limits(joint, **sets)
+    joints.set_limit_formulas(joint, **{motion: follow[motion] for motion in sets})
+
+
+def _limit_formulas_of(ctx):
+    """The limits of the call given as a parameter's name, taken off ctx.untied."""
+    found = {}
+    for motion, _unit, _kind in _MOTIONS:
+        for key in _LIMIT_KEYS:
+            tied = ctx.untied.pop("limits.%s.%s" % (motion, key), None)
+            if tied is not None:
+                found.setdefault(motion, {})[key] = tied[0]
+    return found
+
+
+def _limit_words(joint):
+    """", limits 0 to 180 degrees" of a joint that has them ("" for none)."""
+    from ... import joints
+
+    found = joints.limits(joint)
+    parts = []
+    for motion, unit, _kind in _MOTIONS:
+        low, high, rest = (found[motion][k] for k in _LIMIT_KEYS)
+        if low is not None and high is not None:
+            text = "%.6g to %.6g %s" % (low, high, unit)
+        elif low is not None or high is not None:
+            word, value = ("from", low) if high is None else ("up to", high)
+            text = "%s %.6g %s" % (word, value, unit)
+        elif rest is not None:
+            text = "none"
+        else:
+            continue
+        parts.append(text + (", rest at %.6g" % rest if rest is not None else ""))
+    return "limits %s" % " and ".join(parts) if parts else ""
+
+
+def joint_facts(joint):
+    """What get_step and get_design tell of a joint: its type, parts, limits and offset."""
+    from ... import joints
+
+    kind = joints.fusion_type(joint)
+    angle, slide = joints.value(joint)
+    facts = {"type": kind}
+    facts["components"] = [p.Label for p in (joints.part1(joint), joints.part2(joint)) if p]
+    if joints.has_angle(joint):
+        facts["angle"] = round(angle, 4) + 0.0
+    if joints.has_slide(joint):
+        facts["slide"] = round(slide, 4) + 0.0
+    limits = {
+        motion: {k: v for k, v in values.items() if v is not None}
+        for motion, values in joints.limits(joint).items()
+    }
+    limits = {motion: values for motion, values in limits.items() if values}
+    if limits:
+        facts["limits"] = limits
+    return facts
+
+
+_JOINT_SET = ("limits", "offset", "angle", "flip")
+
+
+def edit_joint(ctx, joint, changes):
+    """edit_step on a joint: its limits; its offset, angle and flip (what Edit Joint shows)."""
+    from ... import joints
+    from .. import formulas as texts
+    from ..catalog import spellings
+
+    doc = joint.Document
+    slides = joints.has_slide(joint) and not joints.has_angle(joint)
+    changes = spellings.joint_changes(changes, slides)
+    wrong = [k for k in changes if k not in _JOINT_SET]
+    if wrong or not changes:
+        raise UserError(
+            "%sA joint's set takes limits ({\"angle\": {\"min\": 0, \"max\": 180}}; slide in mm; null "
+            "switches one off), offset [x, y, z], angle and flip. To turn or slide it: "
+            "drive_joint." % ("%s: not known here. " % ", ".join(wrong) if wrong else "")
+        )
+    given, follow = {}, {}
+    if "limits" in changes:
+        for motion, _unit, kind in _MOTIONS:
+            side = (changes["limits"] or {}).get(motion) or {}
+            unknown = [k for k in side if k not in _LIMIT_KEYS]
+            if unknown:
+                raise UserError("limits.%s takes min, max and rest, not %s." % (motion, unknown[0]))
+            for key, value in side.items():
+                formula = None
+                if isinstance(value, str):
+                    try:
+                        value, formula = texts.read(doc, value, kind)
+                    except Exception as exc:
+                        raise UserError("limits.%s.%s: %s" % (motion, key, exc))
+                given.setdefault(motion, {})[key] = value
+                if formula:
+                    follow.setdefault(motion, {})[key] = formula
+        extra = [k for k in (changes["limits"] or {}) if k not in ("angle", "slide")]
+        if extra or not given:
+            raise UserError("limits takes angle and / or slide, each {min, max, rest}.")
+        _check_limits(joints.fusion_type(joint), given)
+    offset = _joint_offset(changes)
+    if offset and getattr(joint, "Fission180Type", "") == "AsBuiltJoint":
+        raise UserError("An as-built joint has no offset: its parts stand where they were put.")
+    part_places = {p.Name: App.Placement(p.Placement) for p in joints.parts(doc)}
+
+    def work():
+        def apply():
+            if offset:
+                joints.set_offset(joint, **offset)
+            if given:
+                _set_limits(joint, given, follow)
+            code = joints.align(joint) if offset else joints.solve(doc)
+            if code == 0:
+                joints.keep_in_limits(joint)
+            return code
+
+        return _joint_error(apply)
+
+    code = ctx.change(work)
+    text = "Done: %s (%s joint)" % (joint.Label, joints.fusion_type(joint))
+    said = _limit_words(joint)
+    text += ": %s." % said if said else ": no limits."
+    moved = [
+        p
+        for p in joints.parts(doc)
+        if p.Name in part_places and not p.Placement.isSame(part_places[p.Name], 1e-6)
+    ]
+    if moved:
+        text += " Moved: %s." % "; ".join(_moved_words(p, part_places[p.Name]) for p in moved)
+    problem = joints.solve_message(code)
+    return ctx.done(text + (" " + problem if problem else ""), doc)
+
+
+def _joint_offset(args):
+    offset = {}
+    if "offset" in args:
+        offset.update(x=args["offset"][0], y=args["offset"][1], z=args["offset"][2])
+    if "angle" in args:
+        offset["angle"] = args["angle"]
+    if "flip" in args:
+        offset["flip"] = bool(args["flip"])
+    return offset
+
+
 @action("joint")
 def joint(ctx, args):
     from ... import joints
@@ -185,13 +363,9 @@ def joint(ctx, args):
     pick1, snap1 = _part_and_pick(ctx, args["first"], "first")
     pick2, snap2 = _part_and_pick(ctx, args["second"], "second")
     kind = args.get("type", "rigid")
-    offset = {}
-    if "offset" in args:
-        offset.update(x=args["offset"][0], y=args["offset"][1], z=args["offset"][2])
-    if "angle" in args:
-        offset["angle"] = args["angle"]
-    if "flip" in args:
-        offset["flip"] = bool(args["flip"])
+    offset = _joint_offset(args)
+    limits = args.get("limits") or {}
+    _check_limits(kind, limits)
     axes = {k: args[k] for k in ("rotate", "slide") if k in args}
     before = {p.Name: App.Placement(p.Placement) for p in (pick1.part, pick2.part)}
 
@@ -200,6 +374,8 @@ def joint(ctx, args):
             made = joints.create_joint(
                 doc, kind, pick1, snap1, pick2, snap2, offset or None, axes or None
             )
+            if limits:
+                _set_limits(made, limits, _limit_formulas_of(ctx))
             code = joints.align(made, first=True)
         except joints.JointError as exc:
             raise UserError(str(exc))
@@ -209,10 +385,12 @@ def joint(ctx, args):
 
     made, code = ctx.change(work)
     moved = [p for p in (pick1.part, pick2.part) if not p.Placement.isSame(before[p.Name], 1e-9)]
-    text = "Done: %s joint between %s and %s. Its id is %r." % (
+    said = _limit_words(made)
+    text = "Done: %s joint between %s and %s%s. Its id is %r." % (
         kind,
         pick1.part.Label,
         pick2.part.Label,
+        ", " + said if said else "",
         made.Name,
     )
     if moved:
@@ -231,23 +409,35 @@ def drive_joint(ctx, args):
     obj = ctx.resolve(args["joint"], "joint")
     if not joints.is_joint(obj):
         raise UserError("%r is not a joint." % args["joint"])
+    moves = args.get("angle") is not None or args.get("slide") is not None
+    if moves and joints.is_locked(obj) and args.get("lock") is not False:
+        raise UserError("%s is locked: give lock: false to move it." % obj.Label)
 
     def work():
         try:
-            # (wave 8) the Drive Joints dialog's code: with contact sets on, the parts stop
-            # where they touch (joints.drive_until_contact; plain drive() went through them)
-            return joints.drive_until_contact(obj, args.get("angle"), args.get("slide"))
+            if args.get("lock") is False:
+                joints.set_locked(obj, False)
+            if not moves:
+                got = tuple(joints.value(obj)) + (None,)
+            else:
+                # (wave 8) the Drive Joints dialog's code: with contact sets on, the parts stop
+                # where they touch (joints.drive_until_contact; plain drive() went through them)
+                got = joints.drive_until_contact(obj, args.get("angle"), args.get("slide"))
+            if args.get("lock"):
+                joints.set_locked(obj)
+            return got
         except joints.JointError as exc:
             raise UserError(str(exc))
 
     angle, slide, hit = ctx.change(work)
     got = None if hit is not None else (angle, slide)
     stops = joints.past_limits(obj, args.get("angle"), args.get("slide"), got)
-    text = "Done: %s at angle %.6g degrees, slide %.6g mm." % (
-        obj.Label,
-        angle or 0.0,
-        slide or 0.0,
-    )
+    now = []  # (only the ways it moves, and no -7.1e-15 for a zero)
+    if joints.has_angle(obj) or not joints.has_slide(obj):
+        now.append("angle %.6g degrees" % (round(angle or 0.0, 6) + 0.0))
+    if joints.has_slide(obj):
+        now.append("slide %.6g mm" % (round(slide or 0.0, 6) + 0.0))
+    text = "Done: %s at %s." % (obj.Label, ", ".join(now))
     if stops:
         text += " " + stops
     if hit is not None:
@@ -255,6 +445,8 @@ def drive_joint(ctx, args):
             hit[0].Label,
             hit[1].Label,
         )
+    if "lock" in args:
+        text += " It is %s." % ("locked there" if joints.is_locked(obj) else "free to move")
     return ctx.done(text, doc)
 
 
@@ -268,6 +460,11 @@ def ground(ctx, args):
     if part is None:
         raise UserError("%r is not a component or body." % args["component"])
     on = args.get("ground", True)
+    if args.get("pin") is not None:
+        ctx.change(lambda: _joint_error(lambda: joints.pin(part, bool(args["pin"]))))
+        return bridge_core.result(
+            "%s is %s." % (part.Label, "pinned" if joints.is_pinned(part) else "not pinned")
+        )
 
     def work():
         try:
@@ -277,6 +474,94 @@ def ground(ctx, args):
 
     ctx.change(work)
     return bridge_core.result("%s is %s." % (part.Label, "grounded" if on else "not grounded"))
+
+
+@action("move_to_component")
+def move_to_component(ctx, args):
+    from ... import components, joints, timeline_ops
+
+    doc = ctx.need_doc()
+    moving = []
+    for ident in args["targets"]:
+        obj = ctx.resolve(ident, "body or component")
+        if not components.is_component(obj):
+            obj = _body_of(obj) or obj
+        if not (components.is_component(obj) or components.is_body(obj)):
+            raise UserError("%s is not a body or component." % ident)
+        moving.append(obj)
+    target = None
+    if args.get("component"):
+        target = ctx.resolve(args["component"], "component")
+        if not components.is_component(target):
+            raise UserError("%s is not a component." % args["component"])
+    why = components.why_not_into(target, moving)
+    if why:
+        raise UserError(why)
+
+    def holding():
+        return {j.Name for j in joints.joints(doc) if not getattr(j, "Suppressed", False)}
+
+    before = holding()
+
+    def work():
+        moved = [o.Label for o in moving if components.place(o, target)]
+        if moved:
+            components.keep_root_origin(doc)
+        timeline_ops.recompute(doc)
+        return moved
+
+    moved = ctx.change(work)
+    where = target.Label if target is not None else "the design's top level"
+    if not moved:
+        return bridge_core.result("They are in %s already." % where)
+    text = "%s moved into %s." % (", ".join(moved), where)
+    off = [doc.getObject(n).Label for n in sorted(before - holding()) if doc.getObject(n)]
+    if off:
+        text += " Switched off, as both sides are in one component now: %s." % ", ".join(off)
+    return bridge_core.result(text)
+
+
+def _body_of(obj):
+    from ... import bodies
+
+    try:
+        return bodies.body_of(obj)
+    except Exception:
+        return None
+
+
+@action("find_bodies")
+def find_bodies(ctx, args):
+    import FreeCAD as App
+
+    from ... import components, selection_tools
+
+    doc = ctx.need_doc()
+    found = sorted(selection_tools.sizes(doc), key=lambda row: row[1])
+    if "min_size" in args or "max_size" in args:
+        high = args["max_size"] if "max_size" in args else float("inf")
+        low = args.get("min_size", 0.0)
+        if low > high:
+            raise UserError("min_size is above max_size.")
+        kept = {b.Name for b in selection_tools.between(found, low, high)}
+        found = [row for row in found if row[0].Name in kept]
+    if args.get("inside"):
+        a, b = App.Vector(*args["inside"][:3]), App.Vector(*args["inside"][3:])
+        size = [abs(v) for v in (b - a)]
+        box = selection_tools.Boundary("box", (a + b) / 2.0, size=size)
+        if box.is_empty():
+            raise UserError("inside is a box with no room in it: give two opposite corners.")
+        shapes = [(body, selection_tools.shape_of(body)) for body, _size in found]
+        kept = {b.Name for b in selection_tools.by_boundary(shapes, box)}
+        found = [row for row in found if row[0].Name in kept]
+    rows = []
+    for body, size in found:
+        home = components.container_of(body)
+        row = {"id": body.Name, "label": body.Label, "size_mm": round(size, 3)}
+        if home is not None:
+            row["component"] = home.Label
+        rows.append(row)
+    return json_result({"count": len(rows), "bodies": rows})
 
 
 # -- wave 8 (ai-design): the rest of ASSEMBLE --------------------------------------------------
@@ -336,11 +621,15 @@ def as_built_joint(ctx, args):
             )
         position = (pick, snap)
     before = {p.Name: App.Placement(p.Placement) for p in parts}
+    limits = args.get("limits") or {}
+    _check_limits(kind, limits)
 
     def work():
         def make():
             # (the As-built Joint dialog's apply and OK: joints_ui.AsBuiltPanel)
             joint = joints.create_as_built_joint(doc, kind, parts[0], parts[1], *position)
+            if limits:
+                _set_limits(joint, limits, _limit_formulas_of(ctx))
             code = joints.solve(doc)
             if code == 0:
                 joints.keep_in_limits(joint)
@@ -362,7 +651,10 @@ def as_built_joint(ctx, args):
         text += " Moved by the joint's limits or rest value: %s." % _where(moved)
     if position[1] is not None:
         at = position[1]["point"]
-        text += " Its origin is at [%.6g, %.6g, %.6g]." % (at.x, at.y, at.z)
+        text += " Its origin is at %s." % _xyz(at)
+    said = _limit_words(joint)
+    if said:
+        text += " L" + said[1:] + "."
     problem = joints.solve_message(code)
     text += (" " + problem) if problem else " It holds."
     if kind != "rigid":
@@ -457,6 +749,34 @@ def _joint(ctx, ident, what):
     if not joints.is_joint(obj):
         raise UserError("%s: %r is not a joint (get_design lists the joints)." % (what, ident))
     return obj
+
+
+@action("tangent_relationship")
+def tangent_relationship(ctx, args):
+    from ... import joints, tangent
+
+    doc = ctx.need_doc()
+    one, _snap = _part_and_pick(ctx, args["first"], "first")
+    other, _snap = _part_and_pick(ctx, args["second"], "second")
+
+    def work():
+        # (the Tangent Relationship dialog's apply and OK: tangent_ui.TangentPanel)
+        def make():
+            made = tangent.create(doc, one, other, bool(args.get("flip", False)))
+            code = tangent.bring_together(made)
+            if code != 0:
+                raise joints.JointError(joints.solve_message(code))
+            joints.save_baseline(doc)
+            return made
+
+        return _joint_error(make)
+
+    made = ctx.change(work)
+    return ctx.done(
+        "Done: %r (id %r): %s and %s touch and stay touching. %s."
+        % (made.Label, made.Name, one.part.Label, other.part.Label, _where([one.part, other.part])),
+        doc,
+    )
 
 
 @action("motion_link")
@@ -629,7 +949,7 @@ def duplicate_with_joints(ctx, args):
 
 @action("motion_study")
 def motion_study(ctx, args):
-    from ... import joints
+    from ... import contact, joints
     from ..executor import json_result
 
     doc = ctx.need_doc()
@@ -656,9 +976,9 @@ def motion_study(ctx, args):
         rows = []
         start = joints.placements(doc)
         try:
+            run = contact.StudyRun(doc, joints.study_data(study), start)
             for step in report:  # (its playback: MotionStudyPanel._pose)
-                joints.apply_placements(doc, start)
-                code = joints.study_pose(doc, joints.study_data(study), step)
+                code = run.pose(step)
                 rows.append(
                     {
                         "step": step,
@@ -670,6 +990,8 @@ def motion_study(ctx, args):
                         "solved": code == 0,
                     }
                 )
+                if run.hit is not None:  # (contact is on: the parts stopped where they touch)
+                    rows[-1]["touching"] = [p.Label for p in run.hit]
         finally:  # (its OK: the assembly as it was)
             joints.apply_placements(doc, start)
             joints.solve(doc)
@@ -701,17 +1023,69 @@ def _body(ctx, args):
     return body
 
 
+def _plain_word(text):
+    """ "Aluminum 6061-T6" and "aluminium_6061" alike: letters and digits, one spelling."""
+    text = str(text).lower().replace("aluminum", "aluminium").replace("fiber", "fibre")
+    return "".join(c for c in text if c.isalnum())
+
+
+def material_key(given):
+    """The library's key for a material as people write it: its key, its name ("Stainless
+    Steel", "PETG"), American spelling, a temper behind it ("6061-T6"). A UserError with the
+    nearest ones otherwise."""
+    from ... import material
+
+    if material.entry(given) is not None:
+        return given
+    rows = [(row[0], row[1]) for row in list(material.LIBRARY) + list(material.OWN)]
+    rows += [(row["key"], row["label"]) for row in material.user_entries()]
+    want = _plain_word(given)
+    exact, begins = [], []
+    for key, label in rows:
+        names = {_plain_word(key), _plain_word(label)}
+        names |= {_plain_word(part) for part in label.replace("(", "/").split("/")}
+        names.discard("")
+        if want in names:
+            exact.append(key)
+        elif any(len(n) > 3 and want.startswith(n) for n in names):
+            begins.append((-max(len(n) for n in names if want.startswith(n)), key))
+    if len(set(exact)) == 1:
+        return exact[0]
+    grade = re.findall(r"\d{4}", want)  # ("6061-T6", "AL6061": the alloy's number)
+    alloys = [key for key, label in rows if grade and grade[0] in _plain_word(key + label)]
+    if len(alloys) == 1:
+        return alloys[0]
+    if begins and not exact:
+        begins.sort()
+        if len(begins) == 1 or begins[0][0] != begins[1][0]:
+            # (only a temper or grade behind the name: "6061-T6", never "steel wool")
+            if any(c.isdigit() for c in want):
+                return begins[0][1]
+    import difflib
+
+    keys = [key for key, _label in rows]
+    close = [k for k in keys if want and (want in _plain_word(k) or _plain_word(k) in want)]
+    close += difflib.get_close_matches(str(given).lower(), keys, n=5, cutoff=0.5)
+    close = list(dict.fromkeys(close))[:6]
+    raise UserError(
+        "There is no material %r. %s (list_materials shows them all)."
+        % (
+            given,
+            (
+                "Like it: %s" % ", ".join(close)
+                if close
+                else "Some there are: %s" % ", ".join(keys[:12])
+            ),
+        )
+    )
+
+
 @action("physical_material")
 def physical_material(ctx, args):
     from ... import material
 
     body = _body(ctx, args)
-    key = args["material"]
-    if material.entry(key) is None:
-        keys = [row[0] for row in material.LIBRARY]
-        raise UserError(
-            "There is no material %r (list_materials lists them: %s)." % (key, ", ".join(keys))
-        )
+    key = material_key(args["material"])
 
     def work():
         try:

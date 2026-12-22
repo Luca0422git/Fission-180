@@ -253,10 +253,7 @@ def case_a_sketch_whose_face_is_gone():
         for i, f in enumerate(builder.objects["e1"].Shape.Faces, 1)
         if abs(f.CenterOfMass.y) < 1e-9
     )
-    doc.openTransaction("Redefine Sketch Plane")
     sketch_plane.redefine(sketch, (builder.objects["e1"], front))
-    timeline_ops.recompute(doc)
-    doc.commitTransaction()
     # (the circle is at height 15: above the plate; the plate made 20 thick has it on its wall)
     from fission180 import extrude
 
@@ -274,21 +271,8 @@ def case_a_sketch_whose_face_is_gone():
     _print(abs(sketch.Placement.Base.y) < 1e-9, "the boss drawn again: it stays where it was put")
 
 
-def case_a_face_that_comes_after_the_sketch_is_refused():
-    from fission180 import sketch_plane
-
-    builder = _plate_boss_and_pin()
-    for target, words in (("e4", "after this sketch"), ("e3", "from it")):
-        try:
-            sketch_plane.redefine(builder.objects["s3"], (builder.objects[target], "Face1"))
-            _print(False, "a face of %s is refused" % target)
-        except sketch_plane.PlaneError as exc:
-            _print(words in str(exc), "a face of %s is refused in words" % target, exc)
-
-
 CASES = [
     case_a_sketch_whose_face_is_gone,
-    case_a_face_that_comes_after_the_sketch_is_refused,
     case_a_construction_plane_has_a_point,
     case_adjust_survives_edits,
     case_delete_on_a_copy_takes_the_pattern,

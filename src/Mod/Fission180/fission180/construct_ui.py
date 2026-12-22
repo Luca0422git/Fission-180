@@ -23,7 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodypick, commands, construct, curve_pick, handles3d, hole_common, log, pickpanel, preview, warn
-from . import marker_core, ui_icon_path
+from . import drag_snap, marker_core, ui_icon_path
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
 from .neon_scene_core import Live
@@ -402,6 +402,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         self.work_body = commands.find_body()
         self.handle = None
         self.handle_key = None
+        self.snap = None  # drag_snap.DragSnap of Offset Plane's arrow
         # Fusion shows the value beside the blue handle (the offset, the angle, the place
         # along the path); typed there it is taken like the dialog's field.
         self.value_boxes = ValueBoxes(self)
@@ -616,7 +617,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             if spec is not None:
                 self.hint("Click %s." % spec["hint"])
             return
-        self.hint("")
+        self.hint(self.snap.words(self.values["distance"]) if self.snap is not None else "")
 
     def _complete(self):
         return all(self.picks[i] is not None for i in range(len(self.inputs)) if self._needed(i))
@@ -975,6 +976,9 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 pass
         self.handle = None
         self.handle_key = None
+        snap, self.snap = self.snap, None
+        if snap is not None:
+            snap.remove()
 
     def _handle_size(self):
         return max(4.0, 0.2 * _size_of(self.work_body))
@@ -1003,9 +1007,10 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 self.values["distance"],
                 size,
                 on_drag=self._dragged_distance,
-                on_release=self._dragged_distance,
+                on_release=self._released_distance,
             )
             self.handle_key = "distance"
+            self.snap = drag_snap.DragSnap(own=self._own)  # (its own picture is no target)
         elif kind == "angle":
             centre, axis, zero, radius = self._angle_frame(refs, points)
             self.handle = handles3d.angle_handle(
@@ -1098,8 +1103,17 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             return None
 
     @_safe
-    def _dragged_distance(self, value):
-        value = round(float(value), 3)
+    def _released_distance(self, value):
+        self._dragged_distance(value, True)
+
+    @_safe
+    def _dragged_distance(self, value, released=False):
+        found = self.snap.at(self.handle, value, released) if self.snap is not None else None
+        if found is not None:
+            value = found[0]  # level with what the mouse is over, exactly
+            self.handle.set_value(value)
+        else:
+            value = round(float(value), 3)
         self.values["distance"] = value
         self.formulas.pop("distance", None)
         self.formula_errors.pop("distance", None)  # the arrow gave the box a value
@@ -1312,7 +1326,7 @@ def _command_class(key):
 
         def Activated(self):
             try:
-                start(key)
+                commands.after_positions(lambda: start(key))
             except Exception as exc:
                 warn("%s failed to start: %s" % (label, exc))
 

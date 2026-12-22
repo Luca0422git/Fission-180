@@ -33,7 +33,7 @@ The patch, two functions of FreeCAD's Part module (**not made here: this round m
     }
 ```
 
-Measured without a build: a small library loaded before the test FreeCAD left out exactly these entries,
+Measured (one run each, some with other tests running beside; take the times as rough) without a build: a small library loaded before the test FreeCAD left out exactly these entries,
 for these two callers only (150 steps), or for every caller (90 and 400 steps; the same times at 150).
 The patch itself has not been compiled, and no golden model has been run with it: that comes first.
 It adds an entry in `core-patches.md` when it goes in.
@@ -60,16 +60,17 @@ It adds an entry in `core-patches.md` when it goes in.
   | at the end | 1.2 s | 0.15 s | 3 |
   | a parameter nothing uses | 1.3 s | 0.00 s | 0 |
 
+  **Proof that nothing is missed:** in 681 of the golden models up to three sizes were tied to a
+  parameter, changed by 1 % and back, and measured; then everything was touched, computed again and
+  measured: 3862 comparisons, no difference (`params_recompute_check.py`; with the fix broken on purpose
+  it reports differences). The other models have no size to tie. The unit test does every 12th model.
+
   At 150 steps every one of these took about 30 s before. Memory is the same (within 5 MB at 50 steps).
   It is off for a parameter worked out from a size of the design (`d6 * 2`): FreeCAD's order is
   needed there, and everything is computed as before. FreeCAD without a window never says that a
   recompute begins, so it works in the app, not in scripts without a window.
-- **Export and Import as CSV** in Change Parameters, with Fusion's columns (Name, Unit, Expression,
-  Value, Comments, Favorite). Import shows first what each row would do, with ticks, and in red why
-  one is not possible. One undo step; if a step would break nothing is imported. Unlike what the
-  Autodesk forum reports of Fusion, a name that is there already is changed, not doubled.
 - **Text parameters** (Unit: Text): `'Rev ' + Version`, used in a sketch's Text and in each other;
-  derived into other designs; in the CSV; for the AI (`set_parameter` with unit text).
+  derived into other designs; in the CSV file of `develop`; for the AI (`set_parameter` with unit text).
 - **Functions**: `and`, `or`, `not`, `sign`, `if` with conditions; `log` is base 10 and `ln` natural
   (`log` was the natural one). Formulas made before keep their value and are shown as `ln`. That Fusion's
   `log` is base 10 is **likely, not confirmed**: its help lists `ln` and `log` separately.
@@ -92,6 +93,11 @@ It adds an entry in `core-patches.md` when it goes in.
 
 ## Closed already
 
+Export and Import as CSV, and Redefine Sketch Plane: another session had both on `develop` before
+this branch was merged. Theirs stay, mine are gone; their CSV carries text parameters now, and a sketch
+whose face was gone loses its warning when it is put on another one. Their import does the rows it can
+and names the others; mine showed what each row would do first and took all or nothing. An idea for later.
+
 Favourites, units mixed in one formula, `;` and `,`, unknown names with a hint, d-names, rename of
 model parameters, `Name = value`: worked, checked again (`docs/fission180/parity/parameters.md`).
 
@@ -102,6 +108,7 @@ model parameters, `Name = value`: worked, checked again (`docs/fission180/parity
   Character Spacing.
 - `random()` is refused (every recompute would give another part). `1 micron` and the constant `E` are
   not known. `Width + N` reads N as millimetres.
+- A sketch text pasted into another design does not bring the parameters it names.
 - A parameter renamed in its source design is reported as gone by the Derive, which keeps its value.
 - Whether Fusion takes a text without quotes, and what it does with a text in an `if`: not found.
 
@@ -109,7 +116,7 @@ TESTS_HERE
 
 ## Change list
 
-- Change Parameters has Export and Import (CSV) and text parameters.
+- Change Parameters has text parameters (Unit: Text).
 - Changing a parameter only rebuilds the steps that use it.
 - New functions in formulas: and, or, not, sign; log is now base 10 (ln is the natural one).
 - Parameter names may have accents.

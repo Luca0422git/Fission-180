@@ -27,8 +27,8 @@ def names(doc):
     return [name for name in held if is_text(doc, name)]
 
 
-def is_text(doc, name):
-    obj = _container(doc)
+def is_text(doc, name, holder=None):
+    obj = holder if holder is not None else _container(doc)
     prop = core.prop_name(name)
     return (
         obj is not None
@@ -43,19 +43,26 @@ def source(doc, name):
     return getattr(_container(doc), core.prop_name(name))
 
 
-def lookup(doc, _open=()):
-    """lookup(name) for text_core.evaluate: a text parameter's text, a number parameter's value."""
+def lookup(doc, _open=(), holder=None):
+    """lookup(name) for text_core.evaluate: a text parameter's text, a number parameter's value.
+    `holder`: the object that holds them (a design edited in place has its own)."""
     from . import parameters
 
-    obj = _container(doc)
-    known = set(parameters.user_names(doc)) if obj is not None else set()
+    obj = holder if holder is not None else _container(doc)
+    groups = (parameters.GROUP, parameters.DERIVED_GROUP)
+    known = set()
+    if obj is not None:
+        held = [p for p in obj.PropertiesList if obj.getGroupOfProperty(p) in groups]
+        known = {core.display_name(p) for p in held}
 
     def find(name):
         short = name.split(".", 1)[1] if name.startswith(core.CONTAINER + ".") else name
-        if obj is not None and is_text(doc, short):
+        if obj is not None and is_text(doc, short, obj):
             if short in _open:
                 raise text_core.TextError("'%s' cannot be worked out from itself." % short)
-            return text_core.evaluate(source(doc, short), lookup(doc, tuple(_open) + (short,)))
+            return text_core.evaluate(
+                getattr(obj, core.prop_name(short)), lookup(doc, tuple(_open) + (short,), obj)
+            )
         if short not in known:
             raise KeyError(name)
         return getattr(obj, core.prop_name(short))

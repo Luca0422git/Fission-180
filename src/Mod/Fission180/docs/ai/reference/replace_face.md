@@ -50,7 +50,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Replace face. Its id is 'ReplaceFace'. Bodies now: Body1: 6000 mm3, 20 x 20 x 15 mm; Body2: 6000 mm3, 20 x 20 x 15 mm.
+Done: AI: Replace face. Its id is 'ReplaceFace'. Bodies now: Body1: 6000 mm3, 20 x 20 x 15 mm from (0, 0, 0); Body2: 6000 mm3, 20 x 20 x 15 mm from (30, 0, 0).
 ```
 
 ## More argument examples

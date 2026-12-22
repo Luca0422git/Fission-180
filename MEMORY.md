@@ -4,6 +4,20 @@ This file is the project's memory across work sessions. **Read it first, every s
 `docs/fission180/feature-outline.md` (the spec). Update it at the end of every session: what was
 done, what was learned, what is next. Newest session goes at the top of the log.
 
+**2026-12-22: the parity night, everything into `develop` (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca: "look at the
+AI connector ... optimize the mesh rendering ... testing other areas of the build workspace like plastic, sheet
+metal ... start working on the features that we are missing for parity with Fusion"; "I want my usage to be maxed
+out". 24 helpers, each with a report in `docs/fission180/dev/hunt-reports/`; lessons in `docs/fission180/dev/lessons.md`
+("The parity night"); open gaps with Fusion: `docs/fission180/dev/remaining-gaps.md` (640 of 714 commands present).
+- [x] Merged: test-solid, modify, test-panels, loft / sweep / surface, timeline, mesh, files, 3D sketch, sketch,
+  drawings, components, configurations, browser, joints, plastic / surface, AI connector (fewer words, run_steps).
+- [ ] Still working, to be merged: ai-assembly, ai-sheet-plastic, ai-solid, sheet metal, simulation / milling, fast
+  drawing of huge meshes, the app shell, second lists of the areas above.
+- [ ] CHANGELOG section and the next version number; full CI; `xr_check.sh`; release when Luca says so.
+- Waiting for Luca: should FORM (sculpting) be built? Nobody has tried the Quest laser fix on a headset yet. DWG was
+  not tried with a real converter. **A Face milling path of 4.5.3 can send the tool straight down into material**
+  (fixed here): no Face path on a real machine with 4.5.3.
+
 **2026-12-21: VR menu bugs on the Quest, patch 0.1.0-beta.4.5.3 prepared (session_01FXUmC61yiA69kiCkpNBTtJ).**
 Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both in Quest mode's tests):
 - [x] A stacked menus: in Quest mode Qt 6.8's activePopupWidget() never reports a pop-up (all windows
@@ -78,7 +92,8 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   dialog each try): the empty Tasks panel passes the mouse on to the view, and only a 150 ms timer ended
   that when a dialog opened. Now the dialog's arrival in the panel ends it (`shell._panel_filled`).
   Test: `view_wheel_strip` with the timer stopped.
-- [ ] **Release 4.5.3**: CI green on the final commit, then the patch release; then check the release page
+- [x] **0.1.0-beta.4.5.3 released 2026-12-22 09:40 UTC** (Windows installer and 7z, Linux AppImage, Android `.apk`,
+  quick update; first try cut off by a 60 minute limit, the workflow has 150 now). Was: **Release 4.5.3**: CI green on the final commit, then the patch release; then check the release page
   and that `Release` moved.
 - [ ] **Small leftovers of the hunt (known, not urgent):** a two-direction pattern keeps its left-out copies by
   number, so they move when a quantity changes (what Fusion does is not confirmed); box select

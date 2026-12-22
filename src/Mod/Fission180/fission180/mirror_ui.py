@@ -41,6 +41,55 @@ def edit_mirror(feature):
     edit(feature)
 
 
+def about_mirrored_part(feature):
+    """Double-click on the Mirror step of a mirrored component pasted into this design: it has no
+    values of its own."""
+    from . import commands
+
+    commands.tell(
+        "%s turns this part into its other hand. Edit the steps before it to change the part, or "
+        "delete it for the part as it was drawn." % feature.Label
+    )
+
+
+class ViewProviderMirroredPart:
+    def __init__(self, vobj):
+        vobj.Proxy = self
+
+    def attach(self, vobj):
+        self.Object = vobj.Object
+
+    def getIcon(self):
+        return ui_icon_path("mirror")
+
+    def setEdit(self, vobj, mode=0):
+        if mode != 0:
+            return None
+        about_mirrored_part(vobj.Object)
+        return False
+
+    def doubleClicked(self, vobj):
+        about_mirrored_part(vobj.Object)
+        return True
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+    __getstate__ = dumps
+    __setstate__ = loads
+
+
+def attach_mirrored_part(obj):
+    ViewProviderMirroredPart(obj.ViewObject)
+
+
 COMMANDS = {"Fission180_Mirror": MirrorCommand}
-EDITORS = {"PartDesign::Mirrored": edit_mirror, "Fission180::Mirror": edit_mirror}
+EDITORS = {
+    "PartDesign::Mirrored": edit_mirror,
+    "Fission180::Mirror": edit_mirror,
+    "Fission180::MirroredPart": about_mirrored_part,
+}
 __all__ = ["MirrorPanel", "MirrorCommand", "pattern"]

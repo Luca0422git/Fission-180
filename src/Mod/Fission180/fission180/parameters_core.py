@@ -226,9 +226,10 @@ def to_freecad(expr, names):
         try:
             got = read(expr, kinds, getattr(names, "unit", "mm"), None, False, spelled=spelled)
             if got.freecad:
-                return got.freecad
+                return held_by(got.freecad, names)
         except ParameterError:
             pass  # something only FreeCAD reads: names only, as before
+    holder = names
     names = set(names)
     expr = parameters_logic.logs_plain(expr)
 
@@ -239,18 +240,28 @@ def to_freecad(expr, names):
 
     unit_names = [n for n in names if _is_unit(n)]
     if not unit_names:
-        return _replace(expr, qualified)
+        return held_by(_replace(expr, qualified), holder)
     # a parameter called like a unit (m, h, s): "5 m" is still five metres
     marked = re.sub(
         r"(\d\s*)(%s)(?![A-Za-z0-9_])" % "|".join(re.escape(n) for n in unit_names),
         lambda m: m.group(1) + "\x00" + m.group(2),
         expr,
     )
-    return _replace(marked, qualified).replace("\x00", "")
+    return held_by(_replace(marked, qualified).replace("\x00", ""), holder)
 
 
+def held_by(expr, names):
+    """A formula in FreeCAD's spelling with the parameters of the design being edited in place
+    (parameters.container): they are in an object of their own (Parameters001)."""
+    holder = getattr(names, "holder", None) or CONTAINER
+    if holder == CONTAINER:
+        return expr
+    return re.sub(r"(?<![A-Za-z0-9_.])%s(?=\.)" % CONTAINER, holder, expr)
+
+
+# (Parameters001: those of a design edited in place)
 _FROM = re.compile(
-    r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s)\.([A-Za-z_][A-Za-z0-9_]*)" % (CONTAINER, CONTAINER)
+    r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s\d*)\.([A-Za-z_][A-Za-z0-9_]*)" % (CONTAINER, CONTAINER)
 )
 _MANGLED = re.compile(r"(?<![A-Za-z0-9_.])%s([A-Za-z_][A-Za-z0-9_]*)" % MANGLE)
 
@@ -793,7 +804,7 @@ class _Parser:
                         level -= 1
                     end = part.end
                 names.append("[]")
-        if first == CONTAINER and len(names) == 2 and names[1] != "[]":
+        if first and re.fullmatch(CONTAINER + r"\d*", first) and len(names) == 2 and names[1] != "[]":
             node = _Node("name", start, end, name=display_name(names[1]))
             node.op = "qualified"  # already in FreeCAD's spelling
             return node

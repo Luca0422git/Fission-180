@@ -42,7 +42,7 @@ code: the golden-model builder installs the watcher too.
 
 import FreeCAD as App
 
-from . import curves, log, params_recompute, pattern_copies, sketch_plane, some_picks
+from . import curves, log, params_recompute, pattern_copies, sketch_kept, some_picks
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -523,7 +523,7 @@ def put_back(doc):
                         changed = _put_right(obj, prop, records) or changed
                 changed = some_picks.bring_back(obj) or changed
             changed = refind(obj, exact=True) or changed
-            changed = sketch_plane.back(obj) or changed
+            changed = sketch_kept.back(obj) or changed
         except Exception as exc:
             log("%s: its picks stay as they are: %s" % (obj.Label, exc))
     return changed
@@ -565,9 +565,9 @@ def how_many(doc, base, more):
     pick that is there again, and (`more`: it has more faces or edges now) all the pieces of one
     that was cut (some_picks.py)."""
     for user in {user.Name: user for user in base.InList}.values():
-        if sketch_plane.kept(user):
+        if sketch_kept.kept(user):
             refind(user, ["AttachmentSupport"])
-            sketch_plane.back(user)
+            sketch_kept.back(user)
             continue
         if not some_picks.handles(user) or user.Base[0] is not base or not watched(user):
             continue
@@ -581,7 +581,7 @@ def waiting(doc):
     even when nothing is left to compute (put_back)."""
     try:
         return any(
-            sketch_plane.kept(obj) or getattr(obj, some_picks.MISSING, "") for obj in doc.Objects
+            sketch_kept.kept(obj) or getattr(obj, some_picks.MISSING, "") for obj in doc.Objects
         )
     except Exception:
         return False
@@ -592,7 +592,7 @@ def go_on_without(doc):
     changed = False
     for obj in _steps_of_bodies(doc):
         if watched(obj) and curves.is_sketch(obj):
-            changed = sketch_plane.keep(obj) or changed
+            changed = sketch_kept.keep(obj) or changed
         if some_picks.handles(obj) and watched(obj):
             before = ((_DURING.get(doc.Name) or ({}, None))[0].get(obj.Name) or {}).get("Base")
             records = _records(obj, each=True).get("Base")
@@ -905,7 +905,7 @@ class Keeper:
                     self._pending.add(item)  # (its face may be there once that is computed)
                     continue
                 if item[2] == "AttachmentSupport" and _PAUSED[0] == 0 and watched(target):
-                    sketch_plane.keep(target)
+                    sketch_kept.keep(target)
                 if item[2] == "Base" and _PAUSED[0] == 0 and watched(target):
                     some_picks.go_on_without(target, _records(target, each=True).get("Base"))
 

@@ -51,12 +51,22 @@ def broken(obj):
     return out
 
 
+def _by_place(obj, path):
+    """A named sketch dimension's path by its place: FreeCAD refuses its own path of a name
+    with a dot ("Invalid constraint path .Constraints.g0.width": the dimensions an AI's
+    sketches carry), so those stayed unlinked, in the window too (2026-12-22)."""
+    from . import parameters
+
+    return parameters._index_path(obj, path) if "Constraints" in path else path
+
+
 def relink(doc):
     """Set the forgotten formulas again; returns the objects that were fixed."""
     fixed = []
     for obj in list(doc.Objects):
         for path, expression in broken(obj):
             try:
+                path = _by_place(obj, path)
                 obj.setExpression(path, None)
                 obj.setExpression(path, expression)
                 if obj not in fixed:

@@ -25,6 +25,7 @@ LAYERS = {
     "HIDDEN": ((110, 110, 110), 0.3, (3.0, 1.5)),
     "CENTER": ((60, 90, 140), 0.18, (12.0, 3.0, 2.0, 3.0)),
     "HATCH": ((150, 150, 150), 0.18, None),
+    "THREAD": ((0, 0, 0), 0.18, None),
     "DIMENSIONS": ((20, 70, 170), 0.25, None),
     "TEXT": ((0, 0, 0), 0.25, None),
     "TABLE": ((0, 0, 0), 0.25, None),
@@ -327,7 +328,7 @@ def render(entities, sheet_size, width=1200):
     image = np.empty((big_h, big_w, 3), dtype=np.uint8)
     image[:] = WHITE
     layers = shapes(entities, 1.0 / k)
-    order = ["HATCH", "CENTER", "HIDDEN", "SHEET", "TABLE", "VISIBLE"]
+    order = ["HATCH", "THREAD", "CENTER", "HIDDEN", "SHEET", "TABLE", "VISIBLE"]
     order += sorted(name for name in layers if name not in order)
     for name in order:
         bucket = layers.get(name)

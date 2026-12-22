@@ -103,21 +103,33 @@ def check(units):
     shape = part()
     _print(shape.isValid() and len(shape.Solids) == 1, "%s: the part is one valid solid" % units)
     r = rule(units)
-    _print(abs(r["thickness"] - 2.0) < 1e-3, "%s: the rule's thickness in mm %.4f" % (units, r["thickness"]))
+    _print(
+        abs(r["thickness"] - 2.0) < 1e-3,
+        "%s: the rule's thickness in mm %.4f" % (units, r["thickness"]),
+    )
     checks = ("thickness", "variation", "knife", "draft")
     began = time.perf_counter()
     result = plastic_advice.measure_shape(shape, r, App.Vector(0, 0, 1), checks)
     print("advice readings time %s %.2f" % (units, time.perf_counter() - began), flush=True)
 
     outer = _face(shape, _plane_at("x", 0.0))
-    _print(_near(_readings(result, outer), 2.0), "%s: the wall x 0 reads 2 %s" % (units, _readings(result, outer)))
+    _print(
+        _near(_readings(result, outer), 2.0),
+        "%s: the wall x 0 reads 2 %s" % (units, _readings(result, outer)),
+    )
     back = _face(shape, _plane_at("y", 60.0))
-    _print(_near(_readings(result, back), 2.0), "%s: the wall y 60 reads 2 %s" % (units, _readings(result, back)))
+    _print(
+        _near(_readings(result, back), 2.0),
+        "%s: the wall y 60 reads 2 %s" % (units, _readings(result, back)),
+    )
     boss = _face(
         shape,
         lambda f: f.Surface.__class__.__name__ == "Cylinder" and abs(f.Surface.Radius - 3.5) < 1e-6,
     )
-    _print(_near(_readings(result, boss), 2.0), "%s: the boss reads 2 %s" % (units, _readings(result, boss)))
+    _print(
+        _near(_readings(result, boss), 2.0),
+        "%s: the boss reads 2 %s" % (units, _readings(result, boss)),
+    )
     rib = _face(
         shape,
         lambda f: f.BoundBox.XMin >= 39.99
@@ -181,11 +193,62 @@ def check(units):
         top = 2.0 + 2.0 / math.tan(math.radians(15.0))
         _print(
             abs(angle - 30.0) < 1e-6 and abs(edge.BoundBox.ZMin - top) < 1e-6,
-            "%s: it is the wedge's top edge, 30 degrees (%.6f at z %.4f)" % (units, angle, edge.BoundBox.ZMin),
+            "%s: it is the wedge's top edge, 30 degrees (%.6f at z %.4f)"
+            % (units, angle, edge.BoundBox.ZMin),
+        )
+
+
+def leaning_and_round_walls():
+    """An even 2 mm wall is never thin or uneven, however it leans: beside the edge of a rim
+    under a leaning (or curved) wall the ray left through the wall's side after 0.2 mm (too
+    thin, said the advice), and from the foot of the wall it ran 2.6 mm into the floor. Of a
+    curved lid's two equal halves one was marked for its draft at the parting line."""
+    import FreeCAD as App
+    import Part
+
+    from fission180 import plastic, plastic_advice
+    from fission180 import plastic_advice_core as core
+
+    V = App.Vector
+    rule = dict(plastic.rule_for_body(None))
+    lean = math.tan(math.radians(12.0))
+
+    def rect(x, y, z):
+        corners = [V(-x, -y, z), V(x, -y, z), V(x, y, z), V(-x, y, z)]
+        return Part.makePolygon(corners + corners[:1])
+
+    def funnel(x, y, z):
+        return Part.makeLoft(
+            [rect(x, y, z), rect(x + 20 * lean, y + 20 * lean, z + 20)], True, True
+        )
+
+    tray = funnel(30, 20, 0).cut(funnel(28 + 2 * lean, 18 + 2 * lean, 2))
+    along = V(1, 0, 0)
+    lid = Part.makeCylinder(30, 80, V(-40, 0, 0), along)
+    lid = lid.cut(Part.makeCylinder(28, 76, V(-38, 0, 0), along))
+    lid = lid.common(Part.makeBox(80, 60, 30, V(-40, -30, 0)))
+    for what, shape in (("a tray leaning 12 degrees", tray), ("a curved lid", lid)):
+        result = plastic_advice.measure_shape(shape, rule, V(0, 0, 1), core.CHECKS)
+        told, upright = [], []
+        for name, data in result["faces"].items():
+            told += [(name, k, v) for k, v in data["issues"].items() if k != "draft"]
+            if "draft" in data["issues"]:
+                upright.append(type(shape.getElement(name).Surface).__name__)
+        _print(not told, "%s: an even wall, nothing said of its thickness %s" % (what, told))
+        want = ["Plane"] * 4 if shape is lid else []  # (its flat ends, inside and out)
+        _print(upright == want, "%s: too little draft on %s" % (what, upright or "no face"))
+        least = min(d["t_min"] for d in result["faces"].values() if d["t_min"] is not None)
+        wall = 2.0 * math.cos(math.radians(12.0)) if shape is tray else 2.0
+        _print(
+            abs(least - wall) < TOL, "%s: its thinnest reading %.4f (%.4f)" % (what, least, wall)
         )
 
 
 def main():
+    try:
+        leaning_and_round_walls()
+    except Exception as exc:
+        _print(False, "leaning and round walls raised %s: %s" % (type(exc).__name__, exc))
     for units in ("mm", "in"):
         try:
             check(units)

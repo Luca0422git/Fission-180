@@ -11,20 +11,12 @@ work is window work (progress.window_work): stuck there, the AI app is answered 
 
 import contextlib
 
+from ... import front
 from .. import bridge_core, progress
 from ..executor import UserError, json_result
 from . import action
 
 META_VIEW = "Fission180.NamedView."  # (browser_ui.META_VIEW: the browser's Named Views)
-ORIENTATIONS = {
-    "iso": "viewIsometric",
-    "front": "viewFront",
-    "back": "viewRear",
-    "top": "viewTop",
-    "bottom": "viewBottom",
-    "left": "viewLeft",
-    "right": "viewRight",
-}
 
 
 def _view(ctx):
@@ -70,11 +62,11 @@ def _no_animation(view):
 @action("screenshot")
 def screenshot(ctx, args):
     doc, view = _view(ctx)
-    turn = ORIENTATIONS.get(args.get("view") or "")
-    width, height = int(args.get("width", 1024)), int(args.get("height", 768))
+    turn = args.get("view")
+    width, height = int(args.get("width", 800)), int(args.get("height", 600))
     with still_camera(view, "turning the 3D view and taking its picture"):
         if turn:
-            getattr(view, turn)()
+            front.turn(view, turn, doc)
             view.fitAll()
         data = ctx.host.screenshot(doc, width, height)
     return bridge_core.result(
@@ -91,19 +83,29 @@ def set_view(ctx, args):
         return _set_view(ctx, args, doc, view)
 
 
+def _home(view, doc):
+    """The design's Home, as a click on the little house beside the ViewCube."""
+    try:
+        from ... import viewcube_ui
+
+        home = viewcube_ui.home_of(doc)
+        view.setCameraOrientation(tuple(home["rotation"]))
+        if home["fit"]:
+            view.fitAll()
+        else:
+            view.setCamera(home["camera"])
+    except Exception:
+        front.turn(view, "iso", doc)
+
+
 def _set_view(ctx, args, doc, view):
     done = []
     orientation = args.get("orientation")
     if orientation == "home":
-        try:
-            import FreeCADGui as Gui
-
-            Gui.runCommand("Std_ViewHome")
-        except Exception:
-            view.viewIsometric()
+        _home(view, doc)
         done.append("home view")
     elif orientation:
-        getattr(view, ORIENTATIONS[orientation])()
+        front.turn(view, orientation, doc)
         done.append("%s view" % orientation)
     if args.get("camera"):
         try:
@@ -146,13 +148,14 @@ def _named(doc):
 @action("get_view")
 def get_view(ctx, args):
     doc, view = _view(ctx)
-    return json_result(
-        {
-            "camera": view.getCamera(),
-            "projection": view.getCameraType(),
-            "named_views": sorted(_named(doc)),
-        }
-    )
+    data = {
+        "camera": view.getCamera(),
+        "projection": view.getCameraType(),
+        "named_views": sorted(_named(doc)),
+    }
+    if front.frame_of(doc) != front.viewcube.STRAIGHT:
+        data["front_seen_from"] = [round(c, 4) for c in front.eye(doc, "front")[0]]
+    return json_result(data)
 
 
 @action("named_view")
@@ -163,6 +166,12 @@ def named_view(ctx, args):
     views = _named(doc)
     if what == "list":
         return json_result({"named_views": sorted(views)})
+    own = name.lower() if name.lower() in ("front", "top", "home") else ""
+    if what == "delete" and own:
+        from ... import viewcube_ui
+
+        (viewcube_ui.reset_home if own == "home" else viewcube_ui.reset_front)(doc)
+        return bridge_core.result("%s is as the axes give it again." % own.capitalize())
     if what == "delete":
         if name not in views:
             raise UserError("There is no named view %r." % name)
@@ -171,6 +180,19 @@ def named_view(ctx, args):
         doc.Meta = meta
         return bridge_core.result("Deleted the named view %s." % name)
     doc, view = _view(ctx)
+    if what == "save" and own:
+        from ... import viewcube_ui
+
+        if own == "home":
+            viewcube_ui.set_home(view, doc, True)
+        else:
+            viewcube_ui.set_front(view, doc, own)
+        ctx.host.after_change(doc)
+        return bridge_core.result("This view is the design's %s now." % own.capitalize())
+    if what == "go" and own:
+        with still_camera(view):
+            _set_view(ctx, {"orientation": own}, doc, view)
+        return bridge_core.result("Turned the view to %s." % own.capitalize())
     if what == "save":
         meta = dict(doc.Meta)
         meta[META_VIEW + name] = view.getCamera()

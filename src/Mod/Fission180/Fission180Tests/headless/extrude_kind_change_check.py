@@ -241,7 +241,7 @@ def gone():
         "the sketch's face is marked lost, not put on another face",
         support,
     )
-    # Fusion: a sketch whose face is gone stays where it was, with a warning (sketch_plane.py)
+    # Fusion: a sketch whose face is gone stays where it was, with a warning (sketch_kept.py)
     from fission180 import timeline_ops
 
     kind, said = timeline_ops.problem(side)

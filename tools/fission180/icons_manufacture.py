@@ -362,6 +362,18 @@ def _():
     )
 
 
+@icon("cam_tool_thread")
+def _():
+    # a thread mill: the shank, a thin neck, one ring of pointed teeth
+    edge = 'stroke="%s" stroke-width="0.6"' % DARK
+    return (
+        rect(18.5, 4, 11, 12, GOLD[1], 0.6, edge)
+        + rect(21, 16, 6, 17, GOLD[2], 0.4, edge)
+        + poly([(20, 32), (28, 32), (33, 36), (28, 40), (20, 40), (15, 36)], GOLD[2], edge)
+        + line(24, 32, 24, 40, DARK, 0.8)
+    )
+
+
 @icon("cam_tool_tap")
 def _():
     # a tap: a narrower shank, the threaded body (its threads as slanted lines), a chamfered tip

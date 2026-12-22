@@ -982,6 +982,24 @@ def _equal():
     )
 
 
+def _intersection_curve():
+    side = [("S", [(-16, 2), (-6, 10), (4, 3), (16, 9)], "o"), ("K", (-6, 10), "1")]
+    top = [("S", [(-16, -12), (-4, -5), (6, -12), (16, -7)], "o"), ("K", (-4, -5), "2")]
+    both = [("S", [(-16, 2), (-6, 10), (4, 3), (16, 9)], "k")]
+    both += [("S", [(-16, -12), (-4, -5), (6, -12), (16, -7)], "k")]
+    return side + top, both + [("S", [(-16, -5), (-5, 3), (5, -5), (16, 1)], "n")]
+
+
+def _autoconstrain():
+    shape = rect(-16, -10, 16, 10, "o") + [("C", (-6, 0), 4, "o")]
+    after = rect(-16, -10, 16, 10, "o") + [
+        ("C", (-6, 0), 4, "o"),
+        ("D", (-16, -10), (16, -10), -5, "32"),
+        ("D", (16, -10), (16, 10), -5, "20"),
+    ]
+    return shape, after
+
+
 def _symmetry():
     axis = ("L", (0, -16), (0, 16), "k")
     return (
@@ -1022,7 +1040,7 @@ SPECS = {
     "Sketcher_Create3PointCircle": _circle_3pt,
     "Fission180_SketchCircle2Tangent": _circle_2tan,
     "Fission180_SketchCircle3Tangent": _circle_3tan,
-    "Sketcher_Create3PointArc": _arc_3pt,
+    "Fission180_SketchArc3Point": _arc_3pt,
     "Sketcher_CreateArc": _arc_center,
     "Fission180_SketchTangentArc": _arc_tangent,
     "Fission180_PolygonCircumscribed": _poly_circ,
@@ -1047,6 +1065,7 @@ SPECS = {
     "Fission180_SketchInclude3D": _include3d,
     "Fission180_SketchProjectToSurface": _project_surface,
     "Fission180_SketchIsoparametricCurve": _isocurve,
+    "Fission180_SketchIntersectionCurve": _intersection_curve,
     "Fission180_SketchDimension": _dimension,
     "Fission180_SketchFillet": _fillet,
     "Fission180_SketchChamfer": _chamfer,
@@ -1068,6 +1087,7 @@ SPECS = {
     "Fission180_SketchCurvature": _curvature,
     "Fission180_SketchEqual": _equal,
     "Fission180_SketchSymmetry": _symmetry,
+    "Fission180_SketchAutoConstrain": _autoconstrain,
     "Fission180_FinishSketch": _finish,
     "Sketcher_ToggleConstruction": _construction,
 }

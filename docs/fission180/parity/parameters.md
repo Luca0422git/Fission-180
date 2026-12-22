@@ -94,11 +94,10 @@ from the sandbox.
 | 15 | Units stay | `design_units.py` holds each design to its units | `book_params_units` (156 checks; fails without the guard) |
 | 16 | Thread default | `design_units.design_is_inch(doc)` for the thread builder | see the session log |
 
-Since 2026-12-22 (`dev/hunt-reports/parameters-and-speed.md`): Export / Import as CSV
-(`parameters_csv.py`), text parameters (`parameters_text.py`), `and` / `or` / `not` / `sign`
+Since 2026-12-22 (`dev/hunt-reports/parameters-and-speed.md`): text parameters (`parameters_text.py`), `and` / `or` / `not` / `sign`
 (`parameters_logic.py`), names with accents, and only the steps a changed parameter reaches are
 computed (`params_recompute.py`). Proof: `parameters_parity_check.py`, `params_recompute_check.py`,
-scenarios `params_csv`, `params_more_boxes`.
+scenarios `params_text`, `params_more_boxes`.
 
 Names: W, H, T, h, t, s, g, A, N... are fine as parameter names (FreeCAD reads them as units:
 watt, henry, tesla, hour, tonne...; such a parameter is kept in a property called `F180_<name>`
