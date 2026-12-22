@@ -107,6 +107,28 @@ class LengthText(unittest.TestCase):
             self.assertEqual(problems, [])
             self.assertIn("1 1/2", str(read))  # (the text itself goes on to the executor)
 
+    def test_an_outline_all_by_formulas_passes_the_first_look(self):
+        """Every name stood for the same number, so a rectangle by four parameters 'has no area'
+        and was refused before FreeCAD saw it (blind round 3)."""
+        corners = [["a", "b"], ["c", "b"], ["c", "d"], ["a", "d"]]
+        chain = [{"line": ["-r", 0, "r", 0]}, {"line": ["r", 0, "r", "h"]},
+                 {"arc": [0, "h", "r", 0, 180]}, {"line": ["-r", "h", "-r", 0]}]  # fmt: skip
+        for shape in ({"polyline": corners}, {"segments": chain}):
+            args = {"plane": "XY", "geometry": [shape]}
+            _read, problems = catalog.spellings.check("create_sketch", args, catalog.validate)
+            self.assertEqual(problems, [])
+        curve = {"plane": "XY", "curves": [{"circle": [0, 0, "r / 2"]}]}
+        _read, problems = catalog.spellings.check("create_curve_sketch", curve, catalog.validate)
+        self.assertEqual(problems, [])
+
+    def test_a_start_offset_alone_is_an_offset_start(self):
+        """It was dropped without a word: three knuckles in one place (the hinge recipe)."""
+        given = {"profile": "Sketch1", "distance": 5, "start_offset": 10}
+        step = catalog.to_steps("extrude", given, "s")[0]
+        self.assertEqual((step["start"], step["start_offset"]), ("offset", 10))
+        step = catalog.to_steps("extrude", dict(given, start_offset=0), "s")[0]
+        self.assertNotIn("start", step)
+
     def test_other_types_a_length_took_are_kept(self):
         schema = {"type": ["number", "null"], "description": "x (mm)"}
         kit.lengths_take_text(schema)

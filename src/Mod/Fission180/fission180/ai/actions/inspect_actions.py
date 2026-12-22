@@ -424,14 +424,14 @@ def interference(ctx, args):
     if len(found) < 2:
         raise UserError(analysis.TOO_FEW + note)
     shapes = [bodies.global_shape(b) for b in found]
-    named = list(zip([b.Label for b in found], shapes))
-    try:
-        pairs = analysis.interference(named, bool(args.get("include_coincident")))
-    except analysis.AnalysisError as exc:
-        raise UserError(str(exc))
     from .. import assembly_facts, overlap_facts
 
-    pairs, touch = assembly_facts.split_pairs(pairs)
+    try:
+        pairs, touch, near = assembly_facts.clashes(
+            found, shapes, bool(args.get("include_coincident"))
+        )
+    except analysis.AnalysisError as exc:
+        raise UserError(str(exc))
     rows = overlap_facts.add(pairs, found, shapes)
     text = (
         "No bodies overlap."
@@ -448,7 +448,7 @@ def interference(ctx, args):
         where = overlap_facts.words(row)
         if where:
             text += " %s and %s%s." % (row["body1"], row["body2"], where)
-    text += assembly_facts.gaps_text(assembly_facts.gaps(named, [*pairs, *touch]))
+    text += assembly_facts.gaps_text(near)
     return json_result({"pairs": rows}, text + note, compact=True)
 
 

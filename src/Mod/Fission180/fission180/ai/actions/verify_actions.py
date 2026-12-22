@@ -12,7 +12,6 @@ the design with either, or with the solid as it was after a step."""
 
 import base64
 import copy
-import json
 import os
 import time
 
@@ -1075,14 +1074,10 @@ def check_design(ctx, args):
             biting = []
             try:
                 shapes = [bodies.global_shape(b) for b in solid]
-                named = list(zip([b.Label for b in solid], shapes))
-                pairs = analysis.interference(named)
                 from .. import assembly_facts
 
-                pairs, _touching = assembly_facts.split_pairs(pairs)
-                nearest = assembly_facts.gaps_text(
-                    assembly_facts.gaps(named, [*pairs, *_touching])
-                )
+                pairs, _touch, near = assembly_facts.clashes(solid, shapes)
+                nearest = assembly_facts.gaps_text(near)
                 try:
                     biting = _threads_biting(doc, solid, pairs)
                 except Exception as exc:  # (then every overlap is told as a clash)
@@ -1170,8 +1165,8 @@ def check_design(ctx, args):
 
 
 def _not_saved(ctx, doc):
-    """ " Not saved yet: save_as {"path": "/home/ann/Documents/Hinge.FCStd"}." at the end of the
-    last check: designs were left unsaved without a word (blind round 3)."""
+    """ " Not saved yet: save (path /home/ann/Documents/Hinge.FCStd, or the folder they name)." at
+    the end of the last check: designs were left unsaved without a word (blind round 3)."""
     from . import document_actions as documents
 
     try:
@@ -1180,10 +1175,8 @@ def _not_saved(ctx, doc):
         path = doc.FileName or os.path.join(
             documents.usual_folder(doc), "%s.FCStd" % (documents._file_name(doc.Label) or "Design")
         )
-        return " Not saved yet: %s." % (
-            "save" if doc.FileName else 'save {"path": %s} (or the folder they name)'
-            % json.dumps(path)
-        )  # fmt: skip
+        how = "" if doc.FileName else " (path %s, or the folder they name)" % path
+        return " Not saved yet: save%s." % how
     except Exception:
         return ""
 

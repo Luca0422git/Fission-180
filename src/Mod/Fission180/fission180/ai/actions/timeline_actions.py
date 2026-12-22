@@ -819,7 +819,7 @@ def _edit_plan(ctx, args, obj):
         raise UserError(
             "A sketch is changed with set_sketch_dimension (sizes; keep_through is there too), "
             "add_to_sketch, sketch_constraint and sketch_delete; edit_step takes only its plane "
-            '({"plane": "XZ"}, {"offset": 5}: mm off it, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
+            '({"plane": "XZ"}, {"offset": 5}: mm off it or a formula, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
         )
     if kind == "fillet_sets":
         raise UserError(

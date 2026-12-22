@@ -496,6 +496,35 @@ def split_pairs(pairs):
     return real, touch
 
 
+def names_of(chosen):
+    """A name for each body that tells it from the others: its label, or its component's when
+    several have one label ("Body1 and Body1" touch, said check_design of an assembly)."""
+    from .. import components
+
+    labels = [b.Label for b in chosen]
+    out = []
+    for body in chosen:
+        name, part = body.Label, components.container_of(body)
+        if labels.count(name) > 1:
+            alone = sum(1 for b in chosen if components.container_of(b) is part) == 1
+            name = part.Label if part and alone else "%s (%s)" % (name, body.Name)
+        out.append(name if name not in out else "%s (%s)" % (name, body.Name))
+    return out
+
+
+def clashes(chosen, shapes, touching=False):
+    """(overlapping pairs, pairs that only touch, gaps()) of the bodies; the pairs by label, as
+    analysis.interference gives them. shapes: their solids in design coordinates."""
+    from .. import analysis
+
+    named = list(zip(names_of(chosen), shapes))
+    label = {name: body.Label for (name, _s), body in zip(named, chosen)}
+    found = analysis.interference(named, touching)
+    near = gaps(named, found)
+    found = [(label[a], label[b], volume, common) for a, b, volume, common in found]
+    return split_pairs(found) + (near,)
+
+
 NEAR = 2.0  # mm: bodies this near each other have their gap told
 GAP_TIME = 2.0  # s for all the gaps of one answer
 GAP_FACES = 20000  # faces of one times faces of the other: more takes seconds

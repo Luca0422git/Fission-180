@@ -2139,8 +2139,8 @@ def _route_assembly(text, facts, target):
         _step("ground", "the part that stays still"),
         _step(
             "as_built_joint" if in_place else "joint",
-            "how each other part moves (rigid, revolute, slider, cylindrical...) and how far "
-            "(limits)"
+            "how each other part moves (rigid: it stays with the first, as a hinge's pin; revolute, "
+            "slider, cylindrical...) and how far (limits)"
             + (": the parts are where they belong; joint brings two together" if in_place else ""),
         ),
         _step("drive_joint", "move it to check the motion (interference: also on the way)"),

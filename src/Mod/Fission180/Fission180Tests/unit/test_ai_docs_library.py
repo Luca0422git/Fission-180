@@ -302,7 +302,9 @@ class Accuracy(unittest.TestCase):
                     # the steps inside too: the pen cup gave fillet and shell a name, which
                     # they do not take (blind round 2)
                     for step in call.get("args", {}).get("steps") or []:
-                        problems = catalog.validate(step["tool"], step.get("args", {}))
+                        # (as run_steps checks them: a line of a chain may have formulas)
+                        given = step.get("args", {})
+                        problems = catalog.spellings.check(step["tool"], given, catalog.validate)[1]
                         if problems:
                             bad.append((doc.rel, line, "run_steps: " + step["tool"], problems))
         self.assertEqual(bad, [])

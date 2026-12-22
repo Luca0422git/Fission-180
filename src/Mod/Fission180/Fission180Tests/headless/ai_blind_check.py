@@ -816,7 +816,7 @@ def gaps_and_saving():
     for tool in ("interference", "check_design"):
         text = do(tool)
         _print("0.2 mm (at" in text and "Touching: " in text, "%s: the gaps" % tool, text[:400])
-    _print("Not saved yet: save {" in text and "Untitled.FCStd" in text, "not saved", text[:400])
+    _print("Not saved yet: save (path " in text and "Untitled.FCStd" in text, "not saved", text[:400])
     new()
     do("create_sketch", plane="XY", geometry=[{"polyline": [
         [0, 0], [150, 0], [150, 2], [2, 2], [2, 60], [0, 60]]}])  # fmt: skip

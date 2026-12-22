@@ -1,6 +1,6 @@
-# Recipe: a box with a lid on a real hinge (knuckles, pin, play)
+# Recipe: a real hinge (knuckles, pin, play), on a lid that swings open
 
-Tags: hinge, hinged lid, swing open, knuckle, pin, box with lid, assembly, revolute joint, clearance, 3D print
+Tags: hinge, hinged lid, swing open, knuckle, pin, revolute joint, play, 3D print
 
 A box, a lid and a pin: two knuckles on the box, one on the lid between them, and a lid that
 opens and stops. Every size is a parameter, so the hinge goes along when the box grows. Every
