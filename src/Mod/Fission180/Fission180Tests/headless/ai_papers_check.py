@@ -55,9 +55,9 @@ def _check_plate(call, folder):
     missing = drawing_check.missing_sizes([page])
     # (since 2026-12-22 the places too: holes at (15, 15) and (75, 45), a slot from (30, 30) to
     # (60, 30))
-    hole, slot = " to a \u23006 hole", " to the middle of a slot's end"
+    hole, slot = " to a \u23006 hole", " to the centre of an end of a slot 10 wide"
     spots = ["15 along X" + hole, "75 along X" + hole, "15 along Y" + hole, "45 along Y" + hole]
-    spots += ["30 along X" + slot, "60 along X" + slot, "30 along Y" + slot]
+    spots += ["30 along X" + slot, "60 along X" + slot, "30 along Y to the centre line of a slot 10 wide"]
     want = ["90 along X", "60 along Y", "3 along Z", "R5", "\u23006"] + spots
     _print(sorted(missing) == sorted(want), "sizes nobody gave are listed", missing)
     left, right = {"kind": "line", "near": [-45, 0]}, {"kind": "line", "near": [45, 0]}

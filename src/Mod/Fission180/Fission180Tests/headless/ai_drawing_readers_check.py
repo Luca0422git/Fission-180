@@ -25,6 +25,8 @@ lower side at (60, 15) and (85, 30).
 8 The picture has small letters: "mm" is not "MM".
 9 Twelve parts on an A4: the parts list on empty paper, the balloons inside the frame, off the list
   and off the title block; where there is no room the list is refused with what helps.
+10 Slots are said as a workshop does, also two above each other and one upright: the centre line,
+  the width, the centres of the ends; on a sheet in inches the width too.
 """
 
 import base64
@@ -46,7 +48,9 @@ DIA = "\u2300"
 
 def _print(ok, what, detail=""):
     _count[0] += 1
-    print("readers check %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True)
+    print(
+        "readers check %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True
+    )
 
 
 def _part(ai):
@@ -75,7 +79,9 @@ def layout(ai):
         scale=0.5,
         projected=["Top", "Right", "FrontTopRight"],
     )
-    _print("(Right View): it reaches off the sheet" in said and "1:200" not in said, "1 which", said)
+    _print(
+        "(Right View): it reaches off the sheet" in said and "1:200" not in said, "1 which", said
+    )
     place = re.search(r"All of them fit at 1:2 with at \[([\d.]+), ([\d.]+)\]", said)
     _print(place is not None, "1 where they fit", said)
     if place:
@@ -179,6 +185,58 @@ def pdf(ai, row, folder):
     _print(100.0 in wide or -100.0 in wide, "7 100 mm are 100 mm", sorted(wide)[-5:])
 
 
+class _Texts:
+    """Takes a sheet's texts: [(text, x, y, height, rotation)]."""
+
+    stacks = True
+
+    def __init__(self):
+        self.said = []
+
+    def text(self, x, y, height, value, layer="0", align="left", rotation=0.0):
+        self.said.append((value, round(x, 2), round(y, 2), round(height, 3), rotation))
+
+    def __getattr__(self, _name):
+        return lambda *_args, **_more: None
+
+
+def lettering(row):
+    """A note in a box 40 wide round x = 100 starts at 80 and is wrapped in it. A number 3.5 high
+    with +0.015 / -0.002 has them 2.275 high, their feet 0.22 and -0.83 x 3.5 from its middle."""
+    from fission180 import drawing_annot
+
+    page = _doc().getObject(row["id"])
+    note = drawing.add_text(page, ["GENERAL TOLERANCES ISO 2768-mK"], (100.0, 60.0), size=3.5)
+    note.MaxWidth = 40.0
+    ink = _Texts()
+    drawing.dxf_object(ink, note)
+    wide = [drawing.text_width(t[0], 3.5) for t in ink.said]
+    _print(
+        [t[0] for t in ink.said] == ["GENERAL", "TOLERANCES ISO", "2768-mK"]
+        and {t[1] for t in ink.said} == {80.0}
+        and max(wide) <= 40.0,
+        "7 a note wraps in its box",
+        ink.said,
+    )
+    dims = [d for d in drawing.annotations(page) if d.TypeId == drawing.DIMENSION]
+    dim = [d for d in dims if d.Type == "DistanceX"][0]
+    data = drawing_annot.dimension_settings(dim)
+    data.update(tolerance="Deviation", upper=0.015, lower=-0.002)
+    drawing_annot.set_dimension_settings(dim, data)
+    ink = _Texts()
+    drawing.dxf_object(ink, dim)
+    view = dim.References2D[0][0]
+    middle = drawing.view_position(view)[1] + dim.Y.Value
+    high = ink.said[0][3] if ink.said else 0.0
+    feet = [round(t[2] - middle, 2) for t in ink.said]
+    want = [round(k * high, 2) for k in (-0.5, 0.22, -0.83)]
+    _print(
+        [t[0] for t in ink.said][1:] == ["+0.015", "-0.002"] and feet == want,
+        "7 tolerances over one another",
+        (ink.said, feet, want),
+    )
+
+
 def picture(ai, row):
     from fission180 import drawing_pdf_export, drawing_pdf_font
     from fission180.ai import drawing_picture
@@ -238,6 +296,29 @@ def twelve(ai):
     _print(drawing.parts_list_of(page) is not None, "9 as it said, there is room then", said)
 
 
+def slots(ai):
+    ai("new_design", name="Slotted")
+    cuts = [{"slot": [20, 15, 50, 15, 10]}, {"slot": [20, 45, 50, 45, 10]}]
+    cuts += [{"slot": [80, 22, 80, 37, 8]}]
+    ai("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 100, 60]}] + cuts)
+    ai("extrude", profile="Sketch1", distance=5)
+    ai("create_drawing", base_view="Top", sheet="A3", scale=1)
+    line, end = "the centre line of a slot %s wide", "the centre of an end of a slot %s wide"
+    want = ["100 along X", "60 along Y", "5 along Z", "R4", "R5"]
+    want += ["15 along Y to " + line % 10, "45 along Y to " + line % 10]
+    want += ["20 along X to " + end % 10, "50 along X to " + end % 10]
+    want += ["80 along X to " + line % 8, "22 along Y to " + end % 8, "37 along Y to " + end % 8]
+    got = _read(ai)[-1].get("sizes_not_given")
+    _print(sorted(got or []) == sorted(want), "10 slots in a workshop's words", got)
+    from fission180 import drawing_check
+
+    page = drawing.all_pages(_doc())[-1]
+    page.Fission180Units = "in"
+    got = drawing_check.missing_sizes([page])
+    wide = drawing_core.format_value(10, "in")
+    _print(any(g.endswith(line % wide) for g in got), "10 the width in the sheet's inches", got)
+
+
 def main():
     ai = _Ai()
     folder = tempfile.mkdtemp(prefix="fission180_readers_")
@@ -249,8 +330,10 @@ def main():
         places(ai, row)
         pdf(ai, row, folder)
         picture(ai, row)
+        lettering(row)
         automatic(ai)
         twelve(ai)
+        slots(ai)
     except Exception as exc:
         import traceback
 

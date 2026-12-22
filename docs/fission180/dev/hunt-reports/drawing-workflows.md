@@ -69,6 +69,34 @@ covered holes, numbers that follow, captions, tables off the sheet, crossing lea
 checks were written together with the fix, and three were looked at on paper only: the title's
 height, the place of the tags, an export just after a change.
 
+## Two readers with the AI connector (2026-12-22)
+
+Two readers who knew nothing of the code made drawings through the AI connector. Each finding was
+tried again on the combined version (1a6d130bd8); all nine were still true, in part. Checks:
+`headless/ai_drawing_readers_check.py` (one part per finding, sizes worked out by hand), unit tests
+beside it.
+
+| # | Finding | Now |
+| --- | --- | --- |
+| 1 | "Too big even at 1:200" of a layout of its own | That sentence was gone, but an aligned view that ran off the sheet was pushed onto the front view. It stays on its line; the answer names it and the place, or the scale, at which all fit |
+| 2 | Automatic too small, isometric view with hidden edges, "Steel" | A bigger scale is taken when the three views fit beside the title block (a bar on an A3: 2:1 instead of 1:1); the isometric view has visible edges only; MATERIAL is empty until somebody chooses one, in the window as well (a parts list still says the default) |
+| 3 | Sizes nobody gave | `drawing_sizes.py` follows the places of the part, not the numbers on the sheet: steps, holes, slots, slanted faces, bolt circles, depths. **The automatic dimensions had the same fault: a hole 60 from one end was left out because 100 - 60 is 40 and a step was 40** |
+| 4 | Elements | No hidden line under a visible one, none of an isometric view, `orientation` is the view's own side |
+| 5 | `at` of a dimension | The tool says where the line runs from the number; what crosses the frame is named (it was, already) |
+| 6 | Style changes projected views; default look | The answer names the views that changed with it. An AI's views leave out tangent edges. The dashes above the uprights are true hidden edges and stay |
+| 7 | PDF without the window | `drawing_pdf_plain.py`: laid over the window's PDF of the shaft, the plate and the assembly, lines, hatching, tables and texts fall on each other |
+| 8 | Caption over the title in the picture | The picture is written in the sheet's own letters (osifont); "mm" is no longer "MM" |
+| 9 | Parts list on the view, 12 rows on an A4 | The view gives way (smaller, beside the list), balloons spread over all sides and stay inside the frame. Asked for later with no room, the list is refused with the scale and place that make room |
+
+The plain PDF differs from the window's in this: shaded views are drawn by their lines (the answer
+says so), the arrows of a short dimension stay inside, zone letters, section letters and view labels
+stand up to 1 mm aside. A note in a text box started at the wrong place in the DXF as well and was not
+wrapped in it: both follow the box now.
+
+Runs: 603 unit files, 593 pass; the ten others fail on 1a6d130bd8 as well (two of them only need the
+generated files). Headless tools, examples and agent: nothing fails that does not there. 58 window
+scenarios pass, `drawing_new` only when the user is not called "root" (Drawn By leaves that name out).
+
 ## Print, and what was left open before
 
 - **Print** (Ctrl+P in a drawing, File > Print): the system's print dialog; every sheet on paper of its
