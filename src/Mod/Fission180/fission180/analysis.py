@@ -587,7 +587,7 @@ def create_bodies(obj, rows=None):
             body = bodies.new_body(doc)
             holder = doc.addObject("Part::Feature", "InterferenceShape")
             holder.Label = "%s (base)" % body.Label
-            holder.Shape = solid
+            holder.Shape = bodies.baked(solid)  # (a base drops where its solid stands)
             bodies.add_prop(holder, "App::PropertyString", direct.ROLE, "Base")
             setattr(holder, direct.ROLE, direct.SHAPE_ROLE)
             bodies.hide_from_timeline(holder)

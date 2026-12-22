@@ -113,6 +113,8 @@ itself when a newer one is out.
   with an axis in Revolve).
 - **Fillet and Chamfer** opened from the timeline close with one Esc, wherever the keyboard is; and
   any step opened from there takes a typed size and Enter at once, without a click in the view first.
+- **A part from another program stays where it is** at its first Press Pull, Delete Face or other
+  edit: one that stood away from the origin jumped to it.
 - **Offset Face, Press Pull, Move, Replace Face, Split Face, Delete Face:** faces stretch their
   neighbours to meet them like Fusion; pockets, bosses and holes can be moved, tilted and pushed past
   their chamfers; Move takes the faces of an imported part.

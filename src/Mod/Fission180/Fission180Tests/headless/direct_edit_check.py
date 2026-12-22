@@ -9,7 +9,8 @@ without a window; run by Fission180Tests/unit/test_direct_edit_freecad.py.
            solid without a word (a chamfer filled in, a step left).
   named    what a person meets: chamfered boxes, with a hole or a boss; a pocket's floor pushed
            into a slot; a spline wall next to flat ones; tilted ends of rods and rounded boxes;
-           a target curved the other way; holes, pockets and bosses moved; Split Face's kinds of tool.
+           a target curved the other way; holes, pockets and bosses moved; Split Face's kinds of tool;
+           a plain solid that stands away from the origin.
 
 Every result must have the volume and the number of faces it should have, be valid, and pass
 OpenCASCADE's check for faces that cross. Prints "[Fission 180] direct edit OK|BAD <what>" per
@@ -22,7 +23,7 @@ import random
 import FreeCAD as App
 import Part
 
-from fission180 import delete, move_face, replace_face, split_face
+from fission180 import delete, direct, move_face, replace_face, split_face
 from fission180 import presspull_core as core
 
 V = App.Vector
@@ -391,9 +392,64 @@ def splits():
         App.closeDocument(doc.Name)
 
 
+def placed_solids():
+    """A plain solid (a STEP part FreeCAD opened, a Part Box) that stands away from the origin
+    becomes a body where it stands, and the steps after it work there (2026-12-22: it jumped
+    to the origin at its first Press Pull)."""
+    away = App.Placement(V(100, 0, 5), App.Rotation(V(1, 0, 0), 90))
+    turned = App.Placement(V(0, 50, 0), App.Rotation(V(0, 0, 1), 30))
+    shape = Part.makeBox(20, 20, 10).cut(Part.makeCylinder(3, 10, V(10, 10, 0)))
+
+    def plain(doc):
+        obj = doc.addObject("Part::Feature", "Part")
+        obj.Shape = shape
+        return obj, 4000
+
+    def primitive(doc):
+        obj = doc.addObject("Part::Box", "Box")
+        obj.Length, obj.Width, obj.Height = 20, 20, 10
+        return obj, 4000
+
+    for kind, make in (("a plain solid", plain), ("a Part Box", primitive)):
+        for inside in (False, True):
+            what = "%s%s" % (kind, " in a turned component" if inside else "")
+            doc = App.newDocument("Placed")
+            try:
+                obj, volume = make(doc)
+                obj.Placement = away
+                want = away.multVec(V(10, 10, 5))
+                if inside:
+                    component = doc.addObject("App::Part", "Component")
+                    component.Placement = turned
+                    component.addObject(obj)
+                    want = turned.multVec(want)
+                doc.recompute()
+                body = direct.adopt(obj)
+
+                def centre():
+                    outer = body.getParentGeoFeatureGroup()
+                    at = body.Shape.BoundBox.Center
+                    return outer.Placement.multVec(at) if outer is not None else at
+
+                _print((centre() - want).Length < 1e-6, "%s: the body stands where it did" % what)
+                base = body.Tip.Placement
+                _print(base.isIdentity(), "%s: the place is in the solid itself" % what)
+                holes = [i for i, f in enumerate(body.Tip.Shape.Faces, 1)
+                         if type(f.Surface).__name__ == "Cylinder"]
+                if holes:
+                    delete.delete_faces(body.Tip, ["Face%d" % i for i in holes])
+                    doc.recompute()
+                _print(
+                    (centre() - want).Length < 1e-6 and abs(body.Shape.Volume - volume) < 1e-3,
+                    "%s: Delete Face leaves it there" % what,
+                )
+            finally:
+                App.closeDocument(doc.Name)
+
+
 def main():
     for part in (lambda: random_presses(45), lambda: random_turns(30), lambda: random_deletes(60),
-                 presses, targets, moves, splits):
+                 presses, targets, moves, splits, placed_solids):
         try:
             part()
         except Exception as exc:

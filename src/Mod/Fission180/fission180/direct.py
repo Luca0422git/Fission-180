@@ -979,6 +979,34 @@ def is_adoptable(obj):
         return False
 
 
+def _standing_at_zero(obj):
+    """The solid a body can be built on in place of ``obj``: FreeCAD's base feature takes the
+    shape and drops where it stands (a part a few centimetres from the origin jumped there at
+    its first Press Pull, 2026-12-22), so the place goes into the solid itself. A plain solid is
+    changed so (its faces keep their numbers); one that works out its own shape (a Part Box, a
+    Part Cut) keeps it, and the body gets a frozen copy."""
+    if obj.Placement.isIdentity():
+        return obj
+    shape = bodies.baked(obj.Shape)
+    if obj.TypeId == "Part::Feature":
+        obj.Placement = App.Placement()
+        obj.Shape = shape
+        return obj
+    holder = obj.Document.addObject("Part::Feature", "BaseShape")
+    holder.Label = "%s (base)" % obj.Label
+    holder.Shape = shape
+    bodies.add_prop(holder, "App::PropertyString", ROLE, "Base")
+    setattr(holder, ROLE, SHAPE_ROLE)
+    bodies.hide_from_timeline(holder)
+    _hide(holder)
+    from . import components
+
+    container = components.container_of(obj)
+    if container is not None:
+        container.addObject(holder)  # (FreeCAD's link scope: beside its body)
+    return holder
+
+
 def adopt(obj):
     """A body built on the plain solid ``obj`` (its base feature), named and placed like it,
     with its colour; ``obj`` is hidden (the body shows it now). No undo step of its own: it
@@ -988,9 +1016,8 @@ def adopt(obj):
     doc = obj.Document
     container = components.container_of(obj)
     body = bodies.new_body(doc, label=obj.Label)
-    if container is not None:
-        components.place(body, container)
-    body.BaseFeature = obj
+    components.place(body, container, keep_position=False)  # (beside obj, at the same origin)
+    body.BaseFeature = _standing_at_zero(obj)
     base = base_of(body)
     _mark_base(base)
     bodies.hide_from_timeline(obj)
