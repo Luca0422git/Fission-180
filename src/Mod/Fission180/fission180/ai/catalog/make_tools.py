@@ -37,6 +37,7 @@ define(
     "bambustudio | orcaslicer | cura (that one, when installed); a slicer needs the window and "
     "the person is asked first. bodies: default every shown body and mesh body. format 3MF "
     "(names and unit kept) | STL | OBJ; refinement: how finely curved faces become triangles. "
+    "one_file_per_body (send_to file): a file for each body, laid on z = 0. "
     "Answers the file, the triangles, whether each body is watertight (open edges make a "
     "slicer complain) and what the file leaves out. About 10 s for a part of 1,500 faces, "
     "twice that at High. A file that exists is not replaced unless the person agrees. export "
@@ -51,9 +52,7 @@ define(
                 UNIT_NAMES, "send_to file: the unit the file counts in", default="Millimeter"
             ),
             "refinement": enum(REFINEMENTS, "how fine the triangles are", default="Medium"),
-            "one_file_per_body": boolean(
-                "send_to file: a file for each body, laid on z = 0", default=False
-            ),
+            "one_file_per_body": boolean("each on z = 0"),
         }
     ),
     extra=_extra_print,
