@@ -645,7 +645,16 @@ def type_key(obj):
 
 
 def bodies(doc):
-    return [o for o in doc.Objects if o.TypeId == "PartDesign::Body"]
+    try:  # (FreeCAD's own filter, in the same order)
+        found = doc.findObjects("PartDesign::Body")
+    except Exception:
+        found = doc.Objects
+    return [o for o in found if o.TypeId == "PartDesign::Body"]
+
+
+# An origin and its planes, axes and point: seven of the ten objects of an empty component or
+# body, never a step (left out first: most of an assembly's objects are these)
+ORIGIN_TYPES = frozenset(("App::Origin", "App::Plane", "App::Line", "App::Point"))
 
 
 def body_of(obj):
@@ -754,6 +763,8 @@ def steps(doc):
             if _is_step(obj):
                 result.append((obj, body))
     for obj in doc.Objects:
+        if obj.TypeId in ORIGIN_TYPES:
+            continue
         if obj.Name in inside or not _is_step(obj):
             continue
         if body_of(obj) is not None:
@@ -1766,11 +1777,12 @@ def hidden_for(doc, tl, active):
 
 
 def _pattern_parts(doc, step):
-    found = []
-    for obj in doc.Objects:
+    # (through the links to the step: every joint and component asks this after every change)
+    found = {}
+    for obj in step.InList:
         if is_component(obj) and getattr(obj, "Fission180Pattern", None) is step:
-            found.append(obj)
-    return found
+            found[obj.Name] = obj
+    return sorted(found.values(), key=lambda o: o.ID)
 
 
 def hide_by_marker(obj, hide):

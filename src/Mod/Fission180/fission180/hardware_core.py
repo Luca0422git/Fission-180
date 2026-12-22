@@ -1114,14 +1114,21 @@ def stack_end(intervals, tol=1e-3):
     return max(end, 0.0)
 
 
-def size_for_hole(standard, diameter, current=None, is_hole=True):
+def has_recess(place):
+    """True when a place (hardware_place.spot) is a hole with room for a head in it."""
+    return place.get("cbore_depth") is not None or place.get("cone") is not None
+
+
+def size_for_hole(standard, diameter, current=None, is_hole=True, head=True):
     """The size of `standard` that goes with a round hole (or, `is_hole` off, a shaft) of
     this diameter, or None. Screws, nuts, washers: a clearance hole (between the screw's
     diameter and its loose fit), a tapped hole for it (a little under the screw's diameter),
     the counterbore or countersink of its head. An insert's hole, a magnet's pocket, a pin's
     hole. A bearing by its outside diameter in a bore, by its bore on a shaft; an O-ring and
     a retaining ring the same way. When several fit equally well (6 x 2 and 6 x 3 magnets,
-    M2.5 and M3 inserts share a hole), `current` wins."""
+    M2.5 and M3 inserts share a hole), `current` wins. `head` False: the hole is known to be a
+    plain one, so its size is not taken for the recess of a smaller screw's head (a 4.4 mm hole
+    got an M2 screw: 4.4 is also the counterbore of an M2)."""
     s = std(standard)
     kind = s["kind"]
     diameter = float(diameter)
@@ -1171,7 +1178,7 @@ def size_for_hole(standard, diameter, current=None, is_hole=True):
             )
             if kind == "setscrew":
                 hi, target = d + 0.05, drills
-            if kind == "screw":
+            if kind == "screw" and head:
                 cut = head_cut({"standard": standard, "size": size, "sink_head": True})
                 if cut is not None and abs(diameter - cut["diameter"]) <= 0.3:
                     lo, hi = cut["diameter"] - 0.3, cut["diameter"] + 0.3

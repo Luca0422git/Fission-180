@@ -434,7 +434,8 @@ def fit_to_place(options, place, given=()):
             if diameter is None or size is not None:
                 continue
             size = core.size_for_hole(
-                o["standard"], diameter, current=o["size"], is_hole=place["is_hole"]
+                o["standard"], diameter, current=o["size"], is_hole=place["is_hole"],
+                head=core.has_recess(place),
             )
         if size is not None and size != o["size"]:
             o["size"] = size

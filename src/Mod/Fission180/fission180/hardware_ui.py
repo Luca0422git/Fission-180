@@ -884,7 +884,8 @@ class HardwarePanel(Panel):
             if diameter is None or size is not None:
                 continue
             size = core.size_for_hole(
-                o["standard"], diameter, current=o["size"], is_hole=place["is_hole"]
+                o["standard"], diameter, current=o["size"], is_hole=place["is_hole"],
+                head=core.has_recess(place),
             )
         self.note = ""
         if size is None and o["kind"] != "key":

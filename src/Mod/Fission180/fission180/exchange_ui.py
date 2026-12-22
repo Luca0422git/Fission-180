@@ -552,6 +552,9 @@ def break_link(component=None):
     _refresh_browser()
     commands.tell(
         "%s is now part of this design: its features can be edited here." % component.Label
+        if design_insert.features_came(made)
+        else "%s is now part of this design as it stands. Its own design was not found, so it has "
+        "no features: put that file back and press Ctrl+Z to link it again." % component.Label
     )
     return made
 
