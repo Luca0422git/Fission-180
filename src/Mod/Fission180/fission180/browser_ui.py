@@ -20,7 +20,7 @@ import FreeCADGui as Gui
 from . import body_visibility
 from . import transactions
 from . import _remember, browser_core as core
-from . import commands, components, doc_epoch, hover_ghost, selectable, theme
+from . import commands, components, deleted_need, doc_epoch, hover_ghost, selectable, theme
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
@@ -2660,7 +2660,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         if steps or body_names or part_names:
             whole = steps + body_names + part_names
             labels = [doc.getObject(n).Label for n in whole if doc.getObject(n) is not None]
-            with ops.joined(doc, "Delete %s" % ", ".join(labels[:3])):  # (one undo step)
+            with deleted_need.watch(doc), ops.joined(doc, "Delete %s" % ", ".join(labels[:3])):
+                # (one undo step)
                 if steps:
                     ops.delete(doc, [s for s in steps if doc.getObject(s) is not None])
                 if body_names:

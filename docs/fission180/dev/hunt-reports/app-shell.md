@@ -31,6 +31,15 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 | Recent files: one that is gone | says so, with a way on | "Not found" on its tile; a double-click says where it was and to Locate or Remove it | ok |
 | Headset scenario `vr_app`, `ai_menu_over_home` and `ai_type` | | the AI panel takes the dock's new size with its next picture; the test aimed before that | test fixed: it waits for the panel to have the dock's size (made slow on purpose: failed at both steps, passes now, 439 checks) |
 | S, then what a command does: round, bevel, subtract, weight, cube, screw, hexagon... (100 words tried) | the command | only names were searched: nothing, or names that happen to hold the letters ("weight": Warm Light); "cube" ran FreeCAD's own Cube | fixed: `search_words.py`; Fission 180's commands before FreeCAD's own (`search_by_use`) |
+| Every tool started in a new, empty design (95 tried) | says what to do first | 30 dialogs asked for clicks where there is nothing to click (a new design has an empty body: `nothing_to_use()` said "there is something"); drawing and study commands: "needs something selected first, or another kind of design" | fixed: `search_core.NEEDS_FIRST`, `why_greyed` (`mistakes_said` A) |
+| Extrude -50 into a plate 10 high, OK | refused, or the body goes and is said | the window was empty, "Body1" stayed with nothing in it, not a word | fixed: "This cut would remove the whole body..." (B) |
+| Fillet, Chamfer, Shell, Press Pull, Offset Face: 80 typed and OK at once | the largest that fits (decided in October), and said | made with 10 mm, not a word: the note came as the dialog closed | fixed: said next to the pointer (C) |
+| Delete a sketch that an Extrude is made of | a warning | the whole part gone, one small red step in the timeline | fixed: "Extrude 1 cannot be built without Sketch 1 ... Ctrl+Z brings it back." (D) |
+| Fillet with abc, -5, 2+, 3 apples, 0; 5 in; 1,5 | words; inches and a comma are taken | "There is no parameter named 'abc'...", "'2+' is not a value: it ends too early.", "The radius must be more than 0 mm."; 5 in = 127 mm; 1,5 = 1.5 | ok |
+| No closed area, an empty sketch, a hole beside the part, a thread on a flat face, Combine with one body or bodies apart (Intersect), pattern with no direction or 0, Mirror with no plane, Split with no tool, Loft with one profile, Sweep with no path, Scale 0, Draft with no direction | one sentence, the dialog stays | each has one | ok |
+| Combine > Join of bodies that do not touch | - | one body of two pieces, no word (what Fusion does: not confirmed) | left |
+| File > Open: damaged, empty, text, picture, F3D, SolidWorks, no file ending | says what it is | each has its sentence; a design that is gone was called "damaged", a bad STEP file said "Cannot read STEP file" twice over | fixed (`drop_files` B, D) |
+| Files dragged from the file manager onto the window | open | FreeCAD's "STEP Import Settings" with a "CodePage", or "Select Module"; a STEP file's parts loose in the design in front | fixed: as File > Open, a tab each, one message for the others (`drop_files`) |
 | Shift+H (Autodesk Assistant), Ctrl+Alt+A (comments) | need Autodesk's cloud | nothing | left out |
 | Ctrl+W | not in Autodesk's list | nothing | left as it is |
 | `drawing_deleted_hole`: "said in one plain sentence []" (GitHub, run 51024792666) | - | the test: the sentence comes with the sheet's later look (up to 1.5 s after the hole went), the check did not wait for it | fixed: the step waits for the sentence |
@@ -41,7 +50,7 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 
 - Save As, live; the ribbon at narrow widths; the marking menu on every kind of thing.
 - Gap rows G-11, G-23, G-35, G-88, G-90, G-91, G-92 against the code; G-68 (floating dialogs): what it takes.
-- Preferences: what each setting does, after a restart too. The 40 mistakes and their messages.
+- Preferences: what each setting does, after a restart too. Mistakes in joints, parameters, assemblies and drawings.
 - `look_unchanged` fails before this branch too (0.65 %: the CONFIGURE panel, the window's own buttons and
   Press Pull's icon are not in the pictures of the look): new pictures are the owner's call.
 
