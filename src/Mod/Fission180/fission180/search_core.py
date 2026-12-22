@@ -6,49 +6,89 @@ def haystack(entry):
     return ("%s %s" % (entry.get("text", ""), entry.get("name", ""))).lower()
 
 
-def _score_token(token, text):
-    """Score one query token against text; None means no match."""
+def _starts_word(text, index):
+    return index == 0 or not text[index - 1].isalnum()
+
+
+def _find_word(token, text):
+    """Where `token` stands in text: at the start of a word if it can, else anywhere, or -1."""
     index = text.find(token)
-    if index >= 0:
-        score = 100 - min(index, 50)
-        if index == 0 or not text[index - 1].isalnum():
-            score += 40  # starts a word
-        return score
-    # fall back to an in-order subsequence match ("flt" -> "fillet")
-    pos = -1
-    gaps = 0
-    for ch in token:
-        nxt = text.find(ch, pos + 1)
-        if nxt < 0:
-            return None
-        if pos >= 0:
+    first = index
+    while index >= 0 and not _starts_word(text, index):
+        index = text.find(token, index + 1)
+    return index if index >= 0 else first
+
+
+def _letters_in_order(token, label):
+    """1 to 40 when the token's letters stand in the label in this order, from the start of a
+    word ("flt": Fillet), None otherwise."""
+    for start in range(len(label)):
+        if label[start] != token[0] or not _starts_word(label, start):
+            continue
+        pos, gaps = start, 0
+        for ch in token[1:]:
+            nxt = label.find(ch, pos + 1)
+            if nxt < 0:
+                break
             gaps += nxt - pos - 1
-        pos = nxt
-    return max(1, 40 - gaps)
+            pos = nxt
+        else:
+            return max(1, 40 - gaps)
+    return None
 
 
-def score(query, entry):
-    text = haystack(entry)
+def _score_token(token, entry):
+    """(points, True when the token is really there) for one word typed; None: no match. The
+    name a person sees counts most, then the words for what the command does (search_words),
+    then the command's own name."""
+    label = entry.get("text", "").lower()
+    index = _find_word(token, label)
+    if index >= 0 and _starts_word(label, index):
+        return 140 - min(index, 50), True
+    inside = index
+    words = entry.get("words", "")
+    index = _find_word(token, words)
+    if index >= 0 and _starts_word(words, index):
+        end = index + len(token)
+        whole = end == len(words) or not words[end].isalnum()
+        return 70 + (15 if whole else 0), True
+    if inside >= 0:
+        return 65 - min(inside, 30), True  # ("round" in Ground Plane: after Fillet)
+    if token in entry.get("name", "").lower():
+        return 45, True
+    points = _letters_in_order(token, label)
+    return None if points is None else (points, False)
+
+
+def _score(query, entry):
     tokens = query.lower().split()
     if not tokens:
-        return 0
-    total = 0
+        return 0, True
+    total, real = 0, True
     for token in tokens:
-        part = _score_token(token, text)
+        part = _score_token(token, entry)
         if part is None:
             return None
-        total += part
+        total += part[0]
+        real = real and part[1]
     # the whole phrase as the user typed it, in the name they see: first (Luca, 2026-11-04:
     # "Control Point Spline" ran FreeCAD's "Toggle B-Spline Control Point Weight")
     label = entry.get("text", "").lower()
     phrase = " ".join(tokens)
     if label == phrase:
         total += 400
-    elif phrase in label:
+    elif phrase in label and _starts_word(label, _find_word(phrase, label)):
         total += 200
+    elif phrase in [w.strip() for w in entry.get("words", "").split(",")]:
+        total += 120
     if entry.get("ribbon"):
         total += 30  # a Fission 180 menu entry before a FreeCAD command of the same words
-    return total
+    return total, real
+
+
+def score(query, entry):
+    found = _score(query, entry)
+    return None if found is None else found[0]
 
 
 def once(entries):
@@ -222,13 +262,17 @@ def why_greyed(name, note="", facts=None):
 
 
 def rank(query, entries, limit=30):
-    """Best matches first, each row once. An empty query returns entries alphabetically."""
+    """Best matches first, each row once. An empty query returns entries alphabetically. Rows
+    that only have the letters in order ("flt") are for when nothing has the words: "weight"
+    listed Warm Light."""
     if not query.strip():
         return once(sorted(entries, key=lambda e: e.get("text", "").lower()))[:limit]
     scored = []
     for entry in entries:
-        value = score(query, entry)
-        if value is not None:
-            scored.append((-value, len(haystack(entry)), entry))
+        found = _score(query, entry)
+        if found is not None:
+            scored.append((-found[0], len(haystack(entry)), entry, found[1]))
+    if any(row[3] for row in scored):
+        scored = [row for row in scored if row[3]]
     scored.sort(key=lambda t: (t[0], t[1]))
-    return once([entry for _, _, entry in scored])[:limit]
+    return once([row[2] for row in scored])[:limit]
