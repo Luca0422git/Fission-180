@@ -1365,7 +1365,7 @@ def bind_typed(sketch, first, fields):
 def _names_in(text):
     import re
 
-    return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text or ""))
+    return set(re.findall(r"[^\W\d]\w*", text or ""))
 
 
 def _dotted_dimension(doc, text):

@@ -17,9 +17,12 @@ import difflib
 import math
 import keyword
 import re
+import unicodedata
+
+from . import parameters_logic
 
 CONTAINER = "Parameters"
-_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_IDENT = re.compile(r"[^\W\d]\w*")  # (any language's letters: Gr\u00f6\u00dfe, \u00c9paisseur)
 
 # millimetres in one of each length unit, degrees in one of each angle unit
 LENGTH_UNITS = {
@@ -99,7 +102,7 @@ FUNCTIONS = {
 # the functions. (W, H, T, h, t, s, g... are fine: see FREECAD_WORDS.)
 UNIT_NAMES = {"nm", "um", "mm", "cm", "dm", "m", "km", "in", "ft", "thou", "mil", "yd", "mi"}
 UNIT_NAMES |= {"deg", "rad", "gon", "kg", "min", "Pa", "pi", "PI"}
-RESERVED = UNIT_NAMES | FUNCTIONS | {"ln", "None", "True", "true", "False", "false"}
+RESERVED = UNIT_NAMES | FUNCTIONS | set(parameters_logic.LOGIC) | {"ln", "random", "None", "True", "true", "False", "false"}
 # What the object that holds the parameters is made of itself (its own properties and methods):
 # a parameter with one of these names would hide it (2026-12-21 hunt: one called Document or
 # addProperty left the design with no parameters that could be listed or changed).
@@ -139,7 +142,7 @@ def check_name(name, existing=()):
     """Raise ParameterError unless `name` can be a parameter name."""
     if not name:
         raise ParameterError("Give the parameter a name.")
-    if not _IDENT.fullmatch(name):
+    if not _IDENT.fullmatch(name) or "\u00b5" in name:
         raise ParameterError(
             "'%s' is not a valid name: use letters, digits and _, starting with a letter." % name
         )
@@ -154,12 +157,21 @@ def check_name(name, existing=()):
 
 def prop_name(name):
     """The property that holds the parameter `name` (see FREECAD_WORDS)."""
-    return MANGLE + name if name in FREECAD_WORDS else name
+    if name.isascii():
+        return MANGLE + name if name in FREECAD_WORDS else name
+    # FreeCAD's property names have no accents: "Gr\u00f6\u00dfe" is kept as F180_Gr_xf6__xdf_e
+    name = unicodedata.normalize("NFC", name)
+    return MANGLE + "".join(c if c.isascii() else "_x%x_" % ord(c) for c in name)
 
 
 def display_name(prop):
     """The parameter's name as the person typed it, from its property's name."""
-    return prop[len(MANGLE) :] if prop.startswith(MANGLE) else prop
+    if not prop.startswith(MANGLE):
+        return prop
+    return _LETTER.sub(lambda m: chr(int(m.group(1), 16)), prop[len(MANGLE) :])
+
+
+_LETTER = re.compile(r"_x([0-9a-f]{2,5})_")
 
 
 def _replace(expr, fn):
@@ -218,6 +230,7 @@ def to_freecad(expr, names):
         except ParameterError:
             pass  # something only FreeCAD reads: names only, as before
     names = set(names)
+    expr = parameters_logic.logs_plain(expr)
 
     def qualified(word):
         if word in spelled:
@@ -265,7 +278,12 @@ def from_freecad(expr, owner=None):
     reference ('Sketch.Constraints[4]') -> its name ('d6', 'd6 (Sketch 2)') when the design
     side told how (set_reference_namer). `owner`: the name of the object that holds the
     formula (a sketch's formula names its own dimensions 'Constraints[4]')."""
-    text = _MANGLED.sub(r"\1", _FROM.sub(lambda m: display_name(m.group(1)), expr))
+    return parameters_logic.shown(_named_from_freecad(expr, owner), lambda t: _Parser(t).parse())
+
+
+def _named_from_freecad(expr, owner=None):
+    """from_freecad() but for the functions FreeCAD spells another way."""
+    text = _MANGLED.sub(lambda m: display_name(m.group(0)), _FROM.sub(lambda m: display_name(m.group(1)), expr))
     namer = _NAMER.get("fn")
     if namer is None:
         return text
@@ -349,7 +367,7 @@ def set_reference_namer(fn):
 # sketches can share a name: then only "d6 (Sketch 2)" says which.
 _QUALIFIED = re.compile(r"(?<![A-Za-z0-9_.])([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*([^()]*?)\s*\)")
 _D_NAME = re.compile(r"(?<![A-Za-z0-9_.])d\d+(?![A-Za-z0-9_])")
-_WORD = re.compile(r"(?<![A-Za-z0-9_.])[A-Za-z_][A-Za-z0-9_]*")
+_WORD = re.compile(r"(?<![\w.])[^\W\d]\w*")
 
 
 def names_a_dimension(text, known=None):
@@ -954,6 +972,8 @@ class _Reader:
         if name == "ln":  # the natural logarithm, as Fusion and Inventor spell it
             self.swaps.append((node.start, node.start + 2, "log"))
             name = "log"
+        elif name == "log":  # (FreeCAD's log is the natural one: log(100) gave 4.605)
+            self.swaps.append((node.start, node.start + 3, "log10"))
         if name in _SAME_UNIT:
             want = self._same(args, "compares" if name in ("min", "max") else "combines")
             return ANGLE if name == "atan2" else want
@@ -978,7 +998,7 @@ class _Reader:
             return (dims[0][0] * power, dims[0][1] * power)
         if name not in FUNCTIONS and self.strict:
             raise ParameterError(
-                "'%s' is not a function Fission 180 knows (min, max, abs, round, sqrt, sin...)."
+                "'%s' is not a function Fission 180 knows (if, min, max, abs, round, sqrt, sin...)."
                 % name
             )
         return None
@@ -1122,7 +1142,7 @@ class Read:
 
 
 _DIM_KIND = {LENGTH: "length", ANGLE: "angle", NONE: "number"}
-_ASSIGN = re.compile(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(?!=)\s*(.*)$", re.S)
+_ASSIGN = re.compile(r"^\s*([^\W\d]\w*)\s*=(?!=)\s*(.*)$", re.S)
 
 
 def split_assignment(text):
@@ -1177,7 +1197,7 @@ _FEET_INCHES = re.compile(
 def _as_typed_by_people(text):
     """The plain signs for the ones pasted from a web page or a drawing (a minus, a times, an
     inch mark, "1\u00bd"), and a unit written out after a number ("5 inches")."""
-    text = text.translate(_SIGNS)
+    text = unicodedata.normalize("NFC", text).translate(_SIGNS)
 
     def fraction(match):
         top, bottom = _FRACTION_SIGNS[match.group(2)].split("/")
@@ -1253,7 +1273,13 @@ def read(
         raise ParameterError("Type a value.")
     text = fractions(text)  # ("1 1/2", "3/4 in": numbers, as an inch design types them)
     text = _bracket_units(text)
+    text = parameters_logic.to_plain(text, lambda t: _Parser(t).parse(), ParameterError)
     tree = _Parser(text).parse()
+    if parameters_logic.if_in_condition(tree):
+        raise ParameterError(
+            "An if inside the condition of another if cannot be kept: give it a parameter of its "
+            "own, or join the conditions with and(...) or or(...)."
+        )
     reader = _Reader(text, dict(params or {}), unit, strict, resolve, angle_unit)
     reader.spelled = dict(spelled or {})
     dim = reader.dim(tree)
