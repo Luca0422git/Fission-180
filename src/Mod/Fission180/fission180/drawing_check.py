@@ -18,7 +18,7 @@ from . import drawing
 from . import drawing_core as core
 from . import log
 
-CHAR = 0.6  # x its height, how wide a letter is on the sheet (drawing.NOTE_CHAR, measured)
+CHAR = 0.67  # x its height, how wide a letter is (a caption in the PDF: 36.7 mm for 11 of 5 mm)
 TOUCH = 0.3  # mm two texts may come into each other's box (a box is a little larger than its text)
 OUT = 0.5  # mm past the frame that count as past it
 
