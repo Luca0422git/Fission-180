@@ -588,6 +588,10 @@ class PlainStore:
                     sha = file_sha1(kept)
                 if sha == file_sha1(self.design):
                     return None
+            if not by_size and _only_links_differ(
+                self.design, os.path.join(self.folder, str(last.get("file")))
+            ):
+                return None
         when = time.strftime(
             "%Y-%m-%dT%H:%M:%S", time.localtime(os.path.getmtime(self.design))
         )
@@ -900,6 +904,13 @@ class GitStore:
             return None
         if not _run_git(["status", "--porcelain", "--", self.rel], self.root).strip():
             return None  # (committed as it is)
+        folder = tempfile.mkdtemp(prefix="fission180-kept-")
+        try:
+            listed = self.versions()
+            if listed and _only_links_differ(self.design, self.extract(listed[-1], folder)):
+                return None
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
         return self.record(description)
 
     def promote(self, info, description=""):
@@ -1464,6 +1475,26 @@ def retarget_xml(xml, old_dir, new_dir, moved_from=None, moved_to=None):
     xml = _DERIVE_PATH.sub(derive, xml)
     xml = _LINKED_FILE_PATH.sub(linked_file, xml)
     return xml, changed[0]
+
+
+def _only_links_differ(a, b):
+    """Two design files that are the same but for where their links to other designs lead (a design
+    those use was moved: _follow, move_tree): no work of its own is in one of them."""
+    texts = []
+    parts = []
+    try:
+        for path in (a, b):
+            with zipfile.ZipFile(path) as archive:
+                parts.append(
+                    {i.filename: i.CRC for i in archive.infolist() if i.filename != "Document.xml"}
+                )
+                xml = archive.read("Document.xml").decode("utf-8")
+            xml = _XLINK_FILE.sub(lambda m: m.group(1) + m.group(3), xml)
+            xml = _DERIVE_PATH.sub(lambda m: m.group(1) + m.group(4), xml)
+            texts.append(_LINKED_FILE_PATH.sub(lambda m: m.group(1) + m.group(3), xml))
+    except Exception:
+        return False
+    return parts[0] == parts[1] and texts[0] == texts[1]
 
 
 def read_design_xml(path):

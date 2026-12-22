@@ -896,6 +896,29 @@ class WorkOnTheDiskIsKept(Scratch):
         path = make_design(os.path.join(project, "Arm.FCStd"))
         self.check(v.store_for(path, project), path)
 
+    def links_rewritten(self, project, git):
+        """Cart uses Wheel; Wheel moves, so Cart's file is written with the new path: that is no
+        work of Cart's and makes no version."""
+        wheel = make_design(os.path.join(project, "Wheel.FCStd"))
+        cart = make_design(
+            os.path.join(project, "Cart.FCStd"), extra='<XLink file="Wheel.FCStd" name="B"/>'
+        )
+        store = v.store_for(cart, project, use_git=git)
+        store.record("first")
+        os.makedirs(os.path.join(project, "Parts"))
+        v.move_design(wheel, os.path.join(project, "Parts"), project, use_git=git)
+        self.assertIn("Parts/Wheel.FCStd", v.read_design_xml(cart))
+        self.assertIsNone(store.keep_unrecorded())
+        v.write_design_xml(cart, v.read_design_xml(cart).replace("</Document>", "<x/></Document>"))
+        self.assertEqual(store.keep_unrecorded().number, 2)
+
+    def test_links_rewritten_by_a_move_are_no_work(self):
+        self.links_rewritten(os.path.join(self.root, "plain"), False)
+
+    @unittest.skipUnless(v.git_available(), "git is not installed")
+    def test_links_rewritten_by_a_move_are_no_work_in_git(self):
+        self.links_rewritten(os.path.join(self.root, "git"), True)
+
     def test_an_index_made_again_has_no_digests(self):
         path = make_design(os.path.join(self.root, "Arm.FCStd"))
         store = v.PlainStore(path)

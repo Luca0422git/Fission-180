@@ -1,10 +1,106 @@
 # Never lose work: everything around a person's files
 
 Branch `parity/files`, 2026-12-22. Second list of the files round (the first: `files-parity.md`).
+What the earlier hunt (`files.md`) had done was not done again; this is what it had left.
 
 ## Next
 
-1. Kill Fission 180 at ten moments and more (`lose_kill_moments`), then look at the disk.
-2. Designs made with the modules of every release tag: open, same volumes, save.
-3. Data Panel: rename a folder with links in and out, thousands of files, missing links found again.
-4. 3MF and STL read back with an own reader.
+1. The unit suite once more in full, then the scenarios of the area; then the message to the parent.
+2. Open, for somebody else: see "Not done, not confirmed".
+
+## Built
+
+- **Find Design** (`find_design.py`, `find_design_ui.py`): a design that uses others (inserted or
+  derived) whose file was moved or renamed outside Fission 180. Opening it shows "Designs not found"
+  when the file can be found: by its name in the places of this computer, or by its bytes when it has
+  another name. The very file is picked; with two of the name the person says which. Connect is one
+  Undo step a design; a file that is another design is refused with the reason and nothing changes. Also:
+  UTILITIES > Find Design, search, right-click on the component and on the Derive, and the AI tool
+  `find_design` (`list_designs` says what is missing). Autodesk's Fusion moves files in its own
+  cloud and has no such case; that a missing file is asked for is what Inventor does (from memory, not looked up).
+- **3MF with colours** (`mesh_files_core.write_3mf`): each body's colour, a face's own, and how
+  see-through, as the base materials of the 3MF core; names and unit as before. No look given to any
+  body: no colours in the file. Whether Fusion writes face colours to 3MF is not confirmed.
+
+## Fixed
+
+Each check was seen to fail on the code before, unless it says otherwise.
+
+### Work that could be lost, or older than the person thinks
+
+1. **A recovery copy older than the design was offered ticked, and saving it went over the newer design
+   without a question** (a crash right after a save; another computer's save since). Now the row says
+   when the design was saved again, it is not ticked, and saving it asks. `lose_recover_versions` 1.
+2. **Killed in the middle of a save, the newest work was not offered**: the design was written whole, but
+   not in its place yet, and nobody looked there (on a network drive that is a minute, not a moment). It
+   is offered as unsaved work now. `lose_kill_moments` stage_whole, between_names, network_half.
+3. **Killed between a save and its version, that state was in no version**, and the next save went over
+   it. Whatever is on the disk and in no version becomes one before it is written over: also a design
+   another program saved, and before Save As Latest. `lose_kill_moments` saved_no_version, version_half,
+   version_no_index; `lose_recover_versions` 4 and `test_versions_core` WorkOnTheDiskIsKept.
+4. **Version 1 of "Bracket" in one folder was shown for version 1 of the "Bracket" in another**, when both
+   were opened; the same for "Open theirs". `lose_recover_versions` 3.
+5. **A recovered design did not find the designs it inserts** (looked for beside the recovery copies).
+   `lose_kill_moments` linked_open.
+6. A recovery copy put off because a command was running came only with the next turn, 5 minutes later:
+   now after 10 seconds. One that cannot be written (disk full) is said, once. (No check of their own.)
+7. What a killed save left beside the design (a hidden folder with a whole copy) stayed for ever.
+8. After a power cut a file could have its name and nothing in it: files are put on the disk itself
+   (fsync) before they get their name. (By reading; a power cut was not tried.)
+
+### Folders and links
+
+9. **Renaming a folder (Data Panel, Save window) broke every design outside that uses one in it, and
+   with git ended the versions of all designs in it**; with one of them open, the next save made the
+   old folder again. Now links and versions follow, all or nothing. (The fault: by reading.)
+   `lose_find_design` 1, 2; `test_versions_core` MoveTreeTests.
+10. Moving a folder did it design by design and could stop half-way; it reads each design once now.
+11. **Move and Rename in a Dropbox or NAS place told only the designs of the project folder**: those of
+    the same place kept the old path. (By reading.)
+12. Delete named only the open designs that use a design; now the closed ones too. `lose_find_design` 5.
+
+### Designs from older releases
+
+13. **A Corner Closure from before 0.1.0-beta.4.5.1 turned red once computed again** (since then the
+    flange before it has its relief in the folded part, and the edges got other names).
+    `test_old_closure_freecad`.
+
+### For the printer
+
+14. A 3MF's numbers had 6 digits: 0.005 mm off at 1.2 m from the origin. Now exact. `test_print_files_freecad`.
+
+## Closed already (tried, right as it was)
+
+- Killed with a dialog open, in a sketch, in a recompute, while a recovery copy is written, while FreeCAD
+  writes the design: the design is whole and the work of the last recovery copy is offered.
+- 3000 designs (1200 in one folder): listed in 1.3 s, searched at once, a folder that 177 designs use
+  renamed in 1.2 s (`lose_many_designs`).
+- STL, OBJ and 3MF at three refinements, two units, one file and one a body: watertight, right volume, right
+  place, right names, read with readers written for the test. The slicer gets the file.
+- Disk full, read-only folder, two windows, a file changed by a sync app: `files_save_safe`,
+  `files_two_windows`, `files_slow_drive`, `cloud_place` cover them and pass.
+
+## Designs of the older releases
+
+The golden models of the release tags were built and saved with each release's own modules (in today's
+FreeCAD 1.1.4), then opened with today's: volumes, faces and red steps compared as opened, after computing
+everything again, and after save and reopen.
+
+RELEASES
+
+What differs, only once a step is computed again:
+- Sheet metal with a 2-bend corner relief: a little less material. Meant, and in the changelog of
+  0.1.0-beta.4.5.1 (the relief is cut into the folded part, as in Fusion).
+- `sf_scale_non_uniform_keeps_faces`: the same solid with faces in one plane joined.
+- Threads saved by 0.1.0-beta.4.5.1 (the newest release for one day): 0.02 mm3 and fewer faces.
+
+## Not done, not confirmed
+
+- **A Chamfer on the end of a modelled thread saved by 0.1.0-beta.4.5.1 loses its edges when the thread is
+  computed again** ("Select the edges to chamfer"): pick them again. That release only.
+- **Save Copy As** on a component (gap G-91) belongs to the helper who has the browser's commands; it is
+  not there yet. FreeCAD's own Save a Copy is not in Fission 180's menus.
+- Links between designs in two places are followed when the other place is on this computer, not on a
+  network drive.
+- Copying a folder: the copies use the originals' parts, not each other's. Fusion's way is not confirmed.
+- Windows, a real power cut, a real network drive and a real slicer were not tried here.
