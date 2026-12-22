@@ -141,7 +141,9 @@ After both merges (dee8274b; the headless and docs runs once more after the chec
 - Golden: `{'pass': 726, 'xfail': 2}`.
 - Unit files of drawings, joints, components, hardware and the AI: 600 + 520 tests, no failure. (The whole
   unit suite was not run again after the merges.)
-- Headless: still running at this commit
+- Headless: all passed: `1149 calls, 0 failed, 234 tools called, 0 missing`; docs `272 items, 0 failed`; agent
+  `212 checks, 0 failed`; rebuild `6 parts, 178 checks, 0 failed`; rebuild-mcp `15 checks, 0 failed`; recognize
+  `71 parts, 0 failed`.
 
 Before the merge, on the final code of that time unless it says otherwise:
 
