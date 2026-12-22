@@ -1273,6 +1273,14 @@ def dome_socket(dk, k, s, t, steps=2000):
     return 12.0 * total * h / 3.0
 
 
+def dome_top(dk, k, s):
+    """How high a button head's dome goes, seen without its socket: at the middle of the
+    socket's flats, the highest metal left, the head is k high as the standard has it (with the
+    dome itself k high the socket cut its top off: 7 to 11 % too low, 2026-12-22)."""
+    centre = ((s / 2.0) ** 2 + k * k - (dk / 2.0) ** 2) / (2.0 * k)
+    return centre + math.hypot(dk / 2.0, centre)
+
+
 def bearing_section(dm):
     """How a bearing is drawn: (ring thickness, ball diameter, number of balls, how deep
     the shields sit below the faces). Fission 180's own proportions (Guess): each ring 0.3 of
@@ -1356,9 +1364,10 @@ def volume(options):
     if head in ("socket", "low"):
         return pi * dk * dk / 4.0 * k - socket + shank
     if head == "button":
-        big = cap_radius(dk / 2.0, k)
-        dome = pi * k * k * (3.0 * big - k) / 3.0
-        return dome - dome_socket(dk, k, dm["s"], dm["t"]) + shank
+        top = dome_top(dk, k, dm["s"])
+        big = cap_radius(dk / 2.0, top)
+        dome = pi * top * top * (3.0 * big - top) / 3.0
+        return dome - dome_socket(dk, top, dm["s"], dm["t"] + top - k) + shank
     return frustum(k, dk / 2.0, d / 2.0) - socket + pi * d * d / 4.0 * (length - k)
 
 
