@@ -540,13 +540,16 @@ class Mechanism:
         return ways
 
     # -- moving ------------------------------------------------------------------------------------
-    def go(self, goal, free=None, most=120):
+    def go(self, goal, free=None, most=120, stride=None):
         """Move towards `goal`, a callable(state) -> (residuals in mm, their change per unknown),
         as near as the mechanism can come. `free(poses)`: False where it must not go (parts
-        that run into each other): the way ends there. Returns "there", "end" (it comes no
+        that run into each other): the way ends there; it is asked at least every `stride` mm.
+        Returns "there", "end" (it comes no
         nearer) or "blocked"."""
         if self.n == 0:
             return "end"
+        if stride is not None:
+            most = max(most, 600)
         state = self.state
         e, jac = goal(state)
         cost = float(e @ e)
@@ -569,7 +572,7 @@ class Mechanism:
                 escapes += 1
                 following = found
             else:
-                ok, following = self._try(state, step)
+                ok, following = self._try(state, step, stride)
                 if not ok:
                     damping = max(damping * 8.0, 1e-3)
                     if damping > 1e9:
@@ -647,7 +650,7 @@ class Mechanism:
                 away[joint.first : joint.first + 3] = 0.0
         return away
 
-    def _try(self, state, step):
+    def _try(self, state, step, stride=None):
         """(True, the state after `step` or the part of it that is one safe step)."""
         most = 0.0
         for twist in state.twists:
@@ -657,6 +660,8 @@ class Mechanism:
         share = 1.0 if most <= TURN else TURN / most
         far = float(np.abs(step).max())
         share = min(share, 0.5 * self.size / far if far > 0 else 1.0)
+        if stride is not None and far > 0:
+            share = min(share, stride / far)
         # not past the first limit on the way: it is stood on, then the rest goes on
         ahead = state.q + step * share
         for i in range(self.n):

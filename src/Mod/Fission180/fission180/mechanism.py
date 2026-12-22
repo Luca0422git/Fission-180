@@ -83,9 +83,10 @@ def _motion_links(doc):
 
 class Mechanism:
     """The mechanism `part` is in. `held`: joints that keep the value they have. `loose`: the
-    tangent relationships are not kept but listed (`touching`), to be closed (settle)."""
+    tangent relationships are not kept but listed (`touching`), to be closed (settle). `still`:
+    a component that stays where it is, as if it were grounded."""
 
-    def __init__(self, part, held=(), loose=False):
+    def __init__(self, part, held=(), loose=False, still=None):
         if core is None:
             raise joints.JointError("numpy is missing: no whole mechanism can be moved.")
         doc = part.Document
@@ -106,6 +107,8 @@ class Mechanism:
         grounded = {
             g.ObjectToGround.Name for g in joints.grounds(doc) if g.ObjectToGround is not None
         }
+        if still is not None:
+            grounded.add(still.Name)
         # one body: what rigid joints hold together; what is held to the ground is the ground
         stiff = _Groups()
         for name in grounded & set(found):
@@ -280,7 +283,9 @@ class Mechanism:
                 touched[:] = [pair]
             return pair is None
 
-        answer = self.core.go(goal, free if watch else None)
+        answer = self.core.go(
+            goal, free if watch else None, stride=max(0.4 * watch.thin, 0.05) if watch else None
+        )
         return touched[0] if answer == "blocked" and touched else None
 
     def write(self):
@@ -364,10 +369,10 @@ def path_for(joint, pairs=()):
         return None
 
 
-def settle(doc, held=(), moving=None):
+def settle(doc, held=(), moving=None, still=None):
     """Bring the faces of every tangent relationship together again after something moved
-    (`held`: joints that keep their value; `moving`: the free component that may go anywhere).
-    Returns 0, or -2 with joints' message about what cannot hold."""
+    (`held`: joints that keep their value; `moving`: the free component that may go anywhere;
+    `still`: a component that stays where it is). Returns 0, or -2 with joints' message about what cannot hold."""
     apart = tangent.broken(doc)
     if not apart:
         return 0
@@ -381,13 +386,13 @@ def settle(doc, held=(), moving=None):
                 (
                     p
                     for p in (tangent.part(relation, 0), tangent.part(relation, 1))
-                    if not joints.is_grounded(p)
+                    if not joints.is_grounded(p) and p is not still
                 ),
                 None,
             )
         if part is None:
             break
-        mech = Mechanism(part, held=held, loose=True)
+        mech = Mechanism(part, held=held, loose=True, still=still)
         done.update(t.Name for t in mech.tangents)
         mech.core.go(mech.core.closing_up(mech.touching))
         mech.write()

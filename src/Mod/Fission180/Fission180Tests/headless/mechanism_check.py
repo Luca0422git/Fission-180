@@ -14,7 +14,12 @@ import traceback
 import FreeCAD as App
 
 from Fission180Tests.headless.assembly_hunt_check import bar, bottom_hole, boxes, joined, pick
-from Fission180Tests.headless.joints_reach_check import apart, linkage, turn_of
+from Fission180Tests.headless.joints_reach_check import (
+    apart,
+    linkage,
+    three_linked,
+    turn_of,
+)
 
 V = App.Vector
 COUNT = [0]
@@ -442,6 +447,131 @@ def contact_stops_the_arm():
     check("arm: the drag says what touched", last.get("contact"), last)
 
 
+# -- contact along the way -------------------------------------------------------------------------
+def swing(thick=0.5):
+    """A bar of 60 turning on a base, and a wall `thick` mm thin across its way at 90 degrees;
+    both in a contact set, contact on: (doc, bar, wall, hinge)."""
+    import Part
+
+    joints = joints_of()
+    doc = App.newDocument("Mechanism")
+    doc.UndoMode = 1
+    base, arm_ = bar(doc, 30, "Base"), bar(doc, 60, "Arm")
+    arm_.Placement.Base = V(0, 0, 2)
+    wall = solid(doc, "Wall", Part.makeBox(thick, 30, 20, V(0, 30, 0)))
+    doc.recompute()
+    joints.ground(base)
+    joints.ground(wall)
+    hinge = joints.create_as_built_joint(doc, "revolute", arm_, base, *bottom_hole(arm_, 0))
+    joints.solve(doc)
+    joints.create_contact_set(doc, [arm_, wall])
+    joints.set_contact_mode(doc, "sets")
+    return doc, arm_, wall, hinge
+
+
+def touching_angle():
+    """The turn at which the bar's side, 5 mm beside its middle line, comes to the wall's near
+    end (0.5, 30)."""
+    return math.degrees(math.atan2(30, 0.5) - math.asin(5 / math.hypot(30, 0.5)))
+
+
+def thin_wall():
+    joints = joints_of()
+    want = touching_angle()
+    doc, arm_, wall, hinge = swing()
+    sign = 1.0
+    joints.drive(hinge, angle=10.0)
+    if turned(arm_) < 0:
+        sign = -1.0
+    joints.drive(hinge, angle=0.0)
+    angle, _slide, hit = joints.drive_until_contact(hinge, angle=sign * 170.0)
+    check(
+        "a thin wall stops a joint driven far past it",
+        hit is not None and abs(turned(arm_) - want) < 0.06,
+        (angle, turned(arm_), want, hit),
+    )
+    joints.drive(hinge, angle=0.0)
+    drag = Drag(arm_, V(55, 0, 0))
+    drag.to(round_the(150, 55))
+    check("a thin wall stops a drag in one jump", abs(turned(arm_) - want) < 0.06, turned(arm_))
+    drag.to(round_the(40, 55))
+    check("...and back it goes", abs(turned(arm_) - 40) < 0.05, turned(arm_))
+    for angle in (-60, -160, 110, 60):
+        drag.to(round_the(angle, 55))
+    back = 90 + math.degrees(math.asin(5 / 30))
+    check("...the other way round it meets the wall's back", abs(turned(arm_) - back) < 0.06)
+    last = drag.drop()
+    check("...and says so", last.get("contact"), last)
+    joints.drive(hinge, angle=0.0)
+    path = joints.loop_path(hinge)
+    began = time.time()
+    seen = []
+    for k in range(48):  # an animation: 48 frames there and back
+        asked = 120.0 * math.sin(2 * math.pi * k / 48)
+        path.go(sign * asked, None)
+        seen.append(turned(arm_))
+    took = time.time() - began
+    check("an animation never goes through it", max(seen) < want + 0.06, max(seen))
+    check("...and touches it", max(seen) > want - 0.1, max(seen))
+    check("...48 frames in less than 3 s", took < 3.0, took)
+
+
+def study_with_contact():
+    from fission180 import contact
+
+    joints = joints_of()
+    want = touching_angle()
+    doc, arm_, wall, hinge = swing()
+    joints.drive(hinge, angle=10.0)
+    sign = 1.0 if turned(arm_) > 0 else -1.0
+    joints.drive(hinge, angle=0.0)
+    data = {
+        "joints": [hinge.Name],
+        "keys": {hinge.Name: [[0, 0.0], [50, sign * 150.0], [100, 0.0]]},
+    }
+    start = joints.placements(doc)
+    run = contact.StudyRun(doc, data, start)
+    run.pose(50)
+    check("study: at step 50 it stands at the wall", abs(turned(arm_) - want) < 0.06, turned(arm_))
+    check("study: ...and says what touches", run.hit is not None and run.hit_step is not None)
+    check("study: ...from step 27 on (3 degrees a step)", run.hit_step == 27, run.hit_step)
+    run.pose(90)
+    check("study: at step 90 it is back at 30", abs(turned(arm_) - 30) < 0.01, turned(arm_))
+    run.pose(10.5)
+    check("study: between steps", abs(turned(arm_) - 31.5) < 0.01, turned(arm_))
+    joints.set_contact_mode(doc, "off")
+    contact.StudyRun(doc, data, start).pose(50)
+    check("study: contact off, it goes through", abs(turned(arm_) - 150) < 0.01, turned(arm_))
+
+
+def linked_part_touches():
+    """The part a motion link takes along runs into something: the leader stops too."""
+    joints = joints_of()
+    doc, hinge, slider, _last = three_linked()
+    stop = solid(doc, "Stop", __import__("Part").makeBox(100, 100, 0.4), V(-20, -20, 0))
+    moved = joints.part1(slider)
+    up = joints.global_placement(moved).Base
+    joints.drive(hinge, angle=90.0)
+    way = joints.global_placement(moved).Base - up
+    joints.drive(hinge, angle=0.0)
+    box = joints.part_shape(moved).BoundBox
+    # the stop 3 mm ahead of the slider's part on its way
+    flat = App.Rotation(V(0, 0, 1), way)
+    stop.Placement = App.Placement(box.Center + way * (1.0 / way.Length) * (5 + 3), flat)
+    stop.Placement.Base -= flat.multVec(V(50, 50, 0))
+    doc.recompute()
+    joints.ground(stop)
+    joints.create_contact_set(doc, [moved, stop])
+    joints.set_contact_mode(doc, "sets")
+    _angle, _slide, hit = joints.drive_until_contact(hinge, angle=90.0)
+    gone = (joints.global_placement(moved).Base - up).Length
+    check(
+        "a linked part stops its leader where it touches",
+        hit is not None and abs(gone - 3.0) < 0.01,
+        (gone, joints.value(hinge), hit),
+    )
+
+
 # -- tangent relationships -------------------------------------------------------------------------
 def solid(doc, label, shape, at=V()):
     obj = doc.addObject("Part::Feature", "Solid")
@@ -553,6 +683,26 @@ def round_cam():
     made.Suppressed = False
     joints.solve(doc)
     check("round cam: on again, it touches again", off() < 1e-3, block.Placement.Base.y)
+
+
+def flipped_cam():
+    """Flip: the follower's face touches the far side of the disc, at 4 sin(angle) - 10."""
+    import Part
+
+    from fission180 import tangent
+
+    joints = joints_of()
+    circle = Part.Circle(V(4, 0, 0), V(0, 0, 1), 10).toShape()
+    _doc, wheel, block, hinge, _slider, made = cam([circle], 25)
+    made.Flip = True
+    code = tangent.bring_together(made)
+    bad = []
+    for angle in (0, 70, 200, 350):
+        joints.drive(hinge, angle=angle)
+        want = 4 * math.sin(math.radians(turned(wheel))) - 10
+        if abs(block.Placement.Base.y - want) > 2e-3:
+            bad.append((angle, block.Placement.Base.y, want))
+    check("flipped: the block at the cam's far side", code == 0 and not bad, (code, bad))
 
 
 def oval_cam():
@@ -737,7 +887,11 @@ CASES = (
     geared_drag,
     one_step,
     contact_stops_the_arm,
+    thin_wall,
+    study_with_contact,
+    linked_part_touches,
     round_cam,
+    flipped_cam,
     oval_cam,
     free_component_touches,
     refusals,

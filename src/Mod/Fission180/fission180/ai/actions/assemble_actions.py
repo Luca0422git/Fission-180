@@ -469,6 +469,34 @@ def _joint(ctx, ident, what):
     return obj
 
 
+@action("tangent_relationship")
+def tangent_relationship(ctx, args):
+    from ... import joints, tangent
+
+    doc = ctx.need_doc()
+    one, _snap = _part_and_pick(ctx, args["first"], "first")
+    other, _snap = _part_and_pick(ctx, args["second"], "second")
+
+    def work():
+        # (the Tangent Relationship dialog's apply and OK: tangent_ui.TangentPanel)
+        def make():
+            made = tangent.create(doc, one, other, bool(args.get("flip", False)))
+            code = tangent.bring_together(made)
+            if code != 0:
+                raise joints.JointError(joints.solve_message(code))
+            joints.save_baseline(doc)
+            return made
+
+        return _joint_error(make)
+
+    made = ctx.change(work)
+    return ctx.done(
+        "Done: %r (id %r): %s and %s touch and stay touching. %s."
+        % (made.Label, made.Name, one.part.Label, other.part.Label, _where([one.part, other.part])),
+        doc,
+    )
+
+
 @action("motion_link")
 def motion_link(ctx, args):
     from ... import joints, motion_core
@@ -639,7 +667,7 @@ def duplicate_with_joints(ctx, args):
 
 @action("motion_study")
 def motion_study(ctx, args):
-    from ... import joints
+    from ... import contact, joints
     from ..executor import json_result
 
     doc = ctx.need_doc()
@@ -666,9 +694,9 @@ def motion_study(ctx, args):
         rows = []
         start = joints.placements(doc)
         try:
+            run = contact.StudyRun(doc, joints.study_data(study), start)
             for step in report:  # (its playback: MotionStudyPanel._pose)
-                joints.apply_placements(doc, start)
-                code = joints.study_pose(doc, joints.study_data(study), step)
+                code = run.pose(step)
                 rows.append(
                     {
                         "step": step,
@@ -680,6 +708,8 @@ def motion_study(ctx, args):
                         "solved": code == 0,
                     }
                 )
+                if run.hit is not None:  # (contact is on: the parts stopped where they touch)
+                    rows[-1]["touching"] = [p.Label for p in run.hit]
         finally:  # (its OK: the assembly as it was)
             joints.apply_placements(doc, start)
             joints.solve(doc)

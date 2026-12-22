@@ -961,6 +961,13 @@ def drive_joints():
     return panel_picture()
 
 
+@picture("solid_tangent.png")
+def tangent_relationship():
+    two_parts(joined=False)
+    tp.run_command("Fission180_TangentRelationship")
+    return panel_picture()
+
+
 @picture("solid_motion_link.png")
 def motion_link():
     b, base, pin = two_parts(joined=True, kind="revolute")

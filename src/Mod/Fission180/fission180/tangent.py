@@ -21,6 +21,7 @@ except Exception:  # pragma: no cover (numpy comes with every FreeCAD build)
     np = None
 
 NAME = "Tangent"
+TITLE = "Tangent Relationship"
 TOUCHING = 1e-4  # mm: as near as the joints' own check (joints.satisfied)
 
 
@@ -138,7 +139,7 @@ def create(doc, pick1, pick2, flip=False):
     _check(pick1, pick2)
     joints.joint_group(doc, create=True)
     obj = doc.addObject("App::FeaturePython", "Tangent")
-    obj.Label = "Tangent %d" % core.label_number([t.Label for t in tangents(doc)], "Tangent")
+    obj.Label = "%s %d" % (TITLE, core.label_number([t.Label for t in tangents(doc)], TITLE))
     TangentProxy(obj)
     bodies.mark(obj, NAME)
     joints.place_step(obj)
@@ -198,6 +199,7 @@ class _Skin:
         self.face = face
         self.range = face.ParameterRange
         surface = face.Surface
+        self._grid = None
         self.turn = []  # how much a whole turn of each parameter is (0: it does not turn)
         for index, test in enumerate(("isUPeriodic", "isVPeriodic")):
             try:
@@ -209,6 +211,17 @@ class _Skin:
     def at(self, u, v):
         p, n = self.face.valueAt(u, v), self.face.normalAt(u, v)
         return np.array([p.x, p.y, p.z]), np.array([n.x, n.y, n.z])
+
+    def grid(self):
+        """Spots all over the face: [(u, v)]."""
+        if self._grid is None:
+            a, b, c, d = self.range
+            self._grid = [
+                (a + (b - a) * (i + 0.5) / 16.0, c + (d - c) * (k + 0.5) / 4.0)
+                for i in range(16)
+                for k in range(4)
+            ]
+        return self._grid
 
     def inside(self, u, v):
         """(u, v) in the face's own range (whole turns taken off), or None outside it."""
@@ -268,6 +281,8 @@ class Touch:
     # -- the kernel's nearest points ------------------------------------------------------------
     def nearest(self, rel):
         """(gap, the point on side 1, the direction from 1 to 2), over all of both sides."""
+        if self.flip:
+            return self._same_way(rel)
         plc = App.Placement(App.Matrix(*[float(v) for v in rel.ravel()]))
         self.other.Placement = plc
         far, points, _info = self.one.distToShape(self.other)
@@ -282,6 +297,32 @@ class Touch:
         self.normal = normal
         self._plant(rel, p, q - normal * self.margin)
         return far - self.margin, p, normal
+
+    def _same_way(self, rel):
+        """nearest() with Flip on: the place where both faces look the same way (a follower's
+        face at the far side of its cam). The kernel's nearest points are no help there: the
+        quick way starts from the spots, on a grid over both, that look the same way most."""
+        spots1 = [(s, uv) + s.at(*uv) for s in self.skins1 for uv in s.grid()]
+        spots2 = [(s, uv) + s.at(*uv) for s in self.skins2 for uv in s.grid()]
+        normals = np.array([x[3] for x in spots2]) @ rel[:3, :3].T
+        points = np.array([x[2] for x in spots2]) @ rel[:3, :3].T + rel[:3, 3]
+        tries = []
+        for skin, uv, p, n in spots1:
+            facing = normals @ n
+            away = points - p
+            beside = np.linalg.norm(away - np.outer(away @ n, n), axis=1) / self.size
+            k = int(np.argmin((1.0 - facing) * 10.0 + beside))
+            tries.append((float((1.0 - facing[k]) * 10.0 + beside[k]), skin, uv, spots2[k]))
+        tries.sort(key=lambda t: t[0])
+        for _score, skin, uv, (other, uv2, _q, _m) in tries[:4]:
+            self.seed = (skin, other, uv[0], uv[1], uv2[0], uv2[1])
+            got = self.follow(rel, anywhere=True)
+            if got is not None:
+                return got
+        self.seed = None
+        raise joints.JointError(
+            "These faces cannot touch from the other side: untick Flip, or pick others."
+        )
 
     def _first_normal(self, rel):
         skin = self.skins2[0]
@@ -311,7 +352,7 @@ class Touch:
         self.seed = (one, other, a[0], a[1], b[0], b[1])
 
     # -- the quick way ----------------------------------------------------------------------------
-    def follow(self, rel):
+    def follow(self, rel, anywhere=False):
         """The touching point moved on from the last one: both faces' normals along the line
         between the two points (Newton's method on the faces' own parameters). None where it
         runs off a face or does not settle."""
@@ -363,7 +404,7 @@ class Touch:
         if (facing > 0.0) != self.flip:
             return None
         gap = float((q - p) @ n)
-        if abs(gap) > 4.0 * self.margin:
+        if abs(gap) > 4.0 * self.margin and not anywhere:
             return None
         self.seed = (one, other, a[0], a[1], b[0], b[1])
         self.normal = n
@@ -463,7 +504,15 @@ def bring_together(obj, points=(None, None)):
         move = App.Placement(along, App.Rotation()) * about
         target = part(obj, moving)
         joints.set_global_placement(target, move * joints.global_placement(target))
-    return mechanism.settle(doc, moving=part(obj, moving) if moving is not None else None)
+    if moving is not None:
+        return mechanism.settle(doc, moving=part(obj, moving))
+    # component 1 comes to component 2, which stays; where that cannot be, both move
+    before = joints.placements(doc)
+    if not joints.is_grounded(one):
+        if mechanism.settle(doc, still=other) == 0 and not joints.broken_joints(doc):
+            return 0
+        joints.apply_placements(doc, before)
+    return mechanism.settle(doc)
 
 
 def _normal_near(obj, index, point):

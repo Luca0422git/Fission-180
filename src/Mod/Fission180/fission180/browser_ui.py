@@ -361,6 +361,10 @@ def _joint_row(row, obj):
             row["joint_type"] = joints.fusion_type(obj)
             row["describe"] = joints.describe(obj)
             row["locked"] = joints.is_locked(obj)
+        elif kind == "Tangent":
+            from . import tangent
+
+            row["describe"] = tangent.describe(obj)
         if ops.is_suppressed(obj):
             row["suppressed"] = True
         else:
@@ -2391,6 +2395,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "joint",
         "rigid_group",
         "motion_link",
+        "tangent",
         "contact_set",
         "motion_study",
         "flat_pattern",
@@ -2410,6 +2415,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         "joint_origin",
         "drawing",
         "motion_link",
+        "tangent",
         "contact_set",
         "motion_study",
         "flat_pattern",
@@ -2487,6 +2493,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "joint_origin",
             "decal",
             "motion_link",
+        "tangent",
         )
         steps = [n["object"] for n in nodes if n["kind"] in step_kinds]
         body_names = [n["object"] for n in nodes if n["kind"] == "body"]
@@ -2731,6 +2738,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Edit Rigid Group": lambda: _edit_object(obj),
             "Edit Joint Origin": lambda: _edit_object(obj),
             "Edit Motion Link": lambda: _edit_object(obj),
+            "Edit Tangent Relationship": lambda: _edit_object(obj),
             "Edit Contact Set": lambda: _edit_object(obj),
             "Edit Motion Study": lambda: _edit_object(obj),
             "Edit Joint Limits": lambda: _joint_action("edit_joint_limits", obj),

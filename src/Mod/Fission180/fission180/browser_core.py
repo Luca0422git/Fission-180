@@ -189,6 +189,7 @@ JOINT_TYPES = {
     "Joint": "joint",
     "AsBuiltJoint": "joint",
     "RigidGroup": "rigid_group",
+    "Tangent": "tangent",
     "MotionLink": "motion_link",  # in the Joints folder (Fusion)
 }
 JOINT_ICONS = {
@@ -309,6 +310,8 @@ def _folders(objects, active_body, component):
             icon = (
                 kind
                 if kind in ("rigid_group", "motion_link")
+                else "tangent_relationship"
+                if kind == "tangent"
                 else JOINT_ICONS.get(obj.get("joint_type"), "joint")
             )
             if fission180_type == "AsBuiltJoint":
@@ -792,6 +795,15 @@ MENUS = {
     ],
     "rigid_group": [
         "Edit Rigid Group",
+        "-",
+        "Suppress",
+        "Find in Timeline",
+        "-",
+        "Rename",
+        "Delete",
+    ],
+    "tangent": [
+        "Edit Tangent Relationship",
         "-",
         "Suppress",
         "Find in Timeline",

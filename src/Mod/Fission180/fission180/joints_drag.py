@@ -240,10 +240,14 @@ class DragSession:
             joints.remember_places(doc, [p for p, _body, _seen in self.whole.parts.values()])
             pairs = contact.pairs_between(doc, self.whole.bodies())
         else:
-            pairs = joints.contact_pairs(doc, movers)
+            moving = contact.moved_by(joint) if joint is not None else {}
+            moving.update({p.Name: "dragged" for p in movers})
+            pairs = contact.pairs_between(doc, moving)
         self.contact = contact.Watcher(pairs)
         self.pairs = self.contact.pairs
-        if self.whole is None and (
+        if self.whole is not None:
+            pass
+        elif (
             joint is not None
             and joints.motions_of(joint)
             and getattr(joint, "JointType", "") in joints.HOLDABLE
@@ -251,8 +255,10 @@ class DragSession:
         ):
             # a closed loop goes where its other joints let it, and back the same way
             self.path = joints_reach.LoopPath(
-                joint, self.plan.get("anchor"), self._place, pairs=self.pairs
+                joint, self.plan.get("anchor"), self._place, pairs=self.contact
             )
+        elif self.contact and joint is not None and joints.motions_of(joint):
+            self.path = contact.Way(joint, self.contact, self._place)
         log(
             "Component Drag: %s (%s%s)"
             % (part.Label, self.kind, ", %s" % joint.Label if joint is not None else "")
@@ -405,7 +411,7 @@ class DragSession:
                     )
                     joints.move_parts(movers, about)
 
-            self._with_contact(put)
+            self._with_contact(put, turned=turn is not None)
         else:
             return
         code = joints.solve(self.doc, keep=self.plan.get("anchor"), hold=joint)
@@ -419,23 +425,31 @@ class DragSession:
             return
         self.values = joints.value(joint)
 
-    def _with_contact(self, put):
+    def _with_contact(self, put, turned=False):
         """Put the parts at the whole move, or (contact sets on and they run into each
-        other) at the last fraction of it where they still only touch."""
+        other) at the last place on the way there where they still only touch."""
+        if not self.contact:
+            put(1.0)
+            return
+        # (how far the parts go: a ball turns them, everything else moves them all alike)
+        put(0.0)
+        reach = 2.0 * self.contact.reach(self.center) if turned else 0.0
+        before = [joints.global_placement(p) for p in self.plan["movers"]]
         put(1.0)
-        if not self.pairs:
-            return
-        hit = self.contact.blocked()
-        if hit is None:
-            self.blocked_by = None
-            return
-        self.blocked_by = hit
+        after = [joints.global_placement(p) for p in self.plan["movers"]]
+        way = max([(a.Base - b.Base).Length for a, b in zip(after, before)] or [0.0]) + reach
+        touched = []
 
         def blocked(fraction):
             put(fraction)
-            return self.contact.blocked() is not None
+            pair = self.contact.blocked()
+            if pair is not None:
+                touched[:] = [pair]
+            return pair is not None
 
-        fraction = motion_core.last_free(blocked, steps=12)
+        pieces = motion_core.pieces_for(way, self.contact.thin)
+        fraction = motion_core.first_touch(blocked, pieces)
+        self.blocked_by = touched[0] if fraction < 1.0 and touched else None
         put(fraction)
 
     # -- the end ------------------------------------------------------------------------------

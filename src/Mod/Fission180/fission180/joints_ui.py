@@ -50,7 +50,7 @@ ANIMATION_MS = 40
 ANIMATION_SECONDS = 1.8
 AXIS_KEYS = {"Rotate": "rotate", "Slide": "slide", "Normal": "rotate"}
 # steps drawn with bodies_gui.StepViewProvider (icon, double-click edits)
-STEP_TYPES = ("Position", "MotionLink", "ContactSet", "MotionStudy")
+STEP_TYPES = ("Position", "Tangent", "MotionLink", "ContactSet", "MotionStudy")
 
 
 class NeedsPick(joints.JointError):
@@ -727,6 +727,7 @@ class Animator:
         self.angle0, self.slide0 = joints.value(joint)
         self.span = core.default_span(joints.part_size(joints.part1(joint)))
         self.path = None
+        self.watch = None  # contact.Watcher of a Ball or Planar joint
         self.clock = time.perf_counter  # (a test plays it by a clock of its own)
         self.started = self.clock()
         self.timer = QtCore.QTimer()
@@ -769,6 +770,7 @@ class Animator:
                 joints.wobble(self.joint, phase, self.span, alone=self.alone)
                 if not self.alone:
                     joints.solve(self.doc)
+                    self._stop_at_contact()
             else:
                 angle = slide = None
                 wanted = self.motions
@@ -780,18 +782,40 @@ class Animator:
                     slide = core.sweep(phase, self.slide0, s["min"], s["max"], self.span)
                 if self.alone:
                     joints.drive_alone(self.joint, angle=angle, slide=slide)
-                elif joints.contact_mode(self.doc) != "off":
-                    self._drive(joints.drive_until_contact, angle, slide)
                 else:
-                    self._drive(joints.drive, angle, slide)
+                    self._drive(angle, slide)
         except Exception as exc:
             warn("joint animation: %s" % exc)
             self.stop()
 
-    def _drive(self, how, angle, slide):
-        if self.path is None:  # a closed loop keeps to one way through all the frames
+    def _drive(self, angle, slide):
+        """The joint goes there with everything tied to it; with contact on (Fusion) only as far
+        as the parts let it. A closed loop keeps to one way through all the frames."""
+        if self.path is None:
             self.path = joints.loop_path(self.joint) or False
-        how(self.joint, angle=angle, slide=slide, path=self.path or None)
+        if self.path:
+            self.path.go(*joints.clamp_values(self.joint, angle, slide))
+        else:
+            joints.drive(self.joint, angle=angle, slide=slide)
+
+    def _stop_at_contact(self):
+        """A Ball or Planar joint's play with contact on: where parts would run into each other
+        they wait at the last free place."""
+        from . import contact
+
+        if self.watch is None:
+            pairs = contact.pairs_between(self.doc, contact.moved_by(self.joint))
+            now = joints.placements(self.doc)
+            joints.apply_placements(self.doc, self.start_places)
+            self.watch = contact.Watcher(pairs)
+            joints.apply_placements(self.doc, now)
+            self.last_free = self.start_places
+        if not self.watch:
+            return
+        if self.watch.blocked() is None:
+            self.last_free = joints.placements(self.doc)
+        else:
+            joints.apply_placements(self.doc, self.last_free)
 
     def stop(self):
         was = self.running

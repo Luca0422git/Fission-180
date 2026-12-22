@@ -3892,61 +3892,30 @@ def drive_alone(joint, angle=None, slide=None):
 
 
 def loop_path(joint):
-    """A joints_reach.LoopPath for a dialog that drives the joint again and again (contact
-    sets count, when on), or None when it is in no closed loop."""
-    from . import joints_reach, mechanism
+    """For a dialog or an animation that drives the joint again and again: a
+    joints_reach.LoopPath (a closed loop), a mechanism.Path (tangent faces, a locked joint) or a
+    contact.Way (parts it can run into, contact sets on); None when it just goes there."""
+    from . import contact, joints_reach, mechanism
 
     path = mechanism.path_for(joint, pairs=None)
     if path is not None:
         return path
     if joint.JointType not in HOLDABLE or not joints_reach.loops(joint):
-        return None
-    part, _side = driven_part(joint)
-    pairs = free_pairs(contact_pairs(joint.Document, [part] + downstream(part, joint)))
+        return contact.way_for(joint)
+    pairs = contact.pairs_between(joint.Document, contact.moved_by(joint))
     return joints_reach.LoopPath(joint, pairs=pairs)
 
 
 def drive_until_contact(joint, angle=None, slide=None, path=None):
     """drive(), but with contact sets on the parts stop where they touch: the joint goes
-    the part of the way it can. `path`: see drive. Returns (angle, slide, blocked pair or
+    the part of the way it can. `path`: see loop_path. Returns (angle, slide, blocked pair or
     None)."""
-    doc = joint.Document
     path = path or loop_path(joint)
-    if path is not None:
-        got = path.go(*clamp_values(joint, angle, slide))
-        return got[0], got[1], path.hit
-    part, _side = driven_part(joint)
-    movers = [part] + downstream(part, joint)
-    pairs = free_pairs(contact_pairs(doc, movers))
-    if not pairs:
+    if path is None:
         got = drive(joint, angle, slide)
         return got[0], got[1], None
-    start = placements(doc)
-    a0, s0 = value(joint)
-    angle, slide = clamp_values(joint, angle, slide)
-
-    def put(fraction):
-        apply_placements(doc, start)
-        drive(
-            joint,
-            None if angle is None else a0 + (angle - a0) * fraction,
-            None if slide is None else s0 + (slide - s0) * fraction,
-            do_solve=False,
-        )
-
-    put(1.0)
-    hit = blocked(doc, pairs)
-    if hit is not None:
-
-        def stuck(fraction):
-            put(fraction)
-            return blocked(doc, pairs) is not None
-
-        put(motion_core.last_free(stuck))
-    if solve(doc, hold=joint) != 0:
-        solve(doc)
-    got = value(joint)
-    return got[0], got[1], hit
+    got = path.go(*clamp_values(joint, angle, slide))
+    return got[0], got[1], path.hit
 
 
 def place_joint(joint, angle=None, slide=None, side=0, part=None, movers=None):
@@ -4471,35 +4440,6 @@ def create_contact_set(doc, members):
     return obj
 
 
-def contact_pairs(doc, moving):
-    """The pairs of parts whose touching stops a move of `moving` (parts): every moving
-    part with every still one of a shared active contact set, or with every still part
-    when all contact is on; nothing while contact is off."""
-    mode = contact_mode(doc)
-    if mode == "off":
-        return []
-    names = {p.Name for p in moving}
-    pairs = []
-    if mode == "all":
-        still = [p for p in parts(doc) if p.Name not in names]
-        for a in moving:
-            for b in still:
-                if not _related(a, b):
-                    pairs.append((a, b))
-        return pairs
-    for group in contact_sets(doc):
-        if getattr(group, "Suppressed", False):
-            continue
-        members = [m for m in group.Members if m is not None]
-        for a in members:
-            if a.Name not in names:
-                continue
-            for b in members:
-                if b.Name not in names and not _related(a, b):
-                    pairs.append((a, b))
-    return pairs
-
-
 def _related(a, b):
     """One part sits inside the other (a nested component): they never collide."""
     return any(x is b for x in ancestors(a)) or any(x is a for x in ancestors(b))
@@ -4593,20 +4533,6 @@ def overlapping(a, b, tol=1e-3):
         return False
     smallest = min(_volume(sa), _volume(sb))
     return _volume(common) > max(1e-6, 1e-5 * smallest)
-
-
-def free_pairs(pairs):
-    """The pairs that do not run into each other now: parts that already overlap when a
-    move starts (built that way) must not stop every move."""
-    return [(a, b) for a, b in pairs if not overlapping(a, b)]
-
-
-def blocked(doc, pairs):
-    """The first pair of `pairs` that runs into each other now, or None."""
-    for a, b in pairs:
-        if overlapping(a, b):
-            return (a, b)
-    return None
 
 
 # -- motion studies --------------------------------------------------------------------------------
@@ -4703,50 +4629,7 @@ def forget_in_studies(doc, name):
             log("%s: the deleted joint is out of it" % study.Label)
 
 
-def study_pose(doc, data, step):
-    """Put every joint of a study at its value for `step` (the links follow), then solve.
-    Closed loops go as far as they reach (joints_reach). Returns the solver's code."""
-    from . import joints_reach, tangent
-
-    if tangent.active(doc):
-        return _study_pose_touching(doc, data, step)
-    driven, looped = [], []
-    for name in data.get("joints", []):
-        joint = doc.getObject(name)
-        if joint is None or not is_joint(joint) or getattr(joint, "Suppressed", False):
-            continue
-        if rolled_back(joint) or lost_reference(joint):
-            continue
-        target = motion_core.study_value(data.get("keys", {}).get(name, []), step)
-        if target is None:
-            continue
-        motion = default_motion(joint)
-        try:
-            if joint.JointType in HOLDABLE and joints_reach.loops(joint):
-                angle, slide = (target, None) if motion == "angle" else (None, target)
-                looped.append((joint,) + clamp_values(joint, angle, slide))
-            elif motion == "angle":
-                drive(joint, angle=target, do_solve=False)
-            elif motion == "slide":
-                drive(joint, slide=target, do_solve=False)
-            driven.append(joint)
-        except JointError as exc:
-            log("motion study: %s" % exc)
-    if driven or not looped:
-        code = solve(doc, hold=driven)
-        if code != 0 and driven:
-            code = solve(doc)
-        if code != 0:
-            return code
-    if looped:
-        gone, _hit = joints_reach.go(doc, looped)
-        if gone < 1.0 and len(looped) > 1:
-            for target in looped:  # one of them is at its end: the others go on
-                joints_reach.go(doc, [target])
-    return 0
-
-
-def _study_targets(doc, data, step):
+def study_targets(doc, data, step):
     """[(joint, angle or None, slide or None)] of a study at `step`, within their limits."""
     out = []
     for name in data.get("joints", []):
@@ -4763,17 +4646,48 @@ def _study_targets(doc, data, step):
     return out
 
 
-def _study_pose_touching(doc, data, step):
-    """study_pose where faces have to stay tangent: each mechanism goes there as one."""
-    from . import mechanism
+def study_pose(doc, data, step):
+    """Put every joint of a study at its value for `step`; see pose_joints (contact.StudyRun
+    plays a study with contact sets on)."""
+    return pose_joints(doc, study_targets(doc, data, step))
 
-    left = _study_targets(doc, data, step)
-    while left:
-        path = mechanism.Path(left[0][0])
-        mine = [t for t in left if t[0].Name in path.mech.core.joints] or left[:1]
-        path.go_all(mine)
-        left = [t for t in left if t not in mine]
-    return solve(doc)
+
+def pose_joints(doc, targets):
+    """Put joints at values together ([(joint, angle or None, slide or None)], within their
+    limits; the links follow), then solve. Closed loops go as far as they reach (joints_reach),
+    tangent faces stay together (mechanism). Returns the solver's code."""
+    from . import joints_reach, mechanism, tangent
+
+    if tangent.active(doc):
+        left = list(targets)
+        while left:
+            path = mechanism.Path(left[0][0])
+            mine = [t for t in left if t[0].Name in path.mech.core.joints] or left[:1]
+            path.go_all(mine)
+            left = [t for t in left if t not in mine]
+        return solve(doc)
+    driven, looped = [], []
+    for joint, angle, slide in targets:
+        try:
+            if joint.JointType in HOLDABLE and joints_reach.loops(joint):
+                looped.append((joint, angle, slide))
+            else:
+                drive(joint, angle=angle, slide=slide, do_solve=False)
+            driven.append(joint)
+        except JointError as exc:
+            log("motion study: %s" % exc)
+    if driven or not looped:
+        code = solve(doc, hold=driven)
+        if code != 0 and driven:
+            code = solve(doc)
+        if code != 0:
+            return code
+    if looped:
+        gone, _hit = joints_reach.go(doc, looped)
+        if gone < 1.0 and len(looped) > 1:
+            for target in looped:  # one of them is at its end: the others go on
+                joints_reach.go(doc, [target])
+    return 0
 
 
 ANGLES_KEY = "Fission 180:angles"  # in a placements record: the joints' counted angles
