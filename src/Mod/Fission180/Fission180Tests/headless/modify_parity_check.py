@@ -533,7 +533,217 @@ def case_faces():
     check("the AI's step moves faces of two bodies", got == [6000.0, 6000.0], got)
 
 
-CASES = [case_faces, case_pipe, case_variable, case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
+# -- the features of a design without history (direct_features) ---------------------------------------
+def _direct_box():
+    """A box 40 x 30 x 20 in a direct design, made in one bake: "Box 1"."""
+    from fission180 import direct
+
+    doc = App.newDocument("Direct")
+    doc.UndoMode = 1
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 40, 30, 20
+    doc.recompute()
+    direct.history_off(doc)
+    return doc, body
+
+
+def _bake(doc):
+    from fission180 import direct
+
+    doc.recompute()
+    direct.bake(doc)
+    doc.recompute()
+
+
+def _edges_at(shape, *points):
+    names = []
+    for p in points:
+        names += ["Edge%d" % i for i, e in enumerate(shape.Edges, 1) if (e.CenterOfMass - V(*p)).Length < 1e-5]
+    return names
+
+
+def _titles_of(body):
+    from fission180 import direct_features
+
+    return [r["title"] for r in direct_features.records(body)]
+
+
+def case_direct():
+    from fission180 import blend, direct, direct_features as df, hole, move
+
+    pi = math.pi
+    doc, body = _direct_box()
+    check("the box is listed", len(df.records(body)) == 1, _titles_of(body))
+    blend.make(body, body.Tip, _edges_at(body.Shape, (20, 0, 20)), "fillet", {"radius": 3.0})
+    _bake(doc)
+    check("a fillet is baked", body.Tip.TypeId == "PartDesign::FeatureBase" and len(direct.rows(body)) >= 1)
+    check("and listed as Fillet 1", _titles_of(body)[1:] == ["Fillet 1"], _titles_of(body))
+    blend.make(body, body.Tip, _edges_at(body.Shape, (20, 30, 20)), "fillet", {"radius": 2.0})
+    _bake(doc)
+    check("the second one is Fillet 2", _titles_of(body)[2:] == ["Fillet 2"], _titles_of(body))
+    top = _top(body.Tip.Shape)
+    hole.make_single(body, body.Tip, top, V(20, 15, 20), dict(diameter=6.0, extent="distance", depth=8.0, drill_point="flat"))
+    _bake(doc)
+    check("the hole too", _titles_of(body)[3:] == ["Hole 1"], _titles_of(body))
+    corner = 1 - pi / 4
+    volume = 24000 - 40 * corner * (9 + 4) - pi * 9 * 8
+    check("the part by hand", near(body.Shape.Volume, volume), (body.Shape.Volume, volume))
+
+    # the first fillet: 3 -> 5, with what came after it in place
+    first = df.records(body)[1]
+    step = df.prepare_edit(body, first["id"])
+    check("it comes back as a fillet step of 3 mm", step.TypeId == blend.FILLET and near(step.Radius.Value, 3.0))
+    check("the part is the same meanwhile", near(body.Shape.Volume, volume), body.Shape.Volume)
+    step.Radius = 5
+    _bake(doc)
+    volume -= 40 * corner * (25 - 9)
+    check("edited to 5 mm", near(body.Shape.Volume, volume), (body.Shape.Volume, volume))
+    check("the list keeps its place and name", _titles_of(body)[1:] == ["Fillet 1", "Fillet 2", "Hole 1"], _titles_of(body))
+    # the hole: 6 -> 10 wide
+    step = df.prepare_edit(body, df.records(body)[3]["id"])
+    options = hole.read(step)
+    check("the hole comes back", hole.is_hole(step) and near(options["depth"], 8.0), options)
+    options["diameter"] = 10.0
+    hole.apply(step, options)
+    _bake(doc)
+    volume -= pi * (25 - 9) * 8
+    check("a hole of 10", near(body.Shape.Volume, volume), (body.Shape.Volume, volume))
+
+    # moved: the records go with the body
+    move.build(dict(bodies=[body], move_type="free", dx=100.0, rz=90.0))
+    _bake(doc)
+    check("a Move keeps them", _titles_of(body)[1:] == ["Fillet 1", "Fillet 2", "Hole 1"], _titles_of(body))
+    step = df.prepare_edit(body, df.records(body)[2]["id"])
+    step.Radius = 1
+    _bake(doc)
+    volume += 40 * corner * (4 - 1)
+    check("edited after the Move: Fillet 2 from 2 to 1", near(body.Shape.Volume, volume), (body.Shape.Volume, volume))
+
+    # deleted, dissolved, saved
+    df.remove(body, df.records(body)[3]["id"])
+    _bake(doc)
+    volume += pi * 25 * 8
+    check("the hole deleted: closed", near(body.Shape.Volume, volume), (body.Shape.Volume, volume))
+    check("and gone from the list", _titles_of(body)[1:] == ["Fillet 1", "Fillet 2"], _titles_of(body))
+    df.dissolve(body, df.records(body)[2]["id"])
+    check("dissolved: the list only", _titles_of(body)[1:] == ["Fillet 1"] and near(body.Shape.Volume, volume))
+    try:
+        df.prepare_edit(body, df.records(body)[0]["id"])
+        check("the box is not edited", False)
+    except df.FeatureError as exc:
+        check("the box is not edited", "Press Pull" in str(exc), exc)
+    path = os.path.join(tempfile.mkdtemp(), "d.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    body = doc.findObjects("PartDesign::Body")[0]
+    check("saved and opened", _titles_of(body)[1:] == ["Fillet 1"], _titles_of(body))
+    direct.history_on(doc)
+    check("history on: a base feature, no list", _titles_of(body) == [], _titles_of(body))
+
+
+def _edited(what, prepare, change, volume, tol=1e-6):
+    """A direct box with prepare(body) baked into it, its last feature edited by change(step)."""
+    from fission180 import direct_features as df
+
+    doc, body = _direct_box()
+    if what.startswith("placed"):
+        body.Placement = App.Placement(V(7, 8, 9), App.Rotation(V(1, 2, 3), 50))
+        doc.recompute()
+    prepare(body)
+    _bake(doc)
+    before = body.Shape.Volume
+    try:
+        step = df.prepare_edit(body, df.records(body)[-1]["id"])
+        doc.recompute()
+        check("%s: the same part while it is edited" % what, near(body.Shape.Volume, before, 1e-5), (body.Shape.Volume, before))
+        change(step)
+        _bake(doc)
+        check("%s: edited" % what, near(body.Shape.Volume, volume, tol), (body.Shape.Volume, volume))
+        check("%s: one record still" % what, len(df.records(body)) == 2, _titles_of(body))
+    except df.FeatureError as exc:
+        check(what, False, exc)
+    return doc, body
+
+
+def case_direct_blends():
+    from fission180 import blend, direct_features as df, fillet_core, fillet_sets
+
+    corner = 1 - math.pi / 4
+
+    def chamfer(body):
+        names = _edges_at(body.Tip.Shape, (20, 0, 20), (40, 15, 20))
+        blend.make(body, body.Tip, names, "chamfer", {"distance": 2.0})
+
+    def size(step):
+        step.Size = 4
+
+    # two chamfers of 4 along 40 and 30 that meet at a corner: the prisms, less their overlap
+    # (a pyramid 4 x 4 x 4: 64 / 3)
+    _edited("a chamfer of two edges", chamfer, size, 24000 - 8 * 70 + 64 / 3.0)
+
+    def every(body):
+        names = ["Edge%d" % i for i in range(1, 13)]
+        blend.make(body, body.Tip, names, "fillet", {"radius": 2.0})
+
+    def radius(value):
+        def change(step):
+            step.Radius = value
+
+        return change
+
+    def rounded(r):  # a box with every edge and corner rounded (Steiner)
+        a, b, c = 40 - 2 * r, 30 - 2 * r, 20 - 2 * r
+        flat = a * b * c + 2 * r * (a * b + b * c + a * c)
+        return flat + math.pi * r * r * (a + b + c) + 4 / 3.0 * math.pi * r**3
+
+    _edited("every edge of the box", every, radius(3.0), rounded(3.0))
+    _edited("placed: every edge", every, radius(1.0), rounded(1.0))
+
+    def sets(body):
+        spec = fillet_core.default_spec("fillet")
+        spec["sets"] = [fillet_core.new_set("fillet"), fillet_core.new_set("fillet")]
+        spec["sets"][0].update(radius=3.0, count=1)
+        spec["sets"][1].update(radius=2.0, count=1)
+        shape = body.Tip.Shape
+        refs = _edges_at(shape, (20, 0, 20)) + _edges_at(shape, (20, 30, 20))
+        fillet_sets.make(body, body.Tip, spec, refs)
+
+    def second(step):
+        step.Size2 = 6.0
+
+    _edited("two sets", sets, second, 24000 - 40 * corner * (9 + 36))
+
+    # a hole drilled down through the round: the edge comes back with the hole in it, or the
+    # reason is said; the body is never left changed
+    doc, body = _direct_box()
+    blend.make(body, body.Tip, _edges_at(body.Tip.Shape, (20, 0, 20)), "fillet", {"radius": 5.0})
+    _bake(doc)
+    cut = body.newObject("PartDesign::SubtractiveCylinder", "Bore")
+    cut.Radius, cut.Height = 1, 20
+    cut.AttachmentOffset = App.Placement(V(20, 2, 0), App.Rotation())
+    cut.Placement = App.Placement(V(20, 2, 0), App.Rotation())
+    _bake(doc)
+    before = body.Shape.Volume
+    check("a bore through the round is listed too", len(df.records(body)) == 3, _titles_of(body))
+    doc.openTransaction("try")
+    try:
+        step = df.prepare_edit(body, df.records(body)[1]["id"])
+        step.Radius = 3
+        _bake(doc)
+        doc.commitTransaction()
+        want = 24000 - 40 * corner * 9
+        got = body.Shape.Volume
+        check("the round under the bore edited", want - math.pi * 20 < got < want - math.pi * 15, (got, want))
+    except df.FeatureError as exc:
+        doc.abortTransaction()
+        doc.recompute()
+        check("refused with the reason", "later change" in str(exc), exc)
+        check("the body as it was", near(body.Shape.Volume, before), body.Shape.Volume)
+
+
+CASES = [case_direct, case_direct_blends, case_faces, case_pipe, case_variable, case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
 
 
 def main():

@@ -3,11 +3,7 @@
 ## Next
 
 Done: G-19, G-18, G-49, G-45, G-25, G-26, G-46, G-48.
-In work: G-64. Plan: `direct_features.py` keeps a record of each step a direct design bakes away (title,
-sizes, the surfaces of its faces) in a property of the body; the browser lists them in a "Features" folder;
-Edit Feature (Fillet, Chamfer, Hole: what Fusion allows) heals the faces away, makes the step again and
-opens its dialog, all in one undo step (`taskui` must not open a second one); Dissolve, Delete.
-Then: Delete Face on one wall of a pocket; merge `origin/develop`, run the area's suites again.
+G-64 done. Next: Delete Face on one wall of a pocket; merge `origin/develop`, run the area's suites again.
 
 ## Built
 
@@ -36,6 +32,9 @@ Then: Delete Face on one wall of a pocket; merge `origin/develop`, run the area'
 7. **Move faces of several bodies at once (G-48)**: M, Move Object Faces, click faces of any bodies. The
    AI's move_copy takes `more_faces`. Checks: scenario `move_faces_bodies` (20), `modify_parity_check.py`
    case faces (4).
+8. **Features of a design without history (G-64)**: the browser's Features folder. Try: a design with
+   history off, a fillet, double-click "Fillet 1" in the browser. Checks: `modify_parity_check.py` cases
+   direct (20) and direct_blends (14), volumes by hand; scenario `direct_features_edit` (52).
 
 ## Decisions
 
@@ -48,6 +47,9 @@ Then: Delete Face on one wall of a pocket; merge `origin/develop`, run the area'
   FullRoundFilletFaceSet). Steps saved before keep their one face.
 - Fusion has no modeled pipe threads (Autodesk Community, "Hole tool NPT thread missing modeled option"):
   the Modeled box goes further than Fusion, as the list asks.
+- In a direct design only fillets, chamfers and holes can be edited, as in Fusion (an Autodesk
+  engineering director's forum answer, quoted in `parity/direct-modify.md` H4); extrudes and the rest
+  can be deleted or dissolved.
 
 ## Fixed
 
@@ -57,6 +59,9 @@ Then: Delete Face on one wall of a pocket; merge `origin/develop`, run the area'
 ## Closed already
 
 ## Not done, not confirmed
+
+- The AI tools do not know the Features folder of a direct design (they could not edit steps there
+  before either): a tool on `direct_features` (prepare_edit, remove, dissolve) is for the AI area.
 
 - Which fastener types Fusion's Hole dialog lists: not found on a page; ours are the common ISO and
   ASME ones. No types with a washer.
@@ -81,3 +86,5 @@ Then: Delete Face on one wall of a pocket; merge `origin/develop`, run the area'
   their counterbore or countersink is filled in.
 - Hole, Taper Tapped: tick Modeled to cut the real NPT or BSPT pipe thread, for printing.
 - Move, Faces: faces of several bodies move together.
+- Without design history the browser now lists the features: double-click a fillet, chamfer or hole to change
+  it, or delete any of them.

@@ -90,7 +90,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 66 | G-91 | browser | A component's right-click menu has no Save Copy As, Open, Edit In Place, Ground to Parent, Rigid Group or Display Detail Control (a body's neither); the Design top node has no Show All Components, Physical Material, Appearance or Properties; a sketch has no Show Profile or Show Dimensions | Low | M |
 | 67 | G-62 | drawings | No Exploded View | Low | L |
 | 68 | G-63 | sketch | 3D curves have no constraints, dimensions, arcs or typed length / angle | Low | L |
-| 69 | G-64 | direct-modify | Features in a direct design cannot be edited | Low | L |
 | 70 | G-65 | insert-export | No SAT / SMT / F3D / FBX / USD (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
 | 71 | G-66 | configure | No CONFIGURE panel (Create Configured Design, Configuration Table: variants of one design from a table). (Fusion's two "Axis Perpendicular ... at Point" entries are one in Fission 180, which does both: parity/inspect.md) | Low | L |
 | 72 | G-67 | misc | No adsk add-in API (Fusion's scripts do not run) | Low | L |
@@ -197,3 +196,6 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   Modeled ticked (Fusion only draws them).
 - **bodies** (2026-12-22, parity/modify): G-48: one Move takes faces of several bodies
   (`move_face.build_all`).
+- **direct-modify** (2026-12-22, parity/modify): G-64: a design without history lists its features in the
+  browser; fillets, chamfers and holes are edited in their dialogs, others deleted or dissolved
+  (`direct_features.py`).

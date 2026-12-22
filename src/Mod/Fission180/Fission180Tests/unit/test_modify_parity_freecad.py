@@ -38,7 +38,7 @@ class ModifyParity(unittest.TestCase):
         last = re.search(r"modify parity done (\d+)", out)
         self.assertEqual(bad, [], out[-3000:])
         self.assertIsNotNone(last, out[-3000:])
-        self.assertGreaterEqual(int(last.group(1)), 112, out[-3000:])
+        self.assertGreaterEqual(int(last.group(1)), 146, out[-3000:])
 
 
 if __name__ == "__main__":
