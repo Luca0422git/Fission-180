@@ -77,13 +77,29 @@ Everything on the list is done or closed; what is open is under "Not done". If s
 ## For the parent session
 
 - `src/Mod/Fission180/docs/ai/` is out of date on this branch: run `tools/fission180/make_ai_docs.py` after
-  merging (`test_ai_docs_contract` fails until then, 4 tests, only for that).
+  merging (`test_ai_docs_contract` fails until then, 4 tests, only for that). First record the example
+  add_drawing_annotation#1 again with `FISSION180_DOCS_RECORD=1` (the docs suite names it).
 - Lesson: a check that passes must be seen to fail: `drawing_unopened_sheets` passed five times without
   the fix, because the file had been made with the window.
 
 ## Tests run
 
-(see the end of the round below)
+`origin/develop` had nothing new to merge at the end.
+
+- GUI: the 49 scenarios with drawings in them: `pass 49`, none repeated. The parts list's default place
+  changed during that run, so the six it could touch ran again on the final code: `ai_drawing_part: PASS (67
+  checks)`, `ai_drawing_assembly: PASS (45)`, `ai_drawing_sheetmetal: PASS (33)`, `book_drawings_exploded: PASS
+  (96)`, `replay_drawings: PASS (166)`, `drawing_unopened_sheets: PASS (11)`.
+- `headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing`; `agent summary: 81 checks, 0 failed`;
+  `rebuild summary: 6 parts, 178 checks, 0 failed`; `recognize summary: 71 parts, 0 failed`.
+- **Not green:** `docs summary: 259 items, 1 failed`: the recorded answer of the example
+  add_drawing_annotation#1 (a note at x 20 is moved in to 49.56, so that it starts on the sheet). See "For
+  the parent session".
+- Unit files, one by one: 482 of 491 passed. `test_ai_docs_contract` waits for the generated docs (it passed
+  with them rebuilt, 29 tests; they were put back). The other 8 (hardware_stack, legacy, six sketch files)
+  failed the same on untouched develop because they were started without the test profile of
+  `run_tests.sh`; with it all 8 passed.
+- `check_waits: fixed waits 0 (allowed 0)`. Not run: the golden models and the GUI scenarios of other areas.
 
 ## Change list
 
