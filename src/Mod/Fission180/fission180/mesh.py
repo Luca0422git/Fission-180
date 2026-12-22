@@ -2068,11 +2068,11 @@ CANCELLED_WORDS = "Cancelled: the bodies were not combined."
 STOPPED = "Cancelled: the body is as it was."
 
 
-def _in_background(work, title, cancelled=STOPPED, here=False):
+def _in_background(work, title, cancelled=STOPPED, here=False, leave=False):
     """work(report) with the window's progress and Cancel (PROGRESS), on a worker thread when
     there is a window: plain numbers only in `work`, no FreeCAD object. Cancel: MeshError.
     `here`: FreeCAD objects are made in it, so on this thread; the window answers at each
-    report(how far, 0..1)."""
+    report(how far, 0..1). `leave`: Cancel does not wait for the thread (mesh_progress.run)."""
     from .mesh_boolean_core import Cancelled
 
     progress = running = _RUNNING[0]
@@ -2086,7 +2086,7 @@ def _in_background(work, title, cancelled=STOPPED, here=False):
         if here:
             return work(progress or (lambda _fraction: None))
         if progress is not None and hasattr(progress, "run"):
-            return progress.run(work)
+            return progress.run(work, leave)
         return work(progress)
     except Cancelled:
         log("mesh: cancelled (%s)" % title.rstrip("."))
