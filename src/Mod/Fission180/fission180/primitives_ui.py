@@ -28,6 +28,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, drag_guard, extrude_finish, handle_look, handles3d, log
+from . import design_units
 from . import bodies_row_ui, extrude_bodies, primitive_bodies
 from . import extrude_bodies_core as bodies_core
 from . import preview
@@ -925,7 +926,9 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
 
     # -- to override --------------------------------------------------------------------------------------
     def _defaults(self):
-        return primitives.with_defaults(self.kind, {})
+        start = primitives.with_defaults(self.kind, {})
+        lengths = ("length", "width", "height", "diameter", "inner_diameter", "torus_diameter")
+        return design_units.start_values(start, lengths, self.doc)
 
     def _defaults_for_new(self):
         """Options only a new step gets (a step being edited keeps what it was made with).
@@ -1633,7 +1636,7 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         return [circle_points(cx, cy, r)] + cross_points(cx, cy, self._mark())
 
     def _height_value(self, field, value):
-        value = round(value, 2)
+        value = design_units.dragged(value, self.doc)
         if abs(value) < 0.01:
             value = 0.01 if value >= 0 else -0.01
         self.options["height"] = value
@@ -2306,7 +2309,7 @@ class BoxPanel(PlacedPanel):
             sy=1.0 if y1 >= y0 else -1.0,
             length=length,
             width=width,
-            height=primitives.nice(min(length, width)),
+            height=design_units.nice(min(length, width)),
         )
 
     def _side_value(self, key, side_key, field, value, side):
@@ -2396,7 +2399,7 @@ class CylinderPanel(PlacedPanel):
     def _placed(self, points):
         (cx, cy), (px, py) = points
         diameter = 2.0 * math.hypot(px - cx, py - cy)
-        self.options.update(x=cx, y=cy, diameter=diameter, height=primitives.nice(diameter))
+        self.options.update(x=cx, y=cy, diameter=diameter, height=design_units.nice(diameter))
 
     def _handle_specs(self):
         o = self.options
@@ -2458,7 +2461,7 @@ class SpherePanel(PlacedPanel):
             frame = primitives.global_frame(self.ref, self.options)
             pixel = view_scale(view, frame.multVec(App.Vector(cx, cy, 0)))
             width = view.getSize()[0] * pixel
-            diameter = primitives.nice(width / 8.0)
+            diameter = design_units.nice(width / 8.0)
         except Exception:
             diameter = 10.0
         self.options.update(x=cx, y=cy, diameter=diameter)
@@ -2534,7 +2537,7 @@ class TorusPanel(PlacedPanel):
         (cx, cy), (px, py) = points
         inner = 2.0 * math.hypot(px - cx, py - cy)
         self.options.update(
-            x=cx, y=cy, inner_diameter=inner, torus_diameter=primitives.nice(inner / 5.0)
+            x=cx, y=cy, inner_diameter=inner, torus_diameter=design_units.nice(inner / 5.0)
         )
 
     def _handle_specs(self):

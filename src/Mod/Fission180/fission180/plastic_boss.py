@@ -60,7 +60,6 @@ from .plastic_boss_core import (  # noqa: F401  (the Boss's settings, re-exporte
     outer_diameter,
     rib_angles,
     summary,
-    _r,
 )
 
 FP_TYPE = "PartDesign::FeaturePython"

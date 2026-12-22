@@ -1854,7 +1854,7 @@ class CompareDialog(QtWidgets.QDialog):
                 volume = volume_of_file(file)
                 if volume is not None:
                     summary["volume"] = volume
-            rows = core.compare(summaries[0], summaries[1])
+            rows = _compared(*summaries)
             for file in files:
                 try:
                     os.remove(file)
@@ -1908,10 +1908,18 @@ class CompareFilesDialog(CompareDialog):
                 if volume is not None:
                     summary["volume"] = volume
                 summaries.append(summary)
-            return core.compare(summaries[0], summaries[1])
+            return _compared(*summaries)
         except Exception as exc:
             warn("compare: %s" % exc)
             return [("Could not compare", str(exc), "", False)]
+
+
+def _compared(first, second):
+    """core.compare with the volume in the design's units."""
+    from . import design_units, design_units_core
+
+    unit = design_units.length_unit()
+    return core.compare(first, second, unit, design_units_core.per_unit(unit))
 
 
 # -- recovery copies ----

@@ -95,6 +95,7 @@ LIBRARY = (
     make_rule("Copper (in)", units="in", thickness="0.04"),
 )
 DEFAULT_RULE = LIBRARY[0]["name"]
+DEFAULT_RULE_INCH = LIBRARY[1]["name"]  # in a design in inches
 
 
 def library_rule(name):

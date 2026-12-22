@@ -40,6 +40,13 @@ STORE_NAME = "SheetMetalRules"
 RULE_PROP = "Fission180SheetMetalRule"
 
 
+def default_rule_name(doc):
+    """The rule a design without rules of its own starts with, in the design's units."""
+    from . import design_units
+
+    return core.DEFAULT_RULE_INCH if design_units.design_is_inch(doc) else core.DEFAULT_RULE
+
+
 def rules_object(doc, create=False):
     """The design's rule store, or None. create=True makes it (with the default rule)."""
     if doc is None:
@@ -51,8 +58,8 @@ def rules_object(doc, create=False):
     obj.Label = "Sheet Metal Rules"
     obj.addProperty("App::PropertyString", "RulesJson", "SheetMetal", "The design's rules")
     obj.addProperty("App::PropertyString", "ActiveRule", "SheetMetal", "Root component's rule")
-    obj.RulesJson = json.dumps([core.library_rule(core.DEFAULT_RULE)])
-    obj.ActiveRule = core.DEFAULT_RULE
+    obj.RulesJson = json.dumps([core.library_rule(default_rule_name(doc))])
+    obj.ActiveRule = default_rule_name(doc)
     for prop in ("RulesJson", "ActiveRule"):
         try:
             obj.setEditorMode(prop, 2)
@@ -92,7 +99,7 @@ def design_rules(doc):
     """The rules In This Design: the store's, then those only a copied store has (an
     inserted design's own rules; the next save_rule keeps them in the store)."""
     obj = rules_object(doc)
-    rules = [core.library_rule(core.DEFAULT_RULE)]
+    rules = [core.library_rule(default_rule_name(doc))]
     if obj is not None:
         try:
             rules = _stored(obj)
@@ -167,7 +174,7 @@ def active_rule_name(doc, component=None):
     obj = rules_object(doc)
     if obj is not None and obj.ActiveRule:
         return obj.ActiveRule
-    return core.DEFAULT_RULE
+    return default_rule_name(doc)
 
 
 def set_active_rule(doc, name, component=None):

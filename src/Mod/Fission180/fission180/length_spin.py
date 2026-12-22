@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""A plain spin box for a length, in the design's units.
+
+value(), setValue() and valueChanged are millimetres as in any spin box of Fission 180's code;
+what the person sees and types is the design's unit: 0.254 in a design in inches reads
+"0.01 in", and "1/8", "3 mm" and "0.125" can be typed. For the few boxes that are no
+taskui.DistanceField (a sketch tool's own small panel, a slider's number box): they said "mm"
+in every design (the inch walk, 2026-12-22)."""
+
+import FreeCAD as App
+
+from . import design_units, design_units_core as core
+from .compat import QtGui, QtWidgets
+
+DIGITS = {"mm": 3, "cm": 4, "m": 6, "in": 4, "ft": 5}  # (as fine as the boxes in mm were)
+
+
+class LengthSpin(QtWidgets.QDoubleSpinBox):
+    def __init__(self, doc=None, parent=None):
+        super().__init__(parent)
+        self.unit = design_units.length_unit(doc)
+        self.length = True  # (set_length: a box that also takes angles or a count)
+        self.setDecimals(6)
+        self.setSuffix(" " + self.unit)
+
+    def set_length(self, on, suffix="", decimals=3):
+        """The box holds a length, or a plain number with its own suffix."""
+        value = self.value()
+        self.length = bool(on)
+        self.setDecimals(6 if on else decimals)
+        self.setSuffix(" " + self.unit if on else suffix)
+        self.setValue(value)
+
+    def textFromValue(self, value):
+        if not self.length:
+            return super().textFromValue(value)
+        text = "%.*f" % (DIGITS[self.unit], value / core.MM_PER_UNIT[self.unit])
+        if self.unit != "mm" and "." in text:
+            text = text.rstrip("0").rstrip(".")
+        return "0" if text in ("", "-0") else text
+
+    def _read(self, text):
+        """Millimetres of what is typed: as every value box reads it (parameters too)."""
+        from . import parameters
+
+        return parameters.read(App.ActiveDocument, text, "length").value
+
+    def valueFromText(self, text):
+        if not self.length:
+            return super().valueFromText(text)
+        try:
+            return float(self._read(text))
+        except Exception:
+            return self.value()
+
+    def validate(self, text, pos):
+        if not self.length:
+            return super().validate(text, pos)
+        try:
+            inside = self.minimum() - 1e-9 <= float(self._read(text)) <= self.maximum() + 1e-9
+        except Exception:
+            inside = False  # (half typed: "1/", "1 1")
+        kind = QtGui.QValidator.Acceptable if inside else QtGui.QValidator.Intermediate
+        return kind, text, pos

@@ -30,6 +30,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from . import design_units
 from . import commands, insert_ui, log, mesh, mesh_pick_ui, mesh_ui, taskui, warn
 from . import mesh_core as core
 from . import mesh_edit_core as ec
@@ -843,7 +844,8 @@ class DirectEditPanel(mesh_ui.MeshPanel):
     def _show_edits(self):
         self.edit_list.clear()
         for n, edit in enumerate(self.edits, start=1):
-            self.edit_list.addItem("%d  %s" % (n, ec.describe(edit)))
+            text = ec.describe(edit, design_units.length_unit(self.doc))
+            self.edit_list.addItem("%d  %s" % (n, text))
         self.undo_button.setEnabled(bool(self.edits))
 
     def _fill_changed(self):

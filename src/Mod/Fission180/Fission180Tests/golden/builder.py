@@ -31,7 +31,9 @@ class Builder(core.Builder):
         self.doc = App.openDocument(path)
         self.doc.recompute()
         self.body = self.doc.getObject(body)
-        self.objects = {key: self.doc.getObject(name) for key, name in names.items()}
+        self.objects = {
+            key: self.doc.getObject(name) if name else None for key, name in names.items()
+        }
         from fission180 import upgrade
 
         # What the GUI does once a file is open: steps of an older Fission 180 are rebuilt.

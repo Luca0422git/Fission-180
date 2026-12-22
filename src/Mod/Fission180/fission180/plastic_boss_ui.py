@@ -14,6 +14,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, curve_pick, curves, extrude, log, plastic, plastic_boss as pb, preview
+from . import design_units
 from . import plastic_hold, profile_pick, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
@@ -94,7 +95,6 @@ def selected_points():
 
 
 class BossPanel(Panel):
-    DESIGN_UNIT_TEXTS = True  # (its messages give lengths in mm: shown in the design's units)
     title = "Boss"
     icon = "pl_boss"
     last = None
@@ -130,7 +130,9 @@ class BossPanel(Panel):
         self.rule = plastic.rule_for_body(self.body) if self.body is not None else None
         if self.rule is None:
             self.rule = plastic.rule_for_body(None)
-        self.options = pb.default_options(self.rule)
+        self.inch = design_units.design_is_inch(doc)
+        screw = pb.SCREW_INCH if self.inch else pb.SCREW
+        self.options = pb.default_options(self.rule, screw, self.inch)
         if feature is not None:
             try:
                 self.refs, options, self.participants, self.steps = pb.read(feature)
@@ -564,7 +566,7 @@ class BossPanel(Panel):
         # the sizes follow the screw (the rule-linked values stay linked)
         self.options["screw"] = screw
         for side in (1, 2):
-            fresh = pb.side_defaults(side, self.rule, screw)
+            fresh = pb.side_defaults(side, self.rule, screw, self.inch)
             s = self.options["side%d" % side]
             for key in (
                 "diameter",
@@ -1111,7 +1113,7 @@ class BossPanel(Panel):
 
     @safe
     def _offset_dragged(self, distance):
-        value = self._held(("offset",), round(distance, 2), "dragged")
+        value = self._held(("offset",), design_units.dragged(distance, self.doc), "dragged")
         self._quiet = True
         try:
             self.offset.set_value(value)

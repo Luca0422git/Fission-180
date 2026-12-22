@@ -1154,15 +1154,16 @@ COMPARE_ROWS = [
     ("sketches", "Sketches"),
     ("features", "Features"),
     ("objects", "Objects in the file"),
-    ("volume", "Total volume (mm^3)"),
+    ("volume", "Total volume (%s^3)"),
     ("size", "File size"),
     ("lastModifiedDate", "Last saved"),
 ]
 
 
-def compare(a, b):
+def compare(a, b, unit="mm", per=1.0):
     """Rows (title, value of a, value of b, changed) for two summaries (volume only when
-    both have it: versions_ui adds it after loading the files in FreeCAD)."""
+    both have it: versions_ui adds it after loading the files in FreeCAD), the volume in
+    `unit`s (`per` mm each)."""
     rows = []
     for key, title in COMPARE_ROWS:
         if key not in a and key not in b:
@@ -1171,8 +1172,12 @@ def compare(a, b):
         if key == "size":
             text_a, text_b = human_size(va), human_size(vb)
         elif key == "volume":
-            text_a = "%.2f" % va if isinstance(va, (int, float)) else "?"
-            text_b = "%.2f" % vb if isinstance(vb, (int, float)) else "?"
+            title = title % unit
+            digits = 2 if unit == "mm" else 4
+            text_a, text_b = (
+                "%.*f" % (digits, v / per**3) if isinstance(v, (int, float)) else "?"
+                for v in (va, vb)
+            )
         elif key == "lastModifiedDate":
             text_a, text_b = pretty_time(va or ""), pretty_time(vb or "")
         else:

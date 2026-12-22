@@ -39,6 +39,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import blend, commands, fillet_core as core, fillet_sets, log, shape_checks, ui_icon
+from . import design_units
 from . import layout_items, ui_icon_path, value_limits, warn
 from .blend_field import SaveFinishes, ValueField
 from .compat import QtCore, QtGui, QtWidgets
@@ -545,7 +546,8 @@ class BlendPanel(Panel):
         # The selection box: one row (selection set) per entry of spec["sets"], its picks in
         # groups[row]. Rule Fillet: groups[0] and refs2 are the two boxes' faces, features /
         # features2 the steps picked in them.
-        self.spec = core.default_spec(self.kind)
+        self.spec = design_units.start_values(core.default_spec(self.kind), ("radius",), doc)
+        self.spec["sets"] = [self._new_set()]
         self.groups = [[]]
         self.active = 0
         self.refs2 = []
@@ -673,7 +675,7 @@ class BlendPanel(Panel):
             while len(self.groups) < len(spec["sets"]):
                 self.groups.append([])
             if not spec["sets"]:
-                spec["sets"].append(core.new_set(self.kind, spec.get("mode", "fillet")))
+                spec["sets"].append(self._new_set(spec.get("mode", "fillet")))
             self.refs2, self.features, self.features2 = refs2, features, features2
             for prop in feature.PropertiesList:
                 row, option = fillet_sets.prop_key(spec, prop)
@@ -987,6 +989,11 @@ class BlendPanel(Panel):
         self._refresh_rows()
         if rebuild:
             self._refs_changed(recompute=False)
+
+    def _new_set(self, mode="fillet"):
+        """A selection set with the sizes a new one starts with, in the design's units."""
+        lengths = ("radius", "chord", "start", "end", "distance", "distance2")
+        return design_units.start_values(core.new_set(self.kind, mode), lengths, self.doc)
 
     def _add_row(self, *_):
         """Fusion's "+": a new, empty selection set with the sizes of the current one."""
@@ -3719,7 +3726,7 @@ class FilletPanel(BlendPanel):
             if mode == self.mode:
                 return
             self.spec["mode"] = mode
-            self.spec["sets"] = [core.new_set(self.kind, mode)]
+            self.spec["sets"] = [self._new_set(mode)]
             self.groups = [[]]
             self.active = 0
             self.refs2, self.features, self.features2 = [], [], []
