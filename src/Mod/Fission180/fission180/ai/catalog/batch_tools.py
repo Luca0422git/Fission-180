@@ -10,19 +10,23 @@ from .kit import array, enum, schema, string
 from .registry import define, example
 
 MOST = 60
+PICTURES = 4  # (each costs the AI some 1,000 tokens)
 # A tool that destroys is asked for by itself (an AI app may ask the person first, by tool
 # name); undo and redo would cut the group; the others are answered outside the program.
 ALONE = ("run_steps", "undo", "redo", "ask_person", "close_design", "switch_design")
 REFERENCE = re.compile(r"\$(\d+)$")
 
 
-def not_inside(tool):
+def not_inside(tool, args=None):
     """Why `tool` cannot be a step of run_steps, or ""."""
     entry = registry.BY_NAME.get(tool)
     if entry is None:
         return "there is no tool called %r" % tool
+    if tool == "modify_drawing" and (args or {}).get("kind") in ("move", "rotate"):
+        return ""  # (only its delete takes something away)
     if tool in ALONE or entry["destructive"] or entry["category"] == "help":
-        return "%s is called by itself, not in run_steps" % tool
+        why = " (it deletes: the person may be asked)" if entry["destructive"] else ""
+        return "%s is called by itself, not in run_steps%s" % (tool, why)
     return ""
 
 
@@ -47,7 +51,7 @@ def _extra_run_steps(args, problems):
             continue  # (the schema says it)
         tool, given = step.get("tool"), step.get("args", {})
         where = "step %d (%s)" % (i, tool)
-        why = not_inside(tool) if isinstance(tool, str) else ""
+        why = not_inside(tool, given) if isinstance(tool, str) else ""
         if why:
             problems.append("step %d: %s" % (i, why))
             continue
@@ -73,7 +77,9 @@ define(
     "step 2 made). All arguments are checked before anything runs. A step that fails stops the "
     "run: the steps before it stand, and the answer says which one failed and why, so give "
     'only the rest again (on_error "undo": take everything back). Each step answers with its '
-    "id and any warning; the bodies are told once, at the end.",
+    "id and any warning; the bodies are told once, at the end. Not in it: tools that delete, "
+    "undo, redo, questions and help. Several renders give several pictures (the last %d). More "
+    "than 20 changes: Undo reaches only the last 20." % PICTURES,
     schema(
         {
             "steps": array(

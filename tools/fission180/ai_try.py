@@ -396,7 +396,8 @@ class Session:
             if item.get("type") != "image":
                 continue
             data = base64.b64decode(item["data"])
-            path = os.path.join(self.folder, "pictures", "%03d-%s.png" % (self.count, name))
+            part = "-%d" % (len(pictures) + 1) if pictures else ""
+            path = os.path.join(self.folder, "pictures", "%03d-%s%s.png" % (self.count, name, part))
             with open(path, "wb") as handle:
                 handle.write(data)
             size = [int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")]

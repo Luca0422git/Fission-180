@@ -166,7 +166,35 @@ def used_up_body():
     _print(ok, "a joint finds the barrel's end on the component Box", text)
 
 
-CASES = (out_of_date, new_sketch, used_up_body)
+def steps_together():
+    """run_steps: a view on a sheet moved in it, two renders give two pictures, what it refuses
+    says why, and more changes than Undo keeps are said."""
+    new()
+    base = {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40], "name": "base"}], "name": "Base"}
+    answer = executor.run("run_steps", {"steps": [
+        {"tool": "create_sketch", "args": base},
+        {"tool": "extrude", "args": {"profile": "$1", "distance": 10, "name": "Plate"}},
+        {"tool": "render", "args": {"view": "top", "width": 200, "height": 150}},
+        {"tool": "render", "args": {"view": "front", "width": 300, "height": 150}},
+        {"tool": "create_drawing", "args": {}},
+        {"tool": "add_drawing_view", "args": {"kind": "base", "orientation": "Front"}},
+    ]}, _HOST[0])  # fmt: skip
+    _print(not answer["is_error"], "a part, two pictures and a drawing in one call", answer["text"])
+    earlier = answer.get("earlier_images") or []
+    _print(len(earlier) == 1 and earlier[0] != answer["image_png_base64"], "both pictures come back")
+    view = App.ActiveDocument.findObjects("TechDraw::DrawViewPart")[0]
+    ok, text = call("run_steps", steps=[
+        {"tool": "modify_drawing", "args": {"kind": "move", "items": [view.Name], "to": [120, 150]}}])
+    _print(ok, "a view is moved in run_steps", text)
+    ok, text = call("run_steps", steps=[
+        {"tool": "modify_drawing", "args": {"kind": "delete", "items": [view.Name]}}])  # fmt: skip
+    _print(not ok and "it deletes" in text, "...a delete is not, and the answer says why", text)
+    ok, text = call("run_steps", steps=[
+        {"tool": "set_parameter", "args": {"name": "p%d" % i, "value": i + 1}} for i in range(24)])
+    _print(ok and "One undo takes back its last 20 changes" in text, "what Undo reaches is said", text)
+
+
+CASES = (out_of_date, new_sketch, used_up_body, steps_together)
 
 
 def main():

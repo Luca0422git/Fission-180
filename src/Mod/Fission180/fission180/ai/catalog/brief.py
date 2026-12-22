@@ -245,7 +245,7 @@ BRIEF = {
     "export_configurations": "Write each configuration to its own file.",
     "run_steps": "Several tools in one call and one Undo step: the way to build a planned part. "
     'An earlier step: its name, its id or "$2". A failing step stops the run (what came before '
-    'stands, unless on_error "undo").',
+    'stands, unless on_error "undo"). Not in it: deleting, undo, get_help.',
     "sketch_autoconstrain": "Add the constraints and dimensions a sketch still misses, in one "
     "step: for one drawn with add_to_sketch or taken from an SVG / DXF, before extruding.",
     "sketch_in_space": "Draw and hold 3D curves of a sketch: paths for sweep and pipe, rails for "

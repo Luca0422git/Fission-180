@@ -62,9 +62,8 @@ def _out_of_reach(count):
     if count <= 0:
         return ""
     return (
-        " Undo does not reach the first %d change%s of it: without a window FreeCAD keeps only "
-        "the last 20. Give fewer steps in one call to have all of it in one undo."
-        % (count, "" if count == 1 else "s")
+        " One undo takes back its last 20 changes, not the first %d (FreeCAD keeps 20): at most "
+        "20 changes in one call to have all of it in one undo." % count
     )
 
 
@@ -86,7 +85,7 @@ def run_steps(ctx, args):
     steps = args["steps"]
     total = len(steps)
     before = _undo_lists()
-    made, rows, picture, failed = {}, [], None, None
+    made, rows, pictures, failed = {}, [], [], None
     watch, hint = approach_core.RepeatWatch(), ""
     count = {}  # design -> the changes of this call (Undo may keep fewer)
     ctx.began_design = False
@@ -109,7 +108,8 @@ def run_steps(ctx, args):
                     count[name] = count.get(name, 0) + added
                 row, made[i] = _row(answer.get("text"))
                 rows.append("%d. %s" % (i, row))
-                picture = answer.get("image_png_base64") or picture
+                if answer.get("image_png_base64"):
+                    pictures.append(answer["image_png_base64"])
                 ctx.began_design = ctx.began_design or tool == "new_design"
                 if not catalog.is_read_only(tool):
                     hint = watch.note(tool, given, True, True) or hint
@@ -129,15 +129,16 @@ def run_steps(ctx, args):
                 undo_groups.note(name, new, ctx.title)
             except Exception as exc:
                 warn("AI: the undo of a run of steps: %s" % exc)
-    return _answer(args, rows, picture, failed, total, hint, _out_of_reach(lost))
+    return _answer(args, rows, pictures[-batch_tools.PICTURES :], failed, total, hint, _out_of_reach(lost))
 
 
-def _answer(args, rows, picture, failed, total, hint, lost):
+def _answer(args, rows, pictures, failed, total, hint, lost):
+    picture, earlier = (pictures[-1], pictures[:-1]) if pictures else (None, None)
     doc = App.ActiveDocument
     now = executor.summary(doc) if doc is not None else ""
     if failed is None:
         text = "Done: all %d steps. %s%s\n%s%s" % (total, now, lost, "\n".join(rows), hint)
-        return bridge_core.result(text, picture)
+        return bridge_core.result(text, picture, earlier_images=earlier)
     i, tool, why = failed
     why = _NOT_DONE.sub("", why)
     head = "Stopped at step %d of %d (%s): %s" % (i, total, tool, why)
@@ -161,4 +162,4 @@ def _answer(args, rows, picture, failed, total, hint, lost):
                 "\n".join(rows),
             )
         )
-    return dict(bridge_core.error_result(text), image_png_base64=picture)
+    return bridge_core.result(text, picture, True, earlier)
