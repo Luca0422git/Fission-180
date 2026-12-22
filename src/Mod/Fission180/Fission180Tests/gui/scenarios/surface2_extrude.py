@@ -16,8 +16,8 @@ Path X4 (Esc): edit again, Extent Distance, Esc: still z 20 .. 35.
 Path X5 (To Object, a body): the line shown again; Extrude, click the line, Extent To Object,
         click the box's row in the browser: the band rises to the box's underside (z 0 ..
         20, area 600). OK.
-Path X6 (an empty design): a new design, SURFACE > Extrude: the dialog waits, nothing built,
-        Start offers From Object and Extent All; Esc.
+Path X6 (an empty design): a new design, SURFACE > Extrude: no dialog, it says to
+        draw a sketch first; nothing is built.
 """
 
 import FreeCAD as App
