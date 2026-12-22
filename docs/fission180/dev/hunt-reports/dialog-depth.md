@@ -34,7 +34,7 @@ New scenarios for what was not checked anywhere as a whole:
 |---|---|---|---|
 | Draft | Angle Mode Relative / Absolute (confirmed) | absolute only | built |
 | Draft | editing opens with Faces taking the clicks (confirmed) | the same already | - |
-| Mirror, patterns | Object type Construction Geometry (confirmed) | missing | no: see Next |
+| Mirror, patterns | Object type Construction Geometry (confirmed) | there since the third round | - |
 | Combine, Cut | Objects To Cut: Auto-Select or the bodies chosen (the search quotes it on Combine's page; it may be Extrude's text) | one Target Body | no: not confirmed |
 | All | presets: save the dialog's values under a name; "Fusion Defaults"; listed under the Design Extension | missing | no |
 | Draft, Parting Line | Move Parting Line | greyed with the reason (G-84, OpenCASCADE) | no |
@@ -54,6 +54,65 @@ Loft, sweep, fillet, hole, press pull and move were looked at for the keyboard o
 - Whether Fusion's solid Revolve has Project Axis (surface Revolve here has it): not confirmed.
 - A round (conical) wall cannot be drafted to exactly upright: OpenCASCADE refuses, the dialog says so.
   Flat walls can.
+
+## Third round (2026-12-22): the open lists of eleven reports
+
+Every item still open in test-panels, dialog-depth, ui-dialogs, first-hours, parameters, parameters-and-speed,
+configurations, files, files-parity, never-lose-work and windows was tried on `develop` 09528dd1f5. Each report now
+lists only what stays, with the reason.
+
+**New**
+
+1. **Patterns and Mirror take construction planes, axes and points** (type Construction Geometry;
+   `construct_pattern.py`). The copies follow the original, the marker, Suppress, Undo and saving.
+2. **User Coordinate System has its own dialog** in place of FreeCAD's "Attachment mode".
+3. **The box beside an arrow shows the part while you type**, 0.4 s after the last digit. A name, a formula or a
+   half-typed number still waits for Enter.
+4. **Text parameters can choose**: `if(Length < 20 mm; 'Short'; 'Long')`.
+5. **Change Parameters**: a click on a column's title sorts; the Pipe's sizes and the text's Character Spacing are
+   listed; `250 micron` is read.
+6. **Configurations: a Physical Material column for a whole component.** A body in it with its own column keeps that.
+7. **A pattern of many copies over each other** is drawn as a preview, says so, and is built on OK only (60 holes
+   0.7 mm apart took about 11 s at every change).
+8. AI: `draft` takes `angle_mode`.
+
+**Fixed**
+
+1. Joints of a body that a Switch Configuration removed were deleted. They rest now and come back with the body.
+2. A Derive said that a parameter renamed in its design was gone. It follows the new name, formulas too. Only for
+   renames made from this version on: older designs did not note the old name.
+3. A sketch text copied into another design left its parameters behind in a hidden second set.
+4. Combine > Intersect of two bodies a hair apart could give an empty result.
+5. After a crash, another program with the old process number hid the recovery notice.
+6. Pictures over about 60 megapixels were refused.
+7. A stopped simulation could leave its folder in the temporary files.
+
+**In the tests**: `navbar_display` and the colour checks read the screen right at any scaling. `primitives_qa_pipe`
+expected the dialog to wait for Enter, which was the listed bug; it now expects the preview.
+
+**For the merger**: run `make_ai_docs.py` and `parity.py` (not committed here, as the brief says).
+
+**Not confirmed**: E as a constant in Fusion, and `micron` as Fusion's own spelling (its unit page does not open here).
+
+Sources: [Configure physical materials](https://help.autodesk.com/cloudhelp/ENU/Fusion-Configurations/files/CFG-PHYSICAL-MATERIAL.htm),
+[Unit types](https://help.autodesk.com/cloudhelp/ENU/Fusion-Model/files/DSN-REF-PARAMETERS-UNITS.htm) (both read as search quotes).
+
+### Tests run in the third round
+
+@@TESTS@@
+
+### Change list of the third round
+
+- Patterns and Mirror can repeat construction planes, axes and points.
+- User Coordinate System has its own dialog.
+- The part follows while you type in the box beside an arrow.
+- Text parameters can choose between texts with if( ; ; ).
+- Change Parameters can be sorted, and lists the sizes of a Pipe and the spacing of a sketch text.
+- Configurations: a material for a whole component.
+- Joints come back when a configuration brings their body back.
+- A Derive follows a parameter that is renamed in its design.
+- A sketch text copied to another design brings its parameters.
+- A pattern warns before it builds many copies that lie over each other.
 
 ## Tests run
 

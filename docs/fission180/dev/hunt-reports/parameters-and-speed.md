@@ -102,8 +102,8 @@ model parameters, `Name = value`: worked, checked again (`docs/fission180/parity
 ## Not done, not confirmed
 
 Closed since (third round, 2026-12-22: `dialog-depth.md`): a text can choose (`if(Length < 20 mm; 'Short'; 'Long')`, Autodesk's API help);
-the Pipe's sizes and the text's Character Spacing are in Change Parameters; `250 micron`; a sketch text copied into another design brings
-its parameters; a Derive follows a parameter renamed in its design.
+the Pipe's sizes and the text's Character Spacing are in Change Parameters; `250 micron`; a sketch text copied
+into another design brings its parameters; a Derive follows a parameter renamed in its design.
 
 What stays, and why:
 
