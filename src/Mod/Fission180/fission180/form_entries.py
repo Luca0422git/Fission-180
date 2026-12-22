@@ -391,9 +391,9 @@ def _mirror_internal(cage, picks, values, context):
 def _faces_and_edges(first, second):
     return [
         Need("faces", first, "first face", most=1, prompt="Select a face"),
-        Need("faces", second, "second face", most=1, prompt="Select the face that matches it"),
-        Need("edges", "Edge (optional)", "first edge", 0, 1, "Select an edge of the first face"),
-        Need("edges", "Matching Edge", "second edge", 0, 1, "Select the edge that matches it"),
+        Need("faces", second, "second face", most=1, prompt="Select its match"),
+        Need("edges", "Edge (optional)", "first edge", 0, 1, "Select an edge"),
+        Need("edges", "Matching Edge", "second edge", 0, 1, "Select its match"),
     ]
 
 

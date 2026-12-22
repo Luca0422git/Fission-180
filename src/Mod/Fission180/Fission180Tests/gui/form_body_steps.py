@@ -127,6 +127,7 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=Non
         panel = b.active_panel()
         h.check("a face picked for the Shell", panel is not None and panel.has_picks())
         if name != "chair":  # (the fillet joins everything smoothly: all faces would be taken away)
+            h.check("it says what to turn off", "every face" in str(panel.error), panel.error)
             s.toggle(panel.tangent)
             h.check("Tangent Chain off: that face alone", len(panel.names()) == 1, panel.names())
         b.type_into(b.task_spinboxes()[0], "%g" % shell[2])

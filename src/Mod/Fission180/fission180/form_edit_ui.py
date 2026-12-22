@@ -36,6 +36,7 @@ class EditFormPanel(taskui.Panel):
 
     def __init__(self, session):
         self.session = session
+        commands.hush()  # (an older hint would hang over the dialog)
         super().__init__(session.doc, "Edit Form")
         self.held = {k: list(v) for k, v in session.picks.items()}
         self.triad, self.mover, self.frame = None, None, None
@@ -50,7 +51,7 @@ class EditFormPanel(taskui.Panel):
 
     # -- the dialog ----------------------------------------------------------------------------------
     def _build(self):
-        self.field = hole_common.SelectionField(self, "picks", "Select faces, edges or vertices")
+        self.field = hole_common.SelectionField(self, "picks", "Select")
         self.field.button.setObjectName("Fission180EditForm_picks")
         self.layout.addRow("T-Spline Vertex/Edge/Face", self.field.widget)
         self.field.set_active(True)

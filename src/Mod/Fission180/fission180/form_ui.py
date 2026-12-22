@@ -262,6 +262,7 @@ def sync():
                 log("Form workspace open in %s" % doc.Label)
         _show_tab(doc is not None and doc.Name in SESSIONS)
         _refresh_browser()
+        _refresh_timeline()
     except Exception as exc:
         warn("Form workspace: %s" % exc)
 
@@ -281,9 +282,19 @@ def sync_soon(*_args):
 
 
 class _Observer:
-    slotUndoDocument = slotRedoDocument = slotActivateDocument = slotDeletedDocument = (
-        slotFinishRestoreDocument
-    ) = lambda self, *_a: sync_soon()
+    slotUndoDocument = slotRedoDocument = slotActivateDocument = slotFinishRestoreDocument = (
+        lambda self, *_a: sync_soon())  # fmt: skip
+
+    def slotDeletedDocument(self, doc):
+        """The session goes with its design at once: the same file opened again right after has the same
+        name, and Finish Form would ask the design that is gone."""
+        try:
+            session = SESSIONS.pop(doc.Name, None)
+            if session is not None and session.mouse is not None:
+                session.mouse.remove()
+        except Exception as exc:
+            warn("Form workspace: %s" % exc)
+        sync_soon()
 
 
 def _show_tab(on):
@@ -295,6 +306,15 @@ def _show_tab(on):
             ribbon.set_form_mode(on)
     except Exception as exc:
         warn("Form tab: %s" % exc)
+
+
+def _refresh_timeline():
+    """An empty timeline says how to begin, in a form other than in a design."""
+    from . import timeline_ui
+
+    shown = timeline_ui.widget()
+    if shown is not None:
+        shown.refresh(force=True)
 
 
 def _refresh_browser():
@@ -383,6 +403,7 @@ class ToolPanel(taskui.Panel):
     def __init__(self, session, key):
         self.session, self.key, self.tool = session, key, ft.TOOLS[key]
         self.title, self.icon = self.tool.title, icon_of(key)
+        commands.hush()  # (an older hint would hang over the dialog)
         super().__init__(session.doc, self.tool.title)
         self.boxes = {n.name: nothing() for n in self.tool.needs}
         self.fields, self.rows = {}, {}

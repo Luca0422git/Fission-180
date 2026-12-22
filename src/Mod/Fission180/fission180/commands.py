@@ -209,6 +209,17 @@ def tell(msg):
         pass
 
 
+def hush():
+    """tell()'s message goes, and does not come back: a dialog that opens would lie under it."""
+    _TOLD["msg"] = None
+    try:
+        from .compat import QtWidgets
+
+        QtWidgets.QToolTip.hideText()
+    except Exception:
+        pass
+
+
 def leave_edit():
     """Finish the edit in progress. A sketch is closed with FreeCAD's own Finish Sketch,
     which first stops the active drawing tool: a plain resetEdit() with a tool still

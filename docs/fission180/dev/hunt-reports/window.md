@@ -2,7 +2,7 @@
 
 ## Next
 
-1. Object Snap in Edit Form (see "Not done").
+1. Object Snap in Face, Subdivide, Insert Edge and Insert Point, as Fusion has it there too.
 2. 30 pictures a second on a real graphics card (cannot be measured here).
 
 ## Built
@@ -32,7 +32,21 @@ Spec and sources: `docs/fission180/parity/form-window.md`.
   edges and the edges of later steps are. Also on the inside of a Shell. After a mirrored copy or a Move in the timeline
   the older rule alone counts there, so some lines can come back. Checked in every `form_body_*`.
 
+- **Object Snap** in Edit Form (`form_snap.py`): Object Snap, Snap Direction (World Space: the closest place, View Space),
+  Offset; onto every solid, surface and mesh body in sight. Checks: `test_form_snap`, `form_snap`.
+
 ## Fixed
+
+**A newcomer's walk** (`form_newcomer`: box, edit, symmetry, crease, a face deleted by mistake, Fill Hole, Finish Form,
+Shell, undo all, redo all, save, open, edit again, save in the middle of a form). Six things stood in the way:
+
+1. A design saved in the middle of a form and opened again at once: Finish Form failed (the workspace still held the
+   closed design). The workspace goes with its design now.
+2. An empty form said "Create a sketch to begin" in the timeline. It says how to go on now.
+3. Fill Hole took the creases round the hole away without a word. It tells, and names the tick that keeps them.
+4. Shell of a smooth form blamed the geometry kernel first. It says now that Tangent Chain takes every face, and what to do.
+5. Edit Form's selection box read "Select fa... + 1 more", Mirror's prompts were cut off. Shorter words.
+6. An older hint hung over the dialog that had just opened (`commands.hush`).
 
 The four branches are joined here: `form/solid` 62c733a383, `form/modify` 088258903f, `form/create` 6a1c60a79b and `develop`
 633133d63c. `Cage.knots` goes through every tool that builds a cage; only Make Uniform drops them (on purpose), and the
@@ -58,8 +72,7 @@ Nothing.
 - **Speed.** On this machine without a graphics card: own work 3.4 to 4.9 ms for each step of a drag with 96, 486 and
   1,944 faces, but only 22 to 25 pictures a second with drawing (an unchanged redraw alone takes 25 to 30 ms).
   The brief's 30 is not shown to be reached; `form_speed` checks our own work only, and now says so.
-- **Object Snap: not built.** A smooth surface follows a cage point only part of the way, so bringing it onto a body needs
-  a sum of its own, and what Fusion snaps to is not confirmed: more than an hour. Guesses are marked in the spec.
+- Object Snap is in Edit Form only; it snaps when the mouse button is let go, not during the drag. Guesses are marked in the spec.
 - **Shell** of a form: with Tangent Chain on (its default) a filleted bottom takes all faces with it, since they run on
   smoothly; the dialog says to turn it off. A wall thicker than the fillet is refused in words. Where a side leans at
   the opening the old ways are tried only, and may refuse.

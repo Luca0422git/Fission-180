@@ -190,13 +190,16 @@ _FILL_NAMES = dict(zip(FILLS, ("reduced", "star", "collapse")))
 
 def _fill_hole(cage, picks, values, _context):
     """Each picked edge's hole, one after the other."""
-    new, left = [], [fc.edge(*e) for e in picks["edges"]]
+    new, left, creases = [], [fc.edge(*e) for e in picks["edges"]], len(cage.creases)
     while left:
         cage, after = fill_hole(cage, left.pop(0), _FILL_NAMES[values["mode"]], values["creases"], values["weld"])
         new += after["faces"]
         rim = set(cage.rim())
         left = [e for e in left if e in rim]
-    return cage, picked(faces=new)
+    after = picked(faces=new)
+    if len(cage.creases) < creases:
+        after["note"] = "The creases round the hole go. Maintain Crease Edges keeps them."
+    return cage, after
 
 
 _tool("FillHole", [ft.Need("edges", prompt="Select an edge of the hole")], _FILL, _fill_hole)
