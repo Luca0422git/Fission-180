@@ -14,7 +14,7 @@ import base64
 import copy
 import time
 
-from .. import bridge_core, geometry_facts, overlap_facts, progress, reply
+from .. import bridge_core, geometry_facts, out_of_date, overlap_facts, progress, reply
 from ..executor import UserError, json_result
 from . import action
 
@@ -570,6 +570,9 @@ def inspect_design(ctx, args):
     info["sketches"] = _sketches(doc)
     if detail != "full":
         short_sketches(info)
+    old = out_of_date.bodies(doc) if any(x.get("status") == "error" for x in steps) else []
+    if old:
+        info["out_of_date"] = [{k: r[k] for k in ("body", "since")} for r in old]
     _assembly(doc, info)
     from .approach_actions import shown_workspace  # (wave 8, ai-behaviour: what the window shows)
 
@@ -1040,6 +1043,9 @@ def check_design(ctx, args):
         ],
         "interference": overlap if args.get("interference", True) else None,
     }
+    old = out_of_date.bodies(doc) if failed else []
+    if old:
+        out["out_of_date"] = [{k: r[k] for k in ("body", "since")} for r in old]
     short_bodies(
         out,
         rows,
