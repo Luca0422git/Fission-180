@@ -20,6 +20,8 @@ def _command():
 
 @unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
 class SurfaceInFreeCAD(unittest.TestCase):
+    groups, least = "shapes,options", 115  # (test_manufacture_surface_tools_freecad: the others)
+
     @classmethod
     def setUpClass(cls):
         code = (
@@ -27,13 +29,19 @@ class SurfaceInFreeCAD(unittest.TestCase):
             "from Fission180Tests.headless import manufacture_surface_check as c; "
             "c.main()" % MODULE
         )
-        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=3000)
+        run = subprocess.run(
+            _command() + ["-c", code],
+            capture_output=True,
+            text=True,
+            timeout=1700,
+            env=dict(os.environ, FISSION180_SURFACE_FILTER=cls.groups),
+        )
         cls.output = (run.stdout + run.stderr).replace("\r", "\n")
 
     def test_every_case_ran(self):
         done = re.search(r"surface check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 215, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), self.least, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"surface check BAD (.*)", self.output), [])
