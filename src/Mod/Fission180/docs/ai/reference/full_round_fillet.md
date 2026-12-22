@@ -7,7 +7,7 @@ It builds the design step(s) `full_round` (the golden models' step language).
 
 ## What it does
 
-Fusion's Full Round Fillet: each selector picks one centre face (a rib's top, say); it is replaced by a round that touches both side faces.
+Fusion's Full Round Fillet: each selector picks one centre face (the top of a rib, also a curved, tapered or drafted one, or a rim of one width between two flat sides); it is replaced by a round that touches both side faces.
 
 ## Arguments
 
