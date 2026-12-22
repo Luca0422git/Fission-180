@@ -154,8 +154,10 @@ Last round (merged from c93328c1; formulas, Remote, Bearing Load, first walk):
 
 - `sim depth done 75`, `formulas done 24`: none BAD. `--only sim`: 256 and 228 checks, 0 failed.
 - 51 scenarios (all of simulation, its journeys, the AI's, typed numbers, looking without changing): PASS.
-- Unit tests without FreeCAD: 7096, all pass. Not run: the whole scenario list, golden and headless on this
-  last code, Windows.
+- Unit tests without FreeCAD: 7096, all pass. `--only golden`: 726 pass, 2 xfail.
+- `--only headless`: 3 failed (sketch_autoconstrain), 27 recorded AI examples out of date, 5 in the AI agent
+  run: **the same list on c93328c1 without this branch**.
+- Not run: the whole scenario list, Windows.
 
 The round before, on the branch with the other helpers' work merged in (their commit fddbf981):
 
