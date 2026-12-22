@@ -973,6 +973,7 @@ def move_row(doc, row_id, index):
 def delete_rows(doc, row_ids):
     """Deleting the active configuration makes the original one active first (Fission 180's
     choice: how Fusion does it is not confirmed)."""
+    from . import animation
 
     table = need(doc)
     first = table["rows"][0]["id"]
@@ -982,6 +983,7 @@ def delete_rows(doc, row_ids):
         if leaves:
             _switch(doc, table, first)
         core.delete_rows(table, row_ids)
+        animation.forget_configurations(doc, row_ids)
 
     now = core.resolve(table, table["active"])
     then = core.resolve(table, first) if leaves else now

@@ -650,6 +650,11 @@ class Canvas(QtWidgets.QWidget):
                 handlers[line] = lambda: self._trail_line(hit[0], shown)
             menu.addSeparator()
             many = len(self.selected) > 1
+            handlers[menu.addAction("Copy Actions" if many else "Copy")] = (
+                self.copy_selected
+            )
+            self._paste_entries(menu, handlers)
+            menu.addSeparator()
             handlers[menu.addAction(ui_icon("delete"), "Delete Actions" if many else "Delete")] = (
                 self.delete_selected
             )
@@ -658,6 +663,8 @@ class Canvas(QtWidgets.QWidget):
             row = self.rows[index] if 0 <= index < len(self.rows) else None
             if row is None:
                 return
+            onto = None if row.startswith("__") else row
+            self._paste_entries(menu, handlers, onto)
             if not row.startswith("__"):
                 trail = menu.addAction("Trail Line Visibility")
                 trail.setCheckable(True)
@@ -666,11 +673,40 @@ class Canvas(QtWidgets.QWidget):
             handlers[menu.addAction(ui_icon("delete"), "Delete Actions of This Row")] = (
                 lambda: self._delete_row(row)
             )
+        elif pos.y() > RULER_H and animation.can_paste(_doc(), "actions"):
+            self._paste_entries(menu, handlers)
         else:
             return
         chosen = menu.exec_(event.globalPos())
         if chosen in handlers:
             _later(handlers[chosen])
+
+    # -- copy and paste ---------------------------------------------------------------------
+    def _paste_entries(self, menu, handlers, onto=None):
+        """Paste and Paste Reversed at the playhead; on the name of another component's row
+        that component does it."""
+        if not animation.can_paste(_doc(), "actions"):
+            return
+        where = " onto %s" % self.labels.get(onto, onto) if onto else ""
+        handlers[menu.addAction("Paste" + where)] = lambda: self.paste(False, onto)
+        handlers[menu.addAction("Paste Reversed" + where)] = lambda: self.paste(True, onto)
+
+    def copy_selected(self):
+        doc = _doc()
+        if doc is None:
+            return
+        if not self.selected:
+            commands.tell("Click an action's bar first, then press Ctrl+C.")
+            return
+        count = ui.call(animation.copy_actions, doc, ui.current(doc), sorted(self.selected))
+        if count:
+            ui.note(
+                "%s copied. Move the playhead, then Ctrl+V."
+                % ("Action" if count == 1 else "%d actions" % count)
+            )
+
+    def paste(self, backwards=False, onto=None):
+        paste_actions(backwards, onto)
 
     def _trail_line(self, action_id, shown):
         """One action's trail line on or off (Fusion: single trail lines can be hidden)."""
@@ -710,8 +746,36 @@ class Canvas(QtWidgets.QWidget):
             self.selected = set()
             ui.note("%d action%s deleted." % (count, "" if count == 1 else "s"))
 
+    def event(self, event):
+        # Ctrl+C / Ctrl+V / Ctrl+A with the timeline clicked are the timeline's, not FreeCAD's
+        try:
+            if event.type() == QtCore.QEvent.ShortcutOverride and self._own_key(event):
+                event.accept()
+                return True
+        except Exception as exc:
+            warn("animation timeline: %s" % exc)
+        return super().event(event)
+
+    def _own_key(self, event):
+        if event.modifiers() != QtCore.Qt.ControlModifier:
+            return None
+        return {
+            QtCore.Qt.Key_C: self.copy_selected,
+            QtCore.Qt.Key_V: self.paste,
+            QtCore.Qt.Key_A: self.select_all,
+        }.get(event.key())
+
+    def select_all(self):
+        self.selected = {a["id"] for a in self.board["actions"]}
+        self.update()
+
     def keyPressEvent(self, event):
         try:
+            own = self._own_key(event)
+            if own is not None:
+                _later(own)
+                event.accept()
+                return
             if event.key() in (QtCore.Qt.Key_Delete, QtCore.Qt.Key_Backspace):
                 if self.selected:
                     _later(self.delete_selected)
@@ -734,6 +798,51 @@ class Canvas(QtWidgets.QWidget):
         except Exception as exc:
             warn("animation timeline: %s" % exc)
         super().keyPressEvent(event)
+
+
+def paste_actions(backwards=False, onto=None):
+    """The copied actions at the playhead of the storyboard shown (`onto`: a component's name);
+    the new bars are selected."""
+    doc = _doc()
+    if doc is None or not commands.finish_open_dialog():
+        return
+    at = ui.playhead(doc)
+    target = animation.component(doc, onto) if onto else None
+    made = ui.call(animation.paste_actions, doc, ui.current(doc), at, backwards, target)
+    if not made:
+        return
+    bars = canvas()
+    if bars is not None:
+        bars.selected = {a["id"] for a in made}
+        bars.update()
+    ui.note(
+        "%s pasted%s at %s."
+        % (
+            "1 action" if len(made) == 1 else "%d actions" % len(made),
+            " reversed" if backwards else "",
+            core.time_text(at),
+        )
+    )
+
+
+def copy_storyboard(name):
+    doc = _doc()
+    if name not in animation.storyboards(doc):
+        commands.tell("%s is still empty: there is nothing to copy." % name)
+        return
+    animation.copy_storyboard(doc, name)
+    ui.note("%s copied: right-click a storyboard's tab > Paste." % name)
+
+
+def paste_storyboard():
+    doc = _doc()
+    if doc is None or not commands.finish_open_dialog():
+        return
+    made = ui.call(animation.paste_storyboard, doc)
+    if made:
+        ui.set_current(made)
+        ui.set_playhead(0.0)
+        ui.note("%s pasted." % made)
 
 
 class TimelinePanel(QtWidgets.QWidget):
@@ -967,11 +1076,16 @@ class TimelinePanel(QtWidgets.QWidget):
             if index >= 0:
                 name = self.tabs.tabText(index)
                 handlers[menu.addAction("Rename")] = lambda: self._rename_tab(index)
+                handlers[menu.addAction("Copy")] = lambda: copy_storyboard(name)
+                if animation.can_paste(doc, "storyboard"):
+                    handlers[menu.addAction("Paste")] = paste_storyboard
                 handlers[menu.addAction("Duplicate")] = lambda: self._duplicate(name)
                 handlers[menu.addAction("Reverse")] = lambda: self._reverse(name)
                 menu.addSeparator()
                 handlers[menu.addAction(ui_icon("delete"), "Delete")] = lambda: self._delete(name)
                 menu.addSeparator()
+            if index < 0 and animation.can_paste(doc, "storyboard"):
+                handlers[menu.addAction("Paste")] = paste_storyboard
             handlers[menu.addAction("New Storyboard")] = ui.new_storyboard_command
             chosen = menu.exec_(self.tabs.mapToGlobal(pos))
             if chosen in handlers:
