@@ -457,6 +457,13 @@ def make_way_for(name):
         cmd = None
     if cmd is None:
         return True
+    try:  # the FORM workspace has its own tools (form_ui)
+        from . import form_ui
+
+        if form_ui.refuses(name):
+            return False
+    except Exception as exc:
+        warn("%s in the FORM workspace: %s" % (name, exc))
     if name in NEEDS_BODY and not _body_for(name):
         return False
     if name == "Std_AddonMgr":

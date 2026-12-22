@@ -14,7 +14,7 @@ SMALL = 18  # menu / quick-access icon size
 
 
 # Tabs shown only in their own mode (never remembered as the tab to go back to).
-CONTEXTUAL = ("sketch", "drawing", "mesh_direct", "flat_pattern", "sim_setup", "sim_results")
+CONTEXTUAL = ("sketch", "drawing", "mesh_direct", "form", "flat_pattern", "sim_setup", "sim_results")
 # The SIMULATION workspace's tabs (simulation_ui): shown instead of the design's tabs.
 SIMULATION_TABS = ("sim_setup", "sim_results")
 # The MANUFACTURE workspace's tabs (manufacture_ui, wave 7 cam): shown instead of the design's.
@@ -696,6 +696,10 @@ class RibbonWidget(QtWidgets.QWidget):
         self._mesh_direct_mode = False
         if "mesh_direct" in self.tab_buttons:
             self.tab_buttons["mesh_direct"].setVisible(False)
+        # The FORM tab shows alone while a form is open (form_ui).
+        self._form_mode = False
+        if "form" in self.tab_buttons:
+            self.tab_buttons["form"].setVisible(False)
         # The FLAT PATTERN tab shows only while a flat pattern is open (sheet metal).
         if "flat_pattern" in self.tab_buttons:
             self.tab_buttons["flat_pattern"].setVisible(False)
@@ -1131,6 +1135,7 @@ class RibbonWidget(QtWidgets.QWidget):
         self.tab_buttons["sketch"].setVisible(on and not drawing)
         if not drawing:
             back = "flat_pattern" if getattr(self, "_flat_mode", False) else self._user_tab
+            back = "form" if self._form_mode else back
             self.select_tab("sketch" if on else back)
         log("ribbon: sketch mode %s" % ("on" if on else "off"))
 
@@ -1146,6 +1151,38 @@ class RibbonWidget(QtWidgets.QWidget):
         elif self.current_tab() == "mesh_direct":
             self.select_tab("sketch" if self._sketch_mode else self._user_tab)
         log("ribbon: direct mesh editing %s" % ("on" if on else "off"))
+
+    def set_form_mode(self, on):
+        """While a form is open Fusion shows its FORM tab instead of the design's tabs (a sketch
+        opened meanwhile adds its own); the tab from before comes back after."""
+        if on == self._form_mode or "form" not in self.tab_buttons:
+            return
+        self._form_mode = on
+        if on:
+            self._keep_form_tab()
+        else:
+            self._redraw_design_tabs()
+        log("ribbon: form mode %s" % ("on" if on else "off"))
+
+    def _keep_form_tab(self):
+        """After any mode drew the tabs: the FORM tab alone while a form is open in the design."""
+        busy = [getattr(self, "_%s_mode" % m, False) for m in ("drawing", "sim", "cam", "anim", "flat")]
+        if "form" not in self.tab_buttons:
+            return
+        on = self._form_mode and not any(busy)
+        self.tab_buttons["form"].setVisible(on)
+        if not on:
+            return
+        for tid, button in self.tab_buttons.items():
+            if tid != "form":
+                button.setVisible(tid == "sketch" and self._sketch_mode)
+        self.select_tab("sketch" if self._sketch_mode else "form")
+
+    def _redraw_design_tabs(self):
+        for tid, button in self.tab_buttons.items():
+            button.setVisible(self._sketch_mode if tid == "sketch" else tid not in CONTEXTUAL)
+        back = self._user_tab if self._user_tab in self.page_index else "solid"
+        self.select_tab("sketch" if self._sketch_mode else back)
 
     def set_drawing_mode(self, on):
         """While a drawing's tab is active, Fusion's DRAWING toolbar is the only one shown
@@ -1189,6 +1226,7 @@ class RibbonWidget(QtWidgets.QWidget):
             self.select_tab("sketch" if self._sketch_mode else self._user_tab)
         log("ribbon: drawing mode %s" % ("on" if on else "off"))
         self._keep_animation_tabs()  # (wave 7 animation)
+        self._keep_form_tab()
 
     def set_flat_pattern_mode(self, on):
         """While a flat pattern is open (sheet metal), Fusion shows its FLAT PATTERN tab
@@ -1218,6 +1256,7 @@ class RibbonWidget(QtWidgets.QWidget):
             self.select_tab("sketch" if self._sketch_mode else back)
         log("ribbon: flat pattern mode %s" % ("on" if on else "off"))
         self._keep_animation_tabs()  # (wave 7 animation)
+        self._keep_form_tab()
 
     def set_simulation_mode(self, on, tab=None):
         """Fusion's SIMULATION workspace (simulation_ui): its SETUP and RESULTS tabs are the only
@@ -1257,6 +1296,7 @@ class RibbonWidget(QtWidgets.QWidget):
             back = self._user_tab if self._user_tab in self.page_index else "solid"
             self.select_tab("sketch" if self._sketch_mode else back)
         self._keep_animation_tabs()  # (wave 7 animation)
+        self._keep_form_tab()
 
     def set_manufacture_mode(self, on):
         """Fusion's MANUFACTURE workspace (manufacture_ui): its MILLING tab is the only one
@@ -1297,6 +1337,7 @@ class RibbonWidget(QtWidgets.QWidget):
             back = self._user_tab if self._user_tab in self.page_index else "solid"
             self.select_tab("sketch" if self._sketch_mode else back)
         self._keep_animation_tabs()  # (wave 7 animation)
+        self._keep_form_tab()
 
     def set_animation_mode(self, on):
         """Fusion's ANIMATION workspace (animation_ui): its ANIMATION tab is the only one
@@ -1334,6 +1375,7 @@ class RibbonWidget(QtWidgets.QWidget):
             self.workspace.setText("DESIGN ▾")
             back = self._user_tab if self._user_tab in self.page_index else "solid"
             self.select_tab("sketch" if self._sketch_mode else back)
+        self._keep_form_tab()
 
     def _keep_animation_tabs(self):
         """After any mode drew the tabs: in the ANIMATION workspace only its tab shows
