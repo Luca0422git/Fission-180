@@ -139,6 +139,200 @@ def _helix_middle(module):
     module.helix = _Helix
 
 
+class _FittingAdaptive:
+    """FreeCAD's adaptive clearing (libarea's Adaptive2d) of the areas inside something: where the
+    helix down does not fit (a ring round a boss, a narrow pocket) it left the whole area out
+    without a word. Those are tried again with a narrower helix."""
+
+    def __init__(self, area):
+        self.__dict__.update(area=area, given={})
+
+    def __setattr__(self, name, value):
+        self.given[name] = value
+
+    def _run(self, stock, paths, progress, helix):
+        real = self.area.Adaptive2d()
+        for name, value in dict(self.given, helixRampDiameter=helix).items():
+            setattr(real, name, value)
+        return real.Execute(stock, paths, progress)
+
+    def _places(self, paths):
+        """How many separate places the tool's middle can be in."""
+        import Part
+
+        d = float(self.given["toolDiameter"])
+        wires = []
+        for path in paths:
+            points = [App.Vector(p[0], p[1], 0) for p in path]
+            points = [p for i, p in enumerate(points) if i == 0 or (p - points[i - 1]).Length > 1e-6]
+            if (points[0] - points[-1]).Length > 1e-6:
+                points.append(points[0])
+            if len(points) > 3:
+                wires.append(Part.makePolygon(points))
+        area = Part.makeFace(wires, "Part::FaceMakerBullseye")
+        count = 0
+        for face in area.Faces:
+            try:
+                room = face.makeOffset2D(-(d / 2.0 + float(self.given.get("stockToLeave") or 0.0)))
+                count += sum(1 for f in room.Faces if f.Area > (0.05 * d) ** 2)
+            except Exception:
+                pass  # (nothing of it is left)
+        return count
+
+    def Execute(self, stock, paths, progress):
+        d = float(self.given["toolDiameter"])
+        helix = float(self.given.get("helixRampDiameter") or 0.0)
+        found = self._run(stock, paths, progress, helix)
+        if self.given.get("opType") != self.area.AdaptiveOperationType.ClearingInside:
+            return found
+        try:
+            places = self._places(paths)
+        except Exception:
+            places = max(1, len(found))
+        for size in (0.5 * d, 0.25 * d):
+            if len(found) >= places:
+                break
+            if helix and size >= helix:
+                continue
+            more = self._run(stock, paths, progress, size)
+            if len(more) > len(found):
+                found = more
+        return found
+
+
+def _fitting_helix(module):
+    """Adaptive clearing finds a way down in narrow areas too (_FittingAdaptive)."""
+    real = module.area
+    if getattr(real, "_fission180", False):
+        return
+
+    class _Area:
+        _fission180 = True
+
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def Adaptive2d(self):
+            return _FittingAdaptive(real)
+
+    module.area = _Area()
+
+
+def _rounds_of(commands):
+    """The level rounds of a toolpath (Path.Command): [{"from", "to": its commands, "start": the
+    quick move to its beginning (index) or None, "points", "z", "feed"}], closed ones only."""
+    out, at, here = [], None, {}
+    quick = None  # the last command that went anywhere sideways, when it was a quick one
+
+    def close(end):
+        if at is not None and len(at["points"]) > 3:
+            a, b = at["points"][0], at["points"][-1]
+            if abs(a[0] - b[0]) + abs(a[1] - b[1]) < 1e-4 and at["start"] is not None:
+                out.append(dict(at, to=end))
+
+    for i, command in enumerate(commands):
+        words = command.Parameters
+        before = dict(here)
+        here.update({k: words[k] for k in "XYZ" if k in words})
+        sideways = any(k in words and abs(words[k] - before.get(k, 1e9)) > 1e-9 for k in "XY")
+        level = "Z" not in words or abs(words["Z"] - before.get("Z", 1e9)) < 1e-6
+        if command.Name in ("G1", "G01") and sideways and level and len(before) == 3:
+            if at is None:
+                at = {"from": i, "start": quick, "z": before["Z"], "feed": words.get("F")}
+                at["points"] = [(before["X"], before["Y"])]
+            at["points"].append((here["X"], here["Y"]))
+            at["feed"] = at["feed"] or words.get("F")
+            quick = None
+            continue
+        close(i)
+        at = None
+        if sideways:
+            quick = i if command.Name in ("G0", "G00") else None
+    close(len(commands))
+    return out
+
+
+def _onto_the_part(rounds, heights, reach):
+    """The rounds' points moved square to them to where the tool just clears the part: heights(
+    [(x, y)]) is how low its tip may go at each place, `reach` how far off the wall they are."""
+    places, square = [], []
+    for item in rounds:
+        points = item["points"]
+        n = len(points) - 1
+        for i in range(n):
+            a, b = points[i - 1 if i else n - 1], points[i + 1]
+            size = max(1e-9, ((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) ** 0.5)
+            places.append((points[i][0], points[i][1], item["z"]))
+            square.append(((b[1] - a[1]) / size, (a[0] - b[0]) / size))
+    if not places:
+        return []
+
+    def free(offsets):
+        spots = [(p[0] + s[0] * o, p[1] + s[1] * o) for p, s, o in zip(places, square, offsets)]
+        return [h <= p[2] + 1e-6 for h, p in zip(heights(spots), places)]
+
+    here = free([0.0] * len(places))
+    sides = {o: free([o] * len(places)) for o in (reach, -reach)}
+    good, bad = [], []  # how far it goes for sure, and where it is too far
+    for i, stays in enumerate(here):
+        pair = (0.0, 0.0)
+        for o in (reach, -reach):
+            if stays != sides[o][i]:
+                pair = (0.0, o) if stays else (o, 0.0)
+                break
+        if stays and not sides[reach][i] and not sides[-reach][i]:
+            pair = (0.0, 0.0)  # (a gap just wide enough: it stays in its middle)
+        good.append(pair[0])
+        bad.append(pair[1])
+    for _step in range(11):
+        middle = [(a + b) / 2.0 for a, b in zip(good, bad)]
+        for i, ok in enumerate(free(middle)):
+            if ok:
+                good[i] = middle[i]
+            else:
+                bad[i] = middle[i]
+    out, k = [], 0
+    for item in rounds:
+        n = len(item["points"]) - 1
+        made = [
+            (places[j][0] + square[j][0] * good[j], places[j][1] + square[j][1] * good[j])
+            for j in range(k, k + n)
+        ]
+        out.append(made + made[:1])
+        k += n
+    return out
+
+
+def _straightened(points, off):
+    """A round without the points a straight line passes within `off` of."""
+    keep = [False] * len(points)
+    keep[0] = keep[-1] = True
+    if len(points) > 4:  # (closed: from its beginning to the place farthest away, and back)
+        far = max(
+            range(len(points)),
+            key=lambda i: (points[i][0] - points[0][0]) ** 2 + (points[i][1] - points[0][1]) ** 2,
+        )
+        keep[far] = True
+        todo = [(0, far), (far, len(points) - 1)]
+    else:
+        return list(points)
+    while todo:
+        first, last = todo.pop()
+        a, b = points[first], points[last]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        size = (dx * dx + dy * dy) ** 0.5
+        worst, at = off, None
+        for i in range(first + 1, last):
+            x, y = points[i][0] - a[0], points[i][1] - a[1]
+            away = abs(x * dy - y * dx) / size if size > 1e-9 else (x * x + y * y) ** 0.5
+            if away > worst:
+                worst, at = away, i
+        if at is not None:
+            keep[at] = True
+            todo += [(first, at), (at, last)]
+    return [p for p, k in zip(points, keep) if k]
+
+
 def _has_cut(path):
     for command in path.Commands:
         if command.Name in (
@@ -402,6 +596,10 @@ class Engine:
     def _part(self, part, controller, label):
         import importlib
 
+        if part.get("gcode"):  # (made beside a curve: manufacture_side)
+            import Path
+
+            return Path.Path(part["gcode"]), None
         if part.get("vcarve"):
             return self._vcarve(part), None
         module = importlib.import_module("Path.Op.%s" % part["module"])
@@ -417,6 +615,8 @@ class Engine:
             _set(op, name, value)
         if part["module"] == "Helix":
             _helix_middle(module)
+        if part["module"] == "Adaptive":
+            _fitting_helix(module)
         put_back = self._wide_scan(op, controller, part.get("scan_margin"), part["module"])
         try:
             self.doc.recompute()
@@ -434,7 +634,70 @@ class Engine:
         finally:
             if put_back is not None:
                 self._put_back(put_back)
+        if part["module"] == "Waterline":
+            try:
+                import time as T
+                t0 = T.time()
+                path = self._exact_rounds(module, op, path)
+                open("/tmp/claude-0/s/228429276555/scratchpad/next/parity-sim/exact_time.txt", "a").write("%.1f s\n" % (T.time() - t0))
+            except Exception as exc:
+                print("[Fission 180] 3D contour: the rounds stay on the engine's grid: %s" % exc)
         return path, before_leads
+
+    def _exact_rounds(self, module, op, path):
+        """FreeCAD's Waterline follows a grid: its rounds stand up to a grid step off the wall
+        (0.11 mm on a dome with a 6 mm tool), whatever the Tolerance. Every point is moved
+        square to the round to where the tool just touches the part, and the points a straight
+        line runs through within the Tolerance are left out."""
+        import Path
+
+        ocl, support = module.ocl, module.PathSurfaceSupport
+        tolerance = max(0.001, float(op.LinearDeflection.Value))
+        cutter = support.OCL_Tool(ocl, op).getOclTool()
+        surface = ocl.STLSurf()
+        low = 0.0
+        for model in self.models:
+            points, facets = model.Shape.tessellate(tolerance / 2.0)
+            low = min([low] + [p.z for p in points])
+            for facet in facets:
+                surface.addTriangle(
+                    ocl.Triangle(*[ocl.Point(*points[i]) for i in facet])  # (x, y, z)
+                )
+
+        def heights(places):
+            drop = ocl.BatchDropCutter()
+            drop.setSTL(surface)
+            drop.setCutter(cutter)
+            for x, y in places:
+                drop.appendPoint(ocl.CLPoint(x, y, low - 1.0))
+            drop.run()
+            return [p.z for p in drop.getCLPoints()]
+
+        commands = list(path.Commands)
+        rounds = _rounds_of(commands)
+        reach = 2.0 * float(op.SampleInterval.Value)
+        moved = _onto_the_part(rounds, heights, reach)
+        for item, points in zip(rounds, moved):  # (the ways to its beginning and from its end)
+            old, new = item["points"][0], points[0]
+            for i in list(range(item["start"], item["from"])) + list(
+                range(item["to"], len(commands))
+            ):
+                words = commands[i].Parameters
+                if "X" not in words and "Y" not in words:
+                    continue
+                if abs(words.get("X", old[0]) - old[0]) + abs(words.get("Y", old[1]) - old[1]) > 1e-6:
+                    break  # (away from it)
+                commands[i] = Path.Command(commands[i].Name, dict(words, X=new[0], Y=new[1]))
+        out, done = [], 0
+        for item, points in zip(rounds, moved):
+            out += commands[done : item["from"]]
+            for x, y in _straightened(points, tolerance / 2.0)[1:]:
+                words = {"X": x, "Y": y, "Z": item["z"]}
+                if item["feed"]:
+                    words["F"] = item["feed"]
+                out.append(Path.Command("G1", words))
+            done = item["to"]
+        return Path.Path(out + commands[done:])
 
     def _wide_scan(self, op, controller, margin, module=""):
         """3D Contour (FreeCAD's Waterline with OpenCAMLib) looks for the part's walls only

@@ -557,7 +557,13 @@ def cam_edit(ctx, args):
             from ..ops import manufacture_ops
 
             refs = manufacture_ops._refs(builder, dict(picks, id=target.Name), setup)
-            cam.update_operation(target, refs=refs)
+            options = None
+            given = (args.get("options") or {}).get("geometry") or {}
+            if cam.op_data(target)["kind"] in core.BOUNDARY_KINDS and "boundary" not in given:
+                # (what is picked for a 3D strategy is its Machining Boundary)
+                now = cam.op_data(target)["options"]
+                options = core.merge(now, {"geometry": {"boundary": "selection"}})
+            cam.update_operation(target, refs=refs, options=options)
         if "suppressed" in args:
             cam.set_suppressed(target, bool(args["suppressed"]))
         if "move" in args and not cam.move_operation(target, -1 if args["move"] == "up" else 1):
