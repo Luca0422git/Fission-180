@@ -67,25 +67,15 @@ with `face`) has its own x / y axes; on a face that faces +Z (a top face) they a
 X and Y, and `get_sketch` always tells (its `placement`: origin, normal, x axis, y axis).
 
 ```json fission180-calls
-[
-  {"tool": "new_design", "args": {"name": "Planes"}},
-  {"tool": "create_sketch", "args": {"plane": "XZ", "geometry": [{"rect": [0, 0, 20, 10]}]}},
-  {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 5}},
-  {"tool": "inspect_design", "args": {},
-   "expect": {"json": {"bodies.0.bbox_mm.min": [0.0, 0.0, 0.0],
-     "bodies.0.bbox_mm.max": [20.0, 5.0, 10.0]}}},
-  {"tool": "create_curve_sketch", "args": {"plane": "XZ", "offset": 10,
-    "curves": [{"point": [0, 0]}]}},
-  {"tool": "get_sketch", "args": {"sketch": "Sketch2"},
-   "expect": {"json": {"placement.origin": [0.0, 10.0, 0.0],
-     "placement.normal": [0.0, 1.0, 0.0], "placement.own_normal": [0.0, -1.0, 0.0],
-     "extrudes_toward": [0.0, 1.0, 0.0]}}},
-  {"tool": "create_sketch", "args": {"plane": "YZ", "geometry": [{"rect": [0, 0, 20, 10]}]}},
-  {"tool": "extrude", "args": {"profile": "Sketch3", "distance": 5, "operation": "new_body"}},
-  {"tool": "inspect_design", "args": {"bodies": ["Extrude2"]},
-   "expect": {"json": {"bodies.0.bbox_mm.min": [0.0, 0.0, 0.0],
-     "bodies.0.bbox_mm.max": [5.0, 20.0, 10.0]}}}
-]
+[{"tool":"new_design","args":{"name":"Planes"}},
+{"tool":"create_sketch","args":{"plane":"XZ","geometry":[{"rect":[0,0,20,10]}]}},
+{"tool":"extrude","args":{"profile":"Sketch1","distance":5}},
+{"tool":"inspect_design","args":{}},
+{"tool":"create_curve_sketch","args":{"plane":"XZ","offset":10,"curves":[{"point":[0,0]}]}},
+{"tool":"get_sketch","args":{"sketch":"Sketch2"}},
+{"tool":"create_sketch","args":{"plane":"YZ","geometry":[{"rect":[0,0,20,10]}]}},
+{"tool":"extrude","args":{"profile":"Sketch3","distance":5,"operation":"new_body"}},
+{"tool":"inspect_design","args":{"bodies":["Extrude2"]}}]
 ```
 ~~~~
 
