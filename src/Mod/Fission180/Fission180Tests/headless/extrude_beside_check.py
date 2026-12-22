@@ -67,6 +67,7 @@ def main():
         not eb._same_surface(sphere, ball, 1e-6), "two balls touching at a point: not one surface"
     )
     platter()
+    ribs()
     print("beside check done %d" % _count[0], flush=True)
 
 
@@ -149,6 +150,80 @@ def platter():
     finally:
         eb.BUDGET.clear()
         eb.BUDGET.update(saved)
+
+
+def _bar():
+    """A bar with 40 ribs, some holes and a long bore: more than 200 faces."""
+    bar = Part.makeBox(400, 60, 10)
+    ribs = [Part.makeBox(6, 30, 5 + i % 5, V(5 + i * 9.5, 10, 10)) for i in range(40)]
+    bar = bar.multiFuse(ribs)
+    holes = [Part.makeCylinder(1.5 + i % 3, 30, V(12.5 + i * 19, 52, -5)) for i in range(20)]
+    bore = Part.makeCylinder(2, 500, V(-5, 5, 5), V(1, 0, 0))
+    return bar.cut(Part.makeCompound(holes + [bore])).removeSplitter()
+
+
+def _points(shape):
+    """Places in, on, just beside and outside a shape, the same on every run."""
+    import random
+
+    pick = random.Random(180)
+    box = shape.BoundBox
+    box.enlarge(1)
+    found = [
+        V(*(pick.uniform(*ends) for ends in (
+            (box.XMin, box.XMax), (box.YMin, box.YMax), (box.ZMin, box.ZMax))))
+        for _ in range(120)
+    ]
+    for face in pick.sample(shape.Faces, 25):
+        u0, u1, v0, v1 = face.ParameterRange
+        on = face.valueAt(pick.uniform(u0, u1), pick.uniform(v0, v1))
+        out = face.normalAt((u0 + u1) / 2, (v0 + v1) / 2)
+        found += [on] + [on + out * way for way in (0.01, -0.01, 0.001, -0.001)]
+    for corner in pick.sample(shape.Vertexes, 10):
+        found += [corner.Point, corner.Point + V(0.01, 0.02, 0.03)]
+    return found
+
+
+def ribs():
+    """One more rib between the ribs of a bar: every new rib asked the kernel for some 45 points
+    (each prepares all faces of the bar: 0.1 s) and for a boolean, 7 s after forty ribs. The
+    points are told from the few faces near them now (point_inside), always as the kernel
+    does; a tool no face reaches needs no boolean."""
+    from fission180 import point_inside
+
+    bar = _bar()
+    plate, _top = _platter()
+    turned = bar.copy()
+    turned.rotate(V(1, 2, 3), V(1, 2, 3), 37)
+    for name, shape, least in (
+        ("a bar with ribs", bar, 0.75),
+        ("the bar mirrored", bar.mirror(V(0, 0, 0), V(1, 0, 0)), 0.75),
+        ("the bar turned", turned, 0.75),
+        ("the platter with its spline letters", plate, 0.6),
+    ):
+        points = _points(shape)
+        told, wrong = 0, []
+        for p in points:
+            mine = point_inside.state(shape, p)
+            if mine is None:
+                continue
+            told += 1
+            want = "in" if shape.isInside(p, 1e-7, False) else (
+                "on" if shape.isInside(p, 1e-7, True) else "out")
+            if mine != want:
+                wrong.append((tuple(p), mine, want))
+        _print(not wrong, "points of %s: told as the kernel does %s" % (name, wrong[:3]))
+        _print(told >= least * len(points), "points of %s: %d of %d told" % (name, told, len(points)))
+    rib = Part.makeBox(3, 10, 6, V(11.2, 20, 10))  # (in the gap between two ribs)
+    inside = Part.makeBox(3, 10, 6, V(11.2, 20, 2))
+    before = dict(eb.WORK)
+    _print(eb.beside(bar, rib, rib.Edges) is False, "one more rib: not beside, but on the bar")
+    _print(eb._shared_volume(bar, rib) == 0.0, "one more rib shares no volume with the bar")
+    _print(eb._shared_volume(bar, inside) == inside.Volume, "a block in the bar shares all of its")
+    halfway = Part.makeBox(3, 10, 6, V(11.2, 20, 7))
+    _print(abs(eb._shared_volume(bar, halfway) - 90) < 1e-6, "a block halfway in shares its half")
+    spent = eb.WORK["inside"] - before["inside"]
+    _print(spent == 0, "one more rib: the kernel is asked for %d points (45 before)" % spent)
 
 
 if __name__ == "__main__":
