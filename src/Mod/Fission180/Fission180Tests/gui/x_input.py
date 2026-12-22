@@ -186,7 +186,10 @@ def glide_to(pos, widget=None, steps=6):
     for i in range(1, steps + 1):
         x = start.x() + (pos.x() - start.x()) * i / float(steps)
         y = start.y() + (pos.y() - start.y()) * i / float(steps)
-        move_to(QtCore.QPoint(int(round(x)), int(round(y))), widget)
+        step = QtCore.QPoint(int(round(x)), int(round(y)))
+        if i < steps and not widget.rect().contains(step):
+            continue  # (still on its way in: from the timeline, a dialog)
+        move_to(step, widget)
 
 
 def button(down, number=1):

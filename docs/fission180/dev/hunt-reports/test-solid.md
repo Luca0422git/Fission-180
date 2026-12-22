@@ -21,3 +21,12 @@ keyboard and a new install's settings, then changed the way the exercise goes on
 3. **Shell refused a twisted vase at every thickness** ("the walls run into each other"). The wall was right;
    OpenCASCADE's box round it was 0.93 mm too tall. Measured on the surface itself now
    (`shelling._drawn_within`); and a wall just measured is not measured again (2.5 s less per value).
+4. **A design saved and opened again could not be changed any more.** After a sketch's sizes were changed,
+   FreeCAD lost the links to some of its areas as it read the file: the extrude was marked "Lost a reference to
+   InternalFace1" and its next change failed with "Sub shape not found". The areas are found again right after
+   opening (`sketch_area_id.heal`); the design does not count as changed.
+   Check: `headless/sketch_area_id_check.py` "crank" (fails without it).
+5. **Hole: a round edge could not be clicked.** In Fusion a round edge clicked after the face makes the hole
+   concentric with it. Only straight edges were taken; by eye the bore of the flange sat 0.37 mm off. Now
+   Reference says Concentric and the hole stays in the middle when the edge moves or grows
+   (`hole.set_position(centre=...)`; the AI's Hole has `concentric`).

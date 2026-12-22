@@ -3,6 +3,8 @@
 dialog used by the words it shows, on top of beginner_input (the X server's own mouse and
 keyboard). Not a scenario itself."""
 
+import math
+
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
@@ -147,11 +149,65 @@ def box():
     return whole
 
 
-def change_parameter(name, text):
-    """MODIFY > Change Parameters, the Expression of the row with this name typed over, OK."""
-    from fission180 import parameters_ui
+def type_over(text):
+    """Typed with the mouse over the 3D view, as a person does right after a pick."""
+    b.type_text(text)
+    h.settle()
 
-    menu("MODIFY", "Change Parameters")
-    dialog = parameters_ui.ParametersDialog.last
-    h.wait_for(lambda: dialog is not None and dialog.isVisible(), "Change Parameters")
-    return dialog, name, text
+
+def section(role):
+    """INSPECT > Section Analysis, a click on this origin plane's square, OK."""
+    from Fission180Tests.gui import plane_input as pl
+
+    b.ribbon("Section Analysis")
+    h.settle()
+    point = pl.square_point(role + "_Plane")
+    if h.check("the %s square shows" % role, point is not None):
+        x.click(h.screen_point(point))
+        h.settle()
+
+
+def kept_by_section():
+    """The volume that stays in view with the open or first Section Analysis."""
+    from fission180 import section as cut
+
+    found = cut.sections(App.ActiveDocument)
+    if not found:
+        return None
+    return sum(cut.kept_volume(o.Shape, found[0].CutPlacement) for o in _bodies())
+
+
+def _bodies():
+    return [o for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Body" and not o.Shape.isNull()]
+
+
+def save_close_open(name):
+    """Ctrl+S, the name, the tab closed; the next step opens it from Home."""
+    b.save_as_new(name)
+    b.close_front()
+    b.open_from_home(name)
+
+
+def back_and_on(times):
+    """Ctrl+Z and Ctrl+Y as often: the same part, nothing in error on the way."""
+    before, shown = b.volume(), b.in_view()
+    b.undo(times)
+    h.check("%d steps back: nothing in error" % times, not b.broken(), b.broken())
+    b.redo(times)
+    h.check("%d steps on: the same part" % times, b.near(b.volume(), before, 0.01) and b.in_view() == shown,
+            (b.volume(), before, b.in_view(), shown))
+
+
+def round_edge(radius, z, cx=0.0, cy=0.0, angle=-0.8, up=1):
+    """Click a level round edge on the side that faces the viewer. (`up`: pixels. The circle is
+    drawn in short straight pieces, a little inside itself.)"""
+    spot = h.screen_point(b.V(cx + radius * math.cos(angle), cy + radius * math.sin(angle), z))
+    spot.setY(spot.y() - up)
+    x.click(spot)
+    h.settle()
+
+
+def edit(title):
+    """Double-click a step in the timeline, and wait until its dialog or sketch is there."""
+    b.step(title, twice=True)
+    h.settle()

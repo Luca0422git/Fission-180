@@ -4,7 +4,7 @@
 Single Hole: click a face and the hole goes where you clicked; click elsewhere to move it,
 drag its blue centre point, or type its X / Y position on the face. Click up to two
 straight edges of the part to measure the hole from them, and type the distances (Fusion's
-references). From Sketch: click the points and circles of a sketch, one hole at each.
+references), or a round edge: the hole goes to its centre and stays there. From Sketch: click the points and circles of a sketch, one hole at each.
 
 Fields as in Fusion: Placement, Extents (Distance / To / All), Hole Type (Simple /
 Counterbore / Countersink), Hole Tap Type (Simple / Clearance with Standard, Fastener Type,
@@ -48,6 +48,7 @@ DIRECTION_LABELS = [("Right hand", "right"), ("Left hand", "left")]
 BLUE = Live((0.30, 0.62, 0.95), "arrow")
 BLUE_ACTIVE = Live((0.55, 0.80, 1.0), "arrow_hot")  # the disc while dragged
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
+ROUND_TYPES = ("Part::GeomCircle",)
 MIN_DIAMETER = 0.1  # mm: the diameter arrow stops here
 TO_WAITING = "Click the face or plane the hole goes to (in the 3D view or the browser)."
 MISSES = "The hole misses the part. Drag it (or type X / Y) back onto a face of the part."
@@ -633,8 +634,9 @@ class HolePanel(Panel):
         threaded = tap in ("clearance", "tapped")
         taper = tap == "taper"
         refs = hole.references(self.target) if self.target is not None and single else []
+        held = self.target is not None and single and hole.concentric(self.target) is not None
         # X / Y move the point in the face's plane: only for a hole on a flat face.
-        placed = self.target is not None and single and hole.on_flat_face(self.target)
+        placed = not held and self.target is not None and single and hole.on_flat_face(self.target)
         # Through all: the hole has no bottom, so no drill point angle.
         angled = self.drill_point.currentData() == "angle" and extent != "all"
         for widget, show in (
@@ -763,7 +765,8 @@ class HolePanel(Panel):
             if self.active == "to" or self.placement.currentData() != "single":
                 return False
             try:
-                return obj.Shape.getElement(name).Curve.TypeId in LINE_TYPES
+                # a straight edge to measure from, a round one to be concentric with
+                return obj.Shape.getElement(name).Curve.TypeId in LINE_TYPES + ROUND_TYPES
             except Exception:
                 return False
         return False
@@ -802,7 +805,10 @@ class HolePanel(Panel):
             spot = hole.placed_face(target) if target is not None else None
             self.fields["face"].set_text(_ref_text(spot) if spot else "")
             refs = hole.references(target) if target is not None else []
-            self.fields["reference"].set_text("%d edge(s)" % len(refs) if refs else "")
+            round_edge = hole.concentric(target) if target is not None else None
+            self.fields["reference"].set_text(
+                "Concentric" if round_edge else "%d edge(s)" % len(refs) if refs else ""
+            )
             xy = hole.hole_xy(target) if target is not None else None
             self._quiet = True
             try:
@@ -819,7 +825,7 @@ class HolePanel(Panel):
         if single:
             text = (
                 "Click a face to place the hole (click again to move it, or drag the blue "
-                "dot). Click edges to measure it from them."
+                "dot). Click straight edges to measure from, or a round edge to centre it there."
             )
         else:
             text = (
@@ -1037,6 +1043,9 @@ class HolePanel(Panel):
             return
         ref = hole.earliest_edge(self.base, name)  # the step that made the edge
         sketch = hole.helper_sketch(self.target)
+        if hole.is_round_edge(ref):
+            self._concentric_with(sketch, ref)
+            return
         why = hole.check_reference(sketch, ref)
         if why:
             self.message.setText(why)
@@ -1049,6 +1058,31 @@ class HolePanel(Panel):
             refs = (refs + [ref])[-2:]  # Fusion measures from two edges at most
         self._set_references(refs)
         self.activate("reference")
+
+    def _concentric_with(self, sketch, ref):
+        """Fusion: a round edge clicked after the face puts the hole at its centre, and it stays
+        there. The same edge again lets go of it."""
+        now = hole.concentric(self.target)
+        if now is not None and (now[0].Name, now[1]) == (ref[0].Name, ref[1]):
+            self._set_references([])
+            self.activate("reference")
+            return
+        why = hole.check_concentric(sketch, ref)
+        if why:
+            self.message.setText(why)
+            return
+        spot, point = hole.placed_face(self.target), hole.hole_point(self.target)
+        if spot is None or point is None:
+            return
+        self._drop_place_formulas()
+        try:
+            hole.set_position(self.target, spot[0], spot[1], point, centre=ref)
+            self.message.setText("")
+        except hole.HoleError as exc:
+            self.message.setText("⚠ %s" % exc)
+        self._refresh_fields()
+        self.activate("reference")
+        self._geometry_changed()
 
     def _set_references(self, refs):
         old = dict(((r[0].Name, r[1]), d) for r, d in hole.references(self.target))

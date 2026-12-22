@@ -284,6 +284,9 @@ class FieldNames:
         field = box.field
         self._close(box)
         field.setFocus()
+        edit = field.findChild(QtWidgets.QLineEdit)
+        if edit is not None:
+            edit.selectAll()  # (the angle typed next takes the place of what it shows)
         if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
             self.session._accept_fields(field)
 

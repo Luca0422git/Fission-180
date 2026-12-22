@@ -357,6 +357,8 @@ def double_click_widget(widget, pos):
 
 
 def _point(sketch, geo, pos):
+    if geo == -1 and pos == 1:
+        return App.Vector(0, 0, 0)  # (the sketch's origin, not the last curve)
     g = sketch.Geometry[geo]
     if pos == 1:
         return g.StartPoint
