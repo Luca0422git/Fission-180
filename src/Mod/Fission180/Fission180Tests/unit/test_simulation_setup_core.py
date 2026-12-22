@@ -258,6 +258,11 @@ class DesignUnits(unittest.TestCase):
         self.assertEqual(
             s.describe("mesh", "local", {"size": 2.54}, inch), "Local Mesh Control 0.1 in"
         )
+        pound = {"mass": 0.45359237}
+        self.assertEqual(
+            s.describe("load", "point_mass", pound, inch), "Point Mass (Manual) 1 lb"
+        )
+        self.assertEqual(s.describe("load", "point_mass", {"mass": 2.0}), "Point Mass (Manual) 2 kg")
         self.assertEqual(
             s.describe("constraint", "displacement", {"x": 25.4}, inch),
             "Prescribed Displacement (X 1 in)",

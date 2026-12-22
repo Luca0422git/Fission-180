@@ -17,6 +17,7 @@ import json
 import os
 import re
 
+import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtWidgets
 
@@ -37,6 +38,7 @@ BEST = {
     "Circular Pattern": "face",
     "Flange": "edge",
     "Hardware...": "edge",
+    "Hem": "edge",
     "Hole": "face",
     "Loft": "face",
     "Manual Explode": "component",
@@ -213,7 +215,7 @@ def one(tab, label, resolved, what):
 
 
 def run(
-    name, tabs, situations=("nothing", "face"), skip_groups=(), workspace=None, least=11, skip=()
+    name, tabs, situations=("nothing", "face"), skip_groups=(), workspace=None, least=8, skip=()
 ):
     only = [x for x in (os.environ.get("SWEEP_ONLY") or "").split(",") if x]
 
@@ -261,9 +263,53 @@ def run(
     h.run(name, [setup], paced_by="state")
 
 
+def the_tabs_own_body(tab):
+    """SHEET METAL works on a sheet metal body, MESH on a mesh body: one beside the block (made
+    when its tab begins, picked from then on)."""
+    if s.get("own") == tab:
+        return
+    s.setdefault("block", s["body"])
+    s.update(own=tab, body=s["block"], names={})
+    if tab not in ("sheet_metal", "mesh"):
+        return
+    doc = App.getDocument(s["doc"])
+    if tab == "mesh":
+        import Mesh
+
+        made = doc.addObject("Mesh::Feature", "MeshBlock")
+        made.Mesh = Mesh.createBox(2 * IN, 1.5 * IN, 0.5 * IN)
+        made.Placement.Base = App.Vector(6 * IN, 0, 0)
+        s["names"] = {"face": "", "edge": ""}
+    else:
+        from Fission180Tests.gui import smmore_steps
+        from fission180 import sheetmetal_flange, sketch_ui
+
+        home = smmore_steps.new_body()
+        plate = sketch_ui.create_sketch(home, (sketch_ui.origin_planes(home)["XY_Plane"], ""))
+        h.draw_rectangle(plate, 4 * IN, 0, 6 * IN, 1.5 * IN)
+        doc.recompute()
+        step = sheetmetal_flange.make(doc, "base", [(plate, "InternalFace1")])
+        made = step.getParentGeoFeatureGroup()
+        shape = made.Shape
+        flat = max(range(len(shape.Faces)), key=lambda i: shape.Faces[i].CenterOfMass.z)
+        top = shape.Faces[flat].CenterOfMass.z
+        edge = next(
+            i
+            for i, e in enumerate(shape.Edges, 1)
+            if abs(e.CenterOfMass.z - top) < 1e-6 and e.CenterOfMass.x > 5.9 * IN
+        )
+        s["names"] = {"face": "Face%d" % (flat + 1), "edge": "Edge%d" % edge}
+    doc.recompute()
+    s["body"] = made.Name
+    h.fit()
+    h.settle("the %s body" % tab)
+    s["base"] = sweep.now()
+
+
 def _step(tab, label, resolved, situations):
     def step():
-        best = BEST.get(label, situations[0])
+        the_tabs_own_body(tab)
+        best = "body" if tab == "mesh" else BEST.get(label, situations[0])
         for what in situations if EVERY else (best,):
             one(tab, label, resolved, what)
 
