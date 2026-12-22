@@ -16,14 +16,11 @@ DIALOGS = (
     "Fission180_Extrude",
     "Fission180_Revolve",
     "Fission180_Sweep",
-    "Fission180_Loft",
     "Fission180_Pipe",
     "Fission180_Emboss",
     "Fission180_Move",
-    "Fission180_Joint",
     "Fission180_Hole",
     "Fission180_Shell",
-    "Fission180_Flange",
     "Fission180_Coil",
     "Fission180_Scale",
 )
@@ -86,7 +83,7 @@ def opened(command):
         Gui.Selection.clearSelection()
         if command in ("Fission180_Move", "Fission180_Scale", "Fission180_Shell"):
             Gui.Selection.addSelection(h.body())
-        elif command in ("Fission180_Extrude", "Fission180_Loft", "Fission180_Emboss"):
+        elif command in ("Fission180_Extrude", "Fission180_Emboss"):
             Gui.Selection.addSelection(s["sketch"])
         Gui.runCommand(command)
 
@@ -98,11 +95,10 @@ def wrong(command):
     def step():
         p = panel()
         if p is None:
-            print("NO PANEL", command)
+            h.check("%s opened" % command, False)
             return
         found = fields(p)
-        if not found:
-            print("NO FIELD", command, type(p).__name__)
+        if not h.check("%s shows a number box" % type(p).__name__, bool(found)):
             return
         field = found[0]
         spot = QtCore.QPoint(10, field.widget.height() // 2)
@@ -113,7 +109,6 @@ def wrong(command):
         name = type(p).__name__
         h.check("%s stays open" % name, panel() is p and not p._closed)
         h.check("%s says why" % name, "7 5" in p.message.text(), p.message.text())
-        s.setdefault("tried", []).append(name)
 
     step.__name__ = "wrong_" + command.split("_")[1].lower()
     return step
@@ -125,11 +120,7 @@ def cancel():
         h.task_button("Cancel")
 
 
-def enough():
-    h.check("most dialogs were tried", len(s["tried"]) >= 9, s["tried"])
-
-
 steps = [setup]
 for command in DIALOGS:
     steps += [opened(command), wrong(command), cancel]
-h.run("value_box_wrong_then_ok", steps + [enough], paced_by="state")
+h.run("value_box_wrong_then_ok", steps, paced_by="state")

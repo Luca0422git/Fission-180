@@ -2614,6 +2614,7 @@ class Panel:
         buttons = QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
         return getattr(buttons, "value", buttons)  # PySide6 enums need .value
 
+    @_with_refused_values  # (__init_subclass__ sees only the dialogs with an accept of their own)
     def accept(self):
         from . import preview
 
