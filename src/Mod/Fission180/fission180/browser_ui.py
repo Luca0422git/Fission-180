@@ -3597,12 +3597,14 @@ def _title_buttons(dock, own):
                     kept[id(button)] = (button, button.icon(), button.isVisibleTo(bar))
                 if "Close" in what:
                     button.setIcon(ui_icon("panel_close"))
+                    button.setProperty("fission180Icon", "panel_close")  # (redrawn for a new look)
                     button.setToolTip("Close the browser")
                     button.setVisible(True)
                 else:
                     button.setVisible(False)
             elif id(button) in kept:
                 _b, icon, shown = kept.pop(id(button))
+                button.setProperty("fission180Icon", None)
                 button.setIcon(icon)
                 button.setVisible(shown)
     except RuntimeError:

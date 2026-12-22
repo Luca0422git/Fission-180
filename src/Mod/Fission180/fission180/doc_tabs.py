@@ -128,6 +128,7 @@ class DocumentTabs(QtWidgets.QTabBar):
         # as wide as its tabs: the "+" (a new design) sits right after the last one
         self.setSizePolicy(QtWidgets.QSizePolicy.Maximum, QtWidgets.QSizePolicy.Preferred)
         self._syncing = False
+        self._icons = []  # (each tab's icon, as QIcon.cacheKey)
         self.currentChanged.connect(self._clicked)
         self.tabCloseRequested.connect(self._close)
 
@@ -153,6 +154,11 @@ class DocumentTabs(QtWidgets.QTabBar):
                     self.removeTab(0)
                 for text, icon in items:
                     self.setTabToolTip(self.addTab(icon, text), text)
+            else:  # (the same tabs in a new look: Home's icon kept the old look's colour)
+                for i, (_text, icon) in enumerate(items):
+                    if self._icons[i : i + 1] != [icon.cacheKey()]:
+                        self.setTabIcon(i, icon)
+            self._icons = [icon.cacheKey() for _text, icon in items]
             if 0 <= current < self.count() and self.currentIndex() != current:
                 self.setCurrentIndex(current)
             self.setVisible(bool(items))

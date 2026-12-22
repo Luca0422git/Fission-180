@@ -46,6 +46,10 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 | The ribbon at 1366, 1200, 1024, 900 and 809 px (the smallest), every tab | nothing lost | icons leave one by one down to one a panel, no panel is lost; under about 1000 px the longest names (CONFIGURE, CONSTRUCT) are cut by a few letters | ok, the cut names left |
 | The workspace list | the workspaces, a tick at the open one | Design, Animation, Simulation, Manufacture, Drawing, View | ok |
 | Save As | v1 of its own, the open design is that file, a place that refuses is said | covered by `versions_save` 8 and `files_save_safe` 4 | ok |
+| A command's dialog over the part | can be dragged away (Fusion) | fixed at the right of the 3D view (G-68); at 768 px height Extrude's lower end only by scrolling | fixed: dragged by its title anywhere over the 3D view, the next dialogs open there, Reset to Default Layout puts it back (`dialog_place.py`, scenario `dialog_drag`; Dark, Light, Neon Lights and the headset's picture of it looked at) |
+| Look changed while the program runs | every icon in the new look | the Home tab's icon and the browser's x kept the old one: nearly white on white in Light, pink after Neon Lights | fixed (`look_switch_icons`: every button of the window has to stand out from its ground) |
+| The ground grid in Light | thin grey lines | the lines have Dark's colours: almost black on white | left: the owner said Dark and Light must not change |
+| `home_tab_panels` failed once ("nor on its list Model,") | - | the test read FreeCAD's list before FreeCAD had looked at it (100 ms) | test fixed: it waits for the name to leave the list |
 | Shift+H (Autodesk Assistant), Ctrl+Alt+A (comments) | need Autodesk's cloud | nothing | left out |
 | Ctrl+W | not in Autodesk's list | nothing | left as it is |
 | `drawing_deleted_hole`: "said in one plain sentence []" (GitHub, run 51024792666) | - | the test: the sentence comes with the sheet's later look (up to 1.5 s after the hole went), the check did not wait for it | fixed: the step waits for the sentence |
@@ -54,8 +58,8 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 
 (kept up to date, for whoever goes on)
 
-- Gap rows G-11, G-23, G-35, G-88, G-90, G-91, G-92 against the code; G-68 (floating dialogs): what it takes.
+- A dialog outside the program's window (on a second screen): not done; see G-68 below the gap table.
 - Preferences: what each setting does, after a restart too. Mistakes in joints, parameters, assemblies and drawings.
-- `look_unchanged` fails before this branch too (0.65 %: the CONFIGURE panel, the window's own buttons and
+- `look_unchanged` and the end of `neon_switch` fail before this branch too (0.65 %: the CONFIGURE panel, the window's own buttons and
   Press Pull's icon are not in the pictures of the look): new pictures are the owner's call.
 
