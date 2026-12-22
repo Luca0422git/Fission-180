@@ -2233,6 +2233,8 @@ def op_problems(kind, options, picks=None):
             "edges": "an edge of the contour",
         }
         words = " or ".join(what[g] for g in info["geometry"])
+        if kind in ("pocket2d", "adaptive2d", "pocket3d"):
+            words = "the floor of the pocket" + (" or its edge" if "edges" in info["geometry"] else "")
         out.append("Nothing is selected: click %s (Geometry tab)." % words)
     passes = options["passes"]
     if t and not out:

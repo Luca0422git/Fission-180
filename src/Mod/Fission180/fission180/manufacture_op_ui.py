@@ -32,6 +32,7 @@ from . import manufacture_thread as thread_mill
 from .compat import QtCore, QtWidgets
 
 GEOMETRY = 0
+HEIGHTS_TAB = 2  # (Tool, Geometry, Heights, Passes, Linking)
 TABS = 1  # the selection box that takes the clicks for tabs "At points"
 ENTRY = 2  # the one for 2D Contour's Entry Positions (Linking tab)
 LAST_TOOL = {}  # tool type group -> the tool picked last (new operations start with it)
@@ -322,6 +323,7 @@ class OpPanel(panels.CamPanel):
         self.kind = kind
         self.info_ = info
         self.editing = op is not None
+        self.hides_paths = not self.editing  # (manufacture_ui.refresh_view)
         self.made = None
         if setup is None:  # Fusion makes the first setup by itself
             setup = cam.create_setup(doc)
@@ -342,6 +344,8 @@ class OpPanel(panels.CamPanel):
         self.form.setObjectName("Fission180CamOpPanel")
         self.tabs = QtWidgets.QTabWidget()
         self.tabs.setObjectName("Fission180CamOpTabs")
+        # (all five in sight: with the theme's 14 px the last one was behind an arrow)
+        self.tabs.tabBar().setStyleSheet("QTabBar::tab { padding: 6px 9px; }")
         self.layout.addRow(self.tabs)
         self.rows = {}  # field key -> (label widget, field widget)
         self.z_labels = {}
@@ -402,6 +406,7 @@ class OpPanel(panels.CamPanel):
             "tool, to pick them again"
         )
         save.clicked.connect(lambda *_a: self.save_preset())
+        preset.setMinimumContentsLength(4)  # (beside Save..., in a dialog of the usual width)
         row = QtWidgets.QHBoxLayout()
         row.addWidget(preset, 1)
         row.addWidget(save)
@@ -785,7 +790,10 @@ class OpPanel(panels.CamPanel):
             from . import manufacture_tools_ui
 
             manufacture_tools_ui.open_library(
-                self.doc, on_select=self.set_tool, kinds=self.info_["tools"]
+                self.doc,
+                on_select=self.set_tool,
+                kinds=self.info_["tools"],
+                current=(self.tool or {}).get("id"),
             )
         except Exception as exc:
             warn("%s: tool library: %s" % (self.title, exc))
@@ -1063,6 +1071,7 @@ class OpPanel(panels.CamPanel):
         try:  # the Geometry tab's box takes the clicks while that tab shows
             if GEOMETRY in self.boxes and self.active_box not in (TABS, ENTRY):
                 self.activate(GEOMETRY if index == 1 else self.active_box)
+            self.schedule()  # (the planes come and go with the Heights tab)
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
 
@@ -1326,7 +1335,8 @@ class OpPanel(panels.CamPanel):
             warn("%s: %s" % (self.title, exc))
         for key, label in self.z_labels.items():
             label.setText(("Z %s mm" % core.fmt(heights[key], 3)) if heights else "")
-        if frame is not None and heights:
+        # (as in Fusion the planes show with their tab: they lie over what is to be picked)
+        if frame is not None and heights and self.tabs.currentIndex() == HEIGHTS_TAB:
             manufacture_view.show_heights(self.doc, frame, heights)
         else:
             manufacture_view.drop("heights")
