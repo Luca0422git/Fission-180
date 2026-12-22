@@ -22,7 +22,7 @@ call). [Before you build](fission180://docs/handbook.md#before-you-build) has th
 | [A pair of meshing spur gears](fission180://docs/recipes/gear-pair.md) | gear maths, two gears, interference, rotating a body about a pivot, components, ground |
 | [Flange with a bolt circle](fission180://docs/recipes/flange-bolt-pattern.md) | revolved turned part, one hole then a circular pattern, fillet and chamfer on circles |
 | [Threaded fastener (hex bolt M8 x 30)](fission180://docs/recipes/threaded-fastener.md) | polygon, extrude down with flip, modeled thread, diff_design to prove a change |
-| [A jar with a screw lid](fission180://docs/recipes/jar-with-screw-lid.md) | modeled threads on both parts, their clearance for 3D printing (press_pull with offset_face), lead-in chamfers, grip ribs, a lid turned on and checked with interference |
+| [A jar with a screw lid](fission180://docs/recipes/jar-with-screw-lid.md) | modeled threads on both parts, their play for 3D printing (thread's clearance, a looser fit), lead-in chamfers, grip ribs, a lid turned on and checked with interference |
 | [Cantilever snap-fit hook](fission180://docs/recipes/snap-fit.md) | a side profile extruded symmetric, root fillet picked by coordinates |
 | [Sheet-like U bracket](fission180://docs/recipes/sheet-like-part.md) | open profile, thin extrude, bends as fillet sets, hole through sheet |
 | [Revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md) | revolve, a cut then a circular pattern of it, bore from below, hole vs cut direction |

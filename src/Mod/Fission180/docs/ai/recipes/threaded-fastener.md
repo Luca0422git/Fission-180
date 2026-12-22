@@ -67,8 +67,8 @@ show no volume change).
 
 ## Variations
 
-- To 3D print it: move the thread's four faces -0.1 to -0.2 mm with `press_pull` and
-  `offset_face: true`, or it will not turn in its nut (why, and how much:
+- To 3D print it: give the thread `clearance` 0.1 (and its nut 0.1 too; or 0.2 on one of them), or
+  it will not turn in its nut (why, and how much:
   [the jar with a screw lid](fission180://docs/recipes/jar-with-screw-lid.md)).
 - A nut: a hexagon extruded 6.8 mm with a `hole` that has `tap_type: "tapped"`,
   `designation: "M8x1.25"` and `modeled: true`.
