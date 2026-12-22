@@ -665,9 +665,10 @@ def _within_budget(check, fallback, *args):
 
 
 def _inside(shape, point, tol, on):
-    """shape.isInside(point, tol, on), counted."""
-    _charge("inside")
-    return shape.isInside(point, tol, on)
+    """shape.isInside(point, tol, on), counted when the kernel is asked (point_inside)."""
+    from . import point_inside
+
+    return point_inside.inside(shape, point, tol, on, lambda: _charge("inside"))
 
 
 def _in_domain(face, u, v):
@@ -685,15 +686,34 @@ def _box_overlap(a, b):
     )
 
 
+def _enters(box, other):
+    """The box reaches into the other one, more than to its skin (a flat box in it too)."""
+    return (
+        box.XMin < other.XMax - THIN
+        and box.XMax > other.XMin + THIN
+        and box.YMin < other.YMax - THIN
+        and box.YMax > other.YMin + THIN
+        and box.ZMin < other.ZMax - THIN
+        and box.ZMax > other.ZMin + THIN
+    )
+
+
 def _shared_volume(shape, tool):
     """The volume `tool` shares with `shape`; None when they are apart. Boxes that only meet
     at a face (a profile on a body's top extruded upwards) share no volume: the costly
-    boolean is skipped (it took 0.25 s on a plate with 144 holes)."""
-    gap = _box_overlap(shape.BoundBox, tool.BoundBox)
+    boolean is skipped (it took 0.25 s on a plate with 144 holes). Nor is it needed when no
+    face of the shape reaches into the tool's box (one more rib between the ribs of a bar:
+    0.8 s): the tool is then all in the material or all outside, and one point tells."""
+    from .shape_checks import face_boxes
+
+    tbox = tool.BoundBox
+    gap = _box_overlap(shape.BoundBox, tbox)
     if gap < -1e-4:
         return None
     if gap < THIN:
         return 0.0
+    if not any(_enters(box, tbox) for _face, box in face_boxes(shape)):
+        return tool.Volume if _inside(shape, tbox.Center, 1e-7, False) else 0.0
     return shape.common(tool).Volume
 
 

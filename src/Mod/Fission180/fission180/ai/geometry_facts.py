@@ -36,7 +36,11 @@ def tight_box(shape):
     facts = shape_facts(shape)
     box = facts.get("tight_box")
     if box is None:
-        box = facts["tight_box"] = _exact_box(shape)
+        if counts(shape)["faces"] < MANY:
+            box = _exact_box(shape)
+        else:  # (kept for its twins too: a bar with 40 ribs, 0.15 s after every new sketch)
+            box = _exact(shape, "box", lambda: _exact_box(shape))
+        facts["tight_box"] = box
     import FreeCAD as App
 
     return App.BoundBox(box)
@@ -238,10 +242,11 @@ def solid_volume(shape):
 
 _EXACT = {}  # {(what, print of the shape): number}, the newest last
 EXACT_KEEP = 64
+MANY = 40  # faces: from here on the exact box takes longer than telling twins apart
 
 
 def _exact(shape, what, work):
-    """A number of mass_exact (a gear: 0.4 s each), kept also for the same solid under a new
+    """A number of mass_exact (a gear: 0.4 s each) or the exact box, kept also for the same solid under a new
     identity: adding a sketch to a body makes FreeCAD give the body's shape anew, copied, and
     every call after it measured the unchanged gear again. The print: FreeCAD's own volume
     and area to the last digit, the box and the counts."""
