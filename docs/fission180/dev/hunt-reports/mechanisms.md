@@ -76,7 +76,26 @@ nothing).
 
 ## Tests run
 
-TESTS
+On FreeCAD 1.1.4 with `origin/develop` (0.1.0-beta.4.5.3) merged. "Also on develop" means: run on plain develop
+too, with the same failure.
+
+- Unit, in four parts side by side: `Ran 1893`, `Ran 1718`, `Ran 2053`, `Ran 1803 tests` = 7467; 15 not green:
+  - mine, put right since: `test_pushing_freecad` (a time limit of the check on a busy machine; drags are timed by
+    their own work now; run again: `pushing done 29`, none BAD);
+  - generated files that are not committed: `test_ai_docs_contract` two;
+  - `test_pc_pivy`: only the copy the tests ran in lacked `package/`; OK in the repository;
+  - also on develop: `test_legacy_freecad` three, `test_exchange_formats_freecad` two, `test_sketch_corner_pins` two,
+    `test_sketch_arc_fillet`, `test_sketch_dimension_flip`, `test_sketch_fillet_tab`, `test_sketch_loose_ends`,
+    `test_advice_readings` one each.
+- Headless: `mechanisms done` 17 + 45 + 16 + 12 + 12, `pushing done 29`, `fighting done 33`, `mechanism done 139`,
+  `assembly speed done 60`, `joints reach done 24`, `assembly hunt done 74`: none BAD.
+- Window scenarios: 76 different ones (joints, components, inserts, VEX, replays 13 to 18), all PASS at last; those
+  that a later fix could touch were run again after it (`replay_16_robotic_hand` 234 checks, `four_bar_clicks` 61,
+  `pushing_contact` 20, `joints2_slider` 87, `components2_copy` 286, `replay_14_strandbeest` 255).
+- `--only headless`: AI tools `1156 calls, 5 failed`: two were this branch's own expectations about answers develop has
+  reworded, put right and run again (0 failed); three `sketch_autoconstrain`, `docs` 20 and `agent` 4 fail on
+  develop too. Rebuild and recognition: 0 failed.
+- `check_waits`: 0 fixed waits.
 
 ## Change list
 
