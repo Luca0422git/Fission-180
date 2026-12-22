@@ -2432,8 +2432,6 @@ def _turn(t0, t1, normal):
     (so a copy half way round a circle is turned, not flipped over), else the shortest one."""
     if normal is None:
         return App.Rotation(t0, t1)
-    import math
-
     a = t0 - normal * t0.dot(normal)
     b = t1 - normal * t1.dot(normal)
     if a.Length < 1e-12 or b.Length < 1e-12:

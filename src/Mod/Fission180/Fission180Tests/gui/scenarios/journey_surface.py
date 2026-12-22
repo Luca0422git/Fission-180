@@ -534,39 +534,13 @@ def delete_bevel():
     h.press(QtCore.Qt.Key_Delete)
 
 
-def bevel_alone_refused():
-    st.settle()
-    v = vol(s["solid"])
-    want = 24000 - fillet_volume(20) - chamfer_volume(20)
-    # the bevel's foot meets a sliver of the lower piece's slanted top (the triangle the
-    # bevel left uncovered): healing the bevel alone would have to make that face vanish
-    h.check("the bevel alone: refused", "cannot be deleted" in told(), told())
-    h.check(
-        "the reason: the sliver must go too (not 'neighbours run parallel': the walls lean)",
-        "parallel" not in told() and "Ctrl+click" in told(),
-        told(),
-    )
-    h.check("the solid unchanged", st.near(v, want, 1e-9), v)
-    Gui.Selection.clearSelection()
-    h.click(V(39, 1, 15))
-
-
-def ctrl_click_sliver():
-    h.click(V(39.333, 0.667, 5.1333), QtCore.Qt.ControlModifier)
-
-
-def delete_both():
-    sel = Gui.Selection.getSelectionEx()
-    names = [n for x in sel for n in x.SubElementNames]
-    h.check("the bevel and the sliver selected", len(names) == 2, names)
-    h.press(QtCore.Qt.Key_Delete)
-
-
 def healed():
     st.settle()
     h.idle_step()()
     want = 24000 - fillet_volume(20)
     v = vol(s["solid"])
+    # the bevel's foot meets a sliver of the lower piece's slanted top (the triangle the bevel
+    # left uncovered): its neighbours close over it too
     h.check("SOLID Delete heals: the corner sharp again", st.near(v, want, 1e-6), (v, want, told()))
     h.check("still a solid", s["solid"].Shape.Solids and s["solid"].Shape.isValid())
     deletes = [t for t in titles() if t.startswith("Delete")]
@@ -757,9 +731,6 @@ h.run(
         stitch_joined,
         stitch_done,
         delete_bevel,
-        bevel_alone_refused,
-        ctrl_click_sliver,
-        delete_both,
         healed,
         edit_extrude,
         type_15,
