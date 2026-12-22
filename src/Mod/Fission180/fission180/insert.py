@@ -664,7 +664,92 @@ def mesh_bodies(doc):
 
 
 # -- Convert Mesh ----------------------------------------------------------------------------
+class ConvertStopped(InsertError):
+    """The person pressed Cancel or Esc in Convert Mesh's progress window."""
+
+    def __init__(self):
+        super().__init__(
+            "Stopped: nothing was converted. Method Faceted is the quickest, or make the mesh "
+            "smaller first (MESH > MODIFY > Reduce)."
+        )
+
+
+_RUN = [None]  # what the running conversion tells how far it is (0..1); returns False to stop
+
+
+def _tick(fraction):
+    if _RUN[0] is not None and _RUN[0](fraction) is False:
+        raise ConvertStopped()
+
+
+def _part(work, start, end, here=False):
+    """work(report) of one part of the conversion, which is `start` to `end` of the whole.
+    report(0..1) says how far the part is and raises ConvertStopped after Cancel. Plain numbers
+    are worked out beside the window, so it keeps answering (mesh_fit.beside); `here`: on the
+    window's own thread, for what makes shapes."""
+    if _RUN[0] is None:
+        return work(lambda _fraction: None)
+    from . import mesh_fit, mesh_fit_core
+
+    share = mesh_fit.Share(_RUN[0], start, end)
+
+    def told(report):
+        def tell(fraction):
+            if report(fraction) is False:
+                raise ConvertStopped()
+
+        tell(0.0)
+        return work(tell)
+
+    try:
+        return told(share) if here else mesh_fit.beside(told, share)
+    except mesh_fit_core.Cancelled:
+        raise ConvertStopped()
+
+
+@contextlib.contextmanager
+def _within(start, end):
+    """What is converted in here is `start` to `end` of the whole."""
+    from . import mesh_fit
+
+    whole = _RUN[0]
+    if whole is not None:
+        _RUN[0] = mesh_fit.Share(whole, start, end)
+    try:
+        yield
+    finally:
+        _RUN[0] = whole
+
+
 def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
+    """_solid_from_mesh, with one progress window over the whole of it for a big mesh. Cancel
+    stops it (ConvertStopped): before, it only stopped the fitting and one flat face per
+    triangle was built all the same, which on a big mesh takes as long again."""
+    from . import mesh_fit
+
+    if _RUN[0] is not None or mesh is None:
+        return _solid_from_mesh(mesh, method, tolerance, fit)
+    window = None
+    mesh_fit.STATE["cancelled"] = False
+    mesh_fit.STATE["last"] = None
+    try:
+        if mesh_fit.PROGRESS is None:
+            window = mesh_fit.window_for(int(mesh.CountFacets))
+        _RUN[0] = mesh_fit.PROGRESS or window
+        solid = _solid_from_mesh(mesh, method, tolerance, fit)
+        _tick(1.0)  # (pressed during FreeCAD's last step, which cannot be stopped)
+        return solid
+    except ConvertStopped:
+        mesh_fit.STATE["cancelled"] = True
+        log("Convert Mesh: stopped, nothing converted")
+        raise
+    finally:
+        _RUN[0] = None
+        if window is not None:
+            window.close()
+
+
+def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     """A solid from a watertight mesh (a compound of solids when the mesh is several separate
     parts: _solid_of_parts). Faceted keeps one flat face per triangle; Prismatic
     merges the triangles that lie in one plane into one face and, like Fusion's Prismatic,
@@ -678,7 +763,7 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     The flat faces are built from the mesh's own edges (mesh_convert_core, wave 8: 76,000
     triangles in about 11 s instead of 4 min 40 s of sewing); a mesh that way does not close
     into a solid of its volume is sewn as before (_sewn_solid). When the fitting finds no
-    round area, cannot make a right solid of it, or is cancelled, the flat faces are built."""
+    round area or cannot make a right solid of it, the flat faces are built."""
     if mesh is None or mesh.CountFacets == 0:
         raise InsertError("The mesh body has no triangles.")
     from . import mesh as mesh_steps
@@ -710,8 +795,8 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
         if fitted is not None:
             return fitted
     try:
-        solid = _solid_from_regions(mesh, method != "Faceted", tolerance)
-    except (_Stopped, _TooManyFaces):
+        solid = _solid_from_regions(mesh, method != "Faceted", tolerance, 0.9 if fit else 0.1)
+    except (ConvertStopped, _TooManyFaces):
         raise
     except Exception as exc:  # (never a wrong body: the old way instead, said in the log)
         solid = None
@@ -729,24 +814,16 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     return solid
 
 
-class _Stopped(InsertError):
-    """Cancel or Esc in the progress window while the solid was built."""
+def free_form_note():
+    """What to say after Prismatic met a free-form body: nothing in it is flat or round."""
+    from . import mesh_fit
 
-    def __init__(self):
-        super().__init__("Cancelled: the mesh was not converted.")
-
-
-def _long(work, title, here=False):
-    """work(report) of a conversion, with the progress window when it takes over a second
-    (mesh._in_background: on a worker thread, or `here`). Raises _Stopped after Cancel."""
-    from . import mesh as mesh_steps
-
-    try:
-        return mesh_steps._in_background(work, "Convert Mesh: " + title, "stopped", here, leave=True)
-    except mesh_steps.MeshError as exc:
-        if str(exc) == "stopped":
-            raise _Stopped()
-        raise
+    if ((mesh_fit.STATE.get("last") or {}).get("free_form") or 0.0) < 0.5:
+        return ""
+    return (
+        "This is mostly a free-form body: where nothing flat or round fits, Prismatic makes one "
+        "flat face per triangle. Method Organic makes smooth faces."
+    )
 
 
 NOT_WATERTIGHT = (
@@ -763,9 +840,12 @@ def _solid_of_parts(mesh, method, tolerance, fit):
 
     from . import mesh as mesh_steps
 
-    solids = []
+    solids, done = [], 0
     for outer, hollows in mesh_steps.lumps(mesh):
-        solid = _solid_with_hollows(outer, hollows, method, tolerance, fit)
+        before = done / mesh.CountFacets
+        done += outer.CountFacets + sum(hollow.CountFacets for hollow in hollows)
+        with _within(before, min(1.0, done / mesh.CountFacets)):
+            solid = _solid_with_hollows(outer, hollows, method, tolerance, fit)
         want = mesh_steps.volume(outer) - sum(mesh_steps.volume(h) for h in hollows)
         if fit and hollows and abs(solid.Volume - want) > 0.01 * want:
             # (one wall fitted round and the other left flat: a thin wall could be cut through)
@@ -819,11 +899,10 @@ def _untangled(mesh):
 
     try:
         points, facets = mesh_steps._arrays(mesh)
-        found = _long(
-            lambda report: mesh_boolean_core.untangle(points, facets, report),
-            "looking for faces that cross...",
+        found = _part(
+            lambda report: mesh_boolean_core.untangle(points, facets, report), 0.0, 0.1
         )
-    except _Stopped:
+    except ConvertStopped:
         raise
     except Exception as exc:
         log("Convert Mesh: crossings not looked for (%s)" % exc)
@@ -844,11 +923,10 @@ def _fitted_solid(mesh, organic=False):
     from . import mesh_fit, mesh_fit_core
 
     try:
-        solid, stats = mesh_fit.solid(mesh, organic=organic)
+        progress = mesh_fit.Share(_RUN[0], 0.1, 0.9) if _RUN[0] is not None else None
+        solid, stats = mesh_fit.solid(mesh, progress=progress, organic=organic)
     except mesh_fit_core.Cancelled:
-        mesh_fit.STATE["cancelled"] = True
-        log("Convert Mesh: fitting the round areas was cancelled; flat faces built instead")
-        return None
+        raise ConvertStopped()
     except Exception as exc:  # (never a wrong body: the flat faces instead, said in the log)
         log("Convert Mesh: the round areas could not be fitted (%s); flat faces built" % exc)
         return None
@@ -882,13 +960,13 @@ class _TooManyFaces(InsertError):
     pass
 
 
-def _solid_from_regions(mesh, prismatic, tolerance):
+def _solid_from_regions(mesh, prismatic, tolerance, start=0.1):
     """The solid of mesh_convert_core.faces: one OpenCASCADE vertex per mesh point and one
     edge per outline edge, shared by the two faces on it, so the shell is closed as built.
     Raises when it is not (the caller sews instead). Regions that are flat within the tolerance
     but not flat enough for OpenCASCADE stay triangles (one such region of a fine ball sent the
     whole mesh to the sewing: 26 s for 19,800 triangles); the faces already made are used again
-    then (three rounds of 100,000: 113 s)."""
+    then (three rounds of 100,000: 113 s). `start`: how far the conversion is by now."""
     from . import mesh as mesh_steps
     from . import mesh_convert_core
 
@@ -898,16 +976,19 @@ def _solid_from_regions(mesh, prismatic, tolerance):
     points = list(map(tuple, points.tolist()))
     facets = list(map(tuple, facets.tolist()))
     apart, made = set(), _Made(points)
+    middle = start + 0.25 * (0.98 - start)  # finding the flat faces | making them
     for _ in range(8):
-        found, stats = _long(
+        found, stats = _part(
             lambda _report: mesh_convert_core.faces(points, facets, prismatic, tolerance, apart),
-            "finding the flat faces...",
+            start,
+            middle,
         )
         _not_too_many(len(found))
         try:
-            return _long(
+            return _part(
                 lambda report: _solid_of_faces(mesh, made, found, stats, report),
-                "building %s flat faces..." % format(len(found), ","),
+                middle,
+                0.98,
                 here=True,
             )
         except _NotFlat as exc:
@@ -982,7 +1063,7 @@ def _solid_of_faces(mesh, kept, found, stats, report):
     not_flat = set()
     for n, ((loops, normal), members) in enumerate(zip(found, stats["members"])):
         if n % REPORT_EVERY == 0:
-            report(0.8 * n / len(found))
+            report(n / len(found))
         try:
             made.append(kept.face(loops, normal))
         except Exception:
@@ -991,7 +1072,7 @@ def _solid_of_faces(mesh, kept, found, stats, report):
             not_flat.update(members)
     if not_flat:
         raise _NotFlat(not_flat)
-    report(0.8)  # (from here on OpenCASCADE works on the whole solid at once: no Cancel)
+    report(1.0)  # (from here on OpenCASCADE works on the whole solid at once: no Cancel)
     if all(len(loops) == 1 for loops, _normal in found):
         shells = [Part.Shell(made)]
     else:
