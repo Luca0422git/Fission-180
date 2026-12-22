@@ -93,6 +93,16 @@ class EditState:
         twin._quantum = self._quantum
         return twin
 
+    def as_lists(self):
+        """(points, facets, groups) as plain lists, whatever they are kept in."""
+        if not self.many():
+            return self.points, self.facets, self.groups
+        return (
+            list(map(tuple, self.points.tolist())),
+            list(map(tuple, self.facets.tolist())),
+            self.groups.tolist(),
+        )
+
     def size(self):
         return core.diagonal(self.points) if len(self.points) else 0.0
 

@@ -766,31 +766,32 @@ def _direct_edits(source, edits):
     out = []
     for i, spec in enumerate(edits):
         where = "edits[%d]" % i
+        points, facets, groups = state.as_lists()
         try:
             which = _core().picked_facets(
-                state.points,
-                state.facets,
+                points,
+                facets,
                 spec["faces"],
-                state.groups if len(set(state.groups)) > 1 else [],
+                groups if len(set(groups)) > 1 else [],
                 state.size(),
             )
         except mesh_core.MeshError as exc:
             raise UserError("Not done: %s.faces: %s" % (where, exc))
-        picks = [mesh_core.centroid(state.points, state.facets[k]) for k in which]
+        picks = [mesh_core.centroid(points, facets[k]) for k in which]
         op = spec["op"]
         params = {}
         if op == "move":
             direction = {"normal": "Normal", "x": "X", "y": "Y", "z": "Z"}[
                 spec.get("direction", "normal")
             ]
-            normal = edit_core.mean_normal(state.points, state.facets, which)
+            normal = edit_core.mean_normal(points, facets, which)
             try:
                 params["vector"] = edit_core.move_vector(
                     direction, spec.get("distance", 0.0), normal
                 )
                 if spec.get("angle"):
                     params["turn"] = edit_core.move_vector(direction, spec["angle"], normal)
-                    params["centre"] = edit_core.centre_of(state.points, state.facets, which)
+                    params["centre"] = edit_core.centre_of(points, facets, which)
             except mesh_core.MeshError as exc:
                 raise UserError("Not done: %s: %s" % (where, exc))
         elif op == "smooth":

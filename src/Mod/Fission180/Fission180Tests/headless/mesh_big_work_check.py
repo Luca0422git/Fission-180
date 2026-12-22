@@ -8,6 +8,7 @@ redo     Undo and Redo of a mesh step, and of Suppress, put the meshes back that
 combine  how two bodies touch is not looked for when the exact way gives the answer (47 s)
 convert  a flat face is made once, however many rounds it takes; too many faces are refused with
          words, not tried; Cancel in each part stops the whole conversion
+ai       its Direct Edit picks faces of a body of 5,000 faces and more
 cancel   the numbers of a long step are worked out beside the window, and Cancel leaves the body as
          it was"""
 
@@ -211,10 +212,32 @@ def check_cancel():
     App.closeDocument(doc.Name)
 
 
+def check_ai():
+    """The AI's Direct Edit picks faces of a body whose edits are kept in arrays."""
+    from fission180.ai.actions import mesh_actions
+
+    doc = App.newDocument("AiEdits")
+    body = doc.addObject("Mesh::Feature", "Ball")
+    body.Mesh = _rough()
+    edits = [
+        {"op": "group", "faces": {"box": [-20, -20, 8, 20, 20, 20]}},
+        {"op": "move", "direction": "normal", "distance": 1.0, "faces": {"groups": [1]}},
+        {"op": "delete", "faces": {"ray": {"from": [0.1, 0.1, 50], "direction": [0, 0, -1]}}},
+    ]
+    step = mesh.new_step(doc, "MeshDirectEdit", body)
+    step.Edits = mesh_actions._direct_edits(body, edits)
+    doc.recompute()
+    _print(not mesh.problem(step) and step.Mesh.CountFacets == body.Mesh.CountFacets - 1
+           and step.Mesh.BoundBox.ZMax > 10.8 and len(set(step.FaceGroups)) == 2,
+           "the AI's edits by box, face group and ray",
+           (mesh.problem(step), step.Mesh.CountFacets, step.Mesh.BoundBox.ZMax))
+    App.closeDocument(doc.Name)
+
+
 def main():
     from fission180 import memory_back
 
-    for check in (check_redo, check_combine, check_convert, check_cancel):
+    for check in (check_redo, check_combine, check_convert, check_cancel, check_ai):
         try:
             check()
         except Exception as exc:
