@@ -295,6 +295,7 @@ def _detach(doc_name):
 
 def _forget(doc_name):
     _detach(doc_name)
+    _OWN.clear()
     from . import view_effects
 
     view_effects.forget(doc_name)
@@ -426,33 +427,96 @@ def fill_owners(doc):
     return [o for o in _owners(doc) if o.Name not in analysed]
 
 
+def _drawn(coin, owner):
+    """[(group, faces, edges)] of what shows `owner`: a group that puts things where the body
+    is and holds FreeCAD's own points of it, and the body's face set and edge set. All are the
+    very nodes the body is drawn from, so nothing is worked out again (copying the triangles
+    of 500 parts took two seconds after every change) and what is drawn with them follows the
+    body, live moves too."""
+    from . import view_effects
+
+    found = []
+    try:
+        around = view_effects.moves_of(owner)
+        for shown in view_effects.shown_of(owner):
+            places, points, faces, edges = _own_nodes(coin, shown.ViewObject.RootNode)
+            if points is None:
+                continue
+            group = coin.SoSeparator()
+            for node in around + places + [points]:
+                group.addChild(node)
+            found.append((group, faces, edges))
+    except Exception as exc:
+        warn("display of %s: %s" % (owner.Label, exc))
+    return found
+
+
+_OWN = {}  # a view provider's scene -> what _own_nodes found (FreeCAD makes them once)
+
+
+def _own_nodes(coin, root):
+    """(transforms, points, face set, edge set) of one view provider's scene."""
+    key = int(root.this)
+    have = _OWN.get(key)
+    if have is not None and root.findChild(have[1]) >= 0:
+        return have
+    places, points = [], None
+    for i in range(root.getNumChildren()):
+        child = root.getChild(i)
+        if child.isOfType(coin.SoTransform.getClassTypeId()):
+            places.append(child)
+        elif points is None and child.isOfType(coin.SoCoordinate3.getClassTypeId()):
+            points = child
+    if points is None:
+        return places, None, None, None
+    have = places, points, _first(coin, root, "SoBrepFaceSet"), _first(coin, root, "SoBrepEdgeSet")
+    if len(_OWN) > 5000:
+        _OWN.clear()
+    _OWN[key] = have
+    return have
+
+
+def _first(coin, root, kind):
+    search = coin.SoSearchAction()
+    search.setType(coin.SoType.fromName(coin.SbName(kind)))
+    search.setInterest(coin.SoSearchAction.FIRST)
+    search.setSearchingAll(True)
+    search.apply(root)
+    path = search.getPath()
+    return path.getTail() if path is not None else None
+
+
+def _plain(node, shape):
+    """`shape` (a plain Coin face or line set) drawing what FreeCAD's set `node` draws."""
+    shape.coordIndex.connectFrom(node.coordIndex)
+    return shape
+
+
 def _fill(coin, owners):
     """The faces in the background's colour, where the model's own faces are (switched off
     meanwhile): they hide what is behind them, only the edges show."""
-    from . import surface_analysis_ui as ui
-
     sep = coin.SoSeparator()
     light = coin.SoLightModel()
     light.model = coin.SoLightModel.BASE_COLOR
     material = coin.SoMaterial()
     material.diffuseColor.setValue(*nav_core.background_of(get("Environment")))
-    sep.addChild(light)
-    sep.addChild(material)
+    hints = coin.SoShapeHints()
+    hints.vertexOrdering = coin.SoShapeHints.UNKNOWN_ORDERING
+    offset = coin.SoPolygonOffset()  # like the model's own faces: its edges stay on top
+    offset.factor.setValue(1.0)
+    offset.units.setValue(1.0)
+    for item in (light, material, hints, offset):
+        sep.addChild(item)
     for owner in owners:
-        m = sa.mesh(owner, (), coarse=True)
-        if not m.triangles:
-            continue
-        group = ui.group_for(coin, owner)
-        faces, _index = ui.surface_nodes(coin, group, m)
-        group.addChild(faces)
-        sep.addChild(group)
+        for group, faces, _edges in _drawn(coin, owner):
+            if faces is not None:
+                group.addChild(_plain(faces, coin.SoIndexedFaceSet()))
+                sep.addChild(group)
     return sep
 
 
 def _hidden_edges(coin, owners):
     """The bodies' edges, drawn dashed only where something is in front of them."""
-    from . import surface_analysis_ui as ui
-
     sep = coin.SoSeparator()
     light = coin.SoLightModel()
     light.model = coin.SoLightModel.BASE_COLOR
@@ -461,6 +525,9 @@ def _hidden_edges(coin, owners):
     depth.getField("test").setValue(True)
     depth.getField("write").setValue(False)
     depth.getField("function").setValue(coin.SoDepthBuffer.GREATER)
+    # a hair nearer than they are: an edge you see is not behind itself (it was drawn dashed
+    # in places over its own dark line)
+    depth.range.setValue(0.0, 1.0 - 2e-5)
     style = coin.SoDrawStyle()
     style.lineWidth.setValue(1.0)
     style.linePattern.setValue(0x0F0F)
@@ -469,33 +536,11 @@ def _hidden_edges(coin, owners):
     material.diffuseColor.setValue(*HIDDEN_EDGE_COLOR)
     for item in (light, depth, style, material):
         sep.addChild(item)
-    from . import seam_edges
-
-    for owner in owners:
-        group = ui.group_for(coin, owner)
-        size = max(1e-3, owner.Shape.BoundBox.DiagonalLength)
-        points, counts = [], []
-        seams = seam_edges.hidden_of(owner)  # no seam line here either (seam_view)
-        for number, edge in enumerate(owner.Shape.Edges, start=1):
-            if number in seams:
-                continue
-            try:
-                pts = edge.discretize(Deflection=size / 1500.0)
-            except Exception:
-                continue
-            if len(pts) < 2:
-                continue
-            points += [(p.x, p.y, p.z) for p in pts]
-            counts.append(len(pts))
-        if not counts:
-            continue
-        coords = coin.SoCoordinate3()
-        coords.point.setValues(0, len(points), points)
-        lines = coin.SoLineSet()
-        lines.numVertices.setValues(0, len(counts), counts)
-        group.addChild(coords)
-        group.addChild(lines)
-        sep.addChild(group)
+    for owner in owners:  # (a hidden seam line is no line in the body's own set either)
+        for group, _faces, edges in _drawn(coin, owner):
+            if edges is not None:
+                group.addChild(_plain(edges, coin.SoIndexedLineSet()))
+                sep.addChild(group)
     return sep
 
 
@@ -566,26 +611,17 @@ def _ground(coin, owners, shadow, plane):
         offset = coin.SoPolygonOffset()
         offset.factor.setValue(-1.0)
         offset.units.setValue(-1.0)
-        dark.addChild(material)
-        dark.addChild(offset)
+        flat = coin.SoMatrixTransform()  # everything straight down onto the ground
+        flat.matrix.setValue(
+            coin.SbMatrix(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, z + lift, 1)
+        )
+        for item in (material, offset, flat):
+            dark.addChild(item)
         for owner in owners:
-            m = sa.mesh(owner, (), coarse=True)
-            if not m.triangles:
-                continue
-            frame = sa.parent_placement(owner)
-            points = []
-            for p in m.points:
-                q = frame.multVec(App.Vector(*p))
-                points.append((q.x, q.y, z + lift))
-            coords = coin.SoCoordinate3()
-            coords.point.setValues(0, len(points), points)
-            index = []
-            for a, b, c in m.triangles:
-                index += [a, b, c, -1]
-            faces = coin.SoIndexedFaceSet()
-            faces.coordIndex.setValues(0, len(index), index)
-            dark.addChild(coords)
-            dark.addChild(faces)
+            for group, faces, _edges in _drawn(coin, owner):
+                if faces is not None:
+                    group.addChild(_plain(faces, coin.SoIndexedFaceSet()))
+                    dark.addChild(group)
         sep.addChild(dark)
     return sep
 
@@ -785,6 +821,7 @@ class _Watch:
 
     def slotDeletedObject(self, obj):
         try:
+            _OWN.clear()
             schedule(obj.Document)
         except Exception:
             pass

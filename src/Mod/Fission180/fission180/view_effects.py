@@ -98,6 +98,7 @@ class ViewLook:
         self.timer = None
         self.failed = False
         self.frames = 0
+        self.skipped = 0  # frames without the effects: the view was moving on a weak card
 
     def alive(self):
         try:
@@ -215,7 +216,11 @@ class ViewLook:
             elif self.painter is None:
                 return
             elif name == "scene":
+                if self.measuring:
+                    self.painter.gl.glFinish()
                 started = time.perf_counter()
+                if self.frame["samples"]:  # drawing the bodies with several samples a pixel:
+                    self.first_part += 0.5 * (started - self.began)  # about half is theirs
                 self.painter.scene(self.frame)
                 self._spent(started)
             else:
@@ -238,6 +243,7 @@ class ViewLook:
         if go:
             self.budget.frames += 1
         else:
+            self.skipped += 1
             self._draw_at_rest()
         self.measuring = go and self.budget.measure_now()
         if self.measuring:
@@ -246,7 +252,8 @@ class ViewLook:
         self.painter.before(self.frame, go)
         if self.measuring:
             self.painter.gl.glFinish()
-        self.first_part = time.perf_counter() - started
+        self.began = time.perf_counter()
+        self.first_part = self.began - started
 
     def _spent(self, started):
         if self.measuring:
@@ -389,8 +396,8 @@ class Bodies:
         coin = _coin()
         parts = []
         for owner in owners:
-            moves = _moves(owner)
-            for shown in _shown(owner):
+            moves = moves_of(owner)
+            for shown in shown_of(owner):
                 parts.append((moves, shown.ViewObject.RootNode))
         names = [tuple(int(n.this) for n in m) + (int(r.this),) for m, r in parts]
         names.append(tuple(int(n.this) for n in extra))
@@ -430,7 +437,7 @@ class Bodies:
         self.group.unref()
 
 
-def _moves(owner):
+def moves_of(owner):
     """The transform nodes of the body and the components round it, outermost first."""
     kind = _coin().SoTransform.getClassTypeId()
     found = []
@@ -447,7 +454,7 @@ def _moves(owner):
     return found
 
 
-def _shown(owner):
+def shown_of(owner):
     from . import surface_analysis_ui as ui
 
     if owner.TypeId != "PartDesign::Body":
@@ -634,6 +641,8 @@ def prune():
         if not look.alive():
             _STATE["views"].remove(look)
             look.detach()
+            for node in look.lamps + [n for n in (look.lights, look.front) if n is not None]:
+                node.unref()
 
 
 def forget(doc_name):
@@ -643,7 +652,14 @@ def forget(doc_name):
             if look.bodies is held:
                 look.bodies = look.want = None
         held.free()
-    prune()
+    QtCore.QTimer.singleShot(0, _prune_later)  # (its views are closed after this)
+
+
+def _prune_later():
+    try:
+        prune()
+    except Exception as exc:
+        warn("effects: %s" % exc)
 
 
 def all_off():

@@ -491,6 +491,8 @@ class Painter:
         if gl.integer(SAMPLES) > 1:  # (a view made with Anti-Aliasing on has its own samples)
             (gl.glEnable if want["samples"] else gl.glDisable)(MULTISAMPLE)
             self._drop("samples")
+        elif want["samples"] and not effects:
+            pass  # (jagged while the view turns on a weak card, smooth when it rests)
         elif want["samples"]:
             target = self._target("samples", x + w, y + h, want["samples"])
             gl.glBindFramebuffer(READ_FB, view)
