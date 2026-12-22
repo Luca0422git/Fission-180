@@ -2,6 +2,14 @@
 
 ## Next
 
+Second list (2026-12-22, from the parent):
+
+- [ ] 1. Every progress window: Esc / Cancel stops cleanly, one shared way (`mesh_progress.Stops` is the start).
+- [ ] 2. From a scan to a real part: own report `scan-to-part.md`.
+- [ ] 3. Big meshes everywhere but in drawing them: insert, open, save, undo, copy, move, section, measure, export at 1 and 4 million.
+
+First list: done, below.
+
 Nothing half done. If someone goes on:
 
 1. For the parent, after merging: `python3 tools/fission180/make_ai_docs.py` (3 pages) and `python3 tools/fission180/parity.py`
