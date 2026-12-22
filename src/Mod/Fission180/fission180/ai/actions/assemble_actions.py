@@ -868,7 +868,11 @@ def as_built_joint(ctx, args):
         at = position[1]["point"]
         text += " Its origin is at %s." % _xyz(at)
         if kind in ("revolute", "slider", "cylindrical", "pinslot", "planar"):
-            line = joints.jcs_global(joint, 0).Rotation.multVec(App.Vector(0, 0, 1))
+            # (the one a positive angle turns about: the joint's own z was the other way round
+            # when the part that stays came first, against the next sentence)
+            line = facts.positive_axis(joint) if joints.has_angle(joint) else None
+            if line is None:
+                line = joints.jcs_global(joint, 0).Rotation.multVec(App.Vector(0, 0, 1))
             text += " Its axis is along %s." % _xyz(line)
     problem = joints.solve_message(code)
     text += (" " + problem) if problem else " It holds."

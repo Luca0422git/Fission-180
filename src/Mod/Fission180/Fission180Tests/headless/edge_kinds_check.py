@@ -224,8 +224,9 @@ def poles(calls):
         _no_curve_error("B query_geometry %s of the sphere" % element, error, text)
         if element == "edges" and data is not None:
             _print(
-                data["count"] == 1 and [s["name"] for s in data.get("skipped", [])] == poles_,
-                "B one seam listed, the poles skipped: %d, %s"
+                # (its seam is a line nobody sees: seam_edges.py)
+                data["count"] == 0 and [s["name"] for s in data.get("skipped", [])] == poles_,
+                "B no edge anybody sees, the poles skipped: %d, %s"
                 % (data["count"], data.get("skipped")),
             )
         if element == "faces" and data is not None:
