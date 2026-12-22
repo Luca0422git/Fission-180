@@ -17,7 +17,7 @@ R3  the book's donut bite: a circle r 6 at (28, 10) on the XZ plane (inside the 
     past its side): Cut by itself; Direction Symmetric keeps Cut (it turned it into Join);
     5 typed and Enter in the distance box commits the Cut the dialog shows.
 R4  the surfboard hole: a circle on the XY plane under a block made downward (z -20..0):
-    Extent All goes up, away from the block ("No faces found in this direction"); Flip turns
+    Extent All goes up, away from the block ("All reaches nothing"); Flip turns
     it into the block and the operation is Cut by itself.
 R5  the pizza cutter: a circle on the mid plane, Symmetric + All: Cut by itself, OK cuts
     through (it was a Join that added nothing and OK closed on it).
