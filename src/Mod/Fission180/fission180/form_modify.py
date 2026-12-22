@@ -349,8 +349,6 @@ def line_through(curves):
 def faces_beside(curves, doc):
     """The faces of bodies the picked edges belong to, as targets in the form's coordinates: for each
     edge up to two; [] for a sketch's curve."""
-    import Part
-
     from . import surface
 
     out = []
@@ -358,13 +356,13 @@ def faces_beside(curves, doc):
         obj = doc.getObject(curve.name) if doc is not None and curve.name else None
         if obj is None or obj.isDerivedFrom("Sketcher::SketchObject") or not curve.sub.startswith("Edge"):
             continue
-        edge = surface.element_of(obj, curve.sub)
-        into = curve.shape.Placement.multiply(edge.Placement.inverse())
-        for face in obj.Shape.ancestorsOfType(obj.Shape.getElement(curve.sub), Part.Face):
-            face = face.copy()
-            face.Placement = into.multiply(edge.Placement.multiply(
-                obj.Shape.getElement(curve.sub).Placement.inverse())).multiply(face.Placement)  # fmt: skip
-            out.append(BodyTarget(face))
+        into = curve.shape.Placement.multiply(surface.element_of(obj, curve.sub).Placement.inverse())
+        edge = obj.Shape.getElement(curve.sub)
+        for n, face in enumerate(obj.Shape.Faces, 1):
+            if any(edge.isSame(e) for e in face.Edges):
+                face = surface.element_of(obj, "Face%d" % n)
+                face.Placement = into.multiply(face.Placement)
+                out.append(BodyTarget(face))
     return out
 
 
