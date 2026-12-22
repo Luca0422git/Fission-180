@@ -8,7 +8,7 @@ B  Reduce with the body picked first: the Face Groups box waits; a click on the 
    30 triangles (its rim of 4 x 8 corners stays: 32 - 2), 670 in all, closed, 4000 mm3. OK.
 C  Ctrl+Z, Ctrl+Y. Timeline double-click: the same dialog with the face group; a second group
    (the right side) is clicked: "2 face groups"; Cancel: as it was.
-D  Remesh the front side only, Uniform, Density 0.5, OK: only its faces change.
+D  Remesh the front side only, Uniform, Density 0.5, OK: the other sides keep their shape.
 E  Shift+F, colours off: a new step is plain too; saved with the colours off, opened
    with them on: in colours."""
 
@@ -48,6 +48,14 @@ def shift_f():
 
 def of_group(obj, group):
     return list(obj.FaceGroups).count(group)
+
+
+def areas(obj):
+    """{face group: its area}."""
+    found = {}
+    for facet, group in zip(obj.Mesh.Facets, obj.FaceGroups):
+        found[group] = found.get(group, 0.0) + facet.Area
+    return found
 
 
 def group_at(obj, z):
@@ -162,10 +170,16 @@ def d_values():
 def d_done():
     b = body()
     h.check("the body is the Remesh step", b.Fission180Type == "MeshRemesh", b.Name)
-    others = [g for g in set(b.FaceGroups) if g != state["front"]]
     before = b.Source
-    h.check("only the front changed", all(of_group(b, g) == of_group(before, g) for g in others)
-            and of_group(b, state["front"]) != of_group(before, state["front"]), b.StepInfo)
+    others = {g: area for g, area in areas(before).items() if g != state["front"]}
+    after = areas(b)
+    h.check("every other side keeps its area",
+            all(abs(after[g] - area) < 1e-2 for g, area in others.items()), (others, after))
+    same = [g for g in others if of_group(b, g) == of_group(before, g)]
+    # (the four sides along the front are cut where its edges are, into its smaller pieces)
+    h.check("the back, which does not touch it, keeps its triangles: 128 of 200 mm2",
+            [(of_group(b, g), round(after[g], 1)) for g in same] == [(128, 200.0)], same)
+    h.check("the front has its own new faces", of_group(b, state["front"]) > 1000, b.StepInfo)
     h.check("closed, 4000 mm3", m.closed(b) and abs(m.volume(b) - 4000.0) < 0.05, m.volume(b))
     shift_f()
 
