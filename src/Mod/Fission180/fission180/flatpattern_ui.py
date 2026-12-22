@@ -390,9 +390,11 @@ class CreateFlatPatternPanel(SheetPanel):
         bb = flat.BoundBox
         self.say("")
         self.info.setText(
-            design_units.in_design_units(
-                "Flat: %.2f mm x %.2f mm, %d bend(s), thickness %.2f mm."
-                % (bb.XLength, bb.YLength, len(result.bends), result.thickness)
+            "Flat: %s, %d bend(s), %s."
+            % (
+                design_units.size_text(bb.XLength, bb.YLength),
+                len(result.bends),
+                design_units.in_design_units("thickness %.2f mm" % result.thickness),
             )
         )
 

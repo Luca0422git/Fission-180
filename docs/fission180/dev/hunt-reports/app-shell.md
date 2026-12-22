@@ -53,6 +53,9 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 | 13 settings (decimals 4, inches, SolidWorks mouse, Light, 85 %, the system's title bar...) saved, the program killed at once, started again | all kept | all kept; inches with four decimals in Extrude, Fillet, Chamfer, Shell, Hole, Press Pull, Move, Draft, Offset Face, Pattern, Box, Cylinder, Scale, Coil and the boxes at the arrows | ok (`prefs_restart` A) |
 | A design in inches, what stands beside the value boxes | inches, pounds | Physical Material: grams (Properties: pounds); a decal's size, the flat pattern's size and thickness, a joint's "slide", Convert to Sheet Metal's thickness and a 3D sketch's drag: mm | fixed (`prefs_restart` B, `test_design_units_core`) |
 | Preferences > Network > Proxy, its tooltip | true | "Fission 180 itself never goes online" (the check for updates does) | fixed |
+| Save with the names (nothing), a/b, a:b?, CON, 300 letters, "..", "name.", "name.FCStd"; folders that are not there or cannot be written | a sentence, or the name as typed | "1/2 plate" was saved as "12 plate" and "Bracket.FCStd" as Bracket.FCStd.FCStd, without a word; the others said or put right | fixed: "A name cannot hold < > : ...", the ending is dropped; also for Rename in the Data Panel (`test_versions_core`) |
+| OK with nothing picked in Joint, Rigid Group, Unstitch, Stitch, Thicken, Patch, Rib, Web, Emboss, Replace Face, Flange, Boss, Snap Fit, Align, Coil, Interference; mesh tools without a mesh; New Drawing of an empty design | what is missing, the dialog stays | so it is | ok |
+| Start after a crash: Home | once | two lines said "did not close properly" and "closed unexpectedly" | fixed: the first is only about the unsaved work then |
 | Shift+H (Autodesk Assistant), Ctrl+Alt+A (comments) | need Autodesk's cloud | nothing | left out |
 | Ctrl+W | not in Autodesk's list | nothing | left as it is |
 | `drawing_deleted_hole`: "said in one plain sentence []" (GitHub, run 51024792666) | - | the test: the sentence comes with the sheet's later look (up to 1.5 s after the hole went), the check did not wait for it | fixed: the step waits for the sentence |
@@ -62,7 +65,23 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 (kept up to date, for whoever goes on)
 
 - A dialog outside the program's window (on a second screen): not done; see G-68 below the gap table.
-- Mistakes in joints, parameters, assemblies and drawings.
+- Mistakes with clicks in a drawing sheet and in SIMULATION and MANUFACTURE (their own hunts have some).
 - `look_unchanged` and the end of `neon_switch` fail before this branch too (0.65 %: the CONFIGURE panel, the window's own buttons and
   Press Pull's icon are not in the pictures of the look): new pictures are the owner's call.
 
+## Change list
+
+- Ctrl+Tab goes through the open tabs in order; V, Shift+J, Ctrl+[, Ctrl+], Ctrl++ and Ctrl+- do what they do in Fusion.
+- L, C, R and the other drawing keys start a sketch first when none is open.
+- With Home in front, no key changes the design behind it, and Ctrl+N, Ctrl+O, Ctrl+S always work there.
+- A dialog or an open sketch stays with its own design when you change tabs, and is there when you come back.
+- An opened design stays in front; closing another tab leaves Home where it is; tabs show plain names.
+- S: tools are found by what they do ("round", "subtract", "weight").
+- Right click on a face, an edge or a curve: the menu is about that thing, and its list shows every row, with Select Other.
+- A dialog can be dragged by its title anywhere over the 3D view; Reset to Default Layout puts it back.
+- Files dropped on the window open as with File > Open, several at once, each in its own tab.
+- Tools started too early say what to do first; a cut that would remove the whole part, a size made smaller to fit and a deleted
+  sketch that something needs are said in plain words.
+- A design's name is saved as typed; a letter no file name can hold is said, not left out.
+- Designs in inches: masses in pounds, and sizes in inches in the sentences of the dialogs too.
+- Home's icon and the browser's x can be seen after a change of look; after a crash Home says it once.

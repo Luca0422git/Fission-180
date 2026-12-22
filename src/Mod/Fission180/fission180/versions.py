@@ -208,6 +208,18 @@ def clean_name(text):
     return os_files.usable(text)
 
 
+def typed_name(text):
+    """The name a person typed for a design: without the file ending ("Bracket.FCStd" was saved as
+    Bracket.FCStd.FCStd), "" when nothing is left. A character no file name can hold is refused
+    in words: left out silently, "1/2 plate" became "12 plate"."""
+    text = str(text or "").strip()
+    while text.lower().endswith(DESIGN_SUFFIX.lower()):
+        text = text[: -len(DESIGN_SUFFIX)].rstrip()
+    if _BAD_CHARS.search(text):
+        raise StoreError('A name cannot hold < > : " / \\ | ? *. Leave them out.')
+    return clean_name(text)
+
+
 def design_path(folder, name):
     """The file of a design called `name` in `folder`."""
     return os.path.join(folder, clean_name(name) + DESIGN_SUFFIX)
@@ -1322,7 +1334,7 @@ def rename_design(
     """Rename a design and its plain version folder together; the new path. Refuses a name
     that is taken. In a git project folder the rename is recorded as a move (git mv), so
     the versions follow the new name."""
-    new_name = clean_name(new_name)
+    new_name = typed_name(new_name)
     if not new_name:
         raise StoreError("Give the design a name.")
     folder = os.path.dirname(path)

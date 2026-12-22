@@ -167,5 +167,19 @@ class ShippedFiles(unittest.TestCase):
         self.assertIn('"*.FCStd"', rules.split("INSTALL(DIRECTORY docs examples")[1])
 
 
+class RecoverText(unittest.TestCase):
+    def test_alone_it_says_why(self):
+        self.assertEqual(
+            nc.recover_text(1, False),
+            "Fission 180 did not close properly last time: 1 design has unsaved work that can be "
+            "recovered.",
+        )
+
+    def test_with_the_crash_line_it_is_not_said_twice(self):
+        self.assertEqual(
+            nc.recover_text(2, True), "2 designs have unsaved work that can be recovered."
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
