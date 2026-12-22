@@ -3632,7 +3632,7 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
             if not _segment_meets_box(a, b, box):
                 continue
             test = Part.makeLine(a, b)
-            dist, pairs, _info = shape.distToShape(test)
+            dist, pairs, shape = _nearest_to_line(shape, test, a, b, tolerance)
         except Exception:
             continue
         if dist > tolerance or not pairs:
@@ -3649,6 +3649,35 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
         if best is None or depth > best[1] + 1e-6:
             best = (body, depth)
     return best
+
+
+def _nearest_to_line(shape, line, a, b, tolerance):
+    """(distance, [(point on the shape, point on the line)], the faces measured) from a shape
+    to the line a-b, which starts and ends outside it: only the faces whose box the line
+    passes through are measured. A gear has hundreds of faces and takes half a second whole:
+    the balloons of a gearbox's parts list took 40 seconds."""
+    import Part
+
+    faces = shape.Faces
+    if not faces:
+        dist, pairs, _info = shape.distToShape(line)
+        return dist, pairs, shape
+    near = []
+    for face in faces:
+        box = face.BoundBox
+        box.enlarge(tolerance)
+        if _segment_meets_box(a, b, box):
+            near.append(face)
+    if not near:
+        return float("inf"), [], shape
+    dist, pairs = float("inf"), []
+    for face in near:
+        gap, found, _info = face.distToShape(line)
+        if gap < dist - 1e-9:
+            dist, pairs = gap, list(found)
+        elif gap <= dist + 1e-9:
+            pairs += found
+    return dist, pairs, Part.makeCompound(near)
 
 
 def _shown_placement(view, body):

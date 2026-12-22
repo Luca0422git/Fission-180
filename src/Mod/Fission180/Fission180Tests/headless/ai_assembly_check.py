@@ -407,3 +407,15 @@ def case_gear_drawing():
     counts = {drawing._get(v, "Fission180Kind", ""): v.ScrubCount for v in views}
     _print(counts == {"": 1, "FrontTopRight": 0}, "only the isometric view: %s" % counts)
     print("ai assembly note: %.1f s of work" % (time.process_time() - start), flush=True)
+    # A sight line up through the web of the 10 thick wheel, 15 from its middle: it passes the
+    # two flat faces and no tooth. (Measured against the whole gear: half a second a line.)
+    import Part
+
+    wheel = next(o for o in App.ActiveDocument.Objects if o.Label == "Wheel").Shape
+    a, b = App.Vector(15, 0, 1e4), App.Vector(15, 0, -1e4)
+    dist, pairs, near = drawing._nearest_to_line(wheel, Part.makeLine(a, b), a, b, 0.05)
+    heights = sorted({round(p.z, 3) for p, _q in pairs})
+    middle = wheel.BoundBox.Center.z
+    _print(dist < 1e-6 and heights == [round(middle - 5, 3), round(middle + 5, 3)],
+           "the sight line meets both sides: %s" % heights)
+    _print(len(near.Faces) < 10 < len(wheel.Faces), "a few faces measured: %d of %d" % (len(near.Faces), len(wheel.Faces)))
