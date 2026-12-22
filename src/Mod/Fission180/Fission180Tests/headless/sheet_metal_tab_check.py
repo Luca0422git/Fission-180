@@ -618,6 +618,228 @@ def mirrored_component():
     _print(_errors() == [], "...no step is red")
 
 
+def _rule(**values):
+    """The design's sheet rule, 2 mm steel bent round 2 mm, as the rules' dialog changes it."""
+    if "Steel 2 mm" in _state.get("rules", ()):
+        return _call("sheet_metal_rule", rule="Steel 2 mm", set=values)
+    values = dict({"thickness": 2, "bend_radius": "Thickness"}, **values)
+    _state["rules"] = ("Steel 2 mm",)
+    return _call("sheet_metal_rule", rule="Steel 2 mm", set=values, active=True,
+                 **{"from": "Steel (mm)"})
+
+
+def _corner(gap, relief, angle=90.0):
+    """A shelf's web with a flange down its back and one along its top, mitred at the corner."""
+    _state["rules"] = ()
+    _call("new_design")
+    _rule(miter_gap=gap, corner_relief_2bend_shape=relief, corner_relief_2bend_size=8)
+    _sheet((0, 0), (0, -120), (-20, -120), (-150, -20), (-150, 0))
+    return _edge((0, -60, 2), (-75, 0, 2), height=35, angle=angle, datum="outer",
+                 position="inside")
+
+
+def flat_folds_back():
+    """The two flanges of a mitred corner are cut at a slant in the part and square in the flat
+    piece: made from the side outside the bends it was too long, and bent up its flanges ran into
+    each other (2 mm steel, the rule's own gap: 0.6 mm). The flat's outline is bent back here:
+    no two flanges may share room, and nothing may stick out of the part."""
+    import itertools
+
+    from fission180 import flatpattern
+    from fission180 import sheetmetal_unfold as unfolder
+
+    rows = [(90.0, gap, relief) for gap in (1, 2, 4) for relief in ("round", "square")]
+    rows += [(45.0, 1, "round"), (45.0, 4, "square"), (135.0, 1, "square"), (135.0, 2, "square")]
+    for angle, gap, relief in rows:
+        what = "%g degrees, gap %g mm, %s relief" % (angle, gap, relief)
+        if _corner(gap, relief, angle) is None:
+            _print(False, "%s: %s" % (what, _state["text"][:200]))
+            continue
+        body = [o for o in _doc().Objects if o.TypeId == "PartDesign::Body"][0]
+        solid = body.Tip.Shape.Solids[0]
+        volumes = []
+        for side, height in ((-1, 0.0), (1, 2.0)):
+            faces = body.Tip.Shape.Faces
+            lie = [i for i, f in enumerate(faces) if f.normalAt(0, 0).z * side > 0.999
+                   and abs(f.CenterOfMass.z - height) < 1e-6]
+            face = max(lie, key=lambda i: faces[i].Area)
+            _folded, flat = flatpattern.unfolded(body, "Face%d" % (face + 1))
+            bent = []
+            for fmap, slab in flat.slabs:
+                piece = flat.shape.common(slab)
+                bent += [(fmap, t) for t in unfolder._fold_piece(fmap, piece, flat.thickness, 0.0)]
+            shared = max([a.common(b).Volume for (i, a), (j, b) in itertools.combinations(bent, 2)
+                          if i is not j] or [0.0])
+            _print(shared < 1e-3, "%s: folded back, %.3f mm3 in two flanges" % (what, shared))
+            outside = sum(piece.cut(solid).Volume for _i, piece in bent)
+            _print(outside < 0.5, "...%.3f mm3 outside the part" % outside)
+            volumes.append(flat.shape.Volume)
+        _near("...the same piece from either side", volumes[0], volumes[1], 0.05)
+
+
+def no_teeth_in_a_corner():
+    """A miter gap wider than the corner relief reaches left the corner of the plate standing
+    between the two bends, one or two teeth of 0.4 to 1.8 mm. By hand, 2 mm sheet and radius,
+    flanges inside the edges: the bends start at x = -4 and y = -4, and end where the gap crosses
+    that, gap / sqrt 2 further: no sheet is left between those two points and the corner."""
+    import FreeCAD as App
+    import Part
+
+    V = App.Vector
+    for relief, gap in (("round", 2), ("round", 4), ("square", 4), ("square", 2)):
+        _corner(gap, relief)
+        leg = gap / math.sqrt(2.0)
+        points = [V(-4, -4, 0), V(-4, -4 - leg, 0), V(-4 - leg, -4, 0), V(-4, -4, 0)]
+        between = Part.Face(Part.makePolygon(points)).extrude(V(0, 0, 2))
+        left = _shape().common(between).Volume
+        _print(left < 1e-3, "%s relief, gap %g: %.4f mm3 of the corner left" % (relief, gap, left))
+        beside = max(4 + leg, 8.2)
+        _print(_shape().isInside(V(-4.05 - beside, -4.05 - beside, 1), 1e-6, False),
+               "...and the plate beside it stays")
+    # a design saved before keeps its teeth until its flange is edited
+    from fission180 import sheetmetal_since as since
+
+    said, log = [], since.log
+    since.log = said.append
+    try:
+        _corner(4, "round")
+        now = _shape().Volume
+        for step in _doc().Objects:
+            if since.PROP in step.PropertiesList:
+                step.removeProperty(since.PROP)
+        path = os.path.join(tempfile.mkdtemp(prefix="sm_teeth_"), "saved.FCStd")
+        _doc().saveAs(path)
+        App.closeDocument(_doc().Name)
+        App.openDocument(path)
+        step = [o for o in _doc().Objects if o.Name.startswith("Flange")][1]
+        step.touch()
+        _doc().recompute()
+        kept = _shape().Volume
+        _print(kept > now + 1.0 and len(said) == 1,
+               "a design from before keeps its corner (%.3f, new %.3f): %s" % (kept, now, said))
+        _call("edit_step", step=step.Name, set={"height": 35})
+        _near("...edited, it is made the new way", _shape().Volume, now)
+    finally:
+        since.log = log
+
+
+def _shelf():
+    """The 2 mm shelf bracket of 2026-12-22: web, two flanges, holes in both, rounded corners."""
+    _state["rules"] = ()
+    _call("new_design")
+    _rule()
+    _call("flange", kind="base", orientation="side1", profile=_sketch({"polyline": [
+        [0, 0], [0, -120], [-20, -120], [-150, -20], [-150, 0]]}, plane="YZ"))
+    _edge((2, 0, -60), (2, -75, 0), height=35, datum="outer", position="inside")
+    for plane, axis, normal, circles, size in (
+            ("XZ", "y", [0, 1, 0], ([20, -30, 1], [20, -100, 1]), 5.5),
+            ("XY", "z", [0, 0, 1], ([20, -40, 1], [20, -130, 1]), 4.5)):
+        sketch = _call("create_sketch", plane=plane, geometry=[{"circle": c} for c in circles],
+                       face={"type": "plane", "normal": normal, "count": 1,
+                             "at": {"axis": axis, "value": "max"}})
+        _print("does not follow" not in _state["text"] and "It is on the face" in _state["text"],
+               "a sketch on %s with a face lies on that face" % plane)
+        _call("hole", sketch=sketch, diameter=size, extent="all")
+    _call("sheet_metal_fillet", sets=[
+        {"edges": [[35, -1, -120], [35, -150, -1]], "radius": 8},
+        {"edges": [[1, -150, -20], [1, -20, -120]], "radius": 8}])
+    _call("flat_pattern", face={"type": "plane", "normal": [-1, 0, 0], "count": 1,
+                                "at": {"axis": "x", "value": "min"}})
+
+
+def _rounded():
+    """Whether the four corners of the shelf are round and its four holes open."""
+    import FreeCAD as App
+
+    shape = _shape()
+    points = [(34.5, -1, -119.5), (34.5, -149.5, -1), (1, -149.7, -20.2), (1, -20.2, -119.7),
+              (20, -1, -30), (20, -1, -100), (20, -40, -1), (20, -130, -1)]
+    return not any(shape.isInside(App.Vector(*p), 1e-6, True) for p in points)
+
+
+def later_steps_follow_a_corner():
+    """A corner relief of another size or shape gives the sheet's faces new numbers: a sketch on
+    a flange ("No planar face in AttachEngine3D...") and the corner fillet ("Pick the corner
+    edges to round.") lost what they were on, and stayed red with the old size put back."""
+    from fission180 import flatpattern
+
+    _shelf()
+    _print(_errors() == [] and _rounded(), "a shelf bracket: %s" % _errors())
+    flat = flatpattern.all_of(_doc())[0]
+    for shape, size in (("round", 10), ("round", 12), ("square", 8), ("round", 8), ("round", 16),
+                        ("square", 12)):
+        _rule(corner_relief_2bend_size=size, corner_relief_2bend_shape=shape)
+        red = _errors()
+        _print(red == [] and _rounded(),
+               "...corner relief %s %g mm: the holes and corners follow: %s" % (shape, size, red))
+        _doc().recompute()
+        off = abs(flat.Shape.Solids[0].Volume - _shape().Volume)
+        _print(off < 260 and not flatpattern.trouble(flat), "...and the flat pattern: %.1f" % off)
+
+
+def flat_says_what_is_wrong():
+    """With a step in red the flat pattern stayed the one from before, without a word."""
+    from fission180 import flatpattern, timeline_ops
+
+    _shelf()
+    flat = flatpattern.all_of(_doc())[0]
+    fillet = [o for o in _doc().Objects if o.Name.startswith("SheetMetalFillet")][0]
+    fillet.Size = 400
+    _rule(corner_relief_2bend_size=12)
+    timeline_ops.recompute(_doc())
+    off = _shape().Volume - flat.Shape.Solids[0].Volume
+    _call("check_design")
+    _print("is laid flat without" in _state["text"] and "NOT OK" in _state["text"],
+           "...check_design says so: %s" % _state["text"][:80])
+    path = os.path.join(tempfile.mkdtemp(prefix="sm_dxf_"), "red.dxf")
+    _call("export_flat_pattern", path=path)
+    _print("is laid flat without" in _state["text"], "...and its export: %s" % _state["text"][-150:])
+    fillet.Size = 8
+    timeline_ops.recompute(_doc())
+    well = _shape().Volume - flat.Shape.Solids[0].Volume
+    _near("...it was the part without that step", off, well, 1e-2)
+    _call("check_design")
+    _print("laid flat without" not in _state["text"] and flatpattern.trouble(flat) == "",
+           "...put right: nothing to say")
+    # an end that cannot be cut back is said too
+    from fission180 import sheetmetal_foldback as foldback
+
+    cut_back, foldback._down = foldback._down, lambda fmap: 1 / 0
+    try:
+        flatpattern._LAST.clear()
+        flat.touch()
+        _doc().recompute()
+        _call("check_design")
+        _print("bent up could not be checked" in _state["text"].replace("it is ", ""),
+               "a flat that may not fold back says so: %s" % flatpattern.trouble(flat))
+    finally:
+        foldback._down = cut_back
+        flatpattern._LAST.clear()
+
+
+def sketch_on_the_far_side():
+    """A sketch on XZ looks to -Y: on a face that looks to +Y it stayed on the plane ("no face it
+    picked lies in that plane") and did not follow the part."""
+    box = _call("extrude", distance=10, profile=_sketch({"rect": [0, 0, 40, 20]}))
+    _print(box is not None, "a plate 40 x 20 x 10")
+    sketch = _call(
+        "create_sketch", plane="XZ", offset=20, geometry=[{"rect": [5, 2, 10, 5]}],
+        face={"type": "plane", "normal": [0, 1, 0], "count": 1,
+              "at": {"axis": "y", "value": "max"}})
+    _print("does not follow" not in _state["text"], "a sketch on its back")
+    _call("extrude", distance=3, profile=sketch)
+    _near("...its extrude goes out of the part", _shape().BoundBox.YMax, 23)
+    _near("...in the plane's axes", _shape().Volume, 40 * 20 * 10 + 5 * 3 * 3)
+    # the plate made deeper: what is on its back goes with it
+    first = [o for o in _doc().Objects if o.TypeId == "Sketcher::SketchObject"][0]
+    long = [i for i, c in enumerate(first.Constraints)
+            if c.Type in ("Distance", "DistanceY") and abs(abs(c.Value) - 20) < 1e-6]
+    first.setDatum(long[0], first.Constraints[long[0]].Value * 1.5)
+    _doc().recompute()
+    _near("...and follows the face", _shape().BoundBox.YMax, 33)
+    _print(_errors() == [], "...no step is red")
+
+
 def two_radii_converted():
     """A second part converted, as thick as the first but bent tighter, took its rule over."""
     from fission180 import sheetmetal
@@ -645,7 +867,9 @@ CASES = [corner_closure_picks, steps_in_between, trimmed_edge_again, its_own_wal
          copies_are_sheet_metal, pockets_in_the_flat, pocket_unfolded_and_refolded,
          plate_of_holes, why_it_is_no_sheet, flange_in_a_notch, hem_in_a_notch,
          one_boss_on_a_big_plate, saved_before_the_reliefs, many_flanges_at_once,
-         every_face_free_form, mirrored_component, two_radii_converted]
+         every_face_free_form, mirrored_component, flat_folds_back, no_teeth_in_a_corner,
+         later_steps_follow_a_corner, flat_says_what_is_wrong, sketch_on_the_far_side,
+         two_radii_converted]
 
 
 def main():

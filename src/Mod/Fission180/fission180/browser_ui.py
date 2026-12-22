@@ -566,7 +566,7 @@ def _objects(doc):
             _joint_row(row, obj)
             if row["fission180_type"] == "FlatPattern":  # sheet metal: the flat's size
                 try:
-                    from . import design_units
+                    from . import design_units, flatpattern
 
                     # (wave 7) in the design's units: an inch design read millimetres
                     row["describe"] = "Flat %s x %s, %d bend(s)" % (
@@ -574,6 +574,9 @@ def _objects(doc):
                         design_units.length_text(obj.FlatWidth.Value, doc),
                         obj.BendCount,
                     )
+                    wrong = flatpattern.trouble(obj)
+                    if wrong:
+                        row["describe"] += "\n" + wrong
                 except Exception:
                     pass
             try:
