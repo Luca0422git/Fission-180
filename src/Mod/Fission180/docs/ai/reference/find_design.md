@@ -47,9 +47,7 @@ The call:
 The answer:
 
 ```text
-{
- "designs_not_found": []
-}
+{"designs_not_found":[]}
 ```
 
 ## More argument examples

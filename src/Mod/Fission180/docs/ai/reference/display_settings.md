@@ -48,11 +48,7 @@ The call:
 The answer:
 
 ```text
-{
- "visual_style": "Shaded with Hidden Edges",
- "environment": "Theme",
- "effects": []
-}
+{"visual_style":"Shaded with Hidden Edges","environment":"Theme","effects":[]}
 ```
 
 ## More argument examples

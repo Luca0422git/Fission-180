@@ -428,6 +428,7 @@ define(
         dict(
             _ONE_DIMENSION,
             sketch=kit.step_id("the sketch"),
+            keep_through=boolean("holes and cuts that went through still do", default=False),
             set=array(obj(dict(_ONE_DIMENSION)), "several dimensions at once", 1),
         ),
         ["sketch"],

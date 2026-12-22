@@ -31,6 +31,39 @@ A plain sentence. The example below shows a real one.
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 
+## Example 1: the arm turns from -90 to 30 degrees; drive_joint and drags stop there
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "new_component", "args": {"label": "Base"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [-40, -40, 100, 40]}, {"circle": [80, 30, 2]}, {"circle": [80, -30, 2]}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10}},
+  {"tool": "ground", "args": {"component": "Base"}},
+  {"tool": "new_component", "args": {"label": "Arm"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "offset": 10, "geometry": [{"rect": [-5, -5, 50, 5]}, {"circle": [0, 0, 3]}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch2", "distance": 5}},
+  {"tool": "new_component", "args": {"label": "Stop"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "offset": 10, "geometry": [{"rect": [20, -20, 30, -10]}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch3", "distance": 5}},
+  {"tool": "as_built_joint", "args": {"type": "revolute", "components": ["Arm", "Base"], "position": {"component": "Arm", "edge": {"type": "circle", "radius": 3, "at": {"axis": "z", "value": "max"}, "count": 1}, "snap": "circle"}}}
+]
+```
+
+The call:
+
+```json
+{"tool": "edit_joint", "args": {"joint": "Joint", "limits": {"angle": {"min": -90, "max": 30}}}}
+```
+
+The answer:
+
+```text
+Done: Revolute 1 (revolute joint, Arm - Base): limits -90 to 30 degrees. It stands at angle 0 degrees. No component moved. The 3 bodies' sizes and places are as before.
+```
+
 ## More argument examples
 
 - the arm turns from -90 to 0 degrees:

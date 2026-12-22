@@ -985,3 +985,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   `slotChangedObject` with `doc.Transacting` to a file (FreeCAD's own prints cut long lines).
 - **A test that watches something play watches it frame by frame on a clock of its own**
   (`Fission180Tests/gui/film.py`), not for a number of seconds: a loaded machine draws three frames in them.
+
+- **A failed `cd` before a `git merge` merges somewhere else** (2026-12-22): `git worktree add` had failed, the
+  `cd` into it failed too, and two merges ran on the local `develop` instead (taken back with
+  `git reset --keep`, nothing was pushed). In every script: `cd X || exit 1` before any git command.
+- **Recording every AI example takes about 20 minutes on a loaded machine**: a time limit of 400 s ended it
+  without a word. It is done when the log has "docs summary".

@@ -265,7 +265,13 @@ def op_sf_primitive_edit(self, step):
         except Exception as exc:
             raise BuildError("sf_primitive_edit %r: %s" % (step["target"], exc))
     try:
-        feature = module.update(target, options=changes)
+        if module is pipe and "path" in changes:  # (its path was deleted: picked again)
+            spec = changes.pop("path")
+            spec = {"sketch": spec} if isinstance(spec, str) else spec
+            path = _path(self, {"id": step["target"], "path": spec})
+            feature = pipe.update(target, path=path, options=changes)
+        else:
+            feature = module.update(target, options=changes)
     except primitives.PrimitiveError as exc:
         raise BuildError("sf_primitive_edit %r: %s" % (step["target"], exc))
     self.objects[step["target"]] = feature

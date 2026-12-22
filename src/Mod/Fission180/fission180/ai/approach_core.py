@@ -41,6 +41,8 @@ tools: {name: {"title", "category", "ribbon", "input_schema"}} of the tools that
 
 import re
 
+from . import everyday
+
 # -- workspaces -------------------------------------------------------------------------------
 # (key, as the window names it, what is in it). Every tool works from any workspace: an AI never
 # has to switch first; show_workspace only changes what the person sees.
@@ -282,6 +284,7 @@ GOALS = (
     ("weight, mass, material, density", ("physical_material", "physical_properties")),
     ("colour, appearance, paint", ("appearance",)),
     ("measure a distance or angle, how big, size", ("measure", "inspect_design")),
+    ("overhangs, supports, printable, print without support, thin walls", ("check_print",)),
     ("check the design for errors, broken steps, invalid solids", ("check_design",)),
     ("fix a failed step, red step in the timeline", ("check_design", "get_step", "edit_step")),
     ("undo a change, take back", ("undo", "redo")),
@@ -444,6 +447,7 @@ COSTS = {
     "anim_publish_video": (2.0, 0, 0, 1.0),  # guess: about a second per second of video
     "add_drawing_view": (0.5, 3.0, 0, 0),  # guess: TechDraw's projection is linear in edges
     "export_drawing": (0.5, 1.0, 0, 0),  # runner, guess per face
+    "check_print": (1.0, 8.0, 0, 0),
     "design_advice": (0.5, 60.0, 0, 0),  # plastic-2.md: 1.5 s at 60 faces, 25 s at 406
     "render": (0.4, 0.6, 0, 0),  # runner, guess per face
     "fillet": (0.3, 2.0, 0, 0),  # runner, guess per face (big parts recompute)
@@ -586,7 +590,7 @@ def _answered(qid, text, facts):
     if qid == "exact_or_main":
         return has(text, "exact*", "every detail", "main shapes", "rough*", "simplif*")
     if qid == "units":
-        return bool(units) or has(text, "mm", "millimet*", "inch*", "metric", "imperial", "cm")
+        return bool(units) or bool(re.search(r"\d ?(?:mm|cm|inch|in|\")(?![a-z])", text)) or has(text, "mm", "millimet*", "inch*", "metric", "imperial", "cm")
     if qid == "material":
         return material_given(text) or any(
             s.get("material") for s in (facts or {}).get("solids", []) if s.get("material")
@@ -1027,11 +1031,11 @@ _SHAPE_HINTS = (
     (("pipe", "tube", "hose", "wire"), "pipe", "a tube along a path"),
     (("knob", "shaft", "wheel", "pulley", "round", "cylindrical", "turned", "bottle", "cup",
       "spindle", "axle", "bushing", "sleeve", "lathe", "turn this", "turn a",
-      "vase", "bowl", "ring", "disc", "disk", "flange", "nozzle", "funnel"), "revolve",
+      "vase", "bowl", "plant pot", "flower pot", "ring", "disc", "disk", "flange", "nozzle", "funnel", "spacer"), "revolve",
      "a round part: revolve one half-profile around an axis"),
     (("enclosure", "housing", "case", "hollow", "container", "tray", "open box", "\\d ?mm walls?",
       "walls (?:are|of) \\d*", "walls and (?:a|the) (?:floor|top|bottom|base)", "dust cover",
-      "pens?", "planter", "pot", "holder for"), "shell",
+      "pens?", "planter", "pot", "holder for", r"box(?= (?:for|to) |.* lid )"), "shell",
      "a hollow part: a solid block, then shell"),
     (("swept", "sweep", "along a path", "along an arc*", "along a curve*"), "sweep",
      "one profile along a path"),
@@ -1049,20 +1053,53 @@ _HARDWARE_ITSELF = re.compile(
 )
 
 
+# ("wall mount for a 25 mm pipe", "a hook for a hose": the pipe is there already)
+_HOLDS_A_PIPE = re.compile(
+    r"\b(?:mounts?|holders?|clips?|clamps?|brackets?|stands?|hooks?|hangers?|racks?|caps?|plugs?|"
+    r"adapt[eo]rs?|for|on|onto|around) (?:\S+ ){0,5}?(?:pipes?|tubes?|hoses?|wires?)\b"
+)
+
+
 def _query_words(text):
     """The request's words for examples_search (numbers and filler dropped)."""
     words = [w for w in re.findall(r"[a-z]+", text) if w not in _STOP and len(w) > 2]
     return " ".join(words[:8]) or "part"
 
 
+def _route_wish(text, facts, target):
+    """A wish about the open design in everyday words (everyday.CHANGES)."""
+    row = everyday.change(text)
+    if row is None:
+        return None
+    wish, _pattern, goal, steps, asks, notes = row
+    solid = _target_or(facts, target, "solid")
+    return {
+        "goal": goal,
+        "workspace": "design",
+        "tab": "solid",
+        "steps": [_step(tool, why, when=when) for tool, why, when in steps],
+        "questions": [],
+        "asks": asks,
+        "avoid": [],
+        "notes": list(notes),
+        "wish": wish,
+        "size": {"faces": (solid or {}).get("faces") or 0},
+    }
+
+
 def _route_new_part(text, facts, target):
-    steps = [
-        _step(
-            "examples_search",
-            "a tested recipe of a similar part (its calls work as written)",
-            {"query": _query_words(text)},
-        )
-    ]
+    thing = everyday.thing(text)
+    if thing and thing[2]:
+        steps = [_step("docs_read", "a tested recipe of one like it", {"path": thing[2]})]
+    else:
+        steps = [
+            _step(
+                "examples_search",
+                "a tested recipe of a similar part (its calls work as written)",
+                {"query": _query_words(text)},
+                when="when you do not see yet how to build it" if thing else None,
+            )
+        ]
     steps += _new_design_step(facts)
     steps.append(
         _step("set_parameter", "the key sizes as named parameters, all in one call (parameters)")
@@ -1077,6 +1114,8 @@ def _route_new_part(text, facts, target):
     for words, tool, why in _SHAPE_HINTS:
         if has(shape_text, *words) and tool not in [t for t, _w in hints]:
             hints.append((tool, why))
+    if _HOLDS_A_PIPE.search(text):
+        hints = [h for h in hints if h[0] != "pipe"]
     if not _HARDWARE_ITSELF.match(text):  # ("four bolt holes", "for an M8 bolt": not a bolt)
         hints = [h for h in hints if h[0] != "insert_hardware"]
     first = [t for t, _w in hints]
@@ -1099,6 +1138,8 @@ def _route_new_part(text, facts, target):
         steps.append(_step("create_curve_sketch", "the path, on a plane it lies in"))
         steps.append(_step("create_sketch", "the profile, on a plane across the path's start"))
         steps.append(_step("sweep", "the profile along the path"))
+    elif has(text, "cube", "cuboid", "cylinder", "sphere", "ball") and not everyday.thing(text):
+        steps.append(_step("primitive", "the whole block in one call"))
     else:
         steps.append(_step("create_sketch", "the base outline, every shape of it in one sketch"))
         steps.append(_step("extrude", "the base body"))
@@ -1140,7 +1181,11 @@ def _route_new_part(text, facts, target):
             "fillet", "rounds and chamfers last", when=None if rounds else "when edges are rounded"
         )
     )
+    if everyday.has_two_parts(text):
+        steps.append(_step("new_body", "the lid or tray is a body of its own"))
     steps.append(_step("check_design", "valid solids, no failed step"))
+    if thing and everyday.printed(text):
+        steps.append(_step("check_print", "what needs support, which way up, thin walls"))
     source = _from_a_source(text)
     if source:
         steps.append(
@@ -1158,7 +1203,10 @@ def _route_new_part(text, facts, target):
         "workspace": "design",
         "tab": "solid",
         "steps": steps,
-        "questions": ["main_sizes", "purpose", "units", "material"],
+        "questions": ["purpose"] if thing else ["main_sizes", "purpose", "units", "material"],
+        # (a size the request says is not asked again)
+        "asks": [a for a in (thing[1] if thing else [])
+                 if a[0] not in ("inside", "size", "across") or not main_sizes_given(text)],
         "defaults": {"material": "PLA (3D printed) or aluminium 6061 (machined)"},
         "avoid": [AVOID_REPEATS, AVOID_NUMBERS],
         "size": {},
@@ -1696,6 +1744,7 @@ def _route_print(text, facts, target):
     else:
         steps = [
             _step("check_design", "every body one valid, closed solid; no overlaps"),
+            _step("check_print", "what needs support, the best way up, thin walls"),
             _step("physical_properties", "size and mass in the print material"),
             _step(
                 "print_part",
@@ -2099,6 +2148,10 @@ _ORDERED = re.compile(  # "please make it", "I want to fold a box"
     r"(?<![a-z])(?:make|create|design|model|build|draw|fold)(?: me)? (?:it|an?|one|this|two|some)\b"
 )
 _OF_A_PART = ("strength", "print", "cnc", "drawing", "animation")  # (each needs a part first)
+_TO_A_FILE = re.compile(r"^ (?:please )?(?:open|import|load|insert|export|save|show|sketch|undo) ")
+_ASKS = re.compile(r"^ (?:is|will|would|does|do|can it|could it|how|what|where|why|which|check) ")
+REPEATED = ("check_design", "compare_to_reference", "check_print")  # (before and after)
+_SAID_BY_A_WISH = ("fix", "edit", "new_part", "plastic", "assembly", "strength", "print")
 
 
 def _detect(text, facts, target):
@@ -2179,7 +2232,8 @@ def _detect(text, facts, target):
         and not fix
     ):
         add("mesh_to_solid", "a mesh and a solid")
-    fresh = _starts_new(text) and kind is None
+    named = everyday.names_a_thing(text) and not _refers_to_design(text)
+    fresh = (_starts_new(text) or named and not _a_feature(text)) and kind is None
     if (fresh and not mesh_talk) or (fix and found):
         pass  # ("a parametric bracket" is a new one, also with another design open)
     elif editable and (
@@ -2397,6 +2451,14 @@ def _detect(text, facts, target):
         and _describes_a_part(text)
     ):
         add("new_part", "a part described, and nothing here to change")
+    elif not found and not looking and everyday.thing(text) and kind is None:
+        if not ((facts or {}).get("solids") or meshes) and not _TO_A_FILE.match(text):
+            add("new_part", "a thing to make, and nothing is open")
+    # a wish in everyday words says more than a CAD word in it ("stronger", "print", "open")
+    if (facts or {}).get("solids") and kind != "mesh" and not mesh_talk and not _ASKS.match(text):
+        wish = everyday.change(text)
+        if wish is not None and (not fresh or wish[0] == "second_gear"):
+            found = [("wish", wish[0])] + [f for f in found if f[0] not in _SAID_BY_A_WISH]
     if facts is not None and not here:  # the parts first, then what is made of them
         found.sort(key=lambda row: row[0] in _OF_A_PART)
     return found
@@ -2427,6 +2489,7 @@ _ROUTES = {
     "editable": _route_editable,
     "edit": _route_edit,
     "outline": _route_outline,
+    "wish": _route_wish,
     "new_part": _route_new_part,
     "plastic": _route_plastic,
     "sheet": _route_sheet,
@@ -2535,6 +2598,10 @@ def plan(request, facts=None, target=None, tools=None):
             "(inspect_design), find tools by goal (list_tools with goal), and ask the person."
         )
         parts.append(part)
+    unsure = not goals and parts[0]["id"] == "inspect"
+    wish = next((p["wish"] for p in parts if p.get("wish")), "")
+    if wish or any(p["id"] in _BUILDS + ("single",) for p in parts):
+        notes += everyday.know(text, wish)
     not_here = [sentence for words, sentence in UNAVAILABLE if has(text, *words)]
     if not not_here and _HEAT.search(text) and _HEAT_ASKED.search(text):
         not_here.append(next(s for words, s in UNAVAILABLE if "thermal" in words))
@@ -2558,7 +2625,7 @@ def plan(request, facts=None, target=None, tools=None):
                 missing.append(tool)
                 continue
             key = (tool, repr(sorted((step.get("args") or {}).items())))
-            if key in seen and tool not in ("check_design", "compare_to_reference"):
+            if key in seen and tool not in REPEATED:
                 continue
             seen.add(key)
             row = {"step": len(route) + 1, "tool": tool, "why": step["why"]}
@@ -2626,6 +2693,7 @@ def plan(request, facts=None, target=None, tools=None):
         "avoid": avoid,
         "notes": notes,
         **({"not_here": not_here} if not_here else {}),
+        **({"unsure": True} if unsure else {}),
     }
     if single:
         result["single_step"] = True
@@ -2646,7 +2714,7 @@ def plan(request, facts=None, target=None, tools=None):
 _NEEDS_A_DESIGN = ("fix", "mesh_to_solid", "editable", "edit", "single", "print", "cnc", "drawing",
                    "animation", "inspect", "strength")  # fmt: skip
 NOT_OPEN = "No design is open: open_design (or import_file) first, if this is about a file."
-_BUILDS = ("new_part", "outline", "plastic", "sheet", "assembly", "edit")
+_BUILDS = ("new_part", "outline", "plastic", "sheet", "assembly", "edit", "wish")
 TOGETHER = (
     "Send the steps you already know together: run_steps takes several tool calls in one call "
     "(one answer, one Undo; it says which step failed)."
@@ -2656,7 +2724,7 @@ TOGETHER = (
 def brief(result):
     """The plan as an answer carries it: without what the caller sent, what plan_text says
     before it, and rows that say nothing (each cost the agent characters in every call)."""
-    out = {k: v for k, v in result.items() if k != "request" and v not in ([], None)}
+    out = {k: v for k, v in result.items() if k not in ("request", "unsure") and v not in ([], None)}
     goals = len(result.get("goals") or [])
     rows = []
     for row in result.get("route") or []:
@@ -2685,7 +2753,11 @@ def _questions(parts, text, facts):
         for qid in part.get("questions") or []:
             if qid not in wanted:
                 wanted.append(qid)
-    out = []
+    out = [
+        {"id": qid, "question": question, "default": default}
+        for part in parts
+        for qid, question, default in part.get("asks") or []
+    ]
     for qid in wanted:
         if qid not in QUESTIONS or _answered(qid, text, facts):
             continue
@@ -2783,6 +2855,8 @@ def plan_text(result):
                 " ".join("(%d) %s" % (i + 1, q["question"]) for i, q in enumerate(asks)),
             )
         )
+    elif result.get("unsure"):
+        lines.append("Ask what is meant when the design does not tell.")
     else:
         lines.append(
             "None of the usual questions is open; for a size or place the request leaves open, "

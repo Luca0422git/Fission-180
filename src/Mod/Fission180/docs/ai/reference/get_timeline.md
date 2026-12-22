@@ -51,9 +51,9 @@ The answer:
 ```text
 {"steps":[
 {"index":0,"id":"Sketch1","name":"Sketch 1","kind":"sketch","body":"Body","values":{"base.width":60,"base.height":40,"base.x":0,"base.y":0}},
-{"index":1,"id":"Extrude1","name":"Extrude 1","kind":"extrude","body":"Body","values":{"Distance":10,"Taper":0}},
-{"index":2,"id":"Sketch2","name":"Sketch 2","kind":"sketch","body":"Body","values":{"g0.diameter":8,"g0.x":30,"g0.y":20}},
-{"index":3,"id":"Hole1","name":"Hole 1","kind":"hole","body":"Body","values":{"Diameter":8}}],
+{"index":1,"id":"Extrude1","name":"Extrude 1","kind":"extrude","body":"Body","values":{"Distance":10,"Taper":0},"where":"x 0 to 60, y 0 to 40, z 0 to 10"},
+{"index":2,"id":"Sketch2","name":"Sketch 2","kind":"sketch","body":"Body","values":{"g0.diameter":8,"g0.x":30,"g0.y":20},"where":"fixed 10 mm off XY (edit_step offset moves it)"},
+{"index":3,"id":"Hole1","name":"Hole 1","kind":"hole","body":"Body","values":{"Diameter":8},"where":"8 across at x 30, y 20, z 0 to 10"}],
 "history_marker":{"after_step":"Hole1","slot":4,"at_end":true}}
 ```
 

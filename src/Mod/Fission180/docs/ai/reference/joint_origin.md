@@ -64,7 +64,7 @@ The call:
 The answer:
 
 ```text
-Done: joint origin 'Joint Origin 1' on Stop at [25, -15, 20], its Z along [0, 0, 1]. Its id is 'JointOrigin'; use it in joint or as_built_joint as {"component": "Component002", "joint_origin": "JointOrigin"}. The 3 bodies' sizes and places are as before.
+Done: joint origin 'Joint Origin 1' on Stop at [25, -15, 20], its Z along [0, 0, 1]. Its id is 'JointOrigin'; use it in joint or as_built_joint as {"component": "Component002", "joint_origin": "JointOrigin"}.
 ```
 
 ## More argument examples

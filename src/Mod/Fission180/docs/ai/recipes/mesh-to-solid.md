@@ -118,13 +118,11 @@ hole, press_pull and combine work on it like on any body.
 ]
 ```
 
-## 4. A timeline when describe_reference reads no plan: the main shapes by hand
+## 4. A part with a timeline: describe_reference
 
-A plate of round holes like the one above, describe_reference reads (an extrude, a hole and
-a pattern: [reverse engineering](fission180://docs/recipes/reverse-engineer.md) builds it).
-Domes, fillets and free-form areas it cannot fit: then it says so plainly, says what the mesh
-is made of, and gives the two honest routes. Here the plate has a 5 x 4 grid of domes (fewer than Relic has, so start_rebuild takes it: a
-mesh of more than 10,000 triangles is refused, reduce it first).
+`start_rebuild`, then `describe_reference`: plates, blocks, round holes, pockets, bosses and domes come
+back as a plan of calls ([reverse engineering](fission180://docs/recipes/reverse-engineer.md)). Here a plate
+with a 5 x 4 grid of domes. (A mesh of more than 10,000 triangles is refused: reduce it first.)
 
 ```json fission180-calls
 [
@@ -143,16 +141,13 @@ mesh of more than 10,000 triangles is refused, reduce it first).
   {"tool": "inspect_mesh", "args": {},
    "expect": {"contains": ["20 equal round bumps", "in a 5 x 4 grid along x and y"]}},
   {"tool": "start_rebuild", "args": {"body": "Domes"},
-   "expect": {"contains": ["What the mesh is made of", "convert_mesh"]}},
+   "expect": {"contains": ["What the mesh is made of", "describe_reference"]}},
   {"tool": "describe_reference", "args": {},
-   "expect": {"contains": ["No plan could be read from this mesh", "Two honest routes",
-     "rectangular_pattern of 5 x 4, 16 x 15 mm apart", "Never one feature per facet"]}}
+   "expect": {"contains": ["2 features, a plan of 5 steps", "rectangular"]}}
 ]
 ```
 
-Route (2), with the person's yes: the base, then the detail once (a sphere half sunk in the
-top is the dome), then the pattern describe_reference named; `compare_to_reference` after
-each. (Route (1) would be `undo`, then `convert_mesh`.)
+Its plan or your own shorter one, then `compare_to_reference`; sizes that will change as parameters:
 
 ```json fission180-calls
 [
@@ -175,10 +170,31 @@ each. (Route (1) would be `undo`, then `convert_mesh`.)
 ]
 ```
 
-compare_to_reference says done: the mesh's facets lie within its tolerance of the true
-spheres. (When a rebuild of a mesh stays a little under, `finish_rebuild` with
-`even_if_different: true` finishes it: say so to the person.) The plate is now 6 mm thick
-and its domes moved up with its top: a part whose sizes can change.
+done: the mesh's facets lie within its tolerance of the true spheres. (A rebuild that stays a little
+under: `finish_rebuild` with `even_if_different: true`; say so to the person.) The plate is now 6 mm thick
+and its domes sit where they sat: a part whose sizes can change.
+
+**A free-form shape** (here a knob lofted from an oval to a circle) has no such plan. describe_reference says
+so and names the two honest routes; ask the person which. Route (1), a solid now without a timeline:
+
+```json fission180-calls
+[
+  {"tool": "new_design", "args": {"name": "Knob"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"ellipse": [0, 0, 30, 18]}]}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "offset": 25, "geometry": [{"circle": [6, 0, 9]}]}},
+  {"tool": "loft", "args": {"profiles": [{"profile": "Sketch1"}, {"profile": "Sketch2"}]}},
+  {"tool": "export", "args": {"format": "stl", "path": "{tmp}/knob.stl", "refinement": "Low"}},
+  {"tool": "new_design", "args": {"name": "Knob from a mesh"}},
+  {"tool": "import_file", "args": {"path": "{tmp}/knob.stl", "label": "Scan"}},
+  {"tool": "start_rebuild", "args": {"body": "Scan"}},
+  {"tool": "describe_reference", "args": {},
+   "expect": {"contains": ["No plan could be read from this mesh", "Two honest routes",
+     "Never one feature per facet"]}},
+  {"tool": "undo", "args": {}},
+  {"tool": "convert_mesh", "args": {}, "expect": {"contains": ["is hidden and kept"]}},
+  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}}
+]
+```
 
 ## 5. A broken mesh: repair first
 

@@ -93,6 +93,9 @@ def get_timeline(ctx, args):
                 row["more_values"] = cut  # (get_step has them all)
         if row["kind"]:
             row = reply.usual(row, state="done", type=row["type"])
+        where = where_words.spot(obj) if obj is not None else ""
+        if where:
+            row["where"] = where
         rows.append(row)
     after = tl.items[tl.marker - 1].name if 0 < tl.marker <= len(tl.items) else None
     out = {
@@ -335,6 +338,8 @@ def get_step(ctx, args):
     values = _values_of(doc).get(obj.Name)
     if values:
         info["values"] = values
+    if kind == "sketch" and where_words.spot(obj):
+        info["where"] = where_words.spot(obj)
     formulas = {p: e for p, e in obj.ExpressionEngine}
     if formulas:
         from ... import parameters_core
@@ -426,7 +431,7 @@ def _option_keys(obj, kind):
         "sf_shell": lambda o: list(shelling.read(o)[2]) + ["thickness"],
         "sf_primitive": lambda o: primitives.read(o)[2],
         "sf_coil": lambda o: coil.read(o)[1],
-        "sf_pipe": lambda o: pipe.read(o)[1],
+        "sf_pipe": lambda o: list(pipe.read(o)[1]) + ["path"],
         "sf_gear": lambda o: gear.read(o)[1],
         "sf_draft2": lambda o: drafting.read(o)[3],
         "sf_revolve": lambda o: list(revolve.read(o)[2]) + ["expressions"],
@@ -607,9 +612,13 @@ class _Unchanged(UserError):
     """An edit that left the step exactly as it was (taken back: no Undo step)."""
 
 
-def _redefine_sketch_plane(ctx, sketch, plane):
-    """Right-click a sketch > Redefine Sketch Plane: what was made from it follows."""
+def _redefine_sketch_plane(ctx, sketch, plane, offset=0.0):
+    """Right-click a sketch > Redefine Sketch Plane: what was made from it follows. offset: mm
+    off it, as create_sketch's."""
+    import FreeCAD as App
+
     from ... import sketch_plane, timeline_ops
+    from ..ops import step_rules
 
     plane = str(plane)
     roles = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
@@ -627,7 +636,21 @@ def _redefine_sketch_plane(ctx, sketch, plane):
     doc = sketch.Document
     before = _broken(doc)
     try:
-        ctx.change(lambda: sketch_plane.place(sketch, target))
+        off = float(offset or 0.0)
+    except (TypeError, ValueError):
+        raise UserError("offset is a number of mm here, not %r." % offset)
+    if off and target[1]:
+        raise UserError("offset goes with a plane, not with a face: the sketch lies on the face.")
+
+    def work():
+        sketch_plane.place(sketch, target)
+        if off:
+            up = step_rules.offset_along({"rules": step_rules.RULES}, plane.upper(), off)
+            sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, up), App.Rotation())
+            timeline_ops.recompute(doc)
+
+    try:
+        ctx.change(work)
     except sketch_plane.PlaneRefused as exc:
         raise UserError("%s Nothing was changed." % exc)
     return ctx.done("Done: %s." % ctx.title, doc, before)
@@ -635,25 +658,61 @@ def _redefine_sketch_plane(ctx, sketch, plane):
 
 @action("edit_step")
 def edit_step(ctx, args):
-    from ... import joints, parameters_core
-    from .. import formulas
+    from ... import joints
     from .assemble_actions import edit_joint
 
     obj = ctx.resolve(args["step"])
     doc = obj.Document
+    others = [ctx.resolve(name) for name in dict.fromkeys(args.get("also") or [])]
+    others = [o for o in others if o is not obj]
+    changes = dict(args.get("set") or {})
+    if others and any(joints.is_joint(o) or step_kind(o) == "sketch" for o in [obj, *others]):
+        raise UserError("also takes no joint and no sketch: change those one at a time.")
     if joints.is_joint(obj):
-        return edit_joint(ctx, obj, dict(args.get("set") or {}))
+        return edit_joint(ctx, obj, changes)
+    if step_kind(obj) == "sketch" and changes and set(changes) <= {"plane", "offset"}:
+        plane = changes.get("plane") or where_words.own_plane(obj)
+        if plane:
+            return _redefine_sketch_plane(ctx, obj, plane, changes.get("offset"))
+    edits = [_edit_plan(ctx, args, o) for o in [obj, *others]]
+    before = _broken(doc)
+    if len(edits) == 1:
+        return _edit_one(ctx, doc, edits[0], before)
+
+    def work():
+        for _obj, _kind, _changes, one, _builder in edits:
+            one()
+        now = [e[4].objects.get(name) for e, name in zip(edits, names)]  # (a Shell is made anew)
+        if all(
+            o is not None and executor._alive(o) and _edit_state(doc, o, e[1]) == was
+            for o, e, was in zip(now, edits, states)
+        ):
+            raise _Unchanged(names[0])
+
+    states = [_edit_state(doc, e[0], e[1]) for e in edits]
+    names = [e[0].Name for e in edits]
+    try:
+        ctx.change(work)
+    except _Unchanged:
+        return bridge_core.result("No change: these steps already have these values.")
+    return ctx.done("Done: %s and %d more." % (ctx.title, len(edits) - 1), doc, before)
+
+
+def _edit_plan(ctx, args, obj):
+    """(step, its kind, the changes, work(changes) that makes them, builder) of an edit_step."""
+    from ... import parameters_core
+    from .. import formulas
+
+    doc = obj.Document
     kind = step_kind(obj)
     changes = dict(args.get("set") or {})
     if kind is None:
         raise UserError("Fission 180 cannot edit a %s step here." % obj.TypeId.split("::")[-1])
     if kind == "sketch":
-        if set(changes) == {"plane"}:
-            return _redefine_sketch_plane(ctx, obj, changes["plane"])
         raise UserError(
-            "A sketch is changed with add_to_sketch, set_sketch_dimension, "
-            "sketch_constraint and sketch_delete; edit_step takes only its plane "
-            '({"plane": "XZ"}, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
+            "A sketch is changed with set_sketch_dimension (sizes; keep_through is there too), "
+            "add_to_sketch, sketch_constraint and sketch_delete; edit_step takes only its plane "
+            '({"plane": "XZ"}, {"offset": 5}: mm off it, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
         )
     if kind == "fillet_sets":
         raise UserError(
@@ -668,9 +727,6 @@ def edit_step(ctx, args):
     except parameters_core.ParameterError as exc:
         raise UserError("%s Nothing was changed." % exc)
     builder = ctx.builder(doc)
-    before = _broken(doc)
-    state = _edit_state(doc, obj, kind)
-    name = obj.Name
 
     def work(changes=changes):
         target = obj.Name
@@ -739,6 +795,14 @@ def edit_step(ctx, args):
             formulas.bind_steps(doc, [made if executor._alive(made) else obj], follows)
             doc.recompute()
         ctx.untied = follows
+
+    return obj, kind, changes, work, builder
+
+
+def _edit_one(ctx, doc, edit, before):
+    obj, kind, changes, work, builder = edit
+    state = _edit_state(doc, obj, kind)
+    name = obj.Name
 
     def checked_work():
         work()
@@ -1222,12 +1286,16 @@ def list_parameters(ctx, args):
         rows = []
         start = int(args.get("start", 0))
         shown, _left = reply.page(found, args.get("limit", reply.PARAMETERS), start)
-        labels = {}
+        labels, minus = {}, {}
         for row in shown:
             line = {"step": row["object"], "label": row["label"]}
             if row.get("name") and row["name"] != row["label"]:
                 line["name"] = row["name"]
             line["value"] = _round(row["size"])
+            if row["object"] not in minus:
+                minus[row["object"]] = where_words.minus_side(doc.getObject(row["object"]))
+            if row["label"] in minus[row["object"]]:
+                line["side"] = "minus"  # (it is at -value)
             if row["unit"] != "mm":
                 line["unit"] = row["unit"]
             if row["typed"]:
@@ -1324,4 +1392,6 @@ def set_model_parameter(ctx, args):
         if r["object"] == obj.Name and r["label"] == row["label"]
     ]
     shown = _round(now[0]["size"]) if now else text
+    if row["label"] in where_words.minus_side(obj):
+        shown = "%s (on the minus side: at -%s)" % (shown, shown)
     return ctx.done("Done: %s %s = %s." % (obj.Name, row["label"], shown), doc, before)

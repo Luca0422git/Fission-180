@@ -12,6 +12,7 @@ muted, and the timeline reads every step's state afterwards.
 
 import contextlib
 import json
+import re
 
 import FreeCAD as App
 
@@ -1036,10 +1037,29 @@ def problem(obj, broken_before=None):
     said = _helper_failure(obj)
     if said:
         return "error", said
+    if _repeats_nothing(obj):
+        return "warning", (
+            "What it repeated was deleted: its copies stay as they were. Edit it and pick a "
+            "feature again, or delete it."
+        )
     from . import idle_steps
 
     idle = idle_steps.problem(obj)
     return ("warning", idle) if idle else ("", "")
+
+
+def _repeats_nothing(obj):
+    """A pattern or mirror of features with none left (FreeCAD keeps its last shape and calls it
+    valid: three copies of a hole that is not there, 2026-12-22)."""
+    try:
+        from . import pattern
+
+        if "Originals" not in obj.PropertiesList or obj.Originals or not pattern.is_pattern(obj):
+            return False
+        options = pattern.read(obj)[1]
+        return options.get("pattern_type") == "features" and not options.get("objects")
+    except Exception:
+        return False
 
 
 def _helper_failure(obj):
@@ -1121,6 +1141,14 @@ def _from_zero(found):
     return sorted({int(i) - 1 for i in found or () if int(i) >= 1})
 
 
+def _from_text(sketch, what):
+    """The constraints (from 0) FreeCAD's saved reason names ("conflicting constraints:9\\n,
+    13"): a design just opened has not been solved, so the solver's own lists are empty and
+    its raw text, which counts from 1, was shown (2026-12-22)."""
+    found = re.search(what + r" constraints?:?\s*(\d[\d\s,]*)", str(sketch.getStatusString()))
+    return _from_zero(re.findall(r"\d+", found.group(1))) if found else []
+
+
 def _numbered(indices):
     """" (constraint 3)", " (constraints 2 and 4)": the constraint list's numbers (from 0, as
     get_sketch gives them), so a message and the list always agree (bug report 2026-11-23:
@@ -1146,7 +1174,9 @@ def sketch_failure(sketch, in_sketch=False):
     note shows them highlighted (sketch_palette)."""
     sketch_word = "The sketch" if in_sketch else "It"
     try:
-        conflicting = _from_zero(sketch.ConflictingConstraints)
+        conflicting = _from_zero(sketch.ConflictingConstraints) or _from_text(
+            sketch, "conflicting"
+        )
         if conflicting:
             head = "%s constraints conflict%s%s" % (
                 "The sketch's" if in_sketch else "Its",
@@ -1157,7 +1187,10 @@ def sketch_failure(sketch, in_sketch=False):
                 return head + ", highlighted. Remove one of them.", conflicting
             return head + ". Edit the sketch and remove one of them.", conflicting
         for found, what in (
-            (_from_zero(sketch.RedundantConstraints), "redundant"),
+            (
+                _from_zero(sketch.RedundantConstraints) or _from_text(sketch, "redundant"),
+                "redundant",
+            ),
             (_from_zero(sketch.MalformedConstraints), "broken"),
         ):
             if not found:
@@ -1207,10 +1240,31 @@ def _friendly_words(obj, text):
     if "wire is not closed" in low:
         # (an extrude of a whole sketch that now has an open curve: a line, a projected edge)
         return (
-            "Its sketch has an open curve: it takes the sketch's closed areas. Edit it and "
-            "pick the profiles, or make that curve construction."
+            "Its sketch has an open curve%s: it takes the sketch's closed areas. Edit it and "
+            "pick the profiles, or make that curve construction." % _open_at(obj)
+        )
+    if "linked shape object is empty" in low:
+        sketch = _profile_sketch(obj)
+        if sketch is not None and not sketch.Shape.Edges and not sketch.Shape.Vertexes:
+            return (
+                "Its sketch %s is empty: what it was made from was deleted. Draw it again, or "
+                "delete this step." % shown_label(sketch)
+            )
+    if "invalid section shape" in low:
+        for sketch in _sections_of(obj):
+            if not sketch.Shape.Edges and not sketch.Shape.Vertexes:
+                return "Its section %s is empty: draw it again." % shown_label(sketch)
+    gone = re.search(r"Property '([^']+)' not found in", text)
+    bound = re.search(r"in property binding '[^']*#[^'.]*\.([^']+)'", text)
+    if gone and bound:
+        return (
+            "Its %s follows %s, and there is no parameter of that name any more. Add it again, "
+            "or give a number." % ({"Length": "Distance"}.get(bound.group(1), bound.group(1)), gone.group(1))
         )
     if "edge link" in low or "face link" in low or "missing element" in low:
+        lost = _lost_picks(obj)
+        if lost:
+            return lost
         return "Some edges or faces it was applied to no longer exist. Edit it and pick them again."
     if "attachengine" in low and "not found" in low:
         # (a sketch on a pattern's copy that is no longer made, on a boss that was deleted)
@@ -1228,6 +1282,71 @@ def _friendly_words(obj, text):
     if kernel:
         return kernel
     return text
+
+
+def _profile_sketch(obj):
+    profile = getattr(obj, "Profile", None)
+    sketch = profile[0] if isinstance(profile, (tuple, list)) and profile else profile
+    return sketch if getattr(sketch, "TypeId", "") == "Sketcher::SketchObject" else None
+
+
+def _sections_of(obj):
+    found = [_profile_sketch(obj)]
+    for row in getattr(obj, "Sections", None) or []:
+        part = row[0] if isinstance(row, (tuple, list)) else row
+        found += [part] + list(getattr(part, "OutList", None) or [])  # (one area of a sketch)
+    return [o for o in found if getattr(o, "TypeId", "") == "Sketcher::SketchObject"]
+
+
+def _open_at(obj):
+    """ " at (80, 0) and (80, 50)": the loose ends of the step's sketch ("" for more than four,
+    or none)."""
+    try:
+        sketch = _profile_sketch(obj)
+        ends = []
+        for i, curve in enumerate(sketch.Geometry):
+            if sketch.getConstruction(i) or not hasattr(curve, "StartPoint"):
+                continue
+            for p in (curve.StartPoint, curve.EndPoint):
+                near = next((q for q in ends if (q - p).Length < 1e-5), None)
+                ends.remove(near) if near is not None else ends.append(p)
+        if not 0 < len(ends) <= 4:
+            return ""
+        return " at " + " and ".join(_place(p.x, p.y) for p in ends)
+    except Exception:
+        return ""
+
+
+def _place(*numbers):
+    return "(%s)" % ", ".join("%.6g" % (round(v, 3) + 0.0) for v in numbers)
+
+
+def _lost_picks(obj):
+    """ "1 of its 4 edges is gone, it was at (0, 50, 5)...": which picks of a fillet, a shell...
+    an earlier step no longer makes, by the place kept with each pick (picks.py)."""
+    try:
+        from . import picks
+
+        kept = json.loads(getattr(obj, picks.PICKS, "") or "{}")
+        lost, count, kind = [], 0, "Edge"
+        for prop, rows in kept.items():
+            now = _subs_of(getattr(obj, prop, None))
+            count += len(now)
+            for sub, row in zip(now, rows):
+                if sub.startswith("?"):
+                    lost.append(row[2].get("c"))
+                    kind = row[2].get("k", kind)
+        if not lost or not all(lost):
+            return ""
+        what = kind.lower() + "s" * (count > 1)
+        if count == 1:
+            return "Its %s is gone, last at %s. Edit it and pick it again." % (what, _place(*lost[0]))
+        where = " and ".join(_place(*c) for c in lost[:3])
+        return "%d of its %d %s %s gone, last at %s. Edit it and pick them again." % (
+            len(lost), count, what, "is" if len(lost) == 1 else "are", where,
+        )  # fmt: skip
+    except Exception:
+        return ""
 
 
 def _plain(text):

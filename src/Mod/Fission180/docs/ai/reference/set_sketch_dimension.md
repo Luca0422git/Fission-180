@@ -18,6 +18,7 @@ Change a sketch dimension: by its name (rectangles made by create_sketch with a 
 | `value` | number or string |  |  |  | mm or degrees A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `expression` | string |  |  |  | a formula, e.g. width * 2 |
 | `sketch` (required) | string |  |  |  | the sketch |
+| `keep_through` | boolean |  | `false` |  | holes and cuts that went through still do |
 | `set` | array of objects |  |  | at least 1 item(s) | several dimensions at once |
 
 ## Answer

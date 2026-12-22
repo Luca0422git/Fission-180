@@ -493,6 +493,7 @@ SESSION = [
         "args": {},
         "check": _json_check(lambda d, r: None if d["ok"] else "not ok: %s" % d["problems"]),
     },
+    {"tool": "check_print", "args": {}, "contains": ["prints as it stands"]},
     {"tool": "diff_design", "args": {"since": "$snapshot"}, "contains": ["nothing changed"]},
     {
         "tool": "diff_design",

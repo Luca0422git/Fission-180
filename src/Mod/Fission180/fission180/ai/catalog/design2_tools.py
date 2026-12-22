@@ -1033,7 +1033,6 @@ COVERAGE = {
         "Spun Profile": "sketch_project (spun_profile)",
         "Isoparametric Curve": "sketch_project (isoparametric)",
         "Fit Curves to Mesh Section": "fit_mesh_section",
-        "Intersection Curve": "sketch_project (intersection_curve)",
         "Sketch Dimension": "sketch_dimension",
     },
     "k_modify": {

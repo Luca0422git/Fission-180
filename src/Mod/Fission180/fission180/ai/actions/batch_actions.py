@@ -160,7 +160,7 @@ def _unused(doc, rows):
 def _answer(args, rows, pictures, failed, total, hint, lost):
     picture, earlier = (pictures[-1], pictures[:-1]) if pictures else (None, None)
     doc = App.ActiveDocument
-    now = executor.summary(doc) if doc is not None else ""
+    now = executor.summary(doc) + executor.looks(doc) if doc is not None else ""
     rows, unused = _unused(doc, rows)
     if unused:
         rows.append(unused)

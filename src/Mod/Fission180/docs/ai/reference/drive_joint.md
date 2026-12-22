@@ -55,7 +55,7 @@ The call:
 The answer:
 
 ```text
-Done: Revolute 1 at angle 45 degrees. The 2 bodies' sizes and places are as before.
+Done: Revolute 1 at angle 45 degrees. Moved: Wheel turned 45 degrees about [0, 0, 1]. Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).
 ```
 
 ## More argument examples

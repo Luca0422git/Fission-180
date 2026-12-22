@@ -77,7 +77,7 @@ define(
     "corner closure, lofted flange, snap fit, lip, surface modify: the options get_step "
     "lists; joint: limits {angle: {min, max, rest}, slide: {...}}, offset, angle, flip). "
     "A fillet or chamfer also takes add_edges / add_faces (more edges); a sketch takes plane "
-    "(XY, XZ, YZ, a construction plane's id or \"Extrude1.Face6\"). The steps after it "
+    "(XY, XZ, YZ, a construction plane's id or \"Extrude1.Face6\"), offset (mm off it). The steps after it "
     "update and keep their faces and edges; steps that break are named in the answer. An "
     "option name the step does not have is refused with the names it has (get_step's values "
     "spellings, like Radius, are taken too; a shell takes thickness); an edit that changes "
@@ -86,6 +86,8 @@ define(
     schema(
         {
             "step": step_id("the step to change"),
+            "keep_through": boolean("holes and cuts that went through still do", default=False),
+            "also": array(step_id("a step"), "more steps of its kind that get the same set"),
             "set": kit.free_object("{option: value}"),
             "add_edges": kit.selector("fillet / chamfer: more edges", "edges"),
             "add_faces": kit.selector("fillet / chamfer: every edge around more faces"),

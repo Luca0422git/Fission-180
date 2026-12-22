@@ -38,7 +38,7 @@ The call:
 The answer:
 
 ```text
-13 tools of category inspect. Every tool works from any workspace.
+14 tools of category inspect. Every tool works from any workspace.
 {"tools":[
 {"name":"get_design","title":"Get design","category":"inspect","ribbon":"BROWSER (the design's bodies, sketches, parameters) and TIMELINE","read_only":true,"workspace":"design","purpose":"Describe the open Fission 180 design"},
 {"name":"measure","title":"Measure","category":"inspect","ribbon":"INSPECT > Measure","read_only":true,"workspace":"design","purpose":"Measure between two picks a and b of the current body or the origin","available":false,"why_not":"No design is open: call new_design or open_design first (or create_sketch, which starts a new design)."},
@@ -50,10 +50,11 @@ The answer:
 {"name":"inspect_design","title":"Inspect design","category":"inspect","ribbon":"BROWSER + TIMELINE + Properties (everything at once)","read_only":true,"workspace":"design","purpose":"Read the whole design as numbers, to check work before trusting a picture"},
 {"name":"query_geometry","title":"Query geometry","category":"inspect","ribbon":"Selection filters + INSPECT > Measure (on what a selector picks)","read_only":true,"workspace":"design","purpose":"List the faces, edges or corners (vertices) of a body or step that a selector picks, with facts about each","available":false,"why_not":"No design is open: call new_design or open_design first (or create_sketch, which starts a new design)."},
 {"name":"check_design","title":"Check design","category":"inspect","ribbon":"INSPECT > Interference + the timeline's warnings","read_only":true,"workspace":"design","purpose":"Check that the design is sound, before saving or exporting it","available":false,"why_not":"No design is open: call new_design or open_design first (or create_sketch, which starts a new design)."},
+{"name":"check_print","title":"Check for 3D printing","category":"inspect","ribbon":"Fission 180's own check (Fusion shows overhangs when it slices)","read_only":true,"workspace":"design","purpose":"Can the bodies be 3D printed as they stand","available":false,"why_not":"No design is open: call new_design or open_design first (or create_sketch, which starts a new design)."},
 {"name":"diff_design","title":"Diff design","category":"inspect","ribbon":"TIMELINE (compare before and after)","read_only":true,"workspace":"design","purpose":"What changed in the design since","available":false,"why_not":"No design is open: call new_design or open_design first (or create_sketch, which starts a new design)."},
 {"name":"analysis","title":"Surface analysis","category":"inspect","ribbon":"INSPECT > Draft / Minimum Radius / Curvature Map / Accessibility / Zebra / Environmental Map / Curvature Comb / Isocurve Analysis","read_only":true,"workspace":"design","purpose":"INSPECT's analyses as numbers (nothing is left in the design).","available":false,"why_not":"No design is open: call new_design or open_design first (or create_sketch, which starts a new design)."},
 {"name":"component_colors","title":"Component colors","category":"inspect","ribbon":"INSPECT > Display Component Colors (Shift+N) / Component Color Swatch","workspace":"design","purpose":"Each component's colour for telling them apart (Fusion's Display Component Colors)","available":false,"why_not":"No design is open: call new_design or open_design first (or create_sketch, which starts a new design)."}],
-"count":13}
+"count":14}
 ```
 
 ## Example 2: the tools for a goal in plain words, best first
