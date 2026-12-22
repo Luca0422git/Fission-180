@@ -65,6 +65,7 @@ def through(cage, places, which=None, rounds=400, near=1e-10):
     points, size = cage.points.copy(), float(np.ptp(places, axis=0).max() or 1.0)
     for _ in range(rounds):
         missing = np.where(keep[:, None], places - made.places(points)[: len(places)], 0.0)
+        missing[abs(missing) < 1e-13 * size] = 0.0  # (30 stays 30, not 29.999999999999996)
         points = points + missing
         if abs(missing).max() < near * size:
             break

@@ -88,7 +88,7 @@ NAMEABLE = SKETCH_TOOLS + (
     "insert_hardware", "mirror", "combine", "split_body", "silhouette_split", "move_copy",
     "new_body", "pattern", "rectangular_pattern", "circular_pattern", "pattern_on_path",
     "import_file", "emboss", "rib", "web", "flange", "lofted_flange", "boss", "boss_fastener",
-    "rest", "snap_fit", "create_form",
+    "rest", "snap_fit",
 )  # fmt: skip
 # Tools whose name goes to the sketch they draw for the step (and to the body they make, when
 # they make one) rather than to a new body: how their "name" argument is described.
