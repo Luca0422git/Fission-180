@@ -1174,7 +1174,8 @@ def check_print(ctx, args):
         said.append("%s: %s." % (body.Label, "; ".join(words)))
     if not rows:
         raise UserError("There is no solid body to look at.")
-    return json_result({"bodies": rows}, " ".join(said), compact=True)
+    out = dict({"bodies": rows}, **reply.person_unit(doc))
+    return json_result(out, " ".join(said), compact=True)
 
 
 def _print_row(print_facts, body, shape, up, angle, least):

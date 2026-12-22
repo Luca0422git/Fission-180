@@ -1373,6 +1373,7 @@ def set_model_parameter(ctx, args):
         )
     row = found[0]
     text = args.get("expression")
+    unit = parameters.design_unit(doc)  # (a text's number without a unit: as in every tool)
     if text is None:
         value = args["value"]
         text = "%r %s" % (float(value), row["unit"]) if row["unit"] else repr(value)
@@ -1380,7 +1381,7 @@ def set_model_parameter(ctx, args):
 
     def work():
         try:
-            parameters.set_model(doc, row, text)
+            parameters.set_model(doc, row, text, unit)
         except parameters_core.ParameterError as exc:
             raise UserError(str(exc))
         doc.recompute()
