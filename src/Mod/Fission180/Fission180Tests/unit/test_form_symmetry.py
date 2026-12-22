@@ -314,6 +314,22 @@ class SeveralBodies(unittest.TestCase):
         out, _ = symmetry.apply(pull_out, self.cage, {"faces": [0, 100]}, {"by": (0, 0, 0)})
         self.assertEqual((len(out.faces), len(out.symmetry)), (n + 24, 2))
 
+    def test_a_body_taken_out_and_dragged(self):
+        """A body alone, as Finish Form writes it, with the other body's symmetry still noted."""
+        n = self.first["one"]
+        box = [f for f, face in enumerate(self.cage.faces) if max(face) < n]
+        alone = fc.compact(
+            fc.Cage(
+                self.cage.points, [self.cage.faces[f] for f in box], symmetry=self.cage.symmetry
+            )
+        )[0]
+        found = symmetry.clusters(alone)
+        self.assertEqual([len(c.group) for c in found], [2])
+        symmetry.check(alone)
+        far = symmetry.settled(self.cage, self.cage.copy(self.cage.points + (0, 60, 0)))
+        self.assertEqual([len(c.points) for c in symmetry.clusters(far)],
+                         [len(c.points) for c in symmetry.clusters(self.cage)])  # fmt: skip
+
     def test_clear_one(self):
         out = symmetry.clear(self.cage, [0])
         self.assertEqual([s["kind"] for s in out.symmetry], ["circular"])

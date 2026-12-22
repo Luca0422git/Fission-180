@@ -76,7 +76,7 @@ class _Cuts:
     def settle(self, through=False):
         """Cut further faces where two neighbours are cut in different places (a side cannot have T
         points of both); through: every line goes on until the rim or its own beginning."""
-        faces_at = {}
+        faces_at, most = {}, 60 + 8 * len(self.cage.faces)
         for (face, side), (key, u0, u1, bank) in self.sides.stretch.items():
             faces_at.setdefault((key, bank), []).append((min(u0, u1), max(u0, u1), face, side))
         for _ in range(10 * len(self.cage.faces) + 10):
@@ -93,6 +93,8 @@ class _Cuts:
                         if both[bank] for u in both[1 - bank] - both[bank]]  # fmt: skip
             if not more:
                 return
+            if sum(len(u) + len(v) for u, v in self.cross.values()) > most:
+                break  # (rows that wind round the form meet themselves in ever new places)
             for key, bank, u in more:
                 for u0, u1, face, side in faces_at[(key, bank)]:
                     if u0 + fb.EPS < u < u1 - fb.EPS:
@@ -282,8 +284,10 @@ def _keep_shape(old, new, where):
     if not free:
         return new
     look = np.array([bool(near.intersection(face)) for face in new.faces])
-    surface, uv = fs.Refined(new, 2), np.array([corners for _old, corners in where], dtype=float)
-    for _ in range(2):
+    steps = 2 if len(free) <= 150 else 1  # (how close together the places are that are compared)
+    surface = fs.Refined(new, steps)
+    uv = np.array([corners for _old, corners in where], dtype=float)
+    for _ in range(steps):
         uv = _finer(uv)
     chosen = look[surface.source]
     rows, first = np.unique(surface.quads[chosen], return_index=True)
@@ -300,26 +304,28 @@ def _keep_shape(old, new, where):
     rim = {p for e in new.rim() for p in surface.lines[e]} | {
         p for e in new.creases for p in surface.lines[e]}  # fmt: skip
     hold = np.where([int(r) in rim for r in rows], 1.0, SLIDE)[:, None]
-    for _ in range(6):
+    for _ in range(5):
         place, du, dv = patches.at(faces, uv)
         across = np.cross(du, dv)
         size = np.linalg.norm(across, axis=1, keepdims=True)
         across = np.divide(across, size, out=np.zeros_like(across), where=size > 1e-12)
         off = place - surface.places(points)[rows]
         # the distance across fully, along the surface with the weight SLIDE (rims and creases: both)
-        system = np.zeros((matrix.shape[1] * 3,) * 2)
-        right = np.zeros(matrix.shape[1] * 3)
+        count = matrix.shape[1]
+        system, right = np.zeros((3 * count, 3 * count)), np.zeros(3 * count)
         weights = (hold[:, :, None] ** 2) * np.eye(3) + (1 - hold[:, :, None] ** 2) * (
             across[:, :, None] * across[:, None, :])  # fmt: skip
-        count = matrix.shape[1]
         for a in range(3):
-            right[a * count : (a + 1) * count] = matrix.T @ np.einsum("kb,kb->k", weights[:, a], off)
-            for b in range(3):
-                system[a * count : (a + 1) * count, b * count : (b + 1) * count] = (
-                    matrix.T @ (matrix * weights[:, a, b, None]))  # fmt: skip
-        step = np.linalg.lstsq(system, right, rcond=1e-12)[0].reshape(3, count).T
+            here = slice(a * count, (a + 1) * count)
+            right[here] = matrix.T @ np.einsum("kb,kb->k", weights[:, a], off)
+            for b in range(a, 3):
+                there = slice(b * count, (b + 1) * count)
+                system[here, there] = matrix.T @ (matrix * weights[:, a, b, None])
+                system[there, here] = system[here, there].T
+        system[np.diag_indices(3 * count)] += 1e-9 * np.trace(system) / (3 * count)
+        step = np.linalg.solve(system, right).reshape(3, count).T
         points[free] += step
-        if abs(step).max() < 1e-7 * (1 + np.ptp(points, axis=0).max()):
+        if abs(step).max() < 1e-5 * (1 + np.ptp(points, axis=0).max()):
             break
         # each place looks again at the nearest one of the old surface
         off = surface.places(points)[rows] - place
@@ -381,7 +387,7 @@ def _new_edges(before, after):
 def subdivide(cage, faces, length=2, width=2, mode="simple"):
     """Subdivide: each picked face in length x width faces (the same way round over neighbours); a
     face with another number of corners gets `length` (an even number) along each side. "exact" keeps
-    the surface: to the last digit when all faces are halved both ways, else as near as it can.
+    the surface: to the last digit when all faces are halved (2 x 2, 4 x 4 ...), else as near as it can.
     -> (Cage, the new faces)."""
     faces = fb.pick_faces(cage, faces)
     length = fb.whole(length, "The number of faces along the length", 1, 20)
@@ -389,10 +395,14 @@ def subdivide(cage, faces, length=2, width=2, mode="simple"):
     fb.choice(mode, "The mode", MODES)
     if length == width == 1:
         raise fc.FormError("One by one leaves the faces as they are. Choose 2 or more.")
-    if mode == "exact" and length == width == 2 and len(faces) == len(cage.faces) and not cage.tees:
-        out = fs.refine(cage)[0]
-        out = fc.Cage(out.points, out.faces, out.creases, cage.corners, None, cage.frozen,
-                      cage.symmetry)  # fmt: skip
+    halved = length == width and length & (length - 1) == 0 and not cage.tees
+    if mode == "exact" and halved and len(faces) == len(cage.faces):
+        out = cage
+        while length > 1:
+            finer = fs.refine(out)[0]
+            out = fc.Cage(finer.points, finer.faces, finer.creases, cage.corners, None, cage.frozen,
+                          cage.symmetry)  # fmt: skip
+            length //= 2
         return fb.done(out), fb.picked(faces=range(len(out.faces)))
     cuts, turned = _Cuts(cage), _same_way(cage, faces)
     for n in faces:

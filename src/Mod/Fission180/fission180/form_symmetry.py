@@ -98,9 +98,8 @@ def clusters(cage):
     pieces = cage.bodies()
     corners = [{i for f in piece for i in cage.faces[f]} for piece in pieces]
     if len(pieces) == 1:
-        return [
-            Cluster(cage, range(len(cage.symmetry)), corners[0] | set(cage.tees), set(pieces[0]))
-        ]
+        whole = corners[0] | set(cage.tees)
+        return [Cluster(cage, _its_own(cage), whole, set(pieces[0]))]
     home = {i: k for k, there in enumerate(corners) for i in there}
     groups = []
     for number, entry in enumerate(cage.symmetry):
@@ -117,6 +116,36 @@ def clusters(cage):
         groups.append((entries, mine))
     return [Cluster(cage, entries, set().union(*(corners[k] for k in mine)),
                     {f for k in mine for f in pieces[k]}) for entries, mine in groups if mine]  # fmt: skip
+
+
+def _its_own(cage):
+    """The entries of a form that is one body: a body taken out of a visit may still bring those of the
+    others along (form_tools.part). Its own are noted with a point of it, or else fit it."""
+    every = list(range(len(cage.symmetry)))
+    noted = [k for k in every if cage.symmetry[k].get("on")]
+    if len(every) == 1 or not noted:
+        return every
+    near = 0.01 * _tolerance(cage)
+    here = [k for k in noted if (np.linalg.norm(
+        cage.points[:, None] - np.array(cage.symmetry[k]["on"], dtype=float)[None], axis=2) < near).any()]  # fmt: skip
+    if here:
+        return here + [k for k in every if k not in noted]
+    whole = [set(range(len(cage.points))), set(range(len(cage.faces)))]
+    fit = [k for k in every if not _alone(cage, Cluster(cage, [k], *whole))]
+    return fit or every
+
+
+def settled(start, cage):
+    """`cage` is `start` with other places for its points (a drag): the symmetries' notes of which body
+    they belong to go along."""
+    if start.symmetry and len(start.symmetry) == len(cage.symmetry):
+        cage = cage.copy()
+        for old, new in zip(start.symmetry, cage.symmetry):
+            if old.get("on"):
+                places = np.array(old["on"], dtype=float)
+                far = ((start.points[None] - places[:, None]) ** 2).sum(axis=2)
+                new["on"] = cage.points[far.argmin(axis=1)].tolist()
+    return cage
 
 
 def _settle(cage, old=None, cluster=None):
