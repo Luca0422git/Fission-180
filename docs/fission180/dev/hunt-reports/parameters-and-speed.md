@@ -112,7 +112,26 @@ model parameters, `Name = value`: worked, checked again (`docs/fission180/parity
 - A parameter renamed in its source design is reported as gone by the Derive, which keeps its value.
 - Whether Fusion takes a text without quotes, and what it does with a text in an `if`: not found.
 
-TESTS_HERE
+## Tests run
+
+After the first merge of `develop`:
+
+- All golden models: `{'pass': 242, 'xfail': 1}`, `{'pass': 242, 'xfail': 1}`, `{'pass': 242}` (three parts).
+- Unit tests in real FreeCAD: `Ran 67 tests in 232.086s OK`; the 12 parameter, text and browser modules:
+  every test passed.
+- Scenarios, all passed: book_params_dialog (93), book_params_units (157), browser_more (86),
+  browser_stranger (67), params_more_boxes (17), params_text (10), timeline_undo_hunt (80), misc_derive
+  (77), dimension_names_formulas (21), params_dialog_made (25), sketch_text_basic (44), sketch_text_edit
+  (58), sketch_value_new_params (79).
+- The full comparison on every golden model: `recompute done 1290 228`, `1278 224`, `1294 229`, run
+  **before** that merge.
+
+After the second merge (40 more commits, no conflict): `Ran 153 tests in 46.891s OK`, params_text and
+params_more_boxes passed. The golden models and the other scenarios were not run again on it. The whole
+unit suite and all scenarios were not run: that is for GitHub.
+
+After merging this branch run `tools/fission180/parity.py` and `make_ai_docs.py`: the AI's
+`set_parameter` text changed, and the generated files are not committed here.
 
 ## Change list
 

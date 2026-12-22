@@ -720,8 +720,10 @@ define(
     "inspect",
     "INSPECT > Interference",
     "Find where bodies overlap (Fusion's Interference): every pair that overlaps with the "
-    "overlapping volume (mm3). bodies: step ids (default every body); include_coincident: "
-    "count bodies that only touch.",
+    "overlapping volume (mm3) and where: places, the biggest first, each with its box (design "
+    "coordinates), its thinnest side (about how far to move) and the faces of either body that "
+    "bound it. bodies: step ids (default every body); include_coincident: count bodies that "
+    "only touch.",
     schema(
         {
             "bodies": step_ids("the bodies (default: all)"),

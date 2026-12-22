@@ -10,9 +10,11 @@ metal ... start working on the features that we are missing for parity with Fusi
 out". 24 helpers, each with a report in `docs/fission180/dev/hunt-reports/`; lessons in `docs/fission180/dev/lessons.md`
 ("The parity night"); open gaps with Fusion: `docs/fission180/dev/remaining-gaps.md` (640 of 714 commands present).
 - [x] Merged: test-solid, modify, test-panels, loft / sweep / surface, timeline, mesh, files, 3D sketch, sketch,
-  drawings, components, configurations, browser, joints, plastic / surface, AI connector (fewer words, run_steps).
-- [ ] Still working, to be merged: ai-assembly, ai-sheet-plastic, ai-solid, sheet metal, simulation / milling, fast
-  drawing of huge meshes, the app shell, second lists of the areas above.
+  drawings, components, configurations, browser, joints, plastic / surface, AI connector (fewer words, run_steps),
+  ai-sheet-plastic with safer milling paths, fast drawing of huge meshes (4 million triangles: a mouse move over
+  the mesh 917 -> 12 ms, first picture 30 -> 3 s, measured without a graphics card).
+- [ ] Still working, to be merged: ai-assembly, ai-solid, sheet metal, simulation / milling, the app shell, second
+  lists of the areas above.
 - [ ] CHANGELOG section and the next version number; full CI; `xr_check.sh`; release when Luca says so.
 - Waiting for Luca: should FORM (sculpting) be built? Nobody has tried the Quest laser fix on a headset yet. DWG was
   not tried with a real converter. **A Face milling path of 4.5.3 can send the tool straight down into material**

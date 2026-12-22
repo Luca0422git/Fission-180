@@ -7,17 +7,18 @@ It builds the design step(s) `edit` (the golden models' step language).
 
 ## What it does
 
-Change a sketch dimension: by its name (rectangles made by create_sketch with a name have <name>.width, <name>.height, <name>.x, <name>.y; circles <name>.diameter, <name>.x, <name>.y; any dimension also by the name Change Parameters gives it, d7, get_sketch's parameter) or by its index (get_sketch). value in mm / degrees, or expression (a formula with parameters; an empty expression removes the formula). Everything built from the sketch updates; steps that break are named in the answer.
+Change a sketch dimension: by its name (rectangles made by create_sketch with a name have <name>.width, <name>.height, <name>.x, <name>.y; circles <name>.diameter, <name>.x, <name>.y; any dimension also by the name Change Parameters gives it, d7, get_sketch's parameter) or by its index (get_sketch). value in mm / degrees, or expression (a formula with parameters; an empty expression removes the formula). Everything built from the sketch updates; steps that break are named in the answer. set: several dimensions of the sketch at once, [{constraint or index, value or expression}, ...]: one call, one rebuild, one undo step.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `sketch` (required) | string |  |  |  | the sketch |
 | `constraint` | string |  |  |  | the dimension's name, e.g. base.width or d7 |
 | `index` | integer |  |  | >= 0 | the constraint's index (get_sketch) |
 | `value` | number or string |  |  |  | mm or degrees A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `expression` | string |  |  |  | a formula, e.g. width * 2 |
+| `sketch` (required) | string |  |  |  | the sketch |
+| `set` | array of objects |  |  | at least 1 item(s) | several dimensions at once |
 
 ## Answer
 
@@ -59,6 +60,8 @@ Done: base.width = 80.00 mm. Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm from 
 
 - make the rectangle 60 mm wide:
   `{"sketch": "Sketch1", "constraint": "base.width", "value": 60}`
+- both sizes in one rebuild:
+  `{"sketch": "Sketch1", "set": [{"constraint": "base.width", "value": 60}, {"constraint": "base.height", "value": 35}]}`
 
 ## See also
 

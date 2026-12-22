@@ -187,14 +187,40 @@ def _sector(fr, s_c, half_length, r1, r2):
     return face.revolve(fr.c, fr.a * fr.sign, math.degrees(fr.sweep))
 
 
-def _kept_key(frames, normal, shape, size, placement, thickness, k_factor):
-    """All that a corner's tools are made from, to a millionth of a micrometre."""
+def _corner_place(fr, other, normal):
+    """Where a corner lies: the placement of the axes (bend a's axis, square to it in the plate,
+    the plate's normal) where the lines the two bends start at cross."""
+    x = sb.unit(V(fr.a))
+    y = sb.unit(normal.cross(x))
+    z = x.cross(y)
+    out = sb.unit(V(other.e))  # (square to the other bend's start line, in the plate)
+    lean = x.dot(out)
+    o = V(fr.start)
+    if abs(lean) > 1e-6:
+        o = o + x * ((other.start - o).dot(out) / lean)
+    rows = (x.x, y.x, z.x, o.x, x.y, y.y, z.y, o.y, x.z, y.z, z.z, o.z)
+    return App.Placement(App.Matrix(*(rows + (0, 0, 0, 1))))
+
+
+def _kept_key(frames, normal, place, shape, size, placement, thickness, k_factor):
+    """All that a corner's tools are made from, seen from the corner itself (_corner_place): the
+    four corners of a box have the same tools, only turned."""
+    back = place.inverse()
+    turn = back.Rotation
+    normal = turn.multVec(normal)
     numbers = [size, thickness, k_factor, *normal]
     for fr in frames:
         numbers += [fr.sign, fr.sweep, fr.R]
-        for v in (fr.c, fr.a, fr.rho0, fr.seam_point, fr.seam_normal):
-            numbers += [v.x, v.y, v.z]
-    return (shape, placement) + tuple(round(float(n), 9) + 0.0 for n in numbers)
+        # (only the line of the axis and the plane of the seam count, not the points they are
+        # given by: those lie at the far end of the bend)
+        axis, q = turn.multVec(fr.a), back.multVec(fr.c)
+        q = q - axis * q.dot(axis)
+        numbers += [q.x, q.y, q.z]
+        numbers.append(back.multVec(fr.seam_point).dot(turn.multVec(fr.seam_normal)))
+        for v in (fr.a, fr.rho0, fr.seam_normal):
+            q = turn.multVec(v)
+            numbers += [q.x, q.y, q.z]
+    return (shape, placement) + tuple(round(float(n), 8) + 0.0 for n in numbers)
 
 
 def corner_tools(solid, corner, thickness, k_factor):
@@ -222,13 +248,24 @@ def corner_tools(solid, corner, thickness, k_factor):
         ]
     except weld.WeldError as exc:
         raise ReliefError(str(exc))
+    across = frames[0].e.cross(frames[1].e)
+    if across.dot(normal) < 0 and abs(frames[0].e.dot(frames[1].e)) < 1e-9:
+        # at a square corner either bend can be the first: always the same one, so that the
+        # corners of a box have the same tools (_kept_key)
+        frames.reverse()
     fa_, fb_ = frames
     placement = corner.get("placement", "intersection")
-    key = _kept_key(frames, normal, shape, size, placement, thickness, k_factor)
+    place = _corner_place(fa_, fb_, normal)
+    key = _kept_key(frames, normal, place, shape, size, placement, thickness, k_factor)
     kept = _KEPT.pop(key, None)
     if kept is not None:
         _KEPT[key] = kept  # (the newest again)
-        return [tool.copy() for tool in kept]  # (a boolean may touch what it is given)
+        there, made = kept
+        move = place.multiply(there.inverse()).toMatrix()
+        out = [tool.copy() for tool in made]  # (a boolean may touch what it is given)
+        for tool in out:
+            tool.transformShape(move)
+        return out
     # the relief's centre on the flat (2D in the plate's plane: x along bend a's axis)
     e1 = fa_.a
     e2 = sb.unit(normal.cross(e1))
@@ -301,7 +338,7 @@ def corner_tools(solid, corner, thickness, k_factor):
             wall = wall.common(_half(fr.end, fr.w, big)).common(own)
             if wall.Volume > 1e-12:
                 tools.append(wall)
-    _KEPT[key] = [tool.copy() for tool in tools]
+    _KEPT[key] = (place, [tool.copy() for tool in tools])
     while len(_KEPT) > KEEP:
         _KEPT.pop(next(iter(_KEPT)))
     return tools
