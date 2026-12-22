@@ -578,6 +578,9 @@ def _solid(mesh, tolerance, progress, organic=False):
         region, models, tol, m = fc.segment(
             fc.Mesh(points, facets, None, 0.2 * off), None, 1.4 * off, progress
         )
+        out = _sharp(m, region, models, tol, progress, stats)
+        if out is not None:
+            return out, stats
     stats["free_form"] = m.free_form  # the share of the area where nothing flat or round fits
     if organic:  # the free-form areas left: smooth B-spline patches
         from . import mesh_organic_core
@@ -672,8 +675,60 @@ def _cleaned(points, facets, progress, stats):
     return [tuple(p) for p in P.tolist()], off
 
 
+def _sharp(m, region, models, tol, progress, stats):
+    """The solid of a noisy scan's big faces and holes, its narrow rounded edges left sharp
+    (mesh_scan_core), or None. stats["rounded"]: what the user is told about them."""
+    from . import mesh_fit_core as fc, mesh_scan_core
+
+    def tick(_fraction):
+        if progress is not None and progress(0.85) is False:
+            raise fc.Cancelled("Convert Mesh was cancelled")
+
+    try:
+        made = mesh_scan_core.sharpened(m, region, models, tol, tick)
+        if made is None:
+            log("Convert Mesh: a part of the scan lies on no flat or round face")
+            return None
+        points, region, models, info = made
+        tick(0)
+        flat = fc.Mesh(points, m.F, region)
+        found = fc.outline(flat, region, models, tol)
+        out, _bad, why = _assemble(found, points.tolist(), flat, tol, _volume(flat))
+    except (fc.OutlineError, ValueError, ArithmeticError) as exc:
+        out, why = None, str(exc)
+    if out is None:
+        log("Convert Mesh: the scan's big faces alone make no solid: %s" % why)
+        return None
+    kinds = {}
+    for one in models:
+        kinds[one["kind"]] = kinds.get(one["kind"], 0) + 1
+    stats.update(found["stats"])
+    stats.update(regions=len(models), kinds=kinds, tolerance=tol, demoted=0, rounded=info)
+    stats["faces"] = len(out.Faces)
+    stats["round_faces"] = sum(1 for f in out.Faces if f.Surface.TypeId != "Part::GeomPlane")
+    log(
+        "Convert Mesh: a noisy scan of %d triangles -> %d faces (%s)%s"
+        % (
+            len(m.F),
+            stats["faces"],
+            ", ".join("%d %s" % (n, k) for k, n in sorted(kinds.items())),
+            "" if info["radius"] is None else ", edges rounded by about %.2g mm left sharp" % info["radius"],
+        )
+    )
+    return out
+
+
+def _volume(m):
+    """The volume inside the triangles of an fc.Mesh (mm3), right far from the origin too."""
+    import numpy as np
+
+    P = m.P - m.P.mean(axis=0)
+    a, b, c = P[m.F[:, 0]], P[m.F[:, 1]], P[m.F[:, 2]]
+    return float((a * np.cross(b, c)).sum() / 6.0)
+
+
 def _assemble(found, points, m, tol, mesh):
-    """(solid, None, "") or (None, regions to blame, why)."""
+    """(solid, None, "") or (None, regions to blame, why). mesh: the mesh, or its volume."""
 
     from . import mesh_fit_core as fc
 
@@ -742,7 +797,7 @@ def _assemble(found, points, m, tol, mesh):
         return None, bad, "the fitted solid is not valid"
     from . import mesh as mesh_steps
 
-    volume = mesh_steps.volume(mesh)  # (right far from the origin too)
+    volume = mesh if isinstance(mesh, float) else mesh_steps.volume(mesh)  # (right far from the origin too)
     allowed = fc.volume_allowance(m, found, tol, volume)
     found["stats"].update(volume=out.Volume, mesh_volume=volume, allowed=allowed)
     if abs(out.Volume - volume) > allowed:
