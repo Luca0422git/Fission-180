@@ -11,8 +11,7 @@ Everything marked "built" below is done. What could come after it, in this order
 1. An inserted design moves as one piece: its own parts cannot be animated one by one (an inserted
    design is one component here, `design_insert.py`). In Fusion they can. That is the biggest
    difference left, and a change to how designs are inserted, not to Animation.
-2. Dragging the end of several selected bars to stretch them all (now: the one that is dragged).
-3. A trail line made longer by dragging its end (seen in one forum post about Fusion).
+2. A trail line made longer by dragging its end (seen in one forum post about Fusion).
 
 ## How Fusion does it (looked up 2026-12-22)
 
@@ -46,7 +45,8 @@ real clicks and keys, U = `unit/test_animation_core.py`.
 | 7 | How far a move goes, changed later | not confirmed | delete it and start again | built: X, Y, Z Distance and Angle in Edit Start/End | H C, G C |
 | 8 | A callout moved to another point | not confirmed | delete it and start again | built: click the new point while Edit Start/End is open | G `animation_zoom_callout` B |
 | 9 | Timeline zoom | not confirmed | the ruler always fitted everything | built: Ctrl+wheel, Shift+wheel, a scroll bar | U, G `animation_zoom_callout` A |
-| 10 | AI | - | times and Delete only | `anim_action`: duration, move, angle, text, copy_to, reversed, onto; `anim_storyboard`: copy, paste | H C |
+| 10 | Stretch several bars | not confirmed | only the one dragged | built: with several selected, dragging the end of one makes all longer or shorter | U, G `animation_copy_paste` C |
+| 11 | AI | - | times and Delete only | `anim_action`: duration, move, angle, text, copy_to, reversed, onto; `anim_storyboard`: copy, paste | H C |
 
 Already as deep as Fusion, looked at again and left alone: New Storyboard (Clean, From end of
 previous), Rename, Duplicate, Reverse, Delete, order of the tabs; the scratch zone; moving and
@@ -89,6 +89,7 @@ hidden); Show/Hide with a fade; View on and off; Publish Video (this storyboard 
 - New: copy and paste of actions in the animation timeline (Ctrl+C, Ctrl+V), also backwards and onto
   another part; copy and paste of whole storyboards, also into another configuration.
 - New: an action's duration, distance and angle can be typed after it was made; a callout can be moved.
+- New: with several bars selected, dragging the end of one stretches them all.
 - New: the animation timeline zooms (Ctrl + mouse wheel).
 - New: Claude and other AI apps can do all of that too.
 - Fixed: dragging a part in the Animation, Simulation or Manufacture workspace no longer moves it in the

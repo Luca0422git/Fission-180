@@ -934,6 +934,37 @@ class CopyPasteTest(unittest.TestCase):
         self.assertRaises(core.AnimationError, core.paste, board, both, 0.0, False, "door")
 
 
+class StretchTest(unittest.TestCase):
+    """Two moves after each other, 1 to 2 s and 2 to 4 s, and a light bulb at 4 s."""
+
+    def board(self):
+        board = core.new_storyboard("S")
+        core.record_transform(board, "a", (1, 0, 0), (0, 0, 1), 0, (0, 0, 0), 2.0, (1.0, 2.0))
+        core.record_transform(board, "b", (1, 0, 0), (0, 0, 1), 0, (0, 0, 0), 4.0, (2.0, 4.0))
+        core.record_visibility(board, "a", False, 4.0)
+        return board
+
+    def spans(self, board):
+        return [(a["start"], a["end"]) for a in board["actions"]]
+
+    def test_the_end(self):
+        board = self.board()
+        self.assertEqual(core.stretch_actions(board, [1, 2, 3], 2, "end", 7.0), 2.0)
+        self.assertEqual(self.spans(board), [(1.0, 3.0), (3.0, 7.0), (7.0, 7.0)])
+
+    def test_the_start_stops_at_0(self):
+        board = self.board()
+        core.stretch_actions(board, [1, 2, 3], 1, "start", 2.5)  # half as long, up to 4 s
+        self.assertEqual(self.spans(board), [(2.5, 3.0), (3.0, 4.0), (4.0, 4.0)])
+        core.stretch_actions(board, [1, 2, 3], 2, "start", 0.0)  # 2.5 s would start before 0
+        self.assertEqual(self.spans(board)[0][0], 0.0)
+
+    def test_not_shorter_than_a_move_may_be(self):
+        board = self.board()
+        core.stretch_actions(board, [1, 2], 2, "end", 1.0)
+        self.assertAlmostEqual(self.spans(board)[0][1] - self.spans(board)[0][0], core.MIN_LENGTH)
+
+
 class RulerZoomTest(unittest.TestCase):
     def test_the_time_under_the_mouse_stays(self):
         # 20 s of ruler; at 15 s, twice as big: 10 s are seen, 15 s still at 3/4 of the width

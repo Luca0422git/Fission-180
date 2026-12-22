@@ -10,7 +10,8 @@ row), and the storyboards as tabs. Spec: docs/fission180/parity/animation.md.
                                                 they move together)
     drag over empty rows                        a box: selects the bars it touches (Ctrl:
                                                 adds them); a click there moves the playhead
-    drag a bar's end                            make it longer or shorter
+    drag a bar's end                            make it longer or shorter (several selected:
+                                                all of them, the other end of them stays)
     double-click a bar / right-click > Edit Start/End   type its times
     click a bar, Del                            delete it (Ctrl+click picks several)
     Ctrl+C, Ctrl+V, Ctrl+A                      copy the selected bars, paste them at the
@@ -203,7 +204,13 @@ class Canvas(QtWidgets.QWidget):
         start, end = float(act["start"]), act.get("end")
         drag = self._drag
         if drag is not None and drag.get("now"):
-            if drag.get("group") and act["id"] in drag["group"]:
+            if drag.get("group") and drag["part"] != "body" and act["id"] in drag["group"]:
+                acts = [core.action(self.board, i) for i in drag["group"]]
+                temp = {"actions": [dict(a) for a in acts if a is not None]}
+                self._stretch(temp, drag)
+                moved = core.action(temp, act["id"])
+                start, end = float(moved["start"]), moved.get("end")
+            elif drag.get("group") and act["id"] in drag["group"]:
                 # (every selected bar follows the one dragged, as they will move)
                 first = min(
                     float(a["start"])
@@ -473,7 +480,7 @@ class Canvas(QtWidgets.QWidget):
                 self.selected = {action_id}
             start, end = float(act["start"]), act.get("end")
             group = None
-            if part == "body" and action_id in self.selected and len(self.selected) > 1:
+            if action_id in self.selected and len(self.selected) > 1:
                 group = sorted(self.selected)  # (Fusion: the selected bars move as one)
             self._drag = {
                 "id": action_id,
@@ -574,7 +581,9 @@ class Canvas(QtWidgets.QWidget):
         import copy
 
         temp = copy.deepcopy(self.board)
-        if drag.get("group"):
+        if drag.get("group") and drag["part"] != "body":
+            self._stretch(temp, drag)
+        elif drag.get("group"):
             core.move_actions(temp, drag["group"], drag["now"][0] - drag["start"])
         else:
             act = core.action(temp, drag["id"])
@@ -614,6 +623,9 @@ class Canvas(QtWidgets.QWidget):
             self.update()
             return
         action_id = drag["id"]
+        if drag.get("group") and drag["part"] != "body":
+            _later(self._commit_stretch, drag)
+            return
         if drag.get("group"):
             group, shift = drag["group"], start - drag["start"]
 
@@ -638,6 +650,20 @@ class Canvas(QtWidgets.QWidget):
             ui.note(
                 "Move Actions: %d actions %s %s."
                 % (count, "later by" if shift >= 0 else "earlier by", core.time_text(abs(shift)))
+            )
+
+    @staticmethod
+    def _stretch(board, drag):
+        """The selected bars longer or shorter together, as the end that is dragged says."""
+        t = drag["now"][0 if drag["part"] == "start" else 1]
+        return core.stretch_actions(board, drag["group"], drag["id"], drag["part"], t)
+
+    def _commit_stretch(self, drag):
+        factor = ui.edit("Change Action Length", lambda board: self._stretch(board, drag))
+        if factor is not None:
+            ui.note(
+                "%d actions take %d %% of the time they took."
+                % (len(drag["group"]), round(100 * factor))
             )
 
     def _commit(self, name, change, start, end):

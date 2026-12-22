@@ -898,6 +898,33 @@ def move_actions(storyboard, action_ids, shift):
     return shift
 
 
+def stretch_actions(storyboard, action_ids, action_id, edge, t):
+    """One end ("start" or "end") of a selected bar dragged to time `t`: all of them get longer or
+    shorter together, the other end of the whole selection stays, and none gets shorter than it
+    may be. Returns the factor used."""
+    acts = [a for a in (action(storyboard, i) for i in action_ids) if a is not None]
+    held = action(storyboard, action_id)
+    if edge == "start":
+        fixed, now = max(_end(a) for a in acts), float(held["start"])
+    else:
+        fixed, now = min(float(a["start"]) for a in acts), _end(held)
+    if abs(now - fixed) < EPS:
+        return 1.0
+    factor = max(0.0, (float(t) - fixed) / (now - fixed))
+    for act in acts:
+        length = 0.0 if act.get("end") is None else _end(act) - float(act["start"])
+        if length > EPS:
+            factor = max(factor, min(1.0, min_length(act) / length))
+    if edge == "start":  # (never before 0)
+        factor = min(factor, fixed / (fixed - min(float(a["start"]) for a in acts)))
+    for act in acts:
+        end = act.get("end")
+        act["start"] = round(fixed + (float(act["start"]) - fixed) * factor, 6)
+        if end is not None:
+            act["end"] = round(fixed + (float(end) - fixed) * factor, 6)
+    return factor
+
+
 def trail_shown(storyboard, act):
     """Whether a transform action's trail line is drawn: its component's Trail Line
     Visibility is on and the line itself was not hidden."""

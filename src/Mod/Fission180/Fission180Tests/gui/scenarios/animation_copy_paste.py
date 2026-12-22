@@ -122,6 +122,29 @@ def typed():
 typed.done = a.panel_closed
 
 
+def stretch():
+    c = a.canvas()
+    w.key(c, QtCore.Qt.Key_A, QtCore.Qt.ControlModifier)
+    h.settle()
+    h.check("C: Ctrl+A takes all", len(c.selected) == len(a.actions()), c.selected)
+    s["before"] = a.spans()
+    last = a.actions("transform", "Lid")[-1]["id"]  # 4 to 5 s
+    a.drag_bar(last, "end", 10.0)
+
+
+stretch.done = lambda: a.spans("transform", "Lid")[-1] == (8.0, 10.0)
+stretch.done_what = "all bars take twice the time"
+
+
+def stretched():
+    h.check("C: every one of them", a.spans() == [(2 * x, 2 * y) for x, y in s["before"]], a.spans())
+    a.undo()
+
+
+stretched.done = lambda: a.spans() == s["before"]
+stretched.done_what = "one Undo puts all back"
+
+
 def edited():
     h.check("C: 1 to 1.5 s", a.spans("transform", "Knob")[1] == (1.0, 1.5), a.spans())
     h.check("C: 10 up", a.shown("Knob") == (5.0, 0.0, 10.0), a.shown("Knob"))
@@ -183,6 +206,8 @@ h.run(
         onto,
         edit,
         typed,
+        stretch,
+        stretched,
         edited,
         other,
         empty,
