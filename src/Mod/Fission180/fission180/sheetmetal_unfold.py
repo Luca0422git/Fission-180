@@ -97,15 +97,16 @@ def inner_point(face):
     return face.Surface.value(u0 + (u1 - u0) * i / float(steps), v0 + (v1 - v0) * j / float(steps))
 
 
-def wall_normal(face):
-    """The outward normal of a flat face of a solid."""
-    return normal_at(face, face.Vertexes[0].Point)
-
-
 def normal_at(face, point):
     """The outward normal of a face of a solid at a point on it."""
     u, v = face.Surface.parameter(point)
     n = face.normalAt(u, v)
+    return n.normalize() if n.Length > 0 else n
+
+
+def plane_normal(face):
+    """The outward normal of a flat face: the same everywhere, so no point is looked for."""
+    n = face.normalAt(0.0, 0.0)
     return n.normalize() if n.Length > 0 else n
 
 
@@ -127,26 +128,44 @@ def thickness_at(solid, face, point=None):
 
 
 def sheet_thickness(solid, face):
-    """The sheet's thickness at a wall: where its middle is over a pocket of the other side, the
-    one near its longest edge."""
-    middle = thickness_at(solid, face)
+    """The sheet's thickness at a wall's face: what most of a few points of it say, so that a
+    pocket worked into the other side under its middle is not taken for it; where the wall is
+    thicker near its longest edge (one big pocket behind it), that."""
+    first = thickness_at(solid, face)
+    u0, u1, v0, v1 = face.ParameterRange
+    found = [first]
+    for i, j in ((0.13, 0.17), (0.87, 0.15), (0.12, 0.84), (0.86, 0.88)):
+        u, v = u0 + (u1 - u0) * i, v0 + (v1 - v0) * j
+        try:
+            if face.isPartOfDomain(u, v):
+                found.append(thickness_at(solid, face, face.Surface.value(u, v)))
+        except Exception:
+            continue
+    votes = {d: sum(1 for other in found if abs(other - d) < 1e-3) for d in found}
+    best = max(votes.values())
+    voted = first if votes[first] == best else max(d for d, n in votes.items() if n == best)
+    return max(voted, _rim_thickness(solid, face, voted))
+
+
+def _rim_thickness(solid, face, inside):
+    """The thickness near the wall's longest edge where two points of it agree, else 0."""
     try:
         edge = max(face.OuterWire.Edges, key=lambda e: e.Length)
-        n = wall_normal(face)
+        n = plane_normal(face)
         found = []
         for share in (0.3, 0.7):
             at = edge.FirstParameter + share * (edge.LastParameter - edge.FirstParameter)
             side = n.cross(edge.tangentAt(at)).normalize()
-            for step in (1.5 * middle, -1.5 * middle):
+            for step in (1.5 * inside, -1.5 * inside):
                 point = edge.valueAt(at) + side * step
                 if face.isInside(point, LIN_TOL, False):
                     found.append(thickness_at(solid, face, point))
                     break
-        if len(found) == 2 and abs(found[0] - found[1]) <= 10 * LIN_TOL and found[0] > middle:
+        if len(found) == 2 and abs(found[0] - found[1]) <= 10 * LIN_TOL:
             return found[0]
     except Exception:
         pass
-    return middle
+    return 0.0
 
 
 def _edge_key(edge):
@@ -208,6 +227,13 @@ class FaceMap:
         self.pockets = None  # a wall's sheetmetal_pockets.Pockets
         self.came_from = None  # the face it was reached from
         self.leads_on = False  # another face of the sheet follows it (a bend: its wall)
+        self._normal = None
+
+    def normal(self):
+        """The outward normal of a wall."""
+        if self._normal is None:
+            self._normal = plane_normal(self.face)
+        return App.Vector(self._normal)
 
     # angle of a point of the bend from its entry line, >= 0 along the face
     def phi(self, point):
@@ -508,7 +534,7 @@ def unfold(
     result.thickness = T
     result.k_factor = k
     result.stationary = start
-    result.normal = wall_normal(start)
+    result.normal = plane_normal(start)
     adj = _adjacency(solid)
 
     first = FaceMap(index, start, "wall")
@@ -559,7 +585,7 @@ def unfold(
         if fmap.kind != "wall":
             continue
         try:
-            n = wall_normal(fmap.face)
+            n = fmap.normal()
             fmap.pockets = pockets.wall_pockets(
                 solid, faces, adj, fmap.index, n, T, walked
             )
@@ -854,9 +880,9 @@ def _cut_apart(flat, slabs, joined, T):
             if not sides[i][1].intersect(sides[j][1]):
                 continue
             for one, box in around(i):
-                n = wall_normal(one)
+                n = plane_normal(one)
                 for two, other in around(j):
-                    if not box.intersect(other) or wall_normal(two).dot(n) > -1.0 + 1e-9:
+                    if not box.intersect(other) or plane_normal(two).dot(n) > -1.0 + 1e-9:
                         continue
                     if abs((two.Vertexes[0].Point - one.Vertexes[0].Point).dot(n)) > LIN_TOL:
                         continue
@@ -990,7 +1016,7 @@ def _sharp_corner(solid, maps, T):
 
 def _slab(fmap, T):
     if fmap.kind == "wall":
-        n = wall_normal(fmap.face)
+        n = fmap.normal()
         slab = pockets.slab(fmap.face, n, T, fmap.pockets)
         out = slab.copy()
         out.transformShape(fmap.rigid)
@@ -1101,8 +1127,10 @@ def flat_top_face(flat_shape):
     for f in flat_shape.Faces:
         if not is_planar(f):
             continue
-        n = normal_at(f, inner_point(f))
-        if n.z > 1 - 1e-6 and abs(f.BoundBox.ZMax) < 1e-4 and abs(f.BoundBox.ZMin) < 1e-4:
+        box = f.BoundBox
+        if abs(box.ZMax) > 1e-4 or abs(box.ZMin) > 1e-4:
+            continue
+        if plane_normal(f).z > 1 - 1e-6:
             if best is None or f.Area > best.Area:
                 best = f
     return best

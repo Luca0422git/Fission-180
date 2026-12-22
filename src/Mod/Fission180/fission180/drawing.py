@@ -272,8 +272,8 @@ def centre_of(view):
     (a copy without the 3D view's mesh); its getGeometricCenter() measures the meshed
     parts instead, which is off by the mesh's sag on curved faces (0.02 mm on an R8
     fillet): marks and cuts made from it missed TechDraw's lines by that much. A
-    straight section is centred on what lies behind its cut."""
-    if getattr(view, "TypeId", "") == SECTION:
+    straight or offset section is centred on what lies behind its cut."""
+    if getattr(view, "TypeId", "") in (SECTION, COMPLEX):
         try:
             from . import drawing_depth
 
@@ -327,7 +327,13 @@ def view_extent(view):
         pass
     if not xs:
         return 10.0, 10.0
-    return max(abs(min(xs)), abs(max(xs))), max(abs(min(ys)), abs(max(ys)))
+    half_w, half_h = max(abs(min(xs)), abs(max(xs))), max(abs(min(ys)), abs(max(ys)))
+    if getattr(view, "TypeId", "") == DETAIL:
+        # (its round boundary too: a detail went past the sheet's frame, and its label stood
+        # inside the circle in the DXF)
+        rim = _value(getattr(view, "Radius", 0.0)) * scale_of(view)
+        half_w, half_h = max(half_w, rim), max(half_h, rim)
+    return half_w, half_h
 
 
 def has_geometry(view):
@@ -609,6 +615,7 @@ def create_drawing(
     label=None,
     contents="",
     layout=None,
+    empty=False,
 ):
     """A new drawing (Fusion: File > New Drawing > From Design) with an empty sheet.
     contents "Full Assembly": the drawing keeps showing every body of the design (one
@@ -619,7 +626,7 @@ def create_drawing(
         raise DrawingError("Choose mm or in.")
     sheet = sheet if sheet in core.sheet_names(standard) else core.DEFAULT_SHEET[standard]
     sources = [s for s in sources if alive(s)]
-    if not sources:
+    if not sources and not empty:  # (empty: a sheet to lay out a title block on)
         raise DrawingError("There is nothing to draw: pick at least one body.")
     import TechDraw  # noqa: F401  (registers the types)
 
@@ -769,6 +776,33 @@ def refresh_title(page):
     return False
 
 
+# ------------------------------------------------------------------ cosmetic lines
+def cosmetic(style, make, *args):
+    """What TechDraw makes with `make(*args)` (a cosmetic line, circle or arc) drawn in a line
+    style. TechDraw 1.1 keeps the style it is given but draws by a line number it takes from a
+    preference when the line is made (Decorations/CenterLineStyle, dashed by default): every
+    centre line came out dashed instead of dash-dot, a thread's and a breakout's hatching
+    dashed instead of solid. The preference says `style` while the line is made."""
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations")
+    unset = -99
+    before = group.GetInt("CenterLineStyle", unset)
+    if before == style:
+        return make(*args)
+    group.SetInt("CenterLineStyle", style)
+    try:
+        return make(*args)
+    finally:
+        if before == unset:
+            group.RemInt("CenterLineStyle")
+        else:
+            group.SetInt("CenterLineStyle", before)
+
+
+def cosmetic_line(view, start, end, style, weight):
+    """A cosmetic line on a view (unscaled view coordinates): its tag."""
+    return cosmetic(style, view.makeCosmeticLine, start, end, style, weight)
+
+
 # ------------------------------------------------------------------ views
 def _style(view, style, tangent="Full Length"):
     hidden = style in ("Visible and Hidden Edges", "Shaded with Hidden Edges")
@@ -864,7 +898,7 @@ def automatic_plan(page, sources, orientation="Front"):
     )
 
 
-def add_automatic_views(page, sources, storyboard=""):
+def add_automatic_views(page, sources, storyboard="", configuration=""):
     """Fusion's Automatic views: a base view (Front; a flat pattern from the top), two
     projected views and an isometric one, laid out on the sheet at the scale at which the
     block of four fits (automatic_plan). storyboard: every view shows its end (a drawing
@@ -875,6 +909,10 @@ def add_automatic_views(page, sources, storyboard=""):
         from . import drawing_exploded
 
         drawing_exploded.add_exploded(base, storyboard)
+    elif configuration:  # (every view shows this configuration of the design)
+        from . import drawing_configuration
+
+        drawing_configuration.set_configuration(base, configuration)
     # (the base view's own orientation: a flat pattern is drawn from the top)
     plan = automatic_plan(page, list(base.Source), orientation_of(base))
     set_scale(base, plan["scale"])
@@ -1539,7 +1577,7 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
 
     points: the whole cut line when it has bends (Fusion's half, offset and aligned
     sections): TechDraw's complex section cuts along it (the first segment sets the
-    viewing direction). depth: ("Full" | "Slice" | "Distance", mm) for a straight line."""
+    viewing direction). depth: ("Full" | "Slice" | "Distance", mm)."""
     page = page_of(parent)
     doc = parent.Document
     projection = page.ProjectionType
@@ -1572,11 +1610,6 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
             raise DrawingError("Choose Full, Slice or Distance.")
         if depth[0] == "Distance" and (depth[1] if len(depth) > 1 else 0.0) <= 0:
             raise DrawingError("Type how far behind the cut the section shows (more than 0).")
-        if complex_cut:
-            raise DrawingError(
-                "Section depth works with a straight cut line: choose Full for a line "
-                "with bends."
-            )
     section = doc.addObject(COMPLEX if complex_cut else SECTION, "Section")
     section.Source = _view_sources(parent)
     section.Direction = V(*direction)
@@ -1609,8 +1642,6 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     _style(section, style.get(style_of(parent), style_of(parent)), tangent_of(parent))
     section.Label = section_caption(label)
     apply_caption(section)  # written under the view, also in the PDF
-    if depth is not None and depth[0] != "Full":
-        set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
     if complex_cut:
         # TechDraw draws a complex section's arrows on the parent with the part's size it
         # works out when the section computes, 0 until then: a repaint of the parent before
@@ -1622,6 +1653,10 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
             section.recompute()
         except Exception as exc:
             warn("section %s: %s" % (section.Label, exc))
+        if section_kind == "Aligned":
+            wait_for_detail_cuts()
+    if depth is not None and depth[0] != "Full":
+        set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
     return section
 
 
@@ -1727,7 +1762,8 @@ def section_depth(section):
 
 def set_section_depth(section, mode, value=0.0):
     """Fusion's Section Depth: Full shows everything behind the cut; Slice only what the
-    cut line cuts through; Distance what lies up to `value` mm behind it. TechDraw draws
+    cut line cuts through; Distance what lies up to `value` mm behind it (behind each run
+    of a line with bends: drawing_bent.py). TechDraw draws
     everything behind its cut: the lines that lie deeper are switched off
     (drawing_depth.py)."""
     from . import drawing_depth
@@ -1736,10 +1772,6 @@ def set_section_depth(section, mode, value=0.0):
         raise DrawingError("Choose Full, Slice or Distance.")
     if mode == "Distance" and value <= 0:
         raise DrawingError("Type how far behind the cut the section shows (more than 0).")
-    if section.TypeId == COMPLEX and mode != "Full":
-        raise DrawingError(
-            "Section depth works with a straight cut line: this section's line has bends."
-        )
     _add(
         section,
         "App::PropertyString",
@@ -2007,7 +2039,32 @@ def edge_info(view, name):
             "radius": curve.Radius,
             "name": name,
         }
+    ends = _straight_ends(edge)
+    if ends is not None:
+        return {"kind": "line", "p1": ends[0], "p2": ends[1], "name": name}
     return {"kind": "curve", "name": name}
+
+
+def _straight_ends(edge):
+    """((x, y), (x, y)) of a spline that is a straight line, or None. A circle seen from the side
+    (every end face of a turned part, a hole's rim in a section) comes from TechDraw as such a
+    spline; TechDraw itself measures it as a line, but here it was a "curve" that nothing could
+    be dimensioned to (parity round, the drawing of a bearing housing, 2026-12-22)."""
+    try:
+        if len(edge.Vertexes) < 2:
+            return None
+        a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+        chord = b - a
+        if chord.Length < 1e-6 or abs(edge.Length - chord.Length) > 1e-5 * max(1.0, chord.Length):
+            return None
+        first, last = edge.FirstParameter, edge.LastParameter
+        for k in (0.2, 0.4, 0.6, 0.8):
+            off = edge.valueAt(first + (last - first) * k) - a
+            if off.cross(chord).Length > 1e-4 * chord.Length:
+                return None
+    except Exception:
+        return None
+    return (a.x, a.y), (b.x, b.y)
 
 
 def center_vertex(view, center, tol=1e-4):
@@ -2130,8 +2187,8 @@ def _mark_lines(view, center, radius):
     reach = radius + CENTER_EXTENSION / s
     cx, cy = center
     return [
-        view.makeCosmeticLine(V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18),
-        view.makeCosmeticLine(V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18),
+        cosmetic_line(view, V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18),
+        cosmetic_line(view, V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18),
     ]
 
 
@@ -2336,7 +2393,7 @@ def _carry_marks(broken):
     if fresh:
         _erase(broken, drawn.get("tags"))
         tags = [
-            broken.makeCosmeticLine(V(a, b, 0), V(c, d, 0), LINE_DASHDOT, 0.18)
+            cosmetic_line(broken, V(a, b, 0), V(c, d, 0), LINE_DASHDOT, 0.18)
             for a, b, c, d in lines
         ]
         text = json.dumps({"lines": lines, "tags": tags})
@@ -2704,13 +2761,13 @@ def refresh_auto_marks(view, force=False):
     for cx, cy, r in geometry["marks"]:
         reach = r + CENTER_EXTENSION / s
         tags.append(
-            view.makeCosmeticLine(V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18)
+            cosmetic_line(view, V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18)
         )
         tags.append(
-            view.makeCosmeticLine(V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18)
+            cosmetic_line(view, V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18)
         )
     for x1, y1, x2, y2 in geometry["lines"]:
-        tags.append(view.makeCosmeticLine(V(x1, y1, 0), V(x2, y2, 0), LINE_DASHDOT, 0.18))
+        tags.append(cosmetic_line(view, V(x1, y1, 0), V(x2, y2, 0), LINE_DASHDOT, 0.18))
     _add(view, "App::PropertyStringList", "Fission180AutoTags", tags)
     _add(
         view, "App::PropertyString", "Fission180AutoGeometry", json.dumps(geometry, sort_keys=True)
@@ -2764,7 +2821,7 @@ def _extension_cosmetics(view, item):
         near = min(line, key=lambda p: math.hypot(p[0] - point[0], p[1] - point[1]))
         if math.hypot(near[0] - point[0], near[1] - point[1]) > 1e-6:
             tags.append(
-                view.makeCosmeticLine(V(near[0], near[1], 0), V(point[0], point[1], 0), 1, 0.13)
+                cosmetic_line(view, V(near[0], near[1], 0), V(point[0], point[1], 0), 1, 0.13)
             )
     vertex = view.makeCosmeticVertex(V(point[0], point[1], 0))
     return {
@@ -3455,7 +3512,10 @@ def component_anchor(view, body_names, middle=None):
     names = {b.Name for b in wanted}
     s = scale_of(view) or 1.0
     candidates = []
-    for edge in _visible_edges_local(view):
+    drawn = _cosmetic_keys(view, s)  # (a trail line of an exploded view crossed the Base: its
+    for edge in _visible_edges_local(view):  # balloon pointed at the line, not at the part)
+        if drawn and _edge_key(edge) in drawn:
+            continue
         at = (edge.FirstParameter + edge.LastParameter) / 2.0
         mid = edge.valueAt(at)
         try:
@@ -3586,8 +3646,10 @@ def _shown_placement(view, body):
 def shape_shown(view, body):
     """A body's shape where `view` shows it, in the design's coordinates (an exploded view
     shows its parts where the storyboard puts them), or None when the view hides it."""
-    from . import bodies
+    from . import bodies, drawing_configuration
 
+    if drawing_configuration.configuration_of(view):  # (as that configuration has it)
+        return drawing_configuration.shape_of(view, body)
     shape = bodies.global_shape(body)
     try:
         from . import drawing_exploded
@@ -3709,7 +3771,11 @@ def follow_assembly(page):
     old_names = sorted(b.Name for b in old)
     page.Fission180Sources = wanted
     changed = []
+    from . import drawing_configuration
+
     for view in all_views(page):
+        if drawing_configuration.configuration_of(view):
+            continue  # (it shows the bodies its configuration has)
         current = sorted(s.Name for s in _view_sources(view))
         if current == old_names or not current:
             if has_breakout(view):
@@ -3825,6 +3891,10 @@ def follow_placements(page):
 
 def _has_part(view):
     """False when nothing a view draws has a shape any more."""
+    from . import drawing_configuration
+
+    if drawing_configuration.configuration_of(view):
+        return not drawing_configuration.copy_of(view).Shape.isNull()
     for source in list(_view_sources(view)):
         try:
             if not source.Shape.isNull() and source.Shape.Edges:
@@ -3883,6 +3953,21 @@ def _plane_cuts(section):
     return False
 
 
+def _refresh_configurations(page):
+    """The views of a configuration follow the design (drawing_configuration.refresh) and are
+    drawn again: with the window once TechDraw is idle, as an exploded view's."""
+    from . import drawing_configuration, drawing_exploded
+
+    again = drawing_configuration.refresh(page)
+    for view in again:
+        if App.GuiUp:
+            drawing_exploded.STALE.add((page.Document.Name, view.Name))
+        else:
+            view.touch()
+            view.recompute()
+    return bool(again)
+
+
 def refresh(page):
     """After the design changed: the bodies a Full Assembly drawing shows, title block,
     parts list, centre marks. True when anything changed."""
@@ -3935,6 +4020,10 @@ def refresh(page):
         changed |= drawing_exploded.refresh(page)
     except Exception as exc:
         warn("exploded views: %s" % exc)
+    try:
+        changed |= _refresh_configurations(page)
+    except Exception as exc:
+        warn("views of a configuration: %s" % exc)
     table = parts_list_of(page)
     if table is not None:
         try:
@@ -4078,7 +4167,7 @@ def delete_objects(doc, objects):
                     names.append(copy.Name)
     rank = {DIMENSION: 0, BALLOON: 0, SYMBOL: 0, ANNOTATION: 0}
     order = [doc.getObject(n) for n in names if doc.getObject(n) is not None]
-    if any(o.TypeId == DETAIL for o in order):
+    if any(o.TypeId in (DETAIL, COMPLEX) for o in order):
         wait_for_detail_cuts()
     order.sort(key=lambda o: (rank.get(o.TypeId, 1), -o.ID))
     removed = []
@@ -4105,8 +4194,14 @@ _EVENTS = {}  # (without a window: the Qt application whose events TechDraw wait
 
 def _draw_details_again(page):
     """Without a window: the page's detail views as the design is now (a design changed twice
-    in a row left them at the first change: wait_for_detail_cuts)."""
-    details = [v for v in all_views(page) if v.TypeId == DETAIL]
+    in a row left them at the first change: wait_for_detail_cuts), and its aligned sections
+    (TechDraw lays them flat in a thread: they stayed empty without a window)."""
+    details = [
+        v
+        for v in all_views(page)
+        if v.TypeId == DETAIL
+        or (v.TypeId == COMPLEX and _get(v, "ProjectionStrategy", "") == "Aligned")
+    ]
     if not details:
         return
     wait_for_detail_cuts()
@@ -4197,6 +4292,7 @@ def export_dxf(page, path):
     dxf.layer("HIDDEN", 8, "HIDDEN")
     dxf.layer("CENTER", 1, "CENTER")
     dxf.layer("HATCH", 8)
+    dxf.layer("THREAD", 8)
     dxf.layer("DIMENSIONS", 3)
     dxf.layer("TEXT", 7)
     dxf.layer("TABLE", 7)
@@ -4318,7 +4414,8 @@ def _cosmetic_layers(view, s):
     """{_edge_key: layer} of the view's TechDraw centre lines and of its cosmetic lines that
     are not solid, as getVisibleEdges(True) gives them (scaled by s): a dash-dot line (a
     centre line, a centre mark pattern's) goes on CENTER, a dashed one (a hidden thread's
-    circle) on HIDDEN. They were all solid lines on VISIBLE."""
+    circle) on HIDDEN, a thread's thin line on THREAD. They were all solid lines on
+    VISIBLE."""
     layers = {}
     i = 0
     while i < 5000:
@@ -4341,6 +4438,8 @@ def _cosmetic_layers(view, s):
                 cosmetic = view.getCosmeticEdgeBySelection(name)
                 style = cosmetic.Format.get("style") if cosmetic is not None else None
                 layer = {LINE_DASHDOT: "CENTER", LINE_DASHED: "HIDDEN"}.get(style)
+                if cosmetic is not None and style == 1 and cosmetic.Format.get("weight", 1) < 0.2:
+                    layer = "THREAD"  # (a thread's thin line: R12 has no line widths)
             except Exception:
                 pass
         if layer:
@@ -4351,6 +4450,32 @@ def _cosmetic_layers(view, s):
             except Exception:
                 continue
     return layers
+
+
+def _cosmetic_keys(view, s):
+    """{_edge_key} of the lines Fission 180 drew on a view (trail lines, centre marks, threads),
+    as getVisibleEdges(True) gives them (scaled by s)."""
+    keys = set()
+    if not (_get(view, "CosmeticEdges", None) or _get(view, "CenterLines", None)):
+        return keys
+    for i in range(5000):
+        name = "Edge%d" % i
+        try:
+            edge = view.getEdgeBySelection(name)
+        except Exception:
+            break
+        if edge is None:
+            break
+        try:
+            cosmetic = view.getCosmeticEdgeBySelection(name)
+            if cosmetic is None and view.getCenterLineBySelection(name) is None:
+                continue
+            scaled = edge.copy()
+            scaled.scale(s, V(0, 0, 0))
+            keys.add(_edge_key(scaled))
+        except Exception:
+            continue
+    return keys
 
 
 def _edge_key(edge, digits=4):
@@ -4590,7 +4715,7 @@ def _dxf_view(dxf, view):
         dxf.text(ox, oy - half_h - 7.0, 3.5, label, "TEXT", "center")
     if is_section(view):
         _dxf_section_line(dxf, view)
-        if _get(view, "CutSurfaceDisplay", "") != "Hide" and view.TypeId == SECTION:
+        if _get(view, "CutSurfaceDisplay", "") != "Hide":
             try:
                 for a, b in on_sheet(section_hatch(view)):
                     dxf.line(ox + a[0], oy + a[1], ox + b[0], oy + b[1], "HATCH")
@@ -4607,9 +4732,14 @@ def _dxf_view(dxf, view):
 
 def section_faces(section):
     """The faces a section cuts, in the section view's own coordinates (unscaled, from
-    its centre; the faces lie in a plane square to the view's direction)."""
+    its centre; the faces lie in a plane square to the view's direction; a cut line with
+    bends: those of each of its runs)."""
     import Part
 
+    if section.TypeId == COMPLEX:  # (a cut line with bends had no hatching in the DXF)
+        from . import drawing_bent
+
+        return drawing_bent.cut_faces(section)
     # (TechDraw cuts what the parent view shows)
     parent = _get(section, "BaseView", None)
     sources = [s for s in getattr(parent, "Source", []) if alive(s)] if alive(parent) else []

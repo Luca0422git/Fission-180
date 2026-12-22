@@ -438,7 +438,9 @@ def _component_nodes(by_component, parent, active_body, active_component, seen):
             node["tip"] = node["tip"] or "Active component: new sketches and bodies go here"
         if obj.get("linked"):
             note = "Linked to %s" % obj["linked"]
-            if obj.get("out_of_date"):
+            if obj.get("in_place"):
+                note += ": edited in place (Finish Edit In Place over the view saves it there)"
+            elif obj.get("out_of_date"):
                 note += ": out of date (right-click > Get Latest)"
             node["tip"] = (node["tip"] + "; " if node["tip"] else "") + note
         nodes.append(node)
@@ -644,9 +646,12 @@ WHILE_COMMAND = (
     "Selectable/Unselectable",
     "Opacity Control",
     "Find in Window",
+    "Show All Components",
     "Show All Bodies",
     "Show All Sketches",
     "Hide All Sketches",
+    "Show Profile",
+    "Show Dimensions",
 )
 
 
@@ -673,6 +678,7 @@ MENUS = {
         "Paste",
         "Paste New",
         "-",
+        "Show All Components",
         "Show All Bodies",
         "Show All Sketches",
         "Hide All Sketches",
@@ -680,6 +686,11 @@ MENUS = {
         # (replay-g) Fusion: "Select any component in the browser, right-click it, and select
         # Create Drawing"; the design's own row is its top component: the whole assembly.
         "Create Drawing",
+        "-",
+        # (on every body of the design; Properties: of the whole design)
+        "Physical Material",
+        "Appearance",
+        "Properties",
         "-",
         "Rename",
         "-",
@@ -700,10 +711,12 @@ MENUS = {
         "Activate",
         "New Component",
         "-",
-        "Ground",
+        "Ground to Parent",  # (Fusion's name since 2024; "Unground From Parent" when it is)
+        "Rigid Group",  # (starts with the selected components)
         "-",
         "Move/Copy",  # (wave 7: Fusion's component menu has it; Move opens on the component)
         "Copy",
+        "Cut",  # (Paste then moves it into the component pasted into)
         "Paste",
         "Paste New",
         "-",
@@ -725,10 +738,15 @@ MENUS = {
         "Remove Appearance Override",
         "Texture Map Controls",  # (on its first body with a pattern)
         "Save As Mesh",
+        "Save Copy As",  # (the component as a design of its own: save_copy_ui)
+        "Edit In Place",
+        "Finish Edit In Place",
         "Open",
         "Get Latest",
+        "Switch Configuration",  # (a configuration of a configured design)
         "Break Link",
         "-",
+        "Configure",  # (a configured design: configurations_ui)
         "Move to Component",
         "Rename",
         "Remove",
@@ -739,10 +757,11 @@ MENUS = {
         "Create Components from Bodies",
         "Rebuild with Timeline (AI)...",  # (beta 3, at-tools: rebuild_ui)
         "-",
-        "Ground",
+        "Ground to Parent",  # (Fusion's name since 2024; "Unground From Parent" when it is)
         "-",
         "Move/Copy",  # (as on a component's row: Move opens on the body)
         "Copy",
+        "Cut",  # (Paste then moves it into the component pasted into)
         "Paste",
         "-",
         "Show/Hide",
@@ -761,6 +780,7 @@ MENUS = {
         "Save As Mesh",
         "Properties",  # (wave 7, looks: Fission180_Properties on this body)
         "-",
+        "Configure",  # (a configured design: configurations_ui)
         "Move to Component",
         "Rename",
         "Remove",
@@ -769,6 +789,7 @@ MENUS = {
     "joint": [
         "Edit Joint",
         "Edit Joint Limits",
+        "Lock",  # ("Unlock" when it is: joint_lock)
         "Drive Joints",
         "Animate Joint",
         "Animate Joint Relationships",
@@ -823,9 +844,12 @@ MENUS = {
     ],
     "sketch": [
         "Edit Sketch",
+        "Redefine Sketch Plane",
         "-",
         "Save As DXF",
         "-",
+        "Show Profile",  # (ticked while on: sketch_show)
+        "Show Dimensions",
         "Show/Hide",
         "Look At",
         "Find in Window",

@@ -27,7 +27,7 @@ import Part
 
 from . import bodies, components, curves, log, warn
 from . import flatpattern_dxf as fdxf
-from . import shape_id, sheetmetal, sheetmetal_flat, sheetmetal_pockets
+from . import sheetmetal, sheetmetal_flat, sheetmetal_pockets
 from . import sheetmetal_unfold as unfolder
 from . import merge_faces
 
@@ -187,7 +187,7 @@ class FlatPatternFeature:
             obj.Face = name
         k = sheetmetal_flat.k_factor(body)
         try:
-            result = laid_flat(body, name, folded_step_shape(body))
+            shape, result = unfolded(body, name)
         except unfolder.UnfoldError as exc:
             raise FlatPatternError(sheetmetal_flat.why_not_flat(body, str(exc)))
         frame = unfolder.flat_frame(result)
@@ -371,40 +371,39 @@ def of_component(doc, component):
     return None
 
 
+_LAST = {}  # the last unfold: {"source", "key", "folded", "result"}
+
+
+def unfolded(body, face, source=None):
+    """(folded shape, unfolder.Result) of the body laid flat from its face; UnfoldError when
+    it cannot be. `source`: the shape to lay flat (default: the body's, _folded_source). The
+    last one is kept: the dialog's preview, the check at OK, the flat pattern and the design's
+    recompute laid the same part flat each (6 s for a chassis of 150 faces, 2 s since)."""
+    source = _folded_source(body) if source is None else source
+    key = (face, sheetmetal_flat.k_factor(body), sheetmetal_flat.sharp_folds(body))
+    if _LAST.get("key") == key and source.isSame(_LAST["source"]):
+        return _LAST["folded"], _LAST["result"]
+    folded = source.copy()
+    result = unfolder.unfold(folded, face, key[1], sharp_radius=key[2])
+    _LAST.update(source=source, key=key, folded=folded, result=result)
+    return folded, result
+
+
+def _folded_source(body):
+    unfold = sheetmetal_flat.open_unfold(body)
+    base = getattr(unfold, "BaseFeature", None) if unfold is not None else None
+    source = base if base is not None and not base.Shape.isNull() else body.Tip
+    return body.Shape if source is None else source.Shape
+
+
 def folded_shape(body):
-    """A copy of the body's shape to lay flat, in the body's own frame (folded_step_shape)."""
-    return folded_step_shape(body).copy()
-
-
-def folded_step_shape(body):
     """The body's shape to lay flat, in the body's own frame (QA: a body moved after its flat
     pattern was made lost its stationary face, remembered where the body was; the flat lies on
     XY wherever the body is). While an Unfold has no Refold yet, the body as it was before that
     Unfold (QA: the flat pattern followed the half-unfolded body and lost the bend lines of the
     bends already laid flat, so its DXF had none there); cuts made in the unfolded state come
     into the flat pattern with the Refold."""
-    unfold = sheetmetal_flat.open_unfold(body)
-    base = getattr(unfold, "BaseFeature", None) if unfold is not None else None
-    tip = body.Tip
-    source = base if base is not None and not base.Shape.isNull() else tip
-    return body.Shape if source is None else source.Shape
-
-
-_LAST = []  # [(what was laid flat, its Result)], the last one
-
-
-def laid_flat(body, face, shape):
-    """sheetmetal_unfold.unfold of `shape` (a step of `body`) by the body's rule, kept until
-    another is asked for: the dialog's preview, the check at OK and the flat pattern itself laid
-    the same part flat three times (45 s for a plate of 500 holes)."""
-    k, sharp = sheetmetal_flat.k_factor(body), sheetmetal_flat.sharp_folds(body)
-    key = (shape_id.of(shape), face, k, sharp)
-    for kept, result in _LAST:
-        if kept == key:
-            return result
-    result = unfolder.unfold(shape.copy(), face, k, sharp_radius=sharp)
-    _LAST[:] = [(key, result)]
-    return result
+    return _folded_source(body).copy()  # a step's shape is in its body's frame (body.Shape is moved)
 
 
 def check_folded(body):
@@ -427,7 +426,7 @@ def check_face(body, face):
         )
     check_folded(body)
     try:
-        laid_flat(body, face, folded_step_shape(body))
+        unfolded(body, face)
     except unfolder.UnfoldError as exc:
         raise FlatPatternError(sheetmetal_flat.why_not_flat(body, str(exc)))
 
@@ -530,9 +529,18 @@ def _edge_entity(edge, opts):
     return ("polyline", [(p.x, p.y) for p in pts], False)
 
 
+def hole_wires(solid, thickness):
+    """(through, up, down): the openings of a flat solid, as wires. through: what is cut out of
+    the sheet, a countersunk or counterbored hole at its narrowest; up / down: what is only
+    worked into the top / the underside (its mouth, a pocket, engraved text)."""
+    top = unfolder.flat_top_face(solid)
+    found = sheetmetal_pockets.profiles(solid, top, thickness)
+    return found.through, found.near, found.far
+
+
 def dxf_profiles(fp, options=None):
-    """(outer, interior, near, far): the entities of the flat pattern's outline, of the holes and
-    cut-outs that go through, and of what does not go through (sheetmetal_pockets.profiles)."""
+    """{"outer", "interior", "up", "down"} entities of the flat pattern: the outline, what is
+    cut through the sheet, and what is only worked into its top / underside."""
     opts = dict(fdxf.DEFAULT_OPTIONS, **(options or {}))
     solid = flat_solid(fp)
     if solid is None:
@@ -540,23 +548,23 @@ def dxf_profiles(fp, options=None):
     top = unfolder.flat_top_face(solid)
     if top is None:
         raise FlatPatternError("the flat pattern has no top face")
-    found = sheetmetal_pockets.profiles(solid, top, float(fp.Thickness))
+    through, up, down = hole_wires(solid, float(fp.Thickness))
 
     def entities(wires):
         return [_edge_entity(e, opts) for wire in wires for e in wire.OrderedEdges]
 
-    return (
-        entities([top.OuterWire]),
-        entities(found.through),
-        entities(found.near),
-        entities(found.far),
-    )
+    return {
+        "outer": entities([top.OuterWire]),
+        "interior": entities(through),
+        "up": entities(up),
+        "down": entities(down),
+    }
 
 
 def dxf_entities(fp, options=None):
-    """(outer, interior, bends) of the flat pattern's top face, for flatpattern_dxf.write."""
-    outer, interior, _near, _far = dxf_profiles(fp, options)
-    return outer, interior, bends(fp)
+    """(outer, interior, bends) of the flat pattern, for flatpattern_dxf.write."""
+    found = dxf_profiles(fp, options)
+    return found["outer"], found["interior"], bends(fp)
 
 
 def export_step(fp, path):
@@ -582,9 +590,9 @@ def export_dxf(fp, path, options=None):
     """Write the flat pattern as DXF; returns the path written."""
     if not path.lower().endswith(".dxf"):
         path += ".dxf"
-    outer, interior, near, far = dxf_profiles(fp, options)
-    bend_list = bends(fp)
-    text = fdxf.write(outer, interior, bend_list, options, (near, far))
+    found = dxf_profiles(fp, options)
+    outer, interior, bend_list = found["outer"], found["interior"], bends(fp)
+    text = fdxf.write(outer, interior, bend_list, options, up=found["up"], down=found["down"])
     from . import export
 
     with export.whole(path, FlatPatternError) as part:

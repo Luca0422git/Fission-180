@@ -44,3 +44,5 @@ from . import design2_actions  # noqa: E402,F401
 from . import analysis_actions  # noqa: E402,F401
 # wave 8, ai-mesh: the MESH tab
 from . import mesh_actions  # noqa: E402,F401
+# gap G-66: the CONFIGURE panel
+from . import configuration_actions  # noqa: E402,F401

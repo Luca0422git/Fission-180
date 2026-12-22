@@ -1,0 +1,501 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Solid parts made by an AI from a drawing, a picture, a sentence, an STL or a STEP file, and
+then changed (ai-solid, 2026-12-22): what gave a wrong part and said "Done". In real FreeCAD
+without a window; run by Fission180Tests/unit/test_ai_solid_freecad.py. Prints "ai solid check
+BAD <what>" for every failed check and "ai solid check done <n>" at the end. Volumes are worked
+out by hand.
+
+first edit  a saved design opened and edited as the first thing of a session: most steps were
+            not registered yet, every edit failed
+holes       "make the holes fit M5": size "M5" alone was ignored, the hole stayed M6
+patterns    distance is the whole row (extent) unless spacing is asked for: the copies ran into
+            each other and nobody said so
+selectors   on_faces and not_on_faces together (the edges round a face but not its holes')
+cuts        a cut of a fixed length that no longer comes out once the wall is thicker
+sketches    a dimension that moves something else of a free sketch
+joins       a boss whose wall lies 4e-6 mm off the round end under it: the whole body was gone
+meshes      an STL's reference has true round faces, its plan rebuilds it exactly
+compare     a chamfered bore was "a rounded edge, radius about 13"; the same solid with other
+            faces was never done; the base of a part with one odd face
+pictures    render of the hidden reference, and cut open
+plans       "make this part from the drawing" planned a drawing
+"""
+
+import json
+import math
+import os
+import re
+import tempfile
+
+import FreeCAD as App
+
+_count = [0]
+_HOST = []
+
+
+def _print(ok, what):
+    _count[0] += 1
+    print("ai solid check %s %s" % ("ok" if ok else "BAD", what), flush=True)
+
+
+def call(tool, args=None):
+    from fission180.ai import headless
+
+    if not _HOST:
+        _HOST.append(headless.HeadlessHost())
+    answer = headless.call(tool, args or {}, _HOST[0])
+    return answer["text"], bool(answer["is_error"])
+
+
+def do(tool, args=None):
+    text, error = call(tool, args)
+    _print(not error, "%s works: %s" % (tool, text[:200].replace("\n", " ")))
+    return text
+
+
+def data(tool, args=None):
+    text, _error = call(tool, args)
+    try:
+        return json.loads(text[text.index("{") :])
+    except ValueError:
+        return {}
+
+
+def volume():
+    """The active body's volume (the only solid of the cases that ask)."""
+    found = [o for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Body"]
+    found = [o for o in found if not o.Shape.isNull() and o.Shape.Solids]
+    return found[-1].Shape.Volume if found else -1.0
+
+
+def near(want, what, slack=0.01):
+    got = volume()
+    _print(abs(got - want) <= slack, "%s: %.3f mm3, by hand %.3f" % (what, got, want))
+
+
+def plate(x, y, z, extra=()):
+    do("new_design", {"name": "Plate"})
+    do(
+        "create_sketch",
+        {
+            "plane": "XY",
+            "name": "Outline",
+            "geometry": [{"rect": [0, 0, x, y], "name": "base"}, *extra],
+        },
+    )
+    do("extrude", {"profile": "Outline", "distance": z, "name": "Plate"})
+
+
+def main():
+    os.environ.pop("FISSION180_AI_NAMES", None)  # (every sketch must be named, as for an AI app)
+    only = os.environ.get("AI_SOLID_CASE", "")
+    for case in (
+        case_first_edit,
+        case_holes,
+        case_patterns,
+        case_selectors,
+        case_faces,
+        case_cuts,
+        case_sketches,
+        case_joins,
+        case_meshes,
+        case_compare,
+        case_pictures,
+        case_plans,
+    ):
+        if only and only not in case.__name__:
+            continue
+        try:
+            case()
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+            _print(False, "%s raised %s: %s" % (case.__name__, type(exc).__name__, exc))
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+    print("ai solid check done %d" % _count[0], flush=True)
+
+
+def case_first_edit():
+    """(first of all: nothing of the AI's step code is loaded yet)"""
+    doc = App.newDocument("Saved")
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = doc.addObject("PartDesign::AdditiveBox", "Box")
+    body.addObject(box)
+    box.Length, box.Width, box.Height = 20, 20, 10
+    doc.recompute()
+    fillet = doc.addObject("PartDesign::Fillet", "Fillet")
+    body.addObject(fillet)
+    edge = [
+        "Edge%d" % i
+        for i, e in enumerate(box.Shape.Edges, 1)
+        if e.BoundBox.XMax < 1e-6 and e.BoundBox.YMax < 1e-6
+    ]
+    fillet.Base = (box, edge)
+    fillet.Radius = 2
+    doc.recompute()
+    path = os.path.join(tempfile.mkdtemp(), "saved.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    do("open_design", {"path": path})
+    do("edit_step", {"step": "Fillet", "set": {"radius": 4}})
+    near(4000 - (1 - math.pi / 4) * 16 * 10, "one 4 mm round on a 10 high corner")
+
+
+def _hole(diameter, depth=10.0):
+    return math.pi / 4 * diameter**2 * depth
+
+
+def case_holes():
+    plate(40, 40, 10)
+    do(
+        "create_sketch",
+        {"plane": "XY", "offset": 10, "name": "Centre", "geometry": [{"circle": [20, 20, 1]}]},
+    )
+    do("hole", {"sketch": "Centre", "diameter": 6, "through_all": True})
+    near(16000 - _hole(6), "a 6 mm hole")
+    # ISO 273: M5 close 5.3, normal 5.5, loose 5.8
+    text = do("edit_step", {"step": "Hole1", "set": {"tap_type": "clearance", "size": "M5"}})
+    near(16000 - _hole(5.5), "make the hole fit M5")
+    _print("M5" in text and "5.5 mm across" in text, "the answer says the size it got: %s" % text)
+    do("edit_step", {"step": "Hole1", "set": {"size": "4"}})  # ISO 273: M4 normal 4.5
+    near(16000 - _hole(4.5), "then M4, by its number")
+    text = do("edit_step", {"step": "Hole1", "set": {"tap_type": "tapped", "designation": "M5"}})
+    _print("drilled 4.2 mm" in text, "tapped M5: drilled 4.2 (5 - 0.8): %s" % text)
+    text, error = call("edit_step", {"step": "Hole1", "set": {"diameter": 9}})
+    _print(error and "comes from that size" in text, "a tapped hole's diameter: %s" % text)
+    do("edit_step", {"step": "Hole1", "set": {"tap_type": "simple", "diameter": 7}})
+    near(16000 - _hole(7), "a plain 7 mm hole again")
+    text, error = call("edit_step", {"step": "Hole1", "set": {"size": "M5"}})
+    _print(error and "tap_type clearance" in text, "a size on a plain hole: %s" % text)
+    text, error = call(
+        "edit_step", {"step": "Hole1", "set": {"tap_type": "clearance", "size": "banana"}}
+    )
+    _print(error and "unknown size" in text, "a size there is not: %s" % text)
+    near(16000 - _hole(7), "and nothing was changed")
+
+
+def case_patterns():
+    plate(60, 20, 5)
+    do("create_sketch", {"plane": "XY", "name": "Slot", "geometry": [{"rect": [2, 5, 4, 15]}]})
+    do("extrude", {"profile": "Slot", "through_all": True, "operation": "cut"})
+    row = {"features": ["Extrude2"], "direction": "X", "quantity": 6, "distance": 5.5}
+    text = do("rectangular_pattern", row)
+    _print("1.1 mm apart" in text and "overlap" in text, "6 slots in 5.5 mm: %s" % text)
+    near(6000 - (2 + 5 * 1.1) * 10 * 5, "one opening 7.5 long")
+    text = do("edit_step", {"step": "Pattern1", "set": {"distribution": "spacing"}})
+    _print("5.5 mm apart" in text and "overlap" not in text, "5.5 mm between them: %s" % text)
+    near(6000 - 6 * 2 * 10 * 5, "six slots")
+
+
+def case_selectors():
+    plate(40, 30, 10, [{"circle": [20, 15, 5]}])
+    rim = {
+        "on_faces": {"normal": [0, 0, 1], "count": 1},
+        "not_on_faces": {"type": "cylinder", "count": 1},
+        "count": 4,
+    }
+    do("chamfer", {"edges": rim, "distance": 1})
+    # each side 0.5 x its length, less what neighbours share at the 4 corners (1/3 each)
+    near((1200 - 25 * math.pi) * 10 - (0.5 * 140 - 4 / 3), "the outside bevelled, not the hole")
+
+
+def case_faces():
+    """Holes sketched on the tops of two posts follow them when the posts grow."""
+    plate(40, 20, 5)
+    posts = [{"circle": [10, 10, 4]}, {"circle": [30, 10, 4]}]
+    up = {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}}
+    on_top = {"face": dict(up, count=1), "plane": "XY", "offset": 5, "name": "Posts"}
+    do("create_sketch", dict(on_top, geometry=posts))
+    do("extrude", {"profile": "Posts", "distance": 10})
+    tops = {"face": dict(up, count=2), "plane": "XY", "offset": 15, "name": "Screws"}
+    screws = [{"circle": [10, 10, 1]}, {"circle": [30, 10, 1]}]
+    text = do("create_sketch", dict(tops, geometry=screws))
+    _print("does not follow" not in text, "it follows the post tops: %s" % text)
+    do("hole", {"sketch": "Screws", "diameter": 3, "depth": 8})
+    do("edit_step", {"step": "Extrude2", "set": {"distance": 12}})
+    near(4000 + 2 * math.pi * (16 * 12 - 2.25 * 8), "longer posts, the holes 8 deep from the top")
+    text = do("create_sketch", dict(tops, offset=9, name="Elsewhere", geometry=screws))
+    _print("does not follow" in text, "a face not in that plane is said: %s" % text)
+
+
+def case_cuts():
+    do("new_design", {"name": "Wall"})
+    do("set_parameter", {"name": "thick", "value": 7})
+    do("create_sketch", {"plane": "XY", "name": "Outline", "geometry": [{"rect": [0, 0, 40, 30]}]})
+    do("extrude", {"profile": "Outline", "distance": "thick", "name": "Wall"})
+    do("create_sketch", {"plane": "XY", "name": "Opening", "geometry": [{"circle": [20, 15, 5]}]})
+    do("extrude", {"profile": "Opening", "distance": 8, "operation": "cut"})
+    text = do("set_parameter", {"name": "thick", "value": 7.5})
+    _print("came out" not in text, "still through at 7.5: %s" % text)
+    text = do("set_parameter", {"name": "thick", "value": 9})
+    _print("came out of the part before" in text, "blind at 9: %s" % text)
+    near(40 * 30 * 9 - 25 * math.pi * 8, "a 1 mm floor is left")
+    text = do("edit_step", {"step": "Extrude2", "set": {"through_all": True}})
+    near((40 * 30 - 25 * math.pi) * 9, "through again")
+    _print("came out" not in text, "and nothing to say: %s" % text)
+
+
+def case_sketches():
+    do("new_design", {"name": "Free"})
+    outline = [[0, 0], [60, 0], [60, 10], [20, 10], [20, 40], [0, 40]]
+    do("create_sketch", {"plane": "XY", "name": "Outline", "geometry": [{"polyline": outline}]})
+    text = do(
+        "sketch_dimension",
+        {
+            "sketch": "Outline",
+            "kind": "distance_y",
+            "value": 12,
+            "items": [{"curve": 1}],
+            "name": "foot",
+        },
+    )
+    points = {tuple(p) for p in outline}
+    now = data("get_sketch", {"sketch": "Outline"})["geometry"]
+    moved = {(round(c["start"][0], 3), round(c["start"][1], 3)) for c in now} - points
+    expected = {(60.0, 12.0), (20.0, 12.0)}  # what the dimension is about: nothing else
+    _print(
+        ("more moved than" in text) == bool(moved - expected),
+        "what else moved is said (%s): %s" % (sorted(moved), text),
+    )
+    do("new_design", {"name": "Block"})
+    side = [
+        {"line": [-50, 0, 50, 0]},
+        {"line": [50, 0, 50, 9]},
+        {"line": [50, 9, 20, 9]},
+        {"line": [20, 9, 20, 34]},
+        {"arc": [0, 34, 20, 0, 180]},
+        {"line": [-20, 34, -20, 9]},
+        {"line": [-20, 9, -50, 9]},
+        {"line": [-50, 9, -50, 0]},
+    ]
+    do("create_sketch", {"plane": "XZ", "name": "Side", "geometry": [{"segments": side}]})
+    text = do(
+        "sketch_dimension",
+        {
+            "sketch": "Side",
+            "kind": "distance_y",
+            "value": 13,
+            "items": [{"curve": 1}],
+            "name": "foot",
+        },
+    )
+    curves = data("get_sketch", {"sketch": "Side"})["geometry"]
+    floor = curves[0]["start"][1]
+    _print(
+        ("more moved than" in text) == (abs(floor) > 1e-4 or abs(curves[2]["end"][1] - 9) > 1e-4),
+        "a foot 9 -> 13 that moves the floor to %.3f says so: %s" % (floor, text),
+    )
+
+
+EYE = [57.84210902502154, 7.955555236866466, 1.4736799737011554, 13.922221751323432]
+
+
+def case_joins():
+    do("new_design", {"name": "Lever"})
+    x1, y1, x2, y2 = EYE
+    outline = [
+        {"line": [x1, y1, x2, y2]},
+        {"arc": [0, 0, 14, 83.957676671, 276.042323329]},
+        {"line": [x2, -y2, x1, -y1]},
+        {"arc": [57, 0, 8, -83.957673296, 83.957673296]},
+    ]
+    do("create_sketch", {"plane": "XY", "name": "Web", "geometry": [{"segments": outline}]})
+    do("extrude", {"profile": "Web", "distance": 11, "name": "Lever"})
+    # two tangents between circles of 14 and 8, 57 apart: sin a = 6 / 57
+    a = math.asin(6 / 57)
+    length = 57 * math.cos(a)
+    area = 14**2 * (math.pi / 2 + a) + 8**2 * (math.pi / 2 - a) + length * (14 + 8)
+    near(area * 11, "the web", 0.1)
+    boss = {"plane": "XY", "offset": 11, "name": "Boss", "geometry": [{"circle": [0, 0, 14]}]}
+    do("create_sketch", boss)
+    do("extrude", {"profile": "Boss", "distance": 6})
+    near(area * 11 + math.pi * 196 * 6, "the boss on it, the body still there", 0.1)
+    do("edit_step", {"step": "Extrude2", "set": {"distance": 8}})
+    near(area * 11 + math.pi * 196 * 8, "and it can be changed", 0.1)
+    # a boss that grows into that place by its sketch's size: refused, never an empty body
+    do("undo", {})
+    do("undo", {})
+    do("undo", {})
+    small = dict(boss, geometry=[{"circle": [0, 0, 13], "name": "boss"}], name="Small boss")
+    do("create_sketch", small)
+    do("extrude", {"profile": "Small boss", "distance": 6})
+    near(area * 11 + math.pi * 169 * 6, "a boss of 13", 0.1)
+    grow = {"sketch": "Small boss", "constraint": "boss.diameter", "value": 28}
+    text, error = call("set_sketch_dimension", grow)
+    want = area * 11 + math.pi * (169 if error else 196) * 6
+    near(want, "grown to 14, or refused and left alone: %s" % text[:160], 0.1)
+
+
+def _lever():
+    """The reference lever (Part only): web 11 thick, boss 17, bores 18 and 10, a pocket."""
+    import Part
+
+    x1, y1, x2, y2 = EYE
+    corners = [(x1, y1), (x2, y2), (x2, -y2), (x1, -y1), (x1, y1)]
+    web = Part.Face(Part.makePolygon([App.Vector(x, y, 0) for x, y in corners]))
+    web = web.extrude(App.Vector(0, 0, 11))
+    at = lambda x, z: App.Vector(x, 0, z)  # noqa: E731
+    solid = web.fuse([Part.makeCylinder(14, 17), Part.makeCylinder(8, 11, at(57, 0))])
+    solid = solid.removeSplitter()
+    solid = solid.cut(Part.makeCylinder(9, 19, at(0, -1))).cut(Part.makeCylinder(5, 13, at(57, -1)))
+    solid = solid.cut(Part.makeBox(17, 6, 9, App.Vector(23, -3, 8)))
+    for x in (23, 40):
+        solid = solid.cut(Part.makeCylinder(3, 9, at(x, 8)))
+    return solid.removeSplitter()
+
+
+def _plan_run():
+    """describe_reference's plan sent as it is; (its text, its JSON, the refusals)."""
+    text, _error = call("describe_reference", {})
+    found = json.loads(text[text.index("{") :])
+    refused = []
+    for step in found["plan"]:
+        said, error = call(step["tool"], step["args"])
+        if error:
+            refused.append("%s: %s" % (step["tool"], said[:200]))
+    return text, found, refused
+
+
+def case_meshes():
+    import MeshPart
+
+    path = os.path.join(tempfile.mkdtemp(), "lever.stl")
+    shape = _lever()
+    MeshPart.meshFromShape(Shape=shape, LinearDeflection=0.02, AngularDeflection=0.15).write(path)
+    do("new_design", {"name": "Lever"})
+    do("import_file", {"path": path})
+    text = do("start_rebuild", {"body": "MeshBody"})
+    _print("true round faces" in text, "the reference is fitted: %s" % text[:300])
+    _text, found, refused = _plan_run()
+    kinds = {f["kind"] for f in found["features"]}
+    _print("chamfer" not in kinds, "no invented chamfers: %s" % sorted(kinds))
+    _print(len(found["plan"]) >= 8 and not refused, "every step of the plan works: %s" % refused)
+    text = do("compare_to_reference", {})
+    _print(text.startswith("Done:"), "the plan rebuilds it: %s" % text[:200])
+    do("finish_rebuild", {})
+    near(shape.Volume, "the lever's volume", 0.5)
+    _print(abs(shape.BoundBox.XMax - 65) < 1e-6, "(the lever is 57 + 8 long)")
+    # a plate with 3 mm rounds, finely meshed: the first strips of a round lie within a
+    # thousandth of its flat side, which stays where it is (it came out 59.998 long)
+    import Mesh
+    import Part
+
+    plate = Part.makeBox(60, 40, 10)
+    upright = [e for e in plate.Edges if abs(e.BoundBox.ZLength - 10) < 1e-6]
+    path = os.path.join(os.path.dirname(path), "plate.stl")
+    Mesh.Mesh(plate.makeFillet(3, upright).tessellate(0.005)).write(path)
+    do("new_design", {"name": "Plate"})
+    do("import_file", {"path": path})
+    do("convert_mesh", {"name": "Plate"})
+    near(24000 - (36 - 9 * math.pi) * 10, "the plate", 0.01)
+    body = [o for o in App.ActiveDocument.Objects if o.Label == "Plate" and hasattr(o, "Tip")][0]
+    box = body.Shape.optimalBoundingBox(False, False)
+    ok = abs(box.XLength - 60) < 1e-5 and abs(box.YLength - 40) < 1e-5
+    _print(ok, "60 x 40: %.6f x %.6f" % (box.XLength, box.YLength))
+
+
+def _block():
+    """A bearing block: 40 wide, 20 deep, 18 high with a round top of 20 on it, a bore of 16 in
+    the middle of the round, both rims bevelled 1 mm. (OpenCASCADE writes some of the bevels'
+    faces as B-splines: the bore's rim is in two pieces.)"""
+    import Part
+
+    along = App.Vector(0, 1, 0)
+    solid = Part.makeBox(40, 20, 18, App.Vector(-20, 0, 0))
+    solid = solid.fuse(Part.makeCylinder(20, 20, App.Vector(0, 0, 18), along))
+    solid = solid.cut(Part.makeBox(60, 30, 10, App.Vector(-30, -5, -10)))
+    solid = solid.cut(Part.makeCylinder(8, 22, App.Vector(0, -1, 18), along)).removeSplitter()
+    rims = [
+        e
+        for e in solid.Edges
+        if e.Curve.TypeId == "Part::GeomCircle"
+        and abs(e.Curve.Radius - 8) < 1e-6
+        and e.BoundBox.YLength < 1e-3
+    ]
+    return solid.makeChamfer(1, rims)
+
+
+BLOCK = 40 * 20 * 18 + math.pi * 400 / 2 * 20 - math.pi * 64 * 20
+BEVELS = 2 * 0.5 * 2 * math.pi * (8 + 1 / 3)  # two triangles 1 x 1 round the bore
+
+
+def case_compare():
+    path = os.path.join(tempfile.mkdtemp(), "block.step")
+    shape = _block()
+    shape.exportStep(path)
+    _print(abs(shape.Volume - (BLOCK - BEVELS)) < 0.01, "(the block is what it should be)")
+    do("new_design", {"name": "Block"})
+    text = do("import_file", {"path": path, "name": "Block"})
+    do("start_rebuild", {"body": re.search(r"Its id is '(\w+)'", text).group(1)})
+    _text, found, refused = _plan_run()
+    _print(found["base"]["kind"] == "extrude", "the base is read: %s" % found["base"].get("kind"))
+    _print(not refused, "every step of the plan works: %s" % refused)
+    text, _error = call("compare_to_reference", {})
+    result = json.loads(text[text.index("{") :])
+    if not result["done"]:  # (the bevels are not in the plan: compare gives the call)
+        group = result["groups"][0]
+        _print(group["kind"] == "chamfer", "a bevelled rim is a chamfer: %s" % group["says"])
+        fix = group.get("fix") or {}
+        right = fix.get("tool") == "chamfer" and fix["args"]["distance"] == 1.0
+        _print(right, "with the call that makes it: %s" % fix)
+        do(fix["tool"], fix["args"])
+    text = do("compare_to_reference", {})
+    _print(text.startswith("Done:"), "the same solid is done: %s" % text[:200])
+    do("finish_rebuild", {})
+    near(BLOCK - BEVELS, "the block", 0.05)
+
+
+def case_pictures():
+    plate(40, 30, 10, [{"circle": [20, 15, 5]}])
+    do("start_rebuild", {"body": "Body"})
+    text, error = call("render", {})
+    _print(error and "of draws" in text, "nothing shown: %s" % text)
+    text = do("render", {"of": "RebuildReference"})
+    text = do("query_geometry", {"of": "RebuildReference"})
+    _print(text.startswith("7 faces"), "the reference's faces: %s" % text[:60])
+    cut = {"plane": "XZ", "offset": 15}
+    text = do("render", {"of": "RebuildReference", "view": "front", "section": cut})
+    _print("cut open at y = 15 mm" in text, "a section picture: %s" % text)
+    from fission180.ai.actions import verify_actions
+
+    solid = App.ActiveDocument.getObject("Body").Shape
+    half = verify_actions._cut_open(solid, cut, (0, -1, 0))
+    want = 40 * 15 * 10 - 12.5 * math.pi * 10
+    _print(abs(half.Volume - want) < 0.01, "the half away from the camera: %.2f" % half.Volume)
+    red = [f for f in half.Faces if verify_actions._on_cut(f, cut)]
+    _print(abs(sum(f.Area for f in red) - 300) < 0.01, "cut faces: 2 x 15 x 10")
+    text, error = call("render", {"section": {"plane": "XY", "offset": 50}, "view": "bottom"})
+    _print(error, "a plane past the part: %s" % text)
+
+
+FROM_SOURCE = (
+    "Make this part from the drawing: an L bracket 61 x 50 x 45, 7 thick, two 5.5 holes",
+    "here is a photo of a broken knob, can you make me a new one? it is 34 mm across",
+    "I have a drawing of a cupboard handle: a 10 mm bar bent into a U, please model it",
+    "build this electronics box from the drawing: 77 x 67 x 30, wall 2.5",
+)
+A_DRAWING = (
+    "make a drawing of this part",
+    "make a drawing from this part for the shop",
+    "I need a dimensioned drawing as PDF",
+)
+
+
+def case_plans():
+    for words in FROM_SOURCE:
+        plan = data("plan_approach", {"request": words})
+        goals = [g["id"] for g in plan["goals"]]
+        tools = [s["tool"] for s in plan["route"]]
+        ok = goals == ["new_part"] and "render" in tools and "create_drawing" not in tools
+        _print(ok, "%s -> %s" % (words[:40], goals))
+    for words in A_DRAWING:
+        goals = [g["id"] for g in data("plan_approach", {"request": words})["goals"]]
+        _print("drawing" in goals, "%s -> %s" % (words, goals))
+    plan = data(
+        "plan_approach", {"request": "I need a wall hook, plate 32 mm wide, two screw holes"}
+    )
+    tools = [s["tool"] for s in plan["route"]]
+    ok = "extrude" in tools and "insert_hardware" not in tools
+    _print(ok, "screw holes are holes, not a screw: %s" % tools)

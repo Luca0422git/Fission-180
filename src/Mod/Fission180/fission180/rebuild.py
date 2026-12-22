@@ -73,6 +73,8 @@ class RebuildError(ValueError):
 REFERENCE = "RebuildReference"
 SHAPE = "FrozenShape"
 KEPT_UNDER = "Fission180KeptUnder"  # on an original kept at Finish: the rebuild's name
+FITTED_TRIANGLES = 10000  # beyond: a mesh's reference keeps its flat facets
+FITTED_SHARE = 0.1  # faces per triangle of a mesh whose round areas were really fitted
 # (beta 3 QA) triangles beyond which a mesh is not made into a solid: the time grows much
 # faster than the count (in the sandbox: 6,000 5 s; 15,000 23 s; 16,780 79 s under load;
 # 37,740 160 s, then describe as long again), and FreeCAD cannot be stopped meanwhile
@@ -390,7 +392,10 @@ def _solid_of(kind, source):
                 "first (MESH tab > Repair), then try again." % (source.Label, broken)
             )
         try:
-            solid = insert.solid_from_mesh(mesh, "Prismatic", fit=False)
+            solid = _fitted(mesh)
+            fitted = solid is not None
+            if solid is None:
+                solid = insert.solid_from_mesh(mesh, "Prismatic", fit=False)
         except insert.InsertError as exc:
             raise RebuildError("%s cannot be rebuilt: %s" % (source.Label, exc))
         if not _same_size(solid, mesh):
@@ -406,7 +411,10 @@ def _solid_of(kind, source):
         if not place.isIdentity():
             solid = bodies.baked(solid)
             solid.transformShape(place.toMatrix(), True)
-        note = "made from the mesh's %d triangles (flat facets)" % source.Mesh.CountFacets
+        note = "made from the mesh's %d triangles (%s)" % (
+            source.Mesh.CountFacets,
+            "its round areas fitted as true round faces" if fitted else "flat facets",
+        )
     else:
         if not bodies.has_solid(source):
             raise RebuildError(
@@ -438,6 +446,38 @@ def _solid_of(kind, source):
             )
         note = (note + "; " if note else "") + said
     return solid, note
+
+
+def _fitted(mesh):
+    """The mesh as Convert Mesh makes it when every round area of it could be fitted (true
+    cylinders, cones, spheres, tori between its flat faces), else None: the rebuild's own
+    holes and rounds then lie exactly on the reference's, and compare can say done (against
+    flat facets OpenCASCADE could not even split a lever by its rebuild)."""
+    from . import insert
+
+    try:
+        if mesh.CountFacets > FITTED_TRIANGLES:
+            return None
+        solid = insert.solid_from_mesh(mesh, "Prismatic", fit=True)
+        if len(solid.Solids) != 1 or not solid.isValid() or not _same_size(solid, mesh):
+            return None
+        kinds = [f.Surface.TypeId for f in solid.Faces]
+        round_ones = sum(1 for k in kinds if k != "Part::GeomPlane")
+        if not round_ones or len(kinds) > FITTED_SHARE * mesh.CountFacets:
+            return None  # (nothing round, or most of it is still facets)
+        return solid
+    except Exception as exc:
+        log("rebuild: the mesh's round areas were not fitted (%s)" % exc)
+        return None
+
+
+def true_faces(ref):
+    """Whether a mesh's reference has true round faces (_fitted), not flat facets."""
+    shape = getattr(ref, SHAPE, None)
+    try:
+        return any(f.Surface.TypeId != "Part::GeomPlane" for f in shape.Faces)
+    except Exception:
+        return False
 
 
 def _flaws(shape):
@@ -640,6 +680,8 @@ def describe(ref, options=None):
                 # the reference's solid was made from these triangles at start: not again
                 # (beta 3 QA: half of a big mesh's minutes)
                 faceted = in_frame(reference_shape(ref), place)
+                if true_faces(ref):
+                    return recognize_mesh.describe_mesh(mesh, options, fitted=faceted)
                 return recognize_mesh.describe_mesh(mesh, options, faceted=faceted)
         options.setdefault("source", "mesh")
     shape = in_frame(reference_shape(ref), place)
@@ -730,7 +772,7 @@ def compare(ref, target=None, options=None):
     known = _reference_facts(ref, place)  # (measured once for all the compares of a rebuild)
     reference = known["shape"]
     tol = float(opts["tolerance"] or getattr(ref, "Tolerance", 0.0) or core.FACE_TOL)
-    mesh = getattr(ref, "SourceKind", "") == "mesh"
+    mesh = getattr(ref, "SourceKind", "") == "mesh" and not true_faces(ref)
     v_ref = known["volume"]
     result = {
         "reference": ref.Name,
@@ -802,6 +844,19 @@ def compare(ref, target=None, options=None):
         and faces["matched"] == faces["reference"]
         and faces["rebuilt_matched"] == faces["rebuilt"]
     )
+    if not done and not mesh and method != "sampled":
+        # the same solid made of other faces (a cone an imported file writes as a B-spline, a
+        # face split differently): no material differs, and the unmatched faces of each lie
+        # on the other's skin
+        done = (
+            match >= 1 - 1e-6
+            and not regions_missing
+            and not regions_extra
+            and _on_the_skin(rows[0], rebuilt)
+            and _on_the_skin(rows[1], reference)
+        )
+        if done:
+            deviation = {"max": 0.0, "mean": 0.0}
     limit = int(opts["regions"])
     result.update(
         match=round(match, 6),
@@ -924,6 +979,34 @@ def _volume(shape):
 def _bbox(shape):
     box = shape.BoundBox
     return [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
+
+
+SKIN = 0.01  # mm: inside this far under a face's point, outside this far over it
+
+
+def _on_the_skin(rows, solid):
+    """Whether the unmatched faces of one part lie on the surface of the other: just under
+    each of their points is material of it, just over them is none. (Asked of the solid, not
+    of its faces: OpenCASCADE's distance to a face with a hair of an edge gave the way to its
+    outline, 3.6 mm, for a point right on it.)"""
+    left = [r for r in rows if not r.matched]
+    if len(left) > 40:
+        return False
+    try:
+        for row in left:
+            if row.area < 1e-3:
+                continue  # (a hair between two walls: no material differs)
+            points = _face_points(row.face, 3) or _face_points(row.face, 5)
+            if not points:
+                return False
+            for p, n in points[:6]:
+                if not solid.isInside(p - n * SKIN, 1e-7, False):
+                    return False
+                if solid.isInside(p + n * SKIN, 1e-7, False):
+                    return False
+        return True
+    except Exception:
+        return False
 
 
 def _same_solid(faces, v_ref, v_new):
