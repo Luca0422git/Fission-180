@@ -6,7 +6,7 @@ Fusion: File > Capture Image (returned to the AI as a picture). Category: View. 
 
 ## What it does
 
-Take a picture of the design and get the image itself (PNG), to look at what was built. view: iso (default: from front, right and top, as Fusion's Home view), front, back, top, bottom, left or right; or direction [x, y, z]: where the camera looks from. fit (default true) frames the whole design. highlight: {faces: selector, edges: selector, of: step id} marks those faces / edges in orange (check what a selector picks before using it). renderer: window (Fission 180's own 3D view, as the person sees it), software (a simple picture of the solids drawn by Fission 180 itself: works without the window), auto (default: the window when there is one). Numbers from inspect_design / query_geometry are more exact than a picture: use both.
+Take a picture of the design and get the image itself (PNG), to look at what was built. view: iso (default: from front, right and top, as Fusion's Home view), front, back, top, bottom, left or right; or direction [x, y, z]: where the camera looks from. fit (default true) frames the whole design. highlight: {faces: selector, edges: selector, of: step id} marks those faces / edges in orange (check what a selector picks before using it). renderer: window (Fission 180's own 3D view, as the person sees it), software (a simple picture of the solids drawn by Fission 180 itself: works without the window), auto (default: the window when there is one). of: draw one body, step or rebuild reference alone, also a hidden one. section {plane, offset}: cut the solids open there and look inside (walls, bores, pockets). Numbers from inspect_design / query_geometry are more exact than a picture: use both.
 
 ## Arguments
 
@@ -22,6 +22,10 @@ Take a picture of the design and get the image itself (PNG), to look at what was
 | `highlight.edges` | object |  |  |  | the edges to mark (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `highlight.of` | string |  |  |  | the body or step they belong to (default: the body worked on) |
 | `edges` | boolean |  | `true` |  | draw the edges (software renderer) |
+| `section` | object |  |  |  | cut open by this plane: the half toward the camera is left out |
+| `section.plane` (required) | `XY` \| `XZ` \| `YZ` |  |  |  |  |
+| `section.offset` | number or string |  |  |  | where along z / y / x (mm); default 0 A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `of` | string |  |  |  | draw only this body, step or rebuild reference, hidden or not |
 | `renderer` | `auto` \| `window` \| `software` |  | `"auto"` |  |  |
 
 ## Answer

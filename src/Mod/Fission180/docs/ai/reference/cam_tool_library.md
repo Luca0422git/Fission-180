@@ -47,7 +47,7 @@ Done: #12 - 3.175 mm flat end mill added to local:Local.
 {
  "library": "local:Local",
  "tool": {
-  "id": "8c63f3ac-048a-45ed-bc3e-6b768bd46d46",
+  "id": "d74971d8-3efb-427f-a1fd-b26ff82d801a",
   "name": "3.175 mm flat end mill",
   "number": 12,
   "type": "flat",

@@ -107,7 +107,11 @@ Body1, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in th
   {
    "step": 1,
    "tool": "create_sketch",
-   "args": {"plane": "XY", "geometry": [{"rect": [0.0, 0.0, 60.0, 40.0], "name": "base"}]},
+   "args": {
+    "plane": "XY",
+    "geometry": [{"rect": [0.0, 0.0, 60.0, 40.0], "name": "base"}],
+    "name": "Base outline"
+   },
    "why": "The base profile (rectangle 60 x 40) on the XY plane.",
    "features": [],
    "id": "Sketch1"
@@ -120,11 +124,7 @@ Body1, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in th
    "features": [],
    "id": "Extrude1",
    "uses": {"profile": 1}
-  },
-  {
-   "step": 3,
-   "tool": "create_sketch",
-... (24 more lines)
+... (29 more lines)
 ```
 
 ## More argument examples

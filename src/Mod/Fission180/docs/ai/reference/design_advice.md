@@ -6,7 +6,7 @@ Fusion: PLASTIC > INSPECT > Design Advice. Category: Plastic. Read-only. Needs a
 
 ## What it does
 
-Fusion's Design Advice, read only: check plastic bodies for moulding problems against their plastic rule and say where: walls too thin or too thick (thickness), thickness that varies too much (variation), faces with too little draft for the pull direction (draft), knife edges (knife) and undercuts (undercut). bodies: step ids (default: the visible bodies of components with a plastic rule, else every visible solid body); pull: [x, y, z] the mould's pull direction (default +Z), flip: the other way; checks: which checks (default all). Answers per body the rule, how many faces / edges each check found, and the issues (face or edge, with a ref selector, its centre and the value) up to limit. Nothing is added to the design.
+Fusion's Design Advice, read only: check plastic bodies for moulding problems against their plastic rule and say where: walls too thin or too thick (thickness), thickness that varies too much (variation), faces with too little draft for the pull direction (draft), knife edges (knife) and undercuts (undercut). bodies: step ids (default: the visible bodies of components with a plastic rule, else every visible solid body; the ones left out are named); pull: [x, y, z] the mould's pull direction (default +Z), flip: the other way; checks: which checks (default all). Answers per body the rule, how many faces / edges each check found, and the issues (face or edge, with a ref selector, its centre and the value) up to limit. Nothing is added to the design.
 
 ## Arguments
 

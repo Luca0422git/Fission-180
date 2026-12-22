@@ -71,7 +71,7 @@ The call:
 The answer:
 
 ```text
-Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [3.19189e-15, 7.4607e-16, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.
+Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.
 ```
 
 ## More argument examples

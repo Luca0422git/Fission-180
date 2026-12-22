@@ -7,7 +7,7 @@ It builds the design step(s) `sf_plastic_rule` (the golden models' step language
 
 ## What it does
 
-Assign a plastic rule to the design (Fusion's Assign Plastic Rule): the wall thickness, draft, radii, clearance and limits that Boss, Snap Fit, Lip, Rest and Design Advice start from, and the material the bodies get. rule: a library rule (Default (mm), Default (in), ABS 2 mm, ABS 1.5 mm, PC 2 mm, PC/ABS 2 mm, PP 1.5 mm, PA66 1.5 mm, POM 1.5 mm, HIPS 2 mm, HDPE 2 mm, PBT 1.8 mm, PMMA 2.5 mm, TPE 1.5 mm, FDM PLA 2 mm, FDM PETG 2 mm) or one of the design's (a library rule is copied into the design). set: change the design's copy (Manage Plastic Rules > Edit): material, thickness, draft_angle, nominal_radius, reveal_height, clearance, minimum_thickness, maximum_thickness, thickness_variation (%), minimum_draft_angle, knife_edge_threshold; lengths in mm or text in Thickness ("Thickness / 2"). Bosses, snap fits, lips and rests whose sizes follow the rule update. Answers the rule's values.
+Assign a plastic rule to a component (Fusion's Assign Plastic Rule): the wall thickness, draft, radii, clearance and limits that Boss, Snap Fit, Lip, Rest and Design Advice start from, and the material the bodies get. rule: a library rule (Default (mm), Default (in), ABS 2 mm, ABS 1.5 mm, PC 2 mm, PC/ABS 2 mm, PP 1.5 mm, PA66 1.5 mm, POM 1.5 mm, HIPS 2 mm, HDPE 2 mm, PBT 1.8 mm, PMMA 2.5 mm, TPE 1.5 mm, FDM PLA 2 mm, FDM PETG 2 mm) or one of the design's (a library rule is copied into the design). set: change the design's copy (Manage Plastic Rules > Edit): material, thickness, draft_angle, nominal_radius, reveal_height, clearance, minimum_thickness, maximum_thickness, thickness_variation (%), minimum_draft_angle, knife_edge_threshold; lengths in mm or text in Thickness ("Thickness / 2"). Bosses, snap fits, lips and rests whose sizes follow the rule update. component: who gets it (default the active component; the design itself is "design"; "all": the design and every component). A component does not take over the rule of the design it is in: give the lid's component its own, or use all, else its sizes come from the default rule and its material stays unset. Answers the rule's values and which components have a rule.
 
 ## Arguments
 
@@ -26,6 +26,7 @@ Assign a plastic rule to the design (Fusion's Assign Plastic Rule): the wall thi
 | `set.thickness_variation` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
 | `set.minimum_draft_angle` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
 | `set.knife_edge_threshold` | number or string |  |  |  | a number (mm or degrees, a percentage for thickness_variation), or an expression in Thickness for a length |
+| `component` | string |  |  |  | a component, "design" or "all" (default: the active one) |
 
 ## Answer
 
@@ -97,6 +98,8 @@ Done: AI: Plastic rule PC 2 mm. No solid body yet.
   `{"rule": "PC 2 mm"}`
 - ABS with 2.5 mm walls and 0.15 mm clearance:
   `{"rule": "ABS 2 mm", "set": {"thickness": 2.5, "clearance": 0.15}}`
+- the box and its lid, both in ABS:
+  `{"rule": "ABS 2 mm", "component": "all"}`
 
 ## See also
 

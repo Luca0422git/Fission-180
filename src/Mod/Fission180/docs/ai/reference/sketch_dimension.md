@@ -51,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Distance dimension, constraint 3 of Sketch1 = 50.00 mm. Sketch1 has 2 degrees of freedom left (curves still free: 0, 1). No solid body yet.
+Done: AI: Distance dimension, constraint 3 of Sketch1 = 50.00 mm. Sketch1 has 2 degrees of freedom left (curves still free: 0, 1). Look: the sketch was free there, so more moved than this dimension: the end of curve 0 from (40, 2) to (49.9539, 2.1472); the end of curve 1 from (40, 30) to (49.9539, 30). What should stay put must be held first: undo, sketch_constraint fix on that curve (or a sketch_dimension), then this again. No solid body yet.
 ```
 
 ## More argument examples

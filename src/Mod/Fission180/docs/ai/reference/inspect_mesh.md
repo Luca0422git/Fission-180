@@ -60,7 +60,7 @@ plate (id 'MeshBody'): 208 triangles, 60 x 40 x 10 mm, closed (watertight), 2349
  "points": 104,
  "size": [60.0, 40.0, 10.0],
  "box": [0.0, 0.0, 0.0, 60.0, 40.0, 10.0],
- "area": 6950.909668,
+ "area": 6950.9039,
  "closed": true,
  "volume": 23498.779427,
  "problems": [],
