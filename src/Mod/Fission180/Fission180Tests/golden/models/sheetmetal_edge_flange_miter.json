@@ -49,7 +49,7 @@
     }
   ],
   "expect": {
-    "volume": 2216.15779,
+    "volume": 2216.05883,
     "bbox": [
       0,
       0,
@@ -61,7 +61,7 @@
     "solids": 1,
     "abs_tol": 0.001,
     "source": "baseline-freecad-1.1.4",
-    "note": "measured with FreeCAD 1.1.4 since 2026-12-18, when the rule's 2-bend corner relief (Round, 4 mm, Intersection) began to be cut into the folded part as Fusion does (before it was on the flat pattern only). Checked through the flat: the part without the relief (2222.67736 mm3 folded) laid flat from its inside face is 2204.86116; the 4 mm circle(s) where the bends' centre lines cross take 3.93940 of it, leaving 2200.92176; the folded part with the relief laid flat from that face: 2200.92175. The folded volume itself is not hand-worked: the circle crosses the curved seams of the mitre. Before the relief, by hand: plate 1500 - strips 60 + 100 - shared corner 4 = 1344; flanges 30 and 50 long (11.356 per mm); each cut on the corner's bisector 0.5 mm back (miter gap = T): wall part 9 x (50.707 - 49.5), bend part 3pi/4 x (50.707 - 48.990, the quarter ring's centroid)",
+    "note": "measured with FreeCAD 1.1.4 since 2026-12-18, when the rule's 2-bend corner relief (Round, 4 mm, Intersection) began to be cut into the folded part as Fusion does (before it was on the flat pattern only). Checked through the flat: the part without the relief (2222.67736 mm3 folded) laid flat from its inside face is 2204.86116; the 4 mm circle(s) where the bends' centre lines cross take 3.93940 of it, leaving 2200.92176; the folded part with the relief laid flat from that face: 2200.92175. The folded volume itself is not hand-worked: the circle crosses the curved seams of the mitre. Before the relief, by hand: plate 1500 - strips 60 + 100 - shared corner 4 = 1344; flanges 30 and 50 long (11.356 per mm); each cut on the corner's bisector 0.5 mm back (miter gap = T): wall part 9 x (50.707 - 49.5), bend part 3pi/4 x (50.707 - 48.990, the quarter ring's centroid) Since 2026-12-22 the relief goes on, straight, to both bends' ends (half the 1 mm gap's diagonal, 0.70711, from the start lines' corner), where the plate's corner stood as a tooth: by hand (the hull of the 4 mm circle and those two points, inside both start lines, less the relief) 0.09896 mm3 a corner, was 2216.15779.",
     "rel_tol": 1e-06
   }
 }

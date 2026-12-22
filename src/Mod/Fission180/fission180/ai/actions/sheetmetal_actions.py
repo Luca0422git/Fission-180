@@ -215,6 +215,8 @@ def _worked_words(facts):
 
 @action("flat_pattern")
 def flat_pattern(ctx, args):
+    from ... import flatpattern
+
     doc = ctx.need_doc()
     builder = ctx.builder(doc)
     if args.get("body"):
@@ -232,6 +234,10 @@ def flat_pattern(ctx, args):
         facts["flat_size_mm"][1],
         _bends_words(facts),
     )
+    wrong = flatpattern.trouble(fp)
+    if wrong:
+        facts["problem"] = wrong
+        more += " " + wrong
     return json_result(facts, _done(ctx, doc, before, more), compact=True)
 
 
@@ -285,9 +291,10 @@ def export_flat_pattern(ctx, args):
     except flatpattern.FlatPatternError as exc:
         raise UserError("Not done: %s." % str(exc).rstrip("."))
     facts = flat_facts(fp)
+    wrong = flatpattern.trouble(fp)
     return bridge_core.result(
         "Exported %s: the flat pattern of %s, %s x %s mm, %s, %d opening%s cut through (outline "
-        "and openings, bend lines on their own layers, in mm).%s"
+        "and openings, bend lines on their own layers, in mm).%s%s"
         % (
             written,
             fp.Body.Label if fp.Body is not None else fp.Label,
@@ -297,6 +304,7 @@ def export_flat_pattern(ctx, args):
             facts["openings"]["cut_through"],
             "" if facts["openings"]["cut_through"] == 1 else "s",
             _worked_words(facts),
+            (" " + wrong) if wrong else "",
         )
     )
 
