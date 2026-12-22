@@ -85,7 +85,9 @@ class Places:
         i = int(far.argmin())
         if kind == "edges":  # (anywhere along an edge; at a corner the one whose middle is nearest)
             ends = self.points[np.array(self.edge_names)]
-            along = np.minimum(_off_line(place, ends[:, 0], rows), _off_line(place, rows, ends[:, 1]))
+            along = np.minimum(
+                _off_line(place, ends[:, 0], rows), _off_line(place, rows, ends[:, 1])
+            )
             i = int((along + 1e-3 * far).argmin())
             far = along
         if far[i] > FAR * self.size + 1e-9:
@@ -294,6 +296,9 @@ def _boxes(cage, tool, edit, last, find, name):
         given = edit[words[0]] if words else edit.get("pick") if own else None
         if words:
             taken.add(words[0])
+        elif given is None and any(k in edit for k in own):  # ({"do": "crease", "edges": ...})
+            given = {k: edit[k] for k in own if k in edit}
+            taken.update(given)
         box = ft.empty_picks()
         if own and given is not None:
             if len(own) == 1 and not (isinstance(given, dict) or given == "last"):
@@ -318,10 +323,19 @@ def _boxes(cage, tool, edit, last, find, name):
                 if found:
                     box[kind] = found
                     break
+            else:
+                raise FormError(
+                    "%s: %s names no %s here." % (name, value_words(given), " or ".join(need.kinds))
+                )
         elif not own and need.kinds == ("plane",) and need.least:
             box["plane"] = _outside("plane", "XY", find or _bare, name)
         boxes[need.name] = box
     return boxes, taken
+
+
+def value_words(value):
+    text = repr(value)
+    return text if len(text) < 80 else text[:77] + "..."
 
 
 def _bare(kind, value):
