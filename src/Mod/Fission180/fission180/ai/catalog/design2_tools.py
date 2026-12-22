@@ -884,6 +884,11 @@ COVERAGE = {
         "Insert Catalogue Part...": "no tool: it opens a supplier's website in the person's "
         "browser; the STEP file they download comes in with import_file",
     },
+    "configure": {
+        "Create Configured Design": "edit_configurations (create)",
+        "Configuration Table": "list_configurations / edit_configurations",
+        "Export Configurations": "export_configurations",
+    },
     "assemble": {
         "New Component": "new_component",
         "Joint": "joint",

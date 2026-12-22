@@ -24,6 +24,7 @@ Change a view as its dialog does: orientation (a base view; its projected views 
 | `center_marks.extrudes` | boolean |  |  |  | round extrudes |
 | `center_marks.cuts` | boolean |  |  |  | round cuts |
 | `storyboard` | string |  |  |  | a storyboard's name, or "Model" |
+| `configuration` | string |  |  |  | a configuration's name, or "" for the active one |
 | `depth_mode` | `Full` \| `Slice` \| `Distance` |  |  |  | a section's depth |
 | `depth` | number or string |  |  | > 0 | section Distance / breakout depth (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `through_all` | boolean |  |  |  | a breakout through everything |

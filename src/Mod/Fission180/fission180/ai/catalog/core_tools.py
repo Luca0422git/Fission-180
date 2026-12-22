@@ -963,7 +963,7 @@ define(
     "Describe the open Fission 180 design: its bodies (volume in mm3, "
     "bounding box in mm), the timeline steps with their ids (use these ids in profile, "
     "sketch and features arguments), the user parameters and the sketches with their "
-    "areas. Call it before changing a design and after each change to check the result. " + UNITS,
+    "areas. inspect_design tells more. " + UNITS,
     schema({}),
     changes=False,
     needs=(),
@@ -989,14 +989,14 @@ define(
                 "type": "integer",
                 "minimum": 64,
                 "maximum": 4096,
-                "default": 1024,
+                "default": 800,
                 "description": "picture width in pixels",
             },
             "height": {
                 "type": "integer",
                 "minimum": 64,
                 "maximum": 4096,
-                "default": 768,
+                "default": 600,
                 "description": "picture height in pixels",
             },
         }
@@ -1004,7 +1004,7 @@ define(
     changes=False,
     needs=("design", "gui"),
     core=True,
-    examples=[example({"view": "top", "width": 800, "height": 600}, "a top view, 800 x 600")],
+    examples=[example({"view": "top", "width": 1200, "height": 900}, "a top view, bigger")],
 )
 define(
     "measure",

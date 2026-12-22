@@ -1599,6 +1599,10 @@ class CreateDrawingPanel(taskui.Panel):
         self.representation.setObjectName("Fission180DrawingRepresentation")
         if boards:
             self.layout.addRow("Representation", self.representation)
+        # Fusion: Create Drawing of a configured design picks the configuration
+        self.configuration = _configuration_combo(doc, "")
+        if self.configuration.count() > 1:
+            self.layout.addRow("Configuration", self.configuration)
         self.contents = _combo(["Full Assembly", "Visible Only", "Select"])
         self.contents.setObjectName("Fission180DrawingContents")
         self.layout.addRow("Contents", self.contents)
@@ -1695,6 +1699,13 @@ class CreateDrawingPanel(taskui.Panel):
         board = self.representation.currentText()
         if board and board != drawing_exploded.MODEL:
             drawing._add(page, "App::PropertyString", "Fission180Storyboard", board)
+        elif self.configuration.currentData():
+            drawing._add(
+                page,
+                "App::PropertyString",
+                "Fission180Configuration",
+                self.configuration.currentData(),
+            )
         self.doc.recompute()
         ok = super().accept()
         if ok:
@@ -1704,6 +1715,22 @@ class CreateDrawingPanel(taskui.Panel):
             else:
                 _later(start_base_view, page, ms=300)
         return ok
+
+
+def _configuration_combo(doc, chosen):
+    """The configurations a view can show; first the design as it is (the active one)."""
+    from . import drawing_configuration
+
+    combo = QtWidgets.QComboBox()
+    combo.setObjectName("Fission180DrawingConfiguration")
+    combo.addItem("Active (follows the design)", "")
+    try:
+        for row_id, name in drawing_configuration.choices(doc):
+            combo.addItem(name, row_id)
+    except Exception as exc:
+        warn("configurations: %s" % exc)
+    combo.setCurrentIndex(max(0, combo.findData(chosen)))
+    return combo
 
 
 def _design_units(doc):
@@ -1760,7 +1787,8 @@ def automatic_views(page):
         # (a drawing made From Animation: every view shows the storyboard's end; the same
         # code as the AI's create_drawing automatic)
         storyboard = drawing._get(page, "Fission180Storyboard", "")
-        base = drawing.add_automatic_views(page, sources, storyboard)[0]
+        configuration = drawing._get(page, "Fission180Configuration", "")
+        base = drawing.add_automatic_views(page, sources, storyboard, configuration)[0]
         doc.recompute()
         taskui._end_transaction(doc)
     except Exception as exc:
@@ -1820,6 +1848,17 @@ class BaseViewPanel(DrawingPanel):
         self.representation.setObjectName("Fission180DrawingRepresentation")
         if boards:
             self.layout.addRow("Representation", self.representation)
+        # a view of a configured design: any of its configurations (Fusion's Switch
+        # Configuration on a view)
+        from . import drawing_configuration
+
+        chosen = drawing_configuration.configuration_of(view)
+        if not self.editing:
+            chosen = drawing._get(page, "Fission180Configuration", "")
+        self.configuration = _configuration_combo(page.Document, "" if not self.editing else chosen)
+        if self.configuration.count() > 1:
+            self.layout.addRow("Configuration", self.configuration)
+        self.configuration.currentIndexChanged.connect(lambda *_: self._configuration())
         self.layout.addRow("Orientation", self.orientation)
         self.layout.addRow("Style", self.style)
         self.layout.addRow("Scale", self.scale)
@@ -1845,6 +1884,8 @@ class BaseViewPanel(DrawingPanel):
                     'The design has no storyboard named "%s": the view shows the design '
                     "as it is." % representation
                 )
+        elif chosen and not self.editing:
+            self.configuration.setCurrentIndex(max(0, self.configuration.findData(chosen)))
         self.doc.recompute()
 
     def target_view(self):
@@ -1865,6 +1906,36 @@ class BaseViewPanel(DrawingPanel):
             self.message.setText("The storyboard could not be shown: %s" % exc)
             warn("representation: %s" % exc)
             return
+        if changed:  # (a storyboard shows the design as it is, not one configuration)
+            self.configuration.blockSignals(True)
+            self.configuration.setCurrentIndex(0)
+            self.configuration.blockSignals(False)
+        self._took(changed)
+
+    def _configuration(self):
+        """Another configuration of the design (or the active one, as it is)."""
+        if self._closed:
+            return
+        from . import drawing_configuration
+
+        try:
+            changed = drawing_configuration.set_configuration(
+                self.view, self.configuration.currentData()
+            )
+        except drawing.DrawingError as exc:
+            self.message.setText(str(exc))
+            return
+        except Exception as exc:
+            self.message.setText("The configuration could not be shown: %s" % exc)
+            warn("drawing of a configuration: %s" % exc)
+            return
+        if changed:
+            self.representation.blockSignals(True)
+            self.representation.setCurrentIndex(0)
+            self.representation.blockSignals(False)
+        self._took(changed)
+
+    def _took(self, changed):
         self.message.setText("")
         if changed and not self.editing:
             scale = drawing.automatic_scale(

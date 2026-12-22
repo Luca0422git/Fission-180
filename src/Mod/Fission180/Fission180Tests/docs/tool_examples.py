@@ -252,6 +252,16 @@ SETUPS = {
         ),
     ],
     "filleted": PLATE + [call("fillet", edges=VERTICAL4, radius=5)],
+    "configured": PLATE
+    + [
+        call("edit_configurations", action="create"),
+        call(
+            "edit_configurations",
+            action="add_columns",
+            columns=[{"kind": "size", "target": "Extrude1", "size": "Distance"}],
+        ),
+        call("edit_configurations", action="add", name="Thick"),
+    ],
     "parameter": PLATE + [call("set_parameter", name="gap", value=2, unit="mm")],
     "surface_line": EMPTY
     + [call("create_curve_sketch", plane="XY", curves=[{"line": [0, 0, 30, 0]}])],
@@ -1693,6 +1703,30 @@ EXAMPLES += [
         "setup": "plate",
         "args": {"folder": "{tmp}/plate-export"},
         "note": "STEP, STL, 3MF, OBJ and a README in one folder",
+    },
+    {
+        "tool": "list_configurations",
+        "setup": "configured",
+        "args": {},
+        "note": "every configuration with its values",
+    },
+    {
+        "tool": "edit_configurations",
+        "setup": "configured",
+        "args": {"action": "add", "name": "Thin", "values": {"c2": 4}},
+        "note": "a third variant, 4 mm thick (the design does not change)",
+    },
+    {
+        "tool": "edit_configurations",
+        "setup": "configured",
+        "args": {"action": "activate", "configuration": "Thick"},
+        "note": "the design becomes a configuration",
+    },
+    {
+        "tool": "export_configurations",
+        "setup": "configured",
+        "args": {"folder": "{tmp}/plates"},
+        "note": "a STEP file of each configuration",
     },
 ]
 

@@ -523,13 +523,17 @@ class GroupWidget(QtWidgets.QWidget):
     def widths(self):
         """The group's width (pixels) with 0, 1, 2 ... of its big icons showing (never
         narrower than its name): for ribbon_fit."""
-        margins = 4 + 4 + 2 + 2  # its row's and its own
         label = self.label.sizeHint().width() + 4
+        return [max(icons, label) for icons in self.icon_widths()]
+
+    def icon_widths(self):
+        """The same without its name: what the icons alone need."""
+        margins = 4 + 4 + 2 + 2  # its row's and its own
         spacing = self.row.spacing()
         out = []
         for n in range(len(self.buttons) + 1):
             icons = n * (BIG + 12) + max(0, n - 1) * spacing
-            out.append(max(icons + margins, label))
+            out.append(icons + margins)
         return out
 
     def show_first(self, count):
@@ -1039,6 +1043,13 @@ class RibbonWidget(QtWidgets.QWidget):
             action.setProperty("fission180Icon", entry["icon"] or "")
             action.setEnabled(bool(resolved) and is_active(resolved))
             action.triggered.connect(lambda _=False, r=resolved, e=entry: run(r, e["label"]))
+        view = cfg.FILE_VIEW_MENU
+        menu.addSeparator()
+        panels = build_menu(menu, view["submenu"], available)
+        panels.setTitle(view["label"])
+        panels.setIcon(ui_icon(view["icon"]))
+        panels.menuAction().setProperty("fission180Icon", view["icon"])
+        menu.addMenu(panels)
         return menu
 
     # -- customization (Pin to Toolbar, Change Keyboard Shortcut) ------
@@ -1074,7 +1085,9 @@ class RibbonWidget(QtWidgets.QWidget):
                 return  # not laid out yet: the first resize fits it
             # separators (1 px) and the page row's spacing (6 px) between groups and separators
             fixed = (len(groups) - 1) * 1 + (2 * len(groups) - 2) * 6
-            counts = ribbon_fit.fit([g.widths() for g in groups], room, fixed)
+            counts = ribbon_fit.fit(
+                [g.widths() for g in groups], room, fixed, [g.icon_widths() for g in groups]
+            )
             for widget, count in zip(groups, counts):
                 widget.show_first(count)
         except RuntimeError:

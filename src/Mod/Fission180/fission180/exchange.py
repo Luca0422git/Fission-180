@@ -362,7 +362,9 @@ def flat_target(obj, sub=""):
     if sub.startswith("Face"):
         try:
             face = obj.Shape.getElement(sub)
-            if face.Surface.TypeId == "Part::GeomPlane" or face.findPlane() is not None:
+            from . import flat_faces
+
+            if flat_faces.flat(face):
                 return (obj, sub)
         except Exception:
             return None
@@ -395,7 +397,10 @@ def flat_edges(target):
 def face_frame(face):
     """The frame of a flat face (design coordinates): its plane's axes, the normal out of
     the part, the origin at the face's middle."""
-    rotation = face.Surface.Rotation
+    from . import flat_faces
+
+    # (a slanted wall can be a spline surface, flat as it is: its plane)
+    rotation = flat_faces.surface(face).Rotation
     u0, u1, v0, v1 = face.ParameterRange
     normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
     if rotation.multVec(App.Vector(0, 0, 1)).dot(normal) < 0:

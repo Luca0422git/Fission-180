@@ -39,33 +39,9 @@ The answer:
 
 ```text
 1 tool in sample:mm.
-{
- "library": "sample:mm",
- "tools": [
-  {
-   "id": "sample-mm-flat-6",
-   "name": "6 mm flat end mill",
-   "number": 6,
-   "type": "flat",
-   "title": "Flat end mill",
-   "diameter": 6.0,
-   "flutes": 2,
-   "flute_length": 18.0,
-   "overall_length": 48.0,
-   "unit": "mm",
-   "cutting": {
-    "spindle_speed": 10610.0,
-    "cutting_feed": 1020.0,
-    "leadin_feed": 1020.0,
-    "plunge_feed": 340.0,
-    "ramp_feed": 510.0,
-    "stepdown": 3.0,
-    "stepover": 2.4,
-    "coolant": "disabled"
-   }
-  }
- ]
-}
+{"library":"sample:mm",
+"tools":[
+{"id":"sample-mm-flat-6","name":"6 mm flat end mill","number":6,"type":"flat","title":"Flat end mill","diameter":6,"flutes":2,"flute_length":18,"overall_length":48,"unit":"mm","cutting":{"spindle_speed":10610,"cutting_feed":1020,"leadin_feed":1020,"plunge_feed":340,"ramp_feed":510,"stepdown":3,"stepover":2.4,"coolant":"disabled"}}]}
 ```
 
 ## More argument examples

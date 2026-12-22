@@ -609,6 +609,7 @@ def create_drawing(
     label=None,
     contents="",
     layout=None,
+    empty=False,
 ):
     """A new drawing (Fusion: File > New Drawing > From Design) with an empty sheet.
     contents "Full Assembly": the drawing keeps showing every body of the design (one
@@ -619,7 +620,7 @@ def create_drawing(
         raise DrawingError("Choose mm or in.")
     sheet = sheet if sheet in core.sheet_names(standard) else core.DEFAULT_SHEET[standard]
     sources = [s for s in sources if alive(s)]
-    if not sources:
+    if not sources and not empty:  # (empty: a sheet to lay out a title block on)
         raise DrawingError("There is nothing to draw: pick at least one body.")
     import TechDraw  # noqa: F401  (registers the types)
 
@@ -864,7 +865,7 @@ def automatic_plan(page, sources, orientation="Front"):
     )
 
 
-def add_automatic_views(page, sources, storyboard=""):
+def add_automatic_views(page, sources, storyboard="", configuration=""):
     """Fusion's Automatic views: a base view (Front; a flat pattern from the top), two
     projected views and an isometric one, laid out on the sheet at the scale at which the
     block of four fits (automatic_plan). storyboard: every view shows its end (a drawing
@@ -875,6 +876,10 @@ def add_automatic_views(page, sources, storyboard=""):
         from . import drawing_exploded
 
         drawing_exploded.add_exploded(base, storyboard)
+    elif configuration:  # (every view shows this configuration of the design)
+        from . import drawing_configuration
+
+        drawing_configuration.set_configuration(base, configuration)
     # (the base view's own orientation: a flat pattern is drawn from the top)
     plan = automatic_plan(page, list(base.Source), orientation_of(base))
     set_scale(base, plan["scale"])
@@ -3586,8 +3591,10 @@ def _shown_placement(view, body):
 def shape_shown(view, body):
     """A body's shape where `view` shows it, in the design's coordinates (an exploded view
     shows its parts where the storyboard puts them), or None when the view hides it."""
-    from . import bodies
+    from . import bodies, drawing_configuration
 
+    if drawing_configuration.configuration_of(view):  # (as that configuration has it)
+        return drawing_configuration.shape_of(view, body)
     shape = bodies.global_shape(body)
     try:
         from . import drawing_exploded
@@ -3709,7 +3716,11 @@ def follow_assembly(page):
     old_names = sorted(b.Name for b in old)
     page.Fission180Sources = wanted
     changed = []
+    from . import drawing_configuration
+
     for view in all_views(page):
+        if drawing_configuration.configuration_of(view):
+            continue  # (it shows the bodies its configuration has)
         current = sorted(s.Name for s in _view_sources(view))
         if current == old_names or not current:
             if has_breakout(view):
@@ -3825,6 +3836,10 @@ def follow_placements(page):
 
 def _has_part(view):
     """False when nothing a view draws has a shape any more."""
+    from . import drawing_configuration
+
+    if drawing_configuration.configuration_of(view):
+        return not drawing_configuration.copy_of(view).Shape.isNull()
     for source in list(_view_sources(view)):
         try:
             if not source.Shape.isNull() and source.Shape.Edges:
@@ -3883,6 +3898,21 @@ def _plane_cuts(section):
     return False
 
 
+def _refresh_configurations(page):
+    """The views of a configuration follow the design (drawing_configuration.refresh) and are
+    drawn again: with the window once TechDraw is idle, as an exploded view's."""
+    from . import drawing_configuration, drawing_exploded
+
+    again = drawing_configuration.refresh(page)
+    for view in again:
+        if App.GuiUp:
+            drawing_exploded.STALE.add((page.Document.Name, view.Name))
+        else:
+            view.touch()
+            view.recompute()
+    return bool(again)
+
+
 def refresh(page):
     """After the design changed: the bodies a Full Assembly drawing shows, title block,
     parts list, centre marks. True when anything changed."""
@@ -3935,6 +3965,10 @@ def refresh(page):
         changed |= drawing_exploded.refresh(page)
     except Exception as exc:
         warn("exploded views: %s" % exc)
+    try:
+        changed |= _refresh_configurations(page)
+    except Exception as exc:
+        warn("views of a configuration: %s" % exc)
     table = parts_list_of(page)
     if table is not None:
         try:

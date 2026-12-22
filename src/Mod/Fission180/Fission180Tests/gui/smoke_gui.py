@@ -131,7 +131,7 @@ def step_ribbon():
     check(
         "SOLID groups in Fusion's order",
         # (wave 7) ASSEMBLE stands right after MODIFY, as in Fusion
-        solid_titles[:4] == ["CREATE", "MODIFY", "ASSEMBLE", "CONSTRUCT"],
+        solid_titles[:5] == ["CREATE", "MODIFY", "ASSEMBLE", "CONFIGURE", "CONSTRUCT"],
         solid_titles,
     )
     check("Dark theme applied", "Fission180Ribbon" in QtWidgets.QApplication.instance().styleSheet())
