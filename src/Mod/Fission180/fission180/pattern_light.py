@@ -31,6 +31,7 @@ from .neon_scene_core import Live
 # of 40 plain holes scores about 100.
 CURVED = 8
 HEAVY = 150
+CROWDED = 200  # copies times those that lie over the original
 SIMPLE = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
 MAX_TRIANGLES = 400000  # more is not drawn (the dialog says how many copies there will be)
 GHOST = Live((0.12, 0.53, 0.90), "pick")
@@ -58,6 +59,24 @@ def score(faces, copies):
 def heavy(faces, copies):
     """True when building `copies` copies of `faces` would keep a person waiting."""
     return score(faces, copies) > HEAVY
+
+
+def crowded(faces, matrices):
+    """True when so many copies lie over each other that building them takes long, however simple
+    they are: OpenCASCADE cuts each with all it touches (60 holes of 6 mm, 0.7 mm apart: 12 s and
+    half a gigabyte, 120 of them over a minute)."""
+    if not faces or not matrices:
+        return False
+    box = App.BoundBox()
+    for face in faces:
+        box.add(face.BoundBox)
+    touching = 0
+    for matrix in matrices:
+        # (by half or more: copies side by side only share a hair)
+        off = matrix.multVec(box.Center) - box.Center
+        halves = (box.XLength / 2.0, box.YLength / 2.0, box.ZLength / 2.0)
+        touching += all(abs(d) <= half for d, half in zip(off, halves))
+    return len(matrices) * touching > CROWDED
 
 
 def move_matrix(move):

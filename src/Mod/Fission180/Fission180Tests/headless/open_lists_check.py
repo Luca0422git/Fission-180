@@ -344,7 +344,33 @@ def text_in_another_design():
     check(names == {"Rev": "Rev_1", "Size": "Size", "Tag": "Tag"}, "the names here", names)
 
 
-PARTS = [text_in_another_design, derived_rename, construction_patterns, coordinate_system, text_choices, names_and_order, pipe_sizes, empty_intersection]
+def crowded_copies():
+    """60 holes over each other are drawn light and warned of; far apart, however deep, not."""
+    from fission180 import pattern_light
+
+    def moves(step, count=59):
+        return [App.Matrix(1, 0, 0, step * i, 0, 1, 0, 0, 0, 0, 1, 0) for i in range(1, count + 1)]
+
+    wall = [f for f in Part.makeCylinder(3, 10).Faces if f.Surface.TypeId == "Part::GeomCylinder"]
+    deep = [f for f in Part.makeCylinder(1.5, 100).Faces if f.Surface.TypeId == "Part::GeomCylinder"]
+    check(pattern_light.crowded(wall, moves(0.7)), "60 holes 0.7 mm apart")
+    check(not pattern_light.crowded(wall, moves(6.0)), "side by side")
+    check(not pattern_light.crowded(deep, moves(10.0, 300)), "300 deep holes 10 mm apart")
+    check(not pattern_light.crowded(wall, moves(0.7, 10)), "only ten")
+    check(not pattern_light.crowded([], moves(0.7)), "nothing picked")
+
+
+def microns():
+    """250 microns, as Fusion's unit list has it."""
+    doc = App.newDocument("Small")
+    parameters.add_user(doc, "Gap", "mm", "250 micron")
+    parameters.add_user(doc, "Two", "mm", "1 mm + 2.5 microns")
+    held = doc.getObject("Parameters")
+    near(held.Gap.Value, 0.25, "250 micron")
+    near(held.Two.Value, 1.0025, "in a sum")
+
+
+PARTS = [crowded_copies, microns, text_in_another_design, derived_rename, construction_patterns, coordinate_system, text_choices, names_and_order, pipe_sizes, empty_intersection]
 
 
 def main():

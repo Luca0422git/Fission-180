@@ -68,6 +68,7 @@ PICKED = Live((0.12, 0.53, 0.90), "pick")
 REF = Live((1.0, 0.62, 0.15), "rail")  # the picked direction / axis, drawn orange over the part
 OVERLAY_CLICK_S = 0.6  # a click the axis/plane overlay took: the selection it makes is ignored
 LIGHT_NOTE = "Preview: %d %s. Built when you press OK."
+CROWDED_NOTE = "They lie over each other: building them can take minutes."
 
 pattern_progress.install()  # a long build of copies shows its progress
 
@@ -713,6 +714,7 @@ class PatternPanel(Panel):
         # Heavy copies (the book's knurl) are previewed light: shaded faces at every copy,
         # the step itself built once, by OK (pattern_light.py)
         self.light = False
+        self.crowded = False  # ... or copies that lie over each other
         self.ghosts = None
         self.axis_picker = None
         self.plane_picker = None
@@ -2271,8 +2273,10 @@ class PatternPanel(Panel):
             self.error = str(exc)
             return
         before = self.target
+        self.crowded = self._is_crowded()
+        options = dict(self.options, crowded=True) if self.crowded else self.options
         try:
-            self.target = pattern.build(self.kind, self.options, feature=self.target)
+            self.target = pattern.build(self.kind, options, feature=self.target)
         except PatternError as exc:
             self.error = str(exc)
         except Exception as exc:
@@ -2305,6 +2309,19 @@ class PatternPanel(Panel):
                 faces.extend(self._picked_faces(obj))
         return faces
 
+    def _is_crowded(self):
+        """Many copies over each other (pattern_light.crowded)."""
+        try:
+            if self.kind == "path" or self.options["pattern_type"] not in ("features", "faces"):
+                return False
+            if self._copies() <= 20 or pattern.adjusts(self.options):
+                return False
+            moves = [pattern_light.move_matrix(m) for m in pattern.placements(self.kind, self.options)]
+            return pattern_light.crowded(self._ghost_faces(), moves)
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
+            return False
+
     def _wants_light(self):
         try:
             target = self.target
@@ -2314,7 +2331,7 @@ class PatternPanel(Panel):
                 return False
             if pattern.adjusts(self.options):
                 return False  # every copy differs: only the real build shows them
-            return pattern_light.heavy(self._ghost_faces(), self._copies())
+            return self.crowded or pattern_light.heavy(self._ghost_faces(), self._copies())
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
             return False
@@ -2382,6 +2399,8 @@ class PatternPanel(Panel):
         if self.light and not self.waiting:
             copies = self._copies()
             light = LIGHT_NOTE % (copies, "copy" if copies == 1 else "copies")
+            if self.crowded:
+                light += "\n" + CROWDED_NOTE
         self.info.setText("\n".join(t for t in (self.waiting, taken, light) if t))
         if self.formula_error:
             self.message.setText("⚠ " + self.formula_error)

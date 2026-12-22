@@ -6,10 +6,8 @@ options, defaults, order of the rows, keyboard, arrows. Fusion's help pages cann
 
 ## Next
 
-1. **Mirror and patterns of construction planes, axes and points** (confirmed: patterns since April 2026,
-   mirror since July 2026). Biggest difference left; a step of its own, about a day's work for one helper.
-2. Dialog presets (see "Not done").
-3. The arrows, dialog by dialog, against Fusion on a real screen: not possible from here.
+1. Dialog presets: Fusion has them in its Design Extension only, and no source lists which tools.
+2. The arrows, dialog by dialog, against Fusion on a real screen: not possible from here.
 
 ## Built
 
@@ -56,10 +54,6 @@ Loft, sweep, fillet, hole, press pull and move were looked at for the keyboard o
 - Whether Fusion's solid Revolve has Project Axis (surface Revolve here has it): not confirmed.
 - A round (conical) wall cannot be drafted to exactly upright: OpenCASCADE refuses, the dialog says so.
   Flat walls can.
-- **For the AI helper:** `sf_draft` (`ai/ops/shell_draft_ops.py`, `modify2_ops.py`) passes no angle mode and
-  stays Absolute. It could take `angle_mode`. I did not touch the AI's files.
-- **For the pattern helper:** 60 holes on top of each other (0.7 mm apart) take 12 s and half a gigabyte, 120
-  more than a minute: OpenCASCADE's cutting. A warning before it would help.
 
 ## Tests run
 

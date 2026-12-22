@@ -98,16 +98,13 @@ What differs, only once a step is computed again:
 
 ## Not done, not confirmed
 
+Closed since (third round, 2026-12-22: `dialog-depth.md`): Save Copy As is there; a stopped simulation's folder goes.
+
 - **A Chamfer on the end of a modelled thread saved by 0.1.0-beta.4.5.1 loses its edges when the thread is
   computed again** ("Select the edges to chamfer"): pick them again. That release only.
-- **Save Copy As** on a component (gap G-91) belongs to the helper who has the browser's commands; it is
-  not there yet. FreeCAD's own Save a Copy is not in Fission 180's menus.
 - Links between designs in two places are followed when the other place is on this computer, not on a
-  network drive.
+  network drive: a drive that is slow or gone would hold up every opening.
 - Copying a folder: the copies use the originals' parts, not each other's. Fusion's way is not confirmed.
-- `jobs_close_hunt` failed once in a busy run and passed the second time: a stopped simulation's folder stayed
-  in the temporary files. `simulation.py` removes it once (`shutil.rmtree`, errors ignored) while the solver may still
-  be writing. A lead for the simulation's helper; not changed here.
 - Windows, a real power cut, a real network drive and a real slicer were not tried here.
 
 ## Tests run

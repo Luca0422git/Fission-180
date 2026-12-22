@@ -1200,7 +1200,7 @@ _FRACTION_SIGNS = {
 }  # fmt: skip
 _FRACTION_SIGN = re.compile(r"(?<![\w.)])(\d*)\s*([%s])(?![\w(])" % "".join(_FRACTION_SIGNS))
 _UNIT_IN_WORDS = {
-    "inch": "in", "inches": "in", "foot": "ft", "feet": "ft", "degree": "deg", "degrees": "deg",
+    "inch": "in", "inches": "in", "foot": "ft", "feet": "ft", "micron": "um", "microns": "um", "degree": "deg", "degrees": "deg",
     "millimeter": "mm", "millimeters": "mm", "millimetre": "mm", "millimetres": "mm",
     "centimeter": "cm", "centimeters": "cm", "centimetre": "cm", "centimetres": "cm",
 }  # fmt: skip

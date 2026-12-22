@@ -566,6 +566,8 @@ def implementation(kind, options):
     kind_type = options["pattern_type"]
     if kind_type == "faces":
         return "engine"
+    if options.get("crowded"):
+        return "engine"  # (the dialog: only Fission 180's can wait for OK, pattern_light.crowded)
     used = {"rectangular": ("direction", "direction2"), "circular": ("axis",), "mirror": ("plane",)}
     if any(not option_frame(options, key).isIdentity() for key in used.get(kind, ())):
         return "engine"  # FreeCAD's own read another body's reference as if it were this one's

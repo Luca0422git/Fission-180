@@ -6,7 +6,7 @@ UTILITIES. Checks: `Fission180Tests/headless/test_panels_hunt_check.py` (run by
 
 ## Next
 
-Both rounds are done. Left for others: see "Not done" here and in `dialog-depth.md`.
+Nothing. The open lists of eleven reports were closed in a third round: see `dialog-depth.md`, "Third round".
 
 ## Second round (2026-12-22, from 08:00 UTC)
 
@@ -135,12 +135,13 @@ reader takes any of them). The AI has no tool of its own for it: it sets paramet
 
 ## Not done, not confirmed
 
-- An SVG's hidden things (`display:none`) come in. What Fusion does with them is not confirmed.
-- The MESH tab has no INSERT panel. I could not confirm whether Fusion's has one (its help pages do not open
-  from here), so it was left.
-- Measure takes no mesh bodies. Autodesk's forum says that Fusion's hardly does either; left.
-- Combine > Intersect of two rings in one place, a hair apart, may accept an empty result
-  (`boolean_guard.judge` passes it; Interference now looks further). Not changed: another helper's area.
+Closed since (third round, 2026-12-22: `dialog-depth.md`): an SVG's hidden things stay out; Combine > Intersect of two rings a hair
+apart finds what they share, and an empty result is refused.
+
+What stays, and why:
+
+- The MESH tab has no INSERT panel: no source says that Fusion's has one.
+- Measure takes no mesh bodies: Autodesk's forum says that Fusion's hardly does either.
 
 ## Tests run
 

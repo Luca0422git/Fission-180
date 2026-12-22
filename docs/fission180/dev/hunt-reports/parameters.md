@@ -66,17 +66,16 @@ area over; the rest is this session's. "Check" is the test that failed before th
 21. The Derive dialog listed a parameter W as F180_W. Check: `derive_lists_names_as_typed`.
 
 ## Found, not fixed
-- **`1,000` is 1 mm.** A comma is a decimal comma on purpose (`2,5`), so a thousands comma is read
-  that way, silently. Refusing it would also refuse a European's `1,250`. Luca's choice.
-- `-2^2` is 4 and `-w^2/w` is positive: FreeCAD's own rule. I do not know what Fusion gives.
-- `round(1.26 in)` rounds to whole millimetres, also in an inch design (FreeCAD's rounding).
-- A number past 1e9 mm cannot be typed: FreeCAD's box drops the digits that would pass its limit.
-- A wrong text and then a click on OK (not Enter) in a dialog without its own block (Move, Emboss,
-  Loft, Joint, Flange): the old value is kept and the reason shown, but the dialog closes.
-- In the Rectangle's boxes, a click in the view instead of Tab or Enter after `1 1/2` still drops it.
-- The columns of Change Parameters cannot be sorted by clicking a header. Not checked in Fusion.
-- `_a` is accepted as a name although the message says names start with a letter.
-- `2*(3 + 4) mm` (a unit after a bracket) is refused with a reason. Not checked in Fusion.
+
+Closed since (third round, 2026-12-22: `dialog-depth.md`): `1,000` is refused with the reason; a wrong text and a click on OK keeps the dialog
+open; the Rectangle's boxes read `1 1/2` at a click in the view; Change Parameters sorts by a click on a
+column's title; the message about names says what is meant; `2*(3 + 4) mm` is read.
+
+What stays, and why:
+
+- `-2^2` is 4: FreeCAD's own rule, in its C++; what Fusion gives was not found.
+- `round(1.26 in)` rounds to whole millimetres: FreeCAD's rounding.
+- A number past 1e9 mm cannot be typed: the limit of FreeCAD's box.
 
 ## Not reproduced
 - Undo, Redo and Cancel of a rename, a unit change, an added and a deleted parameter: right each time.
