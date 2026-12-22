@@ -25,7 +25,7 @@ from . import lighting_core
 
 # -- OpenGL's numbers ----------------------------------------------------------------------------
 READ_FB, DRAW_FB, FRAMEBUFFER = 0x8CA8, 0x8CA9, 0x8D40
-FB_BINDING, SAMPLES, VIEWPORT = 0x8CA6, 0x80A9, 0x0BA2
+FB_BINDING, SAMPLES, MAX_SAMPLES, VIEWPORT = 0x8CA6, 0x80A9, 0x8D57, 0x0BA2
 COLOR0, DEPTH_ATT, DEPTH_STENCIL_ATT, RENDERBUFFER = 0x8CE0, 0x8D00, 0x821A, 0x8D41
 FB_COMPLETE, RGBA8, D24S8 = 0x8CD5, 0x8058, 0x88F0
 TEXTURE_2D, TEXTURE0, RGBA, UBYTE = 0x0DE1, 0x84C0, 0x1908, 0x1401
@@ -424,6 +424,8 @@ class Painter:
         self.mirrored = False
         self.effects = True
         self.depth_form = None  # the view buffer's kind of depth, once found
+        # (a card may have fewer samples than asked for: it takes what it has)
+        self.most_samples = self.gl.integer(MAX_SAMPLES)
         self.shadows_drawn = 0  # (tests: only drawn again when something changed)
 
     # -- keeping pictures -----------------------------------------------------------------------
@@ -494,7 +496,10 @@ class Painter:
         elif want["samples"] and not effects:
             pass  # (jagged while the view turns on a weak card, smooth when it rests)
         elif want["samples"]:
-            target = self._target("samples", x + w, y + h, want["samples"])
+            count = min(want["samples"], self.most_samples)
+            if count < 2:
+                return  # (no smooth edges on this card; the other effects go on)
+            target = self._target("samples", x + w, y + h, count)
             gl.glBindFramebuffer(READ_FB, view)
             gl.glBindFramebuffer(DRAW_FB, target.number)
             self._whole(x + w, y + h, COLOR_BIT)

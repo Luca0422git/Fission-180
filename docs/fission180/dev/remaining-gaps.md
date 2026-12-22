@@ -66,7 +66,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 35 | G-38 | versions | No Move / Copy of whole folders; Get Latest updates every out-of-date reference at once; FreeCAD's Close All Documents still asks FreeCAD's question | Low | S |
 | 36 | G-88 | selection | Selection Tools: no Select by Size, no Select Boundary; Selection Filters: no Decals | Low | S |
 | 37 | G-90 | ui-shell | The marking menu's overflow list has no Find in Browser, Find in Window or Select Other; the sketch marking menu's has no Fix/Unfix | Low | S |
-| 38 | G-92 | ui-shell | Display Settings: no Enter Full Screen | Low | S |
+| 38 | G-92 | ui-shell | Display Settings: no Enter Full Screen; the timeline's settings have no Display Component Color Swatches (it is INSPECT > Component Color Swatch) | Low | S |
 | 39 | G-39 | joints | No Motion Study graph | Low | M |
 | 40 | G-40 | joints | No Lock Motion (the browser's joint Lock), no Animate Joint Relationships | Low | M |
 | 41 | G-41 | drawings | No Note and no Welding Symbol | Low | M |

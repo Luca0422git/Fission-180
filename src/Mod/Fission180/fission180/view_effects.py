@@ -63,9 +63,11 @@ def _mark(value):
 def refused():
     """Why this computer draws no effects, or None."""
     if _STATE["refused"] is None:
-        from . import flat_mode
+        from . import flat_mode, quest_mode
 
-        if flat_mode.active():
+        if quest_mode.active():  # (one OpenGL context there, VR's)
+            _STATE["refused"] = "the headset draws the design itself"
+        elif flat_mode.active():
             _STATE["refused"] = "a phone's or tablet's graphics cannot draw it"
         elif _params().GetString(FLAG, ""):
             _STATE["refused"] = "the graphics driver stopped Fission 180 when it was first tried"

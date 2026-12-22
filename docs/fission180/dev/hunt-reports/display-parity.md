@@ -28,7 +28,9 @@ outer scene, not in the design's: off means nothing is attached, and VR, exports
 meet it. A driver that cannot do it: the effects switch off with one line saying why; a driver that
 crashes in the first frame is not tried again until the person switches an effect on by hand.
 
-Checks: scenario `display_effects` (54 checks, real clicks; the shadow must leave 0.55 of the colour, worked
+A card with fewer samples than chosen (8x) takes the most it has.
+
+Checks: scenario `display_effects` (57 checks, real clicks; the shadow must leave 0.55 of the colour, worked
 out by hand), scenario `display_effects_cut` (section, component moved, dimmed), unit `test_lighting_core`.
 
 ## Speed
@@ -41,15 +43,13 @@ One frame in ms, software drawing on 4 cores (standing for a very weak card), vi
 |---|---|---|---|
 | everything off | 13 / 16 | 26 / 30 | 58 / 66 |
 | Soft Light | 14 / 17 | 32 / 41 | 68 / 73 |
-| Anti-Aliasing | 27 / 35 (1) | 45 / 31 | 103 / 70 |
+| Anti-Aliasing | 24 / 24 | 45 / 31 | 103 / 70 |
 | Ground Shadow | 15 / 20 | 29 / 35 | 91 / 104 |
 | Ambient Occlusion | 31 / 13 | 42 / 25 | 101 / 75 |
 | Object Shadow | 28 / 16 | 39 / 29 | 86 / 78 |
 | Ground Reflection | 16 / 16 | 38 / 31 | 133 / 82 |
-| all together | 49 / 28 (1) | 91 / 39 | 208 / 107 |
+| all together | 59 / 21 | 91 / 39 | 208 / 107 |
 | off again | 14 / 18 | 23 / 26 | 60 / 65 |
-
-(1) measured before Anti-Aliasing was left out while turning as well.
 
 ## Fixed
 
@@ -67,7 +67,8 @@ One frame in ms, software drawing on 4 cores (standing for a very weak card), vi
 - **G-36 Cycle Component Color**: browser, right-click a component, while Display Component Colors or
   Component Color Swatch is on (`component_colors_ui.cycle`; scenarios `book_library2_color_swatch`,
   `component_color_copies`). The list was older than the code.
-- G-92's colour swatches in the timeline's settings: same place.
+- G-92's colour swatches: there as INSPECT > Component Color Swatch, not in the timeline's settings (left
+  on the list).
 
 ## Visual styles compared
 
@@ -89,3 +90,40 @@ edges dashed is from forum pictures, not from the reference.
   face is missing in the reflection. The effects do not show in VR (its View menu lists them; they change
   the desktop view) nor on phones.
 - Not run: `xr_check.sh` (needs the VR module built); the VR scenarios with the pretend headset were.
+
+## Tests run
+
+On the finished code, after `origin/develop` (nothing new in it):
+
+- Scenarios, all PASS: display_effects (57), display_effects_cut (8), navbar_display (72), navbar_viewports (58),
+  seam_lines (39), inspect_section (85), inspect_analysis_components (29), inspect_analysis_zebra (75),
+  misc_preferences (85), prefs_sweep (6), misc_capture (25), look_unchanged (13), neon_scene (71), neon_bodies (68),
+  neon_switch (27), book_components_active (95), component_color_copies (20), vr_app (439), vr_menus (309). After
+  them came three small changes (fewer samples on a card without 8x, refused on the Quest, two lists);
+  display_effects ran again after those, the others did not.
+- Earlier on this branch, all PASS: vr_controls, vr_panels, neon_extrude, neon_glow_speed, neon_settings,
+  neon_start_dark, neon_views, neon_outlines, navbar_grid, viewcube_menu, hunt_section_components, hunt_inspect_components,
+  hunt_navigation_2, mesh_erase_section, book_modifyc_section, book_library2_color_swatch, video_close_hunt,
+  viewer_settings_restart, seam_point_picks, appearance_texture_blend, browser_opacity_hover, replay_17_football.
+- Unit: `Ran 7049 tests in 2036.267s`, `FAILED (failures=5, skipped=24)`. Two are fixed since (a list of OpenGL places, a
+  gap-list row; their files ran again: 237 passed, 1 failed). **Three stay red until the parent regenerates the
+  files this branch must not commit**: `python3 tools/fission180/make_ai_docs.py` and
+  `python3 tools/fission180/parity.py` (test_ai_docs_contract x2, test_parity's checklist).
+- Not run: golden and headless suites (only drawing changed, and which solids a section cuts), xr_check.
+
+`seam_lines` was changed: its check read the kind of line node the hidden edges used to be drawn with; it now
+counts the lines that draw something, against the same numbers.
+
+## Change list
+
+- Display Settings > Environment lights the model, not only the background. New: River Rubicon, Cool Light,
+  Rim Highlights, Soft Light, Sharp Highlights.
+- Display Settings > Effects: new Object Shadow, Ambient Occlusion, Ground Reflection and Anti-Aliasing.
+- Anti-aliasing works at once in the open view, also from Preferences.
+- On a slow graphics card these effects pause while you turn the view and come back when it rests.
+- Pictures from Capture Image and animation videos show the light and the effects.
+- Ground Shadow and the styles with hidden edges are much quicker on designs with many parts.
+- Styles with hidden edges no longer draw dashes over edges you can see.
+- Ground Shadow and hidden edges follow a Section Analysis.
+- A Section Analysis also cuts imported parts inside a component.
+- The ground plane no longer flickers with the grid.
