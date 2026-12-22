@@ -1004,6 +1004,20 @@ TIPS = {
         "tips": [],
         "picture": "solid_drive_joints.png",
     },
+    "Fission180_TangentRelationship": {
+        "summary": "Keeps a face of one component touching a face of another while they move.",
+        "what": "Pick a face on each of two components: the first comes to touch the second, and "
+        "from then on they stay together: turn a cam and its follower goes up and down. Faces "
+        "that run on smoothly from the picked one count too, so one click takes a whole cam.",
+        "steps": [
+            "Click Tangent Relationship.",
+            "Click a face of the component that should move.",
+            "Click the face it should touch.",
+            "Tick Flip to put it on the other side, then click OK.",
+        ],
+        "tips": ["Give the cam a Revolute joint and the follower a Slider joint first."],
+        "picture": "solid_tangent.png",
+    },
     "Fission180_MotionLink": {
         "summary": "Ties two joints together: when one moves, the other follows by a ratio (gear "
         "and rack).",

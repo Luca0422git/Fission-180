@@ -1084,28 +1084,18 @@ def _show_results(study):
     return session
 
 
-_VIEW_CALLS = {
-    "iso": "viewIsometric",
-    "front": "viewFront",
-    "back": "viewRear",
-    "top": "viewTop",
-    "bottom": "viewBottom",
-    "left": "viewLeft",
-    "right": "viewRight",
-}
-
-
 def _look(ctx, view=None):
     """The window's camera at a standard view (or as it is), the whole part fitted in."""
     gui_view = ctx.host.view(ctx.doc)
     if gui_view is None:
         return
+    from ... import front
     from .view_actions import still_camera
 
     try:
         with still_camera(gui_view):  # (at once: no camera animation going on after the call)
             if view:
-                getattr(gui_view, _VIEW_CALLS[view])()
+                front.turn(gui_view, view, ctx.doc)
             gui_view.fitAll()
     except Exception as exc:
         from ... import warn

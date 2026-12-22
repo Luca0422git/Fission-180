@@ -381,7 +381,7 @@ def _parameter_count(doc, steps=None):
         # counted by display name, a design with such a parameter came out one short
         own = [parameters.core.prop_name(name) for name in own]
         container = parameters.container(doc)
-        holder = parameters.core.CONTAINER
+        holder = container.Name if container is not None else parameters.core.CONTAINER
         reference = re.compile(
             r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s)\.([A-Za-z_][A-Za-z0-9_]*)"
             % (re.escape(holder), re.escape(holder))

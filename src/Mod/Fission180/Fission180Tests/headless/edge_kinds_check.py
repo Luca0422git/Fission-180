@@ -76,6 +76,8 @@ def luca_body(calls):
     import FreeCAD as App
     import Part
 
+    from fission180 import seam_edges
+
     V = App.Vector
     calls.call("new_design", {"name": "EdgeKinds"})
     doc = App.ActiveDocument
@@ -127,10 +129,13 @@ def luca_body(calls):
         why = " ".join(s.get("why", "") for s in data.get("skipped", []))
         _print("degenerated" in why and "no length" in why, "A skipped says why: %s" % why[:120])
         listed = [row["name"] for row in data["elements"]]
+        # (nor the seam lines of its round faces, which nobody sees: seam_edges.py)
+        seams = {"Edge%d" % i for i in seam_edges.hidden(shape)} - set(degenerated)
         _print(
-            data["count"] == len(shape.Edges) - len(degenerated)
-            and not set(listed) & set(degenerated),
-            "A every other edge listed (%d of %d)" % (data["count"], len(shape.Edges)),
+            data["count"] == len(shape.Edges) - len(degenerated) - len(seams)
+            and not set(listed) & (set(degenerated) | seams),
+            "A every other edge listed (%d of %d, %d seam lines)"
+            % (data["count"], len(shape.Edges), len(seams)),
         )
         _print(
             "Left out" in text.splitlines()[0], "A the first line says: %s" % text.splitlines()[0]

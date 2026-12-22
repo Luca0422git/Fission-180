@@ -33,6 +33,7 @@ from . import transactions
 from .compat import QtCore, QtGui, QtWidgets
 
 NAME = "Fission180FieldName"
+MAX_SIDES = 360  # (as the AI's polygons: more keeps FreeCAD's solver busy for minutes)
 ANGLE_UNITS = ("deg", "°", "rad")
 
 
@@ -113,6 +114,40 @@ class NameBox(QtWidgets.QLineEdit):
             self.setProperty("bad", on)
             self.style().unpolish(self)
             self.style().polish(self)
+
+
+class SidesBox(NameBox):
+    """The number of sides of the polygon being drawn, beside the pointer. Autodesk's help
+    ("Create polygons"): type the radius, press Tab to go on to the number of sides, type it, turn
+    the polygon with the pointer and click (or Enter). FreeCAD's tool has its Sides only in the
+    panel and went on to the angle: "40 Tab 8" drew six sides turned by 8 degrees without a word.
+    One more Tab goes to that angle."""
+
+    def __init__(self, owner, field, spin):
+        self.spin = spin
+        super().__init__(owner, field, "%d" % round(spin.property("rawValue")))
+        self.setToolTip("Number of sides")
+        self.selectAll()
+        self.textEdited.connect(self._live)
+
+    def sides(self):
+        """The number typed; ValueError with the reason when it cannot be one."""
+        text = self.text().strip()
+        if not re.fullmatch(r"[0-9]+", text) or not 3 <= int(text) <= MAX_SIDES:
+            raise ValueError("A polygon has 3 to %d sides: type a whole number." % MAX_SIDES)
+        return int(text)
+
+    def take(self):
+        self.spin.setProperty("rawValue", float(self.sides()))  # (FreeCAD's own kind of number field)
+
+    def _live(self, _text):
+        try:
+            self.take()
+            self.set_bad(False)
+        except ValueError:
+            pass  # (the 1 of 12: said at Tab or Enter)
+        except Exception as exc:
+            warn("polygon sides: %s" % exc)
 
 
 def field_kind(field):
@@ -213,6 +248,47 @@ class FieldNames:
         except Exception as exc:
             self.box = None
             warn("parameter name in a drawing box: %s" % exc)
+
+    def sides_next(self, field, event):
+        """Tab in the size box of FreeCAD's polygon tool: the number of sides comes next (see
+        SidesBox), once FreeCAD has taken the size and gone on to its next box."""
+        if event.key() != QtCore.Qt.Key_Tab or field_kind(field) == "angle":
+            return
+        from . import sketch_mode
+
+        spin = sketch_mode.sides_spin()
+        if spin is not None:
+            QtCore.QTimer.singleShot(0, lambda: self._ask_sides(spin))
+
+    def _ask_sides(self, spin):
+        try:
+            field = self.session._focused_field()
+            if self.box is None and field is not None and field_kind(field) == "angle":
+                self.box = SidesBox(self, field, spin)
+        except Exception as exc:
+            warn("polygon sides: %s" % exc)
+
+    def _commit_sides(self, box, key):
+        """Tab: on to the angle. Enter: the polygon is drawn as it shows. None: a click will."""
+        try:
+            box.take()
+        except ValueError as exc:
+            from . import commands
+
+            box.set_bad(True)
+            box.selectAll()
+            commands.tell(str(exc))
+            if key is None:
+                self._close(box)  # (the click draws with the sides shown)
+            return
+        field = box.field
+        self._close(box)
+        field.setFocus()
+        edit = field.findChild(QtWidgets.QLineEdit)
+        if edit is not None:
+            edit.selectAll()  # (the angle typed next takes the place of what it shows)
+        if key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
+            self.session._accept_fields(field)
 
     # -- what FreeCAD's box cannot read ---------------------------------------------------------
     def settle(self, field, event):
@@ -384,6 +460,9 @@ class FieldNames:
         box = self.box
         if box is None or self.feeding:
             return False
+        if isinstance(box, SidesBox):
+            self._commit_sides(box, None)
+            return True
         try:
             from . import parameters
 
@@ -420,6 +499,9 @@ class FieldNames:
 
     def commit(self, box, key):
         """Enter or Tab in the text box."""
+        if isinstance(box, SidesBox):
+            self._commit_sides(box, key)
+            return
         text = box.text().strip()
         field = box.field
         if not text:

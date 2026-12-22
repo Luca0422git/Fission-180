@@ -411,6 +411,10 @@ def _thick(solid, faces, offset, join, what):
         # The same walls are cut out of the part another way where that is exact (_rim; an
         # outside sharp wall: _outside_sharp).
         rimmed = _rim(solid, faces, offset, join) or _outside_sharp(solid, faces, offset, join)
+        if rimmed is None and offset < 0:
+            from . import shell_between
+
+            rimmed = shell_between.shelled(solid, faces, -offset)
         if rimmed is None:
             rimmed = _by_splitting(solid, faces, offset, join)
         if rimmed is None:
@@ -1430,6 +1434,10 @@ def _offset(solid, offset, join, what):
             other = _inward_rerounded(solid, -offset)
         else:
             other = None
+        if other is None and offset < 0:
+            from . import shell_between
+
+            other = shell_between.inside(solid, -offset)
         if other is None:
             other = _by_splitting(solid, [], offset, join)
         if other is None:
@@ -1671,11 +1679,50 @@ def _within(result, solid, outside, solid_box=None):
     1.5 mm outside: 1.76 mm; its rim too, cut flush with an opening): with the plain box no
     tapered part got an outside wall with sharp corners, at any thickness."""
     box, around = _box(result), solid_box or _box(solid)
-    if _inside_box(box, around, outside):
+    if _inside_box(box, around, outside) or _drawn_within(result, box, around, outside):
         return True
     # (half as much again: between curved faces a corner runs on further than the faces'
     # directions at the corner itself say, a horn left by a round bite: 2.65 mm for 2.50)
     return outside > 0 and _inside_box(box, around, outside * 1.5 * _corner_reach(solid))
+
+
+DRAWN_FINE = 0.01  # mm: how close the triangles measured keep to the surfaces
+DRAWN_EXCESS = 0.1  # of the part's diagonal: a box further out than this is not looked at again
+
+
+def _drawn_within(result, box, around, outside):
+    """The box check again on points that lie on `result` itself, when its box is only a little
+    too large. A twisted wall moved in is an offset spline surface trimmed along a slanted edge,
+    and OpenCASCADE's "exact" box takes in the surface beyond that edge: a twisted vase's shell
+    reached 0.93 mm above its rim, where nothing is, and was refused at every thickness."""
+    if not _inside_box(box, around, outside + DRAWN_EXCESS * around.DiagonalLength):
+        return False
+    try:
+        return _inside_box(_drawn_box(result), around, outside + DRAWN_FINE)
+    except Exception:
+        return False
+
+
+_DRAWN = []  # [(shape, its _drawn_box)]: the last ones (one wall is asked about several times)
+DRAWN_KEPT = 4
+
+
+def _drawn_box(shape):
+    """The box round points that lie on `shape` (its triangles' corners, fine ones)."""
+    import FreeCAD as App
+
+    for known, box in _DRAWN:
+        if known.isSame(shape):
+            return box
+    box = App.BoundBox()
+    # (a copy: the triangles stay in a shape, and its BoundBox is then theirs)
+    for point in shape.copy().tessellate(DRAWN_FINE)[0]:
+        box.add(point)
+    if not box.isValid():
+        raise ValueError("nothing drawn")
+    _DRAWN.insert(0, (shape, box))
+    del _DRAWN[DRAWN_KEPT:]
+    return box
 
 
 REACH_MOST = 20.0  # (two faces that meet at under 6 degrees: no real part's foot)
@@ -1766,6 +1813,23 @@ def wall_tags(feature):
     return tags if tags[1] <= TAG_MAX else None
 
 
+_SOUND_WALLS = []  # [(part, inside, outside, volume)]: walls build() measured, newest first
+SOUND_KEPT = 4
+
+
+def known_sound(shape, inside, outside, volume):
+    """True when build() has just made and measured the wall of this volume on this part: the
+    Thickness step computed right after it is the same solid, not measured again (2.5 s on a
+    twisted vase, for every value shown)."""
+    return any(
+        part.isSame(shape)
+        and abs(ins - inside) < 1e-9
+        and abs(out - outside) < 1e-9
+        and abs(vol - volume) <= 1e-7 * max(1.0, vol)
+        for part, ins, out, vol in _SOUND_WALLS
+    )
+
+
 def build(shape, names, options, tags=None, explain=True):
     """The shelled shape of `shape` (not refined), with faces `names` taken away (none:
     hollow). Checked: raises ShellError with a plain-language reason. `tags`: see
@@ -1812,7 +1876,10 @@ def _built(shape, names, opts, inside, outside, tags, explain):
                 "Pick the faces again." % name
             )
     try:
-        return _walls(shape, solid, faces, names, opts, join, tags, explain)
+        walls = _walls(shape, solid, faces, names, opts, join, tags, explain)
+        _SOUND_WALLS.insert(0, (shape, inside, outside, walls.Volume))
+        del _SOUND_WALLS[SOUND_KEPT:]
+        return walls
     except Unshelled:
         if not explain:
             raise
