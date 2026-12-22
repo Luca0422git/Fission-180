@@ -119,7 +119,9 @@ def merge_edge(cage, first, second, keep_creases=False):
     corners = {to(p) for p in cage.corners} - (set() if keep_creases else {p for e in line for p in e})
     out, number = fb.rebuild(cage, [[to(p) for p in f] for f in cage.faces], points, creases,
                              {p: fc.edge(to(a), to(b)) for p, (a, b) in tees.items()}, corners,
-                             {to(p) for p in cage.frozen})  # fmt: skip
+                             {to(p) for p in cage.frozen},
+                             {fc.edge(to(a), to(b)): k for (a, b), k in cage.knots.items()
+                              if to(a) != to(b)})  # fmt: skip
     fb.done(out, "The two groups cannot be joined: the form would fold onto itself there.")
     return out, fb.picked(edges=[fc.edge(number[a], number[b]) for a, b in line
                                  if fc.edge(number[a], number[b]) in out.edges()])  # fmt: skip
@@ -526,7 +528,9 @@ def _welded(cage, places, new):
                              {p: fc.edge(new.get(a, a), new.get(b, b)) for p, (a, b)
                               in cage.tees.items()},
                              {new.get(p, p) for p in cage.corners},
-                             {new.get(p, p) for p in cage.frozen})  # fmt: skip
+                             {new.get(p, p) for p in cage.frozen},
+                             {fc.edge(new.get(a, a), new.get(b, b)): k for (a, b), k
+                              in cage.knots.items() if new.get(a, a) != new.get(b, b)})  # fmt: skip
     fb.done(out, "Joining these points would fold the form onto itself.")
     return out, fb.picked([number[p] for p in set(new.values()) if p in number])
 
@@ -570,19 +574,23 @@ def unweld_edges(cage, edges):
                     points.append(cage.points[p])
                     copies.setdefault(p, [p]).append(names[r])
             faces[n][faces[n].index(p)] = names[r]
-    creases, new = set(cage.creases), set()
+    creases, new, knots = set(cage.creases), set(), dict(cage.knots)
     for (a, b), faces_there in there.items():
         for n in faces_there:
             old, now = cage.faces[n], faces[n]
             e = fc.edge(now[old.index(a)], now[old.index(b)])
             if (a, b) in cage.creases:
                 creases.add(e)
+            if (a, b) in cage.knots:
+                knots[e] = cage.knots[(a, b)]
             if (a, b) in cut:
                 new.add(e)
-    out = fc.Cage(np.array(points), faces, creases, cage.corners, cage.tees, cage.frozen, cage.symmetry)
+    out = fc.Cage(np.array(points), faces, creases, cage.corners, cage.tees, cage.frozen, cage.symmetry,
+                  knots)  # fmt: skip
     out.corners |= {q for p in cage.corners for q in copies.get(p, ())}
     out.frozen |= {q for p in cage.frozen for q in copies.get(p, ())}
     out.creases = {e for e in out.creases if e in out.edges()}
+    out.knots = {e: k for e, k in out.knots.items() if e in out.edges()}
     if len(new) <= len(cut):
         raise fc.FormError("One edge inside the form cannot open by itself. Pick two or more in a "
                            "row, or edges that reach a rim.")  # fmt: skip

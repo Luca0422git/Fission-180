@@ -9,7 +9,7 @@ docs/fission180/parity/form-modify.md."""
 
 import numpy as np
 
-from . import form_cage as fc, form_tools as ft
+from . import form_cage as fc, form_knots, form_tools as ft
 from .form_modify_base import picked
 from .form_modify_edges import (
     bevel_edge, crease, freeze, slide_edge, thicken, uncrease, unfreeze)  # fmt: skip
@@ -45,7 +45,16 @@ def _still_alike(given):
 
 
 def _tool(key, needs, options, run, **more):
-    ft.TOOLS[key] = ft.Tool(ft.TITLES[key], needs, options, run, **more)
+    def drawn(cage, picks, values, context):
+        """The tool's answer, with a note when lines that end in T points run round the form too often
+        for their exact surface."""
+        out = run(cage, picks, values, context)
+        if out[0].tees and "note" not in out[1] and form_knots.plain(out[0]).nearly:
+            out[1]["note"] = ("Many lines end inside the form now, so its surface is drawn a little simpler. "
+                              "Pick whole loops to avoid that.")  # fmt: skip
+        return out
+
+    ft.TOOLS[key] = ft.Tool(ft.TITLES[key], needs, options, drawn, **more)
 
 
 # -------------------------------------------------------------------- lines and faces
@@ -269,11 +278,39 @@ class BodyTarget:
         return spots, ways
 
 
-def _pull(cage, picks, values, _context):
-    return pull(cage, picks["points"], [BodyTarget(o.shape) for o in picks["models"]], _kind(values))
+def bodies_in_sight(context):
+    """Every solid, surface and mesh body the person sees, in the form's coordinates (the form's own
+    body is out of sight while it is edited)."""
+    if context.doc is None:
+        return []
+    from . import bodies, form_outside, mesh
+
+    there = [b for b in bodies.present_bodies(context.doc) if bodies.is_shown(b)]
+    there += [m for m in mesh.mesh_bodies(context.doc, include_hidden=False) if m not in there]
+    found = [form_outside.read(obj, "", ("models",), context.placement) for obj in there]
+    return [one for one in found if one is not None]
 
 
-_tool("Pull", [ft.Need("points"), ft.Need("models", "Target", "target", prompt="Select bodies")], [
+def _pull(cage, picks, values, context):
+    auto = values["target"] == "Auto"
+    targets, empty = [], 0
+    for one in bodies_in_sight(context) if auto else picks["models"]:
+        try:
+            targets.append(BodyTarget(one.shape))
+        except fc.FormError:
+            empty += 1
+            if not auto:
+                raise
+    if not targets:
+        raise fc.FormError("There is no other body in sight to pull to." if auto
+                           else "Select the bodies to pull to.")  # fmt: skip
+    return pull(cage, picks["points"], targets, _kind(values))
+
+
+_tool("Pull", [ft.Need("points"), ft.Need("models", "Target Bodies", "target", least=0,
+                                          prompt="For Select Targets")], [
+    ft.choice("target", "Target", ("Auto", "Select Targets"),
+              tip="Auto: the nearest place on any body in sight"),
     ft.choice("kind", "Pull Type", KINDS, KINDS[1]),
 ], lambda *a: _still_alike(_pull(*a)))  # fmt: skip
 

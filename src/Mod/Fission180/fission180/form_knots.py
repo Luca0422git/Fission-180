@@ -24,7 +24,7 @@ from .form_subdiv import _blend
 
 SAME = 1e-7  # of a side: two places nearer than this are one
 TOO_NEAR = ("Other lines end or stand too near for Exact to keep the surface there. Use Simple.")
-MOST = 40  # a cage grows to this many times its faces at most before the lines are made even
+MOST = 8  # a cage grows to this many times its faces at most before the lines are made even
 
 
 class _Wait(Exception):
@@ -50,10 +50,12 @@ class _TooMany(Exception):
 class Plain:
     """cage: without T points, every face with four corners when it had to be changed. weights: the
     Weights that give its points from the first cage's, one after the other ([]: they are the same).
-    source: the first cage's face under each face. lines: each of the first cage's edges as points."""
+    source: the first cage's face under each face. lines: each of the first cage's edges as points.
+    nearly: the T points count as corners here (see plain)."""
 
-    def __init__(self, cage, weights, source, lines):
+    def __init__(self, cage, weights, source, lines, nearly=False):
         self.cage, self.weights, self.source, self.lines = cage, weights, source, lines
+        self.nearly = nearly
 
 
 # -------------------------------------------------------------------- how much each edge covers
@@ -163,7 +165,8 @@ class _Mesh:
             else:
                 self.even[v], self.beside[v] = rows, there[2]
         self.exact = True  # did every row have what the rule needs
-        self.limit = MOST * len(self.faces) + 200
+        self.halved = 0
+        self.limit = MOST * len(self.faces) + 100
 
     def _enter(self, n, face):
         for a, b in zip(face, face[1:] + face[:1]):
@@ -685,6 +688,9 @@ class _Mesh:
     def halve(self, v):
         """The lines round star point v at half their distance, v and the points next to it by Catmull and
         Clark's rule: the surface stays what it is. Lines that are not there yet are put in."""
+        self.halved += 1
+        if self.halved > 4 * len(self.cage.faces) + 60:  # (a line that finds no way past star points)
+            raise _TooMany()
         wide, rows, even, ring = self.wide[v], self.rows, self.even[v], self.beside[v]
         if any(len(self.faces[n]) != 4 for n in self.go[v].values()):
             self.exact = False
@@ -800,7 +806,26 @@ def _sum(parts):
 
 # -------------------------------------------------------------------- for the surface
 def plain(cage):
-    """The Plain cage whose surface is the cage's."""
+    """The Plain cage whose surface is the cage's. Where the lines that end in T points run round the
+    form too often (or cross in a way that cannot be followed), the T points count as corners of the
+    faces they end at instead: a smooth surface too, only not quite the T-spline's (`nearly`). So a
+    form can always be drawn, finished and mended."""
+    try:
+        return _plain(cage)
+    except (fc.FormError, LookupError, ValueError, ArithmeticError, RecursionError):
+        if not cage.tees and not cage.knots or any(s not in cage.edges() for s in cage.tees.values()):
+            raise
+    from .form_modify_base import without_tees
+
+    corners = without_tees(cage)
+    corners = corners.copy() if corners is cage else corners
+    corners.knots = {}
+    lines = {e: list(e) for e in cage.edges()}
+    lines.update({(a, b): [a, *on, b] for (a, b), on in cage.split_sides().items()})
+    return Plain(corners, [], np.arange(len(cage.faces)), lines, True)
+
+
+def _plain(cage):
     if not cage.tees and not cage.knots:
         return Plain(cage, [], np.arange(len(cage.faces)), {e: list(e) for e in cage.edges()})
     wrong = [p for p, side in cage.tees.items() if side not in cage.edges()]
@@ -851,10 +876,18 @@ def insert(cage, edges, at=0.5):
     move. A line that ends inside the body ends in T points, where that keeps the surface; else (two
     lines that meet near their ends) it goes on as far as it must. -> (Cage, {"edges": the new edges}).
     Raises FormError where the lines near by do not allow it."""
+    return beside(cage, _one_way(cage, edges), at)
+
+
+def beside(cage, ways, at=0.5):
+    """insert's work, for sides (a, b) whose lines lie in the face that runs from a to b. Several
+    places: the furthest first, since each is cut off the near side."""
     wanted = [float(t) for t in (at if isinstance(at, (tuple, list)) else (at,))]
     if any(not 0.001 <= abs(t) <= 0.999 for t in wanted):
         raise fc.FormError("The new edge must lie between the picked edge and the next one.")
-    ways, knots = _one_way(cage, edges), stretches(cage)
+    from .form_modify_base import unsound
+
+    knots = stretches(cage)
     size = float(np.ptp(cage.points, axis=0).max()) or 1.0
     whole, _new = _with_lines(cage, knots, ways, wanted, None)  # (every line all the way round: exact)
     true = _places(whole)
@@ -864,6 +897,8 @@ def insert(cage, edges, at=0.5):
         try:
             out, new = _with_lines(cage, knots, ways, wanted, further)
         except fc.FormError:
+            continue
+        if unsound(out):  # (lines near each other whose T points do not fit together)
             continue
         if out.tees and _same_places(_places(out), true, 1e-9 * size):
             return out, {"edges": new}

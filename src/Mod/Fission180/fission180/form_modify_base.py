@@ -264,15 +264,17 @@ def rim_line(cage, edges, what="edges"):
 
 
 # -------------------------------------------------------------------- changing what is joined
-def rebuild(cage, faces, points=None, creases=None, tees=None, corners=None, frozen=None):
+def rebuild(cage, faces, points=None, creases=None, tees=None, corners=None, frozen=None, knots=None):
     """A cage with these faces, everything not given as it was; what lost its edge or its point
     goes too, and points without a face. -> (Cage, {old point: new point})."""
     out = fc.Cage(cage.points if points is None else points, faces,
                   cage.creases if creases is None else creases,
                   cage.corners if corners is None else corners,
                   cage.tees if tees is None else tees,
-                  cage.frozen if frozen is None else frozen, cage.symmetry)  # fmt: skip
+                  cage.frozen if frozen is None else frozen, cage.symmetry,
+                  cage.knots if knots is None else knots)  # fmt: skip
     edges = out.edges()
+    out.knots = {e: k for e, k in out.knots.items() if e in edges}
     out.creases = {e for e in out.creases if e in edges}
     out.tees = {p: side for p, side in out.tees.items() if side in edges}
     if not out.faces:
@@ -300,7 +302,7 @@ def without_tees(cage, faces=None):
         out.append(new)
     return fc.Cage(cage.points, out, creases, cage.corners,
                    {p: s for p, s in cage.tees.items() if p not in gone},
-                   cage.frozen, cage.symmetry)  # fmt: skip
+                   cage.frozen, cage.symmetry, cage.knots)  # fmt: skip
 
 
 def touching(cage, points):
@@ -347,7 +349,7 @@ class Sides:
             self.at[(a, b)] = [(x, p) for x, p in zip(u, chain)]
             for i, pair in enumerate(zip(chain, chain[1:])):
                 line_of[fc.edge(*pair)] = ((a, b), u[i], u[i + 1], pair, 1)
-        self.creased = {}
+        self.creased, self.knots = {}, {}
         for e in edges:
             key, u0, u1, pair, bank = line_of.get(e, (e, 0.0, 1.0, e, 0))
             self.at.setdefault(key, [(0.0, key[0]), (1.0, key[1])])
@@ -361,6 +363,8 @@ class Sides:
                 self.used[key][max(bank, nth)].update({u0: pair[0], u1: pair[1]})
             if e in cage.creases:
                 self.creased.setdefault(key, []).append((u0, u1))
+            if e in cage.knots:
+                self.knots.setdefault(key, []).append((u0, u1, cage.knots[e]))
 
     def param(self, face, side, t):
         """(key, u, bank) of the place t along the side; u is that of a point there already."""
@@ -395,7 +399,7 @@ class Sides:
 
     def finish(self, faces, symmetry=None):
         """The Cage of these faces."""
-        cage, tees, creases = self.cage, {}, set()
+        cage, tees, creases, knots = self.cage, {}, set(), {}
         for key, banks in self.used.items():
             for mine, other in (banks, banks[::-1]):
                 if not other:
@@ -410,8 +414,14 @@ class Sides:
                     line = sorted(bank)
                     creases.update(fc.edge(bank[x], bank[y]) for x, y in zip(line, line[1:])
                                    if u0 - EPS < (x + y) / 2 < u1 + EPS)  # fmt: skip
+            for u0, u1, k in self.knots.get(key, ()):  # (each piece its share of them)
+                for bank in banks:
+                    line = sorted(bank)
+                    knots.update({fc.edge(bank[x], bank[y]): k * (y - x) / (u1 - u0)
+                                  for x, y in zip(line, line[1:])
+                                  if x > u0 - EPS and y < u1 + EPS})  # fmt: skip
         return fc.Cage(np.array(self.points), faces, creases, cage.corners, tees, cage.frozen,
-                       cage.symmetry if symmetry is None else symmetry)  # fmt: skip
+                       cage.symmetry if symmetry is None else symmetry, knots)  # fmt: skip
 
     def clashes(self, wanted):
         """[(key, bank, u)]: where a bank has to be cut too: between two points both banks have,
