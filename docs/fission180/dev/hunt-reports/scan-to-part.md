@@ -8,7 +8,8 @@ Nothing half done. If someone goes on, best first:
 2. A colour map of how far a rebuilt part is from the scan (Fusion has none of its own; now: a section through both).
 3. Convert Mesh, Prismatic, of a soft form with nothing round or flat in it: 16,000 triangles took 3.5 minutes to give
    one face each. It could say so early and offer Organic. A knob of 4,000 triangles takes 9 to 12 s.
-4. For the parent, after merging: `python3 tools/fission180/make_ai_docs.py` and `python3 tools/fission180/parity.py`.
+4. For the parent, after merging, in this order: `python3 tools/fission180/parity.py`, then
+   `python3 tools/fission180/make_ai_docs.py` (generated files, not committed here).
 
 ## How it was tried
 
@@ -68,7 +69,19 @@ Very small and very big files are asked about; inside out, holes and many shells
 
 ## Tests run
 
-@@TESTS@@
+- Unit: `Ran 7089 tests ... FAILED (failures=7, errors=1, skipped=24)`. One of them (a new example without its recorded
+  answer) was put right after that run. The other seven are the generated files: made for a try, in the order above,
+  `test_ai_docs_contract`, `test_ai_docs_library` and `test_parity` are all OK; then put back.
+- Golden: `{'pass': 720, 'xfail': 2}`.
+- Headless: `1118 calls, 0 failed, 225 tools called, 0 missing`; agent 81 checks, 0 failed; rebuild 15, 0 failed; recognize
+  71 parts, 0 failed. Docs examples `260 items, 2 failed`: both this branch's (an answer worded anew, a new example);
+  recorded, then those two run again: `2 items, 0 failed`.
+- Window, 32 scenarios, all PASS: mesh_big_files, mesh_big_steps, mesh_careless, mesh_curvature_map, mesh_direct_tab,
+  mesh_edit_reopen, mesh_in_component, mesh_plane_cut, mesh_print, mesh_reduce_remesh, mesh_region_groups, mesh_repair,
+  mesh_scan_probes, mesh_scan_tools, mesh_separate_combine, progress_windows, scan_fit_section, scan_section_compare,
+  scan_stand_square, sketch_move_dialog, sketch_scale_dialog, book_modifyc_section, components2_copy, export_formats,
+  export_print, export_report, files_insert_3mf_unit, insert_mesh, insert_reopen, inspect_section, move_speed,
+  surface4_move_faces. `check_waits` 0. The other scenarios were not run here.
 
 ## Change list
 
