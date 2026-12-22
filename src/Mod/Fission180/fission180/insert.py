@@ -660,7 +660,50 @@ def mesh_bodies(doc):
 
 
 # -- Convert Mesh ----------------------------------------------------------------------------
+class ConvertStopped(InsertError):
+    """The person pressed Cancel or Esc in Convert Mesh's progress window."""
+
+
+_RUN = [None]  # what the running conversion tells how far it is; returns False to stop
+
+
+def _tick(fraction):
+    if _RUN[0] is not None and _RUN[0](fraction) is False:
+        raise ConvertStopped(
+            "Stopped: nothing was converted. Method Faceted is the quickest, or make the mesh "
+            "smaller first (MESH > MODIFY > Reduce)."
+        )
+
+
 def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
+    """_solid_from_mesh, with one progress window over the whole of it for a big mesh. Cancel
+    stops it (ConvertStopped): before, it only stopped the fitting and one flat face per
+    triangle was built all the same, which on a big mesh takes as long again."""
+    from . import mesh_fit
+
+    if _RUN[0] is not None or mesh is None:
+        return _solid_from_mesh(mesh, method, tolerance, fit)
+    window = None
+    mesh_fit.STATE["cancelled"] = False
+    mesh_fit.STATE["last"] = None
+    try:
+        if mesh_fit.PROGRESS is None:
+            window = mesh_fit._window_for(int(mesh.CountFacets))
+        _RUN[0] = mesh_fit.PROGRESS or window
+        solid = _solid_from_mesh(mesh, method, tolerance, fit)
+        _tick(1.0)  # (pressed during FreeCAD's last step, which cannot be stopped)
+        return solid
+    except ConvertStopped:
+        mesh_fit.STATE["cancelled"] = True
+        log("Convert Mesh: stopped, nothing converted")
+        raise
+    finally:
+        _RUN[0] = None
+        if window is not None:
+            window.close()
+
+
+def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     """A solid from a watertight mesh (a compound of solids when the mesh is several separate
     parts: _solid_of_parts). Faceted keeps one flat face per triangle; Prismatic
     merges the triangles that lie in one plane into one face and, like Fusion's Prismatic,
@@ -706,7 +749,10 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
         if fitted is not None:
             return fitted
     try:
+        _tick(0.9)
         solid = _solid_from_regions(mesh, method != "Faceted", tolerance)
+    except ConvertStopped:
+        raise
     except Exception as exc:  # (never a wrong body: the old way instead, said in the log)
         solid = None
         clean = False
@@ -721,6 +767,18 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
             "(MESH tab > Repair, Rebuild)."
         )
     return solid
+
+
+def free_form_note():
+    """What to say after Prismatic met a free-form body: nothing in it is flat or round."""
+    from . import mesh_fit
+
+    if ((mesh_fit.STATE.get("last") or {}).get("free_form") or 0.0) < 0.5:
+        return ""
+    return (
+        "This is mostly a free-form body: where nothing flat or round fits, Prismatic makes one "
+        "flat face per triangle. Method Organic makes smooth faces."
+    )
 
 
 NOT_WATERTIGHT = (
@@ -817,11 +875,12 @@ def _fitted_solid(mesh, organic=False):
     from . import mesh_fit, mesh_fit_core
 
     try:
-        solid, stats = mesh_fit.solid(mesh, organic=organic)
+        solid, stats = mesh_fit.solid(mesh, progress=_RUN[0], organic=organic)
     except mesh_fit_core.Cancelled:
-        mesh_fit.STATE["cancelled"] = True
-        log("Convert Mesh: fitting the round areas was cancelled; flat faces built instead")
+        _tick(0.0)  # (raises: the window still says so)
         return None
+    except ConvertStopped:
+        raise
     except Exception as exc:  # (never a wrong body: the flat faces instead, said in the log)
         log("Convert Mesh: the round areas could not be fitted (%s); flat faces built" % exc)
         return None
@@ -886,7 +945,10 @@ def _solid_from_faces(mesh, prismatic, tolerance, apart):
 
     made = []
     not_flat = set()
+    _tick(0.92)
     for (loops, normal), members in zip(found, stats["members"]):
+        if len(made) % 200 == 0:
+            _tick(0.92 + 0.06 * len(made) / len(found))
         wires = [
             Part.Wire([edge(a, b) for a, b in zip(loop, loop[1:] + loop[:1])]) for loop in loops
         ]
@@ -911,6 +973,7 @@ def _solid_from_faces(mesh, prismatic, tolerance, apart):
         made.append(face)
     if not_flat:
         raise _NotFlat(not_flat)
+    _tick(0.98)
     if all(len(loops) == 1 for loops, _normal in found):
         shells = [Part.Shell(made)]
     else:

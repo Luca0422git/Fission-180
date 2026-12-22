@@ -1105,11 +1105,10 @@ class ConvertMeshPanel(_InsertPanel):
                 bodies.show_tip(self.body)
             except Exception:
                 pass
-            if mesh_fit.STATE.get("cancelled"):
-                self.say(
-                    "Fitting the round faces was cancelled: they stay many flat faces. OK "
-                    "keeps that; convert again to fit them."
-                )
+            if self.step.Method == "Prismatic" and not mesh_fit.STATE.get("cancelled"):
+                note = insert.free_form_note()
+                if note:
+                    self.say(note)
 
     # -- finishing ----------------------------------------------------------------------
     def accept(self):

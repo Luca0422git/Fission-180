@@ -361,6 +361,7 @@ def convert_mesh(ctx, args):
     round_faces = sum(1 for k in kinds if k != "Part::GeomPlane")
     flat = sum(1 for a, k in zip(areas, kinds) if a >= 0.005 * total and k == "Part::GeomPlane")
     small = len(faces) - round_faces - flat
+    note = insert.free_form_note() if method == "prismatic" else ""
     text = (
         "Done: %s. The solid body %r (id %r): %s faces from %s triangles (%s; %d big flat "
         "faces, %d round or smooth faces fitted, %d small flat facets of unfitted areas), "
@@ -389,7 +390,8 @@ def convert_mesh(ctx, args):
             " (parametric: an edit of the mesh's steps updates the solid)" if parametric else "",
         )
     )
-    text = text.rstrip() + " " + summary(doc) + broke_text(doc, before)
+    text = text.rstrip() + (" " + note if note else "") + " " + summary(doc)
+    text += broke_text(doc, before)
     return bridge_core.result(text + _took(seconds))
 
 

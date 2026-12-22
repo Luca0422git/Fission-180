@@ -43,7 +43,7 @@ class _Window:
         from .progress_window import ProgressWindow
 
         self.window = ProgressWindow(
-            "Convert Mesh: fitting the round faces of %s triangles..." % "{:,}".format(triangles),
+            "Convert Mesh: %s triangles..." % "{:,}".format(triangles),
             name="Fission180ConvertMeshProgress",
             after_ms=700,
         )
@@ -422,8 +422,8 @@ def _outline_edges(face):
     return sum(1 for n in count.values() if n == 1)
 
 
-def build(found, mesh_points, tolerance=0.0):
-    """The faces of mesh_fit_core.outline's answer, sewn: (faces, regions, compound, failed):
+def build(found, mesh_points):
+    """The faces of mesh_fit_core.outline's answer: (faces, regions, failed):
     faces[i] is region regions[i]'s face; failed: the regions whose face could not be made."""
     import Part
 
@@ -473,6 +473,13 @@ def build(found, mesh_points, tolerance=0.0):
             continue
         faces.append(face)
         regions.append(r)
+    return faces, regions, failed
+
+
+def sew(faces, tolerance=0.0):
+    """The faces joined where their edges meet."""
+    import Part
+
     joined = Part.Compound(faces)
     joined.sewShape()
     for share in (0.1, 0.5):
@@ -483,7 +490,7 @@ def build(found, mesh_points, tolerance=0.0):
         # a tenth of it, then half)
         joined = Part.Compound(faces)
         joined.sewShape(max(1e-6, share * tolerance))
-    return faces, regions, joined, failed
+    return joined
 
 
 def _smaller(pair, found):
@@ -564,6 +571,7 @@ def _solid(mesh, tolerance, progress, organic=False):
         stats["why"] = "not a closed mesh"
         return None, stats
     region, models, tol, m = fc.segment(points, facets, tolerance, progress, organic=organic)
+    stats["free_form"] = m.free_form  # the share of the area where nothing flat or round fits
     if organic:  # the free-form areas left: smooth B-spline patches
         from . import mesh_organic_core
 
@@ -633,7 +641,7 @@ def _assemble(found, points, m, tol, mesh):
 
     areas = fc.region_areas(m, found)
     found["areas"] = areas
-    faces, regions, joined, failed = build(found, points, tol)
+    faces, regions, failed = build(found, points)
     if failed:
         return None, failed, "%d face(s) could not be made" % len(failed)
     # each fitted face must cover what its triangles cover (a face made on the wrong side of
@@ -654,6 +662,8 @@ def _assemble(found, points, m, tol, mesh):
             off.add(r)
     if off:
         return None, off, "%d fitted face(s) do not cover their triangles" % len(off)
+    # (sewn only now: on a big mesh that takes far longer than every check before it)
+    joined = sew(faces, tol)
     shells = joined.Shells
     if len(shells) != 1 or not shells[0].isClosed() or len(shells[0].Faces) != len(faces):
         free = []
