@@ -105,7 +105,8 @@ For any job bigger than a single step, do this first:
    (`inspect_design`, `measure`).
 3. **Say how long it takes** when the plan's cost has `say_first` (a big study, a big mesh):
    Fission 180's window does not respond while a long call runs.
-4. Then build one step at a time, checking the numbers each answer gives.
+4. Then build, checking the numbers each answer gives: `run_steps` takes the steps you already
+   know in one call (one undo step; it stops at one that fails and says which).
 
 A single change you already know ("round these edges with 2 mm") needs no plan: call the
 tool. `plan_approach` says so too (`single_step`).

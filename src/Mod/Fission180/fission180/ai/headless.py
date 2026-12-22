@@ -17,7 +17,7 @@ import sys
 import FreeCAD as App
 
 from .. import log, warn
-from . import bridge_core, catalog, executor
+from . import bridge_core, catalog, executor, reply
 
 
 class HeadlessHost(executor.Host):
@@ -76,7 +76,8 @@ def info(path, host=None):
         ("properties", "physical_properties"),
         ("parameters", "list_parameters"),
     ):
-        answer = call(tool, {}, host)
+        with reply.everything():  # (an AI gets the first rows of the long lists)
+            answer = call(tool, {}, host)
         if answer["is_error"]:
             out[key] = {"error": answer["text"]}
             continue

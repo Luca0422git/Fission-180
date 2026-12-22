@@ -1,0 +1,772 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Configurations (gap G-66) in real FreeCAD, no window; run by
+Fission180Tests/unit/test_configurations_freecad.py. Prints "configurations check BAD <what>"
+for every failed check and "configurations check done <n>" at the end.
+
+The design: a block 20 x 10 x 5 mm (user parameters width = 20 mm, depth = width / 2; the
+height 5 mm is the Pad's own size) with a 4 x 4 mm hole through it (a Pocket), and a second
+block 10 x 10 x 5 mm beside it. Volumes by hand:
+
+    the block                 20 x 10 x 5  = 1000 mm3, less the hole 4 x 4 x 5 = 80: 920
+    width 30 (depth 15)       30 x 15 x 5  = 2250 - 80 = 2170
+    height 8 (20 x 10)        20 x 10 x 8  = 1600 - 128 = 1472
+"""
+
+import math
+import os
+import tempfile
+
+import FreeCAD as App
+import Part
+import Sketcher
+
+from fission180 import appearance, bodies, body_visibility, components
+from fission180 import configurations as conf
+from fission180 import configurations_core as core
+from fission180 import design_insert, material, parameters, timeline_ops
+
+_count = [0]
+V = App.Vector
+
+
+def check(ok, what, detail=""):
+    _count[0] += 1
+    print(
+        "configurations check %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail),
+        flush=True,
+    )
+
+
+def near(got, wanted, what):
+    check(abs(got - wanted) < 1e-6 * max(1.0, abs(wanted)), what, "%r, not %r" % (got, wanted))
+
+
+def refused(fn, words, what):
+    try:
+        fn()
+    except (conf.Error, parameters.core.ParameterError) as exc:
+        check(words in str(exc), what, "said: %s" % exc)
+        return
+    check(False, what, "not refused")
+
+
+def rectangle(body, name, x, y, w, h):
+    sketch = body.newObject("Sketcher::SketchObject", name)
+    plane = [f for f in body.Origin.OriginFeatures if f.Role == "XY_Plane"][0]
+    sketch.AttachmentSupport = [(plane, "")]
+    sketch.MapMode = "FlatFace"
+    pts = [V(x, y, 0), V(x + w, y, 0), V(x + w, y + h, 0), V(x, y + h, 0)]
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(pts[i], pts[(i + 1) % 4]))
+    for i in range(4):
+        sketch.addConstraint(Sketcher.Constraint("Coincident", i, 2, (i + 1) % 4, 1))
+    for i in (0, 2):
+        sketch.addConstraint(Sketcher.Constraint("Horizontal", i))
+    for i in (1, 3):
+        sketch.addConstraint(Sketcher.Constraint("Vertical", i))
+    sketch.addConstraint(Sketcher.Constraint("DistanceX", -1, 1, 0, 1, x))
+    sketch.addConstraint(Sketcher.Constraint("DistanceY", -1, 1, 0, 1, y))
+    across = sketch.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, w))
+    up = sketch.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, h))
+    return sketch, ".Constraints[%d]" % across, ".Constraints[%d]" % up
+
+
+def design(name="Bracket"):
+    doc = App.newDocument(name)
+    doc.UndoMode = 1
+    parameters.add_user(doc, "width", "mm", "20 mm")
+    parameters.add_user(doc, "depth", "mm", "width / 2")
+    block = components.new_body_in(doc, None, label="Block")
+    sketch, across, up = rectangle(block, "Base", 0, 0, 20, 10)
+    parameters.set_model(doc, {"object": sketch.Name, "path": across}, "width")
+    parameters.set_model(doc, {"object": sketch.Name, "path": up}, "depth")
+    pad = block.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = sketch, 5
+    block.Tip = pad
+    cut, _a, _u = rectangle(block, "Cut", 3, 3, 4, 4)
+    hole = block.newObject("PartDesign::Pocket", "Pocket")
+    hole.Profile, hole.Type, hole.Midplane = cut, 1, True
+    block.Tip = hole
+    second = components.new_body_in(doc, None, label="Second")
+    other, _a, _u = rectangle(second, "Other", 50, 0, 10, 10)
+    pad2 = second.newObject("PartDesign::Pad", "Pad2")
+    pad2.Profile, pad2.Length = other, 5
+    second.Tip = pad2
+    doc.recompute()
+    doc.clearUndos()
+    return doc, block, second
+
+
+def rows(doc):
+    return conf.load(doc)["rows"]
+
+
+def value(doc, row, column):
+    return core.resolve(conf.load(doc), row)[column]
+
+
+def table_and_sizes():
+    doc, block, _second = design()
+    near(block.Shape.Volume, 920, "the design as made")
+    refused(lambda: conf.add_rows(doc), "no configurations yet", "no table: said plainly")
+    conf.create(doc)
+    check(conf.is_configured(doc), "configured")
+    check(len(doc.UndoNames) == 1, "Create is one undo step", doc.UndoNames)
+    refused(lambda: conf.create(doc), "already", "a second table is refused")
+    check(
+        conf.STORE not in [o.Name for o, _b in timeline_ops.steps(doc)], "no step in the timeline"
+    )
+    width, depth, height = conf.add_columns(
+        doc,
+        [
+            conf.aspect_for(doc, "parameter", name="width"),
+            conf.aspect_for(doc, "parameter", name="depth"),
+            conf.aspect_for(doc, "model", doc.getObject("Pad"), "Length"),
+        ],
+    )
+    first = rows(doc)[0]["id"]
+    check(
+        [value(doc, first, c) for c in (width, depth, height)] == ["20 mm", "width / 2", "5 mm"],
+        "the cells start with what the design has",
+        [value(doc, first, c) for c in (width, depth, height)],
+    )
+    wide, tall = conf.add_rows(doc, 2)
+    conf.set_cell(doc, wide, width, "30")
+    check(value(doc, wide, width) == "30 mm", "a number gets its unit")
+    near(block.Shape.Volume, 920, "a cell of another configuration leaves the design alone")
+    conf.set_cell(doc, tall, height, "4 mm * 2")
+    steps = len(doc.UndoNames)
+    check(conf.activate(doc, wide) == "", "activate Wide")
+    check(len(doc.UndoNames) == steps + 1, "one undo step to activate", doc.UndoNames)
+    near(block.Shape.Volume, 2170, "Wide: 30 x 15 x 5 less the hole")
+    conf.activate(doc, tall)
+    near(block.Shape.Volume, 1472, "Tall: 20 x 10 x 8 less the hole")
+    check(dict(doc.getObject("Pad").ExpressionEngine) != {}, "a formula of a cell is a formula")
+    doc.undo()
+    near(block.Shape.Volume, 2170, "Undo: Wide again")
+    check(conf.load(doc)["active"] == wide, "Undo: and active")
+    doc.redo()
+    near(block.Shape.Volume, 1472, "Redo: Tall again")
+    conf.activate(doc, first)
+    near(block.Shape.Volume, 920, "the first one is what it was")
+
+    # changed outside the table: the active configuration's own
+    parameters.set_user(doc, "width", "40 mm")
+    doc.recompute()
+    check(value(doc, first, width) == "40 mm", "Change Parameters changes the active one")
+    check(value(doc, tall, width) == "20 mm", "and no other one")
+    conf.activate(doc, tall)
+    near(block.Shape.Volume, 1472, "Tall did not change")
+    conf.activate(doc, first)
+    near(block.Shape.Volume, 40 * 20 * 5 - 80, "40 x 20 x 5 was kept")
+
+    # typed in the active row: the design follows; what it cannot be is refused
+    conf.set_cell(doc, first, width, "2 cm")
+    near(block.Shape.Volume, 920, "typed in the active row: 2 cm")
+    check(value(doc, first, width) == "2 cm", "and stays spelled 2 cm")
+    refused(lambda: conf.set_cell(doc, first, width, "nothing_like_it"), "nothing_like_it", "name")
+    refused(lambda: conf.set_cell(doc, wide, width, "30 deg"), "", "an angle is no length")
+    refused(lambda: conf.set_cell(doc, wide, width, "width * 2"), "itself", "not from itself")
+    steps = len(doc.UndoNames)
+    refused(lambda: conf.set_cell(doc, first, height, "0 mm"), "", "a height of 0 is refused")
+    near(block.Shape.Volume, 920, "a refused value changes nothing")
+    check(len(doc.UndoNames) == steps, "and leaves no undo step", doc.UndoNames)
+    check(value(doc, first, height) == "5 mm", "the cell is as it was", value(doc, first, height))
+
+    # width from depth in one configuration, depth from width in the other: no circle on the way
+    conf.set_cells(doc, [(wide, width, "depth * 2"), (wide, depth, "12 mm")])
+    conf.activate(doc, wide)
+    near(block.Shape.Volume, 24 * 12 * 5 - 80, "width = depth * 2 with depth 12")
+    conf.activate(doc, first)
+    near(block.Shape.Volume, 920, "and back to depth = width / 2")
+
+    # rename, delete, order
+    parameters.rename_user(doc, "depth", "deep")
+    check(value(doc, wide, width) == "deep * 2", "a rename reaches the cells")
+    parameters.add_user(doc, "extra", "mm", "1 mm")
+    conf.set_cell(doc, tall, height, "extra * 8")
+    refused(lambda: parameters.remove_user(doc, "extra"), "configuration table", "used by a cell")
+    conf.activate(doc, tall)
+    near(block.Shape.Volume, 1472, "8 x 1 mm high")
+    conf.delete_rows(doc, [tall])
+    check([r["id"] for r in rows(doc)] == [first, wide], "the active one deleted")
+    near(block.Shape.Volume, 920, "the original one is active then")
+    refused(lambda: conf.delete_rows(doc, [first]), "original", "the original one stays")
+
+    # a sketch dimension keeps its column when the constraints before it go
+    sketch = doc.getObject("Other")
+    spot = conf.aspect_for(doc, "model", sketch, ".Constraints[10]")
+    size = conf.add_columns(doc, [spot])[0]
+    conf.set_cell(doc, wide, size, "25 mm")
+    sketch.delConstraint(8)
+    conf.activate(doc, wide)
+    near(doc.getObject("Pad2").Shape.Volume, 25 * 10 * 5, "found again")
+    conf.activate(doc, first)
+
+    # saved with another value than was last written, opened again
+    parameters.set_user(doc, "width", "22 mm")
+    doc.recompute()
+    folder = tempfile.mkdtemp()
+    path = os.path.join(folder, "Bracket.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    check(value(doc, first, width) == "22 mm", "saved")
+    check(conf.stored(doc) == conf.load(doc), "the file holds what the design had")
+    conf.activate(doc, wide)
+    near(doc.getObject("Pocket").Shape.Volume, 24 * 12 * 5 - 80, "works after opening")
+
+
+def suppression():
+    doc, block, second = design("Plates")
+    conf.create(doc)
+    first = rows(doc)[0]["id"]
+    hole, lone = conf.add_columns(
+        doc,
+        [
+            conf.aspect_for(doc, "suppress", doc.getObject("Pocket")),
+            conf.aspect_for(doc, "suppress", doc.getObject("Pad2")),
+        ],
+    )
+    plain, single = conf.add_rows(doc, 2)
+    conf.set_cell(doc, plain, hole, True)
+    conf.set_cell(doc, single, lone, True)
+    steps = len(doc.UndoNames)
+    check(conf.activate(doc, plain) == "", "activate Plain")
+    check(len(doc.UndoNames) == steps + 1, "one undo step", doc.UndoNames)
+    near(block.Shape.Volume, 1000, "no hole: 20 x 10 x 5")
+    check(conf.activate(doc, single) == "", "a body's only step off is no failure")
+    near(block.Shape.Volume, 920, "the hole is back")
+    check(timeline_ops.is_suppressed(doc.getObject("Pad2")), "the second block is off")
+    check(not bodies.has_solid(second), "and its body has no solid")
+    conf.activate(doc, first)
+    near(second.Shape.Volume, 500, "the second block is back")
+
+    # by hand in the timeline: the active configuration's own
+    timeline_ops.suppress(doc, ["Pocket"])
+    check(value(doc, first, hole) is True, "Suppress in the timeline")
+    check(value(doc, single, hole) is False, "leaves the others alone")
+    conf.activate(doc, single)
+    near(block.Shape.Volume, 920, "and their hole")
+    conf.activate(doc, first)
+    near(block.Shape.Volume, 1000, "kept suppressed")
+    conf.set_column(doc, hole, "invert")
+    check([value(doc, r, hole) for r in (first, plain, single)] == [False, False, True], "invert")
+    near(block.Shape.Volume, 920, "the active one followed the bulk change")
+    conf.set_column(doc, hole, "off")
+    check(not any(value(doc, r, hole) for r in (first, plain, single)), "Unsuppress All")
+
+    # a step taken along by the one before it keeps what its own cell says
+    pad = conf.add_columns(doc, [conf.aspect_for(doc, "suppress", doc.getObject("Pad"))])[0]
+    conf.set_cell(doc, plain, pad, True)
+    conf.set_cell(doc, single, hole, True)
+    conf.activate(doc, plain)
+    check(timeline_ops.is_suppressed(doc.getObject("Pocket")), "the Pocket went with its Pad")
+    check(value(doc, plain, hole) is False, "but its own cell still says on")
+    conf.activate(doc, single)
+    near(block.Shape.Volume, 1000, "Pad on, Pocket off by its own cell")
+    conf.activate(doc, first)
+    near(block.Shape.Volume, 920, "both on")
+
+    # sizes and suppression together: the hole does not fit the small one, where it is off
+    width = conf.add_columns(doc, [conf.aspect_for(doc, "parameter", name="width")])[0]
+    conf.set_cells(doc, [(single, width, "6 mm"), (single, hole, True)])
+    check(conf.activate(doc, single) == "", "small without the hole builds")
+    near(block.Shape.Volume, 6 * 3 * 5, "6 x 3 x 5")
+    check(conf.activate(doc, first) == "", "and back")
+    near(block.Shape.Volume, 920, "with the hole")
+
+    # the step is deleted: its column goes
+    timeline_ops.delete(doc, ["Pocket"])
+    check(hole not in core.resolve(conf.load(doc), first), "the column of a deleted step goes")
+
+
+def looks():
+    doc, block, second = design("Colours")
+    part = components.new_component(doc, "Lid", None)
+    inner = components.new_body_in(doc, part, label="Inner")
+    third, _a, _u = rectangle(inner, "Third", 0, 50, 10, 10)
+    pad3 = inner.newObject("PartDesign::Pad", "Pad3")
+    pad3.Profile, pad3.Length = third, 5
+    inner.Tip = pad3
+    doc.recompute()
+    conf.create(doc)
+    first = rows(doc)[0]["id"]
+    mat, look, eye, lid = conf.add_columns(
+        doc,
+        [
+            conf.aspect_for(doc, "material", block),
+            conf.aspect_for(doc, "appearance", block),
+            conf.aspect_for(doc, "visible", second),
+            conf.aspect_for(doc, "visible", part),
+        ],
+    )
+    table = conf.load(doc)
+    check(
+        [t["name"] for t in table["themes"]] == ["Material Theme", "Appearance Theme"],
+        "materials and looks have their theme tables",
+    )
+    (other,) = conf.add_rows(doc)
+    mats, paints = table["themes"]
+    mat_row = conf.add_theme_row(doc, mats["id"])
+    conf.set_cell(doc, mat_row, mat, "pla")
+    look_row = conf.add_theme_row(doc, paints["id"])
+    own = appearance.custom((1.0, 0.0, 0.5))
+    refused(lambda: conf.set_cell(doc, look_row, look, own["key"]), "no appearance", "unknown look")
+    appearance.keep_look(doc, own)
+    conf.set_cell(doc, look_row, look, own["key"])
+    head = {t["id"]: core.theme_column(table, t["id"])["id"] for t in (mats, paints)}
+    conf.set_cells(doc, [(other, head[mats["id"]], mat_row), (other, head[paints["id"]], look_row)])
+    conf.set_cells(doc, [(other, eye, False), (other, lid, False)])
+    before = material.mass(block)
+    steel = material.effective(block)[1]
+    conf.activate(doc, other)
+    check(material.key_of(block) == "pla", "PLA")
+    near(material.mass(block) / before, material.density_of("pla") / steel, "its mass follows")
+    check(appearance.effective(block)["key"] == own["key"], "the own colour")
+    check(not body_visibility.drawn(second), "Second is hidden")
+    check(not body_visibility.drawn(part) and not body_visibility.drawn(inner), "Lid is hidden")
+    conf.activate(doc, first)
+    near(material.mass(block), before, "steel again")
+    check(appearance.get(block)["body"] is None, "no appearance of its own again")
+    check(body_visibility.drawn(second), "Second shows")
+    check(body_visibility.drawn(part) and body_visibility.drawn(inner), "Lid shows with its body")
+
+    # by hand: only the active configuration, with a theme of its own
+    material.assign(block, "abs")
+    check(value(doc, first, mat) == "abs", "a material given by hand")
+    check(value(doc, other, mat) == "pla", "leaves the other configuration's")
+    body_visibility.set_shown(second, False)
+    check(value(doc, first, eye) is False and value(doc, other, lid) is False, "an eye by hand")
+    folder = tempfile.mkdtemp()
+    path = os.path.join(folder, "Colours.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    conf.activate(doc, other)
+    block = [b for b in bodies.list_bodies(doc) if b.Label == "Block"][0]
+    check(appearance.effective(block)["key"] == own["key"], "the own colour survives a save")
+
+
+def themes():
+    doc, block, _second = design("Themes")
+    conf.create(doc)
+    first = rows(doc)[0]["id"]
+    width, hole = conf.add_columns(
+        doc,
+        [
+            conf.aspect_for(doc, "parameter", name="width"),
+            conf.aspect_for(doc, "suppress", doc.getObject("Pocket")),
+        ],
+    )
+    wide, _same = conf.add_rows(doc, 2)
+    conf.set_cells(doc, [(wide, width, "30 mm"), (wide, hole, True)])
+    theme = conf.make_theme(doc, [width, hole], "Size")
+    table = conf.load(doc)
+    holder = core.theme(table, theme)
+    check([r["name"] for r in holder["rows"]] == ["Theme 1", "Theme 2"], "two themes for three")
+    near(block.Shape.Volume, 920, "moving columns changes nothing")
+    conf.activate(doc, wide)
+    near(block.Shape.Volume, 30 * 15 * 5, "the theme's width and no hole")
+    big = holder["rows"][1]["id"]
+    conf.set_cell(doc, big, width, "40 mm")
+    near(block.Shape.Volume, 40 * 20 * 5, "a cell of the theme in use changes the design")
+    head = core.theme_column(table, theme)["id"]
+    conf.set_cell(doc, wide, head, holder["rows"][0]["id"])
+    near(block.Shape.Volume, 920, "another theme picked for the active configuration")
+    refused(
+        lambda: conf.delete_theme_row(doc, theme, holder["rows"][0]["id"]), "is used by", "in use"
+    )
+    conf.delete_theme_row(doc, theme, big)
+    conf.move_to_top(doc, width)
+    conf.move_to_top(doc, hole)
+    check(conf.load(doc)["themes"] == [], "a theme table without columns goes")
+    conf.activate(doc, first)
+    near(block.Shape.Volume, 920, "all as it was")
+    doc.undo()
+    doc.undo()
+    check(len(conf.load(doc)["themes"]) == 1, "Undo brings the theme table back")
+
+
+def _volumes(comp):
+    return sorted(round(b.Shape.Volume, 6) for b in components.bodies_in(comp.Document, comp))
+
+
+def _source(folder):
+    """Bracket.FCStd, saved with Bracket active: Bracket (920 and 500 mm3), Wide (width 30, in PLA:
+    2170 and 500), Single (no hole, Second off: 1000)."""
+    doc, block, second = design()
+    conf.create(doc)
+    ids = conf.add_columns(
+        doc,
+        [
+            conf.aspect_for(doc, "parameter", name="width"),
+            conf.aspect_for(doc, "suppress", doc.getObject("Pocket")),
+            conf.aspect_for(doc, "visible", second),
+            conf.aspect_for(doc, "material", block),
+        ],
+    )
+    wide, single = conf.add_rows(doc, 2)
+    conf.rename_row(doc, wide, "Wide")
+    conf.rename_row(doc, single, "Single")
+    theme = conf.load(doc)["themes"][0]["id"]
+    pla = conf.add_theme_row(doc, theme)
+    head = core.theme_column(conf.load(doc), theme)["id"]
+    conf.set_cells(
+        doc,
+        [
+            (wide, ids[0], "30 mm"),
+            (pla, ids[3], "pla"),
+            (wide, head, pla),
+            (single, ids[1], True),
+            (single, ids[2], False),
+        ],
+    )
+    doc.saveAs(os.path.join(folder, "Bracket.FCStd"))
+    return doc, ids, wide, single
+
+
+def inserted():
+    folder = tempfile.mkdtemp()
+    source, ids, wide, single = _source(folder)
+    doc = App.newDocument("Frame")
+    doc.UndoMode = 1
+    doc.saveAs(os.path.join(folder, "Frame.FCStd"))
+    one = design_insert.insert_linked(doc, source, configuration=wide)
+    two = design_insert.insert_linked(doc, source)
+    doc.recompute()
+    check(one.Label == "Bracket - Wide" and two.Label == "Bracket", "names", (one.Label, two.Label))
+    check(_volumes(one) == [500, 2170], "Wide came in", _volumes(one))
+    check(_volumes(two) == [500, 920], "and the active one beside it", _volumes(two))
+    near(components.bodies_in(source, None)[0].Shape.Volume, 920, "the source is left alone")
+    check(conf.load(source)["active"] != wide, "and its active configuration")
+    held = [b for b in components.bodies_in(doc, one) if b.Shape.Volume > 1000][0]
+    check(material.key_of(held) == "pla", "in PLA", material.key_of(held))
+    check(len(App.listDocuments()) == 2, "no copy left open", list(App.listDocuments()))
+    check(sorted(os.listdir(folder)) == ["Bracket.FCStd", "Frame.FCStd"], "nor left in the folder")
+
+    doc.clearUndos()
+    one.Placement = App.Placement(V(0, 0, 100), App.Rotation())
+    doc.recompute()
+    design_insert.switch_configuration(one, single)
+    check(_volumes(one) == [1000], "Switch Configuration: Single has one body", _volumes(one))
+    check(one.Label == "Bracket - Single", "its name follows", one.Label)
+    near(one.Placement.Base.z, 100, "it stays in its place")
+    check(_volumes(two) == [500, 920], "the other one stays", _volumes(two))
+    check(len(doc.UndoNames) == 1, "one undo step", doc.UndoNames)
+    doc.undo()
+    doc.recompute()
+    check(_volumes(one) == [500, 2170], "Undo: Wide again", _volumes(one))
+    check(design_insert.configuration_of(one) == (wide, "Wide"), "and it says so")
+
+    # another configuration made active in the source, and a changed one: Get Latest
+    conf.activate(source, single)
+    conf.rename_row(source, wide, "Broad")
+    conf.set_cell(source, wide, ids[0], "40 mm")
+    source.save()
+    design_insert.refresh(doc)
+    doc.recompute()
+    check(_volumes(two) == [500, 920], "the source's active one is not taken over", _volumes(two))
+    check(design_insert.out_of_date(one), "out of date")
+    check(design_insert.get_latest(one), "Get Latest changes it")
+    check(_volumes(one) == [500, 40 * 20 * 5 - 80], "40 x 20 x 5 less the hole", _volumes(one))
+    check(design_insert.configuration_of(one)[1] == "Broad", "with its new name")
+    check(_volumes(two) == [500, 920], "the original is what it was", _volumes(two))
+    check(not design_insert.out_of_date(one), "up to date")
+
+    # opened again without the source's help
+    doc.save()
+    path = doc.FileName
+    for name in list(App.listDocuments()):
+        App.closeDocument(name)
+    doc = App.openDocument(path)
+    doc.recompute()
+    one = [c for c in components.list_components(doc) if c.Label.startswith("Bracket - ")][0]
+    check(_volumes(one) == [500, 3920], "after opening", _volumes(one))
+
+    # Break Link brings the steps of that configuration
+    design_insert.break_link(one)
+    check(not design_insert.is_linked(one), "no longer linked")
+    check(design_insert.configuration_of(one) is None, "nor a configuration")
+    check(_volumes(one) == [500, 3920], "the same solids", _volumes(one))
+    pads = [o for o in doc.Objects if o.TypeId == "PartDesign::Pad"]
+    check(len(pads) == 2, "with their steps", [o.Name for o in pads])
+
+    # the row it shows is deleted in the source
+    three = [c for c in components.list_components(doc) if design_insert.is_linked(c)][0]
+    source = App.openDocument(os.path.join(folder, "Bracket.FCStd"))
+    design_insert.switch_configuration(three, wide)
+    conf.delete_rows(source, [wide])
+    source.save()
+    App.setActiveDocument(doc.Name)
+    refused(lambda: design_insert.get_latest(three), "Switch Configuration", "its row is gone")
+    check(_volumes(three) == [500, 3920], "it stays as it was", _volumes(three))
+
+
+def linked_material():
+    """A plain linked design (no configurations) in PLA weighs what PLA weighs."""
+    folder = tempfile.mkdtemp()
+    source, block, _second = design()
+    material.assign(block, "pla")
+    source.saveAs(os.path.join(folder, "Part.FCStd"))
+    doc = App.newDocument("Holder")
+    doc.saveAs(os.path.join(folder, "Holder.FCStd"))
+    comp = design_insert.insert_linked(doc, source)
+    held = [b for b in components.bodies_in(doc, comp) if b.Shape.Volume > 600][0]
+    near(material.mass(held), material.mass(block), "a linked body weighs what its source does")
+
+
+def exported():
+    """Every configuration to a file, read back; the design stays as it is, saved or not."""
+    from fission180 import configurations_export as ce
+
+    folder = tempfile.mkdtemp()
+    doc, ids, wide, single = _source(folder)
+    first = rows(doc)[0]["id"]
+    conf.set_cell(doc, wide, ids[0], "36 mm")  # (not saved)
+    before = conf.load(doc)
+    out = os.path.join(folder, "out")
+    done = ce.export_configurations(doc, [first, wide, single], out)
+    names = sorted(os.listdir(out))
+    wanted = ["Bracket-Bracket.step", "Bracket-Single.step", "Bracket-Wide.step"]
+    check(names == wanted and not done["failed"], "a file each", (names, done["failed"]))
+    got = {n: Part.read(os.path.join(out, n)).Volume for n in names}
+    near(got["Bracket-Bracket.step"], 920 + 500, "Bracket: both blocks")
+    near(got["Bracket-Wide.step"], 36 * 18 * 5 - 80 + 500, "Wide as it is now, not as saved")
+    near(got["Bracket-Single.step"], 1000, "Single: no hole, Second hidden")
+    check(conf.load(doc) == before, "the design is as it was")
+    near(components.bodies_in(doc, None)[0].Shape.Volume, 920, "and shows what it showed")
+    check(len(ce.replaced(doc, [first, wide], out, "STEP")) == 2, "two would be replaced")
+    done = ce.export_configurations(doc, [single], out, "STL (Binary)")
+    import Mesh
+
+    near(Mesh.Mesh(done["files"][0]).Volume, 1000, "an STL of one of them")
+    refused(lambda: ce.export_configurations(doc, [], out), "at least one", "none ticked")
+    # one that cannot be built does not stop the others
+    height = conf.add_columns(doc, [conf.aspect_for(doc, "model", doc.getObject("Pad"), "Length")])
+    conf.set_cell(doc, wide, height[0], "0 mm")
+    done = ce.export_configurations(doc, [wide, single], os.path.join(folder, "two"))
+    check(len(done["files"]) == 1 and done["failed"][0][0] == "Wide", "Wide says why", done)
+    check(len(App.listDocuments()) == 1, "no copy is left open")
+
+
+def drawn():
+    """A drawing of a configuration that is not active. The lengths come from the view's own
+    lines: the front view of Bracket is 20 x 5 with the second block (to x = 60)."""
+    from fission180 import drawing
+    from fission180 import drawing_configuration as dc
+
+    folder = tempfile.mkdtemp()
+    doc, ids, wide, single = _source(folder)
+    first = rows(doc)[0]["id"]
+    page = drawing.create_drawing(
+        doc, drawing.design_bodies(doc), contents="Full Assembly", sheet="A3"
+    )
+    view = drawing.add_base_view(page, drawing.design_bodies(doc), 100, 100, "Top", scale=1.0)
+    side = drawing.add_projected(view, "Right", 200, 100)
+    doc.recompute()
+
+    def size(what):
+        boxes = [e.BoundBox for e in what.getVisibleEdges()]
+        return (
+            round(max(b.XMax for b in boxes) - min(b.XMin for b in boxes), 4),
+            round(max(b.YMax for b in boxes) - min(b.YMin for b in boxes), 4),
+        )
+
+    check(size(view) == (60, 10), "as it is: 60 x 10", size(view))
+    check(dc.set_configuration(view, single), "Single chosen for the view")
+    doc.recompute()
+    check(size(view) == (20, 10), "Single has only the first block", size(view))
+    check(size(side)[0] in (5, 10), "its projected view follows", size(side))
+    near(components.bodies_in(doc, None)[0].Shape.Volume, 920, "the design stays as it is")
+    dc.set_configuration(view, wide)
+    doc.recompute()
+    check(size(view) == (60, 15), "Wide is 15 deep", size(view))
+
+    # it follows a change made while another one is active...
+    conf.set_cell(doc, wide, ids[0], "44 mm")
+    drawing.refresh(page)
+    check(size(view) == (60, 22), "a changed cell of it: 22 deep", size(view))
+    other = doc.getObject("Other")
+    parameters.set_model(doc, {"object": other.Name, "path": ".Constraints[10]"}, "14 mm")
+    doc.recompute()
+    drawing.refresh(page)
+    check(size(view) == (64, 22), "a change of all of them: to x = 64", size(view))
+    # ...and is not disturbed when the active one changes
+    conf.activate(doc, single)
+    drawing.refresh(page)
+    check(size(view) == (64, 22), "another one active: the view stays", size(view))
+    conf.activate(doc, wide)
+    drawing.refresh(page)
+    parameters.set_user(doc, "width", "30 mm")
+    doc.recompute()
+    drawing.refresh(page)
+    check(size(view) == (64, 15), "while it is active it follows the design", size(view))
+    conf.activate(doc, first)
+    doc.recompute()
+    drawing.refresh(page)
+    check(size(view) == (64, 15), "and keeps that afterwards", size(view))
+
+    doc.save()
+    path, name = doc.FileName, view.Name
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    page, view = drawing.all_pages(doc)[0], doc.getObject(name)
+    doc.recompute()
+    drawing.refresh(page)
+    check(dc.configuration_of(view) == wide and size(view) == (64, 15), "opened again", size(view))
+    dc.set_configuration(view, "")
+    doc.recompute()
+    check(size(view) == (64, 10), "back to the design as it is", size(view))
+    check(not [o for o in doc.Objects if dc.is_copy(o)], "the stand-in is gone")
+    check(len(App.listDocuments()) == 1, "no copy is left open")
+
+
+def by_ai():
+    """The three AI tools, and configuration on import_file and the drawing tools."""
+    import json
+
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, **args):
+        answer = headless.call(tool, args, host)
+        return answer["text"], bool(answer["is_error"])
+
+    folder = tempfile.mkdtemp()
+    doc, block, _second = design("Arm")
+    parameters.set_favorite(doc, "width")
+    check(json.loads(call("list_configurations")[0]) == {"configured": False}, "AI: none yet")
+    text, wrong = call("edit_configurations", action="add", name="Long")
+    check(wrong and "no configurations yet" in text, "AI: add before create says why", text)
+    doc.clearUndos()
+    columns = [
+        {"kind": "parameter", "target": "width"},
+        {"kind": "size", "target": "Pad", "size": "Distance"},
+        {"kind": "suppress", "target": "Pocket"},
+        {"kind": "material", "target": block.Name},
+    ]
+    for args in (
+        {"action": "create"},
+        {"action": "add_columns", "columns": columns},
+        {
+            "action": "add",
+            "name": "Long",
+            "values": {"width": 30, "Pocket": True, "Block: Physical Material": "PLA"},
+        },
+    ):
+        text, wrong = call("edit_configurations", **args)
+        check(not wrong, "AI: %s" % args["action"], text)
+    check(len(doc.UndoNames) == 3, "AI: one undo step a call", doc.UndoNames)
+    data = json.loads(call("list_configurations")[0])
+    long = data["configurations"][1]
+    check(long["name"] == "Long" and not long["active"], "AI: listed", data)
+    check(long["values"]["width"] == "30 mm", "AI: 30 is 30 mm", long)
+    check(long["values"]["Block: Physical Material"] == "pla", "AI: PLA for it only", long)
+    check(data["configurations"][0]["values"]["Block: Physical Material"] == "steel", "AI: steel")
+    near(block.Shape.Volume, 920, "AI: the design did not change")
+    text, wrong = call("edit_configurations", action="activate", configuration="Long")
+    near(block.Shape.Volume, 30 * 15 * 5, "AI: Long is active")
+    text, wrong = call(
+        "edit_configurations", action="set", configuration="Long", values={"Extrude 1 Distance": 0}
+    )
+    check(wrong and "column" in text, "AI: an unknown column says which there are", text)
+    height = [c["name"] for c in data["columns"] if c["kind"] == "size"][0]
+    text, wrong = call(
+        "edit_configurations", action="set", configuration="Long", values={height: 0}
+    )
+    check(wrong, "AI: a height of 0 is refused", text)
+    near(block.Shape.Volume, 30 * 15 * 5, "AI: and changes nothing")
+    text, wrong = call("export_configurations", folder=os.path.join(folder, "out"))
+    files = sorted(os.listdir(os.path.join(folder, "out"))) if not wrong else text
+    check(files == ["Arm-Arm.step", "Arm-Long.step"], "AI: exported", files)
+    text, wrong = call("create_drawing", configuration="Arm")
+    view = [o for o in doc.Objects if o.TypeId == "TechDraw::DrawViewPart"]
+    check(not wrong and len(view) == 1, "AI: a drawing", text)
+    from fission180 import drawing_configuration as dc
+
+    first = rows(doc)[0]["id"]
+    check(bool(view) and dc.configuration_of(view[0]) == first, "AI: of the other configuration")
+    text, wrong = call("edit_drawing_view", view=view[0].Name, configuration="")
+    check(not wrong and dc.configuration_of(view[0]) == "", "AI: back to the active one", text)
+    doc.saveAs(os.path.join(folder, "Arm.FCStd"))
+    holder = App.newDocument("Holder")
+    holder.saveAs(os.path.join(folder, "Holder.FCStd"))
+    text, wrong = call("import_file", path=doc.FileName, configuration="Arm")
+    comp = design_insert.linked_components(holder)
+    check(not wrong and _volumes(comp[0]) == [500, 920], "AI: Arm inserted, Long active", text)
+    text, wrong = call(
+        "edit_configurations", action="switch", component=comp[0].Name, configuration="Long"
+    )
+    check(not wrong and _volumes(comp[0]) == [500, 2250], "AI: switched to Long", text)
+
+
+def edited_into_another_kind():
+    """A step whose edit makes a new object of it (a taper on an extrude with a hole in its
+    profile, a FreeCAD fillet made a set) keeps its columns and every configuration's values."""
+    from fission180 import extrude, fillet_sets
+
+    doc = App.newDocument("Kinds")
+    doc.UndoMode = 1
+    body = components.new_body_in(doc, None, label="Plate")
+    sketch, _a, _u = rectangle(body, "Outer", 0, 0, 30, 20)
+    pts = [V(10, 5, 0), V(20, 5, 0), V(20, 15, 0), V(10, 15, 0)]
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(pts[i], pts[(i + 1) % 4]))
+    doc.recompute()
+    pad = extrude.build([(sketch, "")], {"operation": "new_body", "distance": 10})
+    doc.recompute()
+    edge = [
+        "Edge%d" % i
+        for i, e in enumerate(pad.Shape.Edges, 1)
+        if all(abs(v.X) < 1e-6 and abs(v.Y) < 1e-6 for v in e.Vertexes)
+    ]
+    fillet = body.newObject("PartDesign::Fillet", "Fillet")
+    fillet.Base, fillet.Radius = (pad, edge), 2
+    body.Tip = fillet
+    doc.recompute()
+    near(body.Shape.Volume, (600 - 100 - (4 - math.pi)) * 10, "a plate with a hole and a round")
+    conf.create(doc)
+    conf.add_columns(
+        doc,
+        [
+            conf.aspect_for(doc, "model", pad, "Length"),
+            conf.aspect_for(doc, "suppress", fillet),
+        ],
+    )
+    (thin,) = conf.add_rows(doc)
+    distance, off = [c["id"] for c in conf.load(doc)["columns"]]
+    conf.set_cells(doc, [(thin, distance, "4 mm"), (thin, off, True)])
+
+    doc.openTransaction("Edit Extrude")
+    old = pad.Name
+    new = extrude.build([(sketch, "")], {"operation": "new_body", "distance": 10, "taper": 2}, feature=pad)
+    doc.recompute()
+    doc.commitTransaction()
+    check(doc.getObject(old) is None and new.Name != old, "the taper made a new extrude")
+    values = core.resolve(conf.load(doc), thin)
+    check(values.get(distance) == "4 mm", "its Distance column kept its values", values)
+    doc.openTransaction("Edit Fillet")
+    made, _expr = fillet_sets.replace(
+        doc.getObject("Fillet"), lambda b: b.newObject("PartDesign::Fillet", "FilletNew")
+    )
+    doc.commitTransaction()
+    values = core.resolve(conf.load(doc), thin)
+    check(values.get(off) is True, "the fillet's column too", (made.Name, values))
+    doc.undo()
+    doc.undo()
+    check(len(conf.load(doc)["columns"]) == 2, "and Undo leaves both columns")
+
+
+def main():
+    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai, edited_into_another_kind):
+        try:
+            part()
+        except Exception as exc:
+            import traceback
+
+            check(False, part.__name__, "%s\n%s" % (exc, traceback.format_exc()))
+        for name in list(App.listDocuments()):
+            App.closeDocument(name)
+    print("configurations check done %d" % _count[0], flush=True)

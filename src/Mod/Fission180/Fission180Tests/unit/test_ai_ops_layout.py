@@ -50,10 +50,7 @@ class AiOpsLayout(unittest.TestCase):
     def test_package_files_import_nothing(self):
         # fission180.ai must be importable outside FreeCAD (the MCP server an AI app starts)
         for path in (os.path.join(PACKAGE, "ai", "__init__.py"), os.path.join(OPS, "__init__.py")):
-            loaded = ast.Module(  # (what runs on import: ops' __getattr__ imports when asked)
-                [n for n in _tree(path).body if not isinstance(n, ast.FunctionDef)], []
-            )
-            self.assertEqual(_imports(loaded), [], path)
+            self.assertEqual(_imports(_tree(path)), [], path)
 
     def test_every_ops_file_is_registered_by_core(self):
         registered = {n[1:] for n in _imports(_tree(os.path.join(OPS, "core.py"))) if n[:1] == "."}

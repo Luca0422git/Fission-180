@@ -403,7 +403,7 @@ def joint(ctx, args):
 
 @action("drive_joint")
 def drive_joint(ctx, args):
-    from ... import joints
+    from ... import joint_lock, joints
 
     doc = ctx.need_doc()
     obj = ctx.resolve(args["joint"], "joint")
@@ -412,9 +412,17 @@ def drive_joint(ctx, args):
 
     def work():
         try:
-            # (wave 8) the Drive Joints dialog's code: with contact sets on, the parts stop
-            # where they touch (joints.drive_until_contact; plain drive() went through them)
-            return joints.drive_until_contact(obj, args.get("angle"), args.get("slide"))
+            if args.get("lock") is False:
+                joint_lock.unlock(obj)
+            if args.get("angle") is None and args.get("slide") is None:
+                got = tuple(joints.value(obj)) + (None,)
+            else:
+                # (wave 8) the Drive Joints dialog's code: with contact sets on, the parts stop
+                # where they touch (joints.drive_until_contact; plain drive() went through them)
+                got = joints.drive_until_contact(obj, args.get("angle"), args.get("slide"))
+            if args.get("lock"):
+                joint_lock.lock(obj)
+            return got
         except joints.JointError as exc:
             raise UserError(str(exc))
 
@@ -434,6 +442,8 @@ def drive_joint(ctx, args):
             hit[0].Label,
             hit[1].Label,
         )
+    if "lock" in args:
+        text += " It is %s." % ("locked there" if joint_lock.is_locked(obj) else "free to move")
     return ctx.done(text, doc)
 
 

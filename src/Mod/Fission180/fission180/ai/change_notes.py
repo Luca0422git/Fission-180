@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""What an AI's change did that its bare "Done" does not say, in words for the answer
+(ai-solid, 2026-12-22): how far apart a pattern's copies stand, a cut that went through the
+part and now stops inside it, the parts of a sketch that moved along with a dimension (what a
+step is, the size a standard hole really got: step_words.py). Each was a wrong part reported as fine. Never raises: a note that
+cannot be worked out is left out."""
+
+import math
+
+import FreeCAD as App
+
+MAX_CUTS = 24  # cuts looked at per change (each point asked costs a reading of the solid)
+MAX_FACES = 1500  # faces of a part beyond which its cuts are not looked at
+STEP = 0.01  # mm past a cut's end that is asked: material there means it stops inside
+
+
+def _num(value):
+    return "%.6g" % round(float(value), 4)
+
+
+def pattern_words(feature):
+    """ " 6 copies along X, 1.1 mm apart (5.5 mm from the first to the last)." or "" for a
+    step that is no rectangular pattern."""
+    try:
+        from .. import pattern
+
+        if not pattern.is_pattern(feature):
+            return ""
+        kind, o = pattern.read(feature)
+        if kind != "rectangular":
+            return ""
+        parts = []
+        for tail in ("", "2"):
+            count = int(o["quantity" + tail] or 1)
+            if count < 2 or (tail and o.get("direction2") is None):
+                continue
+            distance = abs(float(o["distance" + tail]))
+            gap = distance if o["distribution"] == "spacing" else distance / (count - 1)
+            parts.append(
+                "%d in %s, %s mm apart (%s mm from first to last)"
+                % (
+                    count,
+                    "a row" if not tail else "the second direction",
+                    _num(gap),
+                    _num(gap * (count - 1)),
+                )
+            )
+        if not parts:
+            return ""
+        text = " The pattern: %s." % " and ".join(parts)
+        return text + _overlap_words(feature, o)
+    except Exception:
+        return ""
+
+
+def _overlap_words(feature, o):
+    """Said when neighbours of a row run into each other: spacing taken for the whole length
+    (distribution extent, Fusion's default) is the usual cause."""
+    picked = o.get("objects") or []
+    if len(picked) != 1:
+        return ""
+    tool = getattr(picked[0][0], "AddSubShape", None)
+    if tool is None or tool.isNull():
+        return ""
+    from .. import pattern
+
+    _point, direction = pattern.option_direction(o, "direction", pattern.owner_body(feature))
+    count = int(o["quantity"] or 1)
+    if count < 2:
+        return ""
+    distance = abs(float(o["distance"]))
+    gap = distance if o["distribution"] == "spacing" else distance / (count - 1)
+    moved = tool.copy()
+    moved.translate(direction * gap)
+    if tool.common(moved).Volume <= 1e-6 * max(tool.Volume, 1e-9):
+        return ""
+    if o["distribution"] == "spacing":
+        return " The copies overlap each other."
+    return (
+        " The copies overlap each other: distance is the whole row here (distribution extent); "
+        "for that distance between neighbours set distribution to spacing."
+    )
+
+
+def through(doc):
+    """{name of a cut or hole: how many points of its ends lie inside the material there is
+    before it (0: it goes all the way through)}."""
+    out = {}
+    try:
+        cuts = [o for o in doc.Objects if o.TypeId in ("PartDesign::Pocket", "PartDesign::Hole")]
+        for cut in cuts[-MAX_CUTS:]:
+            try:
+                base = getattr(cut, "BaseFeature", None)
+                tool = getattr(cut, "AddSubShape", None)
+                if base is None or tool is None or tool.isNull() or not cut.isValid():
+                    continue
+                solid = base.Shape
+                if solid.isNull() or solid.countSubElements("Face") > MAX_FACES:
+                    continue
+                axis = _axis(cut)
+                inside = 0
+                for face in tool.Faces:
+                    if face.Surface.TypeId != "Part::GeomPlane":
+                        continue
+                    for point, normal in _inside(face):
+                        if abs(abs(normal.dot(axis)) - 1) > 1e-6:
+                            break
+                        inside += bool(solid.isInside(point + normal * STEP, 1e-6, False))
+                out[cut.Name] = inside
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return out
+
+
+def _axis(cut):
+    profile = cut.Profile[0] if isinstance(cut.Profile, (tuple, list)) else cut.Profile
+    return profile.Placement.Rotation.multVec(App.Vector(0, 0, 1))
+
+
+def _inside(face):
+    """[(a point on the face, its outward normal)], up to five spread over it (a round
+    face's parameters are its box, so the corners fall outside it)."""
+    out = []
+    u0, u1, v0, v1 = face.ParameterRange
+    for a, b in ((0.5, 0.5), (0.31, 0.27), (0.73, 0.62), (0.12, 0.55), (0.55, 0.1)):
+        u, v = u0 + (u1 - u0) * a, v0 + (v1 - v0) * b
+        if face.isPartOfDomain(u, v):
+            out.append((face.valueAt(u, v), face.normalAt(u, v)))
+    return out
+
+
+def blind_words(doc, before):
+    """ " Look: Extrude 4 came out of the part before this change and now stops inside it..." """
+    if not before:
+        return ""
+    now = through(doc)
+    names = []
+    for name, was in before.items():
+        if now.get(name, 0) > was:
+            obj = doc.getObject(name)
+            names.append(obj.Label if obj is not None else name)
+    if not names:
+        return ""
+    return (
+        " Look: %s came out of the part before this change and now stop%s inside it. If it should still go through, edit_step it (an extrude: through_all true; a hole: "
+        "extent all)." % (", ".join(names), "s" if len(names) == 1 else "")
+    )
+
+
+def sketch_points(sketch):
+    """[(curve index, what, x, y)] of a sketch's ends and centres, construction left out."""
+    rows = []
+    try:
+        for i, curve in enumerate(sketch.Geometry):
+            if sketch.getConstruction(i):
+                continue
+            for what, name in (("start", "StartPoint"), ("end", "EndPoint"), ("centre", "Center")):
+                p = getattr(curve, name, None)
+                if p is not None:
+                    rows.append((i, what, p.x, p.y))
+    except Exception:
+        return []
+    return rows
+
+
+def _measured_curves(sketch, index):
+    c = sketch.Constraints[index]
+    return {n for n in (c.First, c.Second, c.Third) if n is not None and n >= 0}
+
+
+def _shift(old, now, key):
+    return (now[key][0] - old[key][0], now[key][1] - old[key][1])
+
+
+def moved_words(sketch, before, index):
+    """What else a dimension moved in a sketch that was free to move: " It also moved: the
+    centre of curve 4 from (0, 34) to (0, 35.08)..."; "" when what moved went along with the
+    one end of the measured curves that had to move."""
+    try:
+        now = {(i, what): (x, y) for i, what, x, y in sketch_points(sketch)}
+        old = {(i, what): (x, y) for i, what, x, y in before}
+        if set(now) != set(old) or not old:
+            return ""
+        measured = _measured_curves(sketch, index)
+        shifts = [_shift(old, now, k) for k in old if k[0] in measured]
+        shifts.sort(key=lambda s: -math.hypot(*s))
+        main = shifts[0] if shifts else (0.0, 0.0)
+        seen, moved, groups, others = set(), [], [], False
+        for key, was in old.items():
+            to = now[key]
+            by = _shift(old, now, key)
+            if math.hypot(*by) < 1e-4:
+                continue
+            others = others or math.hypot(by[0] - main[0], by[1] - main[1]) >= 1e-4
+            spot = (round(was[0], 4), round(was[1], 4))
+            if spot in seen:
+                continue
+            seen.add(spot)
+            way = (round(by[0], 3), round(by[1], 3))
+            moved.append((groups.count(way), key, was, to))
+            groups.append(way)
+        if not moved or not others:
+            return ""
+        moved.sort(key=lambda row: row[0])  # (one point of every way it moved first)
+        said = [
+            "the %s of curve %d from (%s, %s) to (%s, %s)"
+            % (k[1], k[0], _num(a[0]), _num(a[1]), _num(b[0]), _num(b[1]))
+            for _n, k, a, b in moved[:4]
+        ]
+        if len(moved) > 4:
+            said.append("%d more points" % (len(moved) - 4))
+        return (
+            " Look: the sketch was free there, so more moved than this dimension: %s. What should "
+            "stay put must be held first: undo, sketch_constraint fix on that curve (or a "
+            "sketch_dimension), then this again." % "; ".join(said)
+        )
+    except Exception:
+        return ""

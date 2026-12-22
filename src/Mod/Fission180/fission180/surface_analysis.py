@@ -649,13 +649,32 @@ def face_mesh(face, tolerance, max_edge, curvature=False):
             k = (0.0, 0.0)
             if u is not None:
                 try:
-                    k1, k2 = face.curvatureAt(u, v)
+                    k1, k2 = _curvature_beside(face, u, v)
                     sign = -1.0 if reversed_face else 1.0
                     k = (sign * k1, sign * k2)
                 except Exception:
                     k = (0.0, 0.0)
             curvatures.append(k)
     return points, tris, normals, curvatures
+
+
+def _curvature_beside(face, u, v):
+    """The two curvatures at (u, v), or (0, 0). At the pole of a ball the surface has no
+    direction of its own and OpenCASCADE says 0, flat (a green dot on a red ball, 2026-12-22):
+    a hair beside it, towards the face's middle, the ball is as round as everywhere."""
+    try:
+        here = face.curvatureAt(u, v)
+        if abs(here[0]) > 1e-15 or abs(here[1]) > 1e-15:
+            return here
+    except Exception:
+        pass
+    try:
+        u0, u1, v0, v1 = face.ParameterRange
+        hair = 1e-4
+        u, v = u + ((u0 + u1) / 2.0 - u) * hair, v + ((v0 + v1) / 2.0 - v) * hair
+        return face.curvatureAt(u, v)
+    except Exception:
+        return 0.0, 0.0
 
 
 def owner_faces(owner, names):

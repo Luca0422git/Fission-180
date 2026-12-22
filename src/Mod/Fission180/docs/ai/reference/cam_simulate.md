@@ -51,27 +51,22 @@ The answer:
 
 ```text
 Simulated Setup1: no rapid move into the stock, 2:12, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; up to 0 mm of stock is left on the part.
-{
- "setup": "Setup1",
- "time_s": 132.08,
- "time": "2:12",
- "cut_length_mm": 2192.85,
- "rapid_length_mm": 42.0,
- "stock_volume_mm3": 73715.09,
- "removed_mm3": 13811.09,
- "left_mm3": 59904.0,
- "grid_cell_mm": 0.3331,
- "operations": [
-  {"name": "Face1", "id": "CamOp", "removed_mm3": 6701.4},
-  {"name": "2D Contour1", "id": "CamOp001", "removed_mm3": 7109.7}
- ],
- "collisions": [],
- "holder_collisions": [],
- "gouges": {"cells": 0, "area_mm2": 0.0, "deepest_mm": 0.0, "volume_mm3": 0.0},
- "stock_left_on_model": {"max_mm": 0.0, "mean_mm": 0.0, "volume_mm3": 0.0, "at": [0.16653, 0.16653, -Infinity]},
- "gouge_tolerance_mm": 0.083267,
- "seconds": 0.1
-}
+{"setup":"Setup1",
+"time_s":132.08,
+"time":"2:12",
+"cut_length_mm":2192.85,
+"rapid_length_mm":42,
+"stock_volume_mm3":73715.09,
+"removed_mm3":13811.09,
+"left_mm3":59904,
+"grid_cell_mm":0.3331,
+"operations":[{"name":"Face1","id":"CamOp","removed_mm3":6701.4},{"name":"2D Contour1","id":"CamOp001","removed_mm3":7109.7}],
+"collisions":[],
+"holder_collisions":[],
+"gouges":{"cells":0,"area_mm2":0,"deepest_mm":0,"volume_mm3":0},
+"stock_left_on_model":{"max_mm":0,"mean_mm":0,"volume_mm3":0,"at":[0.16653,0.16653,-Infinity]},
+"gouge_tolerance_mm":0.083267,
+"seconds":0.2}
 ```
 
 ## More argument examples

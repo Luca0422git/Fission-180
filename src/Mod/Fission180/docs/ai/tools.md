@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 224 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 227 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -232,6 +232,9 @@ Fission 180 offers 224 tools to AI apps (through MCP, the built-in chat panel an
 | [`mesh_modify`](fission180://docs/reference/mesh_modify.md) | Modify mesh | Mesh | MESH > MODIFY > Remesh, Reduce, Plane Cut, Shell, Smooth, Combine, Separate, Reverse Normal, Direct Edit, Erase and Fill, Delete Faces | changes the design (one undo step) | an open design |
 | [`tessellate`](fission180://docs/reference/tessellate.md) | Tessellate | Mesh | MESH > CREATE > Tessellate | changes the design (one undo step) | an open design |
 | [`mesh_section_sketch`](fission180://docs/reference/mesh_section_sketch.md) | Mesh section sketch | Mesh | MESH > CREATE > Create Mesh Section Sketch | changes the design (one undo step) | an open design |
+| [`list_configurations`](fission180://docs/reference/list_configurations.md) | List configurations | Parameters | SOLID > CONFIGURE > Configuration Table | read-only | an open design |
+| [`edit_configurations`](fission180://docs/reference/edit_configurations.md) | Edit configurations | Parameters | SOLID > CONFIGURE > Create Configured Design, Configuration Table; browser > Switch Configuration | changes the design (one undo step) | an open design |
+| [`export_configurations`](fission180://docs/reference/export_configurations.md) | Export configurations | Import and export | SOLID > CONFIGURE > Export Configurations | writes files | an open design |
 
 ## Help
 
@@ -360,7 +363,7 @@ Fission 180 offers 224 tools to AI apps (through MCP, the built-in chat panel an
 
 ## Plastic
 
-- [`plastic_rule`](fission180://docs/reference/plastic_rule.md): Assign a plastic rule to the design (Fusion's Assign Plastic Rule): the wall thickness, draft, radii, clearance and limits that Boss, Snap Fit, Lip, Rest and Design Advice start from, and the material the bodies get.
+- [`plastic_rule`](fission180://docs/reference/plastic_rule.md): Assign a plastic rule to a component (Fusion's Assign Plastic Rule): the wall thickness, draft, radii, clearance and limits that Boss, Snap Fit, Lip, Rest and Design Advice start from, and the material the bodies get.
 - [`boss`](fission180://docs/reference/boss.md): Fusion's Boss: screw bosses joining two halves of a plastic part (an enclosure and its lid).
 - [`boss_fastener`](fission180://docs/reference/boss_fastener.md): Add the screws to an existing boss (the Boss dialog's Fastener > Create Component): a simple screw at every boss point in a component of its own, following the boss when it changes.
 - [`rest`](fission180://docs/reference/rest.md): Fusion's Rest: a flat landing on a curved or sloping plastic wall (for a label, a switch, a PCB standoff).
@@ -423,20 +426,23 @@ Fission 180 offers 224 tools to AI apps (through MCP, the built-in chat panel an
 ## Parameters
 
 - [`set_parameter`](fission180://docs/reference/set_parameter.md): Create or change a user parameter (Fission 180's Change Parameters).
-- [`list_parameters`](fission180://docs/reference/list_parameters.md): List the design's parameters, as Change Parameters shows them: user parameters (name, unit, formula, value, comment), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name (d7: a formula can use it), value, unit and formula).
+- [`list_parameters`](fission180://docs/reference/list_parameters.md): List the design's parameters, as Change Parameters shows them: user parameters (name, unit, formula, value, comment), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name when it is another (d7: a formula can use it), value, unit when it is not mm, and formula).
 - [`delete_parameter`](fission180://docs/reference/delete_parameter.md): Delete a user parameter.
 - [`set_model_parameter`](fission180://docs/reference/set_model_parameter.md): Change a model parameter: one value of a step (label as list_parameters shows it: "Distance", "Radius", "Set 1 Size", "Quantity"...) or a sketch dimension (its name or label).
+- [`list_configurations`](fission180://docs/reference/list_configurations.md): The variants (configurations) of the design: each one's name, whether it is the active one (the one the design shows now) and its values by column; the columns with their id, kind and name; and the components here that show a configuration of another design.
+- [`edit_configurations`](fission180://docs/reference/edit_configurations.md): Make and change the variants of one design, kept in a table (Fusion's Configurations).
 
 ## Import and export
 
 - [`export`](fission180://docs/reference/export.md): Export the design's bodies to a file: format step (.step / .stp), stl or 3mf (for 3D printing).
-- [`import_file`](fission180://docs/reference/import_file.md): Bring a file into the active design: STEP / IGES (one component with the file's structure, its bodies and colours), STL / OBJ / 3MF (a mesh body; unit: the file's unit; a 3MF comes in at the unit it names), DXF (its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else in the design's unit), FCStd (another design's bodies as a component).
+- [`import_file`](fission180://docs/reference/import_file.md): Bring a file into the active design: STEP / IGES (one component with the file's structure, its bodies and colours), STL / OBJ / 3MF (a mesh body; unit: the file's unit; a 3MF comes in at the unit it names), DXF (its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else in the design's unit), FCStd (another design's bodies as a component; configuration: which of its variants).
 - [`print_part`](fission180://docs/reference/print_part.md): Fusion's 3D Print: the bodies as one mesh file for 3D printing.
 - [`export_everything`](fission180://docs/reference/export_everything.md): Write the whole design in every open format at once (Fission 180's Export Everything): STEP (solids; a mesh body has none), STL, 3MF and OBJ of every shown body, a picture of the view (with the window) and a README saying what each file is, in folder (a full path; default: "<design>-export" beside the saved design file).
 - [`decal`](fission180://docs/reference/decal.md): Stick a picture on a face (Fusion's Decal): a label, a logo.
 - [`canvas`](fission180://docs/reference/canvas.md): Put a reference picture on a plane (Fusion's Canvas): a photo or drawing to sketch over.
 - [`insert_svg`](fission180://docs/reference/insert_svg.md): Bring the curves of an SVG (or DXF) file into a sketch (Fusion's Insert SVG / Insert DXF), ready to extrude, emboss or cut: logos, outlines from a drawing program.
 - [`derive`](fission180://docs/reference/derive.md): Fusion's Derive: copies of another design's bodies, sketches, construction planes, parameters or components that stay linked and update when that design is saved again (a part made from a master design).
+- [`export_configurations`](fission180://docs/reference/export_configurations.md): Write configurations of the design to a file each, named <design>-<configuration>: all of them, or those named.
 
 ## Drawings
 

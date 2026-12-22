@@ -56,9 +56,109 @@ def _point_sketch(self, step):
     return sketch
 
 
-def op_sf_snap_fit(self, step):
-    from fission180 import bodies, plastic_snap
+def _stay(self, step, feature, was):
+    """The body worked on after a step that was made in another one: with "stay" (the AI
+    tools) the one before, as Fusion keeps the active component, whatever a command was aimed
+    at (a sketch after a Lip on the base's rim went into the base, not into the lid)."""
+    from fission180 import bodies
 
+    self.body = bodies.body_of(feature)
+    if step.get("stay") and was is not None and bodies.alive(was):
+        self.body = was
+
+
+def _snap_said(self, step, feature):
+    """The sentences an AI wants after a Snap Fit: who got the hooks, who the grooves."""
+    from fission180 import bodies, plastic_snap
+    from .plastic_ops import _mm, without_rule
+
+    o = plastic_snap.current_options(feature)
+    hook, other = bodies.body_of(feature), plastic_snap.other_body(feature)
+    skipped = plastic_snap.skipped_of(feature)
+    count = len(step["points"]) - len(skipped)
+    plural = "" if count == 1 else "s"
+    if o["hook"]:
+        self.notes.append(
+            "%d hook%s on %s: beam %s long x %s wide x %s thick, catch %s deep (mm)."
+            % (
+                (count, plural, hook.Label)
+                + tuple(_mm(o[k]) for k in ("length", "width", "thickness", "catch_depth"))
+            )
+        )
+    if o["groove"]:
+        what = "loop" if o["type"] == "loop" else "groove"
+        if other is None:
+            self.notes.append(
+                "No %s was made: no other body was found where the catch goes." % what
+            )
+        else:
+            self.notes.append("%d %s%s in %s." % (count, what, plural, other.Label))
+    self.notes.extend(_warned(feature))
+    self.notes.extend(filter(None, [without_rule(self.doc, [hook, other])]))
+
+
+def rim_edges(self, source, body, mate, rim, face=None):
+    """The names of the edges of a rim's inside or outside outline ("inner" / "outer"): of
+    the flat face `face` picks, else of the one where `body` rests on `mate` (or on any other
+    body). A small opening in the rim (a boss's hole) is not its inside: the widest one is."""
+    from fission180 import bodies
+
+    shape = bodies.global_shape(source)
+    faces = {
+        "Face%d" % i: f
+        for i, f in enumerate(shape.Faces, 1)
+        if type(f.Surface).__name__ == "Plane" and len(f.Wires) > 1
+    }
+    if face is not None:
+        name = selectors.select(source.Shape, face, "faces")[0]
+        if name not in faces:
+            raise BuildError("face is not a flat rim: a flat face with an opening in it")
+        found = faces[name]
+    else:
+        others = [mate] if mate is not None else bodies.solid_bodies(self.doc)
+        whole = [bodies.global_shape(b) for b in others if b is not body]
+        touching = []
+        for f in faces.values():
+            probe = f.extrude(f.normalAt(0, 0) * 0.02)
+            near = [s for s in whole if s.BoundBox.intersect(probe.BoundBox)]
+            area = sum(probe.common(s).Volume for s in near) / 0.02
+            if area > 1e-3:
+                touching.append((area, f))
+        if touching:
+            found = max(touching, key=lambda t: t[0])[1]
+        elif len(faces) == 1:
+            found = list(faces.values())[0]
+        else:
+            raise BuildError(
+                "rim needs face here (the flat rim face): no other body rests on this one, and "
+                "%s of its flat faces have an opening" % (len(faces) or "none")
+            )
+    wire = found.OuterWire
+    if rim == "inner":
+        inner = [w for w in found.Wires if not w.isSame(found.OuterWire)]
+        wire = max(inner, key=lambda w: w.BoundBox.DiagonalLength)
+    names = []
+    for edge in wire.Edges:
+        names.extend("Edge%d" % i for i, e in enumerate(shape.Edges, 1) if e.isSame(edge))
+    return names
+
+
+def _warned(feature):
+    """What the step itself warns about, in each body it changes (the timeline's warning)."""
+    from fission180 import modify_bodies, plastic_snap
+
+    said = []
+    for obj in [feature] + list(modify_bodies.followers_of(feature) or []):
+        text = str(getattr(obj, plastic_snap.WARNING, "") or "").strip().rstrip(".")
+        if text and text not in said:
+            said.append(text)
+    return [text[0].upper() + text[1:] + "." for text in said]
+
+
+def op_sf_snap_fit(self, step):
+    from fission180 import plastic_snap
+
+    was = self.body
     sketch = _point_sketch(self, step)
     hook = _body_of_step(self, step["hook"], "sf_snap_fit") if "hook" in step else None
     other = _body_of_step(self, step["other"], "sf_snap_fit") if "other" in step else None
@@ -74,8 +174,9 @@ def op_sf_snap_fit(self, step):
         raise BuildError("sf_snap_fit %r: %s" % (step["id"], exc))
     self.objects[step["id"]] = feature
     self.ops[step["id"]] = "sf_snap_fit"
-    self.body = bodies.body_of(feature)
+    _stay(self, step, feature, was)
     self._recompute(step, feature)
+    _snap_said(self, step, feature)
     return feature
 
 
@@ -94,6 +195,29 @@ def op_sf_snap_fit_edit(self, step):
     return target
 
 
+def _lip_said(self, feature):
+    from fission180 import bodies, plastic_lip
+    from .plastic_ops import _mm, without_rule
+
+    o = plastic_lip.current_options(feature)
+    own, mate = bodies.body_of(feature), plastic_lip.mate_of(feature)
+    lip = "lip %s wide x %s high" % (_mm(o["lip_width"]), _mm(o["lip_height"]))
+    groove = "groove %s wide x %s deep" % (_mm(o["groove_width"]), _mm(o["groove_depth"]))
+    if o["type"] == "lip_and_groove":
+        first, second = (groove, lip) if o["swap"] else (lip, groove)
+        if mate is None:
+            self.notes.append(
+                "On %s: %s (mm). No other body rests on this rim: no %s was made."
+                % (own.Label, first, second.split(" ")[0])
+            )
+        else:
+            self.notes.append("On %s: %s; on %s: %s (mm)." % (own.Label, first, mate.Label, second))
+    else:
+        self.notes.append("On %s: %s (mm)." % (own.Label, lip if o["type"] == "lip" else groove))
+    self.notes.extend(_warned(feature))
+    self.notes.extend(filter(None, [without_rule(self.doc, [own, mate])]))
+
+
 def op_sf_lip(self, step):
     from fission180 import bodies, plastic_lip
 
@@ -103,8 +227,12 @@ def op_sf_lip(self, step):
     body = bodies.body_of(source)
     if body is not None and body.Tip is not None:
         source = body.Tip
-    names = selectors.select(source.Shape, step["edges"], "edges")
+    was = self.body
     mate = _body_of_step(self, step["mate"], "sf_lip") if "mate" in step else None
+    if step.get("rim"):
+        names = rim_edges(self, source, body, mate, step["rim"], step.get("face"))
+    else:
+        names = selectors.select(source.Shape, step["edges"], "edges")
     try:
         feature = plastic_lip.make(
             source, names, dict(step.get("options", {})), mate=mate, name=step["id"]
@@ -112,12 +240,13 @@ def op_sf_lip(self, step):
     except plastic_lip.LipError as exc:
         why = str(exc)
         if "outer or the inner outline" in why:
-            why += ' With on_faces in the selector, "loop": "outer" or "inner" picks one.'
+            why += ' rim: "inner" or "outer" instead of edges does it.'
         raise BuildError("sf_lip %r: %s" % (step["id"], why))
     self.objects[step["id"]] = feature
     self.ops[step["id"]] = "sf_lip"
-    self.body = bodies.body_of(feature)
+    _stay(self, step, feature, was)
     self._recompute(step, feature)
+    _lip_said(self, feature)
     return feature
 
 

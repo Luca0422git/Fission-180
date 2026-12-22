@@ -370,6 +370,15 @@ def script(agent, out_dir=None):
     # 8. check everything, with numbers and a picture
     check = json_of(a.call("check_design"))
     a.check("check_design: ok", check and check["ok"], check and check["problems"])
+    # what those answers cost the AI (reply.py; before 2026-12-22 about twice as much)
+    for tool, most in (
+        ("inspect_design", 2200),
+        ("get_timeline", 1100),
+        ("check_design", 650),
+        ("list_tools", 4500),
+    ):
+        size = len(text_of(a.call(tool)))
+        a.check("%s answers under %d characters" % (tool, most), size < most, size)
     diff = json_of(a.call("diff_design", {"since": snapshot}))
     added = [s["id"] for s in (diff or {}).get("steps", {}).get("added", [])]
     a.check(
@@ -410,7 +419,7 @@ def script(agent, out_dir=None):
                 )
                 with open(os.path.join(out_dir, name), "wb") as handle:
                     handle.write(data)
-        want = (args.get("width", 800), args.get("height", 600))
+        want = (args.get("width", 640), args.get("height", 480))
         a.check(
             "render %s returns a %d x %d PNG" % (args or "iso", want[0], want[1]),
             size == want,
@@ -544,7 +553,8 @@ def screwed(agent):
     a.check("... and it is said", "Screw in Block" in str(data.get("notes")), data.get("notes"))
     screws = [b for b in data.get("bodies") or () if "Screw" in b["label"]]
     a.check("both holes have their screw", len(screws) == 2, [b["label"] for b in screws])
-    kinds = {b.get("material") for b in screws}
+    rows = (json_of(a.call("physical_properties")) or {}).get("bodies") or []
+    kinds = {b.get("material") for b in rows if "Screw" in b["label"]}
     a.check("a screw's copies are of its material", kinds == {"Steel"}, sorted(map(str, kinds)))
     a.check("... in few words", len(text) < 1300, len(text))
     clash = {"kind": "box", "x": 30, "y": 30, "length": 30, "width": 30, "height": 30}
@@ -618,7 +628,7 @@ def plastic_part(agent):
     rim = {"on_faces": {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}}
     lip = {"of": "Hollow", "edges": rim, "lip_width": 1, "lip_height": 1.5}
     text = text_of(a.call("lip", lip, expect_error=True))
-    a.check("two outlines: the refusal says how to pick one", '"loop"' in text, text)
+    a.check("two outlines: the refusal says how to pick one", 'rim: "inner"' in text, text)
     a.call("lip", dict(lip, kind="lip", edges=dict(rim, loop="inner")))
     # a name taken a second time is told at once, not at the first call that uses it
     ring = {"plane": "XY", "geometry": [{"circle": [60, 0, 5]}], "name": "Ring"}
@@ -636,7 +646,7 @@ def one_call(agent):
     r = a.call("run_steps", {"name": "Bracket", "steps": bracket_steps()})
     text = text_of(r)
     a.check("run_steps: every step has its line", "\n5. Fillet1 = " in text, text[:600])
-    a.check("... the hole says what it is", "1 hole, 6 mm through" in text, text[:600])
+    a.check("... the hole says what it is", "1 hole, 6 mm across, through" in text, text[:600])
     a.check("... the bodies are told once", text.count("Bodies now: ") == 1, text[:600])
     pictures = [c for c in r.get("content", []) if c["type"] == "image"]
     a.check("... and its picture comes with it", len(pictures) == 1, len(pictures))
@@ -786,7 +796,7 @@ def run_over_mcp(command, out_dir=None):
             {
                 "protocolVersion": "2025-11-25",
                 "capabilities": {},
-                "clientInfo": {"name": "fission180-agent-test", "version": "1"},
+                "clientInfo": {"name": "claude-code-agent-test", "version": "1"},
             },
         )
         caps = init.get("result", {}).get("capabilities", {})

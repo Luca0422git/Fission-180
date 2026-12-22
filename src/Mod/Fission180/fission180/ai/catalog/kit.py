@@ -589,8 +589,6 @@ def check_selector(spec, path, element, problems):
             problems.append("%s.loop goes with on_faces (the face whose outline it is)" % path)
     if "near" in spec and not are_numbers(spec["near"], 3):
         problems.append("%s.near must be [x, y, z]" % path)
-    if "on_faces" in spec and "not_on_faces" in spec:
-        problems.append("%s: give on_faces or not_on_faces, not both" % path)
     if "at" in spec:
         check_at(spec["at"], path, problems)
 

@@ -49,23 +49,7 @@ The answer:
 
 ```text
 Study 1 - Static Stress: ready to solve.
-{
- "study": "Study 1 - Static Stress",
- "id": "SimStudy",
- "verdict": "ready",
- "messages": [],
- "constraints": [
-  "Fixed 1"
- ],
- "loads": [
-  "Force 1"
- ],
- "gravity": false,
- "bodies": [
-  "Body1"
- ],
- "contacts": []
-}
+{"study":"Study 1 - Static Stress","id":"SimStudy","verdict":"ready","messages":[],"constraints":["Fixed 1"],"loads":["Force 1"],"gravity":false,"bodies":["Body1"],"contacts":[]}
 ```
 
 ## More argument examples

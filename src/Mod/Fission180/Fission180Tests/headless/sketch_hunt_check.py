@@ -628,7 +628,7 @@ def case_offset_sign_and_dimension():
         % (dname, r["text"], gaps),
     )
     rows = _call(host, "get_sketch", {"sketch": ident})["text"]
-    _print('"parameter": "%s"' % dname in rows, "get_sketch lists the d-name %s" % dname)
+    _print('"parameter":"%s"' % dname in rows, "get_sketch lists the d-name %s" % dname)
 
 
 def main():

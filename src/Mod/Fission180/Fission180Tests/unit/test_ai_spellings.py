@@ -51,6 +51,7 @@ READ = [
         {"plane": "XY", "geometry": [{"circle": {"center": [1, 2], "diameter": 10}}]},
         {"geometry": [{"circle": [1, 2, 5]}]},
     ),
+    ("render", {"section": "XZ"}, {"section": {"plane": "XZ"}}),
     ("extrude", {"sketch": "Outline", "distance": 10}, {"profile": "Outline"}),
     ("extrude", {"profile": "Outline", "height": 10}, {"distance": 10}),
     ("extrude", {"profile": "O", "distance": 1, "operation": "NewBody"}, {"operation": "new_body"}),

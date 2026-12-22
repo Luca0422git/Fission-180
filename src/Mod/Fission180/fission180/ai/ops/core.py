@@ -166,6 +166,9 @@ _EDIT_PROPS = {
 }
 
 
+MAX_SKETCH_FACES = 8  # faces a sketch's selector picked that are tried
+
+
 class Builder:
     def __init__(self, doc):
         from fission180 import picks
@@ -376,9 +379,10 @@ class Builder:
                 names = selectors.select(tip.Shape, step["face"], "faces")
             except Exception:
                 names = []
-        if len(names) == 1:
+        # (several faces in one plane, four post tops: the first of them that lies in it)
+        for name in names[:MAX_SKETCH_FACES]:
             try:
-                sketch.AttachmentSupport = [(tip, names[0])]
+                sketch.AttachmentSupport = [(tip, name)]
                 sketch.MapMode = "FlatFace"
                 sketch.AttachmentOffset = App.Placement()
                 sketch.positionBySupport()
@@ -392,6 +396,17 @@ class Builder:
         sketch.AttachmentSupport = (origin, [""])
         sketch.MapMode = "FlatFace"
         sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, along), App.Rotation())
+        notes = getattr(self, "notes", None)
+        if notes is not None:
+            notes.append(
+                "%s stays on the %s plane at %g mm and does not follow the face: %s."
+                % (
+                    step["id"],
+                    step["plane"],
+                    along,
+                    "no face it picked lies in that plane" if names else "the selector picked none",
+                )
+            )
 
     def op_extrude(self, step):
         """Fission 180's Fusion-style Extrude (fission180/extrude.py), as the E command builds it."""

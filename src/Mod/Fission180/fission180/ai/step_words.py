@@ -27,18 +27,29 @@ def _sketch(obj):
     return words + ("" if free is None or free else ", not fully constrained")
 
 
+def _hole_size(obj):
+    """ "M5x0.8 clearance (normal fit), 5.5 mm across": the size a standard hole really got
+    ("make the holes fit M5" once left them M6 and said Done), or "6 mm across"."""
+    from .. import hole
+
+    o, across = hole.read(obj), _num(obj.Diameter)
+    thread = str(o["designation"] or o["size"])
+    if o["tap_type"] == "clearance":
+        return "%s clearance (%s fit), %s mm across" % (thread, o["fit"], across)
+    if o["tap_type"] == "tapped":
+        return "%s tapped, drilled %s mm" % (thread, across)
+    return "%s mm across" % across
+
+
 def _hole(obj):
     cut = _of(obj, "AddSubShape")
     count = len(cut.Solids) if cut is not None and not cut.isNull() else 0
     text = "%d hole%s, " % (count, "" if count == 1 else "s") if count else ""
-    text += "%s mm" % _num(obj.Diameter)
-    size = str(_of(obj, "ThreadSize") or "")
-    if str(_of(obj, "ThreadType", "None")) != "None" and size and size != "None":
-        text += " (%s %s)" % (size, "tapped" if _of(obj, "Threaded") else "clearance")
+    text += _hole_size(obj)
     if str(_of(obj, "DepthType")) == "Dimension":
         text += ", %s deep" % _num(obj.Depth)
     else:
-        text += " through"
+        text += ", through"
     kind = str(_of(obj, "HoleCutType", "None"))
     if kind != "None":
         text += ", head %s mm wide" % _num(obj.HoleCutDiameter)
@@ -74,7 +85,7 @@ def row(obj):
 
 
 def words(obj):
-    """ "4 holes, 6.6 mm (M6 clearance) through, head 11 mm wide and 6.4 deep" or ""."""
+    """ "4 holes, M6x1 clearance (normal fit), 6.6 mm across, through, head 11 mm wide" or ""."""
     try:
         type_id = obj.TypeId
         if type_id == "Sketcher::SketchObject":

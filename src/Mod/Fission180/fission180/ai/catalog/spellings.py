@@ -920,7 +920,9 @@ def _query(args, _notes):
 
 
 def _picture(args, _notes):
-    """render {"size": [800, 600]}"""
+    """render {"size": [800, 600]}, {"section": "XZ"}"""
+    if isinstance(args.get("section"), str):
+        args = dict(args, section={"plane": _enum(args["section"], kit.PLANES)})
     size = args.get("size")
     if not kit.are_numbers(size, 2) or "width" in args or "height" in args:
         return args
