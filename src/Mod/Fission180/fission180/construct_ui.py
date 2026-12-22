@@ -1315,7 +1315,7 @@ def _command_class(key):
 
         def Activated(self):
             try:
-                start(key)
+                commands.after_positions(lambda: start(key))
             except Exception as exc:
                 warn("%s failed to start: %s" % (label, exc))
 

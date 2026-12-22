@@ -13,7 +13,7 @@ is combine.py.
 
 import FreeCAD as App
 
-from . import bodies, bodies_gui, combine, opacity, ui_icon_path, warn
+from . import bodies, bodies_gui, combine, commands, opacity, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 
 OPERATIONS = [("Join", "join"), ("Cut", "cut"), ("Intersect", "intersect")]
@@ -323,7 +323,7 @@ class CombineCommand:
 
     def Activated(self):
         try:
-            _start(CombinePanel)
+            commands.start_after_positions(_start, CombinePanel)
         except Exception as exc:
             warn("Combine could not start: %s" % exc)
 

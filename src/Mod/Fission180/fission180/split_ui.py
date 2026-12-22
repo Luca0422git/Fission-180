@@ -21,7 +21,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, cut_preview, split, ui_icon_path, warn
+from . import bodies, commands, cut_preview, split, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 
 OVERLAY_CLICK_S = 0.8
@@ -349,7 +349,7 @@ class SplitBodyCommand:
 
     def Activated(self):
         try:
-            _start(SplitPanel)
+            commands.start_after_positions(_start, SplitPanel)
         except Exception as exc:
             warn("Split Body could not start: %s" % exc)
 
