@@ -1086,6 +1086,12 @@ EXAMPLES = [
         "note": "make another open design the active one",
     },
     {
+        "tool": "find_design",
+        "setup": "saved",
+        "args": {},
+        "note": "are inserted or derived designs missing, and where may they be",
+    },
+    {
         "tool": "export",
         "setup": "plate_hole",
         "args": {"format": "stl", "path": "{tmp}/plate.stl"},

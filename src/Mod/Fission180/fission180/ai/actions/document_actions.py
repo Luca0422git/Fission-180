@@ -352,6 +352,8 @@ def close_design(ctx, args):
 
 @action("list_designs")
 def list_designs(ctx, args):
+    from ... import find_design
+
     active = App.ActiveDocument
     rows = []
     for doc in _designs():
@@ -364,7 +366,53 @@ def list_designs(ctx, args):
                 "active": active is not None and doc is active,
             }
         )
+        lost = find_design.missing(doc)
+        if lost:  # (only when there are any: the find_design tool connects them)
+            rows[-1]["designs_not_found"] = [entry["path"] for entry in lost]
     return json_result({"designs": rows})
+
+
+@action("find_design")
+def find_missing_design(ctx, args):
+    """The designs the active one inserts or derives from that are not found, and (path) the file
+    one of them is now."""
+    from ... import find_design, versions
+
+    doc = ctx.doc
+    entries = find_design.missing(doc)
+    wanted = args.get("missing")
+    if wanted:
+        entries = [
+            e
+            for e in entries
+            if wanted.lower() == e["name"].lower() or versions.same_path(wanted, e["path"])
+        ]
+    path = args.get("path")
+    if not path:
+        folders = find_design.folders(doc)
+        rows = []
+        for entry in entries:
+            found = find_design.candidates(entry, folders, doc.FileName)
+            rows.append(
+                {
+                    "missing": entry["name"],
+                    "was_at": entry["path"],
+                    "used_by": entry["links"] + entry["derives"],
+                    "may_be": [{"path": p, "same_file": same} for p, same in found[:10]],
+                }
+            )
+        return json_result({"designs_not_found": rows})
+    if len(entries) != 1:
+        raise UserError(
+            "Nothing like that is missing." if not entries else "Say which one with missing: %s."
+            % ", ".join(e["name"] for e in entries)
+        )
+    try:
+        ctx.change(lambda: find_design.connect(doc, entries[0], path, undo=False))
+    except ValueError as exc:
+        raise UserError(str(exc))
+    mark_modified(doc)
+    return ctx.done("%s is %s now, and followed again." % (entries[0]["name"], path), doc, None)
 
 
 @action("switch_design")

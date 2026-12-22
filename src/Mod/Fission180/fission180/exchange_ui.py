@@ -620,6 +620,16 @@ def open_linked(component):
     return versions_ui.open_design(path)
 
 
+def find_design(component=None):
+    """Right-click a linked component whose design is not found > Find Design."""
+    from . import find_design_ui
+
+    doc = component.Document if component is not None else App.ActiveDocument
+    if doc is None or not commands.finish_open_dialog():
+        return None
+    return find_design_ui.offer(doc, always=True, only=component)
+
+
 class GetLatestCommand:
     def GetResources(self):
         return {

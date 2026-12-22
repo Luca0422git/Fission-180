@@ -182,6 +182,28 @@ def _json_check(fn):
     return check
 
 
+def _moved(old, new):
+    """A file moved behind Fission 180's back, once the call is done."""
+
+    def check(_answer, run):
+        os.replace(run.path(old), run.path(new))
+
+    return check
+
+
+def _closed_file(name):
+    """The design read from `name` only for its link is closed again."""
+
+    def check(_answer, _run):
+        import FreeCAD as App
+
+        for doc in list(App.listDocuments().values()):
+            if os.path.basename(doc.FileName) == name:
+                App.closeDocument(doc.Name)
+
+    return check
+
+
 def _file(name, min_size=1):
     def check(answer, run):
         path = run.path(name)
@@ -1234,7 +1256,35 @@ SESSION = [
         "contains": ["Save this design first"],
     },
     {"tool": "save_as", "args": {"path": "{tmp}/imports.FCStd"}},
-    {"tool": "import_file", "args": {"path": "{tmp}/tools.FCStd"}, "contains": ["linked"]},
+    {
+        "tool": "import_file",
+        "args": {"path": "{tmp}/tools.FCStd"},
+        "contains": ["linked"],
+        "check": _moved("tools.FCStd", "moved_tools.FCStd"),  # (as in the file manager)
+    },
+    {
+        "tool": "find_design",
+        "args": {},
+        "contains": ["designs_not_found", "moved_tools.FCStd", '"same_file": true'],
+    },
+    {
+        "tool": "find_design",
+        "args": {"path": "{tmp}/moved_tools.FCStd"},
+        "contains": ["followed again"],
+        "check": _moved("moved_tools.FCStd", "tools.FCStd"),
+    },
+    {
+        "tool": "find_design",
+        "args": {"missing": "moved_tools", "path": "{tmp}/tools.FCStd"},
+        "contains": ["followed again"],
+        "check": _closed_file("moved_tools.FCStd"),
+    },
+    {
+        "tool": "find_design",
+        "args": {"path": "{tmp}/tools.FCStd"},
+        "expect": "error",
+        "contains": ["Nothing like that is missing"],
+    },
     {"tool": "capture_design_history", "args": {"on": False}},
     {"tool": "capture_design_history", "args": {"on": True}},
     {"tool": "switch_design", "args": {"design": "tools"}, "contains": ["tools"]},

@@ -12,6 +12,7 @@ browser_core.py; deleting goes through timeline_ops.py (one undo step, later ste
 kept working where possible).
 """
 
+import os
 import time
 
 import FreeCAD as App
@@ -241,6 +242,16 @@ def _locked(obj):
     if reason:
         commands.tell(reason)
     return bool(reason)
+
+
+def _is_missing(obj):
+    """A component inserted from another design whose file is not there."""
+    try:
+        from . import design_insert
+
+        return _is_linked(obj) and not os.path.isfile(design_insert.source_path(obj))
+    except Exception:
+        return False
 
 
 def _can_configure(obj):
@@ -2958,6 +2969,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Save As Mesh": lambda: _exchange_action("save_as_mesh", obj),
             "Break Link": lambda: _exchange_action("break_link", obj),
             "Get Latest": lambda: _exchange_action("get_latest", obj),
+            "Find Design": lambda: _exchange_action("find_design", obj),
             "Open": lambda: _exchange_action("open_linked", obj),
             "Edit In Place": lambda: _edit_in_place("start", obj),
             "Finish Edit In Place": lambda: _edit_in_place("finish", obj),
@@ -3042,6 +3054,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 obj
             ):
                 continue  # only a component inserted from another design
+            if entry == "Find Design" and not _is_missing(obj):
+                continue
             if entry in ("Break Link", "Get Latest", "Edit In Place") and _in_place(obj):
                 continue  # (while it is edited in place: Finish Edit In Place first)
             if entry == "Finish Edit In Place" and not _in_place(obj):

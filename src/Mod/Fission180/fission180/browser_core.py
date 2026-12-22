@@ -784,6 +784,7 @@ MENUS = {
         "Edit In Place",
         "Finish Edit In Place",
         "Open",
+        "Find Design",  # (only while its design is not found)
         "Get Latest",
         "Switch Configuration",  # (a configuration of a configured design)
         "Break Link",

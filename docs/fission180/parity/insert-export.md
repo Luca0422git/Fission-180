@@ -172,7 +172,7 @@ claim proven by writing the file and reading it back, `golden/export_checks.py`)
 | STEP | written body by body (Export > Selected bodies, Export Everything, the AI's STEP export with the window open) it is flat: no components; File > Export of the whole design or a component keeps components, copies, body names and colours (colours with the window open; FreeCAD's headless writer has none); see-through looks come out opaque; a second body of the same name in a component is numbered; mesh bodies cannot go in |
 | IGES | no components, no colours; the body names are in the file (other programs read them) but Fission 180's own reader brings them back as Body1, Body2 ...; mesh bodies cannot go in |
 | STL | one mesh (several bodies merged: no names, no parts), no colours, no unit; curved faces become triangles |
-| 3MF | names and unit kept; no colours, no components; curved faces become triangles |
+| 3MF | names, unit and the colours of bodies and faces kept (how see-through too); no components; curved faces become triangles |
 | OBJ | names kept (groups, in UTF-8: FreeCAD's writer wrote "Pi\xe8ce" for "Pièce", fixed by `export._utf8_obj_names`, files bug hunt 2026-12-18); no colours (no material file), no unit, no components |
 | DXF / DWG of a sketch | dimensions, constraints, construction curves, points, projected curves that are only references (Project and Auto project make "defining" curves, which are written); flat in the sketch's own X and Y |
 | Drawing DXF | dimensions and symbols as plain lines and text, curves that are not circles / arcs as short lines, hatching as separate lines, no named font; hidden views; the other sheets with Current Sheet |
