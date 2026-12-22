@@ -241,7 +241,7 @@ def _flat_answer(ctx, doc, fp, before):
     from ... import flatpattern
 
     facts = flat_facts(fp)
-    more = " Its id is %r: flat %s x %s mm, %s." % (
+    more = " Its id is %r: flat %.9g x %.9g mm, %s." % (
         fp.Name,
         facts["flat_size_mm"][0],
         facts["flat_size_mm"][1],
@@ -349,8 +349,8 @@ def export_flat_pattern(ctx, args):
     facts = flat_facts(fp)
     wrong = flatpattern.trouble(fp)
     return bridge_core.result(
-        "Exported %s: the flat pattern of %s, %s x %s mm, %s, %d opening%s cut through (outline "
-        "and openings, bend lines on their own layers, in %s).%s%s"
+        "Exported %s: the flat pattern of %s, %.9g x %.9g mm, %s, %d opening%s cut through "
+        "(outline and openings, bend lines on their own layers, in %s).%s%s"
         % (
             written,
             fp.Body.Label if fp.Body is not None else fp.Label,
