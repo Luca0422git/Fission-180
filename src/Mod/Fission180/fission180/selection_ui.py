@@ -2145,6 +2145,7 @@ class _ViewFilter(QtCore.QObject):
         self.timer = QtCore.QTimer(self)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self._long_press)
+        self.due = 0.0  # when it should come (time.perf_counter)
         self.last_escape = 0.0
 
     # -- dispatch ------------------------------------------------------------------------
@@ -2229,7 +2230,7 @@ class _ViewFilter(QtCore.QObject):
             seconds = App.ParamGet(VIEW_PARAMS).GetFloat("LongPressTimeout", core.LONG_PRESS_S)
         except Exception:
             seconds = core.LONG_PRESS_S
-        self.timer.start(int(max(0.2, seconds) * 1000))
+        self._hold_for(max(0.2, seconds))
         return False  # FreeCAD and the handles get the press as always
 
     # -- move ----------------------------------------------------------------------------
@@ -2633,10 +2634,18 @@ class _ViewFilter(QtCore.QObject):
             self.busy = False
 
     # -- the long press ------------------------------------------------------------------
+    def _hold_for(self, seconds):
+        self.due = time.perf_counter() + seconds
+        self.timer.start(int(seconds * 1000))
+
     def _long_press(self):
         try:
             press = self.press
             if press is None or press.boxing or press.cancelled or press.listed:
+                return
+            more = core.look_again(self.due, time.perf_counter())
+            if more:
+                self._hold_for(more)  # (a release that waits is read first: it was a click)
                 return
             gl = press.gl
             view = _view_for(gl)
