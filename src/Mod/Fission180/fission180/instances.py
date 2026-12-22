@@ -178,6 +178,15 @@ def part_number(part, inside=None):
     if is_nested_holder(part):
         nested = nested_source(part)
         return part_number(nested) if nested is not None else part.Label
+    from . import design_insert
+
+    if design_insert.is_linked_row(part) and not typed_number(part):
+        # a component of an inserted design: as that design says ("Screw:2" is a Screw)
+        shown = design_insert.shown_component(part)
+        if shown is not None:
+            return part_number(shown)
+        base, n = core.split_instance_label(part.Label)
+        return base if n is not None and base else part.Label
     if is_instance(part):
         source = source_of(part)
         if source is not None:

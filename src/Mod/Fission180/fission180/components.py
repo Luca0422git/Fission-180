@@ -1350,9 +1350,10 @@ def is_holder(obj):
     component it stands for (stands_for), never a part, a parent or a pattern's source of
     its own."""
     try:
-        from . import instances
+        from . import design_insert, instances
 
-        return instances.is_nested_holder(obj)
+        # (or that shows a component of a design inserted with a link: design_insert.LINKED_OF)
+        return instances.is_nested_holder(obj) or design_insert.is_linked_row(obj)
     except Exception:
         return False
 
