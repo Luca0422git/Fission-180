@@ -5,13 +5,14 @@ design it was in keeps its own, unlinked). Also Save As Latest for the File menu
 opened from Version History becomes the newest: versions_ui.promote).
 
 What the component takes from outside it (a sketch put on another component's face) keeps the
-shape it had; a part of the design its steps cannot do without comes along hidden. Joints are not
-copied: the components stay where they stand."""
+shape it had; a part of the design its steps cannot do without comes along hidden. The joints
+between its parts come along (joints_copy.py); one to a component outside it cannot, and is
+named."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, components, design_insert, log, ui_icon_path, warn
+from . import bodies, commands, components, design_insert, joints_copy, log, ui_icon_path, warn
 
 TITLE = "Save Copy As"
 TEMP = "Fission180ExportCopy"  # (a design of ours: not listed to the AI, no tab)
@@ -29,8 +30,8 @@ def _inner(component):
 
 def copy_to_design(component):
     """(a new hidden design holding a copy of what is in `component`, labels of the parts of the
-    old design that had to come along hidden). ValueError with the reason when there is nothing
-    to save. The caller saves and closes it."""
+    old design that had to come along hidden, labels of the joints that were left out).
+    ValueError with the reason when there is nothing to save. The caller saves and closes it."""
     if not components.is_component(component):
         raise ValueError("Select a component first.")
     sources = _inner(component)
@@ -39,8 +40,10 @@ def copy_to_design(component):
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     new = App.newDocument(TEMP, component.Label, True)
     try:
-        copies = new.copyObject(sources, True)
-        copies = list(copies) if isinstance(copies, (list, tuple)) else [copies]
+        everything = App.getDependentObjects(sources, 3)
+        made = new.copyObject(sources, True, True)
+        names = {o.Name: c.Name for o, c in zip(everything, made)}
+        copies = [new.getObject(names[source.Name]) for source in sources]
         for source, copied in zip(sources, copies):
             holder = components.container_of(copied)
             if holder is not None and holder not in copies:
@@ -50,7 +53,11 @@ def copy_to_design(component):
             design_insert._same_labels(source, copied)
         hidden = _leave_outside(new, copies)
         new.recompute()
-        return new, hidden
+        inside = _names_in(component)
+        left = joints_copy.along(
+            component, new, {n: c for n, c in names.items() if n in inside and new.getObject(c)}
+        )
+        return new, hidden, left
     except Exception:
         App.closeDocument(new.Name)
         raise
@@ -100,12 +107,22 @@ def _names_in(top):
     return names
 
 
+def notes(hidden, left):
+    """What to say about what came along hidden and which joints were left out."""
+    text = ""
+    if hidden:
+        text += " It uses %s: that came along, hidden." % ", ".join(hidden)
+    if left:
+        text += " Left out, as they go to something outside it: %s." % ", ".join(left)
+    return text
+
+
 def save_copy_to(component, path):
     """The component saved as the design `path` (its version 1). Returns the message for the
     person; ValueError with the reason when it cannot."""
     from . import versions_ui
 
-    new, hidden = copy_to_design(component)
+    new, hidden, left = copy_to_design(component)
     try:
         if not versions_ui.save_hidden(new, path, "Saved as a copy of %s" % component.Label):
             return ""
@@ -113,9 +130,7 @@ def save_copy_to(component, path):
         name = new.Name
         if name in App.listDocuments():
             App.closeDocument(name)
-    text = "%s is saved as a design of its own." % component.Label
-    if hidden:
-        text += " It uses %s: that came along, hidden." % ", ".join(hidden)
+    text = "%s is saved as a design of its own.%s" % (component.Label, notes(hidden, left))
     log("%s: %s -> %s" % (TITLE, component.Label, path))
     return text
 

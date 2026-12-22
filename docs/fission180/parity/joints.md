@@ -193,6 +193,11 @@ to its parent goes along when the parent is dragged; one that is pinned does not
 around it are held too, and say which one is pinned (`joints.pin`, the reasons on the Ground:
 `Fission180Holds`). The rows of pinned components have a drawing pin. The AI: `ground` with `pin`.
 
+### Save Copy As of a component
+
+The joints between its parts go along with their limits, lock, motion links and rigid groups
+(`joints_copy.py`); those to something outside it stay behind and are named.
+
 ### Rigid Group
 
 Pick two or more components, Include Child Components, OK: a Rigid Group step; the components

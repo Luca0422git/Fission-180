@@ -7,6 +7,7 @@ window: what each does to the design, its undo step and what its message says.
 Prints "browser commands OK|BAD <check> <detail>" and "browser commands done <count>".
 Fission180Tests/unit/test_browser_commands_freecad.py runs it."""
 
+import math
 import os
 import sys
 import traceback
@@ -419,7 +420,7 @@ def save_copy():
     sketch_plane.redefine(block_sketch(lid), (wall.Tip, face_towards(wall.Tip, (0, 0, 1))))
     z = lid.Shape.BoundBox.ZMin
     before = (len(doc.Objects), doc.UndoCount)
-    new, hidden = save_copy_ui.copy_to_design(arm)
+    new, hidden, _left = save_copy_ui.copy_to_design(arm)
     check("copy: nothing had to come along", hidden == [], hidden)
     check("copy: the design is as it was", (len(doc.Objects), doc.UndoCount) == before)
     check("copy: it is still the active one", App.ActiveDocument is doc, App.ActiveDocument.Name)
@@ -601,6 +602,81 @@ def redefine_by_ai():
     App.closeDocument(doc.Name)
 
 
+def save_copy_joints():
+    """Save Copy As keeps the joints between the copied parts; one to the outside is named."""
+    import tempfile
+
+    from fission180 import joints, save_copy_ui
+
+    doc = new_doc("SaveCopyJoints")
+    doc.openTransaction("setup")
+    arm = part(doc, "Arm")
+    arm.Placement.Base = V(100, 0, 0)
+    block(doc, "Base", arm, size=(20, 10), height=5)
+    made = {"Arm": arm}
+    for i, name in enumerate(("Hand", "Thumb", "Nail", "Ring")):
+        made[name] = part(doc, name, arm)
+        block(doc, name + "Body", made[name], size=(6, 6), height=4)
+        made[name].Placement.Base = V(0, 0, 10 * (i + 1))
+    made["Wall"] = part(doc, "Wall")
+    block(doc, "WallBody", made["Wall"], size=(10, 10), height=40)
+    doc.recompute()
+
+    def pick(name, way):
+        body = [o for o in made[name].Group if o.TypeId == "PartDesign::Body"][0]
+        found = joints.Pick(made[name], body.Tip, face_towards(body.Tip, way))
+        return found, joints.snap_candidates(found)[0]
+
+    up, down = (0, 0, 1), (0, 0, -1)
+    turn = joints.create_joint(doc, "revolute", *pick("Hand", down), *pick("Arm", up))
+    joints.set_limits(turn, angle={"min": -30, "max": 60, "rest": None})
+    slide = joints.create_joint(doc, "slider", *pick("Thumb", down), *pick("Hand", up))
+    ball = joints.create_joint(doc, "ball", *pick("Nail", down), *pick("Thumb", up))
+    joints.create_motion_link(doc, turn, slide, 90, 10)
+    group = joints.create_rigid_group(doc, [made["Nail"], made["Ring"]])
+    out = joints.create_joint(doc, "rigid", *pick("Arm", down), *pick("Wall", up))
+    doc.recompute()
+    joints.drive(turn, angle=20)
+    joints.set_locked(ball, True)
+    doc.recompute()
+    doc.commitTransaction()
+    stood = {n: made[n].Placement.toMatrix() for n in ("Hand", "Thumb", "Nail", "Ring")}
+    before, group_label = (len(doc.Objects), doc.UndoCount), group.Label
+    new, hidden, left = save_copy_ui.copy_to_design(arm)
+    check("copy joints: only the one to Wall is left out, by name", left == [out.Label], left)
+    check("copy joints: Wall did not come along", hidden == [] and not new.getObject("Wall"))
+    check("copy joints: the design is as it was", (len(doc.Objects), doc.UndoCount) == before)
+    path = tempfile.mkdtemp() + "/Arm.FCStd"
+    new.saveAs(path)
+    App.closeDocument(new.Name)
+    App.closeDocument(doc.Name)
+
+    new = App.openDocument(path)
+    new.recompute()
+    found = {j.Label: j for j in joints.joints(new)}
+    kinds = sorted(joints.fusion_type(j) for j in found.values())
+    check("copy joints: three joints there", kinds == ["ball", "revolute", "slider"], kinds)
+    check("copy joints: none is lost", not joints.lost_joints(new) and joints.solve(new) == 0)
+    parts = {c.Label: c for c in new.Objects if c.TypeId == "App::Part"}
+    now = {n: parts[n].Placement.toMatrix() for n in stood}
+    moved = [n for n in stood if any(abs(a - b) > 1e-6 for a, b in zip(stood[n].A, now[n].A))]
+    check("copy joints: every part stands where it stood", not moved, moved)
+    turn = next(j for j in found.values() if joints.fusion_type(j) == "revolute")
+    limits = joints.limits(turn)["angle"]
+    check("copy joints: the limits", (limits["min"], limits["max"]) == (-30, 60), limits)
+    ball = next(j for j in found.values() if joints.fusion_type(j) == "ball")
+    check("copy joints: the lock", joints.is_locked(ball) and not joints.is_locked(turn))
+    check("copy joints: the motion link", len(joints.motion_links(new)) == 1)
+    groups = joints.rigid_groups(new)
+    check("copy joints: the rigid group", len(groups) == 1 and groups[0].Label == group_label)
+    joints.drive(turn, angle=50)
+    base = next(o for o in new.Objects if o.Label == "Base")
+    turned = math.degrees(parts["Hand"].Placement.Rotation.Angle)
+    still = close(base.Placement.Base, V(0, 0, 0)) and base.Placement.Rotation.Angle < 1e-9
+    check("copy joints: it drives, Base stays", abs(turned - 50) < 1e-3 and still, turned)
+    App.closeDocument(new.Name)
+
+
 def ai_caller():
     from fission180.ai import headless
 
@@ -613,7 +689,7 @@ def ai_caller():
     return call
 
 
-CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, lock_joint, pin_component, sketch_labels]
+CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, save_copy_joints, lock_joint, pin_component, sketch_labels]
 
 
 def main(only=None):
