@@ -879,8 +879,8 @@ def _route_edit(text, facts, target):
         steps.append(
             _step(
                 "set_sketch_dimension",
-                "what a sketch places (a hole, a pocket) moves with its dimension; get_sketch "
-                "lists them",
+                "what a sketch places (a hole, a pocket) moves with its dimension (get_sketch "
+                "lists them); without one: sketch_pattern, kind move_copy",
                 when="when a sketch places it",
             )
         )

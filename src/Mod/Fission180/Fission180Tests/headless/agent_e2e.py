@@ -551,6 +551,18 @@ def screwed(agent):
     )
 
 
+def long_run(agent):
+    """More steps than FreeCAD's Undo list keeps without a window: said, not hidden."""
+    a = agent
+    a.call("new_design", {"name": "Long"})
+    box = {"kind": "box", "length": 5, "width": 5, "height": 5, "operation": "new_body"}
+    steps = [{"tool": "primitive", "args": dict(box, x=10 * i, name="B%d" % i)} for i in range(23)]
+    text = text_of(a.call("run_steps", {"steps": steps}))
+    a.check("a run longer than the Undo list says so", "the first 3 changes" in text, text[:300])
+    text = text_of(a.call("undo"))
+    a.check("... and one undo takes what it can", "(20 steps)" in text, text)
+
+
 def plastic_part(agent):
     """A body made after the plastic rule was given weighs as that plastic (it was Steel)."""
     a = agent
@@ -772,6 +784,7 @@ def run_over_mcp(command, out_dir=None):
         hinge(agent)
         screwed(agent)
         plastic_part(agent)
+        long_run(agent)
         if agent.ids.get("file"):
             client.close()
             command_line(agent, agent.ids["file"], out_dir)

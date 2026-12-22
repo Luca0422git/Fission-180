@@ -42,17 +42,39 @@ def _row(text):
     return "%s = %s%s" % (name, title, text[found.end() :].rstrip()), ident
 
 
-def _take_back(done):
-    """Every design as it was before the run."""
+def _take_back(done, count):
+    """Every design as it was before the run, as far as Undo reaches."""
     from .document_actions import _settle_after_undo
 
     for name, before in done.items():
         doc = App.listDocuments().get(name)
         if doc is None:
             continue
-        for _i in progress.added_steps(list(doc.UndoNames), before):
+        names = list(doc.UndoNames)
+        added = max(len(progress.added_steps(names, before)), min(count.get(name, 0), len(names)))
+        for _i in range(added):
             doc.undo()
         _settle_after_undo(doc)
+
+
+def _out_of_reach(count):
+    """The sentence for steps Undo no longer reaches ("" for none)."""
+    if count <= 0:
+        return ""
+    return (
+        " Undo does not reach the first %d change%s of it: without a window FreeCAD keeps only "
+        "the last 20. Give fewer steps in one call to have all of it in one undo."
+        % (count, "" if count == 1 else "s")
+    )
+
+
+def _added(tool, now, before):
+    """How many Undo steps a call added. In a full list of steps of one name ("AI: Box", again
+    and again) one more changes nothing to see: a call that changes the design counts as one."""
+    added = len(progress.added_steps(now, before))
+    if not added and now and len(now) == len(before) and len(now) >= 20:
+        return 0 if catalog.is_read_only(tool) or now != before else 1
+    return added
 
 
 def _undo_lists():
@@ -66,11 +88,13 @@ def run_steps(ctx, args):
     before = _undo_lists()
     made, rows, picture, failed = {}, [], None, None
     watch, hint = approach_core.RepeatWatch(), ""
+    count = {}  # design -> the changes of this call (Undo may keep fewer)
     ctx.began_design = False
     try:
         with naming.held(), executor.told_at_the_end():
             for i, step in enumerate(steps, 1):
                 tool = step["tool"]
+                last = _undo_lists()
                 progress.step("step %d of %d: %s" % (i, total, tool), i - 1, total)
                 try:
                     given = _filled_in(step.get("args", {}), made)
@@ -80,6 +104,9 @@ def run_steps(ctx, args):
                 if answer.get("is_error"):
                     failed = (i, tool, str(answer.get("text", "")).strip())
                     break
+                for name, names in _undo_lists().items():
+                    added = 0 if tool == "open_design" else _added(tool, names, last.get(name, []))
+                    count[name] = count.get(name, 0) + added
                 row, made[i] = _row(answer.get("text"))
                 rows.append("%d. %s" % (i, row))
                 picture = answer.get("image_png_base64") or picture
@@ -88,28 +115,35 @@ def run_steps(ctx, args):
                     hint = watch.note(tool, given, True, True) or hint
                 for name, names in _undo_lists().items():
                     before.setdefault(name, names if tool == "open_design" else [])
+        doc = App.ActiveDocument
+        lost = count.get(doc.Name, 0) - len(doc.UndoNames) if doc is not None else 0
         if failed and args.get("on_error") == "undo":
-            _take_back(before)
+            _take_back(before, count)
     finally:  # (also when the run was stopped in the middle: what stands is one Undo step)
         for name, doc in App.listDocuments().items():
             try:
-                new = progress.added_steps(list(doc.UndoNames), before.get(name, []))
+                names = list(doc.UndoNames)
+                new = progress.added_steps(names, before.get(name, []))
+                if len(new) < min(count.get(name, 0), len(names)):  # (_added: a full list)
+                    new = names[: count[name]][::-1]
                 undo_groups.note(name, new, ctx.title)
             except Exception as exc:
                 warn("AI: the undo of a run of steps: %s" % exc)
-    return _answer(ctx, args, rows, picture, failed, total, hint)
+    return _answer(args, rows, picture, failed, total, hint, _out_of_reach(lost))
 
 
-def _answer(ctx, args, rows, picture, failed, total, hint):
+def _answer(args, rows, picture, failed, total, hint, lost):
     doc = App.ActiveDocument
     now = executor.summary(doc) if doc is not None else ""
     if failed is None:
-        text = "Done: all %d steps. %s\n%s%s" % (total, now, "\n".join(rows), hint)
+        text = "Done: all %d steps. %s%s\n%s%s" % (total, now, lost, "\n".join(rows), hint)
         return bridge_core.result(text, picture)
     i, tool, why = failed
     why = _NOT_DONE.sub("", why)
     head = "Stopped at step %d of %d (%s): %s" % (i, total, tool, why)
-    if args.get("on_error") == "undo":
+    if args.get("on_error") == "undo" and lost:
+        text = "%s\nWhat could be was taken back.%s %s" % (head, lost, now)
+    elif args.get("on_error") == "undo":
         text = "%s\nEverything was taken back: nothing changed. %s" % (head, now)
     elif i == 1:
         text = "%s\nNothing was changed. Correct it and give all the steps again." % head
@@ -123,7 +157,7 @@ def _answer(ctx, args, rows, picture, failed, total, hint):
                 "s" if i == 2 else "",
                 i,
                 "%d to %d" % (i, total) if i < total else "%d" % i,
-                now,
+                now + lost,
                 "\n".join(rows),
             )
         )
