@@ -598,6 +598,23 @@ def p_revision_cloud(c):
     yield
 
 
+def p_sketch(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_annot
+
+    x, y = HOLE1
+    shapes = [
+        {"circle": [x, y, 11.0]},
+        {"line": [x + 7.8, y - 7.8, x + 16.0, y - 24.0]},
+        {"text": "Keep clear", "at": [x + 17.0, y - 24.0], "size": 4.5},
+    ]
+    data = {"kind": "sketch", "off": [0.0, 0.0], "shapes": shapes}
+    drawing_annot.add_annotation(c.page, data, view)
+    c.doc.recompute()
+    yield
+
+
 def p_revision_table(c):
     c.base()
     yield
@@ -871,6 +888,7 @@ PICTURES = {
     "Fission180_DrawingSectionView": ("plate", p_section_view),
     "Fission180_DrawingDetailView": ("plate", p_detail_view),
     "Fission180_DrawingBreakView": ("bar", p_break_view),
+    "Fission180_DrawingSketch": ("plate", p_sketch),
     "Fission180_DrawingBreakoutView": ("block", p_breakout_view),
     "Fission180_DrawingExplodedView": ("assembly", p_exploded_view),
     "Fission180_DrawingEditView": ("block", p_edit_view),

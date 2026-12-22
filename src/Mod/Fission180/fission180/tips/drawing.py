@@ -103,6 +103,23 @@ TIPS = {
         ],
         "picture": "drawing_break_view.png",
     },
+    "Fission180_DrawingSketch": {
+        "summary": "Draw lines, rectangles, circles and texts of your own.",
+        "what": "Adds what the design does not show: a frame round a detail, a mark, a word on "
+        "a view. A sketch on a view moves, grows and turns with it; one on the sheet stays "
+        "where it is. It does not change the design.",
+        "steps": [
+            "Click the view to draw on, or an empty place of the sheet.",
+            "Choose Line, Rectangle, Circle or Text and click the points.",
+            "Move and Delete change what is drawn. Click OK.",
+        ],
+        "tips": [
+            "Clicks near an end, a corner or a centre go exactly there; a nearly level line "
+            "becomes level.",
+            "Double-click a line of the sketch to go on with it.",
+        ],
+        "picture": "drawing_sketch.png",
+    },
     "Fission180_DrawingBreakoutView": {
         "summary": "Take material away inside a boundary on a view, to show what lies inside.",
         "what": "Cuts a pocket into a view, inside a boundary you draw, down to a depth you set. "

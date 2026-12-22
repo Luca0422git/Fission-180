@@ -54,6 +54,7 @@ ANNOTATION_KINDS = (
     "bend_table",
     "balloon",
     "center_marks",
+    "sketch",
 )
 GEOMETRY_KINDS = ("center_mark", "centerline", "center_mark_pattern", "edge_extension")
 SYMBOL_KINDS = ("surface_texture", "feature_control_frame", "datum_identifier")
@@ -647,7 +648,9 @@ def _extra_annotation(args, problems):
     kind = args.get("kind")
     if kind in ("text", "leader") and not args.get("text"):
         problems.append("%s needs text" % kind)
-    if kind != "text" and kind is not None and "view" not in args:
+    if (kind == "sketch") != ("shapes" in args):
+        problems.append("sketch needs shapes (and only sketch takes them)")
+    if kind not in ("text", "sketch", None) and "view" not in args:
         problems.append("%s needs view" % kind)
     if kind == "leader" and "pick" not in args:
         problems.append("leader needs pick: the edge the arrow goes on")
@@ -671,8 +674,9 @@ define(
     "parts_list (a table of the view's components with balloons, at = its top-left corner; "
     "balloons false: none), bend_table (a flat pattern view: its bends, with identifiers on "
     "the view), balloon (view, component: a parts-list part number or body id; its arrow on "
-    "an edge of that part, at: the balloon) or center_marks (a centre mark on every circle of "
-    "a view that has none). Answers the ids.",
+    "an edge of that part, at: the balloon), center_marks (a centre mark on every circle of "
+    "a view that has none) or sketch (shapes of your own on the sheet, or in a view's own mm "
+    "with view). Answers the ids.",
     schema(
         {
             "drawing": step_id("the drawing or sheet (default: the view's, or the newest)"),
@@ -685,6 +689,15 @@ define(
             "bends": array(integer(minimum=1), "bend_note: bend numbers (B1 = 1)"),
             "at": kit.numbers(2, SHEET_MM),
             "balloons": boolean("parts list: balloons on the view", default=True),
+            "shapes": array(
+                kit.free_object(
+                    '{"line" | "rect": [x1, y1, x2, y2]} | {"circle": [x, y, r]} | {"text", '
+                    '"at", "size"}'
+                ),
+                "sketch: what to draw",
+                1,
+                200,
+            ),
         },
         ["kind"],
     ),

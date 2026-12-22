@@ -1269,6 +1269,12 @@ DRAWING_CREATE = group(
             "dw_break_view",
             note="Click a long view, then the two ends of the part to leave out.",
         ),
+        item(
+            "Create Sketch",
+            "Fission180_DrawingSketch",
+            "sketch_create",
+            note="Lines, rectangles, circles and texts of your own on the sheet or on a view.",
+        ),
         SEP,
         item(
             "Breakout Section View",

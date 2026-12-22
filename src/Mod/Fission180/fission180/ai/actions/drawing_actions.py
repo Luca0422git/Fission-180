@@ -1020,8 +1020,7 @@ def _move_symbol(obj, dx, dy):
     from ... import drawing_annot
 
     data = drawing_annot.annotation_data(obj)
-    off = data.get("off") or [0.0, 0.0]
-    data["off"] = [off[0] + dx, off[1] + dy]
+    drawing_annot.move(data, drawing_annot.annotation_view(obj, data), dx, dy)
     drawing_annot.update_annotation(obj, data)
 
 
@@ -1712,6 +1711,20 @@ def add_drawing_annotation(ctx, args):
                 aicore.r(at[0], 2),
                 aicore.r(at[1], 2),
             )
+        )
+
+    if kind == "sketch":
+        from ... import drawing_sketch_core
+
+        try:
+            shapes = [drawing_sketch_core.shape(one) for one in args["shapes"]]
+        except drawing_sketch_core.SketchError as exc:
+            raise UserError(str(exc))
+        data = {"kind": "sketch", "off": [0.0, 0.0], "shapes": shapes}
+        obj = _change(ctx, lambda: drawing_annot.add_annotation(page, data, view), doc)
+        return bridge_core.result(
+            "Done: sketch %r on %s: %s."
+            % (obj.Name, (view or page).Label, drawing_sketch_core.said(shapes))
         )
 
     if kind == "parts_list":
