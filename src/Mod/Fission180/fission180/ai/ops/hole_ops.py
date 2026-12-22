@@ -194,8 +194,6 @@ def _on_the_face(face, step):
     point of the face (a click is a little off), so it was drilled at the face's edge, half in the
     air, and reported as done (2026-12-22, found twice). Inside a hole of a flat face is fine, and
     so is a point above or under it; a curved face takes a point up to 0.5 mm off."""
-    import Part
-
     at, loose, whole = App.Vector(*step["at"]), 0.5, face
     if selectors.face_type(face) == "plane":
         normal = App.Vector(*selectors.face_normal(face))
