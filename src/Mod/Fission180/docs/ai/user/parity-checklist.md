@@ -11,7 +11,7 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 640 / 714 (89.6%)**
+**Fusion commands present: 641 / 714 (89.8%)**
 
 In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **640 / 643 (99.5%)**.
 
@@ -100,13 +100,13 @@ What the number means:
 | | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
-| **SIMULATION SETUP** | all | **24** | **23** | **95.8%** |
+| **SIMULATION SETUP** | all | **24** | **24** | **100.0%** |
 | | STUDY | 1 | 1 | 100.0% |
 | | SIMPLIFY | 1 | 1 | 100.0% |
 | | MATERIALS | 2 | 2 | 100.0% |
 | | CONSTRAINTS | 3 | 3 | 100.0% |
 | | LOADS | 6 | 6 | 100.0% |
-| | CONTACTS | 3 | 2 | 66.7% |
+| | CONTACTS | 3 | 3 | 100.0% |
 | | DISPLAY | 1 | 1 | 100.0% |
 | | SOLVE | 4 | 4 | 100.0% |
 | | MANAGE | 3 | 3 | 100.0% |
@@ -221,7 +221,7 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 - online part catalogues are cloud services (3 entries, 0 present): SOLID > INSERT > Insert McMaster-Carr Component, SOLID > INSERT > Insert a manufacturer part, SOLID > INSERT > Insert TraceParts Supplier Components
 - Luca 2026-10-09: no MANAGE tab for now (3 entries, 0 present): MANAGE > New Change Order, MANAGE > Item, MANAGE > Release
 - an online store of Autodesk's (1 entries, 0 present): UTILITIES > ADD-INS > Fusion App Store
-- outline 7.18 and 8: contact types other than bonded need nonlinear analysis; touching bodies are bonded automatically (1 entries, 0 present): SIMULATION SETUP > CONTACTS > Manual Contacts
+- outline 7.18 and 8: contact types other than bonded need nonlinear analysis; touching bodies are bonded automatically (1 entries, 1 present): SIMULATION SETUP > CONTACTS > Manual Contacts
 - FreeCAD's CAM engine has no such strategy (4 entries, 0 present): MANUFACTURE MILLING > 3D > Scallop, MANUFACTURE MILLING > 3D > Pencil, MANUFACTURE MILLING > 3D > Spiral, MANUFACTURE MILLING > 3D > Radial
 
 ## Fission 180 entries with no Fusion counterpart in the list
