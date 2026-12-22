@@ -799,11 +799,8 @@ def check_save_copy_of_a_component_with_an_inserted_design():
     of the one it is in; the copy finds the inserted design from the folder it is saved in."""
     from fission180 import components, design_insert, save_copy_ui
 
-    def held():
-        return {n for n in os.listdir(tempfile.gettempdir()) if n.startswith("fission180-copy-")}
-
-    before = held()
     folder, cart, (comp,) = _project()
+
     try:
         frame = components.new_component(cart, "Frame", None)
         body = components.new_body_in(cart, frame, "Bar")
@@ -835,7 +832,9 @@ def check_save_copy_of_a_component_with_an_inserted_design():
             and _volume(there, linked[0]) == 1000,
             (linked, bad, [getattr(c, design_insert.LINKED_FILE, "") for c in linked]),
         )
-        _out("save copy: no file is left behind", held() == before, held() - before)
+        left = sorted(n for _d, _s, names in os.walk(folder) for n in names if "Std" in n and n[0] != "v")
+        wanted = ["Cart.FCStd", "Frame.FCStd", "Frame.FCStd", "Wheel.FCStd"]
+        _out("save copy: no other file is left behind", left == wanted, left)
     finally:
         _close_all()
 

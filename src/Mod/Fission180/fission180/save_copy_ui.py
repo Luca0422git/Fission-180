@@ -10,7 +10,6 @@ between its parts come along (joints_copy.py); one to a component outside it can
 named."""
 
 import os
-import shutil
 import tempfile
 
 import FreeCAD as App
@@ -29,7 +28,6 @@ from . import (
 )
 
 TITLE = "Save Copy As"
-_HELD = {}  # a copy being made -> the folder of the file it needs meanwhile
 TEMP = "Fission180ExportCopy"  # (a design of ours: not listed to the AI, no tab)
 
 
@@ -65,9 +63,9 @@ def copy_to_design(component):
     try:
         everything = App.getDependentObjects(sources, 3)
         # (from a design that has another one inserted anywhere, FreeCAD copies only into a
-        # design that has a file)
-        _HELD[new.Name] = tempfile.mkdtemp(prefix="fission180-copy-")
-        new.saveAs(os.path.join(_HELD[new.Name], "Copy.FCStd"))
+        # design that has a file: a name for one, never written, is enough)
+        folder = os.path.dirname(component.Document.FileName) or tempfile.gettempdir()
+        new.FileName = os.path.join(folder, TEMP + ".FCStd")
         made = new.copyObject(sources, True, True)
         names = {o.Name: c.Name for o, c in zip(everything, made)}
         copies = [new.getObject(names[source.Name]) for source in sources]
@@ -103,15 +101,13 @@ def aim_links(new, path):
 
 
 def drop(new):
-    """Close the copy, with the file it needed while it was made."""
+    """Close the copy."""
     try:
         name = new.Name
     except ReferenceError:
         return  # (closed already)
     if name in App.listDocuments():
         App.closeDocument(name)
-    if name in _HELD:
-        shutil.rmtree(_HELD.pop(name), ignore_errors=True)
 
 
 def _leave_outside(new, copies):
