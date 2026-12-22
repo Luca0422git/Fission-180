@@ -78,7 +78,15 @@ class Triad(BoxCarrier):
     planes=True (the ANIMATION workspace's Transform Components) adds Fusion's plane
     handles: a square between each two arrows, in the colour of the axis it faces;
     dragging it moves in that plane: on_drag("plane", index, (du, dv)) with mm along the
-    plane's two axes (AXES[(index + 1) % 3], AXES[(index + 2) % 3]) since the press."""
+    plane's two axes (AXES[(index + 1) % 3], AXES[(index + 2) % 3]) since the press.
+
+    axes: three unit vectors at right angles instead of the design's X, Y and Z (Edit Form's
+    Coordinate Space). scales=True (Edit Form) adds a cube past each arrow's tip and a ball in the
+    middle: on_drag("scale", index, factor), index 3 for the ball (all three alike)."""
+
+    SCALE_AT = 1.2  # a scale cube's place, in arrow lengths
+    CUBE_PX = 9.0
+    EVEN_PX = 150.0  # the ball in the middle: this many pixels up or to the right double the size
 
     PLANE_SPAN = (0.10, 0.28)  # a plane square from/to these parts of an arrow's length (inside
     # the turn handles' arcs and discs, clear of the arrows)
@@ -96,6 +104,9 @@ class Triad(BoxCarrier):
         on_release=None,
         on_handle=None,
         planes=False,
+        axes=None,
+        scales=False,
+        moves=True,
     ):
         from pivy import coin
 
@@ -108,6 +119,8 @@ class Triad(BoxCarrier):
         self.size_hint = float(size)
         self.turns = turns
         self.planes = planes
+        self.scales, self.moves = scales, moves  # (moves=False: no arrows, Edit Form's Rotation)
+        self.axes = tuple(App.Vector(a) for a in axes or AXES)
         self.on_drag = on_drag
         self.on_release = on_release
         self.on_handle = on_handle
@@ -139,11 +152,16 @@ class Triad(BoxCarrier):
         self.root.addChild(self.pixels.node)
         self.materials = {}  # (kind, index): its paint (set(hot))
         for i in range(3):
-            self.materials[("move", i)] = self._arrow(coin, i)
+            if moves:
+                self.materials[("move", i)] = self._arrow(coin, i)
             if turns:
                 self.materials[("turn", i)] = self._turn_handle(coin, i)
             if planes:
                 self.materials[("plane", i)] = self._plane_square(coin, i)
+            if scales:
+                self.materials[("scale", i)] = self._cube(coin, i)
+        if scales:
+            self.materials[("scale", 3)] = self._cube(coin, 3)
         self._paint()
         self.set_center(self.center)
         view.getSceneGraph().addChild(self.root)
@@ -183,7 +201,7 @@ class Triad(BoxCarrier):
         core = handle_look.core
         sep = coin.SoSeparator()
         turn = coin.SoRotation()  # the arrow is built along +Y
-        rot = App.Rotation(App.Vector(0, 1, 0), AXES[index])
+        rot = App.Rotation(App.Vector(0, 1, 0), self.axes[index])
         turn.rotation.setValue(*rot.Q)
         sep.addChild(turn)
         arrow, paint = handle_look.arrow_shape(
@@ -199,8 +217,8 @@ class Triad(BoxCarrier):
 
     def _frame(self, index):
         """Two directions spanning the plane a turn handle lies in (perpendicular to its axis)."""
-        u = AXES[(index + 1) % 3]
-        v = AXES[(index + 2) % 3]
+        u = self.axes[(index + 1) % 3]
+        v = self.axes[(index + 2) % 3]
         return u, v
 
     def arc_points(self, index, steps=16, radius=None):
@@ -257,6 +275,36 @@ class Triad(BoxCarrier):
         self.shapes.addChild(sep)
         return _SquarePaint(material, COLORS[index])
 
+    def _cube(self, coin, index):
+        """Scale handle `index` (pixels): a cube on its axis; 3: the ball in the middle."""
+        sep = coin.SoSeparator()
+        if index < 3:
+            at = coin.SoTranslation()
+            way = self.axes[index] * (self.SCALE_AT * handle_look.core.TRIAD_PX)
+            at.translation.setValue(way.x, way.y, way.z)
+            sep.addChild(at)
+            turn = coin.SoRotation()
+            turn.rotation.setValue(*App.Rotation(App.Vector(0, 1, 0), self.axes[index]).Q)
+            sep.addChild(turn)
+            shape = coin.SoCube()
+            for side in (shape.width, shape.height, shape.depth):
+                side.setValue(self.CUBE_PX)
+            colour = COLORS[index]
+        else:
+            shape, colour = coin.SoSphere(), (0.88, 0.90, 0.93)
+            shape.radius.setValue(0.62 * self.CUBE_PX)
+        material = coin.SoMaterial()
+        sep.addChild(material)
+        sep.addChild(shape)
+        self.shapes.addChild(sep)
+        return _SquarePaint(material, colour)
+
+    def scale_point(self, index):
+        """Where scale handle `index` is (3D, global)."""
+        if index == 3:
+            return App.Vector(self.center)
+        return self.center + self.axes[index] * (self.SCALE_AT * self.size)
+
     def ball(self, index, radius=None):
         """Where a turn handle's disc is, relative to the centre (mm)."""
         u, v = self._frame(index)
@@ -266,7 +314,7 @@ class Triad(BoxCarrier):
 
     def tip(self, index):
         """The end of an arrow (3D, global)."""
-        return self.center + AXES[index] * self.size
+        return self.center + self.axes[index] * self.size
 
     def ball_point(self, index):
         return self.center + self.ball(index)
@@ -287,10 +335,13 @@ class Triad(BoxCarrier):
         kind, index = handle
         core = handle_look.core
         if kind == "move":
-            tail = self.center + AXES[index] * (core.TRIAD_GAP * self.size)
+            tail = self.center + self.axes[index] * (core.TRIAD_GAP * self.size)
             tip = self.tip(index)
             width = self._mm(core.half_width_px("arrow"))
             return (tail + tip) * 0.5, tail, tip, width
+        if kind == "scale":
+            at = self.scale_point(index)
+            return at, at, at, self._mm(self.CUBE_PX)
         points = self.arc_points(index, 8)
         return (
             self.ball_point(index),
@@ -312,6 +363,8 @@ class Triad(BoxCarrier):
                     ball = self.ball_point(index)
                     radius = self._mm(handle_look.core.half_width_px("disc"))
                     parts.append((ball, ball, ball, radius))
+        if self.scales:
+            parts += [self._part(("scale", i)) for i in range(4) if ("scale", i) != self.in_use]
         return parts
 
     def use(self, handle):
@@ -378,8 +431,8 @@ class Triad(BoxCarrier):
         core = handle_look.core
         handles = []
         for i in range(3):
-            a = self._screen(self.center + AXES[i] * (core.TRIAD_GAP * size))
-            b = self._screen(self.center + AXES[i] * size)
+            a = self._screen(self.center + self.axes[i] * (core.TRIAD_GAP * size))
+            b = self._screen(self.center + self.axes[i] * size)
             if not self.turns:
                 handles.append((a, b, None, None))
                 continue
@@ -400,7 +453,7 @@ class Triad(BoxCarrier):
         disc_reach = core.grab_px("disc", at_least=self.GRAB_PIXELS + 3) * stretch
         for i, (a, b, points, ball) in enumerate(self._screen_handles(size)):
             d = _segment_distance((px, py), a, b)
-            if d <= arrow_reach and (best is None or d < best[0]):
+            if self.moves and d <= arrow_reach and (best is None or d < best[0]):
                 best = (d, ("move", i))
             if not self.turns:
                 continue
@@ -419,12 +472,18 @@ class Triad(BoxCarrier):
                     d = self.GRAB_PIXELS * 0.5  # (an arrow right at the mouse still wins)
                     if best is None or d < best[0]:
                         best = (d, ("plane", i))
+        if self.scales:
+            for i in range(4):
+                x, y = self._screen(self.scale_point(i))
+                d = math.hypot(px - x, py - y)
+                if d <= (self.CUBE_PX + 2.0) * stretch and (best is None or d < best[0] + 2.0):
+                    best = (d, ("scale", i))
         return best[1] if best else None
 
     def _in_plane(self, position, index):
         """(mm along the plane's two axes) where the mouse ray meets plane handle `index`'s
         plane through the centre, or None when the plane is edge-on."""
-        axis = AXES[index]
+        axis = self.axes[index]
         _, direction = profile_pick.mouse_ray(self.view, tuple(position))
         if abs(direction.dot(axis)) < 0.15:
             return None
@@ -439,7 +498,7 @@ class Triad(BoxCarrier):
         """mm along axis `index` (from the centre) closest to the mouse ray, or None when the
         axis points at the eye."""
         point, direction = profile_pick.mouse_ray(self.view, tuple(position))
-        axis = AXES[index]
+        axis = self.axes[index]
         b = axis.dot(direction)
         denom = 1.0 - b * b
         if denom < 0.02:
@@ -449,7 +508,7 @@ class Triad(BoxCarrier):
 
     def _angle(self, position, index):
         """Angle (degrees) of the mouse about axis `index` in its plane, or None edge-on."""
-        axis = AXES[index]
+        axis = self.axes[index]
         u, v = self._frame(index)
         hit = profile_pick.ray_plane(self.view, tuple(position), self._origin(), axis)
         if hit is None:
@@ -482,6 +541,10 @@ class Triad(BoxCarrier):
                 kind, index = handle
                 if kind == "plane":
                     start = self._in_plane(position, index)
+                elif kind == "scale":
+                    start = tuple(position) if index == 3 else self._along(position, index)
+                    if index < 3 and start is not None and abs(start) < 1e-9:
+                        return
                 else:
                     start = (
                         self._along(position, index)
@@ -517,7 +580,7 @@ class Triad(BoxCarrier):
         u, v = self._frame(index)
         a = math.radians(self._start or 0.0)
         zero = u * math.cos(a) + v * math.sin(a)
-        return self._origin(), AXES[index], zero, handle_look.core.TRIAD_RING * self.size
+        return self._origin(), self.axes[index], zero, handle_look.core.TRIAD_RING * self.size
 
     def _moved(self, info):
         self._fresh(True)
@@ -539,6 +602,14 @@ class Triad(BoxCarrier):
                             increments.linear(value[1] - self._start[1]),
                         ),
                     )
+            elif kind == "scale":
+                if index == 3:
+                    way = position[0] - self._start[0] + position[1] - self._start[1]
+                    self._pending = (kind, index, max(0.01, 1.0 + way / self.EVEN_PX))
+                else:
+                    value = self._along(position, index)
+                    if value is not None:
+                        self._pending = (kind, index, max(0.01, value / self._start))
             elif kind == "move":
                 value = self._along(position, index)
                 if value is not None:

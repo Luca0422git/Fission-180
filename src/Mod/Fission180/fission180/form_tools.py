@@ -134,16 +134,23 @@ class Tool:
         change, until the person sets that value (a size to start with).
     handles: a class (form_ui.Handles) for handles, clicks and drags of its own.
     needs_cage: False for a tool that makes a body out of nothing (Box): it opens on an empty form.
-    changes: False for a tool that only looks (it leaves no undo step)."""
+    changes: False for a tool that only looks (it leaves no undo step).
+    symmetric: on a form with a symmetry the tool is done to every partner of the picks too
+        (form_symmetry.apply, called here: `run` need not know). As a rule for a tool with one
+        selection box; False for one that sees to it itself or has nothing to do with it (the
+        SYMMETRY tools). vectors, places, matrices: the options that are a direction, a place or a
+        move: they are turned with the partner."""
 
     def __init__(self, title, needs, options, run, begin=None, handles=None, needs_cage=True,
-                 changes=True):  # fmt: skip
+                 changes=True, symmetric=None, vectors=(), places=(), matrices=()):  # fmt: skip
         self.title, self.run, self.begin, self.handles = title, run, begin, handles
         self.needs = [n if isinstance(n, Need) else Need(n) for n in needs]
         names = [n.name for n in self.needs]
         if len(set(names)) != len(names):
             raise ValueError("%s: two selection boxes have the same name" % title)
         self.options, self.needs_cage, self.changes = list(options), needs_cage, changes
+        self.symmetric = len(self.needs) == 1 if symmetric is None else bool(symmetric)
+        self.turned = {"vectors": vectors, "places": places, "matrices": matrices}
 
     def defaults(self):
         return {o.name: o.default for o in self.options}
@@ -169,7 +176,14 @@ class Tool:
         for option in self.options:
             if option.is_shown(whole):
                 whole[option.name] = option.clean(whole[option.name])
-        given = self.run(cage, together(boxes), whole, context or Context())
+        context = context or Context()
+        if cage.symmetry and self.symmetric:
+            from . import form_symmetry
+
+            given = form_symmetry.apply(lambda c, p, v: self.run(c, p, v, context), cage,
+                                        together(boxes), whole, **self.turned)  # fmt: skip
+        else:
+            given = self.run(cage, together(boxes), whole, context)
         new, after = given if isinstance(given, tuple) else (given, {})
         return new, dict(empty_picks(), **(after or {}))
 
@@ -322,7 +336,8 @@ def missing():
 
 
 _LOADED = {"done": False}
-NOT_TOOLS = ("_ui.py", "_view.py", "_pick.py")
+NOT_TOOLS = ("_ui.py", "_view.py", "_pick.py", "_edit.py", "_mouse.py", "_look.py", "_visit.py", "_draft.py",
+             "_outside.py", "_tools.py")  # fmt: skip
 
 
 def load(warn=None):

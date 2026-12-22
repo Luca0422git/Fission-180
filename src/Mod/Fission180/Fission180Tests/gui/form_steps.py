@@ -108,3 +108,27 @@ def steps_made():
     from fission180 import bodies
 
     return [o for o in App.ActiveDocument.Objects if bodies.kind(o) == "Form"]
+
+
+def triad():
+    return panel().triad
+
+
+def drag_arrow(index, mm, modifiers=QtCore.Qt.NoModifier, steps=10):
+    """Drag the manipulator's arrow `index` this far along its axis."""
+    t = triad()
+    grab = t.center + t.axes[index] * (t.size * 0.8)
+    h.uncover(grab)
+    h.drag(h.screen_point(grab), h.screen_point(grab + t.axes[index] * mm), steps, modifiers=modifiers)
+
+
+def edit_box(name):
+    return panel().form.findChild(QtWidgets.QWidget, "Fission180EditForm_" + name)
+
+
+def choose(name, text):
+    edit_box(name).setCurrentText(text)
+
+
+def heights():
+    return sorted({round(float(z), 2) for z in cage().points[:, 2]})
