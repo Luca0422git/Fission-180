@@ -330,17 +330,22 @@ class Mechanism:
                     axes[k] = base[:3, axis]
                 tips[k] = tip[:3, 3]
         # each body moves by the unknowns of the joints on its way to the ground
-        ways = axes * self.signs[:, None]
-        columns = np.vstack([np.where(self.turns[:, None], ways / self.size, 0.0).T, ways.T])
-        turned = np.cross(tips, ways / self.size)
-        columns[3:] = np.where(self.turns[:, None], turned, ways).T
+        ways = (axes * self.signs[:, None]).T
+        x, y, z = tips.T
+        a, b, c = spin = ways * self.spins  # (0 for one that slides)
+        columns = np.empty((6, self.n))
+        columns[:3] = spin
+        columns[3:] = ways * self.slides
+        columns[3] += y * c - z * b
+        columns[4] += z * a - x * c
+        columns[5] += x * b - y * a
         state.poses, state.twists = poses, columns[None] * self.carried[:, None, :]
         return state
 
     def _plan(self):
         """What _state needs of the tree, worked out once."""
         self.plan = []
-        self.signs, self.turns = np.ones(self.n), np.zeros(self.n, dtype=bool)
+        self.signs, turns = np.ones(self.n), np.zeros(self.n, dtype=bool)
         self.carried = np.zeros((len(self.order), self.n))
         for joint in self.tree:
             up, down = (joint.b, joint.a) if joint.child == "a" else (joint.a, joint.b)
@@ -350,10 +355,11 @@ class Mechanism:
             self.carried[down, own] = 1.0
             self.signs[own] = 1.0 if joint.child == "a" else -1.0
             motions = MOTIONS[joint.kind]
-            self.turns[own] = [m in ("angle", "rx", "ry", "rz") for m in motions]
+            turns[own] = [m in ("angle", "rx", "ry", "rz") for m in motions]
             joint.along = [{"angle": 2, "slide": joint.slide}.get(m, AXES.get(m)) for m in motions]
             from_child = inverse(joint.fa if joint.child == "a" else joint.fb)
             self.plan.append((joint, up, down, joint.fa, joint.fb, from_child))
+        self.spins, self.slides = np.where(turns, 1.0 / self.size, 0.0), np.where(turns, 0.0, 1.0)
 
     def pose(self, body, state=None):
         return (state or self.state).poses[self.index[body]]
