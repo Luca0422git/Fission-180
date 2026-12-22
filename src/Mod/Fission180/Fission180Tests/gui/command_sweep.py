@@ -101,6 +101,10 @@ def build():
     h.draw_rectangle(sk, 0, 50 * k, 40 * k, 70 * k)
     extrude.make(lid, sk, {"distance": 5.0 * k})
     components.set_active(None, doc)
+    if s.get("study"):  # (the simulation's dialogs open in a study only)
+        from fission180 import simulation
+
+        simulation.create_study(doc)
     doc.recompute()
     s.update(body=body.Name, sketch=loose.Name, lid=lid.Name, part=part.Name)
     h.fit()

@@ -198,6 +198,7 @@ def run(
         sweep.no_outside()
         s["inch"] = True
         s["workspace"] = workspace
+        s["study"] = workspace == "simulation"
         sweep.build()
         available = set(Gui.listCommands())
         steps, seen = [], set()
