@@ -85,7 +85,18 @@ else: that is right, Fusion fails it too, so it is not counted as a loss.
 
 ## Tests run
 
-(see the end of the session)
+Stock FreeCAD 1.1.4 in the cloud sandbox (`origin/develop` had nothing new to merge):
+
+- The 60 edits + 2 checks: `edits kept done 21 lost 0`, `21 lost 0`, `20 lost 0`.
+- Golden models, all 728: 726 pass, 2 xfail (known gaps, as before).
+- 73 window scenarios around the area (gaps, timeline, patterns, bodies, fillet, undo, navigation, marking
+  menu): `all passed`, both halves. The face rule got one more condition afterwards (a boss turned into a
+  pocket): 8 of them were run again.
+- All unit tests (3422 + 3618): 11 failures. **2 were mine and are fixed** (`extrude_kind_change`,
+  `no_raw_removesplitter`). 2 are the generated AI docs, to be made after the merge. 7 are not from this
+  branch: the speed limit of `big_part_speed` (27.7 s on the old code here too, 25 allowed) and six in
+  `sketch_chamfer_d`, `sketch_corner_pins`, `sketch_fillet_tab`, `hardware_stack`, which fail with
+  the same messages on `origin/develop` in this sandbox.
 
 ## Change list
 
