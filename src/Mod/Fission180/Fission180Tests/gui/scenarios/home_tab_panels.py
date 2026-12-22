@@ -65,8 +65,17 @@ def in_overlay(widget):
     return False
 
 
+def listed():
+    return App.ParamGet(OVERLAY).GetString("Widgets", "").split(",")
+
+
 def out_of_overlay():
-    h.wait_for(lambda: not in_overlay(browser()), "the browser out of FreeCAD's overlay")
+    # FreeCAD reads its list 100 ms after it changed; until then the browser is not in the overlay
+    # either (that alone was waited for, and the list then read before anything had happened)
+    h.wait_for(
+        lambda: "Model" not in listed() and not in_overlay(browser()),
+        "the browser off FreeCAD's overlay list",
+    )
     names = App.ParamGet(OVERLAY).GetString("Widgets", "")
     h.check("the browser is not in FreeCAD's overlay", not in_overlay(browser()))
     h.check("... nor on its list", "Model" not in names.split(","), names)

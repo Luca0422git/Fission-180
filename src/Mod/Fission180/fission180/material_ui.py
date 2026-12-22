@@ -20,8 +20,8 @@ mass through bodies.mass(). The document side is material.py.
 
 import FreeCAD as App
 
-from . import bodies, bodies_gui, design_units, material, pointer, properties_core, ui_icon_path
-from . import warn
+from . import bodies, bodies_gui, design_units, material, pointer, properties_core
+from . import ui_icon_path, warn
 from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtWidgets
 
@@ -289,7 +289,7 @@ class MaterialPanel(BodyPanel):
         self._show_masses()
 
     def _show_masses(self):
-        rows = []
+        rows, unit = [], design_units.length_unit(self.doc)
         for body in bodies.solid_bodies(self.doc, visible_only=True):
             label, rho = material.effective(body)
             # material.mass(body), with the body's volume kept (_volume)
@@ -297,9 +297,7 @@ class MaterialPanel(BodyPanel):
             if rho is not None and bodies.has_solid(body):
                 kg = self._volume(body) * rho
             if kg is not None:
-                rows.append(
-                    "%s: %s (%s)" % (material.body_name(body), _mass_text(kg, self.doc), label)
-                )
+                rows.append("%s: %s (%s)" % (material.body_name(body), _mass_text(kg, unit), label))
         self.masses.setText("\n".join(rows))
 
     def _volume(self, body):
@@ -610,9 +608,10 @@ class MaterialPanel(BodyPanel):
         return True
 
 
-def _mass_text(kg, doc=None):
-    if design_units.design_is_inch(doc):
-        return properties_core.mass_text(kg, "in")  # (pounds, as Properties says it)
+def _mass_text(kg, unit="mm"):
+    """As Properties writes it: pounds in an inch or foot design (it said grams here)."""
+    if unit in ("in", "ft"):
+        return properties_core.mass_text(kg, unit)
     if kg >= 1.0:
         return "%.3f kg" % kg
     return "%.2f g" % (kg * 1000.0)
