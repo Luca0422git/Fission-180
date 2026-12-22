@@ -21,48 +21,51 @@ def _forms():
     return [f for f in (form if isinstance(form, (list, tuple)) else [form]) if f is not None]
 
 
-def row(label):
-    """The button, field, list or tick box that stands beside these words in the open dialog."""
+def row(label, number=1):
+    """The button, field, list or tick box that stands beside these words in the open dialog
+    (`number` 2: the second row with these words, from the top)."""
+    rows = []
     for form in _forms():
         for words in form.findChildren(QtWidgets.QLabel):
-            if not words.isVisible() or words.text().rstrip(":") != label:
+            if words.isVisible() and words.text().rstrip(":") == label:
+                rows.append((words.mapTo(form, words.rect().center()), form))
+    rows.sort(key=lambda r: r[0].y())
+    if len(rows) >= number:
+        at, form = rows[number - 1]
+        best = None
+        kinds = (QtWidgets.QAbstractButton, QtWidgets.QAbstractSpinBox, QtWidgets.QComboBox, QtWidgets.QLineEdit)
+        for w in form.findChildren(QtWidgets.QWidget):
+            if not isinstance(w, kinds) or not w.isVisible():
                 continue
-            at = words.mapTo(form, words.rect().center())
-            best = None
-            kinds = (QtWidgets.QAbstractButton, QtWidgets.QAbstractSpinBox, QtWidgets.QComboBox, QtWidgets.QLineEdit)
-            for w in form.findChildren(QtWidgets.QWidget):
-                if not isinstance(w, kinds) or not w.isVisible():
-                    continue
-                if isinstance(w.parentWidget(), (QtWidgets.QAbstractSpinBox, QtWidgets.QComboBox)):
-                    continue
-                p = w.mapTo(form, w.rect().center())
-                if p.x() > at.x() and abs(p.y() - at.y()) < 14:
-                    if best is None or p.x() < best[0]:
-                        best = (p.x(), w)
-            if best is not None:
-                return best[1]
+            if isinstance(w.parentWidget(), (QtWidgets.QAbstractSpinBox, QtWidgets.QComboBox)):
+                continue
+            p = w.mapTo(form, w.rect().center())
+            if p.x() > at.x() and abs(p.y() - at.y()) < 14 and (best is None or p.x() < best[0]):
+                best = (p.x(), w)
+        if best is not None:
+            return best[1]
     h.check("the dialog has a row %r" % label, False, b.said())
     return None
 
 
-def pick(label):
+def pick(label, number=1):
     """Click the selection box of this row ("Axis"): the next clicks in the view are for it."""
-    w = row(label)
+    w = row(label, number)
     if w is not None:
         b.click_widget(w)
         h.settle()
 
 
-def value(label, text):
+def value(label, text, number=1):
     """Type over the number of this row (Tab ends it)."""
-    w = row(label)
+    w = row(label, number)
     if w is not None:
         b.field(w, text + "\t")
         h.settle()
 
 
-def choose(label, text):
-    w = row(label)
+def choose(label, text, number=1):
+    w = row(label, number)
     if w is not None:
         if w.findText(text) < 0:
             h.check("%s offers %r" % (label, text), False, [w.itemText(i) for i in range(w.count())])

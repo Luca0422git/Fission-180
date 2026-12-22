@@ -141,7 +141,12 @@ def d_place():
 
     at = si.circles(h.in_sketch())[-1][1].Center
     e.dimension((at.x, at.y), (0, 0), (at.x / 2, 75), "52.5")
-    s["placed"] = si.circles(h.in_sketch())[-1][1].Center
+    at = si.circles(h.in_sketch())[-1][1].Center
+    e.dimension((at.x, at.y), (0, 0), (75, at.y / 2), "52.5")
+    at = si.circles(h.in_sketch())[-1][1].Center
+    h.check("D the hole is 52.5 from the middle both ways", b.near(abs(at.x), 52.5, 1e-6)
+            and b.near(abs(at.y), 52.5, 1e-6), (at, b.sizes()))
+    s["at"] = h.in_sketch().getGlobalPlacement().multVec(at)
     b.finish()
     e.from_below()
     b.key("e")
@@ -149,4 +154,83 @@ def d_place():
     b.finish_with("-4")
 
 
-h.run("replay_solid_fan_duct", [a_square, a_plane, a_circle, a_loft, b_shell, c_plate, c_corners, d_screw, d_place], paced_by="state")
+def d_four():
+    want = s["duct"] + PLATE - SCREW
+    h.check("D one screw hole", b.near(b.volume(), want, 0.05), (b.volume(), want))
+    e.menu("CREATE", "Rectangular Pattern")
+    b.step("Extrude 2")
+    h.settle()
+    e.pick("Direction")
+    b.on_part(60, -20, -4)
+    h.settle()
+    b.on_part(10, -60, -4)  # (the second direction's box waits by itself)
+    h.settle()
+    for number in (1, 2):
+        e.value("Distance", "105", number)
+    signs = [("105", "105"), ("-105", "105"), ("105", "-105"), ("-105", "-105")]
+    want -= 3 * SCREW
+    for one, two in signs:  # (the way the edge runs: a person sees the copies and types a minus)
+        if b.near(b.volume(), want, 0.05):
+            break
+        e.value("Distance", one, 1)
+        e.value("Distance", two, 2)
+    h.check("D four screw holes", b.near(b.volume(), want, 0.05), (b.volume(), want))
+    e.ok()
+
+
+def e_higher():
+    b.say_nothing_wrong("D")
+    e.edit("Plane 1")
+    e.value("Distance", "80")
+    e.ok()
+
+
+def e_narrower():
+    box = e.box()
+    h.check("E 80 high, plate and holes stay", b.near(box.ZMax, 80, 1e-4) and b.near(box.ZMin, -4, 1e-4), box)
+    b.say_nothing_wrong("E 80")
+    e.edit("Sketch 2")
+    b.change_size(98, 90)
+    b.finish()
+
+
+def e_wall():
+    b.say_nothing_wrong("E 90")
+    off = wall_misses(2)
+    h.check("E the wall is still 2 everywhere", off is not None and off < 0.01, off)
+    top = [f for f in e._bodies()[0].Shape.Faces if abs(f.CenterOfMass.z - 80) < 1e-3]
+    h.check("E a hose of 90 fits", len(top) == 1 and b.near(top[0].BoundBox.XMax, 45, 1e-2), top)
+    e.from_above()
+    e.section("XZ")
+    h.check("F the section shows half", b.near(e.kept_by_section() / b.volume(), 0.5, 1e-3), e.kept_by_section())
+    h.shot("section")
+    e.ok()
+
+
+def f_undo():
+    e.back_and_on(2)
+
+
+def f_file():
+    s["volume"] = b.volume()
+    b.save_as_new("duct")
+    b.close_front()
+    b.open_from_home("duct")
+
+
+def f_same():
+    h.check("F opened again: the same", b.near(b.volume(), s["volume"], 0.01), (b.volume(), s["volume"]))
+    b.say_nothing_wrong("F")
+    b.export_stl("duct")
+    h.shot("end")
+
+
+for _step in (b_shell, e_higher, e_narrower, f_undo):
+    _step.timeout_s = 120  # (the wall is built again)
+
+h.run(
+    "replay_solid_fan_duct",
+    [a_square, a_plane, a_circle, a_loft, b_shell, c_plate, c_corners, d_screw, d_place, d_four, e_higher,
+     e_narrower, e_wall, f_undo, f_file, f_same],
+    paced_by="state",
+)

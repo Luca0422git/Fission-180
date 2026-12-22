@@ -32,7 +32,7 @@ import math
 
 import FreeCAD as App
 
-from . import flat_faces, hole_tables, shape_checks
+from . import flat_faces, hole_tables, shape_checks, sketch_upright
 from . import thread_tables as tables
 
 TYPE = "PartDesign::Hole"
@@ -524,6 +524,8 @@ def _attach(sketch, body, base, face_name, point, hole=None):
         sketch.AttachmentOffset = App.Placement()
         sketch.AttachmentSupport = [earliest_face(base, face_name, point)]
         sketch.MapMode = "FlatFace"
+        sketch.recompute()  # (upright, as a sketch on that face: its X and Y are the dialog's)
+        sketch.AttachmentOffset = sketch_upright.offset(sketch.Placement.Rotation)
         return "planar"
     normal = face_normal_at(face, point)
     rotation = App.Rotation(Z, normal)
@@ -761,7 +763,7 @@ def set_position(hole, base, face_name, point, refs=None, centre=None):
         and current[0][0] is src
         and list(current[0][1]) == [src_name]
         and sketch.MapMode == "FlatFace"
-        and sketch.AttachmentOffset.isIdentity()
+        and sketch_upright.only_turned(sketch.AttachmentOffset)
     )
     if not same_face:
         _attach(sketch, body, base, face_name, point, hole)
