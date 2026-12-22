@@ -110,7 +110,7 @@ def housing():
     doc = App.ActiveDocument
     copy = {"kind": "circle", "near": [20.5, 41 * math.sin(math.pi / 3)], "radius": 3.3}
     said = ai("add_drawing_annotation", kind="hole_note", view="BaseView", pick=copy)
-    want = "6x %s6.60 THRU / %s %s11.00 %s 6.50" % (DIA, CBORE, DIA, DEPTH)
+    want = "6x %s6.6 THRU / %s %s11 %s 6.5" % (DIA, CBORE, DIA, DEPTH)
     _print(want in said, "a copy's note: how many, and the counterbore", said)
     ai("add_drawing_annotation", kind="hole_table", view="BaseView")
     page = doc.getObject("Drawing")
@@ -119,7 +119,7 @@ def housing():
     counter = [s for s in sizes if CBORE in s]
     _print(
         len([r for r in drawing_holetable.rows_of(table) if r["Size"] in counter]) >= 6
-        and sum("6.60" in s for s in sizes) == 1,
+        and sum("6.6 " in s for s in sizes) == 1,
         "the hole table: six equal rows",
         drawing_holetable.rows_of(table),
     )
@@ -128,7 +128,7 @@ def housing():
     drawing.refresh(page)
     note = [o for o in drawing.annotations(page) if drawing_annot.is_annotation(o)][0]
     text = drawing_annot.annotation_data(note).get("text")
-    _print(text[0] == "4x %s6.60 THRU" % DIA, "a pattern of 4: 4x", text)
+    _print(text[0] == "4x %s6.6 THRU" % DIA, "a pattern of 4: 4x", text)
 
     # the section's end faces are circles seen from the side
     section = doc.getObject("Section")
@@ -273,12 +273,12 @@ def bracket():
     def places():
         return sorted((r["X"], r["Y"]) for r in drawing_holetable.rows_of(table))
 
-    want = [("-20.00", "-15.00"), ("-60.00", "-35.00")]
+    want = [("-20", "-15"), ("-60", "-35")]
     _print(places() == want, "X and Y from the sharp corner", places())
     doc.getObject("Box").Length = 90.0
     doc.recompute()
     drawing.refresh(page)
-    want = [("-30.00", "-15.00"), ("-70.00", "-35.00")]
+    want = [("-30", "-15"), ("-70", "-35")]
     _print(places() == want, "the plate 10 longer: the corner moved along", places())
     points = [(-25.0, -33.0), (-25.0, 0.0), (15.0, 0.0), (15.0, 33.0)]
     drawing.add_section(view, points[0], points[-1], (110.0, 0.0), (260.0, 200.0), points=points)

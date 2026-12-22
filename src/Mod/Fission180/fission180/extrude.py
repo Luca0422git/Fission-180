@@ -882,6 +882,8 @@ def on_front_plane(sketch):
         if (normal - App.Vector(0, -1, 0)).Length > 1e-6:
             return False
         supports = _support_objects(sketch)
+        if getattr(sketch, FRONT, False) and sketch.AttachmentSupport[0][1][0].startswith("Face"):
+            return True  # (the AI's: drawn as on the Front plane, on a face that looks to +Y)
         return bool(supports) and is_front_plane(supports[0])
     except Exception:
         return False

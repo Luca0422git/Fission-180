@@ -217,22 +217,23 @@ class Table(unittest.TestCase):
 
 @unittest.skipUnless(os.path.exists(PROGRAM), "tools/fission180 is not here (an installed module)")
 class Tasks(unittest.TestCase):
-    def test_ten_tasks_three_of_them_vague(self):
-        self.assertEqual(len(tasks.TASKS), 10)
+    def test_fifteen_tasks_three_of_them_vague(self):
+        self.assertEqual(len(tasks.TASKS), 15)
         vague = [t for t in tasks.TASKS if t.get("vague")]
         self.assertEqual(len(vague), 3)
         for task in vague:
             self.assertNotRegex(task["text"], r"\d+ ?(mm|cm)")
         for task in tasks.TASKS:
-            if task.get("design"):
-                self.assertTrue(
-                    os.path.isfile(os.path.join(TOOLS, "ai_tasks", "data", task["design"]))
-                )
+            for given in (task.get("design"), task.get("file")):
+                if given:
+                    self.assertTrue(
+                        os.path.isfile(os.path.join(TOOLS, "ai_tasks", "data", given)), given
+                    )
 
     def test_no_text_names_a_tool(self):
         from fission180.ai import catalog
 
-        everyday = {"hole", "drawing", "save", "scale", "position", "measure"}
+        everyday = {"hole", "drawing", "save", "scale", "position", "measure", "thread"}
         names = {t["name"] for t in catalog.TOOLS} - everyday
         for task in tasks.TASKS:
             words = set(re.findall(r"[a-z_]+", task["text"].lower()))

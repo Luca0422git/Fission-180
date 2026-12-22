@@ -414,9 +414,9 @@ define(
     "drawing",
     "DRAWING > MODIFY > Move / Rotate / Delete (and Delete of a drawing in the browser)",
     "kind move: items (views, the parts list or bend table, text notes, balloons, symbols "
-    "and dimensions' text) by [dx, dy] mm on the sheet, or one item to [x, y]; a view takes "
-    "its dimensions, marks and balloons along, a projected view slides along its line from "
-    "its parent. kind rotate: views by angle degrees, counter-clockwise about their middle. "
+    "and dimensions' text) by [dx, dy] mm on the sheet, or one item to [x, y] (a view's middle; "
+    "a note's place as at gave it); a view takes its dimensions, marks, balloons and the views "
+    "projected from it along, a projected view slides along its line from its parent. kind rotate: views by angle degrees, counter-clockwise about their middle. "
     "kind delete: the items (a view takes its dimensions, balloons, sections, details and "
     "projected views with it; a broken view brings back the view it stood in for; a "
     "drawing's id deletes the whole drawing, every sheet). Ids from get_drawing. One undo "

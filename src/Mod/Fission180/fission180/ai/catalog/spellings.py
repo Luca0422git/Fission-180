@@ -44,14 +44,15 @@ MEANS = {
     "new_name": ("name", "label"),
     "label": ("name",),
     "title": ("name", "label"),
-    "name": ("label", "target"),
+    "name": ("label", "target", "constraint"),
+    "dimension": ("constraint",),
     "expression": ("value",),
     "formula": ("expression", "value"),
     "amount": ("distance", "value", "thickness"),
     "depth": ("distance",),
     "height": ("distance", "length"),
     "length": ("distance", "height"),
-    "size": ("distance", "radius", "diameter"),
+    "size": ("distance", "radius", "diameter", "sheet"),
     "offset": ("distance",),
     "wall": ("thickness",),
     "wall_thickness": ("thickness",),
@@ -117,6 +118,10 @@ MEANS = {
     "properties": ("set",),
     "text": ("request",),
     "goal": ("request",),
+    "uri": ("path",),
+    "url": ("path",),
+    "document": ("path",),
+    "file": ("path",),
 }
 # where one of MEANS' readings is wrong for a tool: (tool, argument) -> never read
 NOT_FOR = {
@@ -188,6 +193,10 @@ WORDS = {
     "csink": "countersink",
     "sockethead": "socket_head",
     "socketheadcap": "socket_head",
+    "center": "centre",
+    "centerpoint": "centre",
+    "centre": "center",
+    "middle": "midpoint",
 }
 _TRUE = ("true", "yes", "on")
 _FALSE = ("false", "no", "off")
@@ -895,7 +904,10 @@ def _run_steps(args, _notes):
 def _one_step(step):
     if not isinstance(step, dict):
         return step
-    out = dict(step)
+    out = {registry.bare(k): v for k, v in step.items()}
+    for key in ("tool", "name"):
+        if key in out:
+            out[key] = registry.bare(out[key])
     if "tool" not in out:
         if len(out) == 1 and next(iter(out)) in registry.BY_NAME:
             tool, given = next(iter(out.items()))
@@ -951,6 +963,11 @@ def _create_sketch(args, _notes):
     return dict({k: v for k, v in args.items() if k != "plane"}, on=plane)
 
 
+def _tool_named(args, _notes):
+    """The tool a call asks about, as an AI app names it (mcp__fission180__hole)."""
+    return {k: registry.bare(v) if k in ("tool", "topic") else v for k, v in args.items()}
+
+
 def _export(args, _notes):
     """export {"path": "/home/me/part.step"}: the ending says the format."""
     path = args.get("path")
@@ -963,6 +980,8 @@ def _export(args, _notes):
 
 
 BEFORE = {
+    "get_help": _tool_named,
+    "examples_search": _tool_named,
     "export": _export,
     "create_sketch": _create_sketch,
     "create_curve_sketch": _create_sketch,

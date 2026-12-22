@@ -345,7 +345,7 @@ def case_habits():
     ok = "z 30, facing +Z" in text and "not the biggest one" in text and "z 10" in text
     _print(ok, "which top the sketch is on: %s" % text)
     text = do("fillet", {"edges": {"at": {"axis": "z", "value": "max"}}, "radius": 1})
-    _print("4 edges, at x 0 to 10, y 0 to 40, z 30." in text, "which top edges: %s" % text)
+    _print("4 edges, radius 1 mm, at x 0 to 10, y 0 to 40, z 30." in text, "which top edges: %s" % text)
 
     # sides and ways on Front, Right and a face
     for plane, words in (

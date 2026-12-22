@@ -21,7 +21,7 @@ from fission180.ai.catalog import brief, core_set, wire  # noqa: E402
 
 # Characters of compact JSON, as mcp_core.encode sends it (an AI's token is about 4 of them).
 # Before 2026-12-22: 454,461 for 224 tools (2,029 a tool), the largest 10,118.
-PER_TOOL = 1050  # tools/list, on average
+PER_TOOL = 1030  # tools/list, on average (234,000 for 233 tools on 2026-12-22)
 LARGEST = 4300
 CORE_LIST = 40000
 BRIEF_LIMIT = 600

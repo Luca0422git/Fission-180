@@ -213,8 +213,10 @@ def play(folder, script):
     if kind == "search":
         names = sorted({name for name, _args in script["calls"]})
         program.ask(folder, "find", "select:" + ",".join(names))
+    work = os.path.join(os.path.abspath(folder), "work")
     for name, args in script["calls"]:
-        text = program.ask(folder, "call", name, json.loads(json.dumps(args)))
+        written = json.dumps(args).replace("THEIR_FOLDER", work)  # (a file the person has)
+        text = program.ask(folder, "call", name, json.loads(written))
         if text.startswith("Error: "):
             print("[Fission 180]   %s refused: %s" % (name, text[:600]))
     program.ask(folder, "stop", "done", script["answer"])
