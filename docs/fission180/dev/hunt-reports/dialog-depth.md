@@ -99,7 +99,23 @@ Sources: [Configure physical materials](https://help.autodesk.com/cloudhelp/ENU/
 
 ### Tests run in the third round
 
-@@TESTS@@
+Before the last merge of `develop`:
+
+- `[Fission 180] golden summary: {'pass': 726, 'xfail': 2}`
+- `[Fission 180] headless summary: 1206 calls, 0 failed, 239 tools called, 0 missing`; agent 212, hang 32, rebuild
+  193, rebuild-mcp 15 checks and recognize 71 parts: 0 failed.
+- `[Fission 180] docs summary: 281 items, 1 failed, 2150 calls`: the recorded example `thread#1` lacks the "Cut:" line
+  the tool now says (no thread code was changed here). Needs `FISSION180_DOCS_RECORD=1`, then `make_ai_docs.py`.
+- Unit: `Ran 7951 tests in 1441 s`, 6 failures. Four are the generated AI documents. `test_edge_kinds_freecad` passes on
+  the merged code (51 checks, none BAD). `test_thread_faces_freecad` still fails, and **in plain `develop` f22f4557ea
+  too**: "every step keeps its volume after the rebuild (Thread2 11251.1062 -> 11251.1187)".
+- Window scenarios: 33 with value boxes, and 46 of the touched tools. Four failed in them and pass now:
+  `primitives_qa_pipe` (see above), `book_params_units` (a tab's old name; `develop` had the same fix),
+  `tool_switch_any` (it looked for FreeCAD's coordinate system panel, now Fission's) and `configurations_insert`:
+  its Ctrl+Z right after a dialog closed did nothing, twice in one run. Not seen again in nine runs, on `develop` or
+  here. It now waits until the main window has the keyboard. That this was the cause is likely, not proven.
+
+After the merge: `check_waits.py` 0, and the unit tests and scenarios named in the hand-in message.
 
 ### Change list of the third round
 
