@@ -87,7 +87,7 @@ _GEOMETRY_ITEM = {
             "required": ["center", "radius", "sides"],
             "additionalProperties": False,
         },
-        "slot": _lengths(5, "[x1, y1, x2, y2, width]"),
+        "slot": _lengths(5, "[x1, y1, x2, y2, width]: from middle to middle of its round ends"),
         "line": _lengths(4, "[x0, y0, x1, y1]"),
         "ellipse": _numbers(4, "[cx, cy, major, minor]: major radius along x"),
         "spline_loop": {

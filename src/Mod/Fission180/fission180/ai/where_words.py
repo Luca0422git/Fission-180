@@ -329,6 +329,33 @@ def inch_words(feature):
         return ""
 
 
+def pressed_words(step):
+    """ " The 2 holes are 5 mm across now (they were 4)." when round faces were pressed: a hole
+    grows with a negative distance, and no text said which way (blind round 2)."""
+    try:
+        source, names = step.Faces
+        by, rows = step.Distance.Value, {}
+        for name in names:
+            face = source.Shape.getElement(name)
+            if type(face.Surface).__name__ != "Cylinder":
+                return ""
+            hole = face.Orientation == "Reversed"
+            old = face.Surface.Radius
+            rows.setdefault((hole, round(2 * old, 4)), []).append(name)
+        said = []
+        for (hole, old), found in rows.items():
+            new = old - 2 * by if hole else old + 2 * by
+            what = ("round hole" if hole else "round side") + ("s" if len(found) > 1 else "")
+            said.append(
+                "The %s%s %s %s mm across now (before: %s)."
+                % ("%d " % len(found) if len(found) > 1 else "", what,
+                   "are" if len(found) > 1 else "is", _n(new), _n(old))  # fmt: skip
+            )
+        return " " + " ".join(said[:3])
+    except Exception:
+        return ""
+
+
 def words(tool, made):
     """What the answer of a tool that made this step says about where it is."""
     if tool in ("create_sketch", "create_curve_sketch"):
@@ -345,6 +372,8 @@ def words(tool, made):
         return others_words(made)
     if tool == "gear":
         return mesh_words(made)
+    if tool == "press_pull":
+        return pressed_words(made)
     if tool == "thread" and not getattr(made, "Modeled", True):
         return " Drawn only, not cut (modeled true cuts it)."
     return ""

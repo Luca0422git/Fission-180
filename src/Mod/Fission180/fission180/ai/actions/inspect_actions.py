@@ -325,6 +325,13 @@ def physical_properties(ctx, args):
                 key: _round(sum(r.get(key) or 0.0 for r in rows))
                 for key in ("volume_mm3", "mass_g")
             }
+    default = next((r["material"] for r in rows if str(r.get("material")).endswith(" (default)")), "")
+    if default:  # ("Steel (default)", 544 g for something to print: blind round 2)
+        return json_result(
+            out,
+            "Nobody chose a material: the mass is for %s, only the default. physical_material "
+            "gives a body its own (pla, petg, abs, aluminium_6061...)." % default[:-10],
+        )
     return json_result(out)
 
 
