@@ -7,7 +7,7 @@ An AI app making solid parts from what a person really gives it, through the rea
 
 - [x] Eight parts made, rebuilt and changed, on the code as it was and again on the fixed code.
 - [x] The general causes fixed, each with a check (`Fission180Tests/headless/ai_solid_check.py`, 138
-  checks in 7 s, volumes worked out by hand; `unit/test_ai_solid_freecad.py` runs it).
+  checks in 9 s, volumes worked out by hand; `unit/test_ai_solid_freecad.py` runs it).
 - [ ] The AI docs must be made again after the merge (`tools/fission180/make_ai_docs.py`): `render` has two
   new arguments. Not committed here, as the brief says.
 - [ ] Ideas not started: "Not done" below, the first one first.
@@ -71,13 +71,15 @@ The buried holes have a cause that was fixed after that round (Fixed 6): they fo
    call was refused).
 6. **A sketch on several faces in one plane** (four post tops) silently did not follow them. It does now;
    when a sketch cannot follow its face the answer says so.
-7. **Answers that say what went wrong**: a pattern's real spacing, and that its copies overlap; a cut or
+7. **Convert Mesh moved a flat side by up to 0.0012 mm** when a fine round ran into it (a 60 mm plate came
+   out 59.998): the flat face keeps its own plane now.
+8. **Answers that say what went wrong**: a pattern's real spacing, and that its copies overlap; a cut or
    hole that no longer comes out of the part after an edit; what else a dimension moved in a free sketch.
-8. `on_faces` and `not_on_faces` work together ("the edges round the face, not the holes").
-9. **render**: `section {plane, offset}` cuts the part open (a wrong depth inside is seen at once); `of`
+9. `on_faces` and `not_on_faces` work together ("the edges round the face, not the holes").
+10. **render**: `section {plane, offset}` cuts the part open (a wrong depth inside is seen at once); `of`
    draws one body, step or the hidden rebuild reference; round things of small parts are drawn round.
    query_geometry reads the reference too.
-10. **plan_approach**: "make this part from the drawing", "here is a photo of a broken knob, make me a new
+11. **plan_approach**: "make this part from the drawing", "here is a photo of a broken knob, make me a new
     one" planned a drawing and a repair; now a new part, with a picture to compare at the end. "Two screw
     holes" no longer starts the part with insert_hardware.
 
@@ -104,7 +106,23 @@ The buried holes have a cause that was fixed after that round (Fixed 6): they fo
 
 ## Tests run
 
-TESTS
+- AI solid check: 138 checks, 0 BAD (the same check on the code before: 38 BAD of 106).
+- golden summary: {'pass': 720, 'xfail': 2}
+- headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing; agent summary: 81 checks, 0 failed;
+  rebuild summary: 6 parts, 178 checks, 0 failed; rebuild-mcp summary: 15 checks, 0 failed
+- docs summary: 259 items, 4 failed: the answers of 4 examples have new sentences; recorded again since
+  (`tool_results.json`), their pages come with make_ai_docs.py after the merge
+- recognize summary: 71 parts, 0 failed
+- unit, the AI, rebuild, recognition and extrude ones without FreeCAD: 743 tests, 2 failures, both "the
+  generated AI docs are not current" (to be made after the merge); 31 files of FreeCAD ones (AI, extrude,
+  hole, pattern, combine, selectors): 75 tests OK; mesh fit and convert: 19 tests OK. The rest of the
+  unit tests were not run.
+- GUI scenarios, all PASS: rebuild_start, rebuild_compare_finish, rebuild_mesh_reopen, rebuild_chat,
+  journey_rebuild, journey_rebuild_mesh, ai_render_window, ai_mesh_relic, ai_undo_steps, ai_design_sketch,
+  ai_plan_approach, ai_sketch_open, limits_extrude, extrude_feel, extrude_multibody, extrude_multibody_edit,
+  extrude_keeps_profile, extrude_separate_bodies. The other scenarios were not run.
+- Changed in an old check: `journey_rebuild_mesh` expected "Match 99.99" (a mesh's holes were flat facets);
+  it is exactly 100 % now and the check asks for that.
 
 ## Change list
 
@@ -112,6 +130,7 @@ TESTS
 - AI: a saved design can be edited straight after it is opened.
 - Extrude: a join can no longer make the whole part disappear.
 - Auto Timeline: STL files with round parts are read as real cylinders and holes, in seconds.
+- Convert Mesh: flat sides beside fine rounds stay exactly in place.
 - Auto Timeline: a STEP part with one odd face still gets a base to start from, and an identical
   rebuild counts as finished.
 - AI: it can look inside a part (a picture cut open) and at the original while it rebuilds it.
