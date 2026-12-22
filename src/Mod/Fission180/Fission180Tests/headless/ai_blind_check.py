@@ -205,7 +205,26 @@ def steps_together():
     _print(ok and "One undo takes back its last 20 changes" in text, "what Undo reaches is said", text)
 
 
-CASES = (out_of_date, new_sketch, used_up_body, steps_together)
+def where_files_go():
+    """save without a path names a place to give; print_part without one takes it."""
+    import tempfile
+
+    home, kept = tempfile.mkdtemp(), os.environ.get("HOME")
+    os.mkdir(os.path.join(home, "Documents"))
+    os.environ["HOME"] = home
+    try:
+        new()
+        plate()
+        ok, text = call("save")
+        _print(not ok and os.path.join(home, "Documents") in text, "save names a place", text)
+        ok, text = call("print_part")
+        files = os.listdir(os.path.join(home, "Documents"))
+        _print(ok and len(files) == 1 and files[0].endswith(".3mf"), "print_part takes it", text)
+    finally:
+        os.environ["HOME"] = kept or ""
+
+
+CASES = (out_of_date, new_sketch, used_up_body, steps_together, where_files_go)
 
 
 def main():

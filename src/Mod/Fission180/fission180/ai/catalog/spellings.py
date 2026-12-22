@@ -52,7 +52,7 @@ MEANS = {
     "depth": ("distance",),
     "height": ("distance", "length"),
     "length": ("distance", "height"),
-    "size": ("distance", "radius", "diameter"),
+    "size": ("distance", "radius", "diameter", "sheet"),
     "offset": ("distance",),
     "wall": ("thickness",),
     "wall_thickness": ("thickness",),
