@@ -20,6 +20,7 @@ import json
 import math
 import re
 
+from . import design_units_core
 from . import manufacture_thread as thread_mill
 
 SAFETY_NOTE = (
@@ -69,6 +70,78 @@ def _copy(value):
     if isinstance(value, (list, tuple)):
         return [_copy(v) for v in value]
     return value
+
+
+# -- what a new setup or operation starts with in a design in inches ---------------------------
+# Round numbers of inches, as every dialog there (design_units_core.start_length): the heights
+# started at 0.394 in and the feeds at 23.62 in/min.
+FEED_KEYS = ("cutting_feed", "leadin_feed", "plunge_feed", "ramp_feed")
+START_STOCK = ("side", "top", "bottom", "round_up", "x_offset", "y_offset", "z_offset", "width")
+START_STOCK += ("depth", "height", "diameter", "inner_diameter")
+START_LENGTHS = {
+    "geometry": ("rest_diameter", "rest_corner", "rest_ignore", "boundary_offset"),
+    "tabs": ("width", "height", "distance"),
+    "passes": ("finishing_stepover", "radial_stock", "axial_stock", "pass_extension")
+    + ("chamfer_width", "chamfer_tip_offset", "break_through", "thread_pitch"),
+}
+
+
+def is_inch(unit):
+    return unit in design_units_core.INCH_UNITS
+
+
+def _inches(value):
+    return round(value * MM_PER_IN, 6)
+
+
+def _start(values, keys, unit):
+    return {
+        k: design_units_core.start_length(values[k], unit)
+        for k in keys
+        if isinstance(values.get(k), (int, float))
+    }
+
+
+def tidy(mm, unit="in"):
+    """A length worked out from another (0.95 x a diameter): thousandths of an inch in a design
+    or for a tool in inches, unless it is a 1/64 already."""
+    if not is_inch(unit):
+        return round(mm, 3)
+    size = float(mm) / MM_PER_IN
+    part = round(size * 64.0) / 64.0
+    return _inches(part if part and abs(size - part) < 1e-4 else max(0.001, round(size, 3)))
+
+
+def inch_cutting(cutting):
+    """Cutting data with whole inches a minute and tidy() steps."""
+    out = dict(cutting)
+    for key in FEED_KEYS:
+        out[key] = _inches(max(1.0, round(float(out[key]) / MM_PER_IN)))
+    for key in ("stepdown", "stepover"):
+        out[key] = tidy(out[key])
+    return out
+
+
+def op_defaults(kind, unit="mm"):
+    """What an operation starts with in a design in `unit`."""
+    out = merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind))
+    if not is_inch(unit):
+        return out
+    out["geometry"].update(_start(out["geometry"], START_LENGTHS["geometry"], unit))
+    out["geometry"]["tabs"].update(
+        _start(out["geometry"]["tabs"], START_LENGTHS["tabs"], unit)
+    )
+    for height in out["heights"].values():
+        height.update(_start(height, ("offset",), unit))
+    passes = out["passes"]
+    passes.update(_start(passes, START_LENGTHS["passes"], unit))
+    # (a tolerance is finer than the smallest round start: 0.0004 in for 0.01 mm, 0.004 for 0.1)
+    passes["tolerance"] = _inches(round(passes["tolerance"] / 25.0, 4))
+    if "pitch_diameter_offset" in passes:  # (it belongs to the pitch)
+        ratio = KIND_DEFAULTS[kind]["passes"]
+        ratio = ratio["pitch_diameter_offset"] / ratio["thread_pitch"]
+        passes["pitch_diameter_offset"] = tidy(passes["thread_pitch"] * ratio)
+    return out
 
 
 # -- the Setup -------------------------------------------------------------------------------
@@ -162,9 +235,14 @@ MACHINES = (
 MACHINE_KEYS = ("min_spindle", "max_spindle", "max_feed")
 
 
-def setup_options(given=None):
-    """A Setup's options, complete and checked."""
-    opts = merge(SETUP_DEFAULTS, given)
+def setup_options(given=None, unit="mm"):
+    """A Setup's options, complete and checked. `unit`: a new one's in a design in that unit."""
+    start = merge(SETUP_DEFAULTS, None)
+    if is_inch(unit):
+        stock = start["stock"]
+        stock.update(_start(stock, START_STOCK, unit))
+        stock["all"] = _start(stock["all"], tuple(stock["all"]), unit)
+    opts = merge(start, given)
     wcs, stock = opts["wcs"], opts["stock"]
     if wcs["orientation"] not in [k for k, _t in ORIENTATIONS]:
         raise CamError("Unknown orientation %r." % (wcs["orientation"],))
@@ -677,6 +755,15 @@ TOOL_DEFAULTS = {
 }
 
 
+def no_tool(unit="mm"):
+    """The tool whose numbers a dialog shows until one is picked: 6 mm, or 1/4 in."""
+    if not is_inch(unit):
+        return tool()
+    made = make_tool("flat", MM_PER_IN / 4.0, unit="in")
+    feeds = inch_cutting(TOOL_DEFAULTS["cutting"])
+    return tool(merge(made, {"cutting": {k: feeds[k] for k in FEED_KEYS + ("spindle_speed",)}}))
+
+
 def tool(given=None):
     """A tool, complete (missing values from TOOL_DEFAULTS and the diameter)."""
     out = merge(TOOL_DEFAULTS, given)
@@ -1019,6 +1106,11 @@ def preset_data(t, key):
     made = own_preset(t, key)
     if made is not None:
         return dict(made["cutting"])
+    out = _stock_data(t, key)
+    return inch_cutting(out) if t.get("unit") == "in" and t["type"] != "tap" else out
+
+
+def _stock_data(t, key):
     if key not in STOCK_MATERIALS:
         raise CamError(
             "This tool has no preset %r." % str(key)[len(OWN_PRESET) :]
@@ -1144,6 +1236,8 @@ def make_tool(tool_type, diameter, unit="mm", number=1, preset=None, **more):
             tip_width=round(0.01 * d, 3),
         )
         base["cutting"] = cutting_data(tool_type, d, 3, material)
+    if unit == "in" and tool_type != "tap":  # (a tap's feed is its pitch a turn)
+        base["cutting"] = inch_cutting(base["cutting"])
     given = more.pop("cutting", None)
     base.update(more)
     if preset:
@@ -2106,8 +2200,9 @@ def stepover_of_cusp(t, height):
 REST_NUMBERS = ("rest_diameter", "rest_corner", "rest_ignore", "boundary_offset")
 
 
-def op_options(kind, given=None):
-    """An operation's options, complete: OP_DEFAULTS, the kind's own defaults, `given`."""
+def op_options(kind, given=None, unit="mm"):
+    """An operation's options, complete: OP_DEFAULTS, the kind's own defaults, `given`. `unit`:
+    a new operation's in a design in that unit (op_defaults)."""
     op_info(kind)
     given = dict(given or {})
     for group in ("geometry", "heights", "passes", "linking", "feeds"):
@@ -2115,9 +2210,9 @@ def op_options(kind, given=None):
             raise CamError("%s is a group of options." % group.capitalize())
     if isinstance((given.get("geometry") or {}).get("tabs"), bool):  # (true: tabs as they come)
         given["geometry"] = dict(given["geometry"], tabs={"on": given["geometry"]["tabs"]})
-    out = merge(merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind)), given)
+    defaults = op_defaults(kind, unit)
+    out = merge(defaults, given)
     tabs = out["geometry"]["tabs"]
-    defaults = merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind))
     for group, given_group, base in (
         ("passes", out["passes"], defaults["passes"]),
         ("linking", out["linking"], defaults["linking"]),
