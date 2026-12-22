@@ -1034,10 +1034,7 @@ def sweep_curves(profile_edges, path, options, rail=None, guide=None):
     follow = False
     if with_rail and o.get("rail_square", False):
         # Full Extents runs a rail that ends past the path's end to its own end, spread out
-        end = rail.start if plan.at_end else rail.end
-        last = path.start if plan.at_end else path.end
-        along = path.tangent_at(0.0 if plan.at_end else path.length)
-        level = abs((end - last).dot(along)) < 1e-3 * max(1.0, path.length)
+        level = sweep_core.level_ends(path, rail, plan.at_end)
         follow = level or o.get("rail_extent", "perpendicular") == "perpendicular"
     faces = []
     for spine, sign in plan.side_paths():

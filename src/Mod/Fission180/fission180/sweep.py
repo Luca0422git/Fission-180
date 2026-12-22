@@ -49,6 +49,8 @@ from . import curves, extrude
 from . import merge_faces
 
 TYPES = ("single", "rail", "surface")
+RAIL_EXTENTS = ("perpendicular", "full")
+RAIL_EXTENT_NAMES = {"perpendicular": "Perpendicular to Path", "full": "Full Extents"}
 ORIENTATIONS = ("perpendicular", "parallel")
 SCALINGS = ("scale", "stretch", "none")
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
@@ -62,6 +64,7 @@ DEFAULTS = {
     "twist": 0.0,
     "orientation": "perpendicular",
     "scaling": "scale",
+    "rail_extent": "perpendicular",
     "chain": True,
     "bodies": None,  # Objects To Cut: a list, "auto", None (as for Extrude and Revolve)
 }
@@ -96,6 +99,7 @@ def options_with_defaults(options):
         ("type", TYPES),
         ("orientation", ORIENTATIONS),
         ("scaling", SCALINGS),
+        ("rail_extent", RAIL_EXTENTS),
         ("operation", OPERATIONS),
     ):
         if merged[name] not in allowed:
@@ -332,9 +336,55 @@ def _check_crossing(path, s_p, faces):
         )
 
 
-def plan(profiles, path_refs, options):
+def plan(profiles, path_refs, options, rail_refs=()):
+    """Where the sweep goes (Plan): with a guide rail, on the part of the path it uses (its
+    handles sit where the sweep ends)."""
     options = options_with_defaults(options)
-    return _layout(profiles, path_refs, options)[0]
+    layout = _layout(profiles, path_refs, options)[0]
+    if options["type"] == "rail" and curves.normalize(rail_refs or ()):
+        try:
+            return _with_rail(layout, _rail_path(rail_refs, layout.path), options)[0]
+        except (SweepError, curves.CurveError):
+            pass  # (the rail does not fit the path: the sweep itself says why)
+    return layout
+
+
+def _rail_path(rail_refs, path):
+    if not curves.normalize(rail_refs):
+        raise SweepError("Select a guide rail: click a sketch line or an edge of the part.")
+    try:
+        rail = curves.Path(curves.refs_edges(rail_refs), start_near=path.start)
+    except curves.CurveError as exc:
+        raise SweepError("Guide rail: %s" % exc)
+    if rail.closed != path.closed:
+        raise SweepError("The guide rail must be open or closed like the path.")
+    return rail
+
+
+def _with_rail(layout, rail, options):
+    """(the Plan on the part of the path a guide rail leaves it, the rail beside it, whether
+    the profile meets the rail in its own plane). Fusion's Extent: Perpendicular to Path stops
+    square to the path where the shorter of the two ends (a rail 1.5 times as high as the path
+    leaned the end of the part over: 46 mm high for 30); Full Extents runs both to their ends,
+    the rail spread over the path when it ends at another height."""
+    path = layout.path
+    if path.closed:
+        return layout, rail, False
+    if options["rail_extent"] == "full":
+        return layout, rail, level_ends(path, rail, layout.at_end)
+    from . import surface_geom
+
+    at = path.point_at(layout.s_p)
+    path, rail = surface_geom.rail_extent(path, rail, {}, at_end=layout.at_end)
+    return Plan(path, path.length_at(at), options), rail, True
+
+
+def level_ends(path, rail, at_end=False):
+    """True when `rail` ends in the plane square to `path` at the path's end. at_end: the
+    sweep runs back from there, so its other end counts."""
+    end, last = (rail.start, path.start) if at_end else (rail.end, path.end)
+    along = path.tangent_at(0.0 if at_end else path.length)
+    return abs((end - last).dot(along)) < 1e-3 * max(1.0, path.length)
 
 
 def _layout(profiles, path_refs, options):
@@ -1124,23 +1174,10 @@ def tool_shape(profiles, path_refs, rail_refs, options, folds=False, corners=Tru
     if options["type"] == "surface":
         surface = guide_faces(rail_refs)
     elif not single(options):
-        if not curves.normalize(rail_refs):
-            raise SweepError("Select a guide rail: click a sketch line or an edge of the part.")
-        try:
-            rail = curves.Path(curves.refs_edges(rail_refs), start_near=path.start)
-        except curves.CurveError as exc:
-            raise SweepError("Guide rail: %s" % exc)
-        if rail.closed != path.closed:
-            raise SweepError("The guide rail must be open or closed like the path.")
-        if follow and not path.closed:
-            # Fusion's Extent, Perpendicular to Path (its default): square to the path where
-            # the shorter of the two ends (a rail 1.5 times as high as the path leaned the end
-            # of the part over: 46 mm high for 30)
-            from . import surface_geom
-
-            at = path.point_at(layout.s_p)
-            path, rail = surface_geom.rail_extent(path, rail, {}, at_end=layout.at_end)
-            layout = Plan(path, path.length_at(at), options)
+        rail = _rail_path(rail_refs, path)
+        if follow:
+            layout, rail, follow = _with_rail(layout, rail, options)
+            path = layout.path
     turn = options["twist"] if single(options) else 0.0
     if not folds:
         _check_sides(faces, layout, options)
@@ -1372,6 +1409,8 @@ class SweepFeature:
             obj.Orientation = ["Perpendicular", "Parallel"]
         if add("App::PropertyEnumeration", "ProfileScaling", "Guide rail: how the profile grows"):
             obj.ProfileScaling = ["Scale", "Stretch", "None"]
+        if add("App::PropertyEnumeration", "RailExtent", "Guide rail: where the sweep ends"):
+            obj.RailExtent = list(RAIL_EXTENT_NAMES.values())
         if add("App::PropertyBool", "Refine", "Merge coplanar faces, like Fusion"):
             obj.Refine = True
         # (off in a sweep of an older design until it is edited: tool_shape's `corners`)
@@ -1478,7 +1517,14 @@ def fp_options(obj):
         "twist": obj.TwistAngle.Value,
         "orientation": obj.Orientation.lower(),
         "scaling": obj.ProfileScaling.lower(),
+        "rail_extent": _rail_extent_of(obj),
     }
+
+
+def _rail_extent_of(obj):
+    """(a step of a design from before the choice spread its rail over the path: Full Extents)"""
+    name = getattr(obj, "RailExtent", "") if getattr(obj, "FollowsRail", False) else ""
+    return {v: k for k, v in RAIL_EXTENT_NAMES.items()}.get(name, "full")
 
 
 def _attach_view_provider(obj):
@@ -1812,6 +1858,7 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
         scaling = options["scaling"].capitalize()
         if feature.ProfileScaling != scaling:
             feature.ProfileScaling = scaling
+        feature.RailExtent = RAIL_EXTENT_NAMES[options["rail_extent"]]
         feature.Refine = True
         feature.MitredCorners = True
         feature.FollowsRail = True
@@ -1829,6 +1876,7 @@ def _update(feature, profiles, path_refs, rail_refs, options, hide=True):
             "twist": options["twist"],
             "orientation": options["orientation"],
             "scaling": options["scaling"],
+            "rail_extent": options["rail_extent"],
             "chain": options["chain"],
             "profiles": _refs_json(profiles),
             "path": _refs_json(path_refs),
