@@ -37,6 +37,24 @@ class Found:
         return words(self.sides)
 
 
+# what the dialog offers (one flank alone only when just that one was picked)
+CHOICES = (
+    core.SIDES,
+    ("lower", "upper"),
+    ("crest", "lower", "upper"),
+    ("root", "lower", "upper"),
+    ("crest",),
+    ("root",),
+)
+ThreadError = thread.ThreadError
+
+
+def title(sides):
+    """ "All faces", "Crest and flanks", "One flank": in a list to choose from."""
+    said = words(sides).split(" ", 1)[1]
+    return "All faces" if len(sides) == len(core.SIDES) else said[0].upper() + said[1:]
+
+
 def words(sides):
     """ "all its faces", "its flanks", "its crest and one flank"."""
     if len(sides) == len(core.SIDES):
@@ -101,6 +119,29 @@ def side_of(layouts, face, place=None):
     return ""
 
 
+def _holes_thread(tip, faces):
+    """The tapped Hole step (PartDesign::Hole, its thread modeled) that made one of these
+    faces, or None. Its thread is FreeCAD's own: no step here can move its sides."""
+    import Part
+
+    from . import kernel_limit
+
+    faces = [face for face in faces if kernel_limit.winds(face)]
+    seen, step = set(), tip
+    while faces and step is not None and step.Name not in seen:
+        seen.add(step.Name)
+        base = getattr(step, "BaseFeature", None)
+        if step.TypeId == "PartDesign::Hole" and step.Threaded and step.ModelThread:
+            sides = [face for face in step.Shape.Faces if kernel_limit.winds(face)]
+            for face in faces:
+                spot = Part.Vertex(_points(face)[0])
+                if any(side.distToShape(spot)[0] < 1e-5 for side in sides):
+                    if base is None or base.Shape.distToShape(spot)[0] < 1e-9:  # (cut there)
+                        return step
+        step = base
+    return None
+
+
 def find(tip, faces):
     """The Found thread whose faces `faces` are (faces of the shape of `tip`, the thread or a
     step after it), or None when they are no thread's. Raises MixedFaces when only some are."""
@@ -123,6 +164,13 @@ def find(tip, faces):
             if picked >= there - {""}:  # (a sharp thread has no crest or root to pick)
                 picked = set(core.SIDES)
         return Found(step, tuple(s for s in core.SIDES if s in picked), len(layouts))
+    hole = _holes_thread(tip, faces)
+    if hole is not None:
+        raise thread.ThreadError(
+            "These faces are the thread %s cuts itself, which cannot be moved. Turn off Modeled "
+            "in that hole, put a Thread (Modeled) on its wall, and move the faces of that "
+            "thread." % hole.Label
+        )
     return None
 
 
@@ -142,6 +190,19 @@ def aim(step, sides):
         step.OffsetSides = "" if sides == core.SIDES else ",".join(sides)
         step.FaceOffset = shared
     return thread.face_offset(step)
+
+
+def state(step):
+    """What aim() and pull() change of a Thread step, for put_back()."""
+    formula = [text for path, text in step.ExpressionEngine if path == "FaceOffset"]
+    return (step.OffsetSides, step.SideOffsets, step.FaceOffset.Value, formula[0] if formula else None)
+
+
+def put_back(step, was):
+    step.OffsetSides, step.SideOffsets = was[0], was[1]
+    step.setExpression("FaceOffset", was[3])
+    if was[3] is None:
+        step.FaceOffset = was[2]
 
 
 def pull(found, distance):
