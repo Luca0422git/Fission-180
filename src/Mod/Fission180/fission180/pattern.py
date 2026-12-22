@@ -3548,6 +3548,31 @@ def _remove_body_copies(definition):
         pass
 
 
+def makers_of(bodies_):
+    """(pattern and mirror steps, the other bodies) of bodies picked for Delete. Fusion: Delete on
+    a body takes away the step that made it, so on one of a pattern's copies the whole pattern
+    with every copy; Remove takes just that body (Autodesk forum, "Unable to delete part of
+    pattern-generated bodies"). The copied body itself stays (it was made by its own steps)."""
+    definitions, rest = [], []
+    for body in bodies_:
+        copy = getattr(body, "BaseFeature", None)
+        definition = copy.Pattern if is_body_copy(copy) else None
+        if definition is None:
+            rest.append(body)
+        elif definition not in definitions:
+            definitions.append(definition)
+    return definitions, rest
+
+
+def say_deleted(labels):
+    from . import log
+
+    log(
+        "%s deleted with all the bodies it made (Modify > Remove takes away one body)"
+        % ", ".join(labels)
+    )
+
+
 def orphan_copies(doc):
     """Copies whose pattern step was deleted."""
     return [o for o in doc.Objects if is_body_copy(o) and o.Pattern is None]

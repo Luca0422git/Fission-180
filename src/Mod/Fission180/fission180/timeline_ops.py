@@ -2446,6 +2446,17 @@ def delete_bodies(doc, names, transaction=True):
     targets = [b for b in targets if b is not None and b.TypeId == "PartDesign::Body"]
     if not targets:
         return False
+    if transaction:
+        from . import pattern
+
+        makers, rest = pattern.makers_of(targets)
+        if makers:  # (a pattern's copy: the pattern goes, with every copy)
+            labels, left = [m.Label for m in makers], [b.Name for b in rest]
+            with joined(doc, "Delete %s" % ", ".join(b.Label for b in targets[:3])):
+                delete(doc, [m.Name for m in makers])
+                delete_bodies(doc, left)
+            pattern.say_deleted(labels)
+            return True
     gone = set()
     for body in targets:
         gone.add(body.Name)
