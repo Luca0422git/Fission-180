@@ -203,13 +203,14 @@ def join_index(points, point, tol=1e-9):
     return None
 
 
-def without(count, lines, splines, arcs=(), lone=(), drop=()):
+def without(count, lines, splines, arcs=(), lone=(), drop=(), keep=()):
     """The stored 3D curves after some are deleted: the one rule for every delete (a picked
     3D line, spline or point; one of the kept curves of sketch_curve_picks).
 
     count: how many points are stored; lines: the flat stored list [a0, b0, a1, b1, ...];
     splines / arcs: the stored texts ("0,3,4"; CLOSED_MARK kept); lone: the points that stand
-    alone; drop: [(kind, number)] to delete, kind "line" (0 = the first pair), "spline",
+    alone; keep: points kept though no curve goes through them (a spline's tangent handles);
+    drop: [(kind, number)] to delete, kind "line" (0 = the first pair), "spline",
     "arc" or "point" (a point that stands alone, by its place in `lone`).
     Returns (kept, lines, splines, arcs, lone): kept[i] is the new number of old point i
     (None: dropped, nothing uses it any more), the rest renumbered."""
@@ -223,6 +224,7 @@ def without(count, lines, splines, arcs=(), lone=(), drop=()):
     for text in left_splines + left_arcs:
         used.update(parse_spline(text))
     used.update(left_lone)
+    used.update(keep)
     kept, n = [], 0
     for i in range(count):
         if i in used:

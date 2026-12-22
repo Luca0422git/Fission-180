@@ -815,6 +815,50 @@ def _shrunk(model, before, after):
     return out
 
 
+def _long_way(three, points):
+    """True for an arc of more than half a turn."""
+    a, m, b = (points[i] for i in three)
+    got = circle(a, m, b)
+    middle = mul(add(a, b), 0.5)
+    return got is not None and dot(sub(m, middle), sub(got[0], middle)) > 0
+
+
+def _turned_back(model, before, after):
+    """True when a line that ran smoothly into an arc now runs back over it (a fillet larger
+    than its line): the equations are met, the shape is not what was drawn."""
+    for c in model.constraints:
+        if c.kind != TANGENT:
+            continue
+        la, lb = model.line_of(c.refs[0]), model.line_of(c.refs[1])
+        if la is None or lb is None:
+            continue
+        ids, (a, b) = _joined(la, lb)
+
+        def way(points):
+            q = [points[i] for i in ids]
+            return dot(unit(a(q)[1]), unit(b(q)[1]))
+
+        was = way(before)
+        if abs(was) <= 1 - 1e-6:
+            continue  # (not tangent until now)
+        if was * way(after) < 0:
+            return True
+        # or both turned round: the line reversed and the arc going the long way
+        line, end = sorted(c.refs, key=lambda r: r[0] != "l")
+        arc = _number(end)
+        if line[0] == "l" and arc is not None and arc[0] == "t":
+            ends = model.lines[_number(line)[1]]
+            then, now = (sub(q[ends[1]], q[ends[0]]) for q in (before, after))
+            three = model.arcs[arc[1]][:3]
+            if dot(then, now) < 0 and _long_way(three, before) != _long_way(three, after):
+                return True
+    return False
+
+
+def _spoilt(model, before, after):
+    return bool(_shrunk(model, before, after)) or _turned_back(model, before, after)
+
+
 def _solve_group(model, eqs, group, points, scale):
     """The points of one group moved until its equations are met; None when they cannot be."""
     wrong = _off(eqs, points, scale)
@@ -835,9 +879,9 @@ def _solve_group(model, eqs, group, points, scale):
                 got = _iterate(system, start)
             except (ArithmeticError, numpy.linalg.LinAlgError):
                 got = None
-            if got is not None and not _shrunk(model, points, got):
+            if got is not None and not _spoilt(model, points, got):
                 near = _nearest(system, points, got)
-                return got if _shrunk(model, points, near) else near
+                return got if _spoilt(model, points, near) else near
     return None
 
 
@@ -979,6 +1023,18 @@ def _in_the_way(model, new, number):
     return sorted(out) or sorted(near[:4])
 
 
+def in_the_way(model, number):
+    """The constraints that keep constraint `number` (its new value) from being met."""
+    all_of = model.constraints
+    new = all_of[number]
+    others = [n for n in range(len(all_of)) if n != number]
+    try:
+        model.constraints = [all_of[n] for n in others] + [new]
+        return [others[k] for k in _in_the_way(model, new, len(others))]
+    finally:
+        model.constraints = all_of
+
+
 def _near(model, old, new):
     """The constraints joined to `new` through shared points, nearest first."""
     reach = {i for r in new.refs for i in model.points_in(r)}
@@ -993,16 +1049,19 @@ def _near(model, old, new):
             reach |= left.pop(j)
 
 
-def drag(model, moves):
+def drag(model, moves, start=None):
     """The points after some are put at new places ({number: place}) and the rest follow the
     constraints. A point that cannot go there goes as near as the constraints let it. A point
-    that is tied or fixed stays. Returns the points, or None when there is no way."""
+    that is tied or fixed stays. start: where the solve starts for all the points (a spline's
+    handle goes along with its point). Returns the points, or None when there is no way."""
     held = fixed(model)
     moves = {i: p for i, p in moves.items() if i not in held}
     if not moves:
         return None
     keep_points, keep_tied = model.points, model.tied
-    start = list(model.points)
+    start = [
+        p if i in held else q for i, (p, q) in enumerate(zip(model.points, start or model.points))
+    ]
     for i, p in moves.items():
         start[i] = tuple(p)
     try:
@@ -1013,7 +1072,7 @@ def drag(model, moves):
                 got = _solve_once(model, start)
             except SolveError:
                 continue
-            if not _shrunk(model, keep_points, got):
+            if not _spoilt(model, keep_points, got):
                 return got
         return None
     finally:

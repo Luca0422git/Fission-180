@@ -224,6 +224,11 @@ class Arcs(Base):
         self.near(got[2], (8 - 8 / math.sqrt(2), 0, 8 - 8 / math.sqrt(2)))
         self.assertEqual(core.freedom(m, got), 0)
 
+    def test_fillet_larger_than_its_line(self):
+        # 21 back along a line of 20: the line would run back over the arc
+        with self.assertRaises(core.SolveError):
+            core.solve(self.filleted(21.0))
+
     def test_arc_freedom(self):
         # an arc: two ends and how far it bulges and which way: 3 + 3 + 2
         m = core.Model([(5, 0, 0), (0, 5, 0), (-5, 0, 0)], arcs=[(0, 1, 2, False)])
