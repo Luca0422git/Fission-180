@@ -376,10 +376,53 @@ def check_step():
             if listed:
                 found[label] = listed
         _say(
-            found == dict(wanted, **{top: {"Stand": 9, "Hook": 8}}),
+            found == {**wanted, top: {"Stand": 9, "Hook": 8}},
             "step: %s %s" % (mode, ascii(found)),
         )
         App.closeDocument(back.Name)
+
+
+def check_ai():
+    """The AI tools: copy_component from another open design, scale of a component."""
+    from fission180 import components
+    from fission180.ai import headless
+
+    names = os.environ.get("FISSION180_AI_NAMES")
+    os.environ["FISSION180_AI_NAMES"] = "off"  # (a test driver: no names owed)
+    doc, _bracket = _bracket_design("AiFrom")
+    into = App.newDocument("AiInto")
+    try:
+        App.setActiveDocument(into.Name)
+        answer = headless.call(
+            "copy_component", {"component": "Bracket", "from_design": "AiFrom", "dy": 50}
+        )
+        made = [c for c in components.components_in(into, None)]
+        ok = not answer["is_error"] and len(made) == 1
+        _say(
+            ok and _tree(into, made[0])["Bracket/Plate"] == (3000.0, (100, 50, 0, 130, 70, 5)),
+            "ai: copied from another design, moved 50 %s" % answer["text"][:200],
+        )
+        answer = headless.call("scale", {"component": made[0].Name, "factor": 2})
+        found = _tree(into, made[0])
+        wanted = {
+            "Bracket/Plate": (24000.0, (100, 50, 0, 160, 90, 10)),
+            "Bracket/Pin/Body1": (576.0, (100, 50, 10, 106, 56, 26)),
+            "Bracket/Screw/Body1": (320.0, (102, 52, 2, 106, 56, 22)),
+            "Bracket/Pin:2/Body1": (576.0, (120, 50, 10, 126, 56, 26)),
+        }
+        _say(
+            not answer["is_error"] and found == wanted,
+            "ai: the component scaled 2 %s %s" % (answer["text"][:200], found),
+        )
+        answer = headless.call("scale", {"component": made[0].Name, "factors": [1, 1, 2]})
+        _say(answer["is_error"], "ai: not with three factors: %s" % answer["text"][:120])
+    finally:
+        if names is None:
+            os.environ.pop("FISSION180_AI_NAMES", None)
+        else:
+            os.environ["FISSION180_AI_NAMES"] = names
+        App.closeDocument(doc.Name)
+        App.closeDocument(into.Name)
 
 
 CHECKS = (
@@ -388,6 +431,7 @@ CHECKS = (
     ("linked", check_linked),
     ("scale", check_scale),
     ("step", check_step),
+    ("ai", check_ai),
 )
 
 

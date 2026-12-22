@@ -518,6 +518,29 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
 `book_components2_structure` (a pattern copy's part is still refused); unit test
 `test_step_owner_freecad.py` (headless `step_owner_check.py`, 28 checks).
 
+## Part 6: paste between designs (G-16, 2026-12-22)
+
+Copy (Ctrl+C) in one open design, Paste (Ctrl+V) or Paste New in another (`design_paste.py`,
+`clipboard_ui.py`). Sources, read as search excerpts: Autodesk help *Copy and reuse components*
+(copy, open the destination design, right-click the parent component, Paste New); Autodesk blog
+*Copy and paste in Fusion* (Paste New into another file brings the component "along with its full
+timeline and feature tree"; pasting a body is blocked while history is captured).
+
+| Fusion | Fission 180 |
+|---|---|
+| Paste New in another design: an independent component with its features | Same; the steps join the timeline, Move opens on it, one undo step, Esc takes the paste away |
+| Paste in another design | The same independent copy, and it says so (guess: Autodesk's page names only Paste New for this) |
+| A body: blocked with history on | Comes in with its features (more than Fusion allows, on purpose); Move opens on it |
+| User parameters | Only the ones used come in, with their formulas. The same name with the same value is shared; with another value the copy's becomes "Width_1" (guess): the part keeps its size |
+| What hung on something outside the component | An occurrence of a component outside it becomes that component; a reference to a face of another component keeps its shape |
+
+Not carried: joints between the components inside (Paste New in one design does not either:
+they stand where they stood); a mirrored copy is refused (copy the original, mirror it there);
+nothing can be pasted once the design it was copied in is closed (it says so).
+Break Link and a design dragged from the Data Panel use the same copy: they no longer leave
+a second, hidden set of parameters behind.
+Checks: `Fission180Tests/headless/component_parity_check.py`, scenario `components_between_designs`.
+
 ## Known gaps (honest list)
 
 - Wave 7: snapping and inference to another component's geometry while drawing, and a
@@ -595,5 +618,4 @@ Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_mo
 - No "New Body" command (Fusion has none: bodies come from features).
 - STEP files open and insert as components (exchange-2, parity/insert-export.md Part 2): a
   repeated part is an instance; another Fission 180 design inserts as one linked component
-  (Break Link copies its features in); both bring nested components of an inserted design
-  in flat only where noted there.
+  (Break Link copies its features in) with its own components inside it.

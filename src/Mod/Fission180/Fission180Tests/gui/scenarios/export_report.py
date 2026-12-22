@@ -11,11 +11,10 @@ A  UTILITIES > Export, STL (Binary), name "parts", Export: the message "Exported
    with the timeline (4 steps), 2 sketches, 1 parameter, "2 bodies become one mesh" and the
    colours of 1 body; the same line is in the Report view.
 B  A click on its x: the message goes away.
-C  Export, STEP, Export: the message lists the timeline, the sketches, the parameter and
-   the name of 1 body (the first body was renamed Bracket: a STEP file read again numbers
-   the bodies Body1, Body2, so Bracket comes back as Body1; the file is opened to see it),
-   but no colours: with the window open the STEP file keeps them (it holds box1's orange,
-   read in the file itself).
+C  Export, STEP, Export: the message lists the timeline, the sketches and the parameter, no
+   names (the first body was renamed Bracket; the file is opened to see it come back so) and
+   no colours: with the window open the STEP file keeps them (it holds box1's orange, read
+   in the file itself).
 D  Export, 3MF, Selected bodies with only box2 ticked: names and unit are kept; the message
    lists box2's 1 step (its sketch was drawn in box1's body, active then) and no colour (box2
    has no look).
@@ -82,9 +81,7 @@ def setup():
     doc.saveAs(os.path.join(OUT, "parts_design.FCStd"))
     i.record_exports()
     first = bodies.list_bodies(doc)[0]
-    # (wave 7) a name the person gave: since the first body of a design is called Body1
-    # (extrude), a STEP round trip changed no name of this design any more, and the
-    # message's line about names had nothing to say
+    # a name the person gave: a STEP file keeps it (it came back as Body1 until 2026-12-22)
     first.Label = "Bracket"
     appearance.set_body(first, appearance.custom(ORANGE))
     appearance.apply(first)
@@ -190,10 +187,10 @@ def c_check():
     for part in ("Exported parts.step", "the timeline (4 steps)", "2 sketches", "1 parameter"):
         h.check("C message says %r" % part, part in text, text)
     h.check(
-        "C the name of 1 body (Bracket comes back as Body1)", "the names of 1 body" in text, text
+        "C no names lost (the file names its bodies: step_names.py)", "the names of" not in text, text
     )
     if os.path.isfile(path):
-        # what the message says is what the file does: read again, the bodies are Body1, Body2
+        # what the message says is what the file does: read again, Bracket is Bracket
         from fission180 import bodies as bodies_module
         from fission180 import exchange_ui
 
@@ -201,8 +198,8 @@ def c_check():
         opened = exchange_ui.open_file(path)
         labels = sorted(x.Label for x in bodies_module.list_bodies(opened))
         h.check(
-            "C read again, the file's bodies are Body1 and Body2",
-            labels == ["Body1", "Body2"],
+            "C read again, the file's bodies are Body2 and Bracket",
+            labels == ["Body2", "Bracket"],
             labels,
         )
         Gui.getDocument(opened.Name).Modified = False

@@ -1052,16 +1052,25 @@ def paste_new(source, parent=components.KEEP, placement=None):
 
 def _step_before_its_features(part):
     """FreeCAD copies a component's features before the component itself: its timeline
-    step is put right before them (a component is made before what is in it)."""
+    step is put right before them (a component is made before what is in it); so are the
+    components inside it, each after the one it is in."""
+    _rank_before_features(part, 0)
+
+
+def _rank_before_features(part, depth):
+    for inner in components.components_in(part.Document, part):
+        _rank_before_features(inner, depth + 1)
     try:
         from . import timeline_ops
 
+        if getattr(part, "Fission180Timeline", True) is False:
+            return  # (an occurrence: no step of its own)
         keys = []
         for body in components.bodies_in(part.Document, part, recursive=True):
             keys += [timeline_ops._key(obj) for obj in body.Group]
         if keys and timeline_ops._key(part) > min(keys):
             timeline_ops._add_prop(part, "App::PropertyFloat", timeline_ops.RANK, "Order")
-            setattr(part, timeline_ops.RANK, min(keys) - 0.5)
+            setattr(part, timeline_ops.RANK, min(keys) - 0.5 / (depth + 1))
     except Exception as exc:
         warn("Paste New: %s" % exc)
 

@@ -729,6 +729,17 @@ class ScalePanel(pickpanel.PickPanel):
             self.show_preview(True)
         self.show_status()
 
+    def show_member(self, member):
+        """A linked copy scaled with its original already shows the original's new size before its
+        own step moves it: that solid is no picture of the part before the Scale."""
+        super().show_member(member)
+        try:
+            kind = getattr(member.target, "Proxy", None)
+            if self._ghost and isinstance(kind, modify_bodies.ScaleCopyFollower):
+                member.base.ViewObject.makeTemporaryVisible(False)
+        except Exception as exc:
+            warn("Scale: %s" % exc)
+
     def _holds_copies(self):
         """True when a linked copy is scaled together with its original."""
         chosen = [self.body] + [m.body for m in self.members]
