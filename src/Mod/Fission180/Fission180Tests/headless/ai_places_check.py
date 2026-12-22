@@ -286,7 +286,7 @@ def said():
     text = do("extrude", {"profile": "Sketch1", "distance": 10, "operation": "new_body"})
     check("60 x 40 x 10 mm" in text and "It adds" not in text, "a body's size is said once: %s" % text)
     text = do("create_sketch", {"face": TOP, "geometry": [{"circle": [15, 20, 5]}]})
-    check("The body is as before." in text and "mm3" not in text, "... not with a sketch: %s" % text)
+    check("The body's size and place are as before." in text and "mm3" not in text, "... not with a sketch: %s" % text)
     check("Its x, y are the body's" in text, "a face's sketch says how it lies")
     text = do("extrude", {"profile": "Sketch2", "distance": 8, "operation": "join"})
     check("It adds x 10 to 20, y 15 to 25, z 10 to 18." in text, "what a second one adds is said")
