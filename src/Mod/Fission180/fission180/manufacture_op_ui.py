@@ -347,6 +347,18 @@ class OpPanel(panels.CamPanel):
         )
         form.addRow("Coolant", self.choice("coolant", [(t, k) for k, t in core.COOLANTS], coolant))
         form.addRow(QtWidgets.QLabel("Feed & Speed"))
+        form.addRow(
+            "Preset",
+            self.choice(
+                "preset",
+                [("The tool's own", core.CUSTOM_PRESET)]
+                + [(row[0], key) for key, row in core.STOCK_MATERIALS.items()],
+                (self.tool or {}).get("preset") or core.CUSTOM_PRESET,
+                "What is being cut: fills the speeds, feeds, stepdown and stepover for this tool, "
+                "as far as the setup's machine reaches. Starting values, on the careful side: "
+                "listen to the first cut",
+            ),
+        )
         feeds = core.feeds(self.options) if self.tool else core.TOOL_DEFAULTS["cutting"]
         for key, label, suffix, low, high in FEED_FIELDS:
             form.addRow(
@@ -591,6 +603,9 @@ class OpPanel(panels.CamPanel):
             )
         )
 
+    def _machine(self):
+        return _cam().setup_options(self.setup)["machine"]
+
     def _pick_tool(self):
         try:
             from . import manufacture_tools_ui
@@ -606,7 +621,11 @@ class OpPanel(panels.CamPanel):
         try:
             if self._closed:
                 return
-            self.tool = core.tool(tool)
+            tool = core.tool(tool)
+            # (a job is of one material: another tool keeps the preset that was chosen)
+            key = tool.get("preset") or self.value("preset") or core.CUSTOM_PRESET
+            self.tool = core.with_preset(tool, key, self._machine())
+            self.put("preset", key)
             LAST_TOOL[self.tool["type"]] = self.tool
             cutting = self.tool["cutting"]
             for key, _label, _suffix, _low, _high in FEED_FIELDS:
@@ -750,6 +769,8 @@ class OpPanel(panels.CamPanel):
     def fields_changed(self, key):
         if key == "compensation":
             self._comp_leads()
+        if key == "preset" and self.tool:
+            self.set_tool(core.merge(self.tool, {"preset": self.value("preset")}))
         self._show_rows()
 
     def _comp_leads(self):

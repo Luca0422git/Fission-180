@@ -67,6 +67,11 @@ WCS_HELP = (
     "1 (the box's low side, middle, high side: [-1, -1, 1] is the top corner at low X and Y, "
     '[0, 0, 1] the top centre) | "model_origin" | "selected" with point {"vertex": [x, y, z]}}.'
 )
+MACHINE_HELP = (
+    "machine: {kind: engraver | router | spindle_router | mill | vmc, and over its usual "
+    "limits min_spindle, max_spindle (rpm), max_feed (mm/min)}: the speeds of its tools stay in "
+    "its reach."
+)
 TOOL_HELP = (
     'tool: either a tool of a library, {"library": "sample:mm" | "sample:in" | "local:<name>" '
     '| "document", "id": its id (cam_tools lists them)}, or one described here, {"type": flat '
@@ -74,7 +79,10 @@ TOOL_HELP = (
     "set (number, flutes, corner_radius, flute_length, pitch (a tap: mm a turn, for Drill with "
     "passes.cycle tapping), cutting {spindle_speed rpm, "
     "cutting_feed, leadin_feed, plunge_feed, ramp_feed mm/min, stepdown, stepover mm}); "
-    "sizes left out follow from the diameter, speeds and feeds from the tool's size."
+    "sizes left out follow from the diameter, speeds and feeds from the tool's size. preset "
+    "(foam | softwood | hardwood | sheet (plywood, MDF) | plastic | aluminum | brass | steel): "
+    "speeds, feeds, stepdown and stepover for cutting that; give it whenever the stock's "
+    "material is known."
 )
 OPTIONS_HELP = (
     "options: the dialog's tabs as nested objects, only what differs from the defaults: "
@@ -150,12 +158,12 @@ def _extra_operation(args, problems):
 def _extra_edit(args, problems):
     _extra_tool(args, problems)
     _extra_setup(args, problems)
-    keys = ("options", "tool", "stock", "wcs", "post", "bodies", "suppressed", "label")
-    keys += ("faces", "edges", "move")
+    keys = ("options", "tool", "stock", "wcs", "post", "machine", "bodies", "suppressed", "label")
+    keys += ("faces", "edges", "sketch", "move")
     if not any(k in args for k in keys):
         problems.append(
             "give what to change: options / tool / faces / edges / suppressed / move / label "
-            "(an operation), stock / wcs / post / bodies / suppressed / label (a setup)"
+            "(an operation), stock / wcs / post / machine / bodies / suppressed / label (a setup)"
         )
 
 
@@ -168,7 +176,8 @@ define(
     "machine and what stock it is cut from. Every operation belongs to a setup; a part "
     "machined from two sides has two. bodies: the bodies to machine (default: every solid "
     "body). " + STOCK_HELP + " " + WCS_HELP + " post: {program: its name or number, comment, "
-    "wcs_offset: 1 = G54 ... 6 = G59}. Defaults: a relative stock 1 mm larger on the sides "
+    "wcs_offset: 1 = G54 ... 6 = G59}. " + MACHINE_HELP + " Defaults: a relative stock 1 mm "
+    "larger on the sides "
     "and the top, the origin at the stock's top centre, Z up as in the design. Answers the "
     "setup's id, and its stock and model boxes in the setup's own coordinates (origin and "
     "axes of the work coordinate system: toolpath numbers are in these). The design's bodies "
@@ -182,6 +191,7 @@ define(
             "stock": free_object("the stock (see the description)"),
             "wcs": free_object("the work coordinate system (see the description)"),
             "post": free_object("program name / number, comment, wcs_offset"),
+            "machine": free_object("what the machine can do (see the description)"),
             "label": string('its name (default "Setup1", "Setup2"...)'),
         }
     ),
@@ -309,11 +319,13 @@ define(
             "tool": free_object("an operation's new tool"),
             "faces": selector("an operation's faces, picked again", "faces"),
             "edges": selector("an operation's edges, picked again", "edges"),
+            "sketch": step_id("a sketch whose curves and texts become its geometry"),
             "of": step_id("the body the new picks are on (default: the active body)"),
             "chain": boolean("edges: the whole closed loop of each picked edge"),
             "stock": free_object("a setup's stock values to change"),
             "wcs": free_object("a setup's work coordinate system values to change"),
             "post": free_object("a setup's program name / number, comment, wcs_offset"),
+            "machine": free_object("a setup's machine (as in cam_setup)"),
             "bodies": step_ids("a setup's bodies to machine"),
             "suppressed": boolean("leave it out (true) or bring it back (false)"),
             "move": enum(("up", "down"), "an operation one place up or down in its setup"),

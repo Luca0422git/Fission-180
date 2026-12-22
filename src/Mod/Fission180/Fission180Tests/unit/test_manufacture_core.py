@@ -434,6 +434,54 @@ class FieldsThatReachTheToolpath(unittest.TestCase):
             for reason in unused.values():
                 self.assertTrue(reason.startswith("Not used"), reason)
 
+    def test_presets_for_what_is_cut(self):
+        mill = core.make_tool("flat", 6)
+        feeds = {}
+        for key in core.STOCK_MATERIALS:
+            made = core.with_preset(mill, key)
+            cut = made["cutting"]
+            feeds[key] = cut["cutting_feed"]
+            self.assertEqual(core.tool_problems(made), [], key)
+            self.assertEqual(made["preset"], key)
+            self.assertLessEqual(cut["spindle_speed"], core.MAX_SPINDLE)
+            self.assertLess(cut["plunge_feed"], cut["cutting_feed"])
+            # (never more than published router tables ask of a 1/4 in cutter: 0.33 mm a tooth)
+            bite = cut["cutting_feed"] / cut["spindle_speed"] / mill["flutes"]
+            self.assertTrue(0.01 < bite < 0.15, (key, bite))
+            # and back: the tool's own data, whichever presets came between
+            back = core.with_preset(core.with_preset(made, "steel"), core.CUSTOM_PRESET)
+            self.assertEqual(back["cutting"], mill["cutting"], key)
+        self.assertGreater(feeds["softwood"], feeds["hardwood"])
+        self.assertGreater(feeds["hardwood"], feeds["aluminum"])
+        self.assertGreater(feeds["aluminum"], feeds["steel"])
+        tap = core.make_tool("tap", 6, pitch=1.0)
+        self.assertEqual(core.with_preset(tap, "steel")["cutting"], tap["cutting"])
+        typed = core.make_tool("flat", 6, preset="steel", cutting={"cutting_feed": 77.0})
+        self.assertEqual(typed["cutting"]["cutting_feed"], 77.0)
+        self.assertRaises(core.CamError, core.preset_data, mill, "unobtainium")
+
+    def test_the_machine_bounds_the_speeds(self):
+        machine = core.setup_options({"machine": {"kind": "engraver"}})["machine"]
+        self.assertEqual([machine[k] for k in core.MACHINE_KEYS], [1000.0, 10000.0, 1000.0])
+        mill = core.make_tool("flat", 3)["cutting"]  # (21220 rpm, 1020 mm/min)
+        fits = core.fit_machine(mill, machine)
+        self.assertEqual(fits["spindle_speed"], 10000.0)
+        bite = mill["cutting_feed"] / mill["spindle_speed"]  # (each tooth keeps its bite)
+        self.assertAlmostEqual(fits["cutting_feed"] / fits["spindle_speed"], bite, delta=bite / 20)
+        self.assertEqual(core.machine_problems(fits, machine), [])
+        self.assertEqual(len(core.machine_problems(dict(mill, cutting_feed=1200.0), machine)), 2)
+        slow = dict(machine, max_feed=300.0)  # the feed is the limit: the spindle comes down too
+        fits = core.fit_machine(mill, slow)
+        self.assertLessEqual(fits["cutting_feed"], 300.0)
+        self.assertLess(fits["spindle_speed"], 7000.0)
+        quick = core.setup_options({"machine": {"kind": "router"}})["machine"]
+        fits = core.fit_machine(core.make_tool("drill", 6)["cutting"], quick)
+        self.assertEqual(fits["spindle_speed"], 10000.0)  # (its slowest)
+        self.assertEqual(core.fit_machine(mill, core.setup_options()["machine"]), mill)
+        self.assertEqual(core.machine_problems(mill, None), [])
+        wrong = {"machine": {"kind": "mill", "min_spindle": 9000}}
+        self.assertRaises(core.CamError, core.setup_options, wrong)
+
     def test_engrave_carves_with_a_chamfer_mill(self):
         carve = self.options("engrave", "chamfer")
         self.assertTrue(core.v_carve("engrave", carve))

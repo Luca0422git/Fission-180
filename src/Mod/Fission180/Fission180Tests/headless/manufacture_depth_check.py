@@ -433,4 +433,69 @@ def _volume_over(faces, wanted, step=0.05):
     return total
 
 
-GROUPS = (("open", check_open), ("sketch", check_sketch))
+# -- presets and the setup's machine ---------------------------------------------------------------
+def check_speeds():
+    """Before: one set of speeds for every stock and machine: 6 mm in aluminium figures for
+    softwood too, and 24 000 rpm for a machine that turns at 10 000."""
+    from fission180 import manufacture as cam
+    from fission180 import manufacture_core as core
+
+    doc, _body, sketch, _letters = sign()
+    setup = cam.create_setup(doc, {"machine": {"kind": "engraver"}})
+    machine = cam.setup_options(setup)["machine"]
+    _print(machine["max_spindle"] == 10000.0, "the machine's usual limits", machine)
+    line = [(sketch, "Edge9"), (sketch, "Edge10")]
+    op = cam.add_operation(
+        setup, "trace", line, {"tool": core.make_tool("flat", 3, preset="softwood")}
+    )
+    errors = cam.generate([op])
+    speeds = core.feeds(cam.op_data(op)["options"])
+    _print(not errors and not cam.result(op)["warnings"], "made without a word", errors)
+    _print(
+        speeds["spindle_speed"] <= 10000 and max(speeds["cutting_feed"], 0) <= 1000,
+        "inside the machine's reach",
+        speeds,
+    )
+    typed = {"feeds": {"spindle_speed": 18000.0}}
+    cam.update_operation(op, options=core.merge(cam.op_data(op)["options"], typed))
+    cam.generate([op])
+    said = " ".join(cam.result(op)["warnings"])
+    _print("18000 rpm" in said and "10000 rpm" in said, "typed beyond it: told", said)
+    _print(cam.state(op) == "valid", "up to date")
+    cam.update_setup(setup, {"machine": {"kind": "router"}})
+    _print(cam.state(op) == "valid", "another machine moves no toolpath")
+    _print(cam.setup_options(setup)["machine"]["max_spindle"] == 30000.0, "its own limits")
+
+    # the AI's tools: a preset, a machine, a sketch
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, args):
+        answer = headless.call(tool, args, host)
+        return not answer["is_error"], answer["text"]
+
+    done, text = call("cam_setup", {"machine": {"kind": "mill", "max_feed": 500}})
+    _print(done, "AI: a setup with a machine", text[:300])
+    fresh = cam.setups(doc)[-1]
+    _print(cam.setup_options(fresh)["machine"]["max_feed"] == 500.0, "AI: its limits kept")
+    done, text = call(
+        "cam_operation",
+        {
+            "kind": "engrave",
+            "sketch": sketch.Label,
+            "tool": {"type": "chamfer", "diameter": 6, "preset": "hardwood"},
+            "options": {"passes": {"v_carve": False}},
+        },
+    )
+    _print(done, "AI: Engrave a sketch", text[:400])
+    if done:
+        tool = cam.op_data(cam.operations(fresh)[-1])["options"]["tool"]
+        _print(
+            tool["preset"] == "hardwood" and tool["cutting"]["spindle_speed"] <= 3000,
+            "AI: preset and machine",
+            tool["cutting"],
+        )
+
+
+GROUPS = (("open", check_open), ("sketch", check_sketch), ("speeds", check_speeds))
