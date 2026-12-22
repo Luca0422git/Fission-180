@@ -505,6 +505,8 @@ def checked_value(doc, column, value):
             got = _read(doc, text, obj, path, user)
         except parameters_core.ParameterError as exc:
             raise Error(str(exc))
+        if kind == "model":
+            _refuse_size(obj, path, got)
         # a number without a unit gets the one it was typed in: the design's units may change
         return number_text(got.value, unit) if got.plain and _BARE.match(text) else text
     if kind in core.SWITCHES:
@@ -527,6 +529,27 @@ def checked_value(doc, column, value):
     if value and find_look(doc, value) is None:
         raise Error("There is no appearance '%s' in the libraries or this design." % value)
     return value or ""
+
+
+def _refuse_size(obj, path, got):
+    """Raises Error for a size of a step that can never stand in a row."""
+    if path.startswith(".Constraints["):
+        # (typed on a sketch dimension by hand, a minus turns it to the other side, and the
+        # number typed next keeps that side: in a table a row's shape depended on the rows
+        # shown before it)
+        if got.value < 0:
+            raise Error("A size of a sketch cannot be less than 0 in a configuration.")
+        return
+    if got.plain and "Integer" in obj.getTypeIdOfProperty(path):
+        from . import pattern_sizes
+
+        whole = int(round(got.value))
+        if abs(whole - got.value) > 1e-9:
+            raise Error("%g is not a whole number: type one, for example %d." % (got.value, whole))
+        try:
+            pattern_sizes.refuse_quantity(obj, path, whole)
+        except parameters_core.ParameterError as exc:
+            raise Error(str(exc))
 
 
 def find_look(doc, key):

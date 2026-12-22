@@ -829,6 +829,58 @@ def undo_across_switches():
     stands(first, "one Undo takes both back")
 
 
+def sketch_sizes_and_counts():
+    """A stranger's test, 2026-12-22: -5 in the cell of a sketch's width turned the sketch to
+    the other side, and it stayed there in every other row: the holes missed the plate."""
+    from fission180 import pattern
+
+    doc = App.newDocument("Plate")
+    doc.UndoMode = 1
+    body = bodies.new_body(doc)
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    points = [V(0, 0, 0), V(100, 0, 0), V(100, 40, 0), V(0, 40, 0)]
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(points[i], points[(i + 1) % 4]))
+    for i in range(4):
+        sketch.addConstraint(Sketcher.Constraint("Coincident", i, 2, (i + 1) % 4, 1))
+        kind = "Vertical" if i % 2 else "Horizontal"
+        sketch.addConstraint(Sketcher.Constraint(kind, i))
+    sketch.addConstraint(Sketcher.Constraint("Coincident", 0, 1, -1, 1))
+    wide = sketch.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 100))
+    sketch.addConstraint(Sketcher.Constraint("DistanceY", 1, 1, 1, 2, 40))
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile, pad.Length = sketch, 5
+    hole = body.newObject("PartDesign::SubtractiveCylinder", "Hole")
+    hole.Radius, hole.Height = 2, 5
+    hole.Placement = App.Placement(V(10, 20, 0), App.Rotation())
+    doc.recompute()
+    axis = [o for o in body.Origin.OriginFeatures if o.Role == "X_Axis"][0]
+    options = {"pattern_type": "features", "objects": [(hole, "")], "direction": (axis, "")}
+    step = pattern.build("rectangular", dict(options, quantity=3, distance=20, distance_type="spacing"))
+    doc.recompute()
+    one = math.pi * 4 * 5
+    near(body.Shape.Volume, 20000 - 3 * one, "the plate with its three holes")
+    conf.create(doc)
+    width, count = conf.add_columns(
+        doc,
+        [
+            conf.aspect_for(doc, "model", sketch, ".Constraints[%d]" % wide),
+            conf.aspect_for(doc, "model", step, "Occurrences"),
+        ],
+    )
+    first = rows(doc)[0]["id"]
+    (other,) = conf.add_rows(doc)
+    for text in ("-5", "-5 mm", "2 - 7"):
+        refused(lambda: conf.set_cell(doc, other, width, text), "less than 0", "width %s" % text)
+    for text, words in (("0", "at least 1"), ("-2", "at least 1"), ("2.5", "whole number")):
+        refused(lambda: conf.set_cell(doc, other, count, text), words, "count %s" % text)
+    conf.set_cells(doc, [(other, width, "150"), (other, count, "5")])
+    conf.activate(doc, other)
+    near(body.Shape.Volume, 30000 - 5 * one, "the long plate")
+    conf.activate(doc, first)
+    near(body.Shape.Volume, 20000 - 3 * one, "and the first again")
+
+
 def copies_and_circles():
     from fission180 import instances
 
@@ -1011,7 +1063,7 @@ def tabulated():
 
 
 def main():
-    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, copies_and_circles):
+    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated, undo_across_switches, sketch_sizes_and_counts, copies_and_circles):
         try:
             part()
         except Exception as exc:
