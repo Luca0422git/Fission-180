@@ -65,14 +65,16 @@ itself when a newer one is out.
 
 - Selecting everything and pressing Delete no longer closes the program. Undo or Redo in the middle
   of a shape no longer breaks the sketch. Ctrl+S keeps you in the sketch.
-- `2 in`, `20,5`, `1 1/2`, `5' 6"`, 1/8" and signs pasted from web pages are understood. A value that
-  makes no sense (`1e999`, `10/0`, `5 kg`) is refused in words and the shape stays.
+- `2 in`, `20,5`, `1 1/2`, `5' 6"`, 1/8" and signs pasted from web pages are understood, whether you
+  end them with Enter, Tab or a click in the view. A value that makes no sense (`1e999`, `10/0`,
+  `5 kg`) is refused in words and the shape stays; so is `1,000`, which could mean 1000 or 1.
 - A formula or a name typed while drawing is no longer lost when the mouse moves, also for angles, a
   polygon's Sides and a conic's Rho. Enter counts while the design is still being computed, and a size
   typed right after a click goes to the size you are dragging.
 - A formula no longer turns a line that runs left or down to the other side.
-- What would move a fixed curve, or shrink a line to nothing, is refused and names it. Symmetry no
-  longer leaves a broken sketch.
+- What would move a fixed curve (a changed parameter too), or shrink a line to nothing, is refused and
+  names it. Symmetry no longer leaves a broken sketch.
+- A corner clicked on a grid crossing is exactly on it.
 - Trim, Break and Extend find curves that end on another curve, work on circles at every angle, keep
   the shape of conics, splines and ellipses, and keep formulas and diameters.
 - Chamfer moves nothing else; polygons keep equal sides; mirrored slots and ellipses are held; Offset
@@ -104,7 +106,13 @@ itself when a newer one is out.
   sizes that do not go together say why.
 - **Shell:** no more crash on half-round shapes, none of the inside left without saying so, sharp
   outside walls on tapered boxes and cones, and the thickest wall found several times faster.
-- **Fillet and Chamfer** work at a modeled thread's rim and run-out, and on patterns of them.
+- **Fillet and Chamfer** work at a modeled thread's rim and run-out, and on patterns of them. In every
+  dialog, a second Enter while the first is still being worked on no longer causes an error.
+- **Loft and Sweep: a click inside a thin profile takes the profile.** Its outline beside the click
+  was taken as a rail or a path before. On a slow computer that also happened with thick ones (and
+  with an axis in Revolve).
+- **Fillet and Chamfer** opened from the timeline close with one Esc, wherever the keyboard is; and
+  any step opened from there takes a typed size and Enter at once, without a click in the view first.
 - **Offset Face, Press Pull, Move, Replace Face, Split Face, Delete Face:** faces stretch their
   neighbours to meet them like Fusion; pockets, bosses and holes can be moved, tilted and pushed past
   their chamfers; Move takes the faces of an imported part.
@@ -125,8 +133,10 @@ itself when a newer one is out.
   step. Undo after an edit that broke later steps brings them all back.
 - A step that lost its face, no longer touches the part or could not be built is marked and says why.
 - A size is never rounded to the digits shown; a size typed in another unit is kept exactly; Change
-  Parameters keeps open on a wrong value, and deleting a step no longer breaks what was worked out
-  from it.
+  Parameters, and every other dialog, keeps open on a wrong value; deleting a step no longer breaks
+  what was worked out from it.
+- A size that measures to the left or down shows as 33 mm, not -33 mm, in Change Parameters; a new
+  value no longer flips the shape over, and formulas use its real size. `2*(3 + 4) mm` works.
 - Change a part's size and whatever is jointed to it goes along. Break Link keeps joints and sketches;
   Get Latest brings in new bodies and takes away deleted ones; copies of a component are changed
   together, also when you sketch on a copy.
@@ -138,7 +148,8 @@ itself when a newer one is out.
 
 - Closing a design never writes over somebody else's work; Save As keeps inserted designs; a damaged
   design is said to be damaged; exports are written whole or not at all; opening shows the design you
-  asked for, not one whose name begins the same.
+  asked for, not one whose name begins the same. The backup kept beside a design is always the newest
+  one, also after quick saves to a USB stick.
 - **Windows:** no more black windows flashing up; a virus scanner or a sync app no longer makes a save,
   export or update fail; version history works with accents in names.
 - **Drawings:** dimensions, centre marks and ordinates keep measuring their own edge; deleting what had

@@ -8,6 +8,7 @@
 - RatioBox: a 0..1 number box (Sweep's Distance) that reads "0,5" and "0.5" alike.
 - base_element(): an edge or face clicked on the preview, as it was before the step.
 - line_under_mouse(): a sketch line or a part edge under the mouse.
+- line_meant(): whether a press there is for the line or for the area around it.
 
 Mouse events come through FreeCAD's view.addEventCallback (safe), work is done from Qt
 timers (feature guide rules 1 and 2), and nothing here keeps a FreeCAD-owned Coin node.
@@ -24,6 +25,8 @@ from . import drag_guard, handle_look, handles3d, profile_pick, warn
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import BoxCarrier
 from .neon_scene_core import Live
+
+EXACT_PIXELS = 1.5  # this close to a line is right on it (line_meant)
 
 HANDLE = Live((0.30, 0.62, 0.95), "arrow")  # Fusion's manipulator blue
 HANDLE_ACTIVE = Live((0.55, 0.80, 1.0), "arrow_hot")
@@ -97,22 +100,17 @@ def line_under_mouse(doc, position, sketch_only=False):
     return obj.isDerivedFrom("Sketcher::SketchObject") or not sketch_only
 
 
-EXACT_PIXELS = 1.5  # a click this near a line is on it, also inside an area
-
-
-def right_on(doc, position, info):
-    """True when the mouse is within EXACT_PIXELS of the sketch line FreeCAD found under it
-    (`info` of getObjectInfo)."""
-    from . import curves, extrude
+def right_on_line(doc, position, info=None):
+    """True when the mouse is within EXACT_PIXELS of the line FreeCAD found under it (`info`
+    of getObjectInfo). FreeCAD finds a line a few pixels away too, and the point it reports
+    lies under the mouse wherever the line is: the line itself is measured, on the screen."""
+    from . import curves
 
     try:
+        info = info or info_at(position)
         if not info or not str(info.get("Component", "")).startswith("Edge"):
             return False
         obj = doc.getObject(str(info.get("Object", "")))
-        if not extrude.is_sketch(obj):
-            return False
-        # (the point FreeCAD reports lies under the mouse, wherever the line is: the
-        # line itself is measured, on the screen)
         edge = curves.to_global(obj.Shape.getElement(str(info["Component"])), obj)
         view = Gui.ActiveDocument.ActiveView
         px, py = float(position[0]), float(position[1])
@@ -129,23 +127,26 @@ def right_on(doc, position, info):
         return False
 
 
-def line_meant(dialog, position):
-    """line_under_mouse for a dialog whose Profiles box may be the one filling: inside an area
-    not picked yet the sketch lines beside the mouse are its outline, and the area is meant
-    unless the click is right on one, as in Revolve (Loft took the outline of a thin ellipse,
-    clicked in its middle, for a rail; Sweep for a path)."""
-    if not line_under_mouse(dialog.doc, position):
+def line_meant(doc, position, picker, profiles, areas_first):
+    """True when a press here is for the line under the mouse, not for the area around it.
+    areas_first (the Profiles box is the one filling): inside an area that is not in
+    `profiles` yet, the area is meant unless the press is right on the line. A thin profile
+    (a surfboard's ellipse, 8 pixels high in the fitted view) is within reach of its own
+    outline everywhere: a click in its middle became Loft's rail (2026-12-22)."""
+    if not line_under_mouse(doc, position):
         return False
-    if dialog.active != "profiles" or dialog.picker is None:
+    if not areas_first or picker is None:
         return True
-    info = info_at(position)
-    obj = dialog.doc.getObject(str(info.get("Object", "")))
-    if obj is None or not obj.isDerivedFrom("Sketcher::SketchObject"):
+    try:
+        hit = picker._region_hit(position)
+        if hit is None:
+            return True
+        region = hit[0]
+        if (region[0].Name, region[1]) in {(obj.Name, sub) for obj, sub in profiles}:
+            return True
+    except Exception:
         return True
-    area = dialog.picker.region_at(position)
-    if area is None or (area[0].Name, area[1]) in dialog.picker.selected:
-        return True
-    return right_on(dialog.doc, position, info)
+    return right_on_line(doc, position)
 
 
 class RegionPicker(profile_pick.ProfilePicker):
@@ -168,6 +169,7 @@ class RegionPicker(profile_pick.ProfilePicker):
     def _button(self, info):
         try:
             if self._skip is not None and self._skip(info.get("Position")):
+                self.not_an_area(info)
                 return
         except Exception:
             pass

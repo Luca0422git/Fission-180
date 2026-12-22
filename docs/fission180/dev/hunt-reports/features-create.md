@@ -107,7 +107,8 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 26. **Loft and Sweep: a click in the middle of a thin area took its outline** for a rail or a path (an
     ellipse some 10 pixels high on the screen: "Rail 1 does not touch profile 1"). Inside an area that is
     not picked yet the area is meant now, unless the click is right on a line, as Revolve did already.
-    `replay_03_surfboard` failed on `develop` because of it. Check: scenario `create_thin_areas`.
+    `replay_03_surfboard` failed on `develop` because of it. (Another hunt fixed it at the same time; that
+    one is kept.) Check: scenario `create_thin_areas`.
 
 ## Found, not fixed
 

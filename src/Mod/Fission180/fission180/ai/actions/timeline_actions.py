@@ -29,9 +29,9 @@ def _values_of(doc):
     try:
         for row in parameters.model_parameters(doc):
             entry = found.setdefault(row["object"], {})
-            value = _round(row["value"])
+            value = _round(row["size"])
             entry[row["label"]] = (
-                {"value": value, "expression": row["expression"]} if row["expression"] else value
+                {"value": value, "expression": row["typed"]} if row["typed"] else value
             )
     except Exception:
         pass
@@ -1100,9 +1100,9 @@ def list_parameters(ctx, args):
                     "step_label": row["owner"],
                     "label": row["label"],
                     "name": row.get("name", ""),
-                    "value": _round(row["value"]),
+                    "value": _round(row["size"]),
                     "unit": row["unit"],
-                    "expression": row["expression"],
+                    "expression": row["typed"],
                 }
             )
         out["model"] = rows
@@ -1177,5 +1177,5 @@ def set_model_parameter(ctx, args):
         for r in parameters.model_parameters(doc)
         if r["object"] == obj.Name and r["label"] == row["label"]
     ]
-    shown = _round(now[0]["value"]) if now else text
+    shown = _round(now[0]["size"]) if now else text
     return ctx.done("Done: %s %s = %s." % (obj.Name, row["label"], shown), doc, before)

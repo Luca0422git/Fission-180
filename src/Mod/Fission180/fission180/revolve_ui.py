@@ -30,7 +30,8 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_row_ui, commands, curve_pick, drag_guard, extrude, extrude_bodies
-from . import extrude_finish, handle_look
+from . import extrude_finish
+from . import handle_look
 from . import handles3d, log, preview
 from . import origin_look, profile_pick, protractor, revolve, taskui, ui_icon_path
 from . import value_limits, warn
@@ -730,6 +731,7 @@ class _RegionPicker(profile_pick.ProfilePicker):
             return  # the click is for the object to revolve to (the part under the area)
         try:
             if self._on_line is not None and self._on_line(info.get("Position")):
+                self.not_an_area(info)
                 return
         except Exception:
             pass
@@ -1540,11 +1542,8 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
         if extrude.is_sketch(obj):
             # An area not picked yet: the sketch lines beside the mouse are its outline, and
             # the area is meant unless the click is right on one.
-            return self._right_on(position, info) if new_area else True
+            return curve_pick.right_on_line(self.doc, position, info) if new_area else True
         return self._edge_on_border(position, info)
-
-    def _right_on(self, position, info):
-        return curve_pick.right_on(self.doc, position, info)
 
     def _new_area_at(self, position):
         """True when the mouse is inside a profile area that is not picked yet."""
@@ -1672,6 +1671,7 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
             picks = [pk for pk in profile_pick.picks() if _in_doc(pk[0], self.doc)]
             if not picks:
                 return
+            region = self.picker is not None and self.picker.took_the_click()
             Gui.Selection.clearSelection()
             if handles3d.just_used(now=when) or any(
                 handle.busy(now=when) for handle in self.handles.values()
@@ -1689,7 +1689,6 @@ class RevolvePanel(extrude_finish.SaysWhy, Panel):
                 obj, short = picks[-1]
                 self._to_picked(obj, short)
                 return
-            region = self.picker is not None and self.picker.clicked_region_recently()
             axis = self.axes is not None and self.axes.clicked_recently()
             for obj, short in picks:
                 self._picked(obj, short, region, axis)

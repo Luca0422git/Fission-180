@@ -9,6 +9,8 @@ own display triangles, whose faces are switched off meanwhile, with the edges on
 node per design, put into each of its 3D views and drawn again after every change.
 """
 
+import re
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -58,15 +60,28 @@ def _cycled(obj):
 _LISTED = {"key": None, "parts": [], "places": {}}
 
 
+def _number(name):
+    digits = re.search(r"\d+$", name)
+    return int(digits.group(0)) if digits else 0
+
+
 def _listed(doc):
-    """(components.list_components(doc), {component: its place in that list})."""
+    """(components.list_components(doc), {component: its place in the palette})."""
     key = (doc.Name, doc_epoch.value()) if doc is not None and doc_epoch.installed() else None
     if key is not None and _LISTED["key"] == key:
         return _LISTED["parts"], _LISTED["places"]
     parts = components.list_components(doc)
-    places = {}
-    for i, part in enumerate(parts):
-        places.setdefault(part, i)  # (the first place, as list.index gives)
+    places, taken = {}, set()
+    for part in parts:
+        if part in places:
+            continue
+        # (the number in its name, Component002: 2, which stays when another is deleted; with
+        # its place in the list the colours of all the later ones moved on)
+        place = _number(part.Name)
+        while place in taken:
+            place += 1
+        taken.add(place)
+        places[part] = place
     if key is not None:
         _LISTED.update(key=key, parts=parts, places=places)
     return parts, places

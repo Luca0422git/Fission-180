@@ -284,6 +284,16 @@ def from_freecad(expr, owner=None):
             name = None
         return name or match.group(0)
 
+    def sized(match):  # (a leftward dimension's size: parameters.dimension_entries)
+        ref = match.group(1)
+        found = _CONSTRAINT_REF.fullmatch(ref)
+        name = named(found) if found else ref
+        if name == ref and owner:
+            found = _OWN_REF.fullmatch(ref)
+            name = named(found, owner) if found else ref
+        return match.group(0) if name == ref else name
+
+    text = _SIZE_OF.sub(sized, text)
     text = _CONSTRAINT_REF.sub(named, text)
     if owner:
         text = _OWN_REF.sub(lambda m: named(m, owner), text)
@@ -322,6 +332,8 @@ _STEP_REF = re.compile(
 _OWN_REF = re.compile(
     r"(?<![A-Za-z0-9_.>])()()\.?Constraints(?:\[(\d+)\]|\.([A-Za-z_][A-Za-z0-9_]*))"
 )
+# ...and the size of one that measures leftwards, downwards or clockwise: abs(Constraints[4])
+_SIZE_OF = re.compile(r"(?<![A-Za-z0-9_.])abs\(\s*([^()]*?Constraints[^()]*?)\s*\)")
 _NAMER = {"fn": None}
 
 

@@ -1451,7 +1451,11 @@ def dimension_entries(doc, features=True):
                     "name": name,
                     "where": _where(sketch, steps),
                     "kind": "angle" if c.Type == "Angle" else "length",
-                    "spelled": "%s.Constraints[%d]" % (sketch.Name, index),
+                    # (FreeCAD holds one that measures leftwards, downwards or clockwise as a
+                    # negative number: its name stands for its size, as Change Parameters
+                    # shows it; "d1 * 2" gave -66 for a 33 mm one)
+                    "spelled": ("abs(%s.Constraints[%d])" if c.Value < 0 else "%s.Constraints[%d]")
+                    % (sketch.Name, index),
                     "sketch": sketch.Name,
                     "index": index,
                     "object": None,
@@ -1826,6 +1830,7 @@ def _model_parameters(doc, entries):
                 row = _row(obj, path, label, quantity, expr)
                 row["name"] = label
                 row["parameter"] = DIMENSION_WORDS.get(constraint.Type, "Dimension")
+                row["leftward"] = _leftward(obj, path)
                 found.append(row)
         else:
             found = _object_rows(obj, expressions)
@@ -1844,8 +1849,12 @@ def _model_parameters(doc, entries):
             row["owner"] = obj.Label
             unit = {"length": length_unit, "angle": "deg"}.get(row["kind"], "")
             row["display_unit"] = unit
-            row["shown"] = row["expression"] or value_text(row["value"], unit)
-            row["display"] = value_text(row["value"], unit)
+            size, formula = row["value"], row["expression"]
+            if row.get("leftward"):  # (the size: its minus is the direction, _set keeps it)
+                size, formula = abs(size), core.without_minus(formula)
+            row["size"], row["typed"] = size, formula  # (what the AI tools give and take)
+            row["shown"] = formula or value_text(size, unit)
+            row["display"] = value_text(size, unit)
             row["favorite"] = model_key(row) in stars
         rows.extend(found)
     return rows
@@ -2228,6 +2237,19 @@ def _count_copies(obj, path):
             sizes.quantity_changed(obj, path)
 
 
+def _leftward(obj, path):
+    """`path` is a sketch dimension FreeCAD holds as a negative number: it measures leftwards,
+    downwards or clockwise, and the minus is that direction (sketch_mode's box: _sign)."""
+    if not path.startswith(".Constraints["):
+        return False
+    try:
+        index = int(path[len(".Constraints[") : -1])
+        kind = obj.Constraints[index].Type
+        return kind in SIGNED + ("Angle",) and obj.getDatum(index).Value < 0
+    except Exception:
+        return False
+
+
 def _set(obj, path, text, names=None, unit="mm"):
     """Plain numbers set the value; anything else becomes an expression. A number without a
     unit is in `unit` (millimetres for scripts and the AI tools, whatever the design's
@@ -2251,18 +2273,18 @@ def _set(obj, path, text, names=None, unit="mm"):
         return
     if sizes is not None and got.plain:
         sizes.refuse_quantity(obj, path, got.value)
+    # (a new size keeps its direction: 40 typed for a 33 mm one that goes left flipped the shape)
+    leftward = _leftward(obj, path)
     if not got.plain:
-        set_expression(obj, path, got.freecad)
+        turned = leftward and got.value > 0
+        set_expression(obj, path, "-(%s)" % got.freecad if turned else got.freecad)
         return
     set_expression(obj, path, None)
     if path.startswith(".Constraints["):
+        value = -abs(got.value) if leftward else got.value
         obj.setDatum(
             int(path[len(".Constraints[") : -1]),
-            (
-                App.Units.Quantity("%r mm" % got.value)
-                if kind == "length"
-                else App.Units.Quantity("%r deg" % got.value)
-            ),
+            App.Units.Quantity("%r %s" % (value, "mm" if kind == "length" else "deg")),
         )
         return
     if path == OFFSET_PATH:
@@ -2546,6 +2568,33 @@ def _sketch_shots(doc):
     return shots
 
 
+def _fixed_moved(doc, shots):
+    """[(sketch name, reason)] of the sketches where a curve with a Fix on it is no longer where
+    `shots` has it: a size that follows the parameter pulled it along, Fix or not (the sketch
+    refuses that in its own dimension box too)."""
+    from . import sketch_explain, sketch_geometry
+
+    out = []
+    for name, shot in shots.items():
+        sketch = doc.getObject(name)
+        try:
+            fixed = [
+                c.First
+                for c in sketch.Constraints
+                if c.Type == "Block" and getattr(c, "IsActive", True)
+            ]
+            if not fixed or len(sketch.Geometry) != len(shot):
+                continue
+            was, now = sketch_geometry.curves(shot), sketch.Geometry
+            moved = [i for i in fixed if not sketch_geometry.same_curve(was[i], now[i], 1e-5)]
+            if moved:
+                label = sketch_explain.names(sketch)[0].get(moved[0], "a curve")
+                out.append((name, "%s has a Fix and would move" % label))
+        except Exception:
+            continue
+    return out
+
+
 def _put_back_sketches(doc, shots):
     """Every sketch's curves where they were before the change (construction flags and ids
     kept); only sketches whose curves moved are touched."""
@@ -2714,6 +2763,8 @@ def change_checked(doc, obj, path, apply, what):
         fresh = [reason for key, reason in found.items() if key not in before.get(name, {})]
         if fresh:
             new.append((name, fresh[0]))
+    broken = {name for name, _reason in new}
+    new += [(name, why) for name, why in _fixed_moved(doc, shots) if name not in broken]
     if not new:
         return ""
     labels = _step_names(doc)

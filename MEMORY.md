@@ -28,7 +28,7 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   (laser on the design's box finding nothing for 2 s: one WARNING with why: pointer busy = a click still
   being handled, with what waits and the stack; no view = pointer made again; or the pick finds nothing).
   WARNINGs show on VR's message line and ≡ > Messages: ask Luca for a photo of it.
-- [ ] **The big hunt (Luca, 2026-12-21 evening, 2x usage: "MEGA COOK and SWARM the hell out of bug fixing. I
+- [x] **The big hunt (Luca, 2026-12-21 evening, 2x usage: "MEGA COOK and SWARM the hell out of bug fixing. I
   need a PERFECT product by the end of this").** 4.5.3 waits for it: everything goes in, released when CI is
   green on the final commit. 29 cloud hunters, one area each, branches `hunt/<area>`, brief
   `docs/fission180/dev/hunt-brief.md`; what each fixed, left open and could not reproduce:
@@ -45,13 +45,31 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   headset yet: if he sees it again, ask for a photo of the message (≡ > Messages).
 - [x] **Luca, 2026-12-21: "once everything is done, release it"**: release 4.5.3 when CI is green on the final
   commit.
+- [x] **All 29 areas and the three local helpers are merged** (last: `fix/left-assembly-view`, b63c4a8bf8).
+  Found on the merged code and fixed: New Component + Extrude (commands.nothing_to_use), "1,000" (asked
+  about), a unit after a bracket, dialogs that closed on a wrong text (taskui `_with_refused_values`), a
+  fraction then a click in FreeCAD's boxes (the box rewrites its text as it loses the keyboard:
+  sketch_field_names.field_left), leftward sizes in Change Parameters and formulas
+  (parameters._leftward), helper programs' folders left on Windows (os_files.drop_folder), component
+  colours after a delete, a line's start that FreeCAD's solver moved up to 1.5 px off the click
+  (sketch_infer._apply_shape; it was replay_10's "flake"), OK run again inside itself by a second Enter
+  (taskui `_with_refused_values` lets one accept() run at a time; "QLabel already deleted").
+- [x] **CI 50931370689 (4684317a0e, the merged hunt)**: base failed on the big part's seams check (the test
+  was outdated) and rebuild e2e (MCP) (`rebuild_e2e.py --mcp` runs on its own: put the module's folder on
+  sys.path before importing from Fission180Tests); Windows golden on test_kernel_outside_folder. All fixed.
+- [ ] **Release 4.5.3**: CI green on the final commit, then the patch release; then check the release page
+  and that `Release` moved.
+- [ ] **Small leftovers of the hunt (known, not urgent):** a two-direction pattern keeps its left-out copies by
+  number, so they move when a quantity changes (what Fusion does is not confirmed); box select
+  and Delete leave 3D sketch curves; an angle parameter above 360 in a pattern; Box / Cylinder / Sphere /
+  Torus have rows in Change Parameters only when new; no AI tool for constraints on projected curves; the user coordinate system dialog.
 - [ ] **Open, needs a full build (not for a patch):** FreeCAD's Thickness step can crash on half-round shapes
   (FeatureThickness.cpp); Additive Box / Cylinder made by a script double their memory; `SketchObject::split`
   with an Angle constraint crashes (our tools avoid it); names with a dot inside a longer formula
   (`base.width / 2`); App::Part's shape cache after Undo; the spline curvature message; core patch 29 on
   `fix/straight-bspline-edges`; installing the new APK from inside the app.
 - [ ] **Open, for Luca:** number boxes without arrows in Dark and Light (he said on 2026-11-20 not to change
-  them); painting the original of a copied component does not paint its copies (Fusion shares the look).
+  them); Delete Face on one wall of a pocket fills the whole pocket (what does Fusion do?); painting the original of a copied component does not paint its copies (Fusion shares the look).
 
 **2026-12-18/19: after 4.5.1, patch 0.1.0-beta.4.5.2 prepared (session_01FXUmC61yiA69kiCkpNBTtJ).** Luca:
 "continue to work through all the bugs, but only use like half of the swarm... slower and more efficient in

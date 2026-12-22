@@ -723,6 +723,28 @@ class ProfilePicker:
     def clicked_region_recently(self, seconds=0.6):
         return time.time() - self.last_click < seconds
 
+    def not_an_area(self, info):
+        """A press the dialog keeps for something else (a line): the last area's click is over
+        (clicked_region_at)."""
+        if info.get("Button") == "BUTTON1" and info.get("State") == "DOWN":
+            self.presses += 1
+
+    def took_the_click(self):
+        """True when FreeCAD's selection now comes from the very click this picker took on an
+        area, however late a busy computer hands it over (Loft, Sweep, Revolve: the outline
+        beside the click was taken as a rail, a path or an axis then). Ask before clearing
+        the selection."""
+        if self.clicked_region_recently():
+            return True
+        try:
+            return any(
+                self.clicked_region_at(point)
+                for sel in Gui.Selection.getSelectionEx()
+                for point in sel.PickedPoints
+            )
+        except Exception:
+            return False
+
     def clicked_region_at(self, point, seconds=5.0, pixels=4.0):
         """True when the click that selected `point` (a 3D point FreeCAD's selection gives)
         is the very click this picker took on a region: the same spot on the screen, not

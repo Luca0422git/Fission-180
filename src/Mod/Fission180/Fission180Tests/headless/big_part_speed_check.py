@@ -174,10 +174,15 @@ def seams(parts, big):
     for name, shape in parts.items():
         want = set()
         for number, edge in enumerate(shape.Edges, start=1):
-            if not edge.Degenerated and any(edge.isSeam(f) for f in shape.ancestorsOfType(edge, Part.Face)):
+            # (is_seam, not OpenCASCADE's isSeam: that one says yes to the ring's cut edges too)
+            if not edge.Degenerated and any(
+                seam_edges.is_seam(edge, f) for f in shape.ancestorsOfType(edge, Part.Face)
+            ):
                 want.add(number)
         got = seam_edges.hidden(shape)
         check("the seams of %s" % name, want <= got, (sorted(want), sorted(got)))
+        if name == "ring":  # (a quarter cut away: two circles where it was cut stay edges)
+            check("the cut edges of the ring stay", len(got) == 2, sorted(got))
         check("%s, asked again" % name, seam_edges._plain(shape) == got and seam_edges._plain(shape) == got)
     doc = App.newDocument("Seams")
     try:
