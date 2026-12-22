@@ -275,7 +275,7 @@ def _place_free(view, page, prefer=None):
     return True
 
 
-def _overlap_note(view):
+def _overlap_note(view, how=True):
     """What a view lies on (other views, tables, the title block) or reaches past (the
     sheet's frame), said so the AI moves it: a person sees it."""
     from ... import drawing
@@ -300,6 +300,8 @@ def _overlap_note(view):
         notes.append("it reaches off the sheet")
     if not notes:
         return ""
+    if not how:
+        return "; ".join(notes)
     return (
         " Note: %s: move it (modify_drawing kind move), give it a smaller scale "
         "(edit_drawing_view) or a bigger sheet." % "; ".join(notes)
@@ -367,9 +369,13 @@ def _material_note(bodies):
             names.append((body.Label, said.replace(" (default)", "")))
     if not names:
         return ""
-    return " %s is only the default material, nobody chose it for %s (physical_material)." % (
-        names[0][1],
-        ", ".join(n for n, _m in names[:5]) + (" and others" if len(names) > 5 else ""),
+    return (
+        " Nobody chose a material for %s: MATERIAL in the title block stays empty (%s is only the "
+        "default material, a parts list says it); physical_material sets it."
+        % (
+            ", ".join(n for n, _m in names[:5]) + (" and others" if len(names) > 5 else ""),
+            names[0][1],
+        )
     )
 
 
@@ -520,6 +526,8 @@ def create_drawing(ctx, args):
             drawing._add(page, "App::PropertyString", "Fission180Configuration", chosen)
         if args.get("automatic"):
             views = drawing.add_automatic_views(page, sources, board, chosen)
+            for view in views:
+                _first_look(view, args)
             return page, views
         area = _area(page)
         x, y = args.get("at", ((area[0] + area[2]) / 2.0, (area[1] + area[3]) / 2.0))
@@ -549,6 +557,10 @@ def create_drawing(ctx, args):
         views = [base]
         for kind in args.get("projected") or []:
             views.append(drawing.add_projected(base, kind, x, y))  # (laid out below)
+            if "style" not in args:
+                drawing.plain_isometric(views[-1])
+        for view in views:
+            _first_look(view, args)
         # (laid out by the parts' own sizes before TechDraw draws anything: it draws each
         # view once, at its scale and place)
         fits = _lay_out(page, base, views[1:], "scale" not in args, args.get("at"), _size_model)
@@ -640,6 +652,19 @@ def _make_room(page, views, args, drawn=True):
         _settle(page.Document)
 
 
+def _first_look(view, args):
+    """A view an AI makes without saying how: no lines where a round only runs into a flat
+    (drawn in full they read as edges, a rounded corner as a shaft), and an isometric one
+    without hidden edges."""
+    from ... import drawing
+
+    if "tangent_edges" not in args and drawing.tangent_of(view) != "Off":
+        if not drawing.is_isometric(view):
+            drawing._style(view, drawing.style_of(view), "Off")
+    if "style" not in args:
+        drawing.plain_isometric(view)
+
+
 def _only_component(sources):
     """The one component all the bodies are in, or None."""
     from ... import components
@@ -674,25 +699,45 @@ def _part_note(page, sources):
 def _layout_notes(page, views):
     """What a new drawing's views lie on or reach past, as they stand on the sheet (it said "too
     big even at 1:200" of a base view placed by hand whose isometric view left the sheet)."""
+    from ... import drawing
+
     if getattr(page, "Fission180AutoFits", True) is not False:
         return []
     notes = []
     for view in views:
-        if _overlap_note(view):
-            _place_free(view, page)  # (an isometric view stands anywhere; the others are
-            _keep_on_line(view)  # put back on their parent's line)
-        said = _overlap_note(view)
+        if _overlap_note(view) and drawing.is_isometric(view):
+            _place_free(view, page)  # (it stands anywhere; the others stay on their line)
+        said = _overlap_note(view, how=False)
         if said:
-            notes.append("%s:%s" % (view.Name, said.replace(" Note:", "", 1)))
+            notes.append("%s (%s): %s." % (view.Name, view.Label, said))
+    if notes:
+        notes.append(_where_it_fits(page, views))
     return notes
 
 
-def _keep_on_line(view):
+def _where_it_fits(page, views):
+    """Where the base view has to stand, or how small it has to be drawn, for all of the views
+    to fit the sheet."""
     from ... import drawing, drawing_core
 
-    kind = drawing._get(view, "Fission180Kind", "")
-    if kind and not drawing_core.is_iso_kind(kind):
-        drawing.keep_aligned(drawing.page_of(view))
+    base, children = views[0], views[1:]
+    kids = [(drawing._get(v, "Fission180Kind", "") or "Right", _size_model(v)) for v in children]
+    now = drawing.scale_of(base)
+    scales = [a / float(b) for a, b in drawing_core.SCALES if a / float(b) < now - 1e-9]
+    plan = aicore.layout_views(
+        _size_model(base), kids, page.ProjectionType, _area(page), [now] + scales
+    )
+    if not plan["fits"]:
+        return "They do not fit this sheet at any scale: take a bigger one."
+    if plan["scale"] >= now - 1e-9:
+        return "All of them fit at %s with at [%g, %g], or without at." % (
+            _scale_text(now),
+            aicore.r(plan["base"][0], 1),
+            aicore.r(plan["base"][1], 1),
+        )
+    return "All of them fit this sheet at scale %s (without at), or on a bigger sheet." % (
+        _scale_text(plan["scale"])
+    )
 
 
 # -- the sizes a workshop needs, in one call -------------------------------------------------------
@@ -719,7 +764,7 @@ def _shown_elements(view):
     return found
 
 
-def _auto_plan(view, known=((), ()), rounds=((), ()), kind=""):
+def _auto_plan(view, placed=((), ()), rounds=((), ()), kind=""):
     from ... import drawing
     from .. import drawing_auto
 
@@ -737,8 +782,8 @@ def _auto_plan(view, known=((), ()), rounds=((), ()), kind=""):
         drawing._all_vertexes(view),
         drawing.scale_of(view),
         (up, right),
-        known,
-        rounds,
+        rounds=rounds,
+        placed=placed,
     )
 
 
@@ -779,7 +824,17 @@ def _dimension_views(ctx, page, views, change=_change):
 
     doc = page.Document
     _idle(doc)
-    along = {"width": [], "height": [], "depth": []}
+    located = {"width": [], "height": [], "depth": []}  # (places in the design, along each)
+    base_axes = drawing.axes_of(views[0])
+    lines = dict(zip(("width", "height", "depth"), base_axes))
+
+    def in_design(view, way, axis):
+        """(where the view's middle lies along the design's direction, which way its axis runs)"""
+        axes, middle = drawing.axes_of(view), drawing.centre_of(view)
+        run, line = axes[axis], lines[way]
+        sign = 1.0 if drawing_core.v_dot(run, line) > 0 else -1.0
+        return drawing_core.v_dot(middle, line), sign
+
     # what a view's x and y are, seen from the base view
     ways = {
         "": ("width", "height"),
@@ -796,7 +851,12 @@ def _dimension_views(ctx, page, views, change=_change):
             continue
         across, up = ways[kind]
         lined = (tuple(sides[across]), tuple(sides[up]))
-        found = _auto_plan(view, (along[across], along[up]), lined, kind)
+        frame = [in_design(view, way, i) for i, way in enumerate((across, up))]
+        placed = [
+            [(place - middle) * sign for place in located[way]]
+            for way, (middle, sign) in zip((across, up), frame)
+        ]
+        found = _auto_plan(view, placed, lined, kind)
         shown = _shown_elements(view)  # (seen from the side in the views after it)
         for way, axis in ((across, 0), (up, 1)):
             for value in drawing_auto.round_sides(shown, axis):
@@ -809,9 +869,14 @@ def _dimension_views(ctx, page, views, change=_change):
                     continue
                 rounds.add(key)
             planned.append(one)
+        points = drawing._all_vertexes(view)
         for one in planned:
             if one["type"] in ("DistanceX", "DistanceY"):
-                along[across if one["type"] == "DistanceX" else up].append(one["value"])
+                axis = 0 if one["type"] == "DistanceX" else 1
+                middle, sign = frame[axis]
+                located[(across, up)[axis]] += [
+                    middle + sign * points[i][axis] for i in one["vertexes"]
+                ]
         plans.append((view, planned))
         left += ["%s: %s" % (view.Name, text) for text in found["left"]]
 
@@ -1194,6 +1259,7 @@ def add_drawing_view(ctx, args):
                 args.get("style"),
                 args.get("scale"),
             )
+            _first_look(view, args)
             if kind == "exploded":
                 drawing_exploded.add_exploded(view, board)
                 if "scale" not in args:
@@ -1208,6 +1274,8 @@ def add_drawing_view(ctx, args):
             dx, dy = _offset(page, args["direction"])
             x, y = args.get("at", (px + dx, py + dy))
             view = drawing.add_projected(parent, args["direction"], x, y)
+            if "style" not in args:
+                drawing.plain_isometric(view)
         elif kind == "auxiliary":
             line = [tuple(p) for p in args["line"]]
             if len(line) != 2:
@@ -1394,8 +1462,34 @@ def edit_drawing_view(ctx, args):
             drawing_breakout.set_depth(view, None if args.get("through_all") else args["depth"])
         return view
 
+    before = {v.Name: _look_of(v) for v in drawing.all_views(drawing.page_of(view))}
     _change(ctx, work, doc)
-    return bridge_core.result("Done: %s." % _view_info(view))
+    return bridge_core.result("Done: %s.%s" % (_view_info(view), _followers(view, before)))
+
+
+def _look_of(view):
+    from ... import drawing
+
+    return drawing.style_of(view), drawing.tangent_of(view), round(drawing.scale_of(view), 9)
+
+
+def _followers(view, before):
+    """The other views an edit changed too, named (a reader changed the front view's style and
+    did not know that the top and right views had changed with it)."""
+    from ... import drawing
+
+    after = {v.Name: v for v in drawing.all_views(drawing.page_of(view))}
+    names = [
+        "%s (%s)" % (n, after[n].Label)
+        for n, was in before.items()
+        if n != view.Name and n in after and _look_of(after[n]) != was
+    ]
+    if not names:
+        return ""
+    return (
+        " The views projected from it changed with it: %s. Edit one of them by itself to give "
+        "it a style or scale of its own." % ", ".join(names)
+    )
 
 
 # -- MODIFY > Move, Rotate, Delete -----------------------------------------------------------------
@@ -2962,6 +3056,36 @@ def _rounded_info(info):
     return info
 
 
+def _once(view, infos):
+    """The elements without the hidden lines that lie right under a visible one (a through
+    hole's far rim, the back edge of a flat side): on the sheet they cannot be seen, and a
+    reader took them for a second hole."""
+    from ... import drawing
+
+    shown = [i for i in infos if not i.get("hidden")]
+
+    def on(p, line):
+        return _distance(line, p) < 1e-3
+
+    def same_arc(a, b):
+        keys = [drawing._edge_key(drawing.view_edge(view, i["name"]), 3) for i in (a, b)]
+        return keys[0] is not None and keys[0] == keys[1]
+
+    def covered(info):
+        for other in shown:
+            if info["kind"] == "line" == other["kind"]:
+                if on(info["p1"], other) and on(info["p2"], other):
+                    return True
+            elif "center" in info and "center" in other:
+                gap = math.dist(info["center"], other["center"])
+                if gap < 1e-3 and abs(info["radius"] - other["radius"]) < 1e-3:
+                    if other["kind"] == "circle" or same_arc(info, other):
+                        return True
+        return False
+
+    return [i for i in infos if not (i.get("hidden") and covered(i))]
+
+
 def _view_row(view, edges=False):
     from ... import drawing, drawing_breakout, drawing_cut, drawing_exploded, flatpattern_drawing
 
@@ -2971,7 +3095,7 @@ def _view_row(view, edges=False):
         "id": view.Name,
         "label": view.Label,
         "kind": drawing.kind(view) or view.TypeId.split("::")[-1],
-        "orientation": drawing.orientation_of(view),
+        "orientation": drawing.seen_from(view),
         "scale": drawing.scale_of(view),
         "scale_text": _scale_text(drawing.scale_of(view)),
         "at": [aicore.r(x, 3), aicore.r(y, 3)],
@@ -3059,8 +3183,10 @@ def _view_row(view, edges=False):
             ]
     except Exception:
         pass
-    if edges:
-        item["elements"] = [_rounded_info(i) for i in view_elements(view)]
+    if edges and drawing.is_isometric(view):
+        item["elements_note"] = "an isometric view takes no dimensions: its lines are left out"
+    elif edges:
+        item["elements"] = [_rounded_info(i) for i in _once(view, view_elements(view))]
         item["points"] = [_rounded_info(i)["point"] for i in view_vertexes(view)][:400]
     return item
 
@@ -3336,7 +3462,9 @@ def _before_sending(page, which):
     if row.get("to_correct"):
         text += " Before you send it: %s." % "; ".join(row["to_correct"][:6])
     if row.get("sizes_not_given"):
-        text += " No dimension or note gives %s." % ", ".join(row["sizes_not_given"][:8])
+        names = row["sizes_not_given"]
+        more = " and %d more" % (len(names) - 10) if len(names) > 10 else ""
+        text += " No dimension or note gives %s%s." % (", ".join(names[:10]), more)
     return text
 
 

@@ -286,7 +286,7 @@ AUTO_GAP = 25.0  # mm of paper between automatic views (room for dimensions and 
 AUTO_KINDS = ("Top", "Right", "FrontTopRight")  # the views Automatic adds to the base view
 
 
-def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP):
+def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP, whole=None, title=None):
     """Fusion's Automatic views: where the base view, the view from above, the view from
     the right and an isometric view go, and at which scale, so that none overlaps another
     and all stay inside `area` (x0, y0, x1, y1 in page mm). base / top / right / iso are
@@ -295,6 +295,9 @@ def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP):
     Third angle: base bottom left, Top above it, Right beside it, the isometric view in the
     top right corner; first angle mirrors both ways. The scale is the largest standard one
     at which the block of four fits (the smallest one when even that does not fit).
+    whole, title: the free paper down to the frame and the title block's rectangle. With them a
+    bigger scale is taken when the three views fit beside the title block and the isometric one
+    in any free place (a part stood at 1:4 on a sheet that was mostly empty).
     Returns {"scale", "views": {"Base" | "Top" | "Right" | "FrontTopRight": (x, y)},
     "rects": {the same: (x0, y0, x1, y1)}, "fits"}."""
     x0, y0, x1, y1 = area
@@ -326,11 +329,75 @@ def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP):
         "FrontTopRight": (xs[1], ys[1]),
     }
     sizes = {"Base": base, "Top": top, "Right": right, "FrontTopRight": iso}
+    if whole is not None:
+        for value in values:
+            if fits and value <= scale:
+                break
+            found = _roomier(sizes, value, gap, projection, whole, title)
+            if found:
+                scale, fits, views = value, True, found
+                break
     rects = {}
     for name, (x, y) in views.items():
         w, h = sizes[name][0] * scale, sizes[name][1] * scale
         rects[name] = (x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0)
     return {"scale": scale, "views": views, "rects": rects, "fits": fits}
+
+
+def _round_spot(x, y, size):
+    return x - size[0] / 2.0, y - size[1] / 2.0, x + size[0] / 2.0, y + size[1] / 2.0
+
+
+def _steps(low, high, count):
+    """Places from low to high, the middle first and then outwards."""
+    if high < low:
+        return []
+    middle, reach = (low + high) / 2.0, (high - low) / 2.0
+    out = [middle]
+    for i in range(1, count + 1):
+        out += [middle - reach * i / count, middle + reach * i / count]
+    return out
+
+
+def _roomier(sizes, scale, gap, projection, whole, title):
+    """The places of automatic_layout's four views at `scale` on the paper `whole` beside the
+    title block (rectangle or None), or None: the base, top and right views in line with each
+    other, the isometric one where there is room, as near its corner as can be."""
+    s = {k: (w * scale, h * scale) for k, (w, h) in sizes.items()}
+    base, top, right, iso = (s[k] for k in ("Base", "Top", "Right", "FrontTopRight"))
+    x0, y0, x1, y1 = whole
+    flip = -1.0 if projection == "First angle" else 1.0
+    dx = flip * (base[0] / 2.0 + gap + right[0] / 2.0)
+    dy = flip * (base[1] / 2.0 + gap + top[1] / 2.0)
+    three = [(0.0, 0.0, base), (0.0, dy, top), (dx, 0.0, right)]
+    left = min(x - z[0] / 2.0 for x, _y, z in three)
+    low = min(y - z[1] / 2.0 for _x, y, z in three)
+    far = max(x + z[0] / 2.0 for x, _y, z in three)
+    high = max(y + z[1] / 2.0 for _x, y, z in three)
+    keep_off = [title] if title else []
+    for by in _steps(y0 - low, y1 - high, 6):
+        for bx in _steps(x0 - left, x1 - far, 6):
+            rects = [_round_spot(bx + x, by + y, z) for x, y, z in three]
+            if any(rects_overlap(r, k, gap / 2.0) for r in rects for k in keep_off):
+                continue
+            want = (bx + dx, by + dy)
+            best = None
+            for iy in _steps(y0 + iso[1] / 2.0, y1 - iso[1] / 2.0, 12):
+                for ix in _steps(x0 + iso[0] / 2.0, x1 - iso[0] / 2.0, 12):
+                    spot = _round_spot(ix, iy, iso)
+                    if any(rects_overlap(spot, r, gap / 2.0) for r in rects + keep_off):
+                        continue
+                    away = math.hypot(ix - want[0], iy - want[1])
+                    if best is None or away < best[0]:
+                        best = (away, (ix, iy))
+            if best:
+                return {
+                    "Base": (bx, by),
+                    "Top": (bx, by + dy),
+                    "Right": (bx + dx, by),
+                    "FrontTopRight": best[1],
+                }
+    return None
 
 
 def rects_overlap(a, b, margin=0.0):

@@ -638,7 +638,11 @@ define(
             "origin": _element("ordinate: the point the values count from"),
             "axis": enum(["x", "y", "both"], "ordinate: which values", default="both"),
             "from": step_id("baseline / chain: the dimension to go on from"),
-            "at": kit.numbers(2, "text position (ordinate: the values' lines) %s" % SHEET_MM),
+            "at": kit.numbers(
+                2,
+                "the number's middle (its line runs 3.5 mm below it, right of an upright one; "
+                "ASME: through it; ordinate: the values' lines) %s" % SHEET_MM,
+            ),
         }
     ),
     extra=_extra_dimension,

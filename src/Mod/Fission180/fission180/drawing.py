@@ -458,7 +458,8 @@ def _material_text(sources):
             label = material.effective(body)[0]
         except Exception:
             label = ""
-        label = label.replace(" (default)", "")
+        if label.endswith("(default)"):
+            return ""  # (nobody chose it: "Steel" on a printed part's sheet is wrong)
         if label and label not in names:
             names.append(label)
     return names[0] if len(names) == 1 else ""
@@ -986,6 +987,9 @@ def automatic_plan(page, sources, orientation="Front", turn=None):
     width, height, depth = model_extent(sources, axes)
     iso_axes = core.view_axes(*core.projected_axes(axes, "FrontTopRight"))
     iso_w, iso_h, _iso_d = model_extent(sources, iso_axes)
+    standard, sheet, layout = standard_of(page), sheet_of(page), layout_of(page)
+    x0, y0, x1, y1 = core.frame_rect(standard, sheet)
+    titled = _get(page, "Fission180TitleBlock", True)
     return core.automatic_layout(
         (width, height),
         (width, depth),
@@ -993,6 +997,8 @@ def automatic_plan(page, sources, orientation="Front", turn=None):
         (iso_w, iso_h),
         core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page)),
         _get(page, "ProjectionType", "") or core.projection_of(standard_of(page)),
+        whole=(x0 + 8.0, y0 + 8.0, x1 - 8.0, y1 - 8.0),
+        title=core.title_block_rect(standard, sheet, layout) if titled else None,
     )
 
 
@@ -1020,8 +1026,15 @@ def add_automatic_views(page, sources, storyboard="", configuration="", part=Non
     for kind_name in core.AUTO_KINDS:
         x, y = plan["views"][kind_name]
         views.append(add_projected(base, kind_name, x, y))
+    plain_isometric(views[-1])
     _add(page, "App::PropertyBool", "Fission180AutoFits", bool(plan["fits"]))
     return views
+
+
+def plain_isometric(view):
+    """A new isometric view shows visible edges only: with the hidden ones nobody can read it."""
+    if is_isometric(view) and style_of(view) == "Visible and Hidden Edges":
+        set_view_style(view, "Visible Edges")
 
 
 def set_place(view, x, y):
@@ -1168,6 +1181,15 @@ def _turn_children(view):
         child.Direction = V(*direction)
         child.XDirection = V(*xdir)
         _turn_children(child)
+
+
+def seen_from(view):
+    """What a view looks at, in a word: a projected view's own side ("Top"), a base view's
+    orientation, "" for a section or detail (every projected view said "Front")."""
+    side = _get(view, "Fission180Kind", "")
+    if side:
+        return "Isometric" if core.is_iso_kind(side) else side
+    return orientation_of(view) if kind(view) == "BaseView" else ""
 
 
 def orientation_of(view):

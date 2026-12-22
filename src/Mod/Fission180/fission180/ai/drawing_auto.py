@@ -84,13 +84,21 @@ def _known(known, value, total):
     return any(abs(value - k) < 0.01 or abs(total - value - k) < 0.01 for k in known)
 
 
-def plan(elements, vertexes, scale=1.0, sides=(1, 1), known=((), ()), rounds=((), ())):
+def _placed(places, value):
+    return any(abs(value - k) < 0.01 for k in places)
+
+
+def plan(
+    elements, vertexes, scale=1.0, sides=(1, 1), known=((), ()), rounds=((), ()), placed=((), ())
+):
     """{"dimensions": [...], "left": [sentences]}. A dimension is {"type": "DistanceX" |
     "DistanceY", "vertexes": (i, j), "at": (x, y), "value"} or {"type": "Diameter" | "Radius",
     "element": name, "at", "value", "count"}. sides: where the dimension lines go, (+1 above |
     -1 below, +1 right | -1 left). known: sizes along x and y other views give already.
     rounds: coordinates along x and y where only a round's side is seen (round_sides of the view
-    this one is lined up with): no edge to measure to."""
+    this one is lined up with): no edge to measure to. placed: coordinates along x and y other
+    views have located already (a size alone does not say which place it is of: 40 to a step was
+    taken for the 40 of a hole from the other end, and nothing gave the hole)."""
     s = scale or 1.0
     out, left = [], []
     seen = [e for e in elements if not e.get("hidden") and not e.get("cosmetic")]
@@ -118,7 +126,11 @@ def plan(elements, vertexes, scale=1.0, sides=(1, 1), known=((), ()), rounds=(()
             continue
         # (from the part's own edge; a round part has none there: from its first centre)
         start, total = values[0], values[-1] - values[0]
-        rest = [v for v in values[1:] if not _known(known[axis], v - start, total)]
+        rest = [
+            v
+            for v in values[1:]
+            if not _known(known[axis], v - start, total) and not _placed(placed[axis], v)
+        ]
         side = sides[axis]
         edge = high[1 - axis] if side > 0 else low[1 - axis]
         base = _vertex(vertexes, start, axis, side)
