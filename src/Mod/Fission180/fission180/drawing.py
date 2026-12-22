@@ -2124,6 +2124,9 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     from . import drawing_spots
 
     drawing_spots.record(detail)  # (it stays on the hole or corner it was put on)
+    from . import drawing_letters
+
+    drawing_letters.settle(parent)
     return detail
 
 
@@ -4514,6 +4517,12 @@ def refresh(page):
         changed |= drawing_annot.follow(page, geometry=True)
     except Exception as exc:
         warn("annotations: %s" % exc)
+    try:
+        from . import drawing_letters
+
+        changed |= drawing_letters.refresh(page)
+    except Exception as exc:
+        warn("letters of details: %s" % exc)
     if not App.GuiUp:
         drawing_track.tell_hidden(page.Document.Name)
     return changed
@@ -5213,7 +5222,9 @@ def dxf_view_notes(dxf, view):
             px, py = local_to_page(parent, (view.AnchorPoint.x, view.AnchorPoint.y))
             r = _value(view.Radius) * scale_of(parent)
             dxf.circle(px, py, r, "CENTER")
-            spot = (px + r * 0.966 + 1.0, py + r * 0.259 + 0.3)
+            from . import drawing_letters
+
+            spot = drawing_letters.spot(view, _label_size())
             dxf.text(spot[0], spot[1], _label_size(), view.Reference, "TEXT", "left")
 
 

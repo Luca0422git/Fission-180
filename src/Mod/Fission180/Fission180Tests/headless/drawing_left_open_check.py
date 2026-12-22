@@ -12,7 +12,13 @@ The part: a plate 100 x 60 x 4.35 with a hole 8 at (70, 30) and a notch 2.35 wid
   they point at; a balloon beside the view stays as far from it. All stay inside the frame.
 3 Three decimals in the drawing's Document Settings: in its hole notes too.
 4 A view whose parts are all hidden is named.
+5 A section that finds no place beside a view near the frame: the answer names the move that makes
+  one, and there is room after it.
+6 The letter of a detail's circle: on the right end of the plate, where the part is to its left, it
+  stays at the right; at the left end of the notch it goes where no line of the part is under it.
 """
+
+import re
 
 import FreeCAD as App
 
@@ -141,6 +147,44 @@ def settings(ai):
     _print("shows nothing" in found, "4 an empty view is named", found)
 
 
+def section(ai):
+    ai("create_drawing", base_view="Top", sheet="A4", scale=1, at=[230, 150])
+    page = _page()
+    base = drawing.base_views(page)[0].Name
+    said = ai("add_drawing_view", kind="section", parent=base, line=[[-60, 0], [60, 0]])
+    moves = re.findall(r"(\w+) (by|to) \[([-\d.]+), ([-\d.]+)\]", said.partition("kind move: ")[2])
+    _print("Look at the sheet" in said and moves, "5 the move is named", said)
+    for name, how, x, y in moves:
+        ai("modify_drawing", kind="move", items=[name], **{how: [float(x), float(y)]})
+    found = drawing_check.problems(page)
+    _print(len(drawing.all_views(page)) == 2 and not found, "5 there is room after it", found)
+
+
+def letter(ai):
+    from fission180 import drawing_letters as letters
+
+    ai("create_drawing", base_view="Top", sheet="A3", scale=1)
+    base = drawing.base_views(_page())[0]
+    edges = drawing_check._edges(base)
+    # (circles of 8 round a corner and round two places on the upper edge: at the right the letter
+    # of the last two would stand on that edge)
+    for spot, stays in (([70, 26], True), ([20, 24], False)):
+        ai("add_drawing_view", kind="detail", parent=base.Name, center=spot, radius=8)
+        details = letters.details_of(base)
+        high = drawing._label_size()
+        on = []
+        for one in details:
+            box = drawing_check.text_box(*letters.spot(one, high), high, one.Reference)
+            on += [e for e in edges if drawing_check.depth(list(e), box) > 0.25]
+        _print(not on, "6 the letters lie on no line", (spot, letters.angle_of(base), on[:2]))
+        first = [
+            drawing_check.text_box(*letters.spot(one, high, 0.0), high, one.Reference)
+            for one in details
+        ]
+        hit = any(drawing_check.depth(list(e), b) > 0.25 for e in edges for b in first)
+        _print(hit != stays, "6 at the right it %s" % ("would not" if stays else "would"), hit)
+
+
 def main():
     ai = _Ai()
     try:
@@ -148,6 +192,8 @@ def main():
         short(ai)
         grown(ai)
         settings(ai)
+        section(ai)
+        letter(ai)
     except Exception as exc:
         import traceback
 

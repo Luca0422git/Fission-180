@@ -1165,6 +1165,72 @@ def _balloon_view(page, view, rows):
     return best
 
 
+def _move_that_helps(page, parent, view):
+    """A new view that found no free place on its line: the move of its base view, with
+    everything in line with it, that makes one; "" when there is none."""
+    from ... import drawing, drawing_check, drawing_pack, drawing_tools
+
+    base = parent
+    while drawing.alive(drawing._get(base, "Fission180Parent", None)):
+        base = base.Fission180Parent
+    family, more = [base], True
+    while more:  # (what follows the base view: keep_aligned)
+        names = {v.Name for v in family}
+        more = [
+            v
+            for v in drawing.all_views(page)
+            if v.Name not in names
+            and v.TypeId != drawing.DETAIL
+            and any(
+                getattr(drawing._get(v, prop, None), "Name", None) in names
+                for prop in ("Fission180Parent", "BaseView")
+            )
+        ]
+        family += more
+    whole, _title = _paper(page)
+    found = None
+    # (first right beside its parent, where it stands once there is room)
+    dx, dy = _beside_parent(parent, view)
+    boxes = []
+    for one in family:
+        rect, round_it = drawing_check.paper_of(page, one)
+        boxes += [] if one.Name == view.Name else [rect] + round_it
+    rect = drawing_check.paper_of(page, view)[0]
+    x, y = drawing.view_position(view)
+    px, py = drawing.view_position(parent)
+    for spot in ((px + dx, py + dy), (x, y)):
+        mine = [rect[i] + (spot[i % 2] - (x, y)[i % 2]) for i in range(4)]
+        if any(aicore.overlaps(mine, b, -0.5) for b in boxes):
+            continue
+        fixed = drawing_tools.taken(page, skip=[v.Name for v in family])
+        found = drawing_pack.shift(boxes + [tuple(mine)], fixed, whole)
+        if found:
+            break
+    if not found:
+        return " No move of the views makes room for it: a smaller scale or a bigger sheet does."
+    moves = ["%s by [%g, %g]" % ((base.Name,) + found)] if any(found) else []
+    if math.hypot(spot[0] - x, spot[1] - y) > 1.0:
+        to = (aicore.r(spot[0] + found[0], 1), aicore.r(spot[1] + found[1], 1))
+        moves.append("%s to [%g, %g]" % ((view.Name,) + to))
+    return " It has room after modify_drawing kind move: %s." % ", then ".join(moves)
+
+
+def _beside_parent(parent, view):
+    """(dx, dy) from a view to one on its line, right beside it on the side where it stands."""
+    from ... import drawing
+
+    (px, py), (x, y) = drawing.view_position(parent), drawing.view_position(view)
+    far = math.hypot(x - px, y - py) or 1.0
+    ux, uy = (x - px) / far, (y - py) / far
+    pw, ph = drawing.view_extent(parent)
+    w, h = drawing.view_extent(view)
+    reach = min(
+        (pw + w + aicore.VIEW_GAP) / abs(ux) if abs(ux) > 1e-6 else 1e9,
+        (ph + h + aicore.VIEW_GAP) / abs(uy) if abs(uy) > 1e-6 else 1e9,
+    )
+    return ux * reach, uy * reach
+
+
 def _moves_for_list(page, size):
     """The moves (and the scale) that make room for a parts list of `size` on a sheet with a base
     view and the views projected from it, in words; "" when there are none."""
@@ -1643,6 +1709,9 @@ def add_drawing_view(ctx, args):
         return view
 
     view = _change(ctx, work, doc)
+    wrong = _sheet_note(page, [view]) or _overlap_note(view)
+    if wrong and kind in ("projected", "section", "auxiliary") and not placed:
+        wrong += _move_that_helps(page, parent, view)
     extra = ""
     if kind == "breakout":
         data = drawing_breakout.breakout_of(view) or {}
@@ -1659,7 +1728,7 @@ def add_drawing_view(ctx, args):
             _view_info(view),
             page.Label,
             extra,
-            _sheet_note(page, [view]) or _overlap_note(view),
+            wrong,
         )
     )
 

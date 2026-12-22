@@ -727,6 +727,10 @@ def apply_view_looks(page):
     hatching is drawn in the edges' colour."""
     try:
         drawing_settings.apply_looks(page)  # (the drawing's text height and line widths)
+        from . import drawing_letters
+
+        for view in drawing.all_views(page):
+            drawing_letters.apply_look(view)
     except Exception as exc:
         log("looks of %s: %s" % (getattr(page, "Label", "?"), exc))
     for view in drawing.all_views(page):
