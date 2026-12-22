@@ -1137,7 +1137,26 @@ MCP 2026-07-28, `auto` has to go: the setting alone may decide then.
 
 ### Measured (characters; a design of 1 body, and one of 12 bodies, 24 steps, 240 holes)
 
-@@TABLE@@
+| What | 1 body, before | now | 12 bodies, before | now |
+|---|---|---|---|---|
+| tools/list, all 224 tools | 454,461 | 226,647 | | |
+| ... what the model reads of it (names, texts, arguments) | about 411,000 | about 197,000 | | |
+| tools/list, the short list (33 tools) | 454,461 | 35,670 | | |
+| The instructions | 9,215 | 6,841 | | |
+| inspect_design | 2,293 | 1,439 | 31,449 | 10,140 |
+| get_design | 1,288 | 870 | 9,573 | 6,143 |
+| get_timeline | 983 | 532 | 22,203 | 4,666 |
+| check_design | 840 | 411 | 7,198 | 2,362 |
+| query_geometry, all faces | 5,774 | 2,981 | 16,076 | 8,041 |
+| query_geometry, straight edges | 10,640 | 4,556 | 20,189 | 8,767 |
+| get_sketch (a rectangle) | 3,275 | 1,817 | | |
+| list_parameters | 1,418 | 584 | 133,000 | 4,631 |
+| list_tools, no filter | 46,634 | 3,937 | 46,634 | 3,937 |
+| extrude, the 11th body | | | 482 | 127 |
+| create_sketch, extrude, fillet with one body | 63 to 91 | the same | | |
+| render, pixels | 480,000 | 307,200 | | |
+
+A token is about 4 characters of this text, a picture's about 750 pixels (estimates).
 
 The sizes are held by `test_ai_wire.py`, `test_ai_reply.py` (no FreeCAD) and by
 `agent_e2e.py` (real answers).

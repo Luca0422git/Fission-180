@@ -134,7 +134,7 @@ def call(tool, args=None):
 
 def data_of(answer):
     text = answer["text"]
-    start = text.find("\n{")
+    start = -1 if text.startswith("{") else text.find("\n{")
     try:
         return json.loads(text[start + 1 :] if start >= 0 else text[text.find("{") :])
     except ValueError:
