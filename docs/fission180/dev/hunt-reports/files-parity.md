@@ -53,7 +53,8 @@ The whole list is done. What is left needs something this sandbox does not have,
 
 ## Fixed
 
-Found with files of other programs (ezdxf's own test files, 66 DXFs; each size compared with ezdxf's):
+Found with files of other programs (62 DXFs from the packages of ezdxf and build123d, 16 made with ezdxf; each size
+compared with ezdxf's):
 
 - **DXF: a mirrored circle, arc, polyline or block landed on the wrong side** (AutoCAD's Mirror leaves an
   extrusion direction that FreeCAD's reader does not look at): silently wrong geometry.
@@ -79,8 +80,9 @@ Found with files of other programs (ezdxf's own test files, 66 DXFs; each size c
 
 In (size, volume, unit): STEP in mm, cm, m and inches, IGES in mm, m and inches with and without solids, STEP
 files of build123d's documentation; STL (binary, text), OBJ, 3MF by trimesh, Blender, lib3mf (inches,
-copies of an object); FBX and USD by Blender and Pixar's library; 80 DXFs; SVG by Inkscape and by hand.
-After the fixes what differs is only what is no curve: the size of texts, the width of thick polylines.
+copies of an object); FBX and USD by Blender and Pixar's library; 78 DXFs; SVG by Inkscape and by hand.
+After the fixes what differs is only what is no curve: the size of texts, the frames round
+them, the width of thick polylines (4 DXFs); an SVG of an old Inkscape counts 90 pixels to the inch, rightly.
 Out, read by the other program: STEP and IGES (OCCT of CadQuery), STL, OBJ, 3MF in mm and inches (trimesh; lib3mf
 in strict mode: no warning, the bodies' names there), DXF of a face (ezdxf, no audit error), FBX (Blender,
 assimp), USDA and USDZ (Pixar's library), SAT (ezdxf). All at the right size.
