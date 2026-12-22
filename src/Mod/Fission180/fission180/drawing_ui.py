@@ -16,7 +16,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, drawing, drawing_exploded, log, os_files, taskui, ui_icon_path, warn
+from . import commands, drawing, drawing_cut, drawing_exploded, log, os_files, taskui, ui_icon_path, warn
 from . import drawing_core as core
 from .compat import QtCore, QtGui, QtWidgets
 
@@ -1059,9 +1059,16 @@ def view_at(page, point, kinds=None, margin=3.0):
     return best[1] if best else None
 
 
+def _tag_of(view, name):
+    cosmetic = drawing.cosmetic_of(view, name)
+    return str(cosmetic.Tag) if cosmetic is not None else None
+
+
 def _edges_of(view):
-    """[(name, local edge)] of every edge of a view, as TechDraw names them."""
+    """[(name, local edge)] of every edge of a view, as TechDraw names them (without the
+    hatching Fission 180 draws)."""
     found = []
+    hatching = drawing_cut.hatch_tags(view)
     i = 0
     while i < 5000:
         try:
@@ -1070,6 +1077,9 @@ def _edges_of(view):
             break
         if edge is None:
             break
+        if hatching and _tag_of(view, "Edge%d" % i) in hatching:
+            i += 1
+            continue  # (nothing to click on)
         if not drawing.is_detail_rim(view, edge):  # (under the matting: not a line)
             found.append(("Edge%d" % i, edge))
         i += 1
@@ -2182,7 +2192,7 @@ class SectionPanel(DrawingPanel):
         self.distance = QtWidgets.QLineEdit(units_text(value or 10.0, page))
         self.distance.setObjectName("Fission180SectionDistance")
         self.hatch = QtWidgets.QCheckBox("Hatch the cut faces")
-        self.hatch.setChecked(section is None or section.CutSurfaceDisplay != "Hide")
+        self.hatch.setChecked(section is None or drawing_cut.hatched(section))
         self.layout.addRow("Label", self.label)
         self.layout.addRow("Type", self.kind)
         self.layout.addRow("Scale", self.scale)
@@ -2190,6 +2200,13 @@ class SectionPanel(DrawingPanel):
         self.layout.addRow("Section Depth", self.depth)
         self.layout.addRow("Distance (%s)" % unit_of(page), self.distance)
         self.layout.addRow(self.hatch)
+        self.cut_list = QtWidgets.QListWidget()  # Fusion's Objects to Cut
+        self.cut_list.setObjectName("Fission180ObjectsToCut")
+        self.cut_list.setToolTip("Parts without a tick are drawn whole (screws, pins, shafts)")
+        self.cut_list.setMaximumHeight(110)
+        self.layout.addRow("Objects to Cut", self.cut_list)
+        self.cut_list.itemChanged.connect(self._cut_changed)
+        self._cut_rows()
         self.show_label = _label_rows(self, section, with_text=False)
         self.auto_boxes = _auto_mark_rows(self, section)
         self.label.textChanged.connect(self._label)
@@ -2365,7 +2382,8 @@ class SectionPanel(DrawingPanel):
                 return
             self.side = side
             if not self.hatch.isChecked():
-                self.section.CutSurfaceDisplay = "Hide"
+                drawing_cut.set_hatched(self.section, False)
+            self._cut_rows()
             if self.style.currentText() != drawing.style_of(self.section):
                 drawing.set_view_style(self.section, self.style.currentText())
             if not self.show_label.isChecked():
@@ -2462,13 +2480,52 @@ class SectionPanel(DrawingPanel):
             return
         self.schedule()
 
+    def _cut_rows(self):
+        """One row per part the section shows, ticked when it is cut (none with one part)."""
+        rows = drawing_cut.parts_of(self.section) if self.section is not None else []
+        rows = rows if len(rows) > 1 else []
+        uncut = set(drawing_cut.uncut_names(self.section)) if rows else set()
+        self.cut_list.blockSignals(True)
+        self.cut_list.clear()
+        for row in rows:
+            count = len(row["bodies"])
+            text = row["label"] + (" (%d)" % count if count > 1 else "")
+            item = QtWidgets.QListWidgetItem(text)
+            item.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsUserCheckable)
+            whole = all(b.Name in uncut for b in row["bodies"])
+            item.setCheckState(QtCore.Qt.Unchecked if whole else QtCore.Qt.Checked)
+            item.setData(QtCore.Qt.UserRole, [b.Name for b in row["bodies"]])
+            self.cut_list.addItem(item)
+        self.cut_list.blockSignals(False)
+        try:
+            self.layout.setRowVisible(self.cut_list, bool(rows))
+        except Exception:
+            self.cut_list.setVisible(bool(rows))
+
+    def _cut_changed(self, *_args):
+        if self._closed or self.section is None:
+            return
+        names = []
+        for i in range(self.cut_list.count()):
+            item = self.cut_list.item(i)
+            if item.checkState() != QtCore.Qt.Checked:
+                names += list(item.data(QtCore.Qt.UserRole))
+        try:
+            drawing_cut.set_uncut(self.section, names)
+            self.message.setText("")
+        except drawing.DrawingError as exc:
+            self.message.setText(str(exc))
+            self._cut_rows()
+            return
+        except Exception as exc:
+            warn("objects to cut: %s" % exc)
+            return
+        self.schedule()
+
     def _hatch(self, on):
         if self.section is None:
             return
-        if on:
-            drawing._hatch(self.section)
-        else:
-            self.section.CutSurfaceDisplay = "Hide"
+        drawing_cut.set_hatched(self.section, bool(on))
         self.schedule()
 
     def accept(self):

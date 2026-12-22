@@ -1637,6 +1637,9 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     _style(section, style.get(style_of(parent), style_of(parent)), tangent_of(parent))
     section.Label = section_caption(label)
     apply_caption(section)  # written under the view, also in the PDF
+    from . import drawing_cut
+
+    drawing_cut.start_uncut(section)  # (fasteners are drawn whole, as in Fusion)
     if complex_cut:
         # TechDraw draws a complex section's arrows on the parent with the part's size it
         # works out when the section computes, 0 until then: a repaint of the parent before
@@ -1780,11 +1783,16 @@ def set_section_depth(section, mode, value=0.0):
 def refresh_depth(view):
     """A Slice / Distance section follows the design: the lines beyond its depth are
     worked out again when its lines or the parts changed. True when it changed."""
+    if view.TypeId == DETAIL:
+        from . import drawing_cut
+
+        return drawing_cut.refresh(view)
     if not is_section(view):
         return False
-    from . import drawing_depth
+    from . import drawing_cut, drawing_depth
 
-    return drawing_depth.refresh(view)
+    changed = drawing_depth.refresh(view)
+    return drawing_cut.refresh(view) or changed  # (its hatching, its parts left whole)
 
 
 def _hatch(section):
@@ -4406,6 +4414,8 @@ def _cosmetic_layers(view, s):
                 layer = {LINE_DASHDOT: "CENTER", LINE_DASHED: "HIDDEN"}.get(style)
                 if cosmetic is not None and style == 1 and cosmetic.Format.get("weight", 1) < 0.2:
                     layer = "THREAD"  # (a thread's thin line: R12 has no line widths)
+                    if abs(cosmetic.Format.get("weight", 1) - 0.13) < 1e-6:
+                        layer = "HATCH"  # (drawing_cut's)
             except Exception:
                 pass
         if layer:
@@ -4416,6 +4426,14 @@ def _cosmetic_layers(view, s):
             except Exception:
                 continue
     return layers
+
+
+def cosmetic_of(view, name):
+    """The added line an edge of a view is, or None (TechDraw raises for any other edge)."""
+    try:
+        return view.getCosmeticEdgeBySelection(name)
+    except Exception:
+        return None
 
 
 def _cosmetic_keys(view, s):
@@ -4433,8 +4451,7 @@ def _cosmetic_keys(view, s):
         if edge is None:
             break
         try:
-            cosmetic = view.getCosmeticEdgeBySelection(name)
-            if cosmetic is None and view.getCenterLineBySelection(name) is None:
+            if cosmetic_of(view, name) is None and view.getCenterLineBySelection(name) is None:
                 continue
             scaled = edge.copy()
             scaled.scale(s, V(0, 0, 0))
@@ -4638,7 +4655,7 @@ def _dxf_view(dxf, view):
     from . import drawing_depth
 
     def deeper(edge):
-        return is_section(view) and drawing_depth.is_hidden(view, edge, s)
+        return (is_section(view) or view.TypeId == DETAIL) and drawing_depth.is_hidden(view, edge, s)
 
     try:
         visible = view.getVisibleEdges(True)
@@ -4681,7 +4698,10 @@ def _dxf_view(dxf, view):
         dxf.text(ox, oy - half_h - 7.0, 3.5, label, "TEXT", "center")
     if is_section(view):
         _dxf_section_line(dxf, view)
-        if _get(view, "CutSurfaceDisplay", "") != "Hide":
+        from . import drawing_cut
+
+        # (hatched by Fission 180 itself: its lines came with the view's)
+        if drawing_cut.hatched(view) and not drawing_cut._own(view):
             try:
                 for a, b in on_sheet(section_hatch(view)):
                     dxf.line(ox + a[0], oy + a[1], ox + b[0], oy + b[1], "HATCH")

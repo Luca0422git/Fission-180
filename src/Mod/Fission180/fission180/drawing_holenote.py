@@ -742,11 +742,9 @@ def sync_thread_marks(view):
     key = json.dumps(key)
     if drawing._get(view, THREAD_KEY, "") == key:
         return False
-    for tag in list(drawing._get(view, THREAD_TAGS, []) or []):
-        try:
-            view.removeCosmeticEdge(tag)
-        except Exception:
-            pass
+    from . import drawing_depth
+
+    drawing_depth.take_off(view, list(drawing._get(view, THREAD_TAGS, []) or []))
     tags, complete = [], True
     for u, v, radius, _internal in circles:
         try:

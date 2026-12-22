@@ -353,6 +353,9 @@ define(
             "depth": positive("section Distance / breakout depth (mm)"),
             "through_all": boolean("a breakout through everything"),
             "hatch": boolean("a section's hatching"),
+            "uncut": array(
+                string(), "a section's parts drawn whole (part numbers or body ids; fasteners are)"
+            ),
             "gap": positive("a broken view's gap (mm on the sheet)"),
             "remove_breakout": boolean("take the breakout away"),
         },

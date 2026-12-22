@@ -166,6 +166,9 @@ def _line_sig(info):
 def elements(view):
     """[(name, info)] of every edge and vertex of a view (drawing.edge_info), unscaled
     view coordinates."""
+    from . import drawing_cut
+
+    hatching = drawing_cut.hatch_tags(view)
     found = []
     i = 0
     while i < 5000:
@@ -176,6 +179,10 @@ def elements(view):
         if edge is None:
             break
         info = drawing.edge_info(view, "Edge%d" % i)
+        if info is not None and hatching:
+            cosmetic = drawing.cosmetic_of(view, "Edge%d" % i)
+            if cosmetic is not None and str(cosmetic.Tag) in hatching:
+                info = None  # (a hatch line is no line of the part)
         if info is not None and drawing.is_detail_rim(view, edge):
             info = None  # (a detail's cut rim, under its matting: no line of the part)
         if info is not None:

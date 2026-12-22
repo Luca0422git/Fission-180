@@ -35,6 +35,7 @@ the first look works them out again, and writes nothing when they are the same.
 """
 
 import json
+import time
 
 import FreeCAD as App
 
@@ -336,10 +337,39 @@ def section_lines(section):
             break
         found.append((i, drawing.unturned(section, edge)))
         i += 1
-    cosmetic = len(drawing._get(section, "CosmeticEdges", []) or []) + len(
-        drawing._get(section, "CenterLines", []) or []
-    )
+    cosmetic = _added(section)
+    due = _DUE.get(_key(section))
+    if due is not None:
+        if len(found) != due[0] + cosmetic and time.monotonic() - due[1] < STALE_S:
+            return []  # (lines taken off are still in TechDraw's drawing: not drawn yet)
+        del _DUE[_key(section)]
     return found[: max(len(found) - cosmetic, 0)]
+
+
+STALE_S = 3.0  # s at most to wait for TechDraw to draw a view again without lines taken off
+_DUE = {}  # (document, view) -> (how many lines of its own it has, when lines were taken off)
+
+
+def _added(view):
+    return len(drawing._get(view, "CosmeticEdges", []) or []) + len(
+        drawing._get(view, "CenterLines", []) or []
+    )
+
+
+def take_off(view, tags):
+    """Remove added lines of a view. TechDraw goes on drawing them until it has drawn the view
+    again, and they looked like lines of the part meanwhile: the depth, the whole parts and the
+    hatching were worked out again and again, each from the other's leavings."""
+    own = len(section_lines(view))
+    gone = 0
+    for tag in tags:
+        try:
+            view.removeCosmeticEdge(tag)
+            gone += 1
+        except Exception:
+            pass
+    if gone and own:
+        _DUE[_key(view)] = (own, time.monotonic())
 
 
 def _signature(lines):
@@ -550,6 +580,9 @@ def refresh(section, force=False):
     if whole is None:
         return False
     sig = "%s %g | %s | %s" % (mode, value, _signature(lines), _fingerprint(whole))
+    from . import drawing_cut
+
+    sig += " | %s %s" % (drawing_cut.uncut_names(section), bool(section.HardHidden))
     if bent:
         from . import drawing_bent
 
@@ -561,7 +594,11 @@ def refresh(section, force=False):
             hidden = drawing_bent.hidden_lines(section, lines, whole, mode, value)
         else:
             hidden = hidden_lines(section, lines, whole, mode, value)
+        more, extra = drawing_cut.whole_parts(section, lines, hidden, mode, value)
+        hidden.update(more)
+        drawing_cut.set_extra(section, extra)
     except Exception as exc:
+        drawing_cut.set_extra(section, [])
         # (do no harm: every line shows, the next change tries again)
         # (a bent section moved to its line's other side has TechDraw's old lines for a moment:
         # nothing is wrong, the look after TechDraw's next drawing finds them)
