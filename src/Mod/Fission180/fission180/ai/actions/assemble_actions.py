@@ -312,7 +312,7 @@ def edit_joint(ctx, joint, changes):
     )
     problem = joints.solve_message(code)
     text += " " + problem if problem else ""
-    return _told(text + facts.moved_text(doc, before))
+    return ctx.done(text + facts.moved_text(doc, before), doc)
 
 
 def _joint_offset(args):
@@ -369,7 +369,7 @@ def joint(ctx, args):
     problem = joints.solve_message(code)
     text += " " + (problem or "It holds.")
     if args.get("limits"):
-        text += " Limits: %s." % facts.limits_text(made)
+        text += " Limits %s." % facts.limits_text(made)
     if kind != "rigid" or moved:
         hits = facts.overlaps_between(doc, pick1.part, pick2.part)
         if hits:
@@ -487,7 +487,7 @@ def drive_joint(ctx, args):
         text += " There, %s." % facts.overlap_text(facts.overlaps(doc))
     if "lock" in args:
         text += " It is %s." % ("locked there" if joints.is_locked(obj) else "free to move")
-    return _told(text)
+    return ctx.done(text, doc)  # (where the moved bodies stand now)
 
 
 @action("ground")
@@ -698,7 +698,7 @@ def as_built_joint(ctx, args):
     problem = joints.solve_message(code)
     text += (" " + problem) if problem else " It holds."
     if args.get("limits"):
-        text += " Limits: %s." % facts.limits_text(joint)
+        text += " Limits %s." % facts.limits_text(joint)
     if kind != "rigid":
         text += " Next: drive_joint %s to move it." % joint.Name
     text += _whole_component(ctx, args["components"])

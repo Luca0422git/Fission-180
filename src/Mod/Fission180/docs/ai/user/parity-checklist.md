@@ -253,6 +253,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:plastic_rule`: Assign Plastic Rule, Manage Plastic Rules
 - `browser:settings`: Change Active Units
 - `browser:view`: Go to View
+- `browser:direct_feature`: Edit Feature, Rename, Dissolve, Delete
 - `browser:origin`: Create Sketch
 - `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Finish Edit In Place, Get Latest, Switch Configuration, Configure, Move to Component
 - `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Pin, Paste, Remove Appearance Override, Configure, Move to Component

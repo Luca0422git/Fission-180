@@ -60,7 +60,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Text 'SF'. Its id is 'Text1': extrude it with profile 'Text1'. No solid body yet.
+Done: AI: Text 'SF'. Its id is 'Text1': extrude it with profile 'Text1'. Its letters lie from (5.36, 6.61) to (14.9, 12.3) in the sketch. No solid body yet.
 ```
 
 ## More argument examples

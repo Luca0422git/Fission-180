@@ -8,8 +8,25 @@ lamp arm, a gripper with mirrored fingers on one motor.
 ## Next
 
 - Everything planned is done; what is left is under "Not done" and "Wishes".
-- For whoever merges: record the docs answers (`FISSION180_DOCS_RECORD=1` with the headless docs run), then
-  `tools/fission180/make_ai_docs.py`. Until then 7 unit tests and 12 docs examples are red.
+
+## Merged with the combined next version (1c51313345)
+
+Both sides had given joints their limits. There is one way now, for `joint`, `as_built_joint`,
+`edit_joint` and `edit_step`: a limit left out stays as it was, null switches one off, `{}` takes all of
+that motion's off (my first version switched off what was left out). get_design and get_step show the
+same row for a joint: components by id, angle / slide, limits, and in `limits_follow` the parameter a
+limit follows.
+
+Put right on the way (these failed on 1c51313345 alone too):
+- The tool list was 259 characters over its limit: shorter texts for drawing_sheet, create_drawing and
+  mine; the limit is as it was, the full rules are in get_help.
+- `construct_plane` PlaneAlongPath on a sketch line picked at its end took the end point and was refused.
+- The examples and tests of sketch_autoconstrain used a sketch that dimensions itself now
+  (`dimensions: "none"` leaves it free), and nothing called tangent_relationship, find_bodies and
+  move_to_component.
+
+Still red on 1c51313345 alone and here: `test_external_components_freecad` (2 checks: "a design with
+another one inserted in it: still linked", "a component inside it: at its place while edited"). Not my area.
 
 ## Before and after
 
@@ -115,13 +132,15 @@ parts), insert_hardware (what, where, which side, held by what, what it runs int
 
 ## Tests run
 
-On the final code, unless it says otherwise.
+MERGED_TESTS
+
+Before the merge, on the final code of that time unless it says otherwise:
 
 - `ai_assembly_check`: `done 52`, no BAD (on develop: `done 33`, 26 BAD).
 - `assembly_hunt_check` `done 74`, `hardware_stack_check` `done 19`: no BAD.
 - Headless: `1104 calls, 0 failed, 225 tools called, 0 missing`; agent `81 checks, 0 failed`; rebuild
   `6 parts, 178 checks, 0 failed`; rebuild-mcp `15 checks, 0 failed`; recognize `71 parts, 0 failed`.
-- **Not green:** docs `260 items, 12 failed`: recorded answers whose words changed on purpose (insert_hardware,
+- Docs, before the merge, not green: `260 items, 12 failed`: recorded answers whose words changed on purpose (insert_hardware,
   joint, drive_joint, as_built_joint, joint_origin, rigid_group, motion_link, contact, position,
   duplicate_with_joints, motion_study) and edit_joint, which has no record yet.
 - Golden: `{'pass': 720, 'xfail': 2}`.

@@ -71,7 +71,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Hardware iso4762. Its id is 'Hardware'. Bodies now: Body1: 23827.3 mm3, 60 x 40 x 10 mm from (0, 0, 0); Body1: 134.924 mm3, 5.5 x 5.5 x 13 mm from (7.25, 7.25, -3.4).
+Done: AI: Hardware iso4762. Its id is 'Hardware'. Bodies now: Body1: 23827.3 mm3, 60 x 40 x 10 mm from (0, 0, 0); Body1: 134.924 mm3, 5.5 x 5.5 x 13 mm from (7.25, 7.25, -3.4). Put in 1 x M3 x 10 Socket Head Cap Screw: M3 x 10 Socket Head Cap Screw (component Component) at [10, 10, 10], its outer side along [0, 0, 1], held to Body1 by a rigid joint (Joint).
 ```
 
 ## More argument examples

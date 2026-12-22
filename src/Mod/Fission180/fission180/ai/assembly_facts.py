@@ -127,13 +127,25 @@ def limits_of(joint):
 
     out = {}
     try:
-        formulas = joints.limit_formulas(joint)
         for kind, lim in joints.limits(joint).items():
             row = {k: number(v) for k, v in lim.items() if v is not None}
             if row:
-                follows = {k: v for k, v in formulas.get(kind, {}).items() if k in row}
-                if follows:
-                    row["follows"] = follows
+                out[kind] = row
+    except Exception:
+        pass
+    return out
+
+
+def limits_follow(joint):
+    """{"angle": {"max": "open"}}: the limits that are on and follow a parameter or formula."""
+    from .. import joints
+
+    out = {}
+    try:
+        on = limits_of(joint)
+        for kind, texts in joints.limit_formulas(joint).items():
+            row = {k: v for k, v in texts.items() if k in on.get(kind, {})}
+            if row:
                 out[kind] = row
     except Exception:
         pass
@@ -143,7 +155,7 @@ def limits_of(joint):
 def limits_text(joint):
     """"0 to 180 degrees, rest at 90 (max = reach)" ("" for a joint without limits)."""
     unit = {"angle": "degrees", "slide": "mm"}
-    words = []
+    words, follow = [], limits_follow(joint)
     for kind, row in limits_of(joint).items():
         low, high = row.get("min"), row.get("max")
         if low is not None and high is not None:
@@ -155,8 +167,8 @@ def limits_text(joint):
             text = "none"
         if "rest" in row:
             text += ", rest at %.6g" % row["rest"]
-        if row.get("follows"):
-            text += " (%s)" % ", ".join("%s = %s" % i for i in row["follows"].items())
+        if follow.get(kind):
+            text += " (%s)" % ", ".join("%s = %s" % i for i in follow[kind].items())
         words.append(text)
     return " and ".join(words)
 
@@ -176,6 +188,9 @@ def joint_row(joint):
         lim = limits_of(joint)
         if lim:
             row["limits"] = lim
+            follow = limits_follow(joint)
+            if follow:
+                row["limits_follow"] = follow
         if getattr(joint, "Suppressed", False):
             row["suppressed"] = True
         elif joints.lost_reference(joint):

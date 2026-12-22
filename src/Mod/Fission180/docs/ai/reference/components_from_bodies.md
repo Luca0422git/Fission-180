@@ -7,7 +7,7 @@ It builds the design step(s) `components_from_bodies` (the golden models' step l
 
 ## What it does
 
-Put bodies into components of their own (one component per body), so joints can move them. bodies: step ids; label names the component (one body).
+Put bodies into components of their own (one component per body), so joints can move them. bodies: step ids; label names the component (one body). The component goes where its body was (inside the component that holds it), or into parent.
 
 ## Arguments
 
@@ -15,6 +15,7 @@ Put bodies into components of their own (one component per body), so joints can 
 |---|---|---|---|---|---|
 | `bodies` (required) | array of strings |  |  | at least 1 item(s) | the bodies |
 | `label` | string |  |  |  | the new component's name |
+| `parent` | string |  |  |  | a component's id, or "top" for the top of the design |
 
 ## Answer
 

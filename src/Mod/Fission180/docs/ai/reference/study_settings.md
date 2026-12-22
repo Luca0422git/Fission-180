@@ -32,7 +32,7 @@ Read or change a study's settings; with none given it answers them all. mesh_siz
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `id`, `mesh_size`, `mesh_size_mm`, `element_order`, `curved_elements`, `gravity`, `gravity_direction`, `remove_rigid_body_modes`, `contact_tolerance`, `contact_type`, `offset_search`, `contacts`, `thin_walls`, `safety_basis`, `keep_results`, `adaptive_refinement`, `local_mesh_controls`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `id`, `mesh_size`, `mesh_size_mm`, `element_order`, `curved_elements`, `gravity`, `gravity_direction`, `remove_rigid_body_modes`, `contact_tolerance`, `contact_type`, `offset_search`, `contacts`, `thin_walls`, `safety_basis`, `keep_results`, `adaptive_refinement`, `local_mesh_controls`, `simplify`. The example below shows a real one.
 
 ## Errors
 
@@ -80,7 +80,8 @@ Done: Study 1 - Static Stress's settings changed.
 "safety_basis":"yield",
 "keep_results":true,
 "adaptive_refinement":"none",
-"local_mesh_controls":[]}
+"local_mesh_controls":[],
+"simplify":"nothing"}
 ```
 
 ## More argument examples
