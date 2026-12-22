@@ -115,6 +115,50 @@ def pid_alive(pid):
         return True
 
 
+def started_after(pid, when):
+    """True when the process `pid` surely started after `when` (seconds since 1970): Windows
+    gives the numbers of ended programs out again, so it is not the one that wrote a note then.
+    False when its start cannot be found out."""
+    try:
+        started = _windows_start(int(pid)) if sys.platform.startswith("win") else _proc_start(int(pid))
+        return started is not None and float(when) > 0 and started > float(when) + START_SLACK
+    except Exception:
+        return False
+
+
+START_SLACK = 5.0  # seconds: a clock set right, a file's time kept to 2 s on some disks
+
+
+def _proc_start(pid):
+    """When process `pid` started, from Linux's /proc (None elsewhere)."""
+    with open("/proc/%d/stat" % pid, "r", encoding="utf-8", errors="replace") as handle:
+        fields = handle.read().rpartition(")")[2].split()  # (the name may hold blanks)
+    with open("/proc/stat", "r", encoding="utf-8") as handle:
+        boot = next(float(line.split()[1]) for line in handle if line.startswith("btime"))
+    return boot + float(fields[19]) / os.sysconf("SC_CLK_TCK")
+
+
+def _windows_start(pid):
+    import ctypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    kernel.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+    stamp = ctypes.POINTER(ctypes.c_ulonglong)
+    kernel.GetProcessTimes.argtypes = [ctypes.c_void_p, stamp, stamp, stamp, stamp]
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    handle = kernel.OpenProcess(0x1000, 0, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return None
+    try:
+        made, ended, inside, own = (ctypes.c_ulonglong() for _ in range(4))
+        if not kernel.GetProcessTimes(handle, *(ctypes.byref(t) for t in (made, ended, inside, own))):
+            return None
+        return made.value / 1e7 - 11644473600.0  # (100 ns steps since 1601)
+    finally:
+        kernel.CloseHandle(handle)
+
+
 def _windows_alive(pid):
     import ctypes
 
@@ -207,7 +251,7 @@ def stale_sessions(folder, alive=pid_alive):
             path = os.path.join(folder, name)
             data = _read_marker(path)
             pid = data.get("pid")
-            if pid is not None and alive(pid):
+            if pid is not None and alive(pid) and not started_after(pid, data.get("started") or 0):
                 continue  # another Fission 180 window, still open
             log = os.path.join(folder, log_name(sid))
             size = os.path.getsize(log) if os.path.isfile(log) else 0

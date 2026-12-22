@@ -1016,6 +1016,9 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         self._placed = None  # what the last placement was worked out from (nothing new: skip)
         self._off_at = None  # where the mouse was last seen off the handle (handle_hovered)
         self._way = None  # the side it went to last time (arrow_box_core.spot_and_way keep)
+        self._later = QtCore.QTimer(self)
+        self._later.setSingleShot(True)
+        self._later.timeout.connect(self._preview)
         self.textEdited.connect(self._typed)
         self.returnPressed.connect(self._enter)
         self.hide()
@@ -1190,8 +1193,30 @@ class ArrowValueBox(QtWidgets.QLineEdit):
             return False
 
     # -- typing --------------------------------------------------------------------------
+    PREVIEW_MS = 400  # the typing rested this long: what is typed is shown
+
     def _typed(self, _text):
         self.edited = True
+        self._later.start(self.PREVIEW_MS)
+
+    def _preview(self):
+        """The typing rested on a plain number: the part shows it, as Fusion does and as the
+        dialog's own field does (only Enter did, which is OK already). The box keeps what is
+        typed; Enter takes it as always. A half-typed number, a 0 (0.5 begins with it), a name or
+        a formula waits for Enter."""
+        try:
+            if not self.edited or not self.hasFocus():
+                return
+            from . import parameters_core
+
+            text = self.text().strip()
+            if not parameters_core.is_plain(text) or not re.search(r"[1-9]", text):
+                return
+            if text[-1] in ".,-+/":
+                return
+            self._commit(text)
+        except Exception as exc:
+            warn("value box: %s" % exc)
 
     def _enter(self):
         self._take()
@@ -1200,6 +1225,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         if not self.edited:
             return
         self.edited = False
+        self._later.stop()
         text = self.text()
         try:
             self._commit(text)
@@ -1260,6 +1286,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
 
     def discard(self):
         """Remove the box for good (the dialog closes)."""
+        self._later.stop()
         self._commit = lambda _text: None
         self._text = lambda: ""
         self._cancel = None

@@ -72,16 +72,15 @@ Each was shown on the old code first (a check that failed, or the measurement gi
 
 ## Found, not fixed
 
-- **Needs a full build: FreeCAD's own Additive Box / Cylinder steps double their memory with each step**
-  (22 cylinders in a row in one body: 1.8 GB; 300 in ten bodies ended at 13.5 GB). Only with Refine on and only
-  for steps made directly (a script, FreeCAD's PartDesign): `FeaturePrimitive::execute` does not give
-  the primitive the design's string table (`Hasher`), as Extrude does. Fission's own Box and Cylinder
-  tools: 40 steps, +47 MB. An AI script that uses `addObject("PartDesign::AdditiveCylinder")` meets it.
+Closed since (third round, 2026-12-22: `dialog-depth.md`): pictures over 60 megapixels open; `test_ai_docs_review` passes.
+
+What stays, and why:
+
+- **Needs a full build: FreeCAD's own Additive Box / Cylinder steps double their memory with each step** (22
+  cylinders in a row in one body: 1.8 GB). `FeaturePrimitive::execute` does not give the primitive the design's
+  string table (`Hasher`), as Extrude does. Fission's own Box and Cylinder tools: 40 steps, +47 MB. Only an AI
+  script that uses `addObject("PartDesign::AdditiveCylinder")` meets it.
 - An OBJ file that was cut off comes in with the triangles it has: the format has no end mark.
-- A picture over about 60 megapixels is probably refused with "could not be read" (Qt's 256 MB limit):
-  from reading the code, not tried.
-- `test_ai_docs_review.test_boilerplate_does_not_fill_the_results` fails on `origin/develop` 20ace318
-  too, without this branch.
 
 ## Not reproduced
 

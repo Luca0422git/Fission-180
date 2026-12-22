@@ -648,12 +648,12 @@ STEP_KEYS["sf_shell"] = (
     {"faces", "body", "inside", "outside", "direction", "shell_type", "comment"},
 )
 STEP_KEYS["sf_shell_edit"] = ({"target", "set"}, {"comment"})
-STEP_KEYS["sf_draft"] = ({"id", "plane", "faces"}, {"angle", "flip", "comment"})
+STEP_KEYS["sf_draft"] = ({"id", "plane", "faces"}, {"angle", "angle_mode", "flip", "comment"})
 STEP_KEYS["sf_draft_edit"] = ({"target", "set"}, {"comment"})
 STEP_KEYS["sf_scale"] = ({"id"}, {"factor", "factors", "point", "comment"})
 STEP_KEYS["sf_scale_edit"] = ({"target", "set"}, {"comment"})
 SHELL_EDIT = {"inside", "outside", "direction", "shell_type"}
-DRAFT_EDIT = {"angle", "flip"}
+DRAFT_EDIT = {"angle", "angle_mode", "flip"}
 SCALE_EDIT = {"factor", "factors"}
 
 

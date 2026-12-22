@@ -6,8 +6,6 @@ Branch `parity/timeline`.
 
 1. **Needs a full build: the C++ patch below.** Compiled and compared since: `fast-timeline.md` has the patch
    file and the results.
-2. A sketch pattern's Quantity that follows a parameter (see "Not done").
-3. Text parameters: in an `if` (`Material = 'Steel'`), and the text of a sketch as a model parameter.
 
 ## Needs a full build: long timelines get slower with every step
 
@@ -103,16 +101,20 @@ model parameters, `Name = value`: worked, checked again (`docs/fission180/parity
 
 ## Not done, not confirmed
 
-- Boxes that still take only a number, on purpose: a sketch pattern's Quantity (its copies are plain sketch
-  curves: another quantity means drawing and tying them again) and the isocurve's boxes (a display, no step of
-  the design; whether Fusion takes parameters there: not found).
-- The Pipe's Distance and the text's Character Spacing are not listed in Change Parameters (their dialogs show
-  the formula).
-- `random()` is refused (every recompute would give another part). `1 micron` and the constant `E` are
-  not known. `Width + N` reads N as millimetres.
-- A sketch text pasted into another design does not bring the parameters it names.
-- A parameter renamed in its source design is reported as gone by the Derive, which keeps its value.
-- Whether Fusion takes a text without quotes, and what it does with a text in an `if`: not found.
+Closed since (third round, 2026-12-22: `dialog-depth.md`): a text can choose (`if(Length < 20 mm; 'Short'; 'Long')`, Autodesk's API help);
+the Pipe's sizes and the text's Character Spacing are in Change Parameters; `250 micron`; a sketch text copied
+into another design brings its parameters; a Derive follows a parameter renamed in its design.
+
+What stays, and why:
+
+- A sketch pattern's Quantity takes only a number: its copies are plain sketch curves, so another quantity
+  means drawing and tying them again. Doing that during a rebuild would take the lines away from steps that
+  use them.
+- The isocurve's boxes take only a number: a display, no step of the design.
+- `random()` is refused: every rebuild would give another part.
+- The constant `E` is not known: no source was found that Fusion has it, and E is a likely name for a parameter.
+- `Width + N` reads N as millimetres.
+- A sketch's text is no row in Change Parameters: whether Fusion lists it was not found.
 
 ## Added later the same day
 

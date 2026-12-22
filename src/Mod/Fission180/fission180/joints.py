@@ -5630,6 +5630,11 @@ def _references(joint, target):
     return False
 
 
+def joints_of(part):
+    """The joints a person made on `part` (a part, or a body or component inside one)."""
+    return [j for j in joints(part.Document) if _references(j, part)] if part is not None else []
+
+
 def links_of_joints(doc, gone):
     """The motion links that tie one of the joints in `gone` (they go with it)."""
     names = {o.Name for o in gone}

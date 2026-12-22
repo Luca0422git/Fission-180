@@ -55,7 +55,7 @@ FISSION180_PROPS = {
         ("FactorY", "Y Scale"),
         ("FactorZ", "Z Scale"),
     ],
-    "SketchText": [("TextHeight", "Text Height")],
+    "SketchText": [("TextHeight", "Text Height"), ("CharacterSpacing", "Character Spacing")],
     "Emboss": [
         ("Depth", "Depth"),
         ("HorizontalDistance", "Horizontal Distance"),
@@ -230,6 +230,7 @@ def design_unit(doc):
 
 
 # -- what the container remembers beside the values ------------------------------------------------
+FORMER_PROP = "Fission180FormerNames"  # {a name it had: the parameter's name now}
 UNITS_PROP = "Fission180Units"  # {parameter: the unit it is shown in ("in", "rad")}
 FAVORITES_PROP = "Fission180Favorites"  # user parameter names and model "Object:path" keys
 ORDER_PROP = "Fission180Order"  # the user parameters in the order they were made
@@ -593,6 +594,34 @@ def rename_user(doc, name, new):
     order = own_names(doc)
     obj.renameProperty(core.prop_name(name), core.prop_name(new))
     _remember(doc, ORDER_PROP, "App::PropertyStringList", [new if n == name else n for n in order])
+    _follow_name(doc, name, new)
+
+
+def former_names(doc):
+    """{a name a parameter had: the name it has now}: a Derive of this design finds it again."""
+    held = dict(getattr(container(doc), FORMER_PROP, None) or {})
+    return {was: now for was, now in held.items() if core.prop_name(now) in container(doc).PropertiesList}
+
+
+def rename_derived(doc, name, new):
+    """A derived parameter takes the name its own design gave it. False when that is taken."""
+    if new in user_names(doc):
+        return False
+    try:
+        _not_a_model_name(doc, new)
+    except core.ParameterError:
+        return False
+    container(doc).renameProperty(core.prop_name(name), core.prop_name(new))
+    _follow_name(doc, name, new)
+    return True
+
+
+def _follow_name(doc, name, new):
+    """What names a parameter that was renamed, beside FreeCAD's own formulas."""
+    held = {was: new if now == name else now for was, now in dict(getattr(container(doc), FORMER_PROP, None) or {}).items()}
+    held[name] = new
+    held.pop(new, None)
+    _remember(doc, FORMER_PROP, "App::PropertyMap", held)
     _forget(doc, name, new)
     from . import sketch_named_dimensions
 
@@ -2064,6 +2093,8 @@ def _object_rows(obj, expressions, raw=False):
         return _construction_rows(obj, raw)
     if getattr(obj, "Fission180Type", "") == "Coil":
         return _coil_rows(obj)
+    if getattr(obj, "Fission180Pipe", ""):
+        return _pipe_rows(obj, raw)
     if primitive_sizes.is_primitive(obj):
         return primitive_sizes.rows(obj)
     sizes = _pattern_sizes(obj)
@@ -2275,6 +2306,14 @@ def _construction_rows(datum, raw=False):
     if not which:
         return []
     helper = construct.helper_of(datum)
+    if which == "frame":
+        if helper is None:
+            return []
+        engine = dict(helper.ExpressionEngine)
+        return [
+            _row(helper, prop, label, getattr(helper, prop), engine.get(prop, ""), raw)
+            for _name, label, prop, _kind in construct.FRAME_VALUES
+        ]
     if helper is None:
         if which != "distance":
             return []
@@ -2289,6 +2328,27 @@ def _construction_rows(datum, raw=False):
         prop, label = "Distance", "Distance"
     expr = dict(helper.ExpressionEngine).get(prop, "")
     return [_row(helper, prop, label, getattr(helper, prop), expr, raw)]
+
+
+def _pipe_rows(feature, raw=False):
+    """A pipe's sizes (Section Size, a hollow one's Thickness, Distance): they are kept on the
+    hidden section and path it is swept from."""
+    from . import pipe
+
+    out = []
+    for helper in pipe.size_holders(feature):
+        for prop, label in (
+            ("SectionSize", "Section Size"),
+            ("Thickness", "Section Thickness"),
+            ("Distance", "Distance (0 to 1)"),
+        ):
+            if prop not in helper.PropertiesList:
+                continue
+            if prop == "Thickness" and not helper.Hollow:
+                continue
+            expr = dict(helper.ExpressionEngine).get(prop, "")
+            out.append(_row(helper, prop, label, getattr(helper, prop), expr, raw))
+    return out
 
 
 def _coil_rows(feature):
