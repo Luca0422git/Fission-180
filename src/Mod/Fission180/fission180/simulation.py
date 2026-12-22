@@ -63,7 +63,7 @@ ITEM = "SimItem"
 RUN = "SimRun"
 MODEL = "SimModel"
 HELPER = "SimHelper"  # a hidden line that gives a FreeCAD force its direction
-STUDY_PROP = "Fission180SimStudy"  # JSON: {"type", "settings", "materials"}
+STUDY_PROP = "Fission180SimStudy"  # JSON: {"type", "settings", "materials", "safety" (body_basis)}
 ITEM_PROP = "Fission180SimItem"  # JSON: {"category", "kind", "options"}
 RESULT_PROP = "Fission180SimResult"  # JSON: the summary of the last solve
 MESH_PROP = "Fission180SimMesh"  # JSON: the statistics of the last mesh (Generate Mesh or solve)
@@ -428,6 +428,8 @@ def set_settings(study, new):
         else:
             merged[key] = value
     data["settings"] = core.settings(merged)
+    if "safety_basis" in new:
+        data.pop("safety", None)  # (the study's basis is every body's: set_body_basis for one)
     _save(study, STUDY_PROP, data)
     if gravity is not None:
         set_case_gravity(study, active_case(study), gravity)
@@ -1135,6 +1137,45 @@ def set_study_material(study, body, key):
     _save(study, STUDY_PROP, data)
 
 
+def body_basis(study, body, data=None):
+    """What the safety factor of `body` divides in this study, "yield" or "ultimate": its own
+    choice (Fusion has one per row of Study Materials), else the study's."""
+    data = data if data is not None else study_data(study)
+    own = (data.get("safety") or {}).get(body.Name)
+    return own if own in core.SAFETY_BASES else data["settings"]["safety_basis"]
+
+
+def set_body_basis(study, body, basis):
+    """What the safety factor of `body` divides, "yield" or "ultimate", in this study."""
+    if basis not in core.SAFETY_BASES:
+        raise SimulationError("Unknown safety factor basis %r." % (basis,))
+    data = study_data(study)
+    own = dict(data.get("safety") or {})
+    own[body.Name] = basis
+    # (only what differs from the study's own is written: a study where nothing differs keeps
+    # the fingerprint it had before this choice existed)
+    own = {k: v for k, v in own.items() if v != data["settings"]["safety_basis"]}
+    data.pop("safety", None)
+    if own:
+        data["safety"] = own
+    _save(study, STUDY_PROP, data)
+
+
+def study_basis(study):
+    """The basis all the study's bodies have, core.PER_BODY when they differ."""
+    data = study_data(study)
+    return _shared_basis(
+        [body_basis(study, b, data) for b in study_bodies(study)],
+        data["settings"]["safety_basis"],
+    )
+
+
+def _shared_basis(bases, default):
+    """The basis all of `bases` have, core.PER_BODY when they differ."""
+    found = set(bases) or {default}
+    return found.pop() if len(found) == 1 else core.PER_BODY
+
+
 # -- contacts --------------------------------------------------------------------------------------
 # Contacts and overlaps of the study's bodies, worked out once per geometry: the pre-check
 # runs after every SETUP command, and for 20 stacked plates with holes they took 4 s and 2 s.
@@ -1344,9 +1385,7 @@ def set_contact(study, a, b, kind, friction=None, penetration=None):
         pairs.pop(key, None)
     else:
         if not core.contact_type_available(kind):
-            raise SimulationError(
-                "%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE)
-            )
+            raise SimulationError("%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE))
         raw = {"type": kind}
         if friction is not None:
             raw["friction"] = friction
@@ -1693,7 +1732,11 @@ def _piece_motions(study, touching=None, case="active"):
         rows_of.append([(p, d) for body, p, d in rows if body.Name in names])
     # contacts that only push across (Sliding, Separation without friction): a piece held
     # completely holds its neighbour across them, along the contact's normal only
-    partial = [(a, b) for a, b, kind in touching if not _holds_fully(study, a, b, kind) and kind != "no_contact"]
+    partial = [
+        (a, b)
+        for a, b, kind in touching
+        if not _holds_fully(study, a, b, kind) and kind != "no_contact"
+    ]
     if partial:
         where = {b.Name: k for k, piece in enumerate(pieces) for b in piece}
         done = set()
@@ -1714,7 +1757,10 @@ def _piece_motions(study, touching=None, case="active"):
                     try:
                         rows_of[other_k] = rows_of[other_k] + _contact_rows(*pair)
                     except Exception as exc:
-                        warn("simulation: the contact between %s and %s: %s" % (a.Label, b.Label, exc))
+                        warn(
+                            "simulation: the contact between %s and %s: %s"
+                            % (a.Label, b.Label, exc)
+                        )
                     done.add(key)
                     changed = True
             if not changed:
@@ -1789,6 +1835,7 @@ def precheck(study, case="active"):
         "loads": [],
         "gravity": bool(opts["gravity"]["on"]) and bool(opts["gravity"]["g"]),
         "safety_basis": opts["safety_basis"],
+        "bases": {b.Label: body_basis(study, b, data) for b in found},
         "lost": [i.Label for i in lost_items(study)],
         "remove_rigid": bool(opts["remove_rigid"]),
         "twice": _twice(study, case),
@@ -1939,6 +1986,7 @@ def precheck(study, case="active"):
 
 # -- the simulation model --------------------------------------------------------------------------
 
+
 def _precheck_every(study):
     """precheck of every load case: with one case, its own; with several, each case's
     sentences named with the case (what all of them say, once)."""
@@ -1952,11 +2000,14 @@ def _precheck_every(study):
         shared &= set(checks)
     for c, checks in per:
         for level, text in checks:
-            row = (level, text) if (level, text) in shared else (level, "%s: %s" % (c["label"], text))
+            row = (
+                (level, text) if (level, text) in shared else (level, "%s: %s" % (c["label"], text))
+            )
             if row not in seen:
                 seen.add(row)
                 out.append(row)
     return out
+
 
 def _study_solids(study):
     """[(body, solid in design coordinates)] of every body of the study."""
@@ -3119,7 +3170,9 @@ def _load_forces(item, model, mesh, subs):
             direction = [-c for c in direction]
         forces = core.bearing_forces(points, w, inward, direction, abs(magnitude))
     else:
-        raise SimulationError("%s is not in Fission 180 yet." % core.kind_info("load", kind)["title"])
+        raise SimulationError(
+            "%s is not in Fission 180 yet." % core.kind_info("load", kind)["title"]
+        )
     for node, f in zip(nodes, forces):
         add(node, f)
     return out
@@ -4196,11 +4249,13 @@ class Job:
             path = self._netgen_out
         limit = float(settings(self.study)["mesh"]["aspect_ratio"])
         walls = _wall_rows(self._owners)
-        pairs, face_solids = ([], {}) if self.mesh_only else _contact_plan(
-            self.study, self._model_shape, self._owners
+        pairs, face_solids = (
+            ([], {})
+            if self.mesh_only
+            else _contact_plan(self.study, self._model_shape, self._owners)
         )
-        self._offset = [] if self.mesh_only else _offset_plan(
-            self.study, self._model_shape, self._owners
+        self._offset = (
+            [] if self.mesh_only else _offset_plan(self.study, self._model_shape, self._owners)
         )
         self.message = "Reading the mesh"
 
@@ -4346,7 +4401,9 @@ class Job:
         if own["on"]:
             gravity = (float(own["g"]), core.unit_vector(own["direction"]))
         extra = {
-            "model": "\n".join(["**", "** Fission 180: node sets and equations"] + cards["model"] + ["**"])
+            "model": "\n".join(
+                ["**", "** Fission 180: node sets and equations"] + cards["model"] + ["**"]
+            )
             + "\n",
             "step": "\n".join(
                 ["**", "** Fission 180: constraints, loads and reactions"] + cards["step"] + ["**"]
@@ -4447,7 +4504,11 @@ class Job:
             # straight-sided
             t = time.time()
             faces = [
-                (label, value, sio.element_faces(plain, elements) if elements is not None else found)
+                (
+                    label,
+                    value,
+                    sio.element_faces(plain, elements) if elements is not None else found,
+                )
                 for label, value, elements, found in pressures
             ]
             sio.write_input(path, plain, materials, faces, gravity, extra, self._cancelled_check)
@@ -5368,7 +5429,6 @@ def _finish(
     import numpy as np
 
     data = study_data(study)
-    basis = data["settings"]["safety_basis"]
     mesh = mesh_obj.FemMesh
     model = mesh_obj.Shape.Shape if mesh_obj.Shape is not None else None
     if arrays is not None:
@@ -5377,13 +5437,14 @@ def _finish(
     else:
         node_ids = list(result.NodeNumbers)
     position = {n: i for i, n in enumerate(node_ids)}
-    strengths = np.full(len(node_ids), np.nan)
+    strengths = {b: np.full(len(node_ids), np.nan) for b in core.SAFETY_BASES}
     per_body = {}
     grouped = getattr(job, "_solid_nodes", None) or {}
     keys = _body_keys(owners)
     if model is not None:
         for index, (solid, body) in enumerate(zip(model.Solids, owners)):
             name, props, _source = study_material(study, body)
+            basis = body_basis(study, body, data)
             s = core.strength(props, basis)
             nodes = grouped.get(index + 1)
             if nodes is None:
@@ -5396,15 +5457,22 @@ def _finish(
                         nodes = []
             key = keys.get(body.Name, body.Label)
             per_body.setdefault(
-                key, {"nodes": set(), "strength": s, "material": name, "name": body.Name}
+                key,
+                {
+                    "nodes": set(),
+                    "strength": s,
+                    "basis": basis,
+                    "material": name,
+                    "name": body.Name,
+                },
             )
             per_body[key]["nodes"].update(nodes)
             if s is None:
                 continue
             idx = np.array([position[n] for n in nodes if n in position], dtype=np.int64)
             if idx.size:
-                current = strengths[idx]
-                strengths[idx] = np.where(np.isnan(current), s, np.fmin(current, s))
+                current = strengths[basis][idx]
+                strengths[basis][idx] = np.where(np.isnan(current), s, np.fmin(current, s))
     if arrays is not None:
         vm = np.asarray(arrays["von_mises"], dtype=float)
         lengths = np.asarray(arrays["lengths"], dtype=float)
@@ -5416,12 +5484,16 @@ def _finish(
         p1 = np.asarray(result.PrincipalMax, dtype=float)
         p3 = np.asarray(result.PrincipalMin, dtype=float)
     # Fusion: yield strength / von Mises, or ultimate tensile strength / 1st principal stress
-    # (in compression the 3rd when it is the larger in size: simulation_core.ultimate_stresses)
-    if basis == "yield":
-        divided = vm
-    else:
-        divided = np.where(np.isnan(p1) | np.isnan(p3), np.nan, np.maximum(p1, -p3))
-    safety = _safety_array(divided, strengths, core.SAFETY_CAP)
+    # (in compression the 3rd when it is the larger in size: simulation_core.ultimate_stresses),
+    # each body by its own basis; a node two bodies share has the lower of the two
+    safety = np.fmin(
+        _safety_array(vm, strengths["yield"], core.SAFETY_CAP),
+        _safety_array(
+            np.where(np.isnan(p1) | np.isnan(p3), np.nan, np.maximum(p1, -p3)),
+            strengths["ultimate"],
+            core.SAFETY_CAP,
+        ),
+    )
     result.UserDefined = safety.tolist()
     stats = {}
     if arrays is not None:
@@ -5453,6 +5525,8 @@ def _finish(
         bodies_out[label] = {
             "name": entry["name"],
             "material": entry["material"],
+            "basis": entry["basis"],
+            "strength": entry["strength"],
             "von_mises_max": float(np.max(vm[idx])),
             "displacement_max": float(np.max(lengths[idx])),
             "safety_min": float(sf.min()) if sf.size else None,
@@ -5477,7 +5551,9 @@ def _finish(
         },
         "stats": stats,
         "bodies": bodies_out,
-        "safety_basis": basis,
+        "safety_basis": _shared_basis(
+            [e["basis"] for e in per_body.values()], data["settings"]["safety_basis"]
+        ),
         "reactions": reactions or {},
         "balance": balance,
         "notes": [t for t in [simulation_balance.sentence(balance), far, some] if t]
@@ -5507,7 +5583,10 @@ def _finish(
     if balance is None or not balance["ok"]:
         log(
             "simulation %s: %s"
-            % (study.Label, simulation_balance.sentence(balance) or "loads and reactions not compared")
+            % (
+                study.Label,
+                simulation_balance.sentence(balance) or "loads and reactions not compared",
+            )
         )
     log(
         "simulation %s solved: %d nodes, max von Mises %s MPa, max displacement %s mm"
@@ -5558,7 +5637,9 @@ def _array_columns(arrays, safety):
         "dy": d[:, 1],
         "dz": d[:, 2],
         "strain": io.equivalent_strain(arrays["strain"]),
-        **({"contact_pressure": arrays["contact_pressure"]} if "contact_pressure" in arrays else {}),
+        **(
+            {"contact_pressure": arrays["contact_pressure"]} if "contact_pressure" in arrays else {}
+        ),
     }
 
 

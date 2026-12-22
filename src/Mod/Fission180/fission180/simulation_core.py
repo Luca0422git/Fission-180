@@ -104,6 +104,15 @@ ADAPTIVE_RESULTS = ("von_mises", "displacement", "principal_1", "principal_3")
 
 MESH_ORDERS = ("parabolic", "linear")
 SAFETY_BASES = ("yield", "ultimate")
+PER_BODY = "per_body"  # (the summary's basis when the study's bodies differ)
+
+
+def basis_title(basis):
+    """What a safety factor divides, in words."""
+    return {
+        "ultimate": "Ultimate tensile strength",
+        PER_BODY: "Per body (Study Materials)",
+    }.get(basis, "Yield strength")
 
 
 def settings(data=None):
@@ -2208,7 +2217,7 @@ def precheck(summary):
 
     `summary`: {"bodies": [names], "materials": {body: (material name, props)},
     "constraints": [(kind, picks count, suppressed)], "loads": [...], "gravity": bool,
-    "safety_basis", "lost": [item labels whose picks are gone], "loose": [bodies held by
+    "safety_basis", "bases": {body: its own basis}, "lost": [item labels whose picks are gone], "loose": [bodies held by
     nothing], "overlaps": [(body, body, volume mm3)], "twice": [(item, item)] constrained on
     the same face, "remove_rigid": bool, "order": "parabolic" | "linear", "mesh_nodes": about
     how many nodes the mesh gets, "held_loads": [load labels] only on faces held completely}"""
@@ -2228,7 +2237,7 @@ def precheck(summary):
                     "study material or switch gravity off." % (body, name),
                 )
             )
-        basis = summary.get("safety_basis", "yield")
+        basis = (summary.get("bases") or {}).get(body) or summary.get("safety_basis", "yield")
         if strength(props, basis) is None:
             out.append(
                 (

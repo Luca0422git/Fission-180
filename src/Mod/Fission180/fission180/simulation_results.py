@@ -355,17 +355,22 @@ def body_rows(study, case=None):
         strength = None
         material = simulation.material_label(entry.get("material"))
         body = found.get(label)
-        if body is not None:
+        used = entry.get("basis") or basis  # (a study solved before bodies had their own)
+        if used not in sim.SAFETY_BASES:
+            used = "yield"
+        if entry.get("strength") is not None:
+            strength = entry["strength"]
+        elif body is not None:
             try:
                 name, props, _source = simulation.study_material(study, body)
-                strength = sim.strength(props, basis)
+                strength = sim.strength(props, used)
             except Exception:
                 strength = None
         rows.append(
             {
                 "body": label,
                 "material": material,
-                "basis": basis,
+                "basis": used,
                 "strength": strength,
                 "von_mises_max": entry.get("von_mises_max"),
                 "safety_min": entry.get("safety_min"),
@@ -514,7 +519,7 @@ def report_data(
     settings = simulation.settings(study)
     mesh = settings["mesh"]
     gravity = simulation.case_gravity(study, case)
-    basis = settings["safety_basis"]
+    basis = simulation.study_basis(study)
     rows = [
         ("Average element size", "%s %% of the model size" % core.fmt(mesh["size_pct"])),
         ("Element order", "Parabolic" if mesh["order"] == "parabolic" else "Linear"),
@@ -527,7 +532,7 @@ def report_data(
                 else "Off"
             ),
         ),
-        ("Safety factor based on", "Yield strength" if basis == "yield" else "Ultimate strength"),
+        ("Safety factor based on", sim.basis_title(basis)),
         (
             "Contacts",
             "%s, %s mm tolerance"
@@ -553,7 +558,7 @@ def report_data(
                 core.fmt_plain(props.get("density")),
                 core.fmt_plain(props.get("yield_mpa")),
                 core.fmt_plain(props.get("ultimate_mpa")),
-                "Yield strength" if basis == "yield" else "Ultimate tensile strength",
+                sim.basis_title(simulation.body_basis(study, body)),
             )
         )
     constraints, loads = [], []

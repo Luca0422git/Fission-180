@@ -392,8 +392,8 @@ define(
     "design keeps its own): material is a key of the material library (steel, stainless, "
     "iron, aluminium, aluminium_6061, copper, titanium, abs, pla, pet, nylon, polycarbonate, "
     "acetal, acrylic, polypropylene, ptfe, peek, wood, glass) or same_as_model to go back to "
-    "the body's physical material. safety_basis: what the safety factor divides for the "
-    "whole study (yield: yield strength / von Mises, Fusion's default; ultimate: ultimate "
+    "the body's physical material. safety_basis: what this body's safety factor "
+    "divides (study_settings sets it for every body; yield: yield strength / von Mises, Fusion's default; ultimate: ultimate "
     "tensile strength / 1st principal stress, or the 3rd where the part is pushed together "
     "harder than pulled). Answers the values the study uses (E, "
     "Poisson's ratio, density, yield and ultimate strength). " + STUDY_HELP,
@@ -433,7 +433,8 @@ define(
     "a type for one pair ([{bodies: [a, b], type, friction}], Fusion's Contact Manager; "
     "automatic = back to contact_type; friction for separation only; offset_bonded also for "
     "two bodies with a gap within offset_search); thin_walls: elements at "
-    "most twice a thin wall's thickness (on); safety_basis yield / ultimate; keep_results: keep the mesh and results in the "
+    "most twice a thin wall's thickness (on); safety_basis yield / ultimate for every body "
+    "(set_study_material sets one body's; per_body = they differ); keep_results: keep the mesh and results in the "
     "design file (on; off keeps only the numbers, the file stays small); adaptive_refinement "
     "(Fusion's Adaptive Mesh Refinement, none by default): solve, refine where the stress "
     "changes the most, solve again until the peak von Mises stress changes by less than "
@@ -540,9 +541,7 @@ define(
     schema(
         {
             "study": _study(),
-            "action": enum(
-                ("list", "new", "clone", "rename", "delete", "activate"), "what to do"
-            ),
+            "action": enum(("list", "new", "clone", "rename", "delete", "activate"), "what to do"),
             "load_case": string("the load case (name or id; default: the active one)"),
             "name": string("new / clone / rename: its name (default: Load Case N)"),
         },

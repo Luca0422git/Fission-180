@@ -1277,7 +1277,7 @@ def solver_rows(summary, mesh=None):
         solve.append(
             (
                 "Safety factor from",
-                "Yield strength" if basis == "yield" else "Ultimate tensile strength",
+                sim.basis_title(basis),
             )
         )
     if solve:

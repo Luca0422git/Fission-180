@@ -249,7 +249,7 @@ def set_study_material(ctx, args):
     def work():
         sim.set_study_material(study, body, key)
         if args.get("safety_basis"):
-            sim.set_settings(study, {"safety_basis": args["safety_basis"]})
+            sim.set_body_basis(study, body, args["safety_basis"])
 
     try:
         ctx.change(work)
@@ -257,7 +257,7 @@ def set_study_material(ctx, args):
         raise UserError(str(exc))
     name, props, source = sim.study_material(study, body)
     row = _material_row(name, props, source)
-    row["safety_basis"] = sim.settings(study)["safety_basis"]
+    row["safety_basis"] = sim.body_basis(study, body)
     return json_result(
         row, "Done: %s is %s in %s (units MPa, kg/m3)." % (body.Label, name, study.Label)
     )
@@ -355,7 +355,7 @@ def study_settings(ctx, args):
             for a, b, _k in sim.contacts(study)
         ],
         "thin_walls": s["mesh"]["thin_walls"],
-        "safety_basis": s["safety_basis"],
+        "safety_basis": sim.study_basis(study),
         "keep_results": s["keep_results"],
         "adaptive_refinement": s["adaptive"]["level"],
         "local_mesh_controls": [i.Label for i in sim.items(study, "mesh")],
