@@ -697,12 +697,50 @@ def reread():
     _say(found == wanted and not di.broken(g), "read again without a tab", found, di.broken(g))
 
 
+def configured():
+    """Two inserted configurations of one design (30 x 15 x 5 less the 4 x 4 x 5 hole: 2170), its
+    file moved, then deleted: Break Link finds the moved one, and keeps the solid of the gone one."""
+    from Fission180Tests.headless import configurations_check as cc
+
+    folder = tempfile.mkdtemp(prefix="fission180 configured ")
+    os.mkdir(os.path.join(folder, "parts"))
+    source, _ids, wide, _single = cc._source(folder)
+    path = source.FileName
+    g = App.newDocument("Rack")
+    g.saveAs(os.path.join(folder, "Rack.FCStd"))
+    for gone in (False, True):
+        comp = di.insert_linked(g, source, configuration=wide)
+        g.recompute()
+        before = sorted(round(b.Shape.Volume, 3) for b in di._bodies_of(comp))
+        g.save()
+        rack = g.FileName
+        App.closeDocument(g.Name)
+        App.closeDocument(source.Name)
+        there = os.path.join(folder, "parts", os.path.basename(path))
+        shutil.move(path, there)
+        if gone:
+            os.remove(there)
+        g = App.openDocument(rack)
+        comp = [c for c in components.list_components(g) if di.is_linked(c)][0]
+        made = di.break_link(comp)
+        g.recompute()
+        after = sorted(round(b.Shape.Volume, 3) for b in made)
+        what = "configuration, file %s: Break Link" % ("deleted" if gone else "moved")
+        _say(before == after and 2170.0 in after, what, before, after, _errors(g))
+        left = [p for p in comp.PropertiesList if p.startswith("Fission180Linked")]
+        _say(not left and not _errors(g), "nothing of the link left", left, _errors(g))
+        if not gone:
+            _say(all(len(b.Group) > 1 for b in made), "with its steps", [len(b.Group) for b in made])
+            shutil.move(there, path)
+            source = App.openDocument(path)
+
+
 def main(only=()):
     group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
     before = group.GetBool("DuplicateLabels", False)
     group.SetBool("DuplicateLabels", True)
     try:
-        for run in (frame, lamp, drawer, gripper, reread):
+        for run in (frame, lamp, drawer, gripper, reread, configured):
             if only and run.__name__ not in only:
                 continue
             try:
