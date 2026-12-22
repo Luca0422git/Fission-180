@@ -83,8 +83,24 @@ class Cage:
         found = {}
         for point, side in self.tees.items():
             found.setdefault(side, []).append(point)
-        for (a, _b), points in found.items():
-            points.sort(key=lambda p: float(np.linalg.norm(self.points[p] - self.points[a])))
+        ways = None
+        for (a, b), points in found.items():
+            if len(points) > 1:  # as the edges run, wherever the points were moved to
+                if ways is None:
+                    ways = {(p, face[(i + 1) % len(face)]) for face in self.faces
+                            for i, p in enumerate(face)}  # fmt: skip
+                left, chain, p = set(points), [], a
+                while left:
+                    near = [q for q in left if ((p, q) if (b, a) in ways else (q, p)) in ways]
+                    if len(near) != 1:
+                        break
+                    p = near[0]
+                    chain.append(p)
+                    left.discard(p)
+                if left:  # (edges that do not fit: as the points lie)
+                    points.sort(key=lambda p: float(np.linalg.norm(self.points[p] - self.points[a])))
+                else:
+                    points[:] = chain
         return found
 
     def rim(self):

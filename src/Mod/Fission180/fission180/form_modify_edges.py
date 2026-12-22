@@ -266,7 +266,10 @@ def _legs(cage, faces, legs, have, tees, names):
     for p, both in legs.items():
         for leg in both:
             q = names[leg[0]][1]
-            beyond = next(n for n in there[fc.edge(p, q)] if have[(n, p)] == [p])
+            beyond = next((n for n in there[fc.edge(p, q)] if have[(n, p)] == [p]), None)
+            if beyond is None:
+                raise fc.FormError("The line of edges ends at a point with only two edges. Pick the "
+                                   "edge after it too.")  # fmt: skip
             on[(p, q)] = (beyond, leg[::-1])
     for (p, q), (n, line) in on.items():
         face = faces[n]
