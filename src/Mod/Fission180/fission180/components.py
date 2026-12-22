@@ -1546,6 +1546,16 @@ def why_not_into(component, moving=()):
     """Why ``moving`` cannot go into ``component`` (None: the design itself; "" when it can)."""
     from . import design_insert, instances
 
+    into = component if component is not None and design_insert.in_place(component) else (
+        design_insert.edited_around(component)
+    )
+    for obj in moving:
+        home = design_insert.edited_around(obj)
+        if home is not into:
+            return (
+                "%s is edited in place: what is in it belongs to its own design, so %s cannot "
+                "go in or out." % ((home or into).Label, obj.Label)
+            )
     if component is None:
         return ""
     why = design_insert.locked_reason(component)

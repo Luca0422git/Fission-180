@@ -9,12 +9,27 @@ shape it had; a part of the design its steps cannot do without comes along hidde
 between its parts come along (joints_copy.py); one to a component outside it cannot, and is
 named."""
 
+import os
+import shutil
+import tempfile
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, components, design_insert, joints_copy, log, ui_icon_path, warn
+from . import (
+    bodies,
+    commands,
+    components,
+    design_insert,
+    design_sync,
+    joints_copy,
+    log,
+    ui_icon_path,
+    warn,
+)
 
 TITLE = "Save Copy As"
+_HELD = {}  # a copy being made -> the folder of the file it needs meanwhile
 TEMP = "Fission180ExportCopy"  # (a design of ours: not listed to the AI, no tab)
 
 
@@ -34,6 +49,9 @@ def copy_to_design(component):
     ValueError with the reason when there is nothing to save. The caller saves and closes it."""
     if not components.is_component(component):
         raise ValueError("Select a component first.")
+    why = design_insert.busy_reason(component)
+    if why:
+        raise ValueError(why)
     sources = _inner(component)
     if not sources:
         raise ValueError("%s is empty: there is nothing to save." % component.Label)
@@ -41,9 +59,17 @@ def copy_to_design(component):
     new = App.newDocument(TEMP, component.Label, True)
     try:
         everything = App.getDependentObjects(sources, 3)
+        # (from a design that has another one inserted anywhere, FreeCAD copies only into a
+        # design that has a file)
+        _HELD[new.Name] = tempfile.mkdtemp(prefix="fission180-copy-")
+        new.saveAs(os.path.join(_HELD[new.Name], "Copy.FCStd"))
         made = new.copyObject(sources, True, True)
         names = {o.Name: c.Name for o, c in zip(everything, made)}
         copies = [new.getObject(names[source.Name]) for source in sources]
+        for comp in design_insert.linked_components(component.Document):
+            if comp.Name in names:
+                there = new.getObject(names[comp.Name])
+                design_sync.set_linked_file(there, design_insert.source_path(comp))
         for source, copied in zip(sources, copies):
             holder = components.container_of(copied)
             if holder is not None and holder not in copies:
@@ -59,10 +85,28 @@ def copy_to_design(component):
         )
         return new, hidden, left
     except Exception:
-        App.closeDocument(new.Name)
+        drop(new)
         raise
     finally:
         design_insert.keep_active(active)
+
+
+def aim_links(new, path):
+    """Before the copy is saved as `path`: the designs inserted in it are found from there."""
+    for comp in design_insert.linked_components(new):
+        design_sync.set_linked_file(comp, design_insert.source_path(comp), path)
+
+
+def drop(new):
+    """Close the copy, with the file it needed while it was made."""
+    try:
+        name = new.Name
+    except ReferenceError:
+        return  # (closed already)
+    if name in App.listDocuments():
+        App.closeDocument(name)
+    if name in _HELD:
+        shutil.rmtree(_HELD.pop(name), ignore_errors=True)
 
 
 def _leave_outside(new, copies):
@@ -124,12 +168,11 @@ def save_copy_to(component, path):
 
     new, hidden, left = copy_to_design(component)
     try:
+        aim_links(new, path)
         if not versions_ui.save_hidden(new, path, "Saved as a copy of %s" % component.Label):
             return ""
     finally:
-        name = new.Name
-        if name in App.listDocuments():
-            App.closeDocument(name)
+        drop(new)
     text = "%s is saved as a design of its own.%s" % (component.Label, notes(hidden, left))
     log("%s: %s -> %s" % (TITLE, component.Label, path))
     return text

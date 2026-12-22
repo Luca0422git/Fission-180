@@ -707,6 +707,11 @@ def make_instance(source, parent=components.KEEP, placement=None, pattern=None, 
     if source is None:
         raise ValueError("That component's original was deleted: it cannot be copied.")
     doc = source.Document
+    from . import design_insert
+
+    why = design_insert.busy_reason(source)
+    if why:
+        raise ValueError(why)
     where = components.container_of(source) if parent is components.KEEP else parent
     if where is not None and components.is_inside(where, source):
         where = components.container_of(source)  # never an instance inside itself

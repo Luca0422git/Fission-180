@@ -499,6 +499,28 @@ def in_place(component):
         return False
 
 
+def edited_around(obj):
+    """The component edited in place that `obj` is in (not `obj` itself), or None."""
+    try:
+        around = components.container_of(obj)
+        while around is not None:
+            if in_place(around):
+                return around
+            around = components.container_of(around)
+    except Exception:
+        pass
+    return None
+
+
+def busy_reason(component):
+    """Why nothing can be made from `component` as a whole now ("" when it can): it, or a
+    component in it, is edited in place, so what it holds is about to change."""
+    for comp in in_place_components(component.Document):
+        if comp is component or components.is_inside(comp, component):
+            return "%s is edited in place: Finish Edit In Place first." % comp.Label
+    return ""
+
+
 def in_place_components(doc):
     return [c for c in linked_components(doc) if in_place(c)]
 
@@ -1056,6 +1078,8 @@ def break_link(component):
     step of its own. Returns the new bodies."""
     if not is_linked(component):
         raise ValueError("%s is not linked to another design." % component.Label)
+    if in_place(component):
+        raise ValueError(busy_reason(component))
     doc = component.Document
     features = copy_features(component)
     sources = [f.Source for f in features]
