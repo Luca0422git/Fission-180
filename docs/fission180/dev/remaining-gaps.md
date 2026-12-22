@@ -43,8 +43,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 11 | G-15 | components | Deleting the original freezes its copies | Medium | M |
 | 12 | G-16 | components | No paste between designs | Medium | M |
 | 13 | G-17 | joints | No contact during Animate | Medium | M |
-| 14 | G-18 | extrude-presspull | Press Pull on a face (an offset) does not snap to a clicked face | Medium | M |
-| 15 | G-19 | extrude-presspull | No snapping to edges or sketch points while dragging an arrow | Medium | M |
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
 | 17 | G-21 | drawings | No hole notes (Hole and Thread note) | Medium | M |
 | 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
@@ -189,3 +187,7 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   older revolve or a pattern from the timeline rolls the design back to it while its dialog
   is open, and forward after OK / Cancel (`edit_rollback.py`; checked by
   `gaps_edit_rollback.py`). What is left of G-07 is the double-click in the 3D view.
+- **extrude-presspull** (2026-12-22, parity/modify): G-18, G-19: a dragged arrow snaps to corners,
+  edges, middles of edges, sketch points and lines and parallel faces in Extrude, Press Pull,
+  Offset Face, Shell and Offset Plane; once a Press Pull arrow was dragged, a click on a parallel
+  face, a plane, a corner or an edge sends the face level with it (`drag_snap.py`).

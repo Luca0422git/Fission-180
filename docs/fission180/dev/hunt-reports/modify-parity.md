@@ -1,0 +1,37 @@
+# Parity report: modify-parity (branch `parity/modify`, 2026-12-22)
+
+## Next
+
+Order of the list: G-19 done, G-18 done, G-49, G-45, G-25, G-26, G-46, G-48, G-64, then Delete Face on
+one wall of a pocket.
+
+## Built
+
+1. **Arrows snap (G-19) and a pulled face goes level with a clicked one (G-18).** `drag_snap.py`,
+   `drag_snap_core.py`. Try: a plate with a tower, Q, the plate's top, drag the arrow onto the tower's
+   top edge: exactly 30 mm, the edge turns blue. Or drag a little and click the tower's top.
+   The same arrow behaviour in Extrude, Offset Face, Shell and Offset Plane; Ctrl lets the arrow go
+   free. Checks: scenario `arrow_snap` (81), unit `test_drag_snap_core`.
+
+## Decisions
+
+- A click adds a face until the arrow was dragged, then it snaps; Ctrl+click always adds (Jeff
+  Strater, Autodesk Community, "How to pull face that it aligns / snaps with offset plane?").
+- Edges and sketch points: Fusion itself does not snap to them (Autodesk Community, "object snaps
+  for push/pull and extrude"; "Snap offset plane to sketch point" is a wish there). Built because the
+  list asks for it.
+
+## Fixed
+
+## Closed already
+
+## Not done, not confirmed
+
+## Tests run
+
+## Change list
+
+- Drag an arrow in Extrude, Press Pull, Offset Face, Shell or Offset Plane onto a corner, an edge, a
+  sketch point or a face: the value becomes exactly right. Hold Ctrl to drag freely.
+- Press Pull: after dragging a little, click another face, a plane, a corner or an edge: the pulled face
+  ends level with it. Ctrl+click still adds a face.
