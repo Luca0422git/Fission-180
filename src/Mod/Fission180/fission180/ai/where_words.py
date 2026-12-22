@@ -217,6 +217,29 @@ def reach_words(feature):
         return ""
 
 
+def others_words(feature):
+    """ " It also cut Box body (bodies: the ones it may act on)." when an extrude, revolve, sweep
+    or loft went through more than its own body: a lid's bore cut the box too, and the answer
+    named only the lid (blind round 2)."""
+    try:
+        from .. import extrude_bodies
+
+        if not hasattr(feature, "Document") or not extrude_bodies.followers_of(feature):
+            return ""
+        from .. import bodies
+
+        own = bodies.body_of(feature)
+        names = [b.Label for b in extrude_bodies.acted_on(feature) if b is not own]
+        did = {"cut": "cut", "join": "joined", "intersect": "trimmed"}.get(
+            extrude_bodies.lead_operation(feature), "changed"
+        )
+        if not names:
+            return ""
+        return " It also %s %s (bodies names the ones it acts on)." % (did, ", ".join(names))
+    except Exception:
+        return ""
+
+
 def facts(made):
     """What the step is (step_words) with where it is when that is one thing with it: "4 edges,
     at x 0 to 10, y 0 to 40, z 30"."""
@@ -311,13 +334,15 @@ def words(tool, made):
     if tool in ("create_sketch", "create_curve_sketch"):
         return sketch_words(made)
     if tool in ("extrude", "hole"):
-        return reach_words(made) + inch_words(made)
+        return reach_words(made) + others_words(made) + inch_words(made)
     if tool == "construct_plane":
         return plane_words(made)
     if tool in ("fillet", "chamfer"):
         return bevel_words(made)  # (how many, how big and where is said with its id: facts)
     if tool == "revolve":
-        return inch_words(made)
+        return others_words(made) + inch_words(made)
+    if tool in ("sweep", "loft"):
+        return others_words(made)
     if tool == "gear":
         return mesh_words(made)
     if tool == "thread" and not getattr(made, "Modeled", True):

@@ -710,13 +710,13 @@ def query_geometry(ctx, args):
             "use ref in other tools: a selector that finds the element again (as a pick: "
             '{"%s": ref}); names like Face3 change with the model. mm, in %s\'s own coordinates.'
             % ("face" if element == "faces" else "edge", obj.Name)
-            if element != "vertices"
+            if refs
             else "mm, in %s's own coordinates." % obj.Name
         ),
     }
     try:
         active = ctx.host.find_body(ctx.doc)
-        if body is not None and rows and active is not None and active is not body:
+        if refs and body is not None and active is not None and active is not body:
             out["active_body"] = active.Name
             out["note"] += (
                 " %s is not the active body (%s is): activate %s before passing these refs to "
