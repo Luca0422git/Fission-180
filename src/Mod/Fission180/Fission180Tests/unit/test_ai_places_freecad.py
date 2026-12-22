@@ -2,6 +2,7 @@
 """Where an AI may start a sketch or a solid, how far Undo goes back and what reading leaves, in real
 FreeCAD without a window: runs Fission180Tests/headless/ai_places_check.py. Skipped when FreeCAD
 is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
+
 import os
 import re
 import shlex

@@ -122,7 +122,10 @@ def curves():
     do("construct_plane", {"kind": "offset", "refs": [{"plane": "XZ"}], "distance": 15})
     middle = [o for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Plane"][-1].Name
     do("create_curve_sketch", {"on": middle, "curves": path, "name": "Path"})
-    do("sweep", {"profile": "Ring", "path": {"sketch": "Path", "at": [20, 10]}, "operation": "join"})
+    do(
+        "sweep",
+        {"profile": "Ring", "path": {"sketch": "Path", "at": [20, 10]}, "operation": "join"},
+    )
     grown = volume() - before
     check(abs(grown - 3.14159265 * 4 * 20) < 0.5, "a sweep along it: %.2f mm3 more" % grown)
 
@@ -284,20 +287,29 @@ def said():
     plate = {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]}
     do("create_sketch", plate)
     text = do("extrude", {"profile": "Sketch1", "distance": 10, "operation": "new_body"})
-    check("60 x 40 x 10 mm" in text and "It adds" not in text, "a body's size is said once: %s" % text)
+    check(
+        "60 x 40 x 10 mm" in text and "It adds" not in text, "a body's size is said once: %s" % text
+    )
     text = do("create_sketch", {"face": TOP, "geometry": [{"circle": [15, 20, 5]}]})
-    check("The body's size and place are as before." in text and "mm3" not in text, "... not with a sketch: %s" % text)
+    check(
+        "The body's size and place are as before." in text and "mm3" not in text,
+        "... not with a sketch: %s" % text,
+    )
     check("Its x, y are the body's" in text, "a face's sketch says how it lies")
     text = do("extrude", {"profile": "Sketch2", "distance": 8, "operation": "join"})
     check("It adds x 10 to 20, y 15 to 25, z 10 to 18." in text, "what a second one adds is said")
     text = do("chamfer", {"edges": {"at": "top", "type": "circle"}, "distance": 1})
     check(text.count("1 edge") == 1 and "z 18" in text, "a chamfer's edges once: %s" % text)
     text = do("edit_step", {"step": "Chamfer1", "set": {"distance": 2}})
-    check("1 edge, at x 10 to 20, y 15 to 25, z 18" in text, "... and where, after an edit: %s" % text)
+    check(
+        "1 edge, at x 10 to 20, y 15 to 25, z 18" in text, "... and where, after an edit: %s" % text
+    )
     far = {"kind": "box", "x": 100, "length": 5, "width": 5, "height": 5, "operation": "new_body"}
     do("primitive", far)
     text = do("undo")
-    check("as before" not in text and "mm3" in text, "a body that went is no 'as before': %s" % text)
+    check(
+        "as before" not in text and "mm3" in text, "a body that went is no 'as before': %s" % text
+    )
 
 
 CASES = (curves, starts, undo, reading, shell, said)
