@@ -154,6 +154,7 @@ class FieldNames:
         self.first = 0  # the sketch's constraint count before that shape's dimensions
         self.bound = 0  # how many dimensions the last shape's formulas were bound to (tests)
         self.reading = False  # a typed `Name = value` is being read (its own undo step)
+        self._fed = False  # _settle_field put a plain number into FreeCAD's box
 
     # -- starting ---------------------------------------------------------------------------
     def wants(self, field, event):
@@ -224,7 +225,25 @@ class FieldNames:
         if key not in (QtCore.Qt.Key_Tab, QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
             return False
         mods = event.modifiers() & ~QtCore.Qt.KeypadModifier
-        if self.feeding or self.box is not None or mods != QtCore.Qt.NoModifier:
+        if mods != QtCore.Qt.NoModifier:
+            return False
+        return self._settle_field(field, key)
+
+    def field_clicked(self):
+        """The view is about to be clicked with something typed in FreeCAD's own box: settled as
+        with Enter ("1 1/2" and a click drew 1 in, without a word: 2026-12-21). True when it is no
+        value: the click then draws nothing, the reason is said and the box stays."""
+        if self.box is not None:
+            return False  # (view_pressed)
+        field = self.session._focused_field()
+        if field is None:
+            return False
+        return self._settle_field(field, None) and not self._fed
+
+    def _settle_field(self, field, key):
+        """settle(), for `key` or (None) a click in the view."""
+        self._fed = False
+        if self.feeding or self.box is not None:
             return False
         text = self.typed_so_far(field)
         if text is not None:
@@ -248,6 +267,7 @@ class FieldNames:
                 return True
             if plain:
                 return False  # FreeCAD's box reads it as it is
+            self._fed = True
             self._feed(field, number_text(got.value, kind), key)
             return True
         except Exception as exc:

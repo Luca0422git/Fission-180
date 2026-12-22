@@ -3244,6 +3244,9 @@ class _ViewFilter(QtCore.QObject):
                     QtCore.QTimer.singleShot(0, session.line.break_chain)
                 return True
             if kind in _PRESSES and event.button() == QtCore.Qt.LeftButton:
+                if session.names.field_clicked():  # ("7 5" typed: no value, nothing is drawn)
+                    self.refused_release = True
+                    return True
                 session.names.view_pressed()  # ("20 mm" typed for the shape, then a click)
                 if session.projection_refused(event.position().toPoint()):
                     self.refused_release = True
