@@ -66,8 +66,8 @@ def turn(model, X):
 
 
 def simplest(X, N, C, tol, kinds=("plane", "cylinder", "cone", "sphere")):
-    """The first kind of surface that holds the points well (its model), or None. Up to 3 in
-    10 of them may lie off it: a scan's 2 mm hole flares at both rims."""
+    """The first kind of surface that holds the points well (its model), or None. Some of them,
+    3 in 10, may lie off it: a scan's 2 mm hole flares at both rims."""
     for kind in kinds:
         near = np.ones(len(X), bool)
         for _round in range(8):
@@ -79,7 +79,8 @@ def simplest(X, N, C, tol, kinds=("plane", "cylinder", "cone", "sphere")):
             if (new == near).all():
                 break
             near = new
-        if model is None or near.mean() < 0.7:
+        # (a flat face 8 mm high with 1 mm rounds along it: a third of its points turn away)
+        if model is None or near.mean() < (0.6 if kind == "plane" else 0.7):
             continue
         # (a small hole's own noise cannot be cleaned off: its triangles turn too much from one
         # to the next. All the way round a cylinder, points no further off than noise are sure)
