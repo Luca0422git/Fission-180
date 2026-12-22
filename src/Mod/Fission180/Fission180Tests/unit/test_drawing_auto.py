@@ -56,13 +56,13 @@ class Plan(unittest.TestCase):
             return dict(found, says=says)
 
         elements = [hole(0, 0.0, " THRU"), hole(1, 20.0, " THRU"), hole(2, 40.0, " 5 deep")]
-        found = drawing_auto.plan(elements, [])["dimensions"]
+        found = auto.plan(elements, [])["dimensions"]
         got = {(d["says"], d["count"]) for d in found if d["type"] == "Diameter"}
         self.assertEqual(got, {(" THRU", 2), (" 5 deep", 1)})
 
     def test_a_hole_s_text_stands_beside_the_view(self):
         rect, size = (100.0, 100.0, 200.0, 160.0), (30.0, 3.5)
-        spots = drawing_auto.spots_outside(rect, (120.0, 115.0), size, (-1, 1))
+        spots = auto.spots_outside(rect, (120.0, 115.0), size, (-1, 1))
         self.assertGreater(len(spots), 20)
         for x, y in spots:
             clear = x + 15.0 < 100.0 or x - 15.0 > 200.0 or y + 1.75 < 100.0 or y - 1.75 > 160.0

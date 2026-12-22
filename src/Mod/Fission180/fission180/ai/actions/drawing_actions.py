@@ -664,7 +664,7 @@ def _make_room(page, views, args, drawn=True):
     if args.get("dimensions"):
         from .. import drawing_auto
 
-        planned = _auto_plan(base)["dimensions"]
+        planned = _auto_plan(base, holes=False)["dimensions"]
         up, side = (
             drawing_auto.room(sum(1 for d in planned if d["type"] == kind))
             for kind in ("DistanceX", "DistanceY")
@@ -829,16 +829,19 @@ def _with_holes(view, elements):
     """The circles of `elements` with how deep their holes go (drawing_dim_holes)."""
     from ... import drawing_dim_holes
 
+    known = {}
     for info in elements:
         if info["kind"] == "circle":
             try:
-                info["says"] = drawing_dim_holes.says(view, info["center"], info["radius"])
+                info["says"] = drawing_dim_holes.says(
+                    view, info["center"], info["radius"], known
+                )
             except Exception as exc:
                 warn("AI drawing: hole at %s: %s" % (info["center"], exc))
     return elements
 
 
-def _auto_plan(view, placed=((), ()), rounds=((), ()), kind=""):
+def _auto_plan(view, placed=((), ()), rounds=((), ()), kind="", holes=True):
     from ... import drawing
     from .. import drawing_auto
 
@@ -852,7 +855,7 @@ def _auto_plan(view, placed=((), ()), rounds=((), ()), kind=""):
     elif kind in ("Right", "Left"):
         right = 1 if (kind == "Right") != first else -1
     found = drawing_auto.plan(
-        _with_holes(view, _shown_elements(view)),
+        _with_holes(view, _shown_elements(view)) if holes else _shown_elements(view),
         drawing._all_vertexes(view),
         drawing.scale_of(view),
         (up, right),

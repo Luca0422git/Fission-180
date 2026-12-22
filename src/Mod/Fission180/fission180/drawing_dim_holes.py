@@ -47,20 +47,24 @@ def _extent(through, depth, fmt):
     return " %s %s" % (hc.DEPTH, fmt(depth)) if depth else ""
 
 
-def says(view, centre, radius):
-    """`words` for a circle of a view (its own unscaled coordinates)."""
-    info = holenote.info_at(view, centre, radius)
+def says(view, centre, radius, known=None):
+    """`words` for a circle of a view (its own unscaled coordinates). known: a dict to keep for
+    the other circles of the same view."""
+    known = {} if known is None else known
+    if "middle" not in known:
+        known["middle"] = drawing.centre_of(view)
+    info = holenote.find(view, centre, radius, known["middle"], known)[0]
     if info and not info.get("through"):
         # (a Hole step 20 deep in a plate of 12 goes through it)
-        if _shape_through(view, centre, info):
+        if _shape_through(view, centre, info, known):
             info = dict(info, through=True)
     return words(info, radius, holenote._fmt_for(view)[0])
 
 
-def _shape_through(view, centre, info):
-    point, direction = holenote._sight(view, centre)
+def _shape_through(view, centre, info, known):
+    point, direction = holenote._sight(view, centre, known["middle"])
     for body in holenote._bodies(view):
-        found = holenote._round_hole(body, None, point, direction, info["diameter"] / 2.0)
+        found = holenote._round_hole(body, None, point, direction, info["diameter"] / 2.0, known)
         if found is not None:
             return bool(found[0].get("through"))
     return False

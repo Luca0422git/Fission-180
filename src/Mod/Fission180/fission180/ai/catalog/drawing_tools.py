@@ -181,7 +181,8 @@ define(
     "isometric at the largest standard scale that fits. Else a base view (base_view, at [x, y] "
     "sheet mm, scale, style) and projected views (Top, Right, FrontTopRight...). parts_list "
     "true: the parts list with balloons; dimensions true: the sizes a workshop needs (as "
-    "add_drawing_dimension type auto; for one part, not an assembly). Answers the ids and the "
+    "add_drawing_dimension type auto, holes with THRU or their depth; for one part, not an "
+    "assembly). automatic views of one part have centre marks. Answers the ids and the "
     "scale. Slow on big designs: about 15 s a view of a 1,000-face assembly (draw only the "
     "bodies needed).",
     schema(

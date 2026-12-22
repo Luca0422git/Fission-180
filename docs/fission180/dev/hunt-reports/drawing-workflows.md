@@ -2,9 +2,21 @@
 
 ## Next
 
-Nothing of this list is left but "Still open" below. Merged with develop 7c95e7df2f; a slot
-nobody placed is said by its centre line, width and the centres of its ends. To do at the merge:
-`tools/fission180/make_ai_docs.py` (`export_drawing` works without the window now).
+Nothing of this list is left but "Still open" below. To do at the merge:
+`tools/fission180/make_ai_docs.py` (new arguments: `get_drawing picture_only`, `edit_title_block
+general_tolerance / surface_finish`).
+
+## The last short list (2026-12-22, after develop 633133d63c)
+
+| What a fresh reader missed | Now |
+| --- | --- |
+| "2x ⌀8", and nothing said that the holes go through | Automatic and AI-made diameters say it: THRU, ↧ depth, a counterbore's depth, a countersink's angle, a tapped hole's thread. They follow the design until a person writes something there (`drawing_dim_holes.py`). A blind hole is no longer counted among the "2x" that go through |
+| The text lay across the view's outline, no answer said so | Hole sizes of an automatic drawing stand beside the view, where their leader crosses the least; `drawing_check.py` names a text across an edge of its own view, after a move too, and the answers say where a dimension stands |
+| No centre marks | Automatic views of one part have them (a person's Automatic too). Not an assembly's: its views would be full of its screws' lines, and TechDraw draws each view once more for them. `edit_drawing_view` says how many were made |
+| Found with it: with centre lines on a view, hidden edges were taken for visible ones (a size of 24 went to a hidden hole's side) | `drawing.edge_counts` |
+| Only the picture | `get_drawing picture_only` |
+| Where is the drawing kept? | create, export and `get_drawing` say: with the design, and whether that has unsaved changes |
+| General tolerance, surface finish | `edit_title_block general_tolerance / surface_finish`: a text note over the title block of every sheet (`drawing_general.py`); asked for once with a workshop drawing, never filled in by itself |
 
 ## Runs on the final code
 
