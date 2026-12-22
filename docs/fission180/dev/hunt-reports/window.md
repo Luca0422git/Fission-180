@@ -19,8 +19,9 @@
   Checks: `form_edit`, `form_arrow`.
 - **The registry** (`form_tools.py`) and picks outside the form (`form_outside.py`). Check: `form_outside`.
 - **The four bodies, only with clicks**: `form_body_mouse`, `form_body_bottle`, `form_body_chair`,
-  `form_body_knob`. Each is made in the form, finished, filleted, cut by a sketch, written for the printer
-  (watertight, volume within 1 %), opened again from the timeline and pulled; fillet and cut follow.
+  `form_body_knob`. Each is made in the form, finished, filleted, shelled, exported as STL (watertight, volume
+  within 2 %), cut by a sketch, written for the printer (within 1 %), opened again from the timeline and pulled;
+  fillet, shell and cut follow.
   `form_body_steps.py` holds what they share. "Only with clicks" has three exceptions: the view is turned by the
   view's own commands, not on the cube; choices and ticks in the form dialogs are set on the widget; the
   system's save dialog is stood in for.
@@ -29,7 +30,19 @@ Spec and sources: `docs/fission180/parity/form-window.md`.
 
 ## Fixed
 
-Found and fixed while building; none was in a released version.
+The four branches are joined here (`form/solid`, `form/modify`, `form/create`, and `develop` 7c95e7df2f). Where A and C
+had both changed `form_knots.py`: A's cutting inside, C's way out ("T points count as corners") round it.
+
+- **Shell of a finished form** (`shelling._skin`): OpenCASCADE's thick solid gave such a part back whole or turned
+  inside out. The wall is made from the part's skin now, and tried first on parts with free-form faces where the walls
+  stand square or smooth at the opening. This touches every such part, not only forms. Check: `test_shell_form_freecad`
+  (measured at 200 places in the part). The part's exact box is remembered too, so these tries take 2 to 6 s, not 7 to 19.
+- **A line moved the far side of the body** (`form_knots.run_on`): Subdivide of one face on a box of 20 mm moved the face
+  across from it by 0.02 mm, since two lines waited for each other there. A line runs to its end now before the
+  next starts. Check: `test_form_modify` (`test_far_away_nothing_moves`, red on `form/modify` itself on this machine).
+- **Edit Form with several bodies** (asked for by D): a body dragged past another keeps its own symmetry
+  (`form_edit.Move.cage`), and `form_tools.part` takes only the symmetries of the bodies asked for. Check: `test_form_edit`.
+- `form_steps.box()` is gone; `form_steps.make` fits every CREATE dialog (asked for by C).
 
 ## Closed already
 
@@ -45,6 +58,9 @@ Nothing.
   1,944 faces, but only 22 to 25 pictures a second with drawing (an unchanged redraw alone takes 25 to 30 ms).
   The brief's 30 is not shown to be reached; `form_speed` checks our own work only, and now says so.
 - Object Snap: not built. Guesses are marked in the spec.
+- **Shell** of a form: with Tangent Chain on (its default) a filleted bottom takes all faces with it, since they run on
+  smoothly; the dialog says to turn it off. A wall thicker than the fillet is refused in words. Where a side leans at
+  the opening the old ways are tried only, and may refuse.
 - **For C:** Fill Hole on a form with circular symmetry refuses its default way, rightly, but the sentence says "clear
   the symmetry"; "try Fill Star or Collapse" would help more (the knob does that).
 - **For D:** `test_form_script...test_an_open_rim` fails here and on `form/create` itself: a rim at

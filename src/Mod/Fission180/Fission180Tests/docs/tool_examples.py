@@ -2277,7 +2277,7 @@ EXAMPLES += [
         "tool": "edit_form",
         "setup": "form_pebble",
         "args": {
-            "edits": [{"do": "pull_out", "pick": {"faces": [[27, 9, 10]]}, "out": 10, "scale": 0.7}]
+            "edits": [{"do": "pull_out", "pick": {"faces": [[27, 9, 14]]}, "out": 10, "scale": 0.7}]
         },
         "note": "a new limb of 10 mm drawn out of one face",
     },

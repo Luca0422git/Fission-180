@@ -44,7 +44,7 @@ class _Star(Exception):
 
 
 class _TooMany(Exception):
-    """The lines do not fit together: plain() takes the T points as corners, insert() says no."""
+    """The lines do not fit together: plain() takes the T points as corners, beside() says no."""
 
 
 class Plain:
@@ -509,9 +509,12 @@ class _Mesh:
 
     # ---------------------------------------------------------------- every line to its end
     def run_on(self):
-        """Every line that ends in a T point goes on until none is left."""
+        """Every line that ends in a T point goes on until none is left: the newest first, so a line
+        goes all the way before the next one starts. In turns, two lines that cross again on the far
+        side of the body would each wait for the other there, and the surface moved (0.02 mm on a box
+        of 20)."""
         while self.tees:
-            self.go_on(next(iter(self.tees)))
+            self.go_on(next(reversed(self.tees)))
 
     def go_on(self, point):
         """The line that ends in this T point goes on through one face, others it needs before it."""
@@ -831,10 +834,11 @@ def _sum(parts):
 
 # -------------------------------------------------------------------- for the surface
 def plain(cage):
-    """The Plain cage whose surface is the cage's. Lines that never fit together (thirds beside halves
-    round star points, a line that comes round beside itself again and again) would cut it into crumbs:
-    then its T points count as corners of the faces they stand on, and all lines alike (`nearly`). Beside
-    a face that has not four corners they always do, there alone (_beside_others)."""
+    """The Plain cage whose surface is the cage's. Beside a face that has not four corners the T points
+    count as corners of the faces they end at (_beside_others). Where the lines that end in T points run
+    round the form too often, or cross in a way that cannot be followed, all of them do: a smooth
+    surface too, only not quite the T-spline's (`nearly`). So a form can always be drawn, finished and
+    mended."""
     if not cage.tees and not cage.knots:
         return Plain(cage, [], np.arange(len(cage.faces)), {e: list(e) for e in cage.edges()})
     if any(side not in cage.edges() for side in cage.tees.values()):
@@ -847,11 +851,13 @@ def plain(cage):
         if not faces:
             break
         now = without_tees(now, faces)
-    knots = stretches(now)
     try:
-        made = _plain(now, knots, False)
-    except (_TooMany, RecursionError, LookupError):
-        made = _plain(now, knots, True)
+        made = _plain(now, stretches(now))
+    except (_TooMany, fc.FormError, LookupError, ValueError, ArithmeticError, RecursionError):
+        now = without_tees(cage)
+        now = now.copy() if now is cage else now
+        now.knots = {}
+        made = _plain(now, {})
         made.nearly = True
     if now is not cage:
         sides, lines = cage.split_sides(), {}
@@ -894,19 +900,17 @@ def _beside_others(cage):
     return out
 
 
-def _plain(cage, knots, corners):
+def _plain(cage, knots):
+    if not cage.tees and not cage.knots:
+        return Plain(cage, [], np.arange(len(cage.faces)), {e: list(e) for e in cage.edges()})
     from .form_subdiv import refine
 
     mesh = _Mesh(cage, knots)
-    if corners:
-        while mesh.tees:
-            t = next(iter(mesh.tees))
-            mesh._take_in(mesh._coarse(t), mesh.tees[t])
     mesh.run_on()
     weights, source, lines = [mesh.weights()], np.array(mesh.source), mesh.lines
     now = mesh.result()
     now.points = weights[0](cage.points)
-    now.knots = {} if corners else stretches(now)
+    now.knots = stretches(now)
     if any(len(f) != 4 for f in now.faces):
         number = {e: len(now.points) + i for i, e in enumerate(now.edges())}
         now, more, below = refine(now)
@@ -915,17 +919,16 @@ def _plain(cage, knots, corners):
         for line in lines.values():
             pairs = list(zip(line, line[1:]))
             line[1:] = [p for a, b in pairs for p in (number[fc.edge(a, b)], b)]
-        now.knots = {} if corners else stretches(now)
-    if not corners:
-        even = _Mesh(now, now.knots, {e: list(line) for e, line in lines.items()})
-        even.limit = max(mesh.limit, 2 * len(now.faces))
-        even.make_even()
-        if len(even.rows) > len(now.points):
-            places = now.points
-            now = even.result()
-            weights.append(even.weights())
-            now.points = weights[-1](places)
-            source, lines = source[np.array(even.source)], even.lines
+        now.knots = stretches(now)
+    even = _Mesh(now, now.knots, {e: list(line) for e, line in lines.items()})
+    even.limit = max(mesh.limit, 2 * len(now.faces))
+    even.make_even()
+    if len(even.rows) > len(now.points):
+        places = now.points
+        now = even.result()
+        weights.append(even.weights())
+        now.points = weights[-1](places)
+        source, lines = source[np.array(even.source)], even.lines
     if now.knots and max(now.knots.values()) <= min(now.knots.values()) * (1.0 + 1e-9):
         now.knots = {}
     return Plain(now, weights, source, lines)

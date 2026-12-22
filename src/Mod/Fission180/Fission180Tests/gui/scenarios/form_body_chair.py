@@ -5,8 +5,8 @@ A  Create Form; Plane 100 x 100 on the Top plane, 4 x 4 faces.
 B  Edit Form: the four edges of the far side pulled up and back: the back rest;
    the middle pushed down: the seat.
 C  Thicken 4 mm, sharp: a closed body with a rim.
-D  Finish Form; the rim's edge filleted; a hole for the hand cut out of it; 3D Print; the form opened
-   again from the timeline, a face of the seat pulled: fillet and hole follow."""
+D  Finish Form; the rim's edge filleted; a Shell; Export as STL; a hole for the hand cut out of it; 3D
+   Print; the form opened again from the timeline, a face of the seat pulled: the steps follow."""
 
 from PySide import QtCore
 
@@ -90,5 +90,6 @@ h.run("form_body_chair", [
     s.new_design("FormChair"), a_open,
     *f.make("Plane", {"length": 100.0, "width": 100.0, "length_faces": 4, "width_faces": 4}),
     b_edit, b_line, b_up, b_seat, b_down, b_ok, c_thicken, c_body, c_type, c_ok, d_shape,
-    *fb.after("chair", (50, 0, 4), 1, (0, -8, 12, 8), 40, [d_face, d_pull]),
+    *fb.after("chair", (50, 0, 4), 1, (34, -34, 46, -22), 40, [d_face, d_pull],
+              shell=((50, 25, 2), "viewIsometric", 0.8)),
 ], paced_by="state")  # fmt: skip

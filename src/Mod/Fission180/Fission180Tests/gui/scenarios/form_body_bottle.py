@@ -6,8 +6,8 @@ A  Create Form; Cylinder, 60 across and 120 high on the Top plane, 8 x 6 faces; 
 B  Edit Form with Alt: a face high up and one low down on the same side pulled out, each with four new
    faces round it.
 C  Bridge from the upper arm's underside to the lower arm's top: a handle one can put a hand through.
-D  Finish Form; the bottom's edge filleted; a hole cut out of it; 3D Print; the form opened again from
-   the timeline, a face pulled out: fillet and hole follow."""
+D  Finish Form; the bottom's edge filleted; a Shell; Export as STL; a hole cut out of it; 3D Print; the
+   form opened again from the timeline, a face pulled out: fillet, shell and hole follow."""
 
 from Fission180Tests.gui import bodies_steps as s
 from Fission180Tests.gui import form_body_steps as fb
@@ -159,5 +159,6 @@ h.run("form_body_bottle", [
     a_top, a_top_edge, a_ok, a_bottom, a_bottom_edge, a_ok, a_flat, a_rim, a_ok,
     b_edit, b_upper, b_pull, b_lower, b_pull, b_ok,
     c_bridge, c_under, c_turn, c_next, c_ok, d_shape,
-    *fb.after("bottle", (11.5, -27.7, 0), 2, (-5, -5, 5, 5), 150, [d_face, d_pull], view="below"),
+    *fb.after("bottle", (11.5, -27.7, 0), 2, (-5, -5, 5, 5), 150, [d_face, d_pull], view="below",
+              shell=((-12, 0, 0), "below", 1.5)),
 ], paced_by="state")  # fmt: skip

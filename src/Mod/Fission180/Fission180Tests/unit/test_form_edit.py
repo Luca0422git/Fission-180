@@ -99,6 +99,21 @@ class Symmetry(unittest.TestCase):
         more, on = fe.partners(self.cage, {"points": [p]})
         self.assertEqual((more["points"], len(on)), ([q], 8))
 
+    def test_a_body_dragged_past_another_keeps_its_symmetry(self):
+        from fission180 import form_symmetry as sy
+        from fission180 import form_tools as ft
+
+        other = fc.box(20, 20, 20)
+        other.points = other.points + (0, 60, 0)
+        two = ft.join(self.cage, other)
+        mine, picks = two.bodies()[0], {"bodies": [two.bodies()[0]]}
+        self.assertEqual([one.faces for one in sy.clusters(two)], [set(mine)])
+        made = fe.Move(two, picks, fe.Frame((0, 0, 0))).cage(values(movey=100))
+        self.assertGreater(made.points[list(made.faces[mine[0]])][:, 1].mean(), 80)
+        self.assertEqual([one.faces for one in sy.clusters(made)], [set(mine)])
+        self.assertEqual(len(ft.part(made, mine)[0].symmetry), 1)
+        self.assertEqual(ft.part(made, two.bodies()[1])[0].symmetry, [])
+
     def test_new_faces_on_both_sides(self):
         side = next(f for f, c in enumerate(self.cage.faces) if (self.cage.points[list(c)][:, 0] == 10).all())
         new, after = fe.pull_out(self.cage, {"faces": [side]})

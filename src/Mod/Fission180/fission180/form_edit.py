@@ -157,7 +157,7 @@ class Move:
     points then."""
 
     def __init__(self, cage, picks, frame_, space=SELECTION, places=None, soft=None):
-        self.start = cage.points
+        self.whole, self.start = cage, cage.points
         self.moving = [p for p in form_pick.points_of(cage, picks) if p not in cage.frozen]
         self.frame = frame_
         if soft:
@@ -196,6 +196,16 @@ class Move:
         for side, leader in self.sides:
             out = side.places(out, leader)
         return out
+
+    def cage(self, values):
+        """The cage then. Its symmetries' notes of which body they are for go along, else a body
+        dragged past another one would be taken for that one."""
+        moved = self.whole.copy(self.points(values))
+        if not moved.symmetry:
+            return moved
+        from . import form_symmetry
+
+        return form_symmetry.settled(self.whole, moved)
 
 
 def _sides(cage, moving):

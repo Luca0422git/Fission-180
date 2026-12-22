@@ -38,20 +38,6 @@ def tab():
     return ribbon.current_tab(), [t for t, b in ribbon.tab_buttons.items() if b.isVisible()]
 
 
-def box(size=40.0, faces=2):
-    """Create Form and a box with real clicks."""
-    def ok():
-        field("direction").setCurrentText("Symmetric")
-        for side in ("length", "width", "height"):
-            type_in(side, "%g" % size)
-            field(side + "_faces").setValue(faces)
-
-    def done():
-        h.task_button("OK")
-
-    return [lambda: h.ribbon("Create Form"), lambda: h.ribbon("Box"), top_plane, ok, done, h.fit]
-
-
 def top_plane():
     """The Top plane for the open dialog's Plane box, clicked."""
     from Fission180Tests.gui import plane_input
