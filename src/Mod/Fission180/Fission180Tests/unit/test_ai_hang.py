@@ -346,6 +346,26 @@ class Nurse(unittest.TestCase):
             self.assertEqual("one body" in text, ok, text)
             self.assertEqual("was stopped" in text, not ok, text)
 
+    def test_the_app_misses_no_end_written_while_it_looks(self):
+        client = fission180_mcp.BridgeClient()
+        client.session = self.folder
+        client._bridge = lambda: {"pid": 1}
+        self.runs()
+        look, looks = client._session_file, []
+
+        def between(name):  # (the nurse is done right after the first look)
+            found = look(name)
+            if not looks:
+                end = {"words": "rename was stopped", "tool": "rename", "at": time.time()}
+                nurse.write(self.folder, "again.json", end)
+                nurse.write(self.folder, "ready.json", {"pid": 1})
+                nurse.forget(self.folder, "running.json")
+            looks.append(name)
+            return found
+
+        client._session_file = between
+        self.assertIn("rename was stopped", client._come_back())
+
     def test_one_that_was_closed_is_not(self):
         self.window.kill()
         self.window.wait()

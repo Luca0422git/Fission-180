@@ -236,10 +236,12 @@ class BridgeClient:
         wrote before is about an earlier end (on a busy computer the next one was told that)."""
         end = time.monotonic() + BACK_WAIT
         while self.session and time.monotonic() < end:
+            # (in this order: the nurse writes again.json, then takes running.json away)
+            runs = self._session_file("running.json") is not None
             again = self._session_file("again.json")
             if again is not None and again.get("at", 0) < since:
                 again = None
-            if again is None and self._session_file("running.json") is None:
+            if again is None and not runs:
                 return ""
             if again is not None and again.get("failed"):
                 return ""
