@@ -983,7 +983,11 @@ def cam_post(ctx, args):
     for seen in (against or {}).values():
         check["problems"] = list(check["problems"]) + seen["wrong"]
         check["notes"] = list(check["notes"]) + seen["said"]
-    if against is None:
+    if against is None:  # (too long to be played)
+        from ... import manufacture_check
+
+        unplayed = manufacture_check.not_played(chosen)
+        check["problems"] = list(check["problems"]) + unplayed
         check["notes"] = list(check["notes"]) + [
             "Not compared with the part: cam_simulate does that."
         ]
@@ -1012,6 +1016,7 @@ def cam_post(ctx, args):
         else "the checker found no problem"
     )
     said = [s for seen in (against or {}).values() for s in seen["wrong"] + seen["said"]]
+    said += unplayed if against is None else []
     if said:
         if not check["problems"]:
             verdict = "the checker found no problem in the program itself, but read this first"

@@ -5,7 +5,8 @@
 An empty design: New Setup, an operation, Generate, Simulate and Post Process each say what
 is missing. A plate: Post Process and Simulate on a setup without operations; a 2D Pocket
 with a face that is no pocket floor; a Bore with a tool as wide as the hole; heights out of
-order; a stock that leaves the model outside. Simulation and Manufacture are one workspace
+order, and one the tool goes to at rapid speed inside the stock; small lengths read in mm, not in
+µm; a stock that leaves the model outside. Simulation and Manufacture are one workspace
 at a time, and a second design keeps its own workspace."""
 
 from PySide import QtWidgets
@@ -151,6 +152,61 @@ def pocket_heights():
     shown = cam.field("geometry", QtWidgets.QPushButton).text()
     h.check("and what to pick can be read to its end", shown == cam.box_text("geometry"), shown)
     h.check("the pocket's floor", cam.click_face(cam.body(), cam.pocket_floor()))
+
+
+def small_lengths():
+    """A Tolerance of 0.01 mm read "10.00 µm" (Fusion: 0.01 mm)."""
+    cam.tab("Passes")
+    told = s["told"] = []
+    panel = cam.panel()
+    changed = panel.changed
+    panel.changed = lambda key: (told.append((key, cam.value(key))), changed(key))
+    h.check("the Tolerance reads in mm", shown("tolerance") == "0.01 mm", shown("tolerance"))
+    cam.type_number("tolerance", "0.02")
+    h.check("a small number typed too", shown("tolerance") == "0.02 mm", shown("tolerance"))
+    cam.type_number("tolerance", "12.5 um")
+    h.check("and one typed in micrometres", shown("tolerance") == "0.0125 mm", shown("tolerance"))
+    h.check("0.0125 mm it is", abs(cam.value("tolerance") - 0.0125) < 1e-9, cam.value("tolerance"))
+    h.shot("cam_small_lengths")
+    told.clear()
+    cam.tab("Tool")
+
+
+def small_lengths_again():
+    cam.tab("Passes")
+    h.check("still so when the tab is seen again", shown("tolerance") == "0.0125 mm")
+    h.check("which changes nothing", not s["told"], s["told"])
+    cam.type_number("tolerance", "4")
+    h.check("4 typed there is 4 mm", cam.value("tolerance") == 4, cam.value("tolerance"))
+    cam.type_number("tolerance", "0.01")
+    h.check("0.01 again", shown("tolerance") == "0.01 mm", shown("tolerance"))
+    h.check("the dialog was told", s["told"][-1:] == [("tolerance", 0.01)], s["told"])
+    small = [t for t in map(shown, cam.panel().inputs) if t.endswith(("µm", "nm"))]
+    h.check("no field in µm", not small, small)
+
+
+def shown(key):
+    box = cam.field(key)
+    edit = box.findChild(QtWidgets.QLineEdit) if box is not None else None
+    return edit.text() if edit is not None else ""
+
+
+def heights_low():
+    cam.tab("Heights")
+    cam.type_number("offset_top", "-2")
+    cam.type_number("offset_feed", "1")
+
+
+def heights_low_told():
+    text = cam.message()
+    h.check(
+        "a Feed Height inside the stock: the tool goes there at rapid speed",
+        "The Feed Height (-1 mm) is inside the stock" in text and "can break" in text,
+        text,
+    )
+    red = [k for k, label in cam.panel().z_labels.items() if "#ff8a80" in label.styleSheet()]
+    h.check("and its Z is red", red == ["feed"], red)
+    h.shot("cam_height_in_stock")
 
 
 def heights_wrong():
@@ -333,6 +389,10 @@ h.run(
         pocket_wrong_told,
         pocket_refused,
         pocket_heights,
+        small_lengths,
+        small_lengths_again,
+        heights_low,
+        heights_low_told,
         heights_wrong,
         heights_told,
         heights_refused,

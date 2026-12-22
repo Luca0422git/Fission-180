@@ -1230,5 +1230,25 @@ class InInches(unittest.TestCase):
                     self.round(data[step], (t["name"], key, step))
 
 
+class HeightsInsideTheStock(unittest.TestCase):
+    """The tool goes to these heights at rapid speed: below the stock's top it can break."""
+
+    HEIGHTS = {"clearance": 5.0, "retract": 2.0, "feed": -3.0, "top": -4.0, "bottom": -9.0}
+
+    def test_only_what_is_reached_fast(self):
+        self.assertEqual(core.heights_inside("pocket2d", self.HEIGHTS, 0.0), ["feed"])
+        self.assertEqual(core.heights_inside("parallel", self.HEIGHTS, 0.0), [])
+        self.assertEqual(core.heights_inside("parallel", self.HEIGHTS, 3.0), ["retract"])
+        self.assertEqual(core.heights_inside("pocket2d", self.HEIGHTS, -3.0), [])  # (on it)
+
+    def test_said_in_plain_words(self):
+        text = core.heights_inside_text(["feed"], self.HEIGHTS, 0.0)
+        self.assertTrue(text.startswith("The Feed Height (-3 mm) is inside the stock"), text)
+        self.assertIn("Raise it over the stock", text)
+        text = core.heights_inside_text(["retract", "feed"], self.HEIGHTS, 4.0)
+        self.assertIn("The Retract Height (2 mm) and Feed Height (-3 mm) are inside", text)
+        self.assertEqual(core.heights_inside_text([], self.HEIGHTS, 0.0), "")
+
+
 if __name__ == "__main__":
     unittest.main()

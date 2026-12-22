@@ -353,14 +353,26 @@ def _show_digits(box, finer=0):
         warn("value box: %s" % exc)
 
 
+_SMALL_LENGTH = re.compile(r"^-?\d+(?:([.,])\d+)?\s*(?:\u00b5m|\u03bcm|nm)$")
+
+
+def _text_in_mm(value):
+    """A length below 0.1 mm for a value box: "0.01 mm", "0.0125 mm"."""
+    whole, _point, part = ("%.6f" % value).partition(".")
+    return "%s.%s mm" % (whole, part.rstrip("0").ljust(2, "0"))
+
+
 class DistanceField:
     """A plain number typed in the box is in the design's units (mm, inches...; degrees for
     an angle), like Fusion (plain_value). FreeCAD's box reads it in the unit it *shows*:
     after a value below 0.1 mm it showed "50.00 µm", and the next "4" typed became 4 µm
-    (found by the fillet QA)."""
+    (found by the fillet QA). `in_mm`: such a small length is shown in mm, as in Fusion
+    ("0.01 mm", not "10.00 µm")."""
 
-    def __init__(self, value=0.0, unit="mm", on_change=None, finer=0):
+    def __init__(self, value=0.0, unit="mm", on_change=None, finer=0, in_mm=False):
         self.unit = unit
+        self._in_mm = bool(in_mm) and unit == "mm"
+        self._told = float(value)  # the last value set, or given to the dialog
         self._again = False  # (_FractionEnter: an Enter it sends again)
         self._stepping = False  # (_FractionEnter: an arrow key or the wheel is being handled)
         self.widget = Gui.UiLoader().createWidget("Gui::QuantitySpinBox")
@@ -399,6 +411,35 @@ class DistanceField:
         connect_box(self.widget, "valueChanged", "valueChanged(Base::Quantity)", self._changed)
         self._enter = _FractionEnter(self)
         self.widget.installEventFilter(self._enter)
+        if self._in_mm and edit is not None:
+            # (after _settle: by then what was typed is a value)
+            connect_box(self.widget, "editingFinished", "editingFinished()", self._show_mm)
+            edit.textChanged.connect(self._show_mm)
+            self._show_mm()
+
+    def _show_mm(self, *_):
+        """FreeCAD's box wrote a small length as "10.00 µm": the same value, in mm. The box
+        reads any text put in it, so it is told nothing of this one and keeps its value."""
+        try:
+            edit = self.widget.findChild(QtWidgets.QLineEdit)
+            shown = _SMALL_LENGTH.match(edit.text()) if edit is not None else None
+            if shown is None or self._typed is not None:
+                return
+            value = float(self.widget.property("rawValue"))
+            if abs(value - self._told) <= 1e-5:  # (read back from the rounded text)
+                value = self._told
+            quiet, self._quiet = self._quiet, True
+            blocked = edit.blockSignals(True)
+            try:
+                self.widget.setProperty("rawValue", value)
+                edit.setText(_text_in_mm(value).replace(".", shown.group(1) or "."))
+            finally:
+                edit.blockSignals(blocked)
+                self._quiet = quiet
+        except RuntimeError:
+            pass  # (the box went with its dialog)
+        except Exception as exc:
+            warn("value box: %s" % exc)
 
     def bind(self, obj, prop):
         """Bind to obj.prop so typed expressions (=Parameters.width) are stored on it."""
@@ -426,6 +467,7 @@ class DistanceField:
 
     def set_value(self, value):
         self._typed = None
+        self._told = float(value)
         self._quiet = True
         try:
             self._own_unit()
@@ -666,8 +708,14 @@ class DistanceField:
             stepped = getattr(self.formula_input, "stepped", None)
             if stepped is not None:
                 stepped()
-        if not self._quiet and self._on_change:
-            self._on_change(self.value())
+        if self._quiet:
+            return
+        value = self.value()
+        if self._in_mm and abs(value - self._told) <= 1e-5 and self._typed is None:
+            return  # (the box only wrote its value again: _show_mm)
+        self._told = value
+        if self._on_change:
+            self._on_change(value)
 
     def parse(self, text):
         """The value of a plain number typed for this field somewhere else (the box next to
