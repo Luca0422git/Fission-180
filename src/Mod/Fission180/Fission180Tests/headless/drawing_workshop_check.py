@@ -129,7 +129,9 @@ def housing():
     if top and bottom:
         dim = drawing.add_dimension(section, [top[0], bottom[0]], "DistanceY", (200, 105))
         doc.recompute()
-        _print(drawing.dimension_text(dim) == "40", "it takes a height", drawing.dimension_text(dim))
+        _print(
+            drawing.dimension_text(dim) == "40", "it takes a height", drawing.dimension_text(dim)
+        )
         sketch = doc.getObject("Sketch1")
         higher = [App.Vector(x, 45 if y == 40 else y, 0) for x, y in outline]
         sketch.deleteAllGeometry()
@@ -210,7 +212,9 @@ def shaft():
     drawing.export_dxf(page, dxf)
     with open(dxf) as handle:
         words = [line.strip() for line in handle]
-    on = sum(1 for a, b, c in zip(words, words[1:], words[2:]) if (a, b, c) == ("LINE", "8", "THREAD"))
+    on = sum(
+        1 for a, b, c in zip(words, words[1:], words[2:]) if (a, b, c) == ("LINE", "8", "THREAD")
+    )
     _print(on >= 6, "in the DXF on a layer of their own", on)
     App.closeDocument(doc.Name)
 
@@ -247,7 +251,9 @@ def bracket():
     drawing.export_dxf(page, path)
     with open(path) as handle:
         words = [line.strip() for line in handle]
-    hatch = sum(1 for a, b, c in zip(words, words[1:], words[2:]) if (a, b, c) == ("LINE", "8", "HATCH"))
+    hatch = sum(
+        1 for a, b, c in zip(words, words[1:], words[2:]) if (a, b, c) == ("LINE", "8", "HATCH")
+    )
     _print(hatch >= 6, "a stepped section is hatched in the DXF", hatch)
     ai = _Ai()
     long = "GENERAL TOLERANCES ISO 2768-mK UNLESS STATED"

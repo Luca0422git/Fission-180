@@ -202,9 +202,7 @@ def _unit(vector):
 
 # ------------------------------------------------------------------ the lines
 def _inside(solids, point):
-    return any(
-        box.isInside(point) and solid.isInside(point, 1e-7, False) for solid, box in solids
-    )
+    return any(box.isInside(point) and solid.isInside(point, 1e-7, False) for solid, box in solids)
 
 
 def _free(solids, point, look):
