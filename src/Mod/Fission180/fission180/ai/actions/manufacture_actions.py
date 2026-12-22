@@ -381,7 +381,7 @@ def _play(setup, play, model, only=None):
     from .. import workspaces_core as wc
 
     rows = []
-    last = 0.0
+    last = play.stock.start_volume() - play.stock.volume()  # (what was cut before these)
     for at, item in enumerate(play.operations):
         wc.safe_point("simulating %s" % item["label"], at, len(play.operations))
         look = model is not None and (only is None or item["name"] in only)
@@ -873,8 +873,10 @@ def cam_simulate(ctx, args):
             )
         else:
             left = compared["left"]
-            gouge_text = " No gouge; up to %s mm of stock is left on the part." % core.fmt(
-                left["max_mm"] or 0.0
+            gouge_text = " No gouge; %s." % (
+                "up to %s mm of stock is left on the part" % core.fmt(left["max_mm"])
+                if (left["max_mm"] or 0.0) > compared["tolerance_mm"]
+                else "no stock is left on the part"
             )
     data["seconds"] = round(time.time() - began, 1)
     holder_text = ""

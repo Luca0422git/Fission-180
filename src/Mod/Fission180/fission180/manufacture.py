@@ -1733,9 +1733,8 @@ ENGINE_VERSION = 2
 # mill: too deep). drill 2: the cycle starts over the stock when the Feed Height is inside it.
 # parallel 3: its heights found every d / 12 (d / 6 cut a dish's rim; manufacture_core
 # parallel_sample). slot 2: each pick its own slot (FreeCAD's Slot read the first two only).
-# face 2: the cutter goes down beside the stock (it went straight down into the stock's edge).
+# face 3: the cutter goes down beside the stock (it went straight down into the stock's edge).
 KIND_VERSIONS = {
-    "face": 2,
     "chamfer2d": 2,
     "drill": 2,
     "parallel": 3,
@@ -1744,7 +1743,7 @@ KIND_VERSIONS = {
     "contour2d": 2,
     "bore": 2,
     "circular": 2,
-    "face": 2,
+    "face": 3,
 }
 
 

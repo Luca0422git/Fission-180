@@ -227,6 +227,8 @@ def case_tap_in_its_hole():
         "not drilled" not in text and "into the part" not in text,
         "after the drill: %s" % text[:400],
     )
+    text = call("cam_edit", {"target": data(text)["id"], "tool": {"flute_length": 22}})
+    _print("solid material" not in text, "nor after a change of its size: %s" % text[:400])
     sim = data(call("cam_simulate"))
     _print(sim["gouges"]["cells"] == 0, "a tap in its hole is no gouge: %s" % sim["gouges"])
 
