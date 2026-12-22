@@ -12,6 +12,7 @@ D  Solved: the Remote takes 200 N along -X, and the loads arrived.
 """
 
 import FreeCAD as App
+import FreeCADGui as Gui
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simres_steps as r
@@ -114,6 +115,9 @@ def b_ok():
     p = s.item_panel()
     h.check("still one target", len(p.picks) == 1, p.picks)
     h.check("the front face is the reference", p.reference == (s.body(), front()), p.reference)
+    lit = {(e.ObjectName, n) for e in Gui.Selection.getSelectionEx() for n in e.SubElementNames}
+    h.check("the hole and the reference are both lit", len(lit) == 2, lit)
+    h.check("its arrows previewed", s.preview_count() > 0, s.preview_count())
     h.shot("bearing_reference")
     s.ok()
 

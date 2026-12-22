@@ -379,6 +379,8 @@ class ItemPanel(pickpanel.PickPanel):
         body = bodies.body_of(obj)
         if body is None or body.Name not in self.study_names:
             return False
+        if self._syncing:
+            return True  # (a pick of this dialog lit again: it was allowed when it was clicked)
         if self.active == 1:
             return _sim().reference_direction((obj, short)) is not None
         if self.whole:
