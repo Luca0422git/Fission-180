@@ -208,6 +208,7 @@ def describe_reference(ctx, args):
         data = rebuild.describe(ref, options)
     except (rebuild.RebuildError, recognize.RecognizeError) as exc:
         raise UserError(str(exc))
+    data["plan"] = _named_sketches(data.get("plan") or [])
     if detail == "plan":
         data = _without_face_lists(data)
     # (wave 8) never thousands of facets listed one by one: a list an AI then copied
@@ -259,6 +260,41 @@ def describe_reference(ctx, args):
 
 
 UNRECOGNIZED_FACES = {"plan": 8, "summary": 8, "full": 200}  # face selectors per group
+
+
+_SKETCH_WORDS = {
+    "hole": "Hole centres",
+    "revolve": "Half profile",
+    "extrude": "Outline",
+    "rib": "Rib line",
+    "thread": "Thread outline",
+}
+
+
+def _named_sketches(plan):
+    """The plan with a name for every sketch it makes: its steps are sent as they are, and a
+    sketch without a name stops the next one (every sketch an AI makes must have one)."""
+    out, counts = [], {}
+    for n, step in enumerate(plan):
+        args = step.get("args") or {}
+        if step.get("tool") in ("create_sketch", "create_curve_sketch") and not args.get("name"):
+            user = next(
+                (s for s in plan[n + 1 :] if s.get("tool") not in ("create_sketch", "create_curve_sketch")),
+                {},
+            )
+            word = _SKETCH_WORDS.get(user.get("tool"), "Sketch")
+            if user.get("tool") == "extrude":
+                if n == 0:
+                    word = "Base outline"
+                elif (user.get("args") or {}).get("operation") == "cut":
+                    word = "Cut outline"
+                else:
+                    word = "Boss outline"
+            counts[word] = counts.get(word, 0) + 1
+            name = word if counts[word] == 1 else "%s %d" % (word, counts[word])
+            step = dict(step, args=dict(args, name=name))
+        out.append(step)
+    return out
 
 
 def _honest_routes(ref, data, shapes, target):

@@ -619,6 +619,9 @@ def _swap(old, new, body):
     shelling._compute(new)  # its faces must exist to point the later steps at them
     shelling._repoint(old, new)
     modify_bodies.move_followers(old, new)
+    from . import configurations
+
+    configurations.step_replaced(old, new)  # (its columns in the configuration table)
     try:
         body.removeObject(old)
     except Exception:

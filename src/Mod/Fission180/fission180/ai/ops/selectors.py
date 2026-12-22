@@ -241,22 +241,23 @@ def select(shape, spec, element="edges"):
     if "on_faces" in spec or "not_on_faces" in spec:
         if element != "edges":
             raise SelectionError("'on_faces' only applies to edges")
-        key = "on_faces" if "on_faces" in spec else "not_on_faces"
-        face_names = select(shape, spec[key], "faces")
-        faces = [shape.getElement(name) for name in face_names]
-        if "loop" in spec and key == "on_faces":
-            face_edges = [e for f in faces for e in _loop_edges(f, spec["loop"])]
-        else:
-            face_edges = [e for f in faces for e in f.Edges]
-        # The shape's own edge numbers of those face edges, looked up in OpenCASCADE's edge
-        # map (findSubShape matches like isSame: same edge, orientation ignored; (None, 0)
-        # when not found), instead of comparing every edge with every face edge.
-        inside_ids = _edge_numbers(shape, face_edges)
-        if key == "on_faces":
-            items = [(i, e) for i, e in items if i in inside_ids]
-        else:
-            items = [(i, e) for i, e in items if i not in inside_ids]
-        checked(key)
+        for key in ("on_faces", "not_on_faces"):  # (both: they combine with AND, as all do)
+            if key not in spec:
+                continue
+            faces = [shape.getElement(name) for name in select(shape, spec[key], "faces")]
+            if "loop" in spec and key == "on_faces":
+                face_edges = [e for f in faces for e in _loop_edges(f, spec["loop"])]
+            else:
+                face_edges = [e for f in faces for e in f.Edges]
+            # The shape's own edge numbers of those face edges, looked up in OpenCASCADE's
+            # edge map (findSubShape matches like isSame: same edge, orientation ignored;
+            # (None, 0) when not found), instead of comparing every edge with every face edge.
+            inside_ids = _edge_numbers(shape, face_edges)
+            if key == "on_faces":
+                items = [(i, e) for i, e in items if i in inside_ids]
+            else:
+                items = [(i, e) for i, e in items if i not in inside_ids]
+            checked(key)
     if "at" in spec:
         conditions = spec["at"] if isinstance(spec["at"], list) else [spec["at"]]
         for at in conditions:

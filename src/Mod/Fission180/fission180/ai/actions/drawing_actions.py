@@ -383,6 +383,14 @@ def create_drawing(ctx, args):
                 % (board, ", ".join(drawing_exploded.storyboards(doc)))
             )
 
+    chosen = None
+    if args.get("configuration"):
+        if board:
+            raise UserError("Give storyboard or configuration, not both.")
+        from .configuration_actions import _row
+
+        chosen = _row(doc, args["configuration"])
+
     def work():
         page = drawing.create_drawing(
             doc,
@@ -396,8 +404,10 @@ def create_drawing(ctx, args):
         )
         if board:  # (From Animation: every view of the drawing shows the storyboard's end)
             drawing._add(page, "App::PropertyString", "Fission180Storyboard", board)
+        if chosen:
+            drawing._add(page, "App::PropertyString", "Fission180Configuration", chosen)
         if args.get("automatic"):
-            views = drawing.add_automatic_views(page, sources, board)
+            views = drawing.add_automatic_views(page, sources, board, chosen)
             return page, views
         area = _area(page)
         x, y = args.get("at", ((area[0] + area[2]) / 2.0, (area[1] + area[3]) / 2.0))
@@ -410,8 +420,13 @@ def create_drawing(ctx, args):
             args.get("style"),
             args.get("scale"),
         )
-        if board:
-            drawing_exploded.add_exploded(base, board)
+        if board or chosen:
+            if board:
+                drawing_exploded.add_exploded(base, board)
+            else:
+                from ... import drawing_configuration
+
+                drawing_configuration.set_configuration(base, chosen)
             if "scale" not in args:
                 drawing.set_scale(
                     base,
@@ -833,6 +848,8 @@ def edit_drawing_view(ctx, args):
         )
     if "storyboard" in args and drawing.kind(view) != "BaseView":
         raise UserError("Only a base view shows a storyboard (its projected views follow it).")
+    if "configuration" in args and drawing.kind(view) != "BaseView":
+        raise UserError("Only a base view shows a configuration (its projected views follow it).")
     if "gap" in args and view.TypeId != drawing.BROKEN:
         raise UserError("%s is not a broken view (gap is a break's)." % view.Label)
     if ("depth_mode" in args or "hatch" in args) and not drawing.is_section(view):
@@ -851,6 +868,15 @@ def edit_drawing_view(ctx, args):
                     "The design has no storyboard %r (Model: the design as it is)." % name
                 )
             drawing_exploded.set_representation(view, name)
+        if "configuration" in args:
+            from ... import drawing_configuration
+            from .configuration_actions import _row
+
+            row_id = _row(doc, args["configuration"]) if args["configuration"] else ""
+            try:
+                drawing_configuration.set_configuration(view, row_id)
+            except drawing.DrawingError as exc:
+                raise UserError(str(exc))
         if "orientation" in args:
             drawing.set_base_orientation(view, args["orientation"])
         if "style" in args or "tangent_edges" in args:

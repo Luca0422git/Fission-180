@@ -217,9 +217,9 @@ def _bind_moves(objects, left):
     """A Move keeps its formulas with its options, as its dialog does."""
     from .. import move
     from .actions.timeline_actions import step_kind
-    from .ops import bodies_ops
+    from .ops.bodies_ops import MOVE_KEYS
 
-    wanted = {k: left[k][0] for k in left if k in bodies_ops.MOVE_KEYS}
+    wanted = {k: left[k][0] for k in left if k in MOVE_KEYS}
     for obj in objects if wanted else ():
         if step_kind(obj) != "move_bodies":
             continue

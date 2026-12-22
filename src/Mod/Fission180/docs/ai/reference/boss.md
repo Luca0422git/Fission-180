@@ -62,7 +62,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Boss. Its id is 'Boss'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm; Body2: 8531.15 mm3, 60 x 40 x 10 mm.
+Done: AI: Boss. Its id is 'Boss'. Bodies now: Body1: 13345.6 mm3, 60 x 40 x 20.85 mm; Body2: 8531.15 mm3, 60 x 40 x 10 mm. Head side in Body2 (step Boss): 10 mm across, hole 3.4 mm through, counterbore 6.5 mm. Thread side in Body1 (step Boss_Side2): 7.5 mm across, hole 2.4 mm, down to 1 mm above the end.
 ```
 
 ## More argument examples

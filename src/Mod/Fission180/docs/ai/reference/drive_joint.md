@@ -6,7 +6,7 @@ Fusion: ASSEMBLE > Drive Joints. Category: Assemble. Changes the design (one und
 
 ## What it does
 
-Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; what hangs on it follows. joint: its id.
+Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; what hangs on it follows. joint: its id. lock: true holds it where it stands (nothing moves it), false lets it move again.
 
 ## Arguments
 
@@ -15,6 +15,7 @@ Put a joint at an angle (degrees) and / or slide distance (mm), within its limit
 | `joint` (required) | string |  |  |  | the joint |
 | `angle` | number | deg |  |  | (degrees) |
 | `slide` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `lock` | boolean |  |  |  |  |
 
 ## Answer
 

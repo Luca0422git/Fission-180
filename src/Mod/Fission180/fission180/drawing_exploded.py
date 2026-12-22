@@ -460,6 +460,8 @@ def add_exploded(view, name):
     if not sources:
         raise ExplodedError("The view shows no parts.")
     moves, hidden = moves_for(doc, sources, name)  # (raises with the reason)
+    if getattr(copy_of(view), "Configuration", ""):
+        remove_exploded(view)  # (it showed one configuration: a storyboard shows the design)
     copy = copy_of(view)
     if copy is None:
         copy = doc.addObject("Part::FeaturePython", "ExplodedCopy")
@@ -504,7 +506,7 @@ def remove_exploded(view):
 def set_representation(view, name):
     """Fusion's Representation of a base view: MODEL (or "") or a storyboard's name."""
     if not name or name == MODEL:
-        return remove_exploded(view)
+        return remove_exploded(view) if storyboard_of(view) else False
     if storyboard_of(view) == name:
         return False
     add_exploded(view, name)
@@ -534,8 +536,8 @@ def refresh(page):
     seen = set()
     for view in drawing.all_views(page):
         copy = copy_of(view)
-        if copy is None or copy.Name in seen:
-            continue
+        if copy is None or copy.Name in seen or getattr(copy, "Configuration", ""):
+            continue  # (a view of a configuration: drawing_configuration.refresh)
         seen.add(copy.Name)
         wanted = drawing._view_sources(view)
         touched = False

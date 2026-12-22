@@ -53,76 +53,32 @@ The answer:
 
 ```text
 Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.
-{
- "study": "Study 1 - Static Stress",
- "id": "SimStudy",
- "solved": true,
- "out_of_date": false,
- "verdict": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.",
- "safety": {
-  "lowest": 1.2682905880492759,
-  "at": [
-   6.121,
-   26.1309,
-   10.0
-  ],
-  "body": "Body1",
-  "target": 2.0
- },
- "results": {
-  "safety": {
-   "title": "Safety Factor",
-   "unit": "",
-   "min": 1.2682905880492759,
-   "min_at": [
-    6.121,
-    26.1309,
-    10.0
-   ],
-   "max": 15.0,
-   "max_at": [
-    60.0,
-    0.0,
-    0.0
-   ]
-  },
-  "von_mises": {
-   "title": "Stress: Von Mises",
-   "unit": "MPa",
-   "min": 0.8704580045044562,
-   "min_at": [
-    0.0,
-    26.5958,
-    5.0118
-   ],
-   "max": 163.21180804343996,
-   "max_at": [
-    6.121,
-    26.1309,
-    10.0
-   ]
-  },
-  "displacement": {
-   "title": "Displacement: Total",
-   "unit": "mm",
-   "min": 0.0,
-   "min_at": [
-    0.0,
-    0.0,
-    0.0
-   ],
-   "max": 0.21201575620458465,
-   "max_at": [
-    60.0,
-    20.0,
-    0.0
-   ]
-  }
- },
- "bodies": {
-  "Body1": {
-   "displacement_max": 0.21201575620458465,
-... (44 more lines)
+{"study":"Study 1 - Static Stress",
+"id":"SimStudy",
+"solved":true,
+"out_of_date":false,
+"verdict":"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.",
+"safety":{"lowest":1.2682905880492759,"at":[6.121,26.1309,10],"body":"Body1","target":2},
+"results":{"safety":{"title":"Safety Factor","unit":"","min":1.2682905880492759,"min_at":[6.121,26.1309,10],"max":15,"max_at":[60,0,0]},
+"von_mises":{"title":"Stress: Von Mises","unit":"MPa","min":0.8704580045044562,"min_at":[0,26.5958,5.0118],"max":163.21180804343996,"max_at":[6.121,26.1309,10]},
+"displacement":{"title":"Displacement: Total","unit":"mm","min":0,"min_at":[0,0,0],"max":0.21201575620458465,"max_at":[60,20,0]}},
+"bodies":{"Body1":{"displacement_max":0.21201575620458465,"material":"Steel-Generic","name":"Body","safety_min":1.2682905880492759,"von_mises_max":163.21180804343996}},
+"reactions":{"Fixed 1":{"total":1999.9997520000024,"x":-2.3900000201138027e-05,"y":0.00010369999988313339,"z":1999.9997519999997}},
+"mesh":{"elements":528,"largest":13.167346157534286,"mesher":"gmsh","nodes":1137,"order":"parabolic","over_limit":0,"size":7.280109889280518,"smallest":4.296612122541806,"worst_aspect":5.295692544936329},
+"safety_basis":"yield",
+"notes":[],
+"units":"mm, N, MPa",
+"solver":{"Mesh":{"Nodes":"1,137",
+"Degrees of freedom":"3,411",
+"Elements":"528",
+"Element order":"Parabolic (10-node tetrahedra)",
+"Element size":"7.28 mm",
+"Smallest element edge":"4.297 mm",
+"Largest element edge":"13.17 mm",
+"Worst aspect ratio":"5.3",
+"Elements over the aspect ratio limit":"0",
+"Mesher":"Gmsh"}},
+"solve_seconds":0.4}
 ```
 
 ## More argument examples

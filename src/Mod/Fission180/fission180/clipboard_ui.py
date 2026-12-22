@@ -1,8 +1,15 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Copy (Ctrl+C), Paste (Ctrl+V) and Paste New of components and bodies, Fusion's way.
+"""Copy (Ctrl+C), Cut (Ctrl+X), Paste (Ctrl+V) and Paste New of components and bodies,
+Fusion's way.
 
   Copy       remembers the selected components / bodies (a browser row, or something of
              them clicked in the 3D view)
+  Cut        the same, to move them: nothing changes in the design until Paste, which puts
+             them into the active component (or the one whose row was right-clicked), where
+             they stand: Fusion's "cut / paste" way of moving a body to another component.
+             What is inside goes along (a body's sketches and features), joints follow their
+             part; a joint that would then join a component to itself is switched off, and the
+             message names it. The cut is used up by its Paste.
   Paste      a component: a linked instance ("Bracket:2", instances.py: editing the
              original changes it too), in the active component (or the component whose
              row was right-clicked); a body: Move/Copy opens with Create Copy on
@@ -21,7 +28,7 @@ from . import commands, components, instances, log, ui_icon_path, warn
 from . import transactions
 from .compat import QtCore
 
-_CLIP = {"doc": None, "names": []}
+_CLIP = {"doc": None, "names": [], "cut": False}
 
 
 def _in_sketch():
@@ -52,6 +59,45 @@ def _selected(doc):
     return found
 
 
+def _remember(doc, objects, cut):
+    _CLIP["doc"] = doc.Name
+    _CLIP["names"] = [o.Name for o in objects]
+    _CLIP["cut"] = bool(cut)
+
+
+def forget():
+    """Nothing is copied or cut any more (a cut is used up by its Paste)."""
+    _CLIP.update({"doc": None, "names": [], "cut": False})
+
+
+def is_cut(doc=None):
+    """What Paste holds was cut: it moves instead of making a copy."""
+    return bool(_CLIP["cut"]) and bool(clipboard(doc))
+
+
+def cut(objects=None):
+    """Remember components / bodies to move with Paste. Returns how many."""
+    doc = App.ActiveDocument
+    if doc is None:
+        commands.tell("Open or start a design first.")
+        return 0
+    objects = [o for o in (objects if objects is not None else _selected(doc)) if o is not None]
+    if not objects:
+        commands.tell("Select a component or a body to cut (click it, or its browser row).")
+        return 0
+    for obj in objects:
+        why = components.why_not_moved(obj)
+        if why:
+            commands.tell(why)
+            return 0
+    _remember(doc, objects, True)
+    commands.tell(
+        "Cut: %s. Right-click the component it goes into, then Paste."
+        % ", ".join(o.Label for o in objects)
+    )
+    return len(objects)
+
+
 def copy(objects=None):
     """Remember components / bodies for Paste. Returns how many."""
     doc = App.ActiveDocument
@@ -62,8 +108,7 @@ def copy(objects=None):
     if not objects:
         commands.tell("Select a component or a body to copy (click it, or its browser row).")
         return 0
-    _CLIP["doc"] = doc.Name
-    _CLIP["names"] = [o.Name for o in objects]
+    _remember(doc, objects, False)
     log("copied: %s" % ", ".join(o.Label for o in objects))
     return len(objects)
 
@@ -95,7 +140,7 @@ def _target(doc, source, into):
 
 
 def paste(into=None, new=False):
-    """Paste (or Paste New) what was copied; then Move/Copy opens on it."""
+    """Paste (or Paste New) what was copied; then Move/Copy opens on it. What was cut moves."""
     doc = App.ActiveDocument
     if doc is None:
         commands.tell("Open or start a design first.")
@@ -106,6 +151,8 @@ def paste(into=None, new=False):
         return []
     if not commands.finish_open_dialog():
         return []
+    if _CLIP["cut"]:
+        return _paste_cut(doc, found, into)
     parts = [o for o in found if components.is_component(o)]
     others = [o for o in found if not components.is_component(o)]
     made = []
@@ -138,6 +185,52 @@ def paste(into=None, new=False):
         bodies = [o for o in others if o.TypeId == "PartDesign::Body"]
         QtCore.QTimer.singleShot(0, lambda: _copy_bodies(doc.Name, [b.Name for b in bodies]))
     return made
+
+
+def _paste_cut(doc, found, into):
+    """Paste after Cut: the parts go into the component, where they stand, one undo step."""
+    from . import components_ui
+
+    target = into if into is not None else components.active_component(doc)
+    why = components.why_not_into(target, found)
+    if why:
+        commands.tell(why)  # (the cut stays: another component can still take it)
+        return []
+    before = _joined_now(doc)
+    try:
+        moved = components_ui.move_objects(doc, found, target, title="Cut and Paste")
+    except Exception as exc:
+        commands.tell("Could not paste: %s" % exc)
+        warn("paste: %s" % exc)
+        return []
+    where = target.Label if target is not None else "the design's top level"
+    names = ", ".join(o.Label for o in found)
+    if not moved:
+        commands.tell("%s is in %s already." % (names, where))
+        return []
+    forget()
+    off = [j for j in before if j not in _joined_now(doc)]
+    lost = [doc.getObject(n) for n in off]
+    lost = [j.Label for j in lost if j is not None]
+    if lost:
+        commands.tell(
+            "%s moved to %s. Switched off, because both sides are in one component now: %s."
+            % (names, where, ", ".join(lost))
+        )
+    else:
+        log("cut and pasted: %s to %s" % (names, where))
+    _refresh_browser()
+    return found
+
+
+def _joined_now(doc):
+    """The names of the joints that hold (not switched off)."""
+    try:
+        from . import joints
+
+        return [j.Name for j in joints.joints(doc) if not getattr(j, "Suppressed", False)]
+    except Exception:
+        return []
 
 
 def _move_after(doc_name, names, step=None):
@@ -211,6 +304,28 @@ class CopyCommand:
             warn("Copy failed: %s" % exc)
 
 
+class CutCommand:
+    def GetResources(self):
+        return {
+            "MenuText": "Cut",
+            "ToolTip": "Cut the selected component or body (Ctrl+X); Paste then moves it into "
+            "another component",
+            "Pixmap": ui_icon_path("new_component"),
+        }
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        try:
+            if _in_sketch():
+                Gui.runCommand("Sketcher_Cut")
+                return
+            cut()
+        except Exception as exc:
+            warn("Cut failed: %s" % exc)
+
+
 class PasteCommand:
     new = False
     text = "Paste"
@@ -249,6 +364,7 @@ class PasteNewCommand(PasteCommand):
 
 COMMANDS = {
     "Fission180_Copy": CopyCommand,
+    "Fission180_Cut": CutCommand,
     "Fission180_Paste": PasteCommand,
     "Fission180_PasteNew": PasteNewCommand,
 }

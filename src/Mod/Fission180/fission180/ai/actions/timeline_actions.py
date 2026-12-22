@@ -9,7 +9,7 @@ later steps keep their faces and edges (follow.py)."""
 import time
 
 from ... import warn
-from .. import bridge_core, executor, value_fit
+from .. import bridge_core, change_notes, executor, reply, step_words, value_fit
 from ..executor import UserError, _broken, json_result, jsonable, summary
 from . import action
 
@@ -46,7 +46,9 @@ def get_timeline(ctx, args):
     tl = timeline_ops.timeline(doc)
     values = _values_of(doc)
     rows = []
-    for item in tl.items:
+    start = int(args.get("start", 0))
+    shown, _left = reply.page(tl.items, args.get("limit", reply.STEPS), start)
+    for item in shown:
         obj = doc.getObject(item.name)
         row = {
             "index": item.index,
@@ -68,15 +70,23 @@ def get_timeline(ctx, args):
             row["group"] = item.group
             row["group_name"] = item.group_name
         if item.name in values:
-            row["values"] = values[item.name]
+            row["values"], cut = reply.few(values[item.name], args.get("values", reply.VALUES))
+            if cut:
+                row["more_values"] = cut  # (get_step has them all)
+        if row["kind"]:
+            row = reply.usual(row, state="done", type=row["type"])
         rows.append(row)
     after = tl.items[tl.marker - 1].name if 0 < tl.marker <= len(tl.items) else None
-    return json_result(
-        {
-            "steps": rows,
-            "history_marker": {"after_step": after, "slot": tl.marker, "at_end": tl.at_end},
-        }
-    )
+    out = {
+        "steps": rows,
+        "history_marker": {"after_step": after, "slot": tl.marker, "at_end": tl.at_end},
+    }
+    later = len(tl.items) - start - len(rows)
+    if len(rows) < len(tl.items):
+        out["count"] = len(tl.items)
+    if later > 0:
+        out["more_steps"] = reply.more(later, "start: %d" % (start + len(rows)))
+    return json_result(out)
 
 
 # -- what kind of step --------------------------------------------------------------------------
@@ -474,6 +484,8 @@ def _checked_changes(obj, kind, changes):
     keys = _option_keys(obj, kind)
     if keys is None:
         return changes
+    if kind == "hole":
+        keys = list(keys) + ["fastener_head"]  # (the hole tool's: sizes the head's pocket)
     known = {_norm(k): k for k in keys}
     out = {}
     unknown = []
@@ -574,6 +586,32 @@ class _Unchanged(UserError):
     """An edit that left the step exactly as it was (taken back: no Undo step)."""
 
 
+def _redefine_sketch_plane(ctx, sketch, plane):
+    """Right-click a sketch > Redefine Sketch Plane: what was made from it follows."""
+    from ... import sketch_plane, timeline_ops
+
+    plane = str(plane)
+    roles = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
+    if plane.upper() in roles:
+        role, body = roles[plane.upper()], timeline_ops.body_of(sketch)
+        found = [f for f in body.Origin.OriginFeatures if f.Role == role] if body else []
+        if not found:
+            raise UserError("%s is in no body, so its plane cannot be changed." % sketch.Label)
+        target = (found[0], "")
+    else:
+        name, _dot, face = plane.partition(".")
+        target = (ctx.resolve(name), face)
+        if not face and target[0].TypeId not in ("PartDesign::Plane", "App::Plane"):
+            raise UserError('%s is no plane: name one of its flat faces ("%s.Face1").' % (name, name))
+    doc = sketch.Document
+    before = _broken(doc)
+    try:
+        ctx.change(lambda: sketch_plane.place(sketch, target))
+    except sketch_plane.PlaneRefused as exc:
+        raise UserError("%s Nothing was changed." % exc)
+    return ctx.done("Done: %s." % ctx.title, doc, before)
+
+
 @action("edit_step")
 def edit_step(ctx, args):
     from ... import joints, parameters_core
@@ -589,9 +627,12 @@ def edit_step(ctx, args):
     if kind is None:
         raise UserError("Fission 180 cannot edit a %s step here." % obj.TypeId.split("::")[-1])
     if kind == "sketch":
+        if set(changes) == {"plane"}:
+            return _redefine_sketch_plane(ctx, obj, changes["plane"])
         raise UserError(
             "A sketch is changed with add_to_sketch, set_sketch_dimension, "
-            "sketch_constraint and sketch_delete."
+            "sketch_constraint and sketch_delete; edit_step takes only its plane "
+            '({"plane": "XZ"}, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
         )
     if kind == "fillet_sets":
         raise UserError(
@@ -704,13 +745,14 @@ def edit_step(ctx, args):
             "Not done (%s): %s%s%s" % (ctx.title, text, "" if text.endswith(".") else ".", extra)
         )
     made = builder.objects.get(name)  # (some edits make the step anew: a Shell's)
-    if made is not None and executor._alive(made) and made.Name != name:
-        return ctx.done(
-            "Done: %s. The step was made anew: its id is now %r." % (ctx.title, made.Name),
-            doc,
-            before,
-        )
-    return ctx.done("Done: %s." % ctx.title, doc, before)
+    words = ""
+    if made is not None and executor._alive(made):
+        obj = made
+        if made.Name != name:
+            words = " The step was made anew: its id is now %r." % made.Name
+    facts = step_words.words(obj) if executor._alive(obj) else ""
+    words += (" It is now: %s." % facts if facts else "") + change_notes.pattern_words(obj)
+    return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
 
 
 # Values of a step whose safe side is toward 0 (value_fit, as the dialogs hold them), per
@@ -853,13 +895,52 @@ def _edit_extrude(doc, feature, changes):
     _settle(doc, records)
 
 
+def _hole_changes(feature, old, changes):
+    """The changes with size and designation agreeing, as the hole tool and the dialog make
+    them ("make the holes fit M5": size "M5" alone was ignored, the hole stayed M6 and the
+    answer said Done). A size that cannot count is refused, with what to set instead."""
+    from ..ops import hole_ops
+    from ..ops.core import BuildError
+
+    changes = {k: v for k, v in changes.items() if k != "fastener_head"}
+    tap = changes.get("tap_type", old["tap_type"])
+    named = [k for k in ("size", "designation") if k in changes]
+    if named and tap not in ("clearance", "tapped"):
+        raise UserError(
+            "%s is a %s hole: %s only counts with tap_type clearance (a screw goes through it) "
+            "or tapped (the screw's thread is in it). Set tap_type with it, or set diameter. "
+            "Nothing was changed." % (feature.Label, tap, " and ".join(named))
+        )
+    if (
+        "diameter" in changes
+        and tap in ("clearance", "tapped", "taper")
+        and abs(float(changes["diameter"]) - feature.Diameter.Value) > 1e-6
+    ):
+        raise UserError(
+            "%s is a %s hole for %s: its diameter comes from that size. Set size (or fit), or "
+            "tap_type simple with the diameter. Nothing was changed."
+            % (feature.Label, tap, changes.get("designation") or old["designation"])
+        )
+    if named or "standard" in changes:
+        found = {"standard": changes.get("standard", old["standard"])}
+        found.update({k: changes[k] for k in named})
+        try:
+            hole_ops._size_and_designation(found, {"op": "hole", "id": feature.Name})
+        except BuildError as exc:
+            raise UserError("%s. Nothing was changed." % exc)
+        changes.update(found)
+    return changes
+
+
 def _edit_with(doc, feature, changes, kind):
     from ... import emboss, hole, thread
 
     records = _later(doc, feature)
     if kind == "hole":
         options = hole.read(feature)
-        options.update(changes)
+        options.update(_hole_changes(feature, options, changes))
+        if changes.get("fastener_head"):
+            options = hole.with_fastener_head(options)
         try:
             hole.apply(feature, options)
         except hole.HoleError as exc:
@@ -1107,21 +1188,37 @@ def list_parameters(ctx, args):
     derived = parameters.derived_parameters(doc)
     if derived:
         out["derived"] = derived
-    if args.get("model", True):
+    if args.get("model", True) or args.get("step"):
+        found = parameters.model_parameters(doc)
+        if args.get("step"):
+            step = ctx.resolve(args["step"], "step").Name
+            found = [row for row in found if row["object"] == step]
         rows = []
-        for row in parameters.model_parameters(doc):
-            rows.append(
-                {
-                    "step": row["object"],
-                    "step_label": row["owner"],
-                    "label": row["label"],
-                    "name": row.get("name", ""),
-                    "value": _round(row["size"]),
-                    "unit": row["unit"],
-                    "expression": row["typed"],
-                }
-            )
+        start = int(args.get("start", 0))
+        shown, _left = reply.page(found, args.get("limit", reply.PARAMETERS), start)
+        labels = {}
+        for row in shown:
+            line = {"step": row["object"], "label": row["label"]}
+            if row.get("name") and row["name"] != row["label"]:
+                line["name"] = row["name"]
+            line["value"] = _round(row["size"])
+            if row["unit"] != "mm":
+                line["unit"] = row["unit"]
+            if row["typed"]:
+                line["expression"] = row["typed"]
+            rows.append(line)
+            if row["owner"] != row["object"]:
+                labels[row["object"]] = row["owner"]
         out["model"] = rows
+        if labels:
+            out["steps"] = labels
+        later = len(found) - start - len(rows)
+        if len(rows) < len(found):
+            out["count"] = len(found)
+        if later > 0:
+            out["more"] = reply.more(
+                later, "start: %d, or step for one step's" % (start + len(rows))
+            )
     return json_result(out)
 
 

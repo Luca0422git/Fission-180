@@ -128,8 +128,38 @@ def save(ctx, args):
     return bridge_core.result("Saved as %s." % path)
 
 
+def _save_component(ctx, args):
+    """Right-click a component > Save Copy As."""
+    from ... import components, save_copy_ui, versions
+
+    comp = ctx.resolve(args["component"])
+    if not components.is_component(comp):
+        raise UserError("%s is not a component." % args["component"])
+    path = ctx.full_path(args["path"])
+    if not versions.is_design(path):
+        raise UserError("The path must end in .FCStd.")
+    _check_overwrite(ctx, path, None)
+    try:
+        new, hidden = save_copy_ui.copy_to_design(comp)
+    except ValueError as exc:
+        raise UserError(str(exc))
+    try:
+        ctx.host.save(new, path)
+    finally:
+        if new.Name in App.listDocuments():
+            App.closeDocument(new.Name)
+    if not os.path.isfile(path):
+        raise UserError("The copy could not be saved to %s." % path)
+    text = "Saved %s as the design %s; the open design is unchanged." % (comp.Label, path)
+    if hidden:
+        text += " It uses %s: that came along, hidden." % ", ".join(hidden)
+    return bridge_core.result(text)
+
+
 @action("save_as")
 def save_as(ctx, args):
+    if args.get("component"):
+        return _save_component(ctx, args)
     return save(ctx, {"path": args["path"]})
 
 
@@ -592,7 +622,15 @@ def import_file(ctx, args):
             if other is None:
                 other = App.openDocument(path, True)
                 App.setActiveDocument(doc.Name)
-            comp = design_insert.insert_linked(doc, other, parent, label)
+            row_id = None
+            if args.get("configuration"):
+                from .configuration_actions import _row
+
+                row_id = _row(other, args["configuration"])
+            try:
+                comp = design_insert.insert_linked(doc, other, parent, label, row_id)
+            except ValueError as exc:
+                raise UserError(str(exc))
             return (
                 "Inserted %s as the linked component %r." % (os.path.basename(path), comp.Name),
                 comp.Name,
