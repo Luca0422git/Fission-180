@@ -387,5 +387,56 @@ class Behaviour(Base):
             mb.boolean(*box(0, 0, 0, 1, 1, 1), *box(0, 0, 0, 1, 1, 1), "Merge")
 
 
+class Portions(unittest.TestCase):
+    """The pairs of triangles that may meet are looked at in portions: all at once took 6 GB of
+    memory for a mesh of a million triangles."""
+
+    def test_small_portions_same_pairs(self):
+        def wave(z):  # a sheet of 2 x 20 x 20 triangles closed below by a point
+            n, points, facets = 21, [], []
+            for i in range(n):
+                for j in range(n):
+                    points.append((i, j, z + 0.4 * ((i * 7 + j * 3) % 5) / 5.0))
+            for i in range(n - 1):
+                for j in range(n - 1):
+                    a, b, c, d = i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1
+                    facets += [(a, b, c), (a, c, d)]
+            edge = {}
+            for f in facets:
+                for k in range(3):
+                    edge[f[k], f[(k + 1) % 3]] = True
+            points.append((10.0, 10.0, z - 30.0))
+            facets += [(v, u, len(points) - 1) for u, v in edge if (v, u) not in edge]
+            return np.array(points, dtype=float), np.array(facets)
+
+        (pa, fa), (pb, fb) = wave(0.0), wave(0.2)
+
+        def pairs():
+            sizes = []
+            real = mb._Engine._meeting
+
+            def meeting(engine, tri, ia, ib):
+                sizes.append(len(ia))
+                return real(engine, tri, ia, ib)
+
+            mb._Engine._meeting = meeting
+            try:
+                ia, ib = mb._Engine(pa, fa, pb, fb, "Join", None)._pairs()
+            finally:
+                mb._Engine._meeting = real
+            return ia.tolist(), ib.tolist(), sizes
+
+        whole = pairs()
+        most, mb.PAIRS_AT_ONCE = mb.PAIRS_AT_ONCE, 50
+        try:
+            portions = pairs()
+        finally:
+            mb.PAIRS_AT_ONCE = most
+        self.assertGreater(len(whole[0]), 100)
+        self.assertEqual(portions[:2], whole[:2])
+        self.assertLessEqual(max(portions[2]), 50)
+        self.assertGreater(len(portions[2]), 10)
+
+
 if __name__ == "__main__":
     unittest.main()

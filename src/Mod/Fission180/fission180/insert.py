@@ -766,6 +766,10 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     round area or cannot make a right solid of it, the flat faces are built."""
     if mesh is None or mesh.CountFacets == 0:
         raise InsertError("The mesh body has no triangles.")
+    if mesh.CountFacets > MOST_TRIANGLES:  # (said at once, not after the memory is full)
+        raise _TooManyFaces(TOO_MANY_TRIANGLES % format(mesh.CountFacets, ","))
+    if method == "Faceted":
+        _not_too_many(mesh.CountFacets)
     from . import mesh as mesh_steps
 
     if not mesh_steps.is_closed(mesh):
@@ -970,6 +974,11 @@ class _NotFlat(ValueError):
         self.facets = facets
 
 
+MOST_TRIANGLES = 1000000  # of a mesh: this many take 2 GB and minutes before a face is made
+TOO_MANY_TRIANGLES = (
+    "The mesh has %s triangles, too many to convert. Give it fewer first (MESH tab > Reduce or "
+    "Remesh), then convert it."
+)
 MOST_FLAT = 150000  # flat faces of one solid: 100,000 take 4 GB of memory and minutes to show
 TOO_MANY_FACES = (
     "The solid would have %s flat faces, too many to work with. Give the mesh fewer faces first "
