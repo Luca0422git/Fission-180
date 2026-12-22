@@ -15,15 +15,22 @@ import numpy as np
 
 from . import mesh_fit_core as fc
 
-NARROW = 5.0  # triangle edges: a surface less wide than this is a rounded edge, not a face
+NARROW = 10.0  # triangle edges: a face less wide than this may be a strip of a round one, or a round
 TALL = 4.0  # triangle edges: a hole or post (a full turn) at least this long is kept
 REACH = 2.0  # triangle edges: a rounded edge's middle lies at most this far off the surfaces
+OFF = 1.5  # triangle edges: the scan may lie this far off its faces (but for spikes)
 HOPS = 14  # triangles: how far a surface may take in triangles beside it
 FACING = 0.25  # (cosine) a triangle facing further away than this is not on the surface
 SURE = 0.45  # a round surface fits within this share of the tolerance, typically
 FEW = 40  # triangles: a leftover this small joins the face beside it
 SURE_ROUND = 0.9  # the same for a whole hole or post
+SCRAPS = 0.01  # of the area: what no face holds, joining the faces beside it
 ROUNDS = 8
+SEEDS = 20  # places in a leftover piece where a surface is tried
+PATCHES = (80, 300)  # triangles round such a place
+SAMPLE = 3000  # triangles a surface is tried on
+LIKELY = {"plane": 1.4, "cylinder": 1.2, "sphere": 0.9, "cone": 0.8}
+MOST_FACES = 200  # faces found that way: more is a free form
 
 
 def sides(facets):
@@ -65,9 +72,18 @@ def turn(model, X):
     return len(at) / 36.0
 
 
+def _hardly_round(model, X):
+    """Whether the surface turns less than 20 degrees from its middle to nearly all of X: on a
+    noisy scan that is a flat face whose edges are rounded."""
+    way = model.normal(X)
+    middle = fc._unit(way.mean(axis=0))
+    return float(np.quantile(way @ middle, 0.05)) > math.cos(math.radians(20.0))
+
+
 def simplest(X, N, C, tol, kinds=("plane", "cylinder", "cone", "sphere")):
     """The first kind of surface that holds the points well (its model), or None. Some of them,
     3 in 10, may lie off it: a scan's 2 mm hole flares at both rims."""
+    flat = None  # (a flat face that leaves many points out: taken when nothing round fits)
     for kind in kinds:
         near = np.ones(len(X), bool)
         for _round in range(8):
@@ -85,9 +101,16 @@ def simplest(X, N, C, tol, kinds=("plane", "cylinder", "cone", "sphere")):
         # (a small hole's own noise cannot be cleaned off: its triangles turn too much from one
         # to the next. All the way round a cylinder, points no further off than noise are sure)
         round_ = kind == "cylinder" and turn(model, X[near]) > 0.95
-        if math.sqrt(float(np.mean(d[near] ** 2))) <= (SURE_ROUND if round_ else SURE) * tol:
-            return model
-    return None
+        if math.sqrt(float(np.mean(d[near] ** 2))) > (SURE_ROUND if round_ else SURE) * tol:
+            continue
+        if kind == "plane" and near.mean() < 0.85:
+            flat = model
+            continue
+        if flat is not None:
+            if _hardly_round(model, X[near]):
+                return flat
+        return model
+    return flat
 
 
 def _points(m, facets):
@@ -103,7 +126,7 @@ def sharpened(m, region, models, tol, tick=None):
     """(points, region, models, info) of the part with its narrow rounds given to the faces
     beside them, or None when a part of it belongs to no face. info: "radius" (typical, mm, or
     None) and "length" (mm) of the rounded edges, "area" (of what was rounded, mm2), "off" (mm: how far the
-    scan lies off the faces at most: at the rounds)."""
+    scan lies off the faces: most at the rounds)."""
     edge = math.sqrt(4.0 * float(np.median(m.area)) / math.sqrt(3.0))
     f, g, a, b = sides(m.F)
     long = np.linalg.norm(m.P[a] - m.P[b], axis=1)
@@ -122,9 +145,11 @@ def sharpened(m, region, models, tol, tick=None):
         model = info["model"]
         whole = model.kind in ("cylinder", "cone") and turn(model, X) > 0.95
         wide = 2.0 * area[r] / max(border[r], 1e-9)
-        if wide < NARROW * edge and not (whole and wide >= TALL * edge):
+        if not whole and (model.kind not in ("plane", "torus") or wide < NARROW * edge):
+            continue  # (looked for again below, with all the triangles that may be on it)
+        if whole and wide < TALL * edge:
             continue
-        if model.kind != "plane" and not whole:
+        if model.kind != "plane" and not (whole and model.kind == "cylinder"):
             flat = simplest(X, m.normal[facets], m.centroid[facets], tol, ("plane",))
             if flat is not None:  # (a cylinder of 680 mm radius is a flat face)
                 model = flat
@@ -137,9 +162,10 @@ def sharpened(m, region, models, tol, tick=None):
     given = label.copy()
     limit = REACH * edge
     late = set()  # the faces found that way
-    for _round in range(ROUNDS):
+    beside = _beside(f, g, len(label))
+    for turn_ in range(MOST_FACES):
         if tick is not None:
-            tick(_round / float(ROUNDS))
+            tick(min(turn_ / 30.0, 0.9))
         label = _given(m, given, strong, f, g, limit)
         left = label < 0
         if not left.any():
@@ -147,29 +173,36 @@ def sharpened(m, region, models, tol, tick=None):
         # what is far from every face: a face of its own that came in strips
         root = pieces(np.where(left, -1, np.arange(len(label)) + 1), f, g)
         ids, sizes = np.unique(root[left], return_counts=True)
-        found = False
-        for k in ids[np.argsort(-sizes)].tolist():
-            facets = np.flatnonzero(left & (root == k))
-            if len(facets) < FEW:
-                break
-            X = _points(m, facets)
-            model = simplest(X, m.normal[facets], m.centroid[facets], tol)
-            if model is None:
-                continue
-            r = count
-            count += 1
-            strong[r] = {"model": model, "sense": _sense(m, model, facets), "kind": model.kind}
-            given[facets] = r
-            late.add(r)
-            found = True
-        if not found:
-            if sizes.max() >= FEW:
-                return None  # (a part of it is on no face: a free form)
+        if sizes.max() < FEW:
             label = _filled(label, f, g)
             break
+        facets = np.flatnonzero(left & (root == ids[np.argmax(sizes)]))
+        X = _points(m, facets)
+        model = simplest(X, m.normal[facets], m.centroid[facets], tol)
+        own = facets
+        if model is None or model.kind != "cylinder" or turn(model, X) < 0.95:
+            # (not a hole or a post: among all triangles that no face holds well, for the faces
+            # beside a fillet reach over its edges, and the strip between them looks flat)
+            loose = _given(m, given, strong, f, g, 0.7 * tol) < 0
+            model, own = _most(m, np.flatnonzero(loose), facets, beside, f, g, tol, tick)
+        if model is None and m.area[left].sum() <= SCRAPS * m.area.sum():
+            label = _filled(label, f, g)
+            break
+        if model is None:
+            return None  # (a part of it is on no face: a free form)
+        r = count
+        count += 1
+        strong[r] = {"model": model, "sense": _sense(m, model, own), "kind": model.kind}
+        given[own] = r
+        late.add(r)
     else:
         return None
-    beside = _beside(f, g, len(label))
+    before = set(strong)
+    _joined(m, given, strong, f, g, tol)
+    if set(strong) != before:
+        label = _filled(_given(m, given, strong, f, g, limit), f, g)
+        if (label < 0).any():
+            return None
     for _round in range(ROUNDS):
         label = _smooth(m, label, f, g, beside)
         opened = _unpinched(m, label, f, g, a, b)
@@ -197,10 +230,14 @@ def sharpened(m, region, models, tol, tick=None):
     P = moved(m, label, out)
     info = {"area": float(m.area[~keep].sum())}
     info["radius"], info["length"] = rounds(m, label, out, f, g, a, b, 2.0 * tol)
-    info["off"] = max(
-        float(np.abs(one["model"].distance(_points(m, label == r))).max())
-        for r, one in enumerate(out)
-    )
+    far = np.zeros(len(m.F))
+    for r, one in enumerate(out):
+        i = np.flatnonzero(label == r)
+        far[i] = np.abs(one["model"].distance(m.centroid[i]))
+    # (of all but 1 in 500 triangles: strong noise leaves a few spikes)
+    info["off"] = float(np.quantile(far, 0.998))
+    if info["off"] > OFF * edge + 2.0 * tol:
+        return None  # (a face far off the scan: better no solid than a wrong one)
     return P, label, out, info
 
 
@@ -301,7 +338,7 @@ def rounds(m, label, models, f, g, a, b, least):
 def _joined(m, label, strong, f, g, tol):
     """Neighbouring pieces of one surface made one (label and strong are changed): a bore found
     as two halves would keep a jagged line between them."""
-    apart = label[f] != label[g]
+    apart = (label[f] != label[g]) & (label[f] >= 0) & (label[g] >= 0)
     pairs = np.unique(np.sort(np.column_stack([label[f[apart]], label[g[apart]]]), axis=1), axis=0)
     into = {r: r for r in strong}
     for r, q in pairs.tolist():
@@ -327,6 +364,88 @@ def _joined(m, label, strong, f, g, tol):
         label[label == q] = r
         into[q] = r
         del strong[q]
+
+
+def _most(m, facets, seeds, beside, f, g, tol, tick=None):
+    """(model, its triangles) of the surface that holds the most of `facets`, tried from small
+    patches at some of `seeds` (the RANSAC idea, places spread evenly); (None, None) when none
+    holds FEW of them."""
+    inside = np.zeros(len(m.F), bool)
+    inside[facets] = True
+    some = facets[:: max(1, len(facets) // SAMPLE)]  # (tried on these; the winner on all)
+
+    def held(model, on, sense=None):
+        way = (model.normal(m.centroid[on]) * m.normal[on]).sum(axis=1)
+        if sense is None:
+            sense = 1.0 if way.sum() >= 0 else -1.0
+        # (within the tolerance for most of a noisy face, and facing its way)
+        return (np.abs(model.distance(m.centroid[on])) <= 0.7 * tol) & (sense * way > 0.92)
+
+    def fitted(kind, on):
+        X = _points(m, on)
+        return fc.fit(kind, X[:: max(1, len(X) // 400)], m.normal[on], m.centroid[on], 12)
+
+    where = np.intersect1d(seeds, facets)
+    if not len(where):
+        return None, None
+    where = where[np.unique(np.linspace(0, len(where) - 1, SEEDS).astype(int))]
+    tried = []  # (at most this much area, weighed; kind; model)
+    for seed in where.tolist():
+        if tick is not None:
+            tick(0.9)
+        patch, seen, at = [seed], {seed}, 0
+        for size in PATCHES:
+            while at < len(patch) and len(patch) < size:
+                for q in beside[patch[at]].tolist():
+                    if q >= 0 and inside[q] and q not in seen:
+                        seen.add(q)
+                        patch.append(q)
+                at += 1
+            for kind in LIKELY:
+                model = fitted(kind, np.array(patch))
+                for _again in range(3):
+                    on = some[held(model, some)] if model is not None else ()
+                    if len(on) < 10:
+                        model = None
+                        break
+                    model = fitted(kind, on)
+                if model is not None:
+                    share = len(facets) / float(len(some))
+                    score = share * float(m.area[some[held(model, some)]].sum())
+                    tried.append((LIKELY[kind] * score, len(tried), kind, model))
+    both = inside[f] & inside[g]
+    f, g = f[both], g[both]
+
+    def piece(model):
+        """(area, triangles) of the biggest connected piece the surface holds."""
+        on = facets[held(model, facets)]
+        if len(on) < FEW:
+            return 0.0, on
+        label = np.arange(len(m.F)) + 1
+        label[on] = 0
+        root = pieces(label, f, g)[on]
+        size = np.bincount(root, m.area[on])
+        on = on[root == int(np.argmax(size))]
+        return float(size.max()) if len(on) >= FEW else 0.0, on
+
+    # (a simpler surface wins unless another holds clearly more: of a round of 6 mm a flat
+    # strip holds a third, of a flat face with rounds along it nearly as much as any)
+    best = (0.0, None, None)
+    for most, _n, kind, model in sorted(tried, key=lambda x: (-x[0], x[1])):
+        if 1.1 * most <= best[0]:
+            break
+        size, on = piece(model)
+        for _again in range(2):  # (fitted again to that piece alone)
+            new = fitted(kind, on) if size else None
+            size_, on_ = piece(new) if new is not None else (0.0, None)
+            if size_ <= size:
+                break
+            size, on, model = size_, on_, new
+        if size and kind != "plane" and _hardly_round(model, m.centroid[on]):
+            continue
+        if LIKELY[kind] * size > best[0]:
+            best = (LIKELY[kind] * size, model, on)
+    return best[1], best[2]
 
 
 def _given(m, given, strong, f, g, limit):
