@@ -960,7 +960,10 @@ class TimelineWidget(QtWidgets.QWidget):
             _remember("info", "timeline poll: %s" % exc)
 
     def refresh(self, force=False):
-        if self._busy or self._drag is not None or self._editor is not None:
+        held = getattr(getattr(self, "_current_marker", None), "_guide", None) is not None and bool(
+            pointer.buttons() & QtCore.Qt.LeftButton  # (a release that never came holds nothing)
+        )
+        if self._busy or self._drag is not None or self._editor is not None or held:
             return  # never pull the widgets from under the mouse or the keyboard
         if self._resting:
             self._rest_read(doc_epoch.key(), force)
@@ -1099,9 +1102,10 @@ class TimelineWidget(QtWidgets.QWidget):
         try:
             self._clear(keep_steps=True)
             self._build_row()
-            for index in range(self._row.count()):
-                widget = self._row.itemAt(index).widget()
-                if widget is not None:
+            for widget in self._inner.findChildren(
+                QtWidgets.QWidget, "", QtCore.Qt.FindDirectChildrenOnly
+            ):
+                if self._row.indexOf(widget) >= 0:
                     widget.show()
         finally:
             self._row.setEnabled(True)
@@ -1359,9 +1363,12 @@ class TimelineWidget(QtWidgets.QWidget):
     def drop_marker(self, global_pos):
         """Roll the design to where the marker was dropped."""
         doc = _doc()
+        # (the place in the row the person sees: ending the open command can add a step, and the
+        # row, made again and scrolled, had something else under the pointer)
+        seen, slot = self._timeline, self._slot_at(global_pos)
         if doc is None or not _ready():
             return
-        tips, before = core.marker_for_slot(self._timeline, self._slot_at(global_pos))
+        tips, before = core.marker_for_slot(seen, slot)
         if ops.roll(doc, tips, "Move History Marker", before):
             self.refresh(force=True)
 
