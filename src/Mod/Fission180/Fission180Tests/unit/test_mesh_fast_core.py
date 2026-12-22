@@ -129,6 +129,54 @@ class Buffers(unittest.TestCase):
         self.assertEqual(out.tolist(), [int(packed[k]) for k in (2, 1, 0, 0, 1, 2)])
 
 
+def square(x0, y0, x1, y1):
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+class Box(unittest.TestCase):
+    """A selection box over the ball seen from above (its rim a circle of 10 round (50, 50))."""
+
+    def setUp(self):
+        points, self.faces = ball(60, 60)
+        self.screen = points[:, :2].astype(float) + 50.0
+
+    def takes(self, poly, crossing, faces=None):
+        return core.boxed(self.screen, self.faces if faces is None else faces, poly, crossing)
+
+    def test_window(self):
+        self.assertTrue(self.takes(square(39, 39, 61, 61), False))
+        self.assertFalse(self.takes(square(39, 39, 59, 61), False))
+        self.assertFalse(self.takes(square(70, 70, 90, 90), False))
+
+    def test_crossing(self):
+        self.assertTrue(self.takes(square(39, 39, 61, 61), True))
+        self.assertTrue(self.takes(square(58, 49, 80, 51), True))  # over its side
+        self.assertTrue(self.takes(square(53.01, 53.01, 53.02, 53.02), True))  # in a triangle
+        self.assertFalse(self.takes(square(57.5, 57.5, 80, 80), True))  # off its round corner
+        self.assertFalse(self.takes(square(70, 70, 90, 90), True))
+
+    def test_a_box_in_a_hole_takes_nothing(self):
+        far = np.linalg.norm(self.screen[self.faces].mean(axis=1) - 50.0, axis=1) > 4.0
+        ring = self.faces[far]
+        self.screen[np.linalg.norm(self.screen - 50.0, axis=1) < 3.0] = (50.0, 42.0)
+        self.assertFalse(self.takes(square(49, 49, 51, 51), True, ring))
+        self.assertTrue(self.takes(square(49, 49, 51, 57), True, ring))
+
+    def test_the_rim_of_many_points(self):
+        spots = np.random.default_rng(3).normal(size=(5000, 2))
+        spots /= np.maximum(1.0, np.linalg.norm(spots, axis=1))[:, None]
+        rim = np.array(core.rim(spots))
+        self.assertLess(len(rim), 721)
+        for k in range(2):
+            self.assertEqual(rim[:, k].max(), spots[:, k].max())
+            self.assertEqual(rim[:, k].min(), spots[:, k].min())
+
+    def test_a_camera(self):
+        shift = [[0.1, 0, 0, 0], [0, 0.2, 0, 0], [0, 0, 1, 0], [0.5, 0, 0, 1]]
+        self.assertTrue(np.allclose(core.on_screen([(0, 0, 0), (5, 5, 9)], shift, 200, 100),
+                                    [(150, 50), (200, 100)]))
+
+
 class Check(unittest.TestCase):
     def said(self, mesh):
         return core.note(core.check(*mesh))
