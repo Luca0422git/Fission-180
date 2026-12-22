@@ -109,6 +109,7 @@ class Dimension(draw.DrawTool):
     title = TITLE
     command = "Fission180_SketchDimension"
     snap_dot = False
+    UNDO_PICKS = True  # Ctrl+Z with something picked lets go of it (sketch_mode.take_back_click)
 
     def __init__(self, session):
         draw.DrawTool.__init__(self, session)

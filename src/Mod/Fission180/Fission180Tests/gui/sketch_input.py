@@ -358,6 +358,8 @@ def double_click_widget(widget, pos):
 
 def _point(sketch, geo, pos):
     g = sketch.Geometry[geo]
+    if g.TypeId == "Part::GeomPoint":  # (a corner a sketch fillet took away)
+        return App.Vector(g.X, g.Y, 0)
     if pos == 1:
         return g.StartPoint
     if pos == 2:

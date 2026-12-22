@@ -220,6 +220,9 @@ LINE_STEP = "Add sketch line"  # ...and its Line tool's
 RECTANGLE_STEP = "Add sketch box"  # ...and its rectangle tools'
 SLIVER_PIXELS = 2.5  # a rectangle thinner than this on the screen, not typed so, is none
 ARC_SLOT_STEP = "Add sketch arc slot"  # ...and its Center Point Arc Slot tool's
+# how Ctrl+Z names the half drawn shape it takes back (take_back_click), by sketch_infer's kinds
+SHAPE_WORDS = {"line": "Line", "rect": "Rectangle", "rect_center": "Rectangle", "circle": "Circle",
+               "circle3": "Circle", "arc": "Arc", "arc3": "Arc", "slot": "Slot", "polygon": "Polygon"}
 # FreeCAD's drawing tools an Undo or Redo starts again (SketchSession.restart_tool): the
 # polygons by Fission 180's own commands, the Line tool by its chain (sketch_infer.line_undone)
 RESTARTED = {
@@ -1530,6 +1533,37 @@ class SketchSession:
             QtCore.QTimer.singleShot(0, lambda: _tool_undone(tool))
         elif kind in ("undo", "redo"):
             QtCore.QTimer.singleShot(0, self.restart_tool)
+
+    def take_back_click(self):
+        """Ctrl+Z with a shape half drawn takes that shape's clicks back and nothing else; the
+        tool waits for its first click again. True when there was one. Before, the finished
+        shape before it lost its last step under the tool: a circle's centre clicked wrongly,
+        Ctrl+Z, and the hole drawn before it had no size any more (the stranger's gasket,
+        2026-12-22). A line's chain keeps Fusion's way: Ctrl+Z takes its last line."""
+        if self.closed:
+            return False
+        tool, picked = self.tool, False
+        if tool is not None and tool.active:
+            picked = getattr(tool, "UNDO_PICKS", False) and bool(tool.picks)
+            if not picked and not getattr(tool, "step", 0):
+                return False
+            title = tool.title
+            tool.undone()
+        else:
+            if self.infer is None or not self.drawing_cursor() or self.spline_drawn():
+                return False
+            if not self.infer.current.get("points") or self.line.chain_start is not None:
+                return False
+            title = SHAPE_WORDS.get(self.infer.kind, "")
+            if self.infer.kind == "line":
+                self.infer.line_undone(go_on=False)
+            else:
+                self.restart_tool()
+        from . import commands
+
+        what = "what you had picked is let go" if picked else "the shape you had begun is gone"
+        commands.tell("%s%s. Click where to start." % (title and title + ": ", what))
+        return True
 
     def restart_tool(self):
         """Undo or Redo while one of FreeCAD's drawing tools runs: the tool keeps the shape
@@ -3119,6 +3153,14 @@ class _KeyFilter(QtCore.QObject):
             if tool is not None and tool.active and tool.key(obj, event):
                 return True  # Fission 180's own tool: its value boxes, Enter, its keys
             if isinstance(obj, QtWidgets.QAbstractSpinBox):
+                if _is_undo_key(event) and not session._typed_since_commit:
+                    # nothing typed yet: Ctrl+Z is for the sketch, not the box's empty text
+                    # (it did nothing at all with a circle's centre clicked)
+                    if kind == QtCore.QEvent.ShortcutOverride:
+                        event.accept()
+                    elif not event.isAutoRepeat():
+                        QtCore.QTimer.singleShot(0, _undo_key)
+                    return True
                 if kind == QtCore.QEvent.KeyPress:
                     return session.field_key(obj, event)
                 return False
@@ -3451,6 +3493,18 @@ def _swallowed_shortcut(event):
         return shortcuts.bound_keys().get(shortcuts.normalise(text))
     except Exception:
         return None
+
+
+def _is_undo_key(event):
+    mods = event.modifiers() & ~QtCore.Qt.KeypadModifier
+    return event.key() == QtCore.Qt.Key_Z and mods == QtCore.Qt.ControlModifier
+
+
+def _undo_key():
+    from . import commands
+
+    if commands.make_way_for("Std_Undo"):  # (False: a half drawn shape's clicks went, or nothing)
+        _run_shortcut("Std_Undo")
 
 
 def _run_shortcut(name):
