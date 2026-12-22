@@ -27,6 +27,8 @@ Values: "distance" (mm), "angle" (degrees), "distance_type" ("proportional" /
 Problems raise ConstructError with a sentence for the dialog.
 """
 
+import math
+
 try:
     import FreeCAD as App
 
@@ -38,6 +40,10 @@ from . import edge_kind, flat_faces, labels  # noqa: E402
 
 EPS = 1e-9
 TOL = 1e-6  # mm: "on", "meets", "in one plane"
+# The sine of the angle (0.0006 degree) up to which two directions are parallel. The faces of an
+# imported part are out by up to a millionth: at 1e-7 a Midplane between two such walls stood
+# where they "meet", 60 km away, and the axis through them too (2026-12-22).
+PARALLEL = 1e-5
 
 PLANE_TYPES = ("App::Plane", "PartDesign::Plane", "Part::DatumPlane")
 LINE_TYPES = ("App::Line", "PartDesign::Line", "Part::DatumLine")
@@ -829,13 +835,12 @@ def _c_TangentPlane(refs, points, values, spec):
 def _c_Midplane(refs, points, values, spec):
     o1, n1 = plane_of(refs[0])
     o2, n2 = plane_of(refs[1])
-    if n1.cross(n2).Length < 1e-7:
-        gap = (o2 - o1).dot(n1)
+    if n1.cross(n2).Length < PARALLEL:
+        between = _unit(n1 - n2 if n1.dot(n2) < 0 else n1 + n2)  # (n1, when truly parallel)
+        gap = (o2 - o1).dot(between)
         if abs(gap) < TOL:
             raise ConstructError("The two planes are the same plane: pick two different ones.")
-        mid = (o1 + o2) * 0.5
-        mid = mid - n1 * (mid - o1).dot(n1) + n1 * (gap / 2.0)
-        return frame(mid, n1)
+        return frame((o1 + o2) * 0.5, between)
     d = _unit(n1.cross(n2))
     point = _plane_line_point(o1, n1, o2, n2, d)
     centre = _project_on_line((o1 + o2) * 0.5, point, d)
@@ -862,7 +867,8 @@ def _c_PlaneTwoEdges(refs, points, values, spec):
         p2 = p2 + d2 * (l2 / 2.0)
     gap = p2 - p1
     n = d1.cross(d2)
-    if n.Length < 1e-7:  # parallel
+    parallel = n.Length < PARALLEL
+    if parallel:
         n = d1.cross(gap)
         if n.Length < TOL:
             raise ConstructError("The two lines lie on one line: pick two different lines.")
@@ -932,7 +938,7 @@ def _c_AxisTwoPlanes(refs, points, values, spec):
     o1, n1 = plane_of(refs[0])
     o2, n2 = plane_of(refs[1])
     raw = n1.cross(n2)
-    if raw.Length < 1e-7:
+    if raw.Length < PARALLEL:
         raise ConstructError("The two planes are parallel: they never meet in a line.")
     d = _unit(raw)
     point = _plane_line_point(o1, n1, o2, n2, d)
@@ -974,7 +980,7 @@ def _c_PointTwoEdges(refs, points, values, spec):
     if a[0] == "line" and b[0] == "line":
         p1, d1, p2, d2 = a[1], a[2], b[1], b[2]
         w = d1.cross(d2)
-        if w.Length < 1e-7:
+        if w.Length < PARALLEL:
             raise ConstructError("The two lines are parallel: they never cross.")
         # closest points of the two (endless) lines, like Fusion's extended edges
         r = p2 - p1
@@ -1006,7 +1012,7 @@ def _c_PointThreePlanes(refs, points, values, spec):
     planes = [plane_of(r) for r in refs[:3]]
     (o1, n1), (o2, n2), (o3, n3) = planes
     det = n1.dot(n2.cross(n3))
-    if abs(det) < 1e-7:
+    if abs(det) < PARALLEL:
         raise ConstructError("These three planes do not meet in one point.")
     p = (n2.cross(n3) * o1.dot(n1) + n3.cross(n1) * o2.dot(n2) + n1.cross(n2) * o3.dot(n3)) * (
         1.0 / det
@@ -1324,6 +1330,13 @@ def helper_points(helper):
         V(points[i]) if i < len(flags) and i < len(points) and flags[i] else None
         for i in range(count)
     ]
+
+
+def within_a_turn(degrees):
+    """An angle as FreeCAD's angle property takes it: 400 is 40, -400 is -40, 360 stays. (It
+    made 400 into 360, and the plane stood at 0; a formula's 400 it holds.)"""
+    degrees = float(degrees)
+    return degrees if abs(degrees) <= 360.0 else math.fmod(degrees, 360.0)
 
 
 def helper_values(helper):
@@ -1645,8 +1658,9 @@ def _fill_helper(helper, key, refs, points, values, formulas):
             continue
         current = getattr(helper, prop)
         current = float(getattr(current, "Value", current))
-        if abs(current - float(values[name])) > 1e-12:
-            setattr(helper, prop, float(values[name]))
+        wanted = within_a_turn(values[name]) if name == "angle" else float(values[name])
+        if abs(current - wanted) > 1e-12:
+            setattr(helper, prop, wanted)
     kind = values.get("distance_type", "proportional")
     if helper.DistanceType != kind:
         helper.DistanceType = kind

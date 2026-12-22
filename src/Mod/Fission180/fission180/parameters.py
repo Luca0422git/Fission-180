@@ -2295,7 +2295,12 @@ def _set(obj, path, text, names=None, unit="mm"):
         _set_whole(obj, path, text, got.value)
         _count_copies(obj, path)
         return
-    setattr(obj, path, got.value)
+    value = got.value
+    if kind == "angle" and _is_frame(obj):
+        from . import construct
+
+        value = construct.within_a_turn(value)  # (400 became 360: the plane stood at 0)
+    setattr(obj, path, value)
     held = getattr(obj, path)
     held = held.Value if hasattr(held, "Value") else float(held)
     if abs(held - got.value) > 1e-9 and obj is holder:
@@ -2303,6 +2308,16 @@ def _set(obj, path, text, names=None, unit="mm"):
         # older design at 0 or more, an angle within one turn): a formula is not held back
         suffix = {"length": " mm", "angle": " deg"}.get(kind, "")
         set_expression(obj, path, "%r%s" % (got.value, suffix))
+
+
+def _is_frame(obj):
+    """`obj` is the hidden helper of a construction plane, axis or point."""
+    try:
+        from . import construct
+
+        return construct.is_helper(obj)
+    except Exception:
+        return False
 
 
 def _set_whole(obj, path, text, value):

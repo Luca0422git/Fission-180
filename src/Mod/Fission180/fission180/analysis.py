@@ -444,6 +444,60 @@ def _touching(a, b):
     return Part.Compound(faces) if faces else None
 
 
+SHIFTS = (1e-4, 1e-3)  # mm
+WAYS = ((0.36, 0.48, 0.8), (-0.8, 0.36, -0.48), (0.48, -0.8, 0.36))
+
+
+def _common(a, b):
+    """The volume two solids share, checked. OpenCASCADE answers "nothing" (or a part of it) when
+    two bodies lie almost exactly on each other: the same block twice, one of them a millionth
+    of a millimetre aside as a move or a joint leaves it, "did not overlap" (2026-12-22).
+    boolean_guard judges the answer by points inside the bodies and tries again; when no way
+    helps, one body is moved a hair aside so that no face lies on another."""
+    from . import boolean_guard as guard
+
+    facts = guard._Facts(a, [b])
+
+    def good(found):
+        if guard.judge(found, facts, "intersect")[0]:
+            return False
+        if abs(found.Volume) > VOLUME_EPS:
+            return True
+        # (nothing shared, or an empty shell that "holds" every point: no point of one body may
+        # then lie well inside the other)
+        budget = guard._Budget()
+        return not any(
+            guard._deep_in(other, p, budget)
+            for points, other in zip(facts.points(), (b, a))
+            for p in points
+        )
+
+    first = None
+    for fuzzy in (0.0,) + tuple(guard.FUZZY):
+        try:
+            found = a.common(b, fuzzy) if fuzzy else a.common(b)
+        except Exception:
+            if first is None and fuzzy == guard.FUZZY[-1]:
+                raise
+            continue
+        if good(found):
+            return found
+        if first is None:
+            first = found
+    for step in SHIFTS:
+        for way in WAYS:
+            for side in (step, -step):
+                aside = b.translated(V(*way) * side)
+                for how in (lambda: a.common(aside), lambda: a.cut(a.cut(aside))):
+                    try:
+                        found = how()
+                        if good(found):
+                            return found
+                    except Exception:
+                        continue
+    return first
+
+
 def interference(named_shapes, include_coincident=False):
     """[(label 1, label 2, volume, shape)] for every pair of the shapes that overlap (and,
     with include_coincident, that only touch: volume 0, shape = the shared faces)."""
@@ -456,7 +510,7 @@ def interference(named_shapes, include_coincident=False):
             if not boxes[i].intersect(boxes[j]):
                 continue
             try:
-                common = a.common(b)
+                common = _common(a, b)
             except Exception as exc:
                 raise AnalysisError("Could not compare %s and %s: %s" % (la, lb, exc))
             volume = mass_exact.volume(common)  # (exact, as Measure gives it)

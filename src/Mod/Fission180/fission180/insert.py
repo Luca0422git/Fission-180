@@ -1289,7 +1289,12 @@ def curves_bounds(edges):
     """((xmin, ymin), (xmax, ymax)) of edges in the XY plane, or None when there are none."""
     box = None
     for edge in edges:
-        b = edge.BoundBox
+        try:
+            # (a spline's plain box goes round its control points: a circle of an SVG counted
+            # 10 % too wide, and the picture's middle was not on the sketch's origin)
+            b = edge.optimalBoundingBox(False, False)
+        except Exception:
+            b = edge.BoundBox
         if box is None:
             box = [b.XMin, b.YMin, b.XMax, b.YMax]
         else:
@@ -1357,9 +1362,12 @@ def sketch_geometry(edge):
             return _arc(edge, circle, first, last)
         if kind == "Part::GeomEllipse":
             ellipse = Part.Ellipse(_flat(curve.Center), curve.MajorRadius, curve.MinorRadius)
-            ellipse.AngleXU = curve.AngleXU
+            along = curve.value(0.0) - curve.Center  # (its long axis)
+            ellipse.AngleXU = math.atan2(along.y, along.x)
             if closed:
                 return ellipse
+            if curve.Axis.z < 0:  # (a mirrored file: it runs the other way round)
+                first, last = -last, -first
             return Part.ArcOfEllipse(ellipse, first, last)
         if kind == "Part::GeomBSplineCurve":
             spline = curve.copy()
@@ -1398,8 +1406,14 @@ def _flat_spline(spline):
 
     poles = [App.Vector(p.x, p.y, 0.0) for p in spline.getPoles()]
     if any(abs(p.z) > 1e-9 for p in spline.getPoles()):
+        # (with its weights: without them a circle drawn as a spline came in 27 % too long)
         spline.buildFromPolesMultsKnots(
-            poles, spline.getMultiplicities(), spline.getKnots(), spline.isPeriodic(), spline.Degree
+            poles,
+            spline.getMultiplicities(),
+            spline.getKnots(),
+            spline.isPeriodic(),
+            spline.Degree,
+            spline.getWeights() if spline.isRational() else None,
         )
     return spline
 
@@ -1612,10 +1626,12 @@ def plane_frame(target):
             face.transformShape(parent.getGlobalPlacement().toMatrix(), True)
     except Exception as exc:
         warn("canvas: the face's component was not taken into account (%s)" % exc)
-    surface = face.Surface
-    rotation = surface.Rotation
     u0, u1, v0, v1 = face.ParameterRange
     normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+    from . import flat_faces
+
+    # (the wall of a loft or a tapered extrude can be a spline surface, flat as it is: its plane)
+    rotation = flat_faces.surface(face).Rotation
     if rotation.multVec(App.Vector(0, 0, 1)).dot(normal) < 0:
         rotation = rotation.multiply(App.Rotation(App.Vector(1, 0, 0), 180))
     return App.Placement(face.CenterOfMass, rotation)
