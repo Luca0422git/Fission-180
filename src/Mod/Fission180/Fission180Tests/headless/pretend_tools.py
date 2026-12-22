@@ -54,9 +54,7 @@ def _boolean(balls):
     count, tools = int(balls), []
     for i in range(count):
         angle, far = i * 2.39996, 45 * math.sqrt(i / count)
-        at = App.Vector(
-            50 + far * math.cos(angle), 50 + far * math.sin(angle), 18 + (i % 5) * 0.37
-        )
+        at = App.Vector(50 + far * math.cos(angle), 50 + far * math.sin(angle), 18 + (i % 5) * 0.37)
         tools.append(Part.makeSphere(6, at))
     Part.makeBox(100, 100, 20).cut(tools)
 

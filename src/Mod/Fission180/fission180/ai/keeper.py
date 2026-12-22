@@ -219,7 +219,7 @@ class Keeper:
         if now is None:
             if self.ready.is_set():
                 return {"working": False, "design": self.design}
-            status = {"working": True, "tool": "bringing the designs back", "call_id": None}
+            status = {"working": True, "restoring": True, "call_id": None}
             if self.restoring:
                 status.update(done=self.restoring[0], total=self.restoring[1])
             return dict(status, seconds=time.monotonic() - self.began, design=self.design)

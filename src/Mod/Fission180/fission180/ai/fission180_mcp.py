@@ -191,6 +191,7 @@ class BridgeClient:
         self.patience = PATIENCE
         self.still_every = STILL_EVERY
         self.session = ""  # the folder of the window's journal (bridge.json; window_safe.py)
+        self.note = ""  # what the next answer has to say about a window that was started again
         self.stopping = {}  # call_id -> why, of the calls that were asked to stop
         self.silent_since = None  # time.monotonic() since when Fission 180 answers nothing
         # 127.0.0.1 must never go through a proxy set in the environment (HTTP_PROXY ...)
@@ -198,7 +199,11 @@ class BridgeClient:
 
     def call_tool(self, name, args, call_id=None):
         try:
-            return self._call_honestly(name, args, call_id)
+            answer = self._call_honestly(name, args, call_id)
+            if self.note and self.session and self._session_file("running.json") is None:
+                note, self.note = self.note, ""
+                answer = dict(answer, text=note + "\n" + str(answer.get("text") or ""))
+            return answer
         except Exception as exc:
             log("[Fission 180] MCP: call %s failed: %s" % (name, exc))
             return bridge_core.error_result("Fission 180 could not run %s: %s" % (name, exc))
@@ -236,6 +241,11 @@ class BridgeClient:
                 return ""
             ready = self._session_file("ready.json")
             if ready is not None and self._bridge() is not None:
+                if not ready.get("all", True):
+                    self.note = (
+                        "(Fission 180's window was started again: Undo goes back only to your "
+                        "steps since the person's last change.)"
+                    )
                 if ready.get("stopped_at"):
                     return "Not everything came back: it stopped at %s." % ready["stopped_at"]
                 return (
@@ -734,6 +744,8 @@ class Server:
         if status.get("design"):
             self.design = status["design"]
         doing = progress.doing_words(status.get("what"), status.get("done"), status.get("total"))
+        if status.get("restoring"):
+            doing = "first the designs are brought back: step " + doing
         return {
             "tool": active["name"],
             "seconds": time.monotonic() - active["began"],
@@ -749,7 +761,7 @@ class Server:
             with self.lock:
                 self.kept = None
             if active["cut"]:
-                text = "Stopped %s after %s: the design is as it was before it, Undo too." % (
+                text = "Stopped %s after %s: the design is as it was before it." % (
                     name,
                     progress.seconds_words(seconds),
                 )

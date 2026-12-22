@@ -238,7 +238,7 @@ def come_back():
         if back["stopped_at"]:
             words = "Not everything came back: it stopped at %s." % back["stopped_at"]
         elif not back["all"]:
-            words += " Undo goes back to the steps since then."
+            words += " Undo goes back only to the AI's steps since your last change."
         commands.tell(words)
         log("AI: %s" % words)
         write_json(os.path.join(folder, "ready.json"), dict(back, pid=os.getpid()))
