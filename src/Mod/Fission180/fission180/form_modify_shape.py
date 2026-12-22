@@ -309,7 +309,9 @@ def match(cage, edges, curve, continuity="G0", face=None, uniform=True, weight=1
     made = fs.Refined(cage, 3)
     rim = [made.lines[fc.edge(a, b)][:: 1 if a < b else -1] for a, b in zip(loop, loop[1:])]
     rows = [p for part in rim for p in part[:-1]] + ([] if closed else [rim[-1][-1]])
-    each = len(rim[0]) - 1
+    spread = [i + k / (len(part) - 1) for i, part in enumerate(rim) for k in range(len(part) - 1)]
+    spread += [] if closed else [len(rim)]  # (each place: the edge it is on and how far along)
+    first = np.cumsum([0] + [len(part) - 1 for part in rim])[: len(line)].tolist()
     before = made.points[[part[0] for part in rim] + [rim[-1][-1]]]
     if uniform:
         marks = np.linspace(0, 1, steps + 1)
@@ -318,7 +320,7 @@ def match(cage, edges, curve, continuity="G0", face=None, uniform=True, weight=1
         if marks[-1] < 1e-12:
             raise fc.FormError("The rim has no length.")
         marks = marks / marks[-1]
-    fine = np.interp(np.arange(len(rows)) / each, np.arange(steps + 1), marks)
+    fine = np.interp(spread, np.arange(steps + 1), marks)
 
     def on(t):
         t = np.asarray(t) * size[-1]
@@ -343,8 +345,7 @@ def match(cage, edges, curve, continuity="G0", face=None, uniform=True, weight=1
     matrix = made.places(unit)[rows]
     corner = fb.Surface(cage)  # (the rim's own points exactly, the places between as near as it goes)
     exact = corner.follow(line)
-    place = {int(p): i for i, p in reversed(list(enumerate(rows)))}
-    middle = [place[p] for p in line]  # (a line with T points on it has more places between)
+    middle = first
     points = cage.points.copy()
     points[line] += np.linalg.lstsq(exact, goal[middle] - corner.places()[line], rcond=1e-10)[0]
     if not closed or len(line) >= 3:

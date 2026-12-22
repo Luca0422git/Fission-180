@@ -244,6 +244,32 @@ def loop(cage, start):
     return ways[1][::-1] + [start] + ways[0]
 
 
+def loop_grow(cage, start):
+    """The edge and the next one in its line at each end."""
+    start = fc.edge(*start)
+    edges, joined, around = cage.edges(), cage.neighbours(), cage.around()
+    if start not in edges:
+        return []
+    beside = [_next_edge(cage, start, p, edges, joined, around) for p in start]
+    return [start] + [e for e in beside if e is not None]
+
+
+def face_row(cage, first, second):
+    """The faces in one row with two that lie side by side, across four-cornered faces; [] when
+    they do not."""
+    shared = [e for e, on in cage.edges().items() if first in on and second in on]
+    if first == second or not shared:
+        return []
+    across = set(ring(cage, shared[0]))
+    row = []
+    for n in sorted({f for e in across for f in cage.edges()[e]}):
+        face = cage.faces[n]
+        sides = [fc.edge(a, face[(i + 1) % len(face)]) in across for i, a in enumerate(face)]
+        if len(face) == 4 and (sides[0] and sides[2] or sides[1] and sides[3]):
+            row.append(n)
+    return row if first in row and second in row else []
+
+
 def ring(cage, start):
     """The edges beside each other across four-cornered faces, from `start` both ways."""
     start = fc.edge(*start)

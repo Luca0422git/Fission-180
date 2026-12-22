@@ -98,7 +98,7 @@ SOLID [in=tab:solid]
   CREATE
     New Component
     Create Sketch
-    Create Form [out=sculpting (T-spline) is out of scope]
+    Create Form
     Derive
     Extrude
     Revolve
@@ -288,7 +288,7 @@ MESH [in=tab:mesh]
   CONVERT
     Convert Mesh
 
-FORM [in=tab:form] [out=sculpting (T-spline) is out of scope]
+FORM [in=tab:form]
   CREATE
     Box
     Plane

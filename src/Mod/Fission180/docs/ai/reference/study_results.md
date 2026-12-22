@@ -86,7 +86,7 @@ Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The suppor
 "Worst aspect ratio":"5.3",
 "Elements over the aspect ratio limit":"0",
 "Mesher":"Gmsh"}},
-"solve_seconds":0.7,
+"solve_seconds":0.9,
 "worth":{"peak_at_support":null,"peak_in_sharp_corner":false,"supports_carry":{"total_n":1999.9997520000024,"xyz_n":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}
 ```
 

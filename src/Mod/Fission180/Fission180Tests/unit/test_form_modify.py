@@ -2,6 +2,8 @@
 """Form > MODIFY: what each tool makes, counted and measured by hand."""
 
 import math
+import os
+import time
 import unittest
 
 import numpy as np
@@ -68,7 +70,7 @@ class Case(unittest.TestCase):
         cage, picks = made
         self.assertEqual(cage.problems(), [])
         self.assertEqual(fb.unsound(cage), [])
-        self.assertEqual(set(picks), {"points", "edges", "faces"})
+        self.assertEqual(set(picks) - {"note"}, {"points", "edges", "faces"})
         self.assertTrue(all(e in cage.edges() for e in picks["edges"]))
         self.assertTrue(all(f < len(cage.faces) for f in picks["faces"]))
         self.assertTrue(all(p < len(cage.points) for p in picks["points"]))
@@ -136,24 +138,33 @@ class InsertEdge(Case):
             cage = self.sound(fm.insert_edge(sheet, [(i, i + 1) for i in range(4)], place))[0]
             self.assertEqual({float(y) for y in cage.points[25:, 1]}, {-15.0})
 
-    def test_exact_stays_nearer(self):
-        """Simple moves the surface, Exact does not (form_knots; until the lines of a form had knots it
-        came to 0.05 mm on this box)."""
-        simple = apart(self.box, fm.insert_edge(self.box, self.ring, 0.5)[0])
-        cage, _picks = self.sound(fm.insert_edge(self.box, self.ring, 0.5, mode="exact"))
-        exact = apart(self.box, cage)
-        self.assertGreater(simple, 0.1)
-        self.assertLess(exact, 1e-9)
-        self.assertEqual(counts(cage), (34, 64, 32))
+    def test_exact_keeps_the_surface(self):
+        """All the way round, one edge, in the middle and not, near star points: to the last digit."""
+        bumpy = fc.sheet(60, 60, (6, 6))
+        bumpy.points[:, 2] = np.random.default_rng(1).normal(size=49) * 2
+        fine = fc.box(20, 20, 20, (4, 4, 4))
+        for cage, edges, at_ in ((self.box, self.ring, 0.5), (self.box, self.ring[:1], 0.5),
+                                 (fine, level(fine, 2, 0)[:1], 0.3), (bumpy, [(23, 24)], 0.5)):  # fmt: skip
+            made, picks = self.sound(fm.insert_edge(cage, edges, at_, mode="exact"))
+            self.assertNotIn("note", picks)
+            self.assertLess(apart(cage, made, 100), 1e-9)
+        self.assertGreater(apart(self.box, fm.insert_edge(self.box, self.ring, 0.5)[0]), 0.5)
 
-    def test_exact_ends_in_t_points(self):
-        """One edge on a sheet of 4 x 4: one face cut in two, a T point at each end, and the surface
-        where it was (it had to run all the way round while forms had no T points: 20 faces)."""
-        sheet = fc.sheet(40, 40, (4, 4))
-        sheet.points[:, 2] = 3 * np.sin(sheet.points[:, 0] / 9 + sheet.points[:, 1] / 7)
-        cage, picks = self.sound(fm.insert_edge(sheet, [(11, 12)], 0.5, mode="exact"))
-        self.assertEqual((len(cage.tees), len(cage.faces), len(picks["edges"])), (2, 17, 1))
-        self.assertLess(apart(sheet, cage), 1e-9)
+    def test_exact_lines_last(self):
+        """What an Exact line kept stays kept when another body comes to the form, and when its faces
+        are cut further on."""
+        fine = fc.box(20, 20, 20, (4, 4, 4))
+        cage = fm.insert_edge(fine, level(fine, 2, 0), 0.3, mode="exact")[0]
+        self.assertTrue(cage.knots)
+        from fission180 import form_tools as ft
+
+        pair = ft.join(moved(fc.box(5, 5, 5), (90, 0, 0)), cage)
+        alone = ft.part(pair, max(pair.bodies(), key=len))[0]
+        self.assertEqual(sorted(alone.knots.values()), sorted(cage.knots.values()))
+        self.assertAlmostEqual(fs.Refined(alone, 3).volume(), fs.Refined(cage, 3).volume(), places=9)
+        self.assertLess(apart(fine, alone, 100), 0.01)
+        again = self.sound(fm.insert_edge(cage, level(cage, 2, -10)[:1], 0.5, mode="exact"))[0]
+        self.assertLess(apart(cage, again, 100), 0.01)
 
     def test_refused(self):
         self.refused("on an edge that is there", fm.insert_edge, self.box, self.ring, 0)
@@ -191,6 +202,18 @@ class Subdivide(Case):
         self.assertEqual(len(picks["faces"]), 16 * len(box.faces))
         self.assertLess(abs(fs.Refined(four, 1).points - fs.Refined(box, 3).points).max(), 1e-12)
 
+    def test_exact_on_a_part(self):
+        """One face, and four faces 3 x 2: the surface to the last digit (new points at the halves lie
+        on the fine triangles' corners; else four times nearer with each finer step: only measured)."""
+        bumpy = fc.sheet(60, 60, (6, 6))
+        bumpy.points[:, 2] = np.random.default_rng(1).normal(size=49) * 2
+        cage, picks = self.sound(fm.subdivide(bumpy, [14], mode="exact"))
+        self.assertEqual((len(picks["faces"]), "note" in picks), (4, False))
+        self.assertLess(apart(bumpy, cage, 100), 1e-9)
+        cage, picks = self.sound(fm.subdivide(bumpy, [14, 15, 20, 21], 3, 2, "exact"))
+        self.assertEqual((len(picks["faces"]), "note" in picks), (24, False))
+        self.assertLess(apart(bumpy, cage, 100), 5e-3)
+
     def test_a_face_of_five(self):
         """From its middle: 5 faces for 2 a side, 5 x 2 x 2 for 4 a side."""
         turn = [2 * math.pi * i / 5 for i in range(5)]
@@ -212,6 +235,17 @@ class InsertPoint(Case):
         cage, picks = self.sound(fm.insert_point(sheet, [((6, 11), 0.5), ((7, 12), 0.5), ((8, 13), 0.5)]))
         self.assertEqual((len(cage.points), len(cage.faces), len(picks["edges"])), (28, 18, 2))
         self.assertEqual(set(cage.tees.values()), {(6, 11), (8, 13)})
+
+    def test_exact(self):
+        """Straight across: nothing changes. From corner to corner no way does that: it is said."""
+        bumpy = fc.sheet(60, 60, (6, 6))
+        bumpy.points[:, 2] = np.random.default_rng(1).normal(size=49) * 2
+        across = [((16, 23), 0.5), ((17, 24), 0.5), ((18, 25), 0.5)]
+        cage, picks = self.sound(fm.insert_point(bumpy, across, "exact"))
+        self.assertEqual((len(cage.faces), len(picks["edges"]), "note" in picks), (38, 2, False))
+        self.assertLess(apart(bumpy, cage, 100), 1e-9)
+        cage, picks = self.sound(fm.insert_point(bumpy, [((16, 17), 0), ((24, 25), 0)], "exact"))
+        self.assertRegex(picks["note"], "moved by up to [0-9.]+ mm")
 
     def test_from_corner_to_corner(self):
         cage, picks = self.sound(fm.insert_point(fc.sheet(20, 20, (1, 1)), [((0, 1), 0), ((1, 3), 1)]))
@@ -694,6 +728,42 @@ class TPoints(Case):
         far[on[0]] = cage.points[on[1]] * 1.5 - cage.points[on[0]] * 0.5
         self.assertEqual(cage.copy(far).split_sides()[side_], on)
         self.sound((cage.copy(far), fb.picked()))
+
+
+class Local(Case):
+    """What a tool does to one edge or face stays there."""
+
+    def test_far_away_nothing_moves(self):
+        """A box of 8 x 8 x 8 faces, 2.5 mm each: four faces and more away from the change the surface
+        stays where it was. (Bevel's end is a face of six corners: its sides once pulled whole rows
+        round the box along, half a face far.)"""
+        box = fc.box(20, 20, 20, (8, 8, 8))
+        before = fs.Refined(box, 1).points[: len(box.points)]
+        e = (at(box, 0, 0, 10), at(box, 2.5, 0, 10))
+        middle = box.points[list(e)].mean(axis=0)
+        far = np.linalg.norm(box.points - middle, axis=1) > 10
+        for made in (fm.bevel_edge(box, [e], 0.5), fm.bevel_edge(box, [e], 0.5, 2), fm.bevel_edge(box, [e], 0.3, 3),
+                     fm.insert_edge(box, [e], 0.5), fm.subdivide(box, box.edges()[fc.edge(*e)][:1])):  # fmt: skip
+            cage, picks = self.sound(made)
+            self.assertTrue(cage.tees)
+            moved_ = np.linalg.norm(fs.Refined(cage, 1).points[: len(before)] - before, axis=1)
+            # (one subdivided face: its lines run on both ways round the box and cross on the far side,
+            # where form_knots leaves 0.021 mm; hunt-reports/modify.md, for A)
+            self.assertLess(moved_[far].max(), 0.022 if len(picks["faces"]) == 4 else 1e-9)
+            self.assertGreater(moved_.max(), 0.05)
+
+    def test_lines_without_an_end(self):
+        """A form found by the hammer whose T points' lines went round its star points for ever: it is drawn
+        all the same, at once."""
+        path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "fixtures", "form_endless_lines.json")
+        with open(path, encoding="utf8") as file:
+            cage = fc.Cage.from_text(file.read())
+        self.assertEqual(fb.unsound(cage), [])
+        began = time.perf_counter()
+        made = fs.Refined(cage, 1)
+        self.assertLess(time.perf_counter() - began, 5.0)
+        self.assertTrue(np.isfinite(made.points).all())
+        self.assertEqual(set(made.lines), set(cage.edges()))
 
 
 class Entries(Case):

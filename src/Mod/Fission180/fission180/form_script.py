@@ -25,7 +25,7 @@ FormError = fc.FormError
 KINDS = ("faces", "edges", "points")
 OWN = ("move", "pull_out", "reach")
 FAR = 0.35  # of the form's size: a place further off than this means nothing there
-RULES = ("box", "facing", "within", "all", "loop", "ring", "rim", "near", "count")
+RULES = ("box", "facing", "within", "all", "loop", "ring", "rim", "around", "near", "count")
 
 
 def snake(text):
@@ -80,14 +80,29 @@ class Places:
 
     def nearest(self, kind, place, what):
         rows = self.of(kind)
-        far = np.linalg.norm(rows - np.asarray(place, dtype=float), axis=1)
+        place = np.asarray(place, dtype=float)
+        far = np.linalg.norm(rows - place, axis=1)
         i = int(far.argmin())
+        if kind == "edges":  # (anywhere along an edge; at a corner the one whose middle is nearest)
+            ends = self.points[np.array(self.edge_names)]
+            along = np.minimum(
+                _off_line(place, ends[:, 0], rows), _off_line(place, rows, ends[:, 1])
+            )
+            i = int((along + 1e-3 * far).argmin())
+            far = along
         if far[i] > FAR * self.size + 1e-9:
             raise FormError(
                 "%s: nothing of the form is near %s (the nearest %s is at %s)."
                 % (what, spot(place), kind[:-1], spot(rows[i]))
             )
         return self.name(kind, i)
+
+
+def _off_line(place, a, b):
+    """The distance of a place from each of the lines a - b."""
+    way = b - a
+    t = ((place - a) * way).sum(axis=1) / np.maximum((way * way).sum(axis=1), 1e-300)
+    return np.linalg.norm(a + np.clip(t, 0, 1)[:, None] * way - place, axis=1)
 
 
 def spot(place):
@@ -107,7 +122,8 @@ def resolve(cage, pick, last=None, places=None, what="pick"):
     {"faces": rule}                "all", or {"box": [x0, y0, z0, x1, y1, z1], "facing": [x, y, z],
                                    "within": 45 degrees, "near": place, "count": n} together
     {"edges": {"loop": place}}     the whole line through the edge there; "ring": the edges beside it
-                                   across the faces; "rim": the open rim there
+                                   across the faces; "rim": the open rim there; "around": a rule or
+                                   places of faces: the outline of those faces
     {"bodies": [place, ...]}       the body there; "all" """
     out = {kind: [] for kind in (*KINDS, "bodies")}
     if pick is None:
@@ -170,6 +186,12 @@ def _by_rule(places, kind, rule, name):
     if set(rule) - set(RULES) or not rule:
         raise FormError("%s takes %s." % (name, ", ".join(RULES)))
     cage = places.cage
+    if "around" in rule:
+        if kind != "edges":
+            raise FormError("%s: around is for edges." % name)
+        some = resolve(cage, {"faces": rule["around"]}, None, places, name + ".around")["faces"]
+        some = set(some)
+        return [e for e, there in cage.edges().items() if sum(f in some for f in there) == 1]
     for way in ("loop", "ring", "rim"):
         if way in rule:
             if kind != "edges":
@@ -274,6 +296,9 @@ def _boxes(cage, tool, edit, last, find, name):
         given = edit[words[0]] if words else edit.get("pick") if own else None
         if words:
             taken.add(words[0])
+        elif given is None and any(k in edit for k in own):  # ({"do": "crease", "edges": ...})
+            given = {k: edit[k] for k in own if k in edit}
+            taken.update(given)
         box = ft.empty_picks()
         if own and given is not None:
             if len(own) == 1 and not (isinstance(given, dict) or given == "last"):
@@ -298,10 +323,19 @@ def _boxes(cage, tool, edit, last, find, name):
                 if found:
                     box[kind] = found
                     break
+            else:
+                raise FormError(
+                    "%s: %s names no %s here." % (name, value_words(given), " or ".join(need.kinds))
+                )
         elif not own and need.kinds == ("plane",) and need.least:
             box["plane"] = _outside("plane", "XY", find or _bare, name)
         boxes[need.name] = box
     return boxes, taken
+
+
+def value_words(value):
+    text = repr(value)
+    return text if len(text) < 80 else text[:77] + "..."
 
 
 def _bare(kind, value):

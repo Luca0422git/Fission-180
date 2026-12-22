@@ -209,10 +209,11 @@ class Tool:
 class Context:
     """What a tool may ask besides the cage. doc: the FreeCAD document (None in tests). names: the
     form bodies' names, one for each of cage.bodies(). view: the way the person looks (a unit
-    vector) or None. All places are in the form's own coordinates."""
+    vector) or None. placement: where the form's own coordinates stand in the design (a FreeCAD
+    Placement; None: they are the design's). All places are in the form's own coordinates."""
 
-    def __init__(self, doc=None, names=(), view=None):
-        self.doc, self.names, self.view = doc, list(names), view
+    def __init__(self, doc=None, names=(), view=None, placement=None):
+        self.doc, self.names, self.view, self.placement = doc, list(names), view, placement
 
 
 class Outside:
@@ -271,8 +272,8 @@ def join(*cages):
         corners += [i + n for i in cage.corners]
         tees.update({k + n: (a + n, b + n) for k, (a, b) in cage.tees.items()})
         frozen += [i + n for i in cage.frozen]
-        knots.update({(a + n, b + n): k for (a, b), k in cage.knots.items()})
         symmetry += [s for s in cage.symmetry if s not in symmetry]
+        knots.update({(a + n, b + n): k for (a, b), k in cage.knots.items()})
     return fc.Cage(points, faces, creases, corners, tees, frozen, symmetry, knots)
 
 
@@ -286,7 +287,8 @@ def part(cage, faces):
         cage.points, keep, [e for e in cage.creases if e in sides],
         [i for i in cage.corners if i in used],
         {k: v for k, v in cage.tees.items() if k in used and v in sides},
-        [i for i in cage.frozen if i in used], cage.symmetry, cage.knots,
+        [i for i in cage.frozen if i in used], cage.symmetry,
+        {e: k for e, k in cage.knots.items() if e in sides},
     )  # fmt: skip
     return fc.compact(alone)
 

@@ -49,7 +49,7 @@ def make(n):
         print("[form_speed] %d faces: %.1f ms of work (%.0f a second), %.1f ms with the drawing (%.0f a second), "
               "%.1f ms to draw it again unchanged"
               % (count, work * 1e3, 1 / work, whole * 1e3, 1 / whole, still * 1e3))  # fmt: skip
-        h.speed_check("%d faces: 30 pictures a second" % count, work < 1 / 30,
+        h.speed_check("%d faces: our own work fits in 30 pictures a second (drawing not counted)" % count, work < 1 / 30,
                       (count, "%.1f ms, %.1f ms drawn" % (work * 1e3, whole * 1e3), at))  # fmt: skip
         h.task_button("Cancel")
 

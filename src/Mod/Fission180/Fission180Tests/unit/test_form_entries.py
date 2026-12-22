@@ -39,7 +39,6 @@ def line(*points):
 
 class Entries(unittest.TestCase):
     def run_(self, key, boxes, cage=EMPTY, closed=None, low=None, high=None, **values):
-        values = {k.replace("_", " "): v for k, v in values.items()}
         out, after = TOOLS[key](cage, boxes, values)
         self.assertEqual(out.problems(), [])
         if closed is not None:
@@ -86,7 +85,7 @@ class Entries(unittest.TestCase):
         out, _ = self.run_("Cylinder", on, symmetry="Circular", symmetric_faces=8)
         self.assertEqual((out.symmetry[0]["count"], out.symmetry[0]["axis"]), (8, [1, 0, 0]))
         with self.assertRaisesRegex(fc.FormError, "alike parts"):
-            TOOLS["Cylinder"](EMPTY, on, {"symmetry": "Circular", "symmetric faces": 3})
+            TOOLS["Cylinder"](EMPTY, on, {"symmetry": "Circular", "symmetric_faces": 3})
 
     def test_beside_and_joined(self):
         on = {"plane": [plane()]}

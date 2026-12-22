@@ -234,13 +234,13 @@ class FormView:
                 and look.hidden == set(hidden)
                 and look.cage.corners == cage.corners and look.cage.frozen == cage.frozen
                 and look.cage.symmetry == cage.symmetry
-                and look.mode == self.mode and look.was_quick == self.quick)  # fmt: skip
+                and look.asked == self.mode and look.was_quick == self.quick)  # fmt: skip
         if same:
             look.cage = cage
             self.move(cage.points)
             return
         look = form_look.Look(cage, self.mode, hidden, self.quick)
-        look.was_quick, self.look = self.quick, look
+        look.was_quick, look.asked, self.look = self.quick, self.mode, look
         for numbers in (self.faces.coordIndex, self.faces.normalIndex):  # (never numbers past the end)
             _put_int(numbers, [-1])
         self._clear()

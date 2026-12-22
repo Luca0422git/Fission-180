@@ -18,6 +18,7 @@ KEYS = {
     (SHIFT, QtCore.Qt.Key_Up): "grow",
     (SHIFT, QtCore.Qt.Key_Down): "shrink",
     (ALT, QtCore.Qt.Key_P): "loop",
+    (ALT, QtCore.Qt.Key_O): "loop_grow",
     (ALT, QtCore.Qt.Key_L): "ring",
     (ALT, QtCore.Qt.Key_N): "invert",
     (ALT, QtCore.Qt.Key_Right): "next",
@@ -36,6 +37,7 @@ class Mouse(QtCore.QObject):
         super().__init__()
         self.session, self.press, self._skip_release = session, None, False
         self.modifiers, self.at = QtCore.Qt.NoModifier, QtCore.QPointF(0, 0)
+        self.before = []  # the faces picked before the last click (a double click asks)
         self.gl = taskui.view_widget()
         self.gl.installEventFilter(self)
         self.keys = _Keys(session)
@@ -200,6 +202,8 @@ class Mouse(QtCore.QObject):
         if press.band is None:
             self.press = None
             found = self.under(press.start)
+            panel = self.session.panel
+            self.before = list((panel.picks() if panel is not None else self.session.picks)["faces"])
             self.session.picked({found[0]: [found[1]]} if found else {}, add)
             return True
         polygon = [self._pixel(QtCore.QPointF(x, y)) for x, y in press.band.shape()]
@@ -237,14 +241,23 @@ class Mouse(QtCore.QObject):
         if self.on_handle(pos):
             return False
         session, found = self.session, self.under(pos)
+        if session.panel is not None and session.panel.handles_clicks():
+            return self._pressed(event)  # (two quick clicks are two corners of a face)
         if found is None:
             return not self._outside()
         add = "add" if event.modifiers() & (SHIFT | CTRL) else "set"
         if found[0] == "edges":
             session.picked({"edges": form_pick.loop(session.cage, found[1])}, add, whole=True)
         elif found[0] == "faces":
-            body = session.visit.body_of_face(found[1])
-            session.picked({"faces": list(body.faces)}, add, whole=True)
+            # a face, then the one beside it by a double click: their row; else the whole body
+            panel = session.panel
+            now = list((panel.picks() if panel is not None else session.picks)["faces"])
+            # (the double click's first click has picked it, or taken it away with Ctrl)
+            was = now if now and now != [found[1]] and add == "set" else self.before
+            near = was[-1:] if add == "add" or len(was) == 1 else []
+            row = form_pick.face_row(session.cage, near[0], found[1]) if near else []
+            faces = row or list(session.visit.body_of_face(found[1]).faces)
+            session.picked({"faces": faces}, add, whole=True)
         self._skip_release = True
         return True
 

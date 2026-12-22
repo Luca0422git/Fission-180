@@ -9,7 +9,7 @@ docs/fission180/parity/form-modify.md."""
 
 import numpy as np
 
-from . import form_cage as fc, form_tools as ft
+from . import form_cage as fc, form_check, form_knots, form_tools as ft
 from .form_modify_base import picked
 from .form_modify_edges import (
     bevel_edge, crease, freeze, slide_edge, thicken, uncrease, unfreeze)  # fmt: skip
@@ -45,7 +45,16 @@ def _still_alike(given):
 
 
 def _tool(key, needs, options, run, **more):
-    ft.TOOLS[key] = ft.Tool(ft.TITLES[key], needs, options, run, **more)
+    def drawn(cage, picks, values, context):
+        """The tool's answer, with a note when lines that end in T points run round the form too often
+        for their exact surface."""
+        out = run(cage, picks, values, context)
+        if out[0].tees and "note" not in out[1] and form_knots.plain(out[0]).nearly:
+            out[1]["note"] = ("Many lines end inside the form now, so its surface is drawn a little simpler. "
+                              "Pick whole loops to avoid that.")  # fmt: skip
+        return out
+
+    ft.TOOLS[key] = ft.Tool(ft.TITLES[key], needs, options, drawn, **more)
 
 
 # -------------------------------------------------------------------- lines and faces
@@ -95,6 +104,7 @@ class Clicks:
         self.panel, self.ray, self.places = panel, None, []
 
     def clicked(self, origin, way):
+        self._take()  # (the click before: its edge is picked by now, and its ray is still here)
         self.ray = np.array(origin, dtype=float).reshape(3), np.array(way, dtype=float).reshape(3)
         return False  # (the click picks the edge)
 
@@ -102,16 +112,22 @@ class Clicks:
         return False
 
     def update(self):
+        if self._take():
+            self.panel.schedule()
+
+    def _take(self):
+        """Where the picks that are new were clicked; True when that changed anything."""
         picks = self.panel.picks()
         now = [("edges", e) for e in picks["edges"]] + [("points", p) for p in picks["points"]]
         places = [t for t in self.places if t[:2] in now]
         for kind, one in now:
             if (kind, one) not in [t[:2] for t in places]:
                 places.append((kind, one, self._along(one) if kind == "edges" else 0))
-        if places != self.places:
-            self.places = places
-            self.panel.values["places"] = tuple(places)
-            self.panel.schedule()
+        if places == self.places:
+            return False
+        self.places = places
+        self.panel.values["places"] = tuple(places)
+        return True
 
     def _along(self, e):
         look = self.panel.session.base.look
@@ -269,11 +285,39 @@ class BodyTarget:
         return spots, ways
 
 
-def _pull(cage, picks, values, _context):
-    return pull(cage, picks["points"], [BodyTarget(o.shape) for o in picks["models"]], _kind(values))
+def bodies_in_sight(context):
+    """Every solid, surface and mesh body the person sees, in the form's coordinates (the form's own
+    body is out of sight while it is edited)."""
+    if context.doc is None:
+        return []
+    from . import bodies, form_outside, mesh
+
+    there = [b for b in bodies.present_bodies(context.doc) if bodies.is_shown(b)]
+    there += [m for m in mesh.mesh_bodies(context.doc, include_hidden=False) if m not in there]
+    found = [form_outside.read(obj, "", ("models",), context.placement) for obj in there]
+    return [one for one in found if one is not None]
 
 
-_tool("Pull", [ft.Need("points"), ft.Need("models", "Target", "target", prompt="Select bodies")], [
+def _pull(cage, picks, values, context):
+    auto = values["target"] == "Auto"
+    targets, empty = [], 0
+    for one in bodies_in_sight(context) if auto else picks["models"]:
+        try:
+            targets.append(BodyTarget(one.shape))
+        except fc.FormError:
+            empty += 1
+            if not auto:
+                raise
+    if not targets:
+        raise fc.FormError("There is no other body in sight to pull to." if auto
+                           else "Select the bodies to pull to.")  # fmt: skip
+    return pull(cage, picks["points"], targets, _kind(values))
+
+
+_tool("Pull", [ft.Need("points"), ft.Need("models", "Target Bodies", "target", least=0,
+                                          prompt="For Select Targets")], [
+    ft.choice("target", "Target", ("Auto", "Select Targets"),
+              tip="Auto: the nearest place on any body in sight"),
     ft.choice("kind", "Pull Type", KINDS, KINDS[1]),
 ], lambda *a: _still_alike(_pull(*a)))  # fmt: skip
 
@@ -412,6 +456,7 @@ def _interpolate(cage, picks, values, _context):
 
 _tool("Interpolate", ["bodies"], [ft.choice("kind", "Interpolate Type", KINDS)], _interpolate)
 
+MOST_LOOKED_AT = 600  # faces: a larger form is not looked over while a value is being typed
 _THICK = {"Sharp": "sharp", "Soft": "soft", "No Edge": "none"}
 
 
@@ -421,8 +466,12 @@ def _thicken(cage, picks, values, _context):
         if not picks["axis"]:
             raise fc.FormError("Select the axis to thicken along.")
         direction = np.asarray(picks["axis"][0].frame)[:, 3]
-    return _still_alike(thicken(cage, values["thickness"], _THICK[values["kind"]], direction,
-                                _faces_of(picks["bodies"])))  # fmt: skip
+    chosen = _faces_of(picks["bodies"])
+    made, after = _still_alike(thicken(cage, values["thickness"], _THICK[values["kind"]], direction, chosen))
+    if len(made.faces) <= MOST_LOOKED_AT and form_check.crossings(made) and not form_check.crossings(cage):
+        after["note"] = ("The walls run through each other in tight places. Choose a smaller thickness, "
+                         "or pull those places wider.")  # fmt: skip
+    return made, after
 
 
 _tool("Thicken", [ft.Need("bodies", "T-Spline Body"),

@@ -703,7 +703,7 @@ def _from_one_side(cage, group, middle, near):
     out = fc.Cage(np.array(new).reshape(-1, 3), faces, (), corners, None, frozen, cage.symmetry)
     out.creases = {e for e in creases if e in out.edges()}
     out = _settle(fc.compact(out)[0])
-    if cage.tees or out.problems() or (cage.is_closed() and not out.is_closed()):
+    if cage.tees or cage.knots or out.problems() or (cage.is_closed() and not out.is_closed()):
         return None
     return level(out)
 
@@ -1078,7 +1078,7 @@ def _weld_copies(cage, tolerance):
 def _part(cage, faces):
     mine = {k for one in clusters(cage) if one.faces <= set(faces) for k in one.entries}
     out = fc.Cage(cage.points, [cage.faces[f] for f in faces], (), cage.corners, None, cage.frozen,
-                  [s for k, s in enumerate(cage.symmetry) if k in mine])  # fmt: skip
+                  [s for k, s in enumerate(cage.symmetry) if k in mine], cage.knots)  # fmt: skip
     there = out.edges()
     out.creases = {e for e in cage.creases if e in there}
     used = {i for f in out.faces for i in f}

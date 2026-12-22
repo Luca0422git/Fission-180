@@ -556,7 +556,7 @@ ARGS = {
     "mirror_duplicate, convert...: get_form about: name lists its rows. "
     'pick by place on the smooth surface: {"faces" | "edges" | "points": [[x, y, z], ...]} the nearest '
     'ones, or {"box": [x0, y0, z0, x1, y1, z1], "facing": [x, y, z]}, edges also {"loop" | "ring" | "rim": '
-    '[x, y, z]}, {"bodies": "all"}, or "last". Two boxes: each by its name.',
+    '[x, y, z]} or {"around": those faces}, {"bodies": "all"}, or "last". Two boxes: each by its name.',
     "edit_form.edits": "as create_form",
     "primitive.plane": '"XY" | "XZ" | "YZ", {"face": selector} or {"construct": plane id}',
     "primitive.x": "",
@@ -772,6 +772,17 @@ ARGS = {
     "cam_edit.wcs": "as cam_setup",
     "cam_edit.post": "as cam_setup",
     "mesh_prepare.faces": "as mesh_modify",
+    "mesh_modify.plane": "plane_cut: XY, XZ, YZ or a construction plane",
+    "mesh_modify.distance": "plane_cut: along the plane's normal",
+    "mesh_modify.angle_x": "plane_cut: tilt",
+    "mesh_modify.angle_y": "plane_cut: tilt",
+    "mesh_modify.fill": "of the cut; erase_and_fill: uniform | minimal",
+    "mesh_modify.proportion": "reduce: percent kept",
+    "mesh_modify.face_count": "reduce: how many stay",
+    "mesh_modify.tolerance": "reduce: largest deviation",
+    "mesh_modify.tools": "combine: the other mesh bodies",
+    "mesh_modify.groups": "face groups it is limited to",
+    "mesh_modify.keep_body": "separate / move: the original stays too",
     "analysis.direction": "draft, accessibility: X, Y, Z, [x, y, z], a plane, {face} or {edge}",
     "insert_svg.unit": "DXF: the unit its numbers count in",
     "mesh_body": "the mesh body, id or name (default: the only one)",

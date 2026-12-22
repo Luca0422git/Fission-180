@@ -32,7 +32,7 @@ def pulls():
     import FreeCAD as App
     import Mesh
 
-    from fission180 import form_modify, form_outside, form_subdiv as fs, form_tools as ft  # noqa: F401
+    from fission180 import form_cage as fc, form_modify, form_outside, form_subdiv as fs, form_tools as ft  # noqa: F401
 
     doc = App.newDocument("FormPull")
     turn = App.Rotation(App.Vector(1, 2, 3), 40)
@@ -48,7 +48,7 @@ def pulls():
     cage = _tube(22, (-20, -10, 0, 10, 20))
     boxes = {"points": {"points": list(range(40))}, "target": {"models": [target]}}
     for kind, near in (("Control Points", 1e-6), ("Surface Points", 2e-4)):
-        made = ft.TOOLS["Pull"](cage, boxes, {"kind": kind})[0]
+        made = ft.TOOLS["Pull"](cage, boxes, {"kind": kind, "target": "Select Targets"})[0]
         places = made.points if kind == "Control Points" else fs.Refined(made, 1).points[:40]
         off = abs(np.hypot(places[:, 0], places[:, 1]) - 15).max()
         check("%s on the cylinder" % kind, off < near, off)
@@ -60,13 +60,24 @@ def pulls():
     check("a mesh is picked", mesh is not None)
     if mesh is not None:
         made = ft.TOOLS["Pull"](cage, {"points": boxes["points"], "target": {"models": [mesh]}},
-                                {"kind": "Control Points"})[0]  # fmt: skip
+                                {"kind": "Control Points", "target": "Select Targets"})[0]  # fmt: skip
         away = np.linalg.norm(made.points, axis=1)
         check("on the mesh", away.min() > 11.9 and away.max() < 12.001, (away.min(), away.max()))
         both = {"points": boxes["points"], "target": {"models": [mesh, target]}}
-        made = ft.TOOLS["Pull"](cage, both, {"kind": "Control Points"})[0]
+        made = ft.TOOLS["Pull"](cage, both, {"kind": "Control Points", "target": "Select Targets"})[0]
         off = abs(np.hypot(made.points[:, 0], made.points[:, 1]) - 15).max()
         check("the nearest of two bodies", off < 1e-6, off)
+        context = ft.Context(doc, placement=place)
+        made = ft.TOOLS["Pull"](cage, {"points": {"points": list(range(40))}},
+                                {"kind": "Control Points"}, context)[0]  # fmt: skip
+        off = abs(np.hypot(made.points[:, 0], made.points[:, 1]) - 15).max()
+        check("Auto: the bodies in sight", off < 1e-6, off)
+    try:
+        ft.TOOLS["Pull"](cage, {"points": {"points": [0]}}, {}, ft.Context(App.newDocument("Empty")))
+        check("Auto without a body is said", False)
+    except fc.FormError as err:
+        check("Auto without a body is said", "no other body" in str(err), err)
+    App.closeDocument("Empty")
     App.closeDocument(doc.Name)
 
 
@@ -141,8 +152,42 @@ def solids():
               (shape.ShapeType, round(shape.Volume, 1)))  # fmt: skip
 
 
+def _volume(shape):
+    points, corners = shape.tessellate(0.01)
+    p, t = np.array([tuple(x) for x in points]), np.array(corners)
+    return float(np.einsum("ij,ij->i", p[t[:, 0]], np.cross(p[t[:, 1]], p[t[:, 2]])).sum() / 6)
+
+
+def things():
+    """A mouse, a bottle, a mask, a cup: solids of the volume of their surface; a fillet on the mouse's
+    foot, a hole through the mask."""
+    import FreeCAD as App
+    import Part
+
+    from Fission180Tests import form_things
+    from fission180 import form_brep, form_subdiv as fs
+
+    for name, make in form_things.THINGS.items():
+        cage = list(make())[-1][1]
+        shape = form_brep.shape(cage)
+        kind = "Solid" if cage.is_closed() else "Shell"
+        check(name, shape.isValid() and shape.ShapeType == kind, (shape.ShapeType, len(shape.Faces)))
+        if kind == "Solid":
+            volume = fs.Refined(cage, 4).volume()
+            # (from its triangles: FreeCAD's own sum is 1.7 % off on the mouse, hunt-reports/modify.md)
+            check("%s: its volume" % name, abs(_volume(shape) / volume - 1) < 1e-3,
+                  (round(_volume(shape), 1), round(volume, 1), "FreeCAD says %.1f" % shape.Volume))  # fmt: skip
+        if name == "mouse":
+            foot = [e for e in shape.Edges if e.BoundBox.ZMax < 1e-3 and e.Length > 1]
+            round_ = shape.makeFillet(1.0, foot)
+            check("a fillet round the foot", round_.isValid() and _volume(round_) < _volume(shape), len(foot))
+        if name == "mask":
+            cut = shape.cut(Part.makeCylinder(4, 400, App.Vector(0, -60, -100)))
+            check("a hole for the mouth", cut.isValid() and cut.Volume < shape.Volume, cut.Volume)
+
+
 def main():
-    for part in (pulls, matches, solids):
+    for part in (pulls, matches, solids, things):
         try:
             part()
         except Exception as err:

@@ -25,7 +25,7 @@ FILTERS = {"All": ("points", "edges", "faces"), "Vertex": ("points",), "Edge": (
 WORDS = {"points": ("vertex", "vertices"), "edges": ("edge", "edges"), "faces": ("face", "faces"),
          "bodies": ("body", "bodies")}  # fmt: skip
 SPREADS = (("Grow", "grow", "Shift+Up"), ("Shrink", "shrink", "Shift+Down"), ("Loop", "loop", "Alt+P"),
-           ("Ring", "ring", "Alt+L"), ("Select Next", "next", "Alt+Right"),
+           ("Loop Grow", "loop_grow", "Alt+O"), ("Ring", "ring", "Alt+L"), ("Select Next", "next", "Alt+Right"),
            ("Select Previous", "previous", "Alt+Left"), ("Invert Selection", "invert", "Alt+N"))  # fmt: skip
 _KEPT = {"mode": "All", "space": core.WORLD, "filter": "All"}  # as the person left them
 
@@ -142,6 +142,9 @@ class EditFormPanel(taskui.Panel):
         from .form_ui import merged
 
         self._hold(merged(self.held, found, add))
+
+    def handles_clicks(self):
+        return False
 
     def activate(self, _name):
         self.field.set_active(True)

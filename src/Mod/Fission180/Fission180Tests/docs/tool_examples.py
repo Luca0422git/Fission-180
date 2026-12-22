@@ -1635,6 +1635,13 @@ EXAMPLES += [
 # -- wave 8, ai-behaviour: planning a job, asking the person, showing a workspace ---------------
 # The plate with its hole exported to STL and brought into a new design as a mesh body (a
 # stand-in for Relic, the 8,486-triangle mesh that started wave 8)
+SETUPS["form_pebble"] = EMPTY + [
+    call(
+        "create_form",
+        name="Pebble",
+        edits=[{"do": "box", "length": 60, "width": 40, "height": 20}],
+    )
+]
 SETUPS.update(
     {
         "plate_mesh": PLATE_HOLE
@@ -2253,6 +2260,32 @@ EXAMPLES += [
         "volatile": True,
         "args": {"kind": "plane_cut", "plane": "XY", "distance": 5, "fill": "minimal"},
         "note": "everything above 5 mm cut away, the cut closed",
+    },
+    {
+        "tool": "create_form",
+        "setup": "empty",
+        "args": {
+            "name": "Pebble",
+            "edits": [
+                {"do": "box", "length": 60, "width": 40, "height": 20},
+                {"do": "reach", "through": [[[0, 0, 20], [5, 0, 24]]]},
+            ],
+        },
+        "note": "a rounded box of 60 x 40 x 20, its top raised to exactly 24 mm",
+    },
+    {
+        "tool": "edit_form",
+        "setup": "form_pebble",
+        "args": {
+            "edits": [{"do": "pull_out", "pick": {"faces": [[27, 9, 10]]}, "out": 10, "scale": 0.7}]
+        },
+        "note": "a new limb of 10 mm drawn out of one face",
+    },
+    {
+        "tool": "get_form",
+        "setup": "form_pebble",
+        "args": {"list": "faces", "where": {"facing": [0, 0, 1], "within": 40}},
+        "note": "its size, and where the faces that look up lie",
     },
     {
         "tool": "tessellate",
