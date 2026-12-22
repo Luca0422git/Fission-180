@@ -189,8 +189,18 @@ class Rules10ShorterRailsEndSquare(unittest.TestCase):
             step = {"op": "sf_sweep"} if rules is None else {"op": "sf_sweep", "rules": rules}
             self.assertEqual(step_rules.rail_extent(step), wanted, step)
 
-    def test_rules_10_is_the_newest(self):
-        self.assertEqual(step_rules.RULES, 10)
+
+class Rules11RailsFollowedExactly(unittest.TestCase):
+    """Rules 11: a loft along one or two rails is built with Fission 180's own skin (built in
+    FreeCAD by Fission180Tests/headless/loft_surface_parity_check.py)."""
+
+    def test_from_rules_11_on(self):
+        for rules, wanted in ((None, False), (10, False), (11, True)):
+            step = {"op": "sf_loft"} if rules is None else {"op": "sf_loft", "rules": rules}
+            self.assertEqual(step_rules.fine_rails(step), wanted, step)
+
+    def test_rules_11_is_the_newest(self):
+        self.assertEqual(step_rules.RULES, 11)
 
 
 if __name__ == "__main__":

@@ -114,10 +114,11 @@ def _converged(shape, measure, plain):
     began = time.perf_counter()
 
     def cut(count, both=False):
+        ways = (True,) if both else ()
         if isinstance(shape, list):
-            pieces = [piece for face in shape for piece in _split(face, count, both)]
+            pieces = [piece for face in shape for piece in _split(face, count, *ways)]
         else:
-            pieces = _split(shape, count, both)
+            pieces = _split(shape, count, *ways)
         total = measure(pieces)
         if abs(total - plain) > SANE * max(1.0, abs(plain)):
             raise ValueError("a cut that lost or doubled material")
