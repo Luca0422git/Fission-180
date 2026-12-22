@@ -617,7 +617,9 @@ define(
     "inside: rim) | rack (rack_size teeth or length with rack_length, rack_height); standard "
     "metric (module, mm) | english (diametral_pitch, teeth per inch); teeth, pressure_angle "
     "(14.5, 20 or 25 degrees), backlash, fillet (root fillet, mm), thickness, symmetric "
-    "(both sides of the plane), hole (bore diameter, 0 none), plane, x / y. operation join | "
+    "(both sides of the plane), hole (bore diameter, 0 none), plane, x / y (its centre), offset "
+    "(mm along its axis), rotation (degrees about it; 0: a tooth points along its plane's +X, "
+    "180 / teeth: a gap does; meshing gears need a tooth facing a gap). operation join | "
     "cut | new_body (default) | new_component. " + EXPRESSION_HELP + " " + UNITS,
     schema(
         {
@@ -639,6 +641,8 @@ define(
             "rack_size": enum(["teeth", "length"], default="teeth"),
             "rack_length": positive("mm", default=100),
             "rack_height": positive("mm", default=5),
+            "offset": length("mm from the plane along the axis", default=0),
+            "rotation": number("degrees about its axis", default=0),
             "operation": enum(["join", "cut", "new_body", "new_component"], default="new_body"),
             "expressions": _EXPRESSIONS,
         },
