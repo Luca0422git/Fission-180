@@ -87,6 +87,8 @@ def get_design(ctx, args):
     # mirror or paste the history marker stands before: they are not there at the marker)
     present = timeline_ops.bodies_at_marker(doc, bodies.present_bodies(doc))
     solid = [b for b in present if bodies.has_solid(b)]
+    from .verify_actions import _placed
+
     for body in solid:
         shape = body.Shape
         counts = geometry_facts.counts(shape)  # (wave 8: the numbers kept per shape)
@@ -95,7 +97,8 @@ def get_design(ctx, args):
             "label": body.Label,
             "volume_mm3": round(geometry_facts.volume(shape), 6),
             "area_mm2": round(geometry_facts.area(shape), 6),
-            "bbox_mm": _bbox(geometry_facts.tight_box(shape)),
+            # (where the part stands: inside a moved component it was the box as drawn)
+            "bbox_mm": _bbox(geometry_facts.placed_box(shape, _placed(body)[1])),
             "solids": counts["solids"],
             "faces": counts["faces"],
             "tip": body.Tip.Name if body.Tip is not None else None,
@@ -167,40 +170,9 @@ def get_design(ctx, args):
             except Exception:
                 areas = None
             info["sketches"].append({"id": obj.Name, "label": obj.Label, "closed_areas": areas})
-    try:
-        from ... import components
+    from .verify_actions import _components_and_joints
 
-        comps = components.list_components(doc)
-        if comps:
-            info["components"] = []
-            for c in comps:
-                row = {
-                    "id": c.Name,
-                    "label": c.Label,
-                    "bodies": [b.Name for b in components.present_bodies_in(doc, c)],
-                }
-                parent = components.container_of(c)
-                if parent is not None:  # (nested: a component with no body may hold this)
-                    row["in"] = parent.Name
-                info["components"].append(row)
-    except Exception:
-        pass
-    try:
-        from ... import joints
-
-        found = joints.joints(doc)
-        if found:
-            info["joints"] = [
-                {
-                    "id": j.Name,
-                    "label": j.Label,
-                    "type": joints.fusion_type(j),
-                    "value": [_round(v) for v in joints.value(j)],
-                }
-                for j in found
-            ]
-    except Exception:
-        pass
+    _components_and_joints(doc, info)
     datums = [
         o
         for o in doc.Objects
@@ -369,6 +341,9 @@ def interference(ctx, args):
         pairs = analysis.interference(named, bool(args.get("include_coincident")))
     except analysis.AnalysisError as exc:
         raise UserError(str(exc))
+    from .. import assembly_facts
+
+    pairs, touch = assembly_facts.split_pairs(pairs)
     rows = [{"body1": a, "body2": b, "volume_mm3": _round(v)} for a, b, v, _s in pairs]
     text = (
         "No bodies overlap."
@@ -376,6 +351,11 @@ def interference(ctx, args):
         else "%d pair(s) overlap, %.6g mm3 in all."
         % (len(rows), sum(r["volume_mm3"] for r in rows))
     )
+    if touch:
+        note += " (Only touching, less than %g mm deep: %s.)" % (
+            assembly_facts.THIN,
+            "; ".join("%s and %s" % (a, b) for a, b, _v, _s in touch),
+        )
     return json_result({"pairs": rows}, text + note)
 
 

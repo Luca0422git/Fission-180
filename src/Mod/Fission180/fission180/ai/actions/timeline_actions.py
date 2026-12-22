@@ -28,6 +28,8 @@ def _values_of(doc):
     found = {}
     try:
         for row in parameters.model_parameters(doc):
+            if _joint_value_off(doc, row):
+                continue
             entry = found.setdefault(row["object"], {})
             value = _round(row["size"])
             entry[row["label"]] = (
@@ -36,6 +38,21 @@ def _values_of(doc):
     except Exception:
         pass
     return found
+
+
+def _joint_value_off(doc, row):
+    """True for a value of a joint that does nothing: a limit that is switched off, and FreeCAD's
+    own Angle / Distance. They read as limits of 0 and took a number ("Done: Angle Max = 0"),
+    and the joint turned on as before."""
+    from ... import joints
+
+    obj = doc.getObject(row["object"])
+    if not joints.is_joint(obj):
+        return False
+    path = row["path"]
+    if path in ("AngleMin", "AngleMax", "LengthMin", "LengthMax"):
+        return not getattr(obj, "Enable" + path, False)
+    return True
 
 
 @action("get_timeline")
@@ -294,6 +311,14 @@ def get_step(ctx, args):
             read = _read(obj, kind)
             if read is not None:
                 info["definition"] = read
+            else:
+                from ... import joints
+                from .. import assembly_facts
+
+                if joints.is_joint(obj):
+                    info["kind"] = "joint"
+                    info["definition"] = assembly_facts.joint_row(obj)
+                    info["note"] = "edit_joint changes a joint, drive_joint moves it."
         except Exception as exc:
             info["definition_error"] = str(exc)
     values = _values_of(doc).get(obj.Name)
@@ -579,6 +604,13 @@ def edit_step(ctx, args):
     kind = step_kind(obj)
     changes = dict(args.get("set") or {})
     if kind is None:
+        from ... import joints
+
+        if joints.is_joint(obj):
+            raise UserError(
+                "%s is a joint: edit_joint changes its limits, offset, angle and flip; drive_joint "
+                "moves it." % obj.Label
+            )
         raise UserError("Fission 180 cannot edit a %s step here." % obj.TypeId.split("::")[-1])
     if kind == "sketch":
         raise UserError(
@@ -1094,6 +1126,8 @@ def list_parameters(ctx, args):
     if args.get("model", True):
         rows = []
         for row in parameters.model_parameters(doc):
+            if _joint_value_off(doc, row):
+                continue
             rows.append(
                 {
                     "step": row["object"],
@@ -1143,6 +1177,13 @@ def set_model_parameter(ctx, args):
     doc = ctx.need_doc()
     obj = ctx.resolve(args["step"], "step")
     rows = [r for r in parameters.model_parameters(doc) if r["object"] == obj.Name]
+    if rows and any(_joint_value_off(doc, r) for r in rows):
+        rows = [r for r in rows if not _joint_value_off(doc, r)]
+        if args["label"].lower() not in [r["label"].lower() for r in rows]:
+            raise UserError(
+                "%s is a joint and has no %r that is on: edit_joint sets its limits, drive_joint "
+                "moves it." % (obj.Label, args["label"])
+            )
     if not rows and _older_move(obj):
         from ... import move
 

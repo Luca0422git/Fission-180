@@ -64,6 +64,16 @@ def _measure(builder, parts):
     builder.measure_components = [p.Name for p in parts]
 
 
+def _bodies_made_by(step):
+    """The bodies a pattern or mirror of bodies made."""
+    from fission180 import bodies, pattern
+
+    if not pattern.is_body_pattern(step):
+        return []
+    found = [bodies.body_of(c) for c in step.InList if pattern.is_body_copy(c)]
+    return [b for b in found if b is not None]
+
+
 def alone_in(doc, body):
     """The component `body` is the only thing of (no other body, no component inside it),
     else None."""
@@ -87,7 +97,17 @@ def op_components_from_bodies(self, step):
 
     found = []
     for step_id in step["bodies"]:
-        body = bodies.body_of(self.objects.get(step_id))
+        obj = self.objects.get(step_id)
+        body = bodies.body_of(obj)
+        if body is None:
+            copies = _bodies_made_by(obj)
+            if len(copies) == 1:  # (a mirror of a body: the one it made)
+                body = copies[0]
+            elif copies:
+                raise BuildError(
+                    "components_from_bodies: %r made %d bodies: name the ones you mean (%s)"
+                    % (step_id, len(copies), ", ".join(b.Name for b in copies))
+                )
         if body is None:
             raise BuildError("components_from_bodies: %r is not in a body" % step_id)
         alone = alone_in(self.doc, body)

@@ -292,22 +292,17 @@ def _sketches(doc):
     return rows
 
 
-def _assembly(doc, info):
-    from ..actions.inspect_actions import _round
+def _components_and_joints(doc, info):
+    """What an assembly is made of (get_design and inspect_design): each component with where it
+    stands, each joint with what it joins and its limits."""
+    from .. import assembly_facts as facts
 
     try:
         from ... import components
 
         comps = components.list_components(doc)
         if comps:
-            info["components"] = [
-                {
-                    "id": c.Name,
-                    "label": c.Label,
-                    "bodies": [b.Name for b in components.present_bodies_in(doc, c)],
-                }
-                for c in comps
-            ]
+            info["components"] = [facts.component_row(doc, c) for c in comps]
     except Exception:
         pass
     try:
@@ -315,17 +310,26 @@ def _assembly(doc, info):
 
         found = joints.joints(doc)
         if found:
-            info["joints"] = [
+            info["joints"] = [facts.joint_row(j) for j in found]
+        links = joints.motion_links(doc)
+        if links:
+            info["motion_links"] = [facts.link_row(link) for link in links]
+        groups = joints.rigid_groups(doc)
+        if groups:
+            info["rigid_groups"] = [
                 {
-                    "id": j.Name,
-                    "label": j.Label,
-                    "type": joints.fusion_type(j),
-                    "value": [_round(v) for v in joints.value(j)],
+                    "id": g.Name,
+                    "label": g.Label,
+                    "components": [m.Name for m in g.Members if m is not None],
                 }
-                for j in found
+                for g in groups
             ]
     except Exception:
         pass
+
+
+def _assembly(doc, info):
+    _components_and_joints(doc, info)
     datums = [
         o
         for o in doc.Objects
@@ -878,6 +882,9 @@ def check_design(ctx, args):
             progress.step("looking for bodies that overlap (%d bodies)" % len(solid))
             try:
                 pairs = analysis.interference([(b.Label, bodies.global_shape(b)) for b in solid])
+                from .. import assembly_facts
+
+                pairs, _touching = assembly_facts.split_pairs(pairs)
                 overlap = [{"body1": a, "body2": b, "volume_mm3": _r(v)} for a, b, v, _s in pairs]
             except Exception as exc:
                 warnings.append("Interference could not be checked: %s" % exc)
@@ -886,6 +893,8 @@ def check_design(ctx, args):
                     "Bodies %s and %s overlap by %.6g mm3."
                     % (pair["body1"], pair["body2"], pair["volume_mm3"])
                 )
+    if not args.get("bodies"):
+        _joint_problems(doc, problems, warnings)
     others = []
     for obj in doc.Objects:
         try:
@@ -924,6 +933,45 @@ def check_design(ctx, args):
         "" if len(warnings) == 1 else "s",
     )
     return json_result(out, text, compact=True)
+
+
+def _joint_problems(doc, problems, warnings):
+    """Joints that do not hold, lost what they were made on, or hold each other still, and parts
+    nothing holds in a design with joints."""
+    from .. import assembly_facts as facts
+
+    try:
+        from ... import joints
+
+        for joint in joints.lost_joints(doc):
+            problems.append(
+                "Joint %s (%s) lost the face or edge it was made on." % (joint.Label, joint.Name)
+            )
+        for joint in {j.Name: j for j in joints.broken_joints(doc)}.values():
+            problems.append(
+                "Joint %s (%s) does not hold: another joint, a rigid group or a grounded "
+                "component fights it." % (joint.Label, joint.Name)
+            )
+        told = set()
+        for joint in joints.joints(doc):
+            twins = [t for t in facts.twin_joints(joint) if t.Name not in told]
+            if twins and joints.fusion_type(joint) != "rigid":
+                told.add(joint.Name)
+                warnings.append(
+                    "Joints %s join the same two components (%s and %s) and hold each other still."
+                    % (
+                        " and ".join([joint.Label] + [t.Label for t in twins]),
+                        joints.part1(joint).Label,
+                        joints.part2(joint).Label,
+                    )
+                )
+        left = facts.loose(doc)
+        if left:
+            warnings.append(
+                "No joint, rigid group or ground holds %s." % ", ".join(left)
+            )
+    except Exception as exc:
+        warnings.append("The joints could not be checked: %s" % exc)
 
 
 # -- render -------------------------------------------------------------------------------------

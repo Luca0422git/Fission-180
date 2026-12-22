@@ -526,6 +526,17 @@ _JOINT_SIDE = obj(
 )
 
 
+_LIMIT = {"type": ["number", "string"], "description": "a number, or a parameter or formula"}
+_LIMITS = obj(
+    {
+        "angle": obj({"min": _LIMIT, "max": _LIMIT, "rest": _LIMIT}, description="degrees"),
+        "slide": obj({"min": _LIMIT, "max": _LIMIT, "rest": _LIMIT}, description="mm"),
+    },
+    description="how far it moves: {angle: {min, max, rest}, slide: {min, max, rest}}, from "
+    "where it was joined (0); one left out is open, {} takes that motion's limits off",
+)
+
+
 def _extra_joint(args, problems):
     for key in ("first", "second"):
         side = args.get(key)
@@ -550,8 +561,10 @@ define(
     "{component, face | edge | vertex | joint_origin, snap, point}: the element is found on "
     "that component with a selector, snap picks which of its snap points (centre of a circle "
     "or face, vertex, midpoint...). Parts already in place: as_built_joint. offset x / y / z "
-    "(mm), angle (degrees), flip; rotate / slide: the motion axis x | y | z. Answers where "
-    "the component went and whether the joint holds.",
+    "(mm), angle (degrees), flip; rotate / slide: the motion axis x | y | z; limits: how far it "
+    "moves. Selectors, vertex and point are in design coordinates, as inspect_design gives them "
+    "(a query_geometry ref works too). Answers where the component went and whether the joint "
+    "holds.",
     schema(
         {
             "type": enum(
@@ -565,6 +578,7 @@ define(
             "flip": boolean(default=False),
             "rotate": enum(["x", "y", "z"], "the rotation axis"),
             "slide": enum(["x", "y", "z"], "the slide axis"),
+            "limits": _LIMITS,
         },
         ["first", "second"],
     ),
@@ -592,6 +606,46 @@ define(
 )
 
 
+def _extra_edit_joint(args, problems):
+    if len(args) < 2:
+        problems.append("give limits, offset, angle or flip")
+
+
+define(
+    "edit_joint",
+    "Edit joint",
+    "assemble",
+    "BROWSER > a joint > Edit Joint Limits / Edit Joint",
+    "Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slides; "
+    "drive_joint and drags stop there, a joint outside goes to the nearest one, and a motion "
+    "link's other joint stops with it), or a joint's offset, angle and flip (not an as-built "
+    "joint's). Answers the limits, where it stands and what moved.",
+    schema(
+        {
+            "joint": step_id("the joint"),
+            "limits": _LIMITS,
+            "offset": kit.numbers(3, "[x, y, z] offset of the joint origin (mm)"),
+            "angle": angle(),
+            "flip": boolean(),
+        },
+        ["joint"],
+    ),
+    extra=_extra_edit_joint,
+    own_id=False,
+    title_fn=lambda a: "AI: Edit joint %s" % a.get("joint", ""),
+    examples=[
+        example(
+            {"joint": "Joint", "limits": {"angle": {"min": -90, "max": 0}}},
+            "the arm turns from -90 to 0 degrees",
+        ),
+        example(
+            {"joint": "Joint", "limits": {"slide": {"min": 0, "max": 250}}},
+            "a drawer that opens 250 mm",
+        ),
+    ],
+)
+
+
 def _extra_drive(args, problems):
     if "angle" not in args and "slide" not in args:
         problems.append("give angle and / or slide")
@@ -602,9 +656,19 @@ define(
     "Drive joint",
     "assemble",
     "ASSEMBLE > Drive Joints",
-    "Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; "
-    "what hangs on it follows. joint: its id.",
-    schema({"joint": step_id("the joint"), "angle": angle(), "slide": length()}, ["joint"]),
+    "Put a joint at an angle (degrees) and / or slide distance (mm), within its limits "
+    "(edit_joint sets them); what hangs on it follows. Answers where the joint stands, which "
+    "components moved and how far, the other joints that turned with it and, with interference "
+    "true, which parts overlap there.",
+    schema(
+        {
+            "joint": step_id("the joint"),
+            "angle": angle(),
+            "slide": length(),
+            "interference": boolean("also answer which parts overlap there", default=False),
+        },
+        ["joint"],
+    ),
     extra=_extra_drive,
     own_id=False,
     title_fn=lambda a: "AI: Drive joint %s" % a.get("joint", ""),
