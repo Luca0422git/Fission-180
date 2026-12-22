@@ -45,7 +45,7 @@ The call:
 The answer:
 
 ```text
-Redo: AI: Fillet 5 mm. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm.
+Redo: AI: Fillet 5 mm. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

@@ -2,17 +2,17 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fusion: DRAWING > SYMBOLS > Surface Texture, Feature Control Frame, Datum Identifier. Category: Drawings. Changes the design (one undo step). Its undo step is named like "AI: Drawing datum identifier". Needs a drawing.
+Fusion: DRAWING > SYMBOLS > Surface Texture, Feature Control Frame, Datum Identifier, Welding Symbol, Revision Marker, Revision Cloud. Category: Drawings. Changes the design (one undo step). Its undo step is named like "AI: Drawing datum identifier". Needs a drawing.
 
 ## What it does
 
-A symbol on a view's edge (pick: {kind, near} in the view's own mm), placed at [x, y] on the sheet (on the edge, or away with a leader; default 12 mm out from the edge): surface_texture (texture basic | removal | no_removal, value "Ra 3.2", lay, all_around), feature_control_frame (GD&T: characteristic position, flatness, perpendicularity..., tolerance mm, diameter_zone, material M | L, datums ["A", "B"], second_row for a composite frame; without view and pick it stands alone) or datum_identifier (letter, default the next free one). One undo step each.
+A symbol on a view's edge (pick: {kind, near} in the view's own mm), placed at [x, y] on the sheet (default 12 mm out from the edge): surface_texture (texture basic | removal | no_removal, value "Ra 3.2", lay, all_around), feature_control_frame (GD&T: characteristic position, flatness, perpendicularity..., tolerance mm, diameter_zone, material M | L, datums ["A", "B"], second_row for a composite frame; without view and pick it stands alone), datum_identifier (letter, default the next free one), welding_symbol (weld, side arrow | other | both, weld_size, length, all_around, field, tail), or without pick revision_marker (at) and revision_cloud (at: its lower left corner, size), with revision, the letter (default the revision table's newest). One undo step each.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `kind` (required) | `surface_texture` \| `feature_control_frame` \| `datum_identifier` |  |  |  |  |
+| `kind` (required) | `surface_texture` \| `feature_control_frame` \| `datum_identifier` \| `welding_symbol` \| `revision_marker` \| `revision_cloud` |  |  |  |  |
 | `drawing` | string |  |  |  | a frame alone: the drawing or sheet (default: the newest) |
 | `view` | string |  |  |  | the view |
 | `pick` | object |  |  |  | the edge it stands on |
@@ -24,6 +24,14 @@ A symbol on a view's edge (pick: {kind, near} in the view's own mm), placed at [
 | `value` | string |  |  |  | roughness, e.g. "Ra 3.2" |
 | `lay` | `` \| `=` \| `⊥` \| `X` \| `M` \| `C` \| `R` \| `P` |  |  |  | lay direction symbol |
 | `all_around` | boolean |  |  |  |  |
+| `weld` | `fillet` \| `square` \| `v` \| `bevel` \| `u` \| `plug` \| `spot` |  | `"fillet"` |  | the weld's kind |
+| `side` | `arrow` \| `other` \| `both` |  | `"arrow"` |  | which side of the joint is welded |
+| `weld_size` | string |  |  |  | the weld's size, e.g. "5" or "a4" |
+| `length` | string |  |  |  | the weld's length, e.g. "50" or "50-100" |
+| `field` | boolean |  |  |  | welded on site (a flag) |
+| `tail` | string |  |  |  | the note in the tail, e.g. "TIG" |
+| `revision` | string |  |  |  | the revision's letter |
+| `size` | array of 2 numbers | mm |  |  | revision_cloud: [width, height] mm on the sheet |
 | `characteristic` | `position` \| `concentricity` \| `symmetry` \| `parallelism` \| `perpendicularity` \| `angularity` \| `cylindricity` \| `flatness` \| `circularity` \| `straightness` \| `profile_surface` \| `profile_line` \| `circular_runout` \| `total_runout` |  | `"position"` |  |  |
 | `tolerance` | number or string |  | `0.1` | > 0 | the zone (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `diameter_zone` | boolean |  |  |  | a round zone (⌀) |

@@ -252,6 +252,16 @@ SETUPS = {
         ),
     ],
     "filleted": PLATE + [call("fillet", edges=VERTICAL4, radius=5)],
+    "configured": PLATE
+    + [
+        call("edit_configurations", action="create"),
+        call(
+            "edit_configurations",
+            action="add_columns",
+            columns=[{"kind": "size", "target": "Extrude1", "size": "Distance"}],
+        ),
+        call("edit_configurations", action="add", name="Thick"),
+    ],
     "parameter": PLATE + [call("set_parameter", name="gap", value=2, unit="mm")],
     "surface_line": EMPTY
     + [call("create_curve_sketch", plane="XY", curves=[{"line": [0, 0, 30, 0]}])],
@@ -438,6 +448,18 @@ EXAMPLES = [
         "setup": "sketch_lines",
         "args": {"sketch": "Sketch1", "kind": "horizontal", "items": [{"curve": 0}]},
         "note": "make the first line horizontal",
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "setup": "sketch_lines",
+        "args": {"sketch": "Sketch1", "preview": True},
+        "note": "what it would add (nothing is changed yet)",
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "setup": "sketch_lines",
+        "args": {"sketch": "Sketch1"},
+        "note": "the constraints and dimensions the lines still miss, in one step",
     },
     {
         "tool": "sketch_dimension",
@@ -887,6 +909,36 @@ EXAMPLES = [
         "note": "three wheels around Z",
     },
     # -- timeline, parameters -------------------------------------------------------------------
+    {
+        "tool": "run_steps",
+        "setup": "empty",
+        "args": {
+            "name": "Plate with a hole",
+            "steps": [
+                {
+                    "tool": "create_sketch",
+                    "args": {
+                        "plane": "XY",
+                        "geometry": [{"rect": [0, 0, 60, 40]}],
+                        "name": "Plate outline",
+                    },
+                },
+                {
+                    "tool": "extrude",
+                    "args": {"profile": "Plate outline", "distance": 10, "name": "Plate"},
+                },
+                {
+                    "tool": "hole",
+                    "args": {"face": TOP, "at": [30, 20, 10], "diameter": 8, "through_all": True},
+                },
+                {
+                    "tool": "fillet",
+                    "args": {"edges": {"parallel": [0, 0, 1], "count": 4}, "radius": 5},
+                },
+            ],
+        },
+        "note": "a plate, its hole and rounded corners in one call and one Undo step",
+    },
     {"tool": "get_timeline", "setup": "plate_hole", "args": {}, "note": "the steps in order"},
     {
         "tool": "get_step",
@@ -1664,6 +1716,30 @@ EXAMPLES += [
         "args": {"folder": "{tmp}/plate-export"},
         "note": "STEP, STL, 3MF, OBJ and a README in one folder",
     },
+    {
+        "tool": "list_configurations",
+        "setup": "configured",
+        "args": {},
+        "note": "every configuration with its values",
+    },
+    {
+        "tool": "edit_configurations",
+        "setup": "configured",
+        "args": {"action": "add", "name": "Thin", "values": {"c2": 4}},
+        "note": "a third variant, 4 mm thick (the design does not change)",
+    },
+    {
+        "tool": "edit_configurations",
+        "setup": "configured",
+        "args": {"action": "activate", "configuration": "Thick"},
+        "note": "the design becomes a configuration",
+    },
+    {
+        "tool": "export_configurations",
+        "setup": "configured",
+        "args": {"folder": "{tmp}/plates"},
+        "note": "a STEP file of each configuration",
+    },
 ]
 
 # -- wave 8, ai-drawing: the DRAWING tools that came with it --------------------------------------
@@ -1847,6 +1923,12 @@ SETUPS.update(
         "plate_sketch_above": PLATE_SKETCH_ABOVE,
         "plate_projected": PLATE_SKETCH_ABOVE
         + [call("sketch_project", sketch="Sketch2", kind="project", faces=TOP)],
+        "two_views": [
+            call("new_design", name="Example"),
+            call("create_curve_sketch", plane="XZ", curves=[{"line": [0, 0, 20, 10]}]),
+            call("create_curve_sketch", plane="XY", curves=[{"line": [0, 0, 20, 20]}]),
+            call("create_curve_sketch", plane="YZ", curves=[{"point": [0, 0]}]),
+        ],
     }
 )
 EXAMPLES += [
@@ -2007,10 +2089,37 @@ EXAMPLES += [
         "note": "the plate's top outline into the sketch above it",
     },
     {
+        "tool": "sketch_project",
+        "setup": "two_views",
+        "args": {
+            "sketch": "Sketch3",
+            "kind": "intersection_curve",
+            "from_sketch": "Sketch1",
+            "curves": [0],
+            "with_sketch": "Sketch2",
+            "with_curves": [0],
+        },
+        "note": "the bent wire whose side view and top view are drawn",
+    },
+    {
         "tool": "sketch_break_link",
         "setup": "plate_projected",
         "args": {"sketch": "Sketch2", "projected": [0]},
         "note": "one projected edge of the plate's outline becomes the sketch's own line",
+    },
+    {
+        "tool": "sketch_in_space",
+        "setup": "sketch_lines",
+        "args": {
+            "sketch": "Sketch1",
+            "curves": [{"line": [[0, 0, 0], [0, 0, 30], [20, 0, 30]]}],
+            "fillets": [{"at": [0, 0, 30], "radius": 5}],
+            "constraints": [
+                {"kind": "parallel", "items": ["l0", "Z"]},
+                {"kind": "parallel", "items": ["l1", "X"]},
+            ],
+        },
+        "note": "a pipe path that goes up and turns, its corner rounded",
     },
 ]
 

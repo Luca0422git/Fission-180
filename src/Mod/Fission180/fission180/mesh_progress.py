@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""A long MESH > Combine says how far it is and can be stopped (the window side of
-mesh._corefined).
+"""A long MESH step (Combine, Remesh and Reduce of face groups) says how far it is and can be
+stopped (the window side of mesh._corefined and mesh._in_background).
 
 The exact mesh booleans (mesh_boolean_core: plain numbers, no FreeCAD object) run on a
 worker thread (`_Run.run`) while the window's own thread keeps drawing: two crossing spheres
@@ -32,8 +32,53 @@ def clock():
     return time.monotonic()
 
 
+class Stops(QtCore.QObject):
+    """Esc and a click on Cancel in a progress window that is up while the design is worked out.
+    FreeCAD's own progress bar watches every key and click of the program meanwhile: it answered
+    Esc with its question "Do you really wish to abort the current operation?" and swallowed the
+    click, so the window could not be stopped. This filter is set later, so it is asked first."""
+
+    def __init__(self, dialog):
+        super().__init__()
+        self.dialog = dialog
+        QtWidgets.QApplication.instance().installEventFilter(self)
+
+    def _on_cancel(self, event):
+        spot = event.globalPosition().toPoint()
+        for button in self.dialog.findChildren(QtWidgets.QPushButton):
+            if button.isVisible() and button.rect().contains(button.mapFromGlobal(spot)):
+                return True
+        return False
+
+    def eventFilter(self, _obj, event):
+        try:
+            kind = event.type()
+            if kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride):
+                if event.key() == QtCore.Qt.Key_Escape:
+                    event.accept()
+                    if not self.dialog.wasCanceled():
+                        self.dialog.cancel()
+                    return True
+            elif kind in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonRelease):
+                if event.button() == QtCore.Qt.LeftButton and self._on_cancel(event):
+                    if kind == QtCore.QEvent.MouseButtonRelease and not self.dialog.wasCanceled():
+                        self.dialog.cancel()
+                    return True
+        except Exception as exc:
+            log("progress window: %s" % exc)
+        return False
+
+    def remove(self):
+        try:
+            QtWidgets.QApplication.instance().removeEventFilter(self)
+        except Exception:
+            pass
+
+
 class _Run:
-    """One Combine's progress: called with how far it is (0..1)."""
+    """One step's progress: called with how far it is (0..1)."""
+
+    title = "Combining the mesh bodies..."
 
     def __init__(self):
         self.start = clock()
@@ -49,7 +94,7 @@ class _Run:
         dialog = QtWidgets.QProgressDialog(self.main)
         dialog.setObjectName("Fission180MeshCombineProgress")
         dialog.setWindowTitle("Fission 180")
-        dialog.setLabelText("Combining the mesh bodies...")
+        dialog.setLabelText(self.title)
         dialog.setCancelButtonText("Cancel")
         dialog.setRange(0, 100)
         dialog.setWindowModality(QtCore.Qt.ApplicationModal)
@@ -57,6 +102,7 @@ class _Run:
         dialog.setAutoClose(False)
         dialog.setAutoReset(False)
         self.dialog = dialog
+        self.stops = Stops(dialog)
         STATE["open"] = dialog
         STATE["shown"] += 1
         dialog.show()
@@ -65,6 +111,12 @@ class _Run:
                 ON_SHOW(dialog)
             except Exception as exc:
                 log("mesh progress: the test hook failed (%s)" % exc)
+
+    def show(self):
+        """The window at once: a step known to take long (mesh.compute)."""
+        if QtWidgets.QApplication.instance() is not None and self.dialog is None:
+            self._open()
+            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
 
     def __call__(self, fraction):
         from .mesh_boolean_core import Cancelled
@@ -137,6 +189,7 @@ class _Run:
         STATE["open"] = None
         if not self.dialog:
             return
+        self.stops.remove()
         try:
             self.dialog.reset()
             self.dialog.close()

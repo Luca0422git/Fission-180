@@ -94,6 +94,8 @@ class ExplodeSplit(unittest.TestCase):
         rnd = random.Random(2)
         animation, core = self.animation, self.core
         measured = []
+        board = core.new_storyboard("S")
+        animation.hidden_of = lambda doc, board, t: set()  # (every component is seen)
         for case in range(150):
             groups, boxes_of = self.design(rnd)
             animation.placements_of = lambda doc, board, t: {}
@@ -104,12 +106,12 @@ class ExplodeSplit(unittest.TestCase):
                 return dict(boxes_of[parent])
 
             animation.sibling_boxes = sibling_boxes
-            kept = animation.explode_boxes(None, None, 1.0)
+            kept = animation.explode_boxes(None, board, 1.0)
             frozen = copy.deepcopy(kept)
             before = len(measured)
             for scale in (0.0, 0.05, 0.5, 1.0, 1.7, 3.0):
                 want = old_explode_plan(core, groups, boxes_of, scale)
-                self.assertEqual(animation.explode_plan(None, None, 1.0, scale=scale), want, case)
+                self.assertEqual(animation.explode_plan(None, board, 1.0, scale=scale), want, case)
                 self.assertEqual(animation.plan_from(kept, scale), want, case)
             self.assertEqual(kept, frozen)  # plan_from leaves the kept boxes as they were
             self.assertEqual(len(measured) - before, 6 * len(groups))  # explode_plan measures

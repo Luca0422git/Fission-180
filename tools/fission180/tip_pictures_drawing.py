@@ -573,6 +573,29 @@ def p_hole_table(c):
     yield
 
 
+def p_configuration_table(c):
+    from fission180 import configurations as conf
+    from fission180 import drawing_configtable
+
+    view = c.base()
+    conf.create(c.doc)
+    wanted = [e["aspect"] for e in conf.aspects(c.doc)]
+    number = [a for a in wanted if a["kind"] == "property"][0]
+    corner = [a for a in wanted if a["kind"] == "model"][0]  # the rounded corner
+    columns = conf.add_columns(c.doc, [number, corner])
+    rows = [conf.load(c.doc)["rows"][0]["id"]] + conf.add_rows(c.doc, 2)
+    sizes = (("Small", "PL-4", "4 mm"), ("Medium", "PL-8", "8 mm"), ("Large", "PL-16", "16 mm"))
+    for row, (name, part, radius) in zip(rows, sizes):
+        conf.rename_row(c.doc, row, name)
+        conf.set_cell(c.doc, row, columns[0], part)
+        conf.set_cell(c.doc, row, columns[1], radius)
+    c.doc.recompute()
+    yield
+    drawing_configtable.add(c.page, columns, c.at(view, -40.0, -40.0))
+    c.doc.recompute()
+    yield
+
+
 def p_revision_marker(c):
     view = c.base()
     yield
@@ -594,6 +617,23 @@ def p_revision_cloud(c):
     data = {"kind": "revcloud", "anchor": None, "off": [x0, y0], "size": [x1 - x0, y1 - y0]}
     data["rev"] = "B"
     drawing_annot.add_annotation(c.page, data, None)
+    c.doc.recompute()
+    yield
+
+
+def p_sketch(c):
+    view = c.base()
+    yield
+    from fission180 import drawing_annot
+
+    x, y = HOLE1
+    shapes = [
+        {"circle": [x, y, 11.0]},
+        {"line": [x + 7.8, y - 7.8, x + 16.0, y - 24.0]},
+        {"text": "Keep clear", "at": [x + 17.0, y - 24.0], "size": 4.5},
+    ]
+    data = {"kind": "sketch", "off": [0.0, 0.0], "shapes": shapes}
+    drawing_annot.add_annotation(c.page, data, view)
     c.doc.recompute()
     yield
 
@@ -701,6 +741,28 @@ def _stack(chain):
         yield
 
     return picture
+
+
+def p_arrange_dimensions(c):
+    from fission180 import drawing, drawing_annot, drawing_arrange
+
+    view = c.base()
+    yield "wait"
+    corner = drawing_annot.vertex_at(view, (-40.0, -25.0))
+    places = (
+        (drawing.center_vertex(view, HOLE1), (-30.0, -33.0)),
+        (drawing.center_vertex(view, HOLE2), (4.0, -58.0)),
+        (drawing_annot.vertex_at(view, (40.0, -25.0)), (-8.0, -46.0)),
+    )
+    dims = [
+        drawing.add_dimension(view, [corner, name], "DistanceX", c.at(view, *at))
+        for name, at in places
+    ]
+    c.doc.recompute()
+    yield "before"
+    drawing_arrange.arrange(dims[0], dims[1:], "stack", 8.0)
+    c.doc.recompute()
+    yield
 
 
 p_baseline_dimension = _stack(False)
@@ -849,6 +911,7 @@ PICTURES = {
     "Fission180_DrawingSectionView": ("plate", p_section_view),
     "Fission180_DrawingDetailView": ("plate", p_detail_view),
     "Fission180_DrawingBreakView": ("bar", p_break_view),
+    "Fission180_DrawingSketch": ("plate", p_sketch),
     "Fission180_DrawingBreakoutView": ("block", p_breakout_view),
     "Fission180_DrawingExplodedView": ("assembly", p_exploded_view),
     "Fission180_DrawingEditView": ("block", p_edit_view),
@@ -869,12 +932,14 @@ PICTURES = {
     "Fission180_DrawingOrdinateDimension": ("plate", p_ordinate_dimension),
     "Fission180_DrawingBaselineDimension": ("plate", p_baseline_dimension),
     "Fission180_DrawingChainDimension": ("plate", p_chain_dimension),
+    "Fission180_DrawingArrangeDimensions": ("plate", p_arrange_dimensions),
     "Fission180_DrawingEditDimension": ("plate", p_edit_dimension),
     "Fission180_DrawingText": ("plate", p_text),
     "Fission180_DrawingLeader": ("plate", p_leader),
     "Fission180_DrawingHoleNote": ("plate", p_hole_note),
     "Fission180_DrawingRevisionTable": ("plate", p_revision_table),
     "Fission180_DrawingHoleTable": ("plate", p_hole_table),
+    "Fission180_DrawingConfigurationTable": ("plate", p_configuration_table),
     "Fission180_DrawingRevisionMarker": ("plate", p_revision_marker),
     "Fission180_DrawingRevisionCloud": ("plate", p_revision_cloud),
     "Fission180_DrawingWeldingSymbol": ("plate", p_welding_symbol),

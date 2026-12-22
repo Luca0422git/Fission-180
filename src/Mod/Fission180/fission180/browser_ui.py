@@ -243,6 +243,33 @@ def _locked(obj):
     return bool(reason)
 
 
+def _can_configure(obj):
+    from . import configurations_ui
+
+    return configurations_ui.offers_configure(obj)
+
+
+def _configure(obj):
+    from . import configurations_ui
+
+    configurations_ui.configure_object(obj)
+
+
+def _shows_configuration(obj):
+    try:
+        from . import design_insert
+
+        return design_insert.configuration_of(obj) is not None
+    except Exception:
+        return False
+
+
+def _switch_configuration(obj):
+    from . import configurations_ui
+
+    configurations_ui.switch_configuration(obj)
+
+
 def _is_linked(obj):
     try:
         from . import design_insert
@@ -370,6 +397,28 @@ def _joint_row(row, obj):
         pass
 
 
+def _in_place(obj):
+    try:
+        from . import design_insert
+
+        return design_insert.in_place(obj)
+    except Exception:
+        return False
+
+
+def _edit_in_place(what, obj):
+    """Right-click a linked component > Edit In Place / Finish Edit In Place."""
+    try:
+        from . import edit_in_place_ui
+
+        if what == "start":
+            edit_in_place_ui.start(obj)
+        else:
+            edit_in_place_ui.finish(obj, keep=True)
+    except Exception as exc:
+        warn("Edit In Place: %s" % exc)
+
+
 def _view_picks(doc):
     try:
         from . import selection_sets_ui
@@ -412,12 +461,31 @@ def _selection_set_update(obj, picks):
         warn("selection set: %s" % exc)
 
 
+def _decal_copies(row, obj):
+    """A decal is part of its component, so each copy of the component lists it too (Fusion);
+    every row is the one decal."""
+    try:
+        from . import decal
+
+        owner = components.container_of(obj)
+        name = owner.Label if owner is not None else obj.Document.Label
+        note = "The decal of %s: a change here is a change in every copy" % name
+        return [
+            dict(row, component=copy.Name, copy_in=copy.Name, describe=note)
+            for copy in decal.copies_of(obj)
+        ]
+    except Exception as exc:
+        warn("browser: decals of copies: %s" % exc)
+        return []
+
+
 def _linked_row(row, obj):
     try:
         from . import design_insert
 
         row["linked"] = obj.Fission180LinkedFile
         row["out_of_date"] = design_insert.out_of_date(obj)
+        row["in_place"] = design_insert.in_place(obj)
     except Exception:
         pass
 
@@ -530,6 +598,8 @@ def _objects(doc):
                     if kind:
                         row[kind] = reason
             rows.append(row)
+            if row["fission180_type"] == "Decal":
+                rows += _decal_copies(row, obj)
         except Exception:
             continue
     _timeline_names(doc, rows)
@@ -545,6 +615,19 @@ ORIGIN_FEATURE_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
 POLL_PAUSE = 4.0
 
 
+def _in_place_copy(body):
+    """A linked component's copy body while the component is edited in place."""
+    try:
+        base = body.BaseFeature
+        if base is None or getattr(base, "Fission180Type", "") != "LinkedCopy":
+            return False
+        from . import design_insert
+
+        return design_insert.in_place(body.getParentGeoFeatureGroup())
+    except Exception:
+        return False
+
+
 def _never_a_row(obj, origins=None):
     """Objects the browser never lists, passed over before their row is read (speed: a VEX
     robot of 300 parts has 6000 objects, most of them its occurrences' origins and copy
@@ -555,6 +638,8 @@ def _never_a_row(obj, origins=None):
     tid = obj.TypeId
     if tid == "PartDesign::FeatureBase":
         return True
+    if tid == "PartDesign::Body" and _in_place_copy(obj):
+        return True  # (the copy a component edited in place shows otherwise: hidden)
     if tid in ("PartDesign::Plane", "Part::Part2DObjectPython"):
         # (wave 7) a hidden reference to another component's face or plane: what a sketch
         # of the active component hangs on (components.REF_ROLE)
@@ -867,10 +952,71 @@ def _edit_object(obj):
     taskui.edit_object(obj)
 
 
+def _look(node):
+    """Named Views > Top, Front, Right, Home: the ViewCube's own directions and Home."""
+    try:
+        from . import viewcube_ui
+
+        viewcube_ui.look(node["key"].partition(":")[2].lower())
+    except Exception:
+        Gui.runCommand(node["object"])
+
+
+def _toggle_lock(joint):
+    from . import joint_lock
+
+    if joint_lock.toggle(joint):
+        _joint_refresh()
+
+
+def _joint_refresh():
+    found = widget()
+    if found is not None:
+        found.refresh(force=True)
+
+
+def _is_locked(joint):
+    from . import joint_lock
+
+    return joint is not None and joint_lock.is_locked(joint)
+
+
+def _sketch_show(name, sketch):
+    from . import sketch_show
+
+    getattr(sketch_show, name)(sketch)
+
+
+def _sketch_shows(entry, sketch):
+    from . import sketch_show
+
+    if entry == "Show Profile":
+        return sketch_show.profile_shown(sketch)
+    return sketch_show.dimensions_shown(sketch)
+
+
+def _save_copy_as(component):
+    from . import save_copy_ui
+
+    save_copy_ui.start(component)
+
+
+def _redefine_sketch_plane(sketch):
+    from . import sketch_plane_ui
+
+    sketch_plane_ui.start(sketch)
+
+
 def _open_drawing(page):
     from . import drawing_ui
 
     drawing_ui.open_drawing(page)
+
+
+def _drawing_settings(page):
+    from . import drawing_sheets_ui
+
+    drawing_sheets_ui.document_settings(page)
 
 
 def _delete_drawings(doc, names):
@@ -931,21 +1077,23 @@ def _can_paste(doc, new):
     try:
         from . import clipboard_ui
 
-        return clipboard_ui.has_components(doc) if new else clipboard_ui.has_anything(doc)
+        if new:  # (what was cut only moves: no Paste New of it)
+            return clipboard_ui.has_components(doc) and not clipboard_ui.is_cut(doc)
+        return clipboard_ui.has_anything(doc)
     except Exception:
         return False
 
 
 def _clipboard_action(name, node, obj, selected_nodes, tree):
-    """Copy / Paste / Paste New from the right-click menu (clipboard_ui does the work):
-    Copy takes the selected rows; Paste goes into the row's component (the design's row:
-    the root)."""
+    """Copy / Cut / Paste / Paste New from the right-click menu (clipboard_ui does the
+    work): Copy and Cut take the selected rows; Paste goes into the row's component (the
+    design's row: the root)."""
     from . import clipboard_ui
 
-    if name == "copy":
+    if name in ("copy", "cut"):
         picked = [tree._object(n) for n in selected_nodes if n["kind"] in ("body", "component")]
         picked = [o for o in picked if o is not None] or ([obj] if obj is not None else [])
-        clipboard_ui.copy(picked)
+        (clipboard_ui.cut if name == "cut" else clipboard_ui.copy)(picked)
         return
     into = obj if node["kind"] == "component" else None
     if node["kind"] == "body" and obj is not None:
@@ -2255,7 +2403,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 self._set_visible(node, not node["visible"])
                 return
             if node["kind"] == "view":
-                Gui.runCommand(node["object"])
+                _look(node)
             elif node["kind"] == "saved_view":
                 self._go_to_view(node["object"])
             elif node["kind"] == "units":
@@ -2303,6 +2451,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     "canvas",
                     "decal",
                     "flat_pattern",
+                    "sketch_curves",  # (its sketch opens, Intersection Curves with their panel)
                 )
                 and obj is not None
             ):
@@ -2420,6 +2569,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._slow_stop()  # (F2 or the menu after a second click: one field)
         if node["kind"] not in self.RENAMABLE + SIM_RENAMABLE:
             return
+        if node["kind"] != "component" and _locked(self._object(node)):
+            return  # a body of a component linked to another design: its name is that one's
         if node["kind"] not in ("document", "saved_view") and not commands.finish_open_dialog():
             return  # a rename is an undo step: never inside a command's own step
         self._cancel_rename()
@@ -2563,12 +2714,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         Gui.Selection.clearSelection()
         Gui.runCommand("Fission180_NewDrawing")
 
-    def _run_with(self, obj, command):
-        """Run a command on a browser row's object (it is selected first, as a click does)."""
-        if obj is None or not commands.finish_open_dialog():
+    def _run_with(self, obj, command, whole=False):
+        """Run a command on a browser row's object (it is selected first, as a click does).
+        whole: without an object (the design's own row) on the whole design."""
+        if (obj is None and not whole) or not commands.finish_open_dialog():
             return
         Gui.Selection.clearSelection()
-        Gui.Selection.addSelection(obj.Document.Name, obj.Name)
+        if obj is not None:
+            Gui.Selection.addSelection(obj.Document.Name, obj.Name)
         Gui.runCommand(command)
 
     # -- named views ----------------------------------------------------------------
@@ -2675,6 +2828,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Delete": lambda: self.delete(targets),
             "Edit Sketch": lambda: _edit_object(obj),
             "Edit Feature": lambda: _edit_object(obj),
+            "Redefine Sketch Plane": lambda: _redefine_sketch_plane(obj),
             "Activate Body": lambda: self._activate(obj),
             "Activate": lambda: self.activate_component(
                 obj if node["kind"] == "component" else None
@@ -2700,12 +2854,13 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Manage Plastic Rules": lambda: Gui.runCommand("Fission180_ManagePlasticRules"),
             "New Named View": self.new_named_view,
             "Go to View": lambda: (
-                Gui.runCommand(node["object"])
+                _look(node)
                 if node["kind"] == "view"
                 else self._go_to_view(node["object"])
             ),
             "Capture Design History": lambda: _run_command(_history_command(doc)),
             "Remove": lambda: self._remove(node, obj),
+            "Show All Components": self._show_all_components,
             "Show All Bodies": lambda: self._show_all("body", True),
             "Show All Sketches": lambda: self._show_all("sketch", True),
             "Hide All Sketches": lambda: self._show_all("sketch", False),
@@ -2717,14 +2872,18 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Edit Canvas": lambda: _edit_object(obj),
             "Edit Decal": lambda: _edit_object(obj),
             "Calibrate": lambda: self._run_with(obj, "Fission180_CalibrateCanvas"),
-            "Ground": lambda: _joint_action("toggle_ground", obj),
+            "Ground to Parent": lambda: _joint_action("toggle_ground", obj),
+            "Rigid Group": lambda: self._rigid_group(obj, targets),
+            "Lock": lambda: _toggle_lock(obj),
+            "Show Profile": lambda: _sketch_show("toggle_profile", obj),
+            "Show Dimensions": lambda: _sketch_show("toggle_dimensions", obj),
             "Move/Copy": lambda: self._run_with(obj, "Fission180_Move"),
             "Create Drawing": lambda: (
                 self._new_drawing_of_design()
                 if node["kind"] == "document"
                 else self._run_with(obj, "Fission180_NewDrawing")
             ),
-            "Properties": lambda: self._run_with(obj, PROPERTIES_COMMAND),
+            "Properties": lambda: self._run_with(obj, PROPERTIES_COMMAND, whole=True),
             "Cycle Component Color": lambda: self._run_with(obj, CYCLE_COLOR_COMMAND),
             "Edit Joint": lambda: _edit_object(obj),
             "Edit Rigid Group": lambda: _edit_object(obj),
@@ -2737,15 +2896,22 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Animate Joint": lambda: _joint_action("animate", obj),
             "Animate Joint Relationships": lambda: _joint_action("animate_relationships", obj),
             "Suppress": lambda: self._toggle_suppress(obj),
+            "Configure": lambda: _configure(obj),
+            "Switch Configuration": lambda: _switch_configuration(obj),
             "Open Drawing": lambda: _open_drawing(obj),
+            "Document Settings": lambda: _drawing_settings(obj),
             "Copy": lambda: _clipboard_action("copy", node, obj, selected_nodes, self),
+            "Cut": lambda: _clipboard_action("cut", node, obj, selected_nodes, self),
             "Paste": lambda: _clipboard_action("paste", node, obj, selected_nodes, self),
             "Paste New": lambda: _clipboard_action("paste_new", node, obj, selected_nodes, self),
             "Save As DXF": lambda: _exchange_action("save_as_dxf", (obj, "")),
+            "Save Copy As": lambda: _save_copy_as(obj),
             "Save As Mesh": lambda: _exchange_action("save_as_mesh", obj),
             "Break Link": lambda: _exchange_action("break_link", obj),
             "Get Latest": lambda: _exchange_action("get_latest", obj),
             "Open": lambda: _exchange_action("open_linked", obj),
+            "Edit In Place": lambda: _edit_in_place("start", obj),
+            "Finish Edit In Place": lambda: _edit_in_place("finish", obj),
             "Create Selection Set": lambda: _selection_set_create(self._doc),
             "Update Selection Set": lambda picks=list(self._view_picks): _selection_set_update(
                 obj, picks
@@ -2776,7 +2942,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return None
         if node["kind"] == "document" and not components.list_components(doc):
             # Without components the design's row is not a component to activate.
-            entries = [e for e in entries if e != "Activate"]
+            entries = [e for e in entries if e not in ("Activate", "Show All Components")]
         added = False
         for entry in entries:
             if entry == "-":
@@ -2792,9 +2958,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 continue  # a design without history deletes instead (Fusion)
             if entry == "Isolate" and isolated:
                 text = "Exit Isolate"
-            if entry == "Ground":
-                # Fusion's names since 2024 (Ground to Parent replaced Ground)
-                text = "Unground From Parent" if node.get("grounded") else "Ground to Parent"
+            if entry == "Ground to Parent" and node.get("grounded"):
+                text = "Unground From Parent"
+            if entry == "Lock" and _is_locked(obj):
+                text = "Unlock"
             if entry == "Suppress":
                 text = "Unsuppress" if node.get("status") == "suppressed" else "Suppress"
             if entry in ("Activate Body", "Activate") and node["active"]:
@@ -2803,6 +2970,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 continue  # (the Properties dialog is the appearance work's)
             if entry == "Cycle Component Color" and not _cycle_color_offered():
                 continue  # (library-2: only while component colours show, as in Fusion)
+            if entry == "Switch Configuration" and not _shows_configuration(obj):
+                continue
+            if entry == "Configure" and not _can_configure(obj):
+                continue  # only in a design with a configuration table
             if entry in ("Paste", "Paste New") and not _can_paste(doc, entry == "Paste New"):
                 continue  # nothing copied (Paste New: no component copied)
             if entry == "Rebuild with Timeline (AI)..." and obj is not None and _rebuilt_body(obj):
@@ -2811,8 +2982,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     self._handlers[action] = lambda c=command: self._run_with(obj, c)
                 added = True
                 continue
-            if entry in ("Open", "Break Link", "Get Latest") and not _is_linked(obj):
+            if entry in ("Open", "Break Link", "Get Latest", "Edit In Place") and not _is_linked(
+                obj
+            ):
                 continue  # only a component inserted from another design
+            if entry in ("Break Link", "Get Latest", "Edit In Place") and _in_place(obj):
+                continue  # (while it is edited in place: Finish Edit In Place first)
+            if entry == "Finish Edit In Place" and not _in_place(obj):
+                continue
             if entry == "Move to Component":
                 if self._move_menu(menu, node, obj):
                     added = True
@@ -2827,6 +3004,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 else menu.addAction(text)
             )
             self._handlers[action] = handlers.get(entry)
+            if entry in ("Show Profile", "Show Dimensions"):
+                action.setCheckable(True)
+                action.setChecked(_sketch_shows(entry, obj))
             if entry.startswith("Edit ") and entry != "Edit Joint Limits":
                 font = action.font()
                 font.setBold(True)
@@ -3001,6 +3181,29 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         components_ui.unisolate(self._doc)
         self.refresh(force=True)
 
+    def _all_bodies(self):
+        """Every body of the design a person knows (Physical Material on the design's row)."""
+        found = list(components.present_bodies_in(self._doc, None))
+        for comp in components.list_components(self._doc):
+            found += [b for b in components.present_bodies_in(self._doc, comp) if b not in found]
+        return found
+
+    def _rigid_group(self, obj, nodes):
+        """Rigid Group with the selected components (this row's alone when it is the only one)."""
+        if not commands.finish_open_dialog():
+            return
+        picked = [self._object(n) for n in nodes or () if n["kind"] == "component"]
+        Gui.Selection.clearSelection()
+        for part in [p for p in picked if p is not None] or [obj]:
+            Gui.Selection.addSelection(part.Document.Name, part.Name)
+        Gui.runCommand("Fission180_RigidGroup")
+
+    def _show_all_components(self):
+        from . import browser_more_ui
+
+        browser_more_ui.show_all_components(self._doc)
+        self.refresh(force=True)
+
     def _show_all(self, kind, visible):
         from . import components_ui
 
@@ -3157,12 +3360,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         targets = []
         for n in nodes or ():
             other = self._object(n)
-            if other is None:
+            if other is None and n["kind"] != "document":
                 continue
             if n["kind"] == "body":
                 found = [other]
             elif n["kind"] == "component":
                 found = components.bodies_in(self._doc, other, recursive=True)
+            elif n["kind"] == "document":
+                found = self._all_bodies()
             else:
                 found = []  # (sketches and the like have no material or look)
             targets.extend(b for b in found if b not in targets)

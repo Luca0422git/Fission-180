@@ -19,7 +19,8 @@ its points), then one per arc or circle (through three of its points: what Break
 of an included circle; Arcs, made when first needed): edges of a sketch can be a path
 (Sweep picks "EdgeN" of it). A spline or arc stored with core.CLOSED_MARK closes on itself.
 A curve can be deleted on its own (remove_curves: its points go when nothing else uses
-them).
+them). Constraints, dimensions, fillets and tangent handles: sketch3d_constrain.py; a
+recompute puts the points where they say (resolved_points).
 """
 
 import FreeCAD as App
@@ -32,6 +33,7 @@ LABEL = "3D Curves"
 TIED = "TiedTo"  # the Included Curves its points are tied to (made when first needed)
 ARCS = "Arcs"  # arcs and circles through three points (made when first needed)
 LONE = "LonePoints"  # points that stand alone, no curve through them (made when first needed)
+ORIGIN_TIE = "v:-1:1"  # a point on the sketch's origin: it does not move
 BLUE = (0.36, 0.70, 1.0)  # the sketch's blue for curves that can still move
 
 
@@ -75,6 +77,8 @@ def geo_indexes(sketch):
 
 def ref_of(sketch, geo, pos):
     """The stored tie of a point to sketch vertex (geo, pos): "v:<geometry id>:<pos>"."""
+    if (geo, int(pos)) == (-1, 1):
+        return ORIGIN_TIE  # (Fusion: a point drawn on the origin stays on it)
     if geo is None or geo < 0:
         return ""
     try:
@@ -93,6 +97,8 @@ def resolve(sketch, ref, indexes=None):
         return sketch_include3d.tie_point(sketch, ref)
     if not ref or not ref.startswith("v:"):
         return None
+    if ref == ORIGIN_TIE:
+        return (0.0, 0.0, 0.0)
     try:
         _v, gid, pos = ref.split(":")
         if indexes is None:
@@ -140,17 +146,51 @@ class Curves3D:
     def execute(self, obj):
         import Part
 
+        from . import sketch3d_constrain as constrain
+        from . import sketch3d_solve_core as solver
         from . import sketch_companions
 
         sketch = sketch_companions.owner(obj)
         if sketch is None:
             obj.Shape = Part.Shape()
             return
-        points = resolved_points(obj, sketch)
+        self.failed = None
+        _find_references(obj)
+        try:
+            points = constrain.solved(obj, sketch, tied_points(obj, sketch))
+        except solver.SolveError as exc:
+            self.failed = exc
+            raise RuntimeError("3D Sketch: %s" % constrain.why(obj, exc))
         self.built = list(points)  # (follow_sketch: rebuilt when a tied point moves)
         shapes = [edge for edge, _owner in built(obj, sketch, points=points)]
         shapes += [vertex for vertex, _owner in lone_points(obj, sketch, points=points)]
         obj.Shape = Part.makeCompound(shapes) if shapes else Part.Shape()
+
+
+def _find_references(obj):
+    """Faces and edges its constraints name whose name FreeCAD lost are found again where they
+    were (curves.refind), and where they are now is remembered."""
+    from . import sketch3d_constrain as constrain
+
+    if constrain.REFS not in obj.PropertiesList:
+        return
+    from . import curves
+
+    try:
+        subs = [sub for _o, sub in constrain.references(obj)]
+        if any(sub.startswith("?") for sub in subs):
+            curves.refind(obj, (constrain.REFS,))
+            subs = [sub for _o, sub in constrain.references(obj)]
+        lost = [sub.lstrip("?") for sub in subs if sub.startswith("?")]
+        if lost:
+            warn(
+                "3D Sketch: %s not found on the changed part: the constraints on it are left "
+                "out (delete them, or add them again)" % ", ".join(lost)
+            )
+        elif subs:
+            curves.remember(obj, (constrain.REFS,))
+    except Exception as exc:
+        warn("3D Sketch: %s" % exc)
 
 
 class ViewCurves3D:
@@ -182,6 +222,8 @@ def built(obj, sketch, place=None, points=None):
 
     from . import sketch_companions
 
+    from . import sketch3d_constrain as constrain
+
     if points is None:
         points = resolved_points(obj, sketch)
     if place is None:
@@ -193,12 +235,9 @@ def built(obj, sketch, place=None, points=None):
             out.append((Part.LineSegment(world[a], world[b]).toShape(), ("line", n)))
     for n, text in enumerate(obj.Splines):
         idx = [i for i in core.parse_spline(text) if i < len(world)]
-        pts = [world[i] for i in idx]
-        closed = core.is_closed(text) and len(pts) >= 3
-        if len(pts) >= 2:
+        if len(idx) >= 2:
             try:
-                curve = Part.BSplineCurve()
-                curve.interpolate(pts, PeriodicFlag=closed)
+                curve = constrain.spline_curve(obj, world, n)
                 out.append((curve.toShape(), ("spline", n)))
             except Exception as exc:
                 warn("3D Sketch: spline %d: %s" % (n + 1, exc))
@@ -240,7 +279,21 @@ def lone_points(obj, sketch, place=None, points=None):
 
 
 def resolved_points(obj, sketch):
-    """The points (sketch coordinates), tied ones where their sketch point is now."""
+    """The points (sketch coordinates) where they are now: tied ones on their sketch point,
+    the rest where the constraints put them. When those cannot be met: as last built."""
+    from . import sketch3d_constrain as constrain
+    from . import sketch3d_solve_core as solver
+
+    points = tied_points(obj, sketch)
+    try:
+        return constrain.solved(obj, sketch, points)
+    except solver.SolveError:
+        kept = getattr(getattr(obj, "Proxy", None), "built", None)
+        return list(kept) if kept is not None and len(kept) == len(points) else points
+
+
+def tied_points(obj, sketch):
+    """The stored points, tied ones where their sketch point is now (nothing solved)."""
     points = [_tuple(p) for p in obj.Points]
     ties = list(obj.PointTies)
     indexes = None  # the sketch's ids read once for all the ties, not once per tie (S12-16)
@@ -325,8 +378,10 @@ def _depend(obj, tie):
 
 def _store_point(obj, point, tie=""):
     """The index of `point` (a stored point there is shared), adding it if new."""
-    points = [_tuple(p) for p in obj.Points]
-    index = core.join_index(points, point)
+    from . import sketch3d_constrain as constrain
+
+    points = constrain.current(obj)  # (where they are now, not where they were first put)
+    index = core.join_index(points, point, 1e-7)
     if index is not None:
         return index
     if tie and core.is_include_tie(tie) and not _depend(obj, tie):
@@ -369,6 +424,15 @@ def add_arc(sketch, a, b, c, closed=False, ties=None):
     obj = ensure(sketch)
     ties = list(ties or ["", "", ""])
     idx = [_store_point(obj, p, tie) for p, tie in zip((a, b, c), ties)]
+    arcs = list(getattr(obj, ARCS, []) or []) + [core.curve_text(idx, closed)]
+    set_arcs(obj, arcs)
+    obj.recompute()
+    log("3D Sketch: %s through 3 points" % ("circle" if closed else "arc"))
+    return obj, len(obj.Lines) // 2 + len(obj.Splines) + len(arcs)
+
+
+def set_arcs(obj, arcs):
+    """Store the arcs and circles (the property is made when first needed)."""
     if ARCS not in obj.PropertiesList:
         obj.addProperty(
             "App::PropertyStringList",
@@ -376,11 +440,18 @@ def add_arc(sketch, a, b, c, closed=False, ties=None):
             "3D Sketch",
             "The arcs and circles: three point numbers",
         )
-    arcs = list(getattr(obj, ARCS)) + [core.curve_text(idx, closed)]
     setattr(obj, ARCS, arcs)
-    obj.recompute()
-    log("3D Sketch: %s through 3 points" % ("circle" if closed else "arc"))
-    return obj, len(obj.Lines) // 2 + len(obj.Splines) + len(arcs)
+
+
+def stand_alone(obj, index):
+    """3D point `index` is shown and kept on its own (LONE)."""
+    if LONE not in obj.PropertiesList:
+        obj.addProperty(
+            "App::PropertyIntegerList", LONE, "3D Sketch", "Points with no curve through them"
+        )
+    lone = list(getattr(obj, LONE))
+    if index not in lone:
+        setattr(obj, LONE, lone + [index])
 
 
 def add_closed_spline(sketch, points, ties=None):
@@ -400,13 +471,7 @@ def add_point(sketch, point, tie=""):
     """A 3D point on its own (no curve through it); returns its point number."""
     obj = ensure(sketch)
     index = _store_point(obj, point, tie)
-    if LONE not in obj.PropertiesList:
-        obj.addProperty(
-            "App::PropertyIntegerList", LONE, "3D Sketch", "Points with no curve through them"
-        )
-    lone = list(getattr(obj, LONE))
-    if index not in lone:
-        setattr(obj, LONE, lone + [index])
+    stand_alone(obj, index)
     obj.recompute()
     log("3D Sketch: a point (%.4g, %.4g, %.4g)" % tuple(point))
     return index
@@ -426,23 +491,35 @@ def remove_curves(obj, owners, keep_empty=False):
     uses go too (their ties with them; core.without). The object is removed when nothing is
     left (kept, empty, with `keep_empty`). Returns how many curves went. No undo step of its
     own."""
+    from . import sketch3d_constrain as constrain
+
     owners = set(owners)
     arcs = list(getattr(obj, ARCS, []) or [])
     lone = list(getattr(obj, LONE, []) or [])
+    asked = len(owners)
+    owners |= set(constrain.corners_gone(obj, owners))
+    corners = len(owners) - asked
     before = len(obj.Lines) // 2 + len(obj.Splines) + len(arcs) + len(lone)
     count = len(obj.Points)
     kept, lines, splines, new_arcs, new_lone = core.without(
-        count, list(obj.Lines), list(obj.Splines), arcs, lone, owners
+        count,
+        list(obj.Lines),
+        list(obj.Splines),
+        arcs,
+        lone,
+        owners,
+        constrain.handle_points(obj, {n for kind, n in owners if kind == "spline"}),
     )
-    gone = before - (len(lines) // 2 + len(splines) + len(new_arcs) + len(new_lone))
+    gone = before - (len(lines) // 2 + len(splines) + len(new_arcs) + len(new_lone)) - corners
     if not gone:
         return 0
     if not lines and not splines and not new_arcs and not new_lone and not keep_empty:
         obj.Document.removeObject(obj.Name)
         log("3D Sketch: the last 3D curve deleted")
         return gone
-    points = list(obj.Points)
+    points = [_vec(p) for p in constrain.current(obj)]  # (the rest stays where it is now)
     ties = list(obj.PointTies) + [""] * (count - len(obj.PointTies))
+    follow = constrain.renumbered(obj, kept, owners)
     obj.Points = [points[i] for i in range(count) if kept[i] is not None]
     obj.PointTies = [ties[i] for i in range(count) if kept[i] is not None]
     obj.Lines = lines
@@ -451,10 +528,44 @@ def remove_curves(obj, owners, keep_empty=False):
         setattr(obj, ARCS, new_arcs)
     if LONE in obj.PropertiesList:
         setattr(obj, LONE, new_lone)
+    for prop, value in follow.items():
+        setattr(obj, prop, value)
+    constrain.tidy(obj)
     _untie_unused(obj)
     obj.recompute()
     log("3D Sketch: %d 3D curve(s) deleted" % gone)
     return gone
+
+
+def drop_unused(obj):
+    """Take out the points no curve, handle or lone point uses (a fillet's corner)."""
+    from . import sketch3d_constrain as constrain
+
+    count = len(obj.Points)
+    arcs = list(getattr(obj, ARCS, []) or [])
+    kept, lines, splines, new_arcs, lone = core.without(
+        count,
+        list(obj.Lines),
+        list(obj.Splines),
+        arcs,
+        list(getattr(obj, LONE, []) or []),
+        (),
+        constrain.handle_points(obj),
+    )
+    if None not in kept:
+        return
+    points, ties = list(obj.Points), list(obj.PointTies) + [""] * (count - len(obj.PointTies))
+    follow = constrain.renumbered(obj, kept, set())
+    obj.Points = [points[i] for i in range(count) if kept[i] is not None]
+    obj.PointTies = [ties[i] for i in range(count) if kept[i] is not None]
+    obj.Lines, obj.Splines = lines, splines
+    if arcs:
+        setattr(obj, ARCS, new_arcs)
+    if LONE in obj.PropertiesList:
+        setattr(obj, LONE, lone)
+    for prop, value in follow.items():
+        setattr(obj, prop, value)
+    _untie_unused(obj)
 
 
 def _untie_unused(obj):
@@ -501,7 +612,9 @@ def tie_point(sketch, point, tie):
     obj = curves_of(sketch)
     if obj is None or not tie:
         return
-    index = core.join_index([_tuple(p) for p in obj.Points], point)
+    from . import sketch3d_constrain as constrain
+
+    index = core.join_index(constrain.current(obj), point, 1e-7)
     if index is None:
         return
     ties = list(obj.PointTies) + [""] * (len(obj.Points) - len(obj.PointTies))
@@ -515,17 +628,22 @@ def tie_point(sketch, point, tie):
 
 def move_point(obj, index, point):
     """Put point `index` at `point` (sketch coordinates); a tie to a sketch point is
-    dropped (Fusion: dragging a point off what it sat on frees it)."""
-    points = [_tuple(p) for p in obj.Points]
-    if not 0 <= index < len(points):
+    dropped (Fusion: dragging a point off what it sat on frees it). What is constrained to
+    it follows; False when the constraints hold it where it is."""
+    from . import sketch3d_constrain as constrain
+
+    if not 0 <= index < len(obj.Points):
         raise ValueError("there is no 3D point %d" % index)
-    points[index] = tuple(point)
-    obj.Points = [_vec(p) for p in points]
+    now = constrain.current(obj)
     ties = list(obj.PointTies)
-    if index < len(ties) and ties[index]:
+    tied = index < len(ties) and bool(ties[index])
+    if tied:
+        constrain.write_points(obj, now)
         ties[index] = ""
         obj.PointTies = ties
+    moved = constrain.move(obj, {index: tuple(point)})
     obj.recompute()
+    return moved
 
 
 def delete_curves(obj, lines=(), splines=(), point=None):

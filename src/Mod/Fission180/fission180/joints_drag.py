@@ -143,9 +143,18 @@ def _part_of_info(info):
     return pick.part, App.Vector(info["x"], info["y"], info["z"])
 
 
+def _in_design():
+    """Component Drag belongs to the Design workspace: Animation, Simulation and Manufacture
+    never change the design (a drag in Animation moved the part in the design itself, and Undo
+    there does not take a step of the design back)."""
+    from . import workspace_switch
+
+    return workspace_switch.other("", App.ActiveDocument) is None
+
+
 def can_start(gl, view, pos):
     """True when a drag starting at widget pixel `pos` is a Component Drag."""
-    if not enabled():
+    if not enabled() or not _in_design():
         return False
     part, _grab = _pick_at(view, gl, pos)
     return part is not None and joints.takes_part_in_assembly(part)
@@ -155,7 +164,7 @@ def start(gl, view, pos):
     """Start a Component Drag at widget pixel `pos` (where the button went down), or return
     None when what is there is not a component that drags (the press then draws a box)."""
     try:
-        if not enabled() or _STATE["session"] is not None:
+        if not enabled() or _STATE["session"] is not None or not _in_design():
             return None
         part, grab = _pick_at(view, gl, pos)
         if part is None or not joints.takes_part_in_assembly(part):

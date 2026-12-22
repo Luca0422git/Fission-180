@@ -321,10 +321,19 @@ def base_face_at(base, point, normal_hint=None, tol=1e-4, loose=PICK_TOL):
 
 def snap_to_face(face, point):
     """The point of `face` nearest to `point` (a click on a curved face lands on its
-    facets, a little off the true surface)."""
+    facets, a little off the true surface). On a flat face a point inside one of its holes stays
+    where it is: a second hole on the same centre slid to the first one's rim."""
     import Part
 
     try:
+        if isinstance(face.Surface, Part.Plane):
+            plane = face.Surface
+            flat = App.Vector(point) - plane.Axis * (App.Vector(point) - plane.Position).dot(
+                plane.Axis
+            )
+            whole = Part.makeFace([face.OuterWire], "Part::FaceMakerBullseye")
+            if whole.distToShape(Part.Vertex(flat))[0] < 1e-6:
+                return flat
         return App.Vector(face.distToShape(Part.Vertex(App.Vector(point)))[1][0][0])
     except Exception:
         return App.Vector(point)

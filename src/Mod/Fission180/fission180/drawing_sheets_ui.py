@@ -158,6 +158,7 @@ class SheetBar(QtWidgets.QToolBar):
                 ),
                 ("Rename Sheet", lambda: _later(self.rename_inline, index), index >= 0),
                 ("Sheet Settings...", lambda: _later(sheet_settings, sheet), True),
+                ("Document Settings...", lambda: _later(document_settings, sheet), True),
                 ("Delete Sheet", lambda: _later(delete, sheet), count > 1),
                 ("Move Left", lambda: _later(move, sheet, index - 1), index > 0),
                 ("Move Right", lambda: _later(move, sheet, index + 1), 0 <= index < count - 1),
@@ -452,6 +453,17 @@ def sheet_settings(page):
         return dialog
     except Exception as exc:
         warn("sheet settings: %s" % exc)
+        return None
+
+
+def document_settings(page):
+    """The settings of the whole drawing (drawing_settings_ui.py)."""
+    from . import drawing_settings_ui
+
+    try:
+        return drawing_settings_ui.start(page) if drawing.alive(page) else None
+    except Exception as exc:
+        warn("document settings: %s" % exc)
         return None
 
 

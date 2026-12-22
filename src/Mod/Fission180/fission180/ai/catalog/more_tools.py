@@ -46,8 +46,10 @@ SURFACE_OPTIONS = (
     "extent distance|to_object|all, distance, distance2, taper, taper2, flip, operation "
     "new_body|new_component; revolve: type angle|to|full, direction, angle, angle2; sweep: "
     "type single|rail, distance, distance2, orientation, twist, taper, scaling; loft: guide, "
-    "closed, merge, start_/end_condition, _weight, _angle; patch: continuity connected|"
-    "tangent|curvature, weight, group_edges; ruled: ruled_type tangent|normal|direction, "
+    "closed, merge, start_/end_condition, _weight, _angle, start_points (per profile "
+    "[x, y, z] or null); patch: continuity connected|"
+    "tangent|curvature, weight 0.1..2 (0.5; how full), group_edges (false: edge_continuity "
+    "and edge_weight, a list each, one per edge); ruled: ruled_type tangent|normal|direction, "
     "distance, angle, alternate, mitered; offset: distance; boundary_fill: remove_tools, "
     "operation join|cut|intersect|new_body; thicken: thickness, direction, thicken_type "
     "sharp|rounded, operation; untrim: loop_type all|internal|external, extend, distance; "
@@ -464,10 +466,12 @@ define(
     "Copy (Ctrl+C) a component, then Paste / Paste New",
     "Copy a component and paste it: new false (default) makes a linked instance (it changes "
     "with the original, Fusion's Paste), new true an independent copy (Paste New); moved by "
-    "dx / dy / dz (mm).",
+    "dx / dy / dz (mm). from_design: the component is in that other open design; it comes into "
+    "this one as an independent copy with its features and the parameters they use.",
     schema(
         {
             "component": step_id("the component"),
+            "from_design": string("another open design's id or name (list_designs)"),
             "new": boolean("Paste New: an independent copy", default=False),
             "dx": length(default=0),
             "dy": length(default=0),
@@ -526,6 +530,16 @@ _JOINT_SIDE = obj(
 )
 
 
+_LIMITS = (("min", "lowest"), ("max", "highest"), ("rest", "where it settles"))
+JOINT_LIMITS = obj(
+    {
+        "angle": obj({k: angle(w) for k, w in _LIMITS}, description="how far it turns"),
+        "slide": obj({k: length(w) for k, w in _LIMITS}, description="how far it slides"),
+    },
+    description='how far it may move: {"angle": {"min": 0, "max": 180}}',
+)
+
+
 def _extra_joint(args, problems):
     for key in ("first", "second"):
         side = args.get(key)
@@ -565,6 +579,7 @@ define(
             "flip": boolean(default=False),
             "rotate": enum(["x", "y", "z"], "the rotation axis"),
             "slide": enum(["x", "y", "z"], "the slide axis"),
+            "limits": JOINT_LIMITS,
         },
         ["first", "second"],
     ),
@@ -593,8 +608,8 @@ define(
 
 
 def _extra_drive(args, problems):
-    if "angle" not in args and "slide" not in args:
-        problems.append("give angle and / or slide")
+    if not any(key in args for key in ("angle", "slide", "lock")):
+        problems.append("give angle and / or slide, or lock")
 
 
 define(
@@ -603,8 +618,12 @@ define(
     "assemble",
     "ASSEMBLE > Drive Joints",
     "Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; "
-    "what hangs on it follows. joint: its id.",
-    schema({"joint": step_id("the joint"), "angle": angle(), "slide": length()}, ["joint"]),
+    "what hangs on it follows. joint: its id. lock: true holds it where it stands (nothing moves "
+    "it), false lets it move again.",
+    schema(
+        {"joint": step_id("the joint"), "angle": angle(), "slide": length(), "lock": boolean()},
+        ["joint"],
+    ),
     extra=_extra_drive,
     own_id=False,
     title_fn=lambda a: "AI: Drive joint %s" % a.get("joint", ""),

@@ -48,15 +48,7 @@ The answer:
 
 ```text
 1 pair(s) overlap, 4000 mm3 in all.
-{
- "pairs": [
-  {
-   "body1": "Body1",
-   "body2": "Body2",
-   "volume_mm3": 4000.0
-  }
- ]
-}
+{"pairs":[{"body1":"Body1","body2":"Body2","volume_mm3":4000}]}
 ```
 
 ## More argument examples

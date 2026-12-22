@@ -7,8 +7,8 @@ every kind of line on its own layer so the shop can switch the bend lines off:
     OUTER_PROFILES          the outline of the part
     INTERIOR_PROFILES       holes and cut-outs, where they go through the sheet
     FEATURE_PROFILES_UP     what is only worked into the top: the mouth of a countersink or a
-                            counterbore, a pocket that does not go through (only when there is one:
-                            on the cutting layer the hole would be cut at the mouth's size)
+                            counterbore, a pocket, engraved text (only when there is one: on
+                            the cutting layer the hole would be cut at the mouth's size)
     FEATURE_PROFILES_DOWN   ... into the underside
     BEND_CENTER_LINES_UP    centre line of each bend that folds toward the stationary face's side
     BEND_CENTER_LINES_DOWN  ... that folds away from it

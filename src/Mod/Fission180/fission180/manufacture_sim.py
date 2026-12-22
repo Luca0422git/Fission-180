@@ -41,7 +41,8 @@ def tool_parts(tool):
     if flutes <= 0.0:
         return out
     if shoulder > flutes + 1e-9:
-        out.append(("shoulder", flutes, r))
+        neck = float(tool.get("neck_diameter") or 0.0) / 2.0  # (a thread mill's)
+        out.append(("shoulder", flutes, neck if tool.get("type") == "thread" and neck else r))
     if below > shoulder + 1e-9 or not out:
         out.append(("shaft", shoulder, shaft))
     if holder > 0.0:

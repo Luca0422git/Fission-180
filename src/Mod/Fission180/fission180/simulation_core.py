@@ -242,6 +242,51 @@ CONSTRAINTS = {
         "options": {"x": 0.0, "y": None, "z": None},
         "built": True,
     },
+    # Connectors (Fusion keeps them with the constraints): they join faces, edges and corners
+    # to each other and hold nothing in place. "roles": what each pick of the item is for
+    # (simulation.item_roles), {role: {"targets", "word", "most"}}; "family": the item has a
+    # dialog of its own (it is not in Structural Constraints' Type list).
+    "rigid_connector": {
+        "title": "Rigid Body Connector",
+        "family": "connector",
+        "targets": TARGETS_ANY,
+        "roles": {
+            "anchor": {"targets": TARGETS_ANY, "word": "anchor point", "most": 1},
+            "to": {"targets": TARGETS_ANY, "word": "faces, edges or corners to join"},
+        },
+        # subtype: rigid (the picks move as one stiff piece with the anchor) or interpolation
+        # (the anchor, a corner, follows the picks' average movement; they stay deformable);
+        # x / y / z: the directions passed on
+        "options": {"subtype": "rigid", "x": True, "y": True, "z": True},
+        "built": True,
+    },
+    "bolt_connector": {
+        "title": "Bolt Connector",
+        "family": "connector",
+        "targets": ("edges", "faces"),
+        "roles": {
+            "head": {"targets": ("edges",), "round": True, "word": "bolt head's edge", "most": 1},
+            "nut": {"targets": ("edges", "faces"), "round": True, "word": "nut's edge or face",
+                    "most": 1},
+        },
+        # subtype: nut (the edge of the hole on the other side) or threaded (the round face
+        # the bolt is screwed into); diameters in mm (0 = from the hole: the hole's own, and
+        # 1.5 x the bolt's for the head); washers in mm (they only make the bolt longer);
+        # preload: none | axial (force, N) | torque (N mm, F = T / (K d))
+        "options": {
+            "subtype": "nut",
+            "diameter": 0.0,
+            "head_diameter": 0.0,
+            "material": "steel",
+            "washer_head": 0.0,
+            "washer_nut": 0.0,
+            "preload": "none",
+            "force": 1000.0,
+            "torque": 1000.0,
+            "friction": 0.2,
+        },
+        "built": True,
+    },
 }
 
 LOADS = {
@@ -303,6 +348,59 @@ LOADS = {
         },
         "built": True,
     },
+    # Global loads act on every body (and point mass) by its mass. A pick is only what gives
+    # the direction (direction "normal"), so it follows the design; none is needed.
+    "linear_global": {
+        "title": "Linear Global Load",
+        "family": "global",
+        "optional": True,
+        "targets": ("faces", "edges"),
+        "options": {
+            "magnitude": 9806.65,  # mm/s2
+            "direction": "vector",
+            "vector": [0.0, 0.0, -1.0],
+            "flip": False,
+        },
+        "built": True,
+    },
+    "angular_global": {
+        "title": "Angular Global Load",
+        "family": "global",
+        "optional": True,
+        "targets": ("faces", "edges"),
+        # about the axis through `point` along `vector`: velocity (rad/s) pulls outwards
+        # (density x velocity2 x radius), acceleration (rad/s2, right-hand rule) pushes the
+        # material back against the turn (density x acceleration x radius)
+        "options": {
+            "velocity": 100.0,
+            "acceleration": 0.0,
+            "direction": "vector",
+            "vector": [0.0, 0.0, 1.0],
+            "point": [0.0, 0.0, 0.0],
+            "flip": False,
+        },
+        "built": True,
+    },
+    "point_mass_auto": {
+        "title": "Point Mass (Auto)",
+        "family": "point_mass",
+        "targets": ("bodies", "faces"),
+        # the picked bodies leave the study and act on the faces as their mass at their
+        # common centre of mass
+        "roles": {
+            "body": {"targets": ("bodies",), "word": "bodies to replace"},
+            "to": {"targets": ("faces",), "word": "faces that carry them"},
+        },
+        "options": {},
+        "built": True,
+    },
+    "point_mass": {
+        "title": "Point Mass (Manual)",
+        "family": "point_mass",
+        "targets": ("faces",),
+        "options": {"mass": 1.0, "point": [0.0, 0.0, 0.0]},  # kg, mm (design coordinates)
+        "built": True,
+    },
 }
 
 # Fusion's Local Mesh Control (SETUP > MANAGE): smaller (or larger) elements on picked faces,
@@ -316,7 +414,22 @@ MESH_CONTROLS = {
     },
 }
 
-TABLES = {"constraint": CONSTRAINTS, "load": LOADS, "mesh": MESH_CONTROLS}
+# Fusion's SIMPLIFY: steps and faces taken off for the study only (simulation_simplify.py).
+SIMPLIFY = {
+    "simplify": {
+        "title": "Simplify",
+        "targets": ("faces", "bodies"),  # (a step of the design is picked whole)
+        "options": {},
+        "built": True,
+    },
+}
+
+TABLES = {
+    "constraint": CONSTRAINTS,
+    "load": LOADS,
+    "mesh": MESH_CONTROLS,
+    "simplify": SIMPLIFY,
+}
 CATEGORIES = tuple(TABLES)
 
 UNITS = {
@@ -325,6 +438,7 @@ UNITS = {
     "magnitude:moment": "N mm",
     "magnitude:bearing": "N",
     "magnitude:remote_force": "N",
+    "magnitude:linear_global": "mm/s^2",
     "size:local": "mm",
     "displacement": "mm",
     "stress": "MPa",
@@ -382,17 +496,20 @@ def options(category, kind, data=None):
     return out
 
 
-def check(category, kind, opts, picks):
+def check(category, kind, opts, picks, roles=None):
     """Problems with a constraint or load, as sentences (an empty list when it is fine).
     `picks`: [(element kind "faces"/"edges"/"vertices"/"bodies", surface "plane"/
-    "cylinder"/... or None)] of what was picked."""
+    "cylinder"/... or None)] of what was picked; `roles`: what each pick is for, one word per
+    pick, for the kinds that have roles (connectors, Point Mass (Auto))."""
     problems = []
     try:
         info = kind_info(category, kind)
     except SimulationError as exc:
         return [str(exc)]
     title = info["title"]
-    if not picks:
+    if info.get("roles"):
+        problems += _check_roles(info, picks, roles)
+    elif not picks and not info.get("optional"):
         problems.append("%s needs at least one pick." % title)
     for element, surface in picks:
         if element not in info["targets"]:
@@ -406,10 +523,24 @@ def check(category, kind, opts, picks):
     opts = options(category, kind, opts)
     if category == "load":
         magnitude = opts.get("magnitude")
-        if not _number_ok(magnitude):
+        if "magnitude" not in info["options"]:
+            pass
+        elif not _number_ok(magnitude):
             problems.append("%s needs a number for its size." % title)
         elif magnitude == 0:
             problems.append("%s of 0 does nothing: give it a size." % title)
+        if kind == "angular_global":
+            if not all(_number_ok(opts.get(k)) for k in ("velocity", "acceleration")):
+                problems.append("%s needs numbers for its velocity and acceleration." % title)
+            elif not opts["velocity"] and not opts["acceleration"]:
+                problems.append("%s needs a velocity or an acceleration." % title)
+        if info.get("family") == "global" and opts.get("direction") == "normal" and not picks:
+            problems.append(
+                "%s takes its direction from a face or an edge: pick one, or type it (Vector)."
+                % title
+            )
+        if kind == "point_mass" and not (_number_ok(opts.get("mass")) and opts["mass"] > 0):
+            problems.append("%s needs a mass above 0 kg." % title)
         vector = opts.get("vector")
         if vector is not None and (opts.get("direction", "vector") == "vector"):
             if not _vector_ok(vector):
@@ -429,14 +560,14 @@ def check(category, kind, opts, picks):
                 surfaces = surfaces[:1]
             if any(surface not in (None, "plane") for surface in surfaces):
                 problems.append("%s %s" % (title, NORMAL_NEEDS_FLAT))
-        if kind == "remote_force":
+        if "point" in opts:
             point = opts.get("point")
             if not (
                 isinstance(point, (list, tuple))
                 and len(point) == 3
                 and all(_number_ok(c) for c in point)
             ):
-                problems.append("%s needs the point it acts from: three numbers (mm)." % title)
+                problems.append("%s needs its point: three numbers (mm)." % title)
     if category == "constraint" and kind == "fixed":
         if not any(opts.get(axis) for axis in ("x", "y", "z")):
             problems.append("Fixed holds nothing with X, Y and Z all off: switch one on.")
@@ -451,11 +582,86 @@ def check(category, kind, opts, picks):
             problems.append("Prescribed Displacement needs a value in X, Y or Z.")
         elif any(v is not None and not _number_ok(v) for v in values):
             problems.append("Prescribed Displacement needs numbers (mm) or nothing (free).")
+    if category == "constraint" and kind == "rigid_connector":
+        if not any(opts.get(axis) for axis in ("x", "y", "z")):
+            problems.append("%s joins nothing with X, Y and Z all off: switch one on." % title)
+        if opts.get("subtype") not in ("rigid", "interpolation"):
+            problems.append("%s: the type is rigid or interpolation." % title)
+        elif opts["subtype"] == "interpolation" and roles:
+            anchors = [p[0] for p, role in zip(picks, roles) if role == "anchor"]
+            if anchors and anchors != ["vertices"]:
+                problems.append("%s: Interpolation moves a corner of the model: pick one." % title)
+    if category == "constraint" and kind == "bolt_connector":
+        problems += _check_bolt(title, opts, picks, roles)
     if category == "mesh":
         size = opts.get("size")
         if not _number_ok(size) or size <= 0:
             problems.append("%s needs an element size above 0 mm." % title)
     return problems
+
+
+def _check_roles(info, picks, roles):
+    """Problems of an item whose picks have roles: every role filled, with what it can take."""
+    title = info["title"]
+    roles = list(roles or [])
+    if len(roles) != len(picks):
+        roles = [None] * len(picks)
+    problems = []
+    for role, rule in info["roles"].items():
+        mine = [p for p, r in zip(picks, roles) if r == role]
+        if not mine:
+            problems.append("%s: pick the %s." % (title, rule["word"]))
+        elif rule.get("most") and len(mine) > rule["most"]:
+            problems.append("%s: pick only one %s." % (title, rule["word"]))
+        for element, _surface in mine:
+            if element not in rule["targets"]:
+                problems.append(
+                    "%s: the %s must be %s, not %s."
+                    % (title, rule["word"], " / ".join(rule["targets"]), element)
+                )
+    return problems
+
+
+def _check_bolt(title, opts, picks, roles):
+    problems = []
+    if opts.get("subtype") not in ("nut", "threaded"):
+        return ["%s: the type is nut or threaded." % title]
+    nut = [p for p, role in zip(picks, roles or []) if role == "nut"]
+    if opts["subtype"] == "threaded" and any(p != ("faces", "cylinder") for p in nut):
+        problems.append("%s: pick the round face of the threaded hole." % title)
+    if opts["subtype"] == "nut" and any(p[0] == "faces" and p[1] != "plane" for p in nut):
+        problems.append("%s: the nut sits on a flat face or a hole's edge." % title)
+    for key, word in (
+        ("diameter", "bolt diameter"),
+        ("head_diameter", "head diameter"),
+        ("washer_head", "washer height"),
+        ("washer_nut", "washer height"),
+    ):
+        if not _number_ok(opts.get(key)) or opts[key] < 0:
+            problems.append("%s: the %s cannot be below 0." % (title, word))
+    if opts.get("preload") not in ("none", "axial", "torque"):
+        problems.append("%s: the preload is none, axial or torque." % title)
+    if opts.get("preload") == "axial" and not (_number_ok(opts["force"]) and opts["force"] > 0):
+        problems.append("%s: the preload force must be above 0." % title)
+    if opts.get("preload") == "torque":
+        if not (_number_ok(opts["torque"]) and opts["torque"] > 0):
+            problems.append("%s: the tightening torque must be above 0." % title)
+        if not (_number_ok(opts["friction"]) and opts["friction"] > 0):
+            problems.append("%s: the friction coefficient must be above 0." % title)
+    if opts.get("material") not in BOLT_MATERIALS:
+        problems.append(
+            "%s: the bolt's material is one of %s." % (title, ", ".join(BOLT_MATERIALS))
+        )
+    return problems
+
+
+# the bolt's own material (it is not a body): (name, Young's modulus MPa, Poisson's ratio)
+BOLT_MATERIALS = {
+    "steel": ("Steel", 210000.0, 0.3),
+    "stainless": ("Stainless steel", 193000.0, 0.29),
+    "aluminum": ("Aluminum", 69000.0, 0.33),
+    "titanium": ("Titanium", 114000.0, 0.34),
+}
 
 
 def _number_ok(value):
@@ -498,9 +704,21 @@ def describe(category, kind, opts):
             if held == ["radial", "axial"]:
                 return title
             return "%s (%s)" % (title, ", ".join(held))
+        if kind == "bolt_connector" and opts.get("preload") == "axial":
+            return "%s (preload %s N)" % (title, fmt(opts["force"]))
+        if kind == "bolt_connector" and opts.get("preload") == "torque":
+            return "%s (tightened with %s N mm)" % (title, fmt(opts["torque"]))
         return title
     if category == "mesh":
         return "%s %s mm" % (title, fmt(opts.get("size", 0.0)))
+    if kind == "angular_global":
+        parts = ["%s rad/s" % fmt(opts["velocity"])] if opts["velocity"] else []
+        parts += ["%s rad/s^2" % fmt(opts["acceleration"])] if opts["acceleration"] else []
+        return "%s %s" % (title, " and ".join(parts))
+    if kind == "point_mass":
+        return "%s %s kg" % (title, fmt(opts["mass"]))
+    if kind == "point_mass_auto":
+        return title
     unit = UNITS.get("magnitude:" + kind, "")
     return "%s %s %s" % (title, fmt(opts.get("magnitude", 0.0)), unit)
 
@@ -1296,10 +1514,11 @@ def inp_loads_at(text, wanted):
     return out
 
 
-def node_forces_from_dat(text, set_name):
+def node_forces_from_dat(text, set_name, steps=1):
     """{node: [fx, fy, fz]} of CalculiX's table "forces (fx,fy,fz) for set NAME and time ..."
-    in a .dat file (*NODE PRINT ... RF without totals; the last one printed)."""
-    out = {}
+    in a .dat file (*NODE PRINT ... RF without totals; the last one printed, or the last
+    `steps` added up)."""
+    tables = []
     lines = (text or "").splitlines()
     for i, line in enumerate(lines):
         low = line.strip().lower()
@@ -1307,19 +1526,26 @@ def node_forces_from_dat(text, set_name):
             continue
         if low.split("for set", 1)[1].split("and time")[0].strip() != set_name.lower():
             continue
-        out = {}
+        table = {}
+        tables.append(table)
         for follow in lines[i + 1 :]:
             parts = follow.split()
             if not parts:
-                if out:
+                if table:
                     break
                 continue
             try:
                 if len(parts) != 4:
                     raise ValueError
-                out[int(parts[0])] = [float(v) for v in parts[1:]]
+                table[int(parts[0])] = [float(v) for v in parts[1:]]
             except ValueError:
                 break
+    out = {}
+    for table in tables[-steps:]:
+        for node, f in table.items():
+            acc = out.setdefault(node, [0.0, 0.0, 0.0])
+            for k in range(3):
+                acc[k] += f[k]
     return out
 
 
@@ -2115,8 +2341,8 @@ def precheck(summary):
             out.append(
                 (
                     "error",
-                    "%s: %s has no density, so gravity cannot act on it: choose another "
-                    "study material or switch gravity off." % (body, name),
+                    "%s: %s has no density, so gravity (or a global load) cannot act on it: "
+                    "choose another study material, or switch gravity off." % (body, name),
                 )
             )
         basis = summary.get("safety_basis", "yield")

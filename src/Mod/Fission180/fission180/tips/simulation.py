@@ -92,6 +92,115 @@ TIPS = {
         ],
         "picture": "sim_loads.png",
     },
+    "Fission180_SimSimplify": {
+        "summary": "Leave small features, faces or bodies out of a study.",
+        "what": (
+            "Small rounds and holes far from where the part is loaded cost thousands of "
+            "elements and change nothing. The study does without them; the design keeps them, "
+            "and later design changes still reach the study."
+        ),
+        "steps": [
+            "Click Simplify (under SIMPLIFY). Untick the bodies the study can do without.",
+            "Tick the steps to leave out, or click faces. Find adds every small hole and round.",
+            "What goes is red. Click OK.",
+        ],
+        "tips": [
+            "Keep a round in an inside corner that is loaded: the stress is highest there.",
+            "Suppress the Simplify row in the browser to solve with everything again.",
+        ],
+        "picture": "sim_simplify.png",
+    },
+    "Fission180_SimLinearLoad": {
+        "summary": "The whole model speeds up in a straight line, and its own mass pushes on it.",
+        "what": (
+            "Acts on every body of the study by its mass, like gravity in any direction and "
+            "size: a part in a car that brakes, a shaker, a lift that starts. The arrow is the "
+            "way the material is pushed."
+        ),
+        "steps": [
+            "Click Linear Global Load (under LOADS).",
+            "Type the direction, or choose Normal and click a flat face or a straight edge.",
+            "Type the Magnitude: 20 m/s^2, or 5 g. Click OK.",
+        ],
+        "tips": ["It adds to gravity when both are on.", "Every body needs a material with a density."],
+        "picture": "sim_linear_load.png",
+    },
+    "Fission180_SimAngularLoad": {
+        "summary": "The whole model turns about an axis: a wheel, a rotor, a fan.",
+        "what": (
+            "Velocity pulls every bit of the part outwards, the more the further it is from the "
+            "axis. Acceleration leaves the material behind while the part speeds up. Use one or "
+            "both."
+        ),
+        "steps": [
+            "Click Angular Global Load (under LOADS).",
+            "Choose Pick and click a round face for the axis, or type a point and a direction.",
+            "Type the Velocity: 3000 rpm. Click OK.",
+        ],
+        "tips": ["Hold the part where its shaft holds it.", "Twice the speed is four times the stress."],
+        "picture": "sim_angular_load.png",
+    },
+    "Fission180_SimPointMassAuto": {
+        "summary": "Replace a heavy body by its mass, so it need not be meshed.",
+        "what": (
+            "The bodies you pick leave the study. Their mass, at their centre of mass, pulls on "
+            "the faces that carry them: a motor on a bracket, for example."
+        ),
+        "steps": [
+            "Click Point Mass (Auto) (under LOADS).",
+            "Click the bodies to replace, then click the Faces box and the faces that carry them.",
+            "Click OK, and switch Gravity on (or add a global load): without one it weighs nothing.",
+        ],
+        "tips": ["The mass comes from the body's material in Study Materials."],
+        "picture": "sim_point_mass_auto.png",
+    },
+    "Fission180_SimPointMassManual": {
+        "summary": "Add the mass of a part you did not model.",
+        "what": (
+            "A mass at a point, carried by the faces you pick. It pulls on them with its lever "
+            "arm when Gravity or a global load is on."
+        ),
+        "steps": [
+            "Click Point Mass (Manual) (under LOADS).",
+            "Click the faces that carry it and type the Mass.",
+            "Type where its centre is (Point X, Y, Z). Click OK.",
+        ],
+        "tips": ["The point starts in the middle of the faces."],
+        "picture": "sim_point_mass_manual.png",
+    },
+    "Fission180_SimRigidConnector": {
+        "summary": "Make faces, edges or corners move together as one stiff piece.",
+        "what": (
+            "Joins what you pick to an anchor point without modelling what is between them. "
+            "Rigid Body keeps the picks in shape; Interpolation lets them bend and moves the "
+            "anchor (a corner) by their average."
+        ),
+        "steps": [
+            "Click Rigid Body Connector (under CONSTRAINTS).",
+            "Click the Anchor Point: a corner, a round edge (its middle) or a face.",
+            "Click the faces, edges or corners to join. Click OK.",
+        ],
+        "tips": ["It holds nothing in place: the model still needs a constraint."],
+        "picture": "sim_rigid_connector.png",
+    },
+    "Fission180_SimBoltConnector": {
+        "summary": "Join parts with a bolt you did not model.",
+        "what": (
+            "A bolt from the hole's edge under its head to the edge (or face) under its nut, or "
+            "to the round face of a threaded hole. With a preload it is tightened before the "
+            "loads act. RESULTS > Reaction Force lists what each bolt carries."
+        ),
+        "steps": [
+            "Click Bolt Connector (under CONSTRAINTS).",
+            "Click the hole's edge under the head, then the edge on the nut's side.",
+            "Set the Preload: an axial force, or the tightening torque. Click OK.",
+        ],
+        "tips": [
+            "Give the parts a Separation contact (Contact Manager), so the joint can open.",
+            "The bolt's diameter is the hole's until you type one.",
+        ],
+        "picture": "sim_bolt_connector.png",
+    },
     "Fission180_SimGravity": {
         "summary": "Switch the weight of the bodies on or off for this study.",
         "what": (
@@ -488,6 +597,19 @@ TIPS = {
             "Too coarse at a hot spot? SETUP > Local Mesh Control, then solve again.",
         ],
         "picture": "simr_show_mesh.png",
+    },
+    "Fission180_SimResultsWire": {
+        "summary": "Draw the result as lines, to see through the part.",
+        "what": (
+            "The faces go and the edges of the mesh stay, in the result's colours: the far "
+            "side and the holes inside show too."
+        ),
+        "steps": [
+            "Click Wireframe (on).",
+            "Click it again for the solid result.",
+        ],
+        "tips": ["For the values inside the part, use Slice Plane or Point Probes."],
+        "picture": "simr_wireframe.png",
     },
     "Fission180_SimResultsGhost": {
         "summary": "Show the part's unloaded shape, see-through, around the bent result.",

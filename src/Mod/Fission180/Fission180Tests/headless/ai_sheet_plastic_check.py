@@ -445,7 +445,7 @@ def case_boss_and_rules():
     _print(said.startswith("NOT checked: Lid"), "advice names the body it left out: %s" % said[:90])
     said = call("plastic_rule", {"rule": "ABS 2 mm"})  # (the lid's component is the active one)
     _print(data(said)["assigned_to"] == ["Lid"], "the rule goes to the active component")
-    names = [b["material"] for b in data(call("check_design"))["bodies"]]
+    names = [b["material"] for b in data(call("physical_properties"))["bodies"]]
     _print(names == ["ABS Plastic"] * 2, "both halves are ABS: %s" % names)
     facts = data(call("design_advice", {"limit": 1}))
     _print(len(facts["bodies"]) == 2 and "not_checked" not in facts, "both halves are checked")
@@ -520,8 +520,8 @@ def case_both_sides_and_edges():
     _wall_hole(t, {"countersink": {"diameter": 6, "angle": 90}})
     back = {"normal": [0, 1, 0], "at": {"axis": "y", "value": 50}, "count": 1}
     args = {"face": back, "at": [40, 50, 30], "diameter": 4, "through_all": True}
-    said = call("hole", args)  # (the point lies in the first hole: no longer on the face)
-    _print("is not on the picked face" in said, "a point off the face is said: %s" % said[-130:])
+    said = call("hole", args)  # (the point lies in the first hole: drilled there all the same)
+    _print("x 38 to 42" in said, "on the first hole's centre, not its rim: %s" % said[-130:])
     call("undo")
     args = {"plane": "XZ", "offset": 50, "geometry": [{"circle": [40, 30, 1]}], "name": "Back"}
     call("create_sketch", args)

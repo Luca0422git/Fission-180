@@ -39,7 +39,7 @@ import FreeCAD as App
 import Part
 
 from . import selectors
-from .core import _EDIT_PROPS, _PLANE_ROLE, Builder, BuildError
+from .core import _one_face, _EDIT_PROPS, _PLANE_ROLE, Builder, BuildError
 
 HOLE_OPTIONS = (
     "extent",
@@ -126,6 +126,8 @@ def _hole_options(builder, step):
     from fission180 import hole
 
     options = {k: step[k] for k in HOLE_OPTIONS if k in step}
+    if "tap_depth" in options and "full_tap" not in options:
+        options["full_tap"] = False  # (a tap depth alone was dropped without a word)
     _size_and_designation(options, step)
     if step.get("fastener_head"):
         from fission180 import hole_tables
@@ -187,22 +189,45 @@ def _finish(builder, step, feature, op):
     return feature
 
 
+def _on_the_face(face, step):
+    """Refuse a hole whose centre is beside the face it is asked on. hole.py takes the nearest
+    point of the face (a click is a little off), so it was drilled at the face's edge, half in the
+    air, and reported as done (2026-12-22, found twice). Inside a hole of a flat face is fine, and
+    so is a point above or under it; a curved face takes a point up to 0.5 mm off."""
+    at, loose, whole = App.Vector(*step["at"]), 0.5, face
+    if selectors.face_type(face) == "plane":
+        normal = App.Vector(*selectors.face_normal(face))
+        at = at - normal * (at - face.CenterOfMass).dot(normal)
+        # (the face maker turns the outline the right way round: a wall whose outline runs the
+        # other way was "everything outside it", and a hole in its middle was refused)
+        loose = 0.01
+        whole = Part.makeFace([face.OuterWire], "Part::FaceMakerBullseye")
+    gap, points = whole.distToShape(Part.Vertex(at))[:2]
+    if gap <= loose:
+        return
+    from .. import where_words
+
+    raise BuildError(
+        "hole_at %r: %s is not on the face picked (at %s; its nearest point is %s, %.4g mm away). "
+        "Pick the face it is on, or give a point of this one"
+        % (
+            step["id"],
+            where_words.point(at),
+            where_words.ranges(face.BoundBox),
+            where_words.point(points[0][0]),
+            gap,
+        )
+    )
+
+
 def op_hole_at(self, step):
     """Fusion's Single Hole (fission180/hole.py, exactly what the H dialog builds)."""
     from fission180 import hole
 
     base = self._tip()
     names = selectors.select(base.Shape, step["face"], "faces")
-    if len(names) != 1:
-        raise BuildError("hole_at %r: 'face' must select one face" % step["id"])
-    given = App.Vector(*step["at"])
-    away, points, _info = base.Shape.getElement(names[0]).distToShape(Part.Vertex(given))
-    if away > 0.01:
-        # (a point inside another hole went to that hole's rim without a word)
-        self.notes.append(
-            "at [%s] is not on the picked face: the hole is at the nearest point of it, [%s]."
-            % tuple(", ".join("%.4g" % (v + 0.0) for v in p) for p in (given, points[0][0]))
-        )
+    _one_face(base.Shape, names, "hole_at %r" % step["id"])
+    _on_the_face(base.Shape.getElement(names[0]), step)
     refs = []
     for ref in step.get("references", []):
         edges = selectors.select(base.Shape, ref["edge"], "edges")
