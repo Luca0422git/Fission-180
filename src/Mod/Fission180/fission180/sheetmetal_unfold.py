@@ -453,6 +453,7 @@ class Result:
         self.stationary = None  # Face of the input
         self.normal = None  # outward normal of the stationary face
         self.flat = False  # every bend unfolded
+        self.clash = ""  # why it may not fold back into the part ("": it does)
 
 
 def _adjacency(shape):
@@ -500,14 +501,17 @@ def unfold(
     check=True,
     lay_flat=True,
     sharp_radius=None,
+    square=False,
 ):
     """Unfold the solid shape. face_name: the stationary face ('FaceN' of shape). bends: None
     for every bend, else a list of bend_key(face) of the bends to unfold. lay_flat=False only
     finds and checks the sheet (no result shape: Convert to Sheet Metal). sharp_radius: None
     refuses a sharp fold between two walls (a corner no sheet can be bent into); a number
     unfolds each sharp fold as a bend of that inside radius (a press brake's punch: sm-more's
-    Brake Form lofted flange, whose facets meet in sharp folds; sharp_fold()). Returns a
-    Result. Raises UnfoldError with the reason."""
+    Brake Form lofted flange, whose facets meet in sharp folds; sharp_fold()). square: the piece
+    to be cut out (the flat pattern): flanges that meet end where both sides of the sheet have
+    material, so that it folds back into the part (sheetmetal_foldback). Returns a Result.
+    Raises UnfoldError with the reason."""
     if shape is None or shape.isNull():
         raise UnfoldError("there is no solid to unfold")
     solids = shape.Solids
@@ -619,6 +623,14 @@ def unfold(
                 "the unfolder cannot follow" % (fmap.index + 1, exc)
             )
     result.slabs = slabs
+    if square and not sharp:
+        from . import sheetmetal_foldback
+
+        try:
+            slabs = sheetmetal_foldback.square_ends(solid, faces, adj, result, T)
+            result.slabs = slabs
+        except Exception as exc:
+            result.clash = sheetmetal_foldback.UNSURE % exc
     shapes = [s for _m, s in slabs]
     # a sharp fold's bend allowance: the strip between its two walls laid flat
     shapes.extend(line.strip for line in sharp if line.strip is not None)

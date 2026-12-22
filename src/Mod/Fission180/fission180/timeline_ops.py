@@ -391,6 +391,9 @@ def _pass_through_failures(doc):
                 body.recompute()
             except Exception:
                 pass
+            from . import flatpattern
+
+            flatpattern.follow(body)  # (FreeCAD leaves it as it was before the failure)
 
 
 def _clear_empty_bodies(doc):
@@ -1167,6 +1170,14 @@ def _friendly(obj, text):
         return (
             "What it was placed on is gone (a face or an edge an earlier step no longer makes). "
             "Bring that back, or delete this step and draw it on another face."
+        )
+    if "attachengine" in low and "no planar face" in low:
+        # (the name it kept is a bend or an edge now: a corner relief made bigger renumbered
+        # the sheet's faces, and which one it was could not be told for sure)
+        return (
+            "The flat face it was on is gone, or an earlier step changed it so much that it "
+            "cannot be told from the others. Place this step on a face again (Edit it, or "
+            "Redefine Sketch Plane for a sketch), or undo that change."
         )
     if "base feature's toposhape is invalid" in low or "no base" in low:
         return "There is no solid before it to build on."

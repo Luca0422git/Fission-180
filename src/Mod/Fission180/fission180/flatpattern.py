@@ -147,6 +147,7 @@ class FlatPatternFeature:
         add("App::PropertyString", "Face", "Stationary face of the body")
         add("App::PropertyString", "FaceMemo", "Where the stationary face is", 4)
         add("App::PropertyString", "BendsJson", "The bends (flat coordinates)", 4)
+        add("App::PropertyString", "FoldBack", "Why the piece may not bend up into the part", 4)
         if add("App::PropertyBool", "ShowBendLines", "Show the bend centre lines"):
             obj.ShowBendLines = True
         if add("App::PropertyBool", "ShowBendExtents", "Show the bend extent lines"):
@@ -210,6 +211,10 @@ class FlatPatternFeature:
         text = json.dumps(bends, sort_keys=True)
         if obj.BendsJson != text:
             obj.BendsJson = text
+        if obj.FoldBack != result.clash:
+            obj.FoldBack = result.clash
+            if result.clash:
+                warn("%s: %s" % (obj.Label, result.clash))
         obj.Shape = Part.makeCompound([flat] + lines)  # after BendsJson: the view colours
         face = result.stationary
         obj.FaceMemo = json.dumps(face_memo(face))
@@ -363,6 +368,62 @@ def of_body(body):
     return None
 
 
+_FOLLOWED = {}  # {(document, flat pattern): the body's shape it was laid flat from by follow()}
+
+
+def follow(body):
+    """The flat patterns of a body whose steps fail, laid flat as the body is without them (as
+    the window shows it: timeline_ops). FreeCAD computes nothing that rests on a failed step, so
+    the flat stayed the one from before the change that broke the step, and nothing said so."""
+    for obj in {o.Name: o for o in body.InList if is_flat_pattern(o)}.values():
+        try:
+            source = _folded_source(body)
+            if source.isNull() or not source.Solids:
+                continue
+            box = source.BoundBox
+            now = [source.Volume, source.Area, len(source.Faces), box.XMin, box.YMin, box.ZMin]
+            now += [box.XMax, box.YMax, box.ZMax, bool(obj.ShowBendLines)]
+            now += [bool(obj.ShowBendExtents), sheetmetal_flat.k_factor(body), obj.Face]
+            key = (obj.Document.Name, obj.Name)
+            if _FOLLOWED.get(key) == now and "Invalid" not in obj.State:
+                continue
+            obj.touch()
+            obj.recompute()
+            now[-1] = obj.Face
+            _FOLLOWED[key] = now
+        except Exception as exc:
+            warn("%s could not follow %s: %s" % (obj.Label, body.Label, exc))
+
+
+def failed_steps(body):
+    """The steps of a body that fail (they add nothing to it), in order."""
+    from . import timeline_ops
+
+    found = []
+    for step in getattr(body, "Group", None) or []:
+        state = list(step.State)
+        if ("Invalid" in state or "Error" in state) and not timeline_ops.is_suppressed(step):
+            found.append(step)
+    return found
+
+
+def trouble(fp):
+    """What is wrong with a flat pattern, a sentence; "" when it can be cut out and bent up."""
+    if "Invalid" in list(fp.State) or not fp.Shape.Solids:
+        reason = str(fp.getStatusString()).replace("Exception: ", "").strip().rstrip(".")
+        return "%s cannot be computed: %s." % (fp.Label, reason or "it has no shape")
+    said = []
+    red = failed_steps(fp.Body) if bodies.alive(fp.Body) else []
+    if red:
+        said.append(
+            "%s is laid flat without %s, which fail%s: put that right before you cut it out."
+            % (fp.Label, ", ".join(s.Label for s in red), "s" if len(red) == 1 else "")
+        )
+    if getattr(fp, "FoldBack", ""):
+        said.append("%s: %s." % (fp.Label, fp.FoldBack.rstrip(".")))
+    return " ".join(said)
+
+
 def of_component(doc, component):
     """Fusion: one flat pattern per component (component None: the root)."""
     for obj in all_of(doc):
@@ -384,7 +445,7 @@ def unfolded(body, face, source=None):
     if _LAST.get("key") == key and source.isSame(_LAST["source"]):
         return _LAST["folded"], _LAST["result"]
     folded = source.copy()
-    result = unfolder.unfold(folded, face, key[1], sharp_radius=key[2])
+    result = unfolder.unfold(folded, face, key[1], sharp_radius=key[2], square=True)
     _LAST.update(source=source, key=key, folded=folded, result=result)
     return folded, result
 
@@ -403,7 +464,8 @@ def folded_shape(body):
     Unfold (QA: the flat pattern followed the half-unfolded body and lost the bend lines of the
     bends already laid flat, so its DXF had none there); cuts made in the unfolded state come
     into the flat pattern with the Refold."""
-    return _folded_source(body).copy()  # a step's shape is in its body's frame (body.Shape is moved)
+    # (a step's shape is in its body's frame, body.Shape is moved)
+    return _folded_source(body).copy()
 
 
 def check_folded(body):

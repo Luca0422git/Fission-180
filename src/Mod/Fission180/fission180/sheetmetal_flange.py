@@ -483,8 +483,16 @@ def _corner_reliefs(obj, body, result, base, names, rule, opts, options):
     placement = (
         options["corner_placement"] if override else rule["corner_relief_2bend_placement"]
     )
+    tips = rule.get("corner_tips", True)
     todo = [
-        {"point": c["point"], "normal": c["up"], "shape": shape, "size": size, "placement": placement}
+        {
+            "point": c["point"],
+            "normal": c["up"],
+            "shape": shape,
+            "size": size,
+            "placement": placement,
+            "tips": tips,
+        }
         for c in corners
     ]
     try:

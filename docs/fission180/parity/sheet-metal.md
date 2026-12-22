@@ -278,5 +278,21 @@ Checked by `Fission180Tests/headless/sheet_metal_tab_check.py`:
   1e-4 mm, `true_faces.py`) when it cannot be converted as it is; the DXF gets real circles.
   Walls that are only nearly flat are still refused. The AI's type "plane", normal and parallel
   take a flat free-form face.
+- **A flat pattern folds back into its part.** At a mitred corner the part's flanges end at a
+  slant; the piece is cut square. Made from the side outside the bends it kept the longer side's
+  outline, and bent up the flanges ran into each other (2 mm steel, the rule's own gap: 10 mm3, at
+  half that gap 49 mm3). Such an end is now cut where both sides of the sheet have material
+  (`sheetmetal_foldback.py`), so either side gives the same piece. Other slanted edges (a chamfer,
+  a weld preparation) keep the larger outline. When an end cannot be cut back or checked, the flat
+  pattern says so: when it opens, in its tooltip, at export, in `check_design`. How Fusion cuts
+  such an end is not confirmed.
+- **No teeth in a corner.** A miter gap wider than the corner relief reaches left the plate's
+  corner standing between the two bends. An edge flange's relief now goes on to both bends' ends
+  (`sheetmetal_relief._tips`); Corner Closure's is as it was. Saved flanges keep theirs (above).
+- **Later steps follow a changed corner relief.** It gives the sheet's faces other numbers;
+  FreeCAD then points a sketch on a flange or a corner fillet, even one behind a hole, at another
+  face or edge. `picks.py` now looks at every pick behind a step whose numbers are new.
+- **A step in red.** The flat pattern is laid flat as the body is without that step (FreeCAD left
+  it as it was before the change) and says which step is missing.
 - **Many flanges at once.** The tools of a corner relief are worked out once and moved to the
   corners like it; only flanges whose boxes meet are intersected.
