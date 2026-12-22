@@ -91,11 +91,7 @@ close_design.done_what = "the video ended with its design"
 
 def closed():
     job = s["job"]
-    h.check(
-        "the video ended because the design was closed",
-        job.error == "the design was closed",
-        job.error,
-    )
+    h.check("the video ended because the design was closed", job.error == "the design was closed", job.error)
     h.check("nothing half-written is left", not os.path.exists(s["part"]))
     with open(s["path"], "rb") as handle:
         h.check("the earlier file of that name is untouched", handle.read() == EARLIER)
