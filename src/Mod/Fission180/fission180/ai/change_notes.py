@@ -5,6 +5,9 @@ stand, a cut that went through the part and now stops inside it, the parts of a 
 moved along with a dimension. Each was a wrong part reported as fine. Never raises: a note that
 cannot be worked out is left out."""
 
+import math
+
+import FreeCAD as App
 
 MAX_CUTS = 24  # cuts looked at per change (each point asked costs a reading of the solid)
 MAX_FACES = 1500  # faces of a part beyond which its cuts are not looked at
@@ -64,7 +67,12 @@ def pattern_words(feature):
             gap = distance if o["distribution"] == "spacing" else distance / (count - 1)
             parts.append(
                 "%d in %s, %s mm apart (%s mm from first to last)"
-                % (count, "a row" if not tail else "the second direction", _num(gap), _num(gap * (count - 1)))
+                % (
+                    count,
+                    "a row" if not tail else "the second direction",
+                    _num(gap),
+                    _num(gap * (count - 1)),
+                )
             )
         if not parts:
             return ""
@@ -85,9 +93,9 @@ def _overlap_words(feature, o):
         return ""
     from .. import pattern
 
-    direction = pattern.option_direction(o, "direction", pattern.owner_body(feature))
+    _point, direction = pattern.option_direction(o, "direction", pattern.owner_body(feature))
     count = int(o["quantity"] or 1)
-    if direction is None or count < 2:
+    if count < 2:
         return ""
     distance = abs(float(o["distance"]))
     gap = distance if o["distribution"] == "spacing" else distance / (count - 1)
@@ -108,9 +116,7 @@ def through(doc):
     before it (0: it goes all the way through)}."""
     out = {}
     try:
-        cuts = [
-            o for o in doc.Objects if o.TypeId in ("PartDesign::Pocket", "PartDesign::Hole")
-        ]
+        cuts = [o for o in doc.Objects if o.TypeId in ("PartDesign::Pocket", "PartDesign::Hole")]
         for cut in cuts[-MAX_CUTS:]:
             try:
                 base = getattr(cut, "BaseFeature", None)
@@ -138,8 +144,6 @@ def through(doc):
 
 
 def _axis(cut):
-    import FreeCAD as App
-
     profile = cut.Profile[0] if isinstance(cut.Profile, (tuple, list)) else cut.Profile
     return profile.Placement.Rotation.multVec(App.Vector(0, 0, 1))
 
@@ -195,24 +199,29 @@ def _measured_curves(sketch, index):
     return {n for n in (c.First, c.Second, c.Third) if n is not None and n >= 0}
 
 
+def _shift(old, now, key):
+    return (now[key][0] - old[key][0], now[key][1] - old[key][1])
+
+
 def moved_words(sketch, before, index):
     """What else a dimension moved in a sketch that was free to move: " It also moved: the
-    centre of curve 4 from (0, 34) to (0, 35.08)..."; "" when only the measured curves (and
-    the corners they share) moved."""
+    centre of curve 4 from (0, 34) to (0, 35.08)..."; "" when what moved went along with the
+    one end of the measured curves that had to move."""
     try:
         now = {(i, what): (x, y) for i, what, x, y in sketch_points(sketch)}
         old = {(i, what): (x, y) for i, what, x, y in before}
         if set(now) != set(old) or not old:
             return ""
         measured = _measured_curves(sketch, index)
-        corners = [old[k] for k in old if k[0] in measured]
+        shifts = [_shift(old, now, k) for k in old if k[0] in measured]
+        shifts.sort(key=lambda s: -math.hypot(*s))
+        main = shifts[0] if shifts else (0.0, 0.0)
         seen, moved = set(), []
         for key, was in old.items():
             to = now[key]
-            if key[0] in measured or max(abs(to[0] - was[0]), abs(to[1] - was[1])) < 1e-4:
+            by = _shift(old, now, key)
+            if math.hypot(*by) < 1e-4 or math.hypot(by[0] - main[0], by[1] - main[1]) < 1e-4:
                 continue
-            if any(abs(was[0] - c[0]) < 1e-6 and abs(was[1] - c[1]) < 1e-6 for c in corners):
-                continue  # (a corner the measured curve ends in goes with it)
             spot = (round(was[0], 4), round(was[1], 4))
             if spot in seen:
                 continue

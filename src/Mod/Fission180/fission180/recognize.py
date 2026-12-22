@@ -2115,8 +2115,8 @@ class _Reader:
         left = [h for h in left if not h.get("_thread")]
         for h in threaded:  # (beta 3 QA: 210 s on one M6 thread, then no base anyway)
             self.notes.append(
-                "Hole %s has a thread that could not be taken off the base shape: it is left "
-                "in the base and not in the plan." % h["id"]
+                "Hole %s has a thread (or a free-form rim) that could not be taken off the base "
+                "shape: it is left in the base and not in the plan." % h["id"]
             )
         groups = left + chamfers + blends
         ok, rejected = self._accept(groups, shape=start)
@@ -3127,8 +3127,15 @@ class _Reader:
                 dirs.add(tuple(core.snap(c, 1e-9) for c in d))
             if len(dirs) == 1:
                 d = list(dirs.pop())
-                candidates.append({"type": "line", "parallel": d, "count": len(want)})
+                own = max(range(3), key=lambda i: abs(d[i]))  # (the axis they run along)
+                # On a solid fitted to a mesh a round hole has no seam; the hole the plan
+                # drills has one, a line along it: only a place across the lines keeps it out
+                seams = self.mesh
+                if not seams:
+                    candidates.append({"type": "line", "parallel": d, "count": len(want)})
                 for axis in ("z", "y", "x"):
+                    if seams and axis == "xyz"[own]:
+                        continue
                     for value in ("max", "min"):
                         candidates.append(
                             {

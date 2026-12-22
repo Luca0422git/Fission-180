@@ -844,12 +844,19 @@ def compare(ref, target=None, options=None):
         and faces["matched"] == faces["reference"]
         and faces["rebuilt_matched"] == faces["rebuilt"]
     )
-    if not done and not mesh and method != "sampled" and deviation["max"] is not None:
-        # the same solid made of other faces (a cone an imported file writes as a B-spline):
-        # no material differs and no point of either lies off the other
-        done = not regions_missing and not regions_extra and match >= 1 - 1e-6 and (
-            deviation["max"] <= tol
+    if not done and not mesh and method != "sampled":
+        # the same solid made of other faces (a cone an imported file writes as a B-spline, a
+        # face split differently): no material differs, and the unmatched faces of each lie
+        # on the other's skin
+        done = (
+            match >= 1 - 1e-6
+            and not regions_missing
+            and not regions_extra
+            and _on_the_skin(rows[0], rebuilt)
+            and _on_the_skin(rows[1], reference)
         )
+        if done:
+            deviation = {"max": 0.0, "mean": 0.0}
     limit = int(opts["regions"])
     result.update(
         match=round(match, 6),
@@ -972,6 +979,34 @@ def _volume(shape):
 def _bbox(shape):
     box = shape.BoundBox
     return [box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax]
+
+
+SKIN = 0.01  # mm: inside this far under a face's point, outside this far over it
+
+
+def _on_the_skin(rows, solid):
+    """Whether the unmatched faces of one part lie on the surface of the other: just under
+    each of their points is material of it, just over them is none. (Asked of the solid, not
+    of its faces: OpenCASCADE's distance to a face with a hair of an edge gave the way to its
+    outline, 3.6 mm, for a point right on it.)"""
+    left = [r for r in rows if not r.matched]
+    if len(left) > 40:
+        return False
+    try:
+        for row in left:
+            if row.area < 1e-3:
+                continue  # (a hair between two walls: no material differs)
+            points = _face_points(row.face, 3) or _face_points(row.face, 5)
+            if not points:
+                return False
+            for p, n in points[:6]:
+                if not solid.isInside(p - n * SKIN, 1e-7, False):
+                    return False
+                if solid.isInside(p + n * SKIN, 1e-7, False):
+                    return False
+        return True
+    except Exception:
+        return False
 
 
 def _same_solid(faces, v_ref, v_new):

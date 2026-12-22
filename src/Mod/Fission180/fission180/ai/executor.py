@@ -734,6 +734,7 @@ class Context:
         steps = [_prepared(doc, builder, s) for s in steps]
         before = _broken(doc)
         shapes_before = shape_signature(doc) if self.tool not in KEEPS_SHAPES else None
+        through = change_notes.through(doc) if self.tool in LOOKS_AT_CUTS else None
         limited = bool(value_fit.candidates(self.tool, self.args))
         began = time.perf_counter()
         failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited)
@@ -803,6 +804,7 @@ class Context:
             said += " " + note
         if made is not None and _alive(made):
             said += change_notes.hole_words(made) + change_notes.pattern_words(made)
+        said += change_notes.blind_words(doc, through)
         return bridge_core.result(
             "Done: %s.%s %s%s%s%s" % (self.title, named, summary(doc), broke, unchanged, said)
         )

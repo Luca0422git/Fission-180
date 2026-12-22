@@ -687,8 +687,16 @@ def verdict(result, limit=3):
         )
     if result.get("done"):
         return (
-            "Done: the rebuilt part matches the original (match %s, all %d faces matched). "
-            "Call finish_rebuild." % (num(match, 6), total)
+            "Done: the rebuilt part matches the original (match %s, %s). "
+            "Call finish_rebuild."
+            % (
+                num(match, 6),
+                (
+                    "all %d faces matched" % total
+                    if matched >= total and not left_over
+                    else "the same solid, some of its faces made differently"
+                ),
+            )
         )
     head = "Match %s (1 is identical); %d of %d faces of the original matched." % (
         num(match, 4),

@@ -36,6 +36,7 @@ POSITION_TOL = 0.01  # mm: how far a rounded position may be from the measured o
 # (wave 8) faces of a faceted solid beyond which its facets are not read one by one when the
 # mesh is not prismatic (the limit describe_reference's defeaturing uses, beta 4.0.3)
 FACETED_LIMIT = 1500
+FACETED_FEW = 300  # up to this many faces it is tried all the same
 
 
 def describe_mesh(mesh, options=None, faceted=None, fitted=None):
@@ -96,6 +97,8 @@ def _describe_mesh(mesh, options, faceted, fitted=None):
         out = _read_fitted(mesh, faceted, opts, notes, fitted)
         if out is not None:
             return out
+    if clean is None and _mostly_facets(faceted):
+        return _facets_only(mesh, faceted, notes)
     if clean is None and len(faceted.Faces) > FACETED_LIMIT:
         return _facets_only(mesh, faceted, notes)
     if clean is None:
@@ -112,6 +115,17 @@ def _describe_mesh(mesh, options, faceted, fitted=None):
     out["summary"]["mesh"] = {"triangles": mesh.CountFacets, "volume": round(_mesh_volume(mesh), 6)}
     log("recognize_mesh: %d triangles -> %s" % (mesh.CountFacets, out["base"].get("kind")))
     return out
+
+
+def _mostly_facets(faceted):
+    """Whether most faces of a faceted solid are small facets of round or free-form areas:
+    read one by one they are no features (a knob's 938 faces: 80 s, then no base)."""
+    faces = faceted.Faces
+    if len(faces) <= FACETED_FEW:
+        return False
+    areas = sorted((f.Area for f in faces), reverse=True)
+    small = 0.002 * sum(areas)
+    return sum(1 for a in areas if a < small) > 0.8 * len(areas)
 
 
 def _read_fitted(mesh, faceted, opts, notes, fitted=None):
