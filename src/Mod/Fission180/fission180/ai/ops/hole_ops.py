@@ -82,6 +82,7 @@ THREAD_OPTIONS = (
     "length",
     "offset",
     "from_end",
+    "clearance",
 )
 
 _EDIT_PROPS["thread"] = {
@@ -126,10 +127,22 @@ def _size_and_designation(options, step):
     options["designation"] = found.label
 
 
+def _checked(step, given, standard, modeled):
+    from .. import thread_facts
+
+    try:
+        return thread_facts.checked(given, standard, modeled)
+    except thread_facts.NotOffered as exc:
+        raise BuildError("%s %r: %s" % (step["op"], step["id"], exc))
+
+
 def _hole_options(builder, step):
     from fission180 import hole
 
     options = {k: step[k] for k in HOLE_OPTIONS if k in step}
+    if "thread_class" in options:
+        only = {"thread_class": options["thread_class"]}
+        options.update(_checked(step, only, options.get("standard") or "iso", True))
     if "tap_depth" in options and "full_tap" not in options:
         options["full_tap"] = False  # (a tap depth alone was dropped without a word)
     _size_and_designation(options, step)
@@ -304,12 +317,14 @@ def op_thread(self, step):
     names = selectors.select(base.Shape, step["faces"], "faces")
     if not names:
         raise BuildError("thread %r: the face selector picked nothing" % step["id"])
+    given = {k: step[k] for k in THREAD_OPTIONS if k in step}
+    given = _checked(step, given, given.get("standard") or "iso", bool(given.get("modeled")))
     try:
         feature = thread.make(
             self.body,
             base,
             names,
-            {k: step[k] for k in THREAD_OPTIONS if k in step},
+            given,
             step["id"],
         )
     except thread.ThreadError as exc:

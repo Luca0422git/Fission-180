@@ -56,7 +56,7 @@ The answer:
 ```text
 Exported Example Drawing to /home/me/fission180/plate.dxf. No dimension or note gives 60 along X, 40 along Y, 10 along Z, 30 along X to a ⌀8 hole, 20 along Y to a ⌀8 hole, ⌀8.
 Not kept in this file:
-- the font of the text (the DXF names none: other programs use their own)
+- the font of the text (the DXF names none: other programs use their own) The drawing is saved with the design, which has unsaved changes (save).
 ```
 
 ## More argument examples

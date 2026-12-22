@@ -65,6 +65,12 @@ def _vec(t):
     return App.Vector(t[0], t[1], t[2])
 
 
+# How the drawn triangles were cut out of the face. 1 (no number saved): until 2026-12-21, a round
+# face could show a stripe of the picture on its far side.
+MESH_RULE = "MeshRule"
+RULE = 2
+
+
 class DecalFeature:
     def __init__(self, obj):
         obj.Proxy = self
@@ -109,6 +115,7 @@ class DecalFeature:
         add("App::PropertyVectorList", "MeshUV", "Picture coordinates", True, True)
         add("App::PropertyVectorList", "MeshNormals", "Normals", True, True)
         add("App::PropertyIntegerList", "MeshTriangles", "Triangles", True, True)
+        add("App::PropertyInteger", MESH_RULE, "How what is drawn was cut", True, True)
         add("App::PropertyString", RECORD, "The face at the last compute (followed)", True, True)
         add("App::PropertyPlacement", "BodyPlace", "The body's placement then", True, True)
         bodies.mark(obj, TYPE)
@@ -1147,12 +1154,36 @@ def build(obj):
         obj.BodyPlace = App.Placement(obj.Body.Placement)  # the mesh is where the body is now
 
 
+def renew(doc):
+    """The pictures of a design saved with an older way of cutting them, cut again as it is
+    opened (they kept their fault until their body was computed again). Returns how many."""
+    count = 0
+    for obj in decals(doc):
+        if getattr(obj, MESH_RULE, RULE) >= RULE or not obj.MeshPoints:
+            continue
+        try:
+            found = mesh(obj)
+        except Exception as exc:
+            log("decal %s: its picture stays as it was saved: %s" % (obj.Label, exc))
+            continue
+        waiting = "Touched" in obj.State
+        _set_mesh(obj, *found[:4])
+        if not obj.BodyPlace.isSame(obj.Body.Placement, 1e-12):
+            obj.BodyPlace = App.Placement(obj.Body.Placement)  # (cut where the body is now)
+        if not waiting:
+            obj.purgeTouched()
+        count += 1
+    return count
+
+
 def _set_mesh(obj, points, uvs, normals, tris):
     flat = []
     for tri in tris:
         flat += list(tri)
     if not points and not obj.MeshPoints:
         return  # nothing drawn already: no change (an undo step stays clean)
+    if getattr(obj, MESH_RULE, RULE) != RULE:
+        setattr(obj, MESH_RULE, RULE)
     obj.MeshPoints = [_vec(p) for p in points]
     obj.MeshUV = [App.Vector(u, v, 0) for u, v in uvs]
     obj.MeshNormals = [_vec(n) for n in normals]

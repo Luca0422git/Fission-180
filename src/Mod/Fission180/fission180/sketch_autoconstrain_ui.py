@@ -448,10 +448,11 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
         self.tolerance.valueChanged.connect(lambda v: self._set("tolerance", float(v)))
         self.tolerance_caption = QtWidgets.QLabel("Tolerance")
         layout.addRow(self.tolerance_caption, self.tolerance)
-        self.splines = QtWidgets.QCheckBox("Fix splines in place")
+        self.splines = QtWidgets.QCheckBox("Fix splines and ellipses in place")
         self.splines.setObjectName("Fission180AutoConstrainFixSplines")
         self.splines.setToolTip(
-            "Sizes hold a spline's ends, not its middle. Ticked, the spline is fixed where it is; "
+            "Sizes hold a spline's ends, not its middle, and nothing of an imported ellipse without "
+            "axes. Ticked, such a curve is fixed where it is; "
             "Fix/Unfix frees it again"
         )
         self.splines.setFocusPolicy(QtCore.Qt.NoFocus)

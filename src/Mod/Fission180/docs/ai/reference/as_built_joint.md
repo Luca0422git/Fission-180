@@ -25,7 +25,7 @@ Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Join
 | `limits` | object |  |  |  | how far it may move: {"angle": {"min": 0, "max": 180}} |
 | `limits.angle` | object |  |  |  | how far it turns |
 | `limits.slide` | object |  |  |  | how far it slides |
-| `flip` | boolean |  | `false` |  | a positive angle or slide goes the other way |
+| `flip` | boolean |  | `false` |  | a positive angle turns by the right hand round the axis the answer gives; true: the other way |
 
 ## Answer
 
@@ -67,7 +67,7 @@ The call:
 The answer:
 
 ```text
-Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. Its axis is along [0, 0, 1]. It holds. A positive angle turns Arm about [0, 0, 1]: from here it goes towards +Y. The other way: edit_joint flip. Next: drive_joint Joint to move it.
+Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. Its axis is along [0, 0, 1]. It holds. A positive angle turns Arm about [0, 0, 1]: from here it goes towards +Y. The other way: edit_joint flip. Next: drive_joint Joint to move it. The person can drag Arm in the view.
 ```
 
 ## More argument examples
@@ -79,5 +79,6 @@ Done: as-built revolute joint between Arm and Base, where they stand. Its id is 
 
 ## See also
 
+- Recipe: [a real hinge (knuckles, pin, play), on a lid that swings open](fission180://docs/recipes/hinge-with-pin.md)
 - Recipe: [an assembly that moves (hinge, linked slider, stop)](fission180://docs/recipes/hinged-assembly.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

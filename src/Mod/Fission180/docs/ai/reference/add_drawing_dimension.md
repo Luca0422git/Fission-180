@@ -60,7 +60,7 @@ The call:
 The answer:
 
 ```text
-Done: dimension on Base View: DistanceX 'Dimension': 60 (written '60'); it measures line (-30, 5)-(30, 5).
+Done: dimension on Base View: DistanceX 'Dimension': 60 (written '60', at [265, 234.5]); it measures line (-30, 5)-(30, 5).
 ```
 
 ## More argument examples

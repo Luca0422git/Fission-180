@@ -65,16 +65,14 @@ Window, crossing, Ctrl and Shift boxes, a box released outside the view, Esc in 
 double-click (rectangle, open chain, circle, projected edges), Delete and Undo of each. VR's hold on
 a snap (`sticky_snap`, `grid_held`): read with its unit tests, nothing found.
 
-## Found, not fixed
+## Open list closed 2026-12-22
 
-- **A box or window does not take 3D curves**, so select everything and Delete leaves 3D lines (a click
-  on one and Delete works). A missing feature more than a fault.
-- **A sketch on a face of another component that is turned against the active one** opens square to the
-  face but rolled (its X follows the active component), so the face stands askew on the screen.
-- **A** (Appearance) typed in a sketch with no tool running closes the sketch. By design today; a
-  beginner may not expect it.
-- `run_tests.sh`: runs started at the same moment race for `AppRun-fission180-tests`; the loser draws with
-  other fonts, and `look_unchanged` then fails. Alone it passes.
+- Fixed now: a selection box takes the sketch's 3D and included curves too, so everything can be
+  deleted at once (`sketch_curve_picks.box`; `sketch3d_delete` E). Two undo steps: 3D, then flat.
+- Gone already: test runs started at the same moment no longer take each other's fonts.
+- On purpose: a sketch on a face of a component turned against the active one lies the way of the
+  active component, which it belongs to (`sketch_upright.py`); the face stands askew then.
+- On purpose: A opens Appearance and finishes the sketch, as E and the other model commands do.
 
 ## Not reproduced
 

@@ -2,7 +2,7 @@
 """A plain number typed in a value box is in mm, whatever the box shows (Fusion).
 
 FreeCAD's number box reads a number without a unit in the unit it *shows*. After an arrow
-drag to a tiny distance it shows micrometres ("20.00 µm"), and the next "4" typed became
+drag to a tiny distance it showed micrometres ("20.00 µm"), and the next "4" typed became
 4 µm instead of 4 mm (found by the fillet QA in its own boxes; every other dialog uses the
 shared taskui.DistanceField). A sum (2*0.25) and Enter gives its value; the first Enter
 only evaluates it (FreeCAD's box rewrites the text), a second Enter is OK.
@@ -81,7 +81,7 @@ def tiny_value():
         return
     p.field.set_value(0.02)  # what the arrow callback does at the end of a drag near 0
     text = edit_of(p.field).text() if edit_of(p.field) else ""
-    h.check("the box shows micrometres (the trap is set)", "µm" in text or "um" in text, text)
+    h.check("the box says 0.02 mm, not 20.00 µm", text == "0.02 mm", text)
 
 
 def type_4():

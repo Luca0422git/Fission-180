@@ -878,6 +878,18 @@ test there only checks that the border is asked for.
   both sides" settles the conflict. Compare the rows with every merged branch's own copy.
 - **A pasted or imported thing is not checked by its own round trip.** Reading FBX, DXF or SVG that this app wrote
   showed nothing; files written by other programs showed mirrored blocks and wrong scales.
+- **Never merge in the folder a test run reads from.** `run_tests.sh` copies the module once, at its start, but a
+  merge that stops half way leaves `<<<<<<<` lines in product files, and a run started then fails with "invalid
+  syntax" in every workspace. One worktree for merging, another (detached at a commit) for the runs.
+- **Two helpers fix the same thing in two layers** (a short dimension's number: one in the plan, one on the finished
+  sheet). Each was right alone; together the numbers lay on each other, and only the merged run showed it. After a merge
+  run the checks of BOTH branches, and keep one rule.
+- **A drawing speed is computing time** (`time.thread_time()`), not the clock's: with other programs on every core the
+  same picture took 1.35 ms once and 5.1 ms the next time.
+- **conda.anaconda.org answered 503 for a moment and ended a build after 2 minutes.** The compile step asks again now
+  (three times, only when a server did not answer).
+- `shape.copy()` drops the triangles the view made; `Mesh.Mesh((points, facets))` silently drops faces on an edge that
+  four share.
 
 ## Building for the Quest (Android) (2026-12-14)
 

@@ -204,3 +204,6 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   found that says either, so they still refuse a mesh body.
 - **primitives, parameters** (2026-12-22, next/menus; never had a row): the sizes of a Box, Cylinder,
   Sphere and Torus are model parameters (`primitive_sizes.py`); their dialogs show an Offset.
+- **manufacture** (2026-12-22, next/parity-sim; was on the left-out list): the 3D strategies FreeCAD's
+  engine has not: Scallop, Pencil, Spiral, Radial (`manufacture_drop`, `manufacture_surface`). Of
+  Fusion's MILLING tab nothing in the list is missing now; Steep and Shallow (an extension) is.

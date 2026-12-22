@@ -330,13 +330,33 @@ class SketchSelect:
             plan = core.box_plan(
                 bool(mods & QtCore.Qt.ShiftModifier), bool(mods & QtCore.Qt.ControlModifier)
             )
+            start, end = box["pos"], event.position().toPoint()
             if plan == "add":
+                QtCore.QTimer.singleShot(0, lambda: self._box_beside(start, end, plan))
                 return
+            from . import sketch_curve_picks
+
             sketch = self.session.sketch
             before = selected_names(sketch)
+            beside = sketch_curve_picks.selected(sketch.Document) if plan == "toggle" else []
             Gui.Selection.clearSelection()
             if plan == "toggle":
                 QtCore.QTimer.singleShot(0, lambda: self._toggle(before))
+            QtCore.QTimer.singleShot(0, lambda: self._box_beside(start, end, plan, beside))
+        except Exception as exc:
+            warn("sketch box selection: %s" % exc)
+
+    def _box_beside(self, start, end, plan, held=()):
+        """The 3D and included curves in the box, after FreeCAD has taken the sketch's own
+        (held: those selected before, let go with the rest)."""
+        if self.session.closed:
+            return
+        try:
+            from . import sketch_curve_picks
+
+            for obj, name in held:
+                sketch_curve_picks.select(obj, name)
+            sketch_curve_picks.box(self.session, start, end, plan)
         except Exception as exc:
             warn("sketch box selection: %s" % exc)
 

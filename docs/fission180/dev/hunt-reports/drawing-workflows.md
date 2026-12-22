@@ -2,9 +2,25 @@
 
 ## Next
 
-Nothing of this list is left but "Still open" below. Merged with develop 7c95e7df2f; a slot
-nobody placed is said by its centre line, width and the centres of its ends. To do at the merge:
-`tools/fission180/make_ai_docs.py` (`export_drawing` works without the window now).
+Nothing is left but "Still open" below. To do at the merge:
+`tools/fission180/make_ai_docs.py` (new arguments: `get_drawing picture_only`, `edit_title_block
+general_tolerance / surface_finish`).
+
+## The last short list (2026-12-22, after develop 633133d63c)
+
+| What a fresh reader missed | Now |
+| --- | --- |
+| "2x ⌀8", and nothing said that the holes go through | Automatic and AI-made diameters say it: THRU, ↧ depth, a counterbore's depth, a countersink's angle, a tapped hole's thread. They follow the design until a person writes something there (`drawing_dim_holes.py`). A blind hole is no longer counted among the "2x" that go through |
+| The text lay across the view's outline, no answer said so | Hole sizes of an automatic drawing stand beside the view, where their leader crosses the least; `drawing_check.py` names a text across an edge of its own view, after a move too, and the answers say where a dimension stands |
+| No centre marks | Automatic views of one part have them (a person's Automatic too). Not an assembly's: its views would be full of its screws' lines, and TechDraw draws each view once more for them. `edit_drawing_view` says how many were made |
+| Found with it: with centre lines on a view, hidden edges were taken for visible ones (a size of 24 went to a hidden hole's side) | `drawing.edge_counts` |
+| Only the picture | `get_drawing picture_only` |
+| Where is the drawing kept? | create, export and `get_drawing` say: with the design, and whether that has unsaved changes |
+| General tolerance, surface finish | `edit_title_block general_tolerance / surface_finish`: a text note over the title block of every sheet (`drawing_general.py`); asked for once with a workshop drawing, never filled in by itself |
+
+| A winch of six parts on an A4 at 1:4 in a corner, the rest of the sheet empty | `drawing_pack.py`: the arrangement of views, parts list and balloons is tried before a smaller scale; a like winch comes out at 1:2 |
+| At 1:2 a view outside the frame and one over the title block | Views are moved first; a scale that fits no arrangement is lowered and said (with `at` the place stays the caller's). No room for the list: the answer names the moves that make it, and the check carries them out |
+| Balloons on the front view, their leaders crossing | On the isometric view (or the view that shows more of the parts); a balloon on a table or the title block and crossing leaders are named. A view named by the caller keeps them |
 
 ## Runs on the final code
 
@@ -115,22 +131,34 @@ scenarios pass, `drawing_new` only when the user is not called "root" (Drawn By 
 - **Bent cut lines** follow the hole each run goes through.
 - **DXF**: a logo is left out and the export says so (R12 has no pictures).
 
+## What was still open, and is done (2026-12-22, the last round)
+
+Checks: `headless/drawing_left_open_check.py` (10 of its first 16 failed on the code before),
+`ai_drawing_finish_check.py` part 7, scenario `drawing_detail` E.
+
+| # | What | Now |
+| --- | --- | --- |
+| 1 | **`drawing_reopen` failed now and then on GitHub, and it was right**: for a moment after opening, a view is drawn and its dimension still measures from (0, 0) to (0, 0). A look at that moment carried the number up to 20 mm away, and the design just opened counted as changed | A dimension not measured yet moves nothing; a closed design's places are forgotten |
+| 2 | A number longer than its dimension (4.35 at 1:1) lay over the extension lines | Beside it, for a person's click too when there is no room where it was put; ASME's level ones as well |
+| 3 | The rows of the top view's automatic dimensions ran off the sheet: only the front view's were counted | Every view's rows have paper before a scale is chosen |
+| 4 | DXF, the AI's picture and the PDF without the window: a short dimension's number in its line, arrows inside | As on the sheet: beside, arrows from outside, the line to the number |
+| 5 | A leader's, a hole note's, a symbol's words stayed while the part grew over them | They go as far as the edge they point at, inside the frame |
+| 6 | Parts list balloons did not go out with a view that grows | They keep their distance |
+| 7 | A section on a full sheet lay on another view: told, not solved | The answer names the move that makes room (the check carries it out), or says that none does |
+| 8 | The letter of a detail's circle on the part | One of eight places where it lies on nothing. In the DXF its place was right for one size of circle only |
+| 9 | A view with nothing in it left out without a word | Named by the AI's answers; the window's export message counts it as a hidden view (it did) |
+| 10 | Hole notes kept their own decimals | The drawing's Document Settings |
+
 ## Still open
 
-- **Needs a full build**: the Windows build has Qt's print module but not its `printsupport` plug-in, so
-  Print there makes a PDF of all sheets and opens it in the PDF viewer. With the plug-in in the
-  package the same command shows the print dialog.
-- ISO, a level or upright length shorter than its number (6 mm saying "12.700"): the number still lies
-  over the extension lines unless it is dragged aside. In a DXF a short ASME dimension's number stays
-  in its line.
-- The letter of a detail's circle can lie on the part (the lid's section).
-- Leaders, weld symbols and hole notes keep their text's place on the sheet when the part grows; their
-  arrows follow.
-- Parts list balloons do not go out with a view that grows (bend identifiers do).
-- A view with nothing in it is still printed empty without a word when the reason is another than a
-  storyboard.
+- Print on Windows is fixed without a full build (`core-patches-round.md`).
+- **Needs a full build** (parity/core): the hairline between hatched faces at a jog; the height of view labels and section letters per drawing (TechDraw has one preference for all).
+- A cut line's arrow through a dimension that was there before it: told, not moved (a person put it
+  there, or may have).
+- A broken view does not carry edge extensions and the circle of a round centre mark pattern.
+- A base view alone starts at the scale that leaves room for projected views, on purpose.
 - Unconfirmed against Fusion: what Esc does in its Hole and Thread Note; whether its numbers move with
-  the edges they measure.
+  the edges they measure; a mass column in its parts list; a choice of columns in its hole table.
 
 ## Sources
 

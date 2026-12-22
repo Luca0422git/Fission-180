@@ -16,7 +16,7 @@ Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slid
 | `limits` | object |  |  |  | {angle: {min, max, rest}}, slide in mm: null switches one off, {} all, one left out stays. Counted from where it was joined (0); a number or a parameter |
 | `limits.angle` | object |  |  |  |  |
 | `limits.slide` | object |  |  |  |  |
-| `offset` | array of 3 numbers | mm |  |  | [x, y, z] offset of the joint origin (mm) |
+| `offset` | array of 3 number or strings |  |  |  | [x, y, z] offset of the joint origin (mm) |
 | `angle` | number | deg |  |  | (degrees) |
 | `flip` | boolean |  |  |  |  |
 

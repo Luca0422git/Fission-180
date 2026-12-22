@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Primitives QA, Pipe along the edges of a part (only real input).
 
-Q1. A new design with nothing in it: Pipe says to draw a path first (next to the mouse, no
-    dialog left open, no pop-up).
+Q1. A new design with nothing in it: Pipe opens and waits, and says to make a sketch first
+    (no pop-up).
 Q2. A 40 x 30 x 10 block. Pipe with nothing selected: OK says to pick the path, the dialog
     stays. The top front edge clicked: a pipe d2 along it (a quarter inside: Join).
     Cut. Hollow with a wall of 1 (as thick as the radius): held at 0.99 and said (Luca's
@@ -89,8 +89,13 @@ def q1_empty():
 
 
 def q1_told():
-    h.check("Q1 no dialog left open", pi.no_dialog())
+    p = panel()
+    h.check("Q1 Pipe in an empty design opens and waits", p is not None)
+    said = p.message.text() if p is not None else ""
+    h.check("Q1 it says to make a sketch first", said == "Create a sketch first (Create Sketch).", said)
     h.check("Q1 no pop-up", not h.popups(), h.popups())
+    h.task_button("Cancel")
+    h.check("Q1 Cancel closes it", pi.no_dialog())
     App.closeDocument(doc().Name)
 
 
@@ -192,8 +197,7 @@ def q2_size_typed():
     camera = tuple(round(q, 6) for q in h.view().getCameraOrientation().Q)
     h.check("Q2 the view did not turn (FreeCAD's key 5)", camera == s["camera"])
     # Once a handle shows, the digits go into its value box (Fusion's box next to the
-    # handle), and the dialog's field and the preview follow while it is typed, as Fusion's do
-    # (until 2026-12-22 they waited for Enter).
+    # handle); the part and the dialog's field show it once the typing rests, Enter is OK.
     box = p.value_boxes.current() if p is not None else None
     typed = box.text().strip() if box is not None and box.hasFocus() else None
     h.check(
@@ -201,11 +205,8 @@ def q2_size_typed():
         box is not None and box is p.value_boxes.boxes.get("section_size") and typed == "5",
         (typed, p and sorted(p.value_boxes.shown())),
     )
-    h.check(
-        "Q2 the field follows what is typed",
-        p is not None and near(p.size.value(), 5.0),
-        p and p.size.value(),
-    )
+    h.wait_for(lambda: near(panel().size.value(), 5.0), "the dialog shows the 5 before Enter")
+    h.check("Q2 the dialog is still open", panel() is not None)
     si.key(QtCore.Qt.Key_Return)  # where the keyboard is: the box
 
 

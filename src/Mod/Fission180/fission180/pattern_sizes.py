@@ -326,6 +326,10 @@ def quantity_changed(obj, prop):
         from . import component_pattern
 
         component_pattern.match_copies(obj)
+    elif pattern._is_construction_pattern(obj):
+        from . import construct_pattern
+
+        construct_pattern.match_copies(obj)
 
 
 def refuse_quantity(obj, prop, number):

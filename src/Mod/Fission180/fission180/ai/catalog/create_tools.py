@@ -357,19 +357,25 @@ define(
     "SOLID > CREATE > Thread",
     "Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or a "
     "hole). The size comes from the face unless designation (e.g. M6x1, 1/4-20 UNC) or size "
-    "is given; standard iso | ansi; thread_class; direction right | left. modeled: true cuts "
+    "is given; standard iso | ansi; direction right | left. modeled: true cuts "
     "the real ISO 68-1 groove (false: cosmetic, nothing changes in the solid). full_length, "
-    "or length (mm) with offset (mm from the start) and from_end. The answer gives the "
-    "diameters cut. PRINTED threads need clearance: afterwards press_pull the thread's faces "
-    "by -0.1 on bolt and nut both, or -0.2 on one of them (offset_face true; usual for a "
-    "0.4 mm nozzle: 0.1 to 0.2 a side). The rim can be chamfered after the thread.",
+    "or length (mm) with offset (mm from the start) and from_end. PRINTED threads need a "
+    "looser fit: clearance 0.1 on bolt and nut both, or 0.2 on one of them (0.4 mm nozzle; "
+    "the classes leave only hundredths). The answer gives the diameters cut and the play on "
+    "the flanks. The rim can be chamfered after the thread; interference of the two bodies "
+    "says whether they screw together, and at which angle.",
     schema(
         {
             "faces": kit.selector("the cylinder faces"),
             "standard": enum(["iso", "ansi"], default="iso"),
             "size": string("nominal size"),
             "designation": string("e.g. M6x1"),
-            "thread_class": string("e.g. 6g"),
+            "thread_class": string("metal fits: 6g / 6H, 2A / 2B usual; loosest 8g / 8G, 1A / 1B"),
+            "clearance": number(
+                "mm of room for 3D printing (play, looser fit): moves all the thread's faces "
+                "away from the other part; modeled only",
+                minimum=0,
+            ),
             "direction": enum(["right", "left"], default="right"),
             "modeled": boolean("cut the real thread", default=False),
             "full_length": boolean(default=True),
@@ -393,7 +399,15 @@ define(
                 "length": 8,
             },
             "an 8 mm modeled thread on the 6 mm shaft",
-        )
+        ),
+        example(
+            {
+                "faces": {"type": "cylinder", "radius": 3, "count": 1},
+                "modeled": True,
+                "clearance": 0.2,
+            },
+            "a thread for 3D printing: a looser fit, 0.2 mm of play on every face",
+        ),
     ],
 )
 
@@ -617,7 +631,9 @@ define(
     "inside: rim) | rack (rack_size teeth or length with rack_length, rack_height); standard "
     "metric (module, mm) | english (diametral_pitch, teeth per inch); teeth, pressure_angle "
     "(14.5, 20 or 25 degrees), backlash, fillet (root fillet, mm), thickness, symmetric "
-    "(both sides of the plane), hole (bore diameter, 0 none), plane, x / y. operation join | "
+    "(both sides of the plane), hole (bore diameter, 0 none), plane, x / y (its centre), offset "
+    "(mm along its axis), rotation (degrees about it; 0: a tooth points along its plane's +X, "
+    "180 / teeth: a gap does; meshing gears need a tooth facing a gap). operation join | "
     "cut | new_body (default) | new_component. " + EXPRESSION_HELP + " " + UNITS,
     schema(
         {
@@ -639,6 +655,8 @@ define(
             "rack_size": enum(["teeth", "length"], default="teeth"),
             "rack_length": positive("mm", default=100),
             "rack_height": positive("mm", default=5),
+            "offset": length("mm from the plane along the axis", default=0),
+            "rotation": number("degrees about its axis", default=0),
             "operation": enum(["join", "cut", "new_body", "new_component"], default="new_body"),
             "expressions": _EXPRESSIONS,
         },

@@ -189,8 +189,28 @@ class Rules10ShorterRailsEndSquare(unittest.TestCase):
             step = {"op": "sf_sweep"} if rules is None else {"op": "sf_sweep", "rules": rules}
             self.assertEqual(step_rules.rail_extent(step), wanted, step)
 
-    def test_rules_10_is_the_newest(self):
-        self.assertEqual(step_rules.RULES, 10)
+
+class Rules11FlangesGoAwayFromTheFront(unittest.TestCase):
+    """Rules 11: a flange of a sketch on the Front plane goes to +Y, as an extrude of it (built
+    in FreeCAD by Fission180Tests/headless/sheet_metal_tab_check.py)."""
+
+    def test_from_rules_11_on(self):
+        self.assertFalse(step_rules.flange_front({"op": "sf_flange"}))
+        self.assertFalse(step_rules.flange_front({"op": "sf_flange", "rules": 10}))
+        self.assertTrue(step_rules.flange_front({"op": "sf_flange", "rules": 11}))
+
+
+class Rules12RailsFollowedExactly(unittest.TestCase):
+    """Rules 12: a loft along one or two rails is built with Fission 180's own skin (built in
+    FreeCAD by Fission180Tests/headless/loft_surface_parity_check.py)."""
+
+    def test_from_rules_12_on(self):
+        for rules, wanted in ((None, False), (11, False), (12, True)):
+            step = {"op": "sf_loft"} if rules is None else {"op": "sf_loft", "rules": rules}
+            self.assertEqual(step_rules.fine_rails(step), wanted, step)
+
+    def test_rules_12_is_the_newest(self):
+        self.assertEqual(step_rules.RULES, 12)
 
 
 if __name__ == "__main__":

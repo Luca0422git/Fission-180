@@ -366,7 +366,7 @@ def case_part_sheet():
     page = next(p for p in drawing.all_pages(doc) if p.Name == "Drawing001")
     dims = [d for d in drawing.annotations(page) if d.TypeId == drawing.DIMENSION]
     shown = sorted(drawing.dimension_text(d) for d in dims)
-    wanted = sorted(["10", "50", "90", "100", "10", "30", "40", "2x \u23006", "\u230010", "8"])
+    wanted = sorted(["10", "50", "90", "100", "10", "30", "40", "2x \u23006 THRU", "\u230010 THRU", "8"])
     _print(shown == wanted, "every size once: %s" % shown)
     views = {drawing._get(v, "Fission180Kind", ""): v for v in drawing.all_views(page)}
     x0, y0, x1, y1 = drawing.view_rect(views[""])

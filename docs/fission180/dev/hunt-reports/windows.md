@@ -57,12 +57,12 @@ failed before the fix.
 
 ## Found, not fixed
 
-- After a crash, "closed unexpectedly" and "open in another Fission 180 window" ask Windows whether the
-  old process number still runs. Windows gives numbers out again, so another program can have it: the
-  notice then stays away, or the question comes once for nothing. Rare; needs the process's start time.
+Closed since (third round, 2026-12-22: `dialog-depth.md`): after a crash the old process is also asked when it started, so a number that Windows
+gave to another program no longer counts; `navbar_display` runs at 150 % (72 checks).
+
+What stays, and why:
+
 - FreeCAD's own DWG converter call (`importDWG`) may flash a console window: FreeCAD's file.
-- `navbar_display` cannot run at 150 % scaling: the test counts the screen's pixels at the places
-  they have at 100 % (its ViewCube step went the same way; `viewcube_click` passes at 150 %).
 
 ## Not reproduced
 

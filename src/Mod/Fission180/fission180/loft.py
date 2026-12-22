@@ -27,6 +27,9 @@ Options (dict, see DEFAULTS):
   start_points  per profile where its outline starts: [number of its curve, share of that
              curve 0..1], or None (Fission 180 chooses): the starts of all profiles loft to each
              other (Fusion's draggable points, against a twist). None: nobody moved one.
+  fine_rails    one or two rails between profiles that turn: Fission 180's own skin
+                (loft_skin.py), exact; lofts made before 2026-12-23 keep the eight fitted
+                sections they were made with (up to 1 % off).
   smooth_close  a closed loft passes smoothly through its first profile, as Fusion's does.
              False: a closed loft made before Fission 180 did that (OpenCASCADE's loft turns a
              corner there); it keeps its shape.
@@ -70,6 +73,7 @@ DEFAULTS = {
     "merge": False,
     "start_points": None,
     "smooth_close": True,
+    "fine_rails": True,
     "bodies": None,  # Objects To Cut: a list, "auto", None (as for Extrude and Revolve)
 }
 END_KEYS = tuple(k for k in DEFAULTS if k.startswith(("start_", "end_")))
@@ -103,7 +107,7 @@ def options_with_defaults(options):
         raise LoftError("unknown guide type %r" % merged["guide"])
     if merged["operation"] not in OPERATIONS:
         raise LoftError("unknown operation %r" % merged["operation"])
-    for name in ("closed", "chain", "merge", "smooth_close"):
+    for name in ("closed", "chain", "merge", "smooth_close", "fine_rails"):
         merged[name] = bool(merged[name])
     for end in ("start", "end"):
         if merged[end + "_condition"] not in loft_ends.core.CONDITIONS:
@@ -486,12 +490,10 @@ def _simulated(mk, count):
 def _rail_loft(sections, rails, merge=False, options=None):
     """A loft through the profiles plus extra sections that touch the rails (options with
     end conditions: those bend its ends, loft_ends.thru_rows)."""
-    if any(s.point is not None for s in sections):
-        raise LoftError("Rails need profiles with an area at both ends (no points).")
     if any(len(s.wires) > 1 for s in sections):
         raise LoftError("Rails work with profiles without holes. Cut the holes afterwards.")
     normal = App.Vector(sections[0].normal)
-    if any(abs(abs(s.normal.dot(normal)) - 1.0) > 1e-6 for s in sections[1:]):
+    if _turning(sections):
         return _rail_loft_turning(sections, rails, merge, options)
     origin = sections[0].center
     heights = [(s.center - origin).dot(normal) for s in sections]
@@ -550,6 +552,12 @@ def _rail_loft(sections, rails, merge=False, options=None):
     if options is not None and loft_ends.active(options):
         return _with_ends(sections, items, kinds, options)
     return _thru(items, False)
+
+
+def _turning(sections):
+    """The profiles stand in planes that are not parallel."""
+    normals = [s.normal for s in sections if s.point is None]
+    return any(abs(abs(n.dot(normals[0])) - 1.0) > 1e-6 for n in normals[1:])
 
 
 def _rail_loft_turning(sections, rails, merge=False, options=None):
@@ -622,8 +630,15 @@ def tool_shape(profiles, rail_refs, centerline_refs, options):
             raise LoftError(str(exc))
     count = len(sections[[s.point is None for s in sections].index(True)].wires)
     groups = _rail_groups(rail_refs, sections[0].center) if rails else []
+    tips = [s.point for s in sections if s.point is not None]
+    if groups and tips:
+        from . import loft_skin
+
+        groups = loft_skin.split_at_points(groups, tips)
     if (
         len(groups) > 2
+        or (groups and any(s.point is not None for s in sections))
+        or (groups and options["fine_rails"] and _turning(sections))
         or started(options)
         or (options["closed"] and (rails or centerline or options["smooth_close"]))
     ):
@@ -670,8 +685,6 @@ def _skin_loft(profiles, sections, rails, centerline_refs, options):
     from . import loft_skin
 
     closed = options["closed"]
-    if rails and any(s.point is not None for s in sections):
-        raise LoftError("Rails need profiles with an area at both ends (no points).")
     if rails and any(len(s.wires) > 1 for s in sections):
         raise LoftError("Rails work with profiles without holes. Cut the holes afterwards.")
     line = None
@@ -993,6 +1006,7 @@ def fp_options(obj):
     meta = load_meta(obj)
     options["start_points"] = meta.get("start_points")
     options["smooth_close"] = bool(meta.get("smooth_close", not options["closed"]))
+    options["fine_rails"] = bool(meta.get("fine_rails", options["guide"] != "rails"))
     for end in ("start", "end"):
         cap = end.capitalize()
         if hasattr(obj, cap + "Condition"):
@@ -1267,6 +1281,7 @@ def _update(feature, profiles, rail_refs, centerline_refs, options, hide=True):
             "chain": options["chain"],
             "start_points": options["start_points"] if started(options) else None,
             "smooth_close": options["smooth_close"],
+            "fine_rails": options["fine_rails"],
             "profiles": _refs_json(profiles),
             "rails": _refs_json(rail_refs),
             "centerline": _refs_json(centerline_refs),
@@ -1385,6 +1400,7 @@ def read(feature):
     )
     options["closed"] = bool(feature.Closed)
     options["smooth_close"] = bool(meta.get("smooth_close", not options["closed"]))
+    options["fine_rails"] = bool(meta.get("fine_rails", options["guide"] != "rails"))
     if not profiles:
         items = []
         value = feature.Profile

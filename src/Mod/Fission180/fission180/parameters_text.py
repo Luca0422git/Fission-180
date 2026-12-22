@@ -67,6 +67,15 @@ def lookup(doc, _open=(), holder=None):
             raise KeyError(name)
         return getattr(obj, core.prop_name(short))
 
+    def test(condition):
+        """Whether `condition` holds (text_core: if(Width > 30 mm; 'wide'; 'narrow'))."""
+        try:
+            got = parameters.read(doc, "if(%s; 1; 0)" % condition, "number", unit="mm")
+        except core.ParameterError as exc:
+            raise text_core.TextError(str(exc))
+        return got.value != 0
+
+    find.test = test
     return find
 
 

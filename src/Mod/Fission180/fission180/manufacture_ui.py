@@ -732,6 +732,10 @@ def _op_command(kind):
         "pocket3d": "Clear 3D pockets level by level",
         "parallel": "Finish a 3D shape with parallel passes",
         "contour3d": "Finish steep walls with passes at constant heights",
+        "scallop": "Finish a 3D shape with passes the same distance apart all over its surface",
+        "pencil": "Clean the inside corners of a 3D shape with a pass along each one",
+        "spiral": "Finish a round 3D shape along one spiral, without stops",
+        "radial": "Finish a round 3D shape with passes like the spokes of a wheel",
     }
 
     class OperationCommand(_Command):
@@ -824,6 +828,10 @@ COMMANDS = {
     "Fission180_CamPocket3D": _op_command("pocket3d"),
     "Fission180_CamParallel": _op_command("parallel"),
     "Fission180_CamContour3D": _op_command("contour3d"),
+    "Fission180_CamScallop": _op_command("scallop"),
+    "Fission180_CamPencil": _op_command("pencil"),
+    "Fission180_CamSpiral": _op_command("spiral"),
+    "Fission180_CamRadial": _op_command("radial"),
     "Fission180_CamGenerate": GenerateCommand,
     "Fission180_CamSimulate": SimulateCommand,
     "Fission180_CamPostProcess": PostProcessCommand,
@@ -848,6 +856,10 @@ KIND_COMMANDS = {
     "pocket3d": "Fission180_CamPocket3D",
     "parallel": "Fission180_CamParallel",
     "contour3d": "Fission180_CamContour3D",
+    "scallop": "Fission180_CamScallop",
+    "pencil": "Fission180_CamPencil",
+    "spiral": "Fission180_CamSpiral",
+    "radial": "Fission180_CamRadial",
 }
 
 

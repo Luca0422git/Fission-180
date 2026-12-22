@@ -4,8 +4,8 @@
 Every sketch is drawn with the mouse (C and two clicks for a circle; L, a click and a typed
 length for a line), and the expected volumes are worked out by hand from what was drawn.
 
-Path 1, beginner: CREATE > Sweep in an empty design says a sketch is needed (no dialog, no
-        pop-up). A circle (about r 4) on XY, a line 40 up on XZ. Sweep: the circle is taken
+Path 1, beginner: CREATE > Sweep in an empty design opens and waits, and says to make a sketch
+        first. A circle (about r 4) on XY, a line 40 up on XZ. Sweep: the circle is taken
         by itself; OK and Enter over the 3D view with no path keep the dialog open and say
         why; a background click changes nothing; click the line: a tube (New Body). Enter
         over the 3D view is OK. One undo step.
@@ -94,9 +94,10 @@ def new_design():
 
 
 def p1_empty():
-    h.check("P1 Sweep in an empty design opens no dialog", not st.dialog_open())
+    h.check("P1 Sweep in an empty design opens and waits", st.dialog_open())
     h.check("P1 no pop-up", not h.popups(), h.popups())
-    h.check("P1 says a sketch is needed", "sketch" in si.tooltip().lower(), si.tooltip())
+    said = st.message("sweep")
+    h.check("P1 says to make a sketch first", said == "Create a sketch first (Create Sketch).", said)
     h.ribbon("Create Sketch")
 
 

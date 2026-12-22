@@ -566,6 +566,8 @@ def implementation(kind, options):
     kind_type = options["pattern_type"]
     if kind_type == "faces":
         return "engine"
+    if options.get("crowded"):
+        return "engine"  # (the dialog: only Fission 180's can wait for OK, pattern_light.crowded)
     used = {"rectangular": ("direction", "direction2"), "circular": ("axis",), "mirror": ("plane",)}
     if any(not option_frame(options, key).isIdentity() for key in used.get(kind, ())):
         return "engine"  # FreeCAD's own read another body's reference as if it were this one's
@@ -674,6 +676,10 @@ def check(kind, options):
         from . import component_pattern
 
         component_pattern.check(kind, options)
+    elif ptype == "construction":  # construct_pattern.py
+        from . import construct_pattern
+
+        construct_pattern.check(kind, options)
     else:
         raise PatternError("Unknown pattern type %r." % ptype)
     core.check_total(total_instances(kind, options))
@@ -731,6 +737,13 @@ def build(kind, options, feature=None, name=None):
         from . import component_pattern
 
         return component_pattern.build(kind, options, feature, name)
+    if options["pattern_type"] == "construction":
+        from . import construct_pattern
+
+        return construct_pattern.build(kind, options, feature, name)
+    if feature is not None and _is_construction_pattern(feature):
+        remove(feature)  # the copies were planes, axes or points
+        feature = None
     if feature is not None and _is_component_pattern(feature):
         remove(feature)  # the copies were instances of a component
         feature = None
@@ -1194,6 +1207,11 @@ def remove(feature):
         from . import component_pattern
 
         component_pattern.remove(feature)
+        return
+    if _is_construction_pattern(feature):
+        from . import construct_pattern
+
+        construct_pattern.remove(feature)
         return
     from . import modify_bodies
 
@@ -2528,6 +2546,10 @@ def read(feature):
         from . import component_pattern
 
         options = component_pattern.read(feature)
+    elif _is_construction_pattern(feature):
+        from . import construct_pattern
+
+        options = construct_pattern.read(feature)
     elif is_body_pattern(feature):
         options = read_body_pattern(feature)
     elif feature.TypeId == ENGINE:
@@ -2635,6 +2657,12 @@ def objects_center(options, base=None):
     box = None
     for obj, sub in options.get("objects") or []:
         try:
+            if options.get("pattern_type") == "construction":  # (no size: its place counts)
+                import FreeCAD
+
+                found = FreeCAD.BoundBox(obj.getGlobalPlacement().Base, 1.0)
+                box = found if box is None else box.united(found)
+                continue
             if obj.TypeId == "PartDesign::Body":
                 step = base if base is not None and owner_body(base) is obj else obj.Tip
                 shape = step.Shape.copy()  # a step's shape is in body coordinates
@@ -2831,9 +2859,18 @@ def base_of(feature):
     before the pattern in the timeline)."""
     if is_body_pattern(feature):
         return source_step(feature)
-    if _is_component_pattern(feature):
+    if _is_component_pattern(feature) or _is_construction_pattern(feature):
         return None
     return getattr(feature, "BaseFeature", None)
+
+
+def _is_construction_pattern(obj):
+    try:
+        from . import construct_pattern
+
+        return construct_pattern.is_construction_pattern(obj)
+    except Exception:
+        return False
 
 
 def _is_component_pattern(obj):
@@ -3478,6 +3515,9 @@ def _follow_components(doc):
         from . import component_pattern
 
         changed = component_pattern.follow_counts(doc) or changed
+        from . import construct_pattern
+
+        changed = construct_pattern.follow_counts(doc) or changed
     except Exception as exc:
         App.Console.PrintLog("[Fission 180] patterns of components not matched: %s\n" % exc)
     try:

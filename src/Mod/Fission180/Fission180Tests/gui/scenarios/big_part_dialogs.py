@@ -4,7 +4,9 @@ hunt of 2026-12-21). What is checked is the work done, not seconds.
 
   A  Unstitch with a face of a plate with 200 holes selected: Chain Selection takes all 206 faces,
      and each would be a body of its own: none is made before OK, and the dialog says so. (It
-     froze for minutes on 1,700 faces.) Cancel leaves the design as it was.
+     froze for minutes on 1,700 faces.) Cancel leaves the design as it was. The faces drawn as
+     picked are the body's own, with the triangles they have: copies of them were meshed again,
+     7 s each time for the two sides with 200 holes.
   B  the same with Chain Selection off: the one face is shown leaving the body at once; OK; Undo.
   C  Appearance: the library lists every look, and only the pictures that show are painted (all
      200 were, 3 s before the dialog opened); a look further down gets its picture when it is
@@ -72,6 +74,10 @@ def a_all_faces():
     h.check("A: no body made yet", len(bodies()) == 1, [b.Label for b in bodies()])
     text = p.info.text()
     h.check("A: the dialog says so", "206 faces" in text and "OK" in text, text)
+    tip = S["b"].body.Tip
+    copies = [s for o, s in p.picks["faces"]
+              if not p._pick_shape(o, s).isPartner(tip.Shape.getElement(s))]
+    h.check("A: the picked faces are drawn from the view's own triangles", not copies, copies[:3])
     h.task_button("Cancel")
 
 

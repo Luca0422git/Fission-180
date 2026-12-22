@@ -1249,9 +1249,6 @@ class LoftCommand:
         try:
             if not commands.finish_open_dialog():
                 return
-            if commands.nothing_to_use():
-                commands.tell("Loft needs profiles: use Create Sketch first.")
-                return
             Gui.Control.showDialog(LoftPanel(App.ActiveDocument))
             log("loft started")
         except Exception as exc:

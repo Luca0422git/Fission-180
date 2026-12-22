@@ -114,6 +114,12 @@ def main(argv):
         sum(r[3] for r in results), time.monotonic() - began, len(results), args.jobs))
     left = sum(r[4] for r in results)
     print(("FAILED: " + ", ".join(r[0] for r in bad) if bad else "OK") + " (skipped=%d)" % left)
+    unasked = sum("FreeCAD not given" in r[2] for r in results)
+    if unasked:  # ("OK" was read as "every test passed" once, with these left out)
+        print(
+            "[Fission 180] NOT ALL RAN: %d files need FreeCAD, which this run was not given. "
+            "run_tests.sh --only unit runs them too." % unasked
+        )
     return 1 if bad else 0
 
 

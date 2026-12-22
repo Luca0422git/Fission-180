@@ -15,10 +15,13 @@ then 15 along X at that height (line 1).
      it; one undo step "Delete 3D Point"; Ctrl+Z
   D  a 3D spline (Fit Point Spline: two points on the plane, the ZX plane, one 10 up, Enter);
      a click a quarter along it picks it, Delete deletes the spline only
+  E  a box dragged round everything, Delete: the 3D lines go with the sketch's own circle (the
+     box took the circle only; the open list of 2026-12-21)
 """
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
@@ -358,6 +361,40 @@ def d_deleted():
     h.check("D ...with their 3 points", obj is not None and len(obj.Points) == 3, obj and len(obj.Points))
 
 
+# -- E ------------------------------------------------------------------------------------
+def e_draw():
+    st.esc()
+    sk = st.sketch()
+    App.ActiveDocument.openTransaction("Circle")
+    sk.addGeometry(Part.Circle(V(5, -8, 0), V(0, 0, 1), 3))
+    App.ActiveDocument.commitTransaction()
+    sk.solve()
+
+
+def e_box():
+    """A box dragged from left to right round everything drawn."""
+    seen = [h.screen_point(V(*p)) for p in points()]
+    seen += [h.screen_point(V(x, y, 0)) for x in (2, 8) for y in (-11, -5)]
+    from Fission180Tests.gui import selection_input
+
+    x, y = min(p.x() for p in seen) - 25, min(p.y() for p in seen) - 25
+    right, low = max(p.x() for p in seen) + 25, max(p.y() for p in seen) + 25
+    selection_input.drag_box(x, y, right, low)
+
+
+def e_boxed():
+    from fission180 import sketch_curve_picks
+
+    held = sketch_curve_picks.selected_of(s["sk3d"])
+    h.check("E the box took both 3D lines", len(held) == 2, [n for _o, n in held])
+    key(QtCore.Qt.Key_Delete)
+
+
+def e_deleted():
+    h.check("E Delete took the 3D lines", lines() == [], lines())
+    h.check("E ...and the circle", not st.sketch().GeometryCount, st.sketch().GeometryCount)
+
+
 def done():
     h.ribbon("Finish Sketch")
 
@@ -370,6 +407,7 @@ h.run(
        b_pick, b_esc, b_delete, b_nothing,
        c_point, c_type, c_typed, c_point_again, c_delete, c_deleted, c_undone,
        d_open, d_p1, d_p2, d_plane, d_p3, d_enter, d_made, d_pick, d_delete, d_deleted,
+       e_draw, e_box, e_boxed, e_deleted,
        done],
     paced_by="state",
 )

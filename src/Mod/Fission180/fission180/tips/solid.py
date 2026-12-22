@@ -1116,16 +1116,15 @@ TIPS = {
         "picture": "solid_revert_position.png",
     },
     # ------------------------------------------------------------------ CONSTRUCT
-    "PartDesign_CoordinateSystem": {
-        "summary": "Adds a coordinate system of your own, attached to faces, edges or points of "
-        "the part.",
-        "what": "A small set of X, Y and Z axes placed on the model. Sketches and joints can use "
-        "it as a reference. FreeCAD's attachment dialog places it.",
+    "Fission180_Construct_UCS": {
+        "summary": "Adds a coordinate system of your own at a point of the part.",
+        "what": "A small set of X, Y and Z axes placed on the model. Joints and measurements can "
+        "use it as a reference. It follows the point it stands on when the part changes.",
         "steps": [
             "Click User Coordinate System.",
-            "Click up to four references on the model (a face, an edge, a corner).",
-            "Choose the attachment mode and any offset.",
-            "Click OK.",
+            "Click a corner, a point or a round edge: its origin goes there.",
+            "Click an edge or a flat face for the Z axis and one for the X axis, if it should turn.",
+            "Type offsets and angles, then OK.",
         ],
         "tips": [],
         "picture": "solid_ucs.png",

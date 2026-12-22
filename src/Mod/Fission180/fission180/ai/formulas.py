@@ -43,6 +43,7 @@ LABELS = {
     "count": ("quantity",),
     "h": ("horizontaldistance",),
     "v": ("verticaldistance",),
+    "clearance": ("faceoffset",),
 }  # fmt: skip
 
 
@@ -104,7 +105,10 @@ def bind_tied(sketch, tied, left):
         if path not in left:
             continue
         if index is not None:
-            parameters._set(sketch, ".Constraints[%d]" % index, left[path][0], names)
+            text = left[path][0]
+            if sketch.Constraints[index].Type == "Diameter":  # (given as a radius)
+                text = "2 * (%s)" % text
+            parameters._set(sketch, ".Constraints[%d]" % index, text, names)
         left.pop(path)
 
 
@@ -179,6 +183,9 @@ def bind_steps(doc, objects, left):
     from .. import parameters
 
     _bind_moves(objects, left)
+    _bind_copies(objects, left)
+    if "distance" in left:
+        _bind_thread(objects, left)
     if "start_offset" in left:
         _bind_start(objects, left)
     if left:
@@ -249,14 +256,34 @@ def _bind_start(objects, left):
             return
 
 
+def _bind_thread(objects, left):
+    """Press Pull on a thread's faces is a change of the Thread step: its distance follows there
+    (it was "NOT following its parameter", 2026-12-22)."""
+    from .. import parameters, thread, thread_pull
+
+    for obj in objects:
+        if thread.is_thread(obj) and thread_pull.LAST.get("step") == obj.Name:
+            got = parameters.read(obj.Document, left["distance"][0], "length")
+            if thread_pull.follow(obj, got.freecad):
+                left.pop("distance")
+                return
+
+
 def _bind_moves(objects, left):
     """A Move keeps its formulas with its options, as its dialog does."""
-    from .. import move
+    from .. import component_move, move
     from .actions.timeline_actions import step_kind
     from .ops.bodies_ops import MOVE_KEYS
 
     wanted = {k: left[k][0] for k in left if k in MOVE_KEYS}
     for obj in objects if wanted else ():
+        if component_move.is_step(obj):  # (a component's, captured)
+            options, steps = component_move.read(obj)
+            held = dict(options.get("expressions") or {}, **wanted)
+            component_move.record(dict(options, expressions=held), {}, steps)
+            for key in wanted:
+                left.pop(key, None)
+            return
         if step_kind(obj) != "move_bodies":
             continue
         options, steps = move.read(obj)
@@ -265,6 +292,28 @@ def _bind_moves(objects, left):
         move.build(dict(options, expressions=held), steps)
         for key in wanted:
             left.pop(key, None)
+
+
+def _bind_copies(objects, left):
+    """A component pasted a parameter away: its move becomes a captured Move step with the
+    formulas, as Fusion's Move with a parameter (worked out once, the second upright of a winch
+    stayed where it was when the width changed: blind round 3)."""
+    import FreeCAD as App
+
+    from .. import component_move, components, move
+
+    keys = [k for k in ("dx", "dy", "dz") if k in left]
+    for part in objects if keys else ():
+        if not components.is_component(part):
+            continue
+        values = {k: float(left[k][1]) for k in keys}
+        options = move.with_defaults(dict(values, move_type="translate"))
+        options.update(components=[part], expressions={k: left[k][0] for k in keys})
+        back = App.Placement(App.Vector(*(-values.get(k, 0.0) for k in ("dx", "dy", "dz"))),
+                             App.Rotation())  # fmt: skip
+        component_move.record(options, {part.Name: component_move.moved(part, part.Placement, back)})
+        for key in keys:
+            left.pop(key)
 
 
 def _bind_offset(sketch, left):

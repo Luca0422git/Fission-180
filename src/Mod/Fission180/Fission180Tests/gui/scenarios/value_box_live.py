@@ -40,7 +40,7 @@ def a_live():
     h.settle()
     for text, high in (("2", 2), ("5", 25)):
         b.type_text(text)
-        h.settle()
+        h.wait_for(lambda: b.near(b.volume(), 1600 * high, 0.01), "the preview of %s" % high)
         h.check("A %s high while it is typed" % high, b.near(b.volume(), 1600 * high, 0.01), b.volume())
     h.check("A the box still has it", box().text() == "25" and box().hasFocus() and box().edited, box().text())
     b.key("escape")
@@ -57,8 +57,8 @@ def b_fillet():
     b.on_part(20, -20, 12)
     h.settle()
     b.type_text("3")
-    h.settle()
     want = 40000 - (4 - math.pi) * 9 / 4 * 25
+    h.wait_for(lambda: b.near(b.volume(), want, 0.01), "the round to show before Enter")
     h.check("B the round shows", b.near(b.volume(), want, 0.01), (b.volume(), want))
     b.type_text(" +")
     h.settle()

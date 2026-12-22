@@ -2,7 +2,7 @@
 
 ## Next
 
-Both lists are built. Two faults on `develop` for others to look at: end of "Tests run, second list". Open: "Not done, not confirmed" below. After merging, run
+Both lists are built, nothing is open. After merging, run
 `tools/fission180/make_ai_docs.py`: until then the checks of the AI's generated pages say they are out of
 date (`sketch_project` has a new kind, `sketch_in_space` two new constraints, extrude's `to` takes a point).
 
@@ -132,7 +132,10 @@ under a constraint, a moved component, save and open, an old design left as it w
 
 - Autodesk's help cannot be opened from here: the exact look of Fusion's 3D value boxes, and whether Fusion
   adds constraints to a typed 3D line, are guesses (marked in `parity/sketch.md`).
-- The manipulator has no turning handles: a slanted plane is reached by typing the angle and the rise.
+- The manipulator's planes turn now (closed 2026-12-22, scenario `sketch3d_turned_plane`): drag one of
+  its three balls, 5 degrees a step; a click on a ball straightens them. The steps, the click and that
+  each command begins straight are **guesses**. A typed angle there places the line but is no
+  dimension, because the turned plane is no part of the sketch; its length is one.
 - Nothing here needs a full build.
 
 ## Tests run (2026-12-22, `origin/develop` had nothing new to merge)

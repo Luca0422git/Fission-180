@@ -48,15 +48,18 @@ def _done(ctx, doc, before, more=""):
 
 
 # -- SHEET METAL --------------------------------------------------------------------------------
-def sheet_rule_row(rule):
-    """A sheet metal rule as the AI reads it: every field as typed, the lengths in mm."""
+def sheet_rule_row(rule, given=None):
+    """A sheet metal rule as the AI reads it: every field as typed, the lengths in mm; with
+    `given` (the fields just set) only those and what every bend counts on."""
     from ... import sheetmetal_core as core, sheetmetal_formulas as formulas
 
     typed = formulas.of(rule)
-    row = {key: typed.get(key, rule.get(key)) for key in core.FIELDS}
+    usual = ("name", "units", "thickness", "bend_radius", "k_factor")
+    shown = [k for k in core.FIELDS if given is None or k in usual or k in given]
+    row = {key: typed.get(key, rule.get(key)) for key in shown}
     try:
         values = core.evaluated(rule)
-        row["in_mm"] = {key: _r(values[key]) for key in core.LENGTH_FIELDS}
+        row["in_mm"] = {key: _r(values[key]) for key in core.LENGTH_FIELDS if key in shown}
     except ValueError as exc:
         row["problem"] = str(exc)
     return row
@@ -110,7 +113,11 @@ def sheet_metal_rule(ctx, args):
     else:
         _run_step(ctx, ctx.builder(doc), step)
     data = {
-        "rule": sheet_rule_row(sheetmetal.find_rule(doc, name) or {"name": name}),
+        # (every field when it is only looked at: 20 of them were in each answer)
+        "rule": sheet_rule_row(
+            sheetmetal.find_rule(doc, name) or {"name": name},
+            args.get("set") or {} if set(args) - {"rule"} else None,
+        ),
         "active_rule": sheetmetal.active_rule_name(doc),
         "design_rules": [r["name"] for r in sheetmetal.design_rules(doc)],
         "sheet_metal_bodies": [
@@ -234,7 +241,7 @@ def _flat_answer(ctx, doc, fp, before):
     from ... import flatpattern
 
     facts = flat_facts(fp)
-    more = " Its id is %r: flat %s x %s mm, %s." % (
+    more = " Its id is %r: flat %.9g x %.9g mm, %s." % (
         fp.Name,
         facts["flat_size_mm"][0],
         facts["flat_size_mm"][1],
@@ -342,8 +349,8 @@ def export_flat_pattern(ctx, args):
     facts = flat_facts(fp)
     wrong = flatpattern.trouble(fp)
     return bridge_core.result(
-        "Exported %s: the flat pattern of %s, %s x %s mm, %s, %d opening%s cut through (outline "
-        "and openings, bend lines on their own layers, in %s).%s%s"
+        "Exported %s: the flat pattern of %s, %.9g x %.9g mm, %s, %d opening%s cut through "
+        "(outline and openings, bend lines on their own layers, in %s).%s%s"
         % (
             written,
             fp.Body.Label if fp.Body is not None else fp.Label,

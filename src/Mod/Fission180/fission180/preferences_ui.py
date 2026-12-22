@@ -476,6 +476,8 @@ def shortcut_rows():
             command = name if name in available else None
         if command is None:
             continue
+        if LEAVE_OUT is not None and LEAVE_OUT.left_out_command(command):
+            continue  # (a phone: PHONE HOOK)
         rows[name] = (command_options.label_of(command), mapping.get(name, ""), command)
     return sorted(rows.values(), key=lambda r: r[0].lower())
 

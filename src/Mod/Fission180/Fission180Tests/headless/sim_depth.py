@@ -16,6 +16,7 @@ from fission180 import simulation_setup_core
 from Fission180Tests.headless.sim_benchmarks import _gapped, make_body, near, one_face
 
 _count = [0]
+ONLY = []  # (steps to run alone, by hand)
 V = App.Vector
 
 
@@ -412,8 +413,74 @@ def of_a_configuration():
     App.closeDocument(doc.Name)
 
 
+def shear_strain():
+    """A bar pushed sideways at its end: the angle a right corner changes by is the shear stress
+    divided by G = E / (2 (1 + nu)) at every node."""
+    doc = App.newDocument("SimShearStrain")
+    body = make_body(doc, Part.makeBox(40, 20, 10))
+    study = study_of(doc, body)
+    load(study, "force", [face(body, "x", 40)], magnitude=500, direction="vector", vector=[0, 1, 2])
+    sim.solve(study)
+    data = results.ResultData(study)
+    youngs, nu, _density = props_of(study, body)
+    for strain, stress in (("exy", "sxy"), ("eyz", "syz"), ("ezx", "szx")):
+        g = youngs / (2.0 * (1.0 + nu))
+        got, want = data.values(strain), data.values(stress) / g
+        off = float(abs(got - want).max())
+        check(
+            off <= 0.01 * float(abs(want).max()) and float(abs(want).max()) > 0,
+            "F: %s is %s / G" % (strain, stress),
+            (off, float(abs(want).max())),
+        )
+    App.closeDocument(doc.Name)
+
+
+def props_of(study, body):
+    from Fission180Tests.headless.sim_extras_check import props
+
+    return props(study, body)
+
+
+def half_held_piece():
+    """Two blocks in one body, the first fixed, the second only kept from going along Z: the
+    pre-check says that this piece could still slide along X and Y; held at a second face and a
+    third it may be solved."""
+    doc = App.newDocument("SimHalfHeld")
+    two = Part.makeCompound([Part.makeBox(20, 10, 10), Part.makeBox(20, 10, 10, V(40, 0, 0))])
+    body = make_body(doc, two)
+
+    def at(axis, value, x):
+        return (
+            body,
+            one_face(
+                body,
+                lambda f: near(getattr(f.CenterOfMass, axis), value)
+                and abs(f.CenterOfMass.x - x) <= 10.0 + 1e-6,
+            ),
+        )
+
+    study = sim.create_study(doc)
+    sim.add_item(study, "constraint", "fixed", [at("z", 0, 10)])
+
+    def errors():
+        return [text for level, text in sim.precheck(study) if level == "error" and "pieces" in text]
+
+    check(any("held by nothing" in t for t in errors()), "G: nothing holds the second", errors())
+    sim.add_item(study, "constraint", "frictionless", [at("z", 0, 50)])
+    said = " ".join(errors())
+    check(
+        "one of them is not held enough" in said and "slide along X" in said and "slide along Y" in said,
+        "G: held in part",
+        said,
+    )
+    sim.add_item(study, "constraint", "frictionless", [at("y", 0, 50)])
+    sim.add_item(study, "constraint", "frictionless", [at("x", 60, 60)])
+    check(not errors(), "G: held at three faces it is enough", errors())
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for step in (balance, out_of_balance, new_loads, basis_per_body, angle_follows, bearing_directions, remote_free, linear_elements, moves_far, of_a_configuration, glued_across_a_gap):
+    for step in ONLY or (balance, out_of_balance, new_loads, basis_per_body, angle_follows, bearing_directions, remote_free, linear_elements, moves_far, of_a_configuration, glued_across_a_gap, shear_strain, half_held_piece):
         try:
             step()
         except Exception as exc:

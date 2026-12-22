@@ -504,6 +504,7 @@ define(
             "move": vector3("a transform's move instead of the one it has (design axes, mm)"),
             "angle": angle("a transform's turn about its axis instead of the one it has"),
             "text": string("a callout's new text"),
+            "trail_longer": number("mm a move's trail line runs on past the part", minimum=0),
             "copy_to": number("paste copies of the actions, the first starting here (s)", minimum=0),
             "reversed": boolean("copy_to: backwards", default=False),
             "onto": step_id("copy_to: the component that does it instead"),

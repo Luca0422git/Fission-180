@@ -1059,6 +1059,12 @@ class _UndoObserver:
 
     def slotDeletedDocument(self, doc):
         self._forget(doc)
+        try:
+            from . import drawing_dim_place
+
+            drawing_dim_place.forget(doc.Name)
+        except Exception:
+            pass
 
     def _forget(self, doc):
         try:

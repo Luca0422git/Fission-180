@@ -407,9 +407,11 @@ LINE = 0.03  # contacts this flat (their short reach over the long one) are on o
 class Fit:
     """The change of a section (lying about square to `normal`) that takes the points `here`
     to `there`: apply(p) for a point or control point. For three points and more the affine
-    part is the best fit and `left` what it leaves over at each (0 for three points)."""
+    part is the best fit and `left` what it leaves over at each (0 for three points). even:
+    two points size the section the same all ways (towards the point of a loft), not only
+    along the line between them."""
 
-    def __init__(self, here, there, normal, along_line=False):
+    def __init__(self, here, there, normal, along_line=False, even=False):
         from . import surface_core
 
         self.normal = unit(normal)
@@ -421,7 +423,8 @@ class Fit:
         elif len(here) == 2 or along_line:
             i, j = _farthest(here)
             try:
-                self.rows = surface_core.stretch_similarity(here[i], here[j], there[i], there[j])
+                sized = surface_core.similarity if even else surface_core.stretch_similarity
+                self.rows = sized(here[i], here[j], there[i], there[j])
             except surface_core.SurfaceError as exc:
                 raise SkinError(str(exc))
         else:

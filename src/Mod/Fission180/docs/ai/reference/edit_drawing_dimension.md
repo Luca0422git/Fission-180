@@ -73,7 +73,7 @@ The call:
 The answer:
 
 ```text
-Done: Diameter 'Dimension': 8 (written '⌀8 H7').
+Done: Diameter 'Dimension': 8 (written '⌀8 H7 THRU', at [280.8, 162.3]).
 ```
 
 ## More argument examples

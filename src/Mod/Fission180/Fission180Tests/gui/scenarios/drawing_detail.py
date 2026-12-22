@@ -14,6 +14,8 @@ C  Break View: click the base view, then two points 30 mm apart along it: a brok
    stands in for it (the original hidden), 30 mm shorter plus the 10 mm gap; the gap
    typed 5; OK.
 D  Select the broken view and press Del: the break is gone and the original view is back.
+E  The circle's letter on the sheet stands where drawing_letters (the DXF, the PDF without the
+   window) says, at the right and turned to the lower left.
 """
 
 import FreeCAD as App
@@ -257,6 +259,34 @@ def d_back():
     h.check("the detail stays", len(details()) == 1)
 
 
+# -- E ------------------------------------------------------------------------------------------
+def _letter(what):
+    from fission180 import drawing, drawing_letters
+
+    high = drawing._label_size()
+    x, y = drawing_letters.spot(details()[0], high)
+    boxes = d.texts_on_sheet("C")
+    # (a text's box: its letter's left end a little inside it, its foot 3 mm over its lower edge)
+    near = [b for b in boxes if abs(b[0] + 0.63 - x) < 0.6 and abs(b[1] + 3.0 - y) < 0.6]
+    h.check("the letter %s is where the files have it" % what, len(near) == 1, ((x, y), boxes))
+
+
+def e_right():
+    _letter("at the right")
+
+
+def e_turn():
+    from fission180 import drawing_letters, drawing_ui
+
+    base().Fission180LetterAngle = 225.0
+    drawing_ui.apply_view_looks(d.page())
+    h.check("the window's angle", drawing_letters.angle_of(base()) == 225.0)
+
+
+def e_turned():
+    _letter("at the lower left")
+
+
 h.run(
     "drawing_detail",
     [new_design]
@@ -286,6 +316,9 @@ h.run(
         d_select,
         d_delete,
         d_back,
+        e_right,
+        e_turn,
+        e_turned,
     ],
     paced_by="state",
 )

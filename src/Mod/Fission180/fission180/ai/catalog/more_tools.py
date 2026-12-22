@@ -627,7 +627,7 @@ define(
             ),
             "first": _JOINT_SIDE,
             "second": _JOINT_SIDE,
-            "offset": kit.numbers(3, "[x, y, z] offset of the joint origin (mm)"),
+            "offset": kit.lengths(3, "[x, y, z] offset of the joint origin (mm)"),
             "angle": angle(default=0),
             "flip": boolean(default=False),
             "rotate": enum(["x", "y", "z"], "the rotation axis"),
@@ -679,7 +679,7 @@ define(
         {
             "joint": step_id("the joint"),
             "limits": _EDIT_LIMITS,
-            "offset": kit.numbers(3, "[x, y, z] offset of the joint origin (mm)"),
+            "offset": kit.lengths(3, "[x, y, z] offset of the joint origin (mm)"),
             "angle": angle(),
             "flip": boolean(),
         },
@@ -787,8 +787,9 @@ define(
     "Find where bodies overlap (Fusion's Interference): every pair that overlaps with the "
     "overlapping volume (mm3) and where: places, the biggest first, each with its box (design "
     "coordinates), its thinnest side (about how far to move) and the faces of either body that "
-    "bound it. bodies: step ids (default every body); include_coincident: count bodies that "
-    "only touch.",
+    "bound it. Two bodies with modeled threads (a jar and its lid): also whether they screw "
+    "together, the play on each flank and the turn at which they mesh, in one call. bodies: "
+    "step ids (default every body); include_coincident: count bodies that only touch.",
     schema(
         {
             "bodies": step_ids("the bodies (default: all)"),

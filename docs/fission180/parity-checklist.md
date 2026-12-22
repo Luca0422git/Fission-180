@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 644 / 715 (90.1%)**
+**Fusion commands present: 648 / 715 (90.6%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **643 / 644 (99.8%)**.
+In the areas Fission 180 builds (without the 67 entries left out on purpose, see the end): **647 / 648 (99.8%)**.
 
 What the number means:
 
@@ -154,10 +154,10 @@ What the number means:
 | | Display Settings | 34 | 34 | 100.0% |
 | | Grid and Snaps | 6 | 6 | 100.0% |
 | | Viewports | 2 | 2 | 100.0% |
-| **MANUFACTURE MILLING** | all | **26** | **22** | **84.6%** |
+| **MANUFACTURE MILLING** | all | **26** | **26** | **100.0%** |
 | | SETUP | 1 | 1 | 100.0% |
 | | 2D | 11 | 11 | 100.0% |
-| | 3D | 8 | 4 | 50.0% |
+| | 3D | 8 | 8 | 100.0% |
 | | DRILLING | 1 | 1 | 100.0% |
 | | ACTIONS | 4 | 4 | 100.0% |
 | | MANAGE | 1 | 1 | 100.0% |
@@ -215,7 +215,6 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 - Luca 2026-10-09: no MANAGE tab for now (3 entries, 0 present): MANAGE > New Change Order, MANAGE > Item, MANAGE > Release
 - an online store of Autodesk's (1 entries, 0 present): UTILITIES > ADD-INS > Fusion App Store
 - outline 7.18 and 8: contact types other than bonded need nonlinear analysis; touching bodies are bonded automatically (1 entries, 1 present): SIMULATION SETUP > CONTACTS > Manual Contacts
-- FreeCAD's CAM engine has no such strategy (4 entries, 0 present): MANUFACTURE MILLING > 3D > Scallop, MANUFACTURE MILLING > 3D > Pencil, MANUFACTURE MILLING > 3D > Spiral, MANUFACTURE MILLING > 3D > Radial
 
 ## Fission 180 entries with no Fusion counterpart in the list
 

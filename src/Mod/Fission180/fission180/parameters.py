@@ -55,7 +55,7 @@ FISSION180_PROPS = {
         ("FactorY", "Y Scale"),
         ("FactorZ", "Z Scale"),
     ],
-    "SketchText": [("TextHeight", "Text Height")],
+    "SketchText": [("TextHeight", "Text Height"), ("CharacterSpacing", "Character Spacing")],
     "Emboss": [
         ("Depth", "Depth"),
         ("HorizontalDistance", "Horizontal Distance"),
@@ -84,7 +84,11 @@ FISSION180_PROPS["ChamferSets"] = [
         ("Angle%d" % i, "Set %d Angle" % i),
     )
 ]
-FISSION180_PROPS["Thread"] = [("Length", "Length"), ("Offset", "Offset")]
+FISSION180_PROPS["Thread"] = [
+    ("Length", "Length"),
+    ("Offset", "Offset"),
+    ("FaceOffset", "Face Offset"),  # (its faces moved: Offset Face on the thread, its clearance)
+]
 # Move/Copy (move.py): the values its move type uses, by the dialog's names (the properties
 # are there only for the values its type uses)
 FISSION180_PROPS["MoveCopy"] = [
@@ -226,6 +230,7 @@ def design_unit(doc):
 
 
 # -- what the container remembers beside the values ------------------------------------------------
+FORMER_PROP = "Fission180FormerNames"  # {a name it had: the parameter's name now}
 UNITS_PROP = "Fission180Units"  # {parameter: the unit it is shown in ("in", "rad")}
 FAVORITES_PROP = "Fission180Favorites"  # user parameter names and model "Object:path" keys
 ORDER_PROP = "Fission180Order"  # the user parameters in the order they were made
@@ -589,6 +594,34 @@ def rename_user(doc, name, new):
     order = own_names(doc)
     obj.renameProperty(core.prop_name(name), core.prop_name(new))
     _remember(doc, ORDER_PROP, "App::PropertyStringList", [new if n == name else n for n in order])
+    _follow_name(doc, name, new)
+
+
+def former_names(doc):
+    """{a name a parameter had: the name it has now}: a Derive of this design finds it again."""
+    held = dict(getattr(container(doc), FORMER_PROP, None) or {})
+    return {was: now for was, now in held.items() if core.prop_name(now) in container(doc).PropertiesList}
+
+
+def rename_derived(doc, name, new):
+    """A derived parameter takes the name its own design gave it. False when that is taken."""
+    if new in user_names(doc):
+        return False
+    try:
+        _not_a_model_name(doc, new)
+    except core.ParameterError:
+        return False
+    container(doc).renameProperty(core.prop_name(name), core.prop_name(new))
+    _follow_name(doc, name, new)
+    return True
+
+
+def _follow_name(doc, name, new):
+    """What names a parameter that was renamed, beside FreeCAD's own formulas."""
+    held = {was: new if now == name else now for was, now in dict(getattr(container(doc), FORMER_PROP, None) or {}).items()}
+    held[name] = new
+    held.pop(new, None)
+    _remember(doc, FORMER_PROP, "App::PropertyMap", held)
     _forget(doc, name, new)
     from . import sketch_named_dimensions
 
@@ -2060,6 +2093,8 @@ def _object_rows(obj, expressions, raw=False):
         return _construction_rows(obj, raw)
     if getattr(obj, "Fission180Type", "") == "Coil":
         return _coil_rows(obj)
+    if getattr(obj, "Fission180Pipe", ""):
+        return _pipe_rows(obj, raw)
     if primitive_sizes.is_primitive(obj):
         return primitive_sizes.rows(obj)
     sizes = _pattern_sizes(obj)
@@ -2178,12 +2213,36 @@ def _words(prop):
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", prop)
 
 
+def _joint_props(joint):
+    """The limits of a joint that are switched on (Fusion: "each change you make to joint limits
+    has a parameter associated with it"). FreeCAD's joint has seven numbers whatever its type;
+    the others do nothing, and were listed as 0."""
+    from . import joints
+
+    if not joints.is_joint(joint):
+        return []  # (a helper: the slot of a Pin-Slot, a member of a rigid group)
+    on = joints.limits(joint)
+    return [
+        (prop, label)
+        for (kind, key), label in (
+            (("angle", "min"), "Minimum Angle"),
+            (("angle", "max"), "Maximum Angle"),
+            (("slide", "min"), "Minimum Distance"),
+            (("slide", "max"), "Maximum Distance"),
+        )
+        for prop in (joints.LIMIT_PROPS[(kind, key)],)
+        if kind in joints.motions_of(joint) and on[kind][key] is not None
+    ]
+
+
 def _props_of(obj):
     """[(property, label)] of the sizes of a step shown as model parameters: the known ones
     by their Fusion names, and for Fission 180's own steps (a coil, an offset plane, a
     thread, a hole, a pattern, a primitive...) every number the step has and shows."""
     known = FEATURE_PROPS.get(obj.TypeId)
     kind = getattr(obj, "Fission180Type", "")
+    if "JointType" in obj.PropertiesList:
+        return _joint_props(obj)
     if known is None:
         known = FISSION180_PROPS.get(kind)
     if known is not None:
@@ -2194,7 +2253,7 @@ def _props_of(obj):
             # hidden or read-only for this feature's mode: not a size of it now
             if prop in have
             and not obj.getEditorMode(prop)
-            and not (kind == "Thread" and prop == "Length" and getattr(obj, "FullLength", False))
+            and not (kind == "Thread" and not _thread_uses(obj, prop))
         ]
     if not (kind or _is_construction(obj)):
         return []
@@ -2214,6 +2273,13 @@ def _props_of(obj):
             continue
         out.append((prop, _words(prop)))
     return out
+
+
+def _thread_uses(obj, prop):
+    """A full-length thread has no length or offset of its own, a drawn one no faces to move."""
+    if prop == "FaceOffset":
+        return bool(getattr(obj, "Modeled", False))
+    return not getattr(obj, "FullLength", False)
 
 
 def _is_construction(obj):
@@ -2240,6 +2306,14 @@ def _construction_rows(datum, raw=False):
     if not which:
         return []
     helper = construct.helper_of(datum)
+    if which == "frame":
+        if helper is None:
+            return []
+        engine = dict(helper.ExpressionEngine)
+        return [
+            _row(helper, prop, label, getattr(helper, prop), engine.get(prop, ""), raw)
+            for _name, label, prop, _kind in construct.FRAME_VALUES
+        ]
     if helper is None:
         if which != "distance":
             return []
@@ -2254,6 +2328,27 @@ def _construction_rows(datum, raw=False):
         prop, label = "Distance", "Distance"
     expr = dict(helper.ExpressionEngine).get(prop, "")
     return [_row(helper, prop, label, getattr(helper, prop), expr, raw)]
+
+
+def _pipe_rows(feature, raw=False):
+    """A pipe's sizes (Section Size, a hollow one's Thickness, Distance): they are kept on the
+    hidden section and path it is swept from."""
+    from . import pipe
+
+    out = []
+    for helper in pipe.size_holders(feature):
+        for prop, label in (
+            ("SectionSize", "Section Size"),
+            ("Thickness", "Section Thickness"),
+            ("Distance", "Distance (0 to 1)"),
+        ):
+            if prop not in helper.PropertiesList:
+                continue
+            if prop == "Thickness" and not helper.Hollow:
+                continue
+            expr = dict(helper.ExpressionEngine).get(prop, "")
+            out.append(_row(helper, prop, label, getattr(helper, prop), expr, raw))
+    return out
 
 
 def _coil_rows(feature):
@@ -2780,6 +2875,18 @@ def _sketch_shots(doc):
     return shots
 
 
+def keep_circles(doc, shots):
+    """The circles about one centre that changed places with the parameter, put back in order
+    (sketch_rings) in every sketch of `shots`; the design recomputed when one was."""
+    from . import sketch_rings
+
+    names = [n for n, shot in shots.items() if sketch_rings.keep_order(doc.getObject(n), shot)]
+    for name in names:
+        doc.getObject(name).touch()
+    if names:
+        doc.recompute()
+
+
 def _fixed_moved(doc, shots):
     """[(sketch name, reason)] of the sketches where a curve with a Fix on it is no longer where
     `shots` has it: a size that follows the parameter pulled it along, Fix or not (the sketch
@@ -2805,6 +2912,14 @@ def _fixed_moved(doc, shots):
         except Exception:
             continue
     return out
+
+
+def keep_sketches(doc, shots):
+    """For a change made outside change_checked (the AI's tools): keep_circles, then "" or why
+    the change cannot stand (a fixed curve it pulled along)."""
+    keep_circles(doc, shots)
+    held = _fixed_moved(doc, shots)
+    return "%s: %s." % (doc.getObject(held[0][0]).Label, held[0][1]) if held else ""
 
 
 def _put_back_sketches(doc, shots):
@@ -2969,6 +3084,7 @@ def change_checked(doc, obj, path, apply, what):
         log("parameters: refused %s: %s: %s" % (what, problem[0], reason))
         return explain_core.parameter_refusal(what, [problem])
     doc.recompute()
+    keep_circles(doc, shots)
     new = []
     after = broken_problems(doc, signs, _held_back(obj, path, what), empties.new_empty)
     for name, found in after.items():

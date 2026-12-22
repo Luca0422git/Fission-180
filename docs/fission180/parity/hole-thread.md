@@ -199,3 +199,23 @@ short of the basic form's 10.24. BSPT: the Whitworth form at the gauge diameter.
 whenever the hole's properties are read back (opening, Undo, Cancel): `hole_heads` puts the standard's
 back before anything is computed. The rim takes a chamfer or fillet as a straight tapped hole's does.
 Checks: `modify_parity_check.py` case pipe, scenario `hole_pipe_modeled`.
+
+## Room for printed threads (branch `next/thread-fit`, 2026-12-22)
+
+Two blind readers made an M64x4 jar lid through the AI connector. The pull of its four thread faces ran
+for more than a quarter of an hour; the looser fit, the angle at which the lid screws on and the
+way up to print it were hard or impossible to find.
+
+| What | Source | Fission 180 now |
+|---|---|---|
+| Offset Face / Press Pull on the faces of a modeled thread: all four, or only some (the flanks, the flanks and the crest...) | **Web**, read as search summaries only: the usual way to give a printed thread room is to press-pull its faces by a tenth or two | The Thread step makes its thread again with those sides moved (`thread_pull.py`, `thread_core.moved_profile`); no boolean of two nearly equal helicoids, no step of its own. The window's box **Thread Faces** says which sides move. Inside and outside, M6 to M64x4, UNC, both hands, part length, after a chamfer, a slot or a Move. Where flanks meet before the crest is reached, the thread ends there in an edge |
+| How much | **Web**, read as search summaries only: Formlabs (by All3DP) 0.1 to 0.2 mm a side; Sovol 0.10 to 0.20 mm with a 0.4 mm nozzle; an Autodesk forum user 0.13 to 0.25 mm | Told as a starting value: 0.1 on both parts, or 0.2 on one |
+| The rim chamfered after the modeled thread | **Forum**: fails in Fusion | Works, and the crest stays one sound face (a slot cut after such a chamfer took nothing away: `thread.tidied`) |
+| A pull the kernel does not come back from (an imported thread, a free-form face of very many points) | - | Done by a second program with a time limit of 60 s and a Cancel (`kernel_limit.py`); then a plain refusal. A tapped hole's own thread is refused at once, with what to do |
+| Interference of two threads | - | OpenCASCADE says "nothing" for some that reach into each other: checked by the threads' own profiles (`thread_mate.py`) or along rays (`overlap_rays.py`) |
+| AI: `thread` {"clearance": 0.2} | - | The same `FaceOffset`, the other way round; takes a parameter. The answer gives the diameters cut and the play on each flank |
+| AI: does it screw on | - | `interference` of the two bodies answers in one call: play, the turn at which they mesh (with the `move_copy` for it), and what else overlaps there |
+| AI: `check_print` | - | A thread's flanks (60 degrees from upright, a millimetre or two out) print upright and are no reason to turn the part over |
+
+Not done: taper threads are left out of the fit check. Checks: `thread_pull_check.py`,
+`thread_mate_check.py`, scenarios `thread_fit_clicks`, `book_modifyb_thread_offset`.

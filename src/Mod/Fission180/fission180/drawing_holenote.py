@@ -246,7 +246,34 @@ def _thread_info(step, one, record):
 
 
 # -- 3 any round hole -----------------------------------------------------------------------------
-def _round_hole(body, move, sight_point, sight_dir, radius):
+class _Rounds:
+    """The round and conical faces of a body, looked up once for many circles of a view (a plate
+    with 200 holes took a minute: every circle went through every face)."""
+
+    def __init__(self, body):
+        from . import drawing_track
+
+        self.shape = drawing_track._own_shape(body)
+        self.place = body.getGlobalPlacement()
+        self.found = []
+        for face in self.shape.Faces:
+            surface = face.Surface
+            if getattr(surface, "TypeId", "") in ("Part::GeomCylinder", "Part::GeomCone"):
+                self.found.append((face, V(surface.Center), V(surface.Axis)))
+
+    def on(self, point, direction):
+        """What stands for the body's shape where only one line of sight is asked for."""
+        return _Along(self.shape, [f for f, c, a in self.found if _on_sight(c, a, point, direction)])
+
+
+class _Along:
+    def __init__(self, shape, faces):
+        self.Faces = faces
+        self.known = []  # [(face, _round_info)]
+        self.isInside = shape.isInside
+
+
+def _round_hole(body, move, sight_point, sight_dir, radius, known=None):
     """(info, centre, axis) of an inner cylinder of `body` on the line of sight with
     `radius` (centre and axis in the body's own coordinates), or None. `move`: where an
     exploded view shows the body (the line is taken back to where the design has it)."""
@@ -254,14 +281,15 @@ def _round_hole(body, move, sight_point, sight_dir, radius):
         inverse = move.inverse()
         sight_point = inverse.multVec(sight_point)
         sight_dir = inverse.Rotation.multVec(sight_dir)
-    from . import drawing_track
-
     # (body.Shape has the body's own placement in it, and so has getGlobalPlacement: a hole of a
     # body that was moved itself was looked for where nothing is)
-    shape = drawing_track._own_shape(body)
-    place = body.getGlobalPlacement()
+    known = {} if known is None else known
+    if body.Name not in known:
+        known[body.Name] = _Rounds(body)
+    place = known[body.Name].place
     local_point = place.inverse().multVec(sight_point)
     local_dir = place.inverse().Rotation.multVec(sight_dir)
+    shape = known[body.Name].on(local_point, local_dir)
     for face in shape.Faces:
         surface = face.Surface
         if getattr(surface, "TypeId", "") != "Part::GeomCylinder":
@@ -355,6 +383,18 @@ def _with_steps(shape, face, info):
 
 def _round_info(shape, face):
     """The info of a round hole's cylinder `face` of `shape` (None: a shaft)."""
+    if not isinstance(shape, _Along):
+        return _measured(shape, face)
+    for one, info in shape.known:  # (asking a solid what is inside is the slow part)
+        if one.isSame(face):
+            break
+    else:
+        info = _measured(shape, face)
+        shape.known.append((face, info))
+    return dict(info) if info else None
+
+
+def _measured(shape, face):
     surface = face.Surface
     axis = V(surface.Axis).normalize()
     centre = V(surface.Center)
@@ -405,11 +445,12 @@ def _hole_roles(feature, info):
     return roles
 
 
-def find(view, centre, radius, middle=None):
+def find(view, centre, radius, middle=None, known=None):
     """(info, identity) of the hole or thread a circle of a view (its centre and radius in
     the view's own unscaled coordinates) shows, or (None, None). The identity says which
     hole it is in the design (its step, which of the step's holes, which of its circles),
-    so the note finds it again however the design changes (identify_again)."""
+    so the note finds it again however the design changes (identify_again). known: a dict kept
+    by a caller that asks for many circles of one view (_Rounds)."""
     if view is None:
         return None, None
     sight_point, sight_dir = _sight(view, centre, middle)
@@ -458,7 +499,7 @@ def find(view, centre, radius, middle=None):
             move = drawing_exploded.body_move(view, body)
         except Exception:
             move = None
-        found = _round_hole(body, move, sight_point, sight_dir, radius)
+        found = _round_hole(body, move, sight_point, sight_dir, radius, known)
         if found is not None:
             info, c, a = found
             ident = {"kind": "round", "body": body.Name, "centre": list(c), "axis": list(a)}
@@ -599,6 +640,12 @@ def _fmt_for(view):
     page = drawing.page_of(view)
     standard = drawing.standard_of(page) if page is not None else "ISO"
     units = drawing.units_of(page) if page is not None else "mm"
+    from . import drawing_annot, drawing_dims_core, drawing_settings
+
+    own = drawing_settings.settings(page) if page is not None else None
+    if own is not None and drawing_annot._formatted(page):
+        # (as the drawing's dimensions: 3 decimals there, 2 in its hole notes)
+        return (lambda value: drawing_dims_core.value_text(value, units, own)), standard
     return (lambda value: length_text(value, units)), standard
 
 

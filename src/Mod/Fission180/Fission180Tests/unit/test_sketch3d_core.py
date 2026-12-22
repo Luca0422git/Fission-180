@@ -264,5 +264,29 @@ class EdgeOn(unittest.TestCase):
         self.assertFalse(core.edge_on((0.1, 1.0, 0.0), "YZ"))
 
 
+class TurnedPlane(unittest.TestCase):
+    def near(self, a, b):
+        for x, y in zip(a, b):
+            self.assertAlmostEqual(x, y, places=9)
+
+    def test_in_and_out_again(self):
+        frame = core.turn_frame(core.turn_frame(None, "X", 0.5), "Z", -1.2)
+        v = (3.0, -4.0, 5.0)
+        self.near(core.into_frame(core.out_of_frame(v, frame), frame), v)
+        self.assertEqual(core.out_of_frame(v, None), v)
+
+    def test_turned_about_x(self):
+        frame = core.turn_frame(None, "X", math.pi / 2)
+        self.near(core.out_of_frame((0.0, 1.0, 0.0), frame), (0.0, 0.0, 1.0))
+        self.assertIsNone(core.turn_frame(frame, "X", -math.pi / 2))
+
+    def test_the_pointer_about_an_axis(self):
+        frame = core.turn_frame(None, "X", 0.3)
+        # (seen along the X axis the pointer at Y is at -0.3 from the turned Y)
+        got = core.angle_about((9.0, 6.0, 2.0), (-1.0, 0.0, 0.0), (1.0, 1.0, 2.0), "X", frame)
+        self.assertAlmostEqual(got, -0.3)
+        self.assertIsNone(core.angle_about((0, 0, 5), (1.0, 0.0, 0.0), (0, 0, 0), "Z", None))
+
+
 if __name__ == "__main__":
     unittest.main()

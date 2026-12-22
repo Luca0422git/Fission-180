@@ -935,6 +935,8 @@ MENUS = {
         "Opacity Control",
         "Find in Window",
         "Find in Timeline",
+        "-",
+        "Physical Material",
         "Properties",
         "-",
         "Rename",

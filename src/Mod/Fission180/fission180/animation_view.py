@@ -485,6 +485,7 @@ def _trail_key(doc, board):
             tuple(a["pivot"]),
             a.get("order"),
             bool(a.get("trail_hidden")),
+            tuple(a.get(key) for key in animation.core.TRAIL_ENDS),
         )
         for a in board["actions"]
         if a["kind"] == "transform"
