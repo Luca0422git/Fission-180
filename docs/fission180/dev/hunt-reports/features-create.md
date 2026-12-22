@@ -98,6 +98,18 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 
     Check for 22 and 23: `sweep_loft_sound_check` (now 36).
 
+24. **Revolve, Sweep, Loft and Pipe refused to start in a new, empty component**, with a sketch of the
+    design in plain view. Another hunt fixed the same at the same time; that one is kept, with one more
+    check from here: scenario `create_other_component`.
+25. **A hole on a curved face** lost what keeps it on the face when its sketch was made again: a mistake
+    in fix 11 here, found by the golden models and put right (also found on `develop` by another hunt).
+
+26. **Loft and Sweep: a click in the middle of a thin area took its outline** for a rail or a path (an
+    ellipse some 10 pixels high on the screen: "Rail 1 does not touch profile 1"). Inside an area that is
+    not picked yet the area is meant now, unless the click is right on a line, as Revolve did already.
+    `replay_03_surfboard` failed on `develop` because of it. (Another hunt fixed it at the same time; that
+    one is kept.) Check: scenario `create_thin_areas`.
+
 ## Found, not fixed
 
 - **Emboss over a hole in the face** closes the hole, as it should, but with a skin that reaches 0.005 mm
@@ -109,7 +121,20 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - **Emboss and Loft do not take a whole sketch selected in the browser** before the command; clicking
   its areas works.
 
+- **Fails on `develop` too, not from this branch** (each was run there): `dimension_names_steps` (a
+  warning in Trim the scenario does not expect); `replay_13_tesla_turbine` ("five 1/16
+  holes": a sketch pattern set to Symmetric runs sideways now, it ran upwards);
+  `insert_damaged_check` (two damaged .stl files) and `shape_id_check` (`seam_edges` has no `_stamp`).
+  The last two were seen on `develop` of 22:25 and pass on the later one.
+- `first_hours_name_tag` failed twice on a very busy machine and passes on a quiet one: it types a size
+  right after the double click on Sketch 1, without waiting for the sketch to open.
+- `test_big_part_speed_freecad`: "the seams of ring ([1, 2, 3, 4], [2, 4])", on `develop` since its last
+  merges too (`seam_edges.py` was changed there).
+
 ## Not reproduced
+
+- `fillet_live` failed twice in the first wide run ("no exact rebuild between the moves") with the
+  machine fully busy, and passes since.
 
 ## Tests run
 
@@ -137,6 +162,12 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - After 18, all PASS: create_formulas_kept, units_inch_commands/decimals/hunt, value_box_units,
   vex_qa_inch, value_box_dialogs, book_params_units, limits_presspull.
 
+- Last run, on `develop` of the night merged in: 128 scenarios of the area (extrude, revolve, sweep, loft,
+  rib, web, emboss, coil, thread, hole, shapes, pipe, value boxes and the replays near them): 127 PASS,
+  `replay_03_surfboard` failed and led to 26. After 26: it and 22 more of sweep, loft and revolve PASS.
+  Golden models: 720 pass, 2 expected failures. Unit tests: 7029, all OK but the big part one above.
+  Before that, a wide run over 252 scenarios of other areas too.
+
 ## Change list
 
 - Typing a division by zero (`10/0`) in a size box no longer freezes Fission.
@@ -155,3 +186,5 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
 - A sketch with overlapping or touching shapes: Extrude, Revolve and Sweep take the whole of it.
 - Extrude, Two Sides: the second arrow can be dragged past the sketch.
 - Loft: profiles in one plane, or a centerline that stops short, say so instead of making a wrong step.
+- Revolve, Sweep, Loft and Pipe start in a new, empty component and take a sketch of the design.
+- Loft and Sweep: a click inside a thin area picks the area, not its outline.

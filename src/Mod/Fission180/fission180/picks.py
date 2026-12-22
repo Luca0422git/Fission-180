@@ -117,8 +117,13 @@ def _entries(obj, prop):
         rows = json.loads(getattr(obj, PICKS, "") or "{}").get(prop) or []
     except Exception:
         return entries
-    mine = [linked for linked, subs in entries if linked is not None and not curves.is_sketch(linked) for _s in subs]
-    if [row[0] for row in rows] != [linked.Name for linked in mine]:
+    mine = [
+        linked.Name
+        for linked, subs in entries
+        if linked is not None and not curves.is_sketch(linked)
+        for _sub in subs
+    ]
+    if [row[0] for row in rows] != mine:
         return entries
     out, k = [], 0
     for linked, subs in entries:
