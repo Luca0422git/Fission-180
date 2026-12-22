@@ -495,9 +495,9 @@ def _clean(*objs):
 def study_bodies(study):
     """The solid bodies the study simulates, in the design's order: the ones chosen for it
     (SimBodies), else the design's (design_bodies), less the bodies a Point Mass (Auto) stands
-    for."""
+    for and the ones another body's primitive stands for (Replace with Primitives)."""
     found = chosen_bodies(study)
-    replaced = extras.replaced_bodies(study)
+    replaced = set(extras.replaced_bodies(study)) | simplify.gone_bodies(study)
     return [b for b in found if b.Name not in replaced] if replaced else found
 
 

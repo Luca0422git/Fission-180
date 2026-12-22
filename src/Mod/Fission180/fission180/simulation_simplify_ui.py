@@ -53,6 +53,18 @@ class SimplifyPanel(pickpanel.PickPanel):
         self.field = hole_common.SelectionField(self, "faces", "Click faces to take off")
         self.field.button.setObjectName("Fission180Sim_pick_faces")
         self.layout.addRow("Faces", self.field.widget)
+        self.rows = simplify.rows_of(self.item)
+        self.row_list = None
+        if self.rows:  # (Replace with Primitives has a dialog of its own; here they go again)
+            self.row_list = self._list(
+                "replaced",
+                [
+                    (simplify.words_of(doc, r), doc.getObject(r["bodies"][0]), True)
+                    for r in self.rows
+                ],
+            )
+            self.row_list.setToolTip("Untick one to have its bodies back in the study")
+            self.layout.addRow("Replaced", self.row_list)
         row = QtWidgets.QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         self.size = panels._number_field(
@@ -187,6 +199,11 @@ class SimplifyPanel(pickpanel.PickPanel):
         steps = [s for s in self._checked(self.step_list) if bodies.body_of(s) in inside]
         return steps, [(b, n) for b, n in self.faces if b in inside]
 
+    def replaced(self):
+        """The replacements that stay ticked."""
+        kept = {b.Name for b in self._checked(self.row_list)}
+        return [r for r in self.rows if r["bodies"][0] in kept]
+
     def problem(self):
         if not self._bodies_in():
             return "Keep at least one body in the study."
@@ -235,7 +252,7 @@ class SimplifyPanel(pickpanel.PickPanel):
             if {b.Name for b in now} != {b.Name for b in sim.chosen_bodies(self.study)}:
                 self.study.SimBodies = sorted(now, key=lambda b: b.ID)
             steps, faces = self.refs()
-            simplify.set_picks(self.study, [(s, "") for s in steps] + faces)
+            simplify.set_picks(self.study, [(s, "") for s in steps] + faces, self.replaced())
         except core.SimulationError as exc:
             self.say(str(exc), True)
             return False

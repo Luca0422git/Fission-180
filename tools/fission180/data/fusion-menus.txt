@@ -521,6 +521,7 @@ SIMULATION SETUP [in=tab:sim_setup]
     New Simulation Study
   SIMPLIFY
     Simplify
+    Replace with Primitives
   MATERIALS
     Study Materials
     Manage Physical Materials?

@@ -1557,6 +1557,7 @@ SIM_SIMPLIFY = group(
     ["Simplify"],
     [
         item("Simplify", "Fission180_SimSimplify", "sim_simplify"),
+        item("Replace with Primitives", "Fission180_SimReplacePrimitives", "sim_primitives"),
     ],
 )
 SIM_MATERIALS = group(

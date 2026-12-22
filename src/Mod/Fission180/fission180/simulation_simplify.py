@@ -15,6 +15,7 @@ import FreeCAD as App
 
 from . import bodies, warn
 from . import simulation_core as core
+from . import simulation_primitives as primitives
 
 CATEGORY = "simplify"
 MANY_FACES = 5000  # (faces of a body a step's own faces are still looked for in)
@@ -34,19 +35,75 @@ def item_of(study):
     return found[0] if found else None
 
 
-def set_picks(study, refs):
+def set_picks(study, refs, replaced=None):
     """Take `refs` off for this study: [(step, "")] and [(body, "Face3")]; none: nothing is.
-    Returns the item (None when it went)."""
+    `replaced`: its Replace with Primitives ([{"bodies", "shape", "axis", "size"}]; None: as
+    they are). Returns the item (None when it went)."""
     sim = _sim()
     item = item_of(study)
     refs = list(refs or [])
+    rows = primitives.clean(replaced) if replaced is not None else rows_of(item)
+    doc = study.Document
+    for row in rows:
+        refs += [(doc.getObject(n), "") for n in row["bodies"] if doc.getObject(n) is not None]
     if not refs:
         if item is not None:
             sim.delete_item(item)
         return None
+    opts = {"primitives": rows}
     if item is None:
-        return sim.add_item(study, CATEGORY, CATEGORY, refs, label="Simplify")
-    return sim.update_item(item, refs=refs, suppressed=False)
+        return sim.add_item(study, CATEGORY, CATEGORY, refs, opts, label="Simplify")
+    return sim.update_item(item, refs=refs, opts=opts, suppressed=False)
+
+
+def picked(item):
+    """[(step, "")] and [(body, "Face3")] the item takes off (set_picks' own form)."""
+    if item is None:
+        return []
+    steps, faces, _gone = picks(item)
+    return [(s, "") for s in steps] + faces
+
+
+def rows_of(item):
+    """The item's replacements whose bodies are still there."""
+    if item is None:
+        return []
+    out = []
+    for row in primitives.clean(_sim().item_data(item)["options"].get("primitives")):
+        names = [n for n in row["bodies"] if bodies.has_solid(item.Document.getObject(n))]
+        if names:
+            out.append(dict(row, bodies=names))
+    return out
+
+
+def replacements(study):
+    """The study's replacements ([] while Simplify is suppressed)."""
+    item = item_of(study)
+    return [] if item is None or item.Suppressed else rows_of(item)
+
+
+def replacement_of(study, body):
+    """The replacement a body is in, or None."""
+    for row in replacements(study):
+        if body is not None and body.Name in row["bodies"]:
+            return row
+    return None
+
+
+def gone_bodies(study):
+    """The names of the bodies another body's primitive stands for in the study."""
+    return {name for row in replacements(study) for name in row["bodies"][1:]}
+
+
+def primitive(doc, row):
+    """The solid of a replacement, in design coordinates."""
+    return primitives.solid(
+        [bodies.global_shape(doc.getObject(n), copy=False) for n in row["bodies"]], row
+    )
+
+
+def words_of(doc, row):
+    return primitives.describe([doc.getObject(n).Label for n in row["bodies"]], row)
 
 
 def steps_of(body):
@@ -67,7 +124,8 @@ def picks(item):
         if not names:
             gone += 1
         elif names == [""]:
-            steps.append(obj)
+            if not bodies.is_body(obj):  # (a body: Replace with Primitives, rows_of)
+                steps.append(obj)
         else:
             faces += [(obj, n) for n in names]
     return steps, faces, gone
@@ -121,6 +179,16 @@ def key(study):
     off)."""
     return tuple(
         (name, tuple(sorted(found))) for name, (_b, found, _g) in sorted(plan(study).items())
+    ) + tuple(
+        (
+            tuple(r["bodies"]),
+            r["shape"],
+            r["axis"],
+            tuple(r["size"]),
+            # (the other bodies it stands for are not among the study's: their shapes count too)
+            _sim()._geometry_key([study.Document.getObject(n) for n in r["bodies"]], 0.0),
+        )
+        for r in replacements(study)
     )
 
 
@@ -186,7 +254,10 @@ def _local(body, names):
 
 def shape_of(study, body):
     """The body as the study has it, in design coordinates, to read only: without what
-    Simplify takes off."""
+    Simplify takes off, or the primitive that stands for it."""
+    row = replacement_of(study, body)
+    if row is not None:
+        return primitive(study.Document, row)
     entry = plan(study).get(body.Name)
     if entry is None:
         return bodies.global_shape(body, copy=False)
@@ -220,7 +291,7 @@ def elements(study, obj, element, kind):
 
     body = obj if bodies.is_body(obj) else bodies.body_of(obj)
     entry = plan(study).get(body.Name) if body is not None else None
-    if entry is None:
+    if entry is None and replacement_of(study, body) is None:
         return [element]
     sim = _sim()
     tol = sim.GEOMETRY_TOL
@@ -310,19 +381,26 @@ def checks(study):
             continue
         for obj, names, _moved in sim.resolve_picks(other):
             body = obj if bodies.is_body(obj) else bodies.body_of(obj)
-            if body is None or body.Name not in now or names in ([], [""]):
+            if body is None or names in ([], [""]):
+                continue
+            row = replacement_of(study, body)
+            if body.Name not in now and row is None:
                 continue
             shape = bodies.global_shape(obj, copy=False)
             if any(
                 not elements(study, obj, shape.getElement(n), sim._element_kind(n)) for n in names
             ):
-                out.append(
-                    (
-                        "error",
-                        "%s is on something Simplify takes off %s: pick another place, or keep "
-                        "it in Simplify." % (other.Label, body.Label),
-                    )
+                said = (
+                    "%s is on something Simplify takes off %s: pick another place, or keep "
+                    "it in Simplify." % (other.Label, body.Label)
                 )
+                if row is not None:
+                    said = (
+                        "%s is on %s, which is a %s in this study, and that place is not on it: "
+                        "pick a face the %s covers, or keep the body as it is."
+                        % (other.Label, body.Label, row["shape"], row["shape"])
+                    )
+                out.append(("error", said))
                 break
     return out
 
@@ -343,4 +421,6 @@ def describe(study):
     words = [s.Label for s in steps]
     if faces:
         words.append("%d face%s" % (len(faces), "" if len(faces) == 1 else "s"))
-    return "Without " + ", ".join(words) if words else ""
+    said = ["Without " + ", ".join(words)] if words else []
+    said += [words_of(study.Document, row) for row in rows_of(item)]
+    return "; ".join(said)
