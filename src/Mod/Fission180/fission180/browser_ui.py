@@ -370,6 +370,28 @@ def _joint_row(row, obj):
         pass
 
 
+def _in_place(obj):
+    try:
+        from . import design_insert
+
+        return design_insert.in_place(obj)
+    except Exception:
+        return False
+
+
+def _edit_in_place(what, obj):
+    """Right-click a linked component > Edit In Place / Finish Edit In Place."""
+    try:
+        from . import edit_in_place_ui
+
+        if what == "start":
+            edit_in_place_ui.start(obj)
+        else:
+            edit_in_place_ui.finish(obj, keep=True)
+    except Exception as exc:
+        warn("Edit In Place: %s" % exc)
+
+
 def _view_picks(doc):
     try:
         from . import selection_sets_ui
@@ -418,6 +440,7 @@ def _linked_row(row, obj):
 
         row["linked"] = obj.Fission180LinkedFile
         row["out_of_date"] = design_insert.out_of_date(obj)
+        row["in_place"] = design_insert.in_place(obj)
     except Exception:
         pass
 
@@ -545,6 +568,19 @@ ORIGIN_FEATURE_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
 POLL_PAUSE = 4.0
 
 
+def _in_place_copy(body):
+    """A linked component's copy body while the component is edited in place."""
+    try:
+        base = body.BaseFeature
+        if base is None or getattr(base, "Fission180Type", "") != "LinkedCopy":
+            return False
+        from . import design_insert
+
+        return design_insert.in_place(body.getParentGeoFeatureGroup())
+    except Exception:
+        return False
+
+
 def _never_a_row(obj, origins=None):
     """Objects the browser never lists, passed over before their row is read (speed: a VEX
     robot of 300 parts has 6000 objects, most of them its occurrences' origins and copy
@@ -555,6 +591,8 @@ def _never_a_row(obj, origins=None):
     tid = obj.TypeId
     if tid == "PartDesign::FeatureBase":
         return True
+    if tid == "PartDesign::Body" and _in_place_copy(obj):
+        return True  # (the copy a component edited in place shows otherwise: hidden)
     if tid in ("PartDesign::Plane", "Part::Part2DObjectPython"):
         # (wave 7) a hidden reference to another component's face or plane: what a sketch
         # of the active component hangs on (components.REF_ROLE)
@@ -2477,6 +2515,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         self._slow_stop()  # (F2 or the menu after a second click: one field)
         if node["kind"] not in self.RENAMABLE + SIM_RENAMABLE:
             return
+        if node["kind"] != "component" and _locked(self._object(node)):
+            return  # a body of a component linked to another design: its name is that one's
         if node["kind"] not in ("document", "saved_view") and not commands.finish_open_dialog():
             return  # a rename is an undo step: never inside a command's own step
         self._cancel_rename()
@@ -2813,6 +2853,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Break Link": lambda: _exchange_action("break_link", obj),
             "Get Latest": lambda: _exchange_action("get_latest", obj),
             "Open": lambda: _exchange_action("open_linked", obj),
+            "Edit In Place": lambda: _edit_in_place("start", obj),
+            "Finish Edit In Place": lambda: _edit_in_place("finish", obj),
             "Create Selection Set": lambda: _selection_set_create(self._doc),
             "Update Selection Set": lambda picks=list(self._view_picks): _selection_set_update(
                 obj, picks
@@ -2879,8 +2921,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     self._handlers[action] = lambda c=command: self._run_with(obj, c)
                 added = True
                 continue
-            if entry in ("Open", "Break Link", "Get Latest") and not _is_linked(obj):
+            if entry in ("Open", "Break Link", "Get Latest", "Edit In Place") and not _is_linked(
+                obj
+            ):
                 continue  # only a component inserted from another design
+            if entry in ("Break Link", "Get Latest", "Edit In Place") and _in_place(obj):
+                continue  # (while it is edited in place: Finish Edit In Place first)
+            if entry == "Finish Edit In Place" and not _in_place(obj):
+                continue
             if entry == "Move to Component":
                 if self._move_menu(menu, node, obj):
                     added = True
