@@ -192,6 +192,7 @@ class BridgeClient:
         self.still_every = STILL_EVERY
         self.session = ""  # the folder of the window's journal (bridge.json; window_safe.py)
         self.note = ""  # what the next answer has to say about a window that was started again
+        self.broke = ""  # the tool the window was ended in, the last time it came back
         self.stopping = {}  # call_id -> why, of the calls that were asked to stop
         self.silent_since = None  # time.monotonic() since when Fission 180 answers nothing
         # 127.0.0.1 must never go through a proxy set in the environment (HTTP_PROXY ...)
@@ -244,6 +245,7 @@ class BridgeClient:
                 return ""
             ready = self._session_file("ready.json")
             if ready is not None and (again or not since) and self._bridge() is not None:
+                self.broke = (again or {}).get("tool", "")
                 if not ready.get("all", True):
                     self.note = (
                         "(Fission 180's window was started again: Undo goes back only to your "
@@ -329,6 +331,9 @@ class BridgeClient:
                     )
                 if self.session and not lost.timed_out:
                     said = self._come_back(sent)
+                    if said and read_only and self.broke != name and attempt < self.retries:
+                        attempt += 1  # (another call broke it, or was stopped: a question
+                        continue  # asked in that moment is answered by the new window)
                     if said:
                         return bridge_core.error_result(
                             "%s was not done. %s The same call may break it again: do it in "

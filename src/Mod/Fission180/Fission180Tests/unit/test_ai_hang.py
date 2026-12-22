@@ -321,6 +321,31 @@ class Nurse(unittest.TestCase):
         waiting.join(10)
         self.assertIn("ended by itself", said[0])
 
+    def test_a_question_asked_while_it_ends_is_answered_by_the_new_window(self):
+        client = fission180_mcp.BridgeClient()
+        client.session = self.folder
+        client._bridge = lambda: {"pid": 1}
+        nurse.write(self.folder, "ready.json", {"pid": 1})
+        for tool, name, ok in (
+            ("rename", "inspect_design", True),  # (somebody else's call ended it)
+            ("inspect_design", "inspect_design", False),  # (it breaks the window itself)
+            ("rename", "primitive", False),  # (a change is never done twice)
+        ):
+            answers = [fission180_mcp._LostReply("gone"), {"text": "one body", "is_error": False}]
+
+            def call(*_args):
+                end = {"words": "%s was stopped" % tool, "tool": tool, "at": time.time() + 1}
+                nurse.write(self.folder, "again.json", end)
+                answer = answers.pop(0)
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+
+            client._call = call
+            text = client.call_tool(name, {})["text"]
+            self.assertEqual("one body" in text, ok, text)
+            self.assertEqual("was stopped" in text, not ok, text)
+
     def test_one_that_was_closed_is_not(self):
         self.window.kill()
         self.window.wait()

@@ -121,6 +121,13 @@ def is_front(env, line):
     return any(part.endswith(b"cli.py") for part in line) and b"freecadcmd" in line[0].lower()
 
 
+def told(text):
+    """The numbers in an answer; an answer without any is shown."""
+    if "{" not in text:
+        raise ValueError("no numbers in: %s" % text)
+    return json.loads(text[text.index("{") :])
+
+
 def until(what, seconds=20.0):
     began = time.monotonic()
     while not what() and time.monotonic() - began < seconds:
@@ -217,7 +224,7 @@ def headless(check):
 
     def bodies():
         text = app.call("get_design")[0]
-        return json.loads(text[text.index("{") :])["bodies"]
+        return told(text)["bodies"]
 
     def volume():
         return round(bodies()[0]["volume_mm3"], 2)
@@ -343,7 +350,7 @@ def in_a_window(check, program, qt):
 
     def volume():
         found = app.call("get_design")[0]
-        return round(json.loads(found[found.index("{") :])["bodies"][0]["volume_mm3"], 2)
+        return round(told(found)["bodies"][0]["volume_mm3"], 2)
 
     def gone():
         were = set(windows())
