@@ -2387,8 +2387,11 @@ def suppress(doc, names):
         info = json.dumps({"with": sorted(group - set(names)), "links": links})
         for n in names:
             obj = doc.getObject(n)
+            fresh = not any(state in obj.State for state in ("Touched", "Invalid", "Error"))
             _add_prop(obj, "App::PropertyString", SUPPRESS_INFO, "Suppressed together with this")
             setattr(obj, SUPPRESS_INFO, info)
+            if fresh:  # (a note, nothing is built from it; left touched, its Redo rebuilt all)
+                obj.purgeTouched()
     except Exception:
         end_transaction(doc, abort=True)
         recompute(doc)

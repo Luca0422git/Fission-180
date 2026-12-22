@@ -21,7 +21,7 @@ mesh_core (pure Python) where it has not.
 
 import math
 
-from . import log, warn
+from . import log, memory_back, warn
 from . import mesh_core as core
 from . import mesh_edit_core as edit_core
 from .mesh_core import MeshError
@@ -433,6 +433,7 @@ class _HealthWatch:
 
     def slotDeletedDocument(self, doc):
         self._forget_document(doc)
+        memory_back.design_closed()
 
     def slotUndoDocument(self, doc):
         self._forget_document(doc)
@@ -685,6 +686,8 @@ def checks_done():
                     call()
         if _CHECKING:
             _look_for_checks()
+        else:
+            memory_back.soon()
     except Exception as exc:
         log("mesh: %s" % exc)
     return not _CHECKING
@@ -961,7 +964,7 @@ def repair_mesh(
         _orient_outward(work)
         points, facets = topology(work)
         tick(0.3)
-        new_points, new_facets = aside(lambda: core.rebuild(points, facets, density, rebuild_type))
+        new_points, new_facets = aside(lambda _report: core.rebuild(points, facets, density, rebuild_type))
         tick(0.8)
         work = from_topology(new_points, new_facets)
         work.removeDuplicatedPoints()
@@ -1105,7 +1108,7 @@ class _Deviation:
 
         self.tolerance = tolerance
         points, facets = _arrays(original)
-        self.surface = aside(lambda: distance.Surface(points[facets], tolerance))
+        self.surface = aside(lambda _report: distance.Surface(points[facets], tolerance))
         self.points = points[:: max(1, len(points) // most)]
 
     def strays(self, reduced):
@@ -1118,7 +1121,7 @@ class _Deviation:
         # (cheapest first: the result's corners, then its face centres, then the original's
         # corners, each stopping at the first point too far)
         return aside(
-            lambda: self.surface.strays(points)
+            lambda _report: self.surface.strays(points)
             or self.surface.strays(tris.mean(axis=1))
             or distance.Surface(tris, self.tolerance).strays(self.points)
         )
@@ -1265,7 +1268,7 @@ def _uniform_surface(mesh, edge, sharp=False):
     density = core.clamp(size / max(edge, 1e-9), core.REBUILD_DENSITY[0], core.REBUILD_DENSITY[1])
     kind = "Preserve Sharp Edges" if sharp else "Accurate"
     new_points, new_facets = aside(
-        lambda: core.rebuild(points, facets, density, kind, join=False)
+        lambda _report: core.rebuild(points, facets, density, kind, join=False)
     )
     work = from_topology(new_points, new_facets)
     work.removeDuplicatedPoints()
@@ -1331,7 +1334,7 @@ def remesh_mesh(
             points, facets = topology(work)
             fine = edge if remesh_type == "Uniform" else edge * 0.5
             points, facets, _done = aside(
-                lambda: core.split_long_edges(points, facets, fine, max_facets=4 * wanted)
+                lambda _report: core.split_long_edges(points, facets, fine, max_facets=4 * wanted)
             )
             work = from_topology(points, facets)
         tick(0.2)
@@ -1361,11 +1364,11 @@ def _onto_surface(original, work, edge, closed):
         return work
     tick(0.6)
     mine, faces = _arrays(work)
-    moved = aside(lambda: distance.nearest(mine, points[facets], max(0.5 * edge, 1e-6)))
+    moved = aside(lambda _report: distance.nearest(mine, points[facets], max(0.5 * edge, 1e-6)))
     tick(0.9)
     if closed:
         want = signed_volume(original)
-        moved = aside(lambda: core.keep_volume(moved, faces, want, as_array=True))
+        moved = aside(lambda _report: core.keep_volume(moved, faces, want, as_array=True))
     result = from_topology(moved, faces)
     if closed and not is_closed(result):
         return work  # (never a broken body: as FreeCAD made it)
@@ -1499,8 +1502,8 @@ def smooth_mesh(mesh, smoothness=core.DEFAULT_SMOOTHNESS, version=SMOOTH_VERSION
         work.smooth(Method="Taubin", Iteration=rounds)
         return work
     points, facets = _arrays(work)
-    moved = core.taubin_keep_volume(
-        points, facets, rounds, as_array=True, progress=lambda done: tick(0.1 + 0.7 * done))
+    moved = aside(lambda report: core.taubin_keep_volume(
+        points, facets, rounds, as_array=True, progress=lambda done: report(0.1 + 0.7 * done)))
     return from_topology(moved, facets)
 
 
@@ -1563,7 +1566,7 @@ def shell_mesh(mesh, thickness):
     work = mesh.copy()
     _orient_outward(work)
     points, facets = _arrays(work)
-    inner_points = core.offset_points(points, facets, -thickness)
+    inner_points = aside(lambda _report: core.offset_points(points, facets, -thickness))
     inner_facets = facets
     tick(0.4)
     inner = from_topology(inner_points, facets)
@@ -2068,11 +2071,11 @@ CANCELLED_WORDS = "Cancelled: the bodies were not combined."
 STOPPED = "Cancelled: the body is as it was."
 
 
-def _in_background(work, title, cancelled=STOPPED, here=False):
+def _in_background(work, title, cancelled=STOPPED, here=False, leave=False):
     """work(report) with the window's progress and Cancel (PROGRESS), on a worker thread when
     there is a window: plain numbers only in `work`, no FreeCAD object. Cancel: MeshError.
     `here`: FreeCAD objects are made in it, so on this thread; the window answers at each
-    report(how far, 0..1)."""
+    report(how far, 0..1). `leave`: Cancel does not wait for the thread (mesh_progress.run)."""
     from .mesh_boolean_core import Cancelled
 
     progress = running = _RUNNING[0]
@@ -2086,7 +2089,7 @@ def _in_background(work, title, cancelled=STOPPED, here=False):
         if here:
             return work(progress or (lambda _fraction: None))
         if progress is not None and hasattr(progress, "run"):
-            return progress.run(work)
+            return progress.run(work, leave)
         return work(progress)
     except Cancelled:
         log("mesh: cancelled (%s)" % title.rstrip("."))
@@ -2168,6 +2171,10 @@ def _from_triangles(points, facets):
 
     if not len(facets):
         return Mesh.Mesh()
+    if len(facets) > FAST_READ:
+        result = _mesh_by_file(points, facets)  # (None when an edge is on more than two faces)
+        if result is not None and is_closed(result):
+            return result
     vectors = [App.Vector(*p) for p in points.tolist()]
     tris = [tuple(f) for f in facets.tolist()]
     result = Mesh.Mesh((vectors, tris))
@@ -2215,7 +2222,8 @@ def _boolean(target, tool, operation):
     done while the bodies' boxes meet is checked once with another order: MeshCore also gave
     a closed, uncut body once (CI 2026-12-15), and its answer for the same facets varies
     between runs."""
-    contact = _contact(target, tool)
+    # (how the two touch is only asked when the exact way leaves a question: looked for face by
+    # face, 47 s for two bodies of a million, and not needed for nearly every Combine)
     small = target.CountFacets + tool.CountFacets <= EXACT_MAX_FACETS
     overlap = _boxes_meet(target, tool)
     # 1. the exact co-refinement (mesh_boolean_core): any size, touching or not
@@ -2228,7 +2236,7 @@ def _boolean(target, tool, operation):
         try:
             if small:
                 second = _exact_boolean(target, tool, operation, "checked a second way")
-            elif contact != "plane":
+            elif _contact(target, tool) != "plane":
                 second = _mesh_core_boolean(target, tool, operation)[0]
         except MeshError as exc:
             log("mesh %s: the second way gave no answer (%s)" % (operation, exc))
@@ -2245,6 +2253,7 @@ def _boolean(target, tool, operation):
             )
         return result
     # 2. the ways used before it (it gave no answer: none known; a bug, a body it cannot read)
+    contact = _contact(target, tool)
     if contact == "plane" or (contact and small):
         # (faces in one plane crash MeshCore; a corner on a face gives wrong bodies but has
         # not crashed it, so big touching bodies still try it below, checked as always)
@@ -2374,7 +2383,9 @@ def _contact(target, tool):
         return None
     points_a, facets_a = topology(target)
     points_b, facets_b = topology(tool)
-    return core.touching(points_a, facets_a, points_b, facets_b, tolerance)
+    return aside(
+        lambda _report: core.touching(points_a, facets_a, points_b, facets_b, tolerance)
+    )
 
 
 def _mesh_solid(mesh):
@@ -2531,7 +2542,7 @@ def face_groups_of(
             for i, g in zip(rest, sub):
                 groups[i] = number + g
         return _renumber(groups, points, facets)
-    return core.face_groups(points, facets, angle, min_size)
+    return aside(lambda _report: core.face_groups(points, facets, angle, min_size))
 
 
 def _fitted_groups(points, facets, deviation):
@@ -2540,21 +2551,24 @@ def _fitted_groups(points, facets, deviation):
     from . import mesh_fit_core
     from .mesh_boolean_core import Cancelled as Stopped
 
-    reports = [0]
+    def work(report):
+        reports = [0]
 
-    def progress(_fraction):
-        reports[0] += 1
-        tick(min(0.95, 0.5 + 0.45 * reports[0] / FITTING_REPORTS))
-        return reports[0] <= FITTING_REPORTS
+        def progress(_fraction):
+            reports[0] += 1
+            report(min(0.95, 0.5 + 0.45 * reports[0] / FITTING_REPORTS))
+            return reports[0] <= FITTING_REPORTS
 
-    try:
         # (its flat pieces found at the fine tolerance of Convert Mesh, and the default
         # Boundary Tolerance is the fitting's own, 5e-5 of the size: with a looser one a ball
         # was taken for many strips of cylinders)
-        tick(0.1)
+        report(0.1)
         fine = mesh_fit_core.Mesh(points, facets, None, 1e-4)
-        tick(0.5)
-        region, models, _tol, _mesh = mesh_fit_core.segment(fine, None, 0.05 * deviation, progress)
+        report(0.5)
+        return mesh_fit_core.segment(fine, None, 0.05 * deviation, progress)
+
+    try:
+        region, models, _tol, _mesh = aside(work)
     except Stopped:
         raise
     except mesh_fit_core.Cancelled:
@@ -3121,12 +3135,14 @@ def tick(fraction):
 
 
 def aside(work):
-    """work() of plain numbers (no FreeCAD object in it): while a step's progress window is up, on
-    a worker thread, so the window answers and Cancel counts at once."""
+    """work(report) of plain numbers (no FreeCAD object in it): while a step's progress window is
+    up, on a worker thread, so the window answers and Cancel counts at once."""
     running = _RUNNING[0]
-    if running is None or not hasattr(running, "run"):
-        return work()
-    return running.run(lambda _report: work(), leave=True)
+    if running is None:
+        return work(lambda _fraction: None)
+    if not hasattr(running, "run"):
+        return work(running)
+    return running.run(work, leave=True)
 
 
 def compute(obj, step_kind):
