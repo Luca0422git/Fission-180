@@ -373,9 +373,7 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.mode == 'patch'
     runs-on: ubuntu-22.04
-    # (0.1.0-beta.4.5.3 was cut off at 60: the unit tests alone take 40 minutes since the hunt of
-    # 2026-12-22, the whole job 66)
-    timeout-minutes: 150
+    timeout-minutes: 60
     permissions:
       contents: read
       actions: read
