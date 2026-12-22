@@ -47,7 +47,7 @@ define(
     RIBBON,
     "Start rebuilding a part that has no timeline as real, editable timeline steps (Auto "
     "Timeline): an imported STEP body, any solid body, or a mesh body (made into a solid "
-    "first; an open or broken mesh, or one of more than 10,000 triangles, is refused; for a "
+    "first; an open or broken mesh, or one of more than 10,000 triangles whose faces cannot be fitted, is refused; for a "
     "mesh ask the person first: a solid without a timeline is one convert_mesh call). "
     "Fission 180 freezes the part as the reference (drawn faint; never a body or a step), "
     "hides the original and makes a new empty body '<name> (rebuilt)' at its place, active: "

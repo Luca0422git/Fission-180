@@ -709,6 +709,7 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     merges the triangles that lie in one plane into one face and, like Fusion's Prismatic,
     fits true surfaces where the mesh is round (mesh_fit: a hole becomes one cylindrical
     face, a countersink a cone, a dome a sphere, a round fillet a torus; patch 0.1.0-beta.4.5.1).
+    fit="only": InsertError at once when a big mesh's faces cannot be fitted.
     fit=False keeps the round areas as thin flat faces (the reading of a mesh for a rebuild,
     recognize_mesh, works on those); None: fit for Prismatic. Organic (Fusion's is a T-spline
     fit, an extension) does what Prismatic does and then fits smooth B-spline surfaces to the
@@ -730,22 +731,29 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     if mesh_steps.volume(mesh) <= 1e-9 * mesh_steps.size_of(mesh) ** 3:
         raise InsertError("The mesh encloses no space (it is a flat sheet), so it is no solid.")
     original = mesh
-    mesh, clean = _untangled(mesh)
     if fit is None:
         fit = method in ("Prismatic", "Organic")
+    tried = fit and method == "Prismatic" and mesh.CountFacets >= FIT_FIRST and mesh.countComponents() == 1
+    if tried:
+        fitted = _fitted_solid(mesh)
+        if fitted is not None and _crosses_nowhere(fitted):
+            return fitted
+        if fitted is None and fit == "only":
+            raise InsertError("Its faces could not be fitted.")
+    mesh, clean = _untangled(mesh)
     mesh = _without_crumbs(original, mesh)
     parted = original if _only_folds(original, mesh) else mesh
     if parted.countComponents() > 1:
         return _solid_of_parts(parted, method, tolerance, fit)
     if fit:
         fitted = None
-        if _only_folds(original, mesh):
+        if not tried and _only_folds(original, mesh):
             # (a noisy scan's "crossings" are folds of its noise: cut apart they leave
             # slivers the fitting cannot close round, while the fitted faces replace the
             # folds; mesh_fit keeps a solid only when it is valid and of the mesh's volume)
             log("Convert Mesh: the crossings are only folds of the noise; fitting the mesh as it came")
             fitted = _fitted_solid(original, method == "Organic")
-        if fitted is None:
+        if fitted is None and not (tried and mesh is original):
             fitted = _fitted_solid(mesh, method == "Organic")
         if fitted is not None:
             return fitted
@@ -768,6 +776,27 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
             "(MESH tab > Repair, Rebuild)."
         )
     return solid
+
+
+# triangles: from here a mesh in one piece is fitted before it is searched for places where it cuts
+# itself (fitted 2 s, searched 35 s for 16,780 long thin triangles; 10 s for a scan of 170,000)
+FIT_FIRST = 3000
+FEW_FACES = 300
+
+
+def _crosses_nowhere(solid):
+    """Whether a fitted solid is known not to cut itself: OpenCASCADE's own check of its faces
+    against each other, on one of few faces (else False: the mesh is searched as before)."""
+    from .bop_check import bop_check
+
+    if len(solid.Faces) > FEW_FACES:
+        return False
+    try:
+        bop_check(solid)
+        return True
+    except Exception as exc:
+        log("Convert Mesh: the fitted solid is checked again (%s)" % str(exc).strip()[:120])
+        return False
 
 
 def scan_note():

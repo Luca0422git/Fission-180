@@ -1524,7 +1524,12 @@ def tidy(mesh, region, models, tol):
     for cl in clusters:
         ref = cl["dir"]
         total = np.zeros(3)
-        for _r, d, w in cl["members"]:
+        # (its flat faces say it best: with two holes' axes averaged in, a CAD export's plate
+        # came out 0.0006 degrees askew, and no base was read from it)
+        flat = [x for x in cl["members"] if isinstance(models[x[0]]["model"], Plane)]
+        if sum(x[2] for x in flat) < 0.2 * sum(x[2] for x in cl["members"]):
+            flat = cl["members"]
+        for _r, d, w in flat:
             total += w * (d if float(d @ ref) >= 0 else -d)
         cl["dir"] = _unit(total)
     _right_angles(clusters)
