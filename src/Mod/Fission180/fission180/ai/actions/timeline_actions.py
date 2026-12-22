@@ -1487,12 +1487,12 @@ def _older_move(obj):
 
 @action("set_model_parameter")
 def set_model_parameter(ctx, args):
-    from ... import parameters, parameters_core
+    from ... import joints, parameters, parameters_core
 
     doc = ctx.need_doc()
     obj = ctx.resolve(args["step"], "step")
     rows = [r for r in parameters.model_parameters(doc) if r["object"] == obj.Name]
-    if rows and any(_joint_value_off(doc, r) for r in rows):
+    if joints.is_joint(obj):  # (what is off is not in the list of parameters)
         rows = [r for r in rows if not _joint_value_off(doc, r)]
         if args["label"].lower() not in [r["label"].lower() for r in rows]:
             raise UserError(
