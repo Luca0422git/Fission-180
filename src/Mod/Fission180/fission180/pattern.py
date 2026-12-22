@@ -3105,9 +3105,11 @@ class BodyCopyFeature:
         # design coordinates -> the new body's own (a body in a moved component: components-2)
         body = _body_of_copy(obj)
         if body is not None:
-            from . import bodies
+            from . import bodies, sheetmetal
 
             obj.Shape = bodies.to_local(copy, body)
+            sources = source_bodies(definition)
+            sheetmetal.follow_copied(body, sources[obj.Index % len(sources)])
         else:
             obj.Shape = copy
 

@@ -354,6 +354,9 @@ class CopyFeature:
         if not obj.Placement.isIdentity():
             obj.Placement = App.Placement()
         obj.Shape = placed_copy(shape, whole.multiply(shape.Placement))
+        from . import sheetmetal
+
+        sheetmetal.follow_copied(body, bodies.body_of(source))
 
     def dumps(self):
         return None

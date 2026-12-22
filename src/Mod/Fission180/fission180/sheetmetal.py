@@ -204,6 +204,24 @@ def make_sheet_metal_body(body, rule_name):
     setattr(body, RULE_PROP, rule_name)
 
 
+def follow_copied(body, source):
+    """A copy of a sheet metal body (Create Copy, a Pattern or Mirror of bodies, the other
+    piece of a Split Body) is sheet metal too, by the rule its shape comes from: Flange, Unfold
+    and Flat Pattern take it. (Until 2026-12-22 they asked to convert it first.) The copy step
+    calls this when it computes; without the original the copy keeps the rule it has."""
+    if body is None or source is None or body is source:
+        return
+    try:
+        rule = body_rule_name(source)
+        if not rule or body_rule_name(body) == rule:
+            return
+        if RULE_PROP not in body.PropertiesList:
+            body.addProperty("App::PropertyString", RULE_PROP, "SheetMetal", "Sheet metal rule")
+        setattr(body, RULE_PROP, rule)
+    except Exception as exc:
+        warn("the copy %s was not made sheet metal: %s" % (body.Label, exc))
+
+
 def rule_for_body(body):
     """The body's rule with lengths in mm (sheetmetal_core.evaluated). A body whose rule was
     removed from the design gets the default rule (and a warning)."""
