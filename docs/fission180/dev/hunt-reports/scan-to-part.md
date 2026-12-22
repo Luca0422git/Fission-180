@@ -48,6 +48,11 @@ New checks: `test_mesh_scan_core`, `test_mesh_sides_core`, `mesh_fit_check` (17 
 `scan_noisy_bracket` (Insert, Repair, Convert Mesh, Fillet, undo and redo) and `mesh_convert_stop`. `rebuild_qa` "big mesh"
 asked for a refusal; it now asks for the 8 true faces, and for the refusal only of a free form.
 
+Run on the code merged with `develop` (2026-12-22): 93 unit modules (mesh, insert, AI, recognize, rebuild) OK but
+`test_ai_docs_contract`, which wants the generated pages of Next, 5; rebuild end to end 193 checks, 0 failed; mesh tools 83
+calls, 0 failed; 21 window scenarios of this area PASS. `check_waits` names one, from `develop`: sketch_text_drag_lost.py line 48. Not run after this list: the full unit, golden and headless suites,
+the other scenarios.
+
 ## How it was tried
 
 Made-up scans of a bracket, a housing, a knob, a printed gear (24 teeth) and a face-like form, and the bracket
