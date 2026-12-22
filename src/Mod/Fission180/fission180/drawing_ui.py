@@ -16,7 +16,18 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, drawing, drawing_exploded, log, os_files, taskui, ui_icon_path, warn
+from . import (
+    commands,
+    drawing,
+    drawing_cut,
+    drawing_exploded,
+    drawing_settings,
+    log,
+    os_files,
+    taskui,
+    ui_icon_path,
+    warn,
+)
 from . import drawing_core as core
 from .compat import QtCore, QtGui, QtWidgets
 
@@ -65,6 +76,11 @@ def active_page():
     return page_of_window(sub)
 
 
+def _is_hidden_copy(doc):
+    """True for a copy derive._Copy opened hidden (derive_core.copy_name)."""
+    return os.path.basename(doc.FileName or "").startswith(".fission180-")
+
+
 def page_of_window(sub):
     """The drawing shown in an MDI sub-window (TechDraw names the tab after the page)."""
     try:
@@ -78,6 +94,10 @@ def page_of_window(sub):
     docs = [App.ActiveDocument] if App.ActiveDocument is not None else []
     docs += [d for d in App.listDocuments().values() if d not in docs]
     for doc in docs:
+        # (a hidden copy being read holds the same drawing, but has no tab: taken for the page
+        # in front, it ended the dialog open on the real one)
+        if _is_hidden_copy(doc):
+            continue
         for page in drawing.all_pages(doc):
             if page.Label == title:
                 return page
@@ -355,9 +375,13 @@ def _set_mode(on):
             ribbon.set_drawing_mode(on)
         except Exception as exc:
             warn("drawing ribbon: %s" % exc)
-    if on == STATE["mode"]:
+    changed, STATE["mode"] = on != STATE["mode"], on
+    from . import workspace_switch
+
+    if on or changed:  # (E on a sheet opened Extrude on the part behind it)
+        workspace_switch.hold_design_keys("drawing", on)
+    if not changed:
         return
-    STATE["mode"] = on
     try:
         from . import navbar_ui, timeline_ui
 
@@ -676,14 +700,21 @@ def _watch_depth(doc_name, step=0, gen=None):
     try:
         for page in drawing.all_pages(doc):
             for view in drawing.all_views(page):
-                if view.TypeId == drawing.SECTION:
-                    found = True
+                kind = view.TypeId
+                if kind == drawing.SECTION or kind in (drawing.COMPLEX, drawing.DETAIL):
+                    found = True  # (a bent section and a detail of a section too)
                     drawing.refresh_depth(view)
     except Exception as exc:
         warn("section depth: %s" % exc)
+    if any(d == doc_name for d, _n in drawing_exploded.STALE):
+        recompute_stale(doc_name)  # (lines taken off a section show until it is drawn again)
     if found and step + 1 < len(DEPTH_WATCH_MS):
         _later(
-            _watch_depth, doc_name, step + 1, gen, ms=DEPTH_WATCH_MS[step + 1] - DEPTH_WATCH_MS[step]
+            _watch_depth,
+            doc_name,
+            step + 1,
+            gen,
+            ms=DEPTH_WATCH_MS[step + 1] - DEPTH_WATCH_MS[step],
         )
 
 
@@ -691,6 +722,10 @@ def apply_view_looks(page):
     """What a view's style means for TechDraw's drawing of it (GUI only): Shaded fills
     the faces with one light colour (TechDraw has no shaded rendering); a section's
     hatching is drawn in the edges' colour."""
+    try:
+        drawing_settings.apply_looks(page)  # (the drawing's text height and line widths)
+    except Exception as exc:
+        log("looks of %s: %s" % (getattr(page, "Label", "?"), exc))
     for view in drawing.all_views(page):
         try:
             vo = getattr(view, "ViewObject", None)
@@ -705,6 +740,11 @@ def apply_view_looks(page):
             if shaded and not core.same_color(vo.FaceColor, SHADED_FACE):
                 vo.FaceColor = SHADED_FACE
             if drawing.is_section(view):
+                # (as wide as the hatching Fission 180 draws; TechDraw's 0.1 mm hardly prints)
+                wide = drawing_cut.core_weight()
+                if "WeightPattern" in vo.PropertiesList:
+                    if abs(float(drawing._value(vo.WeightPattern)) - wide) > 1e-6:
+                        vo.WeightPattern = wide
                 for prop in ("GeomHatchColor", "HatchColor"):
                     if prop in vo.PropertiesList and not core.same_color(
                         getattr(vo, prop), HATCH_COLOR
@@ -1024,6 +1064,13 @@ def default_double_click(page, point):
     except Exception as exc:
         warn("revision table: %s" % exc)
     try:
+        from . import drawing_configtable_ui
+
+        if drawing_configtable_ui.edit_at(page, point):
+            return True
+    except Exception as exc:
+        warn("configuration table: %s" % exc)
+    try:
         from . import drawing_breakout_ui
 
         if drawing_breakout_ui.edit_at(page, point):
@@ -1079,9 +1126,16 @@ def view_at(page, point, kinds=None, margin=3.0):
     return best[1] if best else None
 
 
+def _tag_of(view, name):
+    cosmetic = drawing.cosmetic_of(view, name)
+    return str(cosmetic.Tag) if cosmetic is not None else None
+
+
 def _edges_of(view):
-    """[(name, local edge)] of every edge of a view, as TechDraw names them."""
+    """[(name, local edge)] of every edge of a view, as TechDraw names them (without the
+    hatching Fission 180 draws)."""
     found = []
+    hatching = drawing_cut.hatch_tags(view)
     i = 0
     while i < 5000:
         try:
@@ -1090,6 +1144,9 @@ def _edges_of(view):
             break
         if edge is None:
             break
+        if hatching and _tag_of(view, "Edge%d" % i) in hatching:
+            i += 1
+            continue  # (nothing to click on)
         if not drawing.is_detail_rim(view, edge):  # (under the matting: not a line)
             found.append(("Edge%d" % i, edge))
         i += 1
@@ -1608,7 +1665,8 @@ class CreateDrawingPanel(taskui.Panel):
         # to Select and the component is added to the selection set."
         wanted = {b.Name for b in (preselect or []) if drawing.alive(b)}
         units = _design_units(doc)
-        standard = core.default_standard(units)
+        start = drawing_settings.new_defaults()  # (what a person keeps for new drawings)
+        standard = start.get("standard") or core.default_standard(units)
         self.reference = QtWidgets.QLabel(doc.Label)
         self.layout.addRow("Design", self.reference)
         # Fusion's New Drawing > From Animation: the drawing shows a storyboard's end
@@ -1619,6 +1677,10 @@ class CreateDrawingPanel(taskui.Panel):
         self.representation.setObjectName("Fission180DrawingRepresentation")
         if boards:
             self.layout.addRow("Representation", self.representation)
+        # Fusion: Create Drawing of a configured design picks the configuration
+        self.configuration = _configuration_combo(doc, "")
+        if self.configuration.count() > 1:
+            self.layout.addRow("Configuration", self.configuration)
         self.contents = _combo(["Full Assembly", "Visible Only", "Select"])
         self.contents.setObjectName("Fission180DrawingContents")
         self.layout.addRow("Contents", self.contents)
@@ -1649,8 +1711,15 @@ class CreateDrawingPanel(taskui.Panel):
         self.layout.addRow("Standard", self.standard)
         self.units = _combo(core.UNITS, units)
         self.layout.addRow("Units", self.units)
-        self.sheet = _combo(core.sheet_names(standard), core.DEFAULT_SHEET[standard])
+        self.sheet = _combo(
+            core.sheet_names(standard), start.get("sheet") or core.DEFAULT_SHEET[standard]
+        )
         self.layout.addRow("Sheet Size", self.sheet)
+        self.projection = _combo(
+            ["By the standard"] + list(drawing_settings.PROJECTIONS), start["projection"] or None
+        )
+        self.projection.setObjectName("Fission180DrawingProjection")
+        self.layout.addRow("Projection", self.projection)
         self.views = _combo(["Manual (place the base view)", "Automatic (base, projected, iso)"])
         self.layout.addRow("Views", self.views)
         self.contents.currentTextChanged.connect(self._contents_changed)
@@ -1693,6 +1762,10 @@ class CreateDrawingPanel(taskui.Panel):
             from . import drawing_templates
 
             title_block, layout = drawing_templates.chosen(self.template.currentText())
+            settings = drawing_settings.new_defaults()
+            projection = self.projection.currentText()
+            known = projection in drawing_settings.PROJECTIONS
+            settings["projection"] = projection if known else ""
             self.page = drawing.create_drawing(
                 self.doc,
                 sources,
@@ -1702,6 +1775,7 @@ class CreateDrawingPanel(taskui.Panel):
                 title_block=title_block,
                 contents=self.contents.currentText(),
                 layout=layout,
+                settings=settings,
             )
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
@@ -1715,6 +1789,13 @@ class CreateDrawingPanel(taskui.Panel):
         board = self.representation.currentText()
         if board and board != drawing_exploded.MODEL:
             drawing._add(page, "App::PropertyString", "Fission180Storyboard", board)
+        elif self.configuration.currentData():
+            drawing._add(
+                page,
+                "App::PropertyString",
+                "Fission180Configuration",
+                self.configuration.currentData(),
+            )
         self.doc.recompute()
         ok = super().accept()
         if ok:
@@ -1724,6 +1805,22 @@ class CreateDrawingPanel(taskui.Panel):
             else:
                 _later(start_base_view, page, ms=300)
         return ok
+
+
+def _configuration_combo(doc, chosen):
+    """The configurations a view can show; first the design as it is (the active one)."""
+    from . import drawing_configuration
+
+    combo = QtWidgets.QComboBox()
+    combo.setObjectName("Fission180DrawingConfiguration")
+    combo.addItem("Active (follows the design)", "")
+    try:
+        for row_id, name in drawing_configuration.choices(doc):
+            combo.addItem(name, row_id)
+    except Exception as exc:
+        warn("configurations: %s" % exc)
+    combo.setCurrentIndex(max(0, combo.findData(chosen)))
+    return combo
 
 
 def _design_units(doc):
@@ -1780,7 +1877,8 @@ def automatic_views(page):
         # (a drawing made From Animation: every view shows the storyboard's end; the same
         # code as the AI's create_drawing automatic)
         storyboard = drawing._get(page, "Fission180Storyboard", "")
-        base = drawing.add_automatic_views(page, sources, storyboard)[0]
+        configuration = drawing._get(page, "Fission180Configuration", "")
+        base = drawing.add_automatic_views(page, sources, storyboard, configuration)[0]
         doc.recompute()
         taskui._end_transaction(doc)
     except Exception as exc:
@@ -1833,13 +1931,31 @@ class BaseViewPanel(DrawingPanel):
         # Fusion's Representation: the design as it is (Model) or one of its animation
         # storyboards, shown at its end: an exploded view
         boards = drawing_exploded.storyboards(page.Document)
-        shown = drawing_exploded.storyboard_of(view)
+        shown = drawing_exploded.shown_name(view)
         if shown and shown not in boards:
             boards = boards + [shown]  # (its storyboard cannot be read now: it stays)
         self.representation = _combo([drawing_exploded.MODEL] + boards, shown or None)
         self.representation.setObjectName("Fission180DrawingRepresentation")
         if boards:
             self.layout.addRow("Representation", self.representation)
+        # a view of a configured design: any of its configurations (Fusion's Switch
+        # Configuration on a view)
+        from . import drawing_configuration
+
+        chosen = drawing_configuration.configuration_of(view)
+        if not self.editing:
+            chosen = drawing._get(page, "Fission180Configuration", "")
+        self.configuration = _configuration_combo(page.Document, "" if not self.editing else chosen)
+        if self.configuration.count() > 1:
+            self.layout.addRow("Configuration", self.configuration)
+        # Fusion's Switch Configuration > Scope: this view (with the ones projected from it) or
+        # every view of the drawing
+        self.scope = _combo(["View Set", "Drawing"])
+        self.scope.setObjectName("Fission180DrawingConfigurationScope")
+        if self.configuration.count() > 1 and self.editing:
+            self.layout.addRow("Scope", self.scope)
+        self.configuration.currentIndexChanged.connect(lambda *_: self._configuration())
+        self.scope.currentIndexChanged.connect(lambda *_: self._configuration())
         self.layout.addRow("Orientation", self.orientation)
         self.layout.addRow("Style", self.style)
         self.layout.addRow("Scale", self.scale)
@@ -1865,6 +1981,8 @@ class BaseViewPanel(DrawingPanel):
                     'The design has no storyboard named "%s": the view shows the design '
                     "as it is." % representation
                 )
+        elif chosen and not self.editing:
+            self.configuration.setCurrentIndex(max(0, self.configuration.findData(chosen)))
         self.doc.recompute()
 
     def target_view(self):
@@ -1885,6 +2003,38 @@ class BaseViewPanel(DrawingPanel):
             self.message.setText("The storyboard could not be shown: %s" % exc)
             warn("representation: %s" % exc)
             return
+        if changed:  # (a storyboard shows the design as it is, not one configuration)
+            self.configuration.blockSignals(True)
+            self.configuration.setCurrentIndex(0)
+            self.configuration.blockSignals(False)
+        self._took(changed)
+
+    def _configuration(self):
+        """Another configuration of the design (or the active one, as it is)."""
+        if self._closed:
+            return
+        from . import drawing_configuration
+
+        try:
+            chosen = self.configuration.currentData()
+            if self.scope.currentText() == "Drawing":
+                changed = bool(drawing_configuration.set_for_drawing(self.page, chosen))
+            else:
+                changed = drawing_configuration.set_configuration(self.view, chosen)
+        except drawing.DrawingError as exc:
+            self.message.setText(str(exc))
+            return
+        except Exception as exc:
+            self.message.setText("The configuration could not be shown: %s" % exc)
+            warn("drawing of a configuration: %s" % exc)
+            return
+        if changed:
+            self.representation.blockSignals(True)
+            self.representation.setCurrentIndex(0)
+            self.representation.blockSignals(False)
+        self._took(changed)
+
+    def _took(self, changed):
         self.message.setText("")
         if changed and not self.editing:
             scale = drawing.automatic_scale(
@@ -2122,9 +2272,7 @@ class AuxiliaryPanel(DrawingPanel):
                 self._drop_preview()  # (the other side: the view looks the other way)
         if self.preview is None:
             try:
-                self.preview = drawing.add_auxiliary(
-                    self.parent, self.line[0], self.line[1], point
-                )
+                self.preview = drawing.add_auxiliary(self.parent, self.line[0], self.line[1], point)
             except drawing.DrawingError as exc:
                 self.message.setText(str(exc))
                 return
@@ -2202,7 +2350,7 @@ class SectionPanel(DrawingPanel):
         self.distance = QtWidgets.QLineEdit(units_text(value or 10.0, page))
         self.distance.setObjectName("Fission180SectionDistance")
         self.hatch = QtWidgets.QCheckBox("Hatch the cut faces")
-        self.hatch.setChecked(section is None or section.CutSurfaceDisplay != "Hide")
+        self.hatch.setChecked(section is None or drawing_cut.hatched(section))
         self.layout.addRow("Label", self.label)
         self.layout.addRow("Type", self.kind)
         self.layout.addRow("Scale", self.scale)
@@ -2210,6 +2358,13 @@ class SectionPanel(DrawingPanel):
         self.layout.addRow("Section Depth", self.depth)
         self.layout.addRow("Distance (%s)" % unit_of(page), self.distance)
         self.layout.addRow(self.hatch)
+        self.cut_list = QtWidgets.QListWidget()  # Fusion's Objects to Cut
+        self.cut_list.setObjectName("Fission180ObjectsToCut")
+        self.cut_list.setToolTip("Parts without a tick are drawn whole (screws, pins, shafts)")
+        self.cut_list.setMaximumHeight(110)
+        self.layout.addRow("Objects to Cut", self.cut_list)
+        self.cut_list.itemChanged.connect(self._cut_changed)
+        self._cut_rows()
         self.show_label = _label_rows(self, section, with_text=False)
         self.auto_boxes = _auto_mark_rows(self, section)
         self.label.textChanged.connect(self._label)
@@ -2385,7 +2540,8 @@ class SectionPanel(DrawingPanel):
                 return
             self.side = side
             if not self.hatch.isChecked():
-                self.section.CutSurfaceDisplay = "Hide"
+                drawing_cut.set_hatched(self.section, False)
+            self._cut_rows()
             if self.style.currentText() != drawing.style_of(self.section):
                 drawing.set_view_style(self.section, self.style.currentText())
             if not self.show_label.isChecked():
@@ -2482,13 +2638,52 @@ class SectionPanel(DrawingPanel):
             return
         self.schedule()
 
+    def _cut_rows(self):
+        """One row per part the section shows, ticked when it is cut (none with one part)."""
+        rows = drawing_cut.parts_of(self.section) if self.section is not None else []
+        rows = rows if len(rows) > 1 else []
+        uncut = set(drawing_cut.uncut_names(self.section)) if rows else set()
+        self.cut_list.blockSignals(True)
+        self.cut_list.clear()
+        for row in rows:
+            count = len(row["bodies"])
+            text = row["label"] + (" (%d)" % count if count > 1 else "")
+            item = QtWidgets.QListWidgetItem(text)
+            item.setFlags(QtCore.Qt.ItemIsEnabled | QtCore.Qt.ItemIsUserCheckable)
+            whole = all(b.Name in uncut for b in row["bodies"])
+            item.setCheckState(QtCore.Qt.Unchecked if whole else QtCore.Qt.Checked)
+            item.setData(QtCore.Qt.UserRole, [b.Name for b in row["bodies"]])
+            self.cut_list.addItem(item)
+        self.cut_list.blockSignals(False)
+        try:
+            self.layout.setRowVisible(self.cut_list, bool(rows))
+        except Exception:
+            self.cut_list.setVisible(bool(rows))
+
+    def _cut_changed(self, *_args):
+        if self._closed or self.section is None:
+            return
+        names = []
+        for i in range(self.cut_list.count()):
+            item = self.cut_list.item(i)
+            if item.checkState() != QtCore.Qt.Checked:
+                names += list(item.data(QtCore.Qt.UserRole))
+        try:
+            drawing_cut.set_uncut(self.section, names)
+            self.message.setText("")
+        except drawing.DrawingError as exc:
+            self.message.setText(str(exc))
+            self._cut_rows()
+            return
+        except Exception as exc:
+            warn("objects to cut: %s" % exc)
+            return
+        self.schedule()
+
     def _hatch(self, on):
         if self.section is None:
             return
-        if on:
-            drawing._hatch(self.section)
-        else:
-            self.section.CutSurfaceDisplay = "Hide"
+        drawing_cut.set_hatched(self.section, bool(on))
         self.schedule()
 
     def accept(self):
@@ -2548,10 +2743,37 @@ def _auto_mark_rows(panel, view):
         layout.addWidget(box)
         boxes[key] = box
     panel.layout.addRow("Center marks", row)
+    panel.thread_edges = None
+    if view is None or view.TypeId != drawing.DETAIL:  # (TechDraw's details show none)
+        from . import drawing_threads
+
+        box = QtWidgets.QCheckBox("Thread Edges")
+        box.setObjectName("Fission180ThreadEdges")
+        box.setChecked(drawing_threads.shown(view) if view is not None else True)
+        box.toggled.connect(lambda _on, p=panel: _apply_thread_edges(p))
+        panel.layout.addRow(box)
+        panel.thread_edges = box
     return boxes
 
 
+def _apply_thread_edges(panel):
+    """Fusion's Thread Edges: the lines of threads that are not modeled."""
+    try:
+        from . import drawing_threads
+
+        target = panel.target_view()
+        box = panel.thread_edges
+        if target is None or box is None or panel._closed:
+            return
+        if box.isChecked() != drawing_threads.shown(target):
+            drawing_threads.set_shown(target, box.isChecked())
+            panel.schedule()
+    except Exception as exc:
+        warn("thread edges: %s" % exc)
+
+
 def _apply_auto_marks(panel):
+    _apply_thread_edges(panel)
     try:
         target = panel.target_view()
         if target is None or panel._closed:
@@ -3119,7 +3341,12 @@ class TextPanel(DrawingPanel):
         self.text = QtWidgets.QPlainTextEdit("\n".join(note.Text) if note is not None else "")
         self.text.setObjectName("Fission180DrawingText")
         self.text.setMaximumHeight(90)
-        self.size = LengthBox(page, 1.0, 50.0, float(note.TextSize) if note is not None else 3.5)
+        self.size = LengthBox(
+            page,
+            1.0,
+            50.0,
+            float(note.TextSize) if note is not None else drawing_settings.text_height(page),
+        )
         self.size.setObjectName("Fission180DrawingTextHeight")
         self.layout.addRow("Text", self.text)
         self.layout.addRow("Height", self.size)
@@ -3419,6 +3646,31 @@ def edit_view(view):
     return _open_panel(lambda: EditViewPanel(page, view), "edit view")
 
 
+LOGO_PIXELS = 1200  # a bigger picture is made smaller: a logo is a few centimetres wide
+
+
+def _picture_bytes(path):
+    """A picture file as the bytes of a PNG or JPEG: as it is when it is one of a fair size,
+    else drawn into a PNG (a TIFF, an SVG, a photo of 6000 pixels)."""
+    with open(path, "rb") as handle:
+        raw = handle.read(40_000_000)
+    size = core.picture_size(raw)
+    if size and max(size) <= LOGO_PIXELS:
+        return raw
+    reader = QtGui.QImageReader(path)
+    reader.setAutoTransform(True)
+    full = reader.size()
+    if full.isValid() and (max(full.width(), full.height()) > LOGO_PIXELS or not size):
+        reader.setScaledSize(full.scaled(LOGO_PIXELS, LOGO_PIXELS, QtCore.Qt.KeepAspectRatio))
+    image = reader.read()
+    if image.isNull():
+        raise ValueError("That file is not a picture that can be read: %s" % reader.errorString())
+    data = QtCore.QBuffer()
+    data.open(QtCore.QIODevice.WriteOnly)
+    image.save(data, "PNG")
+    return bytes(data.data())
+
+
 class TitleBlockPanel(DrawingPanel):
     """Fusion: double-click the title block to fill it in. A field typed here stops
     following the design."""
@@ -3432,12 +3684,30 @@ class TitleBlockPanel(DrawingPanel):
             raise drawing.DrawingError("This sheet has no title block.")
         values = drawing.title(page)
         self.fields = {}
-        for key in core.TITLE_KEYS:
+        # (a layout of its own: its fields in its order, those a person added too)
+        layout = drawing.layout_of(page)
+        captions = {c[0]: str(c[1]).strip().capitalize() for c in (layout or {}).get("cells", [])}
+        for key in core.layout_keys(layout) if layout else core.TITLE_KEYS:
             field = QtWidgets.QLineEdit(values.get(key, ""))
             field.setObjectName("Fission180Title_" + key)
             self.fields[key] = field
-            self.layout.addRow(core.TITLE_CAPTIONS.get(key, key), field)
+            caption = core.TITLE_CAPTIONS.get(key) or captions.get(key) or key
+            self.layout.addRow(caption, field)
             field.textEdited.connect(lambda text, k=key: self._edited(k, text))
+        logo = QtWidgets.QWidget()
+        row = QtWidgets.QHBoxLayout(logo)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.logo_button = QtWidgets.QPushButton("Choose...")
+        self.logo_button.setObjectName("Fission180TitleLogo")
+        self.logo_button.setToolTip("A picture of your own in the title block (PNG, JPEG...)")
+        self.logo_button.clicked.connect(lambda: self.choose_logo())
+        self.no_logo_button = QtWidgets.QPushButton("Remove")
+        self.no_logo_button.setObjectName("Fission180TitleNoLogo")
+        self.no_logo_button.clicked.connect(lambda: self.set_logo(None))
+        self.no_logo_button.setEnabled(bool((layout or {}).get("logo")))
+        row.addWidget(self.logo_button)
+        row.addWidget(self.no_logo_button)
+        self.layout.addRow("Logo", logo)
         self.finish_layout()
         self.say("Type into the fields; OK keeps them.")
 
@@ -3446,6 +3716,29 @@ class TitleBlockPanel(DrawingPanel):
 
         drawing_sheets.set_title_everywhere(self.page, {key: text})
         self.schedule()
+
+    def choose_logo(self):
+        path, _kind = QtWidgets.QFileDialog.getOpenFileName(
+            self.form, "Logo", "", "Pictures (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+        )
+        if path:
+            self.set_logo(path)
+
+    def set_logo(self, path):
+        """The picture of a file as the drawing's logo, on every sheet (None: no logo)."""
+        from . import drawing_sheets
+
+        try:
+            logo = core.logo_of(_picture_bytes(path)) if path else None
+            drawing_sheets.set_logo(self.page, logo)
+            self.message.setText("")
+            self.no_logo_button.setEnabled(logo is not None)
+            self.schedule()
+        except (ValueError, OSError, drawing.DrawingError) as exc:
+            self.message.setText(str(exc))
+        except Exception as exc:
+            self.message.setText("The logo could not be used: %s" % exc)
+            warn("logo: %s" % exc)
 
     @classmethod
     def start(cls, page):

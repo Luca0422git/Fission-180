@@ -13,7 +13,12 @@ integration is exact: a 40 x 6 mm spline wall was 2.7e-4 off in one piece, 2e-11
 
 So a shape with free-form geometry (a surface other than plane, cylinder, cone, sphere and
 torus, or an edge other than a line or circle) is cut by planes across the longest side of its
-box into 4, then 8 (then 16) pieces, until two counts agree. A shape without free-form geometry, a
+box into 4, then 8 (then 16) pieces, until a count agrees with the one before (the first with
+FreeCAD's own number: most shapes with a text, a thread's cone or a tapered wall were right
+already, and need one count, not two). A solid with only a few free-form faces has those cut,
+not the whole solid: a coil took 1.2 to 3 s, and its volume moved by 1e-7 with where the
+planes met it, because a solid's cut is closed only to the kernel's tolerance; now 0.4 s and
+the same each time. A shape without free-form geometry, a
 shape of more than MAX_FACES faces, a cut that fails, or pieces that do not add up to within
 1 % of FreeCAD's own number keep FreeCAD's own number. Needs FreeCAD (Part); no Qt.
 """
@@ -25,6 +30,8 @@ ANALYTIC_CURVES = ("Line", "LineSegment", "Circle", "ArcOfCircle")
 COUNTS = (4, 8, 16)  # pieces tried, until two counts agree
 AGREE = 1e-8  # relative (numbers are shown to 6 digits)
 MAX_FACES = 400  # (each count is a General Fuse of the whole shape)
+FEW_FACES = 8  # a solid with at most so many free-form faces has only those cut (a gear's
+# 82 took 1.2 s one by one, 0.25 s in one piece)
 SLOW_S = 2.0  # a count that took longer than this is the last one tried
 SANE = 0.01  # the pieces must add up to FreeCAD's own number within 1 %
 
@@ -36,24 +43,24 @@ def free_form(shape):
         for face in shape.Faces:
             if type(face.Surface).__name__ not in ANALYTIC_SURFACES:
                 return True
-        for edge in shape.Edges:
-            try:
-                if type(edge.Curve).__name__ not in ANALYTIC_CURVES:
-                    return True
-            except Exception:
-                continue  # (a degenerate edge has no curve)
+        return _free_edge(shape)
     except Exception:
         return False
+
+
+def _free_edge(shape):
+    for edge in shape.Edges:
+        try:
+            if type(edge.Curve).__name__ not in ANALYTIC_CURVES:
+                return True
+        except Exception:
+            continue  # (a degenerate edge has no curve)
     return False
 
 
 def _worth_it(shape):
     try:
-        return (
-            not shape.isNull()
-            and shape.countElement("Face") <= MAX_FACES
-            and free_form(shape)
-        )
+        return not shape.isNull() and shape.countElement("Face") <= MAX_FACES and free_form(shape)
     except Exception:
         return False
 
@@ -89,20 +96,24 @@ def _split(shape, count):
 
 
 def _converged(shape, measure, plain):
-    """(value, pieces): measure(pieces) of the shape cut into pieces, cut finer until two
-    counts agree; (plain, None) when it cannot be done. shape: one solid or one face (the
+    """(value, pieces): measure(pieces) of the shape cut into pieces, cut finer until a count
+    agrees with the one before (`plain`, FreeCAD's own number, before the first); (plain,
+    None) when it cannot be done. shape: one solid, one face or a list of faces (the
     General Fuse names the pieces of those, not of a compound's or a shell's)."""
     began = time.perf_counter()
-    last = None
+    last = plain
     value, pieces = plain, None
     try:
         for count in COUNTS:
-            cut = _split(shape, count)
+            if isinstance(shape, list):
+                cut = [piece for face in shape for piece in _split(face, count)]
+            else:
+                cut = _split(shape, count)
             total = measure(cut)
             if abs(total - plain) > SANE * max(1.0, abs(plain)):
                 return plain, None  # (a cut that lost or doubled material)
             value, pieces = total, cut
-            if last is not None and abs(total - last) <= AGREE * max(1.0, abs(total)):
+            if abs(total - last) <= AGREE * max(1.0, abs(total)):
                 break
             last = total
             if time.perf_counter() - began > SLOW_S:
@@ -110,6 +121,17 @@ def _converged(shape, measure, plain):
     except Exception:
         return plain, None
     return value, pieces
+
+
+def _by_face(solid):
+    """(the solid's free-form faces, its others) when so few are free-form that they alone are
+    cut, else None. A solid's volume and area are sums over its faces."""
+    free, others = [], []
+    for face in solid.Faces:
+        (free if free_form(face) else others).append(face)
+        if len(free) > FEW_FACES:
+            return None
+    return free, others
 
 
 def _volumes(pieces):
@@ -139,6 +161,10 @@ def _solid_area(solid):
     plain = solid.Area
     if plain <= 0 or not _worth_it(solid):
         return plain
+    parted = _by_face(solid)
+    if parted:
+        rest = sum(face.Area for face in parted[1])
+        return _converged(parted[0], lambda pieces: rest + sum(p.Area for p in pieces), plain)[0]
     return _converged(solid, _outside_area, plain)[0]
 
 
@@ -146,6 +172,15 @@ def _solid_volume(solid):
     plain = solid.Volume
     if plain <= 0 or not _worth_it(solid):
         return plain
+    parted = _by_face(solid)
+    if parted:
+        import Part
+
+        # (all faces in one compound: each face's share of the volume is counted from one
+        # point, the middle of the compound's corners)
+        return _converged(
+            parted[0], lambda pieces: Part.Compound(parted[1] + pieces).Volume, plain
+        )[0]
     return _converged(solid, _volumes, plain)[0]
 
 

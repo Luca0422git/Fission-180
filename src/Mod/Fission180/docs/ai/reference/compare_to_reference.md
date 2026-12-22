@@ -58,76 +58,31 @@ The answer:
 
 ```text
 Match 0.9791 (1 is identical); 6 of 7 faces of the original matched. Next: A round hole about 8 mm across, 10 deep (along Z) is not cut yet, at (30, 20) (the hole call is ready in groups[0].fix). Fix that, then compare_to_reference again.
-{
- "reference": "RebuildReference",
- "rebuilt": "Body002",
- "frame": "design",
- "tolerance": 0.001,
- "match": 0.979056,
- "volume": {
-  "reference": 23497.345175,
-  "rebuilt": 24000.0,
-  "common": 23497.345175,
-  "missing": 0,
-  "extra": 502.654825
- },
- "missing": [],
- "extra": [
-  {
-   "volume": 502.654825,
-   "center": [30.0, 20.0, 5.0],
-   "bbox": [26.0, 16.0, 0.0, 34.0, 24.0, 10.0],
-   "looks_like": "a round hole about 8 mm across, 10 deep",
-   "kind": "cylinder",
-   "diameter": 8.0,
-   "depth": 10.0,
-   "axis": [0.0, 0.0, -1.0],
-   "at": [30.0, 20.0, 5.0],
-   "ends": [[30.0, 20.0, 10.0], [30.0, 20.0, 0.0]],
-   "fix": {
-    "tool": "hole",
-    "args": {
-     "face": {"type": "plane", "normal": [0.0, 0.0, 1.0], "count": 1},
-     "at": [30.0, 20.0, 10.0],
-     "diameter": 8.0,
-     "through_all": true
-    }
-   }
-  }
- ],
- "regions": {"missing": 0, "extra": 1},
- "faces": {
-  "reference": 7,
-  "matched": 6,
-  "rebuilt": 6,
-  "rebuilt_matched": 4,
-  "unmatched_reference": [
-   {
-    "kind": "cylinder",
-    "describe": "a round hole face 8 mm across along Z at (30, 20) (251.3 mm2)",
-    "selector": {"type": "cylinder", "radius": 4.0, "count": 1},
-    "area": 251.327412
-   }
-  ],
-  "unmatched_rebuilt": [
-   {
-    "kind": "plane",
-    "describe": "a flat face 60 x 40 facing -Z at z = 0 (2400 mm2)",
-    "selector": {"type": "plane", "normal": [0.0, 0.0, -1.0], "count": 1},
-    "area": 2400.0
-   },
-   {
-    "kind": "plane",
-    "describe": "a flat face 60 x 40 facing +Z at z = 10 (2400 mm2)",
-    "selector": {"type": "plane", "normal": [0.0, 0.0, 1.0], "count": 1},
-    "area": 2400.0
-   }
-  ]
- },
- "deviation": {"max": 5.0, "mean": 0.05077},
- "done": false,
- "method": "exact",
-... (21 more lines)
+{"reference":"RebuildReference",
+"rebuilt":"Body002",
+"frame":"design",
+"tolerance":0.001,
+"match":0.979056,
+"volume":{"reference":23497.345175,"rebuilt":24000,"common":23497.345175,"missing":0,"extra":502.654825},
+"missing":[],
+"extra":[
+{"volume":502.654825,"center":[30,20,5],"bbox":[26,16,0,34,24,10],"looks_like":"a round hole about 8 mm across, 10 deep","kind":"cylinder","diameter":8,"depth":10,"axis":[0,0,-1],"at":[30,20,5],"ends":[[30,20,10],[30,20,0]],"fix":{"tool":"hole","args":{"face":{"type":"plane","normal":[0,0,1],"count":1},"at":[30,20,10],"diameter":8,"through_all":true}}}],
+"regions":{"missing":0,"extra":1},
+"faces":{"reference":7,
+"matched":6,
+"rebuilt":6,
+"rebuilt_matched":4,
+"unmatched_reference":[{"kind":"cylinder","describe":"a round hole face 8 mm across along Z at (30, 20) (251.3 mm2)","selector":{"type":"cylinder","radius":4,"count":1},"area":251.327412}],
+"unmatched_rebuilt":[
+{"kind":"plane","describe":"a flat face 60 x 40 facing -Z at z = 0 (2400 mm2)","selector":{"type":"plane","normal":[0,0,-1],"count":1},"area":2400},
+{"kind":"plane","describe":"a flat face 60 x 40 facing +Z at z = 10 (2400 mm2)","selector":{"type":"plane","normal":[0,0,1],"count":1},"area":2400}]},
+"deviation":{"max":5,"mean":0.05077},
+"done":false,
+"method":"exact",
+"size_notes":[],
+"groups":[
+{"side":"extra","kind":"cylinder","count":1,"volume":502.654825,"says":"a round hole about 8 mm across, 10 deep (along Z) is not cut yet, at (30, 20)","fix":{"tool":"hole","args":{"face":{"type":"plane","normal":[0,0,1],"count":1},"at":[30,20,10],"diameter":8,"through_all":true}}}],
+"verdict":"Match 0.9791 (1 is identical); 6 of 7 faces of the original matched. Next: A round hole about 8 mm across, 10 deep (along Z) is not cut yet, at (30, 20) (the hole call is ready in groups[0].fix). Fix that, then compare_to_reference again."}
 ```
 
 ## More argument examples

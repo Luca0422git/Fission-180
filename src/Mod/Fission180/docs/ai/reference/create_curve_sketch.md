@@ -7,7 +7,7 @@ It builds the design step(s) `sf_curves` (the golden models' step language).
 
 ## What it does
 
-Create a sketch of open curves and points: the paths, rails, guide curves and rib / web curves that sweep, loft, pipe, rib, web, pattern_on_path and split_body use, and points for holes and lofts. Arcs run counter-clockwise from a0 to a1 (degrees); a polyline stays open. Closed shapes (areas) are made with create_sketch. (rules: [sketches](fission180://docs/tools.md#help-sketches)) All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
+Create a sketch of open curves and points: the paths, rails, guide curves and rib / web curves that sweep, loft, pipe, rib, web, pattern_on_path and split_body use, and points for holes and lofts. Arcs run counter-clockwise from a0 to a1 (degrees); a polyline stays open. Closed shapes (areas) are made with create_sketch. The curves come fully defined, with named dimensions the answer lists (dimensions: none leaves them free; origin measures every point from the sketch's axes). (rules: [sketches](fission180://docs/tools.md#help-sketches)) All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -16,6 +16,7 @@ Create a sketch of open curves and points: the paths, rails, guide curves and ri
 | `plane` (required) | `XY` \| `XZ` \| `YZ` |  |  |  |  |
 | `offset` | number or string |  | `0` |  | mm along the plane's normal (XZ: +Y, as in Fusion) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `curves` (required) | array of objects |  |  | at least 1 item(s) | the curves and points |
+| `dimensions` | `sizes` \| `origin` \| `none` |  | `"sizes"` |  |  |
 | `name` | string |  |  |  | a descriptive name for the new sketch, e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 
 ## Answer
@@ -47,7 +48,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Sketch of curves on XZ. Its id is 'Sketch1'. No solid body yet.
+Done: AI: Sketch of curves on XZ. Its id is 'Sketch1': no closed area. No solid body yet. Dimensions of the outline: path.r 20, path.width 20, path.height 60. Its (0, 0) is at (0, 0, 0), x goes +X, y goes +Z; an extrude goes +Y.
 ```
 
 ## More argument examples

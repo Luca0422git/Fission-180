@@ -45,6 +45,33 @@ def quiet():
                 pass
 
 
+@contextlib.contextmanager
+def keys_wait():
+    """Keys typed while a preview is computed wait for its end. FreeCAD looks at the keyboard
+    between the steps of a long recompute and throws the keys away (Gui/ProgressBar.cpp): of
+    "105" typed as the distance of a pattern the 0 was lost, and OK made 15. Without the
+    recompute's progress (its own setting CanAbortRecompute) nothing is read before the end.
+    With a mouse button down it stays as it is (drag_guard.py ends a drag whose release was
+    thrown away)."""
+    group = None
+    try:
+        from . import pointer
+        from .compat import QtCore
+
+        if App.GuiUp and pointer.buttons() == QtCore.Qt.NoButton:
+            found = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+            if found.GetBool("CanAbortRecompute", True):
+                found.SetBool("CanAbortRecompute", False)
+                group = found
+    except Exception:
+        pass
+    try:
+        yield
+    finally:
+        if group is not None:
+            group.RemBool("CanAbortRecompute")  # (True is what it is without)
+
+
 def end_transaction(doc, abort=False):
     """Close the dialog's undo step. FreeCAD's doc.commitTransaction()/abortTransaction()
     only close a step that holds changes; a dialog OK'd or cancelled without any change
@@ -116,7 +143,7 @@ def recompute(doc):
     "Working…": its picture stands still meanwhile (vr_feedback.busy)."""
     from . import vr_feedback
 
-    with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet():
+    with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet(), keys_wait():
         names = _waiting(doc)
         if names:
             doc.recompute([o for o in doc.Objects if o.Name not in names])

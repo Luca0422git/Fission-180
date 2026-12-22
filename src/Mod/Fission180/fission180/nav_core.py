@@ -44,16 +44,24 @@ def background_of(name):
     return tuple((x + y) / 2.0 for x, y in zip(a, b))
 
 
-# name -> (top colour, bottom colour) of the background (one colour: flat). The first is
-# Fission 180's own theme (Fusion: Theme, the default). Fusion's others are lit scenes
-# (pictures all round the model); Fission 180 gives their look of the background only.
+# name -> (top colour, bottom colour) of the background (one colour: flat); the lights that go
+# with it: lighting_core.RIGS. Theme (Fusion's default) is the look's own. The names are
+# Fusion's: the navigation bar's (Theme .. Tranquility Blue, the last three "legacy" there:
+# Autodesk, Navigation bar reference), then the Render workspace's library (Cool Light ..
+# Warm Light: Autodesk, Change environment settings). Its Grid Light is a picture of a grid
+# of lamps, whose reflection is all there is to it: left out.
 ENVIRONMENTS = [
     ("Theme", ("#2a2a2a", "#2a2a2a")),
     ("Photo Booth", ("#f2f2f2", "#b9bec6")),
-    ("Grey Room", ("#9a9ea5", "#5d6168")),
+    ("River Rubicon", ("#9fc0dc", "#8a5f43")),
     ("Dark Sky", ("#0e1626", "#3a4a66")),
     ("Infinity Pool", ("#c9e4f2", "#6f9db8")),
+    ("Grey Room", ("#9a9ea5", "#5d6168")),
     ("Tranquility Blue", ("#4f79a8", "#1d3550")),
+    ("Cool Light", ("#dfe8f2", "#93a6bb")),
+    ("Rim Highlights", ("#33363b", "#141517")),
+    ("Soft Light", ("#e9e9e9", "#c4c4c4")),
+    ("Sharp Highlights", ("#6d7178", "#26282c")),
     ("Warm Light", ("#f4e2c4", "#a98a62")),
 ]
 DEFAULT_ENVIRONMENT = "Theme"

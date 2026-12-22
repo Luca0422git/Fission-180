@@ -34,7 +34,7 @@ Pure Python: no FreeCAD, no Qt.
 import json
 import os
 
-from . import catalog, docs_core
+from . import catalog, docs_core, reply
 
 SCHEME = "fission180://"
 ENV_DOCS = docs_core.ENV_DOCS
@@ -149,7 +149,7 @@ def _json_part(text):
         pos = text.find("\n", pos + 1)
     for start in starts:
         try:
-            return json.dumps(json.loads(text[start:]), indent=1, ensure_ascii=False)
+            return reply.compact(json.loads(text[start:]))
         except ValueError:
             continue
     return None
@@ -349,12 +349,12 @@ def read(uri, call_tool, root=None):
             return _from_tool(uri, tool, args, call_tool)
     rest = uri[len(SCHEME) :]
     if rest == "tools":
-        text = json.dumps(catalog.catalogue(), indent=1, ensure_ascii=False)
+        text = reply.compact(catalog.catalogue())
         return [{"uri": uri, "mimeType": "application/json", "text": text}]
     if rest.startswith("tools/"):
         entry = catalog.tool(rest[len("tools/") :])
         if entry is not None:
-            text = json.dumps(catalog.public(entry), indent=1, ensure_ascii=False)
+            text = reply.compact(catalog.public(entry))
             return [{"uri": uri, "mimeType": "application/json", "text": text}]
     if rest.startswith("help/"):
         topic = rest[len("help/") :]
@@ -488,8 +488,9 @@ PROMPTS = (
             "2. Plan the steps first (base sketch, extrude / revolve, then holes, fillets, "
             "patterns), in millimetres. Name the key sizes with set_parameter and use them in "
             "expressions so the part stays easy to change.\n"
-            "3. Build one step at a time: create_sketch on an origin plane (or a face), then "
-            "extrude / revolve / hole / fillet / chamfer / pattern. " + _CHECK + "\n"
+            "3. Build: create_sketch on an origin plane (or a face), then extrude / revolve / "
+            "hole / fillet / chamfer / pattern, the steps you already know together in one "
+            "run_steps call. " + _CHECK + "\n"
             "4. If a step fails, read the sentence, fix the arguments and try again; undo takes "
             "back a step that came out wrong.\n"
             "5. When the part is done, call check_design and render (iso and one more view), "

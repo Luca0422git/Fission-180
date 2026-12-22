@@ -1,0 +1,124 @@
+# Parity report: the SIMULATION workspace in depth (simulation-depth)
+
+Branch `parity/configurations`. The question: dialog by dialog, what does Fusion document for its
+Simulation workspace that ours has not, has thinner, or gets wrong? How Fusion does it, with a source
+for each line: `docs/fission180/dev/research/fusion-simulation.md`. What was already there:
+`docs/fission180/parity/simulation.md`. The rule for the order: a result that looks fine while a
+support, a load or a unit is wrong comes first, then what a person meets most often.
+
+Scope: the outline (7.18) allows the **Static Stress** study only. The ten other study types Fusion
+lists stay greyed, on purpose.
+
+## Next
+
+Everything in the two tables below is done, and the branch holds the merged work of the other helpers
+(up to fddbf981). What could come after it, in this order:
+
+1. Bearing Load: direction by Angle or by Reference (we have the vector only). A direction taken from a
+   face has to follow that face, or it becomes fault 5 again.
+2. A pressure on a face that a glued body partly covers acts on the uncovered part only. It is told
+   now; Fusion probably loads the whole face (not confirmed).
+3. The Remote constraint: Fusion has one, but no source says what its fields are.
+4. Manual Contacts between two single faces: ours joins two whole bodies wherever they meet.
+5. Compare: a legend per study; the animation as .webm; shear strains.
+
+## Faults: a result that looked fine and was not
+
+H = `headless/sim_depth.py` (real FreeCAD and CalculiX, every number worked out by hand), G = the
+scenario `sim_new_loads` (real clicks), U = unit tests without FreeCAD.
+
+| # | What happened | Now | Check |
+|---|---|---|---|
+| 1 | "1,000 N" typed was **1 N**, "5 MN" was 5 mN; kg taken for a force | "1,000" is refused with a question (1000 or 1.0?), MN is meganewton, kg points to kgf. Same rule for material strengths and density. Sums such as "100 + 50 N" work | U `test_simulation_setup_core`, H |
+| 2 | Nothing compared the loads asked for with what the supports took | After every solve the two are added up, force and moment, from the design itself (not from the mesh). More than 2 % apart: the result says so in red, the safety factor is no longer called fine, and the report and the AI say it too | H A, U `test_simulation_balance` |
+| 3 | A part that moved a third of its own length got no word (a linear study is wrong there) | A note above 10 % of the size, a doubt above 20 % | H, U |
+| 4 | Bodies the active configuration hides were still in the study and made it stiffer | Left out | H |
+| 5 | A load given as an **Angle from a face** kept its old direction when its component was turned: the results balanced and were wrong | It turns with the face, in the solve, the arrows, Load Case Attributes and the AI | H H (failed before) |
+| 6 | Study Materials' OK, with a body hidden by its eye, fixed the list of bodies: one added later was silently not in the study | The list stays open as long as every body is ticked | G D |
+| 7 | Offset Bonded touching a support: the reaction could be thousands of N off (CalculiX adds its glue forces) | The stresses are right; a note says the reaction is not | H |
+
+Found in my own new code before it was finished: two of the four sides of an element listed their
+middle points in the wrong order, so a load that differs over a face landed up to 0.15 mm beside its
+place. A new unit test (`test_simulation_io.FaceLoads`) looks at all four sides; it fails on the old
+order.
+
+## What was missing or thinner
+
+| # | Option | Ours before | Now | Check against a hand calculation |
+|---|---|---|---|---|
+| 1 | Reaction Force: units, moments | N only, forces only | the design's units, the moment about the middle of what each constraint holds, a table of what the loads give, and a sentence whether they match; opens wide enough for every column | H A; G E: 0.4707 N and 6.28 N mm, 100 N and 1000 N mm |
+| 2 | Safety factor basis | one per study | per body, as Fusion's rows; one box still sets all; results, report, pre-check and the AI follow | H G: yield / von Mises and ultimate / 1st principal in one study; G D with Undo and Redo |
+| 3 | Force: **Limit Target** | not there | a circle of a radius about a point of the face, for Angle or Vector; refused when it misses the face | H F: 50 N at x 80: 4000 N mm; half over the edge: 4 r / (3 pi) in from it |
+| 4 | **Hydrostatic Pressure** | greyed | density, which way is down, a point of the surface (starts at the top of the picked faces); nothing above the surface; refused when all is dry | H F: density x g x h² / 2 x width = 4.903 N at a third of the height; half full a quarter of it |
+| 5 | **Remote Moment** | greyed | built. No point is asked for: a pure moment turns the same wherever its axis stands | H F: 800 N mm |
+| 6 | **Manual Contacts** | greyed | a type, two bodies clicked in the 3D view, friction, penetration; bodies with a gap can only be glued (Offset Bonded), any other type is refused with the distance. The pair is in the Contact Manager with the others | `sim_manual_contacts` (25 checks) |
+| 7 | Report | no solve notes, fixed units | prints the solve's notes and the design's units | U `test_simulation_results_core` |
+| 8 | AI | - | the new loads, the basis per body, `loads_total`, `loads_arrived`, and the same doubts a person sees | `ai_workspace_simulate` |
+
+Looked at and left alone, because it already does what the sources say: New Study, Study Settings (all
+tabs), Fixed / Pin / Frictionless / Prescribed Displacement, Pressure, Moment, Bearing Load, Remote
+Force, gravity, the six contact types with their manager, local mesh control, adaptive refinement with its
+convergence plot, load cases, the legend with its range, min / max, surface and point probes, slice
+planes, deformation scale, animation, Compare, Results Details.
+
+## Together with the other helper's work
+
+Global loads, point masses, connectors and Simplify came in with the merge. The check of loads against
+reactions knows them now, so they raise no false alarm:
+
+- a global load is reckoned from each body's mass, middle and moments of inertia (a turning part pushes
+  harder further out); a point mass at its own place, with gravity and the global loads;
+- a part with holes taken off by Simplify is weighed and loaded as it is solved (it was not at first:
+  1 MPa on the top gave 1945 N instead of 2000 N, and a big hole would have raised a false doubt);
+- a tightened bolt with no other load leaves 0.0005 N of rounding at the supports: allowed for.
+
+Every solve in `headless/sim_extras_check.py` is now also held against this check (124 checks, none bad).
+A new kind of load that pushes or pulls has to be added to `simulation_balance.meant()`.
+
+## Choices, and what to look at
+
+- The limits (2 % between loads and reactions; 10 % and 20 % for movement) are mine. No source gives
+  Fusion's.
+- Hydrostatic Pressure's fields: the sources only say that the pressure grows with depth.
+- Remote Moment: Fusion shows X, Y, Z of a point. We leave them out because they change nothing.
+- One basis for all bodies is still the study's setting, so older designs keep their results. Setting it
+  again makes every body the same.
+- A vector load stays as typed when a part is turned, as a global direction should.
+
+Not confirmed about Fusion: its own check of loads against reactions, the fields of Hydrostatic Pressure,
+and whether an Angle follows its face. A look at the real program would settle them.
+
+## Tests run
+
+On the branch with the other helpers' work merged in (their commit fddbf981):
+
+- `sim depth done 59`, `extras check done 124`, `configurations check done 212`, `animation depth done
+  55`, component parity 81: none BAD.
+- `--only sim`: 256 benchmark checks and 228 accuracy checks, 0 failed (run on the merge itself, before
+  Manual Contacts and the Simplify fix).
+- All 72 scenarios about simulation, configurations and animation, `workspaces_look_only` and the two
+  drawing reopen ones: PASS on the merge. After the last code change 15 of them and their neighbours
+  again (contacts, new loads, extra loads, Simplify, setup, inserted designs, workspaces, AI): PASS.
+- Unit tests without FreeCAD, with the documents generated: 7011 run, **5 red, and the same 5 are red on
+  fddbf981 without this branch**: test_ai_docs_contract (move_to_component has no example),
+  test_ai_docs_library (find_bodies, move_to_component), test_ai_wire (the AI's tool list is too long:
+  200 characters of it are from here, 200 were over before), test_parity (fewer than 50 open gaps
+  left), test_theme_identity.
+- `--only golden`: 725 pass, 2 xfail, 1 error (pattern_adjust_hole_to_slope); `--only headless`: 3 failed
+  (sketch_autoconstrain), 4 in the AI agent run (construct_plane on a sketch point), 20 recorded AI
+  examples out of date. **All of these are the same on fddbf981.** Three more examples were out of date
+  because of this branch; they were recorded again.
+- Not run: the whole scenario list, the unit tests that need FreeCAD, Windows, a real headset.
+
+## Change list
+
+- New: Hydrostatic Pressure, Remote Moment, and Limit Target (a force on a round spot of a face).
+- New: Manual Contacts: click two bodies and choose whether they are glued, slide or may open.
+- New: Study Materials: the safety factor can go by yield strength for one body and by ultimate
+  strength for another.
+- New: Reaction Force also shows moments, what the loads give, and whether the two match.
+- New: after every solve Fission 180 checks that the supports take what the loads give, and says so
+  when they do not. It also says when a part moves too far for this kind of study.
+- Fixed: "1,000 N" was read as 1 N, and "MN" as millinewton. Fission 180 now asks what you mean.
+- Fixed: a load set by an angle from a face turns with the part.
+- Fixed: parts your active configuration hides are no longer in the simulation.

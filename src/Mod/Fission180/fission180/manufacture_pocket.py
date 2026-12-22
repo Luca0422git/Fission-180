@@ -248,6 +248,14 @@ def _straight(a, b):
     ]
 
 
+def _plain(gcode, spec):
+    """A toolpath link() does not understand: never straight down into material all the same."""
+    ramp = spec.get("ramp") or {}
+    if (ramp.get("kind") or "plunge") == "plunge":
+        return gcode
+    return ramped(gcode, dict(ramp, diameter=spec["diameter"], top=spec["top"]))
+
+
 def link(gcode, spec):
     """A pocket's toolpath with Fission 180's own ways down and across. `spec`: {"floors": [[loop,
     ...], ...] (each loop its points: the outline, then the islands), "off": how far the tool's
@@ -255,14 +263,14 @@ def link(gcode, spec):
     "top": the Top Height, "ramp": {"kind", "angle", "size" (a helix's radius), "feed"},
     "turn": the way round a helix ("G3": climb), "diameter": the tool's, "cleared": areas, as
     "floors", that a tool before this one cleared (Rest Machining)}. Lengths in mm, feeds in mm/s.
-    Anything it does not understand leaves the toolpath as it was."""
+    A toolpath it does not understand keeps its rounds as they were, each with a ramp."""
     floors = [Floor(loops, spec["off"]) for loops in spec.get("floors") or [] if loops]
     radius = float(spec["diameter"]) / 2.0
     spec = dict(spec, free=[Floor(loops, radius) for loops in spec.get("cleared") or [] if loops])
     items = read(gcode)
     found = passes(items)
     if not floors or not found:
-        return gcode
+        return _plain(gcode, spec)
     runs = []
     for first, end in found:
         moves = items[first : end + 1]
@@ -272,14 +280,14 @@ def link(gcode, spec):
             not isinstance(m, Move) or abs(m.start[2] - z) > 1e-4 or abs(m.end[2] - z) > 1e-4
             for m in moves
         ):
-            return gcode
+            return _plain(gcode, spec)
         moves = [m for m in moves if m.length() > EPS]
         if not moves:
-            return gcode
+            return _plain(gcode, spec)
         middle = moves[0].point_at(0.5)
         floor = next((f for f in floors if f.inside(middle)), None)
         if floor is None:
-            return gcode
+            return _plain(gcode, spec)
         runs.append(Round(moves, z, plunge.feed, floor))
     lift, top = float(spec["lift"]), float(spec["top"])
     out = list(items[: found[0][0] - 1])
@@ -330,7 +338,7 @@ def link(gcode, spec):
             if _len(_sub(start, here)) > EPS:
                 out.append(Move("G0", here, start[:2] + (here[2],)))
             height = here[2]
-            above = top
+            above = top + RAPID_GAP  # (down to half a millimetre over the stock, then the ramp)
             if floor.cleared is not None and floor.cleared + RAPID_GAP > z + EPS:
                 above = floor.cleared + RAPID_GAP
                 if above < height - EPS:
@@ -355,10 +363,21 @@ def link(gcode, spec):
     return write(out)
 
 
+def _on_a_cut(spot, moves, near):
+    """The place nearest `spot` on `moves` when it is within `near`, or None."""
+    found = [(d, m.point_at(f)[:2]) for m in moves for d, f in [_nearest(m, spot)]] if near else []
+    best = min(found, default=None, key=lambda row: row[0])
+    return best[1] if best is not None and best[0] <= near else None
+
+
 def ramped(gcode, spec):
     """A toolpath whose ways straight down go along the path instead: "profile" and "helix" over
     all of it, "zigzag" over its first two tool diameters, there and back at the Ramping Angle.
-    `spec`: {"kind", "angle", "feed" (mm/s), "diameter", "top": the Top Height}."""
+    The ramp begins half a millimetre over the stock (or over what an earlier pass left there).
+    `spec`: {"kind", "angle", "feed" (mm/s), "diameter", "top": the Top Height, "near": a round
+    this close to one cut at the same depth is entered from there, sideways (less than the tool's
+    diameter: no wall fits between the two)}."""
+    near = float(spec.get("near") or 0.0)
     items = read(gcode)
     out, cut = [], []
     for i, item in enumerate(items):
@@ -378,13 +397,27 @@ def ramped(gcode, spec):
             out.append(item)
             continue
         spot, height = item.start[:2], item.start[2]
+        beside = _on_a_cut(
+            spot, [m for level, ms in cut if abs(level - z) < 1e-4 for m in ms], near
+        )
+        if beside is not None:
+            low = min(height, z + RAPID_GAP)
+            if _len(_sub(beside, spot)) > EPS:
+                out.append(Move("G0", item.start, beside + (height,)))
+            if low < height - EPS:
+                out.append(Move("G0", beside + (height,), beside + (low,)))
+            out.append(Move("G1", beside + (low,), beside + (z,), None, item.feed))
+            if _len(_sub(beside, spot)) > EPS:
+                out.append(Move("G1", beside + (z,), item.end, None, path[0].feed))
+            cut.append((z, path))
+            continue
         # (what an earlier pass took away at this very place)
         before = [
             level
             for level, moves in cut
             if level > z + EPS and any(_nearest(m, spot)[0] < CLOSE for m in moves)
         ]
-        begin = min(height, max(float(spec["top"]), z))
+        begin = min(height, max(float(spec["top"]) + RAPID_GAP, z))
         if before and min(before) + RAPID_GAP < height - EPS:
             begin = max(min(before) + RAPID_GAP, z)
             out.append(Move("G0", item.start, spot + (begin,)))

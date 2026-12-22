@@ -536,7 +536,8 @@ def _later(fn, *args):
 
 def handlers(widget, node):
     """{menu entry: function} for a simulation row."""
-    from . import simulation_dialogs, simulation_panels, simulation_solve_dialog
+    from . import simulation_contact_ui, simulation_dialogs, simulation_panels
+    from . import simulation_solve_dialog
 
     doc = widget._doc
     obj = _object(doc, node)
@@ -572,6 +573,7 @@ def handlers(widget, node):
             doc, study, node, simulation_dialogs.toggle_gravity, study
         ),
         "Automatic Contacts": lambda: simulation_dialogs.open_contacts(study),
+        "Manual Contacts": lambda: simulation_contact_ui.open_manual(study),
         "Contact Manager": lambda: simulation_dialogs.open_contact_manager(study),
         "Generate Mesh": lambda: simulation_solve_dialog.generate_mesh(study),
         "Local Mesh Control": lambda: simulation_panels.open_local_mesh(study),

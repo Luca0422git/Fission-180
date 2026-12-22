@@ -7,7 +7,7 @@ It builds the design step(s) `sketch` (the golden models' step language).
 
 ## What it does
 
-Create a sketch with closed shapes (and lines) in it, ready for extrude, revolve or hole. It becomes one timeline step; its id is the profile for the next tools. (rules: [sketches](fission180://docs/tools.md#help-sketches)) (rules: [geometry](fission180://docs/tools.md#help-geometry)) on: the id of a construction plane (construct_plane) to sketch on instead. auto_project (with face): the face's edges are projected into the sketch, as Fusion does. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
+Create a sketch with closed shapes (and lines) in it, ready for extrude, revolve or hole. It becomes one timeline step; its id is the profile for the next tools. (rules: [sketches](fission180://docs/tools.md#help-sketches)) (rules: [geometry](fission180://docs/tools.md#help-geometry)) Outlines (polyline, segments, line, polygon, ellipse) come fully defined, as a Fusion user leaves a sketch: level, square, tangent, equal and symmetric (about the sketch's axes) where drawn so, with named dimensions the answer lists: <name>.width, .height, .w1, .h1 (walls and steps, the thinnest first), .r, .x, .y; change one with set_sketch_dimension. dimensions: sizes (default), origin (every corner from the sketch's axes: a profile to revolve, its sizes are then radii) or none (left free). A corner's coordinate may be a parameter too (["box_l", 0]): that corner then follows it. on: the id of a construction plane (construct_plane) to sketch on instead. auto_project (with face): the face's edges are projected into the sketch, as Fusion does. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
 
@@ -15,10 +15,11 @@ Create a sketch with closed shapes (and lines) in it, ready for extrude, revolve
 |---|---|---|---|---|---|
 | `plane` | `XY` \| `XZ` \| `YZ` |  |  |  |  |
 | `offset` | number or string |  | `0` |  | mm along the plane's normal (XZ: +Y, as in Fusion) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `face` | object |  |  |  | Instead of plane: the flat face to sketch on (one face). With plane and offset too: the sketch lies on that face (the face at that offset) in the plane's axes, and follows the face when the part changes (a pocket or a hole on a plate's top stays on top when the plate gets thicker). A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
+| `face` | object |  |  |  | Instead of plane: the flat face to sketch on (one face). With plane and offset too: the sketch lies on that face (the face at that offset) in the plane's axes, and follows the face when the part changes (a pocket or a hole on a plate's top stays on top when the plate gets thicker). A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), loop outer \| inner (with on_faces), near [x, y, z] (the nearest one), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
 | `on` | string |  |  |  | Instead of plane: the id of a construction plane to sketch on |
+| `dimensions` | `sizes` \| `origin` \| `none` |  | `"sizes"` |  |  |
 | `auto_project` | boolean |  |  |  | with face: project the face's edges into the sketch |
-| `geometry` (required) | array of objects |  |  | at least 1 item(s) | (rules: [geometry](fission180://docs/tools.md#help-geometry)) |
+| `geometry` (required) | array of objects |  |  |  | (rules: [geometry](fission180://docs/tools.md#help-geometry)) []: an empty sketch, for sketch_text next. |
 | `name` | string |  |  |  | a descriptive name for the new sketch, e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 
 ## Answer
@@ -50,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Sketch on XY. Its id is 'Sketch1'. No solid body yet.
+Done: AI: Sketch on XY. Its id is 'Sketch1': 1 closed area. No solid body yet.
 ```
 
 ## Example 2: a circle on the plate's top face
@@ -74,7 +75,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Sketch on face. Its id is 'Sketch2'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
+Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0). It is on the face at x 0 to 60, y 0 to 40, z 10, facing +Z. Its (0, 0) is at (0, 0, 10), x goes +X, y goes +Y; an extrude goes +Z, out of the part: a cut needs flip true.
 ```
 
 ## More argument examples
@@ -108,5 +109,5 @@ Done: AI: Sketch on face. Its id is 'Sketch2'. Bodies now: Body1: 24000 mm3, 60 
 - Recipe: [cantilever snap-fit hook](fission180://docs/recipes/snap-fit.md)
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
 - Recipe: [threaded fastener (hex bolt M8 x 30)](fission180://docs/recipes/threaded-fastener.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature`, `blend_fillet_edit_radius`, `blend_fillet_presspull_radius`, `blend_fillet_slot_chain`, `blend_fillet_top_face`, `blend_insert_chamfer_before_fillet`, `bodies_combine_cut`, `bodies_combine_cut_cylinder` and 610 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature`, `blend_fillet_edit_radius`, `blend_fillet_presspull_radius`, `blend_fillet_slot_chain`, `blend_fillet_top_face`, `blend_insert_chamfer_before_fillet`, `bodies_combine_cut`, `bodies_combine_cut_cylinder` and 616 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

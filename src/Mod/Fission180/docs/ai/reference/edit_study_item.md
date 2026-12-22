@@ -68,22 +68,14 @@ The answer:
 
 ```text
 Done: Force 1 is now Force 1000 N.
-{
- "id": "SimItem001",
- "label": "Force 1",
- "category": "load",
- "kind": "force",
- "what": "Force 1000 N",
- "on": "Body1: 1 face",
- "options": {
-  "direction": "vector",
-  "flip": false,
-  "magnitude": 1000.0,
-  "per_entity": false,
-  "vector": [0.0, 0.0, -1.0]
- },
- "suppressed": false
-}
+{"id":"SimItem001",
+"label":"Force 1",
+"category":"load",
+"kind":"force",
+"what":"Force 1000 N",
+"on":"Body1: 1 face",
+"options":{"direction":"vector","flip":false,"limit":0,"magnitude":1000,"per_entity":false,"point":[0,0,0],"vector":[0,0,-1]},
+"suppressed":false}
 ```
 
 ## More argument examples

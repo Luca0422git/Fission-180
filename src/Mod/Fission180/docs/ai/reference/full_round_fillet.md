@@ -7,7 +7,7 @@ It builds the design step(s) `full_round` (the golden models' step language).
 
 ## What it does
 
-Fusion's Full Round Fillet: each selector picks one centre face (a rib's top, say); it is replaced by a round that touches both side faces.
+Fusion's Full Round Fillet: each selector picks one centre face (the top of a rib, also a curved, tapered or drafted one, or a rim of one width between two flat sides); it is replaced by a round that touches both side faces.
 
 ## Arguments
 
@@ -46,7 +46,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Full round fillet. Its id is 'Fillet1'. Bodies now: Body1: 3131.33 mm3, 40 x 4 x 20 mm.
+Done: AI: Full round fillet. Its id is 'Fillet1'. Bodies now: Body1: 3131.33 mm3, 40 x 4 x 20 mm from (0, 0, 0).
 ```
 
 ## More argument examples

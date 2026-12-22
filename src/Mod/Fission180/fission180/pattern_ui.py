@@ -56,8 +56,8 @@ COMPUTE = [("Optimized", "optimized"), ("Identical", "identical"), ("Adjust", "a
 COMPUTE_TIPS = {
     "optimized": "Identical copies, fastest",
     "identical": "Identical copies of the feature's result",
-    "adjust": "Every copy computed again where it lands (an extrude To Object ends on the "
-    "object at every copy); slowest",
+    "adjust": "Every copy computed again where it lands (an extrude, a hole or a "
+    "revolve To Object ends on the object at every copy, its rounds go with it); slowest",
 }
 AXES = ("X_Axis", "Y_Axis", "Z_Axis")
 AXIS_COLORS = {key: origin_look.axis_colour(key) for key in AXES}  # X red, Y green, Z blue
@@ -391,6 +391,8 @@ def front_planes():
     from .sketch_ui import PlanePicker
 
     class FrontPlanePicker(PlanePicker):
+        yields = None  # yields(position): the part in front of a square leaves it the click
+
         def front_plane_at(self, position):
             best = None
             for role in self.objects:
@@ -408,7 +410,8 @@ def front_planes():
             if origin_look.part_takes_click(depth, best[1], best[2]):
                 # the part is in front of the square, or lies in its plane (a face made by
                 # a split with that plane): the click is the part's
-                return None
+                if self.yields is None or not self.yields(position):
+                    return None
             return best[0]
 
         def _moved(self, info):
@@ -693,6 +696,7 @@ class PatternPanel(Panel):
         # The value box next to each handle (distance, distance 2, angle); a number typed
         # over the view goes to the handle used last, else to the distance.
         self.value_boxes = ValueBoxes(self, default="distance")
+        self._count_field = None
         self.dots = None
         self.marks = None
         # Heavy copies (the book's knurl) are previewed light: shaded faces at every copy,
@@ -828,6 +832,26 @@ class PatternPanel(Panel):
         spin.setValue(int(value))
         spin.valueChanged.connect(on_change)
         return spin
+
+    # -- a number typed over the 3D view ---------------------------------------------------
+    def _count_first(self):
+        """A full circle asks only how many, unless its handle was used (it makes an angle of
+        it): the axis picked and "4" typed made an Angle pattern of 4 degrees, four holes in one."""
+        return (
+            self.kind == "circular"
+            and self.options.get("circular_type") == "full"
+            and self.value_boxes.last is None
+        )
+
+    def typing_box(self):
+        return None if self._count_first() else super().typing_box()
+
+    def typing_field(self):
+        if not self._count_first():
+            return super().typing_field()
+        if self._count_field is None:  # (one and the same: taskui follows a burst of keys by it)
+            self._count_field = _CountAdapter(self.quantity)
+        return self._count_field
 
     def _kind_fields(self):
         form = self.layout

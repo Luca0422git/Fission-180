@@ -55,6 +55,7 @@ import time
 import FreeCAD as App
 
 from . import bodies, log, warn
+from . import simulation_balance
 from . import simulation_core as core
 from . import simulation_extras as extras
 from . import simulation_extras_core as xcore
@@ -66,7 +67,7 @@ ITEM = "SimItem"
 RUN = "SimRun"
 MODEL = "SimModel"
 HELPER = "SimHelper"  # a hidden line that gives a FreeCAD force its direction
-STUDY_PROP = "Fission180SimStudy"  # JSON: {"type", "settings", "materials"}
+STUDY_PROP = "Fission180SimStudy"  # JSON: {"type", "settings", "materials", "safety" (body_basis)}
 ITEM_PROP = "Fission180SimItem"  # JSON: {"category", "kind", "options"}
 RESULT_PROP = "Fission180SimResult"  # JSON: the summary of the last solve
 MESH_PROP = "Fission180SimMesh"  # JSON: the statistics of the last mesh (Generate Mesh or solve)
@@ -434,6 +435,8 @@ def set_settings(study, new):
         else:
             merged[key] = value
     data["settings"] = core.settings(merged)
+    if "safety_basis" in new:
+        data.pop("safety", None)  # (the study's basis is every body's: set_body_basis for one)
     _save(study, STUDY_PROP, data)
     if gravity is not None:
         set_case_gravity(study, active_case(study), gravity)
@@ -529,6 +532,12 @@ def design_bodies(doc):
         used = bodies.consumed(doc)
     except Exception:
         used = set()
+    try:  # (what the active configuration has not: another variant's rib made this one stiff)
+        from . import configurations
+
+        used = set(used) | configurations.hidden_by_table(doc)
+    except Exception as exc:
+        warn("simulation: the configuration's bodies: %s" % exc)
     return [
         b
         for b in bodies.solid_bodies(doc)
@@ -543,6 +552,47 @@ def item_data(item):
     data.setdefault("kind", "fixed")
     data.setdefault("options", {})
     return data
+
+
+# A load made with Direction Type Angle: {"angles": the turns (degrees) from its first face's
+# normal, "vector": the direction they gave}. The angles hold only while the load's vector is
+# still that one (a vector changed by Undo, a script or the AI since is what counts).
+ANGLES_PROP = "SimDirectionAngles"
+
+
+def direction_angles(item, opts):
+    """The turns (degrees) of an item made with Direction Type Angle, or None."""
+    meta = bodies.load_meta(item, ANGLES_PROP)
+    angles, vector = meta.get("angles"), meta.get("vector")
+    if opts.get("direction") != "vector" or not angles or not vector:
+        return None
+    now = opts.get("vector") or []
+    if len(now) != 3 or any(abs(float(a) - float(b)) > 1e-9 for a, b in zip(vector, now)):
+        return None
+    return [float(a) for a in angles]
+
+
+def current_options(item):
+    """An item's options as the design is now: a direction given as an Angle from a face turns
+    with that face (a component turned after the load was made kept the old direction, and the
+    results looked fine)."""
+    data = item_data(item)
+    opts = core.options(data["category"], data["kind"], data["options"])
+    angles = direction_angles(item, opts)
+    if angles is None:
+        return opts
+    from . import simulation_setup_core
+
+    for obj, names, _moved in resolve_picks(item):
+        for name in names:
+            if not name.startswith("Face"):
+                continue
+            face = bodies.global_shape(obj, copy=False).getElement(name)
+            n = face.normalAt(*_middle_uv(face))
+            side = -1.0 if data["kind"] == "force" else 1.0  # (a force pushes into its face)
+            opts["vector"] = simulation_setup_core.turned([side * c for c in n], angles)
+            return opts
+    return opts
 
 
 def _picks(refs):
@@ -1168,6 +1218,45 @@ def set_study_material(study, body, key):
     _save(study, STUDY_PROP, data)
 
 
+def body_basis(study, body, data=None):
+    """What the safety factor of `body` divides in this study, "yield" or "ultimate": its own
+    choice (Fusion has one per row of Study Materials), else the study's."""
+    data = data if data is not None else study_data(study)
+    own = (data.get("safety") or {}).get(body.Name)
+    return own if own in core.SAFETY_BASES else data["settings"]["safety_basis"]
+
+
+def set_body_basis(study, body, basis):
+    """What the safety factor of `body` divides, "yield" or "ultimate", in this study."""
+    if basis not in core.SAFETY_BASES:
+        raise SimulationError("Unknown safety factor basis %r." % (basis,))
+    data = study_data(study)
+    own = dict(data.get("safety") or {})
+    own[body.Name] = basis
+    # (only what differs from the study's own is written: a study where nothing differs keeps
+    # the fingerprint it had before this choice existed)
+    own = {k: v for k, v in own.items() if v != data["settings"]["safety_basis"]}
+    data.pop("safety", None)
+    if own:
+        data["safety"] = own
+    _save(study, STUDY_PROP, data)
+
+
+def study_basis(study):
+    """The basis all the study's bodies have, core.PER_BODY when they differ."""
+    data = study_data(study)
+    return _shared_basis(
+        [body_basis(study, b, data) for b in study_bodies(study)],
+        data["settings"]["safety_basis"],
+    )
+
+
+def _shared_basis(bases, default):
+    """The basis all of `bases` have, core.PER_BODY when they differ."""
+    found = set(bases) or {default}
+    return found.pop() if len(found) == 1 else core.PER_BODY
+
+
 # -- contacts --------------------------------------------------------------------------------------
 # Contacts and overlaps of the study's bodies, worked out once per geometry: the pre-check
 # runs after every SETUP command, and for 20 stacked plates with holes they took 4 s and 2 s.
@@ -1378,9 +1467,7 @@ def set_contact(study, a, b, kind, friction=None, penetration=None):
         pairs.pop(key, None)
     else:
         if not core.contact_type_available(kind):
-            raise SimulationError(
-                "%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE)
-            )
+            raise SimulationError("%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE))
         raw = {"type": kind}
         if friction is not None:
             raw["friction"] = friction
@@ -1764,7 +1851,10 @@ def _piece_motions(study, touching=None, case="active"):
                             _contact_rows(*pair) if joint is None else list(joint)
                         )
                     except Exception as exc:
-                        warn("simulation: the contact between %s and %s: %s" % (a.Label, b.Label, exc))
+                        warn(
+                            "simulation: the contact between %s and %s: %s"
+                            % (a.Label, b.Label, exc)
+                        )
                     done.add(key)
                     changed = True
             if not changed:
@@ -1840,6 +1930,7 @@ def precheck(study, case="active"):
         "gravity": (bool(opts["gravity"]["on"]) and bool(opts["gravity"]["g"]))
         or extras.acts_on_mass(study, case),
         "safety_basis": opts["safety_basis"],
+        "bases": {b.Label: body_basis(study, b, data) for b in found},
         "lost": [i.Label for i in lost_items(study)],
         "remove_rigid": bool(opts["remove_rigid"]),
         "twice": _twice(study, case),
@@ -1861,6 +1952,10 @@ def precheck(study, case="active"):
             # (connectors hold nothing; global loads and point masses act on mass: "gravity")
             row = (d["kind"], len(_picks(item.References)), bool(item.Suppressed))
             summary["constraints" if d["category"] == "constraint" else "loads"].append(row)
+            if d["kind"] == "displacement" and not item.Suppressed:
+                # (a face pushed 2 mm loads the model as a force does)
+                moves = [d["options"].get(axis) for axis in ("x", "y", "z")]
+                summary["moved"] = summary.get("moved") or any(moves)
         if not item.Suppressed and not info.get("built"):
             summary.setdefault("unbuilt", []).append(item.Label)
     slight = []
@@ -1995,6 +2090,7 @@ def precheck(study, case="active"):
 
 # -- the simulation model --------------------------------------------------------------------------
 
+
 def _precheck_every(study):
     """precheck of every load case: with one case, its own; with several, each case's
     sentences named with the case (what all of them say, once)."""
@@ -2008,11 +2104,14 @@ def _precheck_every(study):
         shared &= set(checks)
     for c, checks in per:
         for level, text in checks:
-            row = (level, text) if (level, text) in shared else (level, "%s: %s" % (c["label"], text))
+            row = (
+                (level, text) if (level, text) in shared else (level, "%s: %s" % (c["label"], text))
+            )
             if row not in seen:
                 seen.add(row)
                 out.append(row)
     return out
+
 
 def _study_solids(study):
     """[(body, solid in design coordinates)] of every body of the study."""
@@ -2872,6 +2971,25 @@ class _MeshData:
             return {}
         return mt.get_ref_shape_node_sum_geom_table(mt.get_ref_facenodes_areas(self.nodes, table))
 
+    def element_faces(self, model, subs):
+        """[(volume id, CalculiX face number)] on model faces."""
+        plain, found, picked = self.plain, set(), []
+        for sub in subs:
+            group = self._group(sub)
+            if group is not None and group[0]:
+                picked += list(group[0])
+            else:
+                found.update(sio.faces_on_nodes(plain, self.nodes_of(model, sub)))
+        found.update(sio.element_faces(plain, picked))
+        return sorted(found)
+
+    def longest_edge(self, faces):
+        plain, longest = self.plain, 0.0
+        for volume, number in faces:
+            a, b, c = [plain.nodes[plain.volumes[volume][k]] for k in sio.CCX_TET_FACES[number - 1]]
+            longest = max(longest, sio.distance(a, b), sio.distance(b, c), sio.distance(c, a))
+        return longest
+
     def edge_weights(self, model, sub):
         mt = self._meshtools
         group = self._group(sub)
@@ -3048,9 +3166,8 @@ def _constraint_rows(item, model, mesh, subs):
 
 def _load_forces(item, model, mesh, subs):
     """{node: [fx, fy, fz]} of a force, moment, bearing load or remote force item."""
-    data = item_data(item)
-    kind = data["kind"]
-    opts = core.options("load", kind, data["options"])
+    kind = item_data(item)["kind"]
+    opts = current_options(item)
     magnitude = float(opts["magnitude"]) * (-1.0 if opts.get("flip") else 1.0)
     out = {}
 
@@ -3059,6 +3176,8 @@ def _load_forces(item, model, mesh, subs):
         for i in range(3):
             acc[i] += f[i]
 
+    if kind == "hydrostatic" or (kind == "force" and float(opts.get("limit") or 0) > 0):
+        return _load_over_faces(item, kind, opts, magnitude, model, mesh, subs)
     if kind == "force":
         faces = [s for s in subs if s.startswith("Face")]
         edges = [s for s in subs if s.startswith("Edge")]
@@ -3146,7 +3265,9 @@ def _load_forces(item, model, mesh, subs):
     points = [mesh.point(n) for n in nodes]
     w = [weights[n] for n in nodes]
     direction = core.unit_vector(opts.get("vector") or [0, 0, -1])
-    if kind == "remote_force":
+    if kind == "remote_moment":
+        forces = core.distribute(points, w, (0, 0, 0), [magnitude * c for c in direction])
+    elif kind == "remote_force":
         force = [magnitude * c for c in direction]
         moment = core.remote_moment(points, w, force, [float(c) for c in opts["point"]])
         forces = core.distribute(points, w, force, moment)
@@ -3162,10 +3283,48 @@ def _load_forces(item, model, mesh, subs):
             direction = [-c for c in direction]
         forces = core.bearing_forces(points, w, inward, direction, abs(magnitude))
     else:
-        raise SimulationError("%s is not in Fission 180 yet." % core.kind_info("load", kind)["title"])
+        raise SimulationError(
+            "%s is not in Fission 180 yet." % core.kind_info("load", kind)["title"]
+        )
     for node, f in zip(nodes, forces):
         add(node, f)
     return out
+
+
+def _load_over_faces(item, kind, opts, magnitude, model, mesh, subs):
+    """{node: [fx, fy, fz]} of a load that is not the same over its faces: a fluid's pressure
+    (Hydrostatic Pressure), a force on a circle of a face (Limit Target)."""
+    import numpy as np
+
+    faces = mesh.element_faces(model, [s for s in subs if s.startswith("Face")])
+    point = np.array([float(c) for c in opts["point"]])
+    direction = core.unit_vector(opts.get("vector") or [0, 0, -1])
+    if kind == "hydrostatic":
+        down = np.array(direction)
+        slope = core.hydrostatic_mpa(magnitude, 1.0)  # MPa per mm of depth
+        _s, pushes, total, _f = sio.face_loads(
+            mesh.plain, faces, lambda p: slope * np.maximum((p - point) @ down, 0.0), 2
+        )
+        if total <= 0.0:
+            raise SimulationError(core.NOTHING_UNDER_WATER % item.Label)
+        return {n: [-c for c in f] for n, f in pushes.items()}
+    radius = float(opts["limit"])
+    # (the edge of the circle cuts through elements: small enough pieces to follow it)
+    longest = mesh.longest_edge(faces)
+    cuts = int(max(6, min(40, round(10.0 * longest / radius))))
+    # (the edge fades over one piece: all or nothing put the force 0.2 mm beside the middle of a
+    # circle of 4 mm)
+    blur = longest / cuts
+    shares, _p, total, _f = sio.face_loads(
+        mesh.plain,
+        faces,
+        lambda p: np.clip((radius - np.linalg.norm(p - point, axis=1)) / blur + 0.5, 0.0, 1.0),
+        cuts,
+    )
+    if total <= 0.0:
+        raise SimulationError(core.LIMIT_MISSES % item.Label)
+    scale = magnitude / total
+    return {n: [scale * s * c for c in direction] for n, s in shares.items() if s}
 
 
 def _rigid_rows(study, model, mesh, held_nodes, joined=()):
@@ -3210,6 +3369,25 @@ def _rigid_rows(study, model, mesh, held_nodes, joined=()):
             continue
         rows += core.three_two_one([(n, mesh.point(n)) for n in sorted(nodes)])
     return rows
+
+
+def _middle_of(model, subs):
+    """[x, y, z] the middle of the model's elements `subs`: of the faces by their area, else of
+    the edges by their length, else of the corners. None when they cannot be read."""
+    try:
+        shapes = [model.getElement(s) for s in subs]
+        for kind, weight in (("Face", "Area"), ("Edge", "Length"), ("Vertex", None)):
+            found = [
+                (s.CenterOfMass if weight else s.Point, getattr(s, weight) if weight else 1.0)
+                for s in shapes
+                if s.ShapeType == kind
+            ]
+            total = sum(w for _p, w in found)
+            if total > 0:
+                return [sum(p[k] * w for p, w in found) / total for k in range(3)]
+    except Exception as exc:
+        warn("simulation: the middle of a constraint: %s" % exc)
+    return None
 
 
 def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=None, owners=None):
@@ -3297,7 +3475,9 @@ def _solver_cards(study, model, femmesh, subs, groups=None, plain=None, case=Non
         "print": print_lines,
         "connectors": connectors,
         "reactions": reactions,
+        "middles": {i.Label: _middle_of(model, subs[i.Name]) for i in constraint_items},
         "held": directions,
+        "points": {n: mesh.point(n) for n in directions},
         "notes": notes,
         "equations": len(merged["equations"]),
     }
@@ -3348,7 +3528,9 @@ def _inject(path, cards):
 HELD_SET = "SFRHELD"  # the node set of every held node (its forces are printed node by node)
 
 
-def _held_reactions(inp_path, dat_path, held, project=(), steps=1, connectors=None):
+def _held_reactions(
+    inp_path, dat_path, held, project=(), steps=1, connectors=None, nodes=None
+):
     """({constraint label: [fx, fy, fz]}, None): the force each constraint takes, from the
     solver's forces at the held nodes less the loads acting right at them, each node shared
     among the constraints that hold it (simulation_core.split_reactions); or (None, the reason
@@ -3379,7 +3561,7 @@ def _held_reactions(inp_path, dat_path, held, project=(), steps=1, connectors=No
         for (node, dof), pull in extras.bolt_pulls(connectors, dat_path, steps).items():
             if node in forces:
                 forces[node][dof] -= pull
-        return core.split_reactions(forces, applied, held, project), None
+        return core.split_reactions(forces, applied, held, project, nodes), None
     except Exception as exc:
         return None, str(exc) or exc.__class__.__name__
 
@@ -3797,6 +3979,9 @@ class Job:
         self._subs = {}
         self._input = None
         self._reactions = {}
+        self._meant = {}  # load case -> what was asked (simulation_balance.meant)
+        self._balance = {}  # load case -> whether the constraints took it
+        self._held_points, self._held_moments, self._held_middles = {}, {}, {}
         self._held = {}  # held node -> [(constraint label, direction it holds)]
         self._held_forces = None  # constraint label -> its reaction (node by node)
         self._held_error = None
@@ -3825,6 +4010,7 @@ class Job:
         self._arrays = None  # the results worked out in the background (simulation_io)
         self._contact_info = []  # the contacts other than Bonded (simulation_io.split_contacts)
         self._offset = []  # Offset Bonded across a gap (_offset_plan)
+        self._glue_at_supports = False  # (Offset Bonded faces that meet a held one)
         self._equation_nodes = set()  # nodes in a Sliding contact's equations
         self._connectors = None  # this load case's connectors (simulation_extras)
         self._parts = 1  # the solve's steps whose results add up (2: a bolt's preload apart)
@@ -4165,9 +4351,11 @@ class Job:
                 data = frd_module.read_frd_result(frd)
             finally:
                 frd_module.Console = real
+            nodes = {}
             self._held_forces, self._held_error = _held_reactions(
-                inp, dat, held, project, steps, connectors
+                inp, dat, held, project, steps, connectors, nodes
             )
+            self._held_moments = core.reaction_moments(nodes, self._held_points, self._held_middles)
             self._bolts_now = extras.read_bolts(connectors, dat, steps)
             sets = sio.last_sets(data)
             if steps > 1:
@@ -4245,11 +4433,13 @@ class Job:
             path = self._netgen_out
         limit = float(settings(self.study)["mesh"]["aspect_ratio"])
         walls = _wall_rows(self._owners, self.study)
-        pairs, face_solids = ([], {}) if self.mesh_only else _contact_plan(
-            self.study, self._model_shape, self._owners
+        pairs, face_solids = (
+            ([], {})
+            if self.mesh_only
+            else _contact_plan(self.study, self._model_shape, self._owners)
         )
-        self._offset = [] if self.mesh_only else _offset_plan(
-            self.study, self._model_shape, self._owners
+        self._offset = (
+            [] if self.mesh_only else _offset_plan(self.study, self._model_shape, self._owners)
         )
         self.message = "Reading the mesh"
 
@@ -4399,7 +4589,9 @@ class Job:
             gravity = (size, tuple(c / size for c in push))
         turning = extras.turning_fields(self.study, case)
         extra = {
-            "model": "\n".join(["**", "** Fission 180: node sets and equations"] + cards["model"] + ["**"])
+            "model": "\n".join(
+                ["**", "** Fission 180: node sets and equations"] + cards["model"] + ["**"]
+            )
             + "\n",
             "spc": cards["spc"],
             "print": "\n".join(cards["print"] + ["**"]) + "\n",
@@ -4433,9 +4625,14 @@ class Job:
                         "across a gap: Offset Bonded was left out."
                     )
             else:
+                glued_to = set()
                 lines, counts = sio.tie_cards(
-                    plain, self._offset, cards.get("held", {}), self._equation_nodes
+                    plain, self._offset, cards.get("held", {}), self._equation_nodes, glued_to
                 )
+                self._equation_nodes |= glued_to
+                self._glue_at_supports = bool(glued_to & set(cards.get("held", {})))
+                if self._glue_at_supports and simulation_balance.GLUE_NOTE not in self.notes:
+                    self.notes.append(simulation_balance.GLUE_NOTE)
                 extra["model"] += "\n".join(lines) + "\n"
                 for label, count in counts:
                     if not count and self._case_index == 0:
@@ -4451,6 +4648,14 @@ class Job:
         self._parts = 2 if extra.get("preload") and not extra.get("nonlinear") else 1
         self._reactions = cards["reactions"]
         self._held = cards.get("held", {})
+        self._held_points = cards.get("points", {})
+        self._held_middles = cards.get("middles", {})
+        self._held_moments = {}
+        try:
+            self._meant[case] = simulation_balance.meant(self.study, case)
+        except Exception as exc:  # (the solve goes on: only the check is missing)
+            self._meant[case] = None
+            warn("simulation: what was asked could not be added up: %s" % exc)
         many = len(self._cases) > 1
         for note in cards["notes"]:
             if many:
@@ -4492,7 +4697,11 @@ class Job:
             # straight-sided
             t = time.time()
             faces = [
-                (label, value, sio.element_faces(plain, elements) if elements is not None else found)
+                (
+                    label,
+                    value,
+                    sio.element_faces(plain, elements) if elements is not None else found,
+                )
                 for label, value, elements, found in pressures
             ]
             loads = {n: list(f) for n, f in cards["loads"].items()}
@@ -4636,6 +4845,7 @@ class Job:
         reactions = self._reactions_now()
         self.timings["results"] = self.timings.get("results", 0.0) + time.time() - t
         case = self._cases[self._case_index]
+        self._balance[case] = self._balance_now(case, reactions)
         try:
             if CASE_PROP not in result.PropertiesList:
                 result.addProperty("App::PropertyString", CASE_PROP, "Fission180", "load case")
@@ -4686,7 +4896,29 @@ class Job:
                     "z": fz,
                     "total": (fx * fx + fy * fy + fz * fz) ** 0.5,
                 }
+                turn = self._held_moments.get(label)
+                if split is not None and turn is not None:
+                    reactions[label].update(turn)
         return reactions
+
+    def _balance_now(self, case, reactions):
+        """simulation_balance.compare of what was asked and what the constraints took, or None
+        when either is not known."""
+        asked = self._meant.get(case)
+        took = {k: v for k, v in reactions.items() if "origin" in v}
+        remove = settings(self.study)["remove_rigid"]
+        if asked is None or len(took) != len(reactions) or not (took or remove):
+            return None
+        if self._glue_at_supports:
+            return None  # (the reactions are not exact there: GLUE_NOTE says so)
+        rows = {
+            k: {"force": [v["x"], v["y"], v["z"]], "moment": v["origin"]} for k, v in took.items()
+        }
+        size = self._model_shape.BoundBox.DiagonalLength
+        inside = sum(
+            abs(b.get(k) or 0.0) for b in self._bolts_now.values() for k in ("preload", "axial")
+        )
+        return simulation_balance.compare(asked, rows, size, remove and not rows, inside)
 
     def _results_finish_all(self):
         """(results, last turn) every load case solved: the checks, the safety factor, the
@@ -4740,6 +4972,7 @@ class Job:
                 reactions,
                 arrays,
                 save=not many,
+                balance=self._balance.get(case),
                 bolts=self._case_bolts.get(case),
             )
         if many:
@@ -5405,7 +5638,16 @@ def _body_keys(found):
 
 
 def _finish(
-    study, result, mesh_obj, owners, job, reactions=None, arrays=None, save=True, bolts=None
+    study,
+    result,
+    mesh_obj,
+    owners,
+    job,
+    reactions=None,
+    arrays=None,
+    save=True,
+    balance=None,
+    bolts=None,
 ):
     """Safety factors into the result, and the study's result summary. `arrays`: the numbers
     simulation_io.result_arrays worked out in the background (read from the result object
@@ -5413,7 +5655,6 @@ def _finish(
     import numpy as np
 
     data = study_data(study)
-    basis = data["settings"]["safety_basis"]
     mesh = mesh_obj.FemMesh
     model = mesh_obj.Shape.Shape if mesh_obj.Shape is not None else None
     if arrays is not None:
@@ -5422,13 +5663,14 @@ def _finish(
     else:
         node_ids = list(result.NodeNumbers)
     position = {n: i for i, n in enumerate(node_ids)}
-    strengths = np.full(len(node_ids), np.nan)
+    strengths = {b: np.full(len(node_ids), np.nan) for b in core.SAFETY_BASES}
     per_body = {}
     grouped = getattr(job, "_solid_nodes", None) or {}
     keys = _body_keys(owners)
     if model is not None:
         for index, (solid, body) in enumerate(zip(model.Solids, owners)):
             name, props, _source = study_material(study, body)
+            basis = body_basis(study, body, data)
             s = core.strength(props, basis)
             nodes = grouped.get(index + 1)
             if nodes is None:
@@ -5441,15 +5683,22 @@ def _finish(
                         nodes = []
             key = keys.get(body.Name, body.Label)
             per_body.setdefault(
-                key, {"nodes": set(), "strength": s, "material": name, "name": body.Name}
+                key,
+                {
+                    "nodes": set(),
+                    "strength": s,
+                    "basis": basis,
+                    "material": name,
+                    "name": body.Name,
+                },
             )
             per_body[key]["nodes"].update(nodes)
             if s is None:
                 continue
             idx = np.array([position[n] for n in nodes if n in position], dtype=np.int64)
             if idx.size:
-                current = strengths[idx]
-                strengths[idx] = np.where(np.isnan(current), s, np.fmin(current, s))
+                current = strengths[basis][idx]
+                strengths[basis][idx] = np.where(np.isnan(current), s, np.fmin(current, s))
     if arrays is not None:
         vm = np.asarray(arrays["von_mises"], dtype=float)
         lengths = np.asarray(arrays["lengths"], dtype=float)
@@ -5461,12 +5710,16 @@ def _finish(
         p1 = np.asarray(result.PrincipalMax, dtype=float)
         p3 = np.asarray(result.PrincipalMin, dtype=float)
     # Fusion: yield strength / von Mises, or ultimate tensile strength / 1st principal stress
-    # (in compression the 3rd when it is the larger in size: simulation_core.ultimate_stresses)
-    if basis == "yield":
-        divided = vm
-    else:
-        divided = np.where(np.isnan(p1) | np.isnan(p3), np.nan, np.maximum(p1, -p3))
-    safety = _safety_array(divided, strengths, core.SAFETY_CAP)
+    # (in compression the 3rd when it is the larger in size: simulation_core.ultimate_stresses),
+    # each body by its own basis; a node two bodies share has the lower of the two
+    safety = np.fmin(
+        _safety_array(vm, strengths["yield"], core.SAFETY_CAP),
+        _safety_array(
+            np.where(np.isnan(p1) | np.isnan(p3), np.nan, np.maximum(p1, -p3)),
+            strengths["ultimate"],
+            core.SAFETY_CAP,
+        ),
+    )
     result.UserDefined = safety.tolist()
     stats = {}
     if arrays is not None:
@@ -5498,10 +5751,16 @@ def _finish(
         bodies_out[label] = {
             "name": entry["name"],
             "material": entry["material"],
+            "basis": entry["basis"],
+            "strength": entry["strength"],
             "von_mises_max": float(np.max(vm[idx])),
             "displacement_max": float(np.max(lengths[idx])),
             "safety_min": float(sf.min()) if sf.size else None,
         }
+    far, some = core.moves_far(
+        stats.get("displacement", {}).get("max"),
+        mesh_obj.Shape.Shape.BoundBox.DiagonalLength if model is not None else None,
+    )
     out = {
         "solved": time.strftime("%Y-%m-%d %H:%M:%S"),
         # (taken when the solve started: a design changed while it ran is out of date)
@@ -5518,10 +5777,15 @@ def _finish(
         },
         "stats": stats,
         "bodies": bodies_out,
-        "safety_basis": basis,
+        "safety_basis": _shared_basis(
+            [e["basis"] for e in per_body.values()], data["settings"]["safety_basis"]
+        ),
         "reactions": reactions or {},
         "bolts": bolts or {},
-        "notes": list(job.notes),
+        "balance": balance,
+        "notes": [t for t in [simulation_balance.sentence(balance), far, some] if t]
+        + list(job.notes),
+        "moves_far": far,
         "results_kept": bool(data["settings"]["keep_results"]),
         "adaptive": (
             {
@@ -5543,6 +5807,14 @@ def _finish(
         )
     if save:
         _save(study, RESULT_PROP, out)
+    if balance is None or not balance["ok"]:
+        log(
+            "simulation %s: %s"
+            % (
+                study.Label,
+                simulation_balance.sentence(balance) or "loads and reactions not compared",
+            )
+        )
     log(
         "simulation %s solved: %d nodes, max von Mises %s MPa, max displacement %s mm"
         % (
@@ -5592,7 +5864,9 @@ def _array_columns(arrays, safety):
         "dy": d[:, 1],
         "dz": d[:, 2],
         "strain": io.equivalent_strain(arrays["strain"]),
-        **({"contact_pressure": arrays["contact_pressure"]} if "contact_pressure" in arrays else {}),
+        **(
+            {"contact_pressure": arrays["contact_pressure"]} if "contact_pressure" in arrays else {}
+        ),
     }
 
 

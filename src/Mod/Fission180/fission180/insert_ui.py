@@ -28,11 +28,13 @@ FILE_PICKER = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 
 FILTERS = {
-    "mesh": "Mesh files (*.stl *.obj *.3mf *.STL *.OBJ *.3MF);;All files (*)",
-    "step": "STEP and IGES files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;"
+    "mesh": "Mesh files (*.stl *.obj *.3mf *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF "
+    "*.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)",
+    "step": "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat "
+    "*.SAT);;"
     "All files (*)",
     "svg": "SVG files (*.svg *.SVG);;All files (*)",
-    "dxf": "DXF files (*.dxf *.DXF);;All files (*)",
+    "dxf": "DXF and DWG files (*.dxf *.DXF *.dwg *.DWG);;All files (*)",
     "image": "Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;All files (*)",
 }
 TITLES = {
@@ -677,14 +679,14 @@ class InsertMeshPanel(_InsertPanel):
 
     def _describe(self):
         try:
-            info = insert.mesh_info(insert.kernel_copy(self.obj))
+            info = insert.mesh_info(insert.kernel_copy(self.obj), self.obj, self._checked)
             size = info["size"]
             text = "%d triangles, %s x %s x %s%s" % (
                 info["facets"],
                 _length(size[0]),  # (wave 7: in the design's units)
                 _length(size[1]),
                 _length(size[2]),
-                "" if info["solid"] else "; the mesh is not watertight (open edges)",
+                "; the mesh is not watertight (open edges)" if info["solid"] is False else "",
             )
             for more in (self.read_note, insert.size_hint(size)):
                 if more:
@@ -692,6 +694,11 @@ class InsertMeshPanel(_InsertPanel):
             self.say(text)
         except Exception:
             pass
+
+    def _checked(self):
+        """The background check of a big mesh is done: its answer goes into the text."""
+        if not getattr(self, "_closed", False) and bodies.alive(self.obj):
+            self._describe()
 
     def _apply(self):
         if not bodies.alive(self.obj):
@@ -860,7 +867,7 @@ class InsertMeshPanel(_InsertPanel):
             return False
         _refresh_browser()
         if self.source is not None:
-            report_mesh_import(self.source[0], self.source[1], unit)
+            report_mesh_import(self.source[0], self.source[1], unit, self.obj)
         return True
 
     def reject(self):
@@ -889,14 +896,21 @@ class InsertMeshPanel(_InsertPanel):
         super().cleanup()
 
 
-def report_mesh_import(path, mesh, unit):
+def report_mesh_import(path, mesh, unit, body=None):
     """Say what is wrong with or was left out of an inserted mesh file (export_report:
-    open edges, colours, a 3MF's own unit...). Never raises."""
+    open edges, colours, a 3MF's own unit...). Of a big mesh `body` as soon as its background
+    check is done. Never raises."""
     try:
         from . import export_report, export_report_ui
+        from . import mesh as mesh_mod
 
+        found = None
+        if body is not None and mesh.CountFacets >= mesh_mod.NOTE_BIG and bodies.alive(body):
+            found = mesh_mod.checked(body, lambda: report_mesh_import(path, mesh, unit, body))
+            if mesh_mod.checking(body):
+                return
         export_report_ui.report_import(
-            os.path.basename(path or ""), export_report.mesh_import_items(path, mesh, unit)
+            os.path.basename(path or ""), export_report.mesh_import_items(path, mesh, unit, found)
         )
     except Exception as exc:
         warn("Insert Mesh report: %s" % exc)
@@ -1996,6 +2010,18 @@ def insert_step_files(paths):
         raise insert.InsertError(str(exc))
 
 
+def insert_curves_file(kind, path, sketch=None):
+    """The Insert SVG / DXF dialog of a file. A DWG with no program to read it: what it needs, and
+    the dialog once that is there."""
+    if path.lower().endswith(".dwg"):
+        from . import dwg, dwg_ui
+
+        if dwg.converter("dxf") is None:
+            dwg_ui.ask(lambda: insert_curves_file(kind, path, sketch))
+            return None
+    return _open(InsertCurvesPanel, kind, path, sketch)
+
+
 class InsertSVGCommand(_Command):
     text = "Insert SVG"
     tip = "The curves of an SVG file into a sketch"
@@ -2010,12 +2036,12 @@ class InsertSVGCommand(_Command):
             return
         path = pick_file(self.kind)
         if path:
-            _open(InsertCurvesPanel, self.kind, path, sketch)
+            insert_curves_file(self.kind, path, sketch)
 
 
 class InsertDXFCommand(InsertSVGCommand):
     text = "Insert DXF"
-    tip = "The curves of a DXF file into a sketch (layers kept apart if you like)"
+    tip = "The curves of a DXF or DWG file into a sketch (layers kept apart if you like)"
     icon = "insert_dxf"
     kind = "dxf"
 

@@ -70,7 +70,7 @@ def _centre(view):
         if all(a.isSame(b) and p == q for (a, p), (b, q) in zip(old[0], parts)):
             return old[2]
     centre = App.Vector(*drawing.centre_of(view))
-    if view.TypeId != drawing.SECTION:  # (a section's also changes with its cut)
+    if view.TypeId not in (drawing.SECTION, drawing.COMPLEX):  # (a section's also changes with its cut)
         _CENTRES[key] = (parts, way, centre)
     return centre
 
@@ -100,6 +100,8 @@ def projected(view, sub, centre=None):
     if isinstance(curve, Part.Circle):
         d = view.Direction
         axis = curve.Axis
+        if abs(axis.dot(d)) < 1e-9 * d.Length * axis.Length:
+            return _from_the_side(view, centre, sub)
         if abs(abs(axis.dot(d)) - d.Length * axis.Length) > 1e-9:
             return None  # seen at a slant: an ellipse
         full = sub.isClosed()
@@ -112,6 +114,26 @@ def projected(view, sub, centre=None):
             found["ends"] = [_xy(view, centre, v.Point) for v in (sub.Vertexes[0], sub.Vertexes[-1])]
         return found
     return None
+
+
+def _from_the_side(view, centre, edge):
+    """A circle or an arc seen from the side: the line it is in the view (drawing.edge_info
+    says the same of it)."""
+    curve = edge.Curve
+    way = curve.Axis.cross(view.Direction)
+    way.normalize()
+    spots = [curve.Center + way * curve.Radius * s for s in (-1.0, 1.0)]
+    if not edge.isClosed():
+        import Part
+
+        on = [p for p in spots if edge.distToShape(Part.Vertex(p))[0] < 1e-6]
+        spots = on + [v.Point for v in edge.Vertexes]
+    spots.sort(key=lambda p: (p - curve.Center).dot(way))
+    return {
+        "kind": "line",
+        "p1": _xy(view, centre, spots[0]),
+        "p2": _xy(view, centre, spots[-1]),
+    }
 
 
 def _elements_of(shape, kind):

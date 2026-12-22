@@ -187,6 +187,13 @@ def leave_edit():
         return
     obj = gdoc.getInEdit().Object
     sketch = obj if obj is not None and obj.TypeId == "Sketcher::SketchObject" else None
+    from .preview import keys_wait
+
+    with keys_wait():  # (F6 pressed right after Finish Sketch was thrown away)
+        _leave(gdoc, sketch)
+
+
+def _leave(gdoc, sketch):
     if sketch is not None:
         try:
             from . import sketch_mode
@@ -248,6 +255,30 @@ def finish_open_dialog():
     return True
 
 
+def after_positions(start_it):
+    """A command whose result depends on where the components stand (Create Sketch, a
+    construction plane, Combine...): with components moved since the last captured position,
+    Fusion asks first whether to keep them there (Capture Position) or put them back;
+    `start_it()` runs then. Nothing moved, or no history kept: it runs at once."""
+    doc = App.ActiveDocument
+    try:
+        from . import joints_ui
+
+        if doc is not None and joints_ui.needs_capture(doc):
+            joints_ui.position_prompt(doc, start_it)
+            return
+    except Exception as exc:
+        warn("Capture Position: %s" % exc)
+    start_it()
+
+
+def start_after_positions(start_it, *args):
+    """after_positions for a command that opens a dialog: the open one is finished first (the
+    question is about where things stand then)."""
+    if finish_open_dialog():
+        after_positions(lambda: start_it(*args))
+
+
 def _is_sketch_command(name):
     return name.startswith("Sketcher_") or name.startswith("Fission180_Sketch")
 
@@ -278,6 +309,9 @@ KEEPS_SKETCH_TOOL = (
     "Fission180_SketchDimensionAligned",
     "Fission180_SketchDimensionHorizontal",
     "Fission180_SketchDimensionVertical",
+    "Fission180_Sketch3DDimensionX",
+    "Fission180_Sketch3DDimensionY",
+    "Fission180_Sketch3DDimensionZ",
 )
 
 
@@ -432,6 +466,11 @@ def make_way_for(name):
             warn("%s with a dialog open: %s" % (name, exc))
     if name == "Std_Undo" and _undo_would_leave_sketch():
         return False
+    if name == "Std_Undo":
+        from . import workspace_switch
+
+        if workspace_switch.undo_is_the_designs():
+            return False
     if name in NOTHING_TO and not _active(cmd):
         # (wave 7, sketch-a) Undo or Redo with nothing to take back or bring back: it never
         # ends what is open to "make way". Ctrl+Y pressed once too often inside a sketch
@@ -689,7 +728,7 @@ class NewSketch(_Command):
             from . import sketch_ui
 
             if finish_open_dialog():
-                sketch_ui.start()
+                after_positions(sketch_ui.start)
         except Exception as exc:
             warn("Create Sketch failed to start: %s" % exc)
 

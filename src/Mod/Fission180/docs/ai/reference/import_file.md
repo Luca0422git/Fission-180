@@ -6,7 +6,7 @@ Fusion: INSERT > Insert Mesh / Insert DXF / Insert STEP, and Insert into Current
 
 ## What it does
 
-Bring a file into the active design: STEP / IGES (one component with the file's structure, its bodies and colours), STL / OBJ / 3MF (a mesh body; unit: the file's unit; a 3MF comes in at the unit it names), DXF (its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else in the design's unit), FCStd (another design's bodies as a component). label names what is made. The answer also lists what the file had that did not come in or came in changed ("Not brought in, or changed:" and one line each, as INSERT's message says: an open mesh, a 3MF's unit or colours, DXF texts, hatches and points, loose faces of a STEP...); a mesh whose file says another unit can be inserted again with unit.
+Bring a file into the active design: STEP / IGES (one component with the file's structure, its bodies and colours), SAT (flat-faced bodies), STL / OBJ / 3MF / FBX / USD (a mesh body; unit: the file's unit; a 3MF, FBX or USD comes in at the unit it names), DXF or DWG (DWG with a free converter installed; its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else in the design's unit), FCStd (another design's bodies as a component; configuration: which of its variants). label names what is made. The answer also lists what the file had that did not come in or came in changed ("Not brought in, or changed:" and one line each, as INSERT's message says: an open mesh, a 3MF's unit or colours, DXF texts, hatches and points, loose faces of a STEP...); a mesh whose file says another unit can be inserted again with unit.
 
 ## Arguments
 
@@ -16,6 +16,7 @@ Bring a file into the active design: STEP / IGES (one component with the file's 
 | `unit` | `mm` \| `cm` \| `m` \| `in` \| `ft` |  | `"mm"` |  | mesh / DXF files: the file's unit |
 | `sketch_plane` | `XY` \| `XZ` \| `YZ` |  | `"XY"` |  | DXF: the plane |
 | `label` | string |  |  |  | the name of what is made |
+| `configuration` | string |  |  |  | FCStd with configurations: the one to insert (its name; default: the active one) |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 
 ## Answer
@@ -50,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: Body1: 1000 mm3, 10 x 10 x 10 mm.
+Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: Body1: 1000 mm3, 10 x 10 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples
