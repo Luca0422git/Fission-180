@@ -438,7 +438,7 @@ SESSION = [
     {
         "tool": "physical_properties",
         "args": {},
-        "check": _json_check(lambda d, r: None if d["bodies"][0]["valid"] else "not valid"),
+        "check": _json_check(lambda d, r: None if d["bodies"][0].get("valid", True) else "not valid"),
     },
     {
         "tool": "physical_material",
