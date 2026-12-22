@@ -1743,13 +1743,7 @@ SIM_CONTACTS = group(
     ["Automatic Contacts"],
     [
         item("Automatic Contacts", "Fission180_SimAutoContacts", "sim_contacts"),  # owner: sim-ui
-        item(
-            "Manual Contacts",
-            None,
-            "sim_manual_contacts",
-            note=_SIM_LATER + ": bodies that touch are found automatically; Contact Manager "
-            "gives a pair its type (Bonded, Separation, Sliding, Rough, No Contact)",
-        ),
+        item("Manual Contacts", "Fission180_SimManualContacts", "sim_manual_contacts"),
         item(
             "Contact Manager", "Fission180_SimContactManager", "sim_contact_manager"
         ),  # owner: sim-ui

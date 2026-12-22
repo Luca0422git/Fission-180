@@ -853,6 +853,19 @@ class AutoContactsCommand(_SetupCommand):
             simulation_dialogs.open_contacts(study)
 
 
+class ManualContactsCommand(_SetupCommand):
+    TEXT = "Manual Contacts"
+    TIP = "Click two bodies and choose how they act on each other"
+    ICON = "sim_manual_contacts"
+
+    def run(self):
+        from . import simulation_contact_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_contact_ui.open_manual(study)
+
+
 class ContactManagerCommand(_SetupCommand):
     TEXT = "Contact Manager"
     TIP = "Every pair of touching bodies, with a contact type per pair"
@@ -997,6 +1010,7 @@ COMMANDS = {
     "Fission180_SimRigidConnector": RigidConnectorCommand,
     "Fission180_SimBoltConnector": BoltConnectorCommand,
     "Fission180_SimAutoContacts": AutoContactsCommand,
+    "Fission180_SimManualContacts": ManualContactsCommand,
     "Fission180_SimContactManager": ContactManagerCommand,
     "Fission180_SimDOFView": DOFViewCommand,
     "Fission180_SimSettings": SettingsCommand,

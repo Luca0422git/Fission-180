@@ -580,7 +580,7 @@ MENUS = {
     "sim_folder": [],
     "sim_item": ["Edit", "-", "Suppress", "-", "Rename", "Delete"],
     "sim_gravity": ["Edit Gravity", "-", "Toggle Gravity Off"],
-    "sim_contacts": ["Automatic Contacts", "Contact Manager"],
+    "sim_contacts": ["Automatic Contacts", "Manual Contacts", "Contact Manager"],
     "sim_mesh": ["Generate Mesh", "Mesh Settings", "Local Mesh Control"],
     "sim_results": ["Show Results", "-", "Solve"],
     "sim_body": ["Show/Hide", "-", "Exclude from Study"],
