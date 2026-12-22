@@ -79,8 +79,9 @@ class Watcher:
                     self.solids[part.Name] = _Solid(part)
             self.pairs.append((a, b))
         #: pairs drawn into each other: contact cannot count between them (ignored_text)
-        self.ignored = [p for p in self.pairs if self._meet(p, None)]
-        self.pairs = [p for p in self.pairs if not any(p is q for q in self.ignored)]
+        self.ignored = [p for p in self._close(self.pairs) if self._meet(p, None)]
+        drawn = {id(p) for p in self.ignored}
+        self.pairs = [p for p in self.pairs if id(p) not in drawn]
 
         #: the thinnest part the move can run into: it is looked at often enough not to miss it
         self.thin = min(
@@ -90,6 +91,23 @@ class Watcher:
 
     def __bool__(self):
         return bool(self.pairs)
+
+    def _close(self, pairs):
+        """The pairs whose boxes meet where the parts stand now (of 10,000, all at once)."""
+        import numpy as np
+
+        order = {name: k for k, (name, s) in enumerate(self.solids.items())}
+        low, high = np.full((len(order), 3), np.inf), np.full((len(order), 3), -np.inf)
+        for name, k in order.items():
+            solid = self.solids[name]
+            if not solid.empty:
+                plc = joints.global_placement(solid.part)
+                corners = np.array([tuple(plc.multVec(c)) for c in solid.corners])
+                low[k], high[k] = corners.min(axis=0) - TOUCH, corners.max(axis=0) + TOUCH
+        one = np.array([order[a.Name] for a, _b in pairs], dtype=int)
+        other = np.array([order[b.Name] for _a, b in pairs], dtype=int)
+        meet = np.all((low[one] <= high[other]) & (low[other] <= high[one]), axis=1)
+        return [p for p, m in zip(pairs, meet) if m]
 
     def reach(self, point):
         """How far from `point` the farthest corner of the parts minded is."""
@@ -291,7 +309,6 @@ class _Bump:
         self.points = []  # (on part 1, on part 2, the way from 1 to 2, all in part 1's frame but
         #                   the second; the room there; the room that is kept)
         self.keep = {}  # (face, face) -> the room kept, less for faces that touched at first
-        self.seen = None  # (part 2 seen from part 1, the room they had there)
 
 
 class Bumpers:
@@ -315,11 +332,28 @@ class Bumpers:
             u = (side - axis * side.dot(axis)).normalize()
             self.plane = (u, axis.cross(u), axis)
         self.near = NEAR if self.plane is None else NEAR_FLAT
+        import numpy as np
+
         skins = {name: _Skin(s) for name, s in watch.solids.items() if not s.empty}
         if self.plane is not None:
             for skin in skins.values():
                 skin.seen_along(self.plane)
-        self.bumps = [_Bump(p, skins[p[0].Name], skins[p[1].Name]) for p in watch.pairs]
+        self.bumps = [
+            _Bump(p, skins[p[0].Name], skins[p[1].Name])
+            for p in watch.pairs
+            if p[0].Name in skins and p[1].Name in skins
+        ]
+        # what is needed of all pairs at once: which parts, the room they had when last looked at,
+        # and how far each part has gone since (its odometer): most of 10,000 pairs stay far apart
+        self.skins = list(skins.values())
+        order = {skin.part.Name: k for k, skin in enumerate(self.skins)}
+        self.first = np.array([order[b.pair[0].Name] for b in self.bumps], dtype=int)
+        self.second = np.array([order[b.pair[1].Name] for b in self.bumps], dtype=int)
+        self.gone = np.zeros(len(self.skins))
+        self.then = np.zeros(len(self.bumps))
+        self.had = np.full(len(self.bumps), -np.inf)
+        self.last = [None] * len(self.skins)
+        self.busy = []
         self.room = 0.0  # how far things may go before any two that were far apart come near
         self.looks = 0
 
@@ -327,29 +361,28 @@ class Bumpers:
         return bool(self.bumps)
 
     def forget(self):
-        for bump in self.bumps:
-            bump.points, bump.seen = [], None
+        for bump in self.busy:
+            bump.points = []
+        self.busy = []
+        self.had[:] = -float("inf")
 
     def stride(self):
         """How far (mm) anything may go before it is looked at again."""
         return max(0.8 * self.near, 0.45 * self.room)
 
     def balls(self, poses):
-        """[(body 1, its middle, how far it reaches, body 2, ...)] of each pair, to say how far a
-        step moves them against each other."""
+        """([(body, its middle, how far it reaches)] of each part, the pairs as two lists of
+        numbers into it): to say how far a step moves the parts against each other."""
         places = self.places(poses)
-        out = []
-        for bump in self.bumps:
-            ball = []
-            for part, skin in zip(bump.pair, (bump.one, bump.other)):
-                middle = places[part.Name].multVec(skin.middle)
-                ball += [self.body_of(part.Name), _array(middle), skin.radius]
-            out.append(tuple(ball))
-        return out
+        balls = [
+            (self.body_of(s.part.Name), _array(places[s.part.Name].multVec(s.middle)), s.radius)
+            for s in self.skins
+        ]
+        return balls, self.first, self.second
 
     def rows(self, poses):
         out = []
-        busy = [b for b in self.bumps if b.points]
+        busy = self.busy
         if not busy:
             return out
         places = self.places(poses)
@@ -365,27 +398,38 @@ class Bumpers:
         return out
 
     def look(self, poses):
+        import numpy as np
+
         places = self.places(poses)
-        good, self.room = True, float("inf")
-        for bump in self.bumps:
+        for k, skin in enumerate(self.skins):
+            now, was = places[skin.part.Name], self.last[k]
+            if was is not None and not joints.same_place(was, now):
+                turned = was.Rotation.inverted().multiply(now.Rotation).Angle
+                turned = min(turned, 2.0 * math.pi - turned)
+                way = (now.multVec(skin.middle) - was.multVec(skin.middle)).Length
+                self.gone[k] += way + turned * skin.radius
+            self.last[k] = App.Placement(now)
+        gone = self.gone[self.first] + self.gone[self.second]
+        left = self.had - (gone - self.then)
+        near = np.nonzero(left <= self.near)[0]
+        good, self.room = True, float(np.min(left, where=left > self.near, initial=np.inf))
+        self.busy = []
+        for k in near:
+            bump = self.bumps[k]
             pa, pb = places[bump.pair[0].Name], places[bump.pair[1].Name]
             fine, room = self._look_at(bump, pa.inverse() * pb)
             good = good and fine
             self.room = min(self.room, room)
+            self.then[k] = gone[k]
+            self.had[k] = room if room > self.near else -np.inf
+            if bump.points:
+                self.busy.append(bump)
         return good
 
     def _look_at(self, bump, rel):
         """(True when nothing runs into anything, the room the parts have at least)."""
         import numpy as np
 
-        if bump.seen is not None:
-            was, room = bump.seen
-            turned = was.Rotation.inverted().multiply(rel.Rotation).Angle
-            turned = min(turned, 6.283185307179586 - turned)
-            room -= (rel.Base - was.Base).Length + turned * bump.other.size
-            if room > self.near:
-                bump.points = []
-                return True, room
         if self.plane is not None:
             return self._look_flat(bump, rel)
         # which faces come near each other: their boxes, each in the other part's frame
@@ -401,9 +445,8 @@ class Bumpers:
         gaps = np.where(bump.one.ways @ (bump.other.ways @ m[:3, :3].T).T < 1e-9, gaps, np.inf)
         far = float(gaps.min()) if gaps.size else float("inf")
         if far > self.near:
-            bump.seen, bump.points = (rel, far), []
+            bump.points = []
             return True, far
-        bump.seen = None
         bump.points = []
         good = True
         for i, k in zip(*np.nonzero(gaps <= self.near)):
@@ -440,7 +483,7 @@ class Bumpers:
         )
         gaps = np.where(level > 1e-6, gaps, np.inf)
         far = float(gaps.min()) if gaps.size else float("inf")
-        bump.points, bump.seen = [], None
+        bump.points = []
         good, home, back = True, one.home.inverse(), rel.inverse()
         moved, crossed = {}, []
         for i, k in zip(*np.nonzero(gaps <= self.near)):
@@ -489,10 +532,7 @@ class Bumpers:
             far = min(far, gap)
             if gap <= self.near and not self._faces(bump, i, k, rel):
                 good = False
-        if far > self.near:
-            bump.seen = (rel, far)
-            return True, far
-        return good, 0.0
+        return (True, far) if far > self.near else (good, 0.0)
 
     @staticmethod
     def _box_gap(one, i, other, k, rel):

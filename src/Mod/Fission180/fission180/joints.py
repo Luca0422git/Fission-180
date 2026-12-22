@@ -2782,10 +2782,11 @@ _LAST_GROUNDED = []  # the labels of the two grounded components a joint pulls a
 _LAST_BROKEN = []  # labels of the joints the last solve could not satisfy
 
 
-def satisfied(joint, tol=1e-4):
+def satisfied(joint, tol=1e-4, lean=1e-6):
     """True when the joint's two (stored) joint origins sit as its type demands. FreeCAD's
     solver reports success on a flipped or torn arrangement when joints fight each other
-    (its equations accept a half turn), so every solve is checked against this."""
+    (its equations accept a half turn), so every solve is checked against this. `tol` mm, `lean`:
+    1 - the cosine of how far two axes may be apart."""
     try:
         j1, j2 = jcs_global(joint, 0), jcs_global(joint, 1)
     except Exception:
@@ -2797,7 +2798,7 @@ def satisfied(joint, tol=1e-4):
     x1, x2 = j1.Rotation.multVec(xv), j2.Rotation.multVec(xv)
 
     def same(a, b):
-        return a.dot(b) > 1.0 - 1e-6
+        return a.dot(b) > 1.0 - lean
 
     def on_axis():
         return (d - z2 * d.dot(z2)).Length < tol
@@ -2807,7 +2808,9 @@ def satisfied(joint, tol=1e-4):
         rel = from_frame(core.relative(to_frame(j1), to_frame(j2)))
         held = _plc_from_list(locked_at(joint)["place"])
         turned = held.Rotation.inverted().multiply(rel.Rotation).Angle
-        return (rel.Base - held.Base).Length < tol and min(turned, 2 * math.pi - turned) < 1.5e-3
+        return (rel.Base - held.Base).Length < tol and min(
+            turned, 2 * math.pi - turned
+        ) < math.sqrt(2.0 * lean) + 1e-9
     if kind == "Fixed":
         return d.Length < tol and same(z1, z2) and same(x1, x2)
     if kind == "Revolute":
@@ -3223,7 +3226,11 @@ def say_broken(labels):
 def solve(doc, keep=None, hold=None, quiet=False):
     """Put every component where its joints (_solve_joints) and tangent relationships
     (mechanism.settle) want it; 0 when that worked, see solve_message."""
-    code = _solve_joints(doc, keep, hold, quiet)
+    if _all_exact(doc):
+        code = 0  # (FreeCAD's solver takes 2 s for 150 parts, to move nothing)
+        _LAST_BROKEN[:] = []
+    else:
+        code = _solve_joints(doc, keep, hold, quiet)
     if code in (-1, -2) and not quiet:
         from . import mechanism
 
@@ -3243,6 +3250,16 @@ def solve(doc, keep=None, hold=None, quiet=False):
         except Exception as exc:
             warn("tangent relationships: %s" % exc)
     return code
+
+
+def _all_exact(doc):
+    """True when every joint holds to the last digits already: nothing is left to solve."""
+    if assembly(doc) is None:
+        return True
+    try:
+        return all(satisfied(j, 1e-7, 1e-13) for j in active_links(doc))
+    except Exception:
+        return False
 
 
 def _solve_joints(doc, keep=None, hold=None, quiet=False):

@@ -826,17 +826,15 @@ class Mechanism:
         """The part of a step in which nothing goes further than `stride` mm."""
         if self.bumpers is None:
             return stride / float(np.abs(step).max())
-        most = 1e-12
-        for a, middle1, reach1, b, middle2, reach2 in self.bumpers.balls(self.poses(state)):
-            gone = 0.0
-            for body, middle, reach in ((a, middle1, reach1), (b, middle2, reach2)):
-                if body in self.index:
-                    twist = state.twists[self.index[body]]
-                    spin = twist[:3] @ step
-                    gone += float(np.linalg.norm(self._speed(twist, middle) @ step))
-                    gone += float(np.linalg.norm(spin)) * reach
-            most = max(most, gone)
-        return stride() / most
+        balls, first, second = self.bumpers.balls(self.poses(state))
+        going = [twist @ step for twist in state.twists]
+        gone = np.zeros(len(balls))
+        for k, (body, middle, reach) in enumerate(balls):
+            if body in self.index:
+                g = going[self.index[body]]
+                way = g[3:] + cross(g[:3], middle)
+                gone[k] = math.sqrt(way @ way) + math.sqrt(g[:3] @ g[:3]) * reach
+        return stride() / max(1e-12, float((gone[first] + gone[second]).max()))
 
     def _escape(self, state, goal, cost):
         """A place just beside that is nearer the goal when no direction leads there at once
