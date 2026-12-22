@@ -9,7 +9,7 @@ docs/fission180/parity/form-modify.md."""
 
 import numpy as np
 
-from . import form_cage as fc, form_knots, form_tools as ft
+from . import form_cage as fc, form_check, form_knots, form_tools as ft
 from .form_modify_base import picked
 from .form_modify_edges import (
     bevel_edge, crease, freeze, slide_edge, thicken, uncrease, unfreeze)  # fmt: skip
@@ -456,6 +456,7 @@ def _interpolate(cage, picks, values, _context):
 
 _tool("Interpolate", ["bodies"], [ft.choice("kind", "Interpolate Type", KINDS)], _interpolate)
 
+MOST_LOOKED_AT = 600  # faces: a larger form is not looked over while a value is being typed
 _THICK = {"Sharp": "sharp", "Soft": "soft", "No Edge": "none"}
 
 
@@ -465,8 +466,12 @@ def _thicken(cage, picks, values, _context):
         if not picks["axis"]:
             raise fc.FormError("Select the axis to thicken along.")
         direction = np.asarray(picks["axis"][0].frame)[:, 3]
-    return _still_alike(thicken(cage, values["thickness"], _THICK[values["kind"]], direction,
-                                _faces_of(picks["bodies"])))  # fmt: skip
+    chosen = _faces_of(picks["bodies"])
+    made, after = _still_alike(thicken(cage, values["thickness"], _THICK[values["kind"]], direction, chosen))
+    if len(made.faces) <= MOST_LOOKED_AT and form_check.crossings(made) and not form_check.crossings(cage):
+        after["note"] = ("The walls run through each other in tight places. Choose a smaller thickness, "
+                         "or pull those places wider.")  # fmt: skip
+    return made, after
 
 
 _tool("Thicken", [ft.Need("bodies", "T-Spline Body"),

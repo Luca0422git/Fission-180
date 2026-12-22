@@ -152,8 +152,34 @@ def solids():
               (shape.ShapeType, round(shape.Volume, 1)))  # fmt: skip
 
 
+def things():
+    """A mouse, a bottle, a mask, a cup: solids of the volume of their surface; a fillet on the mouse's
+    foot, a hole through the mask."""
+    import FreeCAD as App
+    import Part
+
+    from Fission180Tests import form_things
+    from fission180 import form_brep, form_subdiv as fs
+
+    for name, make in form_things.THINGS.items():
+        cage = list(make())[-1][1]
+        shape = form_brep.shape(cage)
+        kind = "Solid" if cage.is_closed() else "Shell"
+        check(name, shape.isValid() and shape.ShapeType == kind, (shape.ShapeType, len(shape.Faces)))
+        if kind == "Solid":
+            volume = fs.Refined(cage, 4).volume()
+            check("%s: its volume" % name, abs(shape.Volume / volume - 1) < 0.01, (shape.Volume, volume))
+        if name == "mouse":
+            foot = [e for e in shape.Edges if e.BoundBox.ZMax < 1e-3 and e.Length > 1]
+            round_ = shape.makeFillet(1.0, foot)
+            check("a fillet round the foot", round_.isValid() and round_.Volume < shape.Volume, len(foot))
+        if name == "mask":
+            cut = shape.cut(Part.makeCylinder(4, 400, App.Vector(0, -60, -100)))
+            check("a hole for the mouth", cut.isValid() and cut.Volume < shape.Volume, cut.Volume)
+
+
 def main():
-    for part in (pulls, matches, solids):
+    for part in (pulls, matches, solids, things):
         try:
             part()
         except Exception as err:
