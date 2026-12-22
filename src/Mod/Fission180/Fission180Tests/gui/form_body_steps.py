@@ -68,10 +68,24 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=Non
     def finish():
         h.ribbon("Finish Form")
 
+    def lines():
+        """Of the lines of the body only creases are drawn, and the edges of what came after."""
+        from fission180 import form_lines, seam_view
+
+        gone, shape = seam_view.hidden_lines(solid()), solid().Shape
+        smooth = {seen: form_lines._normals(a, b, form_lines._places(e)) is not None
+                  for e, a, b in form_lines._pairs(shape)
+                  for seen in [next(n for n, x in enumerate(shape.Edges, 1) if x.isSame(e))]}  # fmt: skip
+        return gone, smooth
+
     def finished():
         h.check("one solid", len(f.steps_made()) == 1 and solid().Shape.isValid()
                 and len(solid().Shape.Solids) == 1, wrong_steps())  # fmt: skip
         keep["form"] = solid().Shape.Volume
+        gone, smooth = lines()
+        h.check("no smooth inner line is drawn, every crease is",
+                gone == {n for n, so in smooth.items() if so} and len(gone) < len(solid().Shape.Edges),
+                (sorted(gone), [n for n, so in smooth.items() if so]))  # fmt: skip
         h.fit()
         h.shot("finished")
 
@@ -98,6 +112,8 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=Non
         h.check("rounded", solid().Shape.isValid() and abs(keep["fillet"] - keep["form"]) > 0.05,
                 (keep["form"], keep["fillet"]))  # fmt: skip
         h.check("nothing wrong after the fillet", not wrong_steps(), wrong_steps())
+        gone, smooth = lines()
+        h.check("the fillet's own edges are drawn", {n for n, so in smooth.items() if so} - gone, smooth)
 
     def shell_open():
         look_from(shell[1])

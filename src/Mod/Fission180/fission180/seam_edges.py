@@ -548,12 +548,38 @@ def hidden_of(obj, shape=None, lines=None):
     except Exception:
         return set()
     splits = _split_stamp(obj)
+    forms = _form_stamp(obj)
     kept = _CACHE.get(key)
-    if kept is not None and kept[1] == splits and _same(kept[0], shape):
+    if kept is not None and kept[1] == splits + forms and _same(kept[0], shape):
         return kept[2]
-    found = hidden(shape, split_lines(obj, shape)) if splits else _plain(shape, lines)
-    _CACHE[key] = (shape, splits, found)
+    keep = split_lines(obj, shape) if splits else None
+    found = hidden(shape, keep) if splits else _plain(shape, lines)
+    if forms:
+        found = found | _form_joins(obj, shape, keep)
+    _CACHE[key] = (shape, splits + forms, found)
     return found
+
+
+def _form_stamp(obj):
+    try:
+        from . import form_lines
+
+        return form_lines.stamp(obj)
+    except Exception:
+        return ()
+
+
+def _form_joins(obj, shape, keep=None):
+    """The smooth inner lines of a finished form (form_lines), but for those a Split Face drew."""
+    try:
+        from . import form_lines
+
+        found = form_lines.hidden(obj, shape)
+        if keep and found:
+            found = {n for n in found if not keep.keeps(shape.getElement("Edge%d" % n))}
+        return found
+    except Exception:
+        return set()
 
 
 _TWINS = {}  # what a part measures and how its edges are drawn -> its hidden lines
@@ -615,7 +641,9 @@ def known(obj, shape=None):
     try:
         shape = obj.Shape if shape is None else shape
         kept = _CACHE.get((obj.Document.Name, obj.Name))
-        return kept is not None and _same(kept[0], shape) and kept[1] == _split_stamp(obj)
+        return kept is not None and _same(kept[0], shape) and (
+            kept[1] == _split_stamp(obj) + _form_stamp(obj)
+        )
     except Exception:
         return False
 
@@ -629,7 +657,7 @@ def is_hidden(obj, sub):
         number = int(str(sub)[4:])
     except ValueError:
         return False
-    if known(obj):
+    if known(obj) or _form_stamp(obj):
         return number in hidden_of(obj)
     return _edge_hidden(obj, number)  # (one edge: no need to look at the whole part)
 
@@ -723,11 +751,19 @@ def forget_object(doc_name, name):
     """An object was deleted: its shape is not kept alive for it."""
     for store in (_CACHE, _MADE):
         store.pop((doc_name, name), None)
+    _forget_forms(doc_name, name)
     del _LAST[:]
+
+
+def _forget_forms(doc_name, name=None):
+    from . import form_lines
+
+    form_lines.forget(doc_name, name)
 
 
 def forget(doc_name):
     del _LAST[:]
+    _forget_forms(doc_name)
     for store in (_CACHE, _MADE):
         for key in [k for k in store if k[0] == doc_name]:
             store.pop(key, None)
