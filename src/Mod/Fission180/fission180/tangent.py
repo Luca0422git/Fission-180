@@ -256,6 +256,7 @@ class Touch:
         box = self.one.BoundBox
         self.size = max(1.0, 0.5 * box.DiagonalLength)
         self.seed = None  # (skin 1, skin 2, u1, v1, u2, v2) of the last touching point
+        self.asked = None  # (rel, gap) gap_now last worked out
         self.normal = None  # the last direction from 1 to 2
 
     @staticmethod
@@ -448,7 +449,12 @@ def gap_now(obj):
     """How far apart (mm, below 0: into each other) the two sides stand in the document."""
     one = _matrix(joints.global_placement(part(obj, 0)))
     other = _matrix(joints.global_placement(part(obj, 1)))
-    return touch(obj).nearest(np.linalg.inv(one) @ other)[0]
+    rel = np.linalg.inv(one) @ other
+    known = touch(obj)
+    # (asked after every solve: where neither has moved against the other, nothing changed)
+    if known.asked is None or float(np.abs(known.asked[0] - rel).max()) > 1e-12:
+        known.asked = (rel, known.nearest(rel)[0])
+    return known.asked[1]
 
 
 def broken(doc):

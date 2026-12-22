@@ -266,7 +266,8 @@ class DragSession:
 
     def _whole_mechanism(self):
         """The mechanism.Mechanism this drag moves, or None when one joint (or none) does."""
-        if self.joint is None and not tangent.of_part(self.part):
+        movers = self.plan.get("movers") or [self.part]
+        if self.joint is None and not any(tangent.of_part(p) for p in movers):
             return None
         try:
             whole = mechanism.Mechanism(self.part)
