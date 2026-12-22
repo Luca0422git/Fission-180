@@ -1,11 +1,28 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Pretend tools for the tests of calls that hang (FISSION180_TEST_TOOLS): rename's `name` says
+"""Pretend tools for the tests of calls that hang (in_a_home puts them in): rename's `name` says
 what to do instead of renaming. "pretend sleep 30": a change is begun, then plain Python sleeps
 (no safe point). "pretend loop 30": Python with safe points. "pretend boolean": a change is
 begun, then OpenCASCADE cuts a block with N balls at once (120: about 12 s, 400: minutes)."""
 
 import math
+import os
 import time
+
+INIT = """import sys
+if %r not in sys.path:
+    sys.path.insert(0, %r)
+from Fission180Tests.headless import pretend_tools
+pretend_tools.install()
+"""
+
+
+def in_a_home(home):
+    """A FreeCAD user folder whose programs all have these tools, also one that is started again."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    folder = os.path.join(home, "Mod", "Fission180Pretend")
+    os.makedirs(folder)
+    with open(os.path.join(folder, "Init.py"), "w", encoding="utf-8") as handle:
+        handle.write(INIT % (root, root))
 
 
 def install():

@@ -46,7 +46,14 @@ if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
 from fission180 import os_files  # noqa: E402
-from fission180.ai import bridge_core, catalog, journal, mcp_core, progress, tools_core  # noqa: E402,F401
+from fission180.ai import (
+    bridge_core,
+    catalog,
+    journal,
+    mcp_core,
+    progress,
+    tools_core,
+)  # noqa: E402,F401
 from fission180.ai.catalog import core_set  # noqa: E402
 
 TIMEOUT = 120.0  # seconds; one design step can take a while to compute
@@ -945,7 +952,7 @@ class Server:
                     self.send(error)
                 elif method == "tools/call":
                     self.arrived(message)
-                elif method == "resources/read":  # (it reads the design: in its turn)
+                elif method == "resources/read" and _reads_design(message):  # (in its turn)
                     self.jobs.put(message)
                     self._aside(self._busy, message.get("id"), "resources/read")
                 elif method == "notifications/cancelled":
@@ -957,17 +964,37 @@ class Server:
         self._closed()
 
     def _closed(self):
-        """The AI app is gone: what waits is not run, what runs is given a moment, then ended."""
-        with self.lock:
-            active = self.active
-            waiting = [m for m in list(self.jobs.queue) if m is not None]
+        """The AI app is gone, or a script that sent all it had: what reads the documentation is
+        still answered, a change that waits is not run, a call that runs is given a moment, then
+        ended."""
+        waiting = []
+        while True:
+            try:
+                waiting.append(self.jobs.get_nowait())
+            except queue.Empty:
+                break
+        for message in waiting:
+            if message.get("method") != "tools/call" or _call_key(message)[0] in LOCAL:
+                self.jobs.put(message)
         self.jobs.put(None)
-        if active is not None and self.stop is not None and not waiting:
-            if not active["over"].wait(CLOSE_WAIT):
+        end, stopped = time.monotonic() + TIMEOUT + 5, None
+        while self.worker.is_alive() and time.monotonic() < end:
+            active = self.active
+            if active is None or active is stopped or active["name"] in LOCAL or not self.stop:
+                self.worker.join(0.05)
+            elif not active["over"].wait(CLOSE_WAIT):
+                stopped = active
                 self.stop(active["call_id"], "the AI app closed the connection")
-        self.worker.join(CLOSE_WAIT if waiting and self.stop is not None else TIMEOUT + 5)
+                end = time.monotonic() + STOP_WAIT
         if self.close is not None:
             self.close()
+
+
+def _reads_design(message):
+    """Whether a resources/read needs Fission 180 (the documentation is read here, at once)."""
+    params = message.get("params")
+    uri = str(params.get("uri") if isinstance(params, dict) else "")
+    return uri.startswith(("fission180://design", "fission180://step/"))
 
 
 def _arguments(argv):

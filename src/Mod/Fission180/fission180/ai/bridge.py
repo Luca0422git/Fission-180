@@ -63,10 +63,6 @@ def _load():
         from . import window_safe as _window_safe
 
         catalog, executor, recorder, window_safe = _catalog, _executor, _recorder, _window_safe
-        if os.environ.get("FISSION180_TEST_TOOLS"):
-            from Fission180Tests.headless import pretend_tools
-
-            pretend_tools.install()
 
 
 def __getattr__(name):

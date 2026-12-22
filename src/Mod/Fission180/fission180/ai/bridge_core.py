@@ -346,8 +346,8 @@ def write_bridge_file(path, info):
 
 
 def read_bridge_file(path):
-    """{"port", "key", "pid", "session"} from the file, or None when it is missing or not usable.
-    Never raises."""
+    """{"port", "key", "pid"} from the file ("session" too when a window that can be ended wrote
+    it), or None when it is missing or not usable. Never raises."""
     try:
         with open(path, encoding="utf-8-sig") as stream:
             info = json.load(stream)
@@ -363,12 +363,8 @@ def read_bridge_file(path):
     if pid is not None and (isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0):
         pid = None
     session = info.get("session")
-    return {
-        "port": port,
-        "key": key,
-        "pid": pid,
-        "session": session if isinstance(session, str) else "",
-    }
+    found = {"port": port, "key": key, "pid": pid}
+    return dict(found, session=session) if session and isinstance(session, str) else found
 
 
 def remove_bridge_file(path, pid=None):

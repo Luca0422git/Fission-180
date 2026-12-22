@@ -16,12 +16,14 @@ _F_SETSIG = 10  # (Linux; Python's fcntl has no name for it before 3.12)
 
 
 def start(command, env, **options):
-    """subprocess.Popen(command) on a leash: keep the answer's `leash` as long as it may live."""
+    """Popen for `command` on a leash: keep the answer's `leash` as long as it may live."""
     if sys.platform.startswith("linux"):
         read, write = os.pipe()
         try:
             env = dict(env, **{ENVIRONMENT: str(read)})
-            process = subprocess.Popen(command, env=env, pass_fds=(read,), **options)
+            process = subprocess.Popen(
+                command, env=env, pass_fds=(read,), **options, **os_files.no_window()
+            )
         except Exception:
             os.close(write)
             raise

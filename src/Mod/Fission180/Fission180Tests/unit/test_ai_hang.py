@@ -200,6 +200,26 @@ class Answers(unittest.TestCase):
         self.assertEqual(self.answer(2), "Done: extrude.")
         self.assertEqual(self.slow.ran, ["extrude"])
 
+    def test_the_connection_closes(self):
+        """What reads the documentation is still answered (a script that sent all it had), a
+        change that waits is not run, the one that runs is ended."""
+        self.begin()
+        self.ask(2, "primitive")
+        self.server.jobs.put(  # (as if it had come before the first call began)
+            {
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "get_help", "arguments": {"topic": "hole"}},
+            }
+        )
+        began = time.monotonic()
+        self.server._closed()
+        self.assertLess(time.monotonic() - began, 2.0)
+        self.assertIn("closed the connection", self.slow.stopped)
+        self.assertNotIn("primitive", self.slow.ran)
+        self.assertIsNotNone(self.answer(3, 1.0))
+
     def test_or_with_the_next_answer(self):
         self.begin()
         self.assertIn("Not finished yet", self.answer(1))
@@ -300,6 +320,31 @@ class Nurse(unittest.TestCase):
         self.window.kill()
         self.assertTrue(self.look(self.started_again))
         self.assertIn("ended by itself", nurse.read(self.folder, "again.json")["words"])
+
+    def test_a_window_that_does_not_come_up_is_started_once_more(self):
+        """The screen refused the new window right after the old one was ended (one in ten on a
+        slow computer): it quit at once, and the design was gone for the AI."""
+        first = os.path.join(self.folder, "first")
+        with open(self.program, "w") as handle:
+            handle.write("#!%s\nimport os\n" % sys.executable)
+            handle.write("if not os.path.exists(%r):\n" % first)
+            handle.write("    open(%r, 'w').close()\n    os._exit(6)\n%s" % (first, WINDOW))
+        self.runs()
+        self.window.kill()
+        with mock.patch.object(nurse, "AGAIN", 0.05):
+            self.assertTrue(self.look(self.started_again))
+        self.assertTrue(os.path.exists(first))
+        self.assertIn("ended by itself", nurse.read(self.folder, "again.json")["words"])
+
+    def test_nor_for_ever(self):
+        with open(self.program, "w") as handle:
+            handle.write("#!/bin/sh\nexit 6\n")
+        self.runs()
+        self.window.kill()
+        with mock.patch.object(nurse, "AGAIN", 0.05):
+            self.assertTrue(
+                self.look(lambda: "failed" in (nurse.read(self.folder, "again.json") or {}))
+            )
 
     def test_the_app_is_not_told_of_an_earlier_end(self):
         """The window broke, and its nurse has not looked yet: what it wrote the last time is

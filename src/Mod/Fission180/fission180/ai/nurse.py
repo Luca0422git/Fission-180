@@ -30,6 +30,8 @@ LOOK = 0.1
 GRACE = 1.0  # seconds a call has to stop by itself
 SILENT = 10.0
 START = 120.0  # seconds a new window has to be ready
+TRIES = 3  # times a new window is started: right after the old one was ended the screen may
+AGAIN = 1.0  # refuse it (it quit in 0.3 s); seconds between two tries
 
 
 def read(folder, name):
@@ -58,7 +60,7 @@ class Nurse:
     def __init__(self, folder):
         self.folder = folder
         self.box = None
-        self.new = None  # (the window started here, until it is ready, since when)
+        self.new = None  # (the window started here, until it is ready, since when, which try)
 
     def look(self):
         """One look. False: nothing left to do here."""
@@ -125,6 +127,9 @@ class Nurse:
              "nurse": os.getpid()},  # fmt: skip
         )
         forget(self.folder, "running.json")  # (last: one of the two is always there to read)
+        self._start(window, 1)
+
+    def _start(self, window, tried):
         env = os_files.program_environment(os.environ)
         env["FISSION180_AI_RESTORE"] = self.folder
         try:
@@ -135,15 +140,14 @@ class Nurse:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 start_new_session=not os_files.WINDOWS,
+                **os_files.no_window(),
             )
-        except OSError as exc:
-            write(self.folder, "again.json", {"failed": str(exc), "at": time.time()})
-            self.new = (None, time.time())
-            return
-        self.new = (process, time.time())
+        except OSError:
+            process = None
+        self.new = (process, time.time(), tried)
 
     def _starting(self):
-        process, since = self.new
+        process, since, tried = self.new
         ready = read(self.folder, "ready.json")
         if ready is not None:
             window = read(self.folder, "window.json") or {}
@@ -152,6 +156,10 @@ class Nurse:
             self.new = None
             return True
         if process is not None and process.poll() is None and time.time() - since < START:
+            return True
+        if (process is None or process.poll() is not None) and tried < TRIES:
+            time.sleep(AGAIN)  # on purpose: the screen or the system gets a moment
+            self._start(read(self.folder, "window.json"), tried + 1)
             return True
         write(self.folder, "again.json", {"failed": "it does not start", "at": time.time()})
         return False

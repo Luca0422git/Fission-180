@@ -95,7 +95,7 @@ class Counting(unittest.TestCase):
     def test_words(self):
         # (the kept facts are keyed to shapes; without FreeCAD only the forgetting is checked)
         geometry_facts.forget()
-        self.assertEqual(geometry_facts._KEPT, [])
+        self.assertEqual(list(geometry_facts._KEPT), [])
 
 
 if __name__ == "__main__":
