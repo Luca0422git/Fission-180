@@ -396,6 +396,53 @@ def geared_drag():
     )
 
 
+# -- components inside components -------------------------------------------------------------------
+def nested_chain():
+    """Three arms in a chain, each a component inside the one before: moving the first moves the
+    others' frames, and still each stands where the drag puts it."""
+    joints = joints_of()
+    doc = App.newDocument("Mechanism")
+    doc.UndoMode = 1
+    base = bar(doc, 30, "Base")
+    base.Placement.Base = V(-30, 0, 0)
+    parts, inner = [], []
+    for i in range(3):
+        part = doc.addObject("App::Part", "Part")
+        part.Label = "Nested %d" % (i + 1)
+        if parts:
+            parts[-1].addObject(part)
+        one = bar(doc, 30, "Bar %d" % (i + 1))
+        part.addObject(one)
+        part.Placement.Base = V(30, 0, 2) if parts else V(0, 0, 2)
+        parts.append(part)
+        inner.append(one)
+    doc.recompute()
+    joints.ground(base)
+    last, made = base, []
+    for part, one in zip(parts, inner):
+        edge = next(
+            "Edge%d" % i
+            for i, e in enumerate(one.Shape.Edges, 1)
+            if e.Curve.TypeId == "Part::GeomCircle"
+            and (e.Curve.Center - one.Placement.Base).Length < 1e-6
+        )
+        hinge = joints.Pick(part, one, edge)
+        snap = [s for s in joints.snap_candidates(hinge) if s["kind"] == "circle"][0]
+        made.append(joints.create_as_built_joint(doc, "revolute", part, last, hinge, snap))
+        last = part
+    check("nested: the joints hold", joints.solve(doc) == 0, joints.broken_joints(doc))
+    tip = V(90, 0, 0)
+    drag = Drag(parts[-1], tip)
+    off = [drag.off(goal) for goal in (V(70, 40, 0), V(20, 60, 0), V(-10, 30, 0))]
+    check("nested: the last one stays under the pointer", max(off) < 0.02, off)
+    check("nested: nothing comes apart", not joints.broken_joints(doc))
+    check("nested: all three turned", all(abs(joints.value(j)[0]) > 2 for j in made))
+    drag.off(tip)
+    straight = [abs(joints.value(j)[0]) for j in made]
+    check("nested: back at the start", max(straight) < 0.5, straight)
+    drag.drop()
+
+
 # -- one undo step, and what stays as it was -------------------------------------------------------
 def one_step():
     joints = joints_of()
@@ -840,6 +887,11 @@ def locked():
     drag = Drag(bars[-1], joints.global_placement(bars[-1]).multVec(V(30, 0, 0)))
     drag.to(tip + V(-30, 20, 0))
     drag.drop()
+    doc.openTransaction("Unlock")
+    joints.set_locked(made[2], False)
+    doc.commitTransaction()
+    doc.undo()
+    check("locked: Undo of an Unlock locks it again", joints.is_locked(made[2]))
     values = [joints.value(j)[0] for j in made]
     check("locked: the arm bends everywhere but there", abs(values[2] - 25) < 1e-4, values)
     check("locked: ...and the others do bend", sum(abs(v) > 0.5 for v in values) >= 5, values)
@@ -885,6 +937,7 @@ CASES = (
     robot_arm,
     arm_in_its_limits,
     geared_drag,
+    nested_chain,
     one_step,
     contact_stops_the_arm,
     thin_wall,
