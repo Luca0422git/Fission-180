@@ -1104,14 +1104,10 @@ class HomeView(QtWidgets.QWidget):
                 self.banner_timer.start()  # (not watched: looked at every 3 s, as before)
             entries = _leftovers()
             if entries:
+                from . import crashlog, notices_core
+
                 self.banner_text.setText(
-                    "Fission 180 did not close properly last time: %d design%s ha%s unsaved work "
-                    "that can be recovered."
-                    % (
-                        len(entries),
-                        "" if len(entries) == 1 else "s",
-                        "s" if len(entries) == 1 else "ve",
-                    )
+                    notices_core.recover_text(len(entries), bool(crashlog.pending()))
                 )
             self.banner.setVisible(bool(entries))
         except RuntimeError:

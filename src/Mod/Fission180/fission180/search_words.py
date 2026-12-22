@@ -102,6 +102,7 @@ WORDS = {
     "ConvertMesh": "stl to solid, mesh to brep, make solid, reverse engineer",
     "Flange": "bend up an edge, sheet metal wall, tab",
     "CreateFlatPattern": "unfold, flatten, unroll, laser, dxf, cut out",
+    "EditFlatPattern": "stationary face, flip the flat, other side up, turn over",
     "Unfold": "flatten, unroll",
     "Refold": "fold back",
     "Rip": "tear, open a corner",

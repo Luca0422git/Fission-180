@@ -711,6 +711,8 @@ def query_geometry(ctx, args):
             names = gf.select_vertices(shape, spec)
         else:
             names = selectors.select(shape, spec, element)
+            if element == "edges" and not args.get("select") and not gf.counts(shape)["edges"]:
+                names = []  # (a ball, a ring: only seams, which nobody sees)
     except (selectors.SelectionError, KeyError, ValueError) as exc:
         raise UserError("The selector does not fit %s: %s." % (words, exc))
     limit = int(args.get("limit", 40))

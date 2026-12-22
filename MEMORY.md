@@ -20,8 +20,16 @@ out". 24 helpers, each with a report in `docs/fission180/dev/hunt-reports/`; les
 - [ ] **FORM is being built** (Luca, 2026-12-22, asked whether to: "are you working on this? if you arent, go for it").
   Plan and one owner per file: `docs/fission180/dev/briefs/form.md`. Branches form/solid, form/window, form/modify,
   form/create; merged together when whole. It goes out after the release of everything else, unless Luca says otherwise.
-- [ ] Still working, to be merged: `next/thread-fit` (threads for printing, time limits), `next/parity-sim`,
-  `next/ai-slim`, parity/ai-solid (a call that hangs is stopped), drawings, mesh-tools, sketch, timeline (fast timeline).
+- [x] CI 51133606356 on 7c95e7df2f: of about 850 window tests 6 failed twice, and the base job; all fixed in the
+  next push (19:50 UTC), which also has threads for printing, AI calls that hang, inches everywhere, sheet metal 3,
+  the app shell and the shorter AI answers. Found on the way: Find Design raced with the search for moved designs;
+  the AI server dropped questions asked just before its input closed.
+- [ ] Still working, to be merged: `next/parity-sim` (Scallop, Pencil, Radial, Spiral paths), `next/mesh-speed` with
+  parity/mesh-tools 5343fd8ab3 (noisy scans), `next/sheet-metal` (a flat pattern's face in the window).
+- [ ] **The next release is a FULL build**: `parity/core` (the timeline session) gathers the C++ that waited. The fast
+  timeline alone: 90 steps, a change at the start 5.2 -> 1.2 s; 150 steps 31 -> 2.4 s
+  (`hunt-reports/fast-timeline.md`). Order: parity/core into develop, tests green, test build on develop
+  (`linux_runner=home-server`), then released from that build when Luca says so.
 - [ ] Next version: notes drafted in `docs/fission180/dev/next-release-notes.md`; then number, full CI, `xr_check.sh`;
   released when Luca says so.
 - Wishes for the next full build (one build brings all): Qt's printsupport plug-in for Windows (Print makes a PDF

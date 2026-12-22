@@ -20,7 +20,6 @@ import re
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
 import zipfile
 
@@ -489,27 +488,18 @@ class ClaudeExtension(unittest.TestCase):
             )
             env = dict(os.environ)
             env.pop(mcp_resources.ENV_DOCS, None)
-            server = subprocess.Popen(
+            done = subprocess.run(
                 [sys.executable, script, "--bridge-file", os.path.join(tmp, "none.json")],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL,
+                input=lines.encode("utf-8"),
+                capture_output=True,
+                timeout=30,
                 cwd=tmp,
                 env=env,
             )
-            stop = threading.Timer(30.0, server.kill)
-            stop.start()
-            try:  # (what is quick is answered beside the rest: in any order, before it is closed)
-                server.stdin.write(lines.encode("utf-8"))
-                server.stdin.flush()
-                replies = [json.loads(server.stdout.readline() or "{}") for _i in range(4)]
-                server.stdin.close()
-                self.assertEqual(server.wait(), 0)
-            finally:
-                stop.cancel()
-                server.kill()
-                server.stdout.close()
-            replies.sort(key=lambda reply: reply["id"])
+            self.assertEqual(done.returncode, 0, done.stderr)
+            replies = [json.loads(line) for line in done.stdout.decode("utf-8").splitlines()]
+            replies.sort(key=lambda r: r["id"])  # (a quick answer may overtake a slow one)
+            self.assertEqual([r["id"] for r in replies], [1, 2, 3, 4])
             self.assertEqual(replies[0]["result"]["contents"][0]["text"], tool_docs.render())
             self.assertTrue(replies[1]["result"]["prompts"])
             # the documentation tools answer from the extension, with Fission 180 closed

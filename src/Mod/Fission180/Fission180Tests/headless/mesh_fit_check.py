@@ -18,7 +18,7 @@ back and converted; the answer is checked against the part itself:
   partial  one region whose face cannot be made becomes triangles alone; the rest stays fitted
   organic  Organic: a free-form top becomes one smooth B-spline face; a scanned ellipsoid
            smooth patches
-  cancel   the fitting stopped (Cancel): the flat faces, as before
+  cancel   stopped (Cancel): nothing converted, said in words
   flat     fit=False (the reading of a mesh for a rebuild): the flat faces, as before
   feature  Convert Mesh as a timeline step (ConvertMeshFeature) gives the fitted solid; one
            of a design converted before (FitRound off) keeps its flat faces
@@ -460,30 +460,81 @@ def organic_scan_of_an_ellipsoid():
 
 
 @case
-def cancel_keeps_flat_faces():
-    from fission180 import mesh_fit
+def cancel_stops_the_whole_conversion():
+    """Cancel (asked for each time how far it is) leaves nothing converted, said in words; it
+    built one flat face per triangle all the same before, as long again on a big mesh."""
+    from fission180 import insert, mesh_fit
 
-    part = plate()
-    mesh = _stl(part)
-    calls = []
+    mesh = _stl(plate())
+    # stopped at once, while fitting, and while the flat faces are made
+    for last in (0.0, 0.3, 0.95):
+        calls = []
 
-    def stop(fraction):
-        calls.append(fraction)
-        return False
+        def go_on(fraction):
+            calls.append(fraction)
+            return fraction < last
 
-    mesh_fit.PROGRESS = stop
-    try:
-        solid, _took, _stats = _convert(mesh)
-    finally:
-        mesh_fit.PROGRESS = None
-    if not calls:
-        _bad("cancel: the fitting never asked whether to go on")
-    if not mesh_fit.STATE.get("cancelled"):
-        _bad("cancel: not said to be cancelled")
-    if solid is None or not solid.isValid() or len(solid.Faces) < 100:
-        _bad("cancel: not the flat faces (%s faces)" % (solid and len(solid.Faces)))
-    if solid is not None and any(f.Surface.TypeId != "Part::GeomPlane" for f in solid.Faces):
-        _bad("cancel: round faces after a cancel")
+        mesh_fit.PROGRESS = go_on
+        try:
+            _convert(mesh, "Faceted" if last > 0.9 else "Prismatic")
+            _bad("cancel at %s: something was converted" % last)
+        except insert.ConvertStopped as exc:
+            if "Stopped" not in str(exc):
+                _bad("cancel at %s: %s" % (last, exc))
+        finally:
+            mesh_fit.PROGRESS = None
+        if not calls or not mesh_fit.STATE.get("cancelled"):
+            _bad("cancel at %s: not asked, or not said (%s)" % (last, calls[:3]))
+    solid, _took, _stats = _convert(mesh)  # (and the next one runs as ever)
+    if solid is None or not solid.isValid():
+        _bad("cancel: the next conversion failed")
+
+
+def sculpted(drilled=False, size=50):
+    """A lumpy ball (size 50: 5,000 triangles), 60 across, flat or round nowhere."""
+    import FreeCAD as App
+    import Mesh
+    import MeshPart
+    import Part
+
+    ball = Mesh.createSphere(30.0, size)
+    points, facets = ball.Topology
+    moved = []
+    for p in points:
+        a = math.atan2(p.y, p.x)
+        grow = 1.0 + 0.12 * math.sin(3 * a) * (1 - (p.z / 30.0) ** 2) + 0.08 * math.sin(p.z / 6.0)
+        moved.append((p.x * grow, 0.8 * p.y * grow, 1.1 * p.z))
+    mesh = Mesh.Mesh([[moved[i] for i in f] for f in facets])
+    if drilled:
+        drill = Part.makeCylinder(6, 100, App.Vector(3, 0, -50))
+        tool = MeshPart.meshFromShape(Shape=drill, LinearDeflection=0.05, AngularDeflection=0.3)
+        from fission180 import mesh as mesh_steps
+
+        found = mesh_steps.combine_meshes(mesh, [tool], "Cut")
+        mesh = found[0] if isinstance(found, tuple) else found
+    return mesh
+
+
+@case
+def a_free_form_body_is_seen_at_once():
+    """Looking for planes and cylinders in a sculpted body took minutes (16,000 triangles:
+    300 s, now 9) and found nothing; a hole drilled through one is still a true cylinder."""
+    from fission180 import insert
+
+    mesh = sculpted()
+    solid, took, stats = _convert(mesh)
+    if len(solid.Faces) != mesh.CountFacets or not stats.get("free_form", 0) > 0.95:
+        _bad("free form: %d faces, %s" % (len(solid.Faces), stats))
+    if "Organic" not in insert.free_form_note():
+        _bad("free form: Organic is not offered")
+    _say("free form %d triangles in %.2f s" % (mesh.CountFacets, took))
+    mesh = sculpted(True)
+    solid, took, stats = _convert(mesh)
+    if _radii(solid, "Cylinder") != [6.0] and not any(
+        abs(r - 6.0) < 0.02 for r in _radii(solid, "Cylinder")
+    ):
+        _bad("free form with a hole: cylinders %s (%s)" % (_radii(solid, "Cylinder"), stats))
+    _say("free form with a hole %d triangles in %.2f s" % (mesh.CountFacets, took))
 
 
 @case

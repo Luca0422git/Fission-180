@@ -90,7 +90,7 @@ class SheetPanel(pickpanel.PickPanel):
             self.body = bodies.body_of(feature)
             self.base = feature.BaseFeature
         else:
-            self.body, self.base = start_body(self.SHEET_METAL)
+            self.body, self.base = self.start_from()
         try:
             self.build_fields()
         except Exception as exc:
@@ -110,6 +110,10 @@ class SheetPanel(pickpanel.PickPanel):
             warn("%s could not start picking: %s" % (self.title, exc))
 
     # -- to override --------------------------------------------------------------------
+    def start_from(self):
+        """(body, base) a new dialog starts on."""
+        return start_body(self.SHEET_METAL)
+
     def no_body_text(self):
         return "⚠ There is no sheet metal body: use Convert to Sheet Metal (MODIFY) first."
 

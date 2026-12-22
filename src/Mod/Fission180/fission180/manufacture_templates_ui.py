@@ -2,7 +2,7 @@
 """The dialogs of the operation templates (manufacture_templates): Save as Template... of an
 operation's right-click menu and New from Template... of a setup's."""
 
-from . import bodies, commands, log, warn
+from . import bodies, commands, layout_items, log, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 from .simulation_dialogs import FocusBack
@@ -71,7 +71,7 @@ class TemplateDialog(FocusBack, QtWidgets.QDialog):
         self.text.setWordWrap(True)
         self.text.setAlignment(QtCore.Qt.AlignTop | QtCore.Qt.AlignLeft)
         row.addWidget(self.text, 2)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         self.message = QtWidgets.QLabel("")
         self.message.setObjectName("Fission180CamTemplateMessage")
         self.message.setWordWrap(True)
@@ -94,7 +94,7 @@ class TemplateDialog(FocusBack, QtWidgets.QDialog):
             buttons.addWidget(button)
             self.buttons[key] = button
         self.buttons["use"].setDefault(True)
-        layout.addLayout(buttons)
+        layout_items.add_layout(layout, buttons)
         self.fill()
 
     def fill(self, keep=None):

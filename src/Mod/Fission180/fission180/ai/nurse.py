@@ -134,6 +134,7 @@ class Nurse:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 start_new_session=not os_files.WINDOWS,
+                **os_files.no_window(),
             )
         except OSError as exc:
             write(self.folder, "again.json", {"failed": str(exc), "at": time.time()})

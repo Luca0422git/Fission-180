@@ -292,6 +292,8 @@ class NoConsoleWindow(unittest.TestCase):
                     found += 1
                     if name == "neon_sound.py" or "start_new_session=True" in call:
                         continue  # (Linux only)
+                    if "pass_fds=" in call:
+                        continue  # (Linux only: ai/leash.py's pipe)
                     hidden = "no_window()" in call or "creationflags" in call
                     hidden = hidden or ("**kwargs" in call and "creationflags" in before)
                     self.assertTrue(hidden, "%s: %s" % (name, call))

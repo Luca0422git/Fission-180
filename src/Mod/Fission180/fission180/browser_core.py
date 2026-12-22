@@ -963,6 +963,7 @@ MENUS = {
     ],
     "drawing": ["Open Drawing", "Document Settings", "-", "Rename", "Delete"],
     "flat_pattern": [
+        "Open Flat Pattern",
         "Edit Flat Pattern",
         "Export DXF",
         "-",

@@ -15,6 +15,15 @@ import os
 CRASH_TEXT = "Fission 180 closed unexpectedly last time."
 WELCOME_FLAG = "WelcomeShown"  # the preference (Fission 180's parameter group)
 
+
+def recover_text(count, crash_said):
+    """The recovery line of Home. crash_said: the line under it says already that Fission 180
+    closed unexpectedly (two lines said the same in other words)."""
+    text = "%d design%s unsaved work that can be recovered." % (
+        count, " has" if count == 1 else "s have"
+    )
+    return text if crash_said else "Fission 180 did not close properly last time: " + text
+
 CHEAT_SHEET_URL = (
     "https://github.com/Luca0422git/Fission-180/blob/develop/docs/fission180/cheat-sheet.md"
 )

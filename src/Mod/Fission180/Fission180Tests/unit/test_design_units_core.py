@@ -92,6 +92,11 @@ class MessageLengths(unittest.TestCase):
         for plain in ("Draft 0.50 deg", "M3 screws", "M3x10mm", "Body2 (12mm)", "1e-3 mm", ""):
             self.assertEqual(core.mm_texts_in(plain, "in"), plain)
 
+    def test_a_size(self):
+        self.assertEqual(core.size_in(130.79, 20, "mm"), "130.79 x 20.00 mm")
+        self.assertEqual(core.size_in(12, 5, "mm", 1), "12.0 x 5.0 mm")
+        self.assertEqual(core.size_in(50.8, 25.4, "in"), "2 x 1 in")
+
     def test_pairs_areas_and_small_numbers(self):
         for text, inches in (
             # (MANUFACTURE's dialogs said mm in every design: the inch walk, 2026-12-22)

@@ -277,12 +277,6 @@ def run(tool, args, host, call_id=None):
     # imported another one first left most steps unregistered for the whole session: opening a
     # saved design and editing it at once failed, 2026-12-22)
     from .ops import core  # noqa: F401
-    if not App.GuiUp:
-        # (FreeCAD's window puts the active design's units in force; without one a design in mm
-        # made after one in inches said "1.97 in" for its 50 mm: the inch walk, 2026-12-22)
-        from .. import design_units
-
-        design_units.resync()
     # "Top" is XY, sketch is the profile, one selector is a list of one (catalog/spellings.py)
     args, read_as = catalog.spellings.read(tool, args)
     args, step_name = catalog.spellings.step_name(tool, args)
@@ -822,6 +816,7 @@ class Context:
         steps = [_prepared(doc, builder, s) for s in steps]
         before = _broken(doc)
         shapes_before = shape_signature(doc) if self.tool not in KEEPS_SHAPES else None
+        corners_before = corners(doc) if self.tool == "move_copy" else None
         through = change_notes.through(doc) if self.tool in LOOKS_AT_CUTS else None
         pieces = change_notes.pieces(doc) if self.tool in LOOKS_AT_CUTS else None
         places = change_notes.places(doc) if self.tool in LOOKS_AT_PLACES else None
@@ -889,6 +884,7 @@ class Context:
             and not broke
             and _marker_at_end(doc, tl)
             and shape_signature(doc) == shapes_before
+            and (corners_before is None or corners(doc) == corners_before)
         ):
             unchanged = NOTHING_CHANGED
             log("%s changed no solid" % self.title)
@@ -1768,6 +1764,20 @@ def shape_signature(doc):
         except Exception:
             return None
     return out
+
+
+def corners(doc):
+    """Per body its corner points: a round part turned about its axis (a lid screwed on by half
+    a turn) keeps its volume and its box, and has moved all the same."""
+    from .. import bodies
+
+    try:
+        return {
+            body.Name: {tuple(round(c, 4) for c in v.Point) for v in body.Shape.Vertexes}
+            for body in bodies.solid_bodies(doc)
+        }
+    except Exception:
+        return None
 
 
 def _broken(doc, tl=None):

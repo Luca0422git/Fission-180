@@ -627,7 +627,7 @@ class SaveDialog(QtWidgets.QDialog):
 
     def accept(self):
         try:
-            name = core.clean_name(self.name.text())
+            name = core.typed_name(self.name.text())
             folder = self.location.text().strip()
             if not name:
                 self.message.setText("Give the design a name.")
@@ -1423,12 +1423,16 @@ def _check_links(doc_name):
         doc = _document(doc_name)
         if doc is None:
             return
+        if doc.Restoring or doc.Transacting:  # (a big design is still being read)
+            QtCore.QTimer.singleShot(300, lambda: _check_links(doc_name))
+            return
+        from . import design_insert
+
+        design_insert.settle(doc)  # (one that only moved to another folder is found by itself)
         broken = []
         for obj in doc.Objects:
             if obj.TypeId == "App::Link" and getattr(obj, "LinkedObject", None) is None:
                 broken.append(obj.Label)
-        from . import design_insert
-
         broken += design_insert.broken(doc)  # linked components (Insert Design)
         from . import find_design_ui
 

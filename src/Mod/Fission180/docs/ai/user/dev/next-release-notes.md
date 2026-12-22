@@ -2,7 +2,7 @@
 
 # Draft of the next release's CHANGELOG section
 
-(Everything merged after 0.1.0-beta.4.5.3 until 2026-12-22 18:30 UTC. At the release: give it its version
+(Everything merged after 0.1.0-beta.4.5.3 until 2026-12-22 19:40 UTC. At the release: give it its version
 number, move it to the top of `CHANGELOG.md`, check each line against the build, delete this file's text.)
 
 **Two dozen gaps with Fusion closed, and an AI connector that makes far fewer mistakes.**
@@ -23,6 +23,11 @@ number, move it to the top of `CHANGELOG.md`, check each line against the build,
 - **Simulation:** more loads (bolts with preload, remote forces and moments, liquid pressure, point masses), rigid
   connectors, Simplify, and after every solve a check that the supports take what the loads give.
 - **Big meshes and big assemblies** draw, turn and open faster; long mesh steps can be stopped.
+- **Threads you can print and screw together:** pick a looser fit for a modelled thread, and make a nut and bolt,
+  or a jar and its lid, that turn on each other. Offset Face on a modelled thread changes its fit; it no longer
+  freezes the program.
+- **Designs in inches are in inches everywhere:** dialogs start with round inches, and messages, masses, materials,
+  feeds, flat patterns and drawing DXFs follow the design's units.
 - **Scans:** stand a scan square with two clicks, turn its section into lines and arcs you can extrude, cut it
   with Section Analysis, measure on it.
 - **Claude and other AI apps** read about half as much before they start, build many steps in one call (one Undo
@@ -39,7 +44,8 @@ face. Sizes of boxes, cylinders, spheres and tori in Change Parameters. Double-c
 that made it. Fillets and chamfers keep both pieces of an edge cut in two. Display Detail Control.
 
 **Sheet metal:** pockets, counterbores and engraved text at their real depth in the flat pattern and its DXF.
-Bend relief for flanges in notches and inside corners. Copies and split pieces stay sheet metal.
+Bend relief for flanges in notches and inside corners. Copies, mirrored components and split pieces stay sheet
+metal. Rules can use your parameters. A flat pattern says when it may not fold.
 
 **Plastic:** bosses, snap fits, lips, rests and webs follow sloped and curved walls.
 
@@ -53,7 +59,8 @@ component, pin a component, mirrored and nested copies that follow, Save Copy As
 in sections, hole notes and tables that count patterns, balloons that keep off the parts list, templates.
 
 **Manufacture:** Thread mills threads into holes and onto bosses. Pockets take about half the time. Rest
-Machining. Letters carved with a V tool. Coolant and safer starts in the programs.
+Machining, also for 2D and 3D Adaptive. A machining boundary for 3D paths. Letters carved with a V tool. Your own
+operation templates and presets. Coolant and safer starts in the programs.
 
 **Animation:** copy and paste of actions and storyboards, a timeline that zooms, animations for each configuration.
 
@@ -65,12 +72,19 @@ moved. Close Others, Close All.
 anti-aliasing; what your graphics card cannot draw switches itself off and says why. File > View shows or
 hides each part of the window. Set Current View as Front.
 
+**Getting around:** the S box finds a command by what it does. Ctrl+Tab goes through the tabs, and a dialog or a
+sketch waits in its own tab. A drawing key such as L starts a sketch. Drop files on the window to open them. Tools
+used in an empty design say in plain words what is missing.
+
 ### Fixed
 
 - A design that goes down in the middle of a save is offered again; older recovery copies never go over newer work.
 - Measure gives the right distance on parts that were moved, and the shortest one everywhere.
 - A box selection finds the parts of moved components, and none in hidden ones.
 - A sheet metal step can be deleted, moved or switched off without breaking the ones after it.
+- Flanges that meet at a corner no longer run into each other when the flat pattern is folded. Flanges in saved
+  designs stay as they were until you edit them.
+- A design you opened stays in front; Home stays when another tab is closed.
 - "1,000 N" in Simulation was 1 N.
 - Simulate no longer reports a crash for holes drilled right through.
 - DXF: mirrored shapes come in on the right side, blocks once; SVG files at their real size.
@@ -81,6 +95,12 @@ hides each part of the window. Set Current View as Front.
 
 ### For AI apps
 
+- A step that takes too long can be stopped by the AI or by you, and its change is taken back; the program answers in
+  the meantime. After a crash the design comes back up to the last finished step.
+- A STEP file of 300 parts opens in 16 seconds instead of a minute; a drawing of 60 parts in half the time.
+- Drawings of an assembly can be made without the window, with a PDF.
+- It says which way a joint turns and which other bodies a cut touched; an open lid keeps its angle and closes
+  properly after a size change. Recipes for a jar with a screw lid and for a sheet metal box with a lid.
 - Joints with limits, configurations, 3D sketches, animations, display settings, drawings with every size a
   workshop needs, and pictures cut open.
 - A hole that is not on the face it was asked on is refused; answers say which face, from where to where.

@@ -7,7 +7,7 @@ It builds the design step(s) `press_pull`, `press_pull_type` (the golden models'
 
 ## What it does
 
-Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in: it takes material away, so a hole's round face with -0.5 makes the hole 1 mm wider), or give edges (they get a fillet of that radius), or fillet_face (a face a fillet made: that fillet's radius becomes distance). offset_type (faces): automatic (default), new (a new Press Pull step), modify (change the extrude that made the faces, no new step). offset_face: true makes it an Offset Face step (SOLID > MODIFY > Offset Face: the same move of faces, named so in the timeline).
+Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in: it takes material away, so a hole's round face with -0.5 makes the hole 1 mm wider), or give edges (they get a fillet of that radius), or fillet_face (a face a fillet made: that fillet's radius becomes distance). offset_type (faces): automatic (default), new (a new Press Pull step), modify (change the extrude that made the faces, no new step). offset_face: true makes it an Offset Face step (SOLID > MODIFY > Offset Face: the same move of faces, named so in the timeline). The faces of a modeled thread (all, or its flanks alone) are moved by its Thread step itself, no new step: the clearance of a printed thread.
 
 ## Arguments
 
@@ -67,6 +67,7 @@ Done: AI: Press Pull 5 mm. Its id is 'PressPull1'. Bodies now: Body1: 36000 mm3,
 
 ## See also
 
+- Recipe: [a jar with a screw lid (3D printed threads with clearance)](fission180://docs/recipes/jar-with-screw-lid.md)
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `blend_fillet_presspull_radius`, `direct_history_off_on`, `direct_split_face_then_press_pull`, `fillet2_presspull_set_radius`, `pp_boss_grow`, `pp_cone_side_pull`, `pp_cone_side_push`, `pp_edge_fillet`, `pp_edit_distance`, `pp_fillet_face_radius`, `pp_hole_grow`, `pp_hole_shrink` and 25 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

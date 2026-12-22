@@ -97,10 +97,7 @@ def main():
     leash.take()
     stdin = sys.stdin.buffer
     stdout = headless.take_stdout()
-    if os.environ.get("FISSION180_TEST_TOOLS"):
-        from Fission180Tests.headless import pretend_tools
-
-        pretend_tools.install()
+    leash.test_tools()
     host = headless.HeadlessHost(os.environ.get("FISSION180_AI_OVERWRITE") == "1")
     worker.Worker(
         stdin, stdout, host, folder, int(os.environ.get("FISSION180_AI_FRONT") or 0)

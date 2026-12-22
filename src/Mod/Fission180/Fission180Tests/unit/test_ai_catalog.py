@@ -61,7 +61,8 @@ def _builder_ops():
             if isinstance(node, ast.FunctionDef) and node.name.startswith("op_"):
                 names.add(node.name[3:])
             if isinstance(node, ast.Attribute) and node.attr.startswith("op_"):
-                names.add(node.attr[3:])
+                if getattr(node.value, "id", "") != "core":  # (manufacture_core.op_info)
+                    names.add(node.attr[3:])
     return names
 
 

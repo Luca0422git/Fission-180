@@ -203,6 +203,13 @@ def length_in(mm, unit):
     return "%s %s" % (number_in(mm, unit), unit)
 
 
+def size_in(a, b, unit, places=2):
+    """Two lengths (mm) of a size: "130.79 x 20.00 mm", "5.149 x 0.787 in"."""
+    if unit == "mm":
+        return "%.*f x %.*f mm" % (places, a, places, b)
+    return "%s x %s" % (length_in(a, unit).rsplit(" ", 1)[0], length_in(b, unit))
+
+
 def mm_texts_in(text, unit):
     """A message's lengths written in millimetres ("the hole (25.40 mm) must be ...") in the
     design's unit, as its value boxes show them ("1 in"); unchanged in a millimetre design.

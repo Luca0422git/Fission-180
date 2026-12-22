@@ -8,9 +8,8 @@ A  Remesh with Preview: the progress window opens at once, says "Remesh: 400,000
 B  Smooth, a click on the window's Cancel, then Cancel of the dialog: nothing is left.
 C  Generate Face Groups, Reduce of a face group, Plane Cut's dialog: OK each; the seconds each click
    took are in the log (no limit here: the machine draws without a graphics card).
-D  Convert Mesh: Esc in its progress window stops the fitting of the round faces.
-E  Convert Mesh again, Esc in the window before that one: nothing is converted, the dialog says so;
-   Cancel leaves the body as it was."""
+D  Convert Mesh: one progress window; Esc in it: nothing is converted, the dialog says so; Cancel
+   leaves the body as it was."""
 
 import time
 
@@ -155,7 +154,9 @@ def c_done():
     h.check("3 % of the faces", abs(m.facets(body()) - 0.03 * state["faces"]) < 10, m.facets(body()))
     from fission180 import mesh_progress
 
-    mesh_progress.ON_SHOW = None
+    state["windows"], state["esc"] = [], None
+    mesh_progress.ON_SHOW = on_show
+    state["bodies"] = len(App.ActiveDocument.Objects)
     s.click_browser_row(NAME)
     esc_in_progress_window()
     s.menu("CONVERT", "Convert Mesh")
@@ -178,41 +179,20 @@ def esc_in_progress_window():
     timer.start(20)
 
 
-def d_converted():
+def d_stopped():
     p = m.panel()
     state["timer"].stop()
     h.check("Esc was pressed in Convert Mesh's window", state["escaped"] == 1, state["escaped"])
-    h.check("the round faces' fitting was cancelled, no question of FreeCAD's",
-            p is not None and "cancelled" in p.info.text(), p and p.info.text())
-    h.task_button("Cancel")
-
-
-def e_open():
-    from fission180 import mesh_progress
-
-    h.check("dialog closed", m.panel() is None)
-    state["bodies"] = len(App.ActiveDocument.Objects)
-    state["esc"], state["windows"] = "key", []
-    state["after"], mesh_progress.SHOW_AFTER_S = mesh_progress.SHOW_AFTER_S, 0.0
-    mesh_progress.ON_SHOW = on_show
-    s.click_browser_row(NAME)
-    s.menu("CONVERT", "Convert Mesh")
-
-
-def e_stopped():
-    from fission180 import mesh_progress
-
-    mesh_progress.SHOW_AFTER_S, mesh_progress.ON_SHOW = state["after"], None
-    p = m.panel()
-    h.check("one window, looking for crossing faces", len(state["windows"]) == 1
-            and state["windows"][0].startswith("Convert Mesh: looking"), state["windows"])
-    h.check("the dialog stays and says that nothing was converted",
-            p is not None and "Cancelled: the mesh was not converted" in p.message.text(),
-            p and p.message.text())
+    h.check("the dialog stays and says that nothing was converted, no question of FreeCAD's",
+            p is not None and "nothing was converted" in p.message.text(), p and p.message.text())
+    h.check("one window for the whole conversion", state["windows"] == [], state["windows"])
     h.task_button("Cancel")
 
 
 def d_end():
+    from fission180 import mesh_progress
+
+    mesh_progress.ON_SHOW = None
     h.check("dialog closed again", m.panel() is None)
     h.check("Cancel leaves the body as it was", m.shown(body())
             and len(App.ActiveDocument.Objects) == state["bodies"], App.ActiveDocument.Objects)
@@ -224,6 +204,6 @@ h.run(
     [i.new_design("MeshBig")]
     + m.insert_file(ring_file())
     + [a_open, a_preview, a_stopped, a_done, b_open, b_preview, b_cancel, b_gone, c_groups, c_cut,
-       c_reduce, c_done, d_converted, e_open, e_stopped, d_end],
+       c_reduce, c_done, d_stopped, d_end],
     paced_by="state",
 )

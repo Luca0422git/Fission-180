@@ -52,15 +52,16 @@ def _boxes_agree(answer, run):
             problems.append("%s: inspect_design says %s, optimal %s" % (body.Label, said, want))
         if abs(row["volume_mm3"] - shape.Volume) > 1e-6 * max(1.0, shape.Volume):
             problems.append("%s volume %s != %s" % (body.Label, row["volume_mm3"], shape.Volume))
-        # (a round face's seam is no edge to anybody, unless there is nothing else, as a selector
-        # has it: geometry_facts.counts)
-        real = [e for e in shape.Edges if not e.Degenerated]
+        # (a round face's seam is no edge to anybody: geometry_facts.counts)
         seen = [
-            e for e in real if not any(e.isSeam(f) for f in shape.ancestorsOfType(e, Part.Face))
+            e
+            for e in shape.Edges
+            if not e.Degenerated
+            and not any(e.isSeam(f) for f in shape.ancestorsOfType(e, Part.Face))
         ]
-        if (row["faces"], row["edges"]) != (len(shape.Faces), len(seen or real)):
+        if (row["faces"], row["edges"]) != (len(shape.Faces), len(seen)):
             problems.append("%s counts %s" % (body.Label, row))
-        if row.get("valid") is not bool(shape.isValid()):
+        if row.get("valid", True) is not bool(shape.isValid()):
             problems.append("%s valid %s" % (body.Label, row.get("valid")))
     return "; ".join(problems) or None
 

@@ -92,10 +92,9 @@ def refind(shape, name, memo):
         except Exception:
             pass
     if best is None:
-        # (Edit Flat Pattern only opens the flat pattern: it cannot pick another face)
         raise FlatPatternError(
-            "the stationary face is gone after an edit: delete the Flat Pattern and create it "
-            "again from another top or bottom face"
+            "the stationary face is gone after an edit: lay the flat pattern from another top or "
+            "bottom face (right-click it in the browser > Edit Flat Pattern)"
         )
     return best[1]
 
@@ -526,6 +525,20 @@ def create(body, face, name="FlatPattern"):
     obj.recompute()
     log("flat pattern of %s from %s" % (body.Label, face))
     return obj
+
+
+def current_face(fp):
+    """'FaceN' of its body's last step the flat pattern lies on now; FlatPatternError when that
+    face is gone."""
+    return refind(folded_shape(fp.Body), fp.Face, json.loads(fp.FaceMemo or "{}"))
+
+
+def lies_on(fp, face):
+    """True when the flat pattern is laid from this face already, and computed."""
+    try:
+        return "Invalid" not in fp.State and current_face(fp) == face
+    except Exception:
+        return False
 
 
 def set_face(fp, face):

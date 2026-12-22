@@ -208,7 +208,7 @@ def headless(check):
     env = dict(
         os.environ,
         FISSION180_AI_SESSIONS=sessions,
-        FISSION180_TEST_TOOLS="1",
+        FISSION180_TEST_TOOLS="Fission180Tests.headless.pretend_tools",
         FISSION180_AI_NAMES="off",
         FISSION180_AI_EARLY="12",
     )
@@ -317,7 +317,7 @@ def in_a_window(check, program, qt):
     env.update(
         FREECAD_USER_HOME=home,
         FISSION180_AI_SESSIONS=sessions,
-        FISSION180_TEST_TOOLS="1",
+        FISSION180_TEST_TOOLS="Fission180Tests.headless.pretend_tools",
         FISSION180_AI_NAMES="off",
         FISSION180_NO_INTERNET="1",
     )
