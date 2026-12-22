@@ -11,6 +11,7 @@ has ("rename", "undo" and reading tools still work). A body or sketch counts as 
 name is no longer the one it was made with.
 """
 
+import contextlib
 import os
 
 from .. import log
@@ -23,9 +24,24 @@ from .catalog import NAMEABLE, SKETCH_TOOLS  # noqa: E402  (the tools that take 
 FORCE = None  # a test of the rule itself: True turns it on whatever the environment says
 
 
+_HELD = {"depth": 0}
+
+
+@contextlib.contextmanager
+def held():
+    """Names are asked for once the whole run of steps is over (run_steps), not between two."""
+    _HELD["depth"] += 1
+    try:
+        yield
+    finally:
+        _HELD["depth"] -= 1
+
+
 def enforced():
     """The rule is on for every AI; Fission 180's own test runs (run_tests.sh) drive the tools
     like scripts and turn it off with FISSION180_AI_NAMES=off, except the tests of the rule."""
+    if _HELD["depth"]:
+        return False
     if FORCE is not None:
         return bool(FORCE)
     return os.environ.get("FISSION180_AI_NAMES", "").strip().lower() != "off"

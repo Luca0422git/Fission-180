@@ -448,6 +448,118 @@ def script(agent, out_dir=None):
     return a.results
 
 
+UP = {"normal": "+z", "at": "top", "count": 1}  # (as AI apps write it: read as meant)
+
+
+def bracket_steps(radius=5):
+    return [
+        {"tool": "set_parameter", "args": {"parameters": {"half": "wall / 2", "wall": 6, "long": 80}}},
+        {
+            "tool": "create_sketch",
+            "args": {
+                "plane": "Top",
+                "geometry": [{"rect": [0, 0, "long", 40]}],
+                "name": "Plate outline",
+            },
+        },
+        {"tool": "extrude", "args": {"sketch": "Plate outline", "distance": "wall", "name": "Plate"}},
+        {
+            "tool": "hole",
+            "args": {"face": UP, "at": [40, 20, 6], "diameter": 6, "through": True, "name": "Bolt"},
+        },
+        {"tool": "fillet", "args": {"edges": {"parallel": "z", "count": 4}, "radius": radius}},
+        {"tool": "check_design"},
+        {"tool": "render", "args": {"width": 200, "height": 150}},
+    ]
+
+
+def bracket_volume(length=80.0, wall=6.0, radius=5.0):
+    corners = (4 - math.pi) * radius**2 if radius else 0.0
+    return (length * 40.0 - corners - math.pi * 9.0) * wall
+
+
+def one_call(agent):
+    """A part in one call (run_steps), in the words an AI app uses, and what an AI needs to get
+    the next call right: one Undo, a refusal that says which step and what there is (2026-12-22:
+    a plain bracket took 24 calls)."""
+    a = agent
+    a.call("new_design", {"name": "OneCall"})
+    r = a.call("run_steps", {"name": "Bracket", "steps": bracket_steps()})
+    text = text_of(r)
+    a.check("run_steps: every step has its line", "\n5. Fillet1 = " in text, text[:600])
+    a.check("... the hole says what it is", "1 hole, 6 mm through" in text, text[:600])
+    a.check("... the bodies are told once", text.count("Bodies now: ") == 1, text[:600])
+    pictures = [c for c in r.get("content", []) if c["type"] == "image"]
+    a.check("... and its picture comes with it", len(pictures) == 1, len(pictures))
+    a.volume_is("the bracket is right", bracket_volume())
+    text = text_of(a.call("undo"))
+    a.check("one undo takes the whole call back", "No solid body yet" in text, text)
+    left = (json_of(a.call("get_timeline")) or {}).get("steps")
+    a.check("... and nothing of it is left", left == [], left)
+    a.call("redo")
+    a.volume_is("one redo brings it back", bracket_volume())
+    # several parameters at once, one Undo
+    a.call("set_parameter", {"parameters": {"long": 100, "wall": "half * 2 + 2", "half": 3}})
+    a.volume_is("three parameters in one call", bracket_volume(100.0, 8.0))
+    a.call("undo")
+    a.volume_is("... are one Undo step", bracket_volume())
+    # the names given work as ids, whatever their capitals
+    a.call("suppress_step", {"step": "bolt"})
+    a.volume_is("a step found by the name it was given", bracket_volume() + math.pi * 9.0 * 6.0)
+    a.call("suppress_step", {"step": "Bolt", "suppress": False})
+    # a step that fails: which one, what stands, one undo
+    pin = [
+        {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"circle": [130, 0, 5]}]}},
+        {
+            "tool": "extrude",
+            "args": {"profile": "$1", "distance": 10, "operation": "new_body", "name": "Pin"},
+        },
+        {"tool": "fillet", "args": {"edges": {"near": [130, 0, 10]}, "radius": 50}},
+        {"tool": "render"},
+    ]
+    text = text_of(a.call("run_steps", {"steps": pin}, expect_error=True))
+    a.check("the step that failed is named", "Stopped at step 3 of 4 (fillet)" in text, text)
+    a.check("... with the value that fits", "Largest radius that fits here" in text, text)
+    a.check("... and what to give again", "give only steps 3 to 4 again" in text, text)
+    a.check("... the steps before it stand", "Pin: 785.398 mm3" in text, text)
+    a.call("undo")
+    text = text_of(a.call("run_steps", {"steps": pin, "on_error": "undo"}, expect_error=True))
+    a.check("on_error undo leaves nothing", "Everything was taken back" in text, text)
+    a.check("... no pin", "Pin" not in text.partition("taken back")[2], text)
+    pin[1]["args"]["wibble"] = 1
+    text = text_of(a.call("run_steps", {"steps": pin}, expect_error=True))
+    a.check("wrong arguments are found before anything runs", "step 2 (extrude)" in text, text)
+    a.volume_is("the bracket stands as it was", bracket_volume())
+    # nothing is taken for something else without a word: a point off the face, a name twice
+    beside = {"face": dict(UP), "at": [220, 20, 6], "diameter": 6, "through_all": True}
+    text = text_of(a.call("hole", beside, expect_error=True))
+    a.check("a hole beside the part is refused", "is not on that face" in text, text)
+    twin = {"plane": "XY", "geometry": [{"rect": [200, 0, 240, 40]}], "name": "Plate outline"}
+    a.call("create_sketch", twin)
+    text = text_of(
+        a.call("extrude", {"profile": "Plate outline", "distance": 5}, expect_error=True)
+    )
+    a.check("a name two sketches have gets both ids", "Sketch1" in text and "Sketch2" in text, text)
+    a.call("undo")
+    # picking: the openings' edges, the nearest one, and refusals that say what there is
+    a.call(
+        "fillet",
+        {"edges": {"on_faces": dict(UP), "loop": "inner", "count": 1}, "radius": 0.5},
+    )
+    text = text_of(a.call("undo"))
+    r = a.call("chamfer", {"edges": {"near": [0, 20, 6], "type": "line"}, "size": 1})
+    a.check("the edge nearest a point", "1 edge" in text_of(r), text_of(r))
+    a.call("undo")
+    r = a.call("fillet", {"edges": {"type": "circle", "radius": 4}, "radius": 1}, expect_error=True)
+    a.check("a count left out is no trap", r.get("isError"), text_of(r))
+    edges = {"parallel": [0, 0, 1], "at": {"axis": "x", "value": 41}, "count": 2}
+    text = text_of(a.call("fillet", {"edges": edges, "radius": 1}, expect_error=True))
+    a.check("the filter that left nothing is named", "centre at x = 41 (theirs:" in text, text)
+    text = text_of(a.call("edit_step", {"step": "Bolts", "diameter": 5}, expect_error=True))
+    a.check("a wrong name gets the near ones", "Hole1 (Bolt)" in text, text)
+    return a.results
+
+
 def command_line(agent, path, out_dir):
     """The saved part checked and drawn from the command line (fission180-cli check / render)."""
     cli = os.path.join(REPO, "tools", "fission180", "fission180-cli")
@@ -559,6 +671,7 @@ def run_over_mcp(command, out_dir=None):
             str(docs)[:200],
         )
         script(agent, out_dir)
+        one_call(agent)
         if agent.ids.get("file"):
             client.close()
             command_line(agent, agent.ids["file"], out_dir)

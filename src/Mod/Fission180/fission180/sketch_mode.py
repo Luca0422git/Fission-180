@@ -816,9 +816,17 @@ def _glued_next(doc):
 
 
 def _merge_recompute_step(doc, undo):
-    if _merging["busy"]:
+    from . import undo_groups
+
+    if _merging["busy"] or undo_groups.busy():
         return
     try:
+        # (what an AI built in one call goes in one Ctrl+Z, however many steps it is)
+        more = undo_groups.rest(doc, undo)
+        if more:
+            name = doc.Name
+            QtCore.QTimer.singleShot(0, lambda: _rest_of_group(name, undo, more))
+            return
         if undo:
             # the step just undone is first in the redo list
             go_on = _glued_next(doc) and bool(doc.UndoNames)
@@ -831,6 +839,15 @@ def _merge_recompute_step(doc, undo):
     if go_on:
         name = doc.Name
         QtCore.QTimer.singleShot(0, lambda: _one_more_step(name, undo))
+
+
+def _rest_of_group(doc_name, undo, more):
+    from . import undo_groups
+
+    try:
+        undo_groups.run_rest(App.getDocument(doc_name), undo, more)
+    except Exception as exc:
+        warn("undo: %s" % exc)
 
 
 def _one_more_step(doc_name, undo):

@@ -220,6 +220,45 @@ def selection_and_window_render():
 
 
 # -- Path 4 -------------------------------------------------------------------------------------
+def one_call_one_ctrl_z():
+    """run_steps in the window: the same checks as without one, and the person's own Ctrl+Z and
+    Ctrl+Y take the whole call (undo_groups: sketch_mode's observer takes the rest along)."""
+    from Fission180Tests.headless import agent_e2e
+
+    agent = agent_e2e.Agent(call, read)
+    try:
+        agent_e2e.one_call(agent)
+    except Exception as exc:
+        h.check("the one-call script ran to the end", False, exc)
+    for row in agent.results:
+        h.check("agent: %s" % row["check"], row["ok"], row["detail"])
+    doc = App.ActiveDocument
+    before = list(doc.UndoNames)
+    steps = agent_e2e.bracket_steps()[1:4]
+    steps[0]["args"].update(geometry=[{"rect": [200, 0, 240, 40]}], name="Second outline")
+    steps[1]["args"].update(sketch="Second outline", operation="new_body", name="Second")
+    steps[2]["args"].update(at=[220, 20, 6], name="Second bolt")
+    result = call("run_steps", {"name": "Second plate", "steps": steps})
+    h.check("a second part in one call", not result.get("isError"), result)
+    made = len(doc.UndoNames) - len(before)
+    h.check("... of several steps", made >= 3, doc.UndoNames[:6])
+    Gui.runCommand("Std_Undo")
+    h.wait_for(lambda: list(doc.UndoNames) == before, "one Ctrl+Z to take the whole call back")
+    h.check("one Ctrl+Z took the whole call back", list(doc.UndoNames) == before, doc.UndoNames[:6])
+    h.settle()
+    Gui.runCommand("Std_Redo")
+    h.wait_for(lambda: len(doc.UndoNames) == len(before) + made, "one Ctrl+Y to bring it back")
+    h.check("one Ctrl+Y brought it back", len(doc.UndoNames) == len(before) + made)
+    h.settle()
+    bodies = [o for o in doc.Objects if o.TypeId == "PartDesign::Body" and o.Label == "Second"]
+    h.check(
+        "... whole",
+        len(bodies) == 1 and abs(bodies[0].Shape.Volume - (1600 - 3.141592653589793 * 9) * 6) < 1e-3,
+        [b.Shape.Volume for b in bodies],
+    )
+
+
+# -- Path 5 -------------------------------------------------------------------------------------
 def stop():
     from fission180 import preferences_ui
     from fission180.ai import bridge
@@ -231,4 +270,8 @@ def stop():
     h.check("no pop-up left", not h.popups(), h.popups())
 
 
-h.run("ai_agent_e2e", [start, agent_builds_and_checks, selection_and_window_render, stop], paced_by="state")
+h.run(
+    "ai_agent_e2e",
+    [start, agent_builds_and_checks, selection_and_window_render, one_call_one_ctrl_z, stop],
+    paced_by="state",
+)

@@ -39,6 +39,8 @@ SELECTOR_KEYS = (
     "on_faces",
     "not_on_faces",
     "at",
+    "loop",
+    "near",
     "all",
     "count",
     "any_of",
@@ -64,6 +66,10 @@ SELECTOR_HELP = "\n".join(
         "of them: keeps the elements whose centre lies at the extreme (or at that coordinate)"
         " along the axis, among those the filters above kept; a list applies each condition "
         "in turn.",
+        '  loop: "outer" or "inner" (edges, with on_faces): only the outside outline of those '
+        "faces, or only the edges round the openings in them (a box's inner rim).",
+        "  near: [x, y, z]: the one nearest to this point, among those the filters above kept "
+        "(with count: that many).",
         "  all: true: every edge or face (combine with nothing else except count).",
         "  count: a whole number: the pick must contain exactly this many, or the tool fails "
         "instead of changing the wrong geometry. Always give it.",
@@ -346,6 +352,8 @@ def _selector_properties():
         "at": {
             "description": '{"axis": "x"|"y"|"z", "value": "max"|"min"|number} or a list ' "of them"
         },
+        "loop": {"type": "string", "enum": ["outer", "inner"]},
+        "near": dict(numbers(3), description="[x, y, z]: the nearest to this point"),
         "all": {"type": "boolean"},
         "count": {"type": "integer", "minimum": 1},
         "any_of": {"type": "array", "items": {"type": "object"}, "minItems": 1},
@@ -360,7 +368,8 @@ def _selector_properties():
 FULL_SELECTOR_SUMMARY = (
     "A selector picks faces or edges by their geometry, never by names like \"Edge7\": type, "
     "normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces "
-    '(a face selector), at {"axis": "x"|"y"|"z", "value": "max"|"min"|mm} (or a list), all, '
+    '(a face selector), at {"axis": "x"|"y"|"z", "value": "max"|"min"|mm} (or a list), '
+    "loop outer | inner (with on_faces), near [x, y, z] (the nearest one), all, "
     "any_of [selectors], count (always give it: the tool refuses a different number). Example: "
     'the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": '
     '4}. The full rules: the server\'s instructions (Selectors) or get_help topic selectors.'
@@ -570,6 +579,13 @@ def check_selector(spec, path, element, problems):
             if element != "edges":
                 problems.append("%s.%s only applies to edges" % (path, key))
             check_selector(spec[key], "%s.%s" % (path, key), "faces", problems)
+    if "loop" in spec:
+        if spec["loop"] not in ("outer", "inner"):
+            problems.append("%s.loop must be outer or inner" % path)
+        elif element != "edges" or "on_faces" not in spec:
+            problems.append("%s.loop goes with on_faces (the face whose outline it is)" % path)
+    if "near" in spec and not are_numbers(spec["near"], 3):
+        problems.append("%s.near must be [x, y, z]" % path)
     if "on_faces" in spec and "not_on_faces" in spec:
         problems.append("%s: give on_faces or not_on_faces, not both" % path)
     if "at" in spec:
