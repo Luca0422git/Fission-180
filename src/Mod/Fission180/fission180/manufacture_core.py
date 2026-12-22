@@ -1836,7 +1836,7 @@ _OPTIONAL_NUMBERS = (
     "lead_linear",
     "helix_diameter",
 )
-_WHOLE_NUMBERS = ("finishing_passes", "count")
+_WHOLE_NUMBERS = ("finishing_passes", "roughing_count", "count")
 
 
 def _numbers_of(values, base):
@@ -1864,6 +1864,12 @@ def _numbers_of(values, base):
 def op_options(kind, given=None):
     """An operation's options, complete: OP_DEFAULTS, the kind's own defaults, `given`."""
     op_info(kind)
+    given = dict(given or {})
+    for group in ("geometry", "heights", "passes", "linking", "feeds"):
+        if group in given and not isinstance(given[group], dict):
+            raise CamError("%s is a group of options." % group.capitalize())
+    if isinstance((given.get("geometry") or {}).get("tabs"), bool):  # (true: tabs as they come)
+        given["geometry"] = dict(given["geometry"], tabs={"on": given["geometry"]["tabs"]})
     out = merge(merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind)), given)
     tabs = out["geometry"]["tabs"]
     defaults = merge(OP_DEFAULTS, KIND_DEFAULTS.get(kind))
@@ -3584,6 +3590,8 @@ NC_DEFAULTS = {
     "units": "mm",
     "folder": "",  # the output folder
     "file": "",  # the file's name ("": from the name and the post's extension)
+    "retract": "clearance",  # Safe Retracts (manufacture_post.SAFE_RETRACTS)
+    "split": "none",  # Split File: "tool" makes a file for each tool
     "operations": [],  # the operations' object names, in any order (posted in browser order)
 }
 
@@ -3601,6 +3609,13 @@ def nc_options(given=None):
     refused = units_refusal(out["post"], out["units"])
     if refused:
         raise CamError(refused)
+    from . import manufacture_post
+
+    refused = manufacture_post.retract_refusal(out["post"], out["retract"])
+    if refused:
+        raise CamError(refused)
+    if out["split"] not in [k for k, _t in manufacture_post.SPLITS]:
+        raise CamError("Split File is none or tool.")
     out["operations"] = [str(n) for n in out.get("operations") or []]
     out["file"] = str(out.get("file") or "").strip()
     out["folder"] = str(out.get("folder") or "").strip()
