@@ -10,7 +10,7 @@ One data module per ribbon tab family, each `TIPS = {"<command id>": {...}}`:
 
     solid, surface                        (builder tips-solid)
     sketch, drawing, utilities            (tips-sketch-drawing)
-    mesh, sheet_metal, plastic,           (tips-workspaces)
+    mesh, form, sheet_metal, plastic,     (tips-workspaces)
     simulation, manufacture, animation
 
 A command id is the first command name of a ribbon item (ribbon_config: "Fission180_Fillet",
@@ -47,6 +47,7 @@ MODULES = (
     "drawing",
     "utilities",
     "mesh",
+    "form",
     "sheet_metal",
     "plastic",
     "simulation",
@@ -59,6 +60,7 @@ TAB_MODULES = {
     "surface": "surface",
     "mesh": "mesh",
     "mesh_direct": "mesh",
+    "form": "form",
     "sheet_metal": "sheet_metal",
     "flat_pattern": "sheet_metal",
     "plastic": "plastic",

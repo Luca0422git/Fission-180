@@ -409,8 +409,12 @@ class ToolPanel(taskui.Panel):
         self.activate((self.tool.waiting(self.boxes) or self.tool.needs[0]).name if self.tool.needs else None)
         self._show_rows()
         self._recompute()
-        if self.tool.handles is not None:
-            self.handles = self.tool.handles(self)
+        from . import form_place_ui
+
+        handles = self.tool.handles or form_place_ui.handles_for(key)
+        if handles is not None:
+            self.handles = handles(self)
+            self._recompute()
 
     # -- its rows ------------------------------------------------------------------------------
     def _row(self, option):
@@ -457,6 +461,8 @@ class ToolPanel(taskui.Panel):
         if self._closed or getattr(self, "_writing", False):
             return
         self.touched.add(name)
+        if hasattr(self.handles, "finish"):  # (a number typed ends the placing with the mouse)
+            self.handles.finish()
         self.values[name] = self.rows[name][3]()
         self._show_rows()
         self.schedule()
@@ -564,9 +570,12 @@ class ToolPanel(taskui.Panel):
         if self._closed:
             return
         self.result = None
-        if self.tool.waiting(self.boxes) is not None:
-            self.message.setText("")
+        ask = getattr(self.handles, "prompt", None)
+        placing = self.handles is not None and getattr(self.handles, "busy", lambda: False)()
+        if self.tool.waiting(self.boxes) is not None or placing:
+            self.message.setText(ask() if placing else "")
             self.session.show()
+            self._place_arrows()
             return
         try:
             cage, after = self.tool(self.session.cage, self.boxes, self.values, self.session.context())
@@ -574,7 +583,7 @@ class ToolPanel(taskui.Panel):
             if wrong:
                 raise fc.FormError(wrong[0])
         except fc.FormError as exc:
-            self.message.setText("⚠ %s" % exc)
+            self.message.setText((ask() if ask is not None else "") or "⚠ %s" % exc)
             self.session.show()
         except Exception as exc:
             warn("Form, %s: %s" % (self.title, exc))
@@ -590,15 +599,19 @@ class ToolPanel(taskui.Panel):
 
     # -- its arrows (Option.handle) -------------------------------------------------------------------
     def _place_arrows(self):
+        from . import form_place_ui
+
+        placing = getattr(self.handles, "busy", lambda: False)()
         for option in self.tool.options:
-            if option.handle is None:
+            handle = form_place_ui.arrow_for(self.key, option)
+            if handle is None:
                 continue
             at, arrow = None, self.arrows.get(option.name)
             if arrow is not None and arrow.dragging():
                 continue  # (it stays where the hand has it)
-            if self.tool.waiting(self.boxes) is None and option.is_shown(self.values):
+            if self.tool.waiting(self.boxes) is None and option.is_shown(self.values) and not placing:
                 try:
-                    at = self._arrow_at(option)
+                    at = self._arrow_at(handle)
                 except Exception as exc:
                     log("Form, %s: no arrow (%s)" % (self.title, exc))
             if at is None:
@@ -616,10 +629,10 @@ class ToolPanel(taskui.Panel):
                 if abs(arrow.value() - self.values[option.name]) > 1e-9:
                     arrow.set_value(self.values[option.name])
 
-    def _arrow_at(self, option):
+    def _arrow_at(self, handle):
         picks = self.picks()
-        if callable(option.handle):
-            return option.handle(self.session.cage, picks, self.values, self.session.context())
+        if callable(handle):
+            return handle(self.session.cage, picks, self.values, self.session.context())
         from . import form_edit
 
         if self._still is None:  # (the picture may show the preview: the arrow starts from before it)
@@ -652,11 +665,17 @@ class ToolPanel(taskui.Panel):
         self.value_boxes.attach(arrow, name, lambda: self.rows[name][1].text(), typed)
         return arrow
 
+    def undo_inside(self):
+        act = getattr(self.handles, "undo_inside", None)
+        return act is not None and act()
+
     def on_handle(self, pixel):
         return any(arrow.hit(pixel) for arrow in self.arrows.values())
 
     def accept(self):
         self._timer.stop()
+        if hasattr(self.handles, "finish"):
+            self.handles.finish()
         self._recompute()
         if self.result is None:
             need = self.tool.waiting(self.boxes)
@@ -664,6 +683,8 @@ class ToolPanel(taskui.Panel):
                 self.message.setText("⚠ %s first." % need.prompt)
             return False
         cage, after = self.result
+        if self.outside is not None:  # (a body made only to show the origin's planes on)
+            self.outside.release()
         if self.tool.changes and cage is not self.session.cage:
             self.session.keep(cage, after)
         return super().accept()
