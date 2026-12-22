@@ -718,6 +718,19 @@ def hole_across_a_bend():
         _call("undo")
 
 
+def _saved_and_opened():
+    """The design saved, closed and opened again, everything computed anew."""
+    import FreeCAD as App
+
+    path = os.path.join(tempfile.mkdtemp(prefix="sm_tab_saved_"), "saved.FCStd")
+    _doc().saveAs(path)
+    App.closeDocument(_doc().Name)
+    App.openDocument(path)
+    for obj in _doc().Objects:
+        obj.touch()
+    _doc().recompute()
+
+
 def front_plane_flange():
     """A flange of a sketch on the Front plane goes to +Y, as an extrude of that sketch: it went
     to -Y. One made before, or by an older step list, stays where it is."""
@@ -736,6 +749,8 @@ def front_plane_flange():
     other = [o for o in _doc().Objects if o.TypeId == "PartDesign::Body"][-1].Shape.BoundBox
     _print(abs(other.YMin) < 1e-6 and abs(other.YMax - 5) < 1e-6,
            "...an extrude of its sketch: y %.3f to %.3f" % (other.YMin, other.YMax))
+    _saved_and_opened()
+    _print(box() == [0, 1], "...saved and opened again: y %s" % box())
     step = [o for o in _doc().Objects if flange.is_flange(o)][0]
     step.setPropertyStatus(flange.FRONT, "-LockDynamic")
     step.removeProperty(flange.FRONT)  # (a design saved before)
@@ -803,7 +818,10 @@ def flat_square_to_the_fold():
     _near("a triangular web, laid square: long side", found[1], 150 + more, 1e-3)
     _near("...short side", found[0], 120 + more, 1e-3)
     _print("%.4f" % found[1] in _state["text"].split("{")[0], "...the answer says the blank's size")
+    _saved_and_opened()
     fp = flatpattern.all_of(_doc())[0]
+    size = (fp.FlatLength.Value, fp.FlatWidth.Value)
+    _near("...saved and opened again", max(size), 150 + more, 1e-3)
     setattr(fp, flatpattern.SQUARE, False)  # (one saved before)
     _doc().recompute()
     _print(fp.FlatLength.Value > 200, "...one saved before stays: %.3f" % fp.FlatLength.Value)
