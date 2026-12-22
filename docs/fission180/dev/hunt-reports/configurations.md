@@ -68,9 +68,9 @@ Nothing: the panel, the table and the commands were all missing.
 
 ## Choices, and what to look at
 
-- **VR palette.** The new panel's name needs room on the ring. To keep every icon at its full 2 cm, the
-  ring's inner radius went from 16.3 to 18.25 cm, and the number pad inside it grows with it. VR's
-  scenarios pass; nobody has looked at it in a headset.
+- **VR palette.** The ring has the size Luca knows (16.3 cm inside, 21.9 cm outside). CONFIGURE has no
+  place of its own there: its tool stands beside New Component under ASSEMBLE, and its commands come
+  after ASSEMBLE's in the fanned-out list (`vr_menus_core.GUESTS`). The first version had widened the ring by 2 cm.
 - `theme_identity.json` got the two new icons (added only, no existing entry changed).
 - Deleting the active configuration makes the original one active first.
 - An eye, a material or a suppression changed outside the table belongs to the active configuration.
@@ -120,7 +120,7 @@ On the last code, unless it says otherwise:
 - New: theme tables group columns (materials and appearances have theirs by themselves).
 - New: Claude and other AI apps can list, make, change, insert, draw and export configurations.
 - Fixed: a part inserted from another design now weighs what its own material weighs, not steel.
-- Changed: the VR palette's ring is about 2 cm larger, to make room for the new panel.
+- VR: the CONFIGURE commands are in the palette under ASSEMBLE; the ring is as big as before.
 
 ## How Fusion does it (the plan I built from)
 

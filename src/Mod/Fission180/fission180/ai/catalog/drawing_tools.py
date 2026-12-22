@@ -54,6 +54,7 @@ ANNOTATION_KINDS = (
     "bend_table",
     "balloon",
     "center_marks",
+    "configuration_table",
 )
 GEOMETRY_KINDS = ("center_mark", "centerline", "center_mark_pattern", "edge_extension")
 SYMBOL_KINDS = ("surface_texture", "feature_control_frame", "datum_identifier")
@@ -646,7 +647,7 @@ def _extra_annotation(args, problems):
     kind = args.get("kind")
     if kind in ("text", "leader") and not args.get("text"):
         problems.append("%s needs text" % kind)
-    if kind != "text" and kind is not None and "view" not in args:
+    if kind not in ("text", "configuration_table", None) and "view" not in args:
         problems.append("%s needs view" % kind)
     if kind == "leader" and "pick" not in args:
         problems.append("leader needs pick: the edge the arrow goes on")
@@ -670,7 +671,8 @@ define(
     "parts_list (a table of the view's components with balloons, at = its top-left corner; "
     "balloons false: none), bend_table (a flat pattern view: its bends, with identifiers on "
     "the view), balloon (view, component: a parts-list part number or body id; its arrow on "
-    "an edge of that part, at: the balloon) or center_marks (a centre mark on every circle of "
+    "an edge of that part, at: the balloon), configuration_table (a row for each configuration "
+    "of the design, a column for each configured value, at = its top-left corner) or center_marks (a centre mark on every circle of "
     "a view that has none). Answers the ids.",
     schema(
         {

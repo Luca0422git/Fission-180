@@ -10,7 +10,7 @@ setting values in code. Not a scenario itself (it lives outside scenarios/).
 import warnings
 
 import FreeCADGui as Gui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
@@ -46,6 +46,12 @@ def choose(combo, text):
     combo.activated.connect(took)
     try:
         combo.setFocus()
+        under = QtWidgets.QApplication.widgetAt(QtGui.QCursor.pos())
+        if under is not None and under.isAncestorOf(combo):
+            # The pointer rests on a blank part of the panel (a menu was over it): FreeCAD's
+            # overlay asks where the pointer is, not where the press is, and gives a press
+            # there to the 3D view (OverlayManager.cpp). A person's pointer is on the list.
+            h.pointer_to(combo, combo.rect().center())
         QtTest.QTest.mouseClick(combo, QtCore.Qt.LeftButton)  # opens the list
         view = combo.view()
         h.wait_for(view.isVisible, "the list of %s to open" % (combo.objectName() or "a drop-down"))

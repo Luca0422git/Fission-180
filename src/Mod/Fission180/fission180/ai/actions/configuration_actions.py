@@ -3,6 +3,7 @@
 fission180/ai/catalog/configuration_tools.py), with the same code as the Configuration Table
 (fission180/configurations.py)."""
 
+import contextlib
 import os
 
 from ..executor import UserError, _broken, json_result
@@ -26,11 +27,15 @@ def _row(doc, name):
 def _columns(doc, table):
     """[{"id", "kind", "name"}] of the aspects, as an AI names them."""
     conf, core = _modules()
-    kinds = {"model": "size", "visible": "visibility"}
+    kinds = {"model": "size", "visible": "visibility", "sheet_rule": "sheet_metal_rule"}
     return [
         {
             "id": column["id"],
-            "kind": kinds.get(column["kind"], column["kind"]),
+            "kind": (
+                column["name"]
+                if column["kind"] == "property"
+                else kinds.get(column["kind"], column["kind"])
+            ),
             "name": conf.column_label(doc, column),
             **({"target": column["object"]} if column.get("object") else {}),
         }
@@ -66,6 +71,16 @@ def _value(doc, column, value):
         if not isinstance(value, bool):
             raise UserError("%s takes true or false, not %r." % (column.get("label"), value))
         return value
+    if kind == "insert":
+        for row_id, name in conf_rows(doc, column):
+            if str(value).lower() == name.lower():
+                return row_id
+        raise UserError(
+            "%s has no configuration %r (it has: %s)."
+            % (column.get("label"), value, ", ".join(n for _i, n in conf_rows(doc, column)))
+        )
+    if kind in ("property", "sheet_rule", "plastic_rule"):
+        return str(value or "")
     if kind == "material":
         for row in material.available():
             if str(value).lower() in (row["key"].lower(), row["label"].lower()):
@@ -89,6 +104,11 @@ def _value(doc, column, value):
         )
         return "%r%s" % (value, {"length": " mm", "angle": " deg"}.get(size, ""))
     return str(value)
+
+
+def conf_rows(doc, column):
+    conf, _core = _modules()
+    return conf.inserted_rows(doc.getObject(column["object"]))
 
 
 def _place(doc, column):
@@ -122,7 +142,14 @@ def _described(doc):
                 {
                     "name": item["name"],
                     "active": item["id"] == table["active"],
-                    "values": {c["name"]: values[c["id"]] for c in columns},
+                    "values": {
+                        shown["name"]: (
+                            conf.value_words(doc, column, values[column["id"]])
+                            if column["kind"] == "insert"
+                            else values[column["id"]]
+                        )
+                        for shown, (_theme, column) in zip(columns, core.places(table))
+                    },
                 }
             )
     shown = [
@@ -144,7 +171,11 @@ def _aspect(ctx, doc, wanted):
     conf, _core = _modules()
     from ... import bodies, components, parameters
 
-    kind, target = wanted["kind"], wanted["target"]
+    kind, target = wanted["kind"], wanted.get("target")
+    if kind in ("part_number", "description"):
+        return conf.aspect_for(doc, "property", name=kind)
+    if kind == "plastic_rule" and target is None:
+        return conf.aspect_for(doc, "plastic_rule")
     if kind == "parameter":
         return conf.aspect_for(doc, "parameter", name=target)
     obj = ctx.resolve(target, "step, body or component")
@@ -162,7 +193,10 @@ def _aspect(ctx, doc, wanted):
         kind == "visibility" and not components.is_component(obj)
     ):
         obj = bodies.body_of(obj) or obj
-    return conf.aspect_for(doc, {"visibility": "visible"}.get(kind, kind), obj)
+    if kind == "sheet_metal_rule":
+        obj = bodies.body_of(obj) or obj
+    own = {"visibility": "visible", "sheet_metal_rule": "sheet_rule"}
+    return conf.aspect_for(doc, own.get(kind, kind), obj)
 
 
 @action("edit_configurations")
@@ -178,7 +212,11 @@ def edit_configurations(ctx, args):
         row_id = _row(doc, args["configuration"])
     text = "Done."
     try:
-        with timeline_ops.undo_title(ctx.title), conf.one_step(doc, ctx.title):
+        # (one undo step for the two that do several things; the others are one already, and an
+        # inserted part's design must be read before the step opens: design_insert.made_ready)
+        several = what in ("add", "duplicate")
+        whole = conf.one_step(doc, ctx.title) if several else contextlib.nullcontext()
+        with timeline_ops.undo_title(ctx.title), whole:
             if what == "create":
                 conf.create(doc)
                 text = "The design is a configured one; its configuration is %r." % (
