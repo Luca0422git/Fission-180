@@ -22,6 +22,8 @@ units       no G20 / G21 before the first move
 start       moving sideways before the height is known
 table       deeper under the stock than `under` mm
 dogleg      a rapid sideways and down at once, near the material
+hand        the program stops for a person (M0) while the spindle turns
+setups      not every setup of the program is cut
 tool        a tool number the operations do not have
 deep        one pass deeper than 1.5 times the tool's diameter with its whole width in material, or
             than 2.2 times with more than half of it
@@ -196,6 +198,7 @@ class Run:
         self.scale = None
         self.spindle, self.speed, self.feed = None, 0.0, 0.0
         self.margin = 1.0
+        self.next_block = None  # called at (M0 | "G55"): the cubes the tool is over from now on
         self.moves = 0
         self.was, self.sum, self.load = None, [0.0, 0.0, 0], 0
         self.fed = [0.0, 1e9, 0.0, 0.0]  # how far straight down in material, from where
@@ -325,7 +328,7 @@ class Run:
 
     def play(self, program):
         step = 0.75 * self.block.cell
-        mode, cycle, back = None, {}, 98
+        mode, plain, cycle, back = None, None, {}, 98
         initial = None
         tool_word = None
         absolute = True
@@ -337,9 +340,19 @@ class Run:
             if 20.0 in gs or 21.0 in gs:
                 self.scale = 25.4 if 20.0 in gs else 1.0
             k = self.scale or 1.0
+            for g in gs:
+                if g in (54.0, 55.0, 56.0, 57.0, 58.0, 59.0) and self.next_block is not None:
+                    self.next_block(self, "G%d" % g)
             for m in ms:
+                if m == 0:
+                    if self.spindle is not None:
+                        self.fault("hand", self.speed, line, "M0 with the spindle turning")
+                    if self.next_block is not None:
+                        self.next_block(self, "M0")
                 if m in (3, 4):
                     self.spindle = m
+                elif m == 29:  # (rigid tapping: the cycle turns the spindle itself)
+                    self.spindle = 3
                 elif m in (5, 2, 30):
                     self.spindle = None
                 elif m == 6:
@@ -363,13 +376,13 @@ class Run:
                 continue
             for g in gs:
                 if g in (0.0, 1.0, 2.0, 3.0):
-                    mode = int(g)
+                    mode = plain = int(g)
                 elif g in (73.0, 74.0, 81.0, 82.0, 83.0, 84.0, 85.0, 33.1):
                     mode = g
                     cycle = {}
                     initial = self.pos[2]
                 elif g == 80.0:
-                    mode = None
+                    mode = plain  # (the G0 or G1 before the cycle is still on)
                 elif g in (98.0, 99.0):
                     back = int(g)
             if not any(c in w for c in "XYZ") or mode is None:

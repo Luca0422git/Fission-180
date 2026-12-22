@@ -2372,10 +2372,16 @@ def post_process(
     )
 
 
-def turn_stop(label):
+def turn_stop(label, tool=None, speed=0.0):
     """The lines that stop the machine before a setup that uses the same work offset as the
-    one before it (the part is turned or moved in the same vise between them)."""
-    return ["(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label), "M0"]
+    one before it (the part is turned or moved in the same vise between them). The spindle is
+    switched off first (M0 alone pauses LinuxCNC with the tool turning, over a person's hands)
+    and started again after Cycle Start."""
+    lines = ["M5", "(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label), "M0"]
+    if speed > 0:
+        left = str((tool or {}).get("hand") or "right") == "left"
+        lines.append("%s S%d" % ("M4" if left else "M3", round(speed)))
+    return lines
 
 
 def _comment_text(text):
@@ -2433,7 +2439,10 @@ def post_groups(
     for index, (setup, ops) in enumerate(groups):
         lines = []
         if index and fixtures[index] == fixtures[index - 1] and setup != groups[index - 1][0]:
-            lines = turn_stop(setup.Label)
+            options = op_data(ops[0])["options"]
+            lines = turn_stop(
+                setup.Label, options.get("tool"), float(core.feeds(options)["spindle_speed"])
+            )
         for k, op in enumerate(ops):
             # (FreeCAD's post puts the job's offset before every operation)
             own = [fixtures[index]] if fixtures[index] != fixtures[0] else []

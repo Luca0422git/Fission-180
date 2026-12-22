@@ -356,9 +356,94 @@ def block_of(setup, stock, cell=0.5):
     back = m.inverse()
     a, b = back.multVec(V(*lo)), back.multVec(V(*hi))
     box = [min(a[i], b[i]) for i in range(3)] + [max(a[i], b[i]) for i in range(3)]
-    return lib.Block(
+    made = lib.Block(
         box, lambda x, y, z: part_formula(*[np.asarray(c) for c in design(x, y, z)]), cell=cell
     )
+    # (each cube's place in the design, and the way back: for the setup after this one)
+    axes = [made.low[i] + (np.arange(made.n[i]) + 0.5) * made.cell for i in range(3)]
+    made.where = design(*np.meshgrid(*axes, indexing="ij"))
+
+    def back_to(x, y, z):
+        d = [np.asarray(c) - base[i] for i, c in enumerate((x, y, z))]
+        return [sum(ax[k][i] * d[i] for i in range(3)) for k in range(3)]
+
+    made.back = back_to
+    return made
+
+
+def programs():
+    """[(name, [setup options, [(kind, picks, tool, options)]] ...)]: whole programs. A setup's
+    stock is worked out from the part and what the setups before it cut (cubes kept)."""
+    mill6, mill4 = _long("flat", 6, number=1), _long("flat", 4, number=2)
+    face, drill8 = _long("flat", 16, number=3), _long("drill", 8, number=4)
+    drill6, ball = _long("drill", 6, number=5), _long("ball", 6, number=6)
+    steps = {"passes": {"multiple_depths": True, "stepdown": 3}}
+    up = {"stock": dict(STOCKS["loose"])}
+    top = [
+        ("face", "", face, steps),
+        ("adaptive2d", "pocket", mill6, steps),
+        ("pocket2d", "pocket", mill6, steps),
+        ("pocket2d", "groove", mill4, steps),
+        ("drill", "through", drill8, {"passes": {"cycle": "deep_drilling"}}),
+        ("drill", "blind", drill6, {}),
+        ("contour2d", "bottom", mill6, steps),
+    ]
+    low = {
+        "heights": {
+            "clearance": {"from": "retract", "offset": 1},
+            "retract": {"from": "feed", "offset": 1},
+            "feed": {"from": "top", "offset": 1},
+            "top": {"from": "model_top", "offset": -4},
+        }
+    }
+    slim = dict(up, wcs={"flip_z": True})
+    out = [
+        ("everything from the top", [(up, top)]),
+        ("everything, last to first", [(up, list(reversed(top)))]),
+        ("low heights after facing the plate", [(up, [
+            ("face", "", face, {"heights": {"bottom": {"from": "model_top", "offset": -4}}}),
+            ("pocket2d", "pocket", mill6, dict(steps, **low)),
+        ])]),
+        ("low heights, the boss still there", [(up, [
+            ("pocket2d", "pocket", mill6, dict(steps, **low)),
+            ("drill", "both", drill6, low),
+        ])]),
+        ("a low pocket, then across the boss", [(up, [
+            ("adaptive3d", "", mill6, steps),
+            ("pocket2d", "groove", mill4, dict(steps, **low)),
+            ("trace", "groove edge", mill4, low),
+        ])]),
+        ("a drill, then a mill in its hole", [(up, [
+            ("drill", "through", drill6, {}),
+            ("bore", "through", mill6, {}),
+        ])]),
+        ("turned over: the hole and the outline", [(slim, [
+            ("face", "", face, {}),
+            ("drill", "through", drill8, {}),
+        ])]),
+        ("two setups in one program", [
+            (up, top[:5]),
+            (dict(slim, stock={"mode": "preceding"}), [("face", "", face, steps)]),
+        ]),
+        ("the same setup twice, its own offset", [
+            (up, top[:1]),
+            (dict(up, post={"wcs_offset": 2}), top[2:4]),
+        ]),
+        ("two tools of one number", [(up, [
+            ("pocket2d", "pocket", mill6, steps),
+            ("pocket2d", "groove", dict(mill4, number=1), steps),
+        ])]),
+        ("a finish pass with a ball after clearing", [(up, [
+            ("adaptive3d", "", mill6, steps),
+            ("parallel", "", ball, {}),
+        ])]),
+        ("a finish pass with a ball, nothing cleared", [(up, [("parallel", "", ball, {})])]),
+        ("a mist and a flood tool", [(up, [
+            ("face", "", face, {"coolant": "flood"}),
+            ("pocket2d", "pocket", mill6, dict(steps, coolant="mist")),
+        ])]),
+    ]  # fmt: skip
+    return out
 
 
 def told_of(cam, setup, ops, posted):
@@ -407,6 +492,124 @@ def judge(name, block, program, tools, told, margin=1.0):
         return "warned", faults
     alarms = [t for t in told if any(re.search(p, t) for p in ALARM) and "experimental" not in t]
     return ("alarm" if alarms else "safe"), faults
+
+
+def play_programs(cam, doc, body, folder, only=""):
+    """Every whole program: posted (one setup) or as an NC Program (several)."""
+    from fission180 import manufacture_check
+
+    count = 0
+    for name, setups in programs():
+        if only not in name:
+            continue
+        count += 1
+        row = {"case": name}
+        made, program, groups, tools, told = [], "", [], [], []
+        try:
+            for options, ops in setups:
+                stock = dict(options.get("stock") or {})
+                if "mode" not in stock:
+                    stock.update(mode="relative", offset_mode="sides_top_bottom")
+                setup = cam.create_setup(doc, dict(options, stock=stock))
+                made.append(setup)
+                mine = [
+                    cam.add_operation(setup, k, picks_of(body, p), dict(o, tool=t))
+                    for k, p, t, o in ops
+                ]
+                tools += [t for _k, _p, t, _o in ops]
+                groups.append((setup, mine))
+                errors = cam.generate(mine)
+                if errors:
+                    raise cam.CamError(" ".join(errors.values()))
+            for setup, ops in groups:
+                for op in ops:
+                    told += (cam.result(op) or {}).get("warnings") or []
+            wrong, said = manufacture_check.before_posting(groups)
+            told += wrong + said
+            post = os.environ.get("FISSION180_CAM_POST", "linuxcnc")
+            posted = cam.post_groups(groups, post, os.environ.get("FISSION180_CAM_UNITS", "mm"))
+            told += posted["check"]["problems"]
+            program = posted["gcode"]
+            offsets = [
+                "G%d" % (53 + int(cam.setup_options(st)["post"]["wcs_offset"])) for st, _o in groups
+            ]
+            blocks = [block_of(st, dict(STOCKS["loose"])) for st, _ops in groups]
+            row["verdict"], faults = judge_program(
+                program, blocks, tools, told, offsets
+            )
+            row.update(said=told, faults=[list(f) for f in faults])
+        except cam.CamError as exc:
+            row.update(verdict="refused", said=[str(exc)])
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+            row.update(verdict="ERROR", said=["%s: %s" % (type(exc).__name__, exc)])
+        if os.environ.get("FISSION180_CAM_KEEP") and program:
+            safe = "".join(c if c.isalnum() else "_" for c in name)
+            with open(os.path.join(os.environ["FISSION180_CAM_KEEP"], safe + ".ngc"), "w") as f:
+                f.write(program)
+        print("\ncam safety %s %s" % (row["verdict"], json.dumps(row)), flush=True)
+        for setup in reversed(made):
+            for o in list(cam.operations(setup)):
+                cam.delete_operation(o)
+            cam.delete_setup(setup)
+    return count
+
+
+def judge_program(program, blocks, tools, told, offsets):
+    """A program of one or more setups. `offsets`: each setup's work offset ("G54"). The tool
+    is over the next setup's cubes after an M0, or from the first move after its own offset;
+    what one setup cut away is gone in the next."""
+    run = lib.Run(blocks[0], _once(tools))
+    at = [0]
+
+    def change(run, what):
+        if at[0] + 1 >= len(blocks):
+            return
+        same = offsets[at[0] + 1] == offsets[at[0]]
+        if what == ("M0" if same else offsets[at[0] + 1]):
+            left = _seen_from(run.block, blocks[at[0] + 1])
+            at[0] += 1
+            run.block = blocks[at[0]]
+            run.block.metal &= left
+
+    run.next_block = change
+    run.play(program)
+    faults = list(run.faults.values())
+    if at[0] + 1 != len(blocks):
+        words = "only %d of %d setups" % (at[0] + 1, len(blocks))
+        faults.append(lib.Fault("setups", 1, 0, words, 0))
+    untold = [f for f in faults if not any(re.search(TOLD.get(f.kind, "$^"), t) for t in told)]
+    if untold:
+        return "SILENT", untold
+    alarms = [t for t in told if any(re.search(p, t) for p in ALARM) and "experimental" not in t]
+    return ("warned" if faults else "alarm" if alarms else "safe"), faults
+
+
+def _once(tools):
+    seen = {}
+    for t in tools:
+        seen.setdefault(int(t["number"]), t)
+    return list(seen.values())
+
+
+def _seen_from(block, other):
+    """The metal of one setup's cubes over another's (both know the design's place of each
+    cube)."""
+    import numpy as np
+
+    out = np.ones(other.metal.shape, dtype=bool)
+    x, y, z = [c.ravel() for c in other.where]
+    place = block.back(x, y, z)
+    index = [np.floor((place[i] - block.low[i]) / block.cell).astype(int) for i in range(3)]
+    ok = np.ones(x.shape, dtype=bool)
+    for i in range(3):
+        ok &= (index[i] >= 0) & (index[i] < block.n[i])
+    flat = np.zeros(x.shape, dtype=bool)
+    flat[ok] = block.metal[index[0][ok], index[1][ok], index[2][ok]]
+    out[:] = flat.reshape(other.metal.shape)
+    return out
 
 
 def main():
@@ -462,5 +665,7 @@ def main():
         for o in list(cam.operations(setup)):
             cam.delete_operation(o)
         cam.delete_setup(setup)
+    if part[0] == "1" and not os.environ.get("FISSION180_CAM_NO_PROGRAMS"):
+        count += play_programs(cam, doc, body, folder, only)
     log("cam safety hunt: %d cases" % count)
     print("\ncam safety done %d" % count, flush=True)
