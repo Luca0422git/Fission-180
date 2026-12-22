@@ -37,8 +37,8 @@ import FreeCAD as App
 
 from . import bodies, edge_faces, log, os_files, warn
 from . import manufacture_core as core
-from . import manufacture_curves, manufacture_leads, manufacture_pocket, manufacture_post
-from . import manufacture_regions
+from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
+from . import manufacture_post, manufacture_regions
 from . import manufacture_thread as thread_mill
 from . import manufacture_vcarve
 from . import merge_faces
@@ -1009,6 +1009,8 @@ def resolve(op, fr=None):
             "%d of the picks %s gone (the design changed): pick again on the Geometry tab."
             % (lost, "is" if lost == 1 else "are")
         )
+    if kind in core.BOUNDARY_KINDS:
+        return _bounded(kind, options, fr, chosen, curves, out)
     drawn = []
     if curves:
         if not info.get("curves"):
@@ -1091,9 +1093,6 @@ def resolve(op, fr=None):
             part = parts[bottom]
             part["base"] = [[i, subs] for i, subs in sorted(part["base"].items())]
             out["parts"].append(part)
-    elif kind in ("adaptive3d", "parallel", "contour3d"):
-        out["parts"] = [{"base": []}]
-        out["selection"] = None
     else:  # slot, trace, engrave, 2D chamfer: the picks as they are
         if kind == "chamfer2d":
             _check_chamfer_edges(fr, chosen)
@@ -1117,6 +1116,60 @@ def resolve(op, fr=None):
     out["parts"] += drawn
     if kind == "pocket2d":
         _rest_and_islands(fr, options, out)
+    if kind == "adaptive2d" and options["geometry"].get("rest"):
+        for part in out["parts"]:
+            part["floors"] = [_loops_of(f) for f in _floors_of(fr, part)]
+    return out
+
+
+def _floors_of(fr, part):
+    """The flat faces a pocket's part clears."""
+    faces = list(part.get("areas") or [])
+    for index, subs in part.get("base") or []:
+        faces += [fr.shapes[index].getElement(s) for s in subs if s.startswith("Face")]
+    return faces
+
+
+def _bounded(kind, options, fr, chosen, curves, out):
+    """A 3D strategy's one part: the whole model, inside its Machining Boundary."""
+    how = options["geometry"]["boundary"]
+    part = {"base": []}
+    out["parts"] = [part]
+    if how == "none":
+        return out
+    title = core.op_title(kind)
+    if how == "selection":
+        out["counts"]["faces"] = sum(1 for _i, s, _e in chosen if s.startswith("Face"))
+        out["counts"]["edges"] = len(chosen) - out["counts"]["faces"] + len(curves)
+        drawn, gone = manufacture_curves.collect(curves, fr.placement, title)
+        if gone:
+            out["lost"] += gone
+            out["warnings"].append(
+                "%d of the picked sketch curves %s gone (the sketch changed): pick again on the "
+                "Geometry tab." % (gone, "is" if gone == 1 else "are")
+            )
+        if not chosen and not drawn:
+            return out
+        area = manufacture_regions.picked_area([(s, e) for _i, s, e in chosen], drawn.values())
+    elif how == "box":
+        area = manufacture_regions.box_area(fr.model_box)
+    else:
+        area = manufacture_regions.shadow(fr.shapes)
+    part["boundary"] = [loop for face in area.Faces for loop in _loops_of(face)]
+    if kind == "adaptive3d" and options["tool"]:
+        # (its engine takes the area itself, and keeps the whole tool in it)
+        stock = (
+            float(options["passes"]["radial_stock"])
+            if options["passes"].get("stock_to_leave")
+            else 0.0
+        )
+        by = _diameter(options) / 2.0 + stock - core.boundary_off(options)
+        part["areas"] = manufacture_regions.moved_out(area, by)
+        if not part["areas"]:
+            raise CamError(
+                "The Machining Boundary has no room for this tool: make it bigger, or set the Tool "
+                "Containment to Tool Center On It."
+            )
     return out
 
 
@@ -1138,9 +1191,7 @@ def _rest_and_islands(fr, options, out):
         )
     parts = []
     for part in out["parts"]:
-        faces = list(part.get("areas") or [])
-        for index, subs in part.get("base") or []:
-            faces += [fr.shapes[index].getElement(s) for s in subs if s.startswith("Face")]
+        faces = _floors_of(fr, part)
         if rest:
             left, cleared = [], []
             for face in faces:
@@ -2032,7 +2083,39 @@ def fingerprint(op, setup=None):
         options = core.op_options(kind, data.get("options"))
         if options["linking"].get("ramp") != "plunge" and not core.own_leads(kind, options):
             parts.append("ramp-2")
+    if setup is not None and _from_operations(kind, data.get("options")):
+        # (Rest Machining from the operations before: when one of them changes, this one does)
+        parts.append(_before_key(op, setup))
     return core.digest(parts)
+
+
+def _from_operations(kind, options):
+    """Does the operation cut only what the operations before it really left?"""
+    geometry = (options or {}).get("geometry") or {}
+    return bool(
+        kind in core.REST_KINDS
+        and kind not in ("pocket2d", "adaptive2d")
+        and geometry.get("rest")
+        and geometry.get("rest_source") == "operations"
+    )
+
+
+def _before(op, setup):
+    """The operations that cut before this one in its setup."""
+    found = []
+    for other in operations(setup):
+        if other is op:
+            break
+        if state(other, setup) != "suppressed":
+            found.append(other)
+    return found
+
+
+def _before_key(op, setup):
+    return [
+        [o.Name, result(o).get("fingerprint"), result(o).get("generated"), state(o, setup)]
+        for o in _before(op, setup)
+    ]
 
 
 ENGINE_VERSION = 2
@@ -2191,7 +2274,7 @@ class Run:
 
     # -- the job folder ------------------------------------------------------------------
     def _write(self):
-        fr = Frame(self.setup)
+        fr = self._frame = Frame(self.setup)
         job = {"version": 1, "models": [], "tools": {}, "operations": [], "post": None}
         for index, shape in enumerate(fr.shapes):
             name = "model_%d.brep" % index
@@ -2407,6 +2490,10 @@ class Run:
                 if found is None:
                     continue
                 planned = self._planned[name]
+                data_now = op_data(op)
+                if _from_operations(data_now["kind"], data_now["options"]):
+                    # (the operations before it may have been made in this same run)
+                    self._keys[name] = fingerprint(op, self.setup)
                 if found.get("error"):
                     text = _engine_sentence(found)
                     self.errors[name] = text
@@ -2416,9 +2503,15 @@ class Run:
                     _store(op, self._keys[name], "", text, planned["warnings"], None)
                     continue
                 try:
-                    made, program, more = _with_feeds(found, planned["parts"])
-                except manufacture_leads.LeadError as exc:
-                    text = "The toolpath could not be made: %s." % str(exc).rstrip(".")
+                    made, program, more = _with_feeds(
+                        found,
+                        planned["parts"],
+                        lambda text, spec, op=op: _limited(op, self.setup, self._frame, text, spec),
+                    )
+                except (manufacture_leads.LeadError, CamError) as exc:
+                    text = str(exc)
+                    if isinstance(exc, manufacture_leads.LeadError):
+                        text = "The toolpath could not be made: %s." % text.rstrip(".")
                     self.errors[name] = text
                     log("manufacture: %s has no toolpath: %s" % (op.Label, exc))
                     _store(op, self._keys[name], "", text, planned["warnings"], None)
@@ -2459,7 +2552,75 @@ class Run:
                 self._cleanup()
 
 
-def _with_feeds(found, planned_parts):
+def _limited(op, setup, fr, text, spec):
+    """A finished 3D toolpath cut down to its Machining Boundary and to what Rest Machining
+    leaves of it (manufacture_limits)."""
+    options = op_data(op)["options"]
+    tool = options["tool"]
+    d = float(tool["diameter"])
+    spec = dict(spec, diameter=d)
+    for key in ("plunge", "ramp_feed"):
+        spec[key] = float(spec[key]) / 60.0  # (mm/s, as the path)
+    boundary = rest = surface = None
+    if spec["loops"]:
+        boundary = manufacture_limits.Boundary(spec["loops"], spec["off"])
+    wanted = spec["rest"]
+    if wanted or spec["hop"]:
+        before = None
+        if wanted and wanted["source"] == "tool":
+            before = manufacture_limits.round_tool(wanted["diameter"], wanted["corner"])
+        tools = [tool] + ([before] if before else [])
+        if wanted and wanted["floors"]:
+            field = manufacture_limits.Field.of_floor(
+                [loop for floor in wanted["floors"] for loop in floor],
+                float(wanted["bottom"]),
+                max(spec["top"], float(wanted["bottom"]) + 1.0),
+                tools,
+                max(float(t["diameter"]) for t in tools),
+            )
+        else:
+            points, triangles = [], []
+            for shape in fr.shapes:
+                some, faces = shape.tessellate(max(0.01, d / 200.0))
+                triangles += [tuple(i + len(points) for i in face) for face in faces]
+                points += [(p.x, p.y, p.z) for p in some]
+            field = manufacture_limits.Field.of_part(points, triangles, tools, d)
+        if spec["hop"]:
+            surface = (field, field.tips(tool, 1.0))
+    if wanted:
+        stands = None
+        if before is not None:
+            left = field.left_by(before)
+        else:
+            chosen = _before(op, setup)
+            if not chosen:
+                raise CamError(
+                    "Rest Machining From Operations Before: there is no operation before this one. "
+                    "Pick From Tool (Geometry tab), or move it down in the browser."
+                )
+            play = playback(setup, chosen, REST_CELLS)
+            play.finish()
+            left = field.taken_from(play.stock)
+            stands = field.taken_from(play.stock, True)
+        rest = manufacture_limits.Rest(
+            field, field.within(left, fr.stock_box), tool, stands=stands
+        )
+    text, was, cut = manufacture_limits.kept(text, spec, boundary, rest, surface)
+    if not text:
+        raise CamError(
+            "Nothing is left there that this tool could take: there is no rest to machine."
+            if rest is not None and not (boundary is not None and rest.any)
+            else "No cut of this operation lies inside its Machining Boundary: make it bigger, or "
+            "look at the Bottom Height."
+        )
+    log("%s: %.0f of %.0f mm of cuts kept" % (op.Label, cut, was))
+    return text
+
+
+REST_CELLS = 150000  # how fine the operations before are played for Rest Machining
+
+
+def _with_feeds(found, planned_parts, limited=None):
     """An operation's toolpath as the engine made it, with the Lead-In and Ramp Feedrates
     written onto their moves (manufacture_core.with_feeds; FreeCAD's units: mm/s), and 2D
     Contour's own leads (manufacture_leads). Returns (toolpath, program for the machine or
@@ -2489,6 +2650,8 @@ def _with_feeds(found, planned_parts):
         if planned.get("wall_steps"):
             # (parallel: no straight cut across a wall's edge between two samples)
             text = core.wall_steps(text, planned["wall_steps"])
+        if planned.get("limits") and limited is not None:
+            text = limited(text, planned["limits"])
         if planned.get("turned"):
             # (the second thread of a double one: turned on round the hole)
             text = core.turn_path(text, planned["turned"]["center"], planned["turned"]["angle"])

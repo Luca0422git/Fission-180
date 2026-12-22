@@ -410,7 +410,9 @@ class OpPanel(panels.CamPanel):
         form = self._page("Geometry")
         info = self.info_
         geometry = self.options["geometry"]
-        if info["geometry"]:
+        if self.kind in core.BOUNDARY_KINDS:
+            self._boundary_rows(form, geometry)
+        elif info["geometry"]:
             kinds = ("faces", "edges") if "holes" in info["geometry"] else info["geometry"]
             empty = {
                 "holes": "Select holes",
@@ -423,33 +425,12 @@ class OpPanel(panels.CamPanel):
                 empty += " or sketch curves"
             box = self.selection_box(GEOMETRY, "geometry", empty, kinds=kinds)
             form.addRow(info["what"], box.widget)
-        else:
-            note = QtWidgets.QLabel("The whole model inside the stock is machined.")
-            note.setWordWrap(True)
-            form.addRow(note)
         if self.kind == "face":
             note = QtWidgets.QLabel("Nothing picked: the whole top of the stock is faced.")
             note.setWordWrap(True)
             form.addRow(note)
-        if self.kind == "pocket2d":
-            form.addRow(
-                self.tick(
-                    "rest",
-                    "Rest Machining",
-                    geometry["rest"],
-                    "Only what a bigger tool before this one left: the corners and the narrow "
-                    "places it did not get into",
-                )
-            )
-            before = geometry["rest_diameter"] if geometry["rest"] else self._tool_before()
-            self._row(
-                form,
-                "rest_diameter",
-                "Tool Diameter",
-                self.number(
-                    "rest_diameter", before, "The diameter of the tool that cut there before"
-                ).widget,
-            )
+        if self.kind in core.REST_KINDS:
+            self._rest_rows(form, geometry)
         if "holes" in info["geometry"]:
             form.addRow(
                 self.tick(
@@ -522,17 +503,110 @@ class OpPanel(panels.CamPanel):
             self._row(form, "tabs_points", "Tab Positions", points.widget)
             self._tabs_text()
 
+    def _boundary_rows(self, form, geometry):
+        """Fusion's Machining Boundary: where a 3D strategy may cut."""
+        self._row(
+            form,
+            "boundary",
+            "Machining Boundary",
+            self.choice(
+                "boundary",
+                [(t, k) for k, t in core.BOUNDARIES],
+                geometry["boundary"],
+                "Where this operation cuts. None: everywhere in the stock. Silhouette: inside the "
+                "part's outline seen from above. Selection: inside the faces, edges or sketch "
+                "curves you click",
+            ),
+        )
+        box = self.selection_box(
+            GEOMETRY, "geometry", "Select faces, edges or sketch curves", kinds=("faces", "edges")
+        )
+        self._row(form, "geometry", "Boundary Selection", box.widget)
+        self._row(
+            form,
+            "containment",
+            "Tool Containment",
+            self.choice(
+                "containment",
+                [(t, k) for k, t in core.CONTAINMENTS],
+                geometry["containment"],
+                "How far the tool goes at the boundary: all of it stays inside, its middle goes up "
+                "to the boundary, or it goes just past it",
+            ),
+        )
+        self._row(
+            form,
+            "boundary_offset",
+            "Additional Offset",
+            self.number(
+                "boundary_offset",
+                geometry["boundary_offset"],
+                "How much further out the tool goes (with Tool Inside: how much further in it stays)",
+            ).widget,
+        )
+
+    def _rest_rows(self, form, geometry):
+        """Fusion's Rest Machining: only what was left before."""
+        form.addRow(
+            self.tick(
+                "rest",
+                "Rest Machining",
+                geometry["rest"],
+                "Only what a bigger tool before this one left: the corners and the narrow "
+                "places it did not get into",
+            )
+        )
+        diameter, corner = geometry["rest_diameter"], geometry["rest_corner"]
+        if not geometry["rest"]:
+            diameter, corner = self._tool_before()
+        solid = self.kind not in ("pocket2d", "adaptive2d")
+        if solid:
+            self._row(
+                form,
+                "rest_source",
+                "Source",
+                self.choice(
+                    "rest_source",
+                    [(t, k) for k, t in core.REST_SOURCES],
+                    geometry["rest_source"],
+                    "From Tool: what a tool of this size cannot reach. From Operations Before: what "
+                    "the operations before this one in the setup really leave",
+                ),
+            )
+        self._row(
+            form,
+            "rest_diameter",
+            "Tool Diameter",
+            self.number(
+                "rest_diameter", diameter, "The diameter of the tool that cut there before"
+            ).widget,
+        )
+        if solid:
+            self._row(
+                form,
+                "rest_corner",
+                "Corner Radius",
+                self.number(
+                    "rest_corner", corner, "That tool's corner radius (a ball end mill: half its "
+                    "diameter)"
+                ).widget,
+            )
+
     def _tool_before(self):
-        """The diameter of the tool that cleared last in this setup (Rest Machining's start)."""
-        found = 6.0
+        """(diameter, corner radius) of the tool that cleared last in this setup (Rest
+        Machining's start)."""
+        found = 6.0, 0.0
         try:
             cam = _cam()
             for op in cam.operations(self.setup):
                 if op is self.op:
                     break
                 data = cam.op_data(op)
-                if data["kind"] in ("pocket2d", "adaptive2d", "pocket3d", "adaptive3d"):
-                    found = float((data["options"]["tool"] or {}).get("diameter") or found)
+                tool = data["options"]["tool"] or {}
+                if data["kind"] in core.REST_KINDS and tool.get("diameter"):
+                    size = float(tool["diameter"])
+                    corner = {"ball": size / 2.0, "bull": float(tool.get("corner_radius") or 0.0)}
+                    found = size, corner.get(tool["type"], 0.0)
         except Exception as exc:
             log("manufacture: the tool before: %s" % exc)
         return found
@@ -741,8 +815,24 @@ class OpPanel(panels.CamPanel):
                     label.setVisible(on)
                 widget.setVisible(on)
         if "rest" in self.inputs:
-            for widget in self.rows["rest_diameter"]:
-                widget.setVisible(bool(self.value("rest")))
+            on = bool(self.value("rest"))
+            from_tool = "rest_source" not in self.inputs or self.value("rest_source") == "tool"
+            for key, show in (
+                ("rest_source", on),
+                ("rest_diameter", on and from_tool),
+                ("rest_corner", on and from_tool),
+            ):
+                for widget in self.rows.get(key, ()):
+                    widget.setVisible(show)
+        if "boundary" in self.inputs:
+            how = self.value("boundary")
+            for key, show in (
+                ("geometry", how == "selection"),
+                ("containment", how != "none"),
+                ("boundary_offset", how != "none"),
+            ):
+                for widget in self.rows[key]:
+                    widget.setVisible(show)
         if self.kind == "contour2d":
             on = bool(self.value("tabs_on"))
             by_distance = self.value("tabs_positioning") == "distance"
@@ -1056,7 +1146,7 @@ class OpPanel(panels.CamPanel):
             "pocket2d",
             "adaptive2d",
             "chamfer2d",
-        ):
+        ) + core.BOUNDARY_KINDS:
             return [pick]
         try:
             cam = _cam()
@@ -1092,6 +1182,13 @@ class OpPanel(panels.CamPanel):
         if "rest" in self.inputs:
             geometry["rest"] = bool(self.value("rest"))
             geometry["rest_diameter"] = float(self.value("rest_diameter"))
+        if "rest_source" in self.inputs:
+            geometry["rest_source"] = self.value("rest_source")
+            geometry["rest_corner"] = float(self.value("rest_corner"))
+        if "boundary" in self.inputs:
+            for key in ("boundary", "containment"):
+                geometry[key] = self.value(key)
+            geometry["boundary_offset"] = float(self.value("boundary_offset"))
         if self.kind == "contour2d":
             geometry["flip_side"] = bool(self.value("flip_side"))
             geometry["tabs"] = {
