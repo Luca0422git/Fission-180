@@ -22,6 +22,7 @@ from . import brief, kit
 
 ARG_LIMIT = 90  # characters an argument's shortened text may have
 TOOL_LIMIT = 320  # the same for a tool that has no brief.py entry
+AGAIN = 18  # an argument's text longer than this is said once in a tool
 
 FACE = "face selector"
 EDGE = "edge selector"
@@ -72,6 +73,7 @@ _COMPACT = re.compile(
     r"\((a face|an edge) selector: filters [^;]*; see get_help topic selectors\)\. Give count\."
 )
 _NAME = re.compile(r'^a descriptive name for (.*?), e\.g\. "Base plate" \(required.*$', re.S)
+_FORM = re.compile(r"\[[^\[\]]*\]")
 _STOP = re.compile(r"(?<=[.;:)])\s+|,\s+")
 
 
@@ -105,7 +107,20 @@ def short(entry):
 
 def argument_text(tool_name, name, node, seen):
     """An argument's description for the list ("" when its name and type say it). seen: what
-    this tool's list has shown already ("face", "edge", "pick"...)."""
+    this tool's list has shown already ("face", "edge", "pick"..., and its longer texts: the
+    same one again is left out, but for the "[x, y, z]" it may begin with)."""
+    text = _argument_text(tool_name, name, node, seen)
+    if len(text) <= AGAIN:  # ("the view" of the argument view says nothing)
+        word = name.replace("_", " ").replace("[]", "")
+        return "" if text.lower() in (word, "the " + word) else text
+    if ("text", text) in seen:
+        form = _FORM.match(text)
+        return form.group(0) if form else ""
+    seen.add(("text", text))
+    return text
+
+
+def _argument_text(tool_name, name, node, seen):
     full = node.get("description") or ""
     text = brief.ARGS.get("%s.%s" % (tool_name, name))
     if text is not None:

@@ -47,9 +47,9 @@ The answer:
 ```text
 Done: all 4 steps. Bodies now: Plate: 23282.7 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 1. Sketch1 = Sketch on XY: 1 closed area.
-2. Extrude1 = Extrude 10 mm. It adds x 0 to 60, y 0 to 40, z 0 to 10.
+2. Extrude1 = Extrude 10 mm.
 3. Hole1 = Hole 8 mm: 1 hole, 8 mm across, through. It takes away x 26 to 34, y 16 to 24, z 0 to 10.
-4. Fillet1 = Fillet 5 mm: 4 edges. 4 edges, at x 0 to 60, y 0 to 40, z 0 to 10.
+4. Fillet1 = Fillet 5 mm: 4 edges, at x 0 to 60, y 0 to 40, z 0 to 10.
 ```
 
 ## More argument examples

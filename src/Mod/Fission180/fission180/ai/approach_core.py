@@ -232,6 +232,14 @@ GOALS = (
      ("create_study", "add_constraint", "add_load", "solve_study", "study_results")),
     ("CNC, milling, machining, toolpaths, G-code, post process",
      ("cam_setup", "cam_operation", "cam_generate", "cam_simulate", "cam_post")),
+    ("parts list, bill of materials, BOM, quantities, CSV",
+     ("add_drawing_annotation", "export_drawing", "physical_properties")),
+    ("a flat plate's file for the laser cutter, waterjet, DXF of a face", ("export",)),
+    ("a file for a supplier or machine shop, STEP", ("export", "export_drawing")),
+    ("revision of a drawing, what changed, revision table",
+     ("add_drawing_annotation", "edit_title_block", "add_drawing_symbol")),
+    ("tolerance, fit, GD&T, datum, surface finish on a drawing",
+     ("edit_drawing_dimension", "add_drawing_symbol")),
     ("3D print, slicer, STL or 3MF for the printer", ("print_part", "export", "check_design")),
     ("export everything, every format at once", ("export_everything",)),
     ("stress at a point, probe the results, results report, show the results",
@@ -1356,6 +1364,10 @@ def _route_sheet(text, facts, target):
                 "is bent); face: one flat face of a wall (query_geometry finds it)",
             )
         )
+        notes.append(
+            "A plate with no bends needs none of this: export format dxf with face (its large "
+            "flat face) writes the cutter's file 1:1 in one call."
+        )
         if not plate.get("thin"):
             notes.append(
                 "%s does not look like a plate of one thickness: convert_to_sheet_metal says "
@@ -1495,6 +1507,10 @@ def _route_plastic(text, facts, target):
     }
 
 
+def _each_part(text):
+    return has(text, "each", "separate*", "separately", "on its own", "every part", "one by one")
+
+
 def _route_print(text, facts, target):
     mesh = target if target and target.get("kind") == "mesh" else None
     solid = _target_or(facts, target, "solid")
@@ -1524,6 +1540,7 @@ def _route_print(text, facts, target):
                 "print_part",
                 "UTILITIES > MAKE > 3D Print: to the person's slicer (send_to slicer) or a 3MF "
                 "file; it says whether every body is watertight",
+                {"one_file_per_body": True} if _each_part(text) else None,
                 alt=("export", {"format": "3mf"}),
             ),
         ]
@@ -1574,6 +1591,83 @@ def _route_drawing(text, facts, target):
         "steps": steps,
         "questions": ["views", "title_block"],
         "avoid": [],
+        "size": {"faces": (solid or {}).get("faces") or 0},
+    }
+
+
+_FILE_WORDS = (
+    "file", "files", "export*", "supplier*", "vendor", "manufacturer", "machine shop", "send",
+    "parts list", "bill of materials", "bom", "quote", "quotation", "step file", "dxf", "pdf",
+    "laser cutter", "laser*", "waterjet",
+)  # fmt: skip
+
+
+def _hands_over(text, facts):
+    """Whether the request asks for the papers and files of what is there, not for a part:
+    "a parts list of this assembly and files for my printer, the laser cutter and a supplier"
+    got a plan that built a sheet metal part and joints (ai-papers, 2026-12-22)."""
+    return bool(
+        (facts or {}).get("solids")
+        and has(text, *_FILE_WORDS)
+        and not _starts_new(text)
+        and not _edits(text)
+        and not sizes_given(text)
+        and not has(text, "bend", "bends", "bent", "flange*", "unfold*", "fold*", "convert*")
+        and not has(text, "joint*", "hinge*", "mechanism", "move together")
+    )
+
+
+def _route_files(text, facts, target):
+    """Files of a finished design: the laser's, the supplier's, the parts list's."""
+    solids = (facts or {}).get("solids") or []
+    solid = _target_or(facts, target, "solid")
+    steps, notes = [], []
+    if has(text, "parts list", "bill of materials", "bom"):
+        steps += [
+            _step(
+                "create_drawing",
+                "a sheet for the parts list (every view laid out)",
+                {"automatic": True},
+                when="when the design has no drawing yet",
+            ),
+            _step(
+                "add_drawing_annotation",
+                "the parts list on empty paper, with its balloons",
+                {"kind": "parts_list"},
+            ),
+            _step("export_drawing", "the parts list as a table", {"format": "csv"}),
+        ]
+    if has(text, "laser*", "waterjet", "plasma", "dxf"):
+        bent = [s for s in solids if s.get("sheet_metal")]
+        if bent:
+            steps += [
+                _step("flat_pattern", "the sheet metal part unfolded, with its bend lines"),
+                _step("export_flat_pattern", "its DXF for the cutter"),
+            ]
+        if not bent or len(bent) < len(solids):
+            steps.append(
+                _step(
+                    "export",
+                    "a flat plate: the DXF of its large flat face (face: a selector), 1:1; no "
+                    "flat pattern needed; one file per plate",
+                    {"format": "dxf"},
+                )
+            )
+        notes.append("Only parts that are flat plates (or sheet metal) can be laser cut: say which.")
+    if has(text, "supplier*", "vendor", "manufacturer", "machine shop", "step file", "quote",
+           "quotation") or not steps:  # fmt: skip
+        steps.append(
+            _step("export", "the exact shapes for another CAD program", {"format": "step"})
+        )
+        if not has(text, "3d print*", "printer"):
+            notes.append("A shop also needs a drawing with sizes and tolerances (create_drawing).")
+    return {
+        "goal": "the files of the finished design",
+        "workspace": "design",
+        "steps": steps,
+        "questions": [],
+        "avoid": [],
+        "notes": notes,
         "size": {"faces": (solid or {}).get("faces") or 0},
     }
 
@@ -2055,6 +2149,25 @@ def _detect(text, facts, target):
     return found
 
 
+def _handed_over(found, text, facts):
+    """The goals of a request for papers and files: no goal that would build something."""
+    if not _hands_over(text, facts):
+        return found
+    if [g[0] for g in found] == ["sheet"] and not has(text, "supplier*", "vendor", "parts list",
+                                                      "bill of materials", "bom"):  # fmt: skip
+        return found  # (the cutter's file alone: _route_sheet, which names the short way too)
+    kept = [g for g in found if g[0] in ("print", "drawing", "animation", "cnc", "strength")]
+    lists = has(text, "parts list", "bill of materials", "bom")
+    if lists and not has(text, "drawing", "drawings", "pdf", "dimension*", "views"):
+        kept = [g for g in kept if g[0] != "drawing"]
+    # (a file for the printer alone, a drawing for the shop alone: their own routes do)
+    more = lists or has(text, "laser*", "waterjet", "plasma", "dxf", "supplier*", "vendor",
+                        "manufacturer", "step file")  # fmt: skip
+    if more or not kept:
+        kept.append(("files", "words for files of what is there"))
+    return kept
+
+
 _ROUTES = {
     "fix": _route_fix,
     "mesh_to_solid": _route_mesh_to_solid,
@@ -2068,6 +2181,7 @@ _ROUTES = {
     "print": _route_print,
     "cnc": _route_cnc,
     "drawing": _route_drawing,
+    "files": _route_files,
     "animation": _route_animation,
     "inspect": _route_inspect,
 }
@@ -2130,7 +2244,7 @@ def plan(request, facts=None, target=None, tools=None):
     """The approach for a request (module docstring). Never raises for odd input."""
     facts = dict(facts or {})
     text = normalise(request)
-    goals = _detect(text, facts, target)
+    goals = _handed_over(_detect(text, facts, target), text, facts)
     parts = []
     notes = []
     for goal, _why in goals:

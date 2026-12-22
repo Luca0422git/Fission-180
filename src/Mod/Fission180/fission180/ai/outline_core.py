@@ -757,7 +757,8 @@ def words(items, most=10):
             continue
         text = "%s %s" % (item["name"], _num(value))
         tail = item["name"].rsplit(".", 1)[-1]
-        if "axis" in item and tail not in ("width", "height", "x", "y"):
+        told = tail[:1] == item.get("axis") and tail[1:].isdigit() and abs(item["from"]) < 1e-9
+        if "axis" in item and tail not in ("width", "height", "x", "y") and not told:  # ("x1 45")
             text += " (%s %s to %s)" % (item["axis"], _num(item["from"]), _num(item["to"]))
         said.append(text)
     more = len(said) - most

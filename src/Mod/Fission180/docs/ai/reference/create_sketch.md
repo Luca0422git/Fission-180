@@ -24,7 +24,7 @@ Create a sketch with closed shapes (and lines) in it, ready for extrude, revolve
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -75,7 +75,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0). It is on the face at x 0 to 60, y 0 to 40, z 10, facing +Z. Its (0, 0) is at (0, 0, 10), x goes +X, y goes +Y; an extrude goes +Z, out of the part: a cut needs flip true.
+Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. The body's size and place are as before. It is on the face at x 0 to 60, y 0 to 40, z 10, facing +Z. Its x, y are the body's; an extrude goes +Z, out of the part: a cut needs flip true.
 ```
 
 ## More argument examples

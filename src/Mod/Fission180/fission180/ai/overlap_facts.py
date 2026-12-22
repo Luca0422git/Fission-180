@@ -108,9 +108,16 @@ def _box(piece):
     return (box.XMin, box.YMin, box.ZMin), (box.XMax, box.YMax, box.ZMax)
 
 
-def add(pairs, chosen, shapes):
+def among(a, b, pairs):
+    """Is the pair of labels in `pairs`, in either order?"""
+    return (a, b) in pairs or (b, a) in pairs
+
+
+def add(pairs, chosen, shapes, fine=()):
     """The rows of `pairs` (analysis.interference's: label, label, volume, shape) with their
-    places. chosen: the bodies compared, shapes: their solids, both in the order given."""
+    places. chosen: the bodies compared, shapes: their solids, both in the order given. fine:
+    pairs of labels that overlap as they should (a screw's thread): there is nothing to move, so
+    their places are not worked out."""
     from .. import log
 
     found = []
@@ -119,7 +126,8 @@ def add(pairs, chosen, shapes):
         # (labels are what analysis works with; two bodies may share one: matched by touching)
         ones = [i for i, body in enumerate(chosen) if body.Label == a]
         others = [i for i, body in enumerate(chosen) if body.Label == b]
-        if volume > 0 and common is not None and common.Solids and ones and others:
+        clash = volume > 0 and not among(a, b, fine)
+        if clash and common is not None and common.Solids and ones and others:
             row["ids"] = [chosen[ones[0]].Name, chosen[others[-1]].Name]
             if len(ones) == 1 and len(others) == 1:
                 try:

@@ -12,7 +12,6 @@ plate with a 4 mm hole, filleted edges, a 3 mm round, a blind hole).
 
 runs these calls alone (the report goes to FISSION180_HEADLESS_OUT like the runner's)."""
 
-import copy
 import json
 import math
 import os
@@ -554,6 +553,76 @@ ASSEMBLY = (
             "args": {"on": True},
             "expect": "error",
             "contains": ["without one"],
+        },
+    ]
+)
+
+_TOP = {"normal": [0, 0, 1], "count": 1}
+_BACK = {"normal": [0, 1, 0], "count": 1}
+
+
+def _one_solid(label, **size):
+    """A component with one solid in it."""
+    return [
+        {"tool": "new_component", "args": {"label": label}},
+        {"tool": "primitive", "args": dict(size, name=label + "Body")},
+    ]
+
+
+# A flat follower on a round cam that turns about a point 4 mm beside its middle; then the
+# small body among them is found by its size and put into another component.
+CAM = (
+    [{"tool": "new_design", "args": {"name": "Cam AI"}}]
+    + _one_solid("CamBase", kind="box", x=-40, y=-40, length=80, width=80, height=5)
+    + [{"tool": "ground", "args": {"component": "CamBase"}}]
+    + _one_solid("Cam", kind="cylinder", x=4, y=0, offset=5, diameter=20, height=6)
+    + _one_solid("Follower", kind="box", x=-25, y=20, offset=5, length=50, width=10, height=6)
+    + [
+        {
+            "tool": "as_built_joint",
+            "args": {
+                "type": "revolute",
+                "components": ["Cam", "CamBase"],
+                "position": {"component": "CamBase", "face": _TOP, "snap": "centre"},
+            },
+        },
+        {
+            "tool": "as_built_joint",
+            "args": {
+                "type": "slider",
+                "components": ["Follower", "CamBase"],
+                "position": {"component": "CamBase", "face": _BACK, "snap": "centre"},
+            },
+        },
+        {
+            # (the cam reaches y 10: the follower comes down from y 20 to it)
+            "tool": "tangent_relationship",
+            "args": {
+                "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "contains": ["touch and stay touching", "50 x 10 x 6 mm from (-25, 10, 5)"],
+        },
+        {
+            "tool": "find_bodies",
+            "args": {"max_size": 40},
+            "contains": ['"count":1', "CamBody"],
+        },
+        {
+            "tool": "find_bodies",
+            "args": {"min_size": 40, "max_size": 30},
+            "expect": "error",
+        },
+        {"tool": "new_component", "args": {"label": "Loose"}},
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["Loose"], "component": "CamBase"},
+            "contains": ["moved into CamBase"],
+        },
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["CamBase"], "component": "Loose"},
+            "expect": "error",
         },
     ]
 )
@@ -1402,13 +1471,13 @@ SKETCH = [
         "save": "auto",
         "args": {
             "plane": "XY",
+            "dimensions": "none",  # (AutoConstrain's work here)
             "curves": [
                 {"line": [5, 5, 45, 5]},
                 {"line": [45, 5, 45, 25]},
                 {"line": [45, 25, 5, 25]},
                 {"line": [5, 25, 5, 5]},
             ],
-            "dimensions": "none",
         },
     },
     {
@@ -1535,48 +1604,7 @@ SKETCH = [
 ]
 
 
-
-
-def _made_by(name):
-    """The calls that make an example's design (Fission180Tests/docs/tool_examples.py)."""
-    from Fission180Tests.docs import tool_examples
-
-    return copy.deepcopy(tool_examples.SETUPS[name])
-
-
-BETWEEN = (
-    _made_by("components")
-    + [
-        {"tool": "find_bodies", "args": {"max_size": 50}, "contains": ["Wheel", '"count":1']},
-        {"tool": "find_bodies", "args": {"max_size": 0.1}, "contains": ['"count":0']},
-        {"tool": "new_body", "args": {"label": "Pin"}},
-        {"tool": "primitive", "args": {"kind": "cylinder", "diameter": 4, "height": 20}},
-        {
-            "tool": "move_to_component",
-            "args": {"targets": ["Pin"], "component": "Base"},
-            "contains": ["Pin", "Base"],
-        },
-        {
-            "tool": "move_to_component",
-            "args": {"targets": ["Pin"], "component": "Nowhere"},
-            "expect": "error",
-            "contains": ["Nowhere"],
-        },
-    ]
-    + _made_by("asm_cam")
-    + [
-        {
-            "tool": "tangent_relationship",
-            "args": {
-                "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
-                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
-            },
-            "contains": ["Follower", "Cam"],
-        },
-    ]
-)
-
-SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH + BETWEEN
+SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH + CAM
 
 
 def main():
