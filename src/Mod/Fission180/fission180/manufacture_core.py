@@ -1699,7 +1699,7 @@ EXPERIMENTAL = {
         "stock and cuts into the part before you machine it."
     )
 }
-RAMP_KINDS = ("pocket2d", "pocket3d", "contour2d")  # a Ramp Type on the Linking tab
+RAMP_KINDS = ("pocket2d", "pocket3d", "contour2d", "slot", "trace")  # a Ramp Type on the Linking tab
 HELIX_KINDS = ("adaptive2d", "adaptive3d")  # always enter on a helix
 
 
@@ -2522,7 +2522,11 @@ def engine_plan(kind, options, env):
                     parts[-1]["leads"] = leads
     elif kind == "slot":
         for source in given:
-            part({"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"}, source)
+            part(
+                {"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"},
+                source,
+                ramp_dressup(),
+            )
     elif v_carve(kind, options):
         for source in given:
             part({"StepDown": down}, source)
@@ -2541,7 +2545,7 @@ def engine_plan(kind, options, env):
             }
     elif kind in ("trace", "engrave"):
         for source in given:
-            part({"StepDown": down}, source)
+            part({"StepDown": down}, source, ramp_dressup())
     elif kind == "chamfer2d":
         for source in given:
             props = {
