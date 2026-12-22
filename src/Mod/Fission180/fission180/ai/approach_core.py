@@ -2023,9 +2023,11 @@ def _route_assembly(text, facts, target):
             _step("extrude", "the part's body (or revolve, gear, primitive...)"),
         ]
     if has(text, *_HOLES):
-        bigger = solids and has(text, "bigger", "larger", "wider", "small", "enlarge", "instead of")
+        there = solids or _their_file(text, facts)
+        bigger = there and has(text, "bigger", "larger", "wider", "small", "enlarge", "instead of")
         steps.append(
-            _step("press_pull", "a hole's round face changes its size: a negative distance is wider")
+            _step("press_pull", "a hole's round face changes its size: a negative distance is wider "
+                  "(in each part: activate it first)")  # fmt: skip
             if bigger
             else _step("hole", "the holes, in each part")
         )

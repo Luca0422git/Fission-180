@@ -553,6 +553,16 @@ def short_answers():
         and "plate.width 50" in listed["model"]["Sketch1"],
         "every size of a step in one line", listed,
     )  # fmt: skip
+    text = do("run_steps", name="Rounds", steps=[
+        {"tool": "create_sketch", "args": {"plane": "YZ", "offset": 5 * i, "name": "Round %d" % i,
+                                           "geometry": [{"circle": [100, 50, 5 + i]}]}}
+        for i in range(3)])  # fmt: skip
+    _print(
+        text.count("an extrude goes") == 1 and text.count("dragged") == 1
+        and "Every sketch is fully locked" in text and "Sketch4 (Round 2)" in text,
+        "three sketches: what is true of all is said once", text,
+    )  # fmt: skip
+    do("undo")
     text = do("inspect_design")
     seen = data(text)
     row = [r for r in seen["timeline"] if r["id"] == "Extrude1"][0]

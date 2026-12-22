@@ -1015,7 +1015,7 @@ def _title_parameter(a):
         return "AI: Parameter %s = %s" % (a["name"], a["value"])
     if isinstance(a.get("parameters"), dict):
         rows = ["%s = %s" % item for item in a["parameters"].items()]
-        return "AI: Parameters " + ", ".join(rows[:4]) + (", ..." if len(rows) > 4 else "")
+        return "AI: Parameters " + ", ".join(rows[:4]) + (" and %d more" % (len(rows) - 4) if len(rows) > 4 else "")
     return "AI: Parameter"
 
 

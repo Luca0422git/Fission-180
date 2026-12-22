@@ -714,11 +714,13 @@ class BlindRoundTwo(unittest.TestCase):
     def test_a_hinge_from_a_file_with_bigger_holes(self):
         route = self.tools_of(
             "I got this hinge from a shop as a STEP file: two leaves and a pin. Put it in a new "
-            "design and let me open and close it there. Make the screw holes 6 mm."
+            "design and let me open and close it there. The screw holes are too small: make "
+            "them 5 mm instead of 4 mm."
         )
         self.assertEqual(route[:2], ["new_design", "import_file"])
         self.assertIn("as_built_joint", route)
-        self.assertTrue({"press_pull", "hole"} & set(route), route)
+        self.assertIn("press_pull", route)
+        self.assertNotIn("hole", route)
 
     def test_a_check_comes_once_between_changes(self):
         route = self.tools_of("a stand for my phone, I will print it on my 3D printer")
