@@ -4426,68 +4426,7 @@ def export_dxf(page, path):
         if not _get(obj, "Visibility", True):
             continue  # (what it measured or numbered is gone from the design)
         try:
-            if obj.TypeId == DIMENSION:
-                _dxf_dimension(dxf, obj)
-            elif obj.TypeId == ANNOTATION:
-                lines = list(obj.Text)
-                size = _value(obj.TextSize)
-                x, y = _value(obj.X), _value(obj.Y)
-                top = y - 0.7 * size + (len(lines) - 1) * size * NOTE_LINE / 2.0
-                # (several lines start under one another, as on the sheet)
-                many = len(lines) > 1
-                align = "left" if many else "center"
-                left = x - NOTE_CHAR * size * max(map(len, lines)) / 2.0 if many else x
-                for i, line in enumerate(lines):
-                    dxf.text(left, top - i * size * NOTE_LINE, size, line, "TEXT", align)
-            elif obj.TypeId == BALLOON:
-                _dxf_balloon(dxf, obj)
-            elif kind(obj) == "DrawingAnnotation":
-                from . import drawing_annot
-
-                drawing_annot.to_dxf(dxf, obj)
-            elif kind(obj) in (
-                "PartsList",
-                "BendTable",
-                "RevisionTable",
-                "HoleTable",
-                "ConfigurationTable",
-            ):
-                if kind(obj) == "PartsList":
-                    layout, corner = table_layout_of(obj)
-                elif kind(obj) == "RevisionTable":
-                    from . import drawing_revisions
-
-                    layout, corner = drawing_revisions.layout_of(obj)
-                elif kind(obj) == "ConfigurationTable":
-                    from . import drawing_configtable
-
-                    layout, corner = drawing_configtable.layout_of(obj)
-                elif kind(obj) == "HoleTable":
-                    from . import drawing_holetable
-
-                    layout, corner = drawing_holetable.layout_of(obj)
-                else:  # a flat pattern's bend table (flatpattern_drawing.py; wave 8: it was
-                    # left out of the DXF, so of the AI's picture of the sheet too)
-                    from . import flatpattern_drawing
-
-                    layout = core.table_layout(table_rows(obj), columns=flatpattern_drawing.COLUMNS)
-                    corner = (
-                        _value(obj.X) - layout["width"] / 2.0,
-                        _value(obj.Y) + layout["height"] / 2.0,
-                    )
-                for x1, y1, x2, y2, _w in layout["lines"]:
-                    dxf.line(
-                        corner[0] + x1, corner[1] + y1, corner[0] + x2, corner[1] + y2, "TABLE"
-                    )
-                for x, y, size, text, anchor in layout["texts"]:
-                    dxf.text(
-                        corner[0] + x,
-                        corner[1] + y,
-                        size,
-                        text,
-                        "TABLE",
-                        "center" if anchor == "middle" else "left",
-                    )
+            dxf_object(dxf, obj)
         except Exception as exc:
             warn("DXF: %s: %s" % (getattr(obj, "Label", "?"), exc))
     from . import export
@@ -4750,6 +4689,72 @@ def _same_segment(edge, segments):
     return False
 
 
+def dxf_object(dxf, obj):
+    """One dimension, text, balloon, symbol or table of a sheet as a DXF holds it."""
+    if obj.TypeId == DIMENSION:
+        _dxf_dimension(dxf, obj)
+    elif obj.TypeId == ANNOTATION:
+        lines = list(obj.Text)
+        size = _value(obj.TextSize)
+        x, y = _value(obj.X), _value(obj.Y)
+        top = y - 0.7 * size + (len(lines) - 1) * size * NOTE_LINE / 2.0
+        # (several lines start under one another, as on the sheet)
+        many = len(lines) > 1
+        align = "left" if many else "center"
+        left = x - NOTE_CHAR * size * max(map(len, lines)) / 2.0 if many else x
+        for i, line in enumerate(lines):
+            dxf.text(left, top - i * size * NOTE_LINE, size, line, "TEXT", align)
+    elif obj.TypeId == BALLOON:
+        _dxf_balloon(dxf, obj)
+    elif kind(obj) == "DrawingAnnotation":
+        from . import drawing_annot
+
+        drawing_annot.to_dxf(dxf, obj)
+    elif kind(obj) in (
+        "PartsList",
+        "BendTable",
+        "RevisionTable",
+        "HoleTable",
+        "ConfigurationTable",
+    ):
+        if kind(obj) == "PartsList":
+            layout, corner = table_layout_of(obj)
+        elif kind(obj) == "RevisionTable":
+            from . import drawing_revisions
+
+            layout, corner = drawing_revisions.layout_of(obj)
+        elif kind(obj) == "ConfigurationTable":
+            from . import drawing_configtable
+
+            layout, corner = drawing_configtable.layout_of(obj)
+        elif kind(obj) == "HoleTable":
+            from . import drawing_holetable
+
+            layout, corner = drawing_holetable.layout_of(obj)
+        else:  # a flat pattern's bend table (flatpattern_drawing.py; wave 8: it was
+            # left out of the DXF, so of the AI's picture of the sheet too)
+            from . import flatpattern_drawing
+
+            layout = core.table_layout(table_rows(obj), columns=flatpattern_drawing.COLUMNS)
+            corner = (
+                _value(obj.X) - layout["width"] / 2.0,
+                _value(obj.Y) + layout["height"] / 2.0,
+            )
+        for x1, y1, x2, y2, _w in layout["lines"]:
+            dxf.line(
+                corner[0] + x1, corner[1] + y1, corner[0] + x2, corner[1] + y2, "TABLE"
+            )
+        for x, y, size, text, anchor in layout["texts"]:
+            dxf.text(
+                corner[0] + x,
+                corner[1] + y,
+                size,
+                text,
+                "TABLE",
+                "center" if anchor == "middle" else "left",
+            )
+
+
 def _dxf_view(dxf, view):
     ox, oy = view_position(view)
     s = scale_of(view)
@@ -4840,12 +4845,8 @@ def _dxf_view(dxf, view):
                     drawn.add(key)
         except Exception:
             pass
-    label = _get(view, "Caption", "") or ""
-    if label:
-        half_w, half_h = view_extent(view)
-        dxf.text(ox, oy - half_h - CAPTION_DROP, _label_size(), label, "TEXT", "center")
+    dxf_view_notes(dxf, view)
     if is_section(view):
-        _dxf_section_line(dxf, view)
         from . import drawing_cut
 
         # (hatched by Fission 180 itself: its lines came with the view's)
@@ -4855,6 +4856,18 @@ def _dxf_view(dxf, view):
                     dxf.line(ox + a[0], oy + a[1], ox + b[0], oy + b[1], "HATCH")
             except Exception as exc:
                 warn("DXF: hatching of %s: %s" % (view.Label, exc))
+
+
+def dxf_view_notes(dxf, view):
+    """What a view writes round itself and on its parent: its caption, a section's cut line
+    with its letters, a detail's circle with its letter."""
+    label = _get(view, "Caption", "") or ""
+    if label:
+        ox, oy = view_position(view)
+        half_h = view_extent(view)[1]
+        dxf.text(ox, oy - half_h - CAPTION_DROP, _label_size(), label, "TEXT", "center")
+    if is_section(view):
+        _dxf_section_line(dxf, view)
     if view.TypeId == DETAIL:
         parent = view.BaseView
         if alive(parent):

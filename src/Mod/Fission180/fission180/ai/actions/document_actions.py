@@ -458,7 +458,7 @@ def export_file(ctx, args):
         write = exchange.export_dxf if fmt == "dxf" else exchange.export_dwg
         written = write(target, path)
         lost = export_losses(doc, target, "DXF", os.path.basename(written))
-        return bridge_core.result("Exported %s.%s" % (written, lost))
+        return bridge_core.result("Exported %s%s.%s" % (written, _curves_said(target), lost))
     if fmt in MESH_LABELS:
         label = MESH_LABELS[fmt]
         path = export.with_extension(path, export.extension_of(label))
@@ -516,6 +516,26 @@ def export_file(ctx, args):
         )
         return bridge_core.result("Exported %s (%d solids).%s" % (path, len(solids), lost))
     raise UserError("Fission 180 cannot export %s." % fmt)
+
+
+def _curves_said(target):
+    """What a DXF of a face or sketch holds, so that it can be told from the wrong face's:
+    ": 90 x 60 mm, 1 outline and 3 openings, 1:1 in mm"."""
+    from ... import exchange
+
+    try:
+        shape = exchange.flat_edges(target)
+        box = shape.optimalBoundingBox(False)
+        word = exchange.dxf_unit(target[0].Document)
+        said = "%.6g x %.6g mm" % tuple(sorted((box.XLength, box.YLength), reverse=True))
+        if target[1]:
+            wires = len(target[0].Shape.getElement(target[1]).Wires)
+            said += ", its outline and %d opening%s" % (wires - 1, "" if wires == 2 else "s")
+        said += ", 1:1 in %s" % ("inches" if word[1] > 1.0 else "mm")
+        return " (%s)" % said
+    except Exception as exc:
+        warn("AI export: DXF size: %s" % exc)
+        return ""
 
 
 def _mesh_files(export, body_list, path, label, per_body):

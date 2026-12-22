@@ -4,7 +4,7 @@ the bodies to a slicer, or a print file) and export_everything (Fission 180's Ex
 Everything). The work is in fission180/ai/actions/make_actions.py, on the same code as the
 commands (fission180/export.py, slicer_core.py, export_ui.py). Pure Python."""
 
-from .kit import enum, schema, step_ids, string
+from .kit import boolean, enum, schema, step_ids, string
 from .registry import define, example
 
 # (export.PRINT_FORMATS, export.REFINEMENTS but Custom, export.UNIT_NAMES: a unit test compares)
@@ -19,9 +19,11 @@ def _extra_print(args, problems):
     if target == "file" and "path" not in args:
         problems.append('send_to "file" needs path: where to save the print file')
     if target != "file":
-        for key in ("path", "unit"):
-            if key in args:
-                problems.append('%s is for send_to "file" (a slicer always gets millimetres)' % key)
+        for key in ("path", "unit", "one_file_per_body"):
+            if args.get(key):
+                problems.append(
+                    '%s is for send_to "file" (a slicer gets one file, in millimetres)' % key
+                )
 
 
 define(
@@ -49,6 +51,9 @@ define(
                 UNIT_NAMES, "send_to file: the unit the file counts in", default="Millimeter"
             ),
             "refinement": enum(REFINEMENTS, "how fine the triangles are", default="Medium"),
+            "one_file_per_body": boolean(
+                "send_to file: a file for each body, laid on z = 0", default=False
+            ),
         }
     ),
     extra=_extra_print,

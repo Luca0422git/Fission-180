@@ -144,7 +144,9 @@ def default_part_number(part):
     if is_nested_holder(part) and mirror_around(part) is not None:
         nested = nested_source(part)
         return part_number(nested) + core.MIRROR_TAG if nested is not None else part.Label
-    return part.Label
+    from . import hardware
+
+    return hardware.number_of(part) or part.Label
 
 
 def part_number(part, inside=None):
@@ -194,7 +196,7 @@ def part_number(part, inside=None):
         base, n = core.split_instance_label(part.Label)
         if n is not None and base:
             return base
-    return typed_number(part) or part.Label
+    return typed_number(part) or default_part_number(part)
 
 
 def occurrences_of(source):
