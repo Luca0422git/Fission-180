@@ -165,6 +165,29 @@ def linear_axis(infos, use_centers=()):
     return "DistanceX" if dx >= dy else "DistanceY"
 
 
+TEXT_WIDE = 0.62 * 3.5  # mm on the sheet, how wide a letter of a dimension is on the whole
+TEXT_ROOM = 2.0  # mm a text keeps from the extension lines on each side of it
+TEXT_PAST = 6.0  # mm from the end of a short size to its text beside it (an arrow is between)
+
+
+def text_middle(low, high, letters, scale):
+    """Where along its line a size's text stands (local): in the middle, or beside the lower end
+    when it does not fit between the extension lines ("2.75" of a thin plate stood across them)."""
+    wide = TEXT_WIDE * letters
+    if (high - low) * (scale or 1.0) >= wide + 2.0 * TEXT_ROOM or letters < 1:
+        return (low + high) / 2.0
+    return low - (TEXT_PAST + wide / 2.0) / (scale or 1.0)
+
+
+def _span(infos, axis):
+    """The least and the largest coordinate along an axis of what is measured."""
+    if len(infos) == 1 and infos[0].get("kind") == "line":
+        ends = [infos[0]["p1"][axis], infos[0]["p2"][axis]]
+    else:
+        ends = [element_point(i)[axis] for i in infos] or [0.0]
+    return min(ends), max(ends)
+
+
 def dimension_place(dim_type, infos, extent, scale, taken=()):
     """Where a dimension's text goes when the AI gave no place: just outside the view (its
     half extent `extent` in local mm) on the side of what it measures, 8 mm on the sheet
@@ -199,6 +222,9 @@ def dimension_place(dim_type, infos, extent, scale, taken=()):
         place = [mx + ux * gap * 1.5, my + uy * gap * 1.5]
         axis = None
     if axis is not None:
+        low, high = _span(infos, 1 - axis)
+        if high - low > 1e-9:
+            place[1 - axis] = text_middle(low, high, len("%.6g" % round(high - low, 3)), s)
         out = _sign(place[axis])
         for _ in range(40):
             near = any(abs(t[axis] - place[axis]) < step * 0.5 for t in taken)

@@ -9,6 +9,8 @@ ones), in the view's own mm, y up; `vertexes`: [(x, y)] in TechDraw's order (Ver
 
 import math
 
+from .drawing_core_ai import text_middle
+
 TOL = 1e-3
 FIRST = 10.0  # mm on the sheet from the view to the first dimension line ...
 STEP = 10.0  # ... and from one to the next (at 8 the end of a line ran into the next number)
@@ -151,7 +153,7 @@ def plan(
             if end is None:
                 continue
             line = edge + side * (FIRST + row * STEP) / s
-            middle = (start + value) / 2.0
+            middle = text_middle(start, value, len("%.6g" % round(value - start, 3)), s)
             out.append(
                 {
                     "type": ("DistanceX", "DistanceY")[axis],
