@@ -13,6 +13,13 @@ Forces in N, moments in N mm. compare and sentence are pure Python."""
 
 from . import simulation_core as core
 
+# CalculiX prints one force at a node: where a held face meets a face glued across a gap, the
+# glue's pull on that node cannot be told from the constraint's (3342 N on a wall nothing pushed)
+GLUE_NOTE = (
+    "A constraint meets a face that is glued across a gap (Offset Bonded): its reaction force "
+    "includes part of the glue's force, so it is not exact, and the loads were not checked "
+    "against the reactions. The stresses and displacements are not affected."
+)
 TOLERANCE = 0.02  # of the loads: a coarse mesh of a round face is off by a per cent
 LOOSE = 0.002  # of the reactions: large ones that cancel each other are rounded
 

@@ -11,7 +11,7 @@ import Part
 from fission180 import configurations as conf
 from fission180 import simulation as sim
 from fission180 import simulation_results as results
-from Fission180Tests.headless.sim_benchmarks import make_body, near, one_face
+from Fission180Tests.headless.sim_benchmarks import _gapped, make_body, near, one_face
 
 _count = [0]
 V = App.Vector
@@ -156,6 +156,21 @@ def moves_far():
     App.closeDocument(doc.Name)
 
 
+def glued_across_a_gap():
+    """Two blocks glued across 0.5 mm (Offset Bonded), the top one pushed 0.01 mm sideways, both
+    resting against smooth walls that meet the glued faces. The solver's force at a corner that
+    is held and glued is both together (3342 N too much on a wall): the study says that those
+    reactions are not exact, and is not called wrong for it."""
+    doc = App.newDocument("SimGap")
+    study, a, b, _youngs = _gapped(doc, 0.5, 0.0, 0.01)
+    sim.set_contact(study, a, b, "offset_bonded")
+    found = sim.solve(study)
+    said = " ".join(found["notes"])
+    check(found["balance"] is None and "not exact" in said, "E: glue at a support is told", said)
+    check(results.doubt(study) == "", "E: the results are not called wrong", results.doubt(study))
+    App.closeDocument(doc.Name)
+
+
 def of_a_configuration():
     """A bar with a rib on it that one configuration hides: without the rib it is a 10 mm deep
     beam, with it glued on a 20 mm one, eight times as stiff."""
@@ -180,7 +195,7 @@ def of_a_configuration():
 
 
 def main():
-    for step in (balance, out_of_balance, moves_far, of_a_configuration):
+    for step in (balance, out_of_balance, moves_far, of_a_configuration, glued_across_a_gap):
         try:
             step()
         except Exception as exc:

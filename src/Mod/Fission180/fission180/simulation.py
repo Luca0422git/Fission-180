@@ -3733,6 +3733,7 @@ class Job:
         self._arrays = None  # the results worked out in the background (simulation_io)
         self._contact_info = []  # the contacts other than Bonded (simulation_io.split_contacts)
         self._offset = []  # Offset Bonded across a gap (_offset_plan)
+        self._glue_at_supports = False  # (Offset Bonded faces that meet a held one)
         self._equation_nodes = set()  # nodes in a Sliding contact's equations
         # load cases: solved one after the other on the same mesh ([ids], which one now,
         # {id: (result object, reactions, arrays)} of the ones done)
@@ -4327,9 +4328,14 @@ class Job:
                         "across a gap: Offset Bonded was left out."
                     )
             else:
+                glued_to = set()
                 lines, counts = sio.tie_cards(
-                    plain, self._offset, cards.get("held", {}), self._equation_nodes
+                    plain, self._offset, cards.get("held", {}), self._equation_nodes, glued_to
                 )
+                self._equation_nodes |= glued_to
+                self._glue_at_supports = bool(glued_to & set(cards.get("held", {})))
+                if self._glue_at_supports and simulation_balance.GLUE_NOTE not in self.notes:
+                    self.notes.append(simulation_balance.GLUE_NOTE)
                 extra["model"] += "\n".join(lines) + "\n"
                 for label, count in counts:
                     if not count and self._case_index == 0:
@@ -4576,6 +4582,8 @@ class Job:
         remove = settings(self.study)["remove_rigid"]
         if asked is None or len(took) != len(reactions) or not (took or remove):
             return None
+        if self._glue_at_supports:
+            return None  # (the reactions are not exact there: GLUE_NOTE says so)
         rows = {
             k: {"force": [v["x"], v["y"], v["z"]], "moment": v["origin"]} for k, v in took.items()
         }
