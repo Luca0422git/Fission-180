@@ -191,6 +191,18 @@ def save_tool(key, tool, doc=None):
     return tool
 
 
+def keep_presets(tool):
+    """The presets of an operation's tool go to the tool of that id in the local library it came
+    from; the library's name, or "" when it is from none."""
+    for name in local_names():
+        key = "local:" + name
+        if any(e.get("path") == "%s.fctb" % tool.get("id") for e in _read_list(name)):
+            found = find(key, tool["id"])
+            save_tool(key, core.merge(found, {"presets": tool["presets"]}))
+            return name
+    return ""
+
+
 def _save_document_tool(doc, tool):
     from . import manufacture
 

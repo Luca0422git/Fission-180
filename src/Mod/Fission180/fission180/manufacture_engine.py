@@ -139,6 +139,85 @@ def _helix_middle(module):
     module.helix = _Helix
 
 
+class _FittingAdaptive:
+    """FreeCAD's adaptive clearing (libarea's Adaptive2d) of the areas inside something: where the
+    helix down does not fit (a ring round a boss, a narrow pocket) it left the whole area out
+    without a word. Those are tried again with a narrower helix."""
+
+    def __init__(self, area):
+        self.__dict__.update(area=area, given={})
+
+    def __setattr__(self, name, value):
+        self.given[name] = value
+
+    def _run(self, stock, paths, progress, helix):
+        real = self.area.Adaptive2d()
+        for name, value in dict(self.given, helixRampDiameter=helix).items():
+            setattr(real, name, value)
+        return real.Execute(stock, paths, progress)
+
+    def _places(self, paths):
+        """How many separate places the tool's middle can be in."""
+        import Part
+
+        d = float(self.given["toolDiameter"])
+        wires = []
+        for path in paths:
+            points = [App.Vector(p[0], p[1], 0) for p in path]
+            points = [p for i, p in enumerate(points) if i == 0 or (p - points[i - 1]).Length > 1e-6]
+            if (points[0] - points[-1]).Length > 1e-6:
+                points.append(points[0])
+            if len(points) > 3:
+                wires.append(Part.makePolygon(points))
+        area = Part.makeFace(wires, "Part::FaceMakerBullseye")
+        count = 0
+        for face in area.Faces:
+            try:
+                room = face.makeOffset2D(-(d / 2.0 + float(self.given.get("stockToLeave") or 0.0)))
+                count += sum(1 for f in room.Faces if f.Area > (0.05 * d) ** 2)
+            except Exception:
+                pass  # (nothing of it is left)
+        return count
+
+    def Execute(self, stock, paths, progress):
+        d = float(self.given["toolDiameter"])
+        helix = float(self.given.get("helixRampDiameter") or 0.0)
+        found = self._run(stock, paths, progress, helix)
+        if self.given.get("opType") != self.area.AdaptiveOperationType.ClearingInside:
+            return found
+        try:
+            places = self._places(paths)
+        except Exception:
+            places = max(1, len(found))
+        for size in (0.5 * d, 0.25 * d):
+            if len(found) >= places:
+                break
+            if helix and size >= helix:
+                continue
+            more = self._run(stock, paths, progress, size)
+            if len(more) > len(found):
+                found = more
+        return found
+
+
+def _fitting_helix(module):
+    """Adaptive clearing finds a way down in narrow areas too (_FittingAdaptive)."""
+    real = module.area
+    if getattr(real, "_fission180", False):
+        return
+
+    class _Area:
+        _fission180 = True
+
+        def __getattr__(self, name):
+            return getattr(real, name)
+
+        def Adaptive2d(self):
+            return _FittingAdaptive(real)
+
+    module.area = _Area()
+
+
 def _has_cut(path):
     for command in path.Commands:
         if command.Name in (
@@ -402,6 +481,10 @@ class Engine:
     def _part(self, part, controller, label):
         import importlib
 
+        if part.get("gcode"):  # (made beside a curve: manufacture_side)
+            import Path
+
+            return Path.Path(part["gcode"]), None
         if part.get("vcarve"):
             return self._vcarve(part), None
         module = importlib.import_module("Path.Op.%s" % part["module"])
@@ -417,6 +500,8 @@ class Engine:
             _set(op, name, value)
         if part["module"] == "Helix":
             _helix_middle(module)
+        if part["module"] == "Adaptive":
+            _fitting_helix(module)
         put_back = self._wide_scan(op, controller, part.get("scan_margin"), part["module"])
         try:
             self.doc.recompute()
