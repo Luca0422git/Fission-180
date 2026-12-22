@@ -188,6 +188,29 @@ The buried holes have a cause that was fixed after that round (Fixed 6): they fo
 
 ## Tests run
 
+Round 2, on the final code unless said:
+
+- AI solid check: 326 checks, 0 BAD; ai agent check 213, ai sketch check 207, 0 BAD.
+- golden summary: {'pass': 720, 'xfail': 2}. Once more with every golden sketch's outline fully defined (a
+  scratch copy, before the last changes): 719 pass, 1 error, which counts the dimensions of a DXF.
+- headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing; docs summary: 259 items, 0 failed
+  (14 answers have new sentences, recorded again); agent 81, rebuild 178, rebuild-mcp 15 checks, 0 failed
+- recognize summary: 71 parts, 0 failed
+- unit without FreeCAD: 7051 tests (those from h to z before the last small edits), 4 failures, all "the generated AI docs are not current" (after the merge);
+  `test_flat_render` failed once in a batch that also had an import error of mine, and passed since.
+- unit with FreeCAD (AI, sketch, hole, selectors, construct, pattern, text, recognition): 49 files, 107 tests OK
+- GUI scenarios, PASS: ai_design_sketch, ai_sketch_open, ai_undo_steps, ai_plan_approach, ai_mesh_relic,
+  ai_render_window, ai_tools_gui, ai_agent_e2e, ai_chat, rebuild_start, rebuild_compare_finish,
+  rebuild_mesh_reopen, rebuild_chat, journey_rebuild, journey_rebuild_mesh, journey_rebuild_reopen,
+  sketch_text_path, text_on_face, inspect_construct. The others were not run.
+- Old checks changed: `ai_sketch_open` counted constraints; it now asks for the Horizontal on that line. Four
+  checks assumed a free outline (`ai_agent_check`, `ai_sketch_hunt_check`, `sketch_fillet_tab_check`,
+  `sketch_modify_hunt_check`): they draw with `dimensions: none`. The golden format knows the new keys.
+- The other 27 checks that draw through the AI (`headless/*_check.py`): 0 BAD. By hand they need
+  `FISSION180_AI_NAMES=off` and a UTF-8 locale, or they are refused by the naming rule.
+
+Round 1:
+
 - AI solid check: 138 checks, 0 BAD (the same check on the code before: 38 BAD of 106).
 - golden summary: {'pass': 720, 'xfail': 2}
 - headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing; agent summary: 81 checks, 0 failed;
