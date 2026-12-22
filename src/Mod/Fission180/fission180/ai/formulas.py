@@ -94,6 +94,20 @@ def into_arguments(entry, args, found):
 _ITEM = re.compile(r"^geometry\[(\d+)\]\.(\w+)(?:\.(\w+))?(?:\[(\d+)\])?$")
 
 
+def bind_tied(sketch, tied, left):
+    """Tie the dimensions outlines.Full made for coordinates given as a formula: {path:
+    constraint index, None when another one holds that place}."""
+    from .. import parameters
+
+    names = parameters.user_names(sketch.Document)
+    for path, index in tied.items():
+        if path not in left:
+            continue
+        if index is not None:
+            parameters._set(sketch, ".Constraints[%d]" % index, left[path][0], names)
+        left.pop(path)
+
+
 def bind_geometry(sketch, geometry, left, first_index=0):
     """Tie the dimensions of the shapes drawn from `geometry` to the formulas in `left` (taken
     out of it when tied). Shapes drawn without dimensions (polyline, line...) stay in it."""

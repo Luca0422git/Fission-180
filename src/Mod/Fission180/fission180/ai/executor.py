@@ -830,6 +830,7 @@ class Context:
         body = builder.body  # (a failed step that made a new body takes it with it)
         names_before = {o.Name for o in doc.Objects} if self.formulas else None
         solids_before = _bodies_with_solid(doc)
+        builder.given, builder.tied = dict(self.formulas or {}), {}
         doc.openTransaction(self.title)
         try:
             for n, step in enumerate(steps):
@@ -886,7 +887,10 @@ class Context:
             made = builder.objects.get(step_id)
             if made is not None and made not in new:
                 new.append(made)
+            tied = getattr(builder, "tied", None) or {}
             for step in steps:
+                if step.get("id") in tied:
+                    formulas.bind_tied(builder.objects[step["id"]], tied[step["id"]], left)
                 if step.get("op") == "sketch" and step.get("geometry"):
                     formulas.bind_geometry(builder.objects[step["id"]], step["geometry"], left)
             formulas.bind_steps(doc, new, left)

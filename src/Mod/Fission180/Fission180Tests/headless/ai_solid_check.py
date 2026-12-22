@@ -97,6 +97,8 @@ def main():
         case_faces,
         case_cuts,
         case_sketches,
+        case_outlines,
+        case_driven,
         case_joins,
         case_meshes,
         case_compare,
@@ -240,7 +242,15 @@ def case_cuts():
 def case_sketches():
     do("new_design", {"name": "Free"})
     outline = [[0, 0], [60, 0], [60, 10], [20, 10], [20, 40], [0, 40]]
-    do("create_sketch", {"plane": "XY", "name": "Outline", "geometry": [{"polyline": outline}]})
+    do(
+        "create_sketch",
+        {
+            "plane": "XY",
+            "name": "Outline",
+            "dimensions": "none",
+            "geometry": [{"polyline": outline}],
+        },
+    )
     text = do(
         "sketch_dimension",
         {
@@ -270,7 +280,10 @@ def case_sketches():
         {"line": [-20, 9, -50, 9]},
         {"line": [-50, 9, -50, 0]},
     ]
-    do("create_sketch", {"plane": "XZ", "name": "Side", "geometry": [{"segments": side}]})
+    do(
+        "create_sketch",
+        {"plane": "XZ", "name": "Side", "dimensions": "none", "geometry": [{"segments": side}]},
+    )
     text = do(
         "sketch_dimension",
         {
@@ -290,6 +303,182 @@ def case_sketches():
 
 
 EYE = [57.84210902502154, 7.955555236866466, 1.4736799737011554, 13.922221751323432]
+
+
+def _sketch(label):
+    return [o for o in App.ActiveDocument.Objects if o.Label == label][-1]
+
+
+def _defined(label, what):
+    """The sketch has no degree of freedom left, by FreeCAD's own solver."""
+    sketch = _sketch(label)
+    ok = (
+        sketch.solve() == 0
+        and not sketch.RedundantConstraints
+        and not sketch.ConflictingConstraints
+    )
+    left = data("get_sketch", {"sketch": label}).get("degrees_of_freedom")
+    _print(ok and left == 0, "%s: fully defined (%s left)" % (what, left))
+    return sketch
+
+
+def _drawn(label, points):
+    """The outline's corners lie where they were asked for."""
+    got = [
+        (g.StartPoint.x, g.StartPoint.y)
+        for g in _sketch(label).Geometry
+        if hasattr(g, "StartPoint")
+    ]
+    ok = all(min(math.dist(p, q) for q in got) < 1e-6 for p in points)
+    _print(ok, "%s: nothing moved" % label)
+
+
+def case_outlines():
+    """Outlines come fully defined; "2 mm thicker" is one change."""
+    do("new_design", {"name": "Outlines"})
+    ell = [[0, 0], [61, 0], [61, 7], [7, 7], [7, 45], [0, 45]]
+    text = do(
+        "create_sketch", {"plane": "XY", "name": "L", "geometry": [{"polyline": ell, "name": "el"}]}
+    )
+    for word in ("el.width 61", "el.height 45", "el.w1 7"):
+        _print(word in text, "the answer says %s: %s" % (word, text))
+    _defined("L", "an L")
+    _drawn("L", ell)
+    do("extrude", {"profile": "L", "distance": 10, "name": "Part"})
+    near((61 * 7 + 38 * 7) * 10, "the L")
+    do("set_sketch_dimension", {"sketch": "L", "constraint": "el.w1", "value": 9})
+    near((61 * 9 + 36 * 9) * 10, "2 mm thicker, both legs, in one call")
+    do("set_sketch_dimension", {"sketch": "L", "constraint": "el.width", "value": 71})
+    near((71 * 9 + 36 * 9) * 10, "10 longer")
+    # symmetric about the middle: it grows both ways
+    channel = [[-30, 0], [30, 0], [30, 20], [25, 20], [25, 5], [-25, 5], [-25, 20], [-30, 20]]
+    do("new_design", {"name": "Channel"})
+    do(
+        "create_sketch",
+        {"plane": "XZ", "name": "U", "geometry": [{"polyline": channel, "name": "u"}]},
+    )
+    _defined("U", "a channel")
+    do("set_sketch_dimension", {"sketch": "U", "constraint": "u.width", "value": 80})
+    ends = sorted(g.StartPoint.x for g in _sketch("U").Geometry)
+    _print(abs(ends[0] + 40) < 1e-6 and abs(ends[-1] - 40) < 1e-6, "wider both ways: %s" % ends)
+    # lines and arcs, an arc's end rounded the way a person writes it
+    x = 3 * math.cos(math.radians(30))
+    flat = [{"arc": [0, 0, 3, 150, 390]}, {"line": [2.598, 1.5, -2.598, 1.5]}]
+    text = do(
+        "create_sketch", {"plane": "XY", "name": "D", "geometry": [{"segments": flat, "name": "d"}]}
+    )
+    _print("do not close" not in text and "d.flat 1.5" in text, "a D shaft: %s" % text)
+    sketch = _defined("D", "a D shaft")
+    _print(abs(sketch.Geometry[1].StartPoint.x - x) < 1e-3, "its flat ends on the round")
+    do("set_sketch_dimension", {"sketch": "D", "constraint": "d.r", "value": 4})
+    area = data("get_sketch", {"sketch": "D"})["closed_areas"][0]["area_mm2"]
+    half = math.acos(1.5 / 4)
+    want = math.pi * 16 - (16 * half - 1.5 * 4 * math.sin(half))
+    _print(abs(area - want) < 1e-3, "an 8 mm D shaft: %.4f, by hand %.4f" % (area, want))
+    # a path for a pipe; the lever, tangent all round
+    path = [
+        {"line": [0, 0, 0, 19]},
+        {"arc": [10, 19, 10, 90, 180]},
+        {"line": [10, 29, 88, 29]},
+        {"arc": [88, 19, 10, 0, 90]},
+        {"line": [98, 19, 98, 0]},
+    ]
+    do("create_curve_sketch", {"plane": "XZ", "curves": path, "name": "Bar"})
+    _defined("Bar", "a handle's path")
+    x1, y1, x2, y2 = EYE
+    eyes = [
+        {"line": [x1, y1, x2, y2]},
+        {"arc": [0, 0, 14, 83.957676671, 276.042323329]},
+        {"line": [x2, -y2, x1, -y1]},
+        {"arc": [57, 0, 8, -83.957673296, 83.957673296]},
+    ]
+    text = do(
+        "create_sketch",
+        {"plane": "XY", "name": "Eyes", "geometry": [{"segments": eyes, "name": "eyes"}]},
+    )
+    _defined("Eyes", "a lever")
+    _print("eyes.r1 14, eyes.r2 8, eyes.w1 57" in text, "radii and the distance: %s" % text)
+    # square but turned; a polygon, an ellipse, splines
+    c, s = math.cos(0.3), math.sin(0.3)
+    turned = [
+        [5 + c * u - s * v, 3 + s * u + c * v] for u, v in ((0, 0), (40, 0), (40, 20), (0, 20))
+    ]
+    more = {
+        "Turned": {"polyline": turned},
+        "Hexagon": {"polygon": {"center": [3, 4], "radius": 10, "sides": 6, "rotation": 10}},
+        "Ellipse": {"ellipse": [3, 4, 10, 6]},
+        "Loop": {"spline_loop": [[0, 0], [10, 3], [8, 12], [-2, 8]]},
+        "Sail": {
+            "segments": [
+                {"line": [0, 0, 10, 0]},
+                {"spline": [[10, 0], [6, 6], [0, 8]]},
+                {"line": [0, 8, 0, 0]},
+            ]
+        },
+    }
+    for label, item in more.items():
+        do("create_sketch", {"plane": "XY", "name": label, "geometry": [item]})
+        _defined(label, label)
+    _drawn("Turned", turned)
+
+
+def case_driven():
+    """Corners given as a parameter follow it; what is asked for goes before the outline's own."""
+    do("new_design", {"name": "Driven"})
+    do("set_parameter", {"name": "t", "value": 7})
+    do("set_parameter", {"name": "long", "value": 61})
+    ell = [[0, 0], ["long", 0], ["long", "t"], ["t", "t"], ["t", 45], [0, 45]]
+    text = do("create_sketch", {"plane": "XY", "name": "L", "geometry": [{"polyline": ell}]})
+    _print("NOT following" not in text, "every corner follows: %s" % text)
+    _defined("L", "an L on parameters")
+    do("extrude", {"profile": "L", "distance": 10, "name": "Part"})
+    do("set_parameter", {"name": "t", "value": 9})
+    do("set_parameter", {"name": "long", "value": 71})
+    near((71 * 9 + 36 * 9) * 10, "thicker and longer by its parameters")
+    text = do(
+        "create_curve_sketch",
+        {
+            "plane": "XZ",
+            "name": "Path",
+            "curves": [{"line": [0, 0, 0, "long"]}, {"line": [0, "long", 20, "long"]}],
+        },
+    )
+    _print("NOT following" not in text, "a path's corner follows: %s" % text)
+    # an outline drawn with numbers, then "this side is t"
+    do("new_design", {"name": "Asked"})
+    do("set_parameter", {"name": "t", "value": 7})
+    plain = [[0, 0], [61, 0], [61, 7], [7, 7], [7, 45], [0, 45]]
+    do(
+        "create_sketch",
+        {"plane": "XY", "name": "L", "geometry": [{"polyline": plain, "name": "el"}]},
+    )
+    side = {"sketch": "L", "kind": "distance", "items": [{"curve": 1}], "expression": "t"}
+    text = do("sketch_dimension", side)
+    _print("takes the place of the outline's own el.w1" in text, "its own gives way: %s" % text)
+    text = do("sketch_dimension", dict(side, items=[{"curve": 4}]))
+    _print(text.startswith("Done already"), "the other leg is equal: %s" % text)
+    do("extrude", {"profile": "L", "distance": 10, "name": "Part"})
+    do("set_parameter", {"name": "t", "value": 9})
+    near((61 * 9 + 36 * 9) * 10, "both legs follow")
+    text = do(
+        "create_sketch",
+        {"plane": "XZ", "name": "Free", "dimensions": "none", "geometry": [{"polyline": plain}]},
+    )
+    left = data("get_sketch", {"sketch": "Free"})["degrees_of_freedom"]
+    _print(left == 4 and "Dimensions" not in text, "left free when asked: %s" % left)
+    text = do(
+        "create_sketch",
+        {
+            "plane": "XZ",
+            "name": "Turn",
+            "dimensions": "origin",
+            "geometry": [
+                {"polyline": [[6, 0], [30, 0], [30, 8], [12, 8], [12, 20], [6, 20]], "name": "p"}
+            ],
+        },
+    )
+    _print("p.x1 6 " in text and "p.x3 30 " in text, "a profile's radii: %s" % text)
+    _defined("Turn", "a profile to revolve")
 
 
 def case_joins():

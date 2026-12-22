@@ -53,13 +53,16 @@ def call(tool, **args):
 
 
 def design(curves=None, geometry=None):
+    """(the sketch left free: what is held in it is what the check itself puts on)"""
     for name in list(App.listDocuments()):
         App.closeDocument(name)
     call("new_design", name="Hunt")
     if geometry:
-        text, error = call("create_sketch", plane="XY", geometry=geometry)
+        text, error = call("create_sketch", plane="XY", geometry=geometry, dimensions="none")
     else:
-        text, error = call("create_curve_sketch", plane="XY", curves=curves or MIXED)
+        text, error = call(
+            "create_curve_sketch", plane="XY", curves=curves or MIXED, dimensions="none"
+        )
     if error:
         _print(False, "the sketch to start from: %s" % text)
 
