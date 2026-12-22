@@ -292,7 +292,10 @@ def _named_sketches(plan):
                     word = "Boss outline"
             counts[word] = counts.get(word, 0) + 1
             name = word if counts[word] == 1 else "%s %d" % (word, counts[word])
-            step = dict(step, args=dict(args, name=name))
+            args = dict(args, name=name)
+            if user.get("tool") == "revolve":  # (its sizes are radii: measured from the axis)
+                args["dimensions"] = "origin"
+            step = dict(step, args=args)
         out.append(step)
     return out
 

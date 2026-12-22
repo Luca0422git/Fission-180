@@ -28,7 +28,7 @@ SOURCES = ("analytic", "baseline-freecad-1.1.4", "fusion")
 
 # op -> (required keys, optional keys)
 STEP_KEYS = {
-    "sketch": ({"id", "geometry"}, {"plane", "face", "on", "auto_project", "offset", "comment"}),
+    "sketch": ({"id", "geometry"}, {"plane", "face", "on", "auto_project", "offset", "dimensions", "comment"}),
     "extrude": (
         {"id"},
         {
@@ -364,6 +364,8 @@ def validate(model):
                 )
             if "plane" in step and step["plane"] not in PLANES:
                 _fail(here, "'plane' must be one of %s" % (PLANES,))
+            if step.get("dimensions", "none") not in ("sizes", "origin", "none"):
+                _fail(here, "'dimensions' must be sizes, origin or none")
             if step.get("auto_project") and "face" not in step:
                 _fail(here, "'auto_project' projects the edges of the sketch's 'face'")
             _check_geometry(here, step["geometry"])
@@ -1154,7 +1156,7 @@ def validate(model):  # noqa: F811  (adds the primitive / coil / pipe checks)
 
 # -- Fusion Sweep / Loft / Rib / Web (golden/sweep_loft_ops.py; fission180/sweep.py, loft.py,
 # rib.py, the same code as their dialogs) ------------------------------------------------------
-STEP_KEYS["sf_curves"] = ({"id", "plane", "curves"}, {"offset", "comment"})
+STEP_KEYS["sf_curves"] = ({"id", "plane", "curves"}, {"offset", "dimensions", "comment"})
 STEP_KEYS["sf_sweep"] = (
     {"id", "path"},
     {

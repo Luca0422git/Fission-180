@@ -424,23 +424,24 @@ class _Outline:
         return [i for i in range(n) if out[i] and out[(i + 1) % n]]
 
     def same_levels(self):
-        """Corners at one height (or side) of the outline stay at one height."""
+        """Level sides of the outline at one height, facing the same way (the tops of a
+        channel's two walls), stay at one height. Not a corner that happens to be as high as a
+        side elsewhere: a pulley's web 8 thick moved the groove that also starts at 8."""
         for k, kind in ((1, "Horizontal"), (0, "Vertical")):
-            heads = []
-            for p in self._ranked_places():
-                if self._order(p) == 2:
-                    continue
+            heads = {}
+            for _at, _run, plus, p in self._square_sides(k):
                 here = self.xy(p)[k]
+                same = heads.setdefault(plus, [])
                 head = next(
                     (
                         h
-                        for h in heads
+                        for h in same
                         if abs(self.xy(h)[k] - here) < self.near and self._same_text(h, p, k)
                     ),
                     None,
                 )
                 if head is None:
-                    heads.append(p)
+                    same.append(p)
                     continue
                 self.keep(
                     [lambda v, a=head, b=p, k=k: self._xy(v, a)[k] - self._xy(v, b)[k]],
@@ -613,16 +614,12 @@ class _Outline:
         for i in sorted(slopes, key=lambda i: abs(self.curves[i][1][k] - self.curves[i][2][k])):
             self.distance((i, 1), (i, 2), k)
 
-    def _walls(self, k):
-        """[(point, point)] on two straight sides square to the axis with the outline's inside
-        between them (a floor's top and bottom)."""
-        area = sum(
-            a[0] * b[1] - b[0] * a[1]
-            for a, b in (
-                (_points(c)[0][1], _points(c)[1][1]) for c in self.curves if len(_points(c)) > 1
-            )
-        )
-        sides = []  # (place along the axis, its stretch, the inside is on its plus side, point)
+    def _square_sides(self, k):
+        """[(place along the axis, its stretch, whether the inside is on its plus side, a
+        point of it)] of the straight sides square to an axis."""
+        ends = [(_points(c)[0][1], _points(c)[1][1]) for c in self.curves if len(_points(c)) > 1]
+        area = sum(a[0] * b[1] - b[0] * a[1] for a, b in ends)
+        sides = []
         for i, c in enumerate(self.curves):
             if c[0] != "line" or abs(c[1][k] - c[2][k]) >= self.near:
                 continue
@@ -631,15 +628,17 @@ class _Outline:
             if k == 0:
                 plus = not plus
             sides.append((c[1][k], sorted((c[1][1 - k], c[2][1 - k])), plus, (i, 1)))
+        return sides
+
+    def _walls(self, k):
+        """[(point, point)] on two straight sides square to the axis with the outline's inside
+        between them (a floor's top and bottom)."""
+        sides = self._square_sides(k)
         out = []
         for low, (a0, a1), plus, p in sides:
             for high, (b0, b1), minus, q in sides:
-                if (
-                    low < high - self.near
-                    and plus
-                    and not minus
-                    and min(a1, b1) - max(a0, b0) > self.near
-                ):
+                far = min(a1, b1) - max(a0, b0) > self.near
+                if low < high - self.near and plus and not minus and far:
                     out.append((p, q))
         return out
 

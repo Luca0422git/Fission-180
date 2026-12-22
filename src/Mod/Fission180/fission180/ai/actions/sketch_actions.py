@@ -875,6 +875,8 @@ def _all_give_way(sketch, again, refused):
     if sketch.solve() != 0:
         gone = [row[0] for row in outlines.take_out(sketch, own)] + gone
         sketch.Document.recompute()
+        if sketch.solve() != 0:
+            raise refused
     if gone:
         said += " The outline's own %s gave way to it." % ", ".join(gone[:6])
     return added, said

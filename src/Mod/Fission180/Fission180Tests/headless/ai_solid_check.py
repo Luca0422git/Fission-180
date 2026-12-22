@@ -98,6 +98,7 @@ def main():
         case_cuts,
         case_sketches,
         case_outlines,
+        case_one_change,
         case_driven,
         case_joins,
         case_meshes,
@@ -420,6 +421,115 @@ def case_outlines():
         do("create_sketch", {"plane": "XY", "name": label, "geometry": [item]})
         _defined(label, label)
     _drawn("Turned", turned)
+
+
+def _bracket(t=7, long=61):
+    foot = [[0, 0], [long, 0], [long, t], [t, t], [t, 45], [0, 45]]
+    return [
+        ("create_sketch", {"plane": "XZ", "name": "Side", "geometry": [
+            {"polyline": foot, "name": "side"}]}),
+        ("extrude", {"profile": "Side", "distance": 50, "name": "Part"}),
+    ]  # fmt: skip
+
+
+def _pulley(web=8, rim=37):
+    half = [[6.5, 0], [rim, 0], [rim - 7, 6], [rim - 7, 8], [rim, 14], [24, 14], [24, web],
+            [16, web], [16, 22], [6.5, 22]]  # fmt: skip
+    return [
+        ("create_sketch", {"plane": "XZ", "name": "Half", "dimensions": "origin", "geometry": [
+            {"polyline": half, "name": "half"}]}),
+        ("revolve", {"profile": "Half", "axis": "Z", "name": "Part"}),
+    ]  # fmt: skip
+
+
+def _hook(t=7, reach=30):
+    arm = [
+        [0, 14],
+        [-reach, 14],
+        [-reach, 35],
+        [t - reach, 35],
+        [t - reach, 14 + t],
+        [0, 14 + t],
+    ]
+    return [
+        ("create_sketch", {"plane": "YZ", "name": "Arm", "geometry": [
+            {"polyline": arm, "name": "arm"}]}),
+        ("extrude", {"profile": "Arm", "distance": 12, "direction": "symmetric", "name": "Part"}),
+    ]  # fmt: skip
+
+
+def _bearing(foot=9, long=107):
+    x = long / 2
+    side = [{"line": [-x, 0, x, 0]}, {"line": [x, 0, x, foot]}, {"line": [x, foot, 21, foot]},
+            {"line": [21, foot, 21, 34]}, {"arc": [0, 34, 21, 0, 180]},
+            {"line": [-21, 34, -21, foot]}, {"line": [-21, foot, -x, foot]},
+            {"line": [-x, foot, -x, 0]}]  # fmt: skip
+    return [
+        ("create_sketch", {"plane": "XZ", "name": "Block", "geometry": [
+            {"segments": side, "name": "block"}, {"circle": [0, 34, 13], "name": "bore"}]}),
+        ("extrude", {"profile": "Block", "distance": 28, "name": "Part"}),
+    ]  # fmt: skip
+
+
+def _lever_part(long=57, r=14):
+    a = math.asin((r - 8) / long)
+    c, s, d = math.cos(a), math.sin(a), math.degrees(a)
+    eyes = [{"line": [long + 8 * s, 8 * c, r * s, r * c]}, {"arc": [0, 0, r, 90 - d, 270 + d]},
+            {"line": [r * s, -r * c, long + 8 * s, -8 * c]},
+            {"arc": [long, 0, 8, d - 90, 90 - d]}]  # fmt: skip
+    return [
+        ("create_sketch", {"plane": "XY", "name": "Eyes", "geometry": [
+            {"segments": eyes, "name": "eyes"}]}),
+        ("extrude", {"profile": "Eyes", "distance": 11, "name": "Part"}),
+    ]  # fmt: skip
+
+
+def _handle(high=29, wide=98):
+    path = [{"line": [0, 0, 0, high - 10]}, {"arc": [10, high - 10, 10, 90, 180]},
+            {"line": [10, high, wide - 10, high]}, {"arc": [wide - 10, high - 10, 10, 0, 90]},
+            {"line": [wide, high - 10, wide, 0]}]  # fmt: skip
+    return [
+        ("create_curve_sketch", {"plane": "XZ", "name": "Bar", "curves": path}),
+        ("pipe", {"path": {"sketch": "Bar", "curve": 0}, "section_size": 10, "name": "Part"}),
+    ]
+
+
+# (a part, what a beginner asks for, the one dimension that does it, the part drawn like that)
+ONE_CHANGE = (
+    (_bracket, "2 mm thicker", "Side", "side.w1", 9, {"t": 9}),
+    (_bracket, "10 longer", "Side", "side.width", 71, {"long": 71}),
+    (_pulley, "the web 2 mm thicker", "Half", "half.y3", 10, {"web": 10}),
+    (_hook, "2 mm thicker", "Arm", "arm.w1", 9, {"t": 9}),
+    (_hook, "10 longer", "Arm", "arm.width", 40, {"reach": 40}),
+    (_bearing, "the foot 2 mm thicker", "Block", "block.h1", 11, {"foot": 11}),
+    (_bearing, "10 longer", "Block", "block.width", 117, {"long": 117}),
+    (_lever_part, "10 longer", "Eyes", "eyes.w1", 67, {"long": 67}),
+    (_lever_part, "the big eye 4 wider", "Eyes", "eyes.r1", 16, {"r": 16}),
+    (_handle, "20 wider", "Bar", "path.width", 118, {"wide": 118}),
+    (_handle, "10 higher", "Bar", "path.height", 39, {"high": 39}),
+)
+
+
+def case_one_change():
+    """What a beginner asks of a part drawn with plain numbers is one dimension, and gives the
+    part drawn with the new number from the start."""
+    for build, words, sketch, name, value, options in ONE_CHANGE:
+        for args in (options, {}):
+            call("new_design", {"name": "Change"})
+            for tool, given in build(**args):
+                text, error = call(tool, given)
+                if error:
+                    _print(False, "%s %s: %s" % (build.__name__, tool, text))
+            if args:
+                want = volume()
+        text, error = call(
+            "set_sketch_dimension", {"sketch": sketch, "constraint": name, "value": value}
+        )
+        ok = not error and abs(volume() - want) < 0.05
+        what = "%s, %s by %s: %.2f, drawn so %.2f"
+        _print(
+            ok, what % (build.__name__[1:], words, name, volume(), want) + (text if error else "")
+        )
 
 
 def case_driven():

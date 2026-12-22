@@ -874,7 +874,12 @@ def _route_new_part(text, facts, target):
             steps.append(_step("create_sketch", "the keyway's rectangle at the edge of the hole"))
             steps.append(_step("extrude", "the keyway: operation cut, through_all"))
     elif "revolve" in first:
-        steps.append(_step("create_sketch", "the half profile on a plane through the axis"))
+        steps.append(_step(
+                "create_sketch",
+                "the half profile on a plane through the axis",
+                {"dimensions": "origin"},
+            )
+        )
         steps.append(_step("revolve", "the round body in one step"))
     elif first and first[0] in ("gear", "coil", "insert_hardware", "pipe"):
         steps.append(_step(first[0], hints[0][1]))

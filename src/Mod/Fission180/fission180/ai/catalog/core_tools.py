@@ -665,6 +665,9 @@ def _blend_refs(step, args):
     return step
 
 
+DIMENSIONED = {"rect", "center_rect", "circle", "slot"}  # shapes drawn with their dimensions
+
+
 def _steps_create_sketch(a, step_id):
     step = {"op": "sketch", "id": step_id}
     if "plane" in a:
@@ -680,7 +683,8 @@ def _steps_create_sketch(a, step_id):
     if a.get("offset"):
         step["offset"] = a["offset"]
     step["geometry"] = _copy_geometry(a["geometry"])
-    step["dimensions"] = a.get("dimensions", "sizes")
+    if any(not DIMENSIONED & set(item) for item in a["geometry"]):
+        step["dimensions"] = a.get("dimensions", "sizes")
     return [step]
 
 
