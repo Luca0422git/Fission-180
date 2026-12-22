@@ -567,6 +567,55 @@ def case_mirror_holds_the_copy():
         _close()
 
 
+def case_mirror_of_a_half_circle_alone():
+    """Its copy is the mirror image after a drag of either too (it came out with a radius of its
+    own); a line hardly beside the mirror line gets a true copy, not one on top of itself."""
+    import math
+
+    from fission180 import sketch_helpers
+
+    for degrees in (0, 30, 90):
+        host = _host()
+        _call(host, "new_design", {"name": "HuntHalf"})
+        _call(host, "create_sketch", {"plane": "XY", "geometry": [{"line": [0, -40, 0, 60]}]})
+        sk = _sketch()
+        turn = math.radians(degrees)
+        circle = Part.Circle(V(30, 10, 0), V(0, 0, 1), 8)
+        arc = sk.addGeometry(Part.ArcOfCircle(circle, turn, turn + math.pi))
+        sk.solve()
+        dof = sk.DoF
+        args = {"sketch": "Sketch1", "kind": "mirror", "curves": [arc], "line": 0}
+        r = _call(host, "sketch_pattern", args)
+        sk = _sketch()
+        name = "Mirror of a half circle turned %d" % degrees
+        _print(not r["is_error"] and _flagged(sk) == [[]] * 3 and sk.DoF == dof,
+               "%s: held, nothing twice (%d -> %d, %s)" % (name, dof, sk.DoF, _flagged(sk)))
+        off = 0.0
+        for geo, to in ((arc, (36, 14)), (arc, (28, 20)), (arc + 1, (-20, 25))):
+            sk.moveGeometry(geo, 3, V(to[0], to[1], 0))
+            one, two = sk.Geometry[arc], sk.Geometry[arc + 1]
+            off = max(off, abs(one.Center.x + two.Center.x), abs(one.Center.y - two.Center.y),
+                      abs(one.Radius - two.Radius))
+        _print(off < 1e-6, "%s: still the image after a drag of either (%.6f off)" % (name, off))
+        extra = set(range(arc + 2, sk.GeometryCount))
+        _print(extra and extra <= sketch_helpers.hidden(sk), "%s: its lines are hidden" % name)
+        _call(host, "sketch_delete", {"sketch": "Sketch1", "curves": [arc + 1]})
+        sk = _sketch()
+        sk.solve()
+        _print(sk.GeometryCount == arc + 1 and sk.DoF == dof,
+               "%s: they go with the copy (%d curves, %d free)" % (name, sk.GeometryCount, sk.DoF))
+        _close()
+    host = _host()
+    _call(host, "new_design", {"name": "HuntBeside"})
+    _call(host, "create_sketch", {"plane": "XY", "geometry": [{"line": [0, -40, 0, 60]}]})
+    sk = _sketch()
+    line = sk.addGeometry(Part.LineSegment(V(0.05, 0, 0), V(0.05, 20, 0)))
+    _call(host, "sketch_pattern", {"sketch": "Sketch1", "kind": "mirror", "curves": [line], "line": 0})
+    at = _sketch().Geometry[-1].StartPoint.x
+    _print(abs(at + 0.05) < 1e-6, "a line 0.05 beside the mirror line: its copy at -0.05 (%.4f)" % at)
+    _close()
+
+
 # -- 11: what belongs to a spline goes with it --------------------------------------------------
 def _with_handle(host):
     """A fit point spline (curve 1) with a tangent handle at (20, 15)."""
