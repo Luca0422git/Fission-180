@@ -182,6 +182,28 @@ def _json_check(fn):
     return check
 
 
+def _moved(old, new):
+    """A file moved behind Fission 180's back, once the call is done."""
+
+    def check(_answer, run):
+        os.replace(run.path(old), run.path(new))
+
+    return check
+
+
+def _closed_file(name):
+    """The design read from `name` only for its link is closed again."""
+
+    def check(_answer, _run):
+        import FreeCAD as App
+
+        for doc in list(App.listDocuments().values()):
+            if os.path.basename(doc.FileName) == name:
+                App.closeDocument(doc.Name)
+
+    return check
+
+
 def _file(name, min_size=1):
     def check(answer, run):
         path = run.path(name)
@@ -1165,6 +1187,7 @@ SESSION = [
     {"tool": "screenshot", "args": {}, "expect": "error", "contains": ["window"]},
     {"tool": "set_view", "args": {"orientation": "top"}, "expect": "error", "contains": ["window"]},
     {"tool": "get_view", "args": {}, "expect": "error", "contains": ["window"]},
+    {"tool": "display_settings", "args": {}, "expect": "error", "contains": ["window"]},
     {"tool": "named_view", "args": {"action": "list"}},
     {
         "tool": "named_view",
@@ -1233,7 +1256,35 @@ SESSION = [
         "contains": ["Save this design first"],
     },
     {"tool": "save_as", "args": {"path": "{tmp}/imports.FCStd"}},
-    {"tool": "import_file", "args": {"path": "{tmp}/tools.FCStd"}, "contains": ["linked"]},
+    {
+        "tool": "import_file",
+        "args": {"path": "{tmp}/tools.FCStd"},
+        "contains": ["linked"],
+        "check": _moved("tools.FCStd", "moved_tools.FCStd"),  # (as in the file manager)
+    },
+    {
+        "tool": "find_design",
+        "args": {},
+        "contains": ["designs_not_found", "moved_tools.FCStd", '"same_file": true'],
+    },
+    {
+        "tool": "find_design",
+        "args": {"path": "{tmp}/moved_tools.FCStd"},
+        "contains": ["followed again"],
+        "check": _moved("moved_tools.FCStd", "tools.FCStd"),
+    },
+    {
+        "tool": "find_design",
+        "args": {"missing": "moved_tools", "path": "{tmp}/tools.FCStd"},
+        "contains": ["followed again"],
+        "check": _closed_file("moved_tools.FCStd"),
+    },
+    {
+        "tool": "find_design",
+        "args": {"path": "{tmp}/tools.FCStd"},
+        "expect": "error",
+        "contains": ["Nothing like that is missing"],
+    },
     {"tool": "capture_design_history", "args": {"on": False}},
     {"tool": "capture_design_history", "args": {"on": True}},
     {"tool": "switch_design", "args": {"design": "tools"}, "contains": ["tools"]},
@@ -2160,6 +2211,12 @@ def main():
         run = Run(folder)
         run_session(run, SESSION + FIX_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         run_session(run, VERIFY_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # Tangent Relationship and Lock on a cam of their own (design_tools.py)
+        from Fission180Tests.headless import design_tools
+
+        run_session(
+            run, design_tools.TANGENT_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
+        )
         # --- at-tools --- (beta 3: Auto Timeline, every rebuild tool; rebuild_e2e.py)
         from Fission180Tests.headless import rebuild_e2e
 

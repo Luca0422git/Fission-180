@@ -808,8 +808,8 @@ def _more_checks(cam, core, leads):
         out["file"].endswith("2001.ngc")
         and out["check"]["problems"] == []
         and "M0" in words
-        and stop > text.find("finish operation: Face1")
-        and not _re.search(r"^G[0-3]\b", text[text.find("begin operation: Face2") : stop], _re.M),
+        and stop > text.find("(Face2)") > text.find("(Face1)") > 0
+        and not _re.search(r"^G[0-3]\b", text[text.find("(Face2)") : stop], _re.M),
         "NC Program: one LinuxCNC file, the program stops (M0) before the turned setup (both "
         "G54), nothing the checker minds",
         (out["file"], out["check"]["problems"], words),

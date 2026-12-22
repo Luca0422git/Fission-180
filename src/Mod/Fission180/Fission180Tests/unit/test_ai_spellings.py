@@ -159,6 +159,35 @@ class Spellings(unittest.TestCase):
         self.assertFalse(answer["result"]["isError"])
         self.assertEqual(calls, [("extrude", given)])
 
+    def test_a_tool_under_the_name_the_ai_app_shows(self):
+        """Claude Code shows mcp__fission180__extrude: taken wherever a tool is named."""
+        from fission180.ai import mcp_core
+        from fission180.ai.catalog import core_set, registry, spellings
+
+        long = "mcp__fission180__%s"
+        for name in ("extrude", "get_help"):
+            for given in (long % name, "mcp__fission-180__" + name, "fission180:" + name, name):
+                self.assertEqual(registry.bare(given), name)
+        self.assertEqual(registry.bare("mcp__other__extrude"), "mcp__other__extrude")
+        self.assertEqual(catalog.tool(long % "hole")["name"], "hole")
+        self.assertEqual(spellings.read("get_help", {"tool": long % "hole"})[0], {"tool": "hole"})
+        self.assertEqual(spellings.read("get_help", {"topic": long % "hole"})[0]["topic"], "hole")
+        found = spellings.read("examples_search", {"tool": long % "hole"})[0]
+        self.assertEqual(found["tool"], "hole")
+        steps = {"steps": [{"tool": long % "undo"}, {long % "extrude": {"distance": 5}}]}
+        read = spellings.read("run_steps", steps)[0]["steps"]
+        self.assertEqual([s["tool"] for s in read], ["undo", "extrude"])
+        self.assertEqual(mcp_core.called({"name": long % "hole"})[0], "hole")
+        self.assertIn("hole", core_set.find({"names": [long % "hole"]})[0])
+        self.assertNotIn("There is no tool", core_set.find({"names": [long % "hole"]})[0])
+
+    def test_docs_read_takes_an_uri(self):
+        from fission180.ai.catalog import spellings, validate
+
+        for key in ("uri", "url", "document"):
+            read, wrong = spellings.check("docs_read", {key: "handbook.md"}, validate)
+            self.assertEqual((read, wrong), ({"path": "handbook.md"}, []), key)
+
 
 if __name__ == "__main__":
     unittest.main()

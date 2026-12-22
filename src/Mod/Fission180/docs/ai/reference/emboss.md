@@ -21,7 +21,7 @@ Emboss (raise) or deboss (sink) a sketch's areas onto faces of the part, wrappin
 | `v` | number or string |  | `0` |  | vertical offset (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `angle` | number | deg | `0` |  | rotation (degrees) |
 | `tangent_chain` | boolean |  | `true` |  |  |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 

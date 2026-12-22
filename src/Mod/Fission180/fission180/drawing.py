@@ -138,7 +138,11 @@ def all_pages(doc):
     """Every TechDraw page of the design: each sheet of each drawing."""
     if doc is None:
         return []
-    return sorted([o for o in doc.Objects if o.TypeId == PAGE], key=lambda o: o.ID)
+    try:  # (FreeCAD's own filter: an assembly that opens asks this once for each component)
+        found = doc.findObjects(PAGE)
+    except Exception:
+        found = doc.Objects
+    return sorted([o for o in found if o.TypeId == PAGE], key=lambda o: o.ID)
 
 
 def drawings(doc):
@@ -425,6 +429,10 @@ def sources_for(doc, contents, chosen=None):
     return found
 
 
+# account names that are nobody's: DRAWN BY stays empty for the person to fill in
+NOBODY = ("root", "user", "admin", "administrator", "guest", "ubuntu", "runner", "nobody")
+
+
 def _author():
     try:
         name = App.ParamGet("User parameter:BaseApp/Preferences/Document").GetString(
@@ -435,9 +443,10 @@ def _author():
     except Exception:
         pass
     try:
-        return getpass.getuser()
+        name = getpass.getuser()
     except Exception:
         return ""
+    return "" if name.lower() in NOBODY else name
 
 
 def _material_text(sources):

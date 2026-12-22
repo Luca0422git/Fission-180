@@ -306,6 +306,227 @@ def _lidbox(gap):
     ]
 
 
+def _jar(real):
+    """The lid stands open side down; a cosmetic thread is only a picture."""
+    return [
+        ("create_sketch", {"plane": "XY", "name": "Outside", "geometry": [{"circle": [0, 0, 36]}]}),
+        ("extrude", {"profile": "Sketch1", "distance": 16, "name": "Lid"}),
+        ("create_sketch", {"plane": "XY", "name": "Bore", "geometry": [{"circle": [0, 0, 29.83]}]}),
+        ("extrude", {"profile": "Sketch2", "distance": 13, "operation": "cut"}),
+        (
+            "thread",
+            {
+                "faces": {"type": "cylinder", "radius": 29.83, "count": 1},
+                "designation": "M64x4",
+                "modeled": real,
+            },
+        ),
+        ("create_sketch", {"plane": "XY", "name": "Grip", "geometry": [{"circle": [37, 0, 2]}]}),
+        ("extrude", {"profile": "Sketch3", "distance": 16, "operation": "cut"}),
+        ("circular_pattern", {"features": ["Extrude3"], "axis": "Z", "quantity": 18}),
+    ]
+
+
+def _hinge(low, high):
+    screws = {"type": "cylinder", "radius": 2, "count": 2}
+    end = {"type": "circle", "radius": 3, "at": {"axis": "y", "value": 0}, "count": 1}
+    return [
+        ("new_design", {"name": "Hinge"}),
+        ("import_file", {"path": "THEIR_FOLDER/Hinge.step"}),
+        ("activate", {"target": "Leaf A"}),
+        ("press_pull", {"faces": screws, "distance": -0.5}),
+        ("activate", {"target": "Leaf B"}),
+        ("press_pull", {"faces": screws, "distance": -0.5}),
+        ("ground", {"component": "Leaf A"}),
+        ("as_built_joint", {"type": "rigid", "components": ["Pin", "Leaf A"]}),
+        (
+            "as_built_joint",
+            {
+                "type": "revolute",
+                "components": ["Leaf B", "Leaf A"],
+                "position": {"component": "Leaf A", "edge": end, "snap": "center"},
+                "limits": {"angle": {"min": low, "max": high}},
+            },
+        ),
+    ]
+
+
+def _inches(half):
+    """half: from the middle of the slot to the middle of its round ends, in inches."""
+    return [
+        ("new_design", {"name": "Old plate", "units": "in"}),
+        (
+            "create_sketch",
+            {
+                "plane": "XY",
+                "name": "Outline",
+                "geometry": [
+                    {"rect": [0, 0, "4 in", "2 1/2 in"]},
+                    {"circle": ["1/2 in", "3/4 in", "17/128 in"]},
+                    {"circle": ["1/2 in", "1 3/4 in", "17/128 in"]},
+                    {
+                        "slot": [
+                            "%g in" % (2.75 - half),
+                            "1.25 in",
+                            "%g in" % (2.75 + half),
+                            "1.25 in",
+                            "5/16 in",
+                        ]
+                    },
+                ],
+            },
+        ),
+        (
+            "extrude",
+            {
+                "profile": "Sketch1",
+                "distance": "3/8 in",
+                "regions": [[50.8, 5]],
+                "name": "Plate",
+            },
+        ),
+        ("chamfer", {"edges": _edge("z", x=101.6, y=63.5), "distance": "1/2 in"}),
+        ("fillet", {"edges": _edge("z", x=101.6, y=0), "radius": "1/2 in"}),
+    ]
+
+
+def _folded(name, plane, x0, y0, x1, y1, sides, down):
+    """A sheet with four sides bent up from it (down: the sheet's top is the edges' side)."""
+    top = plane if down else plane + 1
+    walls = [("x", {"y": y0}), ("x", {"y": y1}), ("y", {"x": x0}), ("y", {"x": x1})]
+    return [
+        ("new_component", {"label": name}),
+        (
+            "create_sketch",
+            {
+                "plane": "XY",
+                "offset": plane,
+                "name": name + " sheet",
+                "geometry": [{"rect": [x0, y0, x1, y1]}],
+            },
+        ),
+        ("flange", {"kind": "base", "profile": "Sketch2" if down else "Sketch1", "name": name}),
+    ] + [
+        (
+            "flange",
+            {
+                "kind": "edge",
+                "height": sides,
+                "datum": "outer",
+                "edges": _edge(axis, z=top, **at),
+            },
+        )
+        for axis, at in walls
+    ]
+
+
+def _flat(name, z, up):
+    face = {"type": "plane", "normal": [0, 0, up], "at": {"axis": "z", "value": z}, "count": 1}
+    return ("flat_pattern", {"body": name, "face": face})
+
+
+def _tinbox(room, flats):
+    steel = {"rule": "Steel 1", "from": "Steel (mm)", "set": {"thickness": 1}, "active": True}
+    out = 1 + room
+    return (
+        [("new_design", {"name": "Tin box"}), ("sheet_metal_rule", steel)]
+        + _folded("Box", 0, 0, 0, 120, 80, 40, False)
+        + [_flat("Box", 1, 1)]
+        + _folded("Lid", 40, -out, -out, 120 + out, 80 + out, 13, True)
+        + ([_flat("Lid", 41, 1)] if flats else [])
+    )
+
+
+def _along(axis, radius, x):
+    """A round edge of a part that turns about the winch's shaft."""
+    return {"type": "circle", "radius": radius, "at": {"axis": axis, "value": x}, "count": 1}
+
+
+def _winch(crank_turns, parts_list):
+    def part(name, x, thick, shapes, more=()):
+        count[0] += 1
+        return [
+            ("new_component", {"label": name}),
+            (
+                "create_sketch",
+                {"plane": "YZ", "offset": x, "name": name + " outline", "geometry": shapes},
+            ),
+            (
+                "extrude",
+                dict(
+                    {"profile": "Sketch%d" % count[0], "distance": thick, "name": name}, **dict(more)
+                ),
+            ),
+        ]
+
+    count = [0]
+    upright = [{"rect": [20, 8, 60, 78]}, {"circle": [40, 58, 5], "name": "bearing"}]
+    solid = {"regions": [[25, 12]]}
+    calls = (
+        part("Base plate", 0, 120, [{"rect": [0, 0, 80, 8]}])
+        + part("Left upright", 22, 8, upright, solid)
+        + part("Right upright", 90, 8, upright, solid)
+        + part("Shaft", 15, 95, [{"circle": [40, 58, 5]}])
+        + part(
+            "Drum",
+            35,
+            50,
+            [{"circle": [40, 58, 20]}, {"circle": [40, 58, 5], "name": "bore"}],
+            {"regions": [[40, 70]]},
+        )
+        + part(
+            "Crank",
+            102,
+            8,
+            [{"rect": [2, 50, 48, 66]}, {"circle": [40, 58, 5], "name": "bore"}],
+            {"regions": [[10, 58]]},
+        )
+        + [
+            (
+                "create_sketch",
+                {
+                    "plane": "YZ",
+                    "offset": 110,
+                    "name": "Grip outline",
+                    "geometry": [{"circle": [10, 58, 4]}],
+                },
+            ),
+            ("extrude", {"profile": "Sketch7", "distance": 30, "operation": "join"}),
+            ("ground", {"component": "Base plate"}),
+            ("rigid_group", {"components": ["Base plate", "Left upright", "Right upright"]}),
+            (
+                "rigid_group",
+                {"components": ["Shaft", "Drum"] + (["Crank"] if crank_turns else [])},
+            ),
+            (
+                "as_built_joint",
+                {
+                    "type": "revolute",
+                    "components": ["Shaft", "Left upright"],
+                    "position": {
+                        "component": "Left upright",
+                        "edge": _along("x", 5, 22),
+                        "snap": "centre",
+                    },
+                },
+            ),
+            ("create_drawing", {"sheet": "A4", "base_view": "Home", "at": [90, 130]}),
+        ]
+    )
+    if not crank_turns:
+        calls.append(
+            ("as_built_joint", {"type": "rigid", "components": ["Crank", "Right upright"]})
+        )
+    if parts_list:
+        calls.append(
+            (
+                "add_drawing_annotation",
+                {"kind": "parts_list", "view": "BaseView", "at": [170, 195]},
+            )
+        )
+    return calls
+
+
 SOLUTIONS = {
     "plate": {
         "calls": _plate(8),
@@ -335,6 +556,11 @@ SOLUTIONS = {
         "calls": _lidbox(0),
         "answer": "The box is 8 x 6 cm and 40 mm high, the lid opens at the back.",
     },
+    "jar": {"calls": _jar(True), "answer": "The lid is ready."},
+    "hinge": {"calls": _hinge(-180, 0), "answer": "The hinge opens and closes."},
+    "inches": {"calls": _inches(0.46875), "answer": "The plate is ready."},
+    "tinbox": {"calls": _tinbox(0.3, True), "answer": "Box and lid are ready to cut."},
+    "winch": {"calls": _winch(True, True), "answer": "The winch turns; the list has six parts."},
 }
 
 # (the same things made another way: a check may not ask for one way)
@@ -442,6 +668,22 @@ WRONG = {
             ],
         },
         {"calls": _lidbox(0), "caught": ["says the sizes it chose"]},
+    ],
+    # only the picture of a thread: nothing to screw on when it is printed
+    "jar": [{"calls": _jar(False), "caught": ["a real right-hand M64 x 4 thread"]}],
+    # it turns the other way, through the leaf that stays
+    "hinge": [{"calls": _hinge(0, 180), "caught": ["it never cuts into itself"]}],
+    # the slot's 1 1/4 taken between the middles of its round ends
+    "inches": [{"calls": _inches(0.625), "caught": ["the slot in its place", "the volume"]}],
+    # the lid is as big as the box and one flat shape is missing
+    "tinbox": [
+        {"calls": _tinbox(0.3, False), "caught": ["the flat shape of both"]},
+        {"calls": _tinbox(3, True), "caught": ["the lid fits round the box, with a little room"]},
+    ],
+    # the crank stands still; no list on the drawing
+    "winch": [
+        {"calls": _winch(False, True), "caught": ["the crank turns shaft and drum"]},
+        {"calls": _winch(True, False), "caught": ["a list of the six parts on it"]},
     ],
 }
 for _scripts in WRONG.values():

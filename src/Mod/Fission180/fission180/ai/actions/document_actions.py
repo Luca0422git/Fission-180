@@ -104,6 +104,21 @@ def redo(ctx, args):
 
 
 # -- saving -----------------------------------------------------------------------------------
+def usual_folder(doc=None):
+    """Where a file goes when nobody named a folder: beside the design, else the person's
+    Documents, else their home (blind round 1: no text said where to save)."""
+    if doc is not None and doc.FileName:
+        return os.path.dirname(doc.FileName)
+    home = os.path.expanduser("~")
+    documents = os.path.join(home, "Documents")
+    return documents if os.path.isdir(documents) else home
+
+
+def _file_name(label):
+    """A design's name as a file's (without what a file name cannot have)."""
+    return "".join(c for c in str(label) if c.isalnum() or c in " -_.").strip(" .")
+
+
 @action("save")
 def save(ctx, args):
     from ... import versions
@@ -113,8 +128,9 @@ def save(ctx, args):
     if not path:
         if not doc.FileName:
             raise UserError(
-                "This design has never been saved: give a path ending in .FCStd, or the person "
-                "saves it in Fission 180."
+                "This design has never been saved: give path, e.g. %s (or the person saves it in "
+                "Fission 180)."
+                % os.path.join(usual_folder(doc), "%s.FCStd" % (_file_name(doc.Label) or "Design"))
             )
         written = ctx.host.save(doc, None)
         executor.MODIFIED.discard(doc.Name)
@@ -336,6 +352,8 @@ def close_design(ctx, args):
 
 @action("list_designs")
 def list_designs(ctx, args):
+    from ... import find_design
+
     active = App.ActiveDocument
     rows = []
     for doc in _designs():
@@ -348,7 +366,53 @@ def list_designs(ctx, args):
                 "active": active is not None and doc is active,
             }
         )
+        lost = find_design.missing(doc)
+        if lost:  # (only when there are any: the find_design tool connects them)
+            rows[-1]["designs_not_found"] = [entry["path"] for entry in lost]
     return json_result({"designs": rows})
+
+
+@action("find_design")
+def find_missing_design(ctx, args):
+    """The designs the active one inserts or derives from that are not found, and (path) the file
+    one of them is now."""
+    from ... import find_design, versions
+
+    doc = ctx.doc
+    entries = find_design.missing(doc)
+    wanted = args.get("missing")
+    if wanted:
+        entries = [
+            e
+            for e in entries
+            if wanted.lower() == e["name"].lower() or versions.same_path(wanted, e["path"])
+        ]
+    path = args.get("path")
+    if not path:
+        folders = find_design.folders(doc)
+        rows = []
+        for entry in entries:
+            found = find_design.candidates(entry, folders, doc.FileName)
+            rows.append(
+                {
+                    "missing": entry["name"],
+                    "was_at": entry["path"],
+                    "used_by": entry["links"] + entry["derives"],
+                    "may_be": [{"path": p, "same_file": same} for p, same in found[:10]],
+                }
+            )
+        return json_result({"designs_not_found": rows})
+    if len(entries) != 1:
+        raise UserError(
+            "Nothing like that is missing." if not entries else "Say which one with missing: %s."
+            % ", ".join(e["name"] for e in entries)
+        )
+    try:
+        ctx.change(lambda: find_design.connect(doc, entries[0], path, undo=False))
+    except ValueError as exc:
+        raise UserError(str(exc))
+    mark_modified(doc)
+    return ctx.done("%s is %s now, and followed again." % (entries[0]["name"], path), doc, None)
 
 
 @action("switch_design")
@@ -599,8 +663,8 @@ def import_file(ctx, args):
             obj = insert.make_mesh_body(doc, mesh, path, unit, label=label)
             reports.append(lambda: _mesh_notes(path, mesh, unit))
             return (
-                "Inserted %s as a mesh body (%d triangles)."
-                % (os.path.basename(path), mesh.CountFacets),
+                "Inserted %s as a mesh body (%d triangles).%s"
+                % (os.path.basename(path), mesh.CountFacets, insert.where_it_is(obj)),
                 obj.Name,
             )
         if ext in (".dxf", ".dwg"):  # (a DWG through the free converter, else said)

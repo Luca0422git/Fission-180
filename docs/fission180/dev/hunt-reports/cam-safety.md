@@ -35,13 +35,13 @@ Every fault needs a warning about that very fault: another one's does not count.
 1. **Ramps were plunges (Profile, Zig-zag; 2D Pocket, Pocket Clearing, 2D Contour without leads).** FreeCAD's ramp takes its angle from the
    vertical, Fission 180 gave it Fusion's from the horizontal: a 2 degree ramp went 7 mm down in 0.4 mm. The **Helix**, 2D Pocket's
    default, ignored the angle and left out the level lap at every depth but the last, which then took up to 11 mm at once.
-   Now our own (`manufacture_leads.ramp_rings`). Saved toolpaths with a ramp read "needs regenerating".
+   Now our own (`manufacture_pocket.link` and `ramped`). Saved toolpaths with a ramp read "needs regenerating".
 2. **A Retract Height inside the stock**: the drill went 14.5 mm into metal at rapid speed while the message said it would not. Simulate
    and the check before posting left out every move before the first full position; they now include the way into each operation.
 3. **Too much at once** is measured in the simulation (depth, width) for every milling operation, not guessed from the options:
    Bore, Circular, Parallel, 3D Contour and Trace could cut 18 to 28 mm deep in one pass without a word. Straight down too.
-4. **Coolant was never switched on.** Flood and Mist did not reach the program in any post. Now M8 / M7 before the operation, M9 after. Centroid's
-   and Smoothie's posts have no such codes: the check says so.
+4. **Coolant was never switched on.** Flood and Mist did not reach the program in any post. Now M8 / M7 before the operation, M9 after,
+   in all nine posts (as lines of the program: FreeCAD's scripts for Centroid and Smoothie write none themselves).
 5. **Between two setups in one program the spindle kept turning** (and the coolant would have run) while a person turns the part over. Now
    off before the stop, on again after Cycle Start.
 6. **Post Process and NC Program write nothing** when a toolpath cuts into the part, moves into the stock at rapid speed or

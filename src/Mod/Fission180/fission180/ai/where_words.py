@@ -12,6 +12,8 @@ summary's (executor.summary)."""
 
 import math
 
+import math
+
 import FreeCAD as App
 
 from . import step_words
@@ -69,6 +71,12 @@ def _picked_face(sketch):
     return None, None
 
 
+def face_normal(shape, name):
+    from .ops import selectors
+
+    return selectors.face_normal(shape.getElement(name))
+
+
 def face_words(shape, name):
     """Which flat face was picked, and that a bigger one faces the same way ("the top" of a
     plate with a post on it is the post's end for {"at": z max})."""
@@ -120,14 +128,62 @@ def sketch_words(sketch):
             text += " Its x, y are the body's"
         if name is None:
             return text + "; an extrude goes %s." % direction(toward)
-        out = base.Shape.getElement(name).normalAt(0, 0)
-        if out.dot(toward) < -1e-6:  # (drawn in a plane's axes on a face that looks against it)
-            return text + "; an extrude goes %s, into the part: a cut needs no flip." % (
-                direction(toward)
-            )
-        return text + "; an extrude goes %s, out of the part: a cut needs flip true." % (
-            direction(toward)
+        out = App.Vector(*face_normal(base.Shape, name)).dot(toward) > 0
+        return text + "; an extrude goes %s, %s." % (
+            direction(toward),
+            "out of the part: a cut needs flip true" if out else "into the part: a join needs flip true",
         )
+    except Exception:
+        return ""
+
+
+SIZES_SAID = 24  # (get_sketch lists the rest)
+
+
+def size_words(sketch, said="", names=None):
+    """ " Dimensions: plate.width 80, plate.height 60 (= Width); at 0: plate.x, plate.y. Fully
+    locked." What the sketch is held by, by the names set_sketch_dimension takes, and whether
+    anything can still move (blind round 1: neither was in the answer). said: the answer so
+    far (an outline's dimensions are in it, with where each lies); names: only the dimensions
+    of these shapes (what was added to a sketch)."""
+    try:
+        if sketch.TypeId != "Sketcher::SketchObject":
+            return ""
+        from .. import parameters_core, sketch_explain
+
+        formulas = {
+            path.lstrip("."): parameters_core.from_freecad(text, sketch.Name)
+            for path, text in sketch.ExpressionEngine
+        }
+        rows, zero = [], []
+        for i, c in enumerate(sketch.Constraints):
+            if not c.Name or not c.Driving or (names and c.Name.split(".")[0] not in names):
+                continue
+            if c.Type not in ("Distance", "DistanceX", "DistanceY", "Radius", "Diameter", "Angle"):
+                continue
+            if " %s " % c.Name in said:
+                continue
+            formula = formulas.get("Constraints.%s" % c.Name) or formulas.get("Constraints[%d]" % i)
+            value = math.degrees(c.Value) if c.Type == "Angle" else c.Value
+            if abs(value) < 1e-9 and not formula:
+                zero.append(c.Name)
+            else:
+                rows.append("%s %s%s" % (c.Name, _n(value), " (= %s)" % formula if formula else ""))
+        text = ""
+        if rows:
+            more = len(rows) - SIZES_SAID
+            text = " Dimensions: " + ", ".join(rows[:SIZES_SAID])
+            text += " and %d more (get_sketch)" % more if more > 0 else ""
+            text += "; at 0: %s" % ", ".join(zero[:6]) if zero else ""
+            text += "."
+        if sketch_explain.fully_constrained(sketch):
+            return text + " Fully locked: nothing can be dragged."
+        free = int(sketch.getDoF() if hasattr(sketch, "getDoF") else sketch.DoF)
+        if free:
+            text += " Not locked: it can still move in %d way%s (sketch_autoconstrain locks it)." % (
+                free, "" if free == 1 else "s",
+            )  # fmt: skip
+        return text
     except Exception:
         return ""
 
@@ -166,10 +222,10 @@ def reach_words(feature):
 def facts(made):
     """What the step is (step_words) with where it is when that is one thing with it: "4 edges,
     at x 0 to 10, y 0 to 40, z 30"."""
-    return step_words.words(made) + _edges_at(made)
+    return step_words.words(made) + edges_at(made)
 
 
-def _edges_at(feature):
+def edges_at(feature):
     """ ", at x 0 to 10, y 0 to 40, z 30" (a fillet's or chamfer's edges)"""
     try:
         base, names = feature.Base

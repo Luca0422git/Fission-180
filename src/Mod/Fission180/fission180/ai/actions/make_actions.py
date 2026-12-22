@@ -15,6 +15,7 @@ import time
 
 from ..executor import UserError, json_result
 from . import action
+from .document_actions import usual_folder
 
 UNIT_WORDS = {"Millimeter": "mm", "Centimeter": "cm", "Meter": "m", "Inch": "in", "Foot": "ft"}
 
@@ -83,7 +84,7 @@ def print_part(ctx, args):
     began = time.time()
     if not sending:
         if not args.get("path"):
-            raise UserError('send_to "file" needs path: where to save the print file.')
+            args = dict(args, path=usual_folder(doc))  # (its name: the design's)
         path = ctx.full_path(args["path"])
         name = slicer_core.print_name(doc.Label, [b.Label for b in chosen])
         if os.path.isdir(path):
@@ -284,7 +285,7 @@ def export_everything(ctx, args):
     else:
         raise UserError(
             "The design was never saved, so it has no folder to export beside: give folder "
-            "(a full path), or save it first."
+            "(e.g. %s), or save it first." % usual_folder(doc)
         )
     parent = os.path.dirname(folder.rstrip(os.sep)) or folder
     if not os.path.isdir(parent):

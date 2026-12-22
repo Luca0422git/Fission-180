@@ -17,9 +17,8 @@ Path 4, a fillet on the solid's four corners: the volume drops by exactly the co
   the solid stays valid: a usable solid.
 Path 5, undo back to the mesh; start_rebuild on it says what it is made of and the quick route;
   describe_reference reads a plan (holes and a pattern).
-Path 6, the dome plate: describe_reference reads no plan and says so plainly, with the two
-  honest routes (convert_mesh, or the main shapes by hand with a 10 x 8 rectangular pattern) in
-  a short answer; route (1) taken: undo, convert_mesh (the domes become 80 spheres).
+Path 6, the dome plate: describe_reference reads the plate, one dome turned and a 10 x 8
+  pattern (5 steps, a short answer); or a solid at once: undo, convert_mesh (80 spheres).
 Path 7, AI control off again.
 """
 
@@ -214,7 +213,7 @@ rebuild_reads_a_plan.timeout_s = 120
 
 
 # -- Path 6 -------------------------------------------------------------------------------------
-def domes_honest_routes():
+def domes_read_and_converted():
     ai.ok("new_design", {"name": "Dome plate"})
     ai.ok("import_file", {"path": S["domes"], "label": "Domes"})
     ai.ok("start_rebuild", {"body": "Domes"}, ["80 equal round bumps", "convert_mesh"])
@@ -222,11 +221,9 @@ def domes_honest_routes():
         "describe_reference",
         {},
         [
-            "No plan could be read from this mesh",
-            "Two honest routes",
-            "convert_mesh",
-            "rectangular_pattern of 10 x 8, 8 x 7.5 mm apart",
-            "Never one feature per facet",
+            "2 features, a plan of 5 steps",
+            "rectangular_pattern",
+            "a 10 x 8 grid, 8 x 7.5 mm apart",
         ],
     )
     h.check(
@@ -235,11 +232,11 @@ def domes_honest_routes():
         len(answer["text"]),
     )
     h.check(
-        "it says it read no base",
-        ((answer["data"] or {}).get("base") or {}).get("kind") == "none",
+        "the base is the plate, 5 mm",
+        ((answer["data"] or {}).get("base") or {}).get("distance") == 5,
         (answer["data"] or {}).get("base"),
     )
-    # route (1), what most people want: a solid now
+    # or, what most people want: a solid now
     ai.ok("undo")
     answer = ai.ok("convert_mesh", {}, ["flat faces merged"])
     solids = _solids()
@@ -259,7 +256,7 @@ def domes_honest_routes():
     h.check("in seconds", took is not None and took < 30 * h.SLOWDOWN, took)
 
 
-domes_honest_routes.timeout_s = 180
+domes_read_and_converted.timeout_s = 180
 
 
 h.run(
@@ -271,7 +268,7 @@ h.run(
         convert,
         fillet_the_solid,
         rebuild_reads_a_plan,
-        domes_honest_routes,
+        domes_read_and_converted,
         ai.stop,
     ],
     paced_by="state",

@@ -700,9 +700,9 @@ def k_open():
     App.closeDocument(doc.Name)
     st["k_real"], st["k_asked"] = seam_edges.hidden_of, []
 
-    def asked(obj, shape):
+    def asked(obj, *args):
         st["k_asked"].append(obj.Name)
-        return st["k_real"](obj, shape)
+        return st["k_real"](obj, *args)
 
     seam_edges.hidden_of = asked
     st["k_doc"] = versions_ui.open_design(st["k_file"]).Name

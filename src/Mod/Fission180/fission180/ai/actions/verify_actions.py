@@ -14,7 +14,7 @@ import base64
 import copy
 import time
 
-from .. import bridge_core, geometry_facts, overlap_facts, progress, reply
+from .. import bridge_core, geometry_facts, out_of_date, overlap_facts, progress, reply
 from ..executor import UserError, json_result
 from . import action
 
@@ -570,6 +570,9 @@ def inspect_design(ctx, args):
     info["sketches"] = _sketches(doc)
     if detail != "full":
         short_sketches(info)
+    old = out_of_date.bodies(doc) if any(x.get("status") == "error" for x in steps) else []
+    if old:
+        info["out_of_date"] = [{k: r[k] for k in ("body", "since")} for r in old]
     _assembly(doc, info)
     from .approach_actions import shown_workspace  # (wave 8, ai-behaviour: what the window shows)
 
@@ -915,7 +918,10 @@ def check_design(ctx, args):
         rows.append(row)
         name = "%s (%s)" % (body.Label, body.Name)
         if row.get("empty"):
-            warnings.append("%s is empty: it has no shape." % name)
+            made = [o for o in body.Group if o.TypeId.startswith("PartDesign::")]
+            if made or not any(o.TypeId.startswith("Sketcher::") for o in body.Group):
+                warnings.append("%s is empty: it has no shape." % name)
+            # (a flat outline to cut out is a sketch and no more: nothing is wrong with it)
             continue
         if not row.get("solid"):
             warnings.append(
@@ -1046,6 +1052,9 @@ def check_design(ctx, args):
         ],
         "interference": overlap if args.get("interference", True) else None,
     }
+    old = out_of_date.bodies(doc) if failed else []
+    if old:
+        out["out_of_date"] = [{k: r[k] for k in ("body", "since")} for r in old]
     short_bodies(
         out,
         rows,
@@ -1226,7 +1235,7 @@ def scene(ctx, doc, marked, edges=True, only=None, section=None, eye=None):
     from .. import render_core
 
     meshes, lines = [], []
-    shown = [b for b in bodies.list_bodies(doc) if bodies.is_shown(b)]
+    shown = [b for b in bodies.present_bodies(doc) if bodies.is_shown(b)]
     if only is not None:  # (one body, step or reference alone, hidden or not)
         shown = [only[0]]
     source = marked.get("source")
@@ -1402,7 +1411,7 @@ def _window(ctx, doc, args, marked):
         right, up, forward = _axes(doc, args)
     except render_core.RenderError as exc:
         raise UserError(str(exc))
-    from .view_actions import still_camera
+    from .view_actions import still_camera, with_look
 
     saved = ctx.host.push_highlight(doc, marked)
     try:
@@ -1412,7 +1421,8 @@ def _window(ctx, doc, args, marked):
             if args.get("fit", True):
                 view.fitAll()
                 _frame(view, _corners(doc, marked), right, up, width, height)
-            data = ctx.host.screenshot(doc, width, height)
+            with with_look(doc, args.get("look")):
+                data = ctx.host.screenshot(doc, width, height)
     finally:
         drawn = ctx.host.pop_highlight(doc, saved)
         if camera is not None:
@@ -1461,7 +1471,7 @@ def _corners(doc, marked):
 
     from ... import bodies
 
-    objects = [b for b in bodies.list_bodies(doc) if bodies.is_shown(b)]
+    objects = [b for b in bodies.present_bodies(doc) if bodies.is_shown(b)]
     objects += [o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject" and _sketch_shown(o)]
     if marked.get("source") is not None:
         objects.append(marked["source"])
@@ -1524,6 +1534,11 @@ def render(ctx, args):
     if args.get("of") or args.get("section"):
         renderer = "software"  # (one thing alone: the person's window is left as it is)
     use_window = renderer == "window" or (renderer == "auto" and ctx.host.view(doc) is not None)
+    if args.get("look") and not use_window:
+        raise UserError(
+            "look needs the Fission 180 window's own picture (renderer window or auto); leave it out "
+            "for the software renderer."
+        )
     if use_window:
         data, info = _window(ctx, doc, args, marked)
         info["renderer"] = "window"

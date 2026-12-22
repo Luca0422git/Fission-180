@@ -176,7 +176,7 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   is non-uniform, this collection cannot contain sketches"); Fission 180 says so in words.
 - **joints, components** (2026-12-22, parity/joints): G-05 a drag moves the whole mechanism
   (`mechanism.py`); G-17 contact stops animations and motion studies too, and nothing jumps through a
-  thin part (`contact.py`); G-29 Create Sketch, CONSTRUCT, Combine and Split Body ask about moved
+  thin part, and parts push each other (Geneva drives, ratchets, cams: `contact.py`); G-29 Create Sketch, CONSTRUCT, Combine and Split Body ask about moved
   components; G-39 the Motion Study graph (built in wave 7; points are dragged now); G-40 Lock /
   Unlock (Animate Joint Relationships: wave 7); G-89 Tangent Relationship (`tangent.py`).
 - **components, configurations, mesh, 3D sketch, drawings** (2026-12-22, each with its report in

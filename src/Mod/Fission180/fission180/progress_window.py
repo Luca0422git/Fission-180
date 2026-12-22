@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The one small window every long piece of work shows: what is done, a bar, Cancel.
+
+Used by the mesh steps (mesh_progress.py), Convert Mesh (mesh_fit.py), patterns
+(pattern_progress.py) and Save (save_progress.py). While it is up nothing else in Fission 180
+takes clicks or keys (it is modal), so the design cannot be changed under the work.
+
+Esc and a click on Cancel stop the work (cancelled()); a window without Cancel stays up on Esc. This
+is why it has a filter of its own (_Stops): while a design is worked out FreeCAD's own progress
+bar watches every key and click of the program. It answered Esc with its question "Do you
+really wish to abort the current operation?" and could swallow the click. The filter is set
+later than FreeCAD's, so it is asked first.
+"""
+
+from . import log
+from .compat import QtCore, QtWidgets
+
+
+class _Stops(QtCore.QObject):
+    """Esc and Cancel of `dialog`, before anything else sees them."""
+
+    def __init__(self, dialog, can_cancel):
+        super().__init__()
+        self.dialog = dialog
+        self.can_cancel = can_cancel
+        QtWidgets.QApplication.instance().installEventFilter(self)
+
+    def _stop(self):
+        if self.can_cancel and not self.dialog.wasCanceled():
+            self.dialog.cancel()
+
+    def _on_button(self, event):
+        spot = event.globalPosition().toPoint()
+        return any(
+            button.isVisible() and button.rect().contains(button.mapFromGlobal(spot))
+            for button in self.dialog.findChildren(QtWidgets.QPushButton)
+        )
+
+    def eventFilter(self, _obj, event):
+        try:
+            kind = event.type()
+            if kind in (QtCore.QEvent.KeyPress, QtCore.QEvent.ShortcutOverride):
+                if event.key() == QtCore.Qt.Key_Escape:
+                    event.accept()
+                    self._stop()
+                    return True
+            elif kind in (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonRelease):
+                if event.button() == QtCore.Qt.LeftButton and self._on_button(event):
+                    if kind == QtCore.QEvent.MouseButtonRelease:
+                        self._stop()
+                    return True
+        except Exception as exc:
+            log("progress window: %s" % exc)
+        return False
+
+    def remove(self):
+        try:
+            QtWidgets.QApplication.instance().removeEventFilter(self)
+        except Exception:
+            pass
+
+
+class ProgressWindow:
+    """`cancel`: the button's text, None: it cannot be stopped. `after_ms`: how long the work may
+    take before the window shows (0: at once)."""
+
+    def __init__(self, text, cancel="Cancel", name="Fission180Progress", after_ms=0, width=0):
+        import FreeCADGui as Gui
+
+        self.main = Gui.getMainWindow()
+        self.focus = QtWidgets.QApplication.focusWidget()  # it gets the keys back afterwards
+        self.can_cancel = cancel is not None
+        dialog = QtWidgets.QProgressDialog(self.main)
+        dialog.setObjectName(name)
+        dialog.setWindowTitle("Fission 180")
+        dialog.setLabelText(text)
+        if self.can_cancel:
+            dialog.setCancelButtonText(cancel)
+        else:
+            dialog.setCancelButton(None)  # (an empty text leaves an empty button)
+        dialog.setRange(0, 0)  # a busy bar until set() says how far
+        dialog.setWindowModality(QtCore.Qt.ApplicationModal)
+        dialog.setMinimumDuration(after_ms)
+        if width:
+            dialog.setMinimumWidth(width)
+        dialog.setAutoClose(False)
+        dialog.setAutoReset(False)
+        self.dialog = dialog
+        self.stops = _Stops(dialog, self.can_cancel)
+        if not after_ms:
+            dialog.show()
+
+    def tell(self, text):
+        self.dialog.setLabelText(text)
+
+    def set(self, fraction):
+        """How far the work is, 0..1."""
+        if self.dialog.maximum() != 1000:
+            self.dialog.setRange(0, 1000)
+        self.dialog.setValue(int(round(1000 * max(0.0, min(1.0, fraction)))))
+
+    def pump(self):
+        """The window drawn, its clicks and keys taken (at most 50 ms)."""
+        QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
+
+    def cancelled(self):
+        return self.can_cancel and self.dialog.wasCanceled()
+
+    def close(self):
+        self.stops.remove()
+        try:
+            self.dialog.reset()
+            self.dialog.close()
+            self.dialog.deleteLater()
+        except Exception:
+            pass
+        try:
+            # the main window takes the keys again (without this the next Ctrl+Z went nowhere
+            # where no window manager hands the focus back)
+            self.main.activateWindow()
+            if self.focus is not None:
+                self.focus.setFocus()
+        except Exception:
+            pass

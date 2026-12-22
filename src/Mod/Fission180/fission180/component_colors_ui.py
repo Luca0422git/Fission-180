@@ -153,7 +153,8 @@ def owners(doc):
         try:
             if obj.ViewObject is None or not bodies.on_screen(obj):
                 continue
-            if obj.Shape.isNull() or not obj.Shape.Faces:
+            shape = obj.Shape
+            if shape.isNull() or not shape.countElement("Face"):
                 continue
         except Exception:
             continue

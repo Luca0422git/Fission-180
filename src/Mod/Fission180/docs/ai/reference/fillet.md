@@ -51,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Fillet 5 mm. Its id is 'Fillet1': 4 edges, at x 0 to 60, y 0 to 40, z 0 to 10. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Done: AI: Fillet 5 mm. Its id is 'Fillet1': 4 edges, radius 5 mm, at x 0 to 60, y 0 to 40, z 0 to 10. Bodies now: Body1: 23785.4 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples
@@ -67,6 +67,8 @@ Done: AI: Fillet 5 mm. Its id is 'Fillet1': 4 edges, at x 0 to 60, y 0 to 40, z 
 - Recipe: [flange with a bolt circle](fission180://docs/recipes/flange-bolt-pattern.md)
 - Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
 - Recipe: [a fully dimensioned part drawing](fission180://docs/recipes/part-drawing.md)
+- Recipe: [pen cup for the 3D printer](fission180://docs/recipes/pen-cup.md)
+- Recipe: [flat plate with a hole in every corner](fission180://docs/recipes/plate-corner-holes.md)
 - Recipe: [rebuild a part that has no timeline (reverse engineering)](fission180://docs/recipes/reverse-engineer.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md)

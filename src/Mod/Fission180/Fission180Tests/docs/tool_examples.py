@@ -188,6 +188,15 @@ SETUPS = {
             dimensions="none",  # (what these examples add is what is still missing)
         )
     ],
+    "sketch_loose": EMPTY
+    + [
+        call(
+            "create_sketch",
+            plane="XY",
+            dimensions="none",
+            geometry=[{"polyline": [[0, 0], [40, 2], [40, 30]]}],
+        )
+    ],
     "sweep": EMPTY
     + [
         call("create_sketch", plane="XY", geometry=[{"circle": [0, 0, 3]}]),
@@ -452,13 +461,13 @@ EXAMPLES = [
     },
     {
         "tool": "sketch_autoconstrain",
-        "setup": "sketch_lines",
+        "setup": "sketch_loose",
         "args": {"sketch": "Sketch1", "preview": True},
         "note": "what it would add (nothing is changed yet)",
     },
     {
         "tool": "sketch_autoconstrain",
-        "setup": "sketch_lines",
+        "setup": "sketch_loose",
         "args": {"sketch": "Sketch1"},
         "note": "the constraints and dimensions the lines still miss, in one step",
     },
@@ -1077,6 +1086,12 @@ EXAMPLES = [
         "note": "make another open design the active one",
     },
     {
+        "tool": "find_design",
+        "setup": "saved",
+        "args": {},
+        "note": "are inserted or derived designs missing, and where may they be",
+    },
+    {
         "tool": "export",
         "setup": "plate_hole",
         "args": {"format": "stl", "path": "{tmp}/plate.stl"},
@@ -1137,6 +1152,13 @@ EXAMPLES = [
         "setup": "plate",
         "args": {"orientation": "top"},
         "note": "look from the top (needs the Fission 180 window)",
+        "gui": True,
+    },
+    {
+        "tool": "display_settings",
+        "setup": "plate",
+        "args": {"visual_style": "Shaded with Hidden Edges"},
+        "note": "hidden edges dashed (needs the Fission 180 window)",
         "gui": True,
     },
     {
@@ -2189,6 +2211,9 @@ MESH_PLATE = PLATE_HOLE + [
     call("import_file", path="{tmp}/plate.stl"),
 ]
 SETUPS.update({"mesh_plate": MESH_PLATE})
+SETUPS["mesh_plate_section"] = MESH_PLATE + [
+    {"tool": "mesh_section_sketch", "args": {"plane": "XY", "distance": 5}},
+]
 EXAMPLES += [
     {
         "tool": "inspect_mesh",
@@ -2229,5 +2254,11 @@ EXAMPLES += [
         "setup": "mesh_plate",
         "args": {"plane": "XY", "distance": 5},
         "note": "a sketch of the plate's outline and hole at 5 mm",
+    },
+    {
+        "tool": "fit_mesh_section",
+        "setup": "mesh_plate_section",
+        "args": {},
+        "note": "four lines and a circle on that section, ready to extrude",
     },
 ]

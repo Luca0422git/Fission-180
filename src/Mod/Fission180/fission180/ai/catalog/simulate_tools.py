@@ -498,6 +498,33 @@ define(
                 "description": "SIMPLIFY: what this study does without (the design keeps it): "
                 '[{"step": id}, {"face": selector, "of": body}]; [] = nothing',
             },
+            "replace_with_primitives": {
+                "type": "array",
+                "description": "SIMPLIFY > Replace with Primitives: a plain solid stands for "
+                "bodies in this study (all its replacements; [] = none)",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "bodies": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "one or more, replaced by one solid (the first one's "
+                            "material)",
+                        },
+                        "shape": enum(("box", "cylinder", "sphere"), "its shape"),
+                        "axis": enum(
+                            ("auto", "x", "y", "z"), "the cylinder's (auto: the best fit)"
+                        ),
+                        "size": {
+                            "type": "array",
+                            "items": {"type": "number"},
+                            "description": "mm: box [x, y, z], cylinder [diameter, height], "
+                            "sphere [diameter]; 0 or left out: round the bodies",
+                        },
+                    },
+                    "required": ["bodies", "shape"],
+                },
+            },
             "gravity": boolean("switch gravity on or off"),
             "gravity_direction": dict(kit.vector3("which way gravity pulls [x, y, z]")),
             "remove_rigid_body_modes": boolean("hold free pieces whose loads balance"),

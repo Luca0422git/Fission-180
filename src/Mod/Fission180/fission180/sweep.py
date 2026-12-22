@@ -492,7 +492,32 @@ def cut_round(wire, count, turn=0.0):
     return Part.Wire([edge.Curve.toShape(u, v) for u, v in zip(at, at[1:])])
 
 
+def as_splines(wire):
+    """The wire with each of its curves as a spline, in the same place."""
+    import Part
+
+    return Part.Wire(
+        [e.Curve.toBSpline(e.FirstParameter, e.LastParameter).toShape() for e in wire.Edges]
+    )
+
+
 def _pipe_once(spine, sections, orientation, aux=None):
+    """One try, and with a guide rail a second one with path and rail as splines: OpenCASCADE
+    loses its place on a straight path at some lengths ("Approx_CurvlinFunc::GetUParameter":
+    a rail of 20 mm at 75, 90 and 95 % was refused, 80 % was not, 2026-12-22)."""
+    try:
+        return _pipe_try(spine, sections, orientation, aux)
+    except SweepError:
+        if aux is None:
+            raise
+        try:
+            return _pipe_try(as_splines(spine), sections, orientation, as_splines(aux))
+        except Exception:
+            pass
+        raise  # (the first reason)
+
+
+def _pipe_try(spine, sections, orientation, aux=None):
     import Part
 
     try:

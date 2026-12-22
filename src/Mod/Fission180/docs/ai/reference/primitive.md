@@ -29,7 +29,7 @@ Make a box, cylinder, sphere or torus (Fusion's primitives) on an origin plane, 
 | `position` | `inside` \| `center` \| `outside` |  | `"inside"` |  | torus |
 | `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` \| `new_component` |  | `"auto"` |  |  |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 

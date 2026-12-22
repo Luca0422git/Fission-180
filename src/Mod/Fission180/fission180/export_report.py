@@ -263,7 +263,7 @@ def design_facts(doc, objects=None, fmt="step", unit="Millimeter", per_body=Fals
         out["names_lost"] = iges_names_lost(solids)
     elif key in ("brep", "sat"):
         out["names_lost"] = len(solids)  # one compound of solids: no names at all
-    if key == "step":
+    if key in ("step", "3mf"):  # (without the window nobody knows them)
         try:
             import FreeCAD as App
 

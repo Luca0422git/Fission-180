@@ -127,6 +127,12 @@ define(
             "twist": angle("twist angle", default=0),
             "orientation": enum(["perpendicular", "parallel"], default="perpendicular"),
             "scaling": enum(["scale", "stretch", "none"], "type rail", default="scale"),
+            "rail_extent": enum(
+                ["perpendicular", "full"],
+                "type rail, a rail shorter than the path: perpendicular ends square to the path "
+                "where the rail ends, full goes on to the path's end",
+                default="perpendicular",
+            ),
             "operation": _OPERATION_AUTO,
             "bodies": _BODIES,
             "expressions": _EXPRESSIONS,

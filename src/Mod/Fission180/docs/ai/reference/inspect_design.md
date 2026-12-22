@@ -55,7 +55,7 @@ Example: 1 body, 4 steps. Snapshot S1.
 "units":"mm, mm2, mm3, g, degrees",
 "active_body":"Body",
 "bodies":[
-{"id":"Body","label":"Body1","solids":1,"faces":7,"edges":15,"solid":true,"volume_mm3":23497.3452,"area_mm2":6950.7964,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]},"valid":true,"center_of_mass_mm":[30,20,5],"tip":"Hole1","material":"Steel (default)","mass_g":185.629}],
+{"id":"Body","label":"Body1","solids":1,"faces":7,"edges":14,"solid":true,"volume_mm3":23497.3452,"area_mm2":6950.7964,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]},"valid":true,"center_of_mass_mm":[30,20,5],"tip":"Hole1","material":"Steel (default)","mass_g":185.629}],
 "timeline":[
 {"id":"Sketch1","name":"Sketch 1","kind":"sketch","body":"Body","values":{"base.width":60,"base.height":40,"base.x":0,"base.y":0}},
 {"id":"Extrude1","name":"Extrude 1","kind":"extrude","body":"Body","values":{"Distance":10,"Taper":0}},

@@ -376,7 +376,9 @@ class BossPanel(Panel):
             combo.setObjectName("Fission180Boss_rib_each_%d" % (i + 1))
             combo.setToolTip("Rib %d" % (i + 1))
             combo.currentIndexChanged.connect(lambda *_a, k=i: self._rib_each_typed(k))
-            self.each_layout.addWidget(combo, i // 3, i % 3)
+            # (two in a row: three made the dialog 110 pixels wider than its panel, the right
+            # end of every field and the X buttons outside the window)
+            self.each_layout.addWidget(combo, i // 2, i % 2)
             self.each_combos.append(combo)
 
     @safe

@@ -775,6 +775,7 @@ class PageInput(QtCore.QObject):
         self.page = None
         self.handler = None
         self.last = None  # last page point the mouse was at
+        self.right = None  # drawing_menu_ui.RightClick, made with the first event
         self.close_watch = None  # _CloseWatch on the drawing's tab window
 
     def attach(self, gv, page):
@@ -835,6 +836,13 @@ class PageInput(QtCore.QObject):
         kind = event.type()
         handler = self.handler
         viewport = self.gv.viewport()
+        if obj is viewport or kind == QtCore.QEvent.ContextMenu:
+            if self.right is None:
+                from . import drawing_menu_ui
+
+                self.right = drawing_menu_ui.RightClick()
+            if self.right.event(self, event):
+                return True
         if obj is viewport:
             if kind == QtCore.QEvent.MouseMove:
                 self.last = self.point(event)
@@ -847,6 +855,9 @@ class PageInput(QtCore.QObject):
                 self.last = self.point(event)
                 if handler is not None:
                     return bool(handler.on_press(self.last, event))
+                from . import drawing_menu_ui
+
+                drawing_menu_ui.let_through(self.gv, self.page, self.last)
                 return False
             if kind == QtCore.QEvent.MouseButtonRelease:
                 if event.button() != QtCore.Qt.LeftButton:
@@ -863,6 +874,15 @@ class PageInput(QtCore.QObject):
                 return default_double_click(self.page, point)
             return False
         if obj is self.gv:
+            if kind in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
+                # a tool with value boxes on the sheet (Create Sketch) takes what is typed
+                wants = getattr(handler, "wants_key", None)
+                if wants is not None and wants(event):
+                    if kind == QtCore.QEvent.ShortcutOverride:
+                        event.accept()
+                    else:
+                        handler.typed_key(event)
+                    return True
             if kind == QtCore.QEvent.ShortcutOverride and event.key() in self.KEYS:
                 if event.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.AltModifier):
                     return False

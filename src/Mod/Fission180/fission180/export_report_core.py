@@ -20,7 +20,8 @@ docs/fission180/sessions/2026-10-21-export-report.md):
                  Body2 ...;
   STL            one mesh: no names, no colours, no unit (the numbers are in the unit chosen
                  but the file cannot say which); curved faces become flat triangles;
-  3MF            one object per body with its name and the unit; no colours, no components;
+  3MF            one object per body with its name, its colours (also a face's own, and how
+                 see-through; only with the window open) and the unit; no components;
   OBJ            named groups; no colours (no material file), no unit, no components;
   DXF of a sketch  curves only (lines, arcs, circles, ellipses, splines): no dimensions or
                  constraints, no construction geometry, no points, no projected curves that
@@ -359,7 +360,7 @@ def items(fmt, facts, purpose="file"):
                 )
             )
         looks = _n(facts, "looks")
-        colours_kept = fmt == "step" and bool(facts.get("colours_written"))
+        colours_kept = fmt in ("step", "3mf") and bool(facts.get("colours_written"))
         if fmt in ("usdz", "usda", "fbx"):
             looks = 0  # they keep each body's colour and how see-through it is
         if looks and not colours_kept:
@@ -369,7 +370,7 @@ def items(fmt, facts, purpose="file"):
                 else "the file is written without colours"
             )
             out.append(_item("looks", looks, "the colours of %s (%s)" % (_bodies(looks), reason)))
-        n = _n(facts, "see_through")
+        n = _n(facts, "see_through") if fmt == "step" else 0  # (a 3MF says how see-through)
         if n and colours_kept:
             out.append(
                 _item(

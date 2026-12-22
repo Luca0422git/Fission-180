@@ -268,6 +268,11 @@ def ortho_faces_iso():
     vc.click("top")
 
 
+# (the camera is changed once the turn has ended)
+ortho_faces_iso.done = lambda: h.view().getCameraType() == "Orthographic"
+ortho_faces_iso.done_what = "the camera to be orthographic, looking at TOP"
+
+
 def ortho_faces_top():
     h.check("looking at TOP: orthographic", h.view().getCameraType() == "Orthographic")
     menu = vc.menu_texts(on="top")
@@ -279,6 +284,22 @@ def ortho_faces_top():
         "and ticks the same choice", menu.get("checked") == ["Perspective with Ortho Faces"], menu
     )
     vc.click("turn-down")
+
+
+def _next_face():
+    from fission180 import nav_core
+
+    view = h.view()
+    direction = view.getViewDirection()
+    return (
+        abs(direction.z) < 0.01
+        and nav_core.wants_ortho(direction)
+        and view.getCameraType() == "Orthographic"
+    )
+
+
+ortho_faces_top.done = _next_face
+ortho_faces_top.done_what = "the next face to be looked at, orthographic"
 
 
 def remembered():

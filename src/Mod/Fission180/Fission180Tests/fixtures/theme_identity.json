@@ -296,6 +296,7 @@
  "icon:sim_precheck_ok.svg": "c0ca361f245e361485824965edbca6a9543408df8712cd17ae44bfb5ead771f2",
  "icon:sim_precheck_warn.svg": "1ab1ad30d2b259d2aa9defde5d3b07eefd01082004fc6ff4cd16a4c3380055d0",
  "icon:sim_pressure.svg": "83ff151e800d924e738e30a59f0ae06816a260e0f5948862a53272e2d858fc5c",
+ "icon:sim_primitives.svg": "026674eba0a1016b0f5e19db42e88551dac6f73d951ddaba47b08596c5708819",
  "icon:sim_remote_force.svg": "6cd83bab13e888c1723d002a72ba8fdf9f3f506e2692a155e6978ce25267ca6c",
  "icon:sim_results.svg": "715ea5bd8a687c6cb74e5d087697187faa4fa1f4738146178ef5c8597aeb23e2",
  "icon:sim_rigid_connector.svg": "9099b6f9b9c2b434bae3ab2c974df93020ac7733b78324c7e2db5d62cea861d6",

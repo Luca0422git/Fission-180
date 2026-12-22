@@ -9,7 +9,8 @@ later steps keep their faces and edges (follow.py)."""
 import time
 
 from ... import warn
-from .. import bridge_core, change_notes, executor, reply, value_fit, where_words
+from .. import bridge_core, change_notes, executor, out_of_date, reply, step_words, value_fit
+from .. import where_words
 from ..executor import UserError, _broken, json_result, jsonable, summary
 from . import action
 
@@ -291,6 +292,9 @@ def get_step(ctx, args):
             )
             if item.message:
                 info["message"] = item.message
+                limit = out_of_date.largest_blend(obj) if item.status == "error" else None
+                if limit:
+                    info["largest_that_fits_mm"] = limit
     except Exception:
         pass
     try:
@@ -750,7 +754,8 @@ def edit_step(ctx, args):
         obj = made
         if made.Name != name:
             words = " The step was made anew: its id is now %r." % made.Name
-    facts = where_words.facts(obj) if executor._alive(obj) else ""
+    facts = step_words.row(obj) if executor._alive(obj) else ""
+    facts += where_words.edges_at(obj) if facts and executor._alive(obj) else ""
     words += (" It is now: %s." % facts if facts else "") + change_notes.pattern_words(obj)
     return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
 

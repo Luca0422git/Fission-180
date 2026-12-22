@@ -451,6 +451,17 @@ CAM = [
     },
     {
         "tool": "cam_post",
+        "args": {"path": "{tmp}", "program": "88", "split": "tool", "retract": "G53"},
+        "contains": ["88_1_T", "88_2_T", "no problem"],
+    },
+    {
+        "tool": "cam_post",
+        "args": {"path": "{tmp}", "program": "88", "split": "tool"},
+        "expect": "error",
+        "contains": ["88_1_T"],
+    },
+    {
+        "tool": "cam_post",
         "args": {"path": "{tmp}/no/such/folder/a.nc"},
         "expect": "error",
         "contains": ["does not exist"],

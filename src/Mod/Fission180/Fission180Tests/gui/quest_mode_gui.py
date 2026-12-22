@@ -2174,8 +2174,13 @@ def _polled():
     """Both panels' polls have looked at the design as it is now (their gates hold its key)."""
     from fission180 import doc_epoch
 
+    browser, timeline = _x_panels()
     key = doc_epoch.key()
-    return key is not None and all(w._gate.key == key for w in _x_panels())
+    return (
+        key is not None
+        and browser._gate.key == key
+        and timeline._gate.key == doc_epoch.key(eyes=False)
+    )
 
 
 p_closed.done = _polled

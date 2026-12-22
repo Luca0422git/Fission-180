@@ -321,6 +321,28 @@ def _taken_off(ctx, rows):
     return steps, faces
 
 
+def _stand_ins(ctx, study, args):
+    """study_settings' replace_with_primitives as the study keeps it, or None when not given."""
+    if "replace_with_primitives" not in args:
+        return None
+    known = {b.Name for b in _sim().chosen_bodies(study)}
+    out, used = [], set()
+    for row in args["replace_with_primitives"] or []:
+        found = [ctx.body_of(n) for n in row.get("bodies") or []]
+        if not found:
+            raise UserError("replace_with_primitives: name the bodies to replace.")
+        for body in found:
+            if body.Name not in known:
+                raise UserError("%s is not in %s." % (body.Label, study.Label))
+            if body.Name in used:
+                raise UserError("%s is in two replacements: one is enough." % body.Label)
+            used.add(body.Name)
+        if any(float(s or 0.0) < 0.0 for s in row.get("size") or []):
+            raise UserError("replace_with_primitives: a size cannot be less than 0.")
+        out.append(dict(row, bodies=[b.Name for b in found]))
+    return out
+
+
 @action("study_settings")
 def study_settings(ctx, args):
     sim = _sim()
@@ -362,7 +384,8 @@ def study_settings(ctx, args):
             )
         pairs.append((a, b, kind, row.get("friction"), row.get("penetration")))
     gone = _taken_off(ctx, args["simplify"]) if "simplify" in args else None
-    if change or pairs or gone is not None:
+    stand_ins = _stand_ins(ctx, study, args)
+    if change or pairs or gone is not None or stand_ins is not None:
 
         def work():
             if gone is not None:
@@ -372,6 +395,11 @@ def study_settings(ctx, args):
                 if bad:
                     raise UserError(" ".join(simulation_simplify.refusal(b, w) for b, w in bad))
                 simulation_simplify.set_picks(study, [(s, "") for s in gone[0]] + gone[1])
+            if stand_ins is not None:
+                from ... import simulation_simplify
+
+                taken = simulation_simplify.picked(simulation_simplify.item_of(study))
+                simulation_simplify.set_picks(study, taken, stand_ins)
             if change:
                 sim.set_settings(study, change)
             for a, b, kind, friction, penetration in pairs:

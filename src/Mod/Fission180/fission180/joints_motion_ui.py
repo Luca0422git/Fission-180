@@ -1184,8 +1184,9 @@ class MotionStudyPanel(_JointsPanel):
                 "%s and %s touch: the motion stops there (contact is on)."
                 % (self.run.hit[0].Label, self.run.hit[1].Label)
             )
-        elif self.run.watch is not None:
-            self.note.setText("")
+        elif self.run.paths:
+            said = [contact.ignored_text(path.mech.watch) for path, _names in self.run.paths]
+            self.note.setText(" ".join(t for t in said if t))
         _copies_follow(self.doc)
 
     def _scrub(self, value):
