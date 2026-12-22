@@ -11,7 +11,7 @@ value of every dialog (for a person to page through).
 Each command is opened once, with the selection that makes its dialog show most (BEST, else the
 scenario's first situation), and only in the scenario of the first tab that has it. By hand,
 after work on many dialogs: FISSION180_INCH_EVERY=1 opens each with every situation of the
-scenario and in every tab (the five-fold sweep of SOLID takes 12 minutes on a busy machine)."""
+scenario and in every tab (for SOLID that took over 10 minutes on a busy machine)."""
 
 import json
 import os
