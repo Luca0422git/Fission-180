@@ -195,7 +195,7 @@ class Player(FocusBack, QtWidgets.QDialog):
             manufacture_view.drop("setup")
             manufacture_view.drop("paths")
             manufacture_view.show_simulation(
-                self.doc, self.frame, play.stock, play.tool(), play.position
+                self.doc, self.frame, play.stock, play.tool(), play.position, play.walls
             )
         except Exception as exc:
             warn("simulate: %s" % exc)

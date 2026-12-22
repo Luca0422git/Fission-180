@@ -1310,6 +1310,13 @@ def _resolve_holes(kind, options, fr, chosen):
         part = {"top": top, "bottom": bottom, "diameter": min(h["diameter"] for h in holes)}
         if kind == "thread":
             part["internal"] = holes[0]["internal"]
+            part["singles"] = [  # (several threads in a hole: hole by hole)
+                {
+                    "base": [[h["model"], [h["edge"] or h["faces"][0]]]],
+                    "center": [h["center"][0], h["center"][1]],
+                }
+                for h in holes
+            ]
         if kind == "drill":
             part["locations"] = [[h["center"][0], h["center"][1]] for h in holes]
             part["base"] = []
@@ -1470,23 +1477,33 @@ def plan(op, fr=None):
     }
 
 
+def _thread_span(options, heights, part):
+    """(top, bottom) of the thread in this group of holes."""
+    hs = options["heights"]
+    top, bottom = heights["top"], heights["bottom"]
+    if hs["top"]["from"] == "hole_top":
+        top = float(part["top"]) + float(hs["top"]["offset"])
+    if hs["bottom"]["from"] in ("hole_bottom", "selection"):
+        bottom = float(part["bottom"]) + float(hs["bottom"]["offset"])
+    return top, bottom
+
+
 def _check_thread(op, setup, options, heights, parts, warnings):
     """Thread: refused with why where the thread mill cannot cut it; a warning when nothing
     made the hole (or cleared round the boss) before it. Returns what it cuts, in words."""
     notes = []
-    hs = options["heights"]
     for part in parts:
         found = core.thread_cut(options, part["diameter"], part["internal"])
-        top, bottom = heights["top"], heights["bottom"]
-        if hs["top"]["from"] == "hole_top":
-            top = float(part["top"]) + float(hs["top"]["offset"])
-        if hs["bottom"]["from"] in ("hole_bottom", "selection"):
-            bottom = float(part["bottom"]) + float(hs["bottom"]["offset"])
+        core.thread_depths(options, found["depth"])
+        top, bottom = _thread_span(options, heights, part)
         said = thread_mill.problems(found, options["tool"], part["diameter"], top - bottom)
         if said:
             raise CamError(" ".join(said))
+        starts = thread_mill.starts(options["passes"])
         note = "%s: pitch %s mm, %s hand, %s mm deep, %s mm long." % (
-            found["label"] or "Custom thread",
+            ("%d threads side by side, %s" % (starts, found["label"] or "custom"))
+            if starts > 1
+            else found["label"] or "Custom thread",
             core.fmt(found["pitch"]),
             "left" if found["left"] else "right",
             core.fmt(found["depth"]),
@@ -2176,6 +2193,9 @@ def _with_feeds(found, planned_parts):
         if planned.get("wall_steps"):
             # (parallel: no straight cut across a wall's edge between two samples)
             text = core.wall_steps(text, planned["wall_steps"])
+        if planned.get("turned"):
+            # (the second thread of a double one: turned on round the hole)
+            text = core.turn_path(text, planned["turned"]["center"], planned["turned"]["angle"])
         if planned.get("feed_below"):
             # (bore, circular: no rapid move below the Feed Height)
             below = planned["feed_below"]
@@ -2637,15 +2657,41 @@ def _sim_tool(op, data, fr):
     """The cutter Simulate uses. A thread's groove lies under material, which Simulate's
     stock (heights seen from above) cannot show: the thread mill is taken narrower by the
     thread's depth, so it runs along the hole's wall instead of taking the thread's whole
-    ring away."""
+    ring away; the groove itself is manufacture_sim_thread's."""
     tool = data["options"]["tool"]
-    if data["kind"] != "thread":
+    threads = _sim_threads(op, data, fr)
+    if not threads:
         return tool
-    depth = max(
-        core.thread_cut(data["options"], p["diameter"], p["internal"])["depth"]
-        for p in resolve(op, fr)["parts"]
-    )
-    return dict(tool, diameter=float(tool["diameter"]) - 2.0 * depth)
+    return dict(tool, diameter=float(tool["diameter"]) - 2.0 * max(t["depth"] for t in threads))
+
+
+def _sim_threads(op, data, fr):
+    """The holes and bosses a Thread operation threads, as Simulate shows them (the arguments
+    of manufacture_sim_thread.Wall)."""
+    if data["kind"] != "thread":
+        return []
+    options = data["options"]
+    resolved = resolve(op, fr)
+    heights = op_heights(op, fr)
+    out = []
+    for part in resolved["parts"]:
+        found = core.thread_cut(options, part["diameter"], part["internal"])
+        top, bottom = _thread_span(options, heights, part)
+        for one in part["singles"]:
+            out.append(
+                {
+                    "center": one["center"],
+                    "radius": part["diameter"] / 2.0,
+                    "internal": part["internal"],
+                    "bottom": bottom,
+                    "top": top,
+                    "depth": found["depth"],
+                    "pitch": found["pitch"],
+                    "diameter": float(options["tool"]["diameter"]),
+                    "tip_width": float(options["tool"].get("tip_width") or 0.0),
+                }
+            )
+    return out
 
 
 def playback(setup, ops=None, max_cells=None):
@@ -2676,6 +2722,7 @@ def playback(setup, ops=None, max_cells=None):
                 "label": op.Label,
                 "name": op.Name,
                 "tool": _sim_tool(op, data, fr),
+                "threads": _sim_threads(op, data, fr),
                 "segments": segments(op),
             }
         )

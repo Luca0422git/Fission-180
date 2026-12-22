@@ -278,11 +278,14 @@ not followed.
   the height planes**, **machine definitions**, **templates**, **patterns of operations**,
   **stock contours / machining boundaries** for the 3D strategies (they machine the whole
   model inside the stock): not built.
-- **Thread** (Fusion's 2D > Thread): one thread mill with one ring of teeth. Not built: threads
-  with several starts (Do Multiple Threads), the repeated finishing pass, stepovers of a typed
-  size (passes take equal areas), tapered pipe threads (NPT), and thread mills with several rows
-  of teeth that go round once. Simulate cannot show the groove (an undercut): it runs the tool
-  along the wall, checks its neck, shank and holder, and leaves the wall as drilled.
+- **Thread** (Fusion's 2D > Thread): one thread mill with one ring of teeth. Stepover (0: every
+  pass takes the same amount), Repeat Finishing Pass and Do Multiple Threads (2 to 8 side by
+  side: each turn climbs pitch x number, hole by hole, each thread turned on by 360 / number)
+  are there. Fission 180's pitch is from one groove to the next; whether Fusion wants the lead
+  there could not be confirmed. Simulate shows the groove itself (`manufacture_sim_thread`: the
+  wall unrolled, cut by the moves; the part is not drawn meanwhile, its plain hole would cover
+  it). Not built: tapered pipe threads (NPT), and thread mills with several rows of teeth that
+  go round once.
 - **Simulate**: Fission 180's own height-field model, not FreeCAD's simulator. FreeCAD 1.1.4 has
   two: `CAMSimulator` (OpenGL, needs a window of its own, gives no numbers) and the older
   `PathSimulator` (a voxel mesh, can be driven from Python, gives no volume and no collision

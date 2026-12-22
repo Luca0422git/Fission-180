@@ -87,6 +87,18 @@ def reach(cam, op, centre, near=12.0):
     return max(found), min(found)
 
 
+def _grooves(wall):
+    """The heights of a simulated thread's grooves up one side."""
+    column = wall.cut_[:, 3]
+    return [
+        float(wall.heights[i])
+        for i in range(1, len(column) - 1)
+        if column[i] > 0.6 * wall.depth
+        and column[i] >= column[i - 1]
+        and column[i] > column[i + 1]
+    ]
+
+
 def refused(cam, setup, refs, options):
     op = cam.add_operation(setup, "thread", refs, options)
     try:
@@ -188,6 +200,65 @@ def _checks():
         rows = turns(cam, op, first["center"], r, tol=0.005)
         _print(len(rows) == 1, "pass %d at %.3f mm" % (n, r), rows)
 
+    # -- a typed stepover, the finishing pass repeated ----------------------------------------
+    deep = hole_r - start  # 0.86042
+    passes = {"thread_passes": 3, "thread_stepover": 0.2, "repeat_finish": True}
+    op = cam.add_operation(setup, "thread", refs, {"tool": tool, "passes": passes})
+    cam.generate([op])
+    for r, times in ((hole_r - 0.4, 1), (hole_r - 0.2, 1), (hole_r, 2)):
+        rows = turns(cam, op, first["center"], r, tol=0.005)
+        _print(len(rows) == times, "0.2 apart: %.3f mm, %d time(s)" % (r, times), rows)
+    said = refused(
+        cam, setup, refs, {"tool": tool, "passes": dict(passes, thread_stepover=deep / 2.0)}
+    )
+    _print("smaller Stepover" in said, "passes that start outside the face", said)
+
+    # -- two threads side by side: each climbs 3 mm a turn, half a turn apart -----------------
+    for name, picks, thing, radius in (
+        ("hole", refs, first, hole_r),
+        ("boss", [(body, boss[0])], up[0], boss_r),
+    ):
+        for hand in ("right", "left"):
+            what = "double %s %s" % (name, hand)
+            passes = {"multiple_threads": True, "thread_starts": 2, "hand": hand}
+            op = cam.add_operation(setup, "thread", picks, {"tool": tool, "passes": passes})
+            errors = cam.generate([op])
+            length = thing["top"] - thing["bottom"]
+            rows = turns(cam, op, thing["center"], radius)
+            _print(
+                not errors
+                and len(rows) == 2
+                and all(abs(abs(r[0]) / 360.0 - length / 3.0) < 0.01 for r in rows),
+                what + ": two, one turn each 3 mm",
+                (errors, rows),
+            )
+            begins = []
+            for seg in cam.segments(op):
+                p = seg["points"][0]
+                away = (p[0] - thing["center"][0], p[1] - thing["center"][1])
+                on = abs(math.hypot(*away) - radius) < 1e-3
+                low = abs(p[2] - (rows[0][1] if rows else 0.0)) < 1e-6
+                if seg["kind"] != "rapid" and on and low:
+                    begins.append(math.degrees(math.atan2(away[1], away[0])) % 360.0)
+            _print(
+                len(begins) == 2 and abs(abs(begins[0] - begins[1]) - 180.0) < 0.01,
+                what + ": half a turn apart",
+                begins,
+            )
+            feed_z = cam.op_heights(op, frame)["feed"]
+            _print(lowest_rapid(cam, op) >= feed_z - 1e-6, what + ": no rapid in the hole")
+            play = cam.playback(setup, [op])
+            play.finish()
+            walls = [w for w in play.walls if w.started()]
+            _print(len(walls) == 1, what + ": Simulate threads one wall", len(walls))
+            crests = _grooves(walls[0]) if walls else []
+            gaps = [b - a for a, b in zip(crests, crests[1:])]
+            _print(
+                len(gaps) > 5 and max(abs(g - 1.5) for g in gaps) < 0.2,
+                what + ": a groove each 1.5 mm in Simulate",
+                crests,
+            )
+
     # -- several sizes at once: each its own thread; both holes of a size --------------------
     thin = core.make_tool("thread", 4.0, shoulder_length=22.0, neck_diameter=2.2)
     op = cam.add_operation(
@@ -230,6 +301,12 @@ def _checks():
     _print(not any("make the hole" in w for w in warned), "after a drill: no warning", warned)
     stats, play, compared = simulate(cam, setup, [drill, thread])
     _print(stats["collisions"] == 0, "no rapid move into the stock", play.collisions[:2])
+    wall = play.walls[0] if play.walls else None
+    _print(
+        stats["threads"] == 1 and wall is not None and abs(wall.deepest() - 0.86042) < 0.06,
+        "Simulate shows the thread as deep as it is cut",
+        (stats, wall and wall.deepest()),
+    )
     _print(compared["gouges"]["cells"] == 0, "nothing cut into the part", compared["gouges"])
     for post in ("linuxcnc", "grbl"):
         posted = cam.post_process(setup, post, ops=[drill, thread])
