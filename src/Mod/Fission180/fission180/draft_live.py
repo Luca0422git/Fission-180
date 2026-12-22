@@ -46,6 +46,7 @@ class Picture:
         self.pull = core.unit(_tuple(spec["pull"]))
         self.sides = spec.get("sides", "one")
         self.kind = spec.get("type", "fixed")
+        self.relative = bool(spec.get("relative"))
         self.bends = core.splits(self.sides, self.kind)
         self.placement = placement
         diag = max(shape.BoundBox.DiagonalLength, 1e-3)
@@ -379,7 +380,7 @@ class Picture:
         }
 
     def _k(self, tb, below, angle, angle2):
-        return core.k_factor(angle, tb, self.sides, self.kind, below, angle2)
+        return core.k_factor(angle, tb, self.sides, self.kind, below, angle2, self.relative)
 
     def _move_np(self, pack, angle, angle2):
         p, h = pack["p"], pack["h"]
@@ -389,15 +390,15 @@ class Picture:
         idx = pack["idx"]
         hi = h[idx]
         tb = pack["tb"]
-        ta = math.tan(math.radians(angle))
-        k_above = ta - tb
+        lean = _np.arctan(tb) if self.relative else 0.0
+        k_above = _np.tan(math.radians(angle) + lean) - tb
         if self.sides == "one" and self.kind == "fixed":
             k_below = k_above
         elif self.sides == "one":
             k_below = _np.zeros_like(tb)
         else:
             other = angle if self.sides == "symmetric" or angle2 is None else angle2
-            k_below = -(math.tan(math.radians(other)) + tb)
+            k_below = -(_np.tan(math.radians(other) - lean) + tb)
         k = _np.where(hi < 0.0, k_below, k_above) * pack["dr"]
         moves = pack["w"] * (-hi * k)[:, None]
         _np.add.at(out, idx, moves)

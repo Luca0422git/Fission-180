@@ -1061,12 +1061,15 @@ def paste_new(source, parent=components.KEEP, placement=None):
     copy.Placement = outer.inverse().multiply(wanted)
     # Bodies keep their names (Body1 in every component, like Fusion's): FreeCAD numbered
     # the copies' labels when duplicate labels were not allowed.
-    originals = components.bodies_in(doc, source, recursive=True)
-    copies = components.bodies_in(doc, copy, recursive=True)
-    for original, made in zip(originals, copies):
-        if made.Label != original.Label:
+    from . import joints_carry
+
+    for original, made in joints_carry.twins(source, copy)[1:]:
+        if made.Label != original.Label and bodies.is_body(made):
             made.Label = original.Label
     _step_before_its_features(copy)
+    if joints_carry.needs(source):
+        doc.recompute()
+        joints_carry.carry_inside(source, copy)
     log("independent copy %s of %s made" % (copy.Label, source.Label))
     return copy
 

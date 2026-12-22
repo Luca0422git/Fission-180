@@ -1123,14 +1123,16 @@ def stack_end(intervals, tol=1e-3):
     return max(end, 0.0)
 
 
-def size_for_hole(standard, diameter, current=None, is_hole=True):
+def size_for_hole(standard, diameter, current=None, is_hole=True, recess=True):
     """The size of `standard` that goes with a round hole (or, `is_hole` off, a shaft) of
     this diameter, or None. Screws, nuts, washers: a clearance hole (between the screw's
     diameter and its loose fit), a tapped hole for it (a little under the screw's diameter),
     the counterbore or countersink of its head. An insert's hole, a magnet's pocket, a pin's
     hole. A bearing by its outside diameter in a bore, by its bore on a shaft; an O-ring and
     a retaining ring the same way. When several fit equally well (6 x 2 and 6 x 3 magnets,
-    M2.5 and M3 inserts share a hole), `current` wins."""
+    M2.5 and M3 inserts share a hole), `current` wins. `recess` off: this is the hole itself,
+    not the counterbore or countersink at its mouth, so the width of a head says nothing (a
+    plain 11 mm hole, the clearance of M10, got an M6 screw: its head's counterbore is 11 mm)."""
     s = std(standard)
     kind = s["kind"]
     diameter = float(diameter)
@@ -1180,7 +1182,7 @@ def size_for_hole(standard, diameter, current=None, is_hole=True):
             )
             if kind == "setscrew":
                 hi, target = d + 0.05, drills
-            if kind == "screw":
+            if kind == "screw" and recess:
                 cut = head_cut({"standard": standard, "size": size, "sink_head": True})
                 if cut is not None and abs(diameter - cut["diameter"]) <= 0.3:
                     lo, hi = cut["diameter"] - 0.3, cut["diameter"] + 0.3
@@ -1192,6 +1194,19 @@ def size_for_hole(standard, diameter, current=None, is_hole=True):
             if best is None or score < best[0]:
                 best = (score, size)
     return best[1] if best else None
+
+
+def size_for_place(standard, place, current=None):
+    """The size for a hole or shaft that was clicked (hardware_place.spot): by the hole itself,
+    then by its mouth, whose width is a head's only when it is a counterbore or countersink."""
+    mouth = place.get("cbore_depth") is not None or bool(place.get("cone"))
+    for diameter, recess in ((place.get("hole_diameter"), False), (place.get("diameter"), mouth)):
+        if diameter is None:
+            continue
+        size = size_for_hole(standard, diameter, current, place["is_hole"], recess)
+        if size is not None:
+            return size
+    return None
 
 
 # -- sizes and volumes of the solids (hardware_shapes.py builds exactly these) ------------------

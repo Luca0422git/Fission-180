@@ -50,16 +50,18 @@ def lean_tan(normal, pull):
     return up / flat
 
 
-def k_factor(angle, tb, sides="one", kind="fixed", below=False, angle2=None):
+def k_factor(angle, tb, sides="one", kind="fixed", below=False, angle2=None, relative=False):
     """K with shift = -h * K for a point of a drafted face at height h (below: h < 0, the side
-    away from the pull direction). `angle`, `angle2` in degrees; tb: lean_tan of the face."""
+    away from the pull direction). `angle`, `angle2` in degrees; tb: lean_tan of the face;
+    relative: the angles count from that lean (Draft's Angle Mode)."""
+    lean = math.atan(tb) if relative else 0.0
     if not below or (sides == "one" and kind == "fixed"):
-        return math.tan(math.radians(angle)) - tb
+        return math.tan(math.radians(angle) + lean) - tb
     if sides == "one":
         return 0.0  # Parting Line, One Side: only the pull side is drafted
     other = angle if sides == "symmetric" or angle2 is None else angle2
     # the far side is drafted toward -pull: its height -h, its lean -tb
-    return -(math.tan(math.radians(other)) + tb)
+    return -(math.tan(math.radians(other) - lean) + tb)
 
 
 def splits(sides, kind):
