@@ -63,6 +63,24 @@ PASS_FIELDS = {
     "optimal_load": ("Optimal Load", "mm", "The width of cut the adaptive passes keep"),
     "multiple_depths": ("Multiple Depths", "tick", "Cut down in several steps"),
     "stepdown": ("Maximum Roughing Stepdown", "mm", "The deepest one step goes"),
+    "even_stepdowns": (
+        "Use Even Stepdowns",
+        "tick",
+        "Steps of one depth, none thinner at the end",
+    ),
+    "roughing_passes": (
+        "Roughing Passes",
+        "tick",
+        "Passes further off the contour, cut first: a wider slot, or more stock taken away",
+    ),
+    "roughing_stepover": ("Maximum Stepover", "mm", "How far the roughing passes are apart"),
+    "roughing_count": ("Number of Stepovers", "int", "How many roughing passes further off"),
+    "finish_final": (
+        "Finish Only at Final Depth",
+        "tick",
+        "The steps leave the Finishing Stepover on the wall; then the finishing pass goes round "
+        "once at the full depth: no lines on the wall. The tool's flutes must reach that deep",
+    ),
     "finishing_passes": (
         "Number of Finishing Passes",
         "int",
@@ -162,21 +180,35 @@ LINK_FIELDS = {
         "Cross what is already cut without retracting (faster; watch the first run)",
     ),
 }
-_DEPTHS = ["multiple_depths", "stepdown"]
+_DEPTHS = ["multiple_depths", "stepdown", "even_stepdowns"]
 _STOCK = ["stock_to_leave", "radial_stock", "axial_stock"]
 PASSES = {
     "face": ["tolerance", "pass_angle", "pass_extension", "stepover", "both_ways"] + _DEPTHS,
     "adaptive2d": ["tolerance", "optimal_load", "direction"] + _DEPTHS + _STOCK,
-    "pocket2d": ["tolerance", "direction", "stepover"] + _DEPTHS + _STOCK,
+    "pocket2d": [
+        "tolerance",
+        "direction",
+        "stepover",
+        "finishing_passes",
+        "finishing_stepover",
+        "repeat_finish",
+    ]
+    + _DEPTHS
+    + ["finish_final"]
+    + _STOCK,
     "contour2d": [
         "tolerance",
         "direction",
         "compensation",
+        "roughing_passes",
+        "roughing_stepover",
+        "roughing_count",
         "finishing_passes",
         "finishing_stepover",
+        "repeat_finish",
     ]
     + _DEPTHS
-    + ["stock_to_leave", "radial_stock"],
+    + ["finish_final", "stock_to_leave", "radial_stock"],
     "slot": ["tolerance"] + _DEPTHS,
     "trace": ["tolerance"] + _DEPTHS,
     "engrave": ["v_carve", "tolerance"] + _DEPTHS,
@@ -199,8 +231,7 @@ PASSES = {
     "adaptive3d": ["tolerance", "optimal_load"] + _DEPTHS + _STOCK,
     "pocket3d": ["tolerance", "direction", "stepover"] + _DEPTHS + _STOCK,
     "parallel": ["tolerance", "pass_angle", "stepover", "both_ways", "direction"]
-    + _DEPTHS
-    + ["stock_to_leave", "axial_stock"],
+    + ["multiple_depths", "stepdown", "stock_to_leave", "axial_stock"],
     "contour3d": ["tolerance", "direction", "stepdown"],
 }
 LINKING = {
@@ -242,7 +273,10 @@ NEEDS = {
     "radial_stock": "stock_to_leave",
     "axial_stock": "stock_to_leave",
     "break_through": "tip_through",
-    "finishing_stepover": "finishing_passes",
+    "even_stepdowns": "multiple_depths",
+    "finish_final": "multiple_depths",
+    "roughing_stepover": "roughing_passes",
+    "roughing_count": "roughing_passes",
     "thread_starts": "multiple_threads",
 }
 
@@ -397,6 +431,25 @@ class OpPanel(panels.CamPanel):
             note = QtWidgets.QLabel("Nothing picked: the whole top of the stock is faced.")
             note.setWordWrap(True)
             form.addRow(note)
+        if self.kind == "pocket2d":
+            form.addRow(
+                self.tick(
+                    "rest",
+                    "Rest Machining",
+                    geometry["rest"],
+                    "Only what a bigger tool before this one left: the corners and the narrow "
+                    "places it did not get into",
+                )
+            )
+            before = geometry["rest_diameter"] if geometry["rest"] else self._tool_before()
+            self._row(
+                form,
+                "rest_diameter",
+                "Tool Diameter",
+                self.number(
+                    "rest_diameter", before, "The diameter of the tool that cut there before"
+                ).widget,
+            )
         if "holes" in info["geometry"]:
             form.addRow(
                 self.tick(
@@ -468,6 +521,21 @@ class OpPanel(panels.CamPanel):
             )
             self._row(form, "tabs_points", "Tab Positions", points.widget)
             self._tabs_text()
+
+    def _tool_before(self):
+        """The diameter of the tool that cleared last in this setup (Rest Machining's start)."""
+        found = 6.0
+        try:
+            cam = _cam()
+            for op in cam.operations(self.setup):
+                if op is self.op:
+                    break
+                data = cam.op_data(op)
+                if data["kind"] in ("pocket2d", "adaptive2d", "pocket3d", "adaptive3d"):
+                    found = float((data["options"]["tool"] or {}).get("diameter") or found)
+        except Exception as exc:
+            log("manufacture: the tool before: %s" % exc)
+        return found
 
     def _heights_tab(self):
         form = self._page("Heights")
@@ -574,6 +642,7 @@ class OpPanel(panels.CamPanel):
         cutting = tool["cutting"]
         return {
             "stepover": cutting.get("stepover") or 0.4 * d,
+            "roughing_stepover": cutting.get("stepover") or 0.4 * d,
             "optimal_load": min(cutting.get("stepover") or 0.4 * d, 0.4 * d),
             "stepdown": cutting.get("stepdown") or 0.5 * d,
             "peck_depth": d,
@@ -633,6 +702,7 @@ class OpPanel(panels.CamPanel):
             self.put("coolant", cutting.get("coolant", "disabled"))
             for key in (
                 "stepover",
+                "roughing_stepover",
                 "optimal_load",
                 "stepdown",
                 "peck_depth",
@@ -658,6 +728,20 @@ class OpPanel(panels.CamPanel):
                 if label is not None:
                     label.setVisible(on)
                 widget.setVisible(on)
+        if "finishing_stepover" in self.rows:
+            final = bool(self.value("multiple_depths") and self.value("finish_final"))
+            some = bool(self.value("finishing_passes"))
+            for key, on in (
+                ("finishing_stepover", some or (final and self.kind == "contour2d")),
+                ("repeat_finish", some or self.kind == "contour2d"),
+            ):
+                label, widget = self.rows[key]
+                if label is not None:
+                    label.setVisible(on)
+                widget.setVisible(on)
+        if "rest" in self.inputs:
+            for widget in self.rows["rest_diameter"]:
+                widget.setVisible(bool(self.value("rest")))
         if self.kind == "contour2d":
             on = bool(self.value("tabs_on"))
             by_distance = self.value("tabs_positioning") == "distance"
@@ -1004,6 +1088,9 @@ class OpPanel(panels.CamPanel):
         geometry = options["geometry"]
         if "same_diameter" in self.inputs:
             geometry["same_diameter"] = bool(self.value("same_diameter"))
+        if "rest" in self.inputs:
+            geometry["rest"] = bool(self.value("rest"))
+            geometry["rest_diameter"] = float(self.value("rest_diameter"))
         if self.kind == "contour2d":
             geometry["flip_side"] = bool(self.value("flip_side"))
             geometry["tabs"] = {

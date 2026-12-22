@@ -1114,7 +1114,40 @@ def resolve(op, fr=None):
             if not part["areas"]:
                 raise CamError(OPEN_CARVE)
     out["parts"] += drawn
+    if kind == "pocket2d":
+        _rest_and_islands(fr, options, out)
     return out
+
+
+def _rest_and_islands(fr, options, out):
+    """2D Pocket's parts: with Rest Machining only what a bigger tool left of their floors, and
+    which of them have islands (their walls are finished too)."""
+    rest = bool(options["geometry"].get("rest"))
+    before, now = float(options["geometry"].get("rest_diameter") or 0.0), _diameter(options)
+    if rest and before <= now:
+        raise CamError(
+            "Rest Machining is for a smaller tool than the one before: that was %s mm and this "
+            "one is %s mm (Geometry tab)." % (core.fmt(before), core.fmt(now))
+        )
+    parts = []
+    for part in out["parts"]:
+        faces = list(part.get("areas") or [])
+        for index, subs in part.get("base") or []:
+            faces += [fr.shapes[index].getElement(s) for s in subs if s.startswith("Face")]
+        if rest:
+            left = [a for f in faces for a in manufacture_regions.rest_region(f, before, now)]
+            if not left:
+                continue
+            part = dict(part, base=[], areas=left)
+            faces = left
+        part["islands"] = any(len(f.Wires) > 1 for f in faces)
+        parts.append(part)
+    if rest and out["parts"] and not parts:
+        raise CamError(
+            "A %s mm tool leaves nothing there that this tool could take: there is no rest to "
+            "machine." % core.fmt(before)
+        )
+    out["parts"] = parts
 
 
 OPEN_CARVE = (
