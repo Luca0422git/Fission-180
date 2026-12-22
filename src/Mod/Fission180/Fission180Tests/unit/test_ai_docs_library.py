@@ -52,6 +52,8 @@ QUESTIONS = (
     ("3D printed thread clearance", "recipes/jar-with-screw-lid.md"),
     ("jar with a screw lid", "recipes/jar-with-screw-lid.md"),
     ("printed thread fit tolerance", "recipes/jar-with-screw-lid.md"),
+    ("looser fit thread printing", "recipes/jar-with-screw-lid.md"),
+    ("play between screw and nut 3D printing", "recipes/jar-with-screw-lid.md"),
     ("hinge with knuckles and a pin", "recipes/hinge-with-pin.md"),
     ("lid that swings open", "recipes/hinge-with-pin.md"),
     ("snap fit hook cantilever", "recipes/snap-fit.md"),

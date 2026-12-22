@@ -512,14 +512,15 @@ def names_of(chosen):
     return out
 
 
-def clashes(chosen, shapes, touching=False):
+def clashes(chosen, shapes, touching=False, threads=None):
     """(overlapping pairs, pairs that only touch, gaps()) of the bodies; the pairs by label, as
-    analysis.interference gives them. shapes: their solids in design coordinates."""
+    analysis.interference gives them. shapes: their solids in design coordinates; threads: what is
+    known of threads that screw together ({(i, j): do they overlap as they stand})."""
     from .. import analysis
 
     named = list(zip(names_of(chosen), shapes))
     label = {name: body.Label for (name, _s), body in zip(named, chosen)}
-    found = analysis.interference(named, touching)
+    found = analysis.interference(named, touching, threads)
     near = gaps(named, found)
     found = [(label[a], label[b], volume, common) for a, b, volume, common in found]
     return split_pairs(found) + (near,)

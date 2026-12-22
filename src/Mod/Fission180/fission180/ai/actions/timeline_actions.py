@@ -25,28 +25,25 @@ def _round(value):
 
 def _values_of(doc):
     """{object name: {label: value}} of every step's main values (model parameters)."""
-    from ... import parameters
+    from ... import parameters, thread
+    from .. import thread_facts
 
     found = {}
     try:
         for row in parameters.model_parameters(doc):
-            if _joint_value_off(doc, row) or _whole_thread(doc, row):
+            if _joint_value_off(doc, row):
                 continue
             entry = found.setdefault(row["object"], {})
             value = _round(row["size"])
             entry[row["label"]] = (
                 {"value": value, "expression": row["typed"]} if row["typed"] else value
             )
+        for name in list(found):
+            if thread.is_thread(doc.getObject(name)):
+                found[name] = thread_facts.values(doc.getObject(name), found[name])
     except Exception:
         pass
-    return found
-
-
-def _whole_thread(doc, row):
-    """True for the offset and length of a thread on its whole face: they do nothing ("Offset 0"
-    beside a thread whose faces were moved said the wrong thing: blind round 3)."""
-    obj = doc.getObject(row["object"])
-    return bool(getattr(obj, "Fission180Type", "") == "Thread" and getattr(obj, "FullLength", 0))
+    return {name: entry for name, entry in found.items() if entry}
 
 
 def _joint_value_off(doc, row):
@@ -544,18 +541,17 @@ _WORDS_OF = {
 def _check_words(obj, kind, changes):
     """Refuse a word an option does not know ("loosest" for a thread's class was stored with
     "Done": blind round 3)."""
-    from .. import catalog
-    from ..ops.core import BuildError
-    from ..ops.hole_ops import check_class
+    from .. import catalog, thread_facts
 
     now = _flat(_read(obj, kind) if any(isinstance(v, str) for v in changes.values()) else {})
     if changes.get("thread_class") and "thread_class" in now:
         given = {"thread_class": changes["thread_class"]}
-        given["standard"] = changes.get("standard", now.get("standard"))
-        try:
-            check_class(given, obj.Label)
-        except BuildError as exc:
-            raise UserError("%s. Nothing was changed." % exc)
+        try:  # (and spelled as Fission 180 has it: "6h" in a hole is 6H)
+            changes.update(
+                thread_facts.checked(given, changes.get("standard", now.get("standard")), True)
+            )
+        except thread_facts.NotOffered as exc:
+            raise UserError("%s: %s Nothing was changed." % (obj.Label, exc))
     entry = catalog.tool(_WORDS_OF.get(kind, "")) or {}
     known = (entry.get("input_schema") or {}).get("properties") or {}
     for key, value in changes.items():
@@ -958,6 +954,7 @@ def _edit_one(ctx, doc, edit, before):
         if goes and goes != way:
             words += " It goes %s now (was %s)." % (goes, way)
     words += where_words.others_words(obj) if kind in _TAKES_BODIES else ""
+    words += where_words.thread_words(obj) if kind == "thread" else ""
     return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
 
 
@@ -1162,12 +1159,17 @@ def _edit_with(doc, feature, changes, kind):
         except hole.HoleError as exc:
             raise UserError(str(exc))
     elif kind == "thread":
+        from .. import thread_facts
+
         options = thread.read(feature)
         options.update(changes)
         try:
+            options.update(
+                thread_facts.checked(changes, options["standard"], bool(options["modeled"]))
+            )
             thread.apply(feature, None, options)
-        except thread.ThreadError as exc:
-            raise UserError(str(exc))
+        except (thread.ThreadError, thread_facts.NotOffered) as exc:
+            raise UserError("%s Nothing was changed." % (str(exc)[:1].upper() + str(exc)[1:]))
     else:
         base, profiles, names, options, formulas = emboss.read(feature)
         options.update(changes)

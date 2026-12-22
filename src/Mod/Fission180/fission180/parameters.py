@@ -84,7 +84,11 @@ FISSION180_PROPS["ChamferSets"] = [
         ("Angle%d" % i, "Set %d Angle" % i),
     )
 ]
-FISSION180_PROPS["Thread"] = [("Length", "Length"), ("Offset", "Offset")]
+FISSION180_PROPS["Thread"] = [
+    ("Length", "Length"),
+    ("Offset", "Offset"),
+    ("FaceOffset", "Face Offset"),  # (its faces moved: Offset Face on the thread, its clearance)
+]
 # Move/Copy (move.py): the values its move type uses, by the dialog's names (the properties
 # are there only for the values its type uses)
 FISSION180_PROPS["MoveCopy"] = [
@@ -2218,7 +2222,7 @@ def _props_of(obj):
             # hidden or read-only for this feature's mode: not a size of it now
             if prop in have
             and not obj.getEditorMode(prop)
-            and not (kind == "Thread" and prop == "Length" and getattr(obj, "FullLength", False))
+            and not (kind == "Thread" and not _thread_uses(obj, prop))
         ]
     if not (kind or _is_construction(obj)):
         return []
@@ -2238,6 +2242,13 @@ def _props_of(obj):
             continue
         out.append((prop, _words(prop)))
     return out
+
+
+def _thread_uses(obj, prop):
+    """A full-length thread has no length or offset of its own, a drawn one no faces to move."""
+    if prop == "FaceOffset":
+        return bool(getattr(obj, "Modeled", False))
+    return not getattr(obj, "FullLength", False)
 
 
 def _is_construction(obj):
