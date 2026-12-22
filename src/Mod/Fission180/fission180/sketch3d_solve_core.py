@@ -12,6 +12,7 @@ one text, "kind|refs|dimension|label": the refs are
 
     p3 a point; l2 a line; a0 an arc or circle; c0 its centre; n0 the normal of its plane;
     t0s / t0e its direction at its start / end; h1 a spline's tangent handle;
+    s0 a spline, s0s / s0e its start / end;
     O the sketch's origin; X Y Z its axes; XY YZ ZX its planes;
     g7 / g7:1 a line / a point of the flat sketch (by geometry id); m0 a face, edge or
     corner of the model (its place in the 3D curves' References)
@@ -51,6 +52,9 @@ DIMENSIONS = (LENGTH, DISTANCE, ANGLE, RADIUS, DIAMETER)
 COINCIDENT, MIDPOINT, FIX = "coincident", "midpoint", "fix"
 PARALLEL, PERPENDICULAR, COLLINEAR = "parallel", "perpendicular", "collinear"
 TANGENT, EQUAL, CONCENTRIC = "tangent", "equal", "concentric"
+SYMMETRIC, CURVATURE = "symmetric", "curvature"
+CROSSED = "x"  # among a Symmetric's refs: the start of one mirrors the end of the other
+FLAGS = ("+", "-", CROSSED)
 GEOMETRIC = (
     COINCIDENT,
     MIDPOINT,
@@ -61,6 +65,8 @@ GEOMETRIC = (
     TANGENT,
     EQUAL,
     CONCENTRIC,
+    SYMMETRIC,
+    CURVATURE,
 )
 TITLES = {
     LENGTH: "Length",
@@ -77,6 +83,8 @@ TITLES = {
     TANGENT: "Tangent",
     EQUAL: "Equal",
     CONCENTRIC: "Concentric",
+    SYMMETRIC: "Symmetry",
+    CURVATURE: "Curvature",
 }
 
 
@@ -202,7 +210,8 @@ def arc_middle(centre, a, b, like):
 # -- the model ---------------------------------------------------------------------------------
 class Model:
     """points [(x, y, z)]; tied: numbers of points held from outside (they never move); lines
-    [(a, b)]; arcs [(a, m, b, closed)]; handles [(fit point, handle point)]; constraints
+    [(a, b)]; arcs [(a, m, b, closed)]; handles [(fit point, handle point)]; splines
+    [(point numbers, closed)]; spots [(spline, place)] of each handle; constraints
     [Constraint]; values {dimension name: mm or radians}; outside {ref: ("point", p) |
     ("line", p, direction) | ("plane", p, normal) | ("surface", f) } for the refs g... and
     m... (f(point) -> (signed distance, unit normal))."""
@@ -217,6 +226,8 @@ class Model:
         values=None,
         tied=(),
         outside=None,
+        splines=(),
+        spots=(),
     ):
         self.points = [tuple(float(v) for v in p) for p in points]
         self.lines = list(lines)
@@ -226,6 +237,8 @@ class Model:
         self.values = dict(values or {})
         self.tied = set(tied)
         self.outside = dict(outside or {})
+        self.splines = list(splines)
+        self.spots = list(spots)
 
     def size(self):
         return max([1.0] + [max(abs(v) for v in p) for p in self.points])
@@ -300,8 +313,71 @@ class Model:
             return self.arcs[found[1]]
         return None
 
+    def handle_at(self, spline, place):
+        """The point number of the handle's end at a fit point, or None."""
+        for (s, at), (_fit, end) in zip(self.spots, self.handles):
+            if (s, at) == (spline, place):
+                return end
+        return None
+
+    def bend_of(self, ref):
+        """(ids, f) with f(places) = (point, unit direction, curvature vector) of a curve at
+        its end: a line, an arc's end (t0s) or a spline's (s0s); None when it has none. A
+        spline's needs the handles of its last two points: the last piece is then one Bezier
+        curve, whose curvature its control points give."""
+        found = _number(ref)
+        if found is None:
+            return None
+        kind, n, rest = found
+        if kind == "l" and n < len(self.lines):
+            return tuple(self.lines[n]), lambda q: (q[0], unit(sub(q[1], q[0])), ZERO)
+        if kind == "t" and n < len(self.arcs):
+
+            def round_end(q):
+                got = circle(*q)
+                at = q[0] if rest == "s" else q[2]
+                if got is None:
+                    return at, unit(sub(q[2], q[0])), ZERO
+                off = sub(got[0], at)
+                return at, unit(cross(got[1], off)), mul(off, 1.0 / max(dot(off, off), 1e-18))
+
+            return tuple(self.arcs[n][:3]), round_end
+        if kind != "s" or n >= len(self.splines) or rest not in ("s", "e"):
+            return None
+        idx, closed = self.splines[n]
+        places = list(range(len(idx)))
+        if closed or len(idx) < 2:
+            return None
+        if rest == "e":
+            places.reverse()
+        h0, h1 = self.handle_at(n, places[0]), self.handle_at(n, places[1])
+        if h0 is None or h1 is None:
+            return None
+        way = 1.0 if rest == "s" else -1.0  # (a handle's end lies ahead along the curve)
+        ids = [idx[places[0]], idx[places[1]], h0, h1]
+        if len(idx) > 2:
+            ids.append(idx[places[2]])
+
+        def bent(q):
+            p0, p1 = q[0], q[1]
+            span = length(sub(p1, p0))
+            both = (span + length(sub(q[4], p1))) / 2 if len(q) > 4 else span
+            a = mul(sub(q[2], p0), way)
+            c2 = sub(p1, mul(sub(q[3], p1), way * span / max(both, 1e-12)))
+            u = unit(a)
+            across = _perpendicular_parts(sub(sub(c2, p0), a), u)
+            return p0, u, mul(across, 2.0 / (3.0 * max(dot(a, a), 1e-18)))
+
+        return tuple(ids), bent
+
     def points_in(self, ref):
         """The numbers of the points a ref stands on."""
+        if ref[:1] == "s":
+            found = _number(ref)
+            if found is None or found[1] >= len(self.splines):
+                return []
+            got = self.bend_of(ref)
+            return list(got[0]) if got is not None else list(self.splines[found[1]][0])
         for read in (self.point_of, self.line_of):
             got = read(ref)
             if got is not None:
@@ -481,6 +557,21 @@ def equations(model, c, owner=-1):
 
             return eq((ids, touch))
         raise _no(c)
+    if kind == SYMMETRIC:
+        return _symmetric(model, c, eq)
+    if kind == CURVATURE:
+        ba, bb = model.bend_of(first), model.bend_of(second)
+        if ba is None or bb is None:
+            raise _no(c)
+        ids, (a, b) = _joined(ba, bb)
+
+        def bends(q):
+            (_pa, u, ka), (_pb, v, kb) = a(q), b(q)
+            # (as lengths: how far the curves part within a tenth of the way to the next point)
+            reach = length(sub(q[1], q[0])) ** 2 / 20.0
+            return list(cross(u, v)) + list(mul(sub(ka, kb), reach))
+
+        return eq((ids, bends))
     if kind == EQUAL:
         if arc_a is not None and arc_b is not None:
             ids, (a, b) = _joined(_whole_arc(arc_a), _whole_arc(arc_b))
@@ -493,6 +584,84 @@ def equations(model, c, owner=-1):
         return out
     value = model.value(c)
     return eq(_measured(model, c, lambda got: [got - value]))
+
+
+def _mirrored(p, about):
+    """A point turned over a line (at, direction) or mirrored in a plane (at, normal, True)."""
+    at, d = about[0], unit(about[1])
+    off = sub(p, at)
+    along = mul(d, dot(off, d))
+    if len(about) > 2:
+        return sub(p, mul(along, 2.0))
+    return add(at, sub(mul(along, 2.0), off))
+
+
+def _symmetric(model, c, eq):
+    """Two points, lines or arcs that mirror each other about a line or a plane."""
+    refs = [r for r in c.refs if r not in FLAGS]
+    if len(refs) != 3:
+        raise _no(c)
+    line, plane = model.line_of(refs[2]), model.plane_of(refs[2])
+    if plane is not None:
+        about = ((), lambda q: (plane[0], plane[1], True))
+    elif line is not None and refs[2][0] not in "tn":
+        about = line
+    else:
+        raise _no(c)
+
+    def pair(pa, pb):
+        ids, (a, b, l) = _joined(pa, pb, about)
+        eq((ids, lambda q: sub(_mirrored(a(q), l(q)), b(q))))
+
+    one, other = model.point_of(refs[0]), model.point_of(refs[1])
+    if one is not None and other is not None:
+        pair(one, other)
+        return eq(((), lambda q: [0.0]))
+    arcs = [model.arc_of(r) for r in refs[:2]]
+    if None not in arcs and arcs[0][3] and arcs[1][3]:  # two whole circles
+        pair(model.point_of("c" + refs[0][1:]), model.point_of("c" + refs[1][1:]))
+        ids, (a, b) = _joined(_whole_arc(arcs[0]), _whole_arc(arcs[1]))
+        eq((ids, lambda q: [_radius(a(q)) - _radius(b(q))]))
+        na, nb = model.line_of("n" + refs[0][1:]), model.line_of("n" + refs[1][1:])
+        ids2, (a2, b2, l) = _joined(na, nb, about)
+
+        def level(q):
+            d, at = unit(a2(q)[1]), l(q)
+            turned = sub(_mirrored(add(at[0], d), at), at[0])
+            return cross(turned, unit(b2(q)[1]))
+
+        return eq((ids2, level))
+    if None not in arcs and not arcs[0][3] and not arcs[1][3]:
+        own = [list(a[:3]) for a in arcs]
+    else:
+        own = [list(model.points_in(r)) for r in refs[:2] if r[0] == "l"]
+    if len(own) != 2:
+        raise _no(c)
+    if CROSSED in c.refs:
+        own[1].reverse()
+    for i, j in zip(*own):
+        pair(((i,), lambda q: q[0]), ((j,), lambda q: q[0]))
+    return eq(((), lambda q: [0.0]))
+
+
+def crossed(model, refs):
+    """True when the start of refs[0] mirrors nearer to the end of refs[1] (about refs[2])."""
+    own = []
+    for ref in refs[:2]:
+        ids = model.points_in(ref)
+        if ref[0] not in "la" or len(ids) < 2:
+            return False
+        own.append((model.points[ids[0]], model.points[ids[-1]]))
+    plane = model.plane_of(refs[2])
+    if plane is not None:
+        about = (plane[0], plane[1], True)
+    else:
+        ids, f = model.line_of(refs[2])
+        about = f([model.points[i] for i in ids])
+    a, b = (_mirrored(p, about) for p in own[0])
+    c, d = own[1]
+    straight = length(sub(a, c)) + length(sub(b, d))
+    return length(sub(a, d)) + length(sub(b, c)) < straight - 1e-9
 
 
 def _on_surface(model, c, eq):
@@ -815,6 +984,16 @@ def _movers(model, wrong, points):
         if c.kind in (RADIUS, DIAMETER):
             ends.update(own[0])  # the arc changes, the lines it joins stay
             continue
+        if c.kind == CURVATURE:
+            # the spline's handles turn and stretch, its points stay
+            fits = {i for idx, _closed in model.splines for i in idx}
+            ends.update(i for r in c.refs[:1] for i in model.points_in(r) if i not in fits)
+            continue
+        if c.kind == SYMMETRIC:
+            second = model.points_in(c.refs[1])  # it goes where the first one mirrors to
+            ends.update(second)
+            anchors.update(i for r in (c.refs[0], c.refs[2]) for i in model.points_in(r))
+            continue
         if c.kind in (COINCIDENT, MIDPOINT, DISTANCE) and model.point_of(c.refs[0]) is not None:
             if own[0] == model.points_in(c.refs[0]) and len(own) > 1 and len(own[-1]) > 1:
                 own = own[1:] + own[:1]  # a point put on a line or an arc: the point goes there
@@ -988,6 +1167,7 @@ def freedom(model, points=None):
     used = set()
     for ids in [list(p) for p in model.lines] + [list(a[:3]) for a in model.arcs]:
         used.update(ids)
+    used.update(i for idx, _closed in model.splines for i in idx)
     used.update(h[1] for h in model.handles)
     for c in model.constraints:
         for ref in c.refs:
@@ -1236,6 +1416,9 @@ SIGNS = {
     TANGENT: [_ring(0, -0.12, 0.3), [(-0.45, 0.18), (0.45, 0.18)]],
     EQUAL: [[(-0.35, 0.15), (0.35, 0.15)], [(-0.35, -0.15), (0.35, -0.15)]],
     CONCENTRIC: [_ring(0, 0, 0.42), _ring(0, 0, 0.18)],
+    SYMMETRIC: [[(0, -0.45), (0, 0.45)], [(-0.15, 0.3), (-0.42, 0), (-0.15, -0.3)],
+                [(0.15, 0.3), (0.42, 0), (0.15, -0.3)]],
+    CURVATURE: [[(-0.45, -0.3), (-0.2, 0.15), (0.2, 0.15), (0.45, -0.3)], [(-0.45, 0.35), (0.45, 0.35)]],
 }
 
 

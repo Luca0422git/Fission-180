@@ -452,7 +452,7 @@ _XYZ = kit.lengths(3, "[x, y, z] in the sketch's coordinates: x, y on its plane,
 CURVES_3D = ("line", "arc", "circle", "spline")
 KINDS_3D = (
     "coincident", "midpoint", "fix", "parallel", "perpendicular", "collinear", "tangent",
-    "equal", "concentric",
+    "equal", "concentric", "symmetric", "curvature",
 )
 SKETCH_3D_KEYS = ("curves", "fillets", "handles", "constraints", "dimensions", "values", "move",
                   "delete")
@@ -520,11 +520,13 @@ define(
                 obj(
                     {
                         "kind": enum(KINDS_3D),
-                        "items": array({"type": ["string", "object"]}, "what it is on", 1, 2),
+                        "items": array({"type": ["string", "object"]}, "what it is on", 1, 3),
                     },
                     ["kind", "items"],
                 ),
-                "parallel / perpendicular also take a plane or flat face; coincident a face",
+                "parallel / perpendicular also take a plane or flat face; coincident a face; "
+                "symmetric: the two things, then the line or plane between them; curvature: a "
+                "spline and the line, arc or spline it joins",
             ),
             "dimensions": array(
                 obj(

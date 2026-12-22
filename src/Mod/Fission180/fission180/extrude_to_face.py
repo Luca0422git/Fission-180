@@ -20,14 +20,9 @@ NEAR_PIXELS = 6  # hits this close (in depth, at the screen's scale) to the fron
 
 def vertex_point(obj, short):
     """The vertex `short` of `obj` in design coordinates, or None."""
-    try:
-        vertex = obj.Shape.getElement(short)
-    except Exception:
-        return None
-    try:
-        return App.Vector(extrude._to_global(vertex, obj).Point)
-    except Exception:
-        return None
+    from . import extrude_to_point
+
+    return extrude_to_point.where(obj, short)
 
 
 def target(obj, short, point=None):

@@ -536,7 +536,27 @@ class Builder:
             if len(names) != 1:
                 raise BuildError("extrude %r: the face selector must pick one face" % step["id"])
             return (tip, names[0])
+        if "point" in spec:
+            return self._corner_ref(step, spec)
         return (self.objects[spec["step"]], "")
+
+    def _corner_ref(self, step, spec):
+        """The corner of a step, or the point of a sketch or its 3D curves, at a place in the
+        design (Extent To Object on a point)."""
+        from fission180 import extrude_to_point, sketch3d
+
+        owner = self.objects[spec["of"]]
+        wanted = App.Vector(*(float(v) for v in spec["point"]))
+        for obj in (owner, sketch3d.curves_of(owner)):
+            if obj is None:
+                continue
+            for n in range(1, len(obj.Shape.Vertexes) + 1):
+                at = extrude_to_point.where(obj, "Vertex%d" % n)
+                if at is not None and (at - wanted).Length <= 1e-4:
+                    return (obj, "Vertex%d" % n)
+        raise BuildError(
+            "extrude %r: %s has no corner or point at %s" % (step["id"], spec["of"], spec["point"])
+        )
 
     def op_revolve(self, step):
         operation = step.get("operation", "join")
