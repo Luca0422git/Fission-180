@@ -115,7 +115,14 @@ Before the last merge of `develop`:
   its Ctrl+Z right after a dialog closed did nothing, twice in one run. Not seen again in nine runs, on `develop` or
   here. It now waits until the main window has the keyboard. That this was the cause is likely, not proven.
 
-After the merge: `check_waits.py` 0, and the unit tests and scenarios named in the hand-in message.
+After the merge of `develop` f22f4557ea:
+
+- `check_waits`: fixed waits 0; `[Fission 180] golden summary: {'pass': 727, 'xfail': 2}`
+- Unit tests of the touched files: `Ran 466 tests in 175 s (38 files, 3 at a time)`, `OK (skipped=0)`
+- book_params_dialog 93, book_params_units 157, configurations_insert 15, dialog_type_enter 31, params_text 10,
+  pattern_construction 24, patterns_hunt_values 32, primitives_qa_pipe 57, tool_switch_any 30, ucs_no_body 19: PASS.
+  `primitives_qa_pipe` failed in plain `develop` too (Pipe in an empty design now opens and waits); its check says so now.
+- Not run again after the merge: headless and the other scenarios.
 
 ### Change list of the third round
 
