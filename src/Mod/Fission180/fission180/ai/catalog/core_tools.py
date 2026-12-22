@@ -1680,5 +1680,13 @@ define(
             {"format": "dxf", "path": "/home/me/outline.dxf", "sketch": "Sketch1"},
             "Sketch1 as a DXF for a laser cutter",
         ),
+        example(
+            {
+                "format": "dxf",
+                "path": "/home/me/plate.dxf",
+                "face": {"normal": [0, 0, 1], "count": 1},
+            },
+            "a flat plate for a laser cutter: its top face",
+        ),
     ],
 )

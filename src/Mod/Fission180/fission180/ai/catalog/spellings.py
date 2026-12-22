@@ -941,7 +941,19 @@ def _create_sketch(args, _notes):
     return dict({k: v for k, v in args.items() if k != "plane"}, on=plane)
 
 
+def _export(args, _notes):
+    """export {"path": "/home/me/part.step"}: the ending says the format."""
+    path = args.get("path")
+    if "format" in args or not isinstance(path, str) or "." not in path:
+        return args
+    ending = path.rsplit(".", 1)[1].lower()
+    ending = {"stp": "step", "igs": "iges", "brp": "brep"}.get(ending, ending)
+    known = ("step", "iges", "stl", "3mf", "obj", "brep", "dxf", "dwg", "fbx", "usdz", "usda", "sat")
+    return dict(args, format=ending) if ending in known else args
+
+
 BEFORE = {
+    "export": _export,
     "create_sketch": _create_sketch,
     "joint": _joint,
     "as_built_joint": _joint,

@@ -325,8 +325,7 @@ BRIEF = {
     "import_file": "Bring a file into the active design: STEP / IGES (components, bodies), "
     "STL / OBJ / 3MF (a mesh body), DXF (a sketch on sketch_plane), FCStd (a component). The "
     "answer lists what did not come in.",
-    "print_part": "3D Print: write bodies as one 3MF / STL / OBJ, or send them to the "
-    "person's slicer.",
+    "print_part": "3D Print: bodies to 3MF / STL / OBJ, or to the person's slicer.",
     "export_everything": "Write the design in every open format at once (STEP, STL, 3MF, OBJ, "
     "a picture, a README) into a folder.",
     "decal": "Stick a picture on a face (a label, a logo): only the look changes.",
