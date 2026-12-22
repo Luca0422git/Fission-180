@@ -234,13 +234,12 @@ def standalone_animator():
 
 
 def sample(get_animator, joint_obj, parts, cycles=1.0):
-    """Watch a playing joint animation for `cycles` of its cycle (on the animation's own
-    clock): one record each time something moved: the joint's angle and slide and where
-    each of `parts` stands. Ends early when the animation stops."""
-    import time
+    """Watch a playing joint animation for `cycles` of its cycle (film.py's clock): one
+    record each time something moved: the joint's angle and slide and where each of `parts`
+    stands. Ends early when the animation stops."""
+    from Fission180Tests.gui.film import Film
 
-    from fission180 import joints_ui
-
+    film = Film(cycles)
     out = []
     last = [None]
 
@@ -248,6 +247,7 @@ def sample(get_animator, joint_obj, parts, cycles=1.0):
         animator = get_animator()
         if animator is None or not animator.running:
             return True
+        film.follow(animator)
         try:
             value = jm().value(joint_obj)
             places = [place(x) for x in parts]
@@ -257,9 +257,10 @@ def sample(get_animator, joint_obj, parts, cycles=1.0):
                 out.append({"angle": value[0], "slide": value[1], "places": places})
         except Exception:
             pass
-        return time.perf_counter() - animator.started >= cycles * joints_ui.ANIMATION_SECONDS
+        return film.over()
 
     h.wait_for(look, "the joint animation to play %g cycle(s)" % cycles)
+    film.let_go()
     return out
 
 

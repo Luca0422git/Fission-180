@@ -703,7 +703,8 @@ class Animator:
         self.angle0, self.slide0 = joints.value(joint)
         self.span = core.default_span(joints.part_size(joints.part1(joint)))
         self.path = None
-        self.started = time.perf_counter()
+        self.clock = time.perf_counter  # (a test plays it by a clock of its own)
+        self.started = self.clock()
         self.timer = QtCore.QTimer()
         self.timer.setInterval(ANIMATION_MS)
         self.timer.timeout.connect(self._tick)
@@ -721,7 +722,7 @@ class Animator:
             self.error = str(exc)
             return False
         self.running = True
-        self.started = time.perf_counter()
+        self.started = self.clock()
         self.timer.start()
         return True
 
@@ -732,7 +733,7 @@ class Animator:
             if self.joint.Document is None:
                 self.stop()
                 return
-            elapsed = time.perf_counter() - self.started
+            elapsed = self.clock() - self.started
             phase = (elapsed / ANIMATION_SECONDS) % 1.0
             if elapsed >= ANIMATION_SECONDS and not self.loop:
                 self.stop()

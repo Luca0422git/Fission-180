@@ -783,10 +783,9 @@ def link_animate():
 
 def sample_two(get_animator):
     """Both joints' angles at every frame of a playing animation (one cycle)."""
-    import time
+    from Fission180Tests.gui.film import Film
 
-    from fission180 import joints_ui
-
+    film = Film()
     out = []
     one, two = bj.joint("Revolute 1"), bj.joint("Revolute 2")
 
@@ -794,12 +793,14 @@ def sample_two(get_animator):
         animator = get_animator()
         if animator is None or not animator.running:
             return True
+        film.follow(animator)
         pair = (jm().value(one)[0], jm().value(two)[0])
         if not out or out[-1] != pair:
             out.append(pair)
-        return time.perf_counter() - animator.started >= joints_ui.ANIMATION_SECONDS
+        return film.over()
 
     h.wait_for(look, "the animation to play a cycle")
+    film.let_go()
     return out
 
 

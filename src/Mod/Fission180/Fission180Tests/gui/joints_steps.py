@@ -9,7 +9,6 @@ Body1's (20, 15, 10).
 """
 
 import math
-import time
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -174,11 +173,11 @@ def playing():
 
 
 def sample(joint, part, cycles=1.0):
-    """Watch a playing joint animation for `cycles` of its cycle, as the animation counts
-    it (joints_ui.ANIMATION_SECONDS on its own clock, where its phase comes from): one record
-    each time the part moved. Ends early if the animation stops."""
-    from fission180 import joints_ui
+    """Watch a playing joint animation for `cycles` of its cycle (film.py's clock): one
+    record each time the part moved. Ends early if the animation stops."""
+    from Fission180Tests.gui.film import Film
 
+    film = Film(cycles)
     jm = joints_module()
     out = []
     last = [None]
@@ -187,6 +186,7 @@ def sample(joint, part, cycles=1.0):
         animator = playing()
         if animator is None:
             return True
+        film.follow(animator)
         try:
             plc = App.Placement(part.Placement)
             key = (jm.value(joint), tuple(plc.Base), tuple(plc.Rotation.Q))
@@ -206,9 +206,10 @@ def sample(joint, part, cycles=1.0):
                 )
         except Exception:
             pass
-        return time.perf_counter() - animator.started >= cycles * joints_ui.ANIMATION_SECONDS
+        return film.over()
 
     h.wait_for(look, "the joint animation to play %g cycle(s)" % cycles)
+    film.let_go()
     return out
 
 
