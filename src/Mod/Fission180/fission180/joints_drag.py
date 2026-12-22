@@ -16,7 +16,7 @@ what moves in joints.drag_plan. Spec: docs/fission180/parity/joints.md, "Draggin
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import contact, joints, joints_reach, log, mechanism, motion_core, preview, warn
+from . import contact, joints, joints_reach, log, mechanism, motion_core, preview, tangent, warn
 
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 KEY = "ComponentDrag"
@@ -238,9 +238,7 @@ class DragSession:
         if self.whole is not None:
             self.kind = "mechanism"
             joints.remember_places(doc, [p for p, _body, _seen in self.whole.parts.values()])
-            pairs = contact.pairs_between(
-                doc, {name: body for name, (_p, body, _seen) in self.whole.parts.items()}
-            )
+            pairs = contact.pairs_between(doc, self.whole.bodies())
         else:
             pairs = joints.contact_pairs(doc, movers)
         self.contact = contact.Watcher(pairs)
@@ -262,7 +260,7 @@ class DragSession:
 
     def _whole_mechanism(self):
         """The mechanism.Mechanism this drag moves, or None when one joint (or none) does."""
-        if self.joint is None:
+        if self.joint is None and not tangent.of_part(self.part):
             return None
         try:
             whole = mechanism.Mechanism(self.part)
@@ -310,20 +308,11 @@ class DragSession:
         """Everything that hangs together moves so that the pressed point comes as near the
         pointer as it can (mechanism_core)."""
         whole = self.whole
-        free, touched = None, []
-        if self.contact:
-
-            def free(poses):
-                places = {name: whole.place_of(name, poses) for name in whole.parts}
-                pair = self.contact.blocked(places)
-                if pair is not None:
-                    touched[:] = [pair]
-                return pair is None
-
-        answer = whole.core.go(whole.core.grab(whole.body, _t(self.grab), o, d), free)
-        self.blocked_by = touched[0] if answer == "blocked" and touched else None
+        goal = whole.core.grab(whole.body, _t(self.grab), o, d)
+        self.blocked_by = whole.go(goal, self.contact)
         whole.write()
-        self.values = joints.value(self.joint)
+        if self.joint is not None:
+            self.values = joints.value(self.joint)
 
     def _free(self, o, d):
         move = motion_core.free_move_from_ray(_t(self.grab), _t(self.view_dir), o, d)

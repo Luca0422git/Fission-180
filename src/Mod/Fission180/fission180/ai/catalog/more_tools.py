@@ -593,8 +593,10 @@ define(
 
 
 def _extra_drive(args, problems):
-    if "angle" not in args and "slide" not in args:
-        problems.append("give angle and / or slide")
+    if "angle" not in args and "slide" not in args and "lock" not in args:
+        problems.append("give angle and / or slide (or lock)")
+    if args.get("lock") and ("angle" in args or "slide" in args):
+        problems.append("lock: true holds the joint where it is: drive it first, then lock it")
 
 
 define(
@@ -603,8 +605,17 @@ define(
     "assemble",
     "ASSEMBLE > Drive Joints",
     "Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; "
-    "what hangs on it follows. joint: its id.",
-    schema({"joint": step_id("the joint"), "angle": angle(), "slide": length()}, ["joint"]),
+    "what hangs on it follows. joint: its id. lock: true holds it where it stands (Fusion's "
+    "Lock), false frees it again.",
+    schema(
+        {
+            "joint": step_id("the joint"),
+            "angle": angle(),
+            "slide": length(),
+            "lock": boolean("hold it where it stands (true) or free it (false)"),
+        },
+        ["joint"],
+    ),
     extra=_extra_drive,
     own_id=False,
     title_fn=lambda a: "AI: Drive joint %s" % a.get("joint", ""),

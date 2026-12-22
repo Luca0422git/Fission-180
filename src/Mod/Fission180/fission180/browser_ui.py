@@ -360,6 +360,7 @@ def _joint_row(row, obj):
         if kind in ("Joint", "AsBuiltJoint"):
             row["joint_type"] = joints.fusion_type(obj)
             row["describe"] = joints.describe(obj)
+            row["locked"] = joints.is_locked(obj)
         if ops.is_suppressed(obj):
             row["suppressed"] = True
         else:
@@ -2734,6 +2735,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Edit Motion Study": lambda: _edit_object(obj),
             "Edit Joint Limits": lambda: _joint_action("edit_joint_limits", obj),
             "Drive Joints": lambda: _joint_action("drive", obj),
+            "Lock": lambda: _joint_action("toggle_lock", obj),
             "Animate Joint": lambda: _joint_action("animate", obj),
             "Animate Joint Relationships": lambda: _joint_action("animate_relationships", obj),
             "Suppress": lambda: self._toggle_suppress(obj),
@@ -2795,6 +2797,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             if entry == "Ground":
                 # Fusion's names since 2024 (Ground to Parent replaced Ground)
                 text = "Unground From Parent" if node.get("grounded") else "Ground to Parent"
+            if entry == "Lock":
+                if node.get("joint_type") == "rigid":
+                    continue  # nothing to lock
+                text = "Unlock" if node.get("locked") else "Lock"
             if entry == "Suppress":
                 text = "Unsuppress" if node.get("status") == "suppressed" else "Suppress"
             if entry in ("Activate Body", "Activate") and node["active"]:

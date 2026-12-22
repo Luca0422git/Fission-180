@@ -848,6 +848,9 @@ def animate(joint, loop=True, alone=True):
             )
         )
         return None
+    if joints.is_locked(joint):
+        commands.tell(joints.locked_text(joint))
+        return None
     animator = Animator(joint, on_done=stop_animation, loop=loop, alone=alone)
     if not animator.start():
         if animator.error:
@@ -2810,6 +2813,9 @@ class DrivePanel(_JointsPanel):
         if joints.fusion_type(joint) == "rigid":
             self.refuse("%s is rigid: it has no motion to drive." % joint.Label)
             return
+        if joints.is_locked(joint):
+            self.refuse(joints.locked_text(joint))
+            return
         self.joint = joint
         self.path = None
         self.fields["joint"].set_text(joint.Label)
@@ -2985,6 +2991,27 @@ def toggle_ground(obj):
     except Exception as exc:
         _close_step(doc, abort=True)
         warn("Ground: %s" % exc)
+        commands.tell(str(exc))
+        return False
+    _close_step(doc)
+    _refresh_browser()
+    return True
+
+
+def toggle_lock(joint):
+    """Lock / Unlock a joint where it stands (browser right-click, Fusion)."""
+    if joint is None or not joints.is_joint(joint):
+        return False
+    if not commands.finish_open_dialog():
+        return False
+    stop_animation()
+    doc = joint.Document
+    on = not joints.is_locked(joint)
+    doc.openTransaction("%s %s" % ("Lock" if on else "Unlock", joint.Label))
+    try:
+        joints.set_locked(joint, on)
+    except Exception as exc:
+        _close_step(doc, abort=True)
         commands.tell(str(exc))
         return False
     _close_step(doc)

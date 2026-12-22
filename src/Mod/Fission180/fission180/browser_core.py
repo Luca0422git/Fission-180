@@ -313,7 +313,16 @@ def _folders(objects, active_body, component):
             )
             if fission180_type == "AsBuiltJoint":
                 icon = "joint_asbuilt"
-            node = _item("joint:", obj, icon, kind, joint_type=obj.get("joint_type"))
+            if obj.get("locked"):
+                icon = "joint_locked"
+            node = _item(
+                "joint:",
+                obj,
+                icon,
+                kind,
+                joint_type=obj.get("joint_type"),
+                locked=bool(obj.get("locked")),
+            )
             if obj.get("describe"):
                 node["tip"] = node["tip"] or obj["describe"]
             joints.append(node)
@@ -770,6 +779,7 @@ MENUS = {
         "Edit Joint",
         "Edit Joint Limits",
         "Drive Joints",
+        "Lock",  # (Unlock while it is locked)
         "Animate Joint",
         "Animate Joint Relationships",
         "-",

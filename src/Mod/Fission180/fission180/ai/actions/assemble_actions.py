@@ -231,6 +231,16 @@ def drive_joint(ctx, args):
     obj = ctx.resolve(args["joint"], "joint")
     if not joints.is_joint(obj):
         raise UserError("%r is not a joint." % args["joint"])
+    if args.get("lock") is not None:
+        ctx.change(lambda: _joint_error(lambda: joints.set_locked(obj, bool(args["lock"]))))
+        if args.get("angle") is None and args.get("slide") is None:
+            return ctx.done(
+                "Done: %s is %s."
+                % (obj.Label, "locked where it stands" if joints.is_locked(obj) else "unlocked"),
+                doc,
+            )
+    if joints.is_locked(obj):
+        raise UserError("%s is locked: give lock: false to move it." % obj.Label)
 
     def work():
         try:

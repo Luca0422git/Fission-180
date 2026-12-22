@@ -442,6 +442,289 @@ def contact_stops_the_arm():
     check("arm: the drag says what touched", last.get("contact"), last)
 
 
+# -- tangent relationships -------------------------------------------------------------------------
+def solid(doc, label, shape, at=V()):
+    obj = doc.addObject("Part::Feature", "Solid")
+    obj.Label, obj.Shape = label, shape
+    obj.Placement.Base = at
+    return obj
+
+
+def face_like(obj, test):
+    """"FaceN" of the first face `test(face)` likes."""
+    return next("Face%d" % i for i, f in enumerate(obj.Shape.Faces, 1) if test(f))
+
+
+def round_face(obj):
+    return face_like(obj, lambda f: f.Surface.TypeId != "Part::GeomPlane")
+
+
+def on_face(obj, element):
+    from fission180 import joints
+
+    return joints.Pick(obj, obj, element)
+
+
+def cam(outline, height):
+    """A cam turning about Z on a base and a block above it that slides along Y, its flat
+    underside on the cam: (doc, cam, block, hinge, slider, the relationship)."""
+    import Part
+
+    from fission180 import tangent
+
+    joints = joints_of()
+    doc = App.newDocument("Mechanism")
+    doc.UndoMode = 1
+    base = solid(doc, "Base", Part.makeBox(80, 80, 2, V(-40, -40, -2)))
+    wheel = solid(doc, "Cam", Part.Face(Part.Wire(outline)).extrude(V(0, 0, 6)))
+    block = solid(doc, "Block", Part.makeBox(60, 10, 6, V(-30, 0, 0)), V(0, height, 0))
+    doc.recompute()
+    joints.ground(base)
+    top = joints.Pick(base, base, face_like(base, lambda f: f.CenterOfMass.z > -1e-6))
+    middle = [s for s in joints.snap_candidates(top) if s["point"].Length < 1e-6][0]
+    hinge = joints.create_as_built_joint(doc, "revolute", wheel, base, top, middle)
+    side = joints.Pick(base, base, face_like(base, lambda f: f.CenterOfMass.y > 39))
+    slider = joints.create_as_built_joint(
+        doc, "slider", block, base, side, joints.snap_candidates(side)[0]
+    )
+    joints.solve(doc)
+    low = block.Shape.BoundBox.YMin
+    under = on_face(block, face_like(block, lambda f: f.CenterOfMass.y < low + 1e-6))
+    made = tangent.create(doc, under, on_face(wheel, round_face(wheel)))
+    code = tangent.bring_together(made)
+    check("tangent: the block comes onto the cam", code == 0, (code, joints.solve_message(code)))
+    return doc, wheel, block, hinge, slider, made
+
+
+def turned(part):
+    """The angle (degrees) a part has turned about Z."""
+    x = part.Placement.Rotation.multVec(V(1, 0, 0))
+    return math.degrees(math.atan2(x.y, x.x))
+
+
+def round_cam():
+    """A disc of radius 10 turning about a point 4 beside its centre: a flat follower stands
+    at 10 + 4 sin(angle of the centre)."""
+    import Part
+
+    joints = joints_of()
+    circle = Part.Circle(V(4, 0, 0), V(0, 0, 1), 10).toShape()
+    doc, wheel, block, hinge, slider, made = cam([circle], 25)
+
+    def off():
+        t = math.radians(turned(wheel))
+        return abs(block.Placement.Base.y - (10 + 4 * math.sin(t)))
+
+    check("round cam: at the start", off() < 1e-3, block.Placement.Base.y)
+    bad = []
+    for angle in (30, 90, 135, 200, 270, 359, 400, -60):
+        joints.drive(hinge, angle=angle)
+        if off() > 1e-3 or abs(joints.value(hinge)[0] - angle) > 1e-3:
+            bad.append((angle, turned(wheel), block.Placement.Base.y))
+    check("round cam: driven, the block stands where the sums say", not bad, bad)
+    joints.drive(hinge, angle=0)
+    drag, bad = Drag(wheel, wheel.Placement.multVec(V(12, 0, 0))), []
+    grab = wheel.Placement.multVec(V(12, 0, 0))
+    first = math.degrees(math.atan2(grab.y, grab.x))
+    for angle in range(15, 375, 15):
+        drag.to(round_the(first + angle, 12))
+        if off() > 1e-3:
+            bad.append((angle, turned(wheel), block.Placement.Base.y))
+    check("round cam: dragged round once, the block goes along", not bad, bad[:3])
+    check("round cam: a move takes less than 100 ms", drag.slowest < 0.1, drag.slowest)
+    drag.drop()
+    start = block.Placement.Base.y
+    drag = Drag(block, block.Placement.multVec(V(0, 5, 0)))
+    drag.to(block.Placement.multVec(V(0, 5, 0)) + V(0, 2, 0))
+    check(
+        "round cam: the block pulled up turns the cam",
+        abs(block.Placement.Base.y - start - 2) < 0.01 and off() < 1e-3,
+        (block.Placement.Base.y, start),
+    )
+    drag.to(V(0, 100, 0))
+    check("round cam: ...as far as the cam lifts it", abs(block.Placement.Base.y - 14) < 0.02)
+    drag.drop()
+    check("round cam: nothing apart", not joints.needs_solve(doc))
+    joints.set_limits(slider, slide={"min": None, "max": None, "rest": None})
+    made.Suppressed = True
+    was = block.Placement.Base.y
+    joints.drive(hinge, angle=joints.value(hinge)[0] + 90)
+    check("round cam: suppressed, the block stays", abs(block.Placement.Base.y - was) < 1e-6)
+    made.Suppressed = False
+    joints.solve(doc)
+    check("round cam: on again, it touches again", off() < 1e-3, block.Placement.Base.y)
+
+
+def oval_cam():
+    """An ellipse of 14 x 8: a flat follower stands at sqrt(14^2 sin^2 + 8^2 cos^2)."""
+    import Part
+
+    joints = joints_of()
+    ellipse = Part.Ellipse(V(), 14, 8).toShape()
+    _doc, wheel, block, hinge, _slider, _made = cam([ellipse], 9)
+    bad, slowest = [], 0.0
+    for angle in range(0, 361, 20):
+        began = time.time()
+        joints.drive(hinge, angle=angle)
+        slowest = max(slowest, time.time() - began)
+        t = math.radians(turned(wheel))
+        want = math.hypot(14 * math.sin(t), 8 * math.cos(t))
+        if abs(block.Placement.Base.y - want) > 2e-3:
+            bad.append((angle, turned(wheel), block.Placement.Base.y, want))
+    check("oval cam: the block stands where the sums say", not bad, bad[:4])
+    check("oval cam: a drive of 20 degrees takes less than 0.5 s", slowest < 0.5, slowest)
+    study = {"joints": [hinge.Name], "keys": {hinge.Name: [[0, 0.0], [100, 90.0]]}}
+    joints.drive(hinge, angle=0)
+    joints.study_pose(hinge.Document, study, 100)
+    t = math.radians(turned(wheel))
+    want = math.hypot(14 * math.sin(t), 8 * math.cos(t))
+    check(
+        "oval cam: a motion study keeps them together",
+        abs(joints.value(hinge)[0] - 90) < 1e-3 and abs(block.Placement.Base.y - want) < 2e-3,
+        (joints.value(hinge), block.Placement.Base.y, want),
+    )
+
+
+def free_component_touches():
+    """A loose cylinder lying askew comes onto a plate's top; it rolls nowhere, slides on it,
+    and Undo, Delete and a deleted plate leave nothing behind."""
+    import Part
+
+    from fission180 import tangent
+
+    joints = joints_of()
+    doc = App.newDocument("Mechanism")
+    doc.UndoMode = 1
+    doc.openTransaction("parts")
+    plate = solid(doc, "Plate", Part.makeBox(100, 100, 5))
+    roll = solid(doc, "Roll", Part.makeCylinder(4, 30), V(50, 50, 40))
+    roll.Placement.Rotation = App.Rotation(V(1, 2, 0), 35)
+    doc.recompute()
+    doc.commitTransaction()
+    first = joints.placements(doc)
+    doc.openTransaction("Tangent")
+    top = face_like(plate, lambda f: f.CenterOfMass.z > 4.999)
+    made = tangent.create(doc, on_face(roll, round_face(roll)), on_face(plate, top))
+    code = tangent.bring_together(made)
+    doc.commitTransaction()
+    axis = roll.Placement.Rotation.multVec(V(0, 0, 1))
+    check(
+        "roll: it lies on the plate",
+        code == 0 and abs(axis.z) < 1e-6 and abs(roll.Placement.Base.z - 9) < 1e-3,
+        (code, axis, roll.Placement),
+    )
+    check("roll: the plate stays", joints.placements(doc)[plate.Name] == first[plate.Name])
+    grab = roll.Placement.multVec(V(0, 0, 15)) + V(0, 0, 4)
+    drag = Drag(roll, grab)
+    drag.to(grab + V(12, -7, 0))
+    check(
+        "roll: dragged, it slides on the plate and stays down",
+        abs(roll.Placement.Base.z - 9) < 1e-3 and drag.off(grab + V(12, -7, 0)) < 0.01,
+        roll.Placement,
+    )
+    drag.drop()
+    side = Drag(roll, roll.Placement.multVec(V(0, 0, 15)), Eye(V(1, 0, 0), V(0, 0, 1)))
+    side.to(V(60, 0, 50))
+    check(
+        "roll: pulled up it does not leave the plate",
+        abs(roll.Placement.Base.z - 9) < 1e-3,
+        roll.Placement,
+    )
+    side.session.cancel()
+    doc.undo()
+    doc.undo()
+    check(
+        "roll: Undo takes the relationship and the move back",
+        not tangent.tangents(doc) and far_from(first, joints.placements(doc)) < 1e-9,
+    )
+    doc.redo()
+    check("roll: Redo brings it back, touching", not tangent.broken(doc) and tangent.active(doc))
+    path = App.getTempPath() + "fission180_tangent.FCStd"
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    roll, plate = part_called(doc, "Roll"), part_called(doc, "Plate")
+    check("roll: saved and opened again it holds", len(tangent.active(doc)) == 1)
+    joints.ground(plate)
+    roll.Placement.Base.z += 3
+    joints.solve(doc)
+    check("roll: lifted off by hand it comes back", abs(roll.Placement.Base.z - 9) < 1e-3)
+    plate.Shape = Part.makeBox(100, 100, 8)
+    doc.recompute()
+    joints.solve(doc)
+    check("roll: a thicker plate lifts it", abs(roll.Placement.Base.z - 12) < 1e-3, roll.Placement)
+    doc.removeObject(plate.Name)
+    check("roll: the plate deleted, the relationship goes too", not tangent.tangents(doc))
+
+
+def refusals():
+    from fission180 import tangent
+
+    joints = joints_of()
+    doc, (a, b, _c) = boxes(3)
+    for name, picks, said in (
+        ("one component", (on_face(a, "Face1"), on_face(a, "Face2")), "another component"),
+        ("an edge", (on_face(a, "Edge1"), on_face(b, "Face2")), "Pick a face"),
+    ):
+        try:
+            tangent.create(doc, *picks)
+            check("tangent refuses " + name, False)
+        except joints.JointError as exc:
+            check("tangent refuses " + name, said in str(exc), exc)
+    joints.ground(a)
+    joints.ground(b)
+    made = tangent.create(doc, on_face(a, "Face1"), on_face(b, "Face2"))
+    try:
+        tangent.bring_together(made)
+        check("tangent: both grounded is refused", False)
+    except joints.JointError as exc:
+        check("tangent: both grounded is refused", "both grounded" in str(exc), exc)
+
+
+# -- a locked joint --------------------------------------------------------------------------------
+def locked():
+    joints = joints_of()
+    doc, bars, made, tip = arm()
+    joints.drive(made[2], angle=25.0)
+    joints.set_locked(made[2])
+    drag = Drag(bars[-1], joints.global_placement(bars[-1]).multVec(V(30, 0, 0)))
+    drag.to(tip + V(-30, 20, 0))
+    drag.drop()
+    values = [joints.value(j)[0] for j in made]
+    check("locked: the arm bends everywhere but there", abs(values[2] - 25) < 1e-4, values)
+    check("locked: ...and the others do bend", sum(abs(v) > 0.5 for v in values) >= 5, values)
+    joints.drive(made[2], angle=60.0)
+    check("locked: it cannot be driven", abs(joints.value(made[2])[0] - 25) < 1e-4)
+    for joint in made:
+        joints.set_locked(joint)
+    plan = joints.drag_plan(bars[-1])
+    check("locked: all locked, a drag says so", plan["kind"] == "held" and "locked" in plan["why"])
+    was = joints.placements(doc)
+    check("locked: solving moves nothing", joints.solve(doc) == 0)
+    check("locked: ...at all", far_from(was, joints.placements(doc)) < 1e-6)
+    for joint in made:
+        joints.set_locked(joint, False)
+    joints.drive(made[2], angle=60.0)
+    check("unlocked, it moves again", abs(joints.value(made[2])[0] - 60) < 1e-4)
+    doc, linked = linkage(60, 20, 50, 40, 60)
+    joints.set_locked(linked[3])
+    joints.drive(linked[0], angle=40.0)
+    got = joints.value(linked[0])[0]
+    check("a locked joint stops its whole loop", abs(got) < 0.05, got)
+    doc, (base, a, b, c) = boxes(4)
+    joints.ground(base)
+    for kind, one in (("ball", a), ("planar", b), ("pinslot", c)):
+        joint = joined(doc, kind, one, base)
+        joints.set_locked(joint)
+        was = joints.global_placement(one)
+        code = joints.solve(doc)
+        check(
+            "a locked %s joint holds" % kind,
+            code == 0 and joints.same_place(was, joints.global_placement(one), 1e-6),
+            (code, was, joints.global_placement(one)),
+        )
+
+
 CASES = (
     four_bar_by_its_crank,
     four_bar_by_its_rod,
@@ -454,6 +737,11 @@ CASES = (
     geared_drag,
     one_step,
     contact_stops_the_arm,
+    round_cam,
+    oval_cam,
+    free_component_touches,
+    refusals,
+    locked,
 )
 
 

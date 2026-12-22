@@ -36,6 +36,7 @@ MOTIONS = {
     "pinslot": ("angle", "slide"),
     "planar": ("x", "y", "angle"),
     "ball": ("rx", "ry", "rz"),
+    "float": ("x", "y", "z"),  # held by nothing: it goes anywhere, facing the same way
 }
 AXES = {"x": 0, "y": 1, "z": 2}
 
@@ -126,11 +127,12 @@ class Link:
 class State:
     """Where a mechanism stands for one set of unknowns."""
 
-    __slots__ = ("q", "balls", "poses", "twists")
+    __slots__ = ("q", "balls", "poses", "twists", "closures")
 
     def __init__(self, q, balls):
         self.q = q
         self.balls = balls
+        self.closures = None  # (what must hold there, worked out once)
 
 
 class Mechanism:
@@ -160,7 +162,7 @@ class Mechanism:
                     q[joint.first + i] = self._read_angle(joint, rel) * self.size
                 elif motion == "slide":
                     q[joint.first + i] = rel[joint.slide, 3]
-                elif motion in ("x", "y"):
+                elif motion in ("x", "y", "z"):
                     q[joint.first + i] = rel[AXES[motion], 3]
             if joint.kind == "ball":
                 balls[joint.name] = rel[:3, :3].copy()
@@ -291,6 +293,8 @@ class Mechanism:
                 rel[0, 3], rel[1, 3] = q[first], q[first + 1]
             elif kind == "ball":
                 rel[:3, :3] = balls[joint.name]
+            elif kind == "float":
+                rel[:3, 3] = q[first : first + 3]
             if joint.child == "a":
                 base = poses[up] @ joint.fb
                 tip = base @ rel
@@ -371,6 +375,11 @@ class Mechanism:
     # -- the equations ---------------------------------------------------------------------------
     def _closures(self, state):
         """(residuals, their change per unknown) of everything that must hold."""
+        if state.closures is None:
+            state.closures = self._work_out(state)
+        return state.closures
+
+    def _work_out(self, state):
         rest, rows = [], []
         for joint in self.closing:
             a, b = self.index[joint.a], self.index[joint.b]
@@ -423,17 +432,26 @@ class Mechanism:
                 rest.append(now - held)
                 rows.append(row)
         if self.contacts:
-            poses = self.poses(state)
-            for contact in self.contacts:
-                for gap, one, other, point, normal in contact(poses):
-                    if one not in self.index or other not in self.index:
-                        continue
-                    ta, tb = state.twists[self.index[one]], state.twists[self.index[other]]
-                    rest.append(gap)
-                    rows.append(normal @ (self._speed(tb, point) - self._speed(ta, point)))
+            gaps, moves = self.gaps(self.contacts, state)
+            rest.extend(gaps)
+            rows.extend(moves)
         if not rest:
             return np.zeros(0), np.zeros((0, self.n))
         return np.array(rest, dtype=float), np.array(rows, dtype=float).reshape(-1, self.n)
+
+    def gaps(self, contacts, state=None):
+        """(the gap of each contact, its change per unknown)."""
+        state = state or self.state
+        poses = self.poses(state)
+        gaps, rows = [], []
+        for contact in contacts:
+            for gap, one, other, point, normal in contact(poses):
+                if one not in self.index or other not in self.index:
+                    continue
+                ta, tb = state.twists[self.index[one]], state.twists[self.index[other]]
+                gaps.append(gap)
+                rows.append(normal @ (self._speed(tb, point) - self._speed(ta, point)))
+        return gaps, rows
 
     def _at_bounds(self, state, tol=1e-9):
         """[(row, side)] of every limit the state stands at or beyond: side -1 low, 1 high;
@@ -753,6 +771,15 @@ class Mechanism:
                 np.array([g[0] - w[2] for g, w in zip(got, wanted)]),
                 np.array([g[1] for g in got]).reshape(-1, self.n),
             )
+
+        return goal
+
+    def closing_up(self, contacts):
+        """The goal that brings every one of `contacts` to a gap of 0."""
+
+        def goal(state):
+            gaps, rows = self.gaps(contacts, state)
+            return np.array(gaps, dtype=float), np.array(rows, dtype=float).reshape(-1, self.n)
 
         return goal
 
