@@ -423,7 +423,7 @@ Fission 180 offers 224 tools to AI apps (through MCP, the built-in chat panel an
 ## Parameters
 
 - [`set_parameter`](fission180://docs/reference/set_parameter.md): Create or change a user parameter (Fission 180's Change Parameters).
-- [`list_parameters`](fission180://docs/reference/list_parameters.md): List the design's parameters, as Change Parameters shows them: user parameters (name, unit, formula, value, comment), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name (d7: a formula can use it), value, unit and formula).
+- [`list_parameters`](fission180://docs/reference/list_parameters.md): List the design's parameters, as Change Parameters shows them: user parameters (name, unit, formula, value, comment), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name when it is another (d7: a formula can use it), value, unit when it is not mm, and formula).
 - [`delete_parameter`](fission180://docs/reference/delete_parameter.md): Delete a user parameter.
 - [`set_model_parameter`](fission180://docs/reference/set_model_parameter.md): Change a model parameter: one value of a step (label as list_parameters shows it: "Distance", "Radius", "Set 1 Size", "Quantity"...) or a sketch dimension (its name or label).
 

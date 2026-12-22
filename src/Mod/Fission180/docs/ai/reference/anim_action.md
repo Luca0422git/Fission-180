@@ -58,22 +58,7 @@ The answer:
 
 ```text
 Done: 1 1.0 to 4.0 s on 'Explode'; it is 4 s long now.
-{
- "storyboard": "Explode",
- "actions": [
-  {
-   "id": 1,
-   "kind": "transform",
-   "what": "Move",
-   "component": "Wheel",
-   "component_id": "Component001",
-   "start": 1.0,
-   "end": 4.0,
-   "move": [0.0, 0.0, 15.0],
-   "frame": "the component's parent"
-  }
- ]
-}
+{"storyboard":"Explode","actions":[{"id":1,"kind":"transform","what":"Move","component":"Wheel","component_id":"Component001","start":1,"end":4,"move":[0,0,15],"frame":"the component's parent"}]}
 ```
 
 ## More argument examples

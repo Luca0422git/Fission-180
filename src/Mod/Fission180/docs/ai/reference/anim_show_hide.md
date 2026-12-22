@@ -55,24 +55,11 @@ The answer:
 
 ```text
 Done: Wheel hidden on 'Storyboard1', 1 action ending at 2 s. The storyboard is 2 s long.
-{
- "storyboard": "Storyboard1",
- "at": 2.0,
- "actions": [
-  {
-   "id": 1,
-   "kind": "visibility",
-   "what": "Hide",
-   "component": "Wheel",
-   "component_id": "Component001",
-   "start": 2.0,
-   "end": 2.0,
-   "show": false
-  }
- ],
- "components_at": [],
- "hidden_at": ["Wheel"]
-}
+{"storyboard":"Storyboard1",
+"at":2,
+"actions":[{"id":1,"kind":"visibility","what":"Hide","component":"Wheel","component_id":"Component001","start":2,"end":2,"show":false}],
+"components_at":[],
+"hidden_at":["Wheel"]}
 ```
 
 ## More argument examples

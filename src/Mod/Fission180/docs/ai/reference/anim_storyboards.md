@@ -53,37 +53,14 @@ The answer:
 
 ```text
 Storyboard 'Explode': 3 s, 1 action.
-{
- "storyboard": "Explode",
- "length_s": 3.0,
- "actions": [
-  {
-   "id": 1,
-   "kind": "transform",
-   "what": "Move",
-   "component": "Wheel",
-   "component_id": "Component001",
-   "start": 0.0,
-   "end": 3.0,
-   "move": [0.0, 0.0, 15.0],
-   "frame": "the component's parent"
-  }
- ],
- "starts_with": {"moved": [], "visibility": {}, "camera": false},
- "trails": [],
- "at": 1.5,
- "components_at": [
-  {
-   "component": "Wheel",
-   "id": "Component001",
-   "position": [0.0, 0.0, 7.5],
-   "moved_by": [0.0, 0.0, 7.5],
-   "axis": [0.0, 0.0, 1.0],
-   "angle": 0.0
-  }
- ],
- "hidden_at": []
-}
+{"storyboard":"Explode",
+"length_s":3,
+"actions":[{"id":1,"kind":"transform","what":"Move","component":"Wheel","component_id":"Component001","start":0,"end":3,"move":[0,0,15],"frame":"the component's parent"}],
+"starts_with":{"moved":[],"visibility":{},"camera":false},
+"trails":[],
+"at":1.5,
+"components_at":[{"component":"Wheel","id":"Component001","position":[0,0,7.5],"moved_by":[0,0,7.5],"axis":[0,0,1],"angle":0}],
+"hidden_at":[]}
 ```
 
 ## More argument examples

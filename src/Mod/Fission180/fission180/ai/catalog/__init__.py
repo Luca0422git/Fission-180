@@ -26,7 +26,7 @@ imports it).
 import copy
 
 from .. import approach_core
-from . import kit, registry, wire
+from . import kit, registry
 from . import core_tools  # noqa: F401  (the first sixteen first: tools/list keeps their order)
 
 # wave 8, ai-behaviour: how an AI decides, asks and shows its work (right after the sixteen:
@@ -57,6 +57,8 @@ from . import design2_tools  # noqa: F401,E402
 # wave 8, ai-mesh: the MESH tab (inspect_mesh, convert_mesh, mesh_prepare, mesh_modify,
 # tessellate, mesh_section_sketch); its own category "mesh" is entered by the module
 from . import mesh_tools  # noqa: F401,E402
+
+from . import wire  # noqa: E402  (what is sent of a tool: the short copy)
 from .kit import (  # noqa: F401  (the shared texts, re-exported)
     BODY_PICK_HELP,
     CURVES_HELP,

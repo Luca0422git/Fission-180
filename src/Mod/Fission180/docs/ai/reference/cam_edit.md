@@ -66,21 +66,13 @@ The answer:
 
 ```text
 Done: 2D Contour1 changed. Toolpath: 1032.549 mm of cutting, 26 mm of rapid moves, 1:03, lowest cut at Z -11.
-{
- "id": "CamOp001",
- "name": "2D Contour1",
- "kind": "contour2d",
- "title": "2D Contour",
- "tool": "#6 - 6 mm flat end mill",
- "state": "valid",
- "toolpath": {
-  "cut_length": 1032.549,
-  "rapid_length": 26.0,
-  "time_s": 62.93,
-  "min_cut_z": -11.0,
-  "bounds": [-1.0, -1.0, -11.0, 105.0, 65.0, 15.0]
- }
-}
+{"id":"CamOp001",
+"name":"2D Contour1",
+"kind":"contour2d",
+"title":"2D Contour",
+"tool":"#6 - 6 mm flat end mill",
+"state":"valid",
+"toolpath":{"cut_length":1032.549,"rapid_length":26,"time_s":62.93,"min_cut_z":-11,"bounds":[-1,-1,-11,105,65,15]}}
 ```
 
 ## More argument examples

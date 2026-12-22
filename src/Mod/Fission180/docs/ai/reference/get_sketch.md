@@ -13,6 +13,8 @@ Read a sketch: its plane and placement (origin, x_axis, y_axis and normal: the s
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch to read |
+| `start` | integer |  | `0` | >= 0 | of a big sketch: begin at this curve and constraint |
+| `limit` | integer |  | `80` | >= 1 | at most this many of each |
 
 ## Answer
 
@@ -45,77 +47,33 @@ The call:
 The answer:
 
 ```text
-{
- "id": "Sketch1",
- "label": "Sketch1",
- "placement": {
-  "origin": [
-   0.0,
-   0.0,
-   0.0
-  ],
-  "normal": [
-   0.0,
-   0.0,
-   1.0
-  ],
-  "x_axis": [
-   1.0,
-   0.0,
-   0.0
-  ],
-  "y_axis": [
-   0.0,
-   1.0,
-   0.0
-  ]
- },
- "extrudes_toward": [
-  0.0,
-  0.0,
-  1.0
- ],
- "geometry": [
-  {
-   "index": 0,
-   "type": "LineSegment",
-   "construction": false,
-   "start": [
-    0.0,
-    0.0
-   ],
-   "end": [
-    60.0,
-    0.0
-   ],
-   "length": 60.0
-  },
-  {
-   "index": 1,
-   "type": "LineSegment",
-   "construction": false,
-   "start": [
-    60.0,
-    0.0
-   ],
-   "end": [
-    60.0,
-    40.0
-   ],
-   "length": 40.0
-  },
-  {
-   "index": 2,
-   "type": "LineSegment",
-   "construction": false,
-   "start": [
-    60.0,
-    40.0
-   ],
-   "end": [
-    0.0,
-    40.0
-... (200 more lines)
+{"id":"Sketch1",
+"label":"Sketch1",
+"placement":{"origin":[0,0,0],"normal":[0,0,1],"x_axis":[1,0,0],"y_axis":[0,1,0]},
+"extrudes_toward":[0,0,1],
+"geometry":[
+{"index":0,"type":"LineSegment","start":[0,0],"end":[60,0],"length":60},
+{"index":1,"type":"LineSegment","start":[60,0],"end":[60,40],"length":40},
+{"index":2,"type":"LineSegment","start":[60,40],"end":[0,40],"length":60},
+{"index":3,"type":"LineSegment","start":[0,40],"end":[0,0],"length":40}],
+"constraints":[
+{"index":0,"type":"Coincident","items":[{"curve":0,"point":"end"},{"curve":1,"point":"start"}]},
+{"index":1,"type":"Coincident","items":[{"curve":1,"point":"end"},{"curve":2,"point":"start"}]},
+{"index":2,"type":"Coincident","items":[{"curve":2,"point":"end"},{"curve":3,"point":"start"}]},
+{"index":3,"type":"Coincident","items":[{"curve":3,"point":"end"},{"curve":0,"point":"start"}]},
+{"index":4,"type":"Horizontal","items":[{"curve":0,"point":"whole"}]},
+{"index":5,"type":"Horizontal","items":[{"curve":2,"point":"whole"}]},
+{"index":6,"type":"Vertical","items":[{"curve":1,"point":"whole"}]},
+{"index":7,"type":"Vertical","items":[{"curve":3,"point":"whole"}]},
+{"index":8,"type":"DistanceX","name":"base.width","items":[{"curve":0,"point":"start"},{"curve":0,"point":"end"}],"value":60},
+{"index":9,"type":"DistanceY","name":"base.height","items":[{"curve":1,"point":"start"},{"curve":1,"point":"end"}],"value":40},
+{"index":10,"type":"DistanceX","name":"base.x","items":[{"curve":-1,"point":"start"},{"curve":0,"point":"start"}],"value":0},
+{"index":11,"type":"DistanceY","name":"base.y","items":[{"curve":-1,"point":"start"},{"curve":0,"point":"start"}],"value":0}],
+"on":["XY-plane"],
+"solver":"solved",
+"degrees_of_freedom":0,
+"fully_constrained":true,
+"closed_areas":[{"area_mm2":2400,"point_inside":[20,26.666667]}]}
 ```
 
 ## More argument examples

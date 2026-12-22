@@ -1078,3 +1078,84 @@ and the AI app was told to wait.
   `crashlog.watch` (faulthandler) still writes where the window's thread hangs.
 - Tests: scenario `ai_screenshot_alive` (animations on, through the bridge), unit
   `FrozenFission180` / `BusyTexts` (test_ai_mcp_server), `WindowWork` (test_ai_progress).
+
+## What an AI is sent: less, once (2026-12-22)
+
+Everything the connector sends is paid for by the AI app, and most of it again with every
+message. Before, `tools/list` was 454,461 characters for 224 tools (about 110,000 tokens), and
+reading a design of 12 bodies cost up to 133,000 characters for one answer.
+
+### Sources (checked 2026-12-22)
+
+| Fact | Source |
+|---|---|
+| Claude Code loads tools on demand (tool search is on by default): at the start only the tools' names and the server's instructions. It cuts the instructions and an upfront tool's text at 4,096 characters, a found tool's at 16,384; the search reads the first part, so the words people use come first. `_meta["anthropic/alwaysLoad"]` loads a tool at the start. An answer over 10,000 tokens gets a warning; 25,000 is the limit | code.claude.com/docs/en/mcp |
+| A search answers up to 5 tools; it reads names, descriptions and the arguments' names and texts. Models pick worse from more than 30 to 50 listed tools | platform.claude.com, tool search tool |
+| Claude Desktop has "Tool access": Auto, Always available, On demand | support.claude.com |
+| MCP 2025-11-25 (the newest Fission 180 speaks) lets a server answer `tools/list` by client. MCP 2026-07-28 does not: the list "MUST NOT vary per-connection" | the MCP specification's repository |
+
+### The tool list
+
+- The catalogue keeps every tool's full text: `get_help` with the tool's name, the reference
+  pages and the refusals use it.
+- What is sent is made from it by `ai/catalog/wire.py`: a short description
+  (`ai/catalog/brief.py`), and every argument with its type, choices and a few words. A new tool
+  needs nothing: its text is shortened by itself, a line in `brief.py` reads better.
+- What the tools share (units, ids, selectors, defaults, overwrite) is said once, in the
+  instructions (`SHARED_HELP`), not in each tool.
+- A refused call brings the rules it needs: the full text of the arguments it names, the
+  tool's argument names when one was unknown, and once for each tool where the rest is.
+
+### The short tool list
+
+An app that does not load tools on demand hands its model everything, in every message. So
+`ai/catalog/core_set.py` gives those apps the 31 tools nearly every job uses, and two more:
+`find_tools` (a goal in plain words, or names: answers the full definitions) and `call_tool`
+(runs any tool by its name, checked as always).
+
+| Who | Gets |
+|---|---|
+| Claude Code, Claude Desktop, Cowork (a name with "claude", "anthropic" or "local-agent-mode"), an app that gives no name | All the tools, as before |
+| Every other app | The short list |
+
+The setting decides over that: `--tools all`, `--tools core` or `--tools auto` (the default) after
+the server's name in the AI app's settings, or the environment variable
+`FISSION180_AI_TOOLS`. Any tool can be called by its name, listed or not. When Fission 180 takes up
+MCP 2026-07-28, `auto` has to go: the setting alone may decide then.
+
+### The answers
+
+- JSON without spaces, a row of a list per line; 60 instead of 60.0; volumes, areas and masses
+  to the digits that matter. Coordinates and selectors keep every digit (`ai/reply.py`).
+- What is as usual is left out: a body that is shown and closed, a step that is done and ok.
+- A long list answers its first rows, how many there are and how to get the others:
+  `get_timeline`, `list_parameters` and `get_sketch` take `start` and `limit`, `list_parameters`
+  a `step`; `inspect_design` takes `bodies`, and `detail: full` for everything.
+- `list_tools` without a filter: the names by category.
+- Pictures: `render` 640 x 480 (it was 800 x 600), `screenshot` 800 x 600 (it was 1024 x 768).
+- `fission180-cli info` still writes everything.
+
+### Measured (characters; a design of 1 body, and one of 12 bodies, 24 steps, 240 holes)
+
+| What | 1 body, before | now | 12 bodies, before | now |
+|---|---|---|---|---|
+| tools/list, all 224 tools | 454,461 | 226,647 | | |
+| ... what the model reads of it (names, texts, arguments) | about 411,000 | about 197,000 | | |
+| tools/list, the short list (33 tools) | 454,461 | 35,670 | | |
+| The instructions | 9,215 | 6,841 | | |
+| inspect_design | 2,293 | 1,439 | 31,449 | 10,140 |
+| get_design | 1,288 | 870 | 9,573 | 6,143 |
+| get_timeline | 983 | 532 | 22,203 | 4,666 |
+| check_design | 840 | 411 | 7,198 | 2,362 |
+| query_geometry, all faces | 5,774 | 2,981 | 16,076 | 8,041 |
+| query_geometry, straight edges | 10,640 | 4,556 | 20,189 | 8,767 |
+| get_sketch (a rectangle) | 3,275 | 1,817 | | |
+| list_parameters | 1,418 | 584 | 133,000 | 4,631 |
+| list_tools, no filter | 46,634 | 3,937 | 46,634 | 3,937 |
+| create_sketch, extrude, fillet with one body | 63 to 91 | the same | | |
+| render, pixels | 480,000 | 307,200 | | |
+
+A token is about 4 characters of this text, a picture's about 750 pixels (estimates).
+
+The sizes are held by `test_ai_wire.py`, `test_ai_reply.py` (no FreeCAD) and by
+`agent_e2e.py` (real answers).

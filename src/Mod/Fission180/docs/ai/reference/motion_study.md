@@ -60,32 +60,14 @@ The answer:
 
 ```text
 Done: motion study 'Motion Study 1' (id 'MotionStudy') with 1 joint; the assembly is back as it was.
-{
- "study": "MotionStudy",
- "label": "Motion Study 1",
- "mode": "once",
- "note": "joints: [angle (degrees), slide (mm)] at each step; components: where each one's origin stands (mm)",
- "at_steps": [
-  {
-   "step": 0.0,
-   "joints": {"Joint": [0.0, 0.0]},
-   "components": {"Base": [0.0, 0.0, 0.0], "Arm": [0.0, 0.0, 0.0], "Stop": [0.0, 0.0, 0.0]},
-   "solved": true
-  },
-  {
-   "step": 50.0,
-   "joints": {"Joint": [45.0, 0.0]},
-   "components": {"Base": [0.0, 0.0, 0.0], "Arm": [0.0, 0.0, 0.0], "Stop": [0.0, 0.0, 0.0]},
-   "solved": true
-  },
-  {
-   "step": 100.0,
-   "joints": {"Joint": [90.0, 0.0]},
-   "components": {"Base": [0.0, 0.0, 0.0], "Arm": [0.0, 0.0, 0.0], "Stop": [0.0, 0.0, 0.0]},
-   "solved": true
-  }
- ]
-}
+{"study":"MotionStudy",
+"label":"Motion Study 1",
+"mode":"once",
+"note":"joints: [angle (degrees), slide (mm)] at each step; components: where each one's origin stands (mm)",
+"at_steps":[
+{"step":0,"joints":{"Joint":[0,0]},"components":{"Base":[0,0,0],"Arm":[0,0,0],"Stop":[0,0,0]},"solved":true},
+{"step":50,"joints":{"Joint":[45,0]},"components":{"Base":[0,0,0],"Arm":[0,0,0],"Stop":[0,0,0]},"solved":true},
+{"step":100,"joints":{"Joint":[90,0]},"components":{"Base":[0,0,0],"Arm":[0,0,0],"Stop":[0,0,0]},"solved":true}]}
 ```
 
 ## More argument examples

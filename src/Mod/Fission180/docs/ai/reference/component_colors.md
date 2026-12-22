@@ -52,15 +52,9 @@ The answer:
 
 ```text
 Display Component Colors is off in the window; each component's colour:
-{
- "display_component_colors": "off",
- "swatch": false,
- "colors": [
-  {"component": "(the design)", "color": "#5c9eeb"},
-  {"component": "Base", "id": "Component", "color": "#f29e40"},
-  {"component": "Wheel", "id": "Component001", "color": "#6bc773"}
- ]
-}
+{"display_component_colors":"off",
+"swatch":false,
+"colors":[{"component":"(the design)","color":"#5c9eeb"},{"component":"Base","id":"Component","color":"#f29e40"},{"component":"Wheel","id":"Component001","color":"#6bc773"}]}
 ```
 
 ## More argument examples

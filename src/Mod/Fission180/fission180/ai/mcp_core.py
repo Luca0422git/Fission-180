@@ -100,7 +100,7 @@ def listed_tools():
     """What tools/list answers this AI app."""
     if SESSION["tools"] != "core":
         return tools_core.mcp_tools()
-    return tools_core.mcp_tools(core_set.CORE) + core_set.extra_tools()
+    return tools_core.mcp_tools(core_set.core()) + core_set.extra_tools()
 
 
 def instructions():

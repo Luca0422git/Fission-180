@@ -54,12 +54,20 @@ CORE = (
     "delete_step",
     "rename",
     "undo",
+    "run_steps",
     "new_design",
     "open_design",
     "save",
     "import_file",
     "export",
 )
+
+
+def core():
+    """The names of CORE this Fission 180 has."""
+    return [name for name in CORE if name in registry.BY_NAME]
+
+
 FIND = "find_tools"
 CALL = "call_tool"
 FOUND_LIMIT = 3  # definitions find_tools answers for a goal; the next ones by name
