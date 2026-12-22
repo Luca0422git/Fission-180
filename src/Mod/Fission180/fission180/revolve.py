@@ -584,9 +584,13 @@ def target_directions(target, point, direction):
 
 def stop_angle(faces, axis, target):
     """Signed degrees from the profile to the object, the shorter way round."""
+    return stop_angle_about(faces, *axis_line(axis), target)
+
+
+def stop_angle_about(faces, point, direction, target):
+    """stop_angle() about the line through `point` along `direction` (global)."""
     import math
 
-    point, direction = axis_line(axis)
     if not faces:
         raise RevolveError("Select a profile to revolve.")
     start = _radial(extrude.interior_point(faces[0]), point, direction, "The profile")

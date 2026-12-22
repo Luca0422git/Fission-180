@@ -56,8 +56,8 @@ COMPUTE = [("Optimized", "optimized"), ("Identical", "identical"), ("Adjust", "a
 COMPUTE_TIPS = {
     "optimized": "Identical copies, fastest",
     "identical": "Identical copies of the feature's result",
-    "adjust": "Every copy computed again where it lands (an extrude To Object ends on the "
-    "object at every copy); slowest",
+    "adjust": "Every copy computed again where it lands (an extrude, a hole or a "
+    "revolve To Object ends on the object at every copy, its rounds go with it); slowest",
 }
 AXES = ("X_Axis", "Y_Axis", "Z_Axis")
 AXIS_COLORS = {key: origin_look.axis_colour(key) for key in AXES}  # X red, Y green, Z blue

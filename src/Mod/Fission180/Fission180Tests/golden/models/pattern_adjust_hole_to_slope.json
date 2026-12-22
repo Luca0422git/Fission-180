@@ -1,0 +1,94 @@
+{
+  "id": "pattern_adjust_hole_to_slope",
+  "title": "A counterbored hole to a slanted face: every copy as deep as the slope is there",
+  "tags": [
+    "pattern",
+    "adjust"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              0,
+              0
+            ],
+            [
+              60,
+              0
+            ],
+            [
+              60,
+              20
+            ],
+            [
+              0,
+              10
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 20,
+      "direction": "symmetric"
+    },
+    {
+      "op": "hole_at",
+      "id": "h1",
+      "face": {
+        "normal": [
+          0,
+          0,
+          -1
+        ],
+        "count": 1
+      },
+      "at": [
+        10,
+        0,
+        0
+      ],
+      "diameter": 6,
+      "hole_type": "counterbore",
+      "cbore_diameter": 10,
+      "cbore_depth": 2,
+      "drill_point": "flat",
+      "extent": "to",
+      "to": {
+        "face": {
+          "type": "plane",
+          "at": {
+            "axis": "z",
+            "value": "max"
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "op": "rectangular_pattern",
+      "id": "p1",
+      "features": [
+        "h1"
+      ],
+      "direction": "X",
+      "quantity": 3,
+      "distance": 40,
+      "compute": "adjust"
+    }
+  ],
+  "expect": {
+    "volume": 16435.062080551514,
+    "note": "Wedge 18000 (its top z = 10 + x/6). Holes r 3 from below at x = 10, 30, 50, each with a flat end at the height of the slope over its centre: 9 pi (35/3 + 15 + 55/3) = 405 pi, less what of the cylinder is above the slope on the low side (slope 1/6 times the first moment of half a disc, 2 r^3 / 3 = 18: 3 each), plus the counterbores' rings 16 pi x 2 each. V = 18000 - 405 pi + 9 - 96 pi. With identical copies the second and third would stay 35/3 deep.",
+    "source": "analytic",
+    "solids": 1
+  }
+}

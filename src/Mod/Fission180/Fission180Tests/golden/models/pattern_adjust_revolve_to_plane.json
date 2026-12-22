@@ -1,0 +1,72 @@
+{
+  "id": "pattern_adjust_revolve_to_plane",
+  "title": "A ring segment turned to a plane: every copy turns as far as the plane is from it",
+  "tags": [
+    "pattern",
+    "adjust"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            0,
+            0,
+            50
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 5
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "rect": [
+            30,
+            5,
+            40,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "op": "sf_revolve",
+      "id": "r1",
+      "profile": "s2",
+      "axis": "Z",
+      "type": "to",
+      "to": {
+        "plane": "YZ"
+      },
+      "operation": "join"
+    },
+    {
+      "op": "circular_pattern",
+      "id": "p1",
+      "features": [
+        "r1"
+      ],
+      "axis": "Z",
+      "quantity": 3,
+      "compute": "adjust"
+    }
+  ],
+  "expect": {
+    "volume": 43851.397456357525,
+    "note": "Disc r 50, 5 thick: 12500 pi. The ring section 10 x 5 at radius 35 turned from 0 to the plane x = 0: 90 degrees. The copies start at 120 and 240 degrees and turn the shorter way to the same plane, 30 back and 30 on: 150 degrees in all, 50 x 35 x 150 pi / 180. With identical copies: 270 degrees.",
+    "source": "analytic",
+    "solids": 1
+  }
+}
