@@ -49,7 +49,7 @@ Shell, undo all, redo all, save, open, edit again, save in the middle of a form)
 6. An older hint hung over the dialog that had just opened (`commands.hush`).
 
 The four branches are joined here: `form/solid` 62c733a383, `form/modify` 088258903f, `form/create` 6a1c60a79b and `develop`
-633133d63c. `Cage.knots` goes through every tool that builds a cage; only Make Uniform drops them (on purpose), and the
+f22f4557ea. `Cage.knots` goes through every tool that builds a cage; only Make Uniform drops them (on purpose), and the
 mirror's one-sided rebuild steps aside where there are any.
 
 - **Shell of a finished form** (`shelling._skin`): OpenCASCADE's thick solid gave such a part back whole or turned
@@ -87,33 +87,29 @@ Nothing.
 
 ## Tests run
 
-On `5820cdec9a` (with `form/solid` 9a77df4221); after it only the VR ring changed, checked by `vr_menus` PASS (311) and the VR
-and ribbon unit tests (845, OK).
+On `b344a97c35`, with `form/solid` 9a77df4221, `form/modify` 088258903f, `form/create` 6a1c60a79b and `develop` f22f4557ea
+(only this report changed after it):
 
-- Form: `form_arrow` PASS (11), `form_bodies` (35), `form_create` (19), `form_edit` (35), `form_first` (47), `form_looks` (4),
-  `form_modify` (48), `form_modify_part` (30), `form_outside` (15), `form_speed` (4), `form_body_mouse` (48),
-  `form_body_bottle` (51), `form_body_chair` (44), `form_body_knob` (51): all PASS.
-- Round about it: `seam_lines` (39), `seam_point_picks` (18), `modify2_shell` (53), `shell_draft_hollow` (72),
-  `shell_rounded_box` (35), `regress_presspull_shell` (28), `ribbon_sweep` (282), `browser_more` (89),
-  `browser_multi_select` (86), `browser_ghost` (35), `timeline_browser` (92), `timeline_browser_2` (133),
-  `timeline_roll_view` (6), `timeline_hunt_fixes` (64): all PASS.
-- **Red: `ribbon_customize`** (1 of 60): the Keyboard Shortcuts list cuts "Ctrl+Shift+Tab" off (96 pixels). The same on
-  `develop` 633133d63c alone: not from Form.
-- **Red: `check_waits`** 1 fixed wait, in `sketch_text_drag_lost.py`, which came with `develop`.
-- With FreeCAD, without a window: `test_{form_ai,form_convert,form_modify,form_solid,form_step,seam_circle,seam_edges}_freecad` OK.
-- The whole unit suite: 8,190 tests in 643 files. All of Form's are green. Red:
-  - `test_vr_menus_core` was **ours**: Create Form was the 29th tool on the VR palette's SOLID ring, which holds 28 at full
-    size. It is left off that ring now (it stays in CREATE's drop-down there), since a form cannot be shaped with VR hands
-    yet. Decided here, not asked of Luca.
+- 32 click scenarios, all PASS: `form_arrow`, `form_bodies`, `form_create`, `form_edit`, `form_first`, `form_looks`, `form_modify`,
+  `form_modify_part`, `form_newcomer`, `form_outside`, `form_snap`, `form_speed`, `form_body_mouse`, `form_body_bottle`,
+  `form_body_chair`, `form_body_knob`; `vr_menus`, `seam_lines`, `seam_point_picks`, `modify2_shell`, `shell_draft_hollow`,
+  `shell_rounded_box`, `regress_presspull_shell`, `ribbon_sweep`, `ribbon_customize`, `browser_more`,
+  `browser_multi_select`, `browser_ghost`, `timeline_browser`, `timeline_browser_2`, `timeline_roll_view`,
+  `timeline_hunt_fixes`. `check_waits`: 0.
+- The whole unit suite: 8,239 tests in 650 files. All of Form's are green. Red:
   - `test_ai_docs_contract` (6), `test_parity` (1): generated pages, to be made again by the parent.
-  - `test_edge_kinds_freecad`, `test_legacy_freecad`: the same reds on `develop` 633133d63c alone, on this machine.
-  - `test_thread_faces_freecad`: the same red on `develop` alone (a volume 0.0125 mm3 off in 11,251 after a rebuild).
+  - `test_ai_assembly_freecad`, `test_legacy_freecad` (3), `test_sheet_metal_tab_freecad`, `test_thread_faces_freecad`: the same
+    reds on `develop` f22f4557ea alone, on this machine.
+- Ours, found by these runs and fixed: Create Form was the 29th tool on the VR palette's SOLID ring, which holds 28 at full
+  size (left off the ring, still in CREATE's drop-down there); Form's two recipes made the AI's system prompt longer than
+  its limit of 8,000 (the index's introduction is shorter now: 7,987, so the next recipe will hit it again).
 
 ## Change list
 
 - New: Create Form. Push and pull a body like clay, then Finish Form turns it into an ordinary body.
 - A form can be opened again from the timeline; fillets and cuts made after it follow.
 - Edit Form: arrows, discs and cubes on whatever is picked; hold Alt to pull new faces out.
+- Object Snap: a moved point of a form can land on another body.
 - Three ways to look at a form: Box, Control Frame, Smooth (Alt+1, 2, 3).
 
 ## For A, C and D: how tools plug in
