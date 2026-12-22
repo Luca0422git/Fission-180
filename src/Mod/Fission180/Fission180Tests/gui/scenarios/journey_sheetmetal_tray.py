@@ -4,10 +4,10 @@
 Create Sketch on XY, an 80 x 50 rectangle; Flange, a click inside: a 1 mm plate; Flange on
 all four top edges (four clicks), Height 20: a tray, four mitred corners. MODIFY > Corner
 Closure on the front-right corner with a Round relief: the Flange's own relief put back, the
-corner closed to the rule's gap (the one it had) and the closure's 4 mm hole cut where the
-bends cross: the same corner, but for the two small teeth only a Flange's relief takes. Create Flat Pattern
-from the floor: (80 - 2 (R + T)) + 2 BA + 2 (H - R) by (50 - 2 (R + T)) + 2 BA + 2 (H - R),
-4 bends, every corner relieved (the rule's Round at the three mitred corners, the closure's
+corner closed to the rule's gap (the one it had) and the closure's 4 mm hole cut where the bends
+cross: the same corner, but for the two small teeth only a Flange's relief takes. Create Flat
+Pattern from the floor: (80 - 2 (R + T)) + 2 BA + 2 (H - R) by (50 - 2 (R + T)) + 2 BA + 2 (H -
+R), 4 bends, every corner relieved (the rule's Round at the three mitred corners, the closure's
 own at the fourth); Export DXF read back: the reliefs are arcs of the outline. Finish Flat
 Pattern; Ctrl+Z takes the flat pattern back out, Ctrl+Y."""
 
