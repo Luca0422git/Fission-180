@@ -57,7 +57,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Revolve 360 degrees. Its id is 'Revolve1'. Bodies now: Body1: 9424.78 mm3, 40 x 40 x 10 mm.
+Done: AI: Revolve 360 degrees. Its id is 'Revolve1'. Bodies now: Body1: 9424.78 mm3, 40 x 40 x 10 mm from (-20, -20, 0).
 ```
 
 ## More argument examples

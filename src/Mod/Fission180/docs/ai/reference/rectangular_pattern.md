@@ -65,7 +65,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Rectangular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm. The pattern: 3 in a row, 20 mm apart (40 mm from first to last).
+Done: AI: Rectangular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 mm3, 60 x 40 x 15 mm from (0, 0, 0). The pattern: 3 in a row, 20 mm apart (40 mm from first to last).
 ```
 
 ## More argument examples

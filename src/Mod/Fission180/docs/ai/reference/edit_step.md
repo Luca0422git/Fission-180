@@ -53,7 +53,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Edit Extrude1. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm. Look: Hole1 came out of the part before this change and now stops inside it. If it should still go through, edit_step it (an extrude: through_all true; a hole: extent all).
+Done: AI: Edit Extrude1. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm from (0, 0, 0). Look: Hole1 came out of the part before this change and now stops inside it. If it should still go through, edit_step it (an extrude: through_all true; a hole: extent all).
 ```
 
 ## More argument examples

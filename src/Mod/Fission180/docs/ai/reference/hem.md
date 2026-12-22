@@ -58,7 +58,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Hem (open). Its id is 'Hem1'. Bodies now: Body1: 2196.37 mm3, 51.5 x 30 x 21 mm. The hem curls over the side of the sheet with the picked edges. Bend position: inside.
+Done: AI: Hem (open). Its id is 'Hem1'. Bodies now: Body1: 2196.37 mm3, 51.5 x 30 x 21 mm from (0, 0, 0). The hem curls over the side of the sheet with the picked edges. Bend position: inside.
 ```
 
 ## More argument examples

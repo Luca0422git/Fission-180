@@ -386,6 +386,18 @@ SESSION = [
     {"tool": "set_parameter", "args": {"name": "unused", "value": "width / 4"}},
     {"tool": "delete_parameter", "args": {"name": "unused"}},
     {
+        "tool": "run_steps",
+        "args": {
+            "name": "Two parameters",
+            "steps": [
+                {"tool": "set_parameter", "args": {"parameters": {"one": 3, "two": "one * 2"}}},
+                {"tool": "delete_parameter", "args": {"name": "two"}},
+                {"tool": "delete_parameter", "args": {"name": "one"}},
+            ],
+        },
+        "contains": ["all 3 steps"],
+    },
+    {
         "tool": "delete_parameter",
         "args": {"name": "width"},
         "expect": "error",
