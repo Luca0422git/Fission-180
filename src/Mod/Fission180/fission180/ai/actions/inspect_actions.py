@@ -4,7 +4,7 @@ properties, centre of mass, interference, section analysis, the material librari
 and the tool list. Built on Fission 180's own INSPECT code (measure.py, analysis.py,
 section.py, material.py)."""
 
-from .. import bridge_core, catalog, executor, geometry_facts, reply, step_words
+from .. import bridge_core, catalog, executor, geometry_facts, person_units, reply, step_words
 from ..executor import UserError, json_result, state
 from . import action
 
@@ -178,7 +178,7 @@ def get_design(ctx, args):
                 }
             )
             if row.get("shown"):  # (in inches: what the person reads)
-                info["parameters"][-1]["shown"] = row["shown"]
+                info["parameters"][-1]["shown"] = person_units.shown(row["shown"])
     except Exception:
         pass
     info["sketches"] = []

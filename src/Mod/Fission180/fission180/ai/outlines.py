@@ -9,7 +9,7 @@ import re
 
 import FreeCAD as App
 
-from . import outline_core
+from . import outline_core, person_units
 
 MOVED = 1e-5  # mm: a curve further than this from where it was drawn has moved
 _PATH = re.compile(r"^(?:geometry|curves)\[(\d+)\]\.(\w+)(?:\[(\d+)\])?(?:\.(\w+))?(?:\[(\d+)\])?$")
@@ -234,6 +234,16 @@ def _fits(sketch, constraint, name, moved=MOVED):
     return None if made is None else made[0]
 
 
+def _num(mm):
+    return person_units.number(mm, person_units.unit())
+
+
+def _unit_after():
+    """ " in" in a design in inches; a design in mm does not say it with each dimension."""
+    name = person_units.unit()[0]
+    return "" if name == "mm" else " " + name
+
+
 def _measured(sketch, c):
     try:
         if c.Type in ("Radius", "Diameter"):
@@ -297,7 +307,11 @@ def define(sketch, indexes, name, measure="sizes", given=None, notes=None):
         if path not in tied and (key[2], formula) in said:
             tied[path] = None
     if notes is not None:
-        text = outline_core.words([items[n] for n in sorted(made)])
+        text = outline_core.words(
+            [dict(items[n], formula=formulas.get(items[n].get("key"))) for n in sorted(made)],
+            num=_num,
+            unit=_unit_after(),
+        )
         if text:
             notes.append("Dimensions of the outline: %s." % text)
         if any(c[0] == "fixed" for c in curves):
@@ -341,7 +355,7 @@ def polygon(sketch, first, sides, name):
         sketch.delGeometry(round_)
         return False
     _remember(sketch, name)
-    return "%s.radius %.6g" % (name, r)
+    return "%s.radius %s" % (name, _num(r) + _unit_after())
 
 
 def _centre(curve, cx, cy, name):
@@ -382,7 +396,8 @@ def ellipse(sketch, curve, cx, cy, major, minor, name):
     if _put(sketch, pairs + _centre(curve, cx, cy, name)) is None:
         return False
     _remember(sketch, name)
-    return "%s.major %.6g, %s.minor %.6g" % (name, major, name, minor)
+    after = _unit_after()
+    return "%s.major %s, %s.minor %s" % (name, _num(major) + after, name, _num(minor) + after)
 
 
 def hold(sketch, curve):

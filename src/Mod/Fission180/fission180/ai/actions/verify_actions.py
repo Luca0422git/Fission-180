@@ -15,7 +15,7 @@ import copy
 import time
 
 from .. import bridge_core, geometry_facts, out_of_date, overlap_facts, progress, reply
-from .. import where_words
+from .. import person_units, where_words
 from ..executor import UserError, json_result
 from . import action
 
@@ -235,7 +235,7 @@ def _parameters(doc):
                 }
             )
             if row.get("shown"):  # (in inches: what the person reads)
-                rows[-1]["shown"] = row["shown"]
+                rows[-1]["shown"] = person_units.shown(row["shown"])
     except Exception:
         pass
     return rows
