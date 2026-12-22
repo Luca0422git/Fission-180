@@ -230,6 +230,12 @@ EOF3
         "${MODULE}/Fission180Tests/headless/agent_e2e.py" --out "${OUT}" \
         > "${OUT}/agent-e2e.log" 2>&1 || FAILED+=("agent e2e")
     grep -aoE "\[Fission 180\] agent (FAIL|summary).*" "${OUT}/agent-e2e.log"
+    # The ten tasks that measure how well an AI works with Fission 180 (docs/fission180/dev/
+    # ai-try.md): each one's scripted solution passes its checks, its wrong ones are caught.
+    echo "== [Fission 180] AI tasks: scripted solutions and mistakes (MCP, headless)"
+    FISSION180_FREECAD="${FREECAD_DIR}" timeout 900 python3 "${REPO}/tools/fission180/ai_try.py" \
+        prove --in "${OUT}/ai-try" > "${OUT}/ai-try.log" 2>&1 || FAILED+=("AI tasks")
+    grep -aoE "\[Fission 180\] ai_try (FAIL|prove).*" "${OUT}/ai-try.log"
     # --- at-tools (beta 3): Auto Timeline, parts without a timeline rebuilt only through the
     # AI tools, in-process and through the real MCP server (Fission180Tests/headless/rebuild_e2e.py)
     echo "== [Fission 180] Auto Timeline end to end (headless)"
