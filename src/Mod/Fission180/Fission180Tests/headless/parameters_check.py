@@ -746,6 +746,43 @@ def renamed_dimension_stays_its_parameter(doc):
 
 
 @case
+def leftward_size(doc):
+    """A dimension that measures leftwards is held as a negative number: its size is shown, a
+    new one keeps its direction (40 flipped the line), and a formula reads its size ("d1 * 2"
+    gave -66) and shows its name."""
+    import Part
+    import Sketcher
+
+    from fission180 import parameters
+
+    parameters.add_user(doc, "w", "mm", "12")
+    sk = doc.addObject("Sketcher::SketchObject", "Sketch")
+    V = App.Vector
+    sk.addGeometry(Part.LineSegment(V(0, 0, 0), V(-33, 0, 0)), False)
+    sk.addGeometry(Part.LineSegment(V(0, 10, 0), V(50, 10, 0)), False)
+    sk.addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, -33))
+    sk.addConstraint(Sketcher.Constraint("DistanceX", 1, 1, 1, 2, 50))
+    doc.recompute()
+
+    def rows():
+        return [r for r in parameters.model_parameters(doc) if r["object"] == sk.Name]
+
+    left, right = rows()
+    expect(left["shown"] == "33 mm" and left["display"] == "33 mm" and left["size"] == 33, left)
+    parameters.set_model(doc, right, left["name"] + " * 2")
+    doc.recompute()
+    expect(near(sk.getDatum(1).Value, 66), sk.getDatum(1))
+    expect(rows()[1]["shown"] == left["name"] + " * 2", rows()[1])
+    parameters.set_model(doc, left, "40")
+    doc.recompute()
+    expect(near(sk.getDatum(0).Value, -40) and near(sk.getDatum(1).Value, 80), sk.Constraints)
+    parameters.set_model(doc, left, "w * 2")
+    doc.recompute()
+    expect(near(sk.getDatum(0).Value, -24), sk.getDatum(0))
+    expect(rows()[0]["shown"] == "w * 2" and rows()[0]["display"] == "24 mm", rows()[0])
+
+
+@case
 def deleted_step_leaves_values(doc):
     """(2026-12-21 hunt) An Extrude deleted while a parameter and another sketch were worked
     out from its size: their formulas named a step that was gone, the parameter was broken
