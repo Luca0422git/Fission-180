@@ -58,7 +58,7 @@ def scan_of(shape, noise=0.05, length=0.5, patch=None, place=None, seed=5):
     return mesh_steps.from_topology(P[used], back.reshape(-1, 3))
 
 
-def bracket_scan(patch=True, place=True):
+def bracket_scan(patch=True, place=True, noise=0.05):
     return scan_of(
-        scan_bracket(), patch=((17.0, 13.0, 5.0), 2.5) if patch else None, place=PLACE if place else None
+        scan_bracket(), noise=noise, patch=((17.0, 13.0, 5.0), 2.5) if patch else None, place=PLACE if place else None
     )

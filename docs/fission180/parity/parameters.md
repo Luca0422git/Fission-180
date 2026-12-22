@@ -204,7 +204,8 @@ the middle one of three dimensions took the third one's value) or leaves it brok
   "Joint Motion Limits": each change to joint limits has a parameter; Minimum and Maximum are
   expressions on FreeCAD's own limit properties, which the solver reads; a joint standing
   outside limits a parameter moved goes to the nearest one, **Guess**: Fusion keeps a joint
-  inside its limits). The dialogs list the formulas.
+  inside its limits). Change Parameters lists the limits that are switched on, by name (2026-12-22:
+  before, the seven numbers of FreeCAD's joint, most of which do nothing). The dialogs list the formulas.
 - Values that take a parameter's value once, as in Fusion: Drive Joints (a move of the
   components, no timeline step: Autodesk forum, "Component moves (whether by dragging, Align,
   Drive Joint, Animate Model, etc) do not generate timeline entries"; Capture Position keeps

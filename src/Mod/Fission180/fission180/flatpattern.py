@@ -127,12 +127,19 @@ def _xy(v):
     return (round(v.x, 9), round(v.y, 9))
 
 
+SQUARE = "LaidSquare"
+
+
 class FlatPatternFeature:
     """Saved files store "fission180.flatpattern.FlatPatternFeature": never rename."""
 
     def __init__(self, obj):
         obj.Proxy = self
         self.ensure_properties(obj)
+        # laid square to its longest fold; one saved before 2026-12-22 has no note and keeps lying
+        # along its longest edge (its drawings and DXFs are made that way)
+        obj.addProperty("App::PropertyBool", SQUARE, "Flat Pattern", "Square to the folds", 4)
+        setattr(obj, SQUARE, True)
 
     @staticmethod
     def ensure_properties(obj):
@@ -190,7 +197,7 @@ class FlatPatternFeature:
             shape, result = unfolded(body, name)
         except unfolder.UnfoldError as exc:
             raise FlatPatternError(sheetmetal_flat.why_not_flat(body, str(exc)))
-        frame = unfolder.flat_frame(result)
+        frame = unfolder.flat_frame(result, getattr(obj, SQUARE, False))
         flat = result.shape.copy()
         flat.transformShape(frame)
         bends = []

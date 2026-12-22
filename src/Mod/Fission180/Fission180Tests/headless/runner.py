@@ -2224,6 +2224,7 @@ def main():
         run_session(
             run, design_tools.TANGENT_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
         )
+        run_session(run, design_tools.WISHES, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         # --- at-tools --- (beta 3: Auto Timeline, every rebuild tool; rebuild_e2e.py)
         from Fission180Tests.headless import rebuild_e2e
 

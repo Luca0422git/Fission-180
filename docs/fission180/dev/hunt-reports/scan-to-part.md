@@ -24,7 +24,7 @@ sizes are known. No scan of a real scanner was at hand.
 |---|---|---|
 | inspect_mesh | "no big flat face, free-form all over" | says it is a noisy scan and that Convert Mesh finds its faces |
 | Repair (closes the patch) | worked | the same |
-| Convert Mesh | refused ("about 5 minutes"), or minutes and then triangles | 27 s: 15 true faces, holes 1.000 to 1.003 (true 1), fillet 5.009, corners 7.99 |
+| Convert Mesh | refused ("about 5 minutes"), or minutes and then triangles | 40 s: 15 true faces, the 2 mm holes at their size |
 | start_rebuild | refused over 10,000 triangles | taken; 31 s; the plan has 10 steps, confidence 1: base, wall, bore, one 2 mm hole and its pattern, the fillets, a turn into place |
 | the plan built and compared (a smaller such scan, 37,900 triangles) | | match 0.9997 with every face, then a size edited: every step rebuilds |
 
@@ -44,7 +44,19 @@ scans is not confirmed.
 | Convert Mesh searched long for places where a mesh cuts itself (35 s for 16,780 thin triangles) | now the fitted solid is checked first | the same check |
 | Specks of a scan's noise became bodies of their own | cut off where the noise folds over | 17 made-up scans (bracket, box, turned part, dome, step) |
 
-New checks: `test_mesh_scan_core`, `test_mesh_sides_core`, `mesh_fit_check` (17 cases), `rebuild_e2e` "scan", scenarios
+How much noise it stands (made-up bracket 40 x 26 x 22 mm, triangles of 0.5 mm, four draws of the noise, three at 0.2):
+
+| noise | what comes out | time |
+|---|---|---|
+| 0.05 and 0.1 mm | the right 14 faces every time; the 2 mm holes within 0.04 mm | about 20 s |
+| 0.15 mm | right in 2 of 4; in the others one flat face per triangle, and it says so | 20 s, or 40 to 70 s |
+| 0.2 mm | one flat face per triangle, and it says so | about 60 s |
+
+Before the last round of work a scan of 0.15 mm once came out as a solid without its 7 mm hole, 3 mm off the scan, and
+nothing said so. A solid whose faces lie far off the scan is now refused. The big scan above takes 40 s since then (it took
+27 s): its faces are searched for more thoroughly.
+
+New checks: `test_mesh_scan_core`, `test_mesh_sides_core`, `mesh_fit_check` (18 cases), `rebuild_e2e` "scan", scenarios
 `scan_noisy_bracket` (Insert, Repair, Convert Mesh, Fillet, undo and redo) and `mesh_convert_stop`. `rebuild_qa` "big mesh"
 asked for a refusal; it now asks for the 8 true faces, and for the refusal only of a free form.
 

@@ -64,6 +64,10 @@ operation templates and presets. Coolant and safer starts in the programs.
 
 **Animation:** copy and paste of actions and storyboards, a timeline that zooms, animations for each configuration.
 
+**Meta Quest:** sketching with a hand that is not perfectly still. The laser trembles about a third as much, a click
+lands where you saw it, and a point caught on a guide, a direction or a curve stays there instead of jumping to and
+fro. The last click of slots and rectangles goes onto the grid as well.
+
 **Files:** opens and inserts FBX and USD, SAT with flat faces; exports FBX, USDA, SAT. DWG in and out once a free
 converter is installed (Fission 180 says which). Out-of-Date button. Find Design for a part whose file you
 moved. Close Others, Close All.
@@ -92,6 +96,9 @@ used in an empty design say in plain words what is missing.
 - A part inserted from another design weighs what its own material weighs.
 - Equal screws are one line in a parts list. A nut on a bolt inside a moving part goes along with it.
 - Extruding to a tilted plane no longer freezes.
+- A box, cylinder or other primitive moved to another plane in its dialog stays there; it went back to its old face,
+  while the dialog showed the new plane.
+- The first tapped hole in an inch design is 1/4-20 UNC.
 
 ### For AI apps
 

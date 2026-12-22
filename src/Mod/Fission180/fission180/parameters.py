@@ -2209,12 +2209,36 @@ def _words(prop):
     return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", prop)
 
 
+def _joint_props(joint):
+    """The limits of a joint that are switched on (Fusion: "each change you make to joint limits
+    has a parameter associated with it"). FreeCAD's joint has seven numbers whatever its type;
+    the others do nothing, and were listed as 0."""
+    from . import joints
+
+    if not joints.is_joint(joint):
+        return []  # (a helper: the slot of a Pin-Slot, a member of a rigid group)
+    on = joints.limits(joint)
+    return [
+        (prop, label)
+        for (kind, key), label in (
+            (("angle", "min"), "Minimum Angle"),
+            (("angle", "max"), "Maximum Angle"),
+            (("slide", "min"), "Minimum Distance"),
+            (("slide", "max"), "Maximum Distance"),
+        )
+        for prop in (joints.LIMIT_PROPS[(kind, key)],)
+        if kind in joints.motions_of(joint) and on[kind][key] is not None
+    ]
+
+
 def _props_of(obj):
     """[(property, label)] of the sizes of a step shown as model parameters: the known ones
     by their Fusion names, and for Fission 180's own steps (a coil, an offset plane, a
     thread, a hole, a pattern, a primitive...) every number the step has and shows."""
     known = FEATURE_PROPS.get(obj.TypeId)
     kind = getattr(obj, "Fission180Type", "")
+    if "JointType" in obj.PropertiesList:
+        return _joint_props(obj)
     if known is None:
         known = FISSION180_PROPS.get(kind)
     if known is not None:

@@ -357,19 +357,54 @@ def _worked_on(part):
 
 def _mirror_of(part):
     """(placement of the original's copy, a point of the mirror plane, its normal) that show
-    the mirrored component `part`; None for any other component."""
+    the mirrored component `part`, or `part` inside a mirrored component; None for any other
+    component."""
     from . import component_pattern, instances, mirrored_part
 
-    if not components.is_component(part) or not instances.is_mirrored(part):
+    around = instances.mirror_around(part) if components.is_component(part) else None
+    if around is None:
         return None
-    plane = component_pattern.mirror_plane(instances.pattern_of(part))
-    pairs = [b for _f, b in instances.copy_features(part) if b is not None]
+    plane = component_pattern.mirror_plane(instances.pattern_of(around))
+    pairs = [b for _f, b in instances.copy_features(around) if b is not None]
     carried = instances.carried(pairs[0]) if pairs else None
     if plane is None or carried is None:
         raise ValueError("The mirror plane of %s is gone: it cannot be copied." % part.Label)
     rigid = App.Placement(mirrored_part._reflection(*plane).multiply(carried))
-    place = rigid.multiply(instances.global_placement(instances.source_of(part)))
-    return place, plane[0], plane[1]
+    source = instances.source_of(part) if part is around else instances.nested_source(part)
+    # (moved since it was mirrored, by itself or with what holds it: the plane goes along)
+    moved = instances.global_placement(around)
+    place = moved.multiply(rigid).multiply(instances.global_placement(source))
+    return place, moved.multVec(plane[0]), moved.Rotation.multVec(plane[1])
+
+
+def _mirrored_from_outside(doc, real, copied):
+    """In a pasted component, the mirrored components whose original stayed behind (they came as
+    plain solids: _own_mirrored) get the original's steps, mirrored, as a mirrored component
+    pasted by itself does. One with a joint keeps what the joint is on."""
+    from . import instances, joints, joints_carry
+
+    for there, here in joints_carry.twins(real, copied):
+        if here is copied or not components.is_component(there) or instances.is_nested_holder(there):
+            continue
+        source = instances.source_of(there) if instances.is_mirrored(there) else None
+        if source is None or _belongs(source, [real]) or _worked_on(there):
+            continue
+        if any(here in (joints.part1(j), joints.part2(j)) for j in joints.joints(doc)):
+            continue
+        try:
+            doc.recompute()
+            holder, label = components.container_of(here), here.Label
+            stood = instances.global_placement(here)
+            made = paste(doc, [there], holder)[0]
+            # (`paste` puts it where it is in its own design; the whole may stand elsewhere here)
+            moved = stood.multiply(instances.global_placement(there).inverse())
+            outer = components._container_placement(holder)
+            shown = moved.multiply(instances.global_placement(made))
+            made.Placement = outer.inverse().multiply(shown)
+            components.remove(doc, here, _top=False)
+            made.Label = label
+        except Exception as exc:
+            warn("paste: %s stays a plain solid: %s" % (here.Label, exc))
 
 
 def paste(doc, sources, parent=None):
@@ -385,11 +420,6 @@ def paste(doc, sources, parent=None):
             raise ValueError("That is in this design already.")
         if components.is_component(source):
             if instances.is_nested_holder(source):
-                if instances.mirror_around(source) is not None:
-                    raise ValueError(
-                        "%s is part of a mirrored copy: copy the whole %s."
-                        % (source.Label, instances.mirror_around(source).Label)
-                    )
                 real = instances.definition(instances.nested_source(source) or source)
             elif instances.is_mirrored(source) and _worked_on(source):
                 real = source  # (its own steps come along, on the solid as it is)
@@ -432,6 +462,8 @@ def paste(doc, sources, parent=None):
             if turned is None and joints_carry.needs(real):  # (a Mirror has no joints either)
                 doc.recompute()
                 joints_carry.carry_inside(real, copied, names)
+            if turned is None:
+                _mirrored_from_outside(doc, real, copied)
         else:
             taken = [b.Label for b in components.bodies_in(doc, parent) if b is not copied]
             if copied.Label in taken:

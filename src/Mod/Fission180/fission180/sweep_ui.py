@@ -1205,9 +1205,6 @@ class SweepCommand:
         try:
             if not commands.finish_open_dialog():
                 return
-            if commands.nothing_to_use():
-                commands.tell("Sweep needs a profile and a path: use Create Sketch first.")
-                return
             Gui.Control.showDialog(SweepPanel(App.ActiveDocument))
             log("sweep started")
         except Exception as exc:

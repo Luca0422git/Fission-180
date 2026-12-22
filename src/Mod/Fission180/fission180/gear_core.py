@@ -75,6 +75,8 @@ DEFAULTS = {
     "rack_length": 100.0,
     "rack_height": 5.0,
     "operation": "new_body",
+    "rotation": 0.0,  # degrees it is turned about its axis, to mesh with another (AI tools)
+    "offset": 0.0,  # mm from its plane along the axis (AI tools)
 }
 
 # The dialog fields that hold a length or a count (a parameter / formula can drive them).

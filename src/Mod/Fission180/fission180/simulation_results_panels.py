@@ -1917,7 +1917,7 @@ def reactions(session):
 
 # -- Animate: Save ---------------------------------------------------------------------------------
 class AnimationSaveDialog(QtWidgets.QDialog):
-    """Save the animation (Fusion saves it as a video): an animated GIF or WebP of the steps
+    """Save the animation (Fusion saves it as a video): an MP4, animated GIF or WebP of the steps
     and play mode chosen in the animation bar, at its speed, the legend drawn in each frame."""
 
     def __init__(self, session):
@@ -2019,9 +2019,9 @@ def save_animation_dialog(session):
 
 
 def save_animation(session, path, size=None):
-    """Write the animation to `path` (.gif or .webp, with Pillow, which FreeCAD bundles): one
-    picture of the 3D view per step (the camera as it is, the legend drawn in). Returns the
-    number of pictures."""
+    """Write the animation to `path` (.gif or .webp, with Pillow, which FreeCAD bundles; .mp4 with
+    Fission 180's own writer): one picture of the 3D view per step (the camera as it is, the
+    legend drawn in). Returns the number of pictures."""
     try:
         from PIL import Image
     except ImportError:
@@ -2065,7 +2065,21 @@ def save_animation(session, path, size=None):
                 pictures.append(image.convert("RGB"))
         ms = core.animation_interval_ms(session.anim["speed"], session.anim["frames"])
         once = session.anim["mode"] == "once"
-        if path.lower().endswith(".webp"):
+        if path.lower().endswith(".mp4"):
+            import numpy as np
+
+            from . import mp4_h264_core
+
+            fps, rounds = core.video_plan(len(pictures), ms, session.anim["mode"])
+            frames = [np.asarray(p)[: p.height // 2 * 2, : p.width // 2 * 2] for p in pictures]
+            video = mp4_h264_core.Mp4Writer(path, frames[0].shape[1], frames[0].shape[0], fps)
+            try:
+                for _round in range(rounds):
+                    for frame in frames:
+                        video.add(frame)
+            finally:
+                video.close()
+        elif path.lower().endswith(".webp"):
             options = {"loop": 1 if once else 0, "quality": 85}
             pictures[0].save(
                 path, "WEBP", save_all=True, append_images=pictures[1:], duration=ms, **options
