@@ -1117,6 +1117,14 @@ def drawing_sheet(ctx, args):
                 + (" Now off the sheet (move them): %s." % ", ".join(off) if off else "",)
             )
         )
+    if action_name == "document_settings":
+        from ... import drawing_settings
+
+        wanted = aicore.document_settings(args)
+        _change(ctx, lambda: drawing_settings.set_settings(page, wanted), doc)
+        now = drawing_settings.settings(page)
+        said = ["%s %s" % (k, "by the standard" if v == "" else v) for k, v in sorted(now.items())]
+        return bridge_core.result("Done: every sheet of the drawing now has %s." % ", ".join(said))
     if action_name == "rename":
         _change(ctx, lambda: drawing_sheets.rename_sheet(page, args["name"]), doc)
     elif action_name == "move":

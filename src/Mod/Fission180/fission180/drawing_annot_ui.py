@@ -11,7 +11,7 @@ import math
 
 import FreeCADGui as Gui
 
-from . import commands, drawing, drawing_annot, drawing_ui, taskui, warn
+from . import commands, drawing, drawing_annot, drawing_settings, drawing_ui, taskui, warn
 from . import drawing_annot_core as ac
 from . import drawing_dims_core as dc
 from . import drawing_fits as fits
@@ -180,7 +180,10 @@ class DimensionEditPanel(DrawingPanel):
         value = drawing.dimension_value(dim)
         self.value = value
         units = drawing.units_of(page)
-        measured = dc.texts(value, self.kind, units, {})["main"] if value is not None else "?"
+        shared = drawing_settings.settings(page)
+        measured = "?"
+        if value is not None:
+            measured = dc.texts(value, self.kind, units, {}, shared)["main"]
         self.measured = QtWidgets.QLabel(measured)
         self.measured.setObjectName("Fission180DimMeasured")
         self.layout.addRow("Measured", self.measured)
@@ -213,6 +216,32 @@ class DimensionEditPanel(DrawingPanel):
         self.precision = _combo(dc.PRECISIONS, data["precision"])
         self.precision.setObjectName("Fission180DimPrecision")
         self.layout.addRow("Precision", self.precision)
+        # Fusion's Zeros/Units and Alternate Units: as the drawing's Document Settings say, or
+        # this dimension's own
+        self.shares = {}
+        if self.kind != "Angle":
+            other = "mm" if units == "in" else "in"
+            for key, caption in (
+                ("leading", "Leading zeros"),
+                ("trailing", "Trailing zeros"),
+                ("units_shown", "Units (%s)" % units),
+                ("alternate", "Alternate units (%s)" % other),
+            ):
+                on = "shown" if shared[key] else "hidden"
+                box = QtWidgets.QComboBox()
+                box.setObjectName("Fission180Dim_" + key)
+                for choice in dc.CHOICES:
+                    said = "As the drawing (%s)" % on if choice == "Default" else choice
+                    box.addItem(said, choice)
+                box.setCurrentIndex(dc.CHOICES.index(data[key]))
+                box.currentIndexChanged.connect(self._changed)
+                self.shares[key] = box
+                self.layout.addRow(caption, box)
+            self.alt_shared = shared["alternate"]
+            self.alt_precision = _combo(dc.PRECISIONS, data["alt_precision"])
+            self.alt_precision.setObjectName("Fission180DimAltPrecision")
+            self.alt_precision.currentTextChanged.connect(self._changed)
+            self.layout.addRow("Alternate precision", self.alt_precision)
         self.tolerance = _combo(dc.TOLERANCES, data["tolerance"])
         self.tolerance.setObjectName("Fission180DimTolerance")
         self.layout.addRow("Tolerance", self.tolerance)
@@ -366,6 +395,11 @@ class DimensionEditPanel(DrawingPanel):
             self.fit_info: tol == "Fit",
             self.tol_precision: tol != "None",
         }
+        if self.shares:
+            chosen = self.shares["alternate"].currentData()
+            flags[self.alt_precision] = chosen == "Show" or (
+                chosen == "Default" and self.alt_shared
+            )
         for widget, on in flags.items():
             try:
                 self.layout.setRowVisible(widget, on)
@@ -382,6 +416,9 @@ class DimensionEditPanel(DrawingPanel):
         """The dialog's settings (drawing_dims_core.settings)."""
         upper = _float(self.upper.text(), 0.0)
         lower = _float(self.lower.text(), 0.0)
+        more = {key: box.currentData() for key, box in self.shares.items()}
+        if self.shares:
+            more["alt_precision"] = self.alt_precision.currentText()
         return dc.settings(
             {
                 "override": self.override.text(),
@@ -398,6 +435,7 @@ class DimensionEditPanel(DrawingPanel):
                 "tol_precision": self.tol_precision.currentText(),
                 "basic": self.basic.isChecked(),
                 "reference": self.reference.isChecked(),
+                **more,
             }
         )
 

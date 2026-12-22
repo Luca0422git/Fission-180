@@ -166,6 +166,22 @@ TIPS = {
         ],
         "picture": "drawing_title_block_layout.png",
     },
+    "Fission180_DrawingDocumentSettings": {
+        "summary": "Set the text height, decimals and units of the whole drawing.",
+        "what": "What every sheet of the drawing shares: how high its text is, how many decimals "
+        "its dimensions have, whether zeros and units show, a second unit in brackets, the line "
+        "width and the projection. A dimension with settings of its own keeps them.",
+        "steps": [
+            "Click Document Settings (or right-click a sheet's tab).",
+            "Change a setting: the sheet shows it at once.",
+            "Click OK. Tick the last box to start new drawings the same way.",
+        ],
+        "tips": [
+            "Alternate units write millimetres and inches together: 25.4 [1].",
+            "Heights and widths are measured on the paper, whatever the scale of a view.",
+        ],
+        "picture": "drawing_title_block.png",
+    },
     "Fission180_DrawingTitleBlock": {
         "summary": "Fill in the title block: title, part number, drawn by, and more.",
         "what": "The title block fills itself from the design (name, material, scale, date). "
@@ -178,6 +194,7 @@ TIPS = {
         ],
         "tips": [
             "Fields you type show on every sheet of the drawing.",
+            "Logo > Choose... puts a picture of your own in the title block.",
         ],
         "picture": "drawing_title_block.png",
     },

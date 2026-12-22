@@ -881,7 +881,7 @@ MENUS = {
         "Rename",
         "Delete",
     ],
-    "drawing": ["Open Drawing", "-", "Rename", "Delete"],
+    "drawing": ["Open Drawing", "Document Settings", "-", "Rename", "Delete"],
     "flat_pattern": [
         "Edit Flat Pattern",
         "Export DXF",

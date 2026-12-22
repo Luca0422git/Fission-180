@@ -26,6 +26,7 @@ class TitleBlockLayoutPanel(DrawingPanel):
                 "title block to lay one out."
             )
         layout = drawing.layout_of(page) or core.default_layout()
+        self.logo = layout.get("logo")  # (chosen in the Title Block dialog)
         self.width = QtWidgets.QDoubleSpinBox()
         self.width.setObjectName("Fission180TitleWidth")
         self.height = QtWidgets.QDoubleSpinBox()
@@ -101,7 +102,10 @@ class TitleBlockLayoutPanel(DrawingPanel):
             if not any(cell):
                 continue
             cells.append(cell)
-        return {"width": self.width.value(), "height": self.height.value(), "cells": cells}
+        now = {"width": self.width.value(), "height": self.height.value(), "cells": cells}
+        if self.logo and any(c[0] == core.LOGO_KEY for c in cells):
+            now["logo"] = self.logo
+        return now
 
     def changed(self, *_args):
         try:

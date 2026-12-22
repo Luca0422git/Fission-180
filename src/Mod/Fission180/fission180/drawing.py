@@ -569,7 +569,7 @@ def layout_of(page):
         return None
 
 
-def template_file(standard, sheet, title_block=True, layout=None):
+def template_file(standard, sheet, title_block=True, layout=None, projection=None):
     """The SVG of a Fission 180 sheet (written once per size and layout; TechDraw keeps a copy
     inside the design file, so the drawing opens anywhere)."""
     suffix = ""
@@ -578,9 +578,11 @@ def template_file(standard, sheet, title_block=True, layout=None):
 
         key = json.dumps(layout, sort_keys=True).encode("utf-8")
         suffix = "_%08x" % zlib.crc32(key)
+    if projection and projection != core.projection_of(standard):
+        suffix += "_1st" if projection == "First angle" else "_3rd"
     name = "Fission180_%s_%s%s%s.svg" % (standard, sheet, "" if title_block else "_blank", suffix)
     path = os.path.join(template_folder(), name)
-    text = core.template_svg(standard, sheet, {}, title_block, layout)
+    text = core.template_svg(standard, sheet, {}, title_block, layout, projection)
     try:
         with open(path, "r", encoding="utf-8") as handle:
             if handle.read() == text:
@@ -613,10 +615,18 @@ def create_drawing(
     label=None,
     contents="",
     layout=None,
+    settings=None,
 ):
     """A new drawing (Fusion: File > New Drawing > From Design) with an empty sheet.
     contents "Full Assembly": the drawing keeps showing every body of the design (one
-    added later comes into its views and parts list); otherwise the given bodies."""
+    added later comes into its views and parts list); otherwise the given bodies.
+    settings: its Document Settings (drawing_settings; default: those kept for new drawings)."""
+    from . import drawing_settings
+
+    settings = drawing_settings.clean(
+        drawing_settings.new_defaults() if settings is None else settings
+    )
+    projection = settings["projection"] or core.projection_of(standard)
     if standard not in core.STANDARDS:
         raise DrawingError("Choose ASME or ISO.")
     if units not in core.UNITS:
@@ -632,9 +642,9 @@ def create_drawing(
     template = doc.addObject("TechDraw::DrawSVGTemplate", "Sheet")
     if layout is not None:
         layout = core.clean_layout(layout)
-    template.Template = template_file(standard, sheet, title_block, layout)
+    template.Template = template_file(standard, sheet, title_block, layout, projection)
     page.Template = template
-    page.ProjectionType = core.projection_of(standard)
+    page.ProjectionType = projection
     page.KeepUpdated = True
     _mark(page, TYPE)
     _add(page, "App::PropertyString", "Fission180Standard", standard)
@@ -646,6 +656,7 @@ def create_drawing(
     _add(page, "App::PropertyLinkListGlobal", "Fission180Sources", sources)
     _add(page, "App::PropertyStringList", "Fission180TitleEdits", [])
     _add(page, "App::PropertyString", "Fission180Contents", contents or "")
+    drawing_settings.store(page, settings)
     _add(page, "App::PropertyString", LAYOUT_PROP, json.dumps(layout) if layout else "")
     date = datetime.date.today().isoformat()
     values = core.title_values(
@@ -677,7 +688,9 @@ def set_layout(page, layout):
     _add(page, "App::PropertyString", LAYOUT_PROP)
     page.Fission180TitleLayout = json.dumps(layout) if layout else ""
     if template is not None:
-        template.Template = template_file(standard_of(page), sheet_of(page), title_block, layout)
+        template.Template = template_file(
+            standard_of(page), sheet_of(page), title_block, layout, page.ProjectionType
+        )
     if texts:
         set_title(page, texts, by_hand=False)
     refresh_title(page)
@@ -2198,9 +2211,9 @@ def dimension_value(dim):
 
 
 def dimension_text(dim):
-    if _get(dim, "Fission180DimSettings", ""):
-        from . import drawing_annot
+    from . import drawing_annot
 
+    if _get(dim, "Fission180DimSettings", "") or drawing_annot._formatted(page_of(dim)):
         text = drawing_annot.dimension_one_line(dim)
         if text:
             return text
@@ -2998,9 +3011,14 @@ def refresh_extensions(view):
 
 
 # ------------------------------------------------------------------ text, balloons, tables
-def add_text(page, lines, position, size=3.5, width=None):
+def add_text(page, lines, position, size=None, width=None):
     """A text note at the page point `position`. Empty text is refused, as in the dialog
-    (2026-12-18: through the API an empty note was made, an invisible object to find)."""
+    (2026-12-18: through the API an empty note was made, an invisible object to find).
+    size: its height on the paper (default: the drawing's text height)."""
+    if size is None:
+        from . import drawing_settings
+
+        size = drawing_settings.text_height(page)
     lines = [str(line) for line in (lines or [])]
     if not "".join(lines).strip():
         raise DrawingError("Type some text: a text note cannot be empty.")
@@ -4323,12 +4341,19 @@ def export_dxf(page, path):
         pass
     values = title(page)
     for prim in core.template_primitives(
-        standard, sheet, values, bool(_get(page, "Fission180TitleBlock", True)), layout_of(page)
+        standard,
+        sheet,
+        values,
+        bool(_get(page, "Fission180TitleBlock", True)),
+        layout_of(page),
+        page.ProjectionType,
     ):
         if prim[0] == "line":
             dxf.line(prim[1], prim[2], prim[3], prim[4], "SHEET")
         elif prim[0] == "circle":
             dxf.circle(prim[1], prim[2], prim[3], "SHEET")
+        elif prim[0] == "image":
+            continue  # (a DXF of this kind, R12, holds no pictures)
         elif prim[4]:
             align = {"middle": "center", "end": "right"}.get(prim[6], "left")
             dxf.text(prim[1], prim[2], prim[3], prim[4], "SHEET", align)
@@ -4860,6 +4885,9 @@ def _arrow(dxf, tip, direction, layer, length=3.0, width=1.0):
 def _dxf_dimension(dxf, dim):
     if not dim.References2D:
         return
+    from . import drawing_settings
+
+    high = drawing_settings.size_of(dim)
     view = dim.References2D[0][0]
     ox, oy = view_position(view)
     text = dimension_text(dim)
@@ -4885,7 +4913,7 @@ def _dxf_dimension(dxf, dim):
         dxf.line(a2[0], a2[1], b2[0], b2[1], layer)
         _arrow(dxf, a2, (a2[0] - b2[0], a2[1] - b2[1]), layer)
         _arrow(dxf, b2, (b2[0] - a2[0], b2[1] - a2[1]), layer)
-        dxf.text(lx, ly + 1.0, 3.5, text, layer, "center")
+        dxf.text(lx, ly + 1.0, high, text, layer, "center")
     elif dim.Type in ("Radius", "Diameter"):
         name = dim.References2D[0][1]
         info = edge_info(view, name if isinstance(name, str) else name[0])
@@ -4902,11 +4930,11 @@ def _dxf_dimension(dxf, dim):
             _arrow(dxf, tip, (ux, uy), layer)
             if dim.Type == "Diameter":
                 _arrow(dxf, start, (-ux, -uy), layer)
-        dxf.text(lx, ly + 1.0, 3.5, text, layer, "center")
+        dxf.text(lx, ly + 1.0, high, text, layer, "center")
     elif dim.Type in ("Angle", "Angle3Pt") and _dxf_angle(dxf, dim, (ox, oy), (lx, ly), layer):
-        dxf.text(lx, ly + 1.0, 3.5, text, layer, "center")
+        dxf.text(lx, ly + 1.0, high, text, layer, "center")
     else:
-        dxf.text(lx, ly, 3.5, text, layer, "center")
+        dxf.text(lx, ly, high, text, layer, "center")
 
 
 def _dxf_angle(dxf, dim, origin, text_at, layer):
@@ -4928,6 +4956,9 @@ def _dxf_angle(dxf, dim, origin, text_at, layer):
 
 
 def _dxf_balloon(dxf, balloon):
+    from . import drawing_settings
+
+    high = drawing_settings.size_of(balloon)
     origin, spot = balloon_page_points(balloon)
     r = 4.0
     dx, dy = origin[0] - spot[0], origin[1] - spot[1]
@@ -4936,4 +4967,4 @@ def _dxf_balloon(dxf, balloon):
     dxf.circle(spot[0], spot[1], r, "DIMENSIONS")
     dxf.line(start[0], start[1], origin[0], origin[1], "DIMENSIONS")
     _arrow(dxf, origin, (dx, dy), "DIMENSIONS")
-    dxf.text(spot[0], spot[1] - 1.75, 3.5, balloon.Text, "DIMENSIONS", "center")
+    dxf.text(spot[0], spot[1] - high / 2.0, high, balloon.Text, "DIMENSIONS", "center")

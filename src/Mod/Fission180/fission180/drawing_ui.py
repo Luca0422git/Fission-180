@@ -21,6 +21,7 @@ from . import (
     drawing,
     drawing_cut,
     drawing_exploded,
+    drawing_settings,
     log,
     os_files,
     taskui,
@@ -707,6 +708,10 @@ def apply_view_looks(page):
     """What a view's style means for TechDraw's drawing of it (GUI only): Shaded fills
     the faces with one light colour (TechDraw has no shaded rendering); a section's
     hatching is drawn in the edges' colour."""
+    try:
+        drawing_settings.apply_looks(page)  # (the drawing's text height and line widths)
+    except Exception as exc:
+        log("looks of %s: %s" % (getattr(page, "Label", "?"), exc))
     for view in drawing.all_views(page):
         try:
             vo = getattr(view, "ViewObject", None)
@@ -1614,7 +1619,8 @@ class CreateDrawingPanel(taskui.Panel):
         # to Select and the component is added to the selection set."
         wanted = {b.Name for b in (preselect or []) if drawing.alive(b)}
         units = _design_units(doc)
-        standard = core.default_standard(units)
+        start = drawing_settings.new_defaults()  # (what a person keeps for new drawings)
+        standard = start.get("standard") or core.default_standard(units)
         self.reference = QtWidgets.QLabel(doc.Label)
         self.layout.addRow("Design", self.reference)
         # Fusion's New Drawing > From Animation: the drawing shows a storyboard's end
@@ -1655,8 +1661,15 @@ class CreateDrawingPanel(taskui.Panel):
         self.layout.addRow("Standard", self.standard)
         self.units = _combo(core.UNITS, units)
         self.layout.addRow("Units", self.units)
-        self.sheet = _combo(core.sheet_names(standard), core.DEFAULT_SHEET[standard])
+        self.sheet = _combo(
+            core.sheet_names(standard), start.get("sheet") or core.DEFAULT_SHEET[standard]
+        )
         self.layout.addRow("Sheet Size", self.sheet)
+        self.projection = _combo(
+            ["By the standard"] + list(drawing_settings.PROJECTIONS), start["projection"] or None
+        )
+        self.projection.setObjectName("Fission180DrawingProjection")
+        self.layout.addRow("Projection", self.projection)
         self.views = _combo(["Manual (place the base view)", "Automatic (base, projected, iso)"])
         self.layout.addRow("Views", self.views)
         self.contents.currentTextChanged.connect(self._contents_changed)
@@ -1699,6 +1712,10 @@ class CreateDrawingPanel(taskui.Panel):
             from . import drawing_templates
 
             title_block, layout = drawing_templates.chosen(self.template.currentText())
+            settings = drawing_settings.new_defaults()
+            projection = self.projection.currentText()
+            known = projection in drawing_settings.PROJECTIONS
+            settings["projection"] = projection if known else ""
             self.page = drawing.create_drawing(
                 self.doc,
                 sources,
@@ -1708,6 +1725,7 @@ class CreateDrawingPanel(taskui.Panel):
                 title_block=title_block,
                 contents=self.contents.currentText(),
                 layout=layout,
+                settings=settings,
             )
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
@@ -3197,7 +3215,12 @@ class TextPanel(DrawingPanel):
         self.text = QtWidgets.QPlainTextEdit("\n".join(note.Text) if note is not None else "")
         self.text.setObjectName("Fission180DrawingText")
         self.text.setMaximumHeight(90)
-        self.size = LengthBox(page, 1.0, 50.0, float(note.TextSize) if note is not None else 3.5)
+        self.size = LengthBox(
+            page,
+            1.0,
+            50.0,
+            float(note.TextSize) if note is not None else drawing_settings.text_height(page),
+        )
         self.size.setObjectName("Fission180DrawingTextHeight")
         self.layout.addRow("Text", self.text)
         self.layout.addRow("Height", self.size)
@@ -3497,6 +3520,31 @@ def edit_view(view):
     return _open_panel(lambda: EditViewPanel(page, view), "edit view")
 
 
+LOGO_PIXELS = 1200  # a bigger picture is made smaller: a logo is a few centimetres wide
+
+
+def _picture_bytes(path):
+    """A picture file as the bytes of a PNG or JPEG: as it is when it is one of a fair size,
+    else drawn into a PNG (a TIFF, an SVG, a photo of 6000 pixels)."""
+    with open(path, "rb") as handle:
+        raw = handle.read(40_000_000)
+    size = core.picture_size(raw)
+    if size and max(size) <= LOGO_PIXELS:
+        return raw
+    reader = QtGui.QImageReader(path)
+    reader.setAutoTransform(True)
+    full = reader.size()
+    if full.isValid() and (max(full.width(), full.height()) > LOGO_PIXELS or not size):
+        reader.setScaledSize(full.scaled(LOGO_PIXELS, LOGO_PIXELS, QtCore.Qt.KeepAspectRatio))
+    image = reader.read()
+    if image.isNull():
+        raise ValueError("That file is not a picture that can be read: %s" % reader.errorString())
+    data = QtCore.QBuffer()
+    data.open(QtCore.QIODevice.WriteOnly)
+    image.save(data, "PNG")
+    return bytes(data.data())
+
+
 class TitleBlockPanel(DrawingPanel):
     """Fusion: double-click the title block to fill it in. A field typed here stops
     following the design."""
@@ -3510,12 +3558,30 @@ class TitleBlockPanel(DrawingPanel):
             raise drawing.DrawingError("This sheet has no title block.")
         values = drawing.title(page)
         self.fields = {}
-        for key in core.TITLE_KEYS:
+        # (a layout of its own: its fields in its order, those a person added too)
+        layout = drawing.layout_of(page)
+        captions = {c[0]: str(c[1]).strip().capitalize() for c in (layout or {}).get("cells", [])}
+        for key in core.layout_keys(layout) if layout else core.TITLE_KEYS:
             field = QtWidgets.QLineEdit(values.get(key, ""))
             field.setObjectName("Fission180Title_" + key)
             self.fields[key] = field
-            self.layout.addRow(core.TITLE_CAPTIONS.get(key, key), field)
+            caption = core.TITLE_CAPTIONS.get(key) or captions.get(key) or key
+            self.layout.addRow(caption, field)
             field.textEdited.connect(lambda text, k=key: self._edited(k, text))
+        logo = QtWidgets.QWidget()
+        row = QtWidgets.QHBoxLayout(logo)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.logo_button = QtWidgets.QPushButton("Choose...")
+        self.logo_button.setObjectName("Fission180TitleLogo")
+        self.logo_button.setToolTip("A picture of your own in the title block (PNG, JPEG...)")
+        self.logo_button.clicked.connect(lambda: self.choose_logo())
+        self.no_logo_button = QtWidgets.QPushButton("Remove")
+        self.no_logo_button.setObjectName("Fission180TitleNoLogo")
+        self.no_logo_button.clicked.connect(lambda: self.set_logo(None))
+        self.no_logo_button.setEnabled(bool((layout or {}).get("logo")))
+        row.addWidget(self.logo_button)
+        row.addWidget(self.no_logo_button)
+        self.layout.addRow("Logo", logo)
         self.finish_layout()
         self.say("Type into the fields; OK keeps them.")
 
@@ -3524,6 +3590,29 @@ class TitleBlockPanel(DrawingPanel):
 
         drawing_sheets.set_title_everywhere(self.page, {key: text})
         self.schedule()
+
+    def choose_logo(self):
+        path, _kind = QtWidgets.QFileDialog.getOpenFileName(
+            self.form, "Logo", "", "Pictures (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.svg *.webp)"
+        )
+        if path:
+            self.set_logo(path)
+
+    def set_logo(self, path):
+        """The picture of a file as the drawing's logo, on every sheet (None: no logo)."""
+        from . import drawing_sheets
+
+        try:
+            logo = core.logo_of(_picture_bytes(path)) if path else None
+            drawing_sheets.set_logo(self.page, logo)
+            self.message.setText("")
+            self.no_logo_button.setEnabled(logo is not None)
+            self.schedule()
+        except (ValueError, OSError, drawing.DrawingError) as exc:
+            self.message.setText(str(exc))
+        except Exception as exc:
+            self.message.setText("The logo could not be used: %s" % exc)
+            warn("logo: %s" % exc)
 
     @classmethod
     def start(cls, page):
