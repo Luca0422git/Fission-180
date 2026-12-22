@@ -706,6 +706,104 @@ def hole_across_a_bend():
         _call("undo")
 
 
+def front_plane_flange():
+    """A flange of a sketch on the Front plane goes to +Y, as an extrude of that sketch: it went
+    to -Y. One made before, or by an older step list, stays where it is."""
+    from fission180 import sheetmetal_flange as flange
+    from fission180.ai.ops import step_rules
+
+    def box():
+        found = _shape().BoundBox
+        return [round(found.YMin, 6), round(found.YMax, 6)]
+
+    plate = _sketch({"rect": [0, 0, 60, 40]}, plane="XZ")
+    said = _state["text"]
+    base = _call("flange", kind="base", profile=plate)
+    _print("goes +Y" in said and box() == [0, 1], "a plate on XZ: y %s (%s)" % (box(), said[-90:]))
+    _call("extrude", profile=plate, distance=5, operation="new_body")
+    other = [o for o in _doc().Objects if o.TypeId == "PartDesign::Body"][-1].Shape.BoundBox
+    _print(abs(other.YMin) < 1e-6 and abs(other.YMax - 5) < 1e-6,
+           "...an extrude of its sketch: y %.3f to %.3f" % (other.YMin, other.YMax))
+    step = [o for o in _doc().Objects if flange.is_flange(o)][0]
+    step.setPropertyStatus(flange.FRONT, "-LockDynamic")
+    step.removeProperty(flange.FRONT)  # (a design saved before)
+    step.touch()
+    _doc().recompute()
+    _print(base is not None and box() == [-1, 0], "...a flange without the note: y %s" % box())
+    flange.update(step, options={"orientation": "side2"})
+    _doc().recompute()
+    _print(box() == [0, 1], "...its other side, edited: y %s" % box())
+
+    for flip, want in ((False, [0, 25]), (True, [-25, 0])):
+        _call("new_design")
+        line = _call("create_curve_sketch", plane="XZ",
+                     curves=[{"polyline": [[0, 0], [30, 0], [30, 20]]}])
+        _call("flange", kind="contour", profile=line, distance=25, flip=flip)
+        _print(box() == want, "a contour flange on XZ, flip %s: y %s" % (flip, box()))
+    _call("new_design")
+    plate = _sketch({"rect": [0, 0, 60, 40]}, plane="XZ")
+    now, step_rules.FLANGE_AWAY = step_rules.FLANGE_AWAY, 99  # (as an older step list is built)
+    try:
+        _call("flange", kind="base", profile=plate)
+    finally:
+        step_rules.FLANGE_AWAY = now
+    _print(box() == [-1, 0], "...by step rules 10: y %s" % box())
+
+
+def answers_for_an_ai():
+    """What a fresh AI missed (a folded shelf bracket, 2026-12-22): the sheet edges near a point
+    with none, the flat pattern in inspect_design, a rule's answer without its 20 fields."""
+    _call("sheet_metal_rule", rule="Thin", **{"from": "Steel (mm)"},
+          set={"thickness": 1.5, "miter_gap": 0.4}, active=True)
+    rule = _data()["rule"]
+    _print(sorted(rule) == ["bend_radius", "in_mm", "k_factor", "miter_gap", "name", "thickness",
+                            "units"], "the rule's answer: %s" % sorted(rule))
+    _print(rule["in_mm"] == {"thickness": 1.5, "bend_radius": 1.5, "miter_gap": 0.4},
+           "...%s" % rule["in_mm"])
+    _call("sheet_metal_rule", rule="Thin")
+    _print(len(_data()["rule"]) == 17, "...looked at: %d fields" % len(_data()["rule"]))
+    _plate()
+    done = _edge((50, 2, 0), height=20)
+    said = _state["text"]
+    _print(done is None and "[50, 0, 0] (2 mm away)" in said and said.count("mm away)") == 3,
+           "no edge there: %s" % said[:260])
+    _print(_edge((50, 0, 0), height=20) is not None and _shape().BoundBox.ZMin < -19,
+           "...the edge it names is one, and the underside's edge bends down")
+    _call("inspect_design", snapshot=False)
+    _print("flat_patterns" not in _data(), "no flat pattern: nothing is said")
+    size = _flat(dict(BOTTOM, normal=[0, 0, 1], at={"axis": "z", "value": "max"}))
+    _call("inspect_design", snapshot=False)
+    line = _data().get("flat_patterns", [""])[0]
+    _print(line.startswith("Flat") and "%s x " % size[1] in line and "1 bend, up to date" in line,
+           "inspect_design: %s" % line)
+
+
+def flat_square_to_the_fold():
+    """A triangular web with flanges on its two legs lay on its slanted edge: 176.5 x 146.5 mm of
+    sheet became a tilted, bigger blank. A flat pattern saved before stays as it was."""
+    from fission180 import flatpattern
+
+    _sheet((0, 0), (150, 0), (0, 120))
+    _edge((60, 0, 1), (0, 50, 1), height=25)
+    # by hand: a flange of 25 inside the sheet adds 25 + 1 - 2 - 2 + the allowance of the bend
+    more = 25.0 + 1.0 - 2.0 - 2.0 + _allowance()
+    found = _flat()
+    _near("a triangular web, laid square: long side", found[1], 150 + more, 1e-3)
+    _near("...short side", found[0], 120 + more, 1e-3)
+    _print("%.4f" % found[1] in _state["text"].split("{")[0], "...the answer says the blank's size")
+    fp = flatpattern.all_of(_doc())[0]
+    setattr(fp, flatpattern.SQUARE, False)  # (one saved before)
+    _doc().recompute()
+    _print(fp.FlatLength.Value > 200, "...one saved before stays: %.3f" % fp.FlatLength.Value)
+    for old in flatpattern.all_of(_doc()):
+        _doc().removeObject(old.Name)
+    _call("new_design")
+    _sheet((0, 0), (150, 0), (0, 120))
+    found = _flat()
+    slant = math.hypot(150, 120)
+    _near("no fold: along the longest edge", found[1], slant, 1e-3)
+
+
 def no_teeth_in_a_corner():
     """A miter gap wider than the corner relief reaches left the corner of the plate standing
     between the two bends, one or two teeth of 0.4 to 1.8 mm. By hand, 2 mm sheet and radius,
@@ -1050,7 +1148,8 @@ CASES = [corner_closure_picks, steps_in_between, trimmed_edge_again, its_own_wal
          plate_of_holes, why_it_is_no_sheet, flange_in_a_notch, hem_in_a_notch,
          one_boss_on_a_big_plate, saved_before_the_reliefs, many_flanges_at_once,
          every_face_free_form, mirrored_component, flat_folds_back, hole_across_a_bend,
-         no_teeth_in_a_corner,
+         front_plane_flange, answers_for_an_ai,
+         flat_square_to_the_fold, no_teeth_in_a_corner,
          later_steps_follow_a_corner, flat_says_what_is_wrong, sketch_on_the_far_side,
          two_radii_converted, rule_follows_a_parameter,
          plastic_rule_follows_a_parameter, lid_from_either_side]

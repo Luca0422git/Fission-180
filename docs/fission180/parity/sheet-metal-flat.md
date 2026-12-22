@@ -55,7 +55,7 @@ m-p/12566467); SolidWorks' help (an analogue) says fillets become bends.
 | Bend lines (centre) and bend extents (tangent lines); up / down; up bends red in drawings | Shown on the flat: centre lines red (up) / blue (down), extent lines grey; right-click > Show/Hide Bend Lines / Bend Extents | A[R36], A[R37], F[F9] |
 | The flat pattern follows edits of the folded model | Same: it recomputes when the body changes; the stationary face is found again by where it was when face names change, and when it only moved along its normal (a new rule thickness moves the plate's top face: QA), else by its name while it is still flat (a Move step that turns the part: QA); the flat is laid out from the body's own frame, so a moved body keeps it; while an Unfold has no Refold yet the flat pattern shows the body as it was before that Unfold (all its bend lines; cuts made while unfolded come with the Refold) and Create Flat Pattern says to Refold first (QA) | G |
 | Timeline "FlatPattern1" | Not a timeline step (the browser row only) | F[F10], G |
-| Flat placed on XY | The stationary face at z = 0 facing +Z, the sheet below, its longest straight edge along +X, the outline's corner at the origin | G |
+| Flat placed on XY | The stationary face at z = 0 facing +Z, the sheet below, along +X its longest straight edge that runs along or across the longest fold (a triangular web lay tilted on its slanted edge, more sheet than needed; without a fold the longest edge; flat patterns saved before 2026-12-22 keep the longest edge), the outline's corner at the origin | G |
 
 ### A drawing of the flat pattern
 
