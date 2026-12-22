@@ -5,10 +5,18 @@ then watches every key: it asked "Do you really wish to abort the current operat
 
 A  Esc stops the work; B  a click on Cancel does; C  a window without Cancel stays up on Esc and
 the work goes on to its end. In all three no question of FreeCAD's shows, no window is left, the
-main window has the keys again."""
+main window has the keys again. D  The same with a sketch open, when keys wait for the end of a
+recompute (recompute_keys.py): Esc and Cancel of the window still work at once.
+
+E  With a sketch open, a design whose recomputes take long (recompute_keys.LONG_S, here 0.5 s): the
+first one keeps what is pressed; in the next one Esc brings FreeCAD's question, Yes stops it: the
+steps after are not computed. F  The same for a dialog's preview."""
+
+import time
 
 import FreeCAD as App
-from PySide import QtCore, QtWidgets
+import FreeCADGui as Gui
+from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
@@ -89,9 +97,103 @@ def check(stopped):
     return step
 
 
+class Part:
+    """A step of 0.7 s; presses Esc in the middle when asked."""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        long["ran"].append(obj.Name)
+        if long["esc"] and obj.Name == "First":
+            QtWidgets.QApplication.postEvent(
+                Gui.getMainWindow(),
+                QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape, QtCore.Qt.NoModifier))
+        if obj.Name == "First":
+            time.sleep(0.7)  # a slow part on purpose (the app under test)
+
+
+long = {"ran": [], "esc": False, "asked": 0}
+
+
+def sketch_open():
+    from fission180 import sketch_mode
+
+    doc = App.ActiveDocument
+    sketch = doc.addObject("Sketcher::SketchObject", "Open")
+    doc.recompute()
+    Gui.ActiveDocument.setEdit(sketch.Name)
+    h.wait_for(lambda: sketch_mode.current() is not None, "the sketch to open")
+
+
+def long_parts():
+    from fission180 import recompute_keys
+
+    doc = App.ActiveDocument
+    before = None
+    for name in ("First", "Second", "Third"):
+        obj = doc.addObject("App::FeaturePython", name)
+        obj.addProperty("App::PropertyLink", "After")
+        obj.After = before
+        Part(obj)
+        before = obj
+    recompute_keys._took.clear()
+    recompute_keys.LONG_S[0] = 0.5
+
+
+def long_work(how, esc):
+    def step():
+        from fission180 import preview
+
+        doc = App.ActiveDocument
+        long.update(ran=[], esc=esc, asked=0)
+        h.state["allow_native_dialogs"] = esc  # (FreeCAD's question is what is looked for)
+
+        def answer():
+            for w in QtWidgets.QApplication.topLevelWidgets():
+                if isinstance(w, QtWidgets.QMessageBox) and w.isVisible():
+                    long["asked"] += 1
+                    w.button(QtWidgets.QMessageBox.Yes).click()
+
+        timer = QtCore.QTimer()
+        timer.timeout.connect(answer)
+        timer.start(20)
+        try:
+            doc.getObject("First").touch()
+            preview.recompute(doc) if how == "preview" else doc.recompute()
+        finally:
+            timer.stop()
+            long["esc"] = False
+        if esc:
+            h.check("%s: Esc asks, Yes stops a long recompute" % how,
+                    long["asked"] == 1 and "Third" not in long["ran"], long)
+            h.settle()  # (FreeCAD's line comes to the Report view a moment later)
+            said = h.new_errors()
+            h.check("%s: nothing else is said" % how, all("User aborted" in line for line in said), said)
+        else:
+            h.check("%s: worked out to the end, nothing asked" % how,
+                    not long["asked"] and long["ran"] == ["First", "Second", "Third"], long)
+
+    step.__name__ = "long_%s_%s" % (how, esc)
+    return step
+
+
+def long_done():
+    from fission180 import recompute_keys
+
+    h.state["allow_native_dialogs"] = False
+    recompute_keys.LONG_S[0] = 5.0
+    group = App.ParamGet(recompute_keys.PARAMS)
+    h.check("FreeCAD's own setting is as before", group.GetBool(recompute_keys.KEY, True))
+    h.check("the sketch is still open", h.in_sketch() is not None)
+
+
 h.run(
     "progress_windows",
     [i.new_design("Progress"), work("esc"), check(True), work("click"), check(True),
-     work("esc, no Cancel"), check(False)],
+     work("esc, no Cancel"), check(False),
+     sketch_open, work("esc"), check(True), work("click"), check(True),
+     long_parts, long_work("sketch", False), long_work("sketch", True),
+     long_work("preview", False), long_work("preview", True), long_done],
     paced_by="state",
 )

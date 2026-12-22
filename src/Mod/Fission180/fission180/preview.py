@@ -46,19 +46,21 @@ def quiet():
 
 
 @contextlib.contextmanager
-def keys_wait():
+def keys_wait(doc=None):
     """Keys typed while a preview is computed wait for its end. FreeCAD looks at the keyboard
     between the steps of a long recompute and throws the keys away (Gui/ProgressBar.cpp): of
     "105" typed as the distance of a pattern the 0 was lost, and OK made 15. Without the
     recompute's progress (its own setting CanAbortRecompute) nothing is read before the end.
     With a mouse button down it stays as it is (drag_guard.py ends a drag whose release was
-    thrown away)."""
+    thrown away), and in a design that takes long: there Esc must be able to stop it
+    (recompute_keys.is_long). doc: the active design when left out."""
     group = None
     try:
-        from . import pointer
+        from . import pointer, recompute_keys
         from .compat import QtCore
 
-        if App.GuiUp and pointer.buttons() == QtCore.Qt.NoButton:
+        slow = recompute_keys.is_long(doc or App.ActiveDocument)
+        if App.GuiUp and not slow and pointer.buttons() == QtCore.Qt.NoButton:
             found = App.ParamGet("User parameter:BaseApp/Preferences/Document")
             if found.GetBool("CanAbortRecompute", True):
                 found.SetBool("CanAbortRecompute", False)
@@ -143,7 +145,7 @@ def recompute(doc):
     "Working…": its picture stands still meanwhile (vr_feedback.busy)."""
     from . import vr_feedback
 
-    with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet(), keys_wait():
+    with vr_feedback.busy("Working on %s…" % doc.Label, slow_key=doc.Name), quiet(), keys_wait(doc):
         names = _waiting(doc)
         if names:
             doc.recompute([o for o in doc.Objects if o.Name not in names])

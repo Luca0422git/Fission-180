@@ -7,12 +7,28 @@ Sketch from doing that; this does the same for every other recompute (a step mad
 formula, a follower) while the person is in the middle of something: FreeCAD's own setting
 CanAbortRecompute is off for its length, so nothing is read before the end. With nothing open a
 long rebuild keeps its progress bar and Esc; with a mouse button down nothing changes
-(drag_guard.py)."""
+(drag_guard.py).
+
+A recompute can only be stopped while FreeCAD reads the keyboard, so one that waits for its end
+cannot be: a design where one of the last RECENT recomputes took LONG_S or more keeps FreeCAD's way
+(progress bar, Esc and its question), with a dialog open too. Fission 180's own progress windows
+read their Esc and Cancel themselves (progress_window.py), whatever is set here."""
+
+import collections
+import time
 
 import FreeCAD as App
 
 PARAMS = "User parameter:BaseApp/Preferences/Document"
 KEY = "CanAbortRecompute"
+LONG_S = [5.0]  # (a list: the tests set it)
+RECENT = 5  # recomputes looked back on: small ones come between the long previews
+_took = {}  # design's name -> how long its last recomputes took, seconds
+
+
+def is_long(doc):
+    """This design's recomputes take so long that a person must be able to stop them."""
+    return doc is not None and max(_took.get(doc.Name, ()), default=0.0) >= LONG_S[0]
 
 
 def _busy_person():
@@ -28,11 +44,13 @@ def _busy_person():
 class _Watch:
     def __init__(self):
         self.off = None  # the document whose recompute runs with the setting off
+        self.began = {}  # design's name -> when its recompute began
 
     def slotBeforeRecomputeDocument(self, doc):
         try:
             self._back()
-            if _busy_person():
+            self.began[doc.Name] = time.monotonic()
+            if _busy_person() and not is_long(doc):
                 group = App.ParamGet(PARAMS)
                 if group.GetBool(KEY, True):
                     group.SetBool(KEY, False)
@@ -42,12 +60,21 @@ class _Watch:
 
     def slotRecomputedDocument(self, doc):
         try:
+            began = self.began.pop(doc.Name, None)
+            if began is not None:
+                times = _took.setdefault(doc.Name, collections.deque(maxlen=RECENT))
+                times.append(time.monotonic() - began)
             if self.off == doc.Name:
                 self._back()
         except Exception:
             pass
 
-    def slotDeletedDocument(self, _doc):
+    def slotDeletedDocument(self, doc):
+        try:
+            self.began.pop(doc.Name, None)
+            _took.pop(doc.Name, None)
+        except Exception:
+            pass
         self._back()
 
     def _back(self):
