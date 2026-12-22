@@ -131,6 +131,15 @@ def lookup(data, path):
     return value
 
 
+def _left_out(data, path):
+    """Only the last name of the path is missing: what holds it is there."""
+    holder, _dot, _name = path.rpartition(".")
+    try:
+        return isinstance(lookup(data, holder) if holder else data, dict)
+    except (KeyError, IndexError, ValueError, TypeError):
+        return False
+
+
 def check_expect(expect, answer):
     """Problems (sentences) of an answer against a block call's "expect"."""
     problems = []
@@ -156,6 +165,8 @@ def check_expect(expect, answer):
                 try:
                     got = lookup(data, path)
                 except (KeyError, IndexError, ValueError, TypeError):
+                    if want is None and _left_out(data, path):
+                        continue  # (null: usual, so the answer does not say it)
                     problems.append("the answer has no %s" % path)
                     continue
                 if (
