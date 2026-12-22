@@ -1,0 +1,792 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""CONFIGURE panel: Create Configured Design, Configuration Table (gap G-66). The work is done
+in configurations.py; this is the window. How Fusion does it, with the sources:
+docs/fission180/dev/hunt-reports/configurations.md.
+
+The table stays open beside the design (it holds no command and no undo step of its own):
+every change in it is one undo step, done at once, and it follows what is changed elsewhere.
+"""
+
+import json
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+from . import appearance, commands, components, doc_epoch, layout_items, material
+from . import configurations as conf
+from . import configurations_core as core
+from . import parameters_complete, ui_icon, ui_icon_path, warn
+from .compat import QtCore, QtGui, QtWidgets
+from .parameters_ui import ERROR_STYLE
+
+ROW = QtCore.Qt.UserRole  # the row's id
+COLUMN = QtCore.Qt.UserRole + 1  # the column's id ("" for the name)
+VALUE = QtCore.Qt.UserRole + 2  # what the cell holds (its text may be a label)
+CHOICES = QtCore.Qt.UserRole + 3  # [(value, label)] of a cell picked from a list
+ACTIVE_MARK = "●"
+_open = {"dialog": None, "configure": None}
+
+
+def _finish_open_command():
+    """A command or sketch that is open is finished first: it holds an undo step."""
+    if not commands.finish_open_dialog():
+        commands.tell("Finish the open command first (OK or Cancel in its panel).")
+        return False
+    return True
+
+
+# -- the cells ---------------------------------------------------------------------------------
+class CellDelegate(QtWidgets.QStyledItemDelegate):
+    """A list for a material, an appearance or a theme; a formula box that offers the
+    parameters' names for a size; a plain box for a name."""
+
+    def createEditor(self, parent, option, index):
+        choices = index.data(CHOICES)
+        if choices:
+            combo = QtWidgets.QComboBox(parent)
+            for value, label in choices:
+                combo.addItem(label, value)
+            combo.setMaxVisibleItems(16)
+            combo.activated.connect(lambda *_: self._picked(combo))
+            return combo
+        editor = super().createEditor(parent, option, index)
+        if index.data(COLUMN) and isinstance(editor, QtWidgets.QLineEdit):
+            parameters_complete.mark(editor)
+        return editor
+
+    def _picked(self, combo):
+        self.commitData.emit(combo)
+        self.closeEditor.emit(combo, QtWidgets.QAbstractItemDelegate.NoHint)
+
+    def setEditorData(self, editor, index):
+        if isinstance(editor, QtWidgets.QComboBox):
+            editor.setCurrentIndex(max(0, editor.findData(index.data(VALUE))))
+            return
+        super().setEditorData(editor, index)
+
+    def setModelData(self, editor, model, index):
+        if isinstance(editor, QtWidgets.QComboBox):
+            if editor.currentData() != index.data(VALUE):
+                model.setData(index, editor.currentData(), VALUE)
+            return
+        super().setModelData(editor, model, index)
+
+
+class Grid(QtWidgets.QTableWidget):
+    """The top table, or one theme table: a row per configuration (theme), a column per
+    aspect."""
+
+    def __init__(self, owner, theme_id=None):
+        super().__init__(0, 0)
+        self.owner = owner
+        self.theme_id = theme_id
+        self.setObjectName("Fission180ConfigurationTable" if theme_id is None else "Fission180ThemeTable")
+        self.setItemDelegate(CellDelegate(self))
+        self.verticalHeader().setVisible(False)
+        self.setSelectionMode(QtWidgets.QAbstractItemView.ExtendedSelection)
+        self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        self.customContextMenuRequested.connect(self._cell_menu)
+        header = self.horizontalHeader()
+        header.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
+        header.customContextMenuRequested.connect(self._header_menu)
+        self.itemChanged.connect(self._changed)
+        self.cellClicked.connect(self._clicked)
+        self._loading = False
+        self.columns = []
+
+    # the first column of the top table is the mark of the active configuration
+    @property
+    def lead(self):
+        return 2 if self.theme_id is None else 1
+
+    def fill(self, table):
+        self._loading = True
+        try:
+            holder = table if self.theme_id is None else core.theme(table, self.theme_id)
+            doc = self.owner.doc
+            self.columns = [c["id"] for c in holder["columns"]]
+            heads = [""] if self.theme_id is None else []
+            heads.append("Configuration" if self.theme_id is None else holder["name"])
+            for column in holder["columns"]:
+                heads.append(
+                    core.theme(table, column["theme"])["name"]
+                    if column["kind"] == core.THEME
+                    else conf.column_label(doc, column)
+                )
+            self.setColumnCount(len(heads))
+            self.setHorizontalHeaderLabels(heads)
+            self.setRowCount(len(holder["rows"]))
+            for r, item in enumerate(holder["rows"]):
+                self._fill_row(table, holder, r, item)
+            self.resizeColumnsToContents()
+        finally:
+            self._loading = False
+
+    def _fill_row(self, table, holder, r, item):
+        used = core.shown_by(table, item["id"], self.columns[0]) if self.columns else False
+        if self.theme_id is None:
+            used = item["id"] == table["active"]
+            mark = self._cell(r, 0, ACTIVE_MARK if used else "", item["id"], None, edit=False)
+            mark.setTextAlignment(QtCore.Qt.AlignCenter)
+            mark.setToolTip("The active configuration" if used else "Click to make it active")
+        name = self._cell(r, self.lead - 1, item["name"], item["id"], "")
+        if used:
+            font = name.font()
+            font.setBold(True)
+            name.setFont(font)
+        for c, column in enumerate(holder["columns"]):
+            value = item["cells"].get(column["id"])
+            if column["kind"] == core.THEME:
+                rows = core.theme(table, column["theme"])["rows"]
+                choices = [(t["id"], t["name"]) for t in rows]
+                text = dict(choices).get(value, "")
+            else:
+                choices = self.owner.choices(column)
+                text = conf.value_words(self.owner.doc, column, value)
+            switch = column["kind"] in core.SWITCHES
+            cell = self._cell(r, self.lead + c, text, item["id"], column["id"], edit=not switch)
+            cell.setData(VALUE, value)
+            if choices:
+                cell.setData(CHOICES, choices)
+                cell.setToolTip("Double-click to pick another one")
+            if switch:
+                cell.setToolTip("Click to change it")
+
+    def _cell(self, r, c, text, row_id, column_id, edit=True):
+        cell = QtWidgets.QTableWidgetItem(str(text))
+        cell.setData(ROW, row_id)
+        cell.setData(COLUMN, column_id)
+        if not edit:
+            cell.setFlags(cell.flags() & ~QtCore.Qt.ItemIsEditable)
+        self.setItem(r, c, cell)
+        return cell
+
+    def cell_of(self, row_id, column_id=""):
+        """The item of a cell ("" the name), or None (for the tests and Rename)."""
+        for r in range(self.rowCount()):
+            for c in range(self.columnCount()):
+                item = self.item(r, c)
+                if item is not None and item.data(ROW) == row_id and item.data(COLUMN) == column_id:
+                    return item
+        return None
+
+    def rows_selected(self):
+        found = []
+        for index in self.selectedIndexes():
+            row_id = index.data(ROW)
+            if row_id and row_id not in found:
+                found.append(row_id)
+        return found
+
+    # -- changes -------------------------------------------------------------------------------
+    def _changed(self, item):
+        if self._loading:
+            return
+        row_id, column_id = item.data(ROW), item.data(COLUMN)
+        doc = self.owner.doc
+        if column_id == "":
+            if self.theme_id is None:
+                self.owner.run(lambda: conf.rename_row(doc, row_id, item.text()))
+            else:
+                self.owner.run(
+                    lambda: conf.rename_theme_row(doc, self.theme_id, row_id, item.text())
+                )
+            return
+        if column_id is None:
+            return
+        value = item.data(VALUE) if item.data(CHOICES) else item.text()
+        self.owner.run(lambda: conf.set_cell(doc, row_id, column_id, value))
+
+    def _clicked(self, r, c):
+        item = self.item(r, c)
+        if item is None:
+            return
+        row_id, column_id = item.data(ROW), item.data(COLUMN)
+        if column_id is None:
+            self.owner.activate(row_id)
+            return
+        if column_id and isinstance(item.data(VALUE), bool):
+            value = not item.data(VALUE)
+            self.owner.run(lambda: conf.set_cell(self.owner.doc, row_id, column_id, value))
+
+    # -- menus ---------------------------------------------------------------------------------
+    def _cell_menu(self, pos):
+        item = self.itemAt(pos)
+        if item is None:
+            return
+        if not item.isSelected():
+            self.setCurrentItem(item)
+        menu = self.row_menu(item.data(ROW), item.data(COLUMN))
+        menu.popup(self.viewport().mapToGlobal(pos))
+
+    def row_menu(self, row_id, column_id=None):
+        """The right-click menu of a row: a configuration, or a theme of a theme table."""
+        owner, doc = self.owner, self.owner.doc
+        table = conf.load(doc)
+        menu = QtWidgets.QMenu(self)
+        menu.setObjectName("Fission180ConfigurationRowMenu")
+        menu.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        picked = self.rows_selected() or [row_id]
+        if row_id not in picked:
+            picked = [row_id]
+
+        def add(text, fn, on=True, icon=None):
+            action = menu.addAction(ui_icon(icon), text) if icon else menu.addAction(text)
+            action.setEnabled(bool(on))
+            action.triggered.connect(lambda *_: QtCore.QTimer.singleShot(0, fn))
+
+        one = len(picked) == 1
+        if self.theme_id is not None:
+            theme = self.theme_id
+            add("Rename", lambda: self.edit_name(row_id))
+            add("Duplicate", lambda: owner.run(lambda: conf.add_theme_row(doc, theme, row_id)))
+            add(
+                "Delete",
+                lambda: owner.run(lambda: conf.delete_theme_row(doc, theme, row_id)),
+                icon="delete",
+            )
+            return menu
+        ids = [r["id"] for r in table["rows"]]
+        at = ids.index(row_id)
+        add("Activate", lambda: owner.activate(row_id), one and row_id != table["active"])
+        menu.addSeparator()
+        add("Rename", lambda: self.edit_name(row_id), one)
+        add("Duplicate", lambda: owner.run(lambda: conf.copy_rows(doc, picked)))
+        add("Move Up", lambda: owner.run(lambda: conf.move_row(doc, row_id, at - 1)), one and at > 1)
+        add(
+            "Move Down",
+            lambda: owner.run(lambda: conf.move_row(doc, row_id, at + 1)),
+            one and 0 < at < len(ids) - 1,
+        )
+        menu.addSeparator()
+        add(
+            "Delete",
+            lambda: owner.run(lambda: conf.delete_rows(doc, picked)),
+            ids[0] not in picked,
+            "delete",
+        )
+        return menu
+
+    def edit_name(self, row_id):
+        item = self.cell_of(row_id)
+        if item is not None:
+            self.setCurrentItem(item)
+            self.editItem(item)
+
+    def _header_menu(self, pos):
+        header = self.horizontalHeader()
+        at = header.logicalIndexAt(pos)
+        if at < self.lead - 1:
+            return
+        menu = self.name_menu() if at < self.lead else self.column_menu(self.columns[at - self.lead])
+        if menu is not None:
+            menu.popup(header.mapToGlobal(pos))
+
+    def name_menu(self):
+        if self.theme_id is None:
+            return None
+        menu = QtWidgets.QMenu(self)
+        menu.setObjectName("Fission180ConfigurationColumnMenu")
+        menu.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        rename = menu.addAction("Rename Theme Table...")
+        rename.triggered.connect(
+            lambda *_: QtCore.QTimer.singleShot(0, lambda: self.owner.rename_theme(self.theme_id))
+        )
+        return menu
+
+    def column_menu(self, column_id):
+        """The right-click menu of a column's header."""
+        owner, doc = self.owner, self.owner.doc
+        table = conf.load(doc)
+        holder, column = core.place_of(table, column_id)
+        ids = [c["id"] for c in (holder or table)["columns"]]
+        at = ids.index(column_id)
+        menu = QtWidgets.QMenu(self)
+        menu.setObjectName("Fission180ConfigurationColumnMenu")
+        menu.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+
+        def add(text, fn, on=True, to=menu, icon=None):
+            action = to.addAction(ui_icon(icon), text) if icon else to.addAction(text)
+            action.setEnabled(bool(on))
+            action.triggered.connect(lambda *_: QtCore.QTimer.singleShot(0, fn))
+
+        words = {
+            "suppress": ("Suppress All", "Unsuppress All"),
+            "visible": ("Show All", "Hide All"),
+        }.get(column["kind"])
+        if words:
+            add(words[0], lambda: owner.run(lambda: conf.set_column(doc, column_id, "on")))
+            add(words[1], lambda: owner.run(lambda: conf.set_column(doc, column_id, "off")))
+            add("Invert", lambda: owner.run(lambda: conf.set_column(doc, column_id, "invert")))
+            menu.addSeparator()
+        add("Move Left", lambda: owner.run(lambda: conf.move_column(doc, column_id, at - 1)), at > 0)
+        add(
+            "Move Right",
+            lambda: owner.run(lambda: conf.move_column(doc, column_id, at + 1)),
+            at < len(ids) - 1,
+        )
+        if column["kind"] == core.THEME:
+            add("Rename Theme Table...", lambda: owner.rename_theme(column["theme"]))
+        elif holder is None:
+            picked = [i for i in self.columns_selected() if self._can_theme(table, i)]
+            if column_id not in picked:
+                picked = [column_id]
+            to = menu.addMenu("Move to Theme Table")
+            add("New Theme Table", lambda: owner.run(lambda: conf.make_theme(doc, picked)), to=to)
+            for other in table["themes"]:
+                if other["kind"] == core.CUSTOM:
+                    add(
+                        other["name"].replace("&", "&&"),
+                        lambda t=other["id"]: owner.run(
+                            lambda: conf.move_to_theme(doc, column_id, t)
+                        ),
+                        to=to,
+                    )
+        elif holder["kind"] == core.CUSTOM:
+            add("Move to Top Table", lambda: owner.run(lambda: conf.move_to_top(doc, column_id)))
+        menu.addSeparator()
+        add(
+            "Remove Column",
+            lambda: owner.run(lambda: conf.remove_column(doc, column_id)),
+            icon="delete",
+        )
+        return menu
+
+    def _can_theme(self, table, column_id):
+        holder, column = core.place_of(table, column_id)
+        return holder is None and column["kind"] != core.THEME
+
+    def columns_selected(self):
+        found = []
+        for index in self.selectedIndexes():
+            column_id = index.data(COLUMN)
+            if column_id and column_id not in found:
+                found.append(column_id)
+        return found
+
+
+# -- the window --------------------------------------------------------------------------------
+class ConfigurationTable(QtWidgets.QDialog):
+    def __init__(self, doc):
+        super().__init__(Gui.getMainWindow())
+        self.doc = doc
+        self.doc_name = doc.Name
+        self.setObjectName("Fission180ConfigurationDialog")
+        self.setWindowTitle("Configuration Table")
+        self.setWindowIcon(ui_icon("configuration_table"))
+        self.setAttribute(QtCore.Qt.WA_DeleteOnClose)
+        self.resize(760, 380)
+        self._shown = None
+        self._gate = doc_epoch.Gate()
+        self._choices = {}
+        layout = QtWidgets.QVBoxLayout(self)
+        head = QtWidgets.QHBoxLayout()
+        self.count = QtWidgets.QSpinBox()
+        self.count.setObjectName("Fission180ConfigurationCount")
+        self.count.setRange(1, 100)
+        self.count.setToolTip("How many configurations to add")
+        head.addWidget(self.count)
+        self.add_button = self._button(
+            head,
+            "Add Configurations",
+            "New configurations at the bottom, each a copy of the active one",
+            lambda: self.run(lambda: conf.add_rows(self.doc, self.count.value())),
+        )
+        self.configure_button = self._button(
+            head,
+            "Configure...",
+            "Pick what differs between the configurations: parameters, sizes, suppressed "
+            "features, what is shown, materials and appearances",
+            lambda: open_configure(self.doc),
+        )
+        self.theme_button = self._button(
+            head,
+            "Create Theme Table",
+            "Put the selected columns together into a table of their own: each configuration "
+            "then picks one of its rows",
+            self.make_theme,
+        )
+        head.addStretch(1)
+        layout_items.add_layout(layout, head)
+        self.top = Grid(self)
+        layout.addWidget(self.top, 3)
+        self.themes = QtWidgets.QTabWidget()
+        self.themes.setObjectName("Fission180ThemeTables")
+        layout.addWidget(self.themes, 2)
+        self.message = QtWidgets.QLabel("")
+        self.message.setObjectName("Fission180ConfigurationMessage")
+        self.message.setWordWrap(True)
+        self.message.setStyleSheet(ERROR_STYLE)
+        layout.addWidget(self.message)
+        buttons = QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.Close)
+        for button in buttons.buttons():
+            button.setAutoDefault(False)  # Enter in a cell ends the cell, not the window
+        buttons.rejected.connect(self.close)
+        layout.addWidget(buttons)
+        self.timer = QtCore.QTimer(self)
+        self.timer.setInterval(400)
+        self.timer.timeout.connect(self._follow)
+        self.timer.start()
+        self.reload()
+
+    def _button(self, row, text, tip, fn):
+        button = QtWidgets.QPushButton(text)
+        button.setObjectName("Fission180Configuration" + text.replace(" ", "").strip("."))
+        button.setToolTip(tip)
+        button.setAutoDefault(False)
+        button.clicked.connect(lambda *_: fn())
+        row.addWidget(button)
+        return button
+
+    # -- showing -------------------------------------------------------------------------------
+    def _follow(self):
+        """What is changed elsewhere (Change Parameters, an eye, Undo) shows here too."""
+        try:
+            if self.doc_name not in App.listDocuments():
+                self.close()
+                return
+            key = doc_epoch.key()
+            if self.editing() or doc_epoch.busy() or not self._gate.ready(key):
+                return
+            self._gate.done(key)
+            self.reload()
+        except Exception as exc:
+            warn("configurations: the table did not follow the design: %s" % exc)
+
+    def editing(self):
+        return any(
+            g.state() == QtWidgets.QAbstractItemView.EditingState for g in [self.top] + self.grids()
+        )
+
+    def grids(self):
+        return [self.themes.widget(i) for i in range(self.themes.count())]
+
+    def reload(self, force=False):
+        table = conf.load(self.doc)
+        if table is None:  # (Undo took Create Configured Design back)
+            self.close()
+            return
+        labels = [conf.column_label(self.doc, c) for _t, c in core.places(table)]
+        shown = json.dumps([table, labels, self.doc.Label], sort_keys=True)
+        if shown == self._shown and not force:
+            return
+        self._shown = shown
+        self._choices = {}
+        self.setWindowTitle("Configuration Table: %s" % self.doc.Label)
+        self.top.fill(table)
+        wanted = [t["id"] for t in table["themes"]]
+        if [g.theme_id for g in self.grids()] != wanted:
+            at = self.themes.currentWidget().theme_id if self.themes.count() else None
+            for grid in self.grids():
+                self.themes.removeTab(self.themes.indexOf(grid))
+                grid.deleteLater()
+            for theme in table["themes"]:
+                self.themes.addTab(Grid(self, theme["id"]), "")
+            if at in wanted:
+                self.themes.setCurrentIndex(wanted.index(at))
+        for i, theme in enumerate(table["themes"]):
+            self.themes.setTabText(i, theme["name"].replace("&", "&&"))
+            self.themes.widget(i).fill(table)
+        self.themes.setVisible(bool(wanted))
+        self.theme_button.setEnabled(any(c["kind"] != core.THEME for c in table["columns"]))
+
+    def choices(self, column):
+        """[(value, label)] of a cell picked from a list, or None."""
+        kind = column["kind"]
+        if kind not in ("material", "appearance"):
+            return None
+        if kind not in self._choices:
+            if kind == "material":
+                found = [(row["key"], row["label"]) for row in material.available()]
+            else:
+                found = [("", "From its material")]
+                for look, _users in appearance.looks_in_design(self.doc):
+                    if look["key"] != appearance.DEFAULT_KEY:
+                        found.append((look["key"], look["label"]))
+                have = {key for key, _label in found}
+                found += [
+                    (look["key"], look["label"])
+                    for look in appearance.my_looks() + appearance.library()
+                    if look["key"] not in have
+                ]
+            self._choices[kind] = found
+        return self._choices[kind]
+
+    # -- doing ---------------------------------------------------------------------------------
+    def say(self, text):
+        self.message.setText(("⚠ " + text) if text else "")
+
+    def run(self, change):
+        """One change of the table; why not, in red. Returns what it returned."""
+        result = None
+        try:
+            if not _finish_open_command():
+                self.say("Finish the open command first (OK or Cancel in its panel).")
+            else:
+                result = change()
+                self.say("")
+        except core.ConfigurationError as exc:
+            self.say(str(exc))
+        except Exception as exc:
+            warn("configurations: %s" % exc)
+            self.say(str(exc) or exc.__class__.__name__)
+        # (a moment later: the cell that was typed in is still ending its editor)
+        QtCore.QTimer.singleShot(0, lambda: self._reload_later())
+        return result
+
+    def _reload_later(self):
+        try:
+            self.reload(force=True)
+        except Exception as exc:
+            warn("configurations: %s" % exc)
+
+    def activate(self, row_id):
+        broken = self.run(lambda: conf.activate(self.doc, row_id))
+        if broken:
+            self.say(broken)
+
+    def make_theme(self):
+        table = conf.load(self.doc)
+        picked = [i for i in self.top.columns_selected() if self.top._can_theme(table, i)]
+        if not picked:
+            self.say("Select a cell in each column that goes into the theme table first.")
+            return
+        self.run(lambda: conf.make_theme(self.doc, picked))
+
+    def rename_theme(self, theme_id):
+        name = core.theme(conf.load(self.doc), theme_id)["name"]
+        box = QtWidgets.QInputDialog(self)
+        box.setObjectName("Fission180RenameThemeTable")
+        box.setWindowTitle("Rename Theme Table")
+        box.setLabelText("Name")
+        box.setTextValue(name)
+        box.textValueSelected.connect(
+            lambda text: self.run(lambda: conf.rename_theme(self.doc, theme_id, text))
+        )
+        box.open()
+
+    def closeEvent(self, event):
+        self.timer.stop()
+        if _open["dialog"] is self:
+            _open["dialog"] = None
+        super().closeEvent(event)
+
+    def reject(self):  # Esc
+        self.close()
+
+
+# -- Configure: which aspects differ -----------------------------------------------------------
+class ConfigureDialog(QtWidgets.QDialog):
+    """A tick for each aspect that has a column. Opened from the table for the whole design,
+    or by right-click > Configure for one step, body or component."""
+
+    def __init__(self, doc, only=None):
+        super().__init__(Gui.getMainWindow())
+        self.doc = doc
+        self.setObjectName("Fission180ConfigureDialog")
+        self.setWindowTitle("Configure")
+        self.setWindowIcon(ui_icon("configure"))
+        self.setModal(True)
+        self.resize(420, 520)
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.addWidget(QtWidgets.QLabel("Tick what differs between the configurations:"))
+        self.filter = QtWidgets.QLineEdit()
+        self.filter.setObjectName("Fission180ConfigureFilter")
+        self.filter.setPlaceholderText("Filter")
+        self.filter.setClearButtonEnabled(True)
+        self.filter.textChanged.connect(self._filter)
+        layout.addWidget(self.filter)
+        self.tree = QtWidgets.QTreeWidget()
+        self.tree.setObjectName("Fission180ConfigureTree")
+        self.tree.setHeaderHidden(True)
+        layout.addWidget(self.tree, 1)
+        self.message = QtWidgets.QLabel("")
+        self.message.setWordWrap(True)
+        self.message.setStyleSheet(ERROR_STYLE)
+        layout.addWidget(self.message)
+        buttons = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self._fill(only)
+
+    def _fill(self, only):
+        have = {core.key_of(c): c["id"] for _t, c in core.places(conf.load(self.doc))}
+        groups = {}
+        for entry in conf.aspects(self.doc):
+            aspect = entry["aspect"]
+            if only is not None and aspect.get("object") not in only:
+                continue
+            group = groups.get(entry["group"])
+            if group is None:
+                group = groups[entry["group"]] = QtWidgets.QTreeWidgetItem(
+                    self.tree, [entry["group"]]
+                )
+                group.setFlags(QtCore.Qt.ItemIsEnabled)
+            item = QtWidgets.QTreeWidgetItem(group, [entry["label"]])
+            column = have.get(core.key_of(aspect))
+            item.setData(0, ROW, aspect)
+            item.setData(0, COLUMN, column)
+            item.setCheckState(0, QtCore.Qt.Checked if column else QtCore.Qt.Unchecked)
+        if only is not None or len(groups) <= 6:
+            self.tree.expandAll()
+        else:
+            self.tree.topLevelItem(0).setExpanded(True)
+        if not groups:
+            self.message.setText("There is nothing here that can be configured.")
+
+    def items(self):
+        for i in range(self.tree.topLevelItemCount()):
+            group = self.tree.topLevelItem(i)
+            for j in range(group.childCount()):
+                yield group.child(j)
+
+    def _filter(self, *_):
+        needle = self.filter.text().strip().lower()
+        for i in range(self.tree.topLevelItemCount()):
+            group = self.tree.topLevelItem(i)
+            whole = needle in group.text(0).lower()
+            any_shown = False
+            for j in range(group.childCount()):
+                show = whole or needle in group.child(j).text(0).lower()
+                group.child(j).setHidden(not show)
+                any_shown = any_shown or show
+            group.setHidden(not any_shown)
+            if needle and any_shown:
+                group.setExpanded(True)
+
+    def accept(self):
+        try:
+            wanted, unwanted = [], []
+            for item in self.items():
+                on = item.checkState(0) == QtCore.Qt.Checked
+                column = item.data(0, COLUMN)
+                if on and not column:
+                    wanted.append(item.data(0, ROW))
+                if column and not on:
+                    unwanted.append(column)
+            if wanted or unwanted:
+                conf.configure(self.doc, wanted, unwanted)
+        except Exception as exc:
+            self.message.setText("⚠ %s" % exc)
+            return
+        super().accept()
+        show_table(self.doc)
+
+
+def open_configure(doc, only=None):
+    """Configure for the whole design, or for the objects named in `only`."""
+    try:
+        if not _finish_open_command():
+            return None
+        if not conf.is_configured(doc):
+            commands.tell("Make the design a configured one first: CONFIGURE > Create Configured Design.")
+            return None
+        _open["configure"] = ConfigureDialog(doc, only)
+        _open["configure"].open()
+        return _open["configure"]
+    except Exception as exc:
+        warn("Configure failed to open: %s" % exc)
+        return None
+
+
+def configure_object(obj):
+    """Right-click > Configure on a step, body or component."""
+    if obj is not None:
+        open_configure(obj.Document, {obj.Name})
+
+
+def offers_configure(obj):
+    """Whether the right-click menus show Configure: in a configured design (Fusion's
+    highlighted features and objects), on what a column can be made for."""
+    try:
+        if obj is None or not conf.is_configured(obj.Document):
+            return False
+        from . import bodies, timeline_ops
+
+        return (
+            bodies.is_body(obj) or components.is_component(obj) or timeline_ops.can_suppress(obj)
+        )
+    except Exception:
+        return False
+
+
+def show_table(doc=None):
+    doc = doc or App.ActiveDocument
+    dialog = _open["dialog"]
+    if dialog is not None and dialog.doc_name != doc.Name:
+        dialog.close()
+        dialog = None
+    if dialog is None:
+        dialog = _open["dialog"] = ConfigurationTable(doc)
+    else:
+        dialog.reload()
+    dialog.show()
+    dialog.raise_()
+    return dialog
+
+
+def current():
+    """The open table's window, or None."""
+    dialog = _open["dialog"]
+    try:
+        return dialog if dialog is not None and dialog.isVisible() else None
+    except RuntimeError:
+        _open["dialog"] = None
+        return None
+
+
+# -- the commands ------------------------------------------------------------------------------
+class _Command:
+    text = tip = icon = ""
+
+    def GetResources(self):
+        return {"MenuText": self.text, "ToolTip": self.tip, "Pixmap": ui_icon_path(self.icon)}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self, *_):
+        try:
+            self.run(App.ActiveDocument)
+        except core.ConfigurationError as exc:
+            commands.tell(str(exc))
+        except Exception as exc:
+            warn("%s: %s" % (self.text, exc))
+            commands.tell("%s did not work: %s" % (self.text, exc))
+
+
+class CreateCommand(_Command):
+    text = "Create Configured Design"
+    tip = "Turn the design into one with several variants (configurations), kept in a table"
+    icon = "configure"
+
+    def run(self, doc):
+        if not _finish_open_command():
+            return
+        if conf.is_configured(doc):
+            show_table(doc)
+            commands.tell("This design is a configured one already: here is its table.")
+            return
+        conf.create(doc)
+        show_table(doc)
+
+
+class TableCommand(_Command):
+    text = "Configuration Table"
+    tip = "The variants of this design: a row for each, a column for what differs"
+    icon = "configuration_table"
+
+    def IsActive(self):
+        return conf.is_configured(App.ActiveDocument)
+
+    def run(self, doc):
+        show_table(doc)
+
+
+COMMANDS = {
+    "Fission180_CreateConfiguredDesign": CreateCommand,
+    "Fission180_ConfigurationTable": TableCommand,
+}

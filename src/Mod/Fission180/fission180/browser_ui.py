@@ -243,6 +243,18 @@ def _locked(obj):
     return bool(reason)
 
 
+def _can_configure(obj):
+    from . import configurations_ui
+
+    return configurations_ui.offers_configure(obj)
+
+
+def _configure(obj):
+    from . import configurations_ui
+
+    configurations_ui.configure_object(obj)
+
+
 def _is_linked(obj):
     try:
         from . import design_insert
@@ -2737,6 +2749,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Animate Joint": lambda: _joint_action("animate", obj),
             "Animate Joint Relationships": lambda: _joint_action("animate_relationships", obj),
             "Suppress": lambda: self._toggle_suppress(obj),
+            "Configure": lambda: _configure(obj),
             "Open Drawing": lambda: _open_drawing(obj),
             "Copy": lambda: _clipboard_action("copy", node, obj, selected_nodes, self),
             "Paste": lambda: _clipboard_action("paste", node, obj, selected_nodes, self),
@@ -2803,6 +2816,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 continue  # (the Properties dialog is the appearance work's)
             if entry == "Cycle Component Color" and not _cycle_color_offered():
                 continue  # (library-2: only while component colours show, as in Fusion)
+            if entry == "Configure" and not _can_configure(obj):
+                continue  # only in a design with a configuration table
             if entry in ("Paste", "Paste New") and not _can_paste(doc, entry == "Paste New"):
                 continue  # nothing copied (Paste New: no component copied)
             if entry == "Rebuild with Timeline (AI)..." and obj is not None and _rebuilt_body(obj):

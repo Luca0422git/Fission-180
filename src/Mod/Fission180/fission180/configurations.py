@@ -618,9 +618,17 @@ def _broken_words(doc, name, before):
 # -- changing the table ------------------------------------------------------------------------
 def add_columns(doc, wanted):
     """Columns for `wanted` aspects (aspects / aspect_for), one undo step. Returns their ids."""
+    return configure(doc, wanted, [])
+
+
+def configure(doc, wanted, unwanted):
+    """The Configure dialog's OK: columns for the `wanted` aspects, the columns `unwanted` (ids)
+    gone, one undo step. Returns the new columns' ids."""
 
     def change(table):
         made = []
+        for column_id in unwanted:
+            core.remove_column(table, column_id)
         for aspect in wanted:
             if aspect["kind"] in ("material", "appearance"):
                 body = doc.getObject(aspect["object"])
