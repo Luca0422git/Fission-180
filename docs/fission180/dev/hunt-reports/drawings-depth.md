@@ -2,8 +2,7 @@
 
 ## Next
 
-1. What comes out: PDF, DXF, SVG, CSV, print against the sheet.
-2. Golden models and every drawing scenario once on the final code; report to the parent session.
+1. Golden models and every drawing scenario once on the final code; report to the parent session.
 
 ## Sources
 
@@ -41,7 +40,10 @@ the second unit in square brackets behind the value (ASME Y14.5's way); drawing-
 units (Fusion has it per dimension, no excerpt says drawing-wide); a drawing made before this
 keeps its look (dimensions 5 mm) until its Document Settings are changed.
 
-Still different: Fusion's dimension format Fractional / Architectural for inches; the font; text
+Still different: leaders, symbols, tables and the title block are written in a sans-serif font whose
+capitals are 0.73 of the set height (3.5 mm gives 2.55 mm), dimensions and notes in osifont at the
+full height; an ASME drawing's dimensions are turned along their lines as ISO's are (Fusion's ASME
+way unconfirmed: level, in the line); Fusion's dimension format Fractional / Architectural for inches; the font; text
 height of tables, of view labels and section letters; hole notes keep their own decimals; the AI
 cannot fill a title block field a person added, nor choose a logo; a DXF (R12) has no logo.
 
@@ -61,3 +63,17 @@ the 20 changes left something wrong), 400 of 400 after.** What was wrong:
 - Hole notes and hole tables found no hole in a body that was itself moved.
 
 Not covered: a cut line with bends does not follow a hole (its place in the design stays).
+
+## What comes out, against the sheet on the screen
+
+An A3 and an A0 sheet with every kind of thing on them, drawn from the screen's own scene and from
+the files, laid over one another and measured:
+
+| File | Found | Now |
+| --- | --- | --- |
+| PDF | right: page 420 x 297 and 1189 x 841 mm, an 80 mm edge measures 79.998 mm, line widths 0.7 / 0.5 / 0.35 / 0.25 / 0.18 mm as on the screen, fonts embedded, accents and the diameter sign kept and searchable | a one-part section's hatching 0.1 mm wide, now 0.13 as Fission 180's own |
+| DXF | dimension lines through the middle of their texts (3.6 mm off); the text of upright, slanted and round dimensions level across the part; balloons 4 mm instead of 6.5 and without their level bit; the cut line as long as it was clicked, not as drawn; captions and detail letters 3.5 mm instead of 5; a note's lines 5.3 apart instead of 7.9 | all where the sheet has them: `headless/drawing_out_check.py` (15) |
+| CSV | right: UTF-8 with the mark Excel needs | unchanged |
+| SVG, print | the app has no such command for a sheet (no excerpt of Fusion's drawing export names one either): a sheet is printed from its PDF, at "actual size" | open: say if a Print command is wanted |
+
+Not the same in a DXF by its kind (R12): no logo, a tolerance on one line, the reader's own font.

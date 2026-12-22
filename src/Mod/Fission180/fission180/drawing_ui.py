@@ -726,6 +726,11 @@ def apply_view_looks(page):
             if shaded and not core.same_color(vo.FaceColor, SHADED_FACE):
                 vo.FaceColor = SHADED_FACE
             if drawing.is_section(view):
+                # (as wide as the hatching Fission 180 draws; TechDraw's 0.1 mm hardly prints)
+                wide = drawing_cut.core_weight()
+                if "WeightPattern" in vo.PropertiesList:
+                    if abs(float(drawing._value(vo.WeightPattern)) - wide) > 1e-6:
+                        vo.WeightPattern = wide
                 for prop in ("GeomHatchColor", "HatchColor"):
                     if prop in vo.PropertiesList and not core.same_color(
                         getattr(vo, prop), HATCH_COLOR

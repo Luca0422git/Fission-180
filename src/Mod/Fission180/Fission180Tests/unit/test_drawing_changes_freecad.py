@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """A design that changes after its drawing was made (20 changes), in real FreeCAD: runs
-Fission180Tests/headless/drawing_changes_check.py without a window. Skipped when FreeCAD is not
+Fission180Tests/headless/drawing_changes_check.py without a window. Skipped when
 FreeCAD is not found (run_tests.sh gives its command in FISSION180_FC_CMD)."""
 
 import os

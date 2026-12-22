@@ -4383,9 +4383,13 @@ def export_dxf(page, path):
                 lines = list(obj.Text)
                 size = _value(obj.TextSize)
                 x, y = _value(obj.X), _value(obj.Y)
-                top = y + (len(lines) - 1) * size * 0.75
+                top = y - 0.7 * size + (len(lines) - 1) * size * NOTE_LINE / 2.0
+                # (several lines start under one another, as on the sheet)
+                many = len(lines) > 1
+                align = "left" if many else "center"
+                left = x - NOTE_CHAR * size * max(map(len, lines)) / 2.0 if many else x
                 for i, line in enumerate(lines):
-                    dxf.text(x, top - i * size * 1.5, size, line, "TEXT", "center")
+                    dxf.text(left, top - i * size * NOTE_LINE, size, line, "TEXT", align)
             elif obj.TypeId == BALLOON:
                 _dxf_balloon(dxf, obj)
             elif kind(obj) == "DrawingAnnotation":
@@ -4780,7 +4784,7 @@ def _dxf_view(dxf, view):
     label = _get(view, "Caption", "") or ""
     if label:
         half_w, half_h = view_extent(view)
-        dxf.text(ox, oy - half_h - 7.0, 3.5, label, "TEXT", "center")
+        dxf.text(ox, oy - half_h - CAPTION_DROP, _label_size(), label, "TEXT", "center")
     if is_section(view):
         _dxf_section_line(dxf, view)
         from . import drawing_cut
@@ -4798,7 +4802,8 @@ def _dxf_view(dxf, view):
             px, py = local_to_page(parent, (view.AnchorPoint.x, view.AnchorPoint.y))
             r = _value(view.Radius) * scale_of(parent)
             dxf.circle(px, py, r, "CENTER")
-            dxf.text(px + r * 0.75, py + r * 0.75, 3.5, view.Reference, "TEXT", "left")
+            spot = (px + r * 0.966 + 1.0, py + r * 0.259 + 0.3)
+            dxf.text(spot[0], spot[1], _label_size(), view.Reference, "TEXT", "left")
 
 
 def section_faces(section):
@@ -4856,6 +4861,28 @@ def section_hatch(section, spacing=HATCH_SPACING):
     return found
 
 
+def _cut_ends(section, parent):
+    """The ends of a straight cut line as TechDraw draws it (parent view coordinates): the part's
+    size along it, about the plane's place, and a little more."""
+    pts = section_points(section)
+    dx, dy = pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]
+    n = math.hypot(dx, dy)
+    if n < 1e-9:
+        return None
+    dx, dy = dx / n, dy / n
+    s = scale_of(parent) or 1.0
+    along = []
+    for edge in _visible_edges_local(parent):
+        edge = unturned(parent, edge)
+        for point in edge.discretize(Number=2 if edge.Length < 1e-3 else 25):
+            along.append((point.x * dx + point.y * dy) / s)
+    if not along:
+        return None
+    half = (max(along) - min(along)) / 2.0 + CUT_PAST / s
+    u, v = core.to_view(axes_of(parent), centre_of(parent), tuple(section.SectionOrigin))[:2]
+    return [(u - dx * half, v - dy * half), (u + dx * half, v + dy * half)]
+
+
 def _dxf_section_line(dxf, section):
     parent = section.BaseView
     line = section_line_of(section)
@@ -4863,6 +4890,8 @@ def _dxf_section_line(dxf, section):
         return
     p1, p2, _side = line
     pts = section_points(section) or [p1, p2]
+    if len(pts) == 2:
+        pts = _cut_ends(section, parent) or pts
     for q1, q2 in zip(pts, pts[1:]):
         qa = local_to_page(parent, q1)
         qb = local_to_page(parent, q2)
@@ -4894,6 +4923,31 @@ def _arrow(dxf, tip, direction, layer, length=3.0, width=1.0):
     )
 
 
+# Where TechDraw puts things round a text of height h (its QGIView... classes; measured on the
+# sheet, 2026-12-22: the DXF had its dimension lines through the middle of their texts, the text of
+# an upright dimension level across the part, balloons two thirds as big, and small captions)
+DIM_DROP = 1.02  # x h, from the middle of a dimension's text down to its line
+DIM_PAST = 2.8  # mm an extension line goes past the dimension line
+CAPTION_DROP = 11.6  # mm from a view's lower edge to the foot of its caption
+NOTE_LINE = 2.25  # x h, from one line of a note to the next
+NOTE_CHAR = 0.62  # x h, how wide a letter of a note is on the whole
+KINK = 5.0  # mm of level line at a balloon
+CUT_PAST = 10.0  # mm a cut line goes past the part
+
+
+def _label_size():
+    """How high TechDraw writes captions, section and detail letters (mm; its preference)."""
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Labels")
+    return group.GetFloat("LabelSize", 5.0)
+
+
+def _dxf_centred(dxf, middle, angle, high, text, layer):
+    """A text whose middle is at `middle`, written at an angle (degrees)."""
+    a = math.radians(angle)
+    foot = (middle[0] + math.sin(a) * high / 2.0, middle[1] - math.cos(a) * high / 2.0)
+    dxf.text(foot[0], foot[1], high, text, layer, "center", angle)
+
+
 def _dxf_dimension(dxf, dim):
     if not dim.References2D:
         return
@@ -4905,44 +4959,59 @@ def _dxf_dimension(dxf, dim):
     text = dimension_text(dim)
     lx, ly = ox + _value(dim.X), oy + _value(dim.Y)
     layer = "DIMENSIONS"
+    drop = DIM_DROP * high
     if dim.Type in core.LINEAR_TYPES:
         p, q = dim.getLinearPoints()  # (y down, from the view's centre)
         a = (ox + p.x, oy - p.y)
         b = (ox + q.x, oy - q.y)
         if dim.Type == "DistanceX":
-            a2, b2 = (a[0], ly), (b[0], ly)
+            angle = 0.0
         elif dim.Type == "DistanceY":
-            a2, b2 = (lx, a[1]), (lx, b[1])
+            angle = 90.0  # (read from the right, ISO 129-1)
         else:
-            ux, uy = b[0] - a[0], b[1] - a[1]
-            n = math.hypot(ux, uy) or 1.0
-            nx, ny = -uy / n, ux / n
-            off = (lx - a[0]) * nx + (ly - a[1]) * ny
-            a2 = (a[0] + nx * off, a[1] + ny * off)
-            b2 = (b[0] + nx * off, b[1] + ny * off)
-        dxf.line(a[0], a[1], a2[0], a2[1], layer)
-        dxf.line(b[0], b[1], b2[0], b2[1], layer)
+            angle = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+            angle = (angle + 90.0) % 180.0 - 90.0
+            angle = 90.0 if angle < -90.0 + 1e-6 else angle
+        turn = math.radians(angle)
+        up = (-math.sin(turn), math.cos(turn))
+        on = (lx - up[0] * drop, ly - up[1] * drop)  # (the line runs under its text)
+        ends = []
+        for end in (a, b):
+            off = (on[0] - end[0]) * up[0] + (on[1] - end[1]) * up[1]
+            at = (end[0] + up[0] * off, end[1] + up[1] * off)
+            ends.append(at)
+            if abs(off) > 1e-6:
+                past = off + math.copysign(DIM_PAST, off)
+                tip = (end[0] + up[0] * past, end[1] + up[1] * past)
+                dxf.line(end[0], end[1], tip[0], tip[1], layer)
+        a2, b2 = ends
         dxf.line(a2[0], a2[1], b2[0], b2[1], layer)
         _arrow(dxf, a2, (a2[0] - b2[0], a2[1] - b2[1]), layer)
         _arrow(dxf, b2, (b2[0] - a2[0], b2[1] - a2[1]), layer)
-        dxf.text(lx, ly + 1.0, high, text, layer, "center")
+        _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
     elif dim.Type in ("Radius", "Diameter"):
         name = dim.References2D[0][1]
         info = edge_info(view, name if isinstance(name, str) else name[0])
+        angle = 0.0
         if info and "center" in info:
-            s = scale_of(view)
             cx, cy = local_to_page(view, info["center"])
-            r = info["radius"] * s
-            ux, uy = lx - cx, ly - cy
-            n = math.hypot(ux, uy) or 1.0
-            ux, uy = ux / n, uy / n
+            r = info["radius"] * scale_of(view)
+            away = math.hypot(lx - cx, ly - cy)
+            lean = math.asin(max(-1.0, min(1.0, drop / away))) if away > 1e-9 else 0.0
+            # (from the centre, passing under the text)
+            way = math.atan2(ly - cy, lx - cx)
+            way += lean if lx < cx - 1e-9 else -lean
+            ux, uy = math.cos(way), math.sin(way)
+            reach = max(r, (lx - cx) * ux + (ly - cy) * uy + 0.3 * high * len(text))
             tip = (cx + ux * r, cy + uy * r)
             start = (cx - ux * r, cy - uy * r) if dim.Type == "Diameter" else (cx, cy)
-            dxf.line(start[0], start[1], lx, ly, layer)
+            dxf.line(start[0], start[1], cx + ux * reach, cy + uy * reach, layer)
             _arrow(dxf, tip, (ux, uy), layer)
             if dim.Type == "Diameter":
                 _arrow(dxf, start, (-ux, -uy), layer)
-        dxf.text(lx, ly + 1.0, high, text, layer, "center")
+            angle = math.degrees(way) + (180.0 if lx < cx - 1e-9 else 0.0)
+            angle = (angle + 180.0) % 360.0 - 180.0
+        _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
     elif dim.Type in ("Angle", "Angle3Pt") and _dxf_angle(dxf, dim, (ox, oy), (lx, ly), layer):
         dxf.text(lx, ly + 1.0, high, text, layer, "center")
     else:
@@ -4972,11 +5041,12 @@ def _dxf_balloon(dxf, balloon):
 
     high = drawing_settings.size_of(balloon)
     origin, spot = balloon_page_points(balloon)
-    r = 4.0
-    dx, dy = origin[0] - spot[0], origin[1] - spot[1]
-    n = math.hypot(dx, dy) or 1.0
-    start = (spot[0] + dx / n * r, spot[1] + dy / n * r)
+    r = high * math.hypot(1.2, 0.5 * len(str(balloon.Text)))  # (as big as TechDraw draws it)
+    side = 1.0 if origin[0] >= spot[0] else -1.0
+    bend = (spot[0] + side * (r + KINK), spot[1])
+    dx, dy = origin[0] - bend[0], origin[1] - bend[1]
     dxf.circle(spot[0], spot[1], r, "DIMENSIONS")
-    dxf.line(start[0], start[1], origin[0], origin[1], "DIMENSIONS")
+    dxf.line(spot[0] + side * r, spot[1], bend[0], bend[1], "DIMENSIONS")
+    dxf.line(bend[0], bend[1], origin[0], origin[1], "DIMENSIONS")
     _arrow(dxf, origin, (dx, dy), "DIMENSIONS")
     dxf.text(spot[0], spot[1] - high / 2.0, high, balloon.Text, "DIMENSIONS", "center")
