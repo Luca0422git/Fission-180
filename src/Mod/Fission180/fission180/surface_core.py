@@ -283,7 +283,11 @@ KINDS = {
         "create": False,
         # Fusion: the operation is used when the stitch closes into a solid
         "operations": ("new_body", "join", "cut", "intersect"),
-        "defaults": {"tolerance": STITCH_TOLERANCE, "operation": "new_body"},
+        "defaults": {
+            "tolerance": STITCH_TOLERANCE,
+            "operation": "new_body",
+            "close_gaps": True,
+        },
     },
     "unstitch": {
         "title": "Unstitch",
@@ -316,13 +320,15 @@ KINDS = {
 # Project Axis used the axis where it is, a rail Sweep ran both curves to their ends and took
 # the rail at the same share of its length (sweep.square_rail tells what that did), a closed
 # Loft turned a corner at its first profile, a Patch's Tangency Weight did nothing (it reads
-# as the 0.5 it was built with).
+# as the 0.5 it was built with), a loft along one or two rails was fitted at eight places, a
+# Stitch left a gap within its tolerance open.
 LEGACY = {
     "offset": {"offset_type": "rounded"},
     "revolve": {"project_axis": False},
     "sweep": {"rail_extent": "full", "rail_square": False},
     "loft": {"smooth_close": False, "fine_rails": False},
     "patch": {"weighted": False},
+    "stitch": {"close_gaps": False},
 }
 
 # Fission180Type -> kind

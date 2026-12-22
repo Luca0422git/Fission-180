@@ -438,6 +438,10 @@ def _action(raw):
         out["order"] = "mr" if raw.get("order") == "mr" else "rm"
         if raw.get("trail_hidden"):  # (its own trail line hidden: Fusion hides single ones)
             out["trail_hidden"] = True
+        for key in TRAIL_ENDS:  # (its trail line pulled longer)
+            longer = _float(raw.get(key), 0.0)
+            if longer > 1e-9:
+                out[key] = longer
         if not out["target"]:
             return None
     elif kind == "visibility":
@@ -937,6 +941,36 @@ def trail_shown(storyboard, act):
     )
 
 
+# mm a trail line runs on past where the component's middle arrives, and before where it left
+# (a reversed move: its line was pulled at what is its beginning now)
+TRAIL_ENDS = ("trail_more", "trail_before")
+
+
+def set_trail_more(storyboard, action_id, longer):
+    """Pull the end of a move's trail line `longer` mm on (Fusion: its blue arrow; a line gets
+    longer, never shorter than the move)."""
+    act = action(storyboard, action_id)
+    if act is None or act["kind"] != "transform":
+        raise AnimationError("Only a move or a turn has a trail line.")
+    longer = float(longer)
+    if longer < 0.0:
+        raise AnimationError("A trail line can be made longer, not shorter than the move.")
+    if longer > 1e-9:
+        act["trail_more"] = longer
+    else:
+        act.pop("trail_more", None)
+    return act
+
+
+def _turned_trail(act):
+    """The trail line of an action that runs backwards now lies where it lay."""
+    more, before = act.pop("trail_more", None), act.pop("trail_before", None)
+    if before:
+        act["trail_more"] = before
+    if more:
+        act["trail_before"] = more
+
+
 def set_trail_line(storyboard, action_id, shown):
     """Show or hide the trail line of one transform action (its component's other lines stay
     as they are). Turning one on also turns on its component's Trail Line Visibility."""
@@ -1132,6 +1166,7 @@ def reversed_storyboard(storyboard, name=None):
             new["move"] = [-c for c in act["move"]]
             new["angle"] = -float(act["angle"])
             new["order"] = "rm" if act.get("order") == "mr" else "mr"
+            _turned_trail(new)
         elif act["kind"] == "visibility":
             new["show"] = undone[act["id"]]
         elif act["kind"] == "view":

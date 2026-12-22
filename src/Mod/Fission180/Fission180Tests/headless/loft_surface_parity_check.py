@@ -505,8 +505,11 @@ def patch_weight():
         _print(step.Shape.isValid() and "Invalid" not in step.State, "weight %g: valid" % weight)
         solid, _open = geom.stitch([step.Shape, wall.Shape, disc], 0.01)
         _print(len(solid.Solids) == 1 and solid.isValid(), "weight %g: Stitch closes it" % weight)
-        if weight > 0.1:  # (OpenCASCADE measures the sharp turn at 0.1 0.3 % wrong; heights below)
-            near(solid.Volume, frustum + dome(weight), 5e-5, "weight %g: the dome's volume" % weight)
+        # (as Properties measures it: OpenCASCADE's own is 0.3 % off for the sharp turn at 0.1)
+        from fission180 import mass_exact
+
+        volume = mass_exact.volume(solid)
+        near(volume, frustum + dome(weight), 5e-5, "weight %g: the dome's volume" % weight)
         c = 2 * weight
         worst = 0.0
         for x in (0.0, 0.3, 0.6, 0.9, 0.95, 0.98, 0.995):
@@ -655,6 +658,40 @@ def patch_curvature_with_a_weight():
         _print(off < 0.1, "bend, built, weight %g: 1 / 20 (%.1f %% off)" % (weight, 100 * off))
         tops.append(face.BoundBox.ZMax)
     _print(tops == sorted(tops) and tops[2] > tops[0] + 1, "bend, built: fuller by weight %s" % tops)
+    d.close()
+
+
+def patch_weight_with_interior():
+    """The weight and interior points or a rail: the patch still goes through them, still leaves
+    the walls (45 degrees) in their direction, and is fuller with a bigger weight."""
+    from fission180 import surface_geom as geom
+
+    d = Design("WeightHeld")
+    wall = cone_wall(d)
+    side = [f for f in wall.Shape.Faces][0]
+    edge = [wall.Shape.getElement(n) for n in rim(wall.Shape, 5)]
+    spot = V(3, 1, 9.0)
+    curve = Part.BSplineCurve()
+    curve.interpolate([V(-4, -3, 8), V(-3.5, 0, 8.6), V(-4, 3, 8)])
+    rail = curve.toShape()
+
+    def height(shape, x, y):
+        return max(v.Z for v in Part.makeLine(V(x, y, 0), V(x, y, 40)).section(shape).Vertexes)
+
+    tops = []
+    for weight in (0.25, 0.5, 1.0, 2.0):
+        boundary = [(e, side, None, None) for e in edge]
+        made = geom.patch(boundary, "tangent", [rail], [Part.Vertex(spot)], False, weight)
+        name = "weight %g with a point and a rail" % weight
+        _print(made.isValid(), "%s: valid" % name)
+        off = made.distToShape(Part.Vertex(spot))[0]
+        _print(off < 2e-3, "%s: through the point (%.5f mm off)" % (name, off))
+        off = max(made.distToShape(Part.Vertex(p))[0] for p in rail.discretize(9))
+        _print(off < 5e-3, "%s: along the rail (%.5f mm off)" % (name, off))
+        turn = max(math.degrees(geom._tangency_off(f, [(e, side) for e in edge])) for f in made.Faces)
+        _print(turn < 1.0, "%s: the walls' direction (%.3f degrees off)" % (name, turn))
+        tops.append(height(made, 7, -6))
+    _print(tops[0] < min(tops[1:]) - 0.02, "flatter beside them with a small weight: %s" % tops)
     d.close()
 
 
@@ -992,6 +1029,7 @@ CASES = (
     patch_weight_per_edge,
     patch_weight_keeps_the_bend,
     patch_curvature_with_a_weight,
+    patch_weight_with_interior,
     patch_weight_refused,
     three_rails,
     rails_to_a_point,

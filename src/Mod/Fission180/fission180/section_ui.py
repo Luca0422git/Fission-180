@@ -258,6 +258,16 @@ def refresh(doc):
         warn("section: %s" % exc)
 
 
+def cut_nodes(doc):
+    """What draws the cut faces of the shown sections."""
+    found = []
+    for analysis in visible_sections(doc):
+        node = getattr(getattr(analysis.ViewObject, "Proxy", None), "content", None)
+        if node is not None and node.getNumChildren():
+            found.append(node)
+    return found
+
+
 def _placed(obj):
     """The solid of a body where it stands in the design: a component that was moved carries
     its bodies, whose own Shape does not say so (the cut faces were drawn where the part was

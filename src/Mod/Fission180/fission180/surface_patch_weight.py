@@ -95,6 +95,53 @@ def weighted(face, flat, base, edges, normal, bent=False):
     return _faced(face, _surface(rows, (u0, u1, v0, v1)))
 
 
+class Lifted:
+    """How far the weight lifts a patch: `plain` (OpenCASCADE's, the weight 0.5) and `made` (the
+    same with its weights) have the same u and v; at(q) is the lift where q is."""
+
+    def __init__(self, plain, made, normal):
+        self.plain, self.made = plain.Surface, made.Surface
+        self.n = App.Vector(normal)
+        self.n.normalize()
+
+    def at(self, point):
+        q = App.Vector(point)
+        for _k in range(8):  # the place of the plain patch right under it
+            u, v = self.plain.parameter(q)
+            under = self.plain.value(u, v)
+            move = (under - q).dot(self.n)
+            q = q + self.n * move
+            if abs(move) < 1e-8:
+                break
+        return (self.made.value(u, v) - under).dot(self.n)
+
+    def lowered(self, point):
+        return App.Vector(point) - self.n * self.at(point)
+
+    def lowered_edge(self, edge):
+        """An interior rail lowered by the lift: the patch through it, lifted, holds the rail."""
+        import Part
+
+        curve = Part.BSplineCurve()
+        points = [self.lowered(p) for p in edge.discretize(33)]
+        curve.interpolate(points)
+        return curve.toShape()
+
+    def lift(self, face):
+        """`face` (a patch through the lowered points) lifted."""
+        surface = face.Surface
+        u0, u1, v0, v1 = surface.bounds()
+        rows = []
+        for i in range(FINE + 1):
+            row = []
+            for j in range(FINE + 1):
+                p = surface.value(u0 + (u1 - u0) * i / FINE, v0 + (v1 - v0) * j / FINE)
+                p = p + self.n * self.at(p)
+                row.append((p.x, p.y, p.z))
+            rows.append(row)
+        return _faced(face, _surface(rows, (u0, u1, v0, v1)))
+
+
 class _Field:
     """Numbers on a grid over the patch's parameters, smooth between them."""
 

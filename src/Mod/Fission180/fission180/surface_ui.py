@@ -2774,7 +2774,9 @@ class StitchPanel(SurfacePanel):
                 shapes.append(
                     bodies.global_shape(base) if base is not None else surface.whole_shape(body)
                 )
-            stitched, _open = g.stitch(shapes, float(self.options["tolerance"]))
+            stitched, _open = g.stitch(
+                shapes, float(self.options["tolerance"]), self.options.get("close_gaps", True)
+            )
         except Exception:
             return None
         if not stitched.Solids:

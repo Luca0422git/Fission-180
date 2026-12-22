@@ -3456,7 +3456,11 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 for body in found:
                     data = appearance.get(body)
                     if data.get("body") or data["faces"]:
-                        appearance.set_body(body, None, keep_faces=False)
+                        if data.get(appearance.OWN):
+                            appearance.set_occurrence(body, None)
+                        else:
+                            appearance.set_body(body, None, keep_faces=False)
+                            appearance.share(body)
                         changed += 1
             finally:
                 transactions.close(doc)

@@ -158,7 +158,7 @@ class MaterialPanel(BodyPanel):
         super().__init__(doc, "Physical Material")
         self.pending = []
         for obj, _s, _p in bodies_gui.selection_entries():
-            body = bodies.body_of(obj)
+            body = material.owner_of(obj)
             if obj.Document is doc and body is not None and body not in self.pending:
                 self.pending.append(body)
         bodies_gui.clear_selection()
@@ -471,7 +471,7 @@ class MaterialPanel(BodyPanel):
                 self._give(body)
 
     def picked(self, obj, short, point):
-        body = bodies.body_of(obj)
+        body = material.owner_of(obj)
         if body is None:
             return
         if self.key is None:
@@ -493,7 +493,8 @@ class MaterialPanel(BodyPanel):
         try:
             from . import appearance
 
-            appearance.apply(body, force=True)
+            if bodies.is_body(body):  # (a mesh body keeps its own colour)
+                appearance.apply(body, force=True)
         except Exception as exc:
             warn("appearance: %s" % exc)
         self._fill_design()
@@ -565,7 +566,7 @@ class MaterialPanel(BodyPanel):
         if components.is_component(obj):
             targets = components.bodies_in(self.doc, obj, recursive=True)
         else:
-            body = bodies.body_of(obj)
+            body = material.owner_of(obj)
             targets = [body] if body is not None else []
         if not targets:
             self.message.setText(
@@ -597,7 +598,7 @@ class MaterialPanel(BodyPanel):
             (position.x() * ratio, (widget.height() - position.y()) * ratio)
         )
         obj = self.doc.getObject(info["Object"]) if info and info.get("Object") else None
-        body = bodies.body_of(obj)
+        body = material.owner_of(obj)
         if body is None:
             self.message.setText("⚠ Drop the material on a body: nothing was there.")
             return False
@@ -642,7 +643,7 @@ COMMANDS = {"Fission180_PhysicalMaterial": MaterialCommand}
 def _material_bodies(doc):
     """The bodies whose materials the dialog lists: solids and surface bodies (a surface
     body has a material and a look too, only no mass; surface-4)."""
-    found = list(bodies.solid_bodies(doc))
+    found = list(bodies.solid_bodies(doc)) + material.meshes(doc)
     try:
         from . import surface
 

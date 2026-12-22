@@ -124,6 +124,8 @@ def _action_row(doc, act):
             row["angle"] = _r(act["angle"])
             row["pivot"] = _vec(act["pivot"])
         row["frame"] = "the component's parent"
+        if act.get("trail_more"):
+            row["trail_longer"] = _r(act["trail_more"])
     elif act["kind"] == "visibility":
         row["show"] = bool(act["show"])
     elif act["kind"] == "callout":
@@ -734,7 +736,7 @@ def anim_action(ctx, args):
             % (count, "" if count == 1 else "s", name, animation.duration(doc, name)),
             compact=True,
         )
-    single = [k for k in ("start", "end", "duration", "move", "angle", "text") if k in args]
+    single = [k for k in ("start", "end", "duration", "move", "angle", "text", "trail_longer") if k in args]
     if len(ids) != 1 and single:
         raise UserError(
             "%s changes one action: give one id (or shift for several)." % " / ".join(single)
@@ -775,6 +777,8 @@ def anim_action(ctx, args):
                 core.set_span(target, ident, start, end)
             if "move" in args or "angle" in args:
                 animation.set_move(doc, target, act, args.get("move"), args.get("angle"))
+            if "trail_longer" in args:
+                core.set_trail_more(target, ident, args["trail_longer"])
             if "text" in args:
                 if act["kind"] != "callout" or not str(args["text"]).strip():
                     raise core.AnimationError("text is what a callout says: it cannot be empty.")
