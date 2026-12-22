@@ -1833,12 +1833,13 @@ def _follow_active(*_args):
     """The navigation bar (orbit, pan, zoom...) floats over the 3D view: not over Home. The
     ribbon's commands neither (Luca: "on the home screen, lets hide the toolbar")."""
     try:
-        from . import drawing_ui, navbar_ui, shell
+        from . import behind, drawing_ui, navbar_ui, shell
 
         ribbon = shell.ribbon()
         if ribbon is not None:
             ribbon.set_home(is_active())
         _follow_browser()
+        behind.follow()
         if shell.is_on():
             # nor the timeline (Luca, 2026-11-10: "going from the document to home keeps the
             # browser and timeline open")
