@@ -14308,6 +14308,184 @@
    "is_error": false
   }
  },
+ "tangent_relationship#1": {
+  "setup": "asm_cam",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "new_component",
+    "args": {
+     "label": "Base"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        -40,
+        -40,
+        40,
+        40
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 5
+    }
+   },
+   {
+    "tool": "ground",
+    "args": {
+     "component": "Base"
+    }
+   },
+   {
+    "tool": "new_component",
+    "args": {
+     "label": "Cam"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 5,
+     "geometry": [
+      {
+       "circle": [
+        4,
+        0,
+        10
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch2",
+     "distance": 6
+    }
+   },
+   {
+    "tool": "new_component",
+    "args": {
+     "label": "Follower"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "offset": 5,
+     "geometry": [
+      {
+       "rect": [
+        -25,
+        20,
+        25,
+        30
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch3",
+     "distance": 6
+    }
+   },
+   {
+    "tool": "as_built_joint",
+    "args": {
+     "type": "revolute",
+     "components": [
+      "Cam",
+      "Base"
+     ],
+     "position": {
+      "component": "Base",
+      "face": {
+       "normal": [
+        0,
+        0,
+        1
+       ],
+       "at": {
+        "axis": "z",
+        "value": "max"
+       },
+       "count": 1
+      },
+      "snap": "centre"
+     }
+    }
+   },
+   {
+    "tool": "as_built_joint",
+    "args": {
+     "type": "slider",
+     "components": [
+      "Follower",
+      "Base"
+     ],
+     "position": {
+      "component": "Base",
+      "face": {
+       "normal": [
+        0,
+        1,
+        0
+       ],
+       "count": 1
+      },
+      "snap": "centre"
+     }
+    }
+   }
+  ],
+  "args": {
+   "first": {
+    "component": "Follower",
+    "face": {
+     "normal": [
+      0,
+      -1,
+      0
+     ],
+     "count": 1
+    }
+   },
+   "second": {
+    "component": "Cam",
+    "face": {
+     "type": "cylinder",
+     "count": 1
+    }
+   }
+  },
+  "note": "the follower rides on the cam: drive_joint the cam and it goes up and down",
+  "answer": {
+   "text": "Done: 'Tangent Relationship 1' (id 'Tangent'): Follower and Cam touch and stay touching. Follower at [0, -10, 0]; Cam at [0, 0, 0]. Bodies now: Body1: 32000 mm3, 80 x 80 x 5 mm; Body1: 1884.96 mm3, 20 x 20 x 6 mm; Body1: 3000 mm3, 50 x 10 x 6 mm.",
+   "is_error": false
+  }
+ },
  "contact#1": {
   "setup": "asm_hinged",
   "setup_calls": [

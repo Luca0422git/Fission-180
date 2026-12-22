@@ -18,6 +18,9 @@ E5  Ctrl+Z: edited in place again (the file keeps its new version); Ctrl+Y: fini
 E6  Wheel (2) > Edit In Place; Press Pull 10 more (3000); Ctrl+S: Wheel.FCStd holds 3000,
     still edited in place, Wheel shows 3000.
 E7  Press Pull 10 more (4000); Discard Changes: back to 3000, the file still 3000.
+E8  Wheel's width is its parameter `side` (Cart has one too, 99): Edit In Place, Change
+    Parameters shows Wheel's `side`, 20 typed: 6000 here; Finish: Wheel.FCStd holds 6000,
+    Cart's `side` is still 99.
 """
 
 import os
@@ -32,6 +35,7 @@ from PySide import QtCore
 from Fission180Tests.gui import exchange_steps as x
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import insert_steps as i
+from Fission180Tests.gui import params_steps
 from Fission180Tests.gui import timeline_input as t
 from Fission180Tests.gui import widget_input as w
 
@@ -85,6 +89,12 @@ def bar_shown():
     return bar() is not None
 
 
+def wheel_tab():
+    """True when Wheel, open only for its links, got a tab of its own."""
+    docs = [d for d in App.listDocuments().values() if d.Label == "Wheel"]
+    return any(Gui.getDocument(d.Name).mdiViewsOfType("Gui::View3DInventor") for d in docs)
+
+
 def file_volume():
     """The solid saved in Wheel.FCStd, read from the file itself."""
     import Part
@@ -109,7 +119,7 @@ def file_volume():
 def setup():
     import Part
 
-    from fission180 import components, design_insert
+    from fission180 import components, design_insert, parameters
 
     Gui.activateWorkbench("Fission180Workbench")
     App.ParamGet(PREFS).SetBool("AskDescription", False)  # (Ctrl+S saves without a question)
@@ -120,10 +130,13 @@ def setup():
     box = wheel.addObject("PartDesign::AdditiveBox", "Box")
     body.addObject(box)
     box.Length = box.Width = box.Height = 10
+    parameters.add_user(wheel, "side", "mm", "10")
+    box.setExpression("Width", "Parameters.side")
     wheel.recompute()
     s["wheel"] = os.path.join(s["folder"], "Wheel.FCStd")
     wheel.saveAs(s["wheel"])
     doc = App.newDocument("Cart")
+    parameters.add_user(doc, "side", "mm", "99")
     plate = components.new_body_in(doc, None, "Plate")
     base = doc.addObject("Part::Feature", "PlateShape")
     base.Shape = Part.makeBox(40, 30, 2, App.Vector(-60, 0, 0))
@@ -174,6 +187,7 @@ def e1_check():
         t.labels(),
     )
     h.check("E1 Wheel (2) is not edited", not in_place("Wheel (2)"))
+    h.check("E1 no tab for Wheel", not wheel_tab())
     h.check("E1 it says how to finish", "Finish Edit In Place" in x.told(), x.told())
     h.shot("1-edit-in-place")
     t.ctrl("z")
@@ -360,6 +374,38 @@ def e7_check():
     h.check("E7 not edited in place", not in_place("Wheel (2)"))
 
 
+# -- E8 ----------------------------------------------------------------------------------------
+def e8_start():
+    t.row_menu("Wheel", "Edit In Place")
+
+
+e8_start.done = bar_shown
+e8_start.done_what = "the bar for Wheel"
+
+
+def e8_check():
+    from fission180 import parameters
+
+    h.check("E8 Wheel is 6000 here", edited_volume() == 6000, edited_volume())
+    own = float(cart().getObject("Parameters").side)
+    h.check("E8 Cart's own side is still 99", own == 99, own)
+    h.check("E8 the parameters shown are Wheel's", float(parameters.container(cart()).side) == 20)
+    h.shot("3-parameters")
+    b = bar()
+    if b is not None:
+        w.click(b.finish)
+
+
+e8_check.done = bar_gone
+e8_check.done_what = "Finish Edit In Place to end (the bar goes)"
+
+
+def e8_finished():
+    h.check("E8 no tab for Wheel", not wheel_tab())
+    h.check("E8 Wheel.FCStd holds 6000", file_volume() == 6000, file_volume())
+    h.check("E8 Wheel (2) shows 6000", copy_volume("Wheel (2)") == 6000, copy_volume("Wheel (2)"))
+
+
 def cleanup():
     for name in list(App.listDocuments()):
         try:
@@ -399,6 +445,10 @@ h.run(
         e7_ok,
         e7_discard,
         e7_check,
+        e8_start,
+        *params_steps.change("E8", ("side", "20")),
+        e8_check,
+        e8_finished,
         cleanup,
     ],
     paced_by="state",

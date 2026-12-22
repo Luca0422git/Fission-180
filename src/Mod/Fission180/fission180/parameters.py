@@ -105,11 +105,34 @@ COIL_PATH = "coil:"
 
 
 def container(doc, create=False):
+    """The object that holds the parameters of the design worked on: `doc`'s, or while a component
+    inserted from another design is edited in place and active, that design's (Fusion shows
+    and changes the parameters of the design that is edited)."""
+    edited = _edited_in_place(doc)
+    if edited is not None:
+        from . import design_insert
+
+        return design_insert.parameters_in(edited, create)
     obj = doc.getObject(core.CONTAINER)
     if obj is None and create:
         obj = doc.addObject("App::VarSet", core.CONTAINER)
         obj.Label = "Parameters"
     return obj
+
+
+def _edited_in_place(doc):
+    """The active component of `doc`, or the one it is in, that is edited in place; or None."""
+    try:
+        from . import components, design_insert
+
+        part = components.active_component(doc)
+        while part is not None:
+            if design_insert.in_place(part):
+                return part
+            part = components.container_of(part)
+    except Exception:
+        pass
+    return None
 
 
 def _in_group(doc, groups):
@@ -134,6 +157,7 @@ class Names(list):
     kinds = None
     unit = "mm"
     doc = None
+    holder = core.CONTAINER  # the name of the object they are in
 
     @property
     def dimensions(self):
@@ -154,6 +178,7 @@ def user_names(doc):
             n: core.kind_of_type(obj.getTypeIdOfProperty(core.prop_name(n))) for n in names
         }
         names.unit = design_unit(doc)
+        names.holder = obj.Name if obj is not None else core.CONTAINER
     except Exception:
         names.kinds = None
     # (the sketch dimensions a formula can name too: to_freecad spells them)
@@ -597,10 +622,12 @@ def set_unit(doc, name, unit):
         set_favorite(doc, name, favorite)
 
 
-def _named_in_formulas(prop):
+def _named_in_formulas(doc, prop):
     """(the parameter as other objects' formulas name it, as the container's own do)."""
+    holder = container(doc)
+    named = holder.Name if holder is not None else core.CONTAINER
     whole = re.compile(
-        r"(?:<<%s>>|%s)\.%s(?![A-Za-z0-9_])" % (core.CONTAINER, core.CONTAINER, prop)
+        r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s)\.%s(?![A-Za-z0-9_])" % (core.CONTAINER, named, prop)
     )
     # Another parameter's formula ("half = w / 2") lives in the container itself, where
     # FreeCAD writes the reference without the container's name ("w / 2"): look for the bare
@@ -614,7 +641,7 @@ def keep_values_without(doc, name):
     formula with it drove keeps the value it has, as a plain number, like a deleted step's sizes
     (keep_values_of). It went on naming a parameter that was gone (2026-12-22). How many."""
     prop = core.prop_name(name)
-    whole, bare = _named_in_formulas(prop)
+    whole, bare = _named_in_formulas(doc, prop)
     holder = container(doc)
     count = 0
     for obj in doc.Objects:
@@ -627,8 +654,8 @@ def keep_values_without(doc, name):
 
 def _users_of(doc, name):
     prop = core.prop_name(name)
-    needle = "%s.%s" % (core.CONTAINER, prop)
-    whole, bare = _named_in_formulas(prop)
+    needle = ".%s" % prop
+    whole, bare = _named_in_formulas(doc, prop)
     holder = container(doc)
     labels = _step_names(doc)
     found = []
@@ -1196,6 +1223,8 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out = core.Read()
         out.freecad, out.formula = expr, core.from_freecad(expr)
     out.created = None
+    if every and out.freecad:
+        out.freecad = core.held_by(out.freecad, user_names(doc))
     if out.plain:
         core.refuse_endless(typed, out.value, out.kind)
         return out

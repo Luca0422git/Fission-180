@@ -189,6 +189,7 @@ JOINT_TYPES = {
     "Joint": "joint",
     "AsBuiltJoint": "joint",
     "RigidGroup": "rigid_group",
+    "Tangent": "tangent",
     "MotionLink": "motion_link",  # in the Joints folder (Fusion)
 }
 JOINT_ICONS = {
@@ -261,6 +262,8 @@ def _folders(objects, active_body, component):
             icon = "ground" if grounded else ("surface_body" if obj.get("surface") else "box")
             if not grounded and obj.get("sheet_metal"):
                 icon = "sheet_metal_body"
+            if obj.get("pinned"):
+                icon = "pinned"
             node = _item(
                 "body:",
                 obj,
@@ -268,6 +271,7 @@ def _folders(objects, active_body, component):
                 "body",
                 active=obj["name"] == active_body,
                 grounded=grounded,
+                pinned=bool(obj.get("pinned")),
                 unselectable=obj.get("selectable") is False,
             )
             if node["active"]:
@@ -276,10 +280,10 @@ def _folders(objects, active_body, component):
                 node["tip"] = (node["tip"] + "; " if node["tip"] else "") + (
                     "Sheet metal, rule: %s" % obj["sheet_metal"]
                 )
-            if grounded:
+            if grounded or obj.get("pinned"):
                 node["tip"] = (
                     node["tip"] + "; " if node["tip"] else ""
-                ) + "Grounded: it cannot move"
+                ) + "%s: it cannot move" % ("Pinned" if obj.get("pinned") else "Grounded")
             bodies.append(node)
         elif type_id in MESH_TYPES:
             if obj.get("empty"):
@@ -313,11 +317,22 @@ def _folders(objects, active_body, component):
             icon = (
                 kind
                 if kind in ("rigid_group", "motion_link")
+                else "tangent_relationship"
+                if kind == "tangent"
                 else JOINT_ICONS.get(obj.get("joint_type"), "joint")
             )
             if fission180_type == "AsBuiltJoint":
                 icon = "joint_asbuilt"
-            node = _item("joint:", obj, icon, kind, joint_type=obj.get("joint_type"))
+            if obj.get("locked"):
+                icon = "joint_locked"
+            node = _item(
+                "joint:",
+                obj,
+                icon,
+                kind,
+                joint_type=obj.get("joint_type"),
+                locked=bool(obj.get("locked")),
+            )
             if obj.get("describe"):
                 node["tip"] = node["tip"] or obj["describe"]
             joints.append(node)
@@ -427,6 +442,8 @@ def _component_nodes(by_component, parent, active_body, active_component, seen):
         if obj.get("linked"):
             # an external component (Fusion's link icon): inserted from another design
             icon = "update_available" if obj.get("out_of_date") else "insert_component"
+        if obj.get("pinned"):
+            icon = "pinned"
         node = _item(
             "component:",
             obj,
@@ -436,10 +453,13 @@ def _component_nodes(by_component, parent, active_body, active_component, seen):
             active=name == active_component,
             children=children,
             grounded=bool(obj.get("grounded")),  # the menu then offers Unground
+            pinned=bool(obj.get("pinned")),
             unselectable=obj.get("selectable") is False,
         )
         if node["active"]:
             node["tip"] = node["tip"] or "Active component: new sketches and bodies go here"
+        if obj.get("pinned"):
+            node["tip"] = (node["tip"] + "; " if node["tip"] else "") + "Pinned: it cannot move"
         if obj.get("linked"):
             note = "Linked to %s" % obj["linked"]
             if obj.get("in_place"):
@@ -716,6 +736,7 @@ MENUS = {
         "New Component",
         "-",
         "Ground to Parent",  # (Fusion's name since 2024; "Unground From Parent" when it is)
+        "Pin",  # (the old Ground: fixed in the design itself; "Unpin" when it is)
         "Rigid Group",  # (starts with the selected components)
         "-",
         "Move/Copy",  # (wave 7: Fusion's component menu has it; Move opens on the component)
@@ -762,6 +783,7 @@ MENUS = {
         "Rebuild with Timeline (AI)...",  # (beta 3, at-tools: rebuild_ui)
         "-",
         "Ground to Parent",  # (Fusion's name since 2024; "Unground From Parent" when it is)
+        "Pin",
         "-",
         "Move/Copy",  # (as on a component's row: Move opens on the body)
         "Copy",
@@ -793,8 +815,8 @@ MENUS = {
     "joint": [
         "Edit Joint",
         "Edit Joint Limits",
-        "Lock",  # ("Unlock" when it is: joint_lock)
         "Drive Joints",
+        "Lock",  # (Unlock while it is locked)
         "Animate Joint",
         "Animate Joint Relationships",
         "-",
@@ -807,6 +829,15 @@ MENUS = {
     ],
     "rigid_group": [
         "Edit Rigid Group",
+        "-",
+        "Suppress",
+        "Find in Timeline",
+        "-",
+        "Rename",
+        "Delete",
+    ],
+    "tangent": [
+        "Edit Tangent Relationship",
         "-",
         "Suppress",
         "Find in Timeline",

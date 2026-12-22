@@ -120,8 +120,6 @@ Evidence:
   `pattern_bodies_in_moved_component`.
 
 Why only partly:
-- **A drag moves one joint at a time**: no whole-mechanism solver, so a linkage of several
-  joints does not move together when dragged (G-05); no contact during Animate (G-17).
 - No Mirror of components (G-13); a copy's nested components are flattened (G-14);
   deleting the original freezes its copies (G-15); no paste between designs (G-16).
 - The Components selection filter and Component priority are still greyed (G-11); the

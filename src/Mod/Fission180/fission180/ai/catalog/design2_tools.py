@@ -164,6 +164,48 @@ define(
 )
 
 
+def _extra_tangent(args, problems):
+    for key in ("first", "second"):
+        side = args.get(key)
+        _check_side(side, key, problems)
+        if isinstance(side, dict) and "face" not in side:
+            problems.append("%s: give a face" % key)
+
+
+define(
+    "tangent_relationship",
+    "Tangent relationship",
+    "assemble",
+    "ASSEMBLE > Tangent Relationship",
+    "Keep a face of one component touching a face of another while they move (Fusion's Tangent "
+    "Relationship): a flat follower on a cam, a roller on a ramp. first and second: "
+    "{component, face} as in joint. The first component comes to touch the second; faces that "
+    "run on tangentially from the picked one count too. flip: on the other side of the face. "
+    "Give the cam a revolute joint and the follower a slider joint first, then drive_joint the "
+    "cam and check where the follower stands.",
+    schema(
+        {
+            "first": _JOINT_SIDE,
+            "second": _JOINT_SIDE,
+            "flip": boolean("the other side of the face", default=False),
+        },
+        ["first", "second"],
+    ),
+    extra=_extra_tangent,
+    id_base="Tangent",
+    title_fn=lambda a: "AI: Tangent relationship",
+    examples=[
+        example(
+            {
+                "first": {"component": "Follower", "face": {"normal": [0, 0, -1], "count": 1}},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "the follower rides on the cam",
+        )
+    ],
+)
+
+
 def _extra_motion_link(args, problems):
     values = args.get("values") or []
     if len(values) == 2 and kit.is_type(values[0], "number") and abs(values[0]) < 1e-12:
@@ -897,6 +939,7 @@ COVERAGE = {
         "As-built Joint": "as_built_joint",
         "Joint Origin": "joint_origin",
         "Rigid Group": "rigid_group",
+        "Tangent Relationship": "tangent_relationship",
         "Duplicate With Joints": "duplicate_with_joints",
         "Drive Joints": "drive_joint",
         "Motion Link": "motion_link",
