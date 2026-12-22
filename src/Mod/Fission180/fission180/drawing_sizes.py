@@ -107,9 +107,12 @@ def _part(pages):
 
 
 def _numbers(text):
+    """The numbers a text on the sheet says ("4x \u23006.60 THRU" -> 4, 6.6)."""
     import re
 
-    return [float(n) for n in re.findall(r"\d+(?:\.\d+)?", str(text).replace(",", "."))]
+    # (words on a sheet, most of them the program's own, no box: 6,605 there is 6.605)
+    said = str(text).replace(",", ".")
+    return [float(n) for n in re.findall(r"\d+(?:\.\d+)?", said)]
 
 
 class _Sheet:
