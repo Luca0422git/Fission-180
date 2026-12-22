@@ -168,6 +168,13 @@ def pairs(data):
         found.append((code, value.strip() if code != 1 else value))
         if code == 0 and found[-1][1] == "EOF":
             break
+    return _whole(found)
+
+
+def _whole(found):
+    """The pairs of a file that has its end; one cut off is never taken for a smaller drawing."""
+    if not found or found[-1] != (0, "EOF"):
+        raise DxfError("the file stops early")
     return found
 
 
@@ -219,7 +226,7 @@ def _binary_pairs(data):
                 encoding = "utf-8"
     except (struct.error, ValueError, IndexError):
         raise DxfError("the file stops early")
-    return found
+    return _whole(found)
 
 
 # -- entities ----------------------------------------------------------------------------------

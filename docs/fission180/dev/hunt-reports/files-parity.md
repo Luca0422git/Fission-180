@@ -100,7 +100,37 @@ themselves were not at hand.
 
 ## Tests run
 
-TESTS
+Unit suite, whole, once: `Ran 7071 tests in 3396.804s`, `FAILED (failures=6, skipped=24)`. Of the six:
+
+- four are `test_ai_docs_contract`: the generated AI documents, not committed here on purpose. With
+  `make_ai_docs.py` run they passed (tried, then put back; the texts changed no more since).
+- `test_insert_damaged_freecad`: our new DXF reader took a file cut off after two thirds without a word.
+  Fixed (a DXF without its end is refused), with a check in `test_dxf_read_core`.
+- `test_layout_items_source`: a layout call in `dwg_ui.py`. Fixed.
+
+After the two fixes these ran again, not the whole suite: `test_dxf_read_core`, `test_layout_items_source`,
+`test_insert_damaged_freecad`, `test_real_files_freecad`, `test_exchange_formats_freecad`,
+`test_decal_follow_freecad`, `test_big_part_speed_freecad`: `Ran 20 tests in 68.759s`, `OK`.
+`test_big_part_speed_freecad` ("the rims of 176 holes", 25 s allowed) failed twice on this machine before
+(28.6 s here, 26.7 s on `origin/develop` too): near its limit, not this branch's.
+
+Golden models: `{'pass': 720, 'xfail': 2}`, all passed. Headless: `6 parts, 178 checks, 0 failed`,
+`15 checks, 0 failed`, `71 parts, 0 failed`, all passed (both before the two fixes).
+
+GUI scenarios, all passed. Again after the two fixes: exchange_dwg (17), files_insert_dxf_inch (12),
+import_report (39), insert_dxf (35). Before them:
+
+    book_shell_data_panel 99, data_panel_fusion 61, exchange_get_latest 65, files_references_close 24,
+    files_save_safe 26, polish2_data_panel 39, versions_save 69, ai_drawing_part 67,
+    book_drawings_export 83, book_shell_ribbon 76, cloud_place 46, drawing_close 37, files_open_mesh 22,
+    sketch_close_design 23, decal_copies_scale 29, fixdecal_face_change 104, fixdecal_reopen 75,
+    fixdecal_body_move 132, fixdecal_face_gone 61, fixdecal_joints 89, exchange2_step_open 80,
+    files_insert_3mf_unit 10, insert_mesh 65, insert_reopen 25, exchange2_export 89,
+    exchange2_step_insert 76, export_formats 54, insert_svg 38; earlier on the branch: misc_decal 54,
+    fixdecal_components 134, polish2_versions 67
+
+`book_drawings_export` was changed: its stand-in converter now notes where its input was beside itself, since
+the DWG is made in a folder that is deleted. `exchange2_step_open` P6 now opens a SAT with a cylinder.
 
 ## Change list
 

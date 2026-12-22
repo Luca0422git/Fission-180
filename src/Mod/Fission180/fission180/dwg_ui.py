@@ -3,7 +3,7 @@
 
 import os
 
-from . import commands, dwg, warn
+from . import commands, dwg, layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
 
 PROGRAM_PICKER = None  # tests: a function returning the program's path
@@ -49,7 +49,7 @@ class ConverterDialog(QtWidgets.QDialog):
             button.setAutoDefault(False)
             button.clicked.connect(lambda _=False, fn=slot: self._guarded(fn))
             row.addWidget(button)
-        layout.addLayout(row)
+        layout_items.add_layout(layout, row)
         buttons = QtWidgets.QDialogButtonBox()
         again = buttons.addButton("Try Again", QtWidgets.QDialogButtonBox.AcceptRole)
         again.setObjectName("Fission180DwgTry")

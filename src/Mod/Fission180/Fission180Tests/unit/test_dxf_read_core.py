@@ -98,10 +98,14 @@ class DxfTests(unittest.TestCase):
 
     def test_files_that_are_none(self):
         for data in (b"", b"solid x", b"0\nSECTION\nHEADER", self.fixture("ezdxf_layers_binary.dxf")[:900]):
-            if data.startswith(b"0"):
-                self.assertEqual(core.read(data).curves, [])  # (nothing in it, no crash)
-                continue
             with self.assertRaises(core.DxfError):
+                core.read(data)
+
+    def test_a_file_cut_off_is_not_taken_for_a_smaller_drawing(self):
+        whole = self.fixture("ezdxf_layers.dxf")
+        lines = whole.splitlines(True)
+        for data in (whole[: len(whole) * 2 // 3], b"".join(lines[:-2])):
+            with self.assertRaisesRegex(core.DxfError, "stops early"):
                 core.read(data)
 
     def test_the_axes_of_a_skewed_ellipse(self):
