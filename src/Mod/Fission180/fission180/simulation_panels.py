@@ -780,6 +780,11 @@ class ItemPanel(pickpanel.PickPanel):
     def _show_direction_rows(self):
         mode = self._vector_mode()
         components = all(k in self.rows for k in ("fx", "fy", "fz"))
+        limit = self.fields.get("limit_on")
+        if limit is not None:
+            # (Fusion offers it for a direction only; ticked in an older design, it stays to be
+            # unticked, and OK says what is wrong)
+            limit.setVisible(mode != "normal" or limit.isChecked())
         for key, holder in getattr(self, "rows", {}).items():
             if key == "magnitude":
                 holder.setVisible(not (components and mode == "vector"))
@@ -790,7 +795,7 @@ class ItemPanel(pickpanel.PickPanel):
             elif key in ("ax", "ay", "az"):
                 holder.setVisible(mode == "angle")
             elif key in ("limit", "px", "py", "pz") and "limit_on" in self.fields:
-                holder.setVisible(self.fields["limit_on"].isChecked())
+                holder.setVisible(limit.isChecked())
 
     def _angle_base(self):
         """Where the Angle direction starts: square to the first picked face (into it for a
