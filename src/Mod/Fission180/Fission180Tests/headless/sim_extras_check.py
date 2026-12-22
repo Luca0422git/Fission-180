@@ -572,6 +572,18 @@ def check_simplify(doc):
         got["stats"]["displacement"]["max"], want["stats"]["displacement"]["max"], 0.2,
     )
     near("simplify: the whole force acts on the grown face", got["reactions"]["Fixed 1"]["z"], 200.0, 0.01)
+    # what the loads give is reckoned on the bar without its holes too, as it is solved
+    from fission180 import simulation_balance
+
+    press = sim.add_item(study, "load", "pressure", [face(bar, at("z", 10))], {"magnitude": 1.0})
+    sim.set_settings(study, {"gravity": {"on": True}})
+    asked = {r["kind"]: r["force"][2] for r in simulation_balance.meant(study)}
+    near("simplify: 1 MPa on the whole top", asked["pressure"], -2000.0, 0.01)
+    weight = 20000.0 * props(study, bar)[2] * 9806.65
+    near("simplify: the plain bar's weight", asked["gravity"], -weight, 0.01)
+    sim.solve(study, timeout=600)
+    sim.set_settings(study, {"gravity": {"on": False}})
+    sim.delete_item(press)
     ok("simplify: said in words", simp.describe(study).startswith("Without "), simp.describe(study))
     doc.undo()
     ok("simplify: one undo and it is the design again", simp.item_of(study) is None and simp.shape_of(study, bar).Volume == whole)

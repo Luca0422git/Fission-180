@@ -11,18 +11,16 @@ lists stay greyed, on purpose.
 
 ## Next
 
-Everything in the two tables below is done. What could come after it, in this order:
+Everything in the two tables below is done, and the branch holds the merged work of the other helpers
+(up to fddbf981). What could come after it, in this order:
 
-1. **When the helper's global loads and point masses are merged**: teach `simulation_balance.meant`
-   about them (see "What touches the other helper's work"). Until then a study that uses them would
-   be told, wrongly, that its loads and supports do not match.
-2. Manual contacts: picking the faces of a contact by hand. Today the type of a pair can be changed
-   (Contact Manager), but only for bodies that touch or lie within the search distance.
-3. Bearing Load: direction by Angle or by Reference (we have the vector only).
-4. A pressure on a face that a glued body partly covers acts on the uncovered part only. It is told
+1. Bearing Load: direction by Angle or by Reference (we have the vector only). A direction taken from a
+   face has to follow that face, or it becomes fault 5 again.
+2. A pressure on a face that a glued body partly covers acts on the uncovered part only. It is told
    now; Fusion probably loads the whole face (not confirmed).
-5. The Remote constraint: Fusion has one, but no source says what its fields are.
-6. Compare: a legend per study; the animation as .webm; shear strains.
+3. The Remote constraint: Fusion has one, but no source says what its fields are.
+4. Manual Contacts between two single faces: ours joins two whole bodies wherever they meet.
+5. Compare: a legend per study; the animation as .webm; shear strains.
 
 ## Faults: a result that looked fine and was not
 
@@ -53,8 +51,9 @@ order.
 | 3 | Force: **Limit Target** | not there | a circle of a radius about a point of the face, for Angle or Vector; refused when it misses the face | H F: 50 N at x 80: 4000 N mm; half over the edge: 4 r / (3 pi) in from it |
 | 4 | **Hydrostatic Pressure** | greyed | density, which way is down, a point of the surface (starts at the top of the picked faces); nothing above the surface; refused when all is dry | H F: density x g x h² / 2 x width = 4.903 N at a third of the height; half full a quarter of it |
 | 5 | **Remote Moment** | greyed | built. No point is asked for: a pure moment turns the same wherever its axis stands | H F: 800 N mm |
-| 6 | Report | no solve notes, fixed units | prints the solve's notes and the design's units | U `test_simulation_results_core` |
-| 7 | AI | - | the new loads, the basis per body, `loads_total`, `loads_arrived`, and the same doubts a person sees | `ai_workspace_simulate` |
+| 6 | **Manual Contacts** | greyed | a type, two bodies clicked in the 3D view, friction, penetration; bodies with a gap can only be glued (Offset Bonded), any other type is refused with the distance. The pair is in the Contact Manager with the others | `sim_manual_contacts` (25 checks) |
+| 7 | Report | no solve notes, fixed units | prints the solve's notes and the design's units | U `test_simulation_results_core` |
+| 8 | AI | - | the new loads, the basis per body, `loads_total`, `loads_arrived`, and the same doubts a person sees | `ai_workspace_simulate` |
 
 Looked at and left alone, because it already does what the sources say: New Study, Study Settings (all
 tabs), Fixed / Pin / Frictionless / Prescribed Displacement, Pressure, Moment, Bearing Load, Remote
@@ -62,19 +61,19 @@ Force, gravity, the six contact types with their manager, local mesh control, ad
 convergence plot, load cases, the legend with its range, min / max, surface and point probes, slice
 planes, deformation scale, animation, Compare, Results Details.
 
-## What touches the other helper's work
+## Together with the other helper's work
 
-Global loads, point masses, bolt and rigid connectors, Simplify and wireframe results are not in this
-branch and were not touched. Where the two will meet:
+Global loads, point masses, connectors and Simplify came in with the merge. The check of loads against
+reactions knows them now, so they raise no false alarm:
 
-- `simulation_balance.meant()` adds up what was asked. It has to learn every new load that pushes or
-  pulls: a global load is mass x acceleration at the centre of mass (`_gravity` shows how), a point mass
-  adds its weight when gravity is on. A bolt's preload adds nothing outside. A load it does not know
-  counts as nothing, and the study would be doubted for no reason.
-- `simulation_core.LOADS` (three entries changed or added), `simulation_panels.LATER["load"]` (now
-  empty) and `simulation._solver_cards` (one new key, `middles`): keep both sides.
-- `simulation._finish` works out the safety factor by body (`body_basis`); a body swapped for a point
-  mass has none.
+- a global load is reckoned from each body's mass, middle and moments of inertia (a turning part pushes
+  harder further out); a point mass at its own place, with gravity and the global loads;
+- a part with holes taken off by Simplify is weighed and loaded as it is solved (it was not at first:
+  1 MPa on the top gave 1945 N instead of 2000 N, and a big hole would have raised a false doubt);
+- a tightened bolt with no other load leaves 0.0005 N of rounding at the supports: allowed for.
+
+Every solve in `headless/sim_extras_check.py` is now also held against this check (124 checks, none bad).
+A new kind of load that pushes or pulls has to be added to `simulation_balance.meant()`.
 
 ## Choices, and what to look at
 
@@ -96,6 +95,7 @@ TESTS
 ## Change list
 
 - New: Hydrostatic Pressure, Remote Moment, and Limit Target (a force on a round spot of a face).
+- New: Manual Contacts: click two bodies and choose whether they are glued, slide or may open.
 - New: Study Materials: the safety factor can go by yield strength for one body and by ultimate
   strength for another.
 - New: Reaction Force also shows moments, what the loads give, and whether the two match.

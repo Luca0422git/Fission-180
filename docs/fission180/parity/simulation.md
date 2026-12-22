@@ -208,7 +208,7 @@ G = guess (the Fission 180 choice when the sources are silent).
   "Simplify" below for what is).
 - **Load cases**: New / Clone / Rename / Delete / Activate from the Load Case row's right-click
   menu (double-click activates); the SETUP commands add to the active case; gravity is shared.
-- **Manual contacts** (contacts between faces that do not touch): greyed with a sentence.
+- **Manual Contacts** joins two whole bodies wherever they meet, not two single faces.
   The contact types themselves are in Automatic Contacts and the Contact Manager.
 - The Remote constraint is listed greyed with a sentence.
 - The Job Status list of earlier solves covers this session only (Fusion's cloud keeps its

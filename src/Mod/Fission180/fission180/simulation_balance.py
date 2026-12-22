@@ -98,9 +98,11 @@ def sentence(found, force="N", per=1.0):
 
 # -- what was asked, from the design ----------------------------------------------------------------
 def meant(study, case=None):
-    from . import simulation
+    from . import simulation, simulation_simplify
 
-    shapes, rows = {}, []
+    # (the bodies as the study has them: without what Simplify takes off, so a pressure on a face
+    # with a hole taken off covers the hole too)
+    shapes, rows = {"simplified": simulation_simplify.taken_off(study)}, []
     for item in simulation.items(study, "load", case):
         if item.Suppressed:
             continue
@@ -133,12 +135,22 @@ def _row(label, kind, force, moment, own=0.0):
 
 def _picked(item, shapes):
     """[[element, ...]] per pick, in design coordinates (a split face: its pieces)."""
-    from . import simulation
+    from . import simulation, simulation_simplify
 
     found = []
     for obj, names, _moved in simulation.resolve_picks(item):
         shape = simulation._global_once(obj, shapes)
-        found.append([shape.getElement(n) if n else shape for n in names])
+        elements = [shape.getElement(n) if n else shape for n in names]
+        if shapes.get("simplified") and names and names[0]:
+            study = simulation.study_of(item)
+            elements = [
+                e
+                for n, whole in zip(names, elements)
+                for e in simulation_simplify.elements(
+                    study, obj, whole, simulation._element_kind(n)
+                )
+            ]
+        found.append(elements)
     return found
 
 
@@ -309,7 +321,9 @@ def _on_mass(study, label, kind, field, shapes):
     force, moment = [0.0] * 3, [0.0] * 3
     for body in simulation.study_bodies(study):
         _name, props, _source = simulation.study_material(study, body)
-        for solid in simulation._global_once(body, shapes).Solids:
+        shape = shapes.get("simplified", {}).get(body.Name)
+        shape = shape if shape is not None else simulation._global_once(body, shapes)
+        for solid in shape.Solids:
             density, c = _tonnes(props), list(solid.CenterOfMass)
             mass = density * solid.Volume
             own = solid.MatrixOfInertia  # (about its middle, for a density of 1)
