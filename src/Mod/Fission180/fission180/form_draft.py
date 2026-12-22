@@ -170,6 +170,7 @@ def finish(draft):
         opened = json.loads(draft.Back or "{}").get("opened", [])
         kept = {b.step for b in visit.bodies}
         gone = [doc.getObject(n) for n in opened if n not in kept]
+        _free_names(draft, [b.name for b, _cage in parts if not b.step])
         made = form.make(
             doc, [(b.name, doc.getObject(b.step) if b.step else None, cage) for b, cage in parts],
             home, [g for g in gone if g is not None])  # fmt: skip
@@ -194,17 +195,28 @@ def cancel(draft):
     log("Form cancelled")
 
 
+def _unlisted(draft):
+    """The bodies of the form's component that hold no body yet (only sketches, or nothing): the
+    browser does not list them, so their numbers are free for a form body."""
+    found = components.bodies_in(draft.Document, component_of(draft))
+    return [b for b in found if bodies.is_empty(b)], [b for b in found if not bodies.is_empty(b)]
+
+
+def _free_names(draft, names):
+    """A finished body takes the name it had in the form: a body that is not listed gives way."""
+    empty, others = _unlisted(draft)
+    taken = {b.Label for b in others} | set(names)
+    for body in empty:
+        if body.Label in names:
+            body.Label = components.core.body_label(sorted(taken))
+        taken.add(body.Label)
+
+
 def next_name(draft):
     """A function giving the next free body name (Body1, Body2... as the component counts them)."""
-    first = components.body_label_in(draft.Document, component_of(draft))
-    word = first.rstrip("0123456789") or "Body"
-    start_at = int(first[len(word):] or 1)
+    _empty, others = _unlisted(draft)
 
     def name(taken):
-        n = start_at
-        while "%s%d" % (word, n) in taken:
-            n += 1
-        return "%s%d" % (word, n)
+        return components.core.body_label(sorted({b.Label for b in others} | set(taken)))
 
     return name
-

@@ -41,19 +41,11 @@ def a_tab():
     h.check("the form is open", f.session() is not None)
     h.check("FORM alone", f.tab() == ("form", ["form"]), f.tab())
     h.shot("empty")
-    h.ribbon("Box")
-
-
-def a_box():
-    for side in ("length", "width", "height"):
-        f.type_in(side, "50")
-        f.type_in(side, "40")
 
 
 def a_shown():
-    h.check("the box is shown", len(f.session().shown.cage.faces) == 24)
-    h.shot("box_dialog")
-    h.task_button("OK")
+    h.check("the box is there", len(f.cage().faces) == 24, len(f.cage().faces))
+    h.shot("box")
 
 
 def b_face():
@@ -97,7 +89,7 @@ def c_crease():
 
 def c_pick():
     keep["edges"] = [f.nearest("edges", *at) for at in ((0, -20, 20), (20, 0, 20))]
-    c = f.cage()
+    c = f.cage().copy(f.cage().points.round(6))
     keep["rim"] = [e for e in c.edges() if all(c.points[p][2] == 20 for p in e)
                    and any(all(abs(c.points[p][k]) == 20 and c.points[p][k] == c.points[e[0]][k]
                                for p in e) for k in (0, 1))]  # fmt: skip
@@ -213,6 +205,6 @@ def e_end():
 
 
 h.run("form_first",
-      [i.new_design("FormFirst"), a_open, a_tab, a_box, a_shown, b_face, b_click, b_loop, c_crease,
+      [i.new_design("FormFirst"), a_open, a_tab, *f.make("Box", f.CUBE), a_shown, b_face, b_click, b_loop, c_crease,
        c_pick, c_more, c_cancel, c_again, c_ok, c_undo, c_redo, d_key, d_finish, d_done, e_back, e_edit,
        e_uncrease, e_ok, e_finish, e_changed, e_cancel, e_end], paced_by="state")  # fmt: skip
