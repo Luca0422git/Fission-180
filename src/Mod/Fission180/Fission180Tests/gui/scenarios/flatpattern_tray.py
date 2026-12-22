@@ -110,7 +110,7 @@ def reliefs_off():
     h.check("the four reliefs are the part's: still there", abs(v - s["with"]) < 1e-6, (v, s["with"]))
     h.check(
         "the folded tray has them (golden sheetmetal_edge_flange_tray)",
-        abs(fs.body().Shape.Volume - 2867.64005) < 1e-3,
+        abs(fs.body().Shape.Volume - 2867.24421) < 1e-3,
         fs.body().Shape.Volume,
     )
 

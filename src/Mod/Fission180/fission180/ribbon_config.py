@@ -795,6 +795,19 @@ SHEET_METAL_MODIFY = group(
 # ---------------------------------------------------------------- FLAT PATTERN tab (contextual)
 # Shown alone while a flat pattern is open (sm-flat, flatpattern_ui.py): Fusion's Export DXF
 # sits left of the green Finish Flat Pattern check.
+FLAT_PATTERN_MODIFY = group(
+    "fp_modify",
+    "MODIFY",
+    ["Edit Flat Pattern"],
+    [
+        item(
+            "Edit Flat Pattern",
+            "Fission180_EditFlatPattern",
+            "sm_flat_pattern",
+            note="Lay it from another top or bottom face of the part.",
+        ),
+    ],
+)
 FLAT_PATTERN_EXPORT = group(
     "fp_export",
     "EXPORT",
@@ -2337,7 +2350,13 @@ TABS = [
         "id": "flat_pattern",
         "title": "FLAT PATTERN",
         "contextual": True,
-        "groups": [INSPECT, SELECT, FLAT_PATTERN_EXPORT, FINISH_FLAT_PATTERN],
+        "groups": [
+            FLAT_PATTERN_MODIFY,
+            INSPECT,
+            SELECT,
+            FLAT_PATTERN_EXPORT,
+            FINISH_FLAT_PATTERN,
+        ],
     },
     {
         "id": "sim_setup",

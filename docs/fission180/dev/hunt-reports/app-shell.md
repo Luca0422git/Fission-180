@@ -56,6 +56,9 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 | Save with the names (nothing), a/b, a:b?, CON, 300 letters, "..", "name.", "name.FCStd"; folders that are not there or cannot be written | a sentence, or the name as typed | "1/2 plate" was saved as "12 plate" and "Bracket.FCStd" as Bracket.FCStd.FCStd, without a word; the others said or put right | fixed: "A name cannot hold < > : ...", the ending is dropped; also for Rename in the Data Panel (`test_versions_core`) |
 | OK with nothing picked in Joint, Rigid Group, Unstitch, Stitch, Thicken, Patch, Rib, Web, Emboss, Replace Face, Flange, Boss, Snap Fit, Align, Coil, Interference; mesh tools without a mesh; New Drawing of an empty design | what is missing, the dialog stays | so it is | ok |
 | Start after a crash: Home | once | two lines said "did not close properly" and "closed unexpectedly" | fixed: the first is only about the unsaved work then |
+| Select Other in the right-click list, in the headset | what the laser is on | nothing: it looked with the desktop's camera (this branch's own bug, found by `test_quest_shell_core`) | fixed (`vr_pointer` a_row) |
+| The ring of the right-click menu when its list is long | round the pointer | pushed up to make room for the list (this branch's own bug, found by `vr_pointer`) | fixed: the list scrolls where there is no room under the ring (`right_click_takes` A) |
+| `touch_screen` failed once, a right-click menu open after a tap in a sketch | - | the test: over half a second of real time between two of its touch events made a tap a long press (made slow on purpose: the same failure) | test fixed: a gesture is one moment for the fingers' clock (one CPU and two busy loops: 0 of 3 before, 5 of 5 now) |
 | Shift+H (Autodesk Assistant), Ctrl+Alt+A (comments) | need Autodesk's cloud | nothing | left out |
 | Ctrl+W | not in Autodesk's list | nothing | left as it is |
 | `drawing_deleted_hole`: "said in one plain sentence []" (GitHub, run 51024792666) | - | the test: the sentence comes with the sheet's later look (up to 1.5 s after the hole went), the check did not wait for it | fixed: the step waits for the sentence |
@@ -66,6 +69,9 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 
 - A dialog outside the program's window (on a second screen): not done; see G-68 below the gap table.
 - Mistakes with clicks in a drawing sheet and in SIMULATION and MANUFACTURE (their own hunts have some).
+- `live_past_limit` is flaky and its cause is not found: once in `x_dragged` here (the taper never went past 45), and under stress
+  2 of 3 in `prism_drag` before this branch. A guess, not checked: on a busy machine the pause between two moves is long enough
+  for the dialog to look for the exact limit in the middle of the drag.
 - `look_unchanged` and the end of `neon_switch` fail before this branch too (0.65 %: the CONFIGURE panel, the window's own buttons and
   Press Pull's icon are not in the pictures of the look): new pictures are the owner's call.
 

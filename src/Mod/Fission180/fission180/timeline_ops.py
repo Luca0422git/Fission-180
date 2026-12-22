@@ -1742,6 +1742,20 @@ def joined(doc, title):
     transactions.close(doc)
 
 
+@contextlib.contextmanager
+def inside(doc):
+    """This module's operations as a part of the undo step the caller has open already: they
+    neither open nor close one."""
+    if doc.Name in _JOINED:
+        yield
+        return
+    _JOINED.append(doc.Name)
+    try:
+        yield
+    finally:
+        _JOINED.remove(doc.Name)
+
+
 def end_transaction(doc, abort=False):
     """Close the undo step _transaction opened (inside `joined`: left to the whole. Suppress and
     Unsuppress closed it themselves: a size changed after them in the same action, a switch of

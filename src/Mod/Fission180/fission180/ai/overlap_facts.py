@@ -72,14 +72,7 @@ def rows(pair_shapes, common, bodies):
                 found = {}
         refs.append(found)
     for piece, owners in kept:
-        low, high = _box(piece)
-        size = [h - l for l, h in zip(low, high)]
-        row = {
-            "volume_mm3": _r(piece.Volume),
-            "box_mm": {"min": [_r(v) for v in low], "max": [_r(v) for v in high]},
-            "thinnest_mm": _r(min(size)),
-            "thinnest_along": "xyz"[size.index(min(size))],
-        }
+        row = _place(piece, piece.Volume)
         row["faces"] = {}
         for i in (0, 1):
             faces = []
@@ -103,6 +96,17 @@ def rows(pair_shapes, common, bodies):
     return out
 
 
+def _place(piece, volume):
+    low, high = _box(piece)
+    size = [h - l for l, h in zip(low, high)]
+    return {
+        "volume_mm3": _r(volume),
+        "box_mm": {"min": [_r(v) for v in low], "max": [_r(v) for v in high]},
+        "thinnest_mm": _r(min(size)),
+        "thinnest_along": "xyz"[size.index(min(size))],
+    }
+
+
 def _box(piece):
     box = gf.tight_box(piece)
     return (box.XMin, box.YMin, box.ZMin), (box.XMax, box.YMax, box.ZMax)
@@ -118,7 +122,7 @@ def add(pairs, chosen, shapes, fine=()):
     places. chosen: the bodies compared, shapes: their solids, both in the order given. fine:
     pairs of labels that overlap as they should (a screw's thread): there is nothing to move, so
     their places are not worked out."""
-    from .. import log
+    from .. import log, overlap_rays
 
     found = []
     for a, b, volume, common in pairs:
@@ -132,8 +136,12 @@ def add(pairs, chosen, shapes, fine=()):
             if len(ones) == 1 and len(others) == 1:
                 try:
                     i, j = ones[0], others[0]
-                    row["count"] = len(common.Solids)
-                    row["places"] = rows((shapes[i], shapes[j]), common, (chosen[i], chosen[j]))
+                    if overlap_rays.is_columns(common):  # (two threads: one place)
+                        row["count"], row["places"] = 1, [_place(common, volume)]
+                    else:
+                        both = (shapes[i], shapes[j])
+                        row["count"] = len(common.Solids)
+                        row["places"] = rows(both, common, (chosen[i], chosen[j]))
                 except Exception as exc:
                     log("AI: where %s and %s overlap was not found (%s)" % (a, b, exc))
             else:

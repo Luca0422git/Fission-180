@@ -74,8 +74,14 @@ def near(a, b, tolerance=0.05):
     return a is not None and abs(a - b) <= tolerance
 
 
+def bounds(shape):
+    """The box it really fills. (FreeCAD's BoundBox can be too big round a thread: 17.7 mm for a
+    lid 15 mm high, whose opening was then looked for beside it.)"""
+    return shape.optimalBoundingBox(False)
+
+
 def box(shape):
-    b = shape.optimalBoundingBox(False)
+    b = bounds(shape)
     return [round(v, 3) for v in (b.XLength, b.YLength, b.ZLength)]
 
 
@@ -352,7 +358,7 @@ def _steps_kept(d, names, more_allowed=1):
 
 def change(d, answer):
     holes = [h for h in round_holes(d.shape) if near(h["d"], 6.5)]
-    b = d.shape.BoundBox
+    b = bounds(d.shape)
     ends = sorted(min(h["ends"][0].x - b.XMin, b.XMax - h["ends"][0].x) for h in holes)
     corners = [
         f
@@ -385,7 +391,7 @@ def change(d, answer):
 def pens(d, answer):
     out = [one_body(d)]
     sizes = box(d.shape)
-    b = d.shape.BoundBox
+    b = bounds(d.shape)
     best, depth, wall = [], 0.0, None
     for step in range(1, 20):
         z = b.ZMin + b.ZLength * step / 20.0
@@ -489,7 +495,7 @@ def drawing(d, answer):
 def repair(d, answer):
     shape = d.shape
     holes = [h for h in round_holes(shape) if near(h["d"], 12)]
-    b = shape.BoundBox
+    b = bounds(shape)
     off = None
     if len(holes) == 1:
         centre = holes[0]["ends"][0]
@@ -552,7 +558,7 @@ def shelf(d, answer):
     if thick and holes:
         even = all(h["length"] <= thick + 0.05 for h in holes)  # (less: a countersink)
     flats = [f for f in flatpattern.all_of(d.doc) if "Invalid" not in f.State]
-    flat = max((flatpattern.flat_solid(f).BoundBox.DiagonalLength for f in flats), default=0)
+    flat = max((bounds(flatpattern.flat_solid(f)).DiagonalLength for f in flats), default=0)
     return [
         one_body(d),
         (
@@ -580,7 +586,7 @@ def _standing(shape, height, closed_up=True):
         shape.rotate(V(0, 0, 0), V(0, 1, 0), 90)
     elif along == 1:
         shape.rotate(V(0, 0, 0), V(1, 0, 0), 90)
-    b = shape.BoundBox
+    b = bounds(shape)
     top = sum(f.Area for f in openings(shape, b.ZMax - 0.5))
     bottom = sum(f.Area for f in openings(shape, b.ZMin + 0.5))
     if (top > bottom) == closed_up:
@@ -669,7 +675,7 @@ def _overlap(d):
     total = 0.0
     for i, a in enumerate(shapes):
         for b in shapes[i + 1 :]:
-            if a.BoundBox.intersect(b.BoundBox):
+            if bounds(a).intersect(bounds(b)):
                 total += a.common(b).Volume
     return shapes, total
 
@@ -682,7 +688,7 @@ class _Lidded:
         from fission180 import joints
 
         self.shapes, self.clash = _overlap(d)
-        self.box = max(range(len(self.shapes)), key=lambda i: self.shapes[i].BoundBox.ZLength)
+        self.box = max(range(len(self.shapes)), key=lambda i: bounds(self.shapes[i]).ZLength)
         if box_part is not None:
             self.box = box_part
         part = joints.part_of(d.bodies[self.box])
@@ -693,11 +699,11 @@ class _Lidded:
             shape = shape.copy()
             shape.Placement = back.multiply(shape.Placement)
             seen.append(shape)
-        b = seen[self.box].BoundBox
+        b = bounds(seen[self.box])
         middle = V((b.XMin + b.XMax) / 2, (b.YMin + b.YMax) / 2, (b.ZMin + b.ZMax) / 2)
         others = [s for i, s in enumerate(seen) if i != self.box]
         self.covered = any(walls_along(s, middle, UP) for s in others)
-        self.top = max((s.BoundBox.ZMax for s in others), default=b.ZMax)
+        self.top = max((bounds(s).ZMax for s in others), default=b.ZMax)
         self.room = max((f.Area for f in openings(seen[self.box], middle.z)), default=0)
 
 
@@ -763,7 +769,7 @@ def lidbox(d, answer):
 
 def _teeth(shape, centre, radius, angle):
     """Where the material begins along a line up at this radius and angle, and how long it is."""
-    b = shape.BoundBox
+    b = bounds(shape)
     turn = math.radians(angle)
     start = V(centre.x + radius * math.cos(turn), centre.y + radius * math.sin(turn), b.ZMin - 5)
     line = Part.makeLine(start, start + UP * (b.ZLength + 10))
@@ -798,7 +804,8 @@ def jar(d, answer):
             turns = (middles[0] - turns[0]) % 4  # (a quarter of a turn: up 1 of 4 mm)
     right = isinstance(turns, float) and near(turns, 1, 0.1)
     deep = _teeth(shape, centre, 31.8, 0)
-    groove = sum(size for z, size in deep if z < 12) < 11
+    # (only up to the roof: the last ridge runs into it, and the roof was counted as thread)
+    groove = sum(min(z + size, room) - z for z, size in deep if z < room) < 0.92 * room
     neck = _teeth(shape, centre, 29.5, 0)
     free = neck[0][0] if neck else 0
     level = outline(shape, b.ZMin + b.ZLength / 2)
@@ -947,14 +954,14 @@ def inches(d, answer):
         shape.rotate(V(0, 0, 0), V(0, 1, 0), 90)
     elif thin == 1:
         shape.rotate(V(0, 0, 0), V(1, 0, 0), 90)
-    if shape.BoundBox.XLength < shape.BoundBox.YLength:
+    if bounds(shape).XLength < bounds(shape).YLength:
         shape.rotate(V(0, 0, 0), UP, 90)
     holes = [h for h in round_holes(shape) if near(h["d"], 17 / 64 * inch, 0.02) and through(h)]
-    b = shape.BoundBox
+    b = bounds(shape)
     left = sum(h["ends"][0].x for h in holes) / len(holes) if holes else 0
     if left > (b.XMin + b.XMax) / 2:  # (the holes to the left)
         shape.rotate(b.Center, UP, 180)
-        b = shape.BoundBox
+        b = bounds(shape)
         holes = [h for h in round_holes(shape) if near(h["d"], 17 / 64 * inch, 0.02)]
     z = (b.ZMin + b.ZMax) / 2
 
@@ -979,8 +986,8 @@ def inches(d, answer):
         for h in holes
     )
     slots = [
-        [round(v / inch, 3) for v in (f.BoundBox.XMin - b.XMin, f.BoundBox.XMax - b.XMin)]
-        + [round(v / inch, 3) for v in (f.BoundBox.YMin - b.YMin, f.BoundBox.YMax - b.YMin)]
+        [round(v / inch, 3) for v in (bounds(f).XMin - b.XMin, bounds(f).XMax - b.XMin)]
+        + [round(v / inch, 3) for v in (bounds(f).YMin - b.YMin, bounds(f).YMax - b.YMin)]
         + [round(f.Area / inch**2, 4)]
         for f in openings(shape, z)
         if f.Area > 0.1 * inch**2
@@ -1133,10 +1140,10 @@ def winch(d, answer):
     base, drum, shaft = plates[0], drums[0], shafts[0]
     others = [i for i in range(6) if i not in (base, drum, shaft)]
     axis = V(rounds(d.shapes[shaft], 5)[0].Axis).normalize()
-    middle = d.shapes[shaft].BoundBox.Center
+    middle = bounds(d.shapes[shaft]).Center
 
     def along(i):
-        b = d.shapes[i].BoundBox
+        b = bounds(d.shapes[i])
         ends = [V(b.XMin, b.YMin, b.ZMin).dot(axis), V(b.XMax, b.YMax, b.ZMax).dot(axis)]
         return min(ends), max(ends)
 
@@ -1148,7 +1155,7 @@ def winch(d, answer):
         first, second = sorted(touch, key=along)
         gap = round(along(second)[0] - along(first)[1], 3)
         thin = min(range(3), key=lambda i: box(d.shapes[base])[i])
-        flat = d.shapes[base].BoundBox
+        flat = bounds(d.shapes[base])
         faces = [(flat.XMin, flat.XMax), (flat.YMin, flat.YMax), (flat.ZMin, flat.ZMax)][thin]
         high = round(min(abs(middle[thin] - f) for f in faces), 3)
         reach, outside, wound = along(shaft), along(crank[0]), along(drum)

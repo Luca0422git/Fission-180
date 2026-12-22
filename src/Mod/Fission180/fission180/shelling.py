@@ -1955,8 +1955,14 @@ def _built(shape, names, opts, inside, outside, tags, explain):
                 "The face %s no longer exists (an earlier step changed the part). "
                 "Pick the faces again." % name
             )
+    wound = _wound(solid, faces)
     try:
-        walls = _walls(shape, solid, faces, names, opts, join, tags, explain)
+        try:
+            walls = _walls(shape, solid, faces, names, opts, join, tags, explain and not wound)
+        except ShellError:
+            if wound:  # (no other try: each takes as long, and none of them can work)
+                raise ShellError(WOUND)
+            raise
         _SOUND_WALLS.insert(0, (shape, inside, outside, walls.Volume))
         del _SOUND_WALLS[SOUND_KEPT:]
         return walls
@@ -1982,6 +1988,25 @@ def _built(shape, names, opts, inside, outside, tags, explain):
                 _sharp_gives_up(shape, names, opts, join)
             _no_thickness_works(shape, solid, faces, names, opts, join)
         raise
+
+
+WOUND = (
+    "Walls cannot follow the thread (or another face that winds round) of this part. Shell the "
+    "part before the thread is made: drag this step to the left of the Thread in the timeline, "
+    "or roll back to before it and shell there."
+)
+
+
+def _wound(solid, removed):
+    """Does a face that would get a wall wind round, as a modeled thread's do?"""
+    from . import kernel_limit
+
+    return any(
+        face.Surface.TypeId == "Part::GeomBSplineSurface"
+        and not any(face.isSame(f) for f in removed)
+        and kernel_limit.winds(face)
+        for face in solid.Faces
+    )
 
 
 # The thinnest wall asked of OpenCASCADE to tell "too thick" from "cannot offset this part".

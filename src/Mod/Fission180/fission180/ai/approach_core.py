@@ -1057,7 +1057,9 @@ _SHAPE_HINTS = (
     (("handle", "smooth", "transition", "loft*"), "loft",
      "a smooth shape: loft between profiles or sweep along a path"),
     (("shelled", "shell"), "shell", "hollow: shell, after the shape is whole"),
-    (("thread", "threaded", "tapped"), "thread", "real threads"),
+    (("thread", "threaded", "tapped"), "thread",
+     "real threads; to print them, then press_pull their faces -0.1 on both parts or -0.2 on "
+     "one (offset_face) for clearance"),
 )  # fmt: skip
 
 

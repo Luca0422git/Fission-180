@@ -73,11 +73,13 @@ class RebuildError(ValueError):
 REFERENCE = "RebuildReference"
 SHAPE = "FrozenShape"
 KEPT_UNDER = "Fission180KeptUnder"  # on an original kept at Finish: the rebuild's name
-FITTED_TRIANGLES = 10000  # beyond: a mesh's reference keeps its flat facets
+FITTED_TRIANGLES = 10000  # beyond: only a mesh Convert Mesh fits quickly (_quick)
+MOST_FACES = 1000  # more fitted faces than this: comparing with them takes minutes
 FITTED_SHARE = 0.1  # faces per triangle of a mesh whose round areas were really fitted
 # (beta 3 QA) triangles beyond which a mesh is not made into a solid: the time grows much
 # faster than the count (in the sandbox: 6,000 5 s; 15,000 23 s; 16,780 79 s under load;
-# 37,740 160 s, then describe as long again), and FreeCAD cannot be stopped meanwhile
+# 37,740 160 s, then describe as long again), and FreeCAD cannot be stopped meanwhile. Not
+# one whose faces are fitted: a scan of 170,000 triangles becomes 15 faces in 41 s
 MESH_TRIANGLES = 10000
 LISTENERS = []  # fn(event, ref, data): the window's red / green overlay (rebuild_ui)
 _LIVE_DOCS = set()  # documents a rebuild was started or opened in (the move watcher looks there)
@@ -377,7 +379,9 @@ def _solid_of(kind, source):
     note = ""
     if kind == "mesh":
         mesh = insert.kernel_copy(source)
-        if mesh.CountFacets > MESH_TRIANGLES:
+        big = mesh.CountFacets > MESH_TRIANGLES
+        solid = _fitted(mesh) if big and mesh.isSolid() else None
+        if big and solid is None and not _mesh_problem(mesh):
             raise RebuildError(
                 "%s is a mesh of %s triangles: turning that many into a solid takes many "
                 "minutes (the time grows much faster than the count), so it is not rebuilt. "
@@ -392,7 +396,7 @@ def _solid_of(kind, source):
                 "first (MESH tab > Repair), then try again." % (source.Label, broken)
             )
         try:
-            solid = _fitted(mesh)
+            solid = solid or _fitted(mesh)
             fitted = solid is not None
             if solid is None:
                 solid = insert.solid_from_mesh(mesh, "Prismatic", fit=False)
@@ -415,6 +419,9 @@ def _solid_of(kind, source):
             source.Mesh.CountFacets,
             "its round areas fitted as true round faces" if fitted else "flat facets",
         )
+        said = insert.scan_note() if fitted else ""
+        if said:
+            note += ". " + said
     else:
         if not bodies.has_solid(source):
             raise RebuildError(
@@ -456,19 +463,29 @@ def _fitted(mesh):
     from . import insert
 
     try:
-        if mesh.CountFacets > FITTED_TRIANGLES:
+        big = mesh.CountFacets > FITTED_TRIANGLES
+        if big and not _quick(mesh):
             return None
-        solid = insert.solid_from_mesh(mesh, "Prismatic", fit=True)
+        solid = insert.solid_from_mesh(mesh, "Prismatic", fit="only" if big else True)
         if len(solid.Solids) != 1 or not solid.isValid() or not _same_size(solid, mesh):
             return None
         kinds = [f.Surface.TypeId for f in solid.Faces]
         round_ones = sum(1 for k in kinds if k != "Part::GeomPlane")
-        if not round_ones or len(kinds) > FITTED_SHARE * mesh.CountFacets:
+        most = min(FITTED_SHARE * mesh.CountFacets, MOST_FACES)
+        if (not round_ones and not insert.scan_note()) or len(kinds) > most:
             return None  # (nothing round, or most of it is still facets)
         return solid
     except Exception as exc:
         log("rebuild: the mesh's round areas were not fitted (%s)" % exc)
         return None
+
+
+def _quick(mesh):
+    """Whether Convert Mesh turns a big mesh into fitted faces within a minute or so."""
+    from . import mesh as mesh_steps, mesh_ai_core, mesh_fit_core
+
+    rough = mesh_fit_core.roughness(*mesh_steps.topology(mesh))
+    return mesh_ai_core.estimate_seconds(mesh.CountFacets, "prismatic", rough) <= mesh_ai_core.SLOW
 
 
 def true_faces(ref):
@@ -516,6 +533,12 @@ def _same_size(solid, mesh):
     try:
         a, b = solid.BoundBox, mesh.BoundBox
         tol = max(1e-3, 1e-4 * b.DiagonalLength)
+        # (a noisy scan's box is its noise's, and its rounded corners were made sharp)
+        from . import mesh_fit
+
+        last = mesh_fit.STATE.get("last") or {}
+        if last.get("rounded") is not None:
+            tol += 5.0 * last["noise"] + 2.0 * last["rounded"]["off"]
         for x, y in (
             (a.XMin, b.XMin),
             (a.YMin, b.YMin),
