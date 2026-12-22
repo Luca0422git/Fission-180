@@ -377,6 +377,11 @@ def surface_lofts():
         step.Shape.Faces + [Part.Face(Part.Wire(Part.sortEdges(d.builder.objects[n].Shape.copy().Edges)[0]))
                             for n in ("a", "b")]))
     near(abs(solid.Volume), TWISTED, 1e-5, "surface loft, start points: the quarter twist")
+    twisted = step.Shape.Area
+    step = d("sf_surface_edit", target="l", set={"start_points": [[10, 10, 0], [10, 10, 40]]})
+    near(step.Shape.Area, 4 * 20 * 40, 1e-9, "surface loft, start points edited: straight sides")
+    step = d("sf_surface_edit", target="l", set={"start_points": [[10, 10, 0], [-10, 10, 40]]})
+    near(step.Shape.Area, twisted, 1e-9, "surface loft, start points edited back")
     d.close()
 
 
@@ -810,8 +815,12 @@ def the_ai_uses_them():
     _print(not error, "AI: a loft with start points (%s)" % text[:90].replace("\n", " "))
     solids = [o for o in App.ActiveDocument.Objects if getattr(o, "Fission180Type", "") == "Loft"]
     near(solids[0].Shape.Volume if solids else 0, TWISTED, 1e-6, "AI: the quarter twist")
-    call("rename", target="Loft1", name="Twisted block")
-    text, error = call("loft", profiles=profiles, start_points=[[10, 10], None, None])
+    for _k in range(3):  # (it asks for names first)
+        text, error = call("loft", profiles=profiles, start_points=[[10, 10], None, None])
+        asked = re.search(r"Call rename for .*?id ([\w ]+?)\)", text)
+        if not asked:
+            break
+        call("rename", target=asked.group(1), name="Twisted block %d" % _k)
     _print(error and "start_points" in text, "AI: three start points for two profiles: %s" % text[:120])
 
 

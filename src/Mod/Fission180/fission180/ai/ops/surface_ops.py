@@ -207,7 +207,11 @@ def op_sf_surface_edit(self, step):
         raise BuildError("%s: not a sf_surface step" % where)
     before = _broken(self.doc)
     kind, refs, options = surface.read(target)
-    options.update(step["set"])
+    change = dict(step["set"])
+    if kind == "loft" and change.get("start_points"):  # places in the design, as when made
+        spots = dict(options, start_points=change["start_points"])
+        change["start_points"] = _loft_starts(self, step, spots, refs["refs"], where)
+    options.update(change)
     try:
         feature = surface.build(kind, refs, options, target)
     except core.SurfaceError as exc:
