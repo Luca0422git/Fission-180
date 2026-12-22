@@ -107,7 +107,10 @@ both had mended the parts of a moved component; `develop`'s way was kept.
   Fissions covered each other on one screen; one after another now, 4 of 4) and `navbar_display` (did not wait for the camera).
 - "The rims of 176 holes found again" (allowed 25 s) is missed on this machine now and then, on `develop` as well (31.8 and
   21.7 s; this branch 34.8 and 22.4 s, run in turns).
-- The times in the table were measured before the merge.
+- The times in the table were measured before the merge. Measured again on the merged code, in turns, while the machine was
+  about half as fast (2000 parts, plain `develop` -> this branch before the merge -> after it; mean of two, `develop` once):
+  opening 51.5 -> 20.7 -> 22.8 s, orbit 560 -> 271 -> 277 ms, hover 585 -> 295 -> 310 ms, section on
+  6.3 -> 2.0 -> 2.2 s. The merge cost nothing that can be told from the noise.
 - Not run: golden and headless suites, `xr_check.sh`, the other scenarios.
 
 New scenarios: `big_assembly_work` (counts the work instead of timing it), `draw_cache_pictures`, `selection_box_components`.
@@ -129,7 +132,7 @@ Changed: the harness and the Quest check compare the timeline with `doc_epoch.ke
 ## Change list
 
 - Big assemblies turn, zoom and pan more smoothly.
-- A design with 2000 parts opens in about a third of the time.
+- A design with 2000 parts opens in less than half the time.
 - Pointing at, clicking and hiding parts is quicker in big designs.
 - Section Analysis switches on and off about twice as fast in assemblies.
 - A selection box finds imported parts inside components, and parts of components you moved.
