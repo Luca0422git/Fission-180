@@ -43,18 +43,23 @@ def _inner(component):
     ]
 
 
+def why_not(component):
+    """Why the component cannot be saved as a design now ("" when it can)."""
+    if not components.is_component(component):
+        return "Select a component first."
+    if not _inner(component):
+        return "%s is empty: there is nothing to save." % component.Label
+    return design_insert.busy_reason(component)
+
+
 def copy_to_design(component):
     """(a new hidden design holding a copy of what is in `component`, labels of the parts of the
     old design that had to come along hidden, labels of the joints that were left out).
     ValueError with the reason when there is nothing to save. The caller saves and closes it."""
-    if not components.is_component(component):
-        raise ValueError("Select a component first.")
-    why = design_insert.busy_reason(component)
+    why = why_not(component)
     if why:
         raise ValueError(why)
     sources = _inner(component)
-    if not sources:
-        raise ValueError("%s is empty: there is nothing to save." % component.Label)
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     new = App.newDocument(TEMP, component.Label, True)
     try:
@@ -185,6 +190,10 @@ def start(component=None):
         commands.tell("Select a component first: %s saves it as a design of its own." % TITLE)
         return None
     if not commands.finish_open_dialog():
+        return None
+    why = why_not(component)
+    if why:
+        commands.tell(why)  # (before a name is asked for)
         return None
     from . import versions_ui
 
