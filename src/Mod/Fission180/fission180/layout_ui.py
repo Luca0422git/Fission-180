@@ -122,8 +122,9 @@ def show_text_commands(on):
 
 def reset():
     """Reset to Default Layout: every part in its place, as Fission 180 starts."""
-    from . import browser_ui, versions_ui
+    from . import browser_ui, dialog_place, versions_ui
 
+    dialog_place.reset()
     if versions_ui.panel_visible():
         versions_ui.hide_panel()
     show_text_commands(False)

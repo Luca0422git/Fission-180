@@ -9,9 +9,8 @@ documents go deeper: [sketches.md](fission180://docs/sketches.md) (sketches and 
 `reference/<tool>.md` (every argument of every tool, with a real example).
 
 The blocks marked `fission180-calls` in these documents are tool calls that Fission 180's tests
-run in real FreeCAD, in order, for every document: each is `{"tool", "args"}` plus
-`expect`, what the answer must contain (texts, JSON values with a tolerance, a picture's
-size). `expect` is not a tool argument: send only `args`.
+run in real FreeCAD, in order, for every document: each is `{"tool", "args"}`.
+In the files each also has `expect`, what the test looks for in the answer: never send it.
 
 ## What Fission 180 is
 

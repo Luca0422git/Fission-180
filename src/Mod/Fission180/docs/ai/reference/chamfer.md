@@ -68,6 +68,7 @@ Done: AI: Chamfer 1 mm. Its id is 'Chamfer1': 4 edges, 1 mm, at x 0 to 60, y 0 t
 
 - Recipe: [L bracket with mounting holes](fission180://docs/recipes/bracket.md)
 - Recipe: [flange with a bolt circle](fission180://docs/recipes/flange-bolt-pattern.md)
+- Recipe: [pen cup for the 3D printer](fission180://docs/recipes/pen-cup.md)
 - Recipe: [stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md)
 - Recipe: [threaded fastener (hex bolt M8 x 30)](fission180://docs/recipes/threaded-fastener.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `book_carabiner_full_round_4`, `book_chamfer_after_modeled_thread`, `book_tensegrity_corner_chamfer_20`, `book_thread_dragged_before_chamfer`, `book_thread_quarter_inch_before_chamfer`, `book_thread_stops_at_chamfer`, `book_thread_survives_deleted_chamfer`, `deep_edit_flange` and 8 more

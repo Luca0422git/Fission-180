@@ -458,11 +458,12 @@ def design_advice(ctx, args):
     limit = int(args.get("limit", 40))
     results = {"bodies": []}
     shapes = {}
+    known = {}
     for body in owners:
         rule = plastic.rule_for_body(body)
         shape = bodies.global_shape(body)
         shapes[body.Name] = shape
-        data = advice.measure_shape(shape, rule, pull, checks)
+        data = advice.measure_like(shape, rule, pull, checks, known)
         data.update(name=body.Name, label=advice.body_title(body), rule=rule["name"])
         results["bodies"].append(data)
     counts = core.summary(results)

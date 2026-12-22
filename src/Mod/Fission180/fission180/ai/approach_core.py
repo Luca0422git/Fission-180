@@ -284,6 +284,8 @@ GOALS = (
      ("anim_storyboard", "anim_explode", "anim_publish_video")),
     ("assembly, joints, hinge, slider, make parts move together, components",
      ("components_from_bodies", "joint", "ground", "drive_joint")),
+    ("open the lid, close the lid, turn the crank by degrees, try the travel",
+     ("drive_joint", "joint")),
     ("collisions, parts that overlap, interference, clearance", ("interference", "check_design")),
     ("weight, mass, material, density", ("physical_material", "physical_properties")),
     ("colour, appearance, paint", ("appearance",)),
@@ -2044,12 +2046,15 @@ def _route_assembly(text, facts, target):
             _step("extrude", "the part's body (or revolve, gear, primitive...)"),
         ]
     if has(text, *_HOLES):
-        bigger = solids and has(text, "bigger", "larger", "wider", "small", "enlarge", "instead of")
+        there = solids or _their_file(text, facts)
+        bigger = there and has(text, "bigger", "larger", "wider", "small", "enlarge", "instead of")
         steps.append(
-            _step("press_pull", "a hole's round face changes its size: a negative distance is wider")
+            _step("press_pull", "a hole's round face changes its size: a negative distance is wider "
+                  "(in each part: activate it first)")  # fmt: skip
             if bigger
             else _step("hole", "the holes, in each part")
         )
+    in_place = fresh or _their_file(text, facts)  # (a file's parts stand as they were saved)
     if _TURNS_ALONG.search(text):
         steps.append(
             _step("rigid_group", "the parts that turn or move as one, held to each other: then one "
@@ -2058,10 +2063,10 @@ def _route_assembly(text, facts, target):
     steps += [
         _step("ground", "the part that stays still"),
         _step(
-            "as_built_joint" if fresh else "joint",
+            "as_built_joint" if in_place else "joint",
             "how each other part moves (rigid, revolute, slider, cylindrical...) and how far "
             "(limits)"
-            + (": the parts are modelled in place; joint brings two together" if fresh else ""),
+            + (": the parts are where they belong; joint brings two together" if in_place else ""),
         ),
         _step("drive_joint", "move it to check the motion (interference: also on the way)"),
         _step("interference", "parts that collide"),
@@ -2244,6 +2249,23 @@ _OF_A_PART = ("strength", "print", "cnc", "drawing", "animation")  # (each needs
 _TO_A_FILE = re.compile(r"^ (?:please )?(?:open|import|load|insert|export|save|show|sketch|undo) ")
 _ASKS = re.compile(r"^ (?:is|will|would|does|do|can it|could it|how|what|where|why|which|check) ")
 REPEATED = ("check_design", "compare_to_reference", "check_print")  # (before and after)
+_READS = REPEATED + ("physical_properties", "render", "interference", "inspect_design")
+
+
+def _checked_once(route):
+    """The route without a check that comes again before anything has changed (a new part to
+    print was checked twice in a row: blind round 2)."""
+    out = []
+    for i, row in enumerate(route):
+        if row["tool"] in REPEATED:
+            for later in route[i + 1 :]:
+                if later["tool"] == row["tool"]:
+                    row = None
+                if row is None or later["tool"] not in _READS:
+                    break
+        if row is not None:
+            out.append(dict(row, step=len(out) + 1))
+    return out
 _SAID_BY_A_WISH = ("fix", "edit", "new_part", "plastic", "assembly", "strength", "print")
 
 
@@ -2483,6 +2505,8 @@ def _detect(text, facts, target):
         "move together",
         "moves together",
         "rotate together",
+        "turn together",
+        "turns together",
         "components",
     ) or _MOVES.search(text)
     if moves and not question and not has(text, "assembly instructions"):
@@ -2733,6 +2757,7 @@ def plan(request, facts=None, target=None, tools=None):
             row["seconds"] = round(estimate(tool, p_faces, p_tri, size.get("items") or 0), 1)
             row["for"] = part["id"]
             route.append(row)
+    route = _checked_once(route)
     if missing:
         unique = []
         for name in missing:

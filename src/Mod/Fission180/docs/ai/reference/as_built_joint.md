@@ -67,7 +67,7 @@ The call:
 The answer:
 
 ```text
-Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. Its axis is along [0, 0, 1]. It holds. Next: drive_joint Joint to move it.
+Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. Its axis is along [0, 0, 1]. It holds. A positive angle turns Arm about [0, 0, 1]: from here it goes towards +Y. The other way: edit_joint flip. Next: drive_joint Joint to move it.
 ```
 
 ## More argument examples

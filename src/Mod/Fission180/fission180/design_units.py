@@ -291,6 +291,22 @@ def resync():
         warn("units: the application's units were not put back: %s" % exc)
 
 
+class _Follow:
+    """Without a window nothing tells FreeCAD whose units its texts are in: after an inch design
+    a new one in millimetres was still told about in inches (2026-12-22)."""
+
+    def slotActivateDocument(self, _doc):
+        resync()
+
+
+def follow_without_window():
+    """Texts are in the active design's units without a window too (once)."""
+    if _state.get("follows") or getattr(App, "GuiUp", 0):
+        return
+    _state["follows"] = _Follow()
+    App.addDocumentObserver(_state["follows"])
+
+
 def install():
     """Start holding every design to its units (once; the GUI only: FreeCAD carries units
     over in its window code)."""

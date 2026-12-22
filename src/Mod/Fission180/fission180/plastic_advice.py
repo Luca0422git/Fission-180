@@ -283,10 +283,11 @@ def measure(obj):
     checks = checks_of(obj)
     out = {"bodies": []}
     start = time.time()
+    known = {}
     for body in owners:
         rule = plastic.rule_for_body(body)
         data = measure_cached(
-            body, bodies.global_shape(body), rule, pull_for(obj, body, pull), checks
+            body, bodies.global_shape(body), rule, pull_for(obj, body, pull), checks, known
         )
         data.update({"name": body.Name, "label": body_title(body), "rule": rule["name"]})
         out["bodies"].append(data)
@@ -322,8 +323,9 @@ def shape_key(shape):
         return None
 
 
-def measure_cached(body, shape, rule, pull, checks):
-    """measure_shape, or the body's last results when nothing they depend on changed."""
+def measure_cached(body, shape, rule, pull, checks, known=None):
+    """measure_shape, or the body's last results when nothing they depend on changed. `known`:
+    measure_like's, for several bodies in one go."""
     geometry = shape_key(shape)
     key = None
     if geometry is not None:
@@ -341,9 +343,57 @@ def measure_cached(body, shape, rule, pull, checks):
         last = _LAST.get(where)
         if last is not None and last[0] == key:
             return json.loads(last[1])
-    data = measure_shape(shape, rule, pull, checks)
+    if known is None:
+        data = measure_shape(shape, rule, pull, checks)
+    else:
+        data = measure_like(shape, rule, pull, checks, known)
     if key is not None and where is not None:
         _LAST[where] = (key, json.dumps(data))
+    return data
+
+
+def alike_key(shape):
+    """(what a solid is like wherever it stands: the kinds, sizes and places of its faces, edges
+    and corners from the low corner of its box; that corner), or None."""
+    try:
+        low = shape.BoundBox
+        corner = V(low.XMin, low.YMin, low.ZMin)
+
+        def at(p):
+            return (round(p.x - corner.x, 5), round(p.y - corner.y, 5), round(p.z - corner.z, 5))
+
+        faces = tuple(
+            (type(f.Surface).__name__, f.Orientation, round(f.Area, 5)) + at(f.CenterOfMass)
+            for f in shape.Faces
+        )
+        edges = tuple((round(e.Length, 5),) + at(e.CenterOfMass) for e in shape.Edges)
+        corners = tuple(at(v.Point) for v in shape.Vertexes)
+        return (faces, edges, corners, round(shape.Volume, 5)), corner
+    except Exception:
+        return None
+
+
+def measure_like(shape, rule, pull, checks, known):
+    """measure_shape for one of several bodies: one that is another of them moved along (a
+    pattern's or a component's copies) takes that one's results, its readings moved with it.
+    100 equal pins took 6 s. `known`: {} for the first body, the same dict for the next."""
+    like = alike_key(shape)
+    if like is None:
+        return measure_shape(shape, rule, pull, checks)
+    key = (like[0], json.dumps(rule, sort_keys=True, default=str))
+    key += ((pull.x, pull.y, pull.z), tuple(sorted(checks)))
+    if key not in known:
+        data = measure_shape(shape, rule, pull, checks)
+        known[key] = (json.dumps(data), like[1])
+        return data
+    text, corner = known[key]
+    data = json.loads(text)
+    by = like[1] - corner
+    for entry in data["faces"].values():
+        entry["samples"] = [
+            [round(x + by.x, 4), round(y + by.y, 4), round(z + by.z, 4), t]
+            for x, y, z, t in entry["samples"]
+        ]
     return data
 
 

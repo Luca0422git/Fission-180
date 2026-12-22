@@ -61,7 +61,7 @@ The call:
 The answer:
 
 ```text
-Done: Revolute 1 (revolute joint, Arm - Base): limits -90 to 30 degrees. It stands at angle 0 degrees. No component moved. The 3 bodies' sizes and places are as before.
+Done: Revolute 1 (revolute joint, Arm - Base): limits -90 to 30 degrees. It stands at angle 0 degrees. A positive angle turns Arm about [0, 0, 1]: from here it goes towards +Y. No component moved. The 3 bodies' sizes and places are as before.
 ```
 
 ## More argument examples

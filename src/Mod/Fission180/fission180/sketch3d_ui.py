@@ -28,7 +28,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import handle_look, log, warn
+from . import design_units, handle_look, log, warn
 from . import transactions
 from . import sketch3d
 from . import sketch3d_core as core

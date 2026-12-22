@@ -308,13 +308,14 @@ def link_row(link):
     }
 
 
-def component_row(doc, component):
+def component_row(doc, component, gone=None):
+    """`gone`: bodies.unlisted(doc), when asked for each component of a design."""
     from .. import components, joints
 
     row = {
         "id": component.Name,
         "label": component.Label,
-        "bodies": [b.Name for b in components.present_bodies_in(doc, component)],
+        "bodies": [b.Name for b in components.present_bodies_in(doc, component, gone=gone)],
     }
     parent = components.container_of(component)
     if parent is not None:  # (nested: a component with no body may hold this)

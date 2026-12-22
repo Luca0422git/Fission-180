@@ -42,6 +42,35 @@ def _row(text):
     return "%s = %s%s" % (name, title, text[found.end() :].rstrip()), ident
 
 
+_LOCKED = " Fully locked: nothing can be dragged."
+_PLANE = re.compile(r" Its x goes [^.;]*; an extrude goes [^.;]*\.")
+
+
+def _said_once(rows):
+    """The rows without what each sketch's row says again: that it is locked (said once, at the
+    end) and which way its plane's x and y go (a third of a hinge's answer: blind round 2)."""
+    sketches = [r for r in rows if " = Sketch on " in r]
+    locked = [r for r in sketches if r.endswith(_LOCKED)]
+    seen, out = set(), []
+    for row in rows:
+        if len(locked) > 1 and row.endswith(_LOCKED):
+            row = row[: -len(_LOCKED)]
+        found = _PLANE.search(row)
+        plane = re.search(r" = Sketch on (XY|XZ|YZ)\b", row)
+        if found and plane:
+            key = (plane.group(1), found.group(0))
+            row = row.replace(found.group(0), "") if key in seen else row
+            seen.add(key)
+        out.append(row)
+    if len(locked) > 1:
+        out.append(
+            "%s fully locked: nothing in %s can be dragged."
+            % (("Every sketch is", "them") if len(locked) == len(sketches)
+               else ("%d of the %d sketches are" % (len(locked), len(sketches)), "those"))
+        )  # fmt: skip
+    return out
+
+
 def _take_back(done, count):
     """Every design as it was before the run, as far as Undo reaches."""
     from .document_actions import _settle_after_undo
@@ -89,6 +118,8 @@ def run_steps(ctx, args):
     watch, hint = approach_core.RepeatWatch(), ""
     count = {}  # design -> the changes of this call (Undo may keep fewer)
     ctx.began_design = False
+    open_before = set(App.listDocuments())
+    active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     try:
         with naming.held(), executor.told_at_the_end():
             for i, step in enumerate(steps, 1):
@@ -120,6 +151,14 @@ def run_steps(ctx, args):
         kept = undo_depth.of(doc) if doc is not None else undo_depth.STEPS
         if failed and args.get("on_error") == "undo":
             _take_back(before, count)
+    except progress.Stopped:  # (nothing of it stays, as with any other call that is stopped)
+        _take_back(before, count)
+        for name in [n for n in App.listDocuments() if n not in open_before]:
+            App.closeDocument(name)
+        if active is not None and active in App.listDocuments():
+            App.setActiveDocument(active)
+        count.clear()
+        raise
     finally:  # (also when the run was stopped in the middle: what stands is one Undo step)
         for name, doc in App.listDocuments().items():
             try:
@@ -159,6 +198,7 @@ def _unused(doc, rows):
 
 def _answer(args, rows, pictures, failed, total, hint, lost):
     picture, earlier = (pictures[-1], pictures[:-1]) if pictures else (None, None)
+    rows = _said_once(rows)
     doc = App.ActiveDocument
     now = executor.summary(doc) + executor.looks(doc) if doc is not None else ""
     rows, unused = _unused(doc, rows)

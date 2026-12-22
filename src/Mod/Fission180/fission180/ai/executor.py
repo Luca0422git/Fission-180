@@ -549,7 +549,10 @@ def _run(tool, args, host, found=None, step_name=None):
                 return bridge_core.error_result(naming.refusal(owed))
         made_before = naming.snapshot(doc) if entry["changes_design"] else None
         ctx.made_before = made_before
-        before = verify_actions.before_change(doc) if entry["changes_design"] else None
+        # (not for each step of a run: "last change" is the whole of it, and reading a design of
+        # 60 parts before every one of its 180 steps was a third of the time)
+        inner = _TELLING["calls"] > 1
+        before = verify_actions.before_change(doc) if entry["changes_design"] and not inner else None
         handler = None
         if entry["kind"] != "steps":
             handler = actions.ACTIONS.get(tool)

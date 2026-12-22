@@ -74,7 +74,7 @@ The call:
 The answer:
 
 ```text
-Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). It holds.
+Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). It holds. A positive angle turns Wheel about [0, 0, 1]. Offset x, y, z move Wheel towards +X; +Y; +Z.
 ```
 
 ## More argument examples

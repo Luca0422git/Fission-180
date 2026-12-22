@@ -50,9 +50,10 @@ def _watch_designs():
     its round corners when its first sketch got a new width (FreeCAD gives the edges new names
     then; picks.py finds them again)."""
     try:
-        from .. import timeline_ops
+        from .. import design_units, timeline_ops
 
         timeline_ops.install_guard()
+        design_units.follow_without_window()
     except Exception as exc:
         warn("headless: the watches over a design did not start: %s" % exc)
 

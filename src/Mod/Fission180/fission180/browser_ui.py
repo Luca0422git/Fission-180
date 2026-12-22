@@ -3284,9 +3284,13 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
     def _all_bodies(self):
         """Every body of the design a person knows (Physical Material on the design's row)."""
-        found = list(components.present_bodies_in(self._doc, None))
+        from . import bodies
+
+        gone = bodies.unlisted(self._doc)
+        found = list(components.present_bodies_in(self._doc, None, gone=gone))
         for comp in components.list_components(self._doc):
-            found += [b for b in components.present_bodies_in(self._doc, comp) if b not in found]
+            inside = components.present_bodies_in(self._doc, comp, gone=gone)
+            found += [b for b in inside if b not in found]
         return found
 
     def _rigid_group(self, obj, nodes):
@@ -3692,12 +3696,14 @@ def _title_buttons(dock, own):
                     kept[id(button)] = (button, button.icon(), button.isVisibleTo(bar))
                 if "Close" in what:
                     button.setIcon(ui_icon("panel_close"))
+                    button.setProperty("fission180Icon", "panel_close")  # (redrawn for a new look)
                     button.setToolTip("Close the browser")
                     button.setVisible(True)
                 else:
                     button.setVisible(False)
             elif id(button) in kept:
                 _b, icon, shown = kept.pop(id(button))
+                button.setProperty("fission180Icon", None)
                 button.setIcon(icon)
                 button.setVisible(shown)
     except RuntimeError:

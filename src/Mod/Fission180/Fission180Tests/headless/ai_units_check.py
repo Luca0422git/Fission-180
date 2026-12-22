@@ -159,6 +159,10 @@ def case_inch_design():
         "a mm design answers in mm only: %s" % text[-160:],
     )
     _print(_design().get("design_units") == "mm", "get_design says mm")
+    call("create_sketch", {"plane": "XY", "geometry": [{"rect": [50, 0, 60, 10]}]})
+    dimension = {"sketch": "Sketch2", "kind": "distance_x", "items": [{"curve": 0}], "value": 12}
+    text, _error = call("sketch_dimension", dimension)
+    _print(" in." not in text and " mm" in text, "after an inch design its texts are in mm: %s" % text)
 
 
 def case_reader():

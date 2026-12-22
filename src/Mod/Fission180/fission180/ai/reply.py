@@ -82,6 +82,103 @@ def everything():
         _EVERYTHING["on"] = was
 
 
+TABLE = 12  # rows of one kind from which their keys are said once
+
+
+def table(rows, by, least=TABLE, digits=()):
+    """A long list of alike rows as {kind: [[keys], [values], ...]}: the keys were two thirds of
+    50 faces or 90 lines of a drawing (blind round 2). A short list stays rows. by: the key
+    that says the kind ("type"); digits: {key: places} for numbers nobody puts in a call."""
+    if len(rows) < least or _EVERYTHING["on"]:
+        return rows
+    digits, kinds = dict(digits), {}
+    for row in rows:
+        kinds.setdefault(str(row.get(by)), []).append(row)
+    out = {}
+    for kind, found in kinds.items():
+        keys = []
+        for row in found:
+            keys += [k for k in row if k != by and k not in keys]
+        lines = [keys]
+        for row in found:
+            line = [_shorter(row.get(k), digits.get(k)) for k in keys]
+            while line and line[-1] is None:
+                line.pop()
+            lines.append(line)
+        out[kind] = lines
+    return out
+
+
+def rows_of(value, by):
+    """table()'s rows again, for a program that reads an answer."""
+    if not isinstance(value, dict):
+        return value
+    return [
+        dict({by: kind}, **{k: v for k, v in zip(lines[0], line) if v is not None})
+        for kind, lines in value.items()
+        for line in lines[1:]
+    ]
+
+
+def _shorter(value, places):
+    if places is None:
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_shorter(v, places) for v in value]
+    return round(value, places) if isinstance(value, float) else value
+
+
+def by_step(rows, least=TABLE):
+    """list_parameters' rows as {step: "Distance (d1) 35.4 = box_height; Taper (d2) 0 deg"} when
+    they are many: the words step, label, value and expression stood in each of 70 rows."""
+    if len(rows) < least or _EVERYTHING["on"]:
+        return rows
+    out = {}
+    for row in rows:
+        text = row["label"] + (" (%s)" % row["name"] if row.get("name") else "")
+        text += " %s" % json.dumps(tidy(row["value"]), ensure_ascii=False)
+        if row.get("unit"):
+            text += " %s" % row["unit"]
+        if row.get("side"):
+            text += " on the %s side" % row["side"]
+        if row.get("expression"):
+            text += " = %s" % row["expression"]
+        out.setdefault(row["step"], []).append(text)
+    return {step: "; ".join(texts) for step, texts in out.items()}
+
+
+def parameters_table(rows, least=TABLE):
+    """Many parameters as {name: value}, with "58 = plate_t + 50" for one with a formula and
+    "101.6 [4 in]" in a design in inches."""
+    if len(rows) < least or _EVERYTHING["on"]:
+        return rows
+    out = {}
+    for row in rows:
+        text = json.dumps(tidy(row["value"]), ensure_ascii=False)
+        text += "" if row.get("unit") in (None, "mm") else " %s" % (row["unit"] or "(no unit)")
+        text += " [%s]" % row["shown"] if row.get("shown") else ""  # (as the person reads it)
+        text += " = %s" % row["expression"] if row.get("expression") else ""
+        text += " (%s)" % row["comment"] if row.get("comment") else ""
+        plain = text == json.dumps(tidy(row["value"]), ensure_ascii=False)
+        out[row["name"]] = tidy(row["value"]) if plain else text
+    return out
+
+
+def values_line(values):
+    """A step's values in one text: "Distance 35.4 = box_height; Radius 4". What is 0 is left
+    out."""
+    out = []
+    for key, value in values.items():
+        formula = None
+        if isinstance(value, dict):
+            value, formula = value.get("value"), value.get("expression")
+        if not value and not formula:
+            continue
+        number = json.dumps(tidy(value), ensure_ascii=False)
+        out.append("%s %s%s" % (key, number, " = %s" % formula if formula else ""))
+    return "; ".join(out)
+
+
 def page(rows, limit, start=0):
     """(the rows to show, how many are not shown)."""
     if _EVERYTHING["on"]:

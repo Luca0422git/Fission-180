@@ -45,7 +45,7 @@ The call:
 The answer:
 
 ```text
-Compute All: 4 steps in 0.1 s, all computed. The body's size and place are as before.
+Compute All: 4 steps in 0.0 s, all computed. The body's size and place are as before.
 ```
 
 ## More argument examples
