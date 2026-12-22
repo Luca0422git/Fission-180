@@ -131,11 +131,22 @@ MORE_GEOMETRY_HELP = (
     "open splines; each piece starts where the one before ends)."
 )
 
+DIMENSIONS_HELP = (
+    "Outlines (polyline, segments, line, polygon, ellipse) come fully defined, as a Fusion user "
+    "leaves a sketch: level, square, tangent, equal and symmetric (about the sketch's axes) where "
+    "drawn so, with named dimensions the answer lists: <name>.width, .height, .w1, .h1 (walls "
+    "and steps, the thinnest first), .r, .x, .y; change one with set_sketch_dimension. "
+    "dimensions: sizes (default), origin (every corner from the sketch's axes: a profile to "
+    "revolve, its sizes are then radii) or none (left free). A corner's coordinate may be a "
+    "parameter too ([\"box_l\", 0]): that corner then follows it."
+)
+
 PICK_HELP = (
     'A pick is one of {"plane": "XY"|"XZ"|"YZ"}, {"axis": "X"|"Y"|"Z"}, {"origin": true}, '
     '{"face": face selector}, {"edge": edge selector}, {"vertex": [x, y, z]} (a corner of the '
     'part), {"construct": id} (a construction plane, axis or point made earlier) or {"sketch": '
-    'id, "at": [x, y]} (the sketch curve or point there; at not needed for its one curve). Face and '
+    'id} with "curve": i (get_sketch\'s index) or "at": [x, y] (the corner, end or point there, '
+    'else the curve through it), neither for its one curve. Face and '
     "edge selectors must pick exactly one element of the current body."
 )
 
@@ -406,6 +417,7 @@ def pick(description="what is picked"):
             "vertex": numbers(3),
             "construct": {"type": "string"},
             "sketch": {"type": "string"},
+            "curve": {"type": "integer", "minimum": 0},
             "at": numbers(2),
         },
         "additionalProperties": False,
@@ -616,7 +628,11 @@ def check_pick(spec, path, problems, kinds=PICK_KINDS):
         problems.append("%s must be a pick object (%s)" % (path, ", ".join(kinds)))
         return
     found = [k for k in kinds if k in spec]
-    extra = [k for k in spec if k not in kinds and not (k == "at" and "sketch" in found)]
+    where = [k for k in ("at", "curve") if k in spec and "sketch" in found]
+    extra = [k for k in spec if k not in kinds and k not in where]
+    if len(where) == 2:
+        problems.append("%s: with sketch give curve or at, not both" % path)
+        return
     if len(found) != 1 or extra:
         problems.append("%s must have exactly one of %s" % (path, ", ".join(kinds)))
         return

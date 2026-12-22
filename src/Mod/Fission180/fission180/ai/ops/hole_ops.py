@@ -36,9 +36,10 @@ the thread does: negative makes it looser).
 """
 
 import FreeCAD as App
+import Part
 
 from . import selectors
-from .core import _EDIT_PROPS, _PLANE_ROLE, Builder, BuildError
+from .core import _one_face, _EDIT_PROPS, _PLANE_ROLE, Builder, BuildError
 
 HOLE_OPTIONS = (
     "extent",
@@ -188,37 +189,34 @@ def _finish(builder, step, feature, op):
     return feature
 
 
-def _check_on_face(step, face):
-    """The point must be on the face: hole.py takes the nearest point of the face (a click is
-    a little off), so a hole asked for beside the part was cut in its rim, half of it, and
-    reported as done (2026-12-22). A point above or below a flat face is put on it."""
+def _on_the_face(face, step):
+    """Refuse a hole whose centre is beside the face it is asked on. hole.py takes the nearest
+    point of the face (a click is a little off), so it was drilled at the face's edge, half in the
+    air, and reported as done (2026-12-22, found twice). Inside a hole of a flat face is fine, and
+    so is a point above or under it; a curved face takes a point up to 0.5 mm off."""
     import Part
 
-    at = App.Vector(*step["at"])
-    loose = 0.5
+    at, loose, whole = App.Vector(*step["at"]), 0.5, face
     if selectors.face_type(face) == "plane":
         normal = App.Vector(*selectors.face_normal(face))
         at = at - normal * (at - face.CenterOfMass).dot(normal)
-        loose = 0.01
-    gap, points = face.distToShape(Part.Vertex(at))[:2]
+        loose, whole = 0.01, Part.Face(Part.Wire(face.OuterWire.Edges))
+    gap, points = whole.distToShape(Part.Vertex(at))[:2]
     if gap <= loose:
         return
-    box, near = face.BoundBox, points[0][0]
+    from .. import where_words
+
     raise BuildError(
-        "at (%s) is not on that face: the nearest point of it is (%s), %.4g mm away, and it "
-        "reaches from (%s) to (%s)"
+        "hole_at %r: %s is not on the face picked (at %s; its nearest point is %s, %.4g mm away). "
+        "Pick the face it is on, or give a point of this one"
         % (
-            _point(at),
-            _point(near),
+            step["id"],
+            where_words.point(at),
+            where_words.ranges(face.BoundBox),
+            where_words.point(points[0][0]),
             gap,
-            _point((box.XMin, box.YMin, box.ZMin)),
-            _point((box.XMax, box.YMax, box.ZMax)),
         )
     )
-
-
-def _point(p):
-    return ", ".join("%.6g" % (round(v, 4) + 0.0) for v in tuple(p))
 
 
 def op_hole_at(self, step):
@@ -227,9 +225,8 @@ def op_hole_at(self, step):
 
     base = self._tip()
     names = selectors.select(base.Shape, step["face"], "faces")
-    if len(names) != 1:
-        raise BuildError("hole_at %r: 'face' must select one face" % step["id"])
-    _check_on_face(step, base.Shape.getElement(names[0]))
+    _one_face(base.Shape, names, "hole_at %r" % step["id"])
+    _on_the_face(base.Shape.getElement(names[0]), step)
     refs = []
     for ref in step.get("references", []):
         edges = selectors.select(base.Shape, ref["edge"], "edges")

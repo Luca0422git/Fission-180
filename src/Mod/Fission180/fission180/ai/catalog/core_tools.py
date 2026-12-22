@@ -57,7 +57,7 @@ _GEOMETRY_ITEM = {
         "circle": _lengths(3, "[cx, cy, radius]"),
         "polyline": {
             "type": "array",
-            "items": _POINT2,
+            "items": _lengths(2, "[x, y]"),
             "minItems": 3,
             "description": "[[x, y], ...] the corners of a closed outline",
         },
@@ -73,7 +73,7 @@ _GEOMETRY_ITEM = {
             "additionalProperties": False,
         },
         "slot": _lengths(5, "[x1, y1, x2, y2, width]"),
-        "line": _numbers(4, "[x0, y0, x1, y1]"),
+        "line": _lengths(4, "[x0, y0, x1, y1]"),
         "ellipse": _numbers(4, "[cx, cy, major, minor]: major radius along x"),
         "spline_loop": {
             "type": "array",
@@ -90,7 +90,10 @@ _GEOMETRY_ITEM = {
         },
         "segments": {
             "type": "array",
-            "items": {"type": "object"},
+            "items": {
+                "type": "object",
+                "properties": {"line": {"type": "array", "items": kit.lengths(1, "")["items"]}},
+            },
             "minItems": 2,
             "description": "a closed chain: {line: [x0, y0, x1, y1]} | {arc: [cx, cy, r, a0, a1]} "
             "| {spline: [[x, y], ...], tangents: [[tx, ty], [tx, ty]]} (tangents: the end "
@@ -128,7 +131,8 @@ _EXTRUDE_REF = {
     "type": "object",
     "description": 'what an extent goes to or a start is measured from: {"plane": "XY"|"XZ"|'
     '"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face '
-    'of another body) or {"step": id} (the solid of that step\'s body)',
+    'of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of '
+    "that step's body)",
 }
 GEOMETRY_KINDS = (
     "rect",
@@ -181,9 +185,7 @@ def check_geometry(geometry, problems, path="geometry"):
             corners = value[:-1] if len(value) > 3 and not kit.apart(value[0], value[-1]) else value
             kit.check_repeats(corners, "%s.%s" % (where, kind), problems)
             if kit.in_line(corners):
-                problems.append(
-                    "%s.%s has no area: its points are all in one line" % (where, kind)
-                )
+                problems.append("%s.%s has no area: its points are all in one line" % (where, kind))
             continue
         if not isinstance(value, list) or not all(is_type(v, "number") for v in value):
             continue  # polygon / polyline / spline, or already reported by the schema check
@@ -256,7 +258,12 @@ def _check_control_spline(spec, where, problems):
         problems.append("%s must be an object {control_points: [[x, y], ...], ...}" % where)
         return
     known = (
-        "control_points", "degree", "knots", "multiplicities", "weights", "periodic",
+        "control_points",
+        "degree",
+        "knots",
+        "multiplicities",
+        "weights",
+        "periodic",
     )
     for key in spec:
         if key not in known and key not in GET_SKETCH_SAYS:
@@ -316,11 +323,14 @@ _EXTRUDE_NEW = (
 
 
 def _check_extrude_ref(spec, path, problems):
-    if not isinstance(spec, dict) or len({"plane", "face", "step"} & set(spec)) != 1:
-        problems.append('%s must be {"plane": ...}, {"face": selector} or {"step": id}' % path)
+    if not isinstance(spec, dict) or len({"plane", "face", "construct", "step"} & set(spec)) != 1:
+        problems.append(
+            '%s must be {"plane": ...}, {"face": selector}, {"construct": id} or {"step": id}'
+            % path
+        )
         return
-    if set(spec) - {"plane", "face", "step", "of"}:
-        problems.append("%s takes plane, face (and of) or step" % path)
+    if set(spec) - {"plane", "face", "construct", "step", "of"}:
+        problems.append("%s takes plane, face (and of), construct or step" % path)
     if "plane" in spec and spec["plane"] not in kit.PLANES:
         problems.append("%s.plane must be XY, XZ or YZ" % path)
     if "face" in spec:
@@ -676,6 +686,9 @@ def _blend_refs(step, args):
     return step
 
 
+DIMENSIONED = {"rect", "center_rect", "circle", "slot"}  # shapes drawn with their dimensions
+
+
 def _steps_create_sketch(a, step_id):
     step = {"op": "sketch", "id": step_id}
     if "plane" in a:
@@ -691,6 +704,8 @@ def _steps_create_sketch(a, step_id):
     if a.get("offset"):
         step["offset"] = a["offset"]
     step["geometry"] = _copy_geometry(a["geometry"])
+    if any(not DIMENSIONED & set(item) for item in a["geometry"]):
+        step["dimensions"] = a.get("dimensions", "sizes")
     return [step]
 
 
@@ -1040,7 +1055,15 @@ define(
     "SOLID > CREATE > Create Sketch",
     "Create a sketch with closed shapes (and lines) in it, ready for "
     "extrude, revolve or hole. It becomes one timeline step; its id is the profile for "
-    "the next tools. " + SKETCH_HELP + " " + GEOMETRY_HELP + " " + MORE_GEOMETRY_HELP + " "
+    "the next tools. "
+    + SKETCH_HELP
+    + " "
+    + GEOMETRY_HELP
+    + " "
+    + MORE_GEOMETRY_HELP
+    + " "
+    + kit.DIMENSIONS_HELP
+    + " "
     "on: the id of a construction plane (construct_plane) to sketch on instead. auto_project "
     "(with face): the face's edges are projected into the sketch, as Fusion does. " + UNITS,
     schema(
@@ -1056,12 +1079,12 @@ define(
                 "on a plate's top stays on top when the plate gets thicker)."
             ),
             "on": string("Instead of plane: the id of a construction plane to sketch on"),
+            "dimensions": enum(["sizes", "origin", "none"], default="sizes"),
             "auto_project": boolean("with face: project the face's edges into the sketch"),
             "geometry": {
                 "type": "array",
                 "items": _GEOMETRY_ITEM,
-                "minItems": 1,
-                "description": GEOMETRY_HELP,
+                "description": GEOMETRY_HELP + " []: an empty sketch, for sketch_text next.",
             },
         },
         ["geometry"],
@@ -1593,7 +1616,7 @@ define(
     "one_file_per_body. STEP keeps the components (and the colours when Fission 180's window "
     "is open); mesh files keep only the triangles. No exchange file keeps the timeline, "
     "sketches or parameters. The answer lists, after the file written, what this file does "
-    "not keep of this design (\"Not kept in this file:\" and one line each: the timeline "
+    'not keep of this design ("Not kept in this file:" and one line each: the timeline '
     "steps, sketches, hidden bodies, colours, names, bodies merged into one mesh...), the "
     "same facts File > Export's message shows; nothing is listed when nothing is lost.",
     schema(

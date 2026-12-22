@@ -940,6 +940,7 @@ _SHAPE_HINTS = (
     (("bolt", "screw", "nut", "washer", "fastener*"), "insert_hardware", "standard hardware"),
     (("pipe", "tube", "hose", "wire"), "pipe", "a tube along a path"),
     (("knob", "shaft", "wheel", "pulley", "round", "cylindrical", "turned", "bottle", "cup",
+      "spindle", "axle", "bushing", "sleeve", "lathe", "turn this", "turn a",
       "vase", "bowl", "ring", "disc", "disk", "flange"), "revolve",
      "a round part: revolve one half-profile around an axis"),
     (("enclosure", "housing", "case", "hollow", "container", "tray", "open box"), "shell",
@@ -981,6 +982,8 @@ def _route_new_part(text, facts, target):
     hints = []
     # ("two screw holes" in a hook are holes, not a screw to insert as the part's body)
     shape_text = re.sub(r"(?:screw|bolt|nut)s? (?=holes?|posts?|boss)", "", text)
+    if re.search(r"\d *(?:mm )?(?:x|by) *\d", text):  # (a flange 85 x 58 is no round one)
+        shape_text = shape_text.replace("flange", "plate")
     for words, tool, why in _SHAPE_HINTS:
         if has(shape_text, *words) and tool not in [t for t, _w in hints]:
             hints.append((tool, why))
@@ -993,7 +996,12 @@ def _route_new_part(text, facts, target):
             steps.append(_step("create_sketch", "the keyway's rectangle at the edge of the hole"))
             steps.append(_step("extrude", "the keyway: operation cut, through_all"))
     elif "revolve" in first:
-        steps.append(_step("create_sketch", "the half profile on a plane through the axis"))
+        steps.append(_step(
+                "create_sketch",
+                "the half profile on a plane through the axis",
+                {"dimensions": "origin"},
+            )
+        )
         steps.append(_step("revolve", "the round body in one step"))
     elif first and first[0] in ("gear", "coil", "insert_hardware", "pipe"):
         steps.append(_step(first[0], hints[0][1]))
@@ -1634,10 +1642,12 @@ def _from_a_source(text):
     return bool(
         _FROM_SOURCE.search(text)
         and not _WANTS_A_DRAWING.search(text)
-        and has(text, "make*", "model*", "build*", "rebuild*", "create*", "recreate*", "draw it",
-                "i need", "i want", "copy", "design it", "turn*", "please")
+        and (_describes_a_part(text)
+             or has(text, "make*", "model*", "build*", "rebuild*", "create*", "recreate*",
+                    "draw it", "i need", "i want", "copy", "design it", "turn*", "please"))
         and not has(text, "pdf", "dxf", "title block", "parts list", "balloon*", "print it out",
-                    "decal", "canvas", "appearance", "engrave*", "emboss*", "logo")
+                    "decal", "canvas", "appearance", "logo")
+        and not (has(text, "engrave*", "emboss*") and not sizes_given(text))
     )
 
 
@@ -1968,6 +1978,23 @@ def _sizes(facts, target):
     return faces, triangles
 
 
+INCH_NOTE = (
+    "The sizes are in inches, and a plain number in any tool call is millimetres: give each one "
+    'as a text with its unit ("3 in", "1/4 in", also inside a rect or circle), or times 25.4.'
+)
+
+
+def in_inches(request):
+    """Whether the request gives sizes in inches: 3 in, 1/4", 2 x 3 inches."""
+    return bool(
+        re.search(
+            r"\d *-? *(?:inch(?:es)?\b|\"|in\b(?=\.? *(?:$|[,;.)x]|by\b|and\b|with\b|thick|wide|long|"
+            r"tall|high|deep|across|diameter|dia\b|radius|round|square|hole|bore|plate)))",
+            str(request or "").lower(),
+        )
+    )
+
+
 def plan(request, facts=None, target=None, tools=None):
     """The approach for a request (module docstring). Never raises for odd input."""
     facts = dict(facts or {})
@@ -2053,6 +2080,8 @@ def plan(request, facts=None, target=None, tools=None):
             "Read what each answer says instead of checking after every small step; "
             "query_geometry with a count, not all faces." % "{:,}".format(faces)
         )
+    if in_inches(request):
+        notes.append(INCH_NOTE)
     for part in parts:
         for line in part.get("notes") or []:
             if line not in notes:

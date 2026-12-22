@@ -72,13 +72,14 @@ SWEEP_KEYS = (
 )
 
 
-def draw_curves(sketch, curves, where="curves", construction=False):
+def draw_curves(sketch, curves, where="curves", construction=False, full=None):
     """Add open curves and points ({"line": [x1, y1, x2, y2]}, {"arc": [cx, cy, r, a0, a1]},
     {"circle": [cx, cy, r]}, {"point": [x, y]}, {"polyline": [[x, y], ...]}) to a sketch;
     the "sf_curves" step and the AI tool that draws in an existing sketch use it. Curves whose
     ends meet are joined, level and upright lines kept so (core.join_curves)."""
     first = len(sketch.Geometry)
-    for item in curves:
+    pieces = []
+    for number, item in enumerate(curves):
         if "line" in item:
             x1, y1, x2, y2 = item["line"]
             geometry = [Part.LineSegment(App.Vector(x1, y1, 0), App.Vector(x2, y2, 0))]
@@ -100,8 +101,12 @@ def draw_curves(sketch, curves, where="curves", construction=False):
             ]
         else:
             raise BuildError("%s: unknown curve %r" % (where, item))
+        pieces.append((len(sketch.Geometry), len(geometry), number))
         for geo in geometry:
             sketch.addGeometry(geo, construction)
+    if full is not None:  # (outlines.Full: joined, held and dimensioned once all is drawn)
+        full.curves(pieces)
+        return
     from . import core
 
     core.join_curves(sketch, first)
@@ -114,7 +119,9 @@ def op_sf_curves(self, step):
     if step.get("offset"):  # (rules 6: a plus on XZ goes to +Y: step_rules.offset_along)
         offset = step_rules.offset_along(step, step["plane"], step["offset"])
         sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
-    draw_curves(sketch, step["curves"], "sf_curves %r" % step["id"])
+    full = self._full(step)
+    draw_curves(sketch, step["curves"], "sf_curves %r" % step["id"], full=full)
+    self._finish_full(sketch, step, full)
     self.objects[step["id"]] = sketch
     self.ops[step["id"]] = "sf_curves"
     self.doc.recompute()

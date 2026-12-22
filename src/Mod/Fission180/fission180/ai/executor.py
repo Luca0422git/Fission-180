@@ -35,6 +35,7 @@ from . import (
     progress,
     step_words,
     value_fit,
+    where_words,
 )
 
 DEFAULT_IDS = {
@@ -327,6 +328,13 @@ LOOKS_AT_CUTS = (
     "set_sketch_dimension",
     "sketch_dimension",
     "press_pull",
+)
+# tools that move points of a sketch: what sat there in another sketch may stay behind
+LOOKS_AT_PLACES = (
+    "set_parameter",
+    "set_model_parameter",
+    "set_sketch_dimension",
+    "sketch_dimension",
 )
 LOST_SOLID = (
     "it left %s without any solid (the geometry kernel lost it, with no error of its own). Often "
@@ -749,6 +757,8 @@ class Context:
         title = title or self.title
         if self.tool in LOOKS_AT_CUTS:
             self.through = change_notes.through(doc)
+        if self.tool in LOOKS_AT_PLACES:
+            self.places = change_notes.places(doc)
         looked = self.tool in LOOKS_AT_CUTS
         had = _bodies_with_solid(doc) if looked else {}
         broken = _broken(doc) if looked else {}
@@ -784,6 +794,7 @@ class Context:
         before = _broken(doc)
         shapes_before = shape_signature(doc) if self.tool not in KEEPS_SHAPES else None
         through = change_notes.through(doc) if self.tool in LOOKS_AT_CUTS else None
+        places = change_notes.places(doc) if self.tool in LOOKS_AT_PLACES else None
         limited = bool(value_fit.candidates(self.tool, self.args))
         began = time.perf_counter()
         failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited)
@@ -856,8 +867,10 @@ class Context:
         for note in dict.fromkeys(getattr(builder, "notes", None) or []):
             said += " " + note
         if made is not None and _alive(made):
-            said += change_notes.pattern_words(made)
+            said += change_notes.pattern_words(made) + change_notes.plane_words(made)
+            said += where_words.words(self.tool, made)
         said += change_notes.blind_words(doc, through)
+        said += change_notes.left_behind_words(doc, places)
         return bridge_core.result(
             "Done: %s.%s %s%s%s%s" % (self.title, named, summary(doc), broke, unchanged, said)
         )
@@ -872,6 +885,7 @@ class Context:
         body = builder.body  # (a failed step that made a new body takes it with it)
         names_before = {o.Name for o in doc.Objects} if self.formulas else None
         solids_before = _bodies_with_solid(doc)
+        builder.given, builder.tied = dict(self.formulas or {}), {}
         doc.openTransaction(self.title)
         try:
             for n, step in enumerate(steps):
@@ -934,7 +948,10 @@ class Context:
             made = builder.objects.get(step_id)
             if made is not None and made not in new:
                 new.append(made)
+            tied = getattr(builder, "tied", None) or {}
             for step in steps:
+                if step.get("id") in tied:
+                    formulas.bind_tied(builder.objects[step["id"]], tied[step["id"]], left)
                 if step.get("op") == "sketch" and step.get("geometry"):
                     formulas.bind_geometry(builder.objects[step["id"]], step["geometry"], left)
             formulas.bind_steps(doc, new, left)
@@ -1042,6 +1059,7 @@ class Context:
         if doc is not None:
             tail = " " + summary(doc) + (broke_text(doc, before) if before is not None else "")
             tail += change_notes.blind_words(doc, getattr(self, "through", None))
+            tail += change_notes.left_behind_words(doc, getattr(self, "places", None))
         return bridge_core.result(text.rstrip() + tail)
 
 
