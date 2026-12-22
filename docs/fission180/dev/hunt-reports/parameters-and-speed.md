@@ -4,6 +4,113 @@ Branch `parity/timeline`.
 
 ## Next
 
-1. Text parameters; rename, broken and circular formulas; a formula in every kind of value box.
-2. Parameters of linked and derived designs.
-3. Recompute speed: 50, 150 and 400 steps; prove the results against a full recompute.
+1. **Needs a full build: the C++ patch below.** It makes long timelines about 13 times quicker; nothing
+   else in this report comes near it.
+2. The boxes that still take only a number (list under "Not done").
+3. Text parameters: in an `if` (`Material = 'Steel'`), and the text of a sketch as a model parameter.
+
+## Needs a full build: long timelines get slower with every step
+
+A step moves its base into its own place and back. When that place is the origin (nearly always)
+nothing moves, but OpenCASCADE adds an entry for "no move" to a list on every face. The entries
+never cancel: at step 80 every face carries well over 100, and every look at a face walks through them
+(seen in the stack of a running rebuild: `TopLoc_Location::Multiplied` over 100 deep).
+
+The patch, two functions of FreeCAD's Part module (**not made here: this round may not change C++**):
+
+```cpp
+// src/Mod/Part/App/PartFeature.cpp, Feature::getLocation(), after `pl` is read
+    // FISSION180: "no move" is no location: an identity one is added to every face, step after step
+    if (pl.isIdentity()) {
+        return TopLoc_Location();
+    }
+
+// src/Mod/Part/App/TopoShape.cpp, first lines of TopoShape::setTransform()
+    // FISSION180: as in Feature::getLocation()
+    if (rclTrf == Base::Matrix4D()) {
+        _Shape.Location(TopLoc_Location());
+        return;
+    }
+```
+
+Measured without a build: a small library loaded before the test FreeCAD left out exactly these entries,
+for these two callers only (150 steps), or for every caller (90 and 400 steps; the same times at 150).
+The patch itself has not been compiled, and no golden model has been run with it: that comes first.
+It adds an entry in `core-patches.md` when it goes in.
+
+| Timeline (a plate, bosses, holes, fillets) | now | with the patch |
+|---|---:|---:|
+| 90 steps, a change at the start | 4.9 s | 1.0 s |
+| 150 steps, built from nothing | 31 s | 3.8 s |
+| 150 steps, a change at the start | 30-34 s | 2.3 s |
+| 400 steps, built from nothing | not finished in 10 minutes | 20 s |
+| 400 steps, a change at the start / middle / end | - | 19 s / 16 s / 0.12 s |
+
+## Built
+
+- **Only what depends on a changed parameter is computed** (`params_recompute.py`). FreeCAD keeps all
+  parameters in one object: one of them changed, or only a comment or a star, computed every step that
+  uses any parameter, and all the steps after those. Now the values the steps hold are compared with
+  what their formulas give before each recompute.
+
+  | 50 steps | before | now | steps computed |
+  |---|---:|---:|---:|
+  | a change at the start | 1.2 s | 1.2 s | all (they depend on it) |
+  | in the middle | 1.2 s | 0.9 s | 15 of 29 objects |
+  | at the end | 1.2 s | 0.15 s | 3 |
+  | a parameter nothing uses | 1.3 s | 0.00 s | 0 |
+
+  At 150 steps every one of these took about 30 s before. Memory is the same (within 5 MB at 50 steps).
+  It is off for a parameter worked out from a size of the design (`d6 * 2`): FreeCAD's order is
+  needed there, and everything is computed as before. FreeCAD without a window never says that a
+  recompute begins, so it works in the app, not in scripts without a window.
+- **Export and Import as CSV** in Change Parameters, with Fusion's columns (Name, Unit, Expression,
+  Value, Comments, Favorite). Import shows first what each row would do, with ticks, and in red why
+  one is not possible. One undo step; if a step would break nothing is imported. Unlike what the
+  Autodesk forum reports of Fusion, a name that is there already is changed, not doubled.
+- **Text parameters** (Unit: Text): `'Rev ' + Version`, used in a sketch's Text and in each other;
+  derived into other designs; in the CSV; for the AI (`set_parameter` with unit text).
+- **Functions**: `and`, `or`, `not`, `sign`, `if` with conditions; `log` is base 10 and `ln` natural
+  (`log` was the natural one). Formulas made before keep their value and are shown as `ln`. That Fusion's
+  `log` is base 10 is **likely, not confirmed**: its help lists `ln` and `log` separately.
+- **Names with accents** (Größe, Δx) everywhere a parameter can be named.
+- **Formulas in two more boxes**: the plane along a path (Distance 0 to 1), the surface chamfer's angle.
+  That angle and the surface fillet's End Radius are in Change Parameters.
+
+## Fixed
+
+- A parameter used in a sketch's Text could be deleted, and the Text did not follow its new name.
+- A Text that was only a parameter's name did not change with it; one called N, W or with an accent
+  was not found.
+- The first formula of a design read 0 until the next recompute, and its division by 0 was not refused.
+- "Cannot be worked out from itself" says the way round: "Cc uses Bb, Bb uses Aa".
+- A root of a length and an empty value are refused in plain words.
+- A condition inside a condition changed its meaning when the design was opened again: refused.
+- A derived parameter in inches was shown in mm.
+- From the task before: after an Undo that left nothing to rebuild, a sketch whose face was back stayed
+  yellow (`timeline_undo_hunt` found it).
+
+## Closed already
+
+Favourites, units mixed in one formula, `;` and `,`, unknown names with a hint, d-names, rename of
+model parameters, `Name = value`: worked, checked again (`docs/fission180/parity/parameters.md`).
+
+## Not done, not confirmed
+
+- Boxes that still take only a number: the Pipe's Distance, the Start Point of a pattern on a path, a
+  sketch pattern's Quantity, the place of a radius point on a fillet, the isocurve's boxes, a text's
+  Character Spacing.
+- `random()` is refused (every recompute would give another part). `1 micron` and the constant `E` are
+  not known. `Width + N` reads N as millimetres.
+- A parameter renamed in its source design is reported as gone by the Derive, which keeps its value.
+- Whether Fusion takes a text without quotes, and what it does with a text in an `if`: not found.
+
+TESTS_HERE
+
+## Change list
+
+- Change Parameters has Export and Import (CSV) and text parameters.
+- Changing a parameter only rebuilds the steps that use it.
+- New functions in formulas: and, or, not, sign; log is now base 10 (ln is the natural one).
+- Parameter names may have accents.
+- Sketch texts follow a parameter that is renamed.

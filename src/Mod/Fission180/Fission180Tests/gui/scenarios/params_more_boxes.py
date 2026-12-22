@@ -6,6 +6,7 @@ P  Plane Along Path on a line from (0, -20) to (40, -20): Distance `Share / 2`, 
    "2 * Share + 1" (2) is refused in words; OK; Share = 1: x = 20; opened again: the formula is listed.
 C  Chamfer of a surface box's corner (30 x 20 x 10, open at the top), Distance and Angle, Distance 2,
    Angle `Tilt` = 30 deg; Tilt = 45 deg: the bevel follows (areas worked out by hand).
+R  A parameter nothing uses is made and changed: no step is computed again; Tilt: the chamfer is.
 """
 
 import math
@@ -164,11 +165,39 @@ def c_follows():
     h.check("C: Tilt = 45 deg: it follows", s4.near(area, bevel(45), 1e-5), (area, bevel(45)))
 
 
+class Seen:
+    def __init__(self):
+        self.names = []
+
+    def slotRecomputedObject(self, obj):
+        self.names.append(obj.Name)
+
+
+def r_only_what_depends():
+    from fission180 import parameters
+
+    seen = Seen()
+    App.addDocumentObserver(seen)
+    try:
+        parameters.add_user(doc(), "Loose", "mm", "3")
+        doc().recompute()
+        parameters.set_user(doc(), "Loose", "4")
+        doc().recompute()
+        h.check("R: only the parameters themselves", set(seen.names) <= {"Parameters"}, seen.names)
+        parameters.set_user(doc(), "Tilt", "30")
+        doc().recompute()
+        h.check("R: Tilt computes the chamfer", len(set(seen.names)) > 1, seen.names)
+    finally:
+        App.removeDocumentObserver(seen)
+    area = st.area(S["box"])
+    h.check("R: back at 30 deg", s4.near(area, bevel(30), 1e-5), (area, bevel(30)))
+
+
 h.run(
     "params_more_boxes",
     [
         p_setup, p_sketch, p_xy, p_line, p_plane, p_click_line, p_too_far, p_refused, p_ok, p_again,
-        c_setup, c_corner, c_type, c_shown, c_follows,
+        c_setup, c_corner, c_type, c_shown, c_follows, r_only_what_depends,
     ],
     paced_by="state",
 )  # fmt: skip

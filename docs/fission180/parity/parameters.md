@@ -94,6 +94,12 @@ from the sandbox.
 | 15 | Units stay | `design_units.py` holds each design to its units | `book_params_units` (156 checks; fails without the guard) |
 | 16 | Thread default | `design_units.design_is_inch(doc)` for the thread builder | see the session log |
 
+Since 2026-12-22 (`dev/hunt-reports/parameters-and-speed.md`): Export / Import as CSV
+(`parameters_csv.py`), text parameters (`parameters_text.py`), `and` / `or` / `not` / `sign`
+(`parameters_logic.py`), names with accents, and only the steps a changed parameter reaches are
+computed (`params_recompute.py`). Proof: `parameters_parity_check.py`, `params_recompute_check.py`,
+scenarios `params_csv`, `params_more_boxes`.
+
 Names: W, H, T, h, t, s, g, A, N... are fine as parameter names (FreeCAD reads them as units:
 watt, henry, tesla, hour, tonne...; such a parameter is kept in a property called `F180_<name>`
 that the person never sees). mm, cm, m, in, ft, deg, rad, pi and the function names stay
@@ -207,6 +213,6 @@ the middle one of three dimensions took the third one's value) or leaves it brok
   feature and nothing says its values follow a parameter; for Luca to check in Fusion).
 - A length under 0.1 mm is written in µm by FreeCAD's value boxes (the "Standard" unit
   schema; the only schema that always writes mm would write pressure as kg/(mm*s^2)).
-- `log` is the natural logarithm (FreeCAD's); `ln` is accepted too. Fusion's `log` is base 10
-  (Inventor's is): type `log10` for that. `sin(30)` reads 30 as degrees (FreeCAD); Fusion
+- (Closed 2026-12-22.) `log` is base 10, `ln` the natural one; formulas made before show `ln`.
+  Fusion's base is likely 10, not confirmed. `sin(30)` reads 30 as degrees (FreeCAD); Fusion
   wants `30 deg`.
