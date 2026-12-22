@@ -21,7 +21,7 @@ Describe drawings so you can check your work without a picture: each drawing's s
 
 ## Answer
 
-A plain sentence, then JSON with: `drawings`. The example below shows a real one.
+A plain sentence, then JSON with: `drawings`, `kept`. The example below shows a real one.
 
 ## Errors
 
@@ -65,7 +65,8 @@ The answer:
 "views":[{"id":"BaseView","label":"Base View","kind":"BaseView","orientation":"Front","scale":2,"scale_text":"2:1","at":[265,216.5],"half_size_mm":[60,10],"style":"Visible and Hidden Edges","shows":["Body"]},{"id":"ProjectedView","label":"Top View","kind":"ProjectedView","orientation":"Top","scale":2,"scale_text":"2:1","at":[265,146.5],"half_size_mm":[60,40],"style":"Visible and Hidden Edges","parent":"BaseView","direction":"Top","shows":["Body"]},{"id":"ProjectedView001","label":"Right View","kind":"ProjectedView","orientation":"Right","scale":2,"scale_text":"2:1","at":[145,216.5],"half_size_mm":[40,10],"style":"Visible and Hidden Edges","parent":"BaseView","direction":"Right","shows":["Body"]}],
 "annotations":[],
 "sheets":[{"id":"Drawing","name":"Sheet 1"}],
-"sizes_not_given":["60 along X","40 along Y","10 along Z","30 along X to a ⌀8 hole","20 along Y to a ⌀8 hole","⌀8"]}]}
+"sizes_not_given":["60 along X","40 along Y","10 along Z","30 along X to a ⌀8 hole","20 along Y to a ⌀8 hole","⌀8"]}],
+"kept":"The drawing is saved with the design, which has unsaved changes (save)."}
 ```
 
 ## More argument examples

@@ -41,11 +41,17 @@ Project to Surface with a preview. A finished sketch can show its dimensions.
 **Solid and surface:** Loft follows any number of rails and can close smoothly; drag the balls on its profiles to
 take out a twist. Patch takes inner curves and a Tangency Weight. Surface Extrude with a taper from a slanted
 face. Sizes of boxes, cylinders, spheres and tori in Change Parameters. Double-click a face to edit the step
-that made it. Fillets and chamfers keep both pieces of an edge cut in two. Display Detail Control.
+that made it. Fillets and chamfers keep both pieces of an edge cut in two. Display Detail Control. The part follows
+while you type in the box beside an arrow.
+
+**Construct and parameters:** patterns and mirrors of construction planes, axes and points. User Coordinate System has
+its own dialog. A text parameter can choose: `if(Length < 20 mm; 'Short'; 'Long')`. Change Parameters sorts, and lists
+a pipe's sizes too. A configuration can give a whole component its material.
 
 **Sheet metal:** pockets, counterbores and engraved text at their real depth in the flat pattern and its DXF.
 Bend relief for flanges in notches and inside corners. Copies, mirrored components and split pieces stay sheet
-metal. Rules can use your parameters. A flat pattern says when it may not fold.
+metal. Rules can use your parameters. A flat pattern says when it may not fold, lies straight along its longest fold,
+and its face can be changed in Edit Flat Pattern. Bend tables and bend notes give the radius in the drawing's units.
 
 **Plastic:** bosses, snap fits, lips, rests and webs follow sloped and curved walls.
 
@@ -58,8 +64,9 @@ Convert Mesh is refused with what to do about it; a scan of 4 million triangles,
 component, pin a component, mirrored and nested copies that follow, Save Copy As with its joints.
 
 **Drawings:** Arrange Dimensions, Create Sketch on a sheet, configuration tables, threads seen from the side and
-in sections, hole notes and tables that count patterns, balloons that keep off the parts list, templates. General tolerance and surface finish in the title block. The
-number of a very short size stands beside it. Notes, balloons and hole notes go along when the part grows.
+in sections, hole notes and tables that count patterns, balloons that keep off the parts list, templates. General
+tolerance and surface finish in the title block. The number of a very short size stands beside it. Notes, balloons and
+hole notes go along when the part grows.
 
 **Manufacture:** four new finishing strategies: Scallop (even passes all over a surface), Pencil (inside corners),
 Spiral and Radial (round shapes). Every command of Fusion's MILLING list is there now. Thread mills threads into
@@ -90,10 +97,13 @@ used in an empty design say in plain words what is missing.
 - A design that goes down in the middle of a save is offered again; older recovery copies never go over newer work.
 - Measure gives the right distance on parts that were moved, and the shortest one everywhere.
 - A box selection finds the parts of moved components, and none in hidden ones.
+- A new flange from a sketch on the Front plane goes to the same side as Extrude does.
+- No more false warning when a hole reaches into a bend.
 - A sheet metal step can be deleted, moved or switched off without breaking the ones after it.
 - Flanges that meet at a corner no longer run into each other when the flat pattern is folded. Flanges in saved
   designs stay as they were until you edit them.
 - A design you opened stays in front; Home stays when another tab is closed.
+- The browser no longer tints a row the mouse is not on, and Home's tab icon changes with the look.
 - "1,000 N" in Simulation was 1 N.
 - Simulate no longer reports a crash for holes drilled right through.
 - DXF: mirrored shapes come in on the right side, blocks once; SVG files at their real size.
@@ -110,6 +120,11 @@ used in an empty design say in plain words what is missing.
 - A scan with a lot of noise could come back as a solid with a hole missing. Now it is right, or it stays triangles and
   says so.
 - Thickness refuses the walls that crashed or froze the program, and says what to change.
+- Joints come back when a configuration brings their body back.
+- A Derive follows a parameter you rename in its design (renamed from this version on), and a sketch text copied into
+  another design brings its parameters.
+- Combine > Intersect could come out empty. Pictures of more than 60 megapixels were refused.
+- A pattern asks before it builds many copies that lie over each other.
 - A mirrored part pasted into another design comes in at the right place.
 - Reduce no longer leaves stray faces that stop a mesh from becoming a solid.
 - A quick click while the window is busy no longer opens Select Other.

@@ -65,23 +65,7 @@ The answer:
 
 ```text
 Done: AI: Sheet metal rule Steel 0.5. No solid body yet.
-{"rule":{"name":"Steel 0.5",
-"units":"mm",
-"thickness":"0.5",
-"bend_radius":"Thickness",
-"k_factor":"0.44",
-"unfold_rule":"k_factor",
-"miter_gap":"Thickness",
-"bend_relief_shape":"round",
-"bend_relief_width":"Thickness",
-"bend_relief_depth":"Thickness / 2",
-"bend_relief_remnant":"Thickness * 2",
-"corner_relief_2bend_shape":"round",
-"corner_relief_2bend_placement":"intersection",
-"corner_relief_2bend_size":"Thickness * 4",
-"corner_relief_3bend_shape":"round_with_radius",
-"corner_relief_3bend_radius":"Thickness * 4",
-"in_mm":{"thickness":0.5,"bend_radius":0.5,"miter_gap":0.5,"bend_relief_width":0.5,"bend_relief_depth":0.25,"bend_relief_remnant":1,"corner_relief_2bend_size":2,"corner_relief_3bend_radius":2}},
+{"rule":{"name":"Steel 0.5","units":"mm","thickness":"0.5","bend_radius":"Thickness","k_factor":"0.44","in_mm":{"thickness":0.5,"bend_radius":0.5}},
 "active_rule":"Steel 0.5",
 "design_rules":["Steel (mm)","Steel 0.5"],
 "sheet_metal_bodies":[]}

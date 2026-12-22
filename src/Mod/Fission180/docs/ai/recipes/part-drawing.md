@@ -178,7 +178,7 @@ Fission 180 window (`export_drawing` format `pdf` there).
     "Revision": "A", "CheckedBy": "LS"}},
    "expect": {"contains": ["Description 'Mounting plate'"]}},
   {"tool": "get_drawing", "args": {},
-   "expect": {"contains": ["\"text\":\"2x ⌀10 H7\"", "\"kind\":\"datum\"",
+   "expect": {"contains": ["\"text\":\"2x ⌀10 H7 THRU\"", "\"kind\":\"datum\"",
      "\"Description\":\"Mounting plate\"", "\"Scale\":\"2:1\""]}},
   {"tool": "get_drawing", "args": {"picture": true, "width": 840}, "expect": {"image": [840, 594]}},
   {"tool": "export_drawing", "args": {"format": "dxf", "path": "{tmp}/plate.dxf"},
