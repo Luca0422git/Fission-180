@@ -1168,6 +1168,7 @@ SKETCH_CREATE = group(
                 item(
                     "Isoparametric Curve", "Fission180_SketchIsoparametricCurve", "isocurve"
                 ),  # owner: surface-3
+                item("Intersection Curve", "Fission180_SketchIntersectionCurve", "sk_intersect"),
             ],
         ),
         item(

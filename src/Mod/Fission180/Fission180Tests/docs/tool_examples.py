@@ -1859,6 +1859,12 @@ SETUPS.update(
         "plate_sketch_above": PLATE_SKETCH_ABOVE,
         "plate_projected": PLATE_SKETCH_ABOVE
         + [call("sketch_project", sketch="Sketch2", kind="project", faces=TOP)],
+        "two_views": [
+            call("new_design", name="Example"),
+            call("create_curve_sketch", plane="XZ", curves=[{"line": [0, 0, 20, 10]}]),
+            call("create_curve_sketch", plane="XY", curves=[{"line": [0, 0, 20, 20]}]),
+            call("create_curve_sketch", plane="YZ", curves=[{"point": [0, 0]}]),
+        ],
     }
 )
 EXAMPLES += [
@@ -2017,6 +2023,19 @@ EXAMPLES += [
         "setup": "plate_sketch_above",
         "args": {"sketch": "Sketch2", "kind": "project", "faces": TOP},
         "note": "the plate's top outline into the sketch above it",
+    },
+    {
+        "tool": "sketch_project",
+        "setup": "two_views",
+        "args": {
+            "sketch": "Sketch3",
+            "kind": "intersection_curve",
+            "from_sketch": "Sketch1",
+            "curves": [0],
+            "with_sketch": "Sketch2",
+            "with_curves": [0],
+        },
+        "note": "the bent wire whose side view and top view are drawn",
     },
     {
         "tool": "sketch_break_link",

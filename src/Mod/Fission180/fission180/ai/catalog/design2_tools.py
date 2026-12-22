@@ -970,6 +970,7 @@ COVERAGE = {
         "Include 3D Geometry": "sketch_project (include_3d)",
         "Project to Surface": "sketch_project (project_to_surface)",
         "Isoparametric Curve": "sketch_project (isoparametric)",
+        "Intersection Curve": "sketch_project (intersection_curve)",
         "Sketch Dimension": "sketch_dimension",
     },
     "k_modify": {

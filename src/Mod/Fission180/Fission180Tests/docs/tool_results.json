@@ -15381,6 +15381,80 @@
    "is_error": false
   }
  },
+ "sketch_project#2": {
+  "setup": "two_views",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "XZ",
+     "curves": [
+      {
+       "line": [
+        0,
+        0,
+        20,
+        10
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "XY",
+     "curves": [
+      {
+       "line": [
+        0,
+        0,
+        20,
+        20
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "YZ",
+     "curves": [
+      {
+       "point": [
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "sketch": "Sketch3",
+   "kind": "intersection_curve",
+   "from_sketch": "Sketch1",
+   "curves": [
+    0
+   ],
+   "with_sketch": "Sketch2",
+   "with_curves": [
+    0
+   ]
+  },
+  "note": "the bent wire whose side view and top view are drawn",
+  "answer": {
+   "text": "Done: AI: Intersection Curve: 1 3D curve where they meet into Sketch3 (id 'IntersectionCurves'). No solid body yet.",
+   "is_error": false
+  }
+ },
  "sketch_break_link#1": {
   "setup": "plate_projected",
   "setup_calls": [

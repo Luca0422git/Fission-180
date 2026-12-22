@@ -539,6 +539,23 @@ TIPS = {
         ],
         "picture": "sketch_isocurve.png",
     },
+    "Fission180_SketchIntersectionCurve": {
+        "summary": "Make the 3D curve where two sketch curves, or a sketch curve and a face, meet.",
+        "what": "Stretches a sketch curve straight out of its sketch and keeps the curve where it meets "
+        "a curve of another sketch, stretched the same way, or a face. A side view and a top view "
+        "of a bent wire give the wire: a path for Sweep or Pipe.",
+        "steps": [
+            "Draw the two views in two sketches on planes at an angle, then open a third sketch.",
+            "Click the curves of the first sketch, then Next (or Enter).",
+            "Click the curves of the other sketch, or faces.",
+            "Click OK or press Enter.",
+        ],
+        "tips": [
+            "The curve follows both sketches when they change.",
+            "Double-click Intersection Curves in the browser to change what was picked.",
+        ],
+        "picture": "sketch_intersection_curve.png",
+    },
     "Fission180_SketchDimension": {
         "summary": "Set a size: click a line, circle or two things, place it, type the value.",
         "what": "Adds a dimension that drives the sketch: the curves move to match the value. A "

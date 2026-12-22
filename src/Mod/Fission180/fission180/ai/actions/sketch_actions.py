@@ -257,8 +257,9 @@ def _projected_rows(sketch):
 def _kept_sources(sketch):
     """{curves object: kind} of the curve objects the sketch keeps beside it that are taken
     one curve at a time: Included Curves ("included"), Project to Surface's
-    ("project_to_surface"), Isoparametric ("isoparametric")."""
-    from ... import sketch_companions, sketch_include3d, sketch_surface_curves, surface_iso
+    ("project_to_surface"), Isoparametric ("isoparametric"), Intersection Curve's."""
+    from ... import sketch_companions, sketch_include3d, sketch_intersection
+    from ... import sketch_surface_curves, surface_iso
 
     found = {}
     for obj in sketch_companions.companions(sketch, "ProjectedCurves"):
@@ -266,6 +267,8 @@ def _kept_sources(sketch):
             found[obj] = "included"
         elif sketch_surface_curves.is_surface_curves(obj):
             found[obj] = "isoparametric" if surface_iso.is_iso(obj) else "project_to_surface"
+            if sketch_intersection.is_intersection(obj):
+                found[obj] = "intersection_curve"
     return found
 
 
@@ -2429,6 +2432,46 @@ def _not_projected(sketch, obj, sub):
     return "it cannot be laid flat onto the sketch's plane"
 
 
+def _intersection_curve(ctx, sketch, args):
+    """sketch_project's intersection_curve: (words, the object made)."""
+    from ... import sketch_external, sketch_intersection, sketch_project
+
+    def named(source, indexes):
+        _check_items(source, [{"curve": g} for g in indexes])
+        if source is not sketch and sketch_external.later(sketch, source):
+            raise UserError(
+                "intersection_curve: %s is made after %s in the timeline, so it does not exist yet "
+                "where the sketch is: use a sketch made after both." % (source.Name, sketch.Name)
+            )
+        out = []
+        for g in indexes:
+            name = sketch_project.sketch_edge_name(source, int(g))
+            if name is None:
+                raise UserError(
+                    "intersection_curve: curve %d of %s is construction or a point."
+                    % (g, source.Name)
+                )
+            out.append((source, name))
+        return out
+
+    source = _sketch(ctx, args["from_sketch"]) if args.get("from_sketch") else sketch
+    first = named(source, args["curves"])
+    second = []
+    if args.get("with_curves"):
+        second += named(_sketch(ctx, args["with_sketch"]), args["with_curves"])
+    if "faces" in args:
+        picks, _body = _model_picks(
+            ctx, sketch, {k: args[k] for k in ("faces", "of") if k in args}, ("faces",)
+        )
+        second += picks
+    try:
+        made = sketch_intersection.make(sketch, first, second)
+    except sketch_intersection.IntersectionError as exc:
+        raise UserError("intersection_curve: %s." % exc)
+    n = len(made.Shape.Edges)
+    return "%d 3D curve%s where they meet" % (n, "" if n == 1 else "s"), made
+
+
 @action("sketch_project")
 def sketch_project(ctx, args):
     from ... import sketch_external
@@ -2437,11 +2480,14 @@ def sketch_project(ctx, args):
     doc = sketch.Document
     kind = args["kind"]
     if args.get("curves"):
-        _check_items(sketch, [{"curve": g} for g in args["curves"]])
+        source = _sketch(ctx, args["from_sketch"]) if args.get("from_sketch") else sketch
+        _check_items(source, [{"curve": g} for g in args["curves"]])
 
     def work():
         count = len(sketch.ExternalGeo)
         made = None
+        if kind == "intersection_curve":
+            return _intersection_curve(ctx, sketch, args)
         if kind == "project" and args.get("linked") is False:
             # Projection Link off: the model's edges copied in as the sketch's own curves
             # (they do not follow the model; Luca's NREAL benchmark: "copy edge as sketch curve")

@@ -1419,6 +1419,46 @@ SKETCH = [
     },
     {
         "tool": "create_curve_sketch",
+        "save": "side",
+        "args": {"plane": "XZ", "curves": [{"line": [0, 0, 20, 10]}]},
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "above",
+        "args": {"plane": "XY", "curves": [{"line": [0, 0, 20, 20]}]},
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "wire",
+        "args": {"plane": "YZ", "curves": [{"point": [0, 0]}]},
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$wire",
+            "kind": "intersection_curve",
+            "from_sketch": "$side",
+            "curves": [0],
+            "with_sketch": "$above",
+            "with_curves": [0],
+        },
+        "contains": ["1 3D curve"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$wire",
+            "kind": "intersection_curve",
+            "from_sketch": "$side",
+            "curves": [0],
+            "with_sketch": "$side",
+            "with_curves": [0],
+        },
+        "expect": "error",
+        "contains": ["another sketch"],
+    },
+    {
+        "tool": "create_curve_sketch",
         "save": "k6",
         "args": {"plane": "YZ", "offset": 10, "curves": [{"point": [0, 0]}]},
     },
