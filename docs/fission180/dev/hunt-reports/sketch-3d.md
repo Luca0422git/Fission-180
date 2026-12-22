@@ -4,7 +4,8 @@
 
 Everything on the list is built. Open: "Not done, not confirmed" below. The parent session has to run
 `tools/fission180/make_ai_docs.py` after merging (one new AI tool, `sketch_in_space`, one new parity section):
-until then `test_ai_docs_contract` and `test_ai_docs_library` say the pages are out of date.
+until then six checks of `test_ai_docs_contract` say the pages are out of date (with the pages
+written they pass: tried, then taken away again).
 
 ## Decision: which solver (written before building on it)
 
@@ -94,3 +95,32 @@ under a constraint, a moved component, save and open, an old design left as it w
   (so for every corner picked there, 3D or not).
 - The manipulator has no turning handles: a slanted plane is reached by typing the angle and the rise.
 - Nothing here needs a full build.
+
+## Tests run (2026-12-22, `origin/develop` had nothing new to merge)
+
+- Unit suite: `Ran 7070 tests in 3283.091s`, `FAILED (failures=8, errors=1, skipped=24)`. All nine come from
+  the new AI tool: its first name had a digit in it and its example was not recorded yet (three checks,
+  fixed since, run again: pass), and the six checks of the generated pages above.
+- Golden models: `golden summary: {'pass': 720, 'xfail': 2}`.
+- Headless: `headless summary: 1104 calls, 0 failed, 225 tools called, 0 missing`; `docs summary: 260 items,
+  0 failed`; `agent summary: 81 checks, 0 failed`; `recognize summary: 71 parts, 0 failed`; `all passed`.
+- Window: all 150 `sketch*`, `book_sketch*` and `fixsketch*` scenarios pass; the four new ones pass 3 of 3 on
+  a slowed machine (`--stress --repeat 3`); NEARLINE
+- `check_waits.py`: fixed waits 0, timer paced 0.
+
+One older check was changed because the behaviour changed on purpose: `sketch3d_follow` looked for the first
+tied 3D point, which is now the one on the origin; it skips that one.
+
+## Change list
+
+- 3D Sketch: type a line's length and angles while drawing it; the line keeps what you typed.
+- Sketch Dimension works on 3D curves: lengths, distances, angles, radii, with formulas and parameters.
+- The constraints work in 3D, also to the sketch's planes and to faces and edges of the part.
+- Fillet rounds the corner between 3D lines, or a flat and a 3D line.
+- 3-Point Arc draws in 3D.
+- 3D splines have tangent handles you can drag.
+- A 3D point can be moved in a plane or freely, not only along an arrow; Tab picks the axis of a typed distance.
+- 3D arcs can be picked and deleted with 3D Sketch on.
+- "Fully constrained" and the padlock count the 3D curves.
+- Pipes, sweeps and lofts along 3D curves follow their dimensions.
+- The AI connector can draw and dimension 3D curves.
