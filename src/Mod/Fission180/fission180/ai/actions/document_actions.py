@@ -584,7 +584,15 @@ def import_file(ctx, args):
             if other is None:
                 other = App.openDocument(path, True)
                 App.setActiveDocument(doc.Name)
-            comp = design_insert.insert_linked(doc, other, parent, label)
+            row_id = None
+            if args.get("configuration"):
+                from .configuration_actions import _row
+
+                row_id = _row(other, args["configuration"])
+            try:
+                comp = design_insert.insert_linked(doc, other, parent, label, row_id)
+            except ValueError as exc:
+                raise UserError(str(exc))
             return (
                 "Inserted %s as the linked component %r." % (os.path.basename(path), comp.Name),
                 comp.Name,

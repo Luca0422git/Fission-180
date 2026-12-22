@@ -107,10 +107,20 @@ class RibbonConfigTests(unittest.TestCase):
     def test_solid_tab_matches_fusion_group_order(self):
         solid = [t for t in cfg.TABS if t["id"] == "solid"][0]
         titles = [g["title"] for g in solid["groups"]]
-        # (wave 7) Fusion: CREATE, (AUTOMATE), MODIFY, ASSEMBLE, (CONFIGURE), CONSTRUCT,
+        # (wave 7) Fusion: CREATE, (AUTOMATE), MODIFY, ASSEMBLE, CONFIGURE, CONSTRUCT,
         # INSPECT, INSERT, SELECT; ASSEMBLE stood after INSERT (book parity report)
         self.assertEqual(
-            titles, ["CREATE", "MODIFY", "ASSEMBLE", "CONSTRUCT", "INSPECT", "INSERT", "SELECT"]
+            titles,
+            [
+                "CREATE",
+                "MODIFY",
+                "ASSEMBLE",
+                "CONFIGURE",
+                "CONSTRUCT",
+                "INSPECT",
+                "INSERT",
+                "SELECT",
+            ],
         )
 
     def test_sketch_modify_ends_with_change_parameters(self):

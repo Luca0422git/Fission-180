@@ -314,6 +314,24 @@ INSERT = group(
     ],
 )
 
+# Fusion's CONFIGURE panel, between ASSEMBLE and CONSTRUCT (gap G-66, configurations_ui.py)
+CONFIGURE = group(
+    "configure",
+    "CONFIGURE",
+    ["Create Configured Design"],
+    [
+        item(
+            "Create Configured Design",
+            "Fission180_CreateConfiguredDesign",
+            "configure",
+            note="One design in several variants, kept in a table.",
+        ),
+        item("Configuration Table", "Fission180_ConfigurationTable", "configuration_table"),
+        # (Fission 180's own: Fusion exports the active configuration only)
+        item("Export Configurations", "Fission180_ExportConfigurations", "export"),
+    ],
+)
+
 ASSEMBLE = group(
     "assemble",
     "ASSEMBLE",
@@ -1897,14 +1915,32 @@ TABS = [
     {
         "id": "solid",
         "title": "SOLID",
-        # Fusion's order: CREATE, (AUTOMATE), MODIFY, ASSEMBLE, (CONFIGURE), CONSTRUCT,
+        # Fusion's order: CREATE, (AUTOMATE), MODIFY, ASSEMBLE, CONFIGURE, CONSTRUCT,
         # INSPECT, INSERT, SELECT (wave 7: ASSEMBLE stood after INSERT)
-        "groups": [SOLID_CREATE, SOLID_MODIFY, ASSEMBLE, CONSTRUCT, INSPECT, INSERT, SELECT],
+        "groups": [
+            SOLID_CREATE,
+            SOLID_MODIFY,
+            ASSEMBLE,
+            CONFIGURE,
+            CONSTRUCT,
+            INSPECT,
+            INSERT,
+            SELECT,
+        ],
     },
     {
         "id": "surface",
         "title": "SURFACE",
-        "groups": [SURFACE_CREATE, SURFACE_MODIFY, ASSEMBLE, CONSTRUCT, INSPECT, INSERT, SELECT],
+        "groups": [
+            SURFACE_CREATE,
+            SURFACE_MODIFY,
+            ASSEMBLE,
+            CONFIGURE,
+            CONSTRUCT,
+            INSPECT,
+            INSERT,
+            SELECT,
+        ],
     },
     {
         "id": "mesh",
@@ -1926,6 +1962,7 @@ TABS = [
             SHEET_METAL_CREATE,
             SHEET_METAL_MODIFY,
             ASSEMBLE,
+            CONFIGURE,
             CONSTRUCT,
             INSPECT,
             INSERT,
@@ -1940,6 +1977,7 @@ TABS = [
             PLASTIC_CREATE,
             PLASTIC_MODIFY,
             ASSEMBLE,
+            CONFIGURE,
             CONSTRUCT,
             PLASTIC_INSPECT,
             INSERT,

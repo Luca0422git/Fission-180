@@ -91,9 +91,9 @@ ICON_M = 0.016  # an icon's size (about 26 px)
 TOOL_DEPTH = 0.030  # the tools ring's width (inner to outer edge)
 RING_GAP = 0.004  # between the tools ring and the groups ring
 GROUP_DEPTH = 0.022  # the groups ring's width (one line of the group's name)
-# The rings of every tab: SOLID's (28 slots of SLOT_M on the half circle). Inside RING_INNER_M
+# The rings of every tab: SOLID's (31 slots of SLOT_M on the half circle: 28 until CONFIGURE). Inside RING_INNER_M
 # is the hole round the controller (the controller and the number pad sit in it).
-RING_INNER_M = 0.163
+RING_INNER_M = 0.1825
 RING_OUTER_M = RING_INNER_M + TOOL_DEPTH + RING_GAP + GROUP_DEPTH
 TITLE_CHAR_M = 0.0066  # how wide a capital of a group's name is drawn (TITLE_PX, bold)
 SEP_SLOTS = 0.5  # a separator of a drop-down: a gap half a tool wide

@@ -57,6 +57,8 @@ from . import design2_tools  # noqa: F401,E402
 # wave 8, ai-mesh: the MESH tab (inspect_mesh, convert_mesh, mesh_prepare, mesh_modify,
 # tessellate, mesh_section_sketch); its own category "mesh" is entered by the module
 from . import mesh_tools  # noqa: F401,E402
+# gap G-66: the CONFIGURE panel (list / edit / export_configurations)
+from . import configuration_tools  # noqa: F401,E402
 from .kit import (  # noqa: F401  (the shared texts, re-exported)
     BODY_PICK_HELP,
     CURVES_HELP,
