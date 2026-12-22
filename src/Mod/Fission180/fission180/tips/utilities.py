@@ -28,7 +28,7 @@ TIPS = {
         "picture": "util_3d_print.png",
     },
     "Fission180_Export": {
-        "summary": "Save the design, some bodies or a component as STEP, IGES, STL, 3MF or OBJ.",
+        "summary": "Save the design, some bodies or a component as STEP, IGES, STL, 3MF, OBJ, FBX and more.",
         "what": "Writes a file other programs can open: STEP keeps exact solids and components "
         "for other CAD programs, STL, 3MF and OBJ are meshes for printing and rendering, and "
         "a sketch can be saved as DXF.",

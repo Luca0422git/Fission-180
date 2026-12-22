@@ -250,7 +250,7 @@ exist here).
 | Fusion's Get Latest Version of one reference from the application bar | The Out-of-Date button's Get Latest updates every out-of-date Derive (and inserted design) at once; one Derive: right-click > Update Derive |
 | Decal on spheres / free-form faces without stretching; decal manipulators on the picture's corners | Other curved faces are laid straight onto the decal's plane; one edge arrow scales (in proportion) |
 | Decals rendered in Render / in drawings | No Render workspace (out of scope); TechDraw does not draw textures |
-| A copy's own Decals folder in the browser (Copy / Paste, Create Copy, a component pattern) | The picture is drawn on every copy, but the browser lists the decal under the original only (the copies have no decal objects of their own; edit the original's) |
+| A copy's own Decals folder in the browser (Copy / Paste, Create Copy, a component pattern) | Built 2026-12-22: every copy lists the decal (it is the one decal: a change in one row is a change in all); a face clicked on a copy is its original's face |
 | Which face a decal sticks to when a face is rebuilt in a way that changes it and moves it at the same time (Fusion keeps its own face names) | Fission 180 follows what it remembered of the face's shape and place; FreeCAD's own face names are lost by Fission 180's Python steps (a Move gives "?Face6"), so they are not used |
 | Preferences: Inventor / Tinkercad / Alias / PowerMill mouse presets, Y up, default appearance, angular precision | Greyed with the reason in the window (see above) |
 | Fusion's add-in API (`adsk.core`, `adsk.fusion`) | FreeCAD's Python API instead: Fusion scripts do not run unchanged |

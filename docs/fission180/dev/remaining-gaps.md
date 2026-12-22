@@ -58,13 +58,10 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 26 | G-29 | components | No "position pending" question | Low | S |
 | 27 | G-30 | shell-draft-scale | No non-uniform scale of a sketch | Low | S |
 | 28 | G-31 | surface | Surface Extrude All counts the bodies visible when the step was made | Low | S |
-| 29 | G-32 | insert-export | DWG needs a free converter (none bundled) | Low | S |
-| 30 | G-33 | insert-export | The decal's scale arrow has no value box | Low | S |
 | 31 | G-34 | inspect | Analyses other than Zebra refuse mesh bodies (only Zebra is documented for meshes) | Low | S |
 | 32 | G-35 | ui-shell | File menu: no Upload, New Design from File, Save As Latest, New Drawing Template, View submenu (show / hide panels, Reset to Default Layout); ViewCube: no Set Current View as Front / Reset Front | Low | S |
 | 33 | G-36 | inspect | No Cycle Component Color | Low | S |
 | 34 | G-37 | timeline-browser | Groups cannot nest; no New Body command | Low | S |
-| 35 | G-38 | versions | No Move / Copy of whole folders; Get Latest updates every out-of-date reference at once; FreeCAD's Close All Documents still asks FreeCAD's question | Low | S |
 | 36 | G-88 | selection | Selection Tools: no Select by Size, no Select Boundary; Selection Filters: no Decals | Low | S |
 | 37 | G-90 | ui-shell | The marking menu's overflow list has no Find in Browser, Find in Window or Select Other; the sketch marking menu's has no Fix/Unfix | Low | S |
 | 38 | G-92 | ui-shell | Display Settings: no Object Shadow, no Anti-Aliasing switch, no Enter Full Screen; the timeline's settings have no Display Component Color Swatches | Low | S |
@@ -89,7 +86,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 57 | G-57 | insert-export | A linked copy can be edited in place (Fusion: Edit In Place on a linked component) | Low | M |
 | 58 | G-58 | mesh | No contextual ribbon tab for mesh Direct Edit (one dialog); Move is an arrow, not Fusion's triad | Low | M |
 | 59 | G-59 | mesh | No Remesh / Reduce on picked face groups; no Shift+F face-group colours; no Convert Face Groups (MODIFY) | Low | M |
-| 60 | G-60 | misc | A decal on a component's copy is listed only under the original; a face that changes shape and moves in one step may lose its decal (red, Select Face puts it back) | Low | M |
 | 61 | G-61 | ui-shell | No COMMENTS panel (Fusion's comments are a cloud feature: probably out of scope, ask Luca) | Low | M |
 | 62 | G-85 | drawings | TABLES: no Hole Table; Renumber and Align Balloons of the parts list are greyed; EXPORT > Export CSV (the parts list) is greyed | Low | M |
 | 63 | G-86 | drawings | MODIFY > Move and Rotate of a view are greyed (drag the view by its frame instead); GEOMETRY > Center Mark Pattern is greyed; no CREATE > Create Sketch on a sheet | Low | M |
@@ -99,7 +95,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 67 | G-62 | drawings | No Exploded View | Low | L |
 | 68 | G-63 | sketch | 3D curves have no constraints, dimensions, arcs or typed length / angle | Low | L |
 | 69 | G-64 | direct-modify | Features in a direct design cannot be edited | Low | L |
-| 70 | G-65 | insert-export | No SAT / SMT / F3D / FBX / USD (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
+| 70 | G-65 | insert-export | SAT only for bodies with flat faces (how ACIS writes curves is not published); no SMT, SAB, SketchUp, Inventor (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
 | 71 | G-66 | configure | No CONFIGURE panel (Create Configured Design, Configuration Table: variants of one design from a table). (Fusion's two "Axis Perpendicular ... at Point" entries are one in Fission 180, which does both: parity/inspect.md) | Low | L |
 | 72 | G-67 | misc | No adsk add-in API (Fusion's scripts do not run) | Low | L |
 | 73 | G-68 | ui-shell | Dialogs are docked, not floating | Low | L |
@@ -189,3 +185,7 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   older revolve or a pattern from the timeline rolls the design back to it while its dialog
   is open, and forward after OK / Cancel (`edit_rollback.py`; checked by
   `gaps_edit_rollback.py`). What is left of G-07 is the double-click in the 3D view.
+- **files** (parity/files, 2026-12-22): G-38 (Get Latest for one reference, Close All asks as closing a tab
+  does, folder cards dragged; Move / Copy of folders was there since wave 7), G-32 (DWG in and out through a
+  free converter, with help to get one), G-33 (value box on the decal's scale arrow), G-60 (decals listed in
+  every copy, kept when a face moves and changes shape at once), G-65 but for curved SAT (FBX, USD, flat SAT).
