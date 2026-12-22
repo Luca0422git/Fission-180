@@ -1553,6 +1553,12 @@ DRAWING_TABLES = group(
             note="Click a view, the origin, then the place: every hole with a tag, X, Y, size.",
         ),
         item(
+            "Configuration Table",
+            "Fission180_DrawingConfigurationTable",
+            "dw_table",
+            note="A row for each configuration, with the columns you pick (a tabulated drawing).",
+        ),
+        item(
             "Revision Table",
             "Fission180_DrawingRevisionTable",
             "dw_table",

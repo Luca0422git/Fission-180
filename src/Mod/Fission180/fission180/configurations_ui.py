@@ -23,6 +23,7 @@ ROW = QtCore.Qt.UserRole  # the row's id
 COLUMN = QtCore.Qt.UserRole + 1  # the column's id ("" for the name)
 VALUE = QtCore.Qt.UserRole + 2  # what the cell holds (its text may be a label)
 CHOICES = QtCore.Qt.UserRole + 3  # [(value, label)] of a cell picked from a list
+PLAIN = QtCore.Qt.UserRole + 4  # a text cell that is no size (a part number)
 ACTIVE_MARK = "●"
 _open = {"dialog": None, "configure": None, "select": None}
 
@@ -50,7 +51,7 @@ class CellDelegate(QtWidgets.QStyledItemDelegate):
             combo.activated.connect(lambda *_: self._picked(combo))
             return combo
         editor = super().createEditor(parent, option, index)
-        if index.data(COLUMN) and isinstance(editor, QtWidgets.QLineEdit):
+        if index.data(PLAIN) is None and index.data(COLUMN) and isinstance(editor, QtWidgets.QLineEdit):
             parameters_complete.mark(editor)
         return editor
 
@@ -90,6 +91,12 @@ class Grid(QtWidgets.QTableWidget):
         header.setStretchLastSection(True)
         header.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         header.customContextMenuRequested.connect(self._header_menu)
+        # a column's title is dragged to its new place, a row by its name (Fusion moves both)
+        header.setSectionsMovable(True)
+        header.sectionMoved.connect(self._column_dragged)
+        self.setDragDropMode(QtWidgets.QAbstractItemView.InternalMove)
+        self.setDragDropOverwriteMode(False)
+        self.setDropIndicatorShown(True)
         self.itemChanged.connect(self._changed)
         self.cellClicked.connect(self._clicked)
         self._loading = False
@@ -106,6 +113,7 @@ class Grid(QtWidgets.QTableWidget):
             holder = table if self.theme_id is None else core.theme(table, self.theme_id)
             doc = self.owner.doc
             self.columns = [c["id"] for c in holder["columns"]]
+            self._straighten()
             heads = [""] if self.theme_id is None else []
             heads.append("Configuration" if self.theme_id is None else holder["name"])
             for column in holder["columns"]:
@@ -142,11 +150,17 @@ class Grid(QtWidgets.QTableWidget):
                 choices = [(t["id"], t["name"]) for t in rows]
                 text = dict(choices).get(value, "")
             else:
-                choices = self.owner.choices(column)
+                try:
+                    choices = self.owner.choices(column)
+                except ValueError as exc:  # (an inserted part's design is not found)
+                    choices = None
+                    self.owner.say(str(exc))
                 text = conf.value_words(self.owner.doc, column, value)
             switch = column["kind"] in core.SWITCHES
             cell = self._cell(r, self.lead + c, text, item["id"], column["id"], edit=not switch)
             cell.setData(VALUE, value)
+            if column["kind"] == "property":
+                cell.setData(PLAIN, True)
             if choices:
                 cell.setData(CHOICES, choices)
                 cell.setToolTip("Double-click to pick another one")
@@ -157,6 +171,8 @@ class Grid(QtWidgets.QTableWidget):
         cell = QtWidgets.QTableWidgetItem(str(text))
         cell.setData(ROW, row_id)
         cell.setData(COLUMN, column_id)
+        if column_id != "" or self.theme_id is not None:
+            cell.setFlags(cell.flags() & ~QtCore.Qt.ItemIsDragEnabled)
         if not edit:
             cell.setFlags(cell.flags() & ~QtCore.Qt.ItemIsEditable)
         self.setItem(r, c, cell)
@@ -178,6 +194,46 @@ class Grid(QtWidgets.QTableWidget):
             if row_id and row_id not in found:
                 found.append(row_id)
         return found
+
+    # -- dragging ------------------------------------------------------------------------------
+    def _straighten(self):
+        """The columns drawn in the order they are filled in (a drag moves only the drawing)."""
+        header = self.horizontalHeader()
+        for i in range(header.count()):
+            now = header.visualIndex(i)
+            if now != i:
+                header.moveSection(now, i)
+
+    def _column_dragged(self, logical, _old, new):
+        if self._loading:
+            return
+        if logical >= self.lead and logical - self.lead < len(self.columns):
+            column_id, to = self.columns[logical - self.lead], new - self.lead
+            self.owner.run(lambda: conf.move_column(self.owner.doc, column_id, to))
+        else:
+            self.owner.run(lambda: None)  # (the mark and the names stay in front)
+
+    def dropEvent(self, event):
+        """A row dropped between two others goes there (Qt's own move would only move cells)."""
+        try:
+            source = [i for i in self.selectedIndexes() if i.data(COLUMN) == ""]
+            if event.source() is not self or not source or self.theme_id is not None:
+                event.ignore()
+                return
+            row_id, came_from = source[0].data(ROW), source[0].row()
+            point = event.position().toPoint()
+            index = self.indexAt(point)
+            to = index.row() if index.isValid() else self.rowCount()
+            if index.isValid() and point.y() > self.visualRect(index).center().y():
+                to += 1
+            if to > came_from:
+                to -= 1  # (counted without the row itself)
+            event.setDropAction(QtCore.Qt.IgnoreAction)
+            event.accept()
+            if to != came_from:
+                self.owner.run(lambda: conf.move_row(self.owner.doc, row_id, to))
+        except Exception as exc:
+            warn("configurations: the row could not be moved: %s" % exc)
 
     # -- changes -------------------------------------------------------------------------------
     def _changed(self, item):
@@ -500,6 +556,11 @@ class ConfigurationTable(QtWidgets.QDialog):
     def choices(self, column):
         """[(value, label)] of a cell picked from a list, or None."""
         kind = column["kind"]
+        if kind == "insert":
+            return conf.inserted_rows(self.doc.getObject(column["object"]))
+        if kind in ("sheet_rule", "plastic_rule"):
+            names = [(name, name) for name in conf.rule_names(self.doc, kind)]
+            return ([("", "None")] if kind == "plastic_rule" else []) + names
         if kind not in ("material", "appearance"):
             return None
         if kind not in self._choices:

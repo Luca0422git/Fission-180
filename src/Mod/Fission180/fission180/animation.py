@@ -36,7 +36,9 @@ PROP = "Fission180Animation"
 AnimationError = core.AnimationError
 V = App.Vector
 
-_CACHE = {}  # document name -> (stored text, raw data, doc_epoch count when read or None)
+# document name -> (stored text, raw data of the active configuration, doc_epoch count when read
+# or None, that configuration)
+_CACHE = {}
 # What a playback frame asks again and again (the store 6 times, the components 4 times a
 # frame: 7 ms of each 33 ms frame on a robot of 300 components), kept while nothing in any
 # design changed: document name -> (doc_epoch count, the answer). Only while doc_epoch
@@ -231,6 +233,32 @@ def need_components(doc):
 
 
 # -- reading ---------------------------------------------------------------------------------
+def owner(doc):
+    """Whose storyboards the design shows: "" for the design itself and for its original
+    configuration, else the active configuration's row id (each configuration has storyboards of
+    its own, as in Fusion)."""
+    from . import configurations
+
+    try:
+        table = configurations.stored(doc)
+    except Exception:
+        return ""
+    if table is None or table["active"] == table["rows"][0]["id"]:
+        return ""
+    return table["active"]
+
+
+def _everything(doc):
+    """The storyboards of every configuration."""
+    obj = store(doc)
+    text = getattr(obj, PROP, "") if obj is not None else ""
+    try:
+        return core.normalise(json.loads(text)) if text else core.empty()
+    except Exception as exc:
+        warn("the design's storyboards could not be read: %s" % exc)
+        return core.empty()
+
+
 def _raw(doc):
     epoch = _epoch()
     cached = _CACHE.get(doc.Name)
@@ -238,15 +266,12 @@ def _raw(doc):
         return cached[1]  # nothing changed since it was read: not even the text is read
     obj = store(doc)
     text = getattr(obj, PROP, "") if obj is not None else ""
-    if cached is not None and cached[0] == text:
-        _CACHE[doc.Name] = (text, cached[1], epoch)
+    whose = owner(doc)
+    if cached is not None and cached[0] == text and cached[3] == whose:
+        _CACHE[doc.Name] = (text, cached[1], epoch, whose)
         return cached[1]
-    try:
-        data = core.normalise(json.loads(text)) if text else core.empty()
-    except Exception as exc:
-        warn("the design's storyboards could not be read: %s" % exc)
-        data = core.empty()
-    _CACHE[doc.Name] = (text, data, epoch)
+    data = core.part_of(_everything(doc), whose)
+    _CACHE[doc.Name] = (text, data, epoch, whose)
     return data
 
 
@@ -456,7 +481,18 @@ def hidden_with(comp):
 
 # -- changing --------------------------------------------------------------------------------
 def write(doc, data):
-    """Store the data (no undo step of its own: change() makes one)."""
+    """Store the active configuration's storyboards beside those of the others (no undo step of
+    its own: change() makes one)."""
+    _store(doc, core.with_part(_everything(doc), owner(doc), data))
+
+
+def forget_configurations(doc, row_ids):
+    """Configurations are being deleted (inside that undo step): their storyboards go too."""
+    if store(doc) is not None:
+        _store(doc, core.without_owners(_everything(doc), row_ids))
+
+
+def _store(doc, data):
     obj = store(doc, create=True)
     text = json.dumps(data, sort_keys=True)
     if getattr(obj, PROP) != text:
@@ -572,6 +608,117 @@ def reverse_storyboard(doc, name, step="Reverse Storyboard"):
         return name
 
     return change(doc, step, run)
+
+
+# -- copy and paste (kept for the session, not in the computer's clipboard) --------------------
+COPIED = {"storyboard": None, "actions": None}  # each (document name, storyboard data)
+
+
+def _copied(doc, what, words):
+    kept = COPIED[what]
+    if kept is None:
+        raise AnimationError("Copy %s first." % words)
+    if kept[0] != doc.Name:
+        raise AnimationError(
+            "What was copied is of another design: its components are not in this one."
+        )
+    data = core.copied_storyboard(kept[1], kept[1]["name"])
+    core.drop_missing(data, movable_names(doc))
+    return data
+
+
+def can_paste(doc, what):
+    return doc is not None and COPIED[what] is not None and COPIED[what][0] == doc.Name
+
+
+def copy_storyboard(doc, name):
+    COPIED["storyboard"] = (doc.Name, storyboard(doc, name))
+
+
+def paste_storyboard(doc, step="Paste Storyboard"):
+    """The copied storyboard as a new one after the active one, also into another configuration
+    of the design. Returns its name."""
+    board = _copied(doc, "storyboard", "a storyboard")
+
+    def run(data):
+        names = core.names(data)
+        title = board["name"] if board["name"] not in names else core.copy_name(names, board["name"])
+        board["name"] = title
+        index = names.index(data["active"]) + 1 if data["active"] in names else len(names)
+        data["storyboards"].insert(index, board)
+        data["active"] = title
+        return title
+
+    return change(doc, step, run)
+
+
+def copy_actions(doc, name, action_ids):
+    """Returns how many actions were copied."""
+    clipped = core.clip(storyboard(doc, name), action_ids)
+    COPIED["actions"] = (doc.Name, clipped)
+    return len(clipped["actions"])
+
+
+def paste_actions(doc, name, playhead, backwards=False, onto=None, step="Paste Actions"):
+    """The copied actions again on the storyboard `name`, starting at the playhead (core.paste).
+    `onto`: another component does them. Returns the new actions."""
+    clipped = _copied(doc, "actions", "actions of the timeline")
+    if not clipped["actions"]:
+        raise AnimationError("The components of the copied actions are not in the design any more.")
+    fit = None
+    targets = core.clip_targets(clipped)
+    if onto is not None and len(targets) == 1 and targets[0] != onto.Name:
+        fit = _fit(doc, component(doc, targets[0]), onto)
+
+    def run(data):
+        board = _board(data, name)
+        made = core.paste(
+            board, clipped, playhead, backwards, onto.Name if onto is not None else None, fit
+        )
+        if onto is not None and clipped["trails"] and onto.Name not in board["trails"]:
+            board["trails"].append(onto.Name)
+        return made
+
+    return change(doc, step, run)
+
+
+def set_move(doc, board, act, move=None, angle=None):
+    """What a transform action does, changed: `move` (dx, dy, dz) in design coordinates, `angle`
+    in degrees about the axis it has."""
+    comp = component(doc, act.get("target"))
+    if act["kind"] != "transform" or comp is None:
+        raise AnimationError("Only a move or a turn of a component has a distance or an angle.")
+    if move is not None:
+        world = global_of(doc, placements_of(doc, board, float(act["start"])))
+        act["move"] = [float(c) for c in to_parent_frame(comp, V(*move), world=world)]
+    if angle is not None:
+        act["angle"] = float(angle)
+    if core.v_len(tuple(act["move"])) < 1e-9 and abs(float(act["angle"])) < 1e-9:
+        raise AnimationError(
+            "It would not move at all: give it a distance, or delete the action (Del in the "
+            "timeline)."
+        )
+
+
+def _fit(doc, source, target):
+    """core.paste's `fit`: directions stay as the design has them, a turn goes about the same
+    spot seen from the middle of the component."""
+
+    def frame(comp):
+        parent = components.container_of(comp)
+        return parent.getGlobalPlacement().Rotation if parent is not None else App.Rotation()
+
+    def middle(comp, own):
+        box = local_box(doc, comp)
+        point = V(*core.box_centre(box)) if box is not None else V()
+        return point if own else comp.Placement.multVec(point)
+
+    return {
+        "turn": tuple(frame(target).inverted().multiply(frame(source)).Q),
+        "from": tuple(middle(source, False)),
+        "to": tuple(middle(target, False)),
+        "pins": tuple(middle(target, True) - middle(source, True)),
+    }
 
 
 def move_storyboard(doc, name, index, step="Move Storyboard"):
@@ -720,6 +867,18 @@ def explode_plan(doc, board, t, selected=None, levels="one", scale=1.0):
     return plan_from(explode_boxes(doc, board, t, selected, levels), scale)
 
 
+def _unseen(doc, board, t):
+    """The components hidden at time t that the storyboard does not show later either: Auto
+    Explode moves what is seen, and a crate nobody sees sent the parts in it flying past its
+    walls. (One that comes back later is moved with the others.)"""
+    later = {
+        a["target"]
+        for a in core.ordered(board, "visibility")
+        if a.get("show") and core._end(a) > float(t)
+    }
+    return hidden_of(doc, board, t) - later
+
+
 def explode_boxes(doc, board, t, selected=None, levels="one"):
     """[(names of the members, {name: box})] of each group an Auto Explode at time t of a
     storyboard moves: the half of explode_plan that measures the bodies, which does not
@@ -727,8 +886,10 @@ def explode_boxes(doc, board, t, selected=None, levels="one"):
     Read it, never change it."""
     local = placements_of(doc, board, t)
     found = []
+    unseen = _unseen(doc, board, t) - {c.Name for c in (selected or [])}
     for parent, members in explode_groups(doc, selected, levels):
         boxes = sibling_boxes(doc, parent, local)
+        boxes = {name: box for name, box in boxes.items() if name not in unseen}
         if len(boxes) < 2:
             continue  # a single part has nothing to move away from
         found.append(({m.Name for m in members}, boxes))

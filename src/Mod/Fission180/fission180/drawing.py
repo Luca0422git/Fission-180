@@ -727,6 +727,15 @@ def set_title(page, values, by_hand=True):
             page.Fission180TitleEdits = edits
 
 
+def _part_number(page):
+    """The design's name, or the Part Number its configuration table gives the configuration
+    the sheet shows."""
+    from . import configurations
+
+    row_id = _get(page, "Fission180Configuration", "") or None
+    return configurations.property_of(page.Document, row_id, "part_number") or page.Document.Label
+
+
 def auto_title_values(page):
     """The title block fields that follow the design (until typed over)."""
     doc = page.Document
@@ -738,7 +747,7 @@ def auto_title_values(page):
         scale = core.format_scale(scale_of(bases[0]))
     return {
         "Title": doc.Label,
-        "PartNumber": doc.Label,
+        "PartNumber": _part_number(page),
         "Scale": scale,
         "Size": sheet_of(page),
         "Units": units_of(page),
@@ -4037,6 +4046,12 @@ def refresh(page):
     except Exception as exc:
         warn("hole tables: %s" % exc)
     try:
+        from . import drawing_configtable
+
+        changed |= drawing_configtable.refresh(page)
+    except Exception as exc:
+        warn("configuration tables: %s" % exc)
+    try:
         # (arrows on their parts; with the window, while TechDraw still draws, or for a view
         # still to be drawn again, a later look does it: the lines are the old ones until
         # then, drawing_ui._follow_when_drawn)
@@ -4335,13 +4350,23 @@ def export_dxf(page, path):
                 from . import drawing_annot
 
                 drawing_annot.to_dxf(dxf, obj)
-            elif kind(obj) in ("PartsList", "BendTable", "RevisionTable", "HoleTable"):
+            elif kind(obj) in (
+                "PartsList",
+                "BendTable",
+                "RevisionTable",
+                "HoleTable",
+                "ConfigurationTable",
+            ):
                 if kind(obj) == "PartsList":
                     layout, corner = table_layout_of(obj)
                 elif kind(obj) == "RevisionTable":
                     from . import drawing_revisions
 
                     layout, corner = drawing_revisions.layout_of(obj)
+                elif kind(obj) == "ConfigurationTable":
+                    from . import drawing_configtable
+
+                    layout, corner = drawing_configtable.layout_of(obj)
                 elif kind(obj) == "HoleTable":
                     from . import drawing_holetable
 

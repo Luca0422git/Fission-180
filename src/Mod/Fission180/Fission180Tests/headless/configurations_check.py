@@ -700,6 +700,26 @@ def by_ai():
         "edit_configurations", action="switch", component=comp[0].Name, configuration="Long"
     )
     check(not wrong and _volumes(comp[0]) == [500, 2250], "AI: switched to Long", text)
+    columns = [
+        {"kind": "insert", "target": comp[0].Name},
+        {"kind": "part_number"},
+    ]
+    for args in (
+        {"action": "create"},
+        {"action": "add_columns", "columns": columns},
+        {"action": "add", "name": "Small", "values": {"Part Number": "H-1", comp[0].Name: "Arm"}},
+    ):
+        text, wrong = call("edit_configurations", **args)
+        check(not wrong, "AI: assembly: %s" % args["action"], text)
+    steps = len(holder.UndoNames)
+    text, wrong = call("edit_configurations", action="activate", configuration="Small")
+    check(not wrong and _volumes(comp[0]) == [500, 920], "AI: Small has Arm in it", text)
+    check(len(holder.UndoNames) == steps + 1, "AI: one undo step", holder.UndoNames)
+    small = json.loads(call("list_configurations")[0])["configurations"][1]["values"]
+    check(sorted(small.values()) == ["Arm", "H-1"], "AI: listed by name", small)
+    text, wrong = call("create_drawing")
+    text, wrong = call("add_drawing_annotation", kind="configuration_table")
+    check(not wrong and "2 rows" in text, "AI: a configuration table on the drawing", text)
 
 
 def edited_into_another_kind():
@@ -759,8 +779,146 @@ def edited_into_another_kind():
     check(len(conf.load(doc)["columns"]) == 2, "and Undo leaves both columns")
 
 
+def assembly_rows():
+    """An assembly whose rows pick the configuration of an inserted part, with the part numbers
+    of the part's own table; the assembly drawn, exported and inserted in turn."""
+    from fission180 import configurations_export as ce
+    from fission180 import instances
+
+    folder = tempfile.mkdtemp()
+    source, _ids, wide, _single = _source(folder)
+    number, words = conf.add_columns(
+        source,
+        [
+            conf.aspect_for(source, "property", name="part_number"),
+            conf.aspect_for(source, "property", name="description"),
+        ],
+    )
+    first = rows(source)[0]["id"]
+    conf.set_cells(source, [(first, number, "BR-20"), (wide, number, "BR-30"), (wide, words, "wide")])
+    source.save()
+    doc = App.newDocument("Frame")
+    doc.UndoMode = 1
+    doc.saveAs(os.path.join(folder, "Frame.FCStd"))
+    comp = design_insert.insert_linked(doc, source, configuration=first)
+    check(instances.part_number(comp) == "BR-20", "the part number came along", instances.part_number(comp))
+    conf.create(doc)
+    column = conf.add_columns(doc, [conf.aspect_for(doc, "insert", comp)])[0]
+    small = rows(doc)[0]["id"]
+    (large,) = conf.add_rows(doc)
+    conf.rename_row(doc, large, "Large")
+    refused(lambda: conf.set_cell(doc, large, column, "r99"), "no such configuration", "unknown row")
+    conf.set_cell(doc, large, column, wide)
+    check(_volumes(comp) == [500, 920], "nothing changes yet", _volumes(comp))
+    steps = len(doc.UndoNames)
+    conf.activate(doc, large)
+    check(_volumes(comp) == [500, 2170], "Large has the wide bracket", _volumes(comp))
+    check(len(doc.UndoNames) == steps + 1, "one undo step", doc.UndoNames)
+    doc.undo()
+    doc.recompute()
+    check(_volumes(comp) == [500, 920], "Undo: the small bracket again", _volumes(comp))
+    check(conf.load(doc)["active"] == small, "Undo: and its row")
+    doc.redo()
+    doc.recompute()
+    check((instances.part_number(comp), comp.Label2) == ("BR-30", "wide"), "with its number and words")
+    design_insert.switch_configuration(comp, first)
+    check(value(doc, large, column) == first, "Switch Configuration is the active row's own")
+    check(value(doc, small, column) == first, "the other row has what it had")
+    conf.set_cell(doc, large, column, wide)
+    conf.activate(doc, small)
+    doc.save()
+    out = os.path.join(folder, "out")
+    done = ce.export_configurations(doc, [small, large], out)
+    got = [round(Part.read(p).Volume, 3) for p in done["files"]]
+    check(got == [1420, 2670] and not done["failed"], "both assemblies exported", (got, done))
+    left = [n for n in os.listdir(folder) if n.startswith(".")]
+    check(left == [], "no copy is left in the folder", left)
+    outer = App.newDocument("Outer")
+    outer.saveAs(os.path.join(folder, "Outer.FCStd"))
+    whole = design_insert.insert_linked(outer, doc, configuration=large)
+    check(_volumes(whole) == [500, 2170], "the assembly inserted as Large", _volumes(whole))
+    App.setActiveDocument(doc.Name)
+    design_insert.break_link(comp)
+    check(column not in core.resolve(conf.load(doc), small), "Break Link: the Insert column goes")
+
+
+def rules():
+    """Sheet metal and plastic rules as columns, in theme tables of their own."""
+    from fission180 import plastic, sheetmetal, sheetmetal_rules
+
+    doc, block, _second = design("Rules")
+    names = [r["name"] for r in sheetmetal_rules.library_rules()][:2]
+    sheetmetal.make_sheet_metal_body(block, names[0])
+    plastics = [r["name"] for r in plastic.library_rules()][:2]
+    plastic.assign_rule(doc, plastics[0])
+    doc.recompute()
+    conf.create(doc)
+    sheet, mould = conf.add_columns(
+        doc, [conf.aspect_for(doc, "sheet_rule", block), conf.aspect_for(doc, "plastic_rule")]
+    )
+    check(
+        [t["name"] for t in conf.load(doc)["themes"]]
+        == ["Sheet Metal Rule Theme", "Plastic Rule Theme"],
+        "their own theme tables",
+    )
+    (other,) = conf.add_rows(doc)
+    conf.set_values(doc, other, {sheet: names[1], mould: plastics[1]})
+    refused(lambda: conf.set_values(doc, other, {sheet: "Nothing"}), "no rule", "unknown rule")
+    conf.activate(doc, other)
+    check(sheetmetal.body_rule_name(block) == names[1], "the other sheet metal rule")
+    check(plastic.assigned_rule_name(doc) == plastics[1], "the other plastic rule")
+    conf.activate(doc, rows(doc)[0]["id"])
+    check(
+        (sheetmetal.body_rule_name(block), plastic.assigned_rule_name(doc))
+        == (names[0], plastics[0]),
+        "and back",
+    )
+
+
+def tabulated():
+    """A drawing's configuration table, and one configuration for the whole drawing."""
+    from fission180 import drawing, drawing_configtable, drawing_sheets
+    from fission180 import drawing_configuration as dc
+    from fission180 import drawing_export
+
+    folder = tempfile.mkdtemp()
+    doc, ids, wide, _single = _source(folder)
+    depth = conf.add_columns(doc, [conf.aspect_for(doc, "parameter", name="depth")])[0]
+    page = drawing.create_drawing(doc, drawing.design_bodies(doc), contents="Full Assembly")
+    view = drawing.add_base_view(page, drawing.design_bodies(doc), 100, 100, "Top", scale=1.0)
+    table = drawing_configtable.add(page, [depth, ids[0], ids[1]], (20.0, 280.0))
+    doc.recompute()
+    cells = drawing_export.table_cells(table)
+    check(
+        cells
+        == [
+            ["CONFIGURATION", "DEPTH", "WIDTH", "EXTRUDE 2: SUPPRESS"],
+            ["Bracket", "10 mm", "20 mm", "Unsuppressed"],
+            ["Wide", "15 mm", "30 mm", "Unsuppressed"],
+            ["Single", "10 mm", "20 mm", "Suppressed"],
+        ],
+        "a formula shows its value in each row",
+        cells,
+    )
+    conf.set_cell(doc, wide, ids[0], "50 mm")
+    drawing.refresh(page)
+    check(drawing_export.table_cells(table)[2][1:3] == ["25 mm", "50 mm"], "it follows the design")
+    drawing_configtable.set_columns(table, [ids[0]])
+    check(drawing_export.table_cells(table)[0] == ["CONFIGURATION", "WIDTH"], "other columns")
+    dxf = os.path.join(folder, "t.dxf")
+    drawing.export_dxf(page, dxf)
+    check("CONFIGURATION" in open(dxf).read(), "in the DXF")
+
+    second = drawing_sheets.add_sheet(page)
+    more = drawing.add_base_view(second, drawing.design_bodies(doc), 100, 100, "Top", scale=1.0)
+    doc.recompute()
+    check(dc.set_for_drawing(page, wide) == 2, "both sheets' views")
+    check(dc.configuration_of(view) == dc.configuration_of(more) == wide, "show Wide")
+    check(dc.set_for_drawing(page, "") == 2 and dc.configuration_of(more) == "", "and back")
+
+
 def main():
-    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai, edited_into_another_kind):
+    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai, edited_into_another_kind, assembly_rows, rules, tabulated):
         try:
             part()
         except Exception as exc:

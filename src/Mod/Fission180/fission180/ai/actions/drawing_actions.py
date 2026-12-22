@@ -1808,6 +1808,20 @@ def add_drawing_annotation(ctx, args):
             "Done: text %r on %s at [%g, %g]." % (note.Name, page.Label, at[0], at[1])
         )
 
+    if kind == "configuration_table":
+        from ... import drawing_configtable
+
+        at = args.get("at", (0.08 * w, 0.95 * h))
+        try:
+            chosen = [column for column, _caption in drawing_configtable.choices(doc)]
+        except drawing.DrawingError as exc:
+            raise UserError(str(exc))
+        table = _change(ctx, lambda: drawing_configtable.add(page, chosen, at), doc)
+        return bridge_core.result(
+            "Done: configuration table %r with %d rows on %s."
+            % (table.Name, len(drawing.table_rows(table)), page.Label)
+        )
+
     if kind == "leader":
         info = _find(view, view_elements(view), args["pick"], 0, "pick")
         anchor = _anchor_of(view, info)

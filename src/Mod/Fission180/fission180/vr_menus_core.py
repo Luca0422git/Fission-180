@@ -91,9 +91,9 @@ ICON_M = 0.016  # an icon's size (about 26 px)
 TOOL_DEPTH = 0.030  # the tools ring's width (inner to outer edge)
 RING_GAP = 0.004  # between the tools ring and the groups ring
 GROUP_DEPTH = 0.022  # the groups ring's width (one line of the group's name)
-# The rings of every tab: SOLID's (31 slots of SLOT_M on the half circle: 28 until CONFIGURE). Inside RING_INNER_M
+# The rings of every tab: SOLID's (28 slots of SLOT_M on the half circle). Inside RING_INNER_M
 # is the hole round the controller (the controller and the number pad sit in it).
-RING_INNER_M = 0.1825
+RING_INNER_M = 0.163
 RING_OUTER_M = RING_INNER_M + TOOL_DEPTH + RING_GAP + GROUP_DEPTH
 TITLE_CHAR_M = 0.0066  # how wide a capital of a group's name is drawn (TITLE_PX, bold)
 SEP_SLOTS = 0.5  # a separator of a drop-down: a gap half a tool wide
@@ -215,6 +215,27 @@ class Layout:
     @property
     def radius(self):
         return self.groups.r1
+
+
+# A ribbon group that has no place of its own on the ring: its tools and its drop-down join a
+# neighbour's. (CONFIGURE's name needs three slots for one tool: the ring had to grow by 2 cm, or
+# every icon to shrink. ASSEMBLE has room for two more tools under its own name. Luca knows the
+# ring's size by hand: 2026-12-22.)
+GUESTS = {"configure": "assemble"}
+
+
+def with_guests(groups):
+    """groups: [(ribbon group, its big icons)] in the ribbon's order. Returns one list per place
+    on the ring: [(group, bigs), ...], the group whose name it has first, then its guests. A guest
+    whose neighbour is not in the tab keeps a place of its own."""
+    ids = [group["id"] for group, _bigs in groups]
+    places = [[entry] for entry in groups if GUESTS.get(entry[0]["id"]) not in ids]
+    for entry in groups:
+        host = GUESTS.get(entry[0]["id"])
+        for place in places:
+            if host is not None and place[0][0]["id"] == host:
+                place.append(entry)
+    return places
 
 
 def _title_slots(title):
