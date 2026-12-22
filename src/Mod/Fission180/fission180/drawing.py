@@ -872,6 +872,25 @@ def is_added(view, name, edge):
     return _line_key((ends[0].x, ends[0].y), (ends[-1].x, ends[-1].y)) in known
 
 
+def edge_counts(view):
+    """(visible, hidden) edges of the parts in a view, in TechDraw's order: "Edge0"... are the
+    visible ones, then the hidden ones, then what was added (centre marks, centre lines).
+    getVisibleEdges has the added ones in it too: with five centre lines on a view five hidden
+    edges were taken for visible ones, and an automatic size went to one."""
+    visible, hidden = len(view.getVisibleEdges()), len(view.getHiddenEdges())
+    last = visible + hidden - 1
+    while visible > 0:
+        name = "Edge%d" % last
+        try:
+            edge = view_edge(view, name)
+            if edge is None or not is_added(view, name, edge):
+                break
+        except Exception:
+            break
+        visible, last = visible - 1, last - 1
+    return visible, hidden
+
+
 def cosmetic_line(view, start, end, style, weight):
     """A cosmetic line on a view (unscaled view coordinates): its tag."""
     return cosmetic(style, view.makeCosmeticLine, start, end, style, weight)
@@ -1027,6 +1046,11 @@ def add_automatic_views(page, sources, storyboard="", configuration="", part=Non
         x, y = plan["views"][kind_name]
         views.append(add_projected(base, kind_name, x, y))
     plain_isometric(views[-1])
+    if len(sources) == 1:
+        # Fusion's automatic drawing marks the holes. (Of one part: an assembly's views would be
+        # full of its screws' lines, and TechDraw draws each view once more for them.)
+        for view in views[:-1]:
+            set_auto_marks(view, {"holes": True, "cuts": True})
     _add(page, "App::PropertyBool", "Fission180AutoFits", bool(plan["fits"]))
     return views
 
@@ -3600,9 +3624,10 @@ def parts_rows_for(view):
     return rows
 
 
-def add_parts_list(page, view, top_left, balloons=True):
+def add_parts_list(page, view, top_left, balloons=True, on=None, found=None):
     """Fusion's Table (parts list) for the components a view shows, its top left corner
-    at `top_left`; balloons on the view for every row (Fusion adds them too)."""
+    at `top_left`; balloons on the view for every row (Fusion adds them too). on: another view
+    of the same parts for the balloons, found: balloon_anchors of it."""
     if parts_list_of(page) is not None:
         raise DrawingError("This drawing already has a parts list.")
     doc = page.Document
@@ -3618,7 +3643,7 @@ def add_parts_list(page, view, top_left, balloons=True):
     _draw_table(table, rows, top_left)
     made = []
     if balloons:
-        made = add_row_balloons(view, rows)
+        made = add_row_balloons(on or view, rows, found)
     return table, made
 
 
@@ -3707,20 +3732,25 @@ def numbered_rows(table, rows):
     return sorted(out, key=lambda r: r["Item"])
 
 
-def add_row_balloons(view, rows):
+def balloon_anchors(view, rows):
+    """[(row, the page point its balloon's arrow points at)] of the rows whose parts a view shows."""
+    middle = centre_of(view)  # (once: it measures every part the view shows)
+    found = [(row, component_anchor(view, row.get("bodies", []), middle)) for row in rows]
+    return [(row, anchor) for row, anchor in found if anchor is not None]
+
+
+def add_row_balloons(view, rows, found=None):
     """A balloon per parts-list row on `view`, none on another and none on a neighbouring
     view (core.balloon_layout: they stood on a ray from the view's middle through each
     component, so the balloons of parts on one axle lay on one another)."""
-    middle = centre_of(view)  # (once: it measures every part the view shows)
-    found = []
-    for row in rows:
-        anchor = component_anchor(view, row.get("bodies", []), middle)
-        if anchor is not None:
-            found.append((row, anchor))
+    found = balloon_anchors(view, rows) if found is None else found
     if not found:
         return []
+    middle = centre_of(view)
     page = page_of(view)
-    blocked = [view_rect(v) for v in all_views(page) if not same(v, view)]
+    blocked = [
+        balloon_box(v) for v in all_views(page) if not same(v, view) and _get(v, "Visibility", True)
+    ]
     try:
         blocked += [view_rect_of_symbol(o) for o in annotations(page) if kind(o) == "PartsList"]
         from . import drawing_revisions
