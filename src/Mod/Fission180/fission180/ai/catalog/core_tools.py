@@ -994,12 +994,15 @@ define(
     "Measure",
     "inspect",
     "INSPECT > Measure",
-    "Measure between two picks a and b of the current body or the origin, or of any body named "
-    'with "body" ({"body": id} alone is the whole body: the gap between two bodies): '
+    "Measure between two picks a and b of the current body or the origin: "
     "the minimum distance (mm) and, where it makes sense, the angle (degrees), like "
     "Fission 180's Measure tool; also the X / Y / Z distances, the two nearest points and what "
     "each pick is (length, area, radius...). Only a: the size of that one pick (an edge's "
-    "length and radius, a face's area and loop length, a body's volume). " + kit.PICK_HELP + " " + SELECTOR_HELP,
+    "length and radius, a face's area and loop length, a body's volume). {\"body\": id} measures a whole body (the "
+    "gap between two bodies), and with a face, edge or vertex beside it that element of it. "
+    + kit.PICK_HELP
+    + " "
+    + SELECTOR_HELP,
     schema(
         {
             "a": _measure_pick("the first pick"),

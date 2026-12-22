@@ -188,6 +188,44 @@ def measure_mesh_bodies():
     d.close()
 
 
+def measure_big_meshes():
+    """Balls of r 20 with 204,160 triangles: to a block, a line, a point and each other in
+    moments (it took a minute); a thing inside a closed mesh is 0 away, as inside a body."""
+    import time
+
+    import Mesh
+
+    from fission180 import measure as m
+
+    d = Design()
+    ball = m.entity(d.mesh("Big", Mesh.createSphere(20, 320), inside=False), "", whole_body=True)
+    other = d.mesh("Other", Mesh.createSphere(20, 320), inside=False)
+    other.Placement.Base = V(70, 0, 0)
+    d.doc.recompute()
+    began = time.time()
+
+    def block(size, at):
+        shape = Part.makeBox(size, size, size, V(*at))
+        return m.Entity("body", None, "", shape=shape)
+
+    line = _entity(Part.makeLine(V(30, -50, 0), V(30, 50, 0)))
+    for name, thing, want in (
+        ("a block", block(5, (40, -2, -2)), 20),
+        ("a line", line, 10),
+        ("a point", m.Entity("point", None, "", point=V(0, 0, 50)), 30),
+        ("another mesh", m.entity(other, "", whole_body=True), 30),
+        ("a block inside", block(2, (3, 3, 3)), 0),
+        ("a point inside", m.Entity("point", None, "", point=V(0, 0, 5)), 0),
+    ):
+        found = m.relation(ball, thing)
+        check("big mesh to %s" % name, near(found["distance"], want, 1e-4), found["distance"], want)
+        p, q = found["points"]
+        check("its points: %s" % name, near((p - q).Length, found["distance"], 1e-6), p, q)
+    took = time.time() - began
+    check("all six in under a minute", took < 60, took)
+    d.close()
+
+
 def measure_centres():
     """Two holes, r 3 and r 5, 40 x 30 apart: 50 between the centres, 42 between the rims."""
     from fission180 import measure as m
@@ -676,6 +714,7 @@ CASES = (
     measure_moved,
     measure_shortest,
     measure_mesh_bodies,
+    measure_big_meshes,
     measure_centres,
     measure_text,
     section_numbers,

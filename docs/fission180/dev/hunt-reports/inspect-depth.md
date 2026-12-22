@@ -11,7 +11,7 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
 5. [x] Curvature Comb, Zebra, Draft, Curvature Map, Accessibility, Minimum Radius, Isocurve
 6. [x] Display Component Colors
 7. [x] Patch: Curvature with a Tangency Weight, ready for the next full build
-8. [ ] The suites (see Tests run)
+8. [x] The suites (see Tests run)
 
 ## Differences, by how often a person meets them
 
@@ -29,6 +29,9 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
 - **Measure, mesh bodies.** A click takes the nearest corner of the mesh; the Body filter the whole mesh
   (Volume when it is closed, Area, distance to anything). Source: Autodesk forum, "Using the measuring tool
   with meshes" (points on meshes).
+  Big meshes too: a ball of 204,160 triangles to a block, a line, a point or another such ball took under
+  1 s each on this busy machine (the first version took 52 s). A thing inside a closed mesh is 0 away. Check:
+  `measure_big_meshes`; 224 random pairs of small meshes and shapes against OpenCASCADE: none longer.
 - **Measure, surface bodies** can be measured whole (Area).
 - **Measure, Center to Center / Axis to Axis** beside the shortest Distance, for two round things.
 - **Section Analysis cuts mesh bodies**: cut faces and hatch on a closed mesh, hollows stay open. Source:
@@ -80,19 +83,35 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
 - Properties counts a mesh only when the mesh itself is selected. For a component or the whole design, mesh
   bodies are left out of the mass, as before. I found no source for what Fusion does.
 - A mesh body has no Physical Material here, so its mass is worked out as the default material (Steel).
+- Two big meshes that lie beside each other everywhere (a ball just inside another) are refused with the reason
+  and a way round it: pick a corner.
 - Curvature patches need the next full build (core patch 14). The check `patch_curvature_with_a_weight` tests
   the command itself as soon as FreeCAD has the patch; today it only confirms that the command says so. The
   weight's own rule is tested now, on a cap of a ball.
 - With Curvature and a weight under 0.25 the bend is less exact: about 4 % off at 0.17, 30 % at 0.1.
 - Section views in drawings were not looked at again: they are their own command with their own checks.
 - **For the parent:** the AI's Measure has new text, so `tools/fission180/make_ai_docs.py` must run after the
-  merge (two tests in `test_ai_docs_contract` stay red until then). Its answer now says `loop_length_mm`
+  merge (four tests in `test_ai_docs_contract` stay red until then), and
+  `tools/fission180/parity.py` for the checklist (one test in `test_parity`). Its answer now says `loop_length_mm`
   where it said `perimeter_mm`.
 - Zebra was checked for following its body, not for the look of its stripes against Fusion.
 
 ## Tests run
 
-(filled in below when the suites are done)
+With `origin/develop` as it is now (nothing newer to merge), on 9d1f2b70:
+
+- golden: "golden summary: {'pass': 720, 'xfail': 2}" (the two expected failures are old ones)
+- 42 scenarios that use the INSPECT panel, one by one: "all passed"
+- headless: "1102 calls, 0 failed", "docs summary: 259 items, 3 failed", "agent summary: 81 checks, 0 failed",
+  "rebuild summary: 6 parts, 178 checks, 0 failed", "rebuild-mcp summary: 15 checks, 0 failed", "recognize
+  summary: 71 parts, 0 failed". The 3 were recorded answers of the AI's Measure and tool list; recorded again
+  (`Fission180Tests/docs/tool_results.json`), and those examples pass.
+- unit: "Ran 7062 tests in 2471.888s, FAILED (failures=5, skipped=25)": all five are generated files that are out
+  of date, which the parent makes (see above).
+
+After that only the measuring of mesh bodies got faster and the AI's Measure text shorter. Run again for it:
+`inspect_depth_check` ("inspect depth done 139", none bad), the scenarios and unit tests that use Measure or the
+AI's tool list. The whole suites were not run again.
 
 ## Change list
 

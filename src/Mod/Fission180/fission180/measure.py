@@ -632,7 +632,11 @@ def _to_mesh(e1, e2):
             # (which mesh a point is on: the one it lies nearer to)
             if _off(e1, pts[0]) > _off(e2, pts[0]) + 1e-9:
                 pts = (pts[1], pts[0])
-            return dist, (V(pts[0]), V(pts[1]))
+            for holder, inner in ((e1, e2), (e2, e1)):  # (one inside the other: 0, as bodies)
+                corner = inner.triangles[0, 0]
+                if dist > 0 and holder.closed and measure_mesh.holds(holder.triangles, corner):
+                    dist, pts = 0.0, (corner, corner)
+            return dist, (V(*map(float, pts[0])), V(*map(float, pts[1])))
         whole, other = (e1, e2) if e1.kind == "mesh" else (e2, e1)
         if other.kind == "plane":
             dist, pts = measure_mesh.to_plane(whole.triangles, other.point, other.direction)
@@ -642,6 +646,8 @@ def _to_mesh(e1, e2):
                 around.add(V(*[float(c) for c in p]))
             shape = _proxy(other, around) if other.kind == "axis" else _shape(other, None)
             dist, pts = measure_mesh.distance(whole.triangles, shape)
+            if dist > 0 and whole.closed and measure_mesh.holds(whole.triangles, pts[1]):
+                dist, pts = 0.0, (pts[1], pts[1])  # (inside the mesh)
     except measure_mesh.TooMany as exc:
         raise MeasureError(str(exc))
     except Exception as exc:
