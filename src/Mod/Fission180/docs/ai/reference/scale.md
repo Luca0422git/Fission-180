@@ -51,7 +51,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Scale. Its id is 'Scale1'. Bodies now: Body1: 3000 mm3, 30 x 20 x 5 mm.
+Done: AI: Scale. Its id is 'Scale1'. Bodies now: Body1: 3000 mm3, 30 x 20 x 5 mm from (0, 0, 0).
 ```
 
 ## More argument examples

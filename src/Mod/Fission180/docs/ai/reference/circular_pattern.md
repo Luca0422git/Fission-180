@@ -60,7 +60,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Circular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25570.8 mm3, 85 x 65 x 15 mm.
+Done: AI: Circular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25570.8 mm3, 85 x 65 x 15 mm from (-25, -25, 0).
 ```
 
 ## More argument examples

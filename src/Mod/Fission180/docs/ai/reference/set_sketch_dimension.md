@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Done: base.width = 80.00 mm. Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm.
+Done: base.width = 80.00 mm. Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

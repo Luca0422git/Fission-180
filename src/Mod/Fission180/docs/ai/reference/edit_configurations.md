@@ -56,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Added the configuration 'Thin'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
+Added the configuration 'Thin'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## Example 2: the design becomes a configuration
@@ -83,7 +83,7 @@ The call:
 The answer:
 
 ```text
-Thick is the active configuration. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
+Thick is the active configuration. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples
