@@ -1226,7 +1226,7 @@ def scene(ctx, doc, marked, edges=True, only=None, section=None, eye=None):
     from .. import render_core
 
     meshes, lines = [], []
-    shown = [b for b in bodies.list_bodies(doc) if bodies.is_shown(b)]
+    shown = [b for b in bodies.present_bodies(doc) if bodies.is_shown(b)]
     if only is not None:  # (one body, step or reference alone, hidden or not)
         shown = [only[0]]
     source = marked.get("source")
@@ -1461,7 +1461,7 @@ def _corners(doc, marked):
 
     from ... import bodies
 
-    objects = [b for b in bodies.list_bodies(doc) if bodies.is_shown(b)]
+    objects = [b for b in bodies.present_bodies(doc) if bodies.is_shown(b)]
     objects += [o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject" and _sketch_shown(o)]
     if marked.get("source") is not None:
         objects.append(marked["source"])

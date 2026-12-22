@@ -82,6 +82,30 @@ def activate(ctx, args):
 
 
 # -- joints -------------------------------------------------------------------------------------
+def _body_with(side, found):
+    """Which of a component's bodies a side means: the one its selector (or corner) picks one
+    element of, else the first."""
+    from ... import joints
+    from ..ops import selectors
+
+    if len(found) == 1:
+        return found[0]
+    for body in found:
+        try:
+            shape, _local = joints.geometry(body)
+            if "vertex" in side:
+                probe, place = App.Vector(*side["vertex"]), body.getGlobalPlacement()
+                if any((place.multVec(v.Point) - probe).Length < 1e-6 for v in shape.Vertexes):
+                    return body
+                continue
+            kind = "faces" if "face" in side else "edges"
+            if len(selectors.select(shape, side["face" if "face" in side else "edge"], kind)) == 1:
+                return body
+        except Exception:
+            continue
+    return found[0]
+
+
 def _part_and_pick(ctx, side, what):
     from ... import bodies, components, joints
     from ..ops import selectors
@@ -108,14 +132,14 @@ def _part_and_pick(ctx, side, what):
     if components.is_component(part):
         body = obj if bodies.is_body(obj) else None
         if body is None:
-            found = [
+            found = [  # (not a body a join used up: blind round 1, "Box" for the box's body)
                 b
-                for b in components.bodies_in(obj.Document, part, recursive=True)
+                for b in components.present_bodies_in(obj.Document, part, recursive=True)
                 if bodies.has_solid(b)
             ]
             if not found:
                 raise UserError("%s: %s has no solid body." % (what, part.Label))
-            body = found[0]
+            body = _body_with(side, found)
     else:
         body = obj if bodies.is_body(obj) else bodies.body_of(obj) or part
     shape, _local = joints.geometry(body)

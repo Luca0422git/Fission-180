@@ -138,7 +138,35 @@ def new_sketch():
     _print("an extrude goes +Z, into the part" in text, "a face from below: said as it is", text)
 
 
-CASES = (out_of_date, new_sketch)
+def used_up_body():
+    """A barrel made as its own body, then joined to the box by an extrude: the picture and a
+    joint on the component take the one body there is, not the one the join used up."""
+    from fission180 import bodies
+    from fission180.ai.actions import verify_actions
+
+    new()
+    do("new_component", label="Box")
+    do("create_sketch", plane="XY", name="Floor", geometry=[{"rect": [0, 0, 60, 40], "name": "box"}])
+    do("extrude", profile="Sketch1", distance=20, operation="new_body", name="Box body")
+    do("create_sketch", plane="YZ", name="Bar", geometry=[{"circle": [42, 18, 3], "name": "bar"}])
+    do("extrude", profile="Sketch2", distance=20, operation="new_body", name="Barrel")
+    do("create_sketch", plane="YZ", name="Arm", geometry=[{"rect": [38, 15, 42, 20], "name": "arm"}])
+    do("extrude", profile="Sketch3", distance=20, operation="join", name="Arm")
+    doc = App.ActiveDocument
+    there = [b.Label for b in bodies.present_bodies(doc)]
+    _print(len(there) == 1 and len(bodies.consumers(doc)) == 1, "the join used up a body", there)
+    meshes, _lines = verify_actions.scene(None, doc, {"faces": set(), "edges": set()})
+    _print(len(meshes) == 1, "the picture has one body, not both", len(meshes))
+    do("new_component", label="Lid")
+    do("create_sketch", plane="XY", offset=20, name="Lid outline", geometry=[{"rect": [0, 0, 60, 30], "name": "lid"}])
+    do("extrude", profile="Sketch4", distance=2, operation="new_body", name="Lid body")
+    end = {"type": "circle", "radius": 3, "near": [0, 44, 16], "count": 1}
+    ok, text = call("as_built_joint", type="revolute", components=["Lid", "Box"],
+                    position={"component": "Box", "edge": end, "snap": "circle"})  # fmt: skip
+    _print(ok, "a joint finds the barrel's end on the component Box", text)
+
+
+CASES = (out_of_date, new_sketch, used_up_body)
 
 
 def main():
