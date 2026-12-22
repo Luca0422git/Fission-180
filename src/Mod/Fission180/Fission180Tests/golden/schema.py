@@ -506,6 +506,7 @@ STEP_KEYS["thread"] = (
         "length",
         "offset",
         "from_end",
+        "clearance",
         "comment",
     },
 )
