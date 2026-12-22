@@ -127,7 +127,8 @@ a radius of 0 gives a sharp inside corner (the inner cylinder collapses to a lin
   cut directly in the folded part (smooth lofts around each bend, no unfold / refold): a
   four-corner tray takes 0.84 s instead of 5 s (0.3 s without reliefs). The goldens
   `sheetmetal_edge_flange_miter` (2222.67736 -> 2216.15779), `_miter_outside` (-> 2315.87018)
-  and `_tray` (-> 2867.64005) changed because their corners now carry the rule's Round 4 mm
+  and `_tray` (-> 2867.64005, 2867.24421 since the relief takes the plate's whole corner between
+  the two bends' ends, 2026-12-22) changed because their corners now carry the rule's Round 4 mm
   relief; `sheetmetal_weld_linear_folded` (2220.66596 -> 2220.36688) because the direct cut is
   exact where the refolded one was off by a sliver. The 3-bend corner relief is kept on the
   step for the flat pattern only (gap below).
