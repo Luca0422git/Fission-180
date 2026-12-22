@@ -44,19 +44,11 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
 | 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
 | 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
-| 20 | G-07 | timeline | An edit opened by a double-click in the 3D view does not roll the design back to the step (the view providers' `doubleClicked` opens the dialog directly, not through `taskui.edit_object`); it nearly always opens the last step, where nothing is rolled away. Edits from the timeline and the browser roll back, patterns included (narrowed 2026-10-22, `gaps_edit_rollback.py`) | Low | S |
-| 21 | G-24 | drawings | One sheet size per drawing (no per-sheet size) | Low | S |
 | 22 | G-25 | fillet | Radius points (variable fillet) take plain numbers, no formulas | Low | S |
 | 23 | G-26 | hole-thread | Three screw types in the fastener clearance tables | Low | S |
 | 26 | G-29 | components | No "position pending" question | Low | S |
-| 29 | G-32 | insert-export | DWG needs a free converter (none bundled) | Low | S |
-| 30 | G-33 | insert-export | The decal's scale arrow has no value box | Low | S |
-| 28 | G-31 | surface | Surface Extrude All counts the bodies visible when the step was made | Low | S |
 | 31 | G-34 | inspect | Analyses other than Zebra refuse mesh bodies (only Zebra is documented for meshes) | Low | S |
 | 32 | G-35 | ui-shell | File menu: no Upload, New Design from File, Save As Latest, New Drawing Template, View submenu (show / hide panels, Reset to Default Layout); ViewCube: no Set Current View as Front / Reset Front | Low | S |
-| 34 | G-37 | timeline-browser | Groups cannot nest; no New Body command | Low | S |
-| 33 | G-36 | inspect | No Cycle Component Color | Low | S |
-| 35 | G-38 | versions | No Move / Copy of whole folders; Get Latest updates every out-of-date reference at once; FreeCAD's Close All Documents still asks FreeCAD's question | Low | S |
 | 36 | G-88 | selection | Selection Tools: no Select by Size, no Select Boundary; Selection Filters: no Decals | Low | S |
 | 37 | G-90 | ui-shell | The marking menu's overflow list has no Find in Browser, Find in Window or Select Other; the sketch marking menu's has no Fix/Unfix | Low | S |
 | 38 | G-92 | ui-shell | Display Settings: no Enter Full Screen; the timeline's settings have no Display Component Color Swatches (it is INSPECT > Component Color Swatch) | Low | S |
@@ -165,13 +157,6 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   older revolve or a pattern from the timeline rolls the design back to it while its dialog
   is open, and forward after OK / Cancel (`edit_rollback.py`; checked by
   `gaps_edit_rollback.py`). What is left of G-07 is the double-click in the 3D view.
-- **sketch** (2026-12-22, `parity/sketch`): G-87 AutoConstrain, Finish with AutoConstrain and
-  Intersection Curve; G-44 a sketch stays on when its face is there without the suppressed step;
-  G-02 the last piece, a driven size between two parallel projected edges (Break Link, sizes to
-  projected edges and projections found again were built between 2026-11 and 2026-12-18). Found
-  closed already: G-09 Centerline (wave 7), G-12 (every body rolls back while an older sketch is
-  open, 2026-12-18). G-30 was no gap: Fusion scales a sketch uniformly only (its API: "if the scaling
-  is non-uniform, this collection cannot contain sketches"); Fission 180 says so in words.
 - **drawings** (2026-12-22, parity/drawings): G-21 Hole and Thread Note, G-24 a sheet's own size
   (Sheet Settings), G-41 Leader / Text (Fusion has no separate Note) and Welding Symbol, G-42 Export
   DWG (through an installed converter; without one a DXF is offered), G-62 Exploded View, G-85

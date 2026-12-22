@@ -93,7 +93,23 @@ LAYS = ("", "=", "⊥", "X", "M", "C", "R", "P")
 MATERIAL = ("", "M", "L")
 # drawing_dims_core.TOLERANCES, PRECISIONS, FIT_DISPLAYS (lower case here)
 TOLERANCES = ("none", "symmetric", "deviation", "limits", "fit")
-PRECISIONS = ("Default", "0", "0.1", "0.12", "0.123", "0.1234")
+PRECISIONS = ("Default", "0", "0.1", "0.12", "0.123", "0.1234", "0.12345", "0.123456")
+PRECISIONS += ("0.1234567", "0.12345678")
+# (drawing_settings.py: the AI's words for a drawing's Document Settings)
+DOCUMENT_KEYS = ("text_height", "line_width", "projection", "precision", "angular_precision")
+DOCUMENT_KEYS += ("leading_zeros", "trailing_zeros", "show_units", "alternate_units")
+DOCUMENT_KEYS += ("alternate_precision",)
+
+
+def _value_schema():
+    """How values are written: of a whole drawing, or of one dimension."""
+    return {
+        "leading_zeros": boolean("0.5, not .5"),
+        "trailing_zeros": boolean("2.50, not 2.5"),
+        "show_units": boolean("12 mm, not 12"),
+        "alternate_units": boolean("the other unit too, in brackets: 25.4 [1]"),
+        "alternate_precision": enum(PRECISIONS, "the other unit's decimals"),
+    }
 FIT_DISPLAYS = ("class", "class_and_tolerances", "limits", "fit")
 # drawing_core.TITLE_KEYS
 TITLE_KEYS = (
@@ -357,6 +373,9 @@ define(
             "depth": positive("section Distance / breakout depth (mm)"),
             "through_all": boolean("a breakout through everything"),
             "hatch": boolean("a section's hatching"),
+            "uncut": array(
+                string(), "a section's parts drawn whole (part numbers or body ids; fasteners are)"
+            ),
             "gap": positive("a broken view's gap (mm on the sheet)"),
             "remove_breakout": boolean("take the breakout away"),
         },
@@ -478,6 +497,11 @@ def _extra_sheet(args, problems):
         problems.append("settings needs standard and / or sheet (the size, e.g. A2)")
     if action != "settings" and ("standard" in args or "sheet" in args):
         problems.append("standard and sheet are for action settings")
+    given = [k for k in DOCUMENT_KEYS if k in args]
+    if action == "document_settings" and not given:
+        problems.append("document_settings needs one of %s" % ", ".join(DOCUMENT_KEYS))
+    if action != "document_settings" and given:
+        problems.append("%s: for action document_settings" % ", ".join(given))
     if action in ("rename", "move", "delete") and "drawing" not in args:
         problems.append("%s needs drawing: the sheet's id (get_drawing lists the sheets)" % action)
 
@@ -487,22 +511,30 @@ define(
     "Drawing sheet",
     "drawing",
     "DRAWING > the Sheet Bar (+, right-click a sheet: New Sheet, Rename, Delete, Move, Sheet "
-    "Settings)",
+    "Settings, Document Settings)",
     "A drawing's sheets: action add (a new empty sheet with the same size, standard and "
     "title block: at the end, or at index; it numbers its title block 2 / 2...), rename "
     "(name), move (to index, 0 = first) or delete (the sheet and everything on it; the last "
     "sheet of a drawing stays: delete the drawing with modify_drawing) or settings (standard "
-    "and / or sheet, the size of that one sheet; its views stay in place). Each sheet has its "
+    "and / or sheet, the size of that one sheet; its views stay in place) or document_settings "
+    "(of the whole drawing: text_height and line_width in mm on the paper, projection, "
+    "precision, zeros, units, alternate_units; a dimension's own settings go first). Each sheet has its "
     "own id: give it as drawing to add_drawing_view and the other tools to work on it. "
     "Answers the sheets in order.",
     schema(
         {
-            "action": enum(["add", "rename", "move", "delete", "settings"]),
+            "action": enum(["add", "rename", "move", "delete", "settings", "document_settings"]),
             "drawing": step_id("the drawing (add) or the sheet (rename, move, delete, settings)"),
             "standard": enum(["ISO", "ASME"], "settings: this sheet's standard"),
             "sheet": string("settings: this sheet's size, A4..A0 (ISO) or A..E (ASME)"),
             "name": string("rename: the sheet's new name"),
             "index": integer("add / move: its place, 0 = first", minimum=0),
+            "text_height": positive("notes, dimensions and symbols, mm (3.5)"),
+            "line_width": positive("visible edges, mm (0.5); thin lines are half"),
+            "projection": enum(["first_angle", "third_angle", "by_standard"]),
+            "precision": enum(PRECISIONS, "every length's decimals"),
+            "angular_precision": enum(PRECISIONS, "every angle's decimals"),
+            **_value_schema(),
         },
         ["action"],
     ),
@@ -629,8 +661,10 @@ define(
     "tolerance none | symmetric | deviation | limits | fit with upper / lower (mm) or fit "
     '(ISO 286 "H7/g6", or one class "H7"), fit_member hole | shaft, fit_display class | '
     "class_and_tolerances | limits | fit, tol_precision, basic (boxed), reference (in "
-    "parentheses); at moves one dimension's text to [x, y] on the sheet; arrange (stack | "
-    "align) spaces dimensions evenly from the first one, or puts them on its line. dimensions: ids "
+    "parentheses), leading_zeros, trailing_zeros, show_units, alternate_units (else as the "
+    "drawing's document_settings); at moves one dimension's text to [x, y] on the sheet; arrange "
+    "(stack | align) spaces dimensions evenly from the first one, or puts them on its line. "
+    "dimensions: ids "
     "(get_drawing). A wrong entry (upper under lower, an unknown class, a fit over 500 mm) is "
     "refused with the reason. Answers the text each now shows.",
     schema(
@@ -649,6 +683,7 @@ define(
             "tol_precision": enum(PRECISIONS, "the tolerance's decimals"),
             "basic": boolean("a basic (theoretically exact) dimension: boxed"),
             "reference": boolean("a reference dimension: in parentheses"),
+            **_value_schema(),
             "at": kit.numbers(2, "the text's place %s" % SHEET_MM),
             "arrange": enum(["stack", "align"], "Arrange Dimensions; the first one stays"),
             "spacing": number("stack: mm between lines (default 8)", minimum=1, maximum=100),

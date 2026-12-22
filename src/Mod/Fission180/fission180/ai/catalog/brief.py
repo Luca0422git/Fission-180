@@ -532,12 +532,16 @@ ARGS = {
     "bodies_auto": '"auto" (every body it passes through) or step ids',
     "hole.flip": "drill along the sketch's normal (left out: into the part)",
     "shell.bodies": 'several bodies: [{"body": step id, "faces": selector}]',
-    "overwrite": "replace an existing file (else refused)",
+    "overwrite": "replace an existing file",
     "plan_approach.target": "the body, mesh, component, drawing or study it is about (id or "
     "name)",
     "curve_index": "index from get_sketch; -1 x axis, -2 y axis; the origin: -1 with point "
     "start",
     "projected": "projected curves, by index in get_sketch's projected",
+    "sketch_xyz": "[x, y, z], z off the sketch's plane",
+    "study": "id or name (default: the newest)",
+    "storyboard": "name (default: the active one)",
+    "playhead": "playhead, seconds (0: the scratch zone)",
     "kept": "kept 3D curves, by name in get_sketch's kept_curves",
     "sketch_project.work": "include_3d: ids of construction points / axes",
     "sketch_project.linked": "false: a copy that does not follow the model",
