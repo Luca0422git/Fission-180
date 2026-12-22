@@ -121,6 +121,88 @@ def fill_colours(packed, faces, order, out, by_corner=False):
         out[:] = np.repeat(packed[order], 3)
 
 
+# -- a selection box on the screen ----------------------------------------------------------------
+def on_screen(points, matrix, width, height):
+    """(n, 2) pixels of points: `matrix` is the camera's (Coin's order: the point times the
+    matrix), its square from -1 to 1 the view of width by height pixels."""
+    np = _np()
+    p, m = np.asarray(points, dtype=np.float64), np.asarray(matrix, dtype=np.float64)
+    out = p @ m[:3, :3] + m[3, :3]
+    depth = p @ m[:3, 3] + m[3, 3]
+    out = out[:, :2] / np.where(np.abs(depth) > 1e-12, depth, 1e-12)[:, None]
+    return (out + 1.0) * 0.5 * np.array([width, height], dtype=np.float64)
+
+
+def rim(screen):
+    """The corners of the smallest polygon without dents around screen points, in order."""
+    np = _np()
+    p = np.asarray(screen, dtype=np.float64)
+    if len(p) > 1000:  # only the outermost points of 720 directions can be corners that count
+        turn = np.linspace(0, 2 * np.pi, 720, endpoint=False)
+        far = set()
+        for first in range(0, 720, 8):
+            ways = np.stack((np.cos(turn[first:first + 8]), np.sin(turn[first:first + 8])))
+            far.update(np.argmax(p @ ways, axis=0).tolist())
+        p = p[sorted(far)]
+    points = sorted(set(map(tuple, p.tolist())))
+    if len(points) < 3:
+        return points
+
+    def half(run):
+        out = []
+        for q in run:
+            while len(out) > 1 and (
+                (out[-1][0] - out[-2][0]) * (q[1] - out[-2][1])
+                <= (out[-1][1] - out[-2][1]) * (q[0] - out[-2][0])
+            ):
+                out.pop()
+            out.append(q)
+        return out[:-1]
+
+    return half(points) + half(points[::-1])
+
+
+def _inside(screen, poly):
+    """Which screen points lie inside the polygon."""
+    np = _np()
+    x, y = screen[:, 0], screen[:, 1]
+    inside = np.zeros(len(screen), dtype=bool)
+    for (x0, y0), (x1, y1) in zip(poly, list(poly[1:]) + [poly[0]]):
+        if y0 != y1:
+            inside ^= ((y0 > y) != (y1 > y)) & (x < (x1 - x0) * (y - y0) / (y1 - y0) + x0)
+    return inside
+
+
+def boxed(screen, faces, poly, crossing):
+    """Whether a selection box (a polygon of screen points) takes a mesh: it holds all of it,
+    or, `crossing`, touches any triangle."""
+    from . import selection_core
+
+    np = _np()
+    if not len(faces):
+        return False
+    if not crossing:
+        return selection_core.element_selected(rim(screen), [], poly, "window")
+    square = np.asarray(poly, dtype=np.float64)
+    low, high = square.min(axis=0), square.max(axis=0)
+    near = screen[((screen >= low) & (screen <= high)).all(axis=1)]
+    if _inside(near, poly).any():
+        return True
+    # no corner in the box: a triangle's side through it, or the box inside one triangle
+    f = np.asarray(faces)
+    a, b, c = (screen[f[:, k]] for k in range(3))
+    over = np.flatnonzero(
+        ((np.minimum(np.minimum(a, b), c) <= high) & (np.maximum(np.maximum(a, b), c) >= low))
+        .all(axis=1)
+    )
+    for k in over[:20000]:
+        tri = [tuple(a[k]), tuple(b[k]), tuple(c[k])]
+        sides = list(zip(tri, tri[1:] + tri[:1]))
+        if selection_core.element_selected(tri, sides, poly, "crossing", tri):
+            return True
+    return False
+
+
 # -- is the body closed? (the browser's warning) --------------------------------------------------
 def labels(count, a, b):
     """For `count` things joined in pairs a[i] - b[i]: each one's group, named by the lowest

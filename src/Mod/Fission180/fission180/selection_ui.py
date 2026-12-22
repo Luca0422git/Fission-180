@@ -1267,6 +1267,57 @@ def _candidates(doc):
     return found
 
 
+def _camera_matrix(view):
+    """(the camera's matrix, width, height) of what the view shows, as FreeCAD's
+    getPointOnViewport uses them."""
+    region = view.getViewer().getSoRenderManager().getViewportRegion()
+    volume = view.getCameraNode().getViewVolume(region.getViewportAspectRatio())
+    size = region.getViewportSizePixels().getValue()
+    return [list(row) for row in volume.getMatrix().getValue()], size[0], size[1]
+
+
+def _mesh_elements(doc, view, to_screen, poly, crossing):
+    """The mesh bodies that show and that the box takes, each one whole (a click takes one
+    whole too), as Fusion's box takes them like other bodies (a box round one took
+    nothing until 2026-12-22)."""
+    from . import mesh, mesh_fast
+    from . import mesh_fast_core as fast
+
+    found = []
+    camera = None
+    for obj in mesh.mesh_bodies(doc, include_hidden=False):
+        try:
+            if not _shown_in_view(doc, obj) or not _mesh_allowed(obj):
+                continue
+            numbers = mesh_fast.arrays(obj)
+            if numbers is None or not len(numbers[1]):
+                continue
+            points, faces = numbers
+            place = mesh.global_placement(obj).toMatrix().A
+            turn = [[place[4 * i + k] for i in range(3)] for k in range(3)]
+            points = points.astype(float) @ turn + [place[3], place[7], place[11]]
+            if camera is None:
+                camera = _camera_matrix(view)
+            screen = fast.on_screen(points, *camera)
+            there = to_screen(App.Vector(*points[0]))
+            if abs(there[0] - screen[0][0]) > 1.5 or abs(there[1] - screen[0][1]) > 1.5:
+                warn("selection box: %s is not where it was expected" % obj.Label)
+                continue
+            if not fast.boxed(screen, faces, poly, crossing):
+                continue
+            el = _Element(doc.Name, obj.Name, "", obj, "", "bodies")
+            some = faces[:: max(1, len(faces) // 60)]  # (seen if any of these shows)
+            el.samples = [App.Vector(*p) for p in points[some].mean(axis=1)]
+            found.append(el)
+        except Exception as exc:
+            warn("selection box: %s: %s" % (obj.Label, exc))
+    return found
+
+
+def _mesh_allowed(obj):
+    return _dialog_allows({"Document": obj.Document.Name, "Object": obj.Name, "Component": ""})
+
+
 WORK_BOX_TYPES = (
     "App::Plane",
     "App::Line",
@@ -1473,6 +1524,8 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
             hit = core.element_selected(el.points, el.segments, poly, box_mode, el.outline)
         if hit:
             taken.append(el)
+    if filters_.allows("bodies"):
+        taken += _mesh_elements(doc, view, to_screen, poly, crossing)
     if not filters_.select_through and taken:
         # (planes and axes are drawn see-through: one that shows can be boxed: Guess)
         per_box = {}

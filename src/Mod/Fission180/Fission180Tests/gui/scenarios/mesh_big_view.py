@@ -9,7 +9,8 @@ B  The same pictures as with FreeCAD's own nodes (mesh_fast off, then on again, 
    a colour for each face, that one with lines; see-through nearly the same (its pieces are
    sorted, not its triangles).
 C  The pointer over the middle: a pick looks at under a tenth of the triangles and finds the
-   body; a click selects it.
+   body; a click selects it. A window round the body takes it, a window over half of it does
+   not, a crossing over a corner of it does.
 D  Close up: the pieces off the screen are not drawn.
 E  Recolour, select, hide, show: nothing is built again. The mesh changed: once. Hidden and
    changed: not until it is shown. Undo of a deleted body: fast again.
@@ -28,6 +29,7 @@ from PySide import QtGui
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import insert_steps as i
+from Fission180Tests.gui import selection_input as p
 
 V = App.Vector
 R = 20.0
@@ -245,6 +247,30 @@ def c_check():
     Gui.Selection.clearSelection()
 
 
+def corners(size):
+    return [V(x, y, z) for x in (-size, size) for y in (-size, size) for z in (-size, size)]
+
+
+def c_box(points, crossing):
+    def step():
+        Gui.Selection.clearSelection()
+        p.box_around(points, margin=4, crossing=crossing)
+
+    step.__name__ = "c_box_%s" % ("crossing" if crossing else "window")
+    return step
+
+
+def c_boxed(label, taken):
+    def step():
+        chosen = [x.ObjectName for x in Gui.Selection.getSelectionEx()]
+        h.check("%s: %s" % (label, "it is taken" if taken else "it is not"),
+                chosen == (["Ball"] if taken else []), chosen)
+        Gui.Selection.clearSelection()
+
+    step.__name__ = "c_boxed"
+    return step
+
+
 # -- D ----------------------------------------------------------------------------------------
 def d_close():
     camera = h.view().getCameraNode()
@@ -425,7 +451,10 @@ def h_off():
 h.run(
     "mesh_big_view",
     [i.new_design("MeshBig"), a_make, a_check, b_plain, b_modes, b_section, b_groups, b_clear,
-     c_pick, c_click, c_check, d_close, e_look, e_change, e_delete, f_note, f_holed, f_report,
+     c_pick, c_click, c_check, c_box(corners(R), False), c_boxed("a window round it", True),
+     c_box([V(0, 0, 0), V(0, 0, 3 * R)], False), c_boxed("a window over half of it", False),
+     c_box([V(0, 0, 0.8 * R), V(0, 0, 3 * R)], True), c_boxed("a crossing over its top", True),
+     d_close, e_look, e_change, e_delete, f_note, f_holed, f_report,
      g_ghost, h_off],
     paced_by="state",
 )
