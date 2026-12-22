@@ -142,7 +142,8 @@ class Mechanism:
     """See the top of this file. `poses`: {body: 4 x 4}; `fixed`: the body that stays;
     `contacts`: callables(poses) -> [(gap, body1, body2, point, normal)] that must have gap 0
     (the normal points from body 1 to body 2). `bumpers`: parts that push each other (contact
-    sets), an object with rows(poses) -> [(room, body1, body2, point, normal, which, room kept)] from
+    sets), an object with rows(poses) -> (rooms, bodies 1, bodies 2, points, normals, rooms kept, which
+    pair, the pairs), one of each per point, from
     what it knows, and look(poses) -> True when nothing runs into anything there (else it knows more and
     rows says it). `springs`: {(joint name, motion): value} a joint goes back to by itself."""
 
@@ -205,6 +206,7 @@ class Mechanism:
                 i = joint.first + MOTIONS[joint.kind].index(motion)
                 self.rest[i] = value * self._scale(motion)
         self.damping = 1e-3
+        self.stuck = None  # (where no way on was found, what was left of the goal there)
 
     # -- reading the mechanism ---------------------------------------------------------------
     def _measure(self):
@@ -251,6 +253,7 @@ class Mechanism:
             for j in self.joints.values()
             if j.name not in used and j.a in self.index and j.a != j.b
         ]
+        self._plan()
 
     def _read_limits(self):
         for joint in self.joints.values():
@@ -292,13 +295,10 @@ class Mechanism:
     def _state(self, q, balls):
         state = State(q, balls)
         count = len(self.order)
-        poses = [None] * count
-        twists = [None] * count
+        poses = np.empty((count, 4, 4))
         poses[0] = self.start_poses[self.fixed]
-        twists[0] = np.zeros((6, self.n))
-        for joint in self.tree:
-            up, down = (joint.b, joint.a) if joint.child == "a" else (joint.a, joint.b)
-            up, down = self.index[up], self.index[down]
+        axes, tips = np.zeros((self.n, 3)), np.zeros((self.n, 3))  # what each unknown turns about
+        for joint, up, down, to_a, to_b, from_child in self.plan:
             rel, first = np.eye(4), joint.first
             kind = joint.kind
             if kind == "revolute":
@@ -316,32 +316,50 @@ class Mechanism:
             elif kind == "float":
                 rel[:3, 3] = q[first : first + 3]
             if joint.child == "a":
-                base = poses[up] @ joint.fb
+                base = poses[up] @ to_b
                 tip = base @ rel
-                poses[down] = tip @ inverse(joint.fa)
-                sign = 1.0
+                poses[down] = tip @ from_child
             else:
-                tip = poses[up] @ joint.fa
+                tip = poses[up] @ to_a
                 base = tip @ inverse(rel)
-                poses[down] = base @ inverse(joint.fb)
-                sign = -1.0
-            t = twists[up].copy()
-            for i, motion in enumerate(MOTIONS[kind]):
-                if motion == "angle":
-                    w = sign / self.size * base[:3, 2]
-                    t[:3, first + i] = w
-                    t[3:, first + i] = cross(tip[:3, 3], w)
-                elif motion in ("rx", "ry", "rz"):
-                    w = np.zeros(3)
-                    w[i] = sign / self.size
-                    t[:3, first + i] = w
-                    t[3:, first + i] = cross(tip[:3, 3], w)
+                poses[down] = base @ from_child
+            for k, axis in enumerate(joint.along, first):
+                if axis is None:  # (a ball turns about the design's own axes)
+                    axes[k, k - first] = 1.0
                 else:
-                    k = joint.slide if motion == "slide" else AXES[motion]
-                    t[3:, first + i] = sign * base[:3, k]
-            twists[down] = t
-        state.poses, state.twists = poses, twists
+                    axes[k] = base[:3, axis]
+                tips[k] = tip[:3, 3]
+        # each body moves by the unknowns of the joints on its way to the ground
+        ways = (axes * self.signs[:, None]).T
+        x, y, z = tips.T
+        a, b, c = spin = ways * self.spins  # (0 for one that slides)
+        columns = np.empty((6, self.n))
+        columns[:3] = spin
+        columns[3:] = ways * self.slides
+        columns[3] += y * c - z * b
+        columns[4] += z * a - x * c
+        columns[5] += x * b - y * a
+        state.poses, state.twists = poses, columns[None] * self.carried[:, None, :]
         return state
+
+    def _plan(self):
+        """What _state needs of the tree, worked out once."""
+        self.plan = []
+        self.signs, turns = np.ones(self.n), np.zeros(self.n, dtype=bool)
+        self.carried = np.zeros((len(self.order), self.n))
+        for joint in self.tree:
+            up, down = (joint.b, joint.a) if joint.child == "a" else (joint.a, joint.b)
+            up, down = self.index[up], self.index[down]
+            own = slice(joint.first, joint.first + joint.count)
+            self.carried[down] = self.carried[up]
+            self.carried[down, own] = 1.0
+            self.signs[own] = 1.0 if joint.child == "a" else -1.0
+            motions = MOTIONS[joint.kind]
+            turns[own] = [m in ("angle", "rx", "ry", "rz") for m in motions]
+            joint.along = [{"angle": 2, "slide": joint.slide}.get(m, AXES.get(m)) for m in motions]
+            from_child = inverse(joint.fa if joint.child == "a" else joint.fb)
+            self.plan.append((joint, up, down, joint.fa, joint.fb, from_child))
+        self.spins, self.slides = np.where(turns, 1.0 / self.size, 0.0), np.where(turns, 0.0, 1.0)
 
     def pose(self, body, state=None):
         return (state or self.state).poses[self.index[body]]
@@ -518,20 +536,21 @@ class Mechanism:
             return []
         if state.bumps is not None and state.bumps[0] == self.bumpers.turn:
             return state.bumps[1]
-        found, fastest = [], {}
-        for room, one, other, point, normal, pair, keep in self.bumpers.rows(self.poses(state)):
-            if one in self.index and other in self.index:
-                ta, tb = state.twists[self.index[one]], state.twists[self.index[other]]
-                row = normal @ (self._speed(tb, point) - self._speed(ta, point))
-                speed = math.sqrt(row @ row)
-                fastest[id(pair)] = max(fastest.get(id(pair), 0.0), speed)
-                found.append((row, room, pair, keep, speed))
-        # what is kept between them shrinks beside a hinge as the way there does: a lid that
-        # stopped a hair short right at its hinge would stand open at its other end
-        out = [
-            (row, room - keep * speed / max(fastest[id(pair)], 1e-12), pair)
-            for row, room, pair, keep, speed in found
-        ]
+        out = []
+        room, one, other, point, normal, keep, which, pairs = self.bumpers.rows(self.poses(state))
+        if len(room):
+            ta = state.twists[[self.index[b] for b in one]]
+            gone = state.twists[[self.index[b] for b in other]] - ta
+            lever = np.concatenate([np.cross(point, normal), normal], axis=1)
+            rows = np.einsum("ki,kij->kj", lever, gone)
+            speed = np.sqrt(np.einsum("kj,kj->k", rows, rows))
+            # what is kept between them shrinks beside a hinge as the way there does: a lid that
+            # stopped a hair short right at its hinge would stand open at its other end
+            fastest = np.zeros(len(pairs))
+            np.maximum.at(fastest, which, speed)
+            room = room - keep * speed / np.maximum(fastest[which], 1e-12)
+            # (two parts that stand still against each other have no say)
+            out = [(rows[k], room[k], pairs[which[k]]) for k in np.nonzero(speed > 1e-12)[0]]
         state.bumps = (self.bumpers.turn, out)
         return out
 
@@ -571,12 +590,8 @@ class Mechanism:
 
     def _turned(self, one, other):
         """The most any body turned between two states (radians)."""
-        most = 0.0
-        for p, q in zip(one.poses, other.poses):
-            c = 0.5 * (float(np.sum(p[:3, :3] * q[:3, :3])) - 1.0)
-            if c < most_cos(most):
-                most = math.acos(max(-1.0, min(1.0, c)))
-        return most
+        c = 0.5 * (np.einsum("bij,bij->b", one.poses[:, :3, :3], other.poses[:, :3, :3]) - 1.0)
+        return math.acos(max(-1.0, min(1.0, float(c.min()))))
 
     def _correct(self, state, tries=14, tol=None):
         """(True, the state next to `state` where every closure holds and every limit is kept),
@@ -669,8 +684,11 @@ class Mechanism:
                     answer = "there"
                     break
                 # as near as this way leads: is it only balanced there (a crank in line)?
-                found = self._escape(state, goal, cost) if escapes < 3 else None
+                found = None
+                if escapes < 3 and not self._still_stuck(state, e):
+                    found = self._escape(state, goal, cost)
                 if found is None:
+                    self.stuck = (state.q, e)
                     break
                 escapes += 1
                 following = found
@@ -735,7 +753,7 @@ class Mechanism:
         if float(np.linalg.norm(goal(state)[1] @ way)) > 0.03 * float(np.abs(way).max()):
             return state  # (it still moves what is pulled: only the pull has no more to give)
         toward = float(way @ (came.q - state.q))
-        most = max(float(np.linalg.norm(t[:3] @ way)) for t in state.twists)
+        most = float(np.linalg.norm(state.twists[:, :3] @ way, axis=1).max())
         if abs(toward) < 1e-9 or most < 1e-12:
             return state
         ok, there = self._apart(
@@ -797,11 +815,7 @@ class Mechanism:
 
     def _try(self, state, step, stride=None):
         """(True, the state after `step` or the part of it that is one safe step)."""
-        most = 0.0
-        for twist in state.twists:
-            w = twist[:3] @ step
-            most = max(most, float(w @ w))
-        most = math.sqrt(most)
+        most = float(np.linalg.norm(state.twists[:, :3] @ step, axis=1).max())
         share = 1.0 if most <= TURN else TURN / most
         far = float(np.abs(step).max())
         share = min(share, 0.5 * self.size / far if far > 0 else 1.0)
@@ -848,7 +862,7 @@ class Mechanism:
         if self.bumpers is None:
             return stride / float(np.abs(step).max())
         balls, first, second = self.bumpers.balls(self.poses(state))
-        going = [twist @ step for twist in state.twists]
+        going = state.twists @ step
         gone = np.zeros(len(balls))
         for k, (body, middle, reach) in enumerate(balls):
             if body in self.index:
@@ -856,6 +870,17 @@ class Mechanism:
                 way = g[3:] + cross(g[:3], middle)
                 gone[k] = math.sqrt(way @ way) + math.sqrt(g[:3] @ g[:3]) * reach
         return stride() / max(1e-12, float((gone[first] + gone[second]).max()))
+
+    def _still_stuck(self, state, e):
+        """Whether it stands where it found no way on the last time (between parts it cannot push,
+        with the pointer drawing on the same way): looking again on every move takes long."""
+        if self.stuck is None or self.bumpers is None:
+            return False
+        q, was = self.stuck
+        if len(was) != len(e) or float(np.abs(q - state.q).max()) > 1e-4 * self.size:
+            return False
+        both = float(np.linalg.norm(was) * np.linalg.norm(e))
+        return both > 0.0 and float(was @ e) > 0.9 * both
 
     def _escape(self, state, goal, cost):
         """A place just beside that is nearer the goal when no direction leads there at once
@@ -871,7 +896,7 @@ class Mechanism:
             tries += [ways @ np.array([1.0, 1.0]), ways @ np.array([1.0, -1.0])]
         best = None
         for way in tries:
-            most = max(float(np.linalg.norm(t[:3] @ way)) for t in state.twists)
+            most = float(np.linalg.norm(state.twists[:, :3] @ way, axis=1).max())
             far = float(np.abs(way).max())
             reach = min(math.radians(3.0) / most if most > 1e-12 else 1e9, 0.02 * self.size / far)
             for sign in (1.0, -1.0):
@@ -992,10 +1017,6 @@ class Mechanism:
         twist = self.state.twists[self.index[body]].copy()
         twist[:3] *= self.size
         return rank(twist @ ways)
-
-
-def most_cos(angle):
-    return math.cos(angle) if angle > 0.0 else 1.0
 
 
 def nullspace(rows, n):

@@ -204,9 +204,6 @@ def _menu_class():
             from .marking_menu import CANCEL_SLOT, OK_SLOT, RADIUS, STYLE, _last_menu
             from .ribbon_ui import build_menu
 
-            from . import pointer
-
-            self.asked_at, self.asked_spot = QtCore.QPoint(center), pointer.spot()
             self.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
             self.setObjectName("Fission180MarkingMenu")
             self.setProperty("sketch", True)
@@ -214,6 +211,7 @@ def _menu_class():
 
             neon_qss_panels.style(self, STYLE, "marking")
             self.ensurePolished()
+            self.remember_spot(center)
             available = registry.available_commands()
             size = 2 * RADIUS + 200
             self.resize(size, size + 220)

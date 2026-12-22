@@ -17,8 +17,8 @@ from .registry import define, example
 _CURVE_ITEM = obj(
     {
         "line": kit.lengths(4, "[x1, y1, x2, y2]"),
-        "arc": kit.numbers(5, "[cx, cy, r, a0, a1]: counter-clockwise from a0 to a1 degrees"),
-        "circle": kit.numbers(3, "[cx, cy, r]"),
+        "arc": kit.lengths(5, "[cx, cy, r, a0, a1]: counter-clockwise from a0 to a1 degrees"),
+        "circle": kit.lengths(3, "[cx, cy, r]"),
         "point": kit.lengths(2, "[x, y]: a sketch point"),
         "polyline": array(kit.lengths(2), "[[x, y], ...] an open chain of lines", 2),
     },

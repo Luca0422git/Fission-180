@@ -12,7 +12,7 @@ import re
 import FreeCAD as App
 
 from ... import warn
-from .. import bridge_core, change_notes, outlines, reply, stretch, where_words
+from .. import bridge_core, change_notes, outlines, person_units, reply, stretch, where_words
 from ..executor import UserError, json_result
 from . import action, sketch_checks
 
@@ -27,7 +27,7 @@ def _value_text(quantity, doc):
     from ... import design_units
 
     if quantity.Unit == App.Units.Length and design_units.design_is_inch(doc):
-        return design_units.length_text(quantity.Value, doc, 4)
+        return person_units.shown(design_units.length_text(quantity.Value, doc, 6))
     return quantity.UserString
 
 
@@ -1405,9 +1405,12 @@ def _dimension_change(ctx, sketch, args):
         else:
             parameters.set_expression(sketch, path, None)
 
+    was = _value_text(sketch.getDatum(index), sketch.Document)
+
     def said():
         name = c.Name or _dimension_name(sketch, index) or "dimension %d" % index
-        return "%s = %s" % (name, _value_text(sketch.getDatum(index), sketch.Document))
+        now = _value_text(sketch.getDatum(index), sketch.Document)
+        return "%s = %s%s" % (name, now, "" if now == was else " (was %s)" % was)
 
     return {"index": index, "said": said, "put": put, "conflict": conflict}
 

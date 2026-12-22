@@ -68,11 +68,14 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
   10 a sweep along a guide rail (sf_sweep) shorter than its path ends square to the path where
      the rail ends (the dialog's Extent, Perpendicular to Path) unless "rail_extent" says
      "full". Rules 9 and before go on to the path's end.
+  11 a base or contour flange (sf_flange) of a sketch on the Front plane goes to +Y, where an
+     extrude of that sketch goes and as the Flange dialog makes it (sheetmetal_flange.FRONT).
+     Rules 10 and before went along FreeCAD's normal of XZ, -Y.
 
 Needs FreeCAD only inside the functions that measure.
 """
 
-RULES = 10  # what the AI tools' calls are built with
+RULES = 11  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
 OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
@@ -82,6 +85,7 @@ TOUCHED = 7  # the first rules whose extrude acts on the bodies it reaches
 CORNERS = 8  # the first rules whose sweep and pipe paths chain round sharp corners
 SMOOTH_CLOSE = 9  # the first rules whose closed lofts have no corner at the first profile
 SQUARE_END = 10  # the first rules whose rail sweeps end square where a shorter rail ends
+FLANGE_AWAY = 11  # the first rules whose flanges go to +Y from the Front plane
 
 
 def of(step):
@@ -247,6 +251,11 @@ def picked_body(found, home, options, step=None):
 def front(step):
     """True when the step counts the Front plane Fusion's way (rules >= 6)."""
     return of(step) >= FRONT_AWAY
+
+
+def flange_front(step):
+    """True when a flange of a sketch on the Front plane goes to +Y (rules >= 11)."""
+    return of(step) >= FLANGE_AWAY
 
 
 def offset_along(step, plane, offset):

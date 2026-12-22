@@ -13,6 +13,8 @@ a parameter typed in a field keeps driving it. OK keeps it as one timeline step 
 first choice, like Fusion's sample, which always makes a new component) / New Component.
 """
 
+import math
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -359,6 +361,10 @@ class GearPanel(PlacedPanel):
                 lines = gear_core.polylines(self.options)
             except Exception:
                 lines = []
+            turn = math.radians(float(self.options.get("rotation", 0.0)))
+            if turn:  # (made turned by the AI tools)
+                c, s = math.cos(turn), math.sin(turn)
+                lines = [[(c * x - s * y, s * x + c * y) for x, y in line] for line in lines]
             self._outline_cache = (key, lines)
         return self._outline_cache[1]
 
@@ -376,7 +382,7 @@ class GearPanel(PlacedPanel):
         o = self.options
         frame = gear.primitives.global_frame(self.ref)
         n = frame.Rotation.multVec(App.Vector(0, 0, gear.thickness_sign(self.ref, o)))
-        center = frame.multVec(App.Vector(float(o["x"]), float(o["y"]), 0))
+        center = frame.multVec(gear._offset(self.ref, o).Base)
         scale = 0.5 if o.get("symmetric") else 1.0
         return [("thickness", center, n, float(o["thickness"]), scale, self._thickness_dragged)]
 

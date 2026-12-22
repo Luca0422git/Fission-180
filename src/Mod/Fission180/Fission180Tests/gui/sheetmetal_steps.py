@@ -24,6 +24,10 @@ from Fission180Tests.gui import surface_steps as st
 
 V = App.Vector
 SEC = 3 * math.pi / 4 + 9  # a 90 degree flange's cross-section with T = R = 1, height 10
+# the plate's corner past both bends' ends (they stop gap * sqrt(1/2) = 0.70711 short of it), less
+# the rule's 4 mm Round corner relief (centre BA / 2 = 1.13097 outside both edges), by hand, T = R =
+# gap = 1, K 0.44: an edge flange's relief takes these two small teeth too since 2026-12-21
+CORNER_TEETH = 0.098957
 L_BRACKET = 1500 - 60 + 30 * SEC  # 50 x 30 plate + flange on the 30 mm edge (golden model)
 
 

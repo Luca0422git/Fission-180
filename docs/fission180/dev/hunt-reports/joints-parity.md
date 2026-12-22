@@ -50,17 +50,14 @@ Both lists are done. Round 2's mechanisms, drag speed and "which joints fight" a
   `joints_motion_ui.StudyGraph`).
 - G-29 for Joint, As-built Joint, Joint Origin and Rigid Group: wave 4 (`joints_ui.position_prompt`).
 
-## Not done, not confirmed
+## What is left, and why
 
-- Autodesk's sites cannot be opened from here; what is known comes from search excerpts. Not confirmed, so
-  marked **Guess** in the spec: how Fusion shares a pull between joints; which commands beside the joint
-  commands and Create Sketch ask about moved components; dragging points on the study's graph; where a
-  tangent relationship is listed; that a free component slides without turning.
-- Contact pushes by shape alone: no weight, friction or bounce. Parts drawn into each other cannot be minded; the
-  move says so. How exactly Fusion pushes was not found.
-- `docs/ai` has to be made again (`make_ai_docs.py`): new tool `tangent_relationship`, `drive_joint`'s `lock`,
-  changed `parity/joints.md`. The parity checklist too.
-- Nothing here needs a full build.
+- Not confirmed, so marked **Guess** in the spec (Autodesk's sites cannot be opened from here): how Fusion shares a
+  pull between joints; which commands beside the joint commands and Create Sketch ask about moved components;
+  dragging points on the study's graph; where a tangent relationship is listed; that a free component slides without
+  turning; how exactly contact pushes.
+- Contact pushes by shape alone, on purpose: no weight, friction or bounce. Parts drawn into each other cannot be
+  minded; the move says so.
 
 ## Tests run
 

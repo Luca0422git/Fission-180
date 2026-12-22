@@ -504,7 +504,7 @@ def hinge(agent):
     text = text_of(a.call("as_built_joint", joint))
     a.check("a joint is made with its limits", "Limits 0 to 180 degrees" in text, text)
     text = text_of(a.call("drive_joint", {"joint": "Revolute 1", "angle": 200}))
-    a.check("... and stops at them", "at angle 180 degrees." in text and "slide" not in text, text)
+    a.check("... and stops at them", "at angle 180 degrees (was 0)." in text and "slide" not in text, text)
     change = {"step": "Revolute 1", "set": {"limits": {"angle": {"max": "open"}}}}
     text = text_of(a.call("edit_step", change))
     a.check("edit_step changes them", "limits 0 to 120 degrees" in text and "Moved" in text, text)

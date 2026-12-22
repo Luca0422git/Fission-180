@@ -528,7 +528,12 @@ def mend(doc, tries=8, held=()):
         for joint in left:
             if joints.satisfied(joint):
                 continue
-            sure = sure and _tied(doc, joint)
+            tied = _tied(doc, joint)
+            sure = sure and tied
+            if tied and _beside(doc, left):  # (soon known, however much hangs on it)
+                ring, miss = _joined(joint, left, tries, alone=True)
+                if ring is not None and miss > 1e-6:
+                    break
             mech, miss = _joined(joint, left, tries, held=held, until=until)
             if mech is None:
                 sure = False
@@ -589,15 +594,30 @@ def _tied(doc, joint):
     return ends[0] == ends[1] or bool(joints.core.between(_edges(others), *ends))
 
 
-def _joined(joint, left, tries, without=(), held=(), until=None, flipped=()):
+def _beside(doc, left, without=()):
+    """The links that do not hold the components of any of `left` to each other."""
+    links = [x for x in _links(doc) if not any(x is o for o in without)]
+    needed = {x.Name for x in left}
+    for joint in left:
+        ends = _spot(joints.part1(joint)), _spot(joints.part2(joint))
+        if ends[0] != ends[1]:
+            needed.update(joints.core.between(_edges([x for x in links if x is not joint]), *ends))
+    return [x for x in links if x.Name not in needed]
+
+
+def _joined(joint, left, tries, without=(), held=(), until=None, flipped=(), alone=False):
     """(the mechanism of `joint` with the joints `left` brought together as near as they come,
-    how far that is off as a share of its size), or (None, inf). Nothing in the design moves."""
+    how far that is off as a share of its size), or (None, inf). Nothing in the design moves.
+    `alone`: only with the joints that hold the components of `left` to each other: what hangs
+    on them has no say in whether it can hold."""
     none = (None, float("inf"))
     part = next(
         (p for p in (joints.part1(joint), joints.part2(joint)) if not joints.is_grounded(p)), None
     )
     if part is None:
         return none
+    if alone:
+        without = [*without, *_beside(joint.Document, left, without)]
     mech = Mechanism(part, held=held, open_=left, without=without, flipped=flipped)
     mine = [j for j in mech.apart if j.a in mech.core.index and j.b in mech.core.index]
     if not mech.core.closed or len(mine) < len(mech.apart):
@@ -643,8 +663,7 @@ def fight(doc):
     against = _named(rivals(doc, torn))
     flip = False
     if len(torn) == 1 and _has_flip(torn[0]):
-        tries = 3 if len(_links(doc)) < 60 else 1  # (a try takes 2 s with 150 hinges in a row)
-        flip = _joined(torn[0], torn, tries, flipped=torn)[1] < 1e-6
+        flip = _joined(torn[0], torn, 3, flipped=torn, alone=True)[1] < 1e-6
     return names, [x for x in against if not any(x is n for n in names)], flip
 
 
@@ -671,7 +690,7 @@ def rivals(doc, broken):
         ):
             found.append(link)  # (nothing else holds them to each other)
         elif time.monotonic() < until:
-            if _joined(first, broken, 3, without=(link,))[1] < 1e-6:
+            if _joined(first, broken, 3, without=(link,), alone=True)[1] < 1e-6:
                 found.append(link)
     if found:
         return found

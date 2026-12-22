@@ -53,6 +53,9 @@ LEGEND = (
             ("exx", "Normal XX"),
             ("eyy", "Normal YY"),
             ("ezz", "Normal ZZ"),
+            ("exy", "Shear XY"),
+            ("eyz", "Shear YZ"),
+            ("ezx", "Shear ZX"),
         ),
     ),
     # Fusion's Contact Pressure (a study with a contact that can open: Separation, Rough)
@@ -66,6 +69,9 @@ EXTRA_RESULTS = (
     ("exx", "Strain: Normal XX"),
     ("eyy", "Strain: Normal YY"),
     ("ezz", "Strain: Normal ZZ"),
+    ("exy", "Strain: Shear XY"),
+    ("eyz", "Strain: Shear YZ"),
+    ("ezx", "Strain: Shear ZX"),
 )
 DEFAULT_RESULT = "safety"  # Fusion opens a Static Stress study's results on Safety Factor
 
@@ -615,13 +621,24 @@ def animation_cycle(frames, mode):
     return up
 
 
-ANIMATION_FILES = (("gif", "Animated GIF (*.gif)"), ("webp", "Animated WebP (*.webp)"))
+ANIMATION_FILES = (
+    ("gif", "Animated GIF (*.gif)"),
+    ("mp4", "Video (*.mp4)"),
+    ("webp", "Animated WebP (*.webp)"),
+)
+VIDEO_ROUNDS = 3  # times a loop is played in a video (a player stops at its end)
+
+
+def video_plan(count, interval_ms, mode):
+    """(frames a second, how often the `count` pictures are written) of a video of an animation."""
+    fps = min(max(int(round(1000.0 / max(interval_ms, 1.0))), 1), 60)
+    return fps, 1 if mode == "once" else VIDEO_ROUNDS
 
 
 def animation_file(path):
-    """`path` with a .gif or .webp ending (.gif added when it has neither)."""
+    """`path` with a .gif, .mp4 or .webp ending (.gif added when it has none of them)."""
     path = str(path).strip()
-    if path.lower().endswith((".gif", ".webp")):
+    if path.lower().endswith((".gif", ".mp4", ".webp")):
         return path
     return path + ".gif"
 

@@ -1789,6 +1789,53 @@ SKETCH = [
 ]
 
 
+#: what an AI app asked for when it built assemblies (hunt-reports/ai-assembly.md, "Wishes")
+WISHES = [
+    {"tool": "new_design", "args": {"name": "Gear pair"}},
+    {
+        "tool": "gear",
+        "save": "wheel",
+        "args": {"module": 2, "teeth": 24, "hole": 6, "thickness": 8, "backlash": 0.05},
+    },
+    {
+        "tool": "gear",
+        "save": "pinion",
+        "args": {
+            "module": 2,
+            "teeth": 12,
+            "hole": 6,
+            "thickness": 5,
+            "backlash": 0.05,
+            "x": 36,
+            "rotation": 15,
+            "offset": 1.5,
+        },
+        "contains": ["from (22.33, -13.67, 1.5)", "beside it along X turned 15 degrees"],
+    },
+    {"tool": "interference", "args": {}, "contains": ["No bodies overlap"]},
+    {
+        "tool": "edit_step",
+        "args": {"step": "$pinion", "set": {"rotation": 0}},
+    },
+    {"tool": "interference", "args": {}, "contains": ["1 pair(s) overlap"]},
+    {"tool": "list_tools", "args": {"goal": "set joint limits"}, "contains": ["first: edit_joint"]},
+    {
+        "tool": "get_help",
+        "args": {"topic": "assemblies"},
+        "contains": ["design coordinates", "edit_joint", "component of its own"],
+    },
+    {
+        "tool": "plan_approach",
+        "args": {"request": "build a toggle clamp with a handle and two links, and a drawing of it"},
+        "contains": ["an assembly whose parts move together", "new_component", "create_drawing"],
+    },
+    {
+        "tool": "plan_approach",
+        "args": {"request": "two-stage gear reduction 9:1 in a housing, with a drawing"},
+        "contains": ["an assembly whose parts move together", "gear", "create_drawing"],
+    },
+]
+
 SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH + CAM
 
 

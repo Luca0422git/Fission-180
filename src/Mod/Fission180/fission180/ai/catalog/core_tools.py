@@ -107,7 +107,10 @@ _GEOMETRY_ITEM = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"line": {"type": "array", "items": kit.lengths(1, "")["items"]}},
+                "properties": {
+                    "line": {"type": "array", "items": kit.lengths(1, "")["items"]},
+                    "arc": {"type": "array", "items": kit.lengths(1, "")["items"]},
+                },
             },
             "minItems": 2,
             "description": "a closed chain: {line: [x0, y0, x1, y1]} | {arc: [cx, cy, r, a0, a1]} "
@@ -793,6 +796,8 @@ def _steps_extrude(a, step_id):
             if key == "extent2" and value == "through_all":
                 value = "through_all"
             step[key] = value
+    if step.get("start_offset") and step.get("start", "profile") == "profile":
+        step["start"] = "offset"  # (alone it was dropped without a word: three knuckles in one)
     return [step]
 
 

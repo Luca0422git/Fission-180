@@ -46,6 +46,12 @@ The laser about 27 cm from the sketch, held "still" for two seconds; the same st
    point under the pointer goes first now (on the PC too). Check: VS7.
 8. **2-Tangent Circle's radius ignored the grid**, as in 3. Check: VS3.
 
+9. **A point at the edge of a dashed guide's reach went 5 mm to and fro.** Snap points and grid lines held on, guides,
+   directions, curves and the grid line beside a guide did not: every tremble caught them and let them go again (in 2 of
+   10 runs the click landed 5 mm off). Now what placed the point holds until the laser is 1.8 times its reach away, and
+   another takes over only when it is clearly nearer (`sketch_infer_core.Options.held`). The mouse is as before. Checks:
+   VS2 "never to and fro", `test_sketch_infer_core.HeldGuides`.
+
 ## What was tried with the shaking hand, and works
 
 `Fission180Tests/gui/quest_shaky_steps.py`, part of `quest_mode_check.sh`; alone:

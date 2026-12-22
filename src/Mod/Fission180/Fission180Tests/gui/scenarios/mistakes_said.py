@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Mistakes of a first hour: each is said in plain words, in one place, and nothing is lost.
 
-A  A new design with nothing in it: Extrude's dialog says to make a sketch first; Move, Combine
-   and Trim say what is missing instead of asking for clicks where there is nothing to click; a
-   drawing's and a study's command say where they work.
+A  A new design with nothing in it: a tool's dialog opens and waits (Fusion) and says what to make
+   first, Extrude, Revolve, Move, Combine, Trim... alike; a drawing's and a study's command say
+   where they work.
 B  A cut that would take the whole part away is refused in the dialog; OK keeps it open.
 C  80 mm typed for a fillet and OK at once: the largest that fits is made, and that is said.
 D  The sketch of an extrude deleted: which step cannot be built now, and that Ctrl+Z brings it
@@ -83,11 +83,21 @@ def a_extrude():
     h.check("A Extrude: a sketch first", "Create a sketch first" in panel().message.text(), panel().message.text())
 
 
+def first(name, words):
+    """`name` opens, and its message line says `words`; then Cancel."""
+    said = lambda: panel().message.text() if panel() is not None else ""
+
+    def look():
+        h.check("A %s opens and says what to make first" % name, words in said(), said())
+        cancel()
+
+    look.__name__ = "a_said_" + name
+    look.done, look.done_what = closed, "the dialog closed"
+    return [opens(name), look]
+
+
 def a_others():
     for name, words in (
-        ("Move", "make a body first"),
-        ("Combine", "two bodies or more"),
-        ("Trim", "works on a surface"),
         ("DrawingBaseView", "File > New Drawing"),
         ("SimLoads", "SIMULATION"),
     ):
@@ -179,6 +189,16 @@ h.run(
         opens("Extrude"),
         a_extrude,
         cancel,
+        *first("Revolve", "Create a sketch first"),
+        *first("Loft", "Create a sketch first"),
+        *first("Sweep", "Create a sketch first"),
+        *first("Pipe", "Create a sketch first"),
+        *first("Rib", "Create a sketch first"),
+        *first("Move", "Make a body first"),
+        *first("SurfaceOffset", "Make a body first"),
+        *first("Combine", "Make two bodies first"),
+        *first("Flange", "Create a sketch first"),
+        *first("Trim", "Make a surface first"),
         a_others,
         box,
         opens("Extrude", "Pad.Face6"),

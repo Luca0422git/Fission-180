@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Body1: prints as it stands without support.
+Body1: prints as it stands without support; no wall under 0.8 mm.
 {"bodies":[{"id":"Body","label":"Body1","supports_mm2":0,"stands_on_mm2":400}]}
 ```
 

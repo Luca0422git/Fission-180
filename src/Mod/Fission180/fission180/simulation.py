@@ -1681,6 +1681,41 @@ def _loose_pieces(study, found, case="active"):
     return [(body.Label, len(solids), loose)] if held and loose else []
 
 
+def _half_held_pieces(study, found, case="active"):
+    """[(body label, pieces, [free movement in words])] of the bodies made of several solids of
+    which a constraint holds one, but not completely (as _loose_pieces: a study of one body). Only
+    the solve noticed, and then said it of the whole body."""
+    import Part
+
+    if len(found) != 1 or len(found[0].Shape.Solids) < 2:
+        return []
+    body = found[0]
+    groups = []  # (solids that touch hold each other)
+    for solid in bodies.global_shape(body).Solids:
+        near = [g for g in groups if any(solid.distToShape(s)[0] <= 1e-6 for s in g)]
+        groups = [g for g in groups if g not in near] + [[solid] + [s for g in near for s in g]]
+    if len(groups) < 2:
+        return []
+    rows = []
+    for item in extras.holding(study, case):
+        if not item.Suppressed:
+            rows += [(p, d) for b, p, d in _held_rows(item) if b.Name == body.Name]
+    if any(p is None for p, _d in rows):
+        return []  # (a Remote constraint holds its faces as one patch)
+    out = []
+    for group in groups:
+        spots = [(p, d, Part.Vertex(*p)) for p, d in rows]
+        mine = [(p, d) for p, d, v in spots if any(v.distToShape(s)[0] <= 1e-4 for s in group)]
+        box = App.BoundBox()
+        for solid in group:
+            box.add(solid.BoundBox)
+        size = max(box.DiagonalLength, 1.0)
+        modes = core.free_modes(mine, tuple(box.Center), size) if mine else []
+        if modes:
+            out.append((body.Label, len(groups), core.describe_free_modes(modes, size)))
+    return out
+
+
 def _expected_nodes(study, found):
     """About how many nodes the study's mesh gets (0 when it is far from being too many: the
     boxes of the bodies tell that without their volumes)."""
@@ -2141,6 +2176,17 @@ def precheck(study, case="active"):
                     "%s is made of %d separate pieces, and %s held by nothing: it would fly "
                     "away. Add a constraint on it, or join the pieces."
                     % (label, count, "one of them is" if loose == 1 else "%d of them are" % loose),
+                )
+            )
+        for label, count, free in (
+            [] if opts["remove_rigid"] else _half_held_pieces(study, found, case)
+        ):
+            checks.append(
+                (
+                    "error",
+                    "%s is made of %d separate pieces, and one of them is not held enough: it "
+                    "could still %s. Add a constraint on that piece that stops it, or join the "
+                    "pieces." % (label, count, " or ".join(free)),
                 )
             )
     except Exception as exc:

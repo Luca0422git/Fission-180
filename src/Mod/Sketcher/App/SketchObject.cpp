@@ -4018,9 +4018,18 @@ int SketchObject::split(int GeoId, const Base::Vector3d& point)
         return !allConstraints[i]->involvesGeoIdAndPosId(GeoId, PointPos::none);
     });
 
+    // FISSION180: the second piece is not in the sketch yet: asking the sketch for it gave a null
+    // pointer, which an Angle constraint went on to read (a crash). The pieces themselves are
+    // handed over for an Angle; the other kinds stay as they were (docs/fission180/core-patches.md).
+    const std::vector<const Part::Geometry*> pieces(newGeos.begin(), newGeos.end());
     for (const auto& oldConstrId : idsOfOldConstraints) {
         Constraint* con = allConstraints[oldConstrId];
-        deriveConstraintsForPieces(GeoId, newIds, con, newConstraints);
+        if (con->Type == Angle) {
+            deriveConstraintsForPieces(GeoId, newIds, pieces, con, newConstraints);
+        }
+        else {
+            deriveConstraintsForPieces(GeoId, newIds, con, newConstraints);
+        }
     }
 
     // This also seems to reset SketchObject::Geometry.
@@ -8485,6 +8494,53 @@ void processEdge2(TopoDS_Edge& projEdge, std::vector<std::unique_ptr<Part::Geome
     }
 }
 
+// FISSION180: a B-spline or Bezier curve that runs straight from its start to its end (the sides of
+// a tapered extrude are made as such): projected, it is a line, not a spline
+// (docs/fission180/core-patches.md)
+bool runsStraight(const BRepAdaptor_Curve& curve)
+{
+    if (curve.GetType() != GeomAbs_BSplineCurve && curve.GetType() != GeomAbs_BezierCurve) {
+        return false;
+    }
+    const gp_Pnt start = curve.Value(curve.FirstParameter());
+    const gp_Pnt end = curve.Value(curve.LastParameter());
+    const double length = start.Distance(end);
+    if (length < Precision::Confusion()) {
+        return false;
+    }
+    const gp_Vec along = gp_Vec(start, end) / length;
+    // The poles hold the curve between them. One of a longer curve the edge is cut from may lie
+    // past the ends; all of them on one line, one after the other: the curve never turns back.
+    double last = -Precision::Infinite();
+    const auto onLine = [&](gp_Pnt pole) {
+        const gp_Vec reach(start, pole);
+        const double at = reach.Dot(along);
+        const bool good = (reach - along * at).Magnitude() < Precision::Confusion()
+            && at > last - Precision::Confusion();
+        last = at;
+        return good;
+    };
+    if (curve.GetType() == GeomAbs_BezierCurve) {
+        const auto bezier = curve.Bezier();
+        for (int i = 1; i <= bezier->NbPoles(); ++i) {
+            if (!onLine(bezier->Pole(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+    const auto spline = curve.BSpline();
+    if (spline->IsPeriodic()) {
+        return false;
+    }
+    for (int i = 1; i <= spline->NbPoles(); ++i) {
+        if (!onLine(spline->Pole(i))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void processEdge(const TopoDS_Edge& edge,
                  std::vector<std::unique_ptr<Part::Geometry>>& geos,
                  const Handle(Geom_Plane)& gPlane,
@@ -8499,7 +8555,7 @@ void processEdge(const TopoDS_Edge& edge,
     using std::numbers::pi;
 
     BRepAdaptor_Curve curve(edge);
-    if (curve.GetType() == GeomAbs_Line) {
+    if (curve.GetType() == GeomAbs_Line || runsStraight(curve)) {
         geos.emplace_back(projectLine(curve, gPlane, invPlm));
     }
     else if (curve.GetType() == GeomAbs_Circle) {

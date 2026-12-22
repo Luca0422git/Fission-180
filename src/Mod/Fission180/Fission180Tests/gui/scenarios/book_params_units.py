@@ -499,7 +499,7 @@ def h_second_still():
 
 
 def h_back():
-    b.click_tab("BookUnits ")
+    b.click_tab("BookUnits")
 
 
 h_back.done = lambda: App.ActiveDocument is not None and App.ActiveDocument.Name == s["design"]

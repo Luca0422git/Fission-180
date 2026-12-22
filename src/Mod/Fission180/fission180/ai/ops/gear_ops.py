@@ -12,6 +12,7 @@ Fission180Tests/golden/gear_schema.py.
                 rack_height)
       standard  metric (module) | english (diametral_pitch, teeth per inch)
       plane     "XY" / "XZ" / "YZ" or {"face": selector}, as sf_primitive
+      rotation  degrees it is turned about its axis; offset: mm from the plane along it
       operation join | cut | new_body (default, as the dialog) | new_component
       expressions {field: formula}: a parameter typed in that field
 
@@ -42,6 +43,8 @@ GEAR_KEYS = (
     "rack_length",
     "rack_height",
     "operation",
+    "rotation",
+    "offset",
 )
 
 

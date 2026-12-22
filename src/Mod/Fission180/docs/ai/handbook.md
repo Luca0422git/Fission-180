@@ -193,8 +193,10 @@ where you work; it needs the window and is not an undo step. `inspect_design` an
 
 ## Units and coordinates
 
-All lengths are millimetres and all angles degrees, in every argument and every answer
-(areas mm2, volumes mm3, masses grams). The design's axes are Fusion's with Z up: X to the
+Numbers are millimetres and degrees, in every argument and in every answer's data (areas mm2,
+volumes mm3, masses grams). A text carries its own unit (`"3/8 in"`, `"height + 2 mm"`), and in a
+design in inches (`new_design` with `units: "in"`) the sentences of an answer are in inches, as the
+person reads them; the JSON below them stays in mm. The design's axes are Fusion's with Z up: X to the
 right, Y away from you, Z up; the Home (iso) view looks from the front-right-top.
 
 The three origin planes and their sketch coordinates:
@@ -388,10 +390,12 @@ areas. Named shapes get named dimensions (`plate.width`) that `set_sketch_dimens
 changes, also with a formula. [sketches.md](fission180://docs/sketches.md) has all of it.
 
 Two rules that trip models up:
-- A sketch on an origin plane with an `offset` stays where it is when the part changes; a
-  sketch on a face (`face`) moves with that face. Sketch on the face when the sketch belongs
-  to it (holes in a top face that must follow the thickness).
-- Directions: an extrude goes along its sketch's normal (`flip: true` the other way), so a
+- A sketch on an origin plane with a number as `offset` stays where it is when the part
+  changes; an offset that is a parameter or a formula (`"offset": "thickness"`) follows it (the
+  answer says "Offset 8 mm = thickness"), and a sketch on a face (`face`) moves with that face.
+  Sketch on the face when the sketch belongs to it (holes in a top face).
+- Directions: an extrude goes along its sketch's normal (`flip: true` the other way, in
+  `edit_step` too: true is always against the normal, it does not turn round again), so a
   cut from a sketch lying on the top face needs `flip: true`; a hole drills into the part
   from its sketch (from a sketch under the part it goes up by itself), and `flip: true`
   makes it go along the sketch's normal instead.

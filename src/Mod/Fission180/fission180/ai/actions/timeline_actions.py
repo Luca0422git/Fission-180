@@ -9,7 +9,8 @@ later steps keep their faces and edges (follow.py)."""
 import time
 
 from ... import warn
-from .. import bridge_core, change_notes, executor, out_of_date, reply, step_words, value_fit
+from .. import bridge_core, change_notes, executor, out_of_date, person_units, reply, step_words
+from .. import value_fit
 from .. import where_words
 from ..executor import UserError, _broken, json_result, jsonable, summary
 from . import action
@@ -29,7 +30,7 @@ def _values_of(doc):
     found = {}
     try:
         for row in parameters.model_parameters(doc):
-            if _joint_value_off(doc, row):
+            if _joint_value_off(doc, row) or _whole_thread(doc, row):
                 continue
             entry = found.setdefault(row["object"], {})
             value = _round(row["size"])
@@ -39,6 +40,13 @@ def _values_of(doc):
     except Exception:
         pass
     return found
+
+
+def _whole_thread(doc, row):
+    """True for the offset and length of a thread on its whole face: they do nothing ("Offset 0"
+    beside a thread whose faces were moved said the wrong thing: blind round 3)."""
+    obj = doc.getObject(row["object"])
+    return bool(getattr(obj, "Fission180Type", "") == "Thread" and getattr(obj, "FullLength", 0))
 
 
 def _joint_value_off(doc, row):
@@ -58,7 +66,8 @@ def _joint_value_off(doc, row):
 
 @action("get_timeline")
 def get_timeline(ctx, args):
-    from ... import timeline_ops
+    from ... import joints, timeline_ops
+    from .. import assembly_facts
 
     doc = ctx.need_doc()
     tl = timeline_ops.timeline(doc)
@@ -87,7 +96,9 @@ def get_timeline(ctx, args):
         if item.group:
             row["group"] = item.group
             row["group_name"] = item.group_name
-        if item.name in values:
+        if obj is not None and joints.is_joint(obj):
+            row["values"] = assembly_facts.step_line(obj)  # (from where to where it moves)
+        elif item.name in values:
             row["values"], cut = reply.few(values[item.name], args.get("values", reply.VALUES))
             if cut:
                 row["more_values"] = cut  # (get_step has them all)
@@ -344,7 +355,7 @@ def get_step(ctx, args):
         try:
             read = _read(obj, kind)
             if read is not None:
-                info["definition"] = read
+                info["definition"] = _way_said(obj, read) if kind == "extrude" else read
         except Exception as exc:
             info["definition_error"] = str(exc)
     if not joints.is_joint(obj) and kind != "sketch":
@@ -521,6 +532,47 @@ def _norm(key):
     return str(key).strip().lower().replace(" ", "_").replace("-", "_")
 
 
+# The tool whose words an option of a kind of step takes (join | cut ...)
+_WORDS_OF = {
+    "extrude": "extrude", "hole": "hole", "thread": "thread", "emboss": "emboss",
+    "sf_shell": "shell", "sf_coil": "coil", "sf_pipe": "pipe", "sf_sweep": "sweep",
+    "sf_loft": "loft", "sf_rib": "rib", "sf_revolve": "revolve", "sf_gear": "gear",
+    "combine": "combine",
+}  # fmt: skip
+
+
+def _check_words(obj, kind, changes):
+    """Refuse a word an option does not know ("loosest" for a thread's class was stored with
+    "Done": blind round 3)."""
+    from .. import catalog
+    from ..ops.core import BuildError
+    from ..ops.hole_ops import check_class
+
+    now = _flat(_read(obj, kind) if any(isinstance(v, str) for v in changes.values()) else {})
+    if changes.get("thread_class") and "thread_class" in now:
+        given = {"thread_class": changes["thread_class"]}
+        given["standard"] = changes.get("standard", now.get("standard"))
+        try:
+            check_class(given, obj.Label)
+        except BuildError as exc:
+            raise UserError("%s. Nothing was changed." % exc)
+    entry = catalog.tool(_WORDS_OF.get(kind, "")) or {}
+    known = (entry.get("input_schema") or {}).get("properties") or {}
+    for key, value in changes.items():
+        words = known.get(key, {}).get("enum") or ()
+        if isinstance(value, str) and now.get(key) in words and value not in words:
+            raise UserError(
+                "%s: %s is one of %s, not %r. Nothing was changed."
+                % (obj.Label, key, ", ".join(str(w) for w in words), value)
+            )
+
+
+def _flat(read):
+    """The options of a step in one dict (its reader keeps them in "options" for some)."""
+    read = read if isinstance(read, dict) else {}
+    return dict(read, **(read["options"] if isinstance(read.get("options"), dict) else {}))
+
+
 def _checked_changes(obj, kind, changes):
     """set with the option names as the step has them: "Radius" / "Length" (get_step's
     values spellings) become radius / length, a shell's thickness becomes its inside or
@@ -631,12 +683,22 @@ class _Unchanged(UserError):
     """An edit that left the step exactly as it was (taken back: no Undo step)."""
 
 
+def _way_said(obj, read):
+    """An extrude's options with distance and flip as the extrude tool takes them: "flip": false
+    stood beside "distance": -8 for one that goes the other way (blind round 3)."""
+    options = dict(read["options"])
+    options.update(distance=abs(options["distance"]), flip=options["distance"] < 0)
+    way = where_words.extrude_way(obj)
+    return dict(read, options=options, **({"goes": way} if way else {}))
+
+
 def _redefine_sketch_plane(ctx, sketch, plane, offset=0.0):
     """Right-click a sketch > Redefine Sketch Plane: what was made from it follows. offset: mm
-    off it, as create_sketch's."""
+    off it, as create_sketch's, or a text ("3/8 in", "Box_H + 2": it follows that)."""
     import FreeCAD as App
 
-    from ... import sketch_plane, timeline_ops
+    from ... import parameters, parameters_core, sketch_plane, timeline_ops
+    from .. import formulas
     from ..ops import step_rules
 
     plane = str(plane)
@@ -654,25 +716,35 @@ def _redefine_sketch_plane(ctx, sketch, plane, offset=0.0):
             raise UserError('%s is no plane: name one of its flat faces ("%s.Face1").' % (name, name))
     doc = sketch.Document
     before = _broken(doc)
+    was = where_words.level(sketch) or "on %s" % (where_words.own_plane(sketch) or "its plane")
     try:
-        off = float(offset or 0.0)
-    except (TypeError, ValueError):
-        raise UserError("offset is a number of mm here, not %r." % offset)
+        typed = formulas.edit_values(doc, {"offset": offset or 0.0}, ("offset",))
+    except parameters_core.ParameterError as exc:
+        raise UserError("offset: %s Nothing was changed." % exc)
+    off = float(typed[0]["offset"])
     if off and target[1]:
         raise UserError("offset goes with a plane, not with a face: the sketch lies on the face.")
 
     def work():
+        parameters.set_expression(sketch, parameters.OFFSET_PATH, None)  # (else it stayed put)
         sketch_plane.place(sketch, target)
-        if off:
+        if off or typed[1]:
             up = step_rules.offset_along({"rules": step_rules.RULES}, plane.upper(), off)
             sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, up), App.Rotation())
+            formulas.bind_steps(doc, [sketch], dict(typed[1]))
             timeline_ops.recompute(doc)
 
     try:
         ctx.change(work)
     except sketch_plane.PlaneRefused as exc:
         raise UserError("%s Nothing was changed." % exc)
-    return ctx.done("Done: %s." % ctx.title, doc, before)
+    now = where_words.level(sketch) or "on %s" % plane
+    words = " It is %s now (was %s)." % tuple(t.replace(MOVES_IT, "") for t in (now, was))
+    words += where_words.ways_from(sketch)
+    return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
+
+
+MOVES_IT = " (edit_step offset moves it)"
 
 
 @action("edit_step")
@@ -695,7 +767,11 @@ def edit_step(ctx, args):
     if step_kind(obj) == "sketch" and changes and set(changes) <= {"plane", "offset"}:
         plane = changes.get("plane") or where_words.own_plane(obj)
         if plane:
-            return _redefine_sketch_plane(ctx, obj, plane, changes.get("offset"))
+            offset = changes.get("offset")
+            if offset is None and str(plane).upper() in ("XY", "XZ", "YZ"):  # (it was dropped)
+                at, formula = where_words.offset_of(obj)
+                offset = formula or at
+            return _redefine_sketch_plane(ctx, obj, plane, offset)
     edits = [_edit_plan(ctx, args, o) for o in [obj, *others]]
     before = _broken(doc)
     if len(edits) == 1:
@@ -743,7 +819,7 @@ def _edit_plan(ctx, args, obj):
         raise UserError(
             "A sketch is changed with set_sketch_dimension (sizes; keep_through is there too), "
             "add_to_sketch, sketch_constraint and sketch_delete; edit_step takes only its plane "
-            '({"plane": "XZ"}, {"offset": 5}: mm off it, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
+            '({"plane": "XZ"}, {"offset": 5}: mm off it or a formula, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
         )
     if kind == "fillet_sets":
         raise UserError(
@@ -753,6 +829,7 @@ def _edit_plan(ctx, args, obj):
     if (args.get("add_edges") or args.get("add_faces")) and kind != "blend":
         raise UserError("add_edges / add_faces only apply to a fillet or chamfer.")
     changes = _checked_changes(obj, kind, changes)
+    _check_words(obj, kind, changes)
     if kind in _TAKES_BODIES and isinstance(changes.get("bodies"), (list, tuple)):
         changes["bodies"] = [_body_named(ctx, name) for name in changes["bodies"]]
     try:
@@ -836,6 +913,7 @@ def _edit_one(ctx, doc, edit, before):
     obj, kind, changes, work, builder = edit
     state = _edit_state(doc, obj, kind)
     name = obj.Name
+    sizes, way = change_notes.sizes(obj), where_words.extrude_way(obj)
 
     def checked_work():
         work()
@@ -870,7 +948,15 @@ def _edit_one(ctx, doc, edit, before):
             words = " The step was made anew: its id is now %r." % made.Name
     facts = step_words.row(obj) if executor._alive(obj) else ""
     facts += where_words.edges_at(obj) if facts and executor._alive(obj) else ""
-    words += (" It is now: %s." % facts if facts else "") + change_notes.pattern_words(obj)
+    alive = executor._alive(obj)
+    changed = change_notes.changed_words(sizes, change_notes.sizes(obj)) if alive else ""
+    if facts and not (changed and kind == "extrude"):  # (an extrude's facts are its distance)
+        words += " It is now: %s." % facts
+    words += changed + change_notes.pattern_words(obj)
+    if alive:
+        goes = where_words.extrude_way(obj)
+        if goes and goes != way:
+            words += " It goes %s now (was %s)." % (goes, way)
     words += where_words.others_words(obj) if kind in _TAKES_BODIES else ""
     return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
 
@@ -1007,10 +1093,13 @@ def _edit_extrude(doc, feature, changes):
             k: v for k, v in (options.get("expressions") or {}).items() if k != "start_offset"
         }
     if "distance" in changes:
-        options["distance"] = sign * abs(float(changes["distance"]))
+        distance = float(changes["distance"])
+        # (a minus distance goes the other way, as in extrude; a plus one keeps the way it has)
+        options["distance"] = -abs(distance) if distance < 0 else sign * distance
         options["extent"] = "distance"
-    if changes.get("flip"):
-        options["distance"] = -options.get("distance", 10.0)
+    if "flip" in changes:  # (the way extrude's flip means it: true against the profile's normal)
+        away = -1.0 if changes["flip"] else 1.0
+        options["distance"] = away * abs(options.get("distance", 10.0))
     if "through_all" in changes:
         options["extent"] = "all" if changes["through_all"] else "distance"
     records = _later(doc, feature)
@@ -1311,7 +1400,10 @@ def list_parameters(ctx, args):
         "user": reply.parameters_table(
             [
                 reply.usual(
-                    {k: _round(v) if k == "value" else v for k, v in row.items()},
+                    {
+                        k: _round(v) if k == "value" else person_units.shown(v) if k == "shown" else v
+                        for k, v in row.items()
+                    },
                     unit="mm",
                     expression="",
                     comment="",
@@ -1449,7 +1541,9 @@ def set_model_parameter(ctx, args):
         for r in parameters.model_parameters(doc)
         if r["object"] == obj.Name and r["label"] == row["label"]
     ]
-    shown = _round(now[0]["size"]) if now else text
+    shown = change_notes.with_unit(now[0]["size"], row["unit"]) if now else text
     if row["label"] in where_words.minus_side(obj):
         shown = "%s (on the minus side: at -%s)" % (shown, shown)
-    return ctx.done("Done: %s %s = %s." % (obj.Name, row["label"], shown), doc, before)
+    was = change_notes.with_unit(row["size"], row["unit"])
+    said = " (was %s)" % was if now and was != shown else ""
+    return ctx.done("Done: %s %s = %s%s." % (obj.Name, row["label"], shown, said), doc, before)

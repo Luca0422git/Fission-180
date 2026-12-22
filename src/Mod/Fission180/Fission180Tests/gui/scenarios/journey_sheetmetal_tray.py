@@ -3,8 +3,9 @@
 (T = R = 1, K 0.44, gap 1, 2-bend corner relief Round 4 mm at the bend lines' crossing).
 Create Sketch on XY, an 80 x 50 rectangle; Flange, a click inside: a 1 mm plate; Flange on
 all four top edges (four clicks), Height 20: a tray, four mitred corners. MODIFY > Corner
-Closure on the front-right corner with a Round relief: the closed corner laid flat, a
-4 mm hole cut where the bends cross and folded back (less material). Create Flat Pattern
+Closure on the front-right corner with a Round relief: the Flange's own relief put back, the
+corner closed to the rule's gap (the one it had) and the closure's 4 mm hole cut where the
+bends cross: the same corner, but for the two small teeth only a Flange's relief takes. Create Flat Pattern
 from the floor: (80 - 2 (R + T)) + 2 BA + 2 (H - R) by (50 - 2 (R + T)) + 2 BA + 2 (H - R),
 4 bends, every corner relieved (the rule's Round at the three mitred corners, the closure's
 own at the fourth); Export DXF read back: the reliefs are arcs of the outline. Finish Flat
@@ -30,6 +31,12 @@ T = R = 1.0
 BA = math.pi / 2 * (R + 0.44 * T)
 FLAT_X = (LX - 2 * (R + T)) + 2 * BA + 2 * (H - R)
 FLAT_Y = (LY - 2 * (R + T)) + 2 * BA + 2 * (H - R)
+# the tray folded, by hand: the floor to the bends (76 x 46), and round it four walls of section
+# WALL (a quarter ring and 19 mm of sheet), at a way d outside the floor's edge 2 (d - 0.70711)
+# longer than that edge (the mitres, less the gap); 30.83333 is d summed over the section
+WALL = 3 * math.pi / 4 + (H - R)
+BARE = 76 * 46 + 2 * (76 + 46) * WALL + 8 * (7 / 3 + 1.5 * (H - R) - math.sqrt(0.5) * WALL)
+TRAY = BARE - 4 * (6.51957 + sm.CORNER_TEETH)  # less four Round corner reliefs
 O = 0.5 * math.sqrt(2)  # the rule's 1 mm gap: each mitred end 0.5 mm off the bisector
 
 
@@ -204,7 +211,12 @@ def closure_preview():
     v = vol()
     # the closure puts back the Flange's own corner relief, closes the corner and cuts its
     # Round relief there (Fusion's Corner Closure replaces the corner's relief)
-    h.check("the corner changed (closed, its own Round relief)", abs(v - s["tray"]) > 0.5, (v, s["tray"]))
+    h.check("the tray's four corners relieved (by hand)", abs(s["tray"] - TRAY) < 1e-3, s["tray"])
+    h.check(
+        "the corner closed with its own Round relief (by hand)",
+        abs(v - TRAY - sm.CORNER_TEETH) < 1e-3,
+        (v, TRAY),
+    )
     h.shot("2-closure")
     smm.ok()
 

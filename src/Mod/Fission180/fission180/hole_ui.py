@@ -315,10 +315,13 @@ class HolePanel(Panel):
         self.body = hole.owner_body(feature) if feature is not None else commands.find_body()
         self.base = feature.BaseFeature if feature is not None else self._tip()
         self.options = dict(hole.DEFAULTS)
+        self.first_diameter = None
         if feature is None:
             self.options = design_units.start_values(
                 hole.DEFAULTS, LENGTHS, doc, HolePanel.remembered
             )
+            first = design_units.start_values(hole.DEFAULTS, LENGTHS, doc, {})
+            self.first_diameter = first["diameter"]  # (nobody's choice: _tap_type_changed)
             self.options.update(_thread_start(doc))
             self.options["placement"] = "single"
             self.options["flip"] = False
@@ -1274,10 +1277,13 @@ class HolePanel(Panel):
                 # Start from the size nearest to the diameter the hole has now: a tapped
                 # hole keeps its diameter as the tap drill (5 mm: M6x1), a clearance hole
                 # takes the fastener of that diameter (hole_tables.size_for_drill).
-                if tap == "tapped":
-                    d = hole_tables.size_for_drill(
-                        self.standard.currentData(), self.diameter.value()
-                    )
+                # The size every first hole opens with is nobody's choice: the thread stays the
+                # one the dialog started with (0.25 in gave 5/16-18, not 1/4-20).
+                now, first = self.diameter.value(), self.first_diameter
+                if tap == "tapped" and first is not None and abs(now - first) < 1e-6:
+                    d = None
+                elif tap == "tapped":
+                    d = hole_tables.size_for_drill(self.standard.currentData(), now)
                 else:
                     d = tables.closest(self.standard.currentData(), self.diameter.value())
                 if d is not None:

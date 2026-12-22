@@ -174,6 +174,12 @@ CHANGES = (
 
 # (words, [(id, question, default)], recipe or "")
 THINGS = (
+    (("jar", "screw on", "screw cap", "screw lid", "bottle cap"),
+     [("across", "The neck's thread, measured: outside diameter, pitch, and how much of it goes in?",
+       "as measured on the jar")], "recipes/jar-with-screw-lid.md"),
+    ((r"shelf(?! life)", "shelves"),
+     [("size", "How deep is the shelf, what does it carry, and how many brackets hold it?",
+       "200 mm deep, 10 kg on two brackets: legs of 150 and 100 mm, 40 mm wide, 2 mm steel")], ""),
     (("phone", "tablet", "ipad"),
      [("held", "How thick is it with its case, and does the charger have to stay in?",
        "up to 14 mm, upright or sideways, room for the plug")], ""),
@@ -210,7 +216,7 @@ THINGS = (
        "the numbers given, with 0.4 mm of room, 15 mm up the leg")], ""),
 )  # fmt: skip
 
-_NOUNS = (
+NOUNS = (
     "adapter|adaptor|ball|base|bin|block|bottle|bowl|box|bracket|bushing|button|cap|case|clamp|"
     "clip|coaster|container|cover|cube|cup|dial|dish|disc|enclosure|foot|frame|gear|grip|handle|"
     "hanger|hinge|holder|hook|housing|key ?ring|knob|lamp|leg|lever|lid|mount|name ?plate|"
@@ -221,7 +227,7 @@ _NAMED = re.compile(
     r"^ (?:please |can you |could you |hi |hey )*(?:(?:make|create|design|model|build|print|draw|"
     r"i need|i want|i d like|give)(?: me| us)? )?(?:an? |some |one |two |new |another )*"
     r"(?:something (?:to|for|that)\b|(?:(?!(?:%s|for|on|in|of|with|to)\b)[a-z0-9.]+ ){0,3}?"
-    r"(?:%s)s?\b)" % (_IT, _NOUNS)
+    r"(?:%s)s?\b)" % (_IT, NOUNS)
 )
 _TWO_PARTS = re.compile(r"\b(?:lid|cover)\b|\b(?:and|with) (?:the|a|an|its) (?:tray|saucer|cap)\b")
 
@@ -276,8 +282,8 @@ def know(text, change_id=""):
         _TWO_PARTS.search(text) or re.search(r"\b(?:snap|slide|fit)\w*\b", text)
     ):
         out.append(
-            "Parts that come apart are bodies of their own (new_body), 0.2 mm of room on each "
-            "side where they slide into each other."
+            "Parts that come apart are bodies of their own (new_body; a component each when they "
+            "move), 0.2 mm of room on each side where they slide into each other."
         )
     return out[:3]
 

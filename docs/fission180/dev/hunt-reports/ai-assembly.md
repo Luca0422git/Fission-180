@@ -7,7 +7,7 @@ lamp arm, a gripper with mirrored fingers on one motor.
 
 ## Next
 
-- Everything planned is done; what is left is under "Not done" and "Wishes".
+- Nothing open; what is left, and why, is below.
 
 ## Merged with the combined next version (1c51313345)
 
@@ -110,28 +110,31 @@ its component, a joint that puts one part into the other), get_design / inspect_
 joins, limits, links, grounded, where each component stands), check_design (joints that do not hold, loose
 parts), insert_hardware (what, where, which side, held by what, what it runs into).
 
-## Not done, not confirmed
+## What is left, and why
 
-- Drawings of gears still take 1 to 2 minutes: what is left is mostly FreeCAD's own hidden-line work (C++; needs
-  a full build). An AI app that gives up after a minute would not see the answer.
-- Interference between two gears takes 3 to 5 s each time; a study of a gearbox with three steps 15 to 19 s.
-- Dimension texts of short vertical sizes stand on their line in the DXF picture (as before).
-- The parts list of a sheet that is too small covers a view; the answer says so, it does not pick a
-  bigger sheet by itself.
-- Change Parameters in the window still lists a joint's switched-off limits as 0 (hiding them would
-  renumber d1, d2 of designs that exist).
+- Drawings of gears take 1 to 2 minutes, and interference between two gears 3 to 5 s: FreeCAD's own hidden-line and
+  solid work (C++; needs a full build).
+- The parts list of a sheet that is too small covers a view: the answer says so and names the ways out; the sheet's
+  size stays the person's (or the AI's) choice.
+
+Closed in the closing round (2026-12-22):
+
+- **Numbers of short sizes** ("2.75" of a thin plate) stood across their extension lines: they stand beside the
+  size, with the arrows outside, in the drawing and in its DXF (`text_middle`, `_dxf_size_line`).
+- **Change Parameters listed switched-off limits as 0**: only those that are on are listed. Nothing is renumbered:
+  names are kept with each size since.
 
 ## Wishes for the shared parts
 
-- **Executor**: every build answer ends with the volume and size of every body. With 13 bodies that is
-  most of the answer, call after call; only the bodies that changed would do.
-- **plan_approach**: "build a toggle clamp ... and a drawing" in an empty design planned the drawing only;
-  "two-stage gear reduction" too. It should start with the parts, components, joints, limits.
-- **Instructions**: say that numbers are design coordinates; that every moving part is a component;
-  name edit_joint, motion_study with interference, and drawing_sheet with bodies and dimensions.
-- **Catalogue**: `gear` has no rotation and no offset along its axis: each gear in a train needs a
-  move_copy more. `get_help` has no topic for assemblies. A recipe for limits and for part sheets.
-- **list_tools** "set joint limits" answered `joint`; it should answer `edit_joint` now (its words do).
+All answered (`design_tools.WISHES` runs them):
+
+- Every build answer listed every body: with more than a few, only what changed is listed ("12 others as before").
+- **plan_approach** starts with parts, components, joints and limits for a toggle clamp, a gripper, a gear
+  reduction and the like, then the drawing.
+- **get_help topic assemblies**: design coordinates, a component for each moving part, limits, links, gears that
+  mesh, interference on the way, part sheets.
+- **gear** has `rotation` and `offset` along its axis (the answer says the turn that meshes).
+- **list_tools** "set joint limits" answers `edit_joint` first.
 
 ## Tests run
 

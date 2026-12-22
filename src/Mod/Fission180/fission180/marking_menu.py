@@ -53,9 +53,7 @@ def asked_spot():
 
 class MarkingMenu(QtWidgets.QWidget):
     taken = None  # what the right click itself selected (right_click.take)
-    # (here too: a menu with an __init__ of its own, the sketch's, had none, and every row of its
-    # list ended in an error instead of its command)
-    asked_at = asked_spot = None
+    asked_at = asked_spot = None  # (remember_spot)
 
     def __init__(self, center, parent=None, taken=None):
         super().__init__(parent, window_flags())
@@ -65,8 +63,7 @@ class MarkingMenu(QtWidgets.QWidget):
         # before building, so buttons size themselves with it
         neon_qss_panels.style(self, STYLE, "marking")
         self.ensurePolished()
-        self.asked_at = QtCore.QPoint(center)
-        self.asked_spot = pointer.spot()
+        self.remember_spot(center)
         available = registry.available_commands()
         size = 2 * RADIUS + 200
         self.resize(size, size + 220)
@@ -106,6 +103,12 @@ class MarkingMenu(QtWidgets.QWidget):
         self._listing = listing
         self._shape(mid)
         _last_menu["widget"] = self
+
+    def remember_spot(self, center):
+        """Where it was opened (asked_at, asked_spot). The sketch's menu, which builds itself,
+        calls it too."""
+        self.asked_at = QtCore.QPoint(center)
+        self.asked_spot = pointer.spot()
 
     def _shape(self, mid):
         """Cut the window to the ring, the buttons and the list: no rectangle behind
