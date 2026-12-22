@@ -144,6 +144,52 @@ class DocumentTabs(QtWidgets.QTabBar):
         except Exception as exc:
             warn("document tab: %s" % exc)
 
+    def contextMenuEvent(self, event):
+        """Right-click a tab: Close, Close Others, Close All."""
+        try:
+            index = self.tabAt(event.pos())
+            if index < 0:
+                return
+            event.accept()
+            menu = QtWidgets.QMenu(self)
+            menu.setObjectName("Fission180TabMenu")
+            menu.addAction("Close").triggered.connect(lambda _=False: self._close(index))
+            others = menu.addAction("Close Others")
+            others.setEnabled(self.count() > 1)
+            others.triggered.connect(lambda _=False: self._close_all(index))
+            menu.addAction("Close All").triggered.connect(lambda _=False: self._close_all())
+            menu.exec_(event.globalPos())
+        except Exception as exc:
+            warn("document tab menu: %s" % exc)
+
+    def _close_all(self, keep=None):
+        """Every tab's design closes; `keep`: the tab whose design stays (it comes to the
+        front first)."""
+        try:
+            from . import versions_ui
+
+            name = None
+            if keep is not None:
+                bar = mdi_tabs()
+                if bar is None or not 0 <= keep < bar.count():
+                    return
+                bar.setCurrentIndex(keep)
+                area = _area()
+                shown = area.activeSubWindow() if area is not None else None
+                home = shown is not None and (
+                    shown.widget() is None
+                    or shown.widget().objectName() == "Fission180Home"
+                    or shown.widget().findChild(QtWidgets.QWidget, "Fission180Home") is not None
+                )
+                doc = None if home else versions_ui._active_doc()  # (Home shows no design)
+                if doc is None and not home:
+                    return
+                name = doc.Name if doc is not None else None
+            versions_ui.close_all(name)
+            QtCore.QTimer.singleShot(0, self.sync)
+        except Exception as exc:
+            warn("close all: %s" % exc)
+
     def _close(self, index):
         try:
             bar = mdi_tabs()

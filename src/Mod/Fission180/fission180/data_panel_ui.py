@@ -197,7 +197,7 @@ class _CardDelegate(QtWidgets.QStyledItemDelegate):
 
 class DataPanelList(QtWidgets.QListWidget):
     """The cards. Dragging a design starts a drag that an open design's 3D view takes (a
-    copy goes in); a folder card takes designs dropped on it (they move there); files
+    copy goes in); a folder card takes designs and folders dropped on it (they move there); files
     dropped from the computer's file manager are copied into the folder shown.
 
     The drag is started here (a press on a design card, then a move of a few pixels), not
@@ -224,7 +224,7 @@ class DataPanelList(QtWidgets.QListWidget):
             if event.button() == QtCore.Qt.LeftButton:
                 pos = event.position().toPoint()
                 item = self.itemAt(pos)
-                if item is not None and item.data(ROLE)[0] == "design":
+                if item is not None and item.data(ROLE)[0] in ("design", "folder"):
                     self._press = pos
         except Exception as exc:
             warn("data panel: %s" % exc)
@@ -259,7 +259,9 @@ class DataPanelList(QtWidgets.QListWidget):
 
     def startDrag(self, supported):
         try:
-            paths = self.panel.selected_insertables()
+            paths = self.panel.selected_insertables() + [
+                i.data(ROLE)[1] for i in self.selectedItems() if i.data(ROLE)[0] == "folder"
+            ]
             if not paths:
                 return
             if DRAG_HOOK is not None:
@@ -1892,7 +1894,11 @@ class DataPanel(QtWidgets.QWidget):
         moved = []
         for path in dp.move_target(paths, folder):
             try:
-                if core.is_cad_file(path):
+                if os.path.isdir(path):
+                    new = vui.move_folder(path, folder)
+                    if new:
+                        moved.append(new)
+                elif core.is_cad_file(path):
                     target = dp.upload_target(folder, path)
                     os_files.move_path(path, target)
                     log("moved %s to %s" % (path, target))

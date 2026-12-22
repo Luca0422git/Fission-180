@@ -162,6 +162,15 @@ class DropTests(unittest.TestCase):
         self.assertEqual(dp.move_target([inside], self.robots), [])
         self.assertEqual(dp.move_target([os.path.join(self.root, "notes.txt")], self.robots), [])
 
+    def test_a_folder_takes_a_folder_but_never_itself(self):
+        parts = os.path.join(self.root, "PartsX")
+        os.makedirs(parts)
+        self.assertEqual(dp.move_target([parts], self.robots), [parts])
+        self.assertEqual(dp.move_target([parts], parts), [])
+        self.assertEqual(dp.move_target([parts], self.root), [])  # (it is there already)
+        os.makedirs(os.path.join(self.robots, "PartsX"))
+        self.assertEqual(dp.move_target([parts], self.robots), [])  # (the name is taken)
+
     def test_only_designs_go_into_a_design(self):
         self.assertTrue(dp.insertable(self.arm))
         self.assertFalse(dp.insertable(os.path.join(self.root, "gone.FCStd")))
