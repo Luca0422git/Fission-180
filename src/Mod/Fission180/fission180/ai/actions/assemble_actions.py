@@ -281,6 +281,11 @@ def ground(ctx, args):
     if part is None:
         raise UserError("%r is not a component or body." % args["component"])
     on = args.get("ground", True)
+    if args.get("pin") is not None:
+        ctx.change(lambda: _joint_error(lambda: joints.pin(part, bool(args["pin"]))))
+        return bridge_core.result(
+            "%s is %s." % (part.Label, "pinned" if joints.is_pinned(part) else "not pinned")
+        )
 
     def work():
         try:

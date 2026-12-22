@@ -3022,6 +3022,33 @@ def toggle_ground(obj):
     return True
 
 
+def toggle_pin(obj):
+    """Pin / Unpin a component (browser right-click, the Pin command): Fusion's old Ground."""
+    part = joints.part_of(obj) if obj is not None else None
+    if part is None:
+        commands.tell("Pick a body or component to pin.")
+        return False
+    if not commands.finish_open_dialog():
+        return False
+    stop_animation()
+    doc = part.Document
+    on = not joints.is_pinned(part)
+    doc.openTransaction("%s %s" % ("Pin" if on else "Unpin", part.Label))
+    try:
+        joints.pin(part, on)
+        attach_views(doc)
+        joints.solve(doc)
+        preview.recompute(doc)
+    except Exception as exc:
+        _close_step(doc, abort=True)
+        warn("Pin: %s" % exc)
+        commands.tell(str(exc))
+        return False
+    _close_step(doc)
+    _refresh_browser()
+    return True
+
+
 def toggle_lock(joint):
     """Lock / Unlock a joint where it stands (browser right-click, Fusion)."""
     if joint is None or not joints.is_joint(joint):
@@ -3579,6 +3606,20 @@ class GroundCommand(_Command):
         toggle_ground(entries[0][0])
 
 
+class PinCommand(_Command):
+    text = "Pin / Unpin"
+    tip = "Fix the selected component where it is in this design (or free it again)."
+    icon = "pinned"
+
+    def run(self):
+        doc = App.ActiveDocument
+        entries = _selection_entries(doc) if doc is not None else []
+        if not entries:
+            commands.tell("Select a body or component first (click it, or its browser row).")
+            return
+        toggle_pin(entries[0][0])
+
+
 class CapturePositionCommand(_Command):
     text = "Capture Position"
     tip = "Record where the components stand now as a step in the timeline."
@@ -3660,9 +3701,6 @@ def drive(joint):
     """Drive Joints on one joint (browser right-click)."""
     if not commands.finish_open_dialog():
         return None
-    if joints.is_locked(joint):
-        commands.tell(joints.locked_text(joint))
-        return None
     try:
         from .bodies_panel import _open
 
@@ -3679,6 +3717,7 @@ COMMANDS = {
     "Fission180_RigidGroup": RigidGroupCommand,
     "Fission180_DriveJoints": DriveJointsCommand,
     "Fission180_Ground": GroundCommand,
+    "Fission180_Pin": PinCommand,
     "Fission180_CapturePosition": CapturePositionCommand,
     "Fission180_RevertPosition": RevertPositionCommand,
 }

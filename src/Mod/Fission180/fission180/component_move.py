@@ -76,10 +76,7 @@ def refusal(part):
         from . import joints
 
         if joints.is_part(part) and joints.is_grounded(part):
-            return (
-                "%s is grounded, so it cannot move. Unground it first (right-click it in the "
-                "browser > Unground From Parent)." % part.Label
-            )
+            return joints.held_text(part)
     except Exception:
         pass
     try:
