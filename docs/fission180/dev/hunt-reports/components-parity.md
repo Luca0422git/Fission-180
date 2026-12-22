@@ -86,6 +86,9 @@ Part 6 and `parity/shell-draft-scale.md` S2b).
 
 ## Tests run
 
+The second list, on the code with `develop` of 2026-12-22 merged in: see `assembly-workflows.md`, "Tests run".
+The first list:
+
 `origin/develop` had nothing newer to merge. On the final code (6859e10fee):
 
 ```

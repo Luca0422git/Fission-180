@@ -94,7 +94,34 @@ Scenario `assembly_speed` (60 components; `FISSION180_ASSEMBLY_PARTS`, `FISSION1
 
 ## Tests run
 
-TESTS
+`develop` of 2026-12-22 15:32 (release 4.5.3 and 343 newer commits) is merged in. On the merged code (1cbc193c):
+
+```
+golden summary: {'pass': 726, 'xfail': 2}          (the 2 expected failures are older)
+Ran 7497 tests in 557 files: 4 files failed, 1 of them fixed since (below)
+232 window scenarios of the area: 231 PASS, rebuild_qa_joints FAILED (below)
+assembly_speed with 500 parts: PASS
+rebuild 178, rebuild-mcp 15, recognize 71: 0 failed
+assembly_workflows_check 62, component_parity_check 81, insert_export_check 16: none BAD
+```
+
+**Fixed: importing a SAT file with Insert stopped with an error on `develop`** (not in a release). The body names of
+STEP files and the new SAT import had met there. `step_import._read_sat`; `exchange_formats_check` 39 of 39 after.
+This is the one code change since the round above.
+
+**Fail in the same way on plain `develop` (f314a62a), run beside it; not mine, not touched:**
+
+- `rebuild_qa_joints`: the scenario's helper `r.tool(name, ...)` gets a tool argument called `name`.
+- `test_left_geometry_freecad`: lofted sheet metal bends, 3 checks (volume, faces).
+- `test_advice_readings_freecad`: 32 checks run, the test expects 26 (`CHECKS`).
+- AI documentation examples: 28 answers differ from the recorded pages (record again).
+- AI agent end to end: 5 checks, about a construction plane half way along a sketched line, and one long answer.
+- The headless tool list: 3 calls of `sketch_autoconstrain` (the sketch is fully constrained already).
+
+`test_ai_docs_contract`: `make_ai_docs.py` must be run at the merge (two parity pages changed here).
+
+`test_big_part_speed` went over once (25.2 s, 25 allowed) with two window lanes beside it; alone and in the round
+above it passes.
 
 ## Change list
 
@@ -105,3 +132,6 @@ TESTS
 - What is pasted into another design can be seen at once.
 - Hardware picks an M4 screw for a 4.4 mm hole.
 - Large assemblies open, undo and rebuild faster.
+- Break Link of an inserted configuration works when its file was moved or deleted.
+- Importing a SAT file with Insert works again (`develop` only, never released).
+- The history marker is not taken out of your hand while you drag it.
