@@ -24,7 +24,7 @@ from . import warn
 WORKSPACES = ("animation", "simulation", "manufacture", "view")
 
 # Keys that change the design (Fusion's design shortcuts do nothing in another workspace):
-# Press Pull, Extrude, Fillet, Hole, Move, Joint, Appearance, copy / paste, Compute All,
+# Press Pull, Extrude, Fillet, Hole, Move, Joint, Toggle Visibility, Appearance, copy / paste, Compute All,
 # Delete and the sketch tools.
 DESIGN_KEYS = (
     "Del",
@@ -35,6 +35,8 @@ DESIGN_KEYS = (
     "H",
     "M",
     "J",
+    "Shift+J",
+    "V",
     "A",
     "Ctrl+C",
     "Ctrl+V",

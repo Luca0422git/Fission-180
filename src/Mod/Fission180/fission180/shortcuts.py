@@ -21,7 +21,8 @@ import stat
 from . import config, log, warn
 
 _bound = {}  # normalised key -> (command name, QShortcut)
-REPEATING = ("Std_Undo", "Std_Redo")  # the only keys that go on while held
+# the only keys that go on while held
+REPEATING = ("Std_Undo", "Std_Redo", "Std_ViewZoomIn", "Std_ViewZoomOut")
 _parked = {}  # FreeCAD command -> the shortcut it had before
 # QActions of FreeCAD's that hold one of Fission 180's keys without being a command with a
 # shortcut of its own (Freeze View's Shift+F is an entry of the Std_FreezeViews group): two
@@ -161,6 +162,7 @@ def apply():
         return
     mapping = current_map()
     keys = {normalise(k) for k in mapping.values() if k}
+    keys |= {normalise(also) for key, also in config.ALSO_KEYS.items() if normalise(key) in keys}
     # Park every FreeCAD shortcut on one of our keys (including on our target commands
     # themselves, e.g. the Sketcher's own "D"), so each key has exactly one owner.
     try:
@@ -199,6 +201,9 @@ def apply():
             skipped.append(name)
             continue
         shortcut = QtGui.QShortcut(QtGui.QKeySequence(key), main)
+        also = config.ALSO_KEYS.get(key)
+        if also:
+            shortcut.setKeys([QtGui.QKeySequence(key), QtGui.QKeySequence(also)])
         shortcut.setContext(QtCore.Qt.WindowShortcut)
         # A key held a moment too long repeats (the keyboard's auto-repeat): E held opened
         # Extrude again and again, each time dropping the dialog before and with it the face

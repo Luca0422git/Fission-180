@@ -188,7 +188,19 @@ SHORTCUTS = {
     "Fission180_ComponentColors": "Shift+N",  # Fusion: Display Component Colors
     "Fission180_MeshShowFaceGroups": "Shift+F",  # Fusion: Display Mesh Face Groups
     "Fission180_ViewportsToggle": "Shift+1",  # Fusion: Shift+! switches Multiple Views
+    # Autodesk's "Fusion keyboard shortcuts reference" (help): these too
+    "Fission180_ToggleVisibility": "V",
+    "Fission180_AsBuiltJoint": "Shift+J",
+    "Fission180_NextTab": "Ctrl+Tab",  # cycles through the open designs, in the tabs' order
+    "Fission180_PreviousTab": "Ctrl+Shift+Tab",
+    "Fission180_PreviousWorkspace": "Ctrl+[",
+    "Fission180_NextWorkspace": "Ctrl+]",
+    "Std_ViewZoomIn": "Ctrl++",
+    "Std_ViewZoomOut": "Ctrl+-",
 }
+
+# A second key for a command, as the first one is typed on many keyboards: "+" without Shift
+ALSO_KEYS = {"Ctrl++": "Ctrl+="}
 
 # When Fission 180 has its own Fusion-style version of a command, the key runs that
 # one instead (the ribbon does the same: see the ("Fission180_X", "FreeCAD_X") pairs

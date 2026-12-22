@@ -112,6 +112,40 @@ def _picked():
     return found
 
 
+class ToggleVisibilityCommand(_Command):
+    title = "Toggle Visibility"
+    tip = "Hide the selected bodies, components or sketches, or show them again (V)"
+    icon = "nav_display"
+
+    def run(self):
+        found = _picked()
+        if not found:
+            commands.tell("Select a body, component or sketch first.")
+            return
+        toggle_visibility(found)
+
+
+def toggle_visibility(objects):
+    """What a click on the eye of their browser rows does: all of them take the new state of the
+    first. They stay selected, so that the same key brings them back."""
+    from . import body_visibility, browser_core, browser_ui
+
+    rows = browser_ui.widget()
+    if rows is not None and rows._doc is not objects[0].Document:
+        rows = None
+    if rows is not None:
+        rows.refresh(force=True)
+        names = {obj.Name for obj in objects}
+        nodes = [n for n in browser_core.walk(rows._tree) if n["object"] in names]
+        nodes = [n for n in nodes if n["visible"] is not None]
+        if nodes:
+            rows._set_visible_rows(nodes, not rows._shows(nodes[0]))
+            return
+    show = not objects[0].ViewObject.Visibility
+    for obj in objects:
+        body_visibility.set_shown(obj, show)
+
+
 class _FindCommand(_Command):
     def IsActive(self):
         return bool(Gui.Selection.hasSelection())
@@ -163,6 +197,7 @@ COMMANDS = {
     "Fission180_ShowProfile": ShowProfileCommand,
     "Fission180_ShowSketchDimensions": ShowDimensionsCommand,
     "Fission180_ShowAllComponents": ShowAllComponentsCommand,
+    "Fission180_ToggleVisibility": ToggleVisibilityCommand,
     "Fission180_FindInBrowser": FindInBrowserCommand,
     "Fission180_FindInWindow": FindInWindowCommand,
 }
