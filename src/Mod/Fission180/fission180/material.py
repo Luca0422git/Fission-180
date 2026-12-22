@@ -20,7 +20,7 @@ again (restore_user_materials).
 """
 
 from . import appearance, bodies
-from . import transactions
+from . import transactions, typed_number
 
 # (key, label, FreeCAD library material, look key, group)
 LIBRARY = [
@@ -407,9 +407,9 @@ def copy_values(values):
         if text is None or str(text).strip() == "":
             continue
         try:
-            number = float(str(text).replace(",", "."))
-        except ValueError:
-            raise MaterialError("%s is a number." % label) from None
+            number = typed_number.number(str(text).strip())
+        except ValueError as exc:
+            raise MaterialError("%s: %s" % (label, exc)) from None
         if number != number or number in (float("inf"), float("-inf")):
             raise MaterialError("%s is a number." % label)
         if prop == "PoissonRatio":
@@ -455,9 +455,9 @@ def _checked_density(value):
     """A density typed (g/cm^3) as a number, or MaterialError. ("nan" and "1e400" are numbers
     to Python: a body made of such a material had no mass or an endless one.)"""
     try:
-        number = float(str(value).replace(",", "."))
-    except (TypeError, ValueError):
-        raise MaterialError("The density is a number in g/cm³.") from None
+        number = typed_number.number(str(value).strip())
+    except (TypeError, ValueError) as exc:
+        raise MaterialError("The density is a number in g/cm³ (%s)" % exc) from None
     if number != number:
         raise MaterialError("The density is a number in g/cm³.")
     if number <= 0:

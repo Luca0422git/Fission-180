@@ -29,6 +29,25 @@ class HeadlessHost(executor.Host):
         if overwrite_option:
             self.overwrite_option = overwrite_option  # (fission180-cli: --force)
         self.relative_base = relative_base  # (fission180-cli: where the command was typed)
+        # what is kept until the design changes (Manufacture's setups) is kept here too: the
+        # window's panels switch this on, without a window everything was worked out again
+        from .. import doc_epoch
+
+        doc_epoch.install()
+        _watch_designs()
+
+
+def _watch_designs():
+    """What the window starts with itself, before a design opens: the watches that keep a
+    design whole when an early step changes. Without them a design opened from its file lost
+    its round corners when its first sketch got a new width (FreeCAD gives the edges new names
+    then; picks.py finds them again)."""
+    try:
+        from .. import timeline_ops
+
+        timeline_ops.install_guard()
+    except Exception as exc:
+        warn("headless: the watches over a design did not start: %s" % exc)
 
 
 def call(tool, args=None, host=None):
@@ -98,6 +117,10 @@ FORMATS = {
     ".stl": "stl",
     ".3mf": "3mf",
     ".obj": "obj",
+    ".fbx": "fbx",
+    ".usdz": "usdz",
+    ".usda": "usda",
+    ".sat": "sat",
     ".brep": "brep",
     ".brp": "brep",
     ".fcstd": "fcstd",

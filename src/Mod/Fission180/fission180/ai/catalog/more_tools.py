@@ -46,8 +46,10 @@ SURFACE_OPTIONS = (
     "extent distance|to_object|all, distance, distance2, taper, taper2, flip, operation "
     "new_body|new_component; revolve: type angle|to|full, direction, angle, angle2; sweep: "
     "type single|rail, distance, distance2, orientation, twist, taper, scaling; loft: guide, "
-    "closed, merge, start_/end_condition, _weight, _angle; patch: continuity connected|"
-    "tangent|curvature, weight, group_edges; ruled: ruled_type tangent|normal|direction, "
+    "closed, merge, start_/end_condition, _weight, _angle, start_points (per profile "
+    "[x, y, z] or null); patch: continuity connected|"
+    "tangent|curvature, weight 0.1..2 (0.5; how full), group_edges (false: edge_continuity "
+    "and edge_weight, a list each, one per edge); ruled: ruled_type tangent|normal|direction, "
     "distance, angle, alternate, mitered; offset: distance; boundary_fill: remove_tools, "
     "operation join|cut|intersect|new_body; thicken: thickness, direction, thicken_type "
     "sharp|rounded, operation; untrim: loop_type all|internal|external, extend, distance; "
@@ -458,6 +460,43 @@ define(
     examples=[example({"bodies": ["Extrude1"], "label": "Base"}, "Extrude1's body as Base")],
 )
 define(
+    "move_to_component",
+    "Move into component",
+    "assemble",
+    "BROWSER > drag a body or component onto a component (or Cut, Paste)",
+    "Move bodies or components into another component; they stay where they stand. Leave "
+    "component out for the design's top level.",
+    schema(
+        {
+            "targets": step_ids("the bodies / components to move"),
+            "component": step_id("the component they go into"),
+        },
+        ["targets"],
+    ),
+    own_id=False,
+    title_fn=lambda a: "AI: Move into %s" % (a.get("component") or "the design"),
+    examples=[example({"targets": ["Extrude2"], "component": "Lid"}, "the body goes into Lid")],
+)
+define(
+    "find_bodies",
+    "Find bodies",
+    "inspect",
+    "SELECT > Select by Size, Select by Boundary",
+    "The shown bodies of a size (mm, between opposite corners of their box) and / or wholly "
+    "inside a box, smallest first: the screws of an imported assembly, say. Their ids fit "
+    "show_hide, move_to_component, delete.",
+    schema(
+        {
+            "min_size": length("at least this size"),
+            "max_size": length("at most this size"),
+            "inside": kit.numbers(6, "a box: x, y, z of one corner, then of the opposite one"),
+        }
+    ),
+    changes=False,
+    needs=("design",),
+    examples=[example({"max_size": 25}, "every small part")],
+)
+define(
     "copy_component",
     "Copy / paste component",
     "assemble",
@@ -524,7 +563,7 @@ _JOINT_SIDE = obj(
         "joint_origin": step_id("a joint origin (joint_origin) instead of an element"),
     },
     ["component"],
-    "one side of a joint: a component and an element of it with a snap point",
+    "a component and an element of it with a snap point",
 )
 
 
@@ -616,8 +655,8 @@ define(
     "assemble",
     "ASSEMBLE > Drive Joints",
     "Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; "
-    "what hangs on it follows. joint: its id. lock: true holds it where it stands (nothing moves "
-    "it), false lets it move again.",
+    "what hangs on it follows. joint: its id. lock: true holds it where it stands then (nothing "
+    "moves it), false frees it first.",
     schema(
         {"joint": step_id("the joint"), "angle": angle(), "slide": length(), "lock": boolean()},
         ["joint"],
@@ -634,9 +673,14 @@ define(
     "Ground / unground",
     "assemble",
     "BROWSER > a component > Ground",
-    "Ground a component (it never moves when joints solve) or unground it (ground: false).",
+    "Ground a component (it never moves when joints solve) or unground it (ground: false). "
+    "pin: true fixes it in the design itself, false unpins it.",
     schema(
-        {"component": step_id("the component or body"), "ground": boolean(default=True)},
+        {
+            "component": step_id("the component or body"),
+            "ground": boolean(default=True),
+            "pin": boolean(),
+        },
         ["component"],
     ),
     own_id=False,
@@ -676,8 +720,10 @@ define(
     "inspect",
     "INSPECT > Interference",
     "Find where bodies overlap (Fusion's Interference): every pair that overlaps with the "
-    "overlapping volume (mm3). bodies: step ids (default every body); include_coincident: "
-    "count bodies that only touch.",
+    "overlapping volume (mm3) and where: places, the biggest first, each with its box (design "
+    "coordinates), its thinnest side (about how far to move) and the faces of either body that "
+    "bound it. bodies: step ids (default every body); include_coincident: count bodies that "
+    "only touch.",
     schema(
         {
             "bodies": step_ids("the bodies (default: all)"),

@@ -450,6 +450,18 @@ EXAMPLES = [
         "note": "make the first line horizontal",
     },
     {
+        "tool": "sketch_autoconstrain",
+        "setup": "sketch_lines",
+        "args": {"sketch": "Sketch1", "preview": True},
+        "note": "what it would add (nothing is changed yet)",
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "setup": "sketch_lines",
+        "args": {"sketch": "Sketch1"},
+        "note": "the constraints and dimensions the lines still miss, in one step",
+    },
+    {
         "tool": "sketch_dimension",
         "setup": "sketch_lines",
         "args": {
@@ -890,6 +902,22 @@ EXAMPLES = [
         ],
     },
     {"tool": "ground", "setup": "components", "args": {"component": "Base"}, "note": "fix Base"},
+    {
+        "tool": "find_bodies",
+        "setup": "components",
+        "args": {"max_size": 50},
+        "note": "every body smaller than 50 mm, corner to corner: the wheel, not the base",
+    },
+    {
+        "tool": "move_to_component",
+        "setup": "components",
+        "setup_extra": [
+            call("new_body", label="Pin"),
+            call("primitive", kind="cylinder", diameter=4, height=20),
+        ],
+        "args": {"targets": ["Pin"], "component": "Base"},
+        "note": "the pin was made in the wheel; it goes into the base and stays where it stands",
+    },
     {
         "tool": "pattern_components",
         "setup": "components",
@@ -1864,6 +1892,35 @@ ASM_SLIDER = ASM_HINGED + [
         },
     ),
 ]
+# a disc turning about a point 4 mm beside its centre, and a block that slides along Y
+ASM_CAM = EMPTY + [
+    call("new_component", label="Base"),
+    call("create_sketch", plane="XY", geometry=[{"rect": [-40, -40, 40, 40]}]),
+    call("extrude", profile="Sketch1", distance=5),
+    call("ground", component="Base"),
+    call("new_component", label="Cam"),
+    call("create_sketch", plane="XY", offset=5, geometry=[{"circle": [4, 0, 10]}]),
+    call("extrude", profile="Sketch2", distance=6),
+    call("new_component", label="Follower"),
+    call("create_sketch", plane="XY", offset=5, geometry=[{"rect": [-25, 20, 25, 30]}]),
+    call("extrude", profile="Sketch3", distance=6),
+    call(
+        "as_built_joint",
+        type="revolute",
+        components=["Cam", "Base"],
+        position={"component": "Base", "face": TOP, "snap": "centre"},
+    ),
+    call(
+        "as_built_joint",
+        type="slider",
+        components=["Follower", "Base"],
+        position={
+            "component": "Base",
+            "face": {"normal": [0, 1, 0], "count": 1},
+            "snap": "centre",
+        },
+    ),
+]
 ASM_PIN = ASM_ARM + [
     call("new_component", label="Pin"),
     call("create_sketch", plane="XY", offset=10, geometry=[{"circle": [80, 30, 2]}]),
@@ -1905,12 +1962,19 @@ SETUPS.update(
         "asm_hinged": ASM_HINGED,
         "asm_moved": ASM_HINGED + [call("drive_joint", joint="Joint", angle=20)],
         "asm_slider": ASM_SLIDER,
+        "asm_cam": ASM_CAM,
         "asm_pin": ASM_PIN,
         "master_saved": MASTER_SAVED,
         "sketch_circle": SKETCH_CIRCLE,
         "plate_sketch_above": PLATE_SKETCH_ABOVE,
         "plate_projected": PLATE_SKETCH_ABOVE
         + [call("sketch_project", sketch="Sketch2", kind="project", faces=TOP)],
+        "two_views": [
+            call("new_design", name="Example"),
+            call("create_curve_sketch", plane="XZ", curves=[{"line": [0, 0, 20, 10]}]),
+            call("create_curve_sketch", plane="XY", curves=[{"line": [0, 0, 20, 20]}]),
+            call("create_curve_sketch", plane="YZ", curves=[{"point": [0, 0]}]),
+        ],
     }
 )
 EXAMPLES += [
@@ -1941,6 +2005,15 @@ EXAMPLES += [
         "setup": "asm_slider",
         "args": {"joints": ["Joint", "Joint001"], "values": [360, 36]},
         "note": "a turn of the arm slides the block 36 mm",
+    },
+    {
+        "tool": "tangent_relationship",
+        "setup": "asm_cam",
+        "args": {
+            "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+            "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+        },
+        "note": "the follower rides on the cam: drive_joint the cam and it goes up and down",
     },
     {
         "tool": "contact",
@@ -2071,10 +2144,37 @@ EXAMPLES += [
         "note": "the plate's top outline into the sketch above it",
     },
     {
+        "tool": "sketch_project",
+        "setup": "two_views",
+        "args": {
+            "sketch": "Sketch3",
+            "kind": "intersection_curve",
+            "from_sketch": "Sketch1",
+            "curves": [0],
+            "with_sketch": "Sketch2",
+            "with_curves": [0],
+        },
+        "note": "the bent wire whose side view and top view are drawn",
+    },
+    {
         "tool": "sketch_break_link",
         "setup": "plate_projected",
         "args": {"sketch": "Sketch2", "projected": [0]},
         "note": "one projected edge of the plate's outline becomes the sketch's own line",
+    },
+    {
+        "tool": "sketch_in_space",
+        "setup": "sketch_lines",
+        "args": {
+            "sketch": "Sketch1",
+            "curves": [{"line": [[0, 0, 0], [0, 0, 30], [20, 0, 30]]}],
+            "fillets": [{"at": [0, 0, 30], "radius": 5}],
+            "constraints": [
+                {"kind": "parallel", "items": ["l0", "Z"]},
+                {"kind": "parallel", "items": ["l1", "X"]},
+            ],
+        },
+        "note": "a pipe path that goes up and turns, its corner rounded",
     },
 ]
 

@@ -186,6 +186,7 @@ SHORTCUTS = {
     "Fission180_Cut": "Ctrl+X",
     "Fission180_Paste": "Ctrl+V",
     "Fission180_ComponentColors": "Shift+N",  # Fusion: Display Component Colors
+    "Fission180_MeshShowFaceGroups": "Shift+F",  # Fusion: Display Mesh Face Groups
     "Fission180_ViewportsToggle": "Shift+1",  # Fusion: Shift+! switches Multiple Views
 }
 
@@ -214,4 +215,6 @@ PREFERRED = {
     "Std_ViewFitAll": "Fission180_Fit",
     # Fusion's new design: its Origin in the browser, the Home view (home_ui.new_design)
     "Std_New": "Fission180_NewDesign",
+    # Close All asks like closing one tab does, never FreeCAD's question (versions_ui.close_all)
+    "Std_CloseAllWindows": "Fission180_CloseAll",
 }

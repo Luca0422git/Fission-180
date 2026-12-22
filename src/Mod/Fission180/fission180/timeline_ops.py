@@ -134,6 +134,12 @@ def _resolve_patterns(doc):
         changed = combine.resolve_all(doc) or changed
     except Exception:
         pass
+    try:  # a surface Extrude's All goes through the bodies that stand before it
+        from . import surface_through_all
+
+        changed = surface_through_all.resolve_all(doc) or changed
+    except Exception:
+        pass
     return changed
 
 
@@ -1450,8 +1456,27 @@ def raise_follower_tips(doc, tips):
 
 
 def timeline(doc, deps=True):
-    features, tips = snapshot(doc, deps)
-    return core.build(features, tips, marker_note(doc))
+    if _ONE_READ and doc.Name in _ONE_READ[-1]:
+        return _ONE_READ[-1][doc.Name]
+    features, tips = snapshot(doc, deps or bool(_ONE_READ))
+    found = core.build(features, tips, marker_note(doc))
+    if _ONE_READ:
+        _ONE_READ[-1][doc.Name] = found
+    return found
+
+
+_ONE_READ = []  # [{document name: its timeline}] of the one_read blocks running
+
+
+@contextlib.contextmanager
+def one_read():
+    """In this block, which changes nothing in the design, its timeline is read once (an AI
+    connector call asked for it two and three times in a row, 25 ms each at 80 steps)."""
+    _ONE_READ.append({})
+    try:
+        yield
+    finally:
+        _ONE_READ.pop()
 
 
 def marker_note(doc):
@@ -1547,7 +1572,9 @@ def joined(doc, title):
 
 
 def end_transaction(doc, abort=False):
-    """Close the undo step _transaction opened (inside `joined`: left to the whole)."""
+    """Close the undo step _transaction opened (inside `joined`: left to the whole. Suppress and
+    Unsuppress closed it themselves: a size changed after them in the same action, a switch of
+    configuration, was in no undo step and stayed when the rest went back, 2026-12-22)."""
     if doc.Name not in _JOINED:
         transactions.close(doc, abort=abort)
 
@@ -1664,14 +1691,16 @@ def _root_hides(doc, tl):
     return found
 
 
-def bodies_at_marker(doc, found):
+def bodies_at_marker(doc, found, tl=None):
     """Those of the bodies `found` that the design has at the history marker: without a later
     component's, a later pattern's or mirror's copies. Asked of the timeline itself, so it is
-    right without a window too (there nothing is hidden). Never raises."""
+    right without a window too (there nothing is hidden). tl: the timeline just read (the
+    design unchanged since). Never raises."""
     from . import components
 
     try:
-        gone = {obj.Name for obj, hide in _root_hides(doc, timeline(doc, deps=False)) if hide}
+        tl = tl if tl is not None else timeline(doc, deps=False)
+        gone = {obj.Name for obj, hide in _root_hides(doc, tl) if hide}
         if not gone:
             return list(found)
         return [
@@ -2053,6 +2082,110 @@ def _soft_links(doc):
         return set()
 
 
+def _before(step, off):
+    """The step whose shape `step` shows once the steps named in `off` are suppressed: the
+    nearest one before it that stays on, or None."""
+    seen = set()
+    base = getattr(step, "BaseFeature", None)
+    while base is not None and base.Name not in seen:
+        seen.add(base.Name)
+        if base.Name not in off and not is_suppressed(base):
+            return base
+        base = getattr(base, "BaseFeature", None)
+    return None
+
+
+def _same_flat_face(face, shape):
+    """True when `shape` has a flat face on the plane of `face`, facing the same way, with some
+    of its area in common."""
+    try:
+        if face.findPlane() is None:
+            return False
+        u0, u1, v0, v1 = face.ParameterRange
+        way = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+        spot = face.valueAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+        box = face.BoundBox
+        for other in shape.Faces:
+            if not box.intersect(other.BoundBox) or other.findPlane() is None:
+                continue
+            u0, u1, v0, v1 = other.ParameterRange
+            normal = other.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+            there = other.valueAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+            if normal.dot(way) < 1.0 - 1e-9 or abs((there - spot).dot(way)) > 1e-6:
+                continue
+            if face.common(other).Area > 1e-6:
+                return True
+    except Exception as exc:
+        App.Console.PrintLog("[Fission 180] suppress: a face not compared (%s)\n" % exc)
+    return False
+
+
+def _stays_without(obj, step, off):
+    """True when `obj` (a sketch or plane on a face of `step`) still has that face once `step` is
+    off: a Move's faces are those of the part before it, only elsewhere; another step's when the
+    part before it has the same flat face, and every projected edge of the sketch, unchanged."""
+    before = _before(step, off)
+    if before is None or before.Shape.isNull():
+        return False
+    from . import move, sketch_external
+
+    faces = [
+        sub
+        for linked, subs in _entries(getattr(obj, "AttachmentSupport", None))
+        if linked == step.Name
+        for sub in subs
+    ]
+    if move.is_move(step):
+        return True
+    if not faces:
+        return False
+    for sub in faces:
+        name = sub.split(".")[-1]
+        if not name.startswith("Face"):
+            return False
+        if not _same_flat_face(step.Shape.getElement(name), before.Shape):
+            return False
+    for linked, subs in _entries(getattr(obj, "ExternalGeometry", None) or []):
+        if linked != step.Name:
+            continue
+        for sub in subs:
+            name = sketch_external.plain_sub(step, sub)
+            kind = "".join(c for c in name if c.isalpha())
+            element = step.Shape.getElement(name)
+            if not sketch_external.same_element(before.Shape, element, kind):
+                return False
+    return True
+
+
+def _faces_that_stay(doc, off):
+    """{(name, step name)}: sketches and planes on a face of a step in `off` that is there
+    without it as well. Fusion turns off what lost its reference, not everything that came later:
+    a sketch on the top of a part that was moved is on that top with the Move off too (G-44)."""
+    found = set()
+    for obj, _body in steps(doc):
+        if obj.Name in off or "AttachmentSupport" not in obj.PropertiesList:
+            continue
+        for name in {n for n, _subs in _entries(obj.AttachmentSupport)} & set(off):
+            step = doc.getObject(name)
+            try:
+                if "Suppressed" in step.PropertiesList and _stays_without(obj, step, off):
+                    found.add((obj.Name, name))
+            except Exception as exc:
+                App.Console.PrintLog("[Fission 180] suppress: %s (%s)\n" % (obj.Name, exc))
+    return found
+
+
+def _lost_their_face(doc, kept):
+    """Names of `kept` (_faces_that_stay) whose face FreeCAD did not find again after all."""
+    lost = set()
+    for name, _step in kept:
+        obj = doc.getObject(name)
+        entries = _entries(getattr(obj, "AttachmentSupport", None))
+        if not entries or any(s.startswith("?") for _o, subs in entries for s in subs):
+            lost.add(name)
+    return lost
+
+
 def _link_snapshot(doc):
     """{object: {property: (kind, [[linked name, [subs]], ...])}} of every reference to
     edges/faces, so references FreeCAD marks lost while a step is off come back."""
@@ -2214,7 +2347,8 @@ def suppress(doc, names):
         # A sketch whose projected face comes from a step being suppressed stays on (its
         # face is projected again as it is without the step), as in Fusion.
         group = set(names) | _inside_components(doc, names)  # (a component: all in it)
-        group |= dependents(doc, group, _soft_links(doc))
+        stay = _faces_that_stay(doc, group)  # (so does one on a face that is there without it)
+        group |= dependents(doc, group, _soft_links(doc) | stay)
         group |= set(followers(doc, group))  # a multi-body extrude goes off in every body
         with quiet():
             for n in group:
@@ -2223,6 +2357,7 @@ def suppress(doc, names):
         # Steps that only break now (their edges were made by it) go off too.
         for _round in range(6):
             newly = (_errors(doc) - broken_before) - group
+            newly |= _lost_their_face(doc, stay)
             newly = {n for n in newly if not is_suppressed(doc.getObject(n))}
             if not newly:
                 break
@@ -2243,10 +2378,10 @@ def suppress(doc, names):
             _add_prop(obj, "App::PropertyString", SUPPRESS_INFO, "Suppressed together with this")
             setattr(obj, SUPPRESS_INFO, info)
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         recompute(doc)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return sorted(group - set(names))
 
 
@@ -2294,10 +2429,10 @@ def unsuppress(doc, names):
             if SUPPRESS_INFO in obj.PropertiesList:
                 setattr(obj, SUPPRESS_INFO, "")
     except Exception:
-        transactions.close(doc, abort=True)
+        end_transaction(doc, abort=True)
         recompute(doc)
         raise
-    transactions.close(doc)
+    end_transaction(doc)
     return [n for n in group if n not in names]
 
 

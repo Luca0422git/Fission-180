@@ -6,10 +6,72 @@ UTILITIES. Checks: `Fission180Tests/headless/test_panels_hunt_check.py` (run by
 
 ## Next
 
-Nothing is half done. Not looked at in this round, in the order I would take them: Version History and
-Recover through the window (the files hunt covered saving, not the lists), catalogue parts in holes of odd
-sizes, Isocurve and Environmental Map, Insert Mesh with many bodies, Canvas > Calibrate in a turned
-component through the window.
+Both rounds are done. Left for others: see "Not done" here and in `dialog-depth.md`.
+
+## Second round (2026-12-22, from 08:00 UTC)
+
+**Fixed in the product**
+
+1. **Hardware on a plain 11 mm hole chose M6** (whose head's counterbore is 11 mm), now M10. The hole's
+   counterbore only counts when there is one (`hardware_core.size_for_place`).
+2. **A size changed right after a suppression in the same action was in no undo step** (in `develop` too):
+   `timeline_ops.suppress` ended the step it was part of. In Configurations: after some Undos the table, the
+   sizes and the part did not belong together.
+3. **Configurations: -5 typed for a sketch's width turned the sketch to its other side, and it stayed there in
+   every other row** (the holes missed the plate). Refused in the cell now, like a quantity of 0, -2 or 2.5.
+4. **A design could be inserted into itself**, or into one it is built with: refused, with the reason.
+5. **Configurations: a suppressed component with a copy** was reported as "a step that fails". It does not.
+6. A drawing dialog ended (and the program crashed) when a configuration was chosen in it: found here too; the
+   author's own fix is the one kept.
+
+**Fixed in the tests**
+
+- `dialog_input.choose` clicked a drop-down with the mouse pointer left elsewhere. FreeCAD's overlay panel asks
+  where the pointer is, not where the click is, and gave the click to the 3D view. It hit three hardware
+  scenarios as soon as the new CONFIGURE panel moved the INSERT menu to the right. A person's pointer is on
+  the list, so the product is fine.
+
+**Tried and right**
+
+- Killed 92 times in the middle of a save: no damaged design. Killed with a sketch open and half drawn: it
+  comes back with its lines (now part of `files_crash_recover`).
+- Configurations: rows with impossible values, switches undone and redone, a parameter or step with a column
+  renamed or deleted, a sketch's sizes after its constraints were renumbered, patterns, joints that keep their
+  angle, components and copies, inserted twice, exported as `CON`, `a/b:c*?` and 300 letters, a 1000 px
+  window (new scenario `configurations_careless`, 46).
+- Isocurve, Environmental Map, Version History and Recover through the window: their scenarios pass.
+
+**Tests run (second round)**
+
+On this branch with `origin/develop` deb9993d and `origin/parity/configurations` 2e226157 merged in (the
+Configurations branch has moved on since, with simulation and animation work: not merged here).
+
+```
+unit, whole suite with run_tests.sh's set-up, before that merge: Ran 7044 tests in 2013.501s  OK (skipped=24)
+unit, after it, in four parts:  Ran 1164 (failures=5, errors=1)  Ran 2090 OK  Ran 2310 (failures=1)  Ran 1524 OK
+golden summary: {'pass': 720, 'xfail': 2}
+headless summary: 1114 calls, 0 failed, 227 tools called, 0 missing
+docs summary: 263 items, 0 failed, 1999 calls
+agent summary: 81 checks, 0 failed
+rebuild summary: 6 parts, 178 checks, 0 failed;  rebuild-mcp summary: 15 checks, 0 failed
+configurations check done 255;  draft angle mode check done 64;  draft point check done 109
+38 window scenarios: 35 PASS at once; the three hardware ones failed (the test helper above), PASS after it
+  was corrected: book_hardware_countersunk (72), hardware_insert (84), hardware_stack (76)
+check_waits: timer paced scenarios 0
+```
+
+**The 7 failures are generated files that are out of date** (this branch may not commit them): six in
+`test_ai_docs_contract` (three new Configurations tools have no page yet) and one in `test_parity`. Whoever
+merges runs `python3 tools/fission180/parity.py` and the AI docs generator.
+
+The hardware size choice (Fixed 1) is checked by its unit tests, not with a click on an 11 mm hole in the window.
+
+**Change list (second round)**
+
+- Hardware: a screw put on a plain hole gets the size that fits the hole.
+- Undo: a step switched off together with another change is one undo step.
+- Configurations: values that can never work are refused where they are typed; a design cannot be put into itself.
+- Draft: Angle Mode (see `dialog-depth.md`).
 
 ## Built
 

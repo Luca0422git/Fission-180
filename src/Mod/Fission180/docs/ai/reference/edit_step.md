@@ -65,5 +65,5 @@ Done: AI: Edit Extrude1. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm from (0
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `blend_fillet_edit_radius`, `bodies_combine_follows_tool`, `book_thread_face_offset`, `boundary_fill_box_one_cell`, `comp_paste_instance_follows`, `comp_paste_new_independent`, `edit_extrude_then_shell`, `edit_fillet_radius`, `edit_pattern_count`, `edit_width_after_fillet_and_hole`, `export_report_design`, `extrude_multi_cut_edit` and 85 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `blend_fillet_edit_radius`, `bodies_combine_follows_tool`, `book_thread_face_offset`, `boundary_fill_box_one_cell`, `comp_paste_instance_follows`, `comp_paste_new_independent`, `deep_edit_flange`, `deep_edit_motor_bracket`, `deep_edit_pi5_case`, `edit_extrude_then_shell`, `edit_fillet_radius`, `edit_pattern_count` and 88 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

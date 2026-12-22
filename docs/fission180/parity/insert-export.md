@@ -45,7 +45,7 @@ Community answer; Guess = no source found, to check in real Fusion)
 | Fusion | Source | Fission 180 |
 |---|---|---|
 | A STEP file keeps its component structure and names ("STEP (.stp) files retain component structure and names") | Autodesk (handout "Fusion 360 Large Model Management"); Forum ("STEP files imported into Fusion create components"; a round trip Fusion > STEP > Fusion keeps the structure) | Same: every product of the file is a component named after it, nested as in the file |
-| SAT files "will place all components into a flattened structure" | Autodesk (same handout) | SAT is refused: FreeCAD cannot read ACIS (the message says to save STEP in the other program) |
+| SAT files "will place all components into a flattened structure" | Autodesk (same handout) | SAT with flat faces comes in as one component with its bodies, and is written the same way (`sat_core.py`); a curved face is refused by name (how ACIS writes it is not published: save STEP) |
 | IGES comes in as bodies (no assemblies in IGES) | Guess (IGES has no product structure) | The solids as bodies; a file of loose faces is sewn: closed shells become solids, open ones surface bodies |
 | A part used several times comes in once, the others as copies ("Wheel:1", "Wheel:2") | Guess (Fusion's occurrence naming from Copy / Paste, parity/components.md) | Same: the second occurrence is a linked copy (instances.py), "Wheel:2"; the browser shows "Wheel:1" for the original |
 | A part's solids are the component's bodies, numbered Body1, Body2 ... | Guess (Fusion numbers bodies per component) | Same; a single part opened on its own is a body of the design named after the part |
@@ -88,11 +88,10 @@ Community answer; Guess = no source found, to check in real Fusion)
 - Fixed on `feat/selection-sets-external` (2026-12-18): a linked copy is no longer changed in
   this design, and the out-of-date mark and Get Latest are built (Part 4 below).
 - Insert STEP is a one-off import (not linked to the STEP file).
-- DWG untested (no converter in the sandbox); the DWG path converts the DXF Fission 180 writes.
-- SAT / SMT / F3D / FBX / USD / SketchUp / Inventor: not read or written (FreeCAD has no
-  readers or writers for them; ACIS needs a commercial kernel).
+- DWG was only tried with stand-in converters (`exchange_dwg`): none of the real ones is in the sandbox.
+- SMT / SAB / F3D / SketchUp / Inventor and SAT with curved faces: not read or written (closed).
 - A decal keeps its own manipulator (decal_ui.py: arrows, turn and scale, value boxes on the
-  arrows and the turn); its scale arrow has no value box.
+  arrows, the turn and, since 2026-12-22, the scale).
 
 ## Part 4 (feat/selection-sets-external, 2026-12-18): external components kept up to date
 
@@ -132,9 +131,20 @@ Edit In Place (2026-12-22, `design_insert.start_in_place` / `write_back`, `edit_
 right-click an inserted component > Edit In Place: its design's bodies come in with every step,
 the component is active, a bar over the view has Finish Edit In Place (the changes go to that
 design's file as a new version, every copy here follows) and Discard Changes; Ctrl+S saves both.
-The changed bodies take the place of the old ones in the other design, so it is refused, with the
-names, when a parameter, another body, a joint or a drawing there hangs together with them: Open
-is the way then. Tests: `external_components_check.py`, scenario `external_edit_in_place`.
+Everything the other design is made of comes in (components, bodies, sketches, planes,
+parameters: `design_sync.copy_in`); what each property said is remembered, and only what differs
+is written into the objects it came from (`put_back`), so parameters, other bodies, joints and
+drawings there stay tied. New steps go over in their order, deleted ones go. Change Parameters
+shows the other design's own parameters meanwhile (`parameters.container`). A step that uses
+something of the design around (an edge of the neighbour) takes a fixed, hidden copy of it along.
+Changed there meanwhile: both changes are kept; the same value on both sides: the one made here,
+and it says so. Refused at the start only for a file that is missing, read-only or open with
+changes not saved. Meanwhile no body or component of the design around goes into it or out of it,
+and it is not copied, unlinked or saved as a copy half changed (each says why); with every body
+in it deleted there is nothing to save, and Finish says so. The file is written beside itself, read again, then replaced; put back when
+the save goes wrong. Joints and drawings of the other design are not shown while editing in
+place; what is joined to a part that grew follows at Finish. Tests:
+`external_components_check.py`, scenario `external_edit_in_place`.
 
 ## Part 3 (export-report, 2026-10-21): what an export leaves out, what an import skipped
 
@@ -326,7 +336,7 @@ says nothing, and the Fusion API reference for defaults:
 | File > Export: Name, Type, Location, Export | the Export dialog: Export (Whole design / Selected bodies with a ticked list / A component), Type (STEP, IGES, STL Binary, STL ASCII, 3MF, OBJ, DXF, DWG), Sketch or face (DXF / DWG, with Use Selection), Name, Location (…), "Open the folder afterwards", Export (Part 2) |
 | Mesh types from Save As Mesh: Unit Type, Structure One File / One File Per Body, Refinement Low / Medium / High / Custom, Surface Deviation, Normal Deviation, Number of Triangles | same rows (shown for mesh types; greyed for STEP); the count follows the refinement |
 | Unit Type's first choice in Export / Save As Mesh: **to check in real Fusion** (no Autodesk source; Autodesk Community posts disagree: one says Save As Mesh starts on mm, another that it uses the units the design shows; Send to 3D Print Utility always writes mm) | Millimeter, whatever the design's unit (files bug hunt 2026-12-18: kept until Luca checks Fusion; Insert Mesh starts at the design's unit, 3D Print always sends millimetres) |
-| Formats Fission 180 does not write | SAT, SMT, F3D, FBX, USD, SketchUp, Inventor (FreeCAD has no writers for them); DWG only through a free converter (Part 2) |
+| Formats Fission 180 does not write | SMT, F3D, SketchUp, Inventor, SAT with curved faces (closed formats); DWG only through a free converter (Part 2) |
 | A body with no solid | left out of the list; "Whole design" exports the shown bodies **(hidden bodies left out: assumed)**; mesh bodies are listed and written with their own triangles (STEP refuses them: `parity/mesh.md`) |
 
 ### 3D Print (UTILITIES > MAKE > 3D Print; File menu)
@@ -359,7 +369,7 @@ export. Fusion has no such command (its nearest is File > Export, one format at 
 |---|---|
 | Insert McMaster-Carr | needs McMaster's online catalogue in the program (Fission 180 is offline): a downloaded STEP goes in with Insert STEP; standard hardware: INSERT > Hardware... (parity/hardware.md). Derive, Decal, Insert Component: their own docs (parity/misc.md, Part 2) |
 | Convert Mesh "Organic" as one T-spline body | FreeCAD has no T-splines: Organic makes B-spline patches (Fission 180's own fitting), one per smooth area that faces one way |
-| Export: SAT, SMT, F3D, FBX, USD; DWG without a converter | no FreeCAD writers; DWG needs LibreDWG / ODA / QCAD installed (untested here) |
+| Export: SMT, F3D, SAT with curved faces; DWG without a converter | closed formats; DWG needs the ODA File Converter, LibreDWG or QCAD installed (untested here with the real ones) |
 | 3D Print: Maximum Edge Length, Aspect Ratio, Preview Mesh overlay, Manufacturing preparation | FreeCAD's mesher has no edge length / aspect settings; no CAM |
 | 3D Print: utilities Fusion lists that Fission 180 does not look for (PreForm, Meshmixer, Print Studio...) and slicers beyond the four (Creality Print, Elegoo, SuperSlicer...) | pick them with Other...; more can be added to `slicer_core.SLICERS` (one entry each) |
 | A slicer that is already open getting the file | up to the slicer (PrusaSlicer / OrcaSlicer / Bambu Studio open a second window or hand the file to the open one, depending on their own "single instance" setting); untested with the real programs, only with stand-ins |
@@ -382,3 +392,15 @@ export. Fusion has no such command (its nearest is File > Export, one format at 
 Tests: `book_shell_ribbon` (H: USDZ through the Export dialog, read back; I: Save As Mesh),
 `book_shell_dialogs` (F: Insert SVG), `exchange2_export` P7, unit tests `test_book_shell.py`
 (`UsdzTest`).
+
+## Parity round (2026-12-22): FBX, USD, SAT, DWG, Fission 180's own DXF reader (`parity/files`)
+
+| Fusion | Source | Fission 180 |
+|---|---|---|
+| FBX, SAT and DXF / DWG are among the files Fusion takes and writes; USDZ is written | Autodesk (export list above; "Supported file formats") | File > Open and Insert Mesh take .fbx (7 and newer), .usdz, .usda, .usdc, .usd at the unit and up axis the file names; Export writes FBX, USDZ, USDA. That Fusion also reads USD: **not confirmed**, taken anyway |
+| DWG | Autodesk (same) | Insert DXF takes .dwg, Export writes it, both through a free converter (`dwg.py`); without one a window says why and helps to get it (`dwg_ui.py`) |
+| A mirrored shape in a DXF stands where the other program shows it | the DXF Reference (extrusion direction) | `dxf_read_core.py` reads DXF now, FreeCAD's reader only when it cannot: mirrored arcs, polylines and blocks, blocks without a name, block arrays, each block once, DOS code pages, binary files |
+| An SVG's size | the SVG standard (96 pixels to the inch) | `width="100%"` counts in pixels (it was 100 mm to the percent), cm are cm |
+
+Tests: `test_exchange_formats_core`, `test_dxf_read_core`, `test_dwg`, `exchange_formats_check`,
+`real_files_check` (files of Blender, Pixar's USD, ezdxf, lib3mf, trimesh, OCCT), `exchange_dwg`.

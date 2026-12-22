@@ -30,62 +30,30 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 
 | Rank | ID | Area | Gap | Impact | Effort |
 |---:|---|---|---|---|---|
-| 2 | G-02 | sketch | Projected curves cannot be dimensioned and have no Break Link; FreeCAD loses some projections when the source edge moves (re-project by hand) | High | M |
-| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
-| 4 | G-05 | joints | A drag pulls one joint at a time: no whole-mechanism drag solver | High | L |
-| 5 | G-09 | sketch | No Centerline line type | Medium | S |
-| 6 | G-10 | insert-export | Bodies inside a component come back as Body1, Body2 after a STEP round trip | Medium | S |
+| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`), and a sketch whose face is gone stays where it was with a warning (`sketch_kept.py`). Left: parts whose faces do not come from a sketch (imports) are found by place and size only | Low | M |
 | 7 | G-11 | selection | SELECT > Selection Filters > Components and Select Component Priority are greyed although components exist; no Joint Origins / Canvases filters; no Invert Selection | Medium | S |
-| 8 | G-12 | sketch | Editing an older sketch rolls back only its own body in the drawing (Fusion rolls back the other bodies too) | Medium | M |
+| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x) (parity-checklist.md, BROWSER) | Medium | M |
 | 9 | G-13 | components | No Mirror of components (also patterns.md) | Medium | M |
 | 10 | G-14 | components | A copy's nested components are flattened | Medium | M |
 | 11 | G-15 | components | Deleting the original freezes its copies | Medium | M |
 | 12 | G-16 | components | No paste between designs | Medium | M |
-| 13 | G-17 | joints | No contact during Animate | Medium | M |
-| 14 | G-18 | extrude-presspull | Press Pull on a face (an offset) does not snap to a clicked face | Medium | M |
-| 15 | G-19 | extrude-presspull | No snapping to edges or sketch points while dragging an arrow | Medium | M |
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
 | 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
-| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
-| 22 | G-25 | fillet | Radius points (variable fillet) take plain numbers, no formulas | Low | S |
-| 23 | G-26 | hole-thread | Three screw types in the fastener clearance tables | Low | S |
-| 26 | G-29 | components | No "position pending" question | Low | S |
-| 27 | G-30 | shell-draft-scale | No non-uniform scale of a sketch | Low | S |
-| 28 | G-31 | surface | Surface Extrude All counts the bodies visible when the step was made | Low | S |
-| 29 | G-32 | insert-export | DWG needs a free converter (none bundled) | Low | S |
-| 30 | G-33 | insert-export | The decal's scale arrow has no value box | Low | S |
+| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x) (parity-checklist.md, BROWSER) | Medium | M |
 | 31 | G-34 | inspect | Analyses other than Zebra refuse mesh bodies (only Zebra is documented for meshes) | Low | S |
 | 32 | G-35 | ui-shell | File menu: no Upload, New Design from File, Save As Latest, New Drawing Template, View submenu (show / hide panels, Reset to Default Layout); ViewCube: no Set Current View as Front / Reset Front | Low | S |
-| 35 | G-38 | versions | No Move / Copy of whole folders; Get Latest updates every out-of-date reference at once; FreeCAD's Close All Documents still asks FreeCAD's question | Low | S |
 | 36 | G-88 | selection | Selection Tools: no Select by Size, no Select Boundary; Selection Filters: no Decals | Low | S |
 | 37 | G-90 | ui-shell | The marking menu's overflow list has no Find in Browser, Find in Window or Select Other; the sketch marking menu's has no Fix/Unfix | Low | S |
 | 38 | G-92 | ui-shell | Display Settings: no Enter Full Screen; the timeline's settings have no Display Component Color Swatches (it is INSPECT > Component Color Swatch) | Low | S |
-| 39 | G-39 | joints | No Motion Study graph | Low | M |
-| 40 | G-40 | joints | No Lock Motion (the browser's joint Lock), no Animate Joint Relationships | Low | M |
-| 44 | G-44 | sketch | Suppressing a Move also suppresses a sketch on its face | Low | M |
-| 45 | G-45 | fillet | Full Round only on a straight rib between parallel walls | Low | M |
-| 46 | G-46 | hole-thread | Taper threads (NPT / BSPT) are cosmetic only | Low | M |
-| 48 | G-48 | bodies | Move Object Faces: faces of one body per Move | Low | M |
-| 49 | G-49 | primitives | No snapping to edge midpoints or to points off the plane | Low | M |
+| 48 | G-59 | mesh | No Convert Face Groups (MODIFY): no sign was found that Fusion has it (`hunt-reports/mesh-parity.md`); the rest of this row was closed on 2026-12-22 | Low | M |
+| 38 | G-92 | ui-shell | Display Settings: no Enter Full Screen; the timeline's settings have no Display Component Color Swatches (it is INSPECT > Component Color Swatch) | Low | S |
 | 50 | G-50 | shell-draft-scale | Components are not scaled | Low | M |
-| 51 | G-51 | sweep-loft-rib | Three or more rails are refused; a closed loft with rails or a centerline is refused | Low | M |
-| 52 | G-52 | sweep-loft-rib | No start-point matching for closed lofts | Low | M |
-| 53 | G-53 | surface | Surface Sweep Path + Guide Rail: no extents | Low | M |
-| 54 | G-54 | surface | No taper from a slanted or curved start | Low | M |
-| 55 | G-55 | surface | Patch: no per-edge continuity and Tangency Weight | Low | M |
-| 56 | G-56 | surface | Extend: no Align Edges | Low | M |
 | 57 | G-57 | insert-export | A linked copy can be edited in place (Fusion: Edit In Place on a linked component) | Low | M |
-| 58 | G-58 | mesh | No contextual ribbon tab for mesh Direct Edit (one dialog); Move is an arrow, not Fusion's triad | Low | M |
-| 59 | G-59 | mesh | No Remesh / Reduce on picked face groups; no Shift+F face-group colours; no Convert Face Groups (MODIFY) | Low | M |
-| 60 | G-60 | misc | A decal on a component's copy is listed only under the original; a face that changes shape and moves in one step may lose its decal (red, Select Face puts it back) | Low | M |
 | 61 | G-61 | ui-shell | No COMMENTS panel (Fusion's comments are a cloud feature: probably out of scope, ask Luca) | Low | M |
-| 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
-| 64 | G-87 | sketch | No Project / Include > Intersection Curve; no AutoConstrain | Low | M |
-| 65 | G-89 | joints | ASSEMBLE: no Tangent Relationship | Low | M |
 | 66 | G-91 | browser | A component's right-click menu has no Save Copy As, Open, Edit In Place, Ground to Parent, Rigid Group or Display Detail Control (a body's neither); the Design top node has no Show All Components, Physical Material, Appearance or Properties; a sketch has no Show Profile or Show Dimensions | Low | M |
+| 70 | G-65 | insert-export | SAT only for bodies with flat faces (how ACIS writes curves is not published); no SMT, SAB, SketchUp, Inventor (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
 | 68 | G-63 | sketch | 3D curves have no constraints, dimensions, arcs or typed length / angle | Low | L |
-| 69 | G-64 | direct-modify | Features in a direct design cannot be edited | Low | L |
-| 70 | G-65 | insert-export | No SAT / SMT / F3D / FBX / USD (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
+| 70 | G-65 | insert-export | SAT only for bodies with flat faces (how ACIS writes curves is not published); no SMT, SAB, SketchUp, Inventor (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
 | 71 | G-66 | configure | No CONFIGURE panel (Create Configured Design, Configuration Table: variants of one design from a table). (Fusion's two "Axis Perpendicular ... at Point" entries are one in Fission 180, which does both: parity/inspect.md) | Low | L |
 | 72 | G-67 | misc | No adsk add-in API (Fusion's scripts do not run) | Low | L |
 | 73 | G-68 | ui-shell | Dialogs are docked, not floating | Low | L |
@@ -183,9 +151,55 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   model with lamps by numbers; Ground Reflection, Object Shadow, Ambient Occlusion and a live
   Anti-Aliasing switch: `view_effects.py`; what still needs C++ is in `parity/ui-shell.md`), G-36 was
   closed already (browser right-click > Cycle Component Color), G-92 narrowed to Enter Full Screen.
+- **loft, surface** (parity round of 2026-12-22): any number of rails, closed lofts with rails or a
+  centerline and smooth where they close (closes G-51); start points of closed profiles, dragged on
+  the profiles (closes G-52); Patch: Tangency Weight, for all edges or each (closes G-55; the
+  continuity per edge was there since surface part 3); a taper from a slanted or curved start
+  (closes G-54); Extrude All follows the timeline (closes G-31). Extend: Align Edges (G-56) and
+  the extents of a rail Sweep (G-53) were built in surface part 3 already.
 - **timeline, patterns** (2026-12-22, parity/timeline): G-01 (`deep_edit_pi5_case`, `deep_edit_flange`,
   `deep_edit_motor_bracket`), G-04 narrowed (`lineage.py`, `some_picks.py`), G-07
   (`view_edit_ui.py`, `gaps_double_click_view.py`), G-27, G-28 (was closed on 2026-12-18; now
   checked: `timeline_parity_check.py`), G-47 (`pattern_adjust_*` models). G-37 was no gap: in Fusion "a
   group cannot contain another group" (its API help for `TimelineGroups.add`, as quoted on
   Autodesk's forum) and it has no New Body command (bodies come from Create's tools).
+- **files** (parity/files, 2026-12-22): G-38 (Get Latest for one reference, Close All asks as closing a tab
+  does, folder cards dragged; Move / Copy of folders was there since wave 7), G-32 (DWG in and out through a
+  free converter, with help to get one), G-33 (value box on the decal's scale arrow), G-60 (decals listed in
+  every copy, kept when a face moves and changes shape at once), G-65 but for curved SAT (FBX, USD, flat SAT).
+- **sketch** (2026-12-22, `parity/sketch`): G-87 AutoConstrain, Finish with AutoConstrain and
+  Intersection Curve; G-44 a sketch stays on when its face is there without the suppressed step;
+  G-02 the last piece, a driven size between two parallel projected edges (Break Link, sizes to
+  projected edges and projections found again were built between 2026-11 and 2026-12-18). Found
+  closed already: G-09 Centerline (wave 7), G-12 (every body rolls back while an older sketch is
+  open, 2026-12-18). G-30 was no gap: Fusion scales a sketch uniformly only (its API: "if the scaling
+  is non-uniform, this collection cannot contain sketches"); Fission 180 says so in words.
+- **joints, components** (2026-12-22, parity/joints): G-05 a drag moves the whole mechanism
+  (`mechanism.py`); G-17 contact stops animations and motion studies too, and nothing jumps through a
+  thin part (`contact.py`); G-29 Create Sketch, CONSTRUCT, Combine and Split Body ask about moved
+  components; G-39 the Motion Study graph (built in wave 7; points are dragged now); G-40 Lock /
+  Unlock (Animate Joint Relationships: wave 7); G-89 Tangent Relationship (`tangent.py`).
+- **components, configurations, mesh, 3D sketch, drawings** (2026-12-22, each with its report in
+  `hunt-reports/`): G-10 (body names through STEP), G-13 (Mirror), G-14, G-15 (nested components of copies, an
+  original deleted), G-16 (paste between designs), G-22 (an inserted design's tree), G-50 (Scale):
+  `components-parity.md`; G-66: `configurations.md`; G-34, G-58, G-59: `mesh-parity.md`; G-63: `sketch-3d.md`;
+  G-20 (Arrange Dimensions) and G-86 (Create Sketch on a sheet): `drawing_arrange.py`, `drawing_sketch.py`.
+- **extrude-presspull** (2026-12-22, parity/modify): G-18, G-19: a dragged arrow snaps to corners,
+  edges, middles of edges, sketch points and lines and parallel faces in Extrude, Press Pull,
+  Offset Face, Shell and Offset Plane; once a Press Pull arrow was dragged, a click on a parallel
+  face, a plane, a corner or an edge sends the face level with it (`drag_snap.py`).
+- **primitives** (2026-12-22, parity/modify): G-49: placing snaps to middles of edges and to points off
+  the plane (their foot on it).
+- **fillet** (2026-12-22, parity/modify): G-45: Full Round on drafted, tapering and curved ribs, rings
+  and rims, with the centre face's smooth neighbours (`full_round.py`).
+- **fillet** (2026-12-22, parity/modify): G-25: formulas in a Variable fillet's start and end radius, and
+  in the radius and position of its points.
+- **hole-thread** (2026-12-22, parity/modify): G-26: ten ISO and eight ASME screw types in the clearance
+  tables.
+- **hole-thread** (2026-12-22, parity/modify): G-46: Taper Tapped holes cut real NPT / BSPT threads with
+  Modeled ticked (Fusion only draws them).
+- **bodies** (2026-12-22, parity/modify): G-48: one Move takes faces of several bodies
+  (`move_face.build_all`).
+- **direct-modify** (2026-12-22, parity/modify): G-64: a design without history lists its features in the
+  browser; fillets, chamfers and holes are edited in their dialogs, others deleted or dissolved
+  (`direct_features.py`).

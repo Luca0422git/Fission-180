@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 635 / 713 (89.1%)**
+**Fusion commands present: 641 / 714 (89.8%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **635 / 642 (98.9%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **640 / 643 (99.5%)**.
 
 What the number means:
 
@@ -22,7 +22,7 @@ What the number means:
   nothing about whether every option of Fusion's dialog is there, or whether the
   result is as good. The depth check is `docs/fission180/dev/core-workflows.md` (everyday
   workflows, end to end) and the parity docs in `docs/fission180/parity/`.
-- Fusion's list is recorded by hand, by name, from memory of stock Fusion; 109 of its
+- Fusion's list is recorded by hand, by name, from memory of stock Fusion; 107 of its
   names are marked "(not sure)" below and wait for a look at real Fusion.
 - Entries are menu entries: a command in two places (Delete in MODIFY and in the
   marking menu) counts twice; panels Fusion repeats on several tabs count once.
@@ -49,7 +49,7 @@ What the number means:
 | **WORKSPACES** | all | **8** | **6** | **75.0%** |
 | | (top level) | 6 | 4 | 66.7% |
 | | Drawing | 2 | 2 | 100.0% |
-| **SOLID** | all | **135** | **129** | **95.6%** |
+| **SOLID** | all | **135** | **130** | **96.3%** |
 | | CREATE | 27 | 25 | 92.6% |
 | | FINISH BASE FEATURE | 1 | 1 | 100.0% |
 | | MODIFY | 21 | 21 | 100.0% |
@@ -57,7 +57,7 @@ What the number means:
 | | CONSTRUCT | 20 | 20 | 100.0% |
 | | INSPECT | 12 | 12 | 100.0% |
 | | INSERT | 10 | 7 | 70.0% |
-| | ASSEMBLE | 14 | 13 | 92.9% |
+| | ASSEMBLE | 14 | 14 | 100.0% |
 | | POSITION | 2 | 2 | 100.0% |
 | | SELECT | 26 | 26 | 100.0% |
 | **SURFACE** | all | **13** | **13** | **100.0%** |
@@ -85,11 +85,11 @@ What the number means:
 | **UTILITIES** | all | **3** | **2** | **66.7%** |
 | | MAKE | 1 | 1 | 100.0% |
 | | ADD-INS | 2 | 1 | 50.0% |
-| **SKETCH** | all | **60** | **58** | **96.7%** |
-| | CREATE | 36 | 35 | 97.2% |
+| **SKETCH** | all | **61** | **61** | **100.0%** |
+| | CREATE | 36 | 36 | 100.0% |
 | | MODIFY | 10 | 10 | 100.0% |
-| | CONSTRAINTS | 13 | 12 | 92.3% |
-| | FINISH SKETCH | 1 | 1 | 100.0% |
+| | CONSTRAINTS | 13 | 13 | 100.0% |
+| | FINISH SKETCH | 2 | 2 | 100.0% |
 | **DRAWING** | all | **50** | **50** | **100.0%** |
 | | CREATE | 9 | 9 | 100.0% |
 | | MODIFY | 5 | 5 | 100.0% |
@@ -100,13 +100,13 @@ What the number means:
 | | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
-| **SIMULATION SETUP** | all | **24** | **23** | **95.8%** |
+| **SIMULATION SETUP** | all | **24** | **24** | **100.0%** |
 | | STUDY | 1 | 1 | 100.0% |
 | | SIMPLIFY | 1 | 1 | 100.0% |
 | | MATERIALS | 2 | 2 | 100.0% |
 | | CONSTRAINTS | 3 | 3 | 100.0% |
 | | LOADS | 6 | 6 | 100.0% |
-| | CONTACTS | 3 | 2 | 66.7% |
+| | CONTACTS | 3 | 3 | 100.0% |
 | | DISPLAY | 1 | 1 | 100.0% |
 | | SOLVE | 4 | 4 | 100.0% |
 | | MANAGE | 3 | 3 | 100.0% |
@@ -124,14 +124,14 @@ What the number means:
 | | Ring | 9 | 9 | 100.0% |
 | | Overflow list | 8 | 8 | 100.0% |
 | | While a command runs | 2 | 2 | 100.0% |
-| **BROWSER** | all | **121** | **118** | **97.5%** |
+| **BROWSER** | all | **121** | **119** | **98.3%** |
 | | Design (top node) | 13 | 13 | 100.0% |
 | | Units | 1 | 1 | 100.0% |
 | | Named Views | 1 | 1 | 100.0% |
 | | Named view | 3 | 3 | 100.0% |
 | | Origin | 1 | 1 | 100.0% |
 | | Folder (Bodies, Sketches, Construction...) | 1 | 1 | 100.0% |
-| | Component | 30 | 28 | 93.3% |
+| | Component | 30 | 29 | 96.7% |
 | | Body | 20 | 19 | 95.0% |
 | | Mesh body | 5 | 5 | 100.0% |
 | | Sketch | 11 | 11 | 100.0% |
@@ -175,22 +175,12 @@ What the number means:
 Fusion commands Fission 180 does not have (the entries left out on purpose are at the end).
 "greyed": Fission180's menu already shows the entry, greyed out.
 
-### SOLID (1)
-
-- ASSEMBLE > Tangent Relationship (not sure)
-
 ### MESH (1)
 
 - MODIFY > Convert Face Groups (not sure)
 
-### SKETCH (2)
+### BROWSER (2)
 
-- CREATE > Project / Include > Intersection Curve (not sure)
-- CONSTRAINTS > AutoConstrain (not sure)
-
-### BROWSER (3)
-
-- Component > Pin (not sure)
 - Component > Display Detail Control (not sure)
 - Body > Display Detail Control (not sure)
 
@@ -231,7 +221,7 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 - online part catalogues are cloud services (3 entries, 0 present): SOLID > INSERT > Insert McMaster-Carr Component, SOLID > INSERT > Insert a manufacturer part, SOLID > INSERT > Insert TraceParts Supplier Components
 - Luca 2026-10-09: no MANAGE tab for now (3 entries, 0 present): MANAGE > New Change Order, MANAGE > Item, MANAGE > Release
 - an online store of Autodesk's (1 entries, 0 present): UTILITIES > ADD-INS > Fusion App Store
-- outline 7.18 and 8: contact types other than bonded need nonlinear analysis; touching bodies are bonded automatically (1 entries, 0 present): SIMULATION SETUP > CONTACTS > Manual Contacts
+- outline 7.18 and 8: contact types other than bonded need nonlinear analysis; touching bodies are bonded automatically (1 entries, 1 present): SIMULATION SETUP > CONTACTS > Manual Contacts
 - FreeCAD's CAM engine has no such strategy (4 entries, 0 present): MANUFACTURE MILLING > 3D > Scallop, MANUFACTURE MILLING > 3D > Pencil, MANUFACTURE MILLING > 3D > Spiral, MANUFACTURE MILLING > 3D > Radial
 
 ## Fission 180 entries with no Fusion counterpart in the list
@@ -239,18 +229,19 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 Fission 180's own additions (beyond Fusion), entries Fusion has in a place the list does
 not cover, or a name the alias file should map. Greyed entries are left out.
 
-- `tab:solid`: Gear, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
-- `tab:surface`: Merge, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
-- `tab:mesh`: Scale Mesh, Delete Faces, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties
-- `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
-- `tab:plastic`: Assign Plastic Rule, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties, Design Advice, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:solid`: Gear, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:surface`: Merge, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:mesh`: Scale Mesh, Delete Faces, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:plastic`: Assign Plastic Rule, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Design Advice, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:utilities`: Export, Export Everything, Add-on Manager, AI, Add an AI App, AI Chat, AI Activity, Rebuild with Timeline (AI)..., Compare with Reference, Finish Rebuild, Stop Rebuild..., FreeCAD Tools, Project and Recovery Settings, Version History, Recover Documents, Save As, Fission 180 Diagnostics, Report a Problem, Command Search, VR (beta)
-- `tab:sketch`: Isoparametric Curve, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
-- `tab:drawing`: Title Block Layout, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table
-- `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Properties, Export STEP
-- `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Properties
+- `tab:sketch`: Isoparametric Curve, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
+- `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table
+- `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
+- `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
+- `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
-- `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Properties
+- `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `file`: Home, Version History, Export Everything, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
@@ -262,21 +253,23 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:plastic_rule`: Assign Plastic Rule, Manage Plastic Rules
 - `browser:settings`: Change Active Units
 - `browser:view`: Go to View
+- `browser:direct_feature`: Edit Feature, Rename, Dissolve, Delete
 - `browser:origin`: Create Sketch
 - `browser:component`: Move/Copy, Create Drawing, Remove Appearance Override, Finish Edit In Place, Get Latest, Switch Configuration, Configure, Move to Component
-- `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Paste, Remove Appearance Override, Configure, Move to Component
+- `browser:body`: Activate Body, Rebuild with Timeline (AI)..., Ground to Parent, Pin, Paste, Remove Appearance Override, Configure, Move to Component
 - `browser:joint`: Animate Joint Relationships, Rename
 - `browser:rigid_group`: Rename
+- `browser:tangent`: Edit Tangent Relationship, Suppress, Find in Timeline, Rename, Delete
 - `browser:motion_link`: Edit Motion Link, Suppress, Find in Timeline, Rename, Delete
 - `browser:contact_set`: Edit Contact Set, Suppress, Rename, Delete
 - `browser:motion_study`: Edit Motion Study, Rename, Delete
 - `browser:joint_origin`: Rename
-- `browser:sketch_curves`: Show/Hide, Find in Window, Delete
+- `browser:sketch_curves`: Edit Feature, Show/Hide, Find in Window, Delete
 - `browser:mesh_body`: Rebuild with Timeline (AI)..., Edit Feature, Selectable/Unselectable, Opacity Control, Find in Timeline, Rename
 - `browser:canvas`: Rename
 - `browser:analysis`: Rename
 - `browser:decal`: Find in Window, Rename
-- `browser:drawing`: Open Drawing, Rename, Delete
+- `browser:drawing`: Open Drawing, Document Settings, Rename, Delete
 - `browser:flat_pattern`: Edit Flat Pattern, Export DXF, Show/Hide Bend Lines, Show/Hide Bend Extents, Rename, Delete
 - `timeline:step`: Activate, Unsuppress Features, Configure, Update Derive, Break Link
 - `timeline:group`: Collapse Group, Unsuppress Features
@@ -284,4 +277,4 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `timeline:playback`: Timeline settings
 - `viewcube`: Set Current View as Home, Set Current View as Top
 - `workspace`: Drawing, View
-- `sheets`: Sheet Settings..., Move Left, Move Right
+- `sheets`: Sheet Settings..., Document Settings..., Move Left, Move Right

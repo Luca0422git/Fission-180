@@ -402,7 +402,7 @@ class MaterialPanel(BodyPanel):
             key = material.create_user_material(
                 self.copy_name.text(),
                 base,
-                self.copy_density.text().replace(",", "."),
+                self.copy_density.text(),
                 {prop: box.text() for prop, box in self.copy_values.items()},
             )
         except material.MaterialError as exc:

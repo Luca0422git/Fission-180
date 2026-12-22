@@ -12,7 +12,8 @@ failed check and "workshop check done <n>" at the end.
 2 The shaft: M20x2.5 on its first 25 mm (root radius 10 - 1.22687 * 2.5 / 2 = 8.4664), a tapped M8
   16 deep in its other end. Front view: two thin lines at 8.4664 along the thread. Section: the
   same, and two at 4 along 16 mm with a line across at the end. Thread Edges off: none. TechDraw
-  draws them solid and centre marks dash-dot (the line numbers in the saved file).
+  draws them solid and centre marks dash-dot (the line numbers in the saved file). Details 3:1 of
+  the thread, the tapped hole cut and seen end on have those lines, clipped to their circle.
 3 The bracket: plate 80 x 50 with its corner at (80, 50) rounded: the hole table measures from the
   sharp corner, also after the plate got 10 mm longer. A section along a stepped line has its
   hatching in the DXF. A long text placed at the sheet's left edge starts inside the frame.
@@ -20,6 +21,7 @@ failed check and "workshop check done <n>" at the end.
   the parts list placed by itself on an A3 stays within the frame.
 """
 
+import json
 import math
 import os
 import re
@@ -34,6 +36,7 @@ from fission180 import (
     drawing,
     drawing_annot,
     drawing_core,
+    drawing_cut,
     drawing_holetable,
     drawing_threads,
 )
@@ -75,6 +78,17 @@ def _lines(view):
         a, b = sorted([(round(x1, 2), round(y1, 2)), (round(x2, 2), round(y2, 2))])
         out.append((a, b, style, weight))
     return sorted(out)
+
+
+def _cut_lines(detail):
+    """The lines a detail draws of its view's threads and hatching, thin ones only."""
+    rows = json.loads(drawing._get(detail, drawing_cut.KEY, "") or "[]")
+    rows = [r for r in rows if abs(r[4] - drawing_cut.core_weight()) > 1e-6]
+    ends = [
+        ((round(r[0], 2) + 0.0, round(r[1], 2) + 0.0), (round(r[2], 2) + 0.0, round(r[3], 2) + 0.0))
+        for r in rows
+    ]
+    return sorted(tuple(sorted(e)) for e in ends)
 
 
 def _spans(view):
@@ -216,6 +230,29 @@ def shaft():
         1 for a, b, c in zip(words, words[1:], words[2:]) if (a, b, c) == ("LINE", "8", "THREAD")
     )
     _print(on >= 6, "in the DXF on a layer of their own", on)
+    # details of them: the thread lines go with their view, clipped to the circle
+    details = []
+    for k, (parent, centre, radius) in enumerate(
+        ((base, (-30.0, ROOT), 5.0), (section, (34.0, 0.0), 6.0), (side, (0.0, 0.0), 6.0))
+    ):
+        details.append(
+            drawing.add_detail(parent, centre, radius, (330.0, 60.0 + 70 * k), scale=3.0)
+        )
+    drawing.wait_for_detail_cuts()
+    doc.recompute()
+    drawing.refresh(page)
+    found = [_cut_lines(d) for d in details]
+    _print(found[0] == [((-5.0, 0.0), (5.0, 0.0))], "a detail of the thread: its root", found[0])
+    far = round(math.sqrt(36.0 - 16.0), 2)
+    want = [((0.0, -4.0), (0.0, 4.0)), ((0.0, -4.0), (far, -4.0)), ((0.0, 4.0), (far, 4.0))]
+    got = [line for line in found[1] if line[0][0] == 0.0 and abs(line[0][1]) == 4.0]
+    _print(got == want, "a detail of the tapped hole in the section", (got, want))
+    away = {round(math.hypot(*p), 1) for line in found[2] for p in line}
+    _print(away == {4.0}, "a detail of the hole seen end on: its thread circle", away)
+    drawing_threads.set_shown(base, False)
+    drawing.refresh(page)
+    _print(not _cut_lines(details[0]), "Thread Edges off: the detail's too", _cut_lines(details[0]))
+    drawing.wait_for_detail_cuts()
     App.closeDocument(doc.Name)
 
 

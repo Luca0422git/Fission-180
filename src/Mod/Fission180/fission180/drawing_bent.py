@@ -153,7 +153,7 @@ def _aligned_pieces(section, points):
 
 
 def _is_aligned(section):
-    return section.ProjectionStrategy == "Aligned"
+    return drawing._get(section, "ProjectionStrategy", "") == "Aligned"
 
 
 def behind(section, whole):

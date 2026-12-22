@@ -59,6 +59,7 @@ import FreeCAD as App
 
 from . import extrude
 from . import merge_faces
+from .bodies import has_result
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 TYPES = ("angle", "to", "full")
@@ -1362,9 +1363,9 @@ def _structure(feature, profiles, options, participants=None):
             target = created
         elif options["operation"] == "new_component":
             target = None  # always a new component with a new body in it
-        elif feature is not None and owner_body(feature) is src and not _has_solid(src, feature):
+        elif feature is not None and owner_body(feature) is src and not has_result(src, feature):
             target = src  # the first solid of a body already is a new body
-        elif feature is None and not _has_solid(src):
+        elif feature is None and not has_result(src):
             target = src
         else:
             target = None

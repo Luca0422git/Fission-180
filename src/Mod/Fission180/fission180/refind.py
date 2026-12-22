@@ -270,6 +270,7 @@ class Pool:
             i
             for i in index.get(tuple(wanted), [])
             if self.shape_rec(kind, i).get("t") == rec.get("t")
+            and self._on_its_side(kind, i, rec)
             and ("" not in wanted or _neighbours_alike(rec.get("n"), self.neighbours(kind, i)))
         ]
         if len(found) > 1:  # (two edges between the same two faces: the one facing as it did)
@@ -281,6 +282,25 @@ class Pool:
             ]
             found = close or found
         return found
+
+    def _on_its_side(self, kind, index, rec):
+        """False for the wall of a pocket where the wall of a boss was: the same sketch curve
+        made it, but it faces the other way (an Extrude changed from Join to Cut)."""
+
+        def turned(a, b):
+            flat = a[0] == b[0] == PLANE and a[1] and b[1]
+            return a[0] != b[0] or (flat and _dot(a[1], b[1]) < 1e-6)
+
+        if kind == "Face":
+            here = self.shape_rec(kind, index)
+            return not turned([rec.get("t"), rec.get("d")], [here.get("t"), here.get("d")])
+        was, now = rec.get("n") or [], self.neighbours(kind, index) or []
+        if len(was) != 2 or len(now) != 2:
+            return True
+        return any(
+            not turned(was[0], one) and not turned(was[1], other)
+            for one, other in (now, now[::-1])
+        )
 
     def pieces_now(self, kind, index, rec):
         """How many pieces the element of `rec` (element `index`) is in: 1 for a whole one."""
@@ -564,19 +584,22 @@ def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
     if not lost_others or len(alike) != 1 + len(lost_others):
         return None
     places = {i: pool.place_rec(kind, i) for i in alike}
+    among = set(alike)
     fits = []
     for i in alike:
         c = places[i].get("c")
         if c is None or not _same_size(rec, places[i]):
             continue
         shift = [a - b for a, b in zip(c, rec["c"])]
-        left = [j for j in alike if j != i]
+        used = {i}
         for other in lost_others:
+            # (looked up in the grid of places: one after another, the rims of 176 holes took
+            # 27 s, 29 million comparisons)
             spot = {"c": [a + b for a, b in zip(other, shift)]}
-            hit = next((j for j in left if _same_place(spot, places[j], scale)), None)
+            hit = pool.spot(kind, spot, scale, among, used)
             if hit is None:
                 break
-            left.remove(hit)
+            used.add(hit)
         else:
             fits.append("%s%d" % (kind, i))
     return fits[0] if len(fits) == 1 and fits[0] not in taken else None

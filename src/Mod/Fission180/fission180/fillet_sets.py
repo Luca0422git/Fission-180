@@ -30,7 +30,7 @@ How it is built (OpenCASCADE through FreeCAD's Python API):
   * Tangent Chain off: OpenCASCADE always rounds the whole tangent chain. The material it
     removes along the chain edges that were not picked is put back (cut at the corner where
     the picked edge meets them);
-  * Full Round: the slab under the centre face, minus a cylinder of half the width between
+  * Full Round of a rib (others: full_round.py): the slab under the centre face, minus a cylinder of half the width between
     the side faces, is cut away;
   * Rule Fillet: the edges are found again from the faces / steps at every compute, so an
     edit that adds edges to them gets those rounded too (Fusion's "rule").
@@ -38,6 +38,7 @@ How it is built (OpenCASCADE through FreeCAD's Python API):
 
 import contextlib
 import math
+import re
 
 import FreeCAD as App
 
@@ -1001,7 +1002,7 @@ def _plane_normal(face):
     return n
 
 
-def side_faces(shape, center_name):
+def _rib_sides(shape, center_name):
     """(side face name, side face name) next to the centre face: flat, square to it, facing
     away from each other, as far apart as the centre face is wide and at least half that
     tall (the walls of a rib). The pairs along the longest edges are tried first. Raises
@@ -1049,12 +1050,57 @@ def side_faces(shape, center_name):
     raise reason
 
 
-def full_round_size(shape, names):
-    """The radius of a full round (half the width between its side faces), or None."""
+def side_faces(shape, center_name, chain=True):
+    """(side face name, side face name) of a centre face: a rib's two walls (_rib_sides), or
+    what full_round.py can round (leaning, tapering and curved walls, rims; with `chain` the
+    faces that carry on smoothly from it too). Raises SetError with the reason."""
+    from . import full_round as wide
+
+    if blend.element(shape, center_name) is None:
+        raise core.SetError("A face of this full round no longer exists. Pick it again.")
+    if len(wide.centers_of(shape, center_name, chain)) == 1:
+        try:
+            pair = _rib_sides(shape, center_name)
+        except core.SetError:
+            pair = None
+        # (a rib with leaning walls has parallel ends: its long sides are meant, where the face
+        # is clearly a rib's, over three times as long between the ends as they are wide)
+        if pair:
+            longest = wide.Around(shape, [center_name]).sides()[:2]
+            apart = 2.0 * full_round_plan(shape, pair[0], center_name, pair[1])["radius"]
+            if (
+                all(any(name in group for group in longest) for name in pair)
+                or apart**2 <= 3.0 * blend.element(shape, center_name).Area
+            ):
+                return pair
+    return wide.find_sides(shape, center_name, chain)
+
+
+def _rib_plan(shape, side1, center, side2, chain):
+    """full_round_plan where the faces are a rib's, or None (full_round.py's work)."""
+    from . import full_round as wide
+
+    if blend.element(shape, center) is not None and chain:
+        if len(wide.centers_of(shape, center, True)) > 1:
+            return None
+    try:
+        return full_round_plan(shape, side1, center, side2)
+    except core.SetError:
+        return None
+
+
+def full_round_size(shape, names, chain=True):
+    """The radius of a full round (half the width between its side faces), 0.0 when it changes
+    along the face, or None."""
+    from . import full_round as wide
+
     if len(names) != 3:
         return None
     try:
-        return full_round_plan(shape, *names)["radius"]
+        plan = _rib_plan(shape, *names, chain)
+        if plan is not None:
+            return plan["radius"]
+        return wide.radius(shape, *names, chain) or 0.0
     except Exception:
         return None
 
@@ -1101,12 +1147,17 @@ def full_round_plan(shape, side1, center, side2):
     }
 
 
-def full_round(shape, side1, center, side2):
+def full_round(shape, side1, center, side2, chain=False):
     """`shape` with the centre face replaced by a half cylinder tangent to both side faces:
-    the slab under the centre face, half the width deep, minus that cylinder, is cut away."""
+    the slab under the centre face, half the width deep, minus that cylinder, is cut away.
+    Anything but a rib's flat top between parallel walls: full_round.py."""
     import Part
 
-    plan = full_round_plan(shape, side1, center, side2)
+    plan = _rib_plan(shape, side1, center, side2, chain)
+    if plan is None:
+        from . import full_round as wide
+
+        return wide.build(shape, side1, center, side2, chain)
     radius, direction, face = plan["radius"], plan["direction"], plan["face"]
     length = face.BoundBox.DiagonalLength * 2.0 + 2.0
     slab = face.extrude(plan["normal"] * -radius)
@@ -1187,11 +1238,12 @@ def _compute(shape, spec, refs, refs2, features, features2):
         elif mode == "full_round":
             result = shape
             done = 0
-            for group in groups:
+            for row, group in zip(spec["sets"], groups):
                 if len(group) != 3:
                     continue
                 try:
-                    result = full_round(result, *_carry(shape, result, group))
+                    chain = bool(row.get("chain", False))
+                    result = full_round(result, *_carry(shape, result, group), chain)
                 except core.SetError:
                     raise
                 except Exception as exc:
@@ -1329,7 +1381,43 @@ def size_props(spec):
         else:
             key = "chord" if row.get("radius_type") == "chord" else "radius"
             out["Size%d" % i] = ("App::PropertyLength", float(row.get(key, 1.0)))
+            if row.get("radius_type") == "variable":
+                for name, option in (("StartRadius", "start"), ("EndRadius", "end")):
+                    out["%s%d" % (name, i)] = ("App::PropertyLength", float(row.get(option, 1.0)))
+                for k, point in enumerate(row.get("points", []), start=1):
+                    out["PointRadius%d_%d" % (i, k)] = ("App::PropertyLength", float(point[1]))
+                    out["PointPosition%d_%d" % (i, k)] = ("App::PropertyFloat", float(point[0]))
     return out
+
+
+SIZE_NAMES = ("Size", "Angle", "StartRadius", "EndRadius", "PointRadius", "PointPosition")
+_POINT_PROP = re.compile(r"^Point(Radius|Position)(\d+)_(\d+)$")
+
+
+def is_size_prop(prop):
+    """True for a property that holds one of the step's sizes (or could)."""
+    return prop.startswith(SIZE_NAMES) and prop[-1:].isdigit()
+
+
+def _variable_key(spec, prop):
+    """prop_key for a Variable row's own sizes, None for another property."""
+    if prop.startswith("Point"):
+        found = _POINT_PROP.match(prop)
+        if not found:
+            return None
+        i, k = int(found.group(2)) - 1, int(found.group(3)) - 1
+        option = ("pt%d" if found.group(1) == "Radius" else "at%d") % k
+    else:
+        name = "StartRadius" if prop.startswith("StartRadius") else "EndRadius"
+        if not (prop.startswith(name) and prop[len(name) :].isdigit()):
+            return None
+        i, k, option = int(prop[len(name) :]) - 1, -1, name[:-6].lower()
+    rows = spec.get("sets", [])
+    if spec.get("kind") != "fillet" or spec.get("mode", "fillet") != "fillet":
+        return (None, None)
+    if i >= len(rows) or rows[i].get("radius_type") != "variable":
+        return (None, None)
+    return (i, option) if k < len(rows[i].get("points", [])) else (None, None)
 
 
 def prop_key(spec, prop):
@@ -1337,6 +1425,9 @@ def prop_key(spec, prop):
     kind = spec.get("kind")
     if kind == "fillet" and spec.get("mode") == "rule":
         return (None, "radius") if prop == "Size1" else (None, None)
+    own = _variable_key(spec, prop)
+    if own is not None:
+        return own
     for prefix, option in (("SizeB", "distance2"), ("Angle", "angle"), ("Size", None)):
         if prop.startswith(prefix) and prop[len(prefix) :].isdigit():
             i = int(prop[len(prefix) :]) - 1
@@ -1360,7 +1451,7 @@ def read_spec(obj):
     drive them)."""
     spec = core.loads(getattr(obj, SPEC, ""), kind_of(obj) or "fillet")
     for prop in obj.PropertiesList:
-        if not (prop.startswith("Size") or prop.startswith("Angle")):
+        if not is_size_prop(prop):
             continue
         row, option = prop_key(spec, prop)
         if option is None:
@@ -1370,7 +1461,7 @@ def read_spec(obj):
         if row is None:
             spec[option] = value
         else:
-            spec["sets"][row][option] = value
+            core.set_option(spec["sets"][row], option, value)
     return spec
 
 
@@ -1389,7 +1480,7 @@ def write_spec(obj, spec):
             setattr(obj, prop, value)
     used = _used_sizes(spec)
     for prop in obj.PropertiesList:
-        if prop.startswith("Size") or prop.startswith("Angle"):
+        if is_size_prop(prop):
             mode = [] if prop in used else ["Hidden"]
             try:
                 if list(obj.getEditorMode(prop)) != mode:
@@ -1417,6 +1508,10 @@ def _used_sizes(spec):
             used.update(("Size%d" % i, "SizeB%d" % i))
         elif row.get("radius_type", "constant") != "variable":
             used.add("Size%d" % i)
+        else:
+            used.update(("StartRadius%d" % i, "EndRadius%d" % i))
+            for k in range(1, len(row.get("points", [])) + 1):
+                used.update(("PointRadius%d_%d" % (i, k), "PointPosition%d_%d" % (i, k)))
     return used
 
 

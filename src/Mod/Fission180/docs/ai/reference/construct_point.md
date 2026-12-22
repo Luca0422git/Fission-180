@@ -65,5 +65,5 @@ Done: AI: Construction point. Its id is 'Point'. Bodies now: Body1: 23497.3 mm3,
 
 ## See also
 
-- Golden models built with its steps (read one with docs_read golden/<id>): `inspect_angle_plane_notch`, `inspect_construct_all`, `inspect_midplane_hole`, `inspect_offset_plane_boss`, `inspect_offset_plane_to_object`, `inspect_three_points_oblique_hole`
+- Golden models built with its steps (read one with docs_read golden/<id>): `inspect_angle_plane_notch`, `inspect_construct_all`, `inspect_midplane_hole`, `inspect_offset_plane_boss`, `inspect_offset_plane_to_object`, `inspect_three_points_oblique_hole`, `pattern_adjust_post_and_round`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

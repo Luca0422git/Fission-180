@@ -539,7 +539,19 @@ def glyphs_for(
             sep.addChild(_push(p, n, n if pull else n * -1.0, "short_arrow", 0.55))
             count += 1
         return sep, count
-    if kind == "moment":
+    if kind == "hydrostatic":
+        # (longer the deeper it is, none above the surface)
+        down = _load_direction(opts)
+        top = App.Vector(*(opts.get("point") or [0, 0, 0]))
+        found = [(p, n, (p - top).dot(down)) for p, n, _k in _anchors(refs, spacing * 0.7, most=5)]
+        deepest = max([d for _p, n, d in found if n is not None] + [0.0])
+        for p, n, depth in found:
+            if n is None or depth <= 0:
+                continue
+            sep.addChild(_push(p, n, n * -1.0, "short_arrow", 0.25 + 0.45 * depth / deepest))
+            count += 1
+        return sep, count
+    if kind in ("moment", "remote_moment"):
         centre = _centroid(refs)
         if centre is not None:
             axis = App.Vector(*(opts.get("vector") or [0, 0, 1]))
@@ -564,6 +576,8 @@ def glyphs_for(
     # force, bearing and anything else that pushes along a direction
     d = None if opts.get("direction") == "normal" else _load_direction(opts)
     pull = bool(opts.get("flip")) != (float(opts.get("magnitude") or 0) < 0)
+    if d is not None and float(opts.get("limit") or 0) > 0:  # (Limit Target: its circle)
+        return _limited(sep, refs, opts, d, color or base), 1
     for p, n, _k in _anchors(refs, spacing):
         if d is None:
             if n is None:
@@ -575,6 +589,15 @@ def glyphs_for(
             sep.addChild(_push(p, n, d, "arrow", 1.0))
         count += 1
     return sep, count
+
+
+def _limited(sep, refs, opts, d, color):
+    """A Force with a Limit Target: its circle on the face and one arrow at its middle."""
+    middle, normal = App.Vector(*opts["point"]), _first_normal(refs) or App.Vector(0, 0, 1)
+    ring = score.arc_points(tuple(middle), tuple(normal), float(opts["limit"]), 360.0, 48)
+    sep.addChild(_polyline([tuple(p) for p in ring], color, 2.0))
+    sep.addChild(_push(middle, normal, d, "arrow", 1.0))
+    return sep
 
 
 def _extra(sep, doc, kind, opts, refs, roles, color):
@@ -791,7 +814,7 @@ def refresh(doc, study, force=False):
                     doc,
                     data["category"],
                     data["kind"],
-                    data["options"],
+                    simulation.current_options(item),
                     item.References,
                     lost=item.Name in lost,
                     roles=simulation_extras.roles_of(item),

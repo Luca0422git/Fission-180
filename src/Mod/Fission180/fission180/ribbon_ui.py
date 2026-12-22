@@ -14,7 +14,7 @@ SMALL = 18  # menu / quick-access icon size
 
 
 # Tabs shown only in their own mode (never remembered as the tab to go back to).
-CONTEXTUAL = ("sketch", "drawing", "flat_pattern", "sim_setup", "sim_results")
+CONTEXTUAL = ("sketch", "drawing", "mesh_direct", "flat_pattern", "sim_setup", "sim_results")
 # The SIMULATION workspace's tabs (simulation_ui): shown instead of the design's tabs.
 SIMULATION_TABS = ("sim_setup", "sim_results")
 # The MANUFACTURE workspace's tabs (manufacture_ui, wave 7 cam): shown instead of the design's.
@@ -692,6 +692,10 @@ class RibbonWidget(QtWidgets.QWidget):
         self._drawing_mode = False
         if "drawing" in self.tab_buttons:
             self.tab_buttons["drawing"].setVisible(False)
+        # The DIRECT MESH EDITING tab shows only while Direct Edit is open (mesh_direct_ui).
+        self._mesh_direct_mode = False
+        if "mesh_direct" in self.tab_buttons:
+            self.tab_buttons["mesh_direct"].setVisible(False)
         # The FLAT PATTERN tab shows only while a flat pattern is open (sheet metal).
         if "flat_pattern" in self.tab_buttons:
             self.tab_buttons["flat_pattern"].setVisible(False)
@@ -1130,6 +1134,19 @@ class RibbonWidget(QtWidgets.QWidget):
             self.select_tab("sketch" if on else back)
         log("ribbon: sketch mode %s" % ("on" if on else "off"))
 
+    def set_mesh_direct_mode(self, on):
+        """While Direct Edit of a mesh body is open, show and select the contextual DIRECT MESH
+        EDITING tab beside the others (as the SKETCH tab), then the tab from before."""
+        if on == self._mesh_direct_mode or "mesh_direct" not in self.tab_buttons:
+            return
+        self._mesh_direct_mode = on
+        self.tab_buttons["mesh_direct"].setVisible(on)
+        if on:
+            self.select_tab("mesh_direct")
+        elif self.current_tab() == "mesh_direct":
+            self.select_tab("sketch" if self._sketch_mode else self._user_tab)
+        log("ribbon: direct mesh editing %s" % ("on" if on else "off"))
+
     def set_drawing_mode(self, on):
         """While a drawing's tab is active, Fusion's DRAWING toolbar is the only one shown
         (the workspace button says DRAWING); back to the design's tabs after."""
@@ -1323,6 +1340,10 @@ class RibbonWidget(QtWidgets.QWidget):
         (a drawing's tab in front keeps DRAWING); outside it its tab is hidden."""
         on = getattr(self, "_anim_mode", False)
         drawing = getattr(self, "_drawing_mode", False)
+        if "mesh_direct" in self.tab_buttons:  # (the modes draw every tab of the design's)
+            self.tab_buttons["mesh_direct"].setVisible(
+                self._mesh_direct_mode and not on and self.tab_buttons["mesh"].isVisibleTo(self)
+            )
         for tid in ANIMATION_TABS:
             if tid in self.tab_buttons:
                 self.tab_buttons[tid].setVisible(on and not drawing)

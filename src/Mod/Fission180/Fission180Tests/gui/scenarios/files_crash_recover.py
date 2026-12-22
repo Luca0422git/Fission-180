@@ -7,12 +7,13 @@ it gets to clean up, and a third one starts on the same profile, as a person sta
 
   1. Fission 180 (Fission180Tests/gui/files_crash_child.py), on a copy of this profile with
      the recovery copies written every 2 s: "Lost Work" never saved (10 x 20 x 30), and
-     "Bracket" saved at 40 x 10 x 5, then made 50 long. Its recovery timer writes both.
+     "Bracket" saved at 40 x 10 x 5, then made 50 long, "Half Sketch" with a sketch still open
+     and three lines drawn in it. Its recovery timer writes them all.
   2. Killed (SIGKILL): the copies are left in the recovery folder, Bracket's file on disk
      holds 40.
   3. Fission 180 started again (Fission180Tests/gui/files_crash_restart.py, only real input):
-     "Recover unsaved work?" comes up by itself with both, Home shows its banner; Open brings
-     both back exactly (objects, volume, faces), Bracket under its own file and changed.
+     "Recover unsaved work?" comes up by itself with all, Home shows its banner; Open brings
+     them back exactly (objects, volume, faces), Bracket under its own file and changed.
      Its checks are this scenario's.
 """
 
@@ -117,7 +118,7 @@ def crash_left():
 
     left = versions.list_recovery(s["recovery"])
     labels = sorted(e["label"] for e in left)
-    h.check("the crash left both recovery copies", labels == ["Bracket", "Lost Work"], labels)
+    h.check("the crash left the three recovery copies", labels == ["Bracket", "Half Sketch", "Lost Work"], labels)
     h.check(
         "they are the killed session's",
         all(e["session"] == s["made"]["session"] for e in left),

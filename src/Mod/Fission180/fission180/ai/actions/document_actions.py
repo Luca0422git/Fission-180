@@ -14,6 +14,7 @@ from ..executor import UserError, json_result, summary
 from . import action
 
 MESH_LABELS = {"stl": "STL (Binary)", "stl_ascii": "STL (ASCII)", "3mf": "3MF", "obj": "OBJ"}
+MESH_LABELS.update({"fbx": "FBX", "usdz": "USDZ", "usda": "USDA"})
 MESH_UNITS = {"mm": "Millimeter", "cm": "Centimeter", "m": "Meter", "in": "Inch", "ft": "Foot"}
 
 
@@ -75,7 +76,7 @@ def _settle_after_undo(doc):
     """What the timeline does after Ctrl+Z / Ctrl+Y (timeline_ui.after_undo): no rebuild
     when FreeCAD already put back every shape built from the values it restored (undo_fast,
     whose ledger the window keeps), else the design is rebuilt the Fusion way."""
-    from ... import timeline_ops, undo_fast, undo_links
+    from ... import picks, timeline_ops, undo_fast, undo_links
 
     try:
         # (FreeCAD forgets what a formula follows on undo + redo; the window links it again
@@ -83,7 +84,8 @@ def _settle_after_undo(doc):
         # and said "Done", 2026-12-22)
         undo_links.relink(doc)
         stale = bool(undo_fast.touched(doc))  # (the objects timeline_ui.after_undo looks at)
-        if not stale or undo_fast.settle_without_rebuild(doc):
+        settled = not stale or undo_fast.settle_without_rebuild(doc)
+        if settled and not picks.waiting(doc):
             return
         timeline_ops.recompute_kept(doc)
     except Exception as exc:
@@ -140,20 +142,18 @@ def _save_component(ctx, args):
         raise UserError("The path must end in .FCStd.")
     _check_overwrite(ctx, path, None)
     try:
-        new, hidden = save_copy_ui.copy_to_design(comp)
+        new, hidden, left = save_copy_ui.copy_to_design(comp)
     except ValueError as exc:
         raise UserError(str(exc))
     try:
+        save_copy_ui.aim_links(new, path)
         ctx.host.save(new, path)
     finally:
-        if new.Name in App.listDocuments():
-            App.closeDocument(new.Name)
+        save_copy_ui.drop(new)
     if not os.path.isfile(path):
         raise UserError("The copy could not be saved to %s." % path)
     text = "Saved %s as the design %s; the open design is unchanged." % (comp.Label, path)
-    if hidden:
-        text += " It uses %s: that came along, hidden." % ", ".join(hidden)
-    return bridge_core.result(text)
+    return bridge_core.result(text + save_copy_ui.notes(hidden, left))
 
 
 @action("save_as")
@@ -427,7 +427,7 @@ def export_file(ctx, args):
     doc = ctx.need_doc()
     fmt = args["format"]
     path = ctx.full_path(args["path"])
-    if fmt == "dxf":
+    if fmt in ("dxf", "dwg"):
         if "sketch" in args:
             target = (ctx.resolve(args["sketch"], "sketch"), "")
             if target[0].TypeId != "Sketcher::SketchObject":
@@ -443,9 +443,19 @@ def export_file(ctx, args):
                 )
             target = exchange.flat_target(tip, names[0])
             if target is None:
-                raise UserError("That face is not flat: DXF takes a sketch or a flat face.")
+                raise UserError(
+                    "That face is not flat: %s takes a sketch or a flat face." % fmt.upper()
+                )
         _check_overwrite(ctx, path)
-        written = exchange.export_dxf(target, path)
+        if fmt == "dwg" and exchange.dwg_converter() is None:
+            raise UserError(
+                "Not written: a DWG can only be made by a free converter program and none is "
+                "installed on this computer (the ODA File Converter, LibreDWG or QCAD; File > "
+                "Export, Type DWG helps the user to get one). Export format dxf instead: every "
+                "program that opens DWG opens DXF."
+            )
+        write = exchange.export_dxf if fmt == "dxf" else exchange.export_dwg
+        written = write(target, path)
         lost = export_losses(doc, target, "DXF", os.path.basename(written))
         return bridge_core.result("Exported %s.%s" % (written, lost))
     if fmt in MESH_LABELS:
@@ -471,7 +481,7 @@ def export_file(ctx, args):
             whole=not args.get("bodies"),
         )
         return bridge_core.result("Exported %s.%s" % (files, lost))
-    if fmt in ("step", "iges"):
+    if fmt in ("step", "iges", "sat"):
         _check_overwrite(ctx, path)
         if args.get("bodies"):
             chosen = _bodies_for_export(ctx, doc, args)
@@ -547,7 +557,7 @@ def import_file(ctx, args):
 
         body = ctx.host.find_body(doc)
         parent = components.container_of(body) if body is not None else None
-        if ext in (".step", ".stp", ".igs", ".iges"):
+        if ext in exchange_core.CAD_EXTENSIONS:
             made = step_import.import_file(doc, path, exchange_core.INSERT, parent, label)
             doc.recompute()
             step_import.apply_looks(made)
@@ -561,7 +571,7 @@ def import_file(ctx, args):
                     os.path.basename(path),
                 ),
             ), (made.top.Name if made.top is not None else None)
-        if ext in (".stl", ".obj", ".3mf"):
+        if ext in insert.MESH_EXTENSIONS:
             mesh = insert.read_mesh(path)
             # a 3MF names its unit and comes in at it (unit, often "mm" by habit, would make
             # a 3MF in inches 25.4 times too small); STL / OBJ count in unit
@@ -573,12 +583,12 @@ def import_file(ctx, args):
                 % (os.path.basename(path), mesh.CountFacets),
                 obj.Name,
             )
-        if ext == ".dxf":
+        if ext in (".dxf", ".dwg"):  # (a DWG through the free converter, else said)
             notes = {}
             layers = insert.read_curves(path, notes)
             edges = [e for _layer, found in layers for e in found]
             if not edges:
-                raise UserError("The DXF has no curves Fission 180 can read.")
+                raise UserError("The %s has no curves Fission 180 can read." % ext[1:].upper())
             body = ctx.host.ensure_body(doc)
             sketch = _sketch_on_plane(ctx, body, args.get("sketch_plane", "XY"), label)
             # A file that declares its unit is read in mm already: it keeps it (unit is

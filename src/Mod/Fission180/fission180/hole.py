@@ -19,7 +19,8 @@ Extents Distance / To (a face or plane) / All. Hole Type Simple / Counterbore /
 Countersink. Hole Tap Type Simple / Clearance (ISO metric or ANSI sizes, a fastener type and
 a Close / Normal / Loose fit: hole_tables.py) / Tapped (size, designation, class, direction,
 Modeled, full or partial tap depth; a modeled thread sits in the middle of its class's
-tolerance zone) / Taper Tapped (NPT or BSPT pipe threads: a hole tapering 1 in 16 from the
+tolerance zone) / Taper Tapped (NPT or BSPT pipe threads, cosmetic or Modeled: a hole tapering
+1 in 16 from the
 thread's minor diameter at the opening, the thread itself cosmetic, as in Fusion). Drill
 Point Flat / Angle (118 degrees by default). The depth is measured to the end of the full
 diameter; an angled drill point comes on top, as a drill makes it.
@@ -32,7 +33,7 @@ import math
 
 import FreeCAD as App
 
-from . import flat_faces, hole_tables, shape_checks
+from . import flat_faces, hole_tables, shape_checks, sketch_upright
 from . import thread_tables as tables
 
 TYPE = "PartDesign::Hole"
@@ -321,13 +322,46 @@ def base_face_at(base, point, normal_hint=None, tol=1e-4, loose=PICK_TOL):
 
 def snap_to_face(face, point):
     """The point of `face` nearest to `point` (a click on a curved face lands on its
-    facets, a little off the true surface)."""
+    facets, a little off the true surface). On a flat face a point inside one of its holes stays
+    where it is: a second hole on the same centre slid to the first one's rim."""
     import Part
 
     try:
+        if isinstance(face.Surface, Part.Plane):
+            plane = face.Surface
+            flat = App.Vector(point) - plane.Axis * (App.Vector(point) - plane.Position).dot(
+                plane.Axis
+            )
+            whole = Part.makeFace([face.OuterWire], "Part::FaceMakerBullseye")
+            if whole.distToShape(Part.Vertex(flat))[0] < 1e-6:
+                return flat
         return App.Vector(face.distToShape(Part.Vertex(App.Vector(point)))[1][0][0])
     except Exception:
         return App.Vector(point)
+
+
+def _circle(edge):
+    """The circle a round edge lies on, or None for any other edge."""
+    try:
+        curve = edge.Curve
+        return curve if curve.TypeId == "Part::GeomCircle" else None
+    except Exception:
+        return None
+
+
+def _circle_like(base, edge):
+    """'EdgeN' of `base` on the same circle as the round `edge` (body coordinates), or None."""
+    circle = _circle(edge)
+    for i, candidate in enumerate(base.Shape.Edges, start=1):
+        other = _circle(candidate)
+        if (
+            other is not None
+            and (other.Center - circle.Center).Length < 1e-6
+            and abs(other.Radius - circle.Radius) < 1e-6
+            and abs(other.Axis.dot(circle.Axis)) > 1 - 1e-9
+        ):
+            return "Edge%d" % i
+    return None
 
 
 def base_edge_like(base, edge):
@@ -335,6 +369,8 @@ def base_edge_like(base, edge):
     longer edge it lies on (an edge of the part the hole cut in two)."""
     if base is None or base.Shape.isNull():
         return None
+    if _circle(edge) is not None:
+        return _circle_like(base, edge)
     ends = [v.Point for v in edge.Vertexes]
     if len(ends) < 2 or edge.Curve.TypeId not in ("Part::GeomLine", "Part::GeomLineSegment"):
         return None
@@ -498,6 +534,8 @@ def _attach(sketch, body, base, face_name, point, hole=None):
         sketch.AttachmentOffset = App.Placement()
         sketch.AttachmentSupport = [earliest_face(base, face_name, point)]
         sketch.MapMode = "FlatFace"
+        sketch.recompute()  # (upright, as a sketch on that face: its X and Y are the dialog's)
+        sketch.AttachmentOffset = sketch_upright.offset(sketch.Placement.Rotation)
         return "planar"
     normal = face_normal_at(face, point)
     rotation = App.Rotation(Z, normal)
@@ -552,6 +590,45 @@ def check_reference(sketch, edge_ref):
     return None
 
 
+def is_round_edge(edge_ref):
+    """True when a reference is a round edge: the hole is concentric with it."""
+    try:
+        return _circle(edge_ref[0].Shape.getElement(edge_ref[1])) is not None
+    except Exception:
+        return False
+
+
+def _centre_xy(sketch, edge_ref):
+    """Where the centre of a round edge lies in the sketch, or None when the edge does not lie
+    level with the sketch (its projection would be no circle)."""
+    try:
+        circle = _circle(edge_ref[0].Shape.getElement(edge_ref[1]))
+        normal = sketch.Placement.Rotation.multVec(Z)
+        if circle is None or abs(circle.Axis.dot(normal)) < 1 - 1e-6:
+            return None
+        return _sketch_xy(sketch, circle.Center)
+    except Exception:
+        return None
+
+
+def check_concentric(sketch, edge_ref):
+    """None if the hole can be concentric with this round edge, else why not."""
+    if _centre_xy(sketch, edge_ref) is None:
+        return "Pick a round edge that runs level with the face the hole is on."
+    return None
+
+
+def concentric(hole):
+    """(obj, "EdgeN") of the round edge a Single Hole is concentric with, or None."""
+    sketch = helper_sketch(hole)
+    if sketch is None or not any(c.Name == CONCENTRIC for c in sketch.Constraints):
+        return None
+    for obj, subs in sketch.ExternalGeometry:
+        for sub in subs:
+            return obj, sub
+    return None
+
+
 def _parallel(line_a, line_b):
     (ax1, ay1), (ax2, ay2) = line_a
     (bx1, by1), (bx2, by2) = line_b
@@ -561,9 +638,13 @@ def _parallel(line_a, line_b):
     return abs(cross) < 1e-9 * la * lb
 
 
-def _rebuild_sketch(sketch, xy, references):
+CONCENTRIC = "Concentric"  # the constraint that holds a hole at a round edge's centre
+
+
+def _rebuild_sketch(sketch, xy, references, centre=None):
     """The sketch's content: one point at xy, the reference edges projected, a distance
-    from the point to each. references: [((obj, "EdgeN"), distance), ...]."""
+    from the point to each. references: [((obj, "EdgeN"), distance), ...]. `centre`: a round
+    edge instead (obj, "EdgeN"), the point held at its centre."""
     import Part
     import Sketcher
 
@@ -576,6 +657,11 @@ def _rebuild_sketch(sketch, xy, references):
     while len(sketch.ExternalGeometry) > 0:
         sketch.delExternal(len(sketch.ExternalGeometry) - 1)
     sketch.addGeometry(Part.Point(App.Vector(xy[0], xy[1], 0)))
+    if centre is not None:
+        sketch.addExternal(centre[0].Name, centre[1])
+        index = sketch.addConstraint(Sketcher.Constraint("Coincident", 0, 1, -3, 3))
+        sketch.renameConstraint(index, CONCENTRIC)
+        return
     for i, (ref, distance) in enumerate(references):
         obj, sub = ref
         sketch.addExternal(obj.Name, sub)
@@ -660,10 +746,12 @@ def references(hole):
     return found
 
 
-def set_position(hole, base, face_name, point, refs=None):
+def set_position(hole, base, face_name, point, refs=None, centre=None):
     """Put a Single Hole on `face_name` of `base` at `point` (body coordinates). refs:
     [((obj, "EdgeN"), distance or None), ...]; a None distance takes the distance the point
-    has now. Two parallel edges cannot both be references (the second is dropped). Returns
+    has now. Two parallel edges cannot both be references (the second is dropped). `centre`: a
+    round edge (obj, "EdgeN") the hole is concentric with, instead of refs; it stays at that
+    centre when the edge moves or grows (Fusion: a round edge clicked after the face). Returns
     the hole's (x, y) in its sketch after the references moved it."""
     sketch = helper_sketch(hole)
     if sketch is None:
@@ -685,12 +773,19 @@ def set_position(hole, base, face_name, point, refs=None):
         and current[0][0] is src
         and list(current[0][1]) == [src_name]
         and sketch.MapMode == "FlatFace"
-        and sketch.AttachmentOffset.isIdentity()
+        and sketch_upright.only_turned(sketch.AttachmentOffset)
     )
     if not same_face:
         _attach(sketch, body, base, face_name, point, hole)
         sketch.recompute()
     xy = _sketch_xy(sketch, point)
+    if centre is not None:
+        if centre[0] is not None and owner_body(centre[0]) is body:
+            centre = earliest_edge(centre[0], centre[1])
+        why = check_concentric(sketch, centre)
+        if why:
+            raise HoleError(why)
+        xy, refs = _centre_xy(sketch, centre), []
     wanted, lines = [], []
     for ref, distance in refs or []:
         if ref[0] is not None and owner_body(ref[0]) is body:
@@ -702,7 +797,7 @@ def set_position(hole, base, face_name, point, refs=None):
             distance = point_line_distance(xy, line)
         wanted.append((ref, distance))
         lines.append(line)
-    _rebuild_sketch(sketch, xy, wanted[:2])
+    _rebuild_sketch(sketch, xy, wanted[:2], centre)
     sketch.solve()
     sketch.recompute()  # its shape tells where the hole is (a To extent measures from it)
     meta = load_meta(hole)
@@ -850,8 +945,9 @@ def _check_base(base):
         raise HoleError("A hole needs a solid. Extrude a sketch first.")
 
 
-def make_single(body, base, face_name, point, options=None, name="Hole", refs=None):
-    """A Single Hole on face `face_name` of `base` at `point` (body coordinates)."""
+def make_single(body, base, face_name, point, options=None, name="Hole", refs=None, centre=None):
+    """A Single Hole on face `face_name` of `base` at `point` (body coordinates). refs, centre:
+    see set_position."""
     _check_base(base)
     drop_orphans(body)
     sketch = body.newObject(SKETCH_TYPE, "HoleSketch")
@@ -863,7 +959,7 @@ def make_single(body, base, face_name, point, options=None, name="Hole", refs=No
     body.Tip = hole
     sketch.Label = helper_label(hole)
     _hide(sketch)
-    set_position(hole, base, face_name, point, refs)
+    set_position(hole, base, face_name, point, refs, centre)
     apply(hole, dict(options_with_defaults(options), placement="single", flip=False))
     return hole
 
@@ -1020,14 +1116,30 @@ def auto_flip(hole):
         spots = centres(hole)
     finally:
         hole.Reversed = was
+    eps = 1e-3
+    found = []
     for point, direction in spots:
         p = place.multVec(point)
         d = place.Rotation.multVec(direction)
-        eps = 1e-3
+        found.append((p, d))
         ahead = _inside(base.Shape, p + d * eps)
         behind = _inside(base.Shape, p - d * eps)
         if ahead != behind:
             return behind
+    # over a hole that is there already (its other end countersunk): the material round it
+    # tells (the countersink was cut into the air beside the part)
+    for radius in (0.5, 1.0, 2.0, 3.0, 5.0, 8.0, 13.0, 20.0):
+        for p, d in found:
+            side = d.cross(App.Vector(1, 0, 0) if abs(d.x) < 0.9 else App.Vector(0, 1, 0))
+            side.normalize()
+            ahead = behind = 0
+            for i in range(8):
+                turn = App.Rotation(d, 45.0 * i)
+                q = p + turn.multVec(side) * radius
+                ahead += _inside(base.Shape, q + d * eps)
+                behind += _inside(base.Shape, q - d * eps)
+            if ahead != behind:
+                return behind > ahead
     return False
 
 
@@ -1520,6 +1632,32 @@ def _set_taper(hole, taper):
     _set(hole, "TaperedAngle", 90.0 - hole_tables.TAPER_HALF_ANGLE)
 
 
+def _model_taper(hole, taper):
+    """A pipe thread cut for real by FreeCAD's Hole: its taper helix with the thread laid where
+    the standard has it at the opening. (FreeCAD then works a drill diameter out of its own
+    table: hold_taper puts the thread's minor diameter back.)"""
+    series, size = taper.freecad
+    _set(hole, "ThreadType", series)
+    _set(hole, "ThreadSize", size)
+    if not hole.Threaded:
+        hole.Threaded = True
+    _set(hole, "ThreadDirection", "Right")
+    _set(hole, "ModelThread", True)
+    if not hole.UseCustomThreadClearance:
+        hole.UseCustomThreadClearance = True
+    _set(hole, "CustomThreadClearance", taper.crest - hole.ThreadDiameter.Value)
+
+
+def modeled_taper(hole):
+    """The pipe thread (hole_tables.TaperThread) `hole` cuts for real, or None."""
+    if not (getattr(hole, "Tapered", False) and hole.Threaded and hole.ModelThread):
+        return None
+    meta = load_meta(hole)
+    if meta.get("tap_type") != "taper":
+        return None
+    return hole_tables.taper_thread(meta.get("taper_kind"), meta.get("taper_size"))
+
+
 def _set_class_clearance(hole, designation, options):
     """A modeled thread in the middle of its class's tolerance zone (Fusion follows the
     class): FreeCAD's Hole moves the thread and the tap drill out by CustomThreadClearance."""
@@ -1552,14 +1690,17 @@ def apply(hole, options):
     taper = None
     if tap == "taper":
         # Fusion's Taper Tapped: the hole starts at the pipe thread's minor diameter and
-        # narrows 1 in 16; the thread is cosmetic (Fusion has no modeled pipe threads).
+        # narrows 1 in 16. The thread is cosmetic as in Fusion, or cut (Modeled; G-46).
         taper = taper_of(o)
-        _set(hole, "ThreadType", "None")
-        if hole.Threaded:
-            hole.Threaded = False
-        _set(hole, "Diameter", taper.minor)
         pitch = taper.pitch
-        if "UseCustomThreadClearance" in hole.PropertiesList and hole.UseCustomThreadClearance:
+        if o["modeled"]:
+            _model_taper(hole, taper)
+        else:
+            _set(hole, "ThreadType", "None")
+            if hole.Threaded:
+                hole.Threaded = False
+        _set(hole, "Diameter", taper.minor)
+        if not o["modeled"] and getattr(hole, "UseCustomThreadClearance", False):
             hole.UseCustomThreadClearance = False
     elif tap == "simple":
         _set(hole, "ThreadType", "None")
@@ -1629,6 +1770,14 @@ def apply(hole, options):
                     raise HoleError("The tap depth must be more than 0.")
             _set(hole, "ThreadDepthType", "Dimension")
             _set(hole, "ThreadDepth", length)
+    elif taper is not None and o["modeled"]:
+        if o["extent"] == "all":
+            _set(hole, "ThreadDepthType", "Dimension")
+            _set(hole, "ThreadDepth", min(through_length(hole) + pitch, hole.Depth.Value))
+        else:
+            _set(hole, "ThreadDepthType", "Hole Depth")
+    if taper is not None:
+        _set(hole, "Diameter", taper.minor)
     kind = o["hole_type"]
     if kind == "simple":
         _set(hole, "HoleCutType", "None")
@@ -1835,6 +1984,7 @@ def read(hole):
     o["taper_size"] = meta.get("taper_size", o["taper_size"])
     if meta.get("tap_type") == "taper" and bool(getattr(hole, "Tapered", False)):
         o["tap_type"] = "taper"
+        o["modeled"] = bool(hole.Threaded and hole.ModelThread)
     elif series == "None" or series not in tables.TABLES:
         o["tap_type"] = "simple"
     else:
@@ -1876,13 +2026,12 @@ def thread_pitch(hole):
 def cosmetic_threads(hole):
     """Where a tapped hole that is not modeled has its thread (drawn as a cosmetic thread):
     [{"start", "direction" (global), "radius" (drilled), "major", "length", "pitch",
-    "left"}], or [] for any other hole. A Taper Tapped hole's pipe thread is cosmetic
-    (Fusion's too): drawn at its size at the opening, the hole's whole depth."""
+    "left"}], or [] for any other hole. A Taper Tapped hole's pipe thread (not Modeled): drawn at its size at the opening, the hole's whole depth."""
     taper = None
     meta = load_meta(hole)
     if meta.get("tap_type") == "taper" and bool(getattr(hole, "Tapered", False)):
         taper = hole_tables.taper_thread(meta.get("taper_kind"), meta.get("taper_size"))
-        if taper is None:
+        if taper is None or (hole.Threaded and hole.ModelThread):
             return []
         major, pitch = taper.major / 2.0, taper.pitch
     else:
@@ -1933,6 +2082,10 @@ def _delete(obj):
 
 def remove(hole):
     """Delete a hole and the helper sketch Fission 180 made for it."""
+    from .extrude_bodies import followers_of, remove_follower
+
+    for follower in followers_of(hole):  # its steps in other bodies go too
+        remove_follower(follower)
     body = owner_body(hole)
     base = hole.BaseFeature
     helper = helper_sketch(hole)

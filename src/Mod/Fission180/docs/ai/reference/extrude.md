@@ -25,14 +25,14 @@ Extrude a sketch's areas into a solid (Fission 180's Extrude). distance goes alo
 | `face` | object |  |  |  | instead of profile: a flat face of the part as the profile (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `more_profiles` | array of strings |  |  | at least 1 item(s) | more sketch steps extruded with profile |
 | `curves` | string or object |  |  |  | open sketch curves for a thin extrude. (rules: [curves](fission180://docs/tools.md#help-curves)) |
-| `to` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body) or {"step": id} (the solid of that step's body) |
+| `to` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of that step's body) |
 | `extent2` | `distance` \| `through_all` \| `to_object` |  |  |  | side two's extent |
-| `to2` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body) or {"step": id} (the solid of that step's body) |
+| `to2` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of that step's body) |
 | `taper2` | number | deg |  | >= -89, <= 89 | side two's taper (degrees) |
 | `measurement` | `whole` \| `half` |  | `"whole"` |  | symmetric: distance is the whole length or each half |
 | `start` | `profile` \| `offset` \| `object` |  | `"profile"` |  | where the extrude starts |
 | `start_offset` | number or string |  |  |  | start offset along the normal (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `start_from` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body) or {"step": id} (the solid of that step's body) |
+| `start_from` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of that step's body) |
 | `thin` | object |  |  |  | Thin Extrude: a wall along the profile instead of a solid |
 | `thin.location` | `side1` \| `center` \| `side2` |  | `"side1"` |  |  |
 | `thin.thickness` | number or string |  |  | > 0 | wall thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
@@ -134,5 +134,5 @@ Done: AI: Extrude 5 mm. Its id is 'Extrude2'. Bodies now: Body1: 36446 mm3, 61.7
 - Recipe: [cantilever snap-fit hook](fission180://docs/recipes/snap-fit.md)
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
 - Recipe: [threaded fastener (hex bolt M8 x 30)](fission180://docs/recipes/threaded-fastener.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature`, `blend_fillet_edit_radius`, `blend_fillet_presspull_radius`, `blend_fillet_slot_chain`, `blend_fillet_top_face`, `blend_insert_chamfer_before_fillet`, `bodies_combine_cut`, `bodies_combine_cut_cylinder` and 479 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature`, `blend_fillet_edit_radius`, `blend_fillet_presspull_radius`, `blend_fillet_slot_chain`, `blend_fillet_top_face`, `blend_insert_chamfer_before_fillet`, `bodies_combine_cut`, `bodies_combine_cut_cylinder` and 485 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

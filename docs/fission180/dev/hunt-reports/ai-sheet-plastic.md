@@ -6,8 +6,12 @@ were fixed in the sheet metal and plastic tools and in the features, and the six
 
 ## Next
 
-Nothing is half done. What could come next, none of it urgent: the wishes for the shared parts below, a hole countersunk
-from both sides in the DXF, faster corner reliefs.
+The first list is done (below). Second list from the parent (2026-12-22, 07:51), in this order:
+
+1. [x] interference / check_design say where bodies overlap; set_sketch_dimension takes several dimensions with one rebuild;
+   plan_approach's sheet metal and plastic routes. (`parity/ai-solid` is merged in: it changed approach_core.py too.)
+2. [x] a hole countersunk from both sides in the DXF; corner reliefs at 1.9 s; a worked hole that runs into its wall's edge.
+3. Manufacture and Simulation by the same method: its own report, `ai-cam-sim.md`.
 
 ## The six parts, before and after
 
@@ -99,12 +103,6 @@ Checks: `Fission180Tests/headless/ai_sheet_plastic_check.py` (56, numbers by han
 
 ## Wishes for the shared parts (not touched)
 
-- **plan_approach**: "a U-channel ... with cut-outs that run across the bends" answers "one change: bend"; a chassis whose
-  request ends in "flat patterns as DXF" answers only flat_pattern -> export, when another sheet metal design is open; the
-  sheet metal route never names hem, hole, unfold / refold or a lid; the plastic route has no first body, no second half
-  and no plastic_rule for the lid.
-- **check_design / interference** give the overlap's volume but not where it is (its box would do).
-- **set_sketch_dimension**: four dimensions of one rectangle are four calls, each rebuilding (3 s each here): take several.
 - "is not a known argument" could name the nearest one more often: `name` -> constraint, `faces` / `kind` -> select / element,
   `axis1` -> direction; `undo {"steps": 4}`.
 - **Recipe plastic-enclosure** (docs/ai, generated, so left alone): `{"rim": "inner"}` instead of its four selectors, and
@@ -113,14 +111,23 @@ Checks: `Fission180Tests/headless/ai_sheet_plastic_check.py` (56, numbers by han
 
 ## Not done, not confirmed
 
-- Corner reliefs still take 1.9 s of the 2.4 s of a four-wall flange (`sheetmetal_relief.cut_corners`); a plain Lip 2 to 3 s.
-- A hole countersunk from both sides so that its narrowest place is inside the sheet goes to the cutting layer at the size of
-  one of its mouths.
-- A worked hole that runs into the edge of its wall is laid flat as before (its size on the stationary side).
+- A plain Lip still takes 2 to 3 s.
+
+## The second list (2026-12-22)
+
+- **Where bodies overlap**: `interference` and `check_design` give each overlap's box and the nearest named faces of both bodies.
+- **Several dimensions in one call**: `set_sketch_dimension` with `set: [...]`, one rebuild; if one is refused, none is changed.
+- **plan_approach**, sheet metal and plastic: names hem, hole, cuts across bends (unfold / refold), the lid as a component of its
+  own, the second half of a case, plastic_rule for all components, and the DXF route only when the request is about the open design.
+- **DXF, hole countersunk from both sides**: cut at its narrowest place inside the sheet; each mouth on the layer of its own side.
+- **DXF, worked hole over the edge of its wall**: laid flat with the wall it belongs to.
+- **Corner reliefs** made once for corners that are alike: 1.9 s to about 1 s.
+- **hole** says so when its point does not lie on the picked face; a countersink in an existing hole faces the side it is asked from.
+- **emboss** takes the texts that belong to a sketch along (it left them out and said Done), and a text's own id.
 
 ## For the parent
 
-- `docs/ai` must be generated again (tools design_advice, hem, lip, plastic_rule and two parity pages changed, and the
+- `docs/ai` must be generated again (tools design_advice, hem, lip, plastic_rule, interference, set_sketch_dimension, emboss and two parity pages changed, and the
   recorded answers of the sheet metal and plastic tools).
 
 ## Tests run
@@ -140,6 +147,8 @@ Checks: `Fission180Tests/headless/ai_sheet_plastic_check.py` (56, numbers by han
   test_ai_docs_contract, docs/ai out of date until the parent generates it. The whole unit suite was not run.
 - `origin/develop` had nothing new to merge.
 
+- Second list: "ai sheet plastic check done 76", none BAD; the wide suites on the final code are in `ai-cam-sim.md`.
+
 ## Change list
 
 - Webs and ribs reach drafted walls and round hubs without a hairline gap, and Extend works in shallow parts.
@@ -153,3 +162,9 @@ Checks: `Fission180Tests/headless/ai_sheet_plastic_check.py` (56, numbers by han
 - AI: plastic rules can be given to the lid too, or to every component at once; Design Advice names what it left out.
 - AI: a hole for a countersunk screw is countersunk, and it says when the sheet is too thin for it.
 - AI: answers say what was made: wall heights, where the bends lie, which half got which part of a boss, snap fit or lip.
+- AI: when two bodies overlap, the answer says where.
+- AI: several sketch dimensions can be changed in one go, with one rebuild.
+- AI: better plans for sheet metal and plastic parts (hems, cut-outs across bends, lids, second halves).
+- The DXF of a flat pattern is right for holes countersunk from both sides and for holes at the edge of a wall.
+- Corner reliefs of a sheet metal tray are made about twice as fast.
+- AI: embossing a sketch with a text in it embosses the text too.
