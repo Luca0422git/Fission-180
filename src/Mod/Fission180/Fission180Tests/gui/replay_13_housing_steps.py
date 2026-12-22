@@ -760,8 +760,14 @@ def holes_made():
         for f in shape.Faces
         if isinstance(f.Surface, Part.Cylinder) and r.near(f.Surface.Radius / IN, 1.0 / 32.0, 1e-6)
     ]
-    axes = {round(f.Surface.Center.z / IN, 4) for f in bores}
-    h.check("five 1/16 holes", len(axes) == 5, sorted(axes))
+    # one row along the sketch's horizontal (a sketch on a side face opens upright)
+    axes = sorted({(round(f.Surface.Center.y / IN, 4), round(f.Surface.Center.z / IN, 4)) for f in bores})
+    gaps = [math.dist(a, b) for a, b in zip(axes, axes[1:])]
+    h.check(
+        "five 1/16 holes, 0.125 apart in one row",
+        len(axes) == 5 and all(r.near(gap, 0.125, 1e-3) for gap in gaps),
+        axes,
+    )
     # (1.25 deep, part of the way through the housing's chamber: less than 5 whole bores)
     taken = S["before_holes"] - got
     h.check(

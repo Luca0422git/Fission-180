@@ -278,6 +278,12 @@ def relative(jcs1, jcs2):
     return compose(inverse(jcs2), jcs1)
 
 
+def motion_frame(angle, slide):
+    """Joint origin 1 seen from joint origin 2 (relative) with a joint turned `angle` degrees
+    about its axis and slid `slide` mm along it, and nothing else."""
+    return ((0.0, 0.0, float(slide)), rot_axis_angle(Z, angle))
+
+
 SLIDE_INDEX = {"x": 0, "y": 1, "z": 2}
 
 
@@ -346,6 +352,7 @@ def clamp(value, low=None, high=None):
 def past_limit(asked, limits, unit):
     """A sentence when `asked` lies past the Minimum or Maximum of `limits` ({"min", "max"},
     None = off): the joint stops at that limit (clamp). "" when it is inside or not asked.
+    limits["by"] {"min" / "max": name}: the limit is another joint's, tied by a motion link.
     unit: "degrees" or "mm". Drive Joints (the dialog's note) and the AI's drive_joint."""
     if asked is None or not limits:
         return ""
@@ -358,6 +365,12 @@ def past_limit(asked, limits, unit):
         word, limit = "Minimum", low
     else:
         return ""
+    by = (limits.get("by") or {}).get("max" if word == "Maximum" else "min")
+    if by:
+        return (
+            "%.6g %s is too far for %s, which a motion link takes along: it is at its limit "
+            "at %.6g %s, and the motion stops there." % (asked, unit, by, limit, unit)
+        )
     return "%.6g %s is past the joint's %s limit (%.6g %s): it stops there." % (
         asked,
         unit,
@@ -365,6 +378,16 @@ def past_limit(asked, limits, unit):
         limit,
         unit,
     )
+
+
+def fighting(names):
+    """(who fights, what to do about it) of the joints the solver could not satisfy, in plain
+    words: for the message under a joint dialog (joints.solve_message)."""
+    names = list(names) or ["a joint"]
+    if len(names) == 1:
+        return "%s fights the others" % names[0], "Change it"
+    who = "%s and %s" % (", ".join(names[:-1]), names[-1])
+    return "%s fight the others" % who, "Change one of them"
 
 
 def normalize_limits(limits):

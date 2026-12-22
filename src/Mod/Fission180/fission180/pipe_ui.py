@@ -1185,7 +1185,7 @@ class PipeCommand:
         try:
             if not commands.finish_open_dialog():
                 return
-            if commands.nothing_to_build_on():
+            if commands.nothing_to_use():
                 commands.tell("Pipe follows a path: draw one with Create Sketch first.")
                 return
             Gui.Control.showDialog(PipePanel(App.ActiveDocument))

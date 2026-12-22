@@ -38,6 +38,7 @@ import time
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
 from fission180 import thread, thread_core, thread_tables
 
 V = App.Vector
@@ -237,13 +238,13 @@ def case_feature():
            "chamfer 1 at the top and fillet 0.5 at the bottom build on it")
     # OpenCASCADE's check of booleans ran for minutes on a one-face thread (the Pizza
     # Cutter's bracket hung); Fission 180 checks it through thread.bop_check
-    began = time.perf_counter()
+    began = work_clock.start()
     try:
         thread.bop_check(step.Shape)
         checked = True
     except Exception as exc:
         checked = str(exc)[:80]
-    took = time.perf_counter() - began
+    took = work_clock.since(began)
     _print(checked is True and took < 10.0,
            "thread.bop_check of the Thread step: nothing wrong, in %.2f s (%s)" % (took, checked))
     _print(abs(v_new - v_old) <= 2e-5 * v_old,
@@ -320,14 +321,14 @@ def case_time():
     best_new = best_old = None
     for _ in range(2):
         thread._PARTS[:] = []  # (thread.parts keeps what it built: time a build)
-        began = time.perf_counter()
+        began = work_clock.start()
         thread.build(base, [cyl], d, [(0.0, 15.0)])
-        took = time.perf_counter() - began
+        took = work_clock.since(began)
         best_new = took if best_new is None else min(best_new, took)
         thread._PARTS[:] = []
-        began = time.perf_counter()
+        began = work_clock.start()
         _old(lambda: thread.build(base, [cyl], d, [(0.0, 15.0)]))
-        took = time.perf_counter() - began
+        took = work_clock.since(began)
         best_old = took if best_old is None else min(best_old, took)
     _print(best_new <= 2.0 * best_old + 0.5,
            "an M10 thread 15 long builds in %.2f s (the old build %.2f s)"

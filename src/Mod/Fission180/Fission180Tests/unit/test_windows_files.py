@@ -213,6 +213,34 @@ class HeldFiles(Scratch):
             self.assertEqual(space["word"], "Pièce", name)
 
 
+class FolderOfAProgramThatEnded(Scratch):
+    def test_it_is_deleted_once_windows_lets_go(self):
+        folder = tempfile.mkdtemp()
+        with open(os.path.join(folder, "a.brep"), "w") as handle:
+            handle.write("part")
+        real, tries, slept = shutil.rmtree, [], []
+
+        def held(path, ignore_errors=False):
+            tries.append(path)
+            if len(tries) > 2:
+                real(path, ignore_errors=ignore_errors)
+
+        with mock.patch.object(os_files, "WINDOWS", True), mock.patch.object(
+            os_files.time, "sleep", slept.append
+        ), mock.patch.object(os_files.shutil, "rmtree", held):
+            self.assertTrue(os_files.drop_folder(folder))
+        self.assertEqual(len(slept), 2)
+        self.assertFalse(os.path.isdir(folder))
+
+    def test_a_folder_held_for_good_is_left(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        with mock.patch.object(os_files, "WINDOWS", True), mock.patch.object(
+            os_files.time, "sleep"
+        ), mock.patch.object(os_files.shutil, "rmtree"):
+            self.assertFalse(os_files.drop_folder(folder))
+
+
 class ReservedNames(unittest.TestCase):
     """CON, AUX, NUL, COM1...: devices on Windows, also with an extension (aux.stl)."""
 

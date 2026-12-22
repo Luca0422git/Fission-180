@@ -15,10 +15,10 @@ start <case>", "mesh hunt ok|BAD <what>" and "mesh hunt done <n>".
    the body; Reduce's search when FreeCAD's decimation strays took 8 decimations."""
 
 import math
-import time
 
 import Mesh
 
+from Fission180Tests.headless import work_clock
 from fission180 import insert, mesh
 from fission180.mesh_core import MeshError
 
@@ -49,9 +49,9 @@ def check_reduce():
     print("mesh hunt start reduce", flush=True)
     sphere = Mesh.createSphere(10, 300)  # 179,400 faces
     for tol in (0.05, 0.01):
-        start = time.monotonic()
+        start = work_clock.start()
         r = mesh.reduce_mesh(sphere, tolerance=tol)
-        took = time.monotonic() - start
+        took = work_clock.since(start)
         corners = max(abs(p.Length - 10.0) for p in r.Topology[0])
         centres = max(10.0 - _centre(f.Points) for f in r.Facets)
         _print(

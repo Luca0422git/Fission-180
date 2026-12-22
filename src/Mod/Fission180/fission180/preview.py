@@ -479,6 +479,7 @@ class EnterKey:
         self.act = act
         self.down = False  # pressed, not yet acted on
         self.late = False  # acted on without the letting go: when it comes after all, nothing
+        self.acting = False  # OK may look for the largest size that fits meanwhile: never twice
 
     def seen(self, info):
         from .compat import QtCore
@@ -493,13 +494,22 @@ class EnterKey:
             self.late = False
         else:
             self.down = False
-            QtCore.QTimer.singleShot(0, self.act)
+            QtCore.QTimer.singleShot(0, self._act)
         return True
+
+    def _act(self):
+        if self.acting:
+            return
+        self.acting = True
+        try:
+            self.act()
+        finally:
+            self.acting = False
 
     def _lost(self):
         if self.down:
             self.down, self.late = False, True
-            self.act()
+            self._act()
 
 
 class EnterFinishes:

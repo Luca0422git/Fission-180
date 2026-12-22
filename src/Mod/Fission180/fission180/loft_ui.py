@@ -481,7 +481,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
 
     # -- start -----------------------------------------------------------------------------------------
     def _start(self):
-        if self.body is None and commands.nothing_to_build_on():
+        if commands.nothing_to_use():
             self.message.setText("Create a sketch first (Create Sketch).")
             return
         self.profiles = selected()
@@ -1181,7 +1181,7 @@ class LoftCommand:
         try:
             if not commands.finish_open_dialog():
                 return
-            if commands.nothing_to_build_on():
+            if commands.nothing_to_use():
                 commands.tell("Loft needs profiles: use Create Sketch first.")
                 return
             Gui.Control.showDialog(LoftPanel(App.ActiveDocument))

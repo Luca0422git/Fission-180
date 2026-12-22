@@ -889,7 +889,7 @@ def check_big_channel_snaps():
     """A part with a huge face count (the steel 1x5x1x35 C-channel with rounded hole corners:
     about 2000 faces and 6000 edges): every one of its web's 175 square holes offers its centre,
     at the true centre, and the web's dots come in a few seconds at most the first time."""
-    import time
+    from Fission180Tests.headless import work_clock
 
     from Fission180Tests.fixtures.vex import vex_parts as vp
     from fission180 import hole_snaps
@@ -907,11 +907,11 @@ def check_big_channel_snaps():
         key=lambda pair: len(pair[1].Wires),
     )
     hole_snaps.forget()
-    t0 = time.perf_counter()
+    t0 = work_clock.start()
     found = [
         s["point"] for s in hole_snaps.snaps(shape, "Face%d" % (web[0] + 1)) if s["kind"] == "loop"
     ]
-    took = time.perf_counter() - t0
+    took = work_clock.since(t0)
     missing = [
         c
         for c in (

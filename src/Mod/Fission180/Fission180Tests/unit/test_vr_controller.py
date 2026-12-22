@@ -8,11 +8,11 @@ looks recolour it, clear of a green-screen key. Runs without FreeCAD."""
 import math
 import os
 import sys
-import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from Fission180Tests.headless import work_clock  # noqa: E402
 from fission180 import vr_controller_core as core  # noqa: E402
 from fission180 import vr_math as m  # noqa: E402
 
@@ -43,12 +43,12 @@ class Hand:
 class TheData(unittest.TestCase):
     def test_loads_fast_with_every_part(self):
         core._CACHE.clear()
-        start = time.perf_counter()
+        start = work_clock.start()
         for side in core.SIDES:
             mod = model(side)
             self.assertEqual(mod.side, side)
             self.assertEqual(tuple(p.name for p in mod.parts), core.PART_NAMES[side])
-        self.assertLess(time.perf_counter() - start, 2.0)
+        self.assertLess(work_clock.since(start), 2.0)
 
     def test_the_real_controller_low_poly(self):
         # Luca: "Something low poly count is fine. I don't think 10,000 triangles is very low

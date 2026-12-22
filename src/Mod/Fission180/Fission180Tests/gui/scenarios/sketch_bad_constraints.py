@@ -14,9 +14,9 @@ B  Conflicting: a line with a 10 mm and, later, a 20 mm horizontal distance (con
    4). The timeline's message names both; the palette's note says "Conflicting constraints
    #2, #4" and, clicked, highlights both.
 In A and B one numbering is on screen (2026-12-16: FreeCAD's own "Redundant constraints: (4)",
-counted from 1, showed next to the palette's "#3"): FreeCAD's solver line in its Sketch Edit
-box is hidden, its Update and settings buttons are not, and no label on screen says FreeCAD's
-numbers.
+counted from 1, showed next to the palette's "#3"): FreeCAD's Sketch Edit box with its solver
+line is hidden (2026-12-21: without the line it was two bare icons under the palette), and no
+label on screen says FreeCAD's numbers.
 C  Under-constrained: a free line: the note says "4 left to define"; clicked, what can still
    move (the line or its ends) is selected (as FreeCAD's line's link did).
 """
@@ -144,22 +144,17 @@ def freecad_line():
 
 
 def one_numbering(tag, freecad_numbers, freecad_words):
-    """Only the palette's numbers (from 0) are on screen: FreeCAD's solver line (from 1) is
-    hidden, its buttons are not, and no label shows FreeCAD's words or numbers."""
+    """Only the palette's numbers (from 0) are on screen: FreeCAD's box with its solver line
+    (from 1) is hidden, and no label shows FreeCAD's words or numbers."""
     line = freecad_line()
-    h.check("%s: FreeCAD's Sketch Edit box is there" % tag, bool(line), line)
-    for name in ("labelStatus", "labelStatusLink"):
+    h.check("%s: FreeCAD's Sketch Edit box is found" % tag, bool(line), line)
+    for name in ("labelStatus", "labelStatusLink", "manualUpdate", "settingsButton"):
         widget = line.get(name)
         h.check(
-            "%s: FreeCAD's solver line (%s, counted from 1) is hidden" % (tag, name),
+            "%s: FreeCAD's Sketch Edit box is not on screen (%s)" % (tag, name),
             widget is not None and not widget.isVisible(),
             widget is not None and (widget.isVisible(), widget.text()),
         )
-    update = line.get("manualUpdate")
-    h.check(
-        "%s: FreeCAD's Update button stays (the palette has none)" % tag,
-        update is not None and update.isVisible(),
-    )
     shown = [
         label.text()
         for label in Gui.getMainWindow().findChildren(QtWidgets.QLabel)

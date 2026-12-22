@@ -283,6 +283,7 @@ def relink_users(old, new, sure=False, users=None):
 # and a lost one is found again there (refind.py: the same kind of curve or surface, facing
 # the same way, and only when there is no doubt which one it is).
 MEMORY = "Fission180LinkMemory"
+COPY_GONE = "the pattern no longer makes the copy it was on"
 
 
 def _single(value):
@@ -309,6 +310,7 @@ def remember(feature, props, memory=MEMORY):
     element is, where, and where the elements like it are)."""
     import json
 
+    from . import pattern_copies
     from . import refind as finder
 
     data = {}
@@ -317,6 +319,8 @@ def remember(feature, props, memory=MEMORY):
         for linked, subs in _items(getattr(feature, prop, None)):
             if linked is None or is_sketch(linked):
                 continue
+            if pattern_copies.behind(linked):
+                return  # (remembered when the body is computed: this step is again, then)
             for sub in subs:
                 short = _element(sub)
                 if not short or sub.startswith("?"):
@@ -326,6 +330,7 @@ def remember(feature, props, memory=MEMORY):
                 except Exception:
                     rec = None
                 if rec is not None:
+                    pattern_copies.mark(linked, short, rec)  # (on which copy of a pattern)
                     rows.append([linked.Name, short, rec])
         if rows:
             data[prop] = rows
@@ -335,18 +340,23 @@ def remember(feature, props, memory=MEMORY):
         feature.addProperty("App::PropertyString", memory, "Fission180", "Picked elements", 28)
     if getattr(feature, memory) != text:
         setattr(feature, memory, text)
+    pattern_copies.told(feature)
 
 
-def refind(feature, props, memory=MEMORY, exact=False):
+def refind(feature, props, memory=MEMORY, exact=False, copies=False):
     """Point the links of `props` whose part element FreeCAD lost at the element found again
     where it was (remembered in the property `memory`). Returns {(object name, old name): new
-    name} for the links changed. `exact`: only one at the very same place, of the same size."""
+    name} for the links changed. `exact`: only one at the very same place, of the same size.
+    A pick on a pattern's copy stays with that copy, also when FreeCAD named another copy's
+    element in its place, and is lost when that copy is no longer made (pattern_copies.py);
+    `copies`: only those are looked at."""
     import json
 
     try:
         memory = json.loads(getattr(feature, memory, "") or "{}")
     except Exception:
         return {}
+    from . import pattern_copies
     from . import refind as finder
 
     changed = {}
@@ -355,6 +365,7 @@ def refind(feature, props, memory=MEMORY, exact=False):
         if not rows:
             continue
         entries = _items(getattr(feature, prop, None))
+        on_copies = pattern_copies.remembered(feature, prop, entries, rows)
         touched = False
         renames = {}
         fixed = []
@@ -365,6 +376,27 @@ def refind(feature, props, memory=MEMORY, exact=False):
             for sub in subs:
                 short = _element(sub)
                 lost = bool(short) and (sub.startswith("?") or not _exists(linked, short))
+                row = on_copies.get((len(fixed), len(new_subs)))
+                if row is not None:
+                    name = pattern_copies.follow(linked, "?" + short if lost else short, row[2])
+                    if name == pattern_copies.GONE:
+                        name = "?" + row[1]  # (called what it was: it may come back)
+                        if not sub.startswith("?"):
+                            finder.tell(feature, linked, row[1], finder.Found(None, COPY_GONE))
+                    elif name is not None and exact:
+                        name = None
+                    elif name is not None and name != sub:
+                        finder.tell(feature, linked, short, finder.Found(name, "on its copy"))
+                        taken.add(name)
+                    if name is not None:
+                        if name != sub:
+                            renames[(linked.Name, short)] = sub = name
+                            touched = True
+                        new_subs.append(sub)
+                        continue
+                if copies:
+                    new_subs.append(sub)
+                    continue
                 if lost and linked is not None and not is_sketch(linked):
                     rec = next((r for n, s, r in rows if n == linked.Name and s == short), None)
                     if rec is None:
@@ -397,10 +429,11 @@ def refind(feature, props, memory=MEMORY, exact=False):
             fixed.append((linked, new_subs))
         if touched:
             try:
-                if _single(getattr(feature, prop, None)):
-                    setattr(feature, prop, fixed[0])
-                else:
-                    setattr(feature, prop, [(o, s) for o, s in fixed])
+                with pattern_copies.own_change():
+                    if _single(getattr(feature, prop, None)):
+                        setattr(feature, prop, fixed[0])
+                    else:
+                        setattr(feature, prop, [(o, s) for o, s in fixed])
                 changed.update(renames)
             except Exception:
                 pass

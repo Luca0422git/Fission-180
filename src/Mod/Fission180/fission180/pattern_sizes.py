@@ -185,6 +185,33 @@ def formulas(feature, typed):
     return out
 
 
+def failure(obj, text):
+    """Why a pattern step failed, in words; with the parameter that made a size 0 (FreeCAD said
+    "Pattern length too small", 2026-12-21). `text`: the step's own reason."""
+    from . import parameters
+
+    said = pattern.core.plain_failure(text)
+    fields = pattern.core.ZERO.get(said)
+    if not fields:
+        return said
+    try:
+        engine = dict(obj.ExpressionEngine)
+        for key in fields:
+            prop = _property(obj, key)
+            if prop is None:
+                continue
+            now = value(obj, prop)
+            now = float(getattr(now, "Value", now))
+            if now >= 1 if key.startswith("quantity") else abs(now) > 1e-6:
+                continue  # (another size is the one that is 0)
+            formula = parameters.core.from_freecad(unwrapped(engine[prop]))
+            names = parameters.user_names(obj.Document)
+            return "%s %s" % (said, pattern.core.zero_from(formula, names))
+    except Exception:
+        pass
+    return said
+
+
 def _same(a, b):
     def bare(text):
         return re.sub(r"\s+", "", text or "")

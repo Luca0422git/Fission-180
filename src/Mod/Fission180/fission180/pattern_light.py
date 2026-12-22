@@ -19,7 +19,7 @@ No Qt and no document here but the Ghosts' drawing.
 
 import FreeCAD as App
 
-from . import warn
+from . import shape_id, warn
 from .neon_scene_core import Live
 
 # What a copy of a face costs the kernel, roughly: a flat or round face 1, a swept or
@@ -117,7 +117,7 @@ class Ghosts:
         view.getSceneGraph().addChild(self.root)
 
     def _mesh_of(self, face):
-        key = face.hashCode()
+        key = shape_id.of(face)
         if key not in self._cache:
             try:
                 self._cache[key] = face.tessellate(0.1)
@@ -131,6 +131,8 @@ class Ghosts:
         drawn = 0
         try:
             meshes = [self._mesh_of(face) for face in faces]
+            shown = {shape_id.of(face) for face in faces}  # (faces of before are let go)
+            self._cache = {key: mesh for key, mesh in self._cache.items() if key in shown}
             per_copy = sum(len(triangles) for _p, triangles in meshes)
             for matrix in matrices:
                 if per_copy == 0 or (drawn + 1) * per_copy > MAX_TRIANGLES:

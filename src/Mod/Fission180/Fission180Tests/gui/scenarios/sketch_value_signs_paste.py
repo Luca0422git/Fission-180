@@ -13,6 +13,8 @@ D  An inch design's Text: its Height shows inches, 0.5 typed is half an inch (it
 E  A 2-Point Rectangle in that inch design (FreeCAD's own boxes): 1 1/2, Tab, 3/4, Enter: 1.5 x
    0.75 in. The box dropped "1 1/2" without a word, and the height typed next became the
    width. Then "7 5" and Tab: refused with the reason, the same box stays; 2 in, Tab, 1, Enter.
+   The same with a click in the view instead of Enter ("1 1/2" and a click drew 1 in): "7 5" and
+   a click draws nothing.
 """
 
 import FreeCAD as App
@@ -158,29 +160,47 @@ def e_tool():
 def e_first():
     cam = h.view().getCameraNode()
     cam.height.setValue(300.0)
-    s["y"] = -100 if "y" in s else -60  # (the second one below the first)
+    s["y"] = s.get("y", -20) - 40  # (each one below the one before)
     st.click(V(-60, s["y"], 0))
     s["n"] = len(st.sketch().Geometry)
 
 
-def e_type(texts):
+def e_type(texts, click=False):
     def step():
         st.hover(V(-40, s["y"] + 12, 0))
         for text in texts[:-1]:
             st.keys(text)
             si.key(QtCore.Qt.Key_Tab)
         st.keys(texts[-1])
-        si.key(QtCore.Qt.Key_Return)
+        if click:  # (a click in the view ends it too)
+            st.click(V(-25, s["y"] + 20, 0))
+        else:
+            si.key(QtCore.Qt.Key_Return)
 
-    step.__name__ = "e_type_%d" % len(texts)
+    step.__name__ = "e_%s_%d" % ("click" if click else "type", len(texts))
     return step
+
+
+def e_refused():
+    """"7 5" and a click: nothing is drawn, the tool and the box stay; 2 in and Enter then."""
+    st.hover(V(-40, s["y"] + 12, 0))
+    st.keys("7 5")
+    st.click(V(-25, s["y"] + 20, 0))
+    h.check("E 7 5 and a click draw nothing", len(st.sketch().Geometry) == s["n"], len(st.sketch().Geometry))
+    st.keys("2 in")
+    si.key(QtCore.Qt.Key_Tab)
+    st.keys("1")
+    si.key(QtCore.Qt.Key_Return)
 
 
 def e_sizes(width, height):
     def step():
         lines = st.sketch().Geometry[s["n"] :]
         got = sorted(round(g.length() / 25.4, 6) for g in lines[:4])
-        h.check("E %s x %s in" % (width, height), got == sorted([width, height] * 2), got)
+        if height is None:  # (only the width was typed)
+            h.check("E %s in wide" % width, got.count(width) == 2, got)
+        else:
+            h.check("E %s x %s in" % (width, height), got == sorted([width, height] * 2), got)
         st.esc()
         st.esc()
 
@@ -195,6 +215,9 @@ h.run(
     + [fillet, b_corner, b_size, b_paste, b_made]
     + [c_open, c_digits, d_open, d_first, d_second, d_height]
     + [e_tool, e_first, e_type(["1 1/2", "3/4"]), e_sizes(1.5, 0.75)]
-    + [e_tool, e_first, e_type(["7 5", "2 in", "1"]), e_sizes(2.0, 1.0)],
+    + [e_tool, e_first, e_type(["7 5", "2 in", "1"]), e_sizes(2.0, 1.0)]
+    + [e_tool, e_first, e_type(["1 1/2"], click=True), e_sizes(1.5, None)]
+    + [e_tool, e_first, e_type(["1 1/2", "3/4"], click=True), e_sizes(1.5, 0.75)]
+    + [e_tool, e_first, e_refused, e_sizes(2.0, 1.0)],
     paced_by="state",
 )

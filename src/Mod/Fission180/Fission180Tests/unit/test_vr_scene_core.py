@@ -113,6 +113,32 @@ class Reach(unittest.TestCase):
 
 
 
+class SeenAxes(unittest.TestCase):
+    """Which way a callout's leader points in the headset: right and up of its pin as it is seen."""
+
+    def near(self, got, want):
+        for g, w in zip(got, want):
+            self.assertAlmostEqual(g, w, places=6)
+
+    def test_straight_ahead_and_from_the_side(self):
+        right, up = core.seen_axes((0.0, 1.5, -1.0), (0.0, 1.5, 0.0))
+        self.near(right, (1.0, 0.0, 0.0))
+        self.near(up, (0.0, 1.0, 0.0))
+        right, up = core.seen_axes((0.0, 1.5, -1.0), (1.0, 1.5, -1.0))  # (seen from its right)
+        self.near(right, (0.0, 0.0, -1.0))
+        self.near(up, (0.0, 1.0, 0.0))
+
+    def test_looking_down_on_it_up_is_away_from_the_head(self):
+        right, up = core.seen_axes((0.0, 0.7, -0.5), (0.0, 1.7, 0.0))
+        self.near(right, (1.0, 0.0, 0.0))
+        self.assertGreater(up[1], 0.0)
+        self.assertLess(up[2], -0.5)
+        for head in ((0.0, 1.7, 0.0), (0.0, 0.7, 0.0)):  # (straight below, and the head in it)
+            right, up = core.seen_axes((0.0, 0.7, 0.0), head)
+            self.assertAlmostEqual(math.hypot(*right), 1.0)
+            self.assertAlmostEqual(math.hypot(*up), 1.0)
+
+
 class FlatSide(unittest.TestCase):
     """Create Sketch's plane squares in the headset: 120 handle pixels, 4 to 25 cm of the room."""
 

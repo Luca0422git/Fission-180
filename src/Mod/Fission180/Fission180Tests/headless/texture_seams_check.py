@@ -6,8 +6,9 @@ window by Fission180Tests/unit/test_texture_seams_freecad.py. Prints "seams OK <
 "seams FAIL <name>: <what>" per check and "seams done <count>" at the end."""
 
 import math
-import time
 import traceback
+
+from Fission180Tests.headless import work_clock
 
 RESULTS = []
 COMPARED = {"pairs": 0}  # how many shared points the last _worst() compared
@@ -217,9 +218,9 @@ def check_big_part_is_quick():
     times = {}
     for texture in ("wood_oak", "leather"):
         group = {"texture": texture, "scale": 100.0, "rotation": 0.0, "faces": None, "map": None}
-        start = time.perf_counter()
+        start = work_clock.start()
         appearance_draw.mapped(group, display, kinds, box, normals, whole)
-        times[texture] = time.perf_counter() - start
+        times[texture] = work_clock.since(start)
     per_k = max(times.values()) / max(1, triangles) * 1000.0
     _out(
         "big_part_is_quick",

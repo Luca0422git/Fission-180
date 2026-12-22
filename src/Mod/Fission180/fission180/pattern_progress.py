@@ -187,7 +187,7 @@ def build_outside(base_shape, adds, cuts, refine, title, can_cancel):
                 out.close()
             except Exception:
                 pass
-        shutil.rmtree(folder, ignore_errors=True)
+        os_files.drop_folder(folder)
 
 
 def install():

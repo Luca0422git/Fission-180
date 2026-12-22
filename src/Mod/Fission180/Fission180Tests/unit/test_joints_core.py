@@ -253,5 +253,31 @@ class SnapTests(unittest.TestCase):
         self.assertEqual(core.label_number(["Revolute 1", "Revolute 2"], "Revolute"), 3)
 
 
+class FightingTests(unittest.TestCase):
+    """The message when the joints cannot all hold: right grammar for one and for several."""
+
+    def test_one_two_and_three(self):
+        self.assertEqual(core.fighting(["Rigid 1"]), ("Rigid 1 fights the others", "Change it"))
+        self.assertEqual(
+            core.fighting(["Rigid 1", "Rigid 2"]),
+            ("Rigid 1 and Rigid 2 fight the others", "Change one of them"),
+        )
+        self.assertEqual(
+            core.fighting(["Rigid 1", "Rigid 2", "Ball 1"])[0],
+            "Rigid 1, Rigid 2 and Ball 1 fight the others",
+        )
+        self.assertEqual(core.fighting([])[0], "a joint fights the others")
+
+
+class LinkedLimitTests(unittest.TestCase):
+    def test_a_limit_of_another_joint_is_named(self):
+        limits = {"min": None, "max": 60.0, "by": {"max": "Slider 1"}}
+        text = core.past_limit(90.0, limits, "degrees")
+        self.assertIn("Slider 1", text)
+        self.assertIn("60 degrees", text)
+        self.assertEqual(core.past_limit(50.0, limits, "degrees"), "")
+        self.assertIn("the joint's Maximum limit", core.past_limit(90.0, {"max": 60.0}, "degrees"))
+
+
 if __name__ == "__main__":
     unittest.main()

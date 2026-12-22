@@ -24,6 +24,8 @@ import time
 import FreeCAD as App
 import Part
 
+from Fission180Tests.headless import work_clock
+
 V = App.Vector
 COUNT = [0]
 COLS, ROWS = 16, 11  # 176 hexagon holes: 1,062 faces
@@ -36,9 +38,9 @@ def check(name, ok, detail=""):
 
 
 def timed(name, limit, fn):
-    t0 = time.perf_counter()
+    t0 = work_clock.start()
     out = fn()
-    took = time.perf_counter() - t0
+    took = work_clock.since(t0)
     print("[Fission 180] big part %s: %.2f s" % (name, took), flush=True)
     check("%s in time" % name, took < limit, "%.1f s, allowed %g s" % (took, limit))
     return out

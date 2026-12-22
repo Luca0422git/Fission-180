@@ -31,7 +31,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, log, origin_look, pattern, pattern_core, pattern_light, pattern_progress
-from . import transactions
+from . import shape_id, transactions
 from . import preview, ui_icon_path, warn
 from . import hole_common as common
 from . import edge_kind, profile_pick
@@ -2274,7 +2274,7 @@ class PatternPanel(Panel):
             preview.recompute(self.doc)
         finally:
             pattern.CANCELLABLE[0] = False
-        text = _plain(preview.failure(target))
+        text = pattern_core.plain_failure(preview.failure(target))
         if not text:
             self.light = False
             return True
@@ -2310,7 +2310,7 @@ class PatternPanel(Panel):
         if self.error:
             self.message.setText("⚠ " + self.error)
             return
-        text = _plain(preview.failure(self.target))
+        text = pattern_core.plain_failure(preview.failure(self.target))
         self.message.setText("⚠ " + text if text else "")
 
     def _refresh(self):
@@ -2439,7 +2439,7 @@ class PatternPanel(Panel):
             cache = self._lit_cache = {}
         try:
             if obj.TypeId == "PartDesign::Body":
-                key = ("body", obj.Name, obj.Shape.hashCode())
+                key = ("body", obj.Name, shape_id.of(obj.Shape))
                 if key not in cache:
                     shape = obj.Shape
                     faces = list(shape.Faces) if len(shape.Faces) <= self.MAX_LIT_FACES else []
@@ -2448,7 +2448,7 @@ class PatternPanel(Panel):
             base = self.base
             if base is None or base.Shape.isNull() or not pattern.is_solid_feature(obj):
                 return []
-            key = ("feature", obj.Name, base.Name, base.Shape.hashCode(), obj.Shape.hashCode())
+            key = ("feature", obj.Name, base.Name, shape_id.of(base.Shape), shape_id.of(obj.Shape))
             if key not in cache:
                 cache[key] = [
                     pattern.to_global_shape(self.body, f)
@@ -2625,7 +2625,7 @@ class PatternPanel(Panel):
                 return False
         else:
             preview.recompute(self.doc)
-        text = _plain(preview.failure(self.target))
+        text = pattern_core.plain_failure(preview.failure(self.target))
         if text:
             self.message.setText("⚠ " + text)
             return False
@@ -2686,31 +2686,6 @@ class PatternPanel(Panel):
         except Exception:
             pass
         super().cleanup()
-
-
-# FreeCAD's failure texts said the way a Fusion user needs them.
-PLAIN = (
-    ("Pattern length too small", "The distance must not be 0."),
-    ("Pattern angle can't be null", "The total angle must not be 0."),
-    ("At least one occurrence", "The quantity must be at least 1."),
-    (
-        "Only additive and subtractive",
-        "These features cannot be repeated as features. Pick their faces instead "
-        "(Pattern Type: Faces).",
-    ),
-    ("shape is empty", "There is nothing to repeat: the picked feature adds or removes nothing."),
-    (
-        "unknown exception data",
-        "The copies cannot be built here (the geometry kernel failed). Try other values.",
-    ),
-)
-
-
-def _plain(text):
-    for needle, said in PLAIN:
-        if needle.lower() in (text or "").lower():
-            return said
-    return text
 
 
 def _plain_formula_error(text):

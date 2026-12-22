@@ -202,7 +202,10 @@ def _unselect_whole(obj):
         warn("could not clear the selection: %s" % exc)
 
 
-_BARE_NUMBER = re.compile(r"^\s*[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?\s*$")
+# (not "1,000", which can mean two things: parameters_core._refuse_thousands says so)
+_BARE_NUMBER = re.compile(
+    r"^\s*[+-]?(?![1-9]\d{0,2},\d{3}\s*$)(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?\s*$"
+)
 
 
 def plain_value(number, unit="mm"):
@@ -2329,6 +2332,8 @@ class Panel:
             return
         if callable(getattr(self, "escape", None)):
             return  # a drawing's dialog: its sheet hands it the keys (drawing_ui)
+        if getattr(self, "enter_key", None) is not None:
+            return  # Fillet and Chamfer listen themselves: with both, Enter was OK twice at once
         try:
             from . import preview
 
@@ -2609,6 +2614,7 @@ class Panel:
         buttons = QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
         return getattr(buttons, "value", buttons)  # PySide6 enums need .value
 
+    @_with_refused_values  # (__init_subclass__ sees only the dialogs with an accept of their own)
     def accept(self):
         from . import preview
 

@@ -162,6 +162,37 @@ class ContactTests(unittest.TestCase):
         self.assertTrue(mc.boxes_meet((0, 0, 0, 1, 1, 1), (1.5, 0, 0, 2, 1, 1), tol=0.6))
 
 
+class WalkTests(unittest.TestCase):
+    """walk: a closed loop driven step by step (joints_reach)."""
+
+    def walk(self, holds, **how):
+        self.asked = []
+
+        def try_at(f):
+            self.asked.append(f)
+            return 2.0 if holds(f, self.at) and not setattr(self, "at", f) else 0
+
+        self.at = 0.0
+        return mc.walk(try_at, **how)
+
+    def test_goes_all_the_way(self):
+        self.assertEqual(self.walk(lambda f, at: True, cap=0.1), 1.0)
+        self.assertEqual(len(self.asked), 10)
+
+    def test_stops_within_tiny_of_the_last_good_place(self):
+        got = self.walk(lambda f, at: f <= 0.3337, cap=0.1, tiny=1e-4)
+        self.assertLessEqual(got, 0.3337)
+        self.assertGreater(got, 0.3337 - 1e-4)
+        self.assertLess(len(self.asked), 25)
+
+    def test_nowhere_to_go(self):
+        self.assertEqual(self.walk(lambda f, at: False, cap=1.0, tiny=1e-3), 0.0)
+
+    def test_a_step_refused_only_for_its_length_is_no_wall(self):
+        # nothing further than 0.03 at a time: refused at first, there in the end
+        self.assertEqual(self.walk(lambda f, at: f - at <= 0.03, cap=0.5, tiny=1e-3), 1.0)
+
+
 class StudyTests(unittest.TestCase):
     def test_values_between_key_points(self):
         keys = [(0, 0.0), (100, 720.0)]

@@ -83,6 +83,21 @@ def find_body():
     return candidates[0]
 
 
+def nothing_to_use():
+    """True when the design has nothing a feature tool could take: no body in the active
+    component, and no sketch or body anywhere else. An empty component that is active is no
+    reason to refuse: a profile of any component in view is taken (Fusion). Revolve, Sweep, Loft
+    and Pipe asked for a sketch there, with one in full view, and Extrude's dialog picked
+    nothing (2026-12-21)."""
+    if find_body() is not None:
+        return False
+    doc = App.ActiveDocument
+    return doc is None or not any(
+        obj.TypeId == "PartDesign::Body" or obj.isDerivedFrom("Sketcher::SketchObject")
+        for obj in doc.Objects
+    )
+
+
 def not_made_yet(body):
     """True for a body that has solid steps but whose Tip is none of them: the history
     marker stands before its first step (timeline_ops.roll), so at the marker it does not
@@ -171,7 +186,8 @@ def leave_edit():
     if gdoc is None or gdoc.getInEdit() is None:
         return
     obj = gdoc.getInEdit().Object
-    if obj is not None and obj.TypeId == "Sketcher::SketchObject":
+    sketch = obj if obj is not None and obj.TypeId == "Sketcher::SketchObject" else None
+    if sketch is not None:
         try:
             from . import sketch_mode
 
@@ -187,6 +203,10 @@ def leave_edit():
         gdoc.resetEdit()
     if App.ActiveDocument is not None:
         App.ActiveDocument.recompute()
+    if sketch is not None:
+        from . import view_fit
+
+        view_fit.after_sketch(sketch)
 
 
 def finish_open_dialog():
@@ -472,17 +492,6 @@ def _cannot(cmd, name):
     tell("%s cannot start here (it needs something selected or another kind of design)." % label)
     log("command %s is not available now" % name)
     return False
-
-
-def nothing_to_build_on():
-    """True when a command that starts from a sketch has none to take: no body in the active
-    component, and no sketch in the design either. A sketch of another component is enough, as in
-    Fusion (with a new, empty component active Revolve, Sweep, Loft and Pipe asked for a sketch
-    while one was in view; Extrude took it)."""
-    if find_body() is not None:
-        return False
-    doc = App.ActiveDocument
-    return doc is None or not doc.findObjects("Sketcher::SketchObject")
 
 
 def ensure_body():

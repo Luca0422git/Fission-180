@@ -10,13 +10,13 @@ import math
 import os
 import random
 import sys
-import time
 import unittest
 
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
+from Fission180Tests.headless import work_clock  # noqa: E402
 from fission180 import mesh_boolean_core as mb  # noqa: E402
 
 OPS = ("Join", "Cut", "Intersect")
@@ -191,9 +191,9 @@ class RoundBodies(Base):
         b = sphere(7, 1, 0.5, 10, 100, 51)
         self.assertEqual((len(a[1]), len(b[1])), (10000, 10000))
         va = mb.signed_volume(*a)
-        start = time.monotonic()
+        start = work_clock.start()
         got = {op: self.combine(a, b, op) for op in OPS}
-        took = time.monotonic() - start
+        took = work_clock.since(start)
         self.assertLess(took, 60.0)  # (about 1 s here; generous for slow machines)
         vj, vc, vi = (got[op][2] for op in OPS)
         self.assertAlmostEqual(vj + vi, 2 * va, places=6)
@@ -346,9 +346,9 @@ class NearlyCoincident(Base):
         a = sphere(0, 0, 0, 10, 100, 51)
         b = (a[0][:, [1, 0, 2]], a[1][:, ::-1])
         va = mb.signed_volume(*a)
-        start = time.monotonic()
+        start = work_clock.start()
         volume = self.combine(a, b, "Join")[2]
-        took = time.monotonic() - start
+        took = work_clock.since(start)
         self.assertAlmostEqual(volume, va, places=6)
         self.assertLess(took, 15.0)  # (about 5 s here)
 

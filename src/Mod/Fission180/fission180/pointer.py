@@ -39,6 +39,7 @@ _STATE = {
     "recent": None,  # (view, seen()) of the VR pointer's last event while it is in a view, or None
     "pixel": None,  # VR: function(view, point) -> mm one handle pixel covers there as VR draws it
     "flat": None,  # VR: function(view, point, pixels, lo_m, hi_m) -> mm (set_flat_side)
+    "axes": None,  # VR: function(view, point) -> (right, up) as the headset sees them (set_axes)
     "grid": None,  # VR: the spacing (mm) of the open sketch's adaptive grid as VR draws it (vr_grid)
     "shift": False,  # VR: the left trigger held as Shift (vr_view, vr_app_core.shift_held)
 }
@@ -175,6 +176,17 @@ def drawn_side(view, point, pixels, lo_m, hi_m):
     """The side (mm) of something flat `pixels` handle pixels across at `point` in the headset,
     between lo_m and hi_m metres of the room. None on the desktop."""
     return _asked("flat", view, point, pixels, lo_m, hi_m)
+
+
+def set_axes(fn):
+    """vr_scene: fn(view, point) (vr_scene_core.seen_axes, in the design), None: VR is off."""
+    _STATE["axes"] = fn
+
+
+def drawn_axes(view, point):
+    """(right, up) as unit vectors (x, y, z) of the design, as whoever wears the headset sees
+    `point`: for what stands beside a point on the screen. None on the desktop."""
+    return _asked("axes", view, point)
 
 
 def _asked(name, *args):

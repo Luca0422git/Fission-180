@@ -3083,6 +3083,9 @@ class _KeyFilter(QtCore.QObject):
             if session.closed or self.pass_escape:
                 return False
             kind = event.type()
+            if kind == QtCore.QEvent.FocusOut and isinstance(obj, QtWidgets.QAbstractSpinBox):
+                session.names.field_left(obj)
+                return False
             if kind not in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
                 return False
             tool = session.tool
@@ -3244,6 +3247,9 @@ class _ViewFilter(QtCore.QObject):
                     QtCore.QTimer.singleShot(0, session.line.break_chain)
                 return True
             if kind in _PRESSES and event.button() == QtCore.Qt.LeftButton:
+                if session.names.field_clicked():  # ("7 5" typed: no value, nothing is drawn)
+                    self.refused_release = True
+                    return True
                 session.names.view_pressed()  # ("20 mm" typed for the shape, then a click)
                 if session.projection_refused(event.position().toPoint()):
                     self.refused_release = True

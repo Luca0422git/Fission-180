@@ -471,6 +471,8 @@ class _Token:
 
 _NUMBER = re.compile(r"(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?")
 _NUMBER_COMMA = re.compile(r"(\d+,\d+|,\d+)([eE][-+]?\d+)?")
+# "1,000", "12,500", "1,234,567", "1,000.5": commas between groups of three digits
+_THOUSANDS = re.compile(r"[1-9]\d{0,2}(,\d{3})+(\.\d+)?(?![\d,])")
 _OPS = ("==", "!=", "<=", ">=", "<", ">", "+", "-", "*", "/", "^", "%", "(", ")", ";", ",")
 _OPS += ("?", ":", ".", "[", "]")
 _UNIT_SIGNS = ("µm", "°", '"', "'")
@@ -479,6 +481,34 @@ _NOT_UNITS = ("pi", "e", "None", "True", "true", "False", "false")
 
 def _is_unit(word):
     return word in FREECAD_WORDS and word not in _NOT_UNITS
+
+
+def decimal_comma():
+    """True when this computer writes two and a half as "2,5" (its language's setting)."""
+    try:
+        from .compat import QtCore
+
+        return str(QtCore.QLocale().decimalPoint()) == ","
+    except Exception:
+        return False
+
+
+def _refuse_thousands(text, i):
+    """"1,000" was read as 1 without a word, a thousandth of what was meant (2026-12-21 hunt):
+    who writes decimals with a dot is asked. With a decimal comma it is 1 (and "1,000.5" or
+    "1,234,567" is no number in either)."""
+    match = _THOUSANDS.match(text, i)
+    if match is None:
+        return
+    typed = match.group(0)
+    whole = typed.replace(",", "")
+    if "." in whole or typed.count(",") > 1:
+        raise ParameterError("Type %s without the commas: %s." % (typed, whole))
+    if not decimal_comma():
+        raise ParameterError(
+            "'%s' can mean %s or %s: type it without the comma."
+            % (typed, whole, _number(float(typed.replace(",", "."))))
+        )
 
 
 def _tokens(text):
@@ -508,6 +538,7 @@ def _tokens(text):
             continue
         match = None
         if not (calls and calls[-1]):
+            _refuse_thousands(text, i)
             match = _NUMBER_COMMA.match(text, i)
         match = match or _NUMBER.match(text, i)
         if match:
@@ -1166,6 +1197,21 @@ def fractions(text):
     )
 
 
+_BRACKET_UNIT = re.compile(r"\)\s*(µm|[A-Za-z]+|°|\"|'(?!'))(?!\s*\()")
+
+
+def _bracket_units(text):
+    """A unit after a bracket is the unit of all of it: "2*(3 + 4) mm" is 14 mm."""
+    if "<<" in text:
+        return text
+    return _BRACKET_UNIT.sub(
+        lambda m: ") * 1 " + m.group(1)
+        if _is_unit(m.group(1)) or m.group(1) in _UNIT_SIGNS
+        else m.group(0),
+        text,
+    )
+
+
 def read(
     text,
     params=None,
@@ -1194,6 +1240,7 @@ def read(
     if not text:
         raise ParameterError("Type a value.")
     text = fractions(text)  # ("1 1/2", "3/4 in": numbers, as an inch design types them)
+    text = _bracket_units(text)
     tree = _Parser(text).parse()
     reader = _Reader(text, dict(params or {}), unit, strict, resolve, angle_unit)
     reader.spelled = dict(spelled or {})

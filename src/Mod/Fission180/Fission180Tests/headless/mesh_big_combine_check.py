@@ -23,6 +23,7 @@ import FreeCAD as App
 import Mesh
 import Part
 
+from Fission180Tests.headless import work_clock
 from fission180 import mesh
 from fission180 import mesh_boolean_core
 from fission180.mesh_core import MeshError
@@ -69,12 +70,12 @@ def _watertight(result):
 
 def _combine(name, target, tool, operation):
     print("mesh big start %s %s" % (name, operation), flush=True)
-    start = time.monotonic()
+    start = work_clock.start()
     try:
         result = mesh.combine_meshes(target, [tool], operation)
     except MeshError as exc:
         result = exc
-    took = time.monotonic() - start
+    took = work_clock.since(start)
     print("mesh big time %s %s %.2f" % (name, operation, took), flush=True)
     _print(took < TIME_LIMIT_S, "%s %s within %.0f s (%.2f s)" % (name, operation, TIME_LIMIT_S, took))
     return result

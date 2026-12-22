@@ -20,7 +20,7 @@ the design exactly as it left it and the design is not marked as changed.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import animation, warn
+from . import animation, pointer, warn
 from . import animation_core as core
 from .neon_scene_core import Live
 
@@ -29,6 +29,7 @@ FADE_NAME = "Fission180AnimationFade"
 TRAIL = Live((0.20, 0.55, 0.95), "pick")
 PIN_ON = (0.20, 0.75, 0.30)  # a callout tied to a component (Fusion: green pin)
 PIN_FREE = (0.90, 0.25, 0.20)  # a callout in space (red pin)
+SLACK, VR_SLACK = 1e-3, 0.2  # (_seen: on the desktop, in the headset)
 LEADER_PX = (36.0, 28.0)  # a callout's text: this far right and up of its pin, on the screen
 
 _STATE = {}  # document name -> _Shown
@@ -46,6 +47,8 @@ class _Shown:
         self.extras_key = None
         self.overlay = None
         self.overlay_key = None
+        self.last = None  # (storyboard, time) the overlay was drawn for (follow_view)
+        self.seen = []  # _seen() of the callouts as they are drawn now
         self.callouts = []  # [(action id, text, point)] drawn now (tests)
         self.leaders = []  # [(action id, pin, text point)] the callouts' leader lines (tests)
         self.trails = 0
@@ -377,16 +380,16 @@ def _overlay(doc, state, board, t):
             (a["id"], a["text"], round(p.x, 4), round(p.y, 4), round(p.z, 4)) for a, p in callouts
         ),
         _trail_key(doc, board) if trails else None,
-        _zoom(view),
-        _turn(view) if callouts else None,  # (the leaders point up and right on the screen)
     )
-    if key == state.overlay_key:
+    state.last = (board, t)
+    seen = _seen(view, [point for _act, point in callouts])
+    if key == state.overlay_key and not _looks_other(seen, state.seen):
         return
-    state.overlay_key = key
+    state.overlay_key, state.seen = key, seen
     if not callouts and not trails:
         _drop_overlay(state)
         return
-    from . import handles3d, taskui
+    from . import handles3d
 
     if state.overlay is None:
         state.overlay = handles3d.Overlay(view)
@@ -399,10 +402,8 @@ def _overlay(doc, state, board, t):
             overlay.polyline(points, TRAIL, 2.0)
             state.trails += 1
     colour = _text_colour()
-    right, up = _screen_axes(view)
     state.leaders = []
-    for act, point in callouts:
-        size = taskui.mm_per_pixel(view, point)
+    for (act, point), (size, right, up, _slack) in zip(callouts, seen):
         pin = PIN_ON if act.get("target") else PIN_FREE
         overlay.dot(point, 5.0 * size, pin)
         # Fusion's callout: the pin, a leader line up and out, the text at its end
@@ -411,6 +412,51 @@ def _overlay(doc, state, board, t):
         overlay.text(label, " " + act["text"], colour)
         state.leaders.append((act["id"], V(point), label))
         state.callouts.append((act["id"], act["text"], V(point)))
+
+
+def _seen(view, points):
+    """[(mm of one pixel there, the screen's right, its up, slack)] for the callouts at `points`:
+    in VR as the headset sees them (the hidden desktop camera made them a speck or a wall there).
+    slack: how far that may change, relative and in radians, before they are drawn again."""
+    from . import taskui
+
+    out = []
+    for point in points:
+        axes = pointer.drawn_axes(view, point)
+        right, up = (V(*axis) for axis in axes) if axes else _screen_axes(view)
+        # (a head never rests: nothing is drawn again for a nod)
+        slack = VR_SLACK if axes else SLACK
+        out.append((taskui.drawn_mm_per_pixel(view, point), right, up, slack))
+    return out
+
+
+def _looks_other(seen, drawn):
+    """The callouts drawn as `drawn` (_seen) would now look wrong: another size, other axes."""
+    if len(seen) != len(drawn):
+        return True
+    for (size, right, up, slack), (size0, right0, up0, slack0) in zip(seen, drawn):
+        if slack != slack0 or abs(size - size0) > slack * max(size0, 1e-12):
+            return True
+        if (right - right0).Length > slack or (up - up0).Length > slack:
+            return True
+    return False
+
+
+def follow_view(doc):
+    """The workspace's tick: the view was zoomed or turned, or in VR the head or the design moved,
+    so the callouts are drawn again at their size on the screen."""
+    state = _STATE.get(doc.Name) if doc is not None else None
+    if state is None or state.last is None or not state.callouts:
+        return
+    try:
+        view = view_of(doc)
+        if view is None or not _looks_other(
+            _seen(view, [c[2] for c in state.callouts]), state.seen
+        ):
+            return
+        _overlay(doc, state, *state.last)
+    except Exception as exc:
+        warn("animation view: %s" % exc)
 
 
 def _screen_axes(view):
@@ -447,24 +493,6 @@ def _trail_key(doc, board):
     return (names, acts, starts)
 
 
-def _zoom(view):
-    try:
-        cam = view.getCameraNode()
-        if hasattr(cam, "height"):
-            return round(float(cam.height.getValue()), 3)
-        return round(float(cam.focalDistance.getValue()), 3)
-    except Exception:
-        return 0.0
-
-
-def _turn(view):
-    try:
-        q = view.getCameraNode().orientation.getValue().getValue()
-        return tuple(round(float(c), 3) for c in q)
-    except Exception:
-        return None
-
-
 def _drop_overlay(state):
     if state.overlay is not None:
         try:
@@ -473,6 +501,8 @@ def _drop_overlay(state):
             warn("animation overlay: %s" % exc)
     state.overlay = None
     state.callouts = []
+    state.leaders = []
+    state.seen = []
     state.trails = 0
 
 

@@ -477,7 +477,7 @@ def deleted_reference(agent, folder):
 
 # -- a threaded hole (recognition cannot read a thread: it must say so, quickly) ---------------
 def threaded(agent, folder):
-    import time
+    from Fission180Tests.headless import work_clock
 
     path = _golden(
         agent,
@@ -503,9 +503,9 @@ def threaded(agent, folder):
     agent.call("new_design", {"name": "QaThreaded"})
     agent.call("import_file", {"path": path})
     agent.call("start_rebuild", {"body": "Body001"})
-    began = time.time()
+    began = work_clock.start()
     text, error = agent.call("describe_reference", {})
-    took = time.time() - began
+    took = work_clock.since(began)
     data = _json(text) or {}
     plan = data.get("plan") or []
     tools = [s["tool"] for s in plan]
@@ -617,7 +617,7 @@ def driven(agent, folder):
 
 # -- a VEX plate: 125 square holes (506 faces) -------------------------------------------------
 def vex_plate(agent, folder):
-    import time
+    from Fission180Tests.headless import work_clock
 
     import FreeCAD as App
     import Part
@@ -641,9 +641,9 @@ def vex_plate(agent, folder):
     agent.call("new_design", {"name": "QaVexPlate"})
     agent.call("import_file", {"path": path})
     agent.call("start_rebuild", {"body": "Body001"})
-    began = time.time()
+    began = work_clock.start()
     text, error = agent.call("describe_reference", {})
-    took = time.time() - began
+    took = work_clock.since(began)
     data = _json(text) or {}
     plan = data.get("plan") or []
     agent.check(
@@ -794,7 +794,7 @@ def chamfered_rim(agent, folder):
 
 # -- a VEX C-channel: square holes in the web and both flanges ---------------------------------
 def vex_channel(agent, folder):
-    import time
+    from Fission180Tests.headless import work_clock
 
     import FreeCAD as App
     import Part
@@ -827,9 +827,9 @@ def vex_channel(agent, folder):
 
     recognize._prismatic = counting
     try:
-        began = time.time()
+        began = work_clock.start()
         out = recognize.describe(channel, {})
-        took = time.time() - began
+        took = work_clock.since(began)
     finally:
         recognize._prismatic = kept
     agent.check(
@@ -842,7 +842,7 @@ def vex_channel(agent, folder):
 
 # -- a plate with a boss and holes on the same face ----------------------------------------------
 def bossed_plate(agent, folder):
-    import time
+    from Fission180Tests.headless import work_clock
 
     import FreeCAD as App
     import Part
@@ -860,9 +860,9 @@ def bossed_plate(agent, folder):
     reader = recognize._Reader(plate, {})
     holes = reader.find_holes()
     _solid, closed, _left = reader._drop_holes(holes)
-    began = time.time()
+    began = work_clock.start()
     out = recognize.describe(plate, {})
-    took = time.time() - began
+    took = work_clock.since(began)
     agent.check(
         "bossed plate: the %d holes in the face the boss stands on are closed by their rims "
         "(none were: the face keeps the boss's loop, Face.cutHoles answers None; all went to "
@@ -1065,7 +1065,7 @@ def _plate_mesh(folder, name, angular):
 
 
 def big_mesh(agent, folder):
-    import time
+    from Fission180Tests.headless import work_clock
 
     from fission180 import insert
     from . import rebuild_e2e as e2e
@@ -1073,9 +1073,9 @@ def big_mesh(agent, folder):
     path, count = _plate_mesh(folder, "qa_big_mesh.stl", 0.006)
     agent.call("new_design", {"name": "QaBigMesh"})
     text, error = agent.call("import_file", {"path": path})
-    began = time.time()
+    began = work_clock.start()
     text, error = agent.call("start_rebuild", {"body": e2e.made_id(text)})
-    took = time.time() - began
+    took = work_clock.since(began)
     agent.check(
         "big mesh: a mesh of %d triangles is refused at once, with the reason and what to do "
         "(it took minutes: 160 s for 37,740, then describe as long again) (%.1f s)" % (count, took),
