@@ -35,7 +35,7 @@ _PLANE_ROLE = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
 _AXIS_ROLE = {"X": "X_Axis", "Y": "Y_Axis", "Z": "Z_Axis"}
 
 
-def _ref(builder, spec, what, points=True):
+def _ref(builder, spec, what, points=True, tip=None):
     if "plane" in spec:
         return (builder._origin(_PLANE_ROLE[spec["plane"]]), "")
     if "axis" in spec:
@@ -51,7 +51,7 @@ def _ref(builder, spec, what, points=True):
         return (obj, "")
     if "sketch" in spec:
         return _sketch_ref(builder, spec, what, points)
-    tip = builder._tip()
+    tip = tip or builder._tip()
     if "face" in spec or "edge" in spec:
         kind = "faces" if "face" in spec else "edges"
         names = selectors.select(tip.Shape, spec["face" if "face" in spec else "edge"], kind)

@@ -503,6 +503,86 @@ def patch_weight_per_edge():
     d.close()
 
 
+def _rim_bend(face, radius, z):
+    """(largest turn from the ball's normal in degrees, [curvatures]) round the rim of a cap of
+    the ball of r 20 whose rim is a circle of `radius` at height z round the Z axis."""
+    surface = face.Surface
+    below = math.sqrt(400 - radius * radius)
+    turn, bends = 0.0, []
+    for k in range(24):
+        a = 2 * math.pi * k / 24
+        u, v = surface.parameter(V(radius * math.cos(a), radius * math.sin(a), z))
+        p, n = surface.value(u, v), surface.normal(u, v)
+        angle = n.getAngle(V(p.x, p.y, p.z - z + below))
+        turn = max(turn, math.degrees(min(angle, math.pi - angle)))
+        bends += [abs(surface.curvature(u, v, way)) for way in ("Max", "Min")]
+    return turn, bends
+
+
+def patch_weight_keeps_the_bend():
+    """Curvature with a Tangency Weight, the part that needs no new FreeCAD: a cap of a ball of
+    r 20 (what a Curvature patch on a ball's opening is) given other weights keeps the ball's
+    direction and its bend, 1 / 20, all round the rim; its height
+    is the cap's 4 times 2 c / (c + 1), c = 2 w."""
+    from fission180 import surface_patch_weight as rule
+
+    high = 20 - 16.0  # (rim r 12: 16 above the ball's middle)
+    side = [-13.5 + 27 * k / 80.0 for k in range(81)]
+    grid = [[V(x, y, math.sqrt(400 - x * x - y * y) - 16) for y in side] for x in side]
+    ball = Part.BSplineSurface()
+    ball.interpolate(grid)
+    cap = ball.toShape().common(Part.makeCylinder(12, 40, V(0, 0, -20))).Faces[0]
+    for weight in (0.25, 0.4, 1.0, 2.0):
+        edges = [(e, weight) for e in cap.Edges]
+        made = rule.weighted(cap, (V(), V(0, 0, 1)), None, edges, V(0, 0, 1), True)
+        turn, bends = _rim_bend(made, 12, 0.0)
+        off = max(abs(b * 20 - 1) for b in bends)
+        _print(made.isValid() and turn < 0.02, "bend, weight %g: tangent (%.4f deg)" % (weight, turn))
+        _print(off < 0.02, "bend, weight %g: 1 / 20 all round (%.2f %% off)" % (weight, 100 * off))
+        c = 2 * weight
+        near(made.Surface.value(*made.Surface.parameter(V(0, 0, high))).z, high * 2 * c / (c + 1),
+             2e-3, "bend, weight %g: its height" % weight)
+
+
+def patch_curvature_with_a_weight():
+    """The same through the Patch command: works from the first full build with core patch 14
+    on; before it the command says it needs that build."""
+    from fission180 import surface
+    from fission180 import surface_core as core
+    from fission180 import surface_geom as geom
+
+    d = Design("WeightBend")
+    zone = Part.makeSphere(20).common(Part.makeBox(60, 60, 14, V(-30, -30, 2)))
+    zone = [f for f in zone.Faces if type(f.Surface).__name__ == "Sphere"][0]
+    wall = d.doc.addObject("Part::Feature", "Zone")
+    wall.Shape = zone
+    refs = {"refs": [(wall, n) for n in rim(zone, 16)]}
+    options = {"continuity": "curvature", "weight": 1.0}
+    if not geom.g2_available():
+        why = ""
+        try:
+            step = surface.build("patch", refs, options)
+            d.doc.recompute()
+            why = step.getStatusString()
+        except core.SurfaceError as exc:
+            why = str(exc)
+        _print("full build" in why, "bend: the command waits for the next full build: %s" % why[:80])
+        d.close()
+        return
+    tops = []
+    for weight in (0.5, 1.0, 2.0):
+        step = surface.build("patch", refs, dict(options, weight=weight))
+        d.doc.recompute()
+        face = step.Shape.Faces[0]
+        turn, bends = _rim_bend(face, 12, 16.0)
+        _print(turn < 0.5, "bend, built, weight %g: tangent (%.3f deg)" % (weight, turn))
+        off = max(abs(b * 20 - 1) for b in bends)
+        _print(off < 0.1, "bend, built, weight %g: 1 / 20 (%.1f %% off)" % (weight, 100 * off))
+        tops.append(face.BoundBox.ZMax)
+    _print(tops == sorted(tops) and tops[2] > tops[0] + 1, "bend, built: fuller by weight %s" % tops)
+    d.close()
+
+
 def patch_weight_refused():
     from fission180 import surface
     from fission180 import surface_core as core
@@ -835,6 +915,8 @@ CASES = (
     all_follows,
     patch_weight,
     patch_weight_per_edge,
+    patch_weight_keeps_the_bend,
+    patch_curvature_with_a_weight,
     patch_weight_refused,
     three_rails,
     rails_edit_and_reopen,
