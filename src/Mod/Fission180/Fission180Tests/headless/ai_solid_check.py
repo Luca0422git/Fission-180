@@ -28,6 +28,7 @@ import re
 import tempfile
 
 import FreeCAD as App
+import Part
 
 _count = [0]
 _HOST = []
@@ -106,6 +107,7 @@ def main():
         case_one_change,
         case_left_behind,
         case_other_peoples_designs,
+        case_red_steps,
         case_stayed_near,
         case_driven,
         case_joins,
@@ -884,6 +886,118 @@ def case_other_peoples_designs():
     text, error = call("edit_step", dict(open_all, also=["Extrude3", "Nothing"]))
     _print(error, "a step that is not there: %s" % text)
     near((60 * 10 + 8 * 30) * 30 - 2 * math.pi * 9 * 8, "then none is changed")
+
+
+def _saved_again(name):
+    """The design as somebody opens it: nothing solved yet, only what the file says."""
+    path = os.path.join(tempfile.mkdtemp(prefix="ai_solid_"), name + ".FCStd")
+    App.ActiveDocument.recompute()
+    do("save_as", {"path": path})
+    do("close_design", {})
+    do("open_design", {"path": path})
+
+
+def _red():
+    """{step: message} of the steps in error, as inspect_design tells them."""
+    rows = data("inspect_design", {})["timeline"]
+    return {r["id"]: r["message"] for r in rows if r.get("status") == "error"}
+
+
+def case_red_steps():
+    """A design somebody else broke: the message names the cause, and one call mends it."""
+    import Sketcher
+
+    line = lambda *p: Part.LineSegment(App.Vector(*p[0], 0), App.Vector(*p[1], 0))  # noqa: E731
+    obj = lambda name: App.ActiveDocument.getObject(name)  # noqa: E731
+    upright = {"parallel": [0, 0, 1]}
+
+    # a corner cut off before the fillet that rounded it
+    plate(80, 50, 10)
+    do("fillet", {"edges": dict(upright, count=4), "radius": 5})
+    sketch, ends = obj("Sketch1"), [(0, 0), (80, 0), (80, 50), (40, 50), (0, 20)]
+    sketch.deleteAllGeometry()
+    sketch.addGeometry([line(ends[i], ends[(i + 1) % 5]) for i in range(5)])
+    for i in range(5):
+        sketch.addConstraint(Sketcher.Constraint("Coincident", i, 2, (i + 1) % 5, 1))
+    _saved_again("corner")
+    said = _red().get("Fillet1", "")
+    _print("1 of its 4 edges is gone, last at (0, 50, 5)" in said, "which edge: %s" % said)
+    do("edit_step", {"step": "Fillet1", "add_edges": dict(upright, count=5)})
+    _print(not _red(), "picked again: %s" % _red())
+
+    # a dimension that fights another, read from the file
+    plate(80, 50, 10)
+    obj("Sketch1").addConstraint(Sketcher.Constraint("DistanceX", 0, 1, 0, 2, 95.0))
+    _saved_again("fight")
+    said = _red().get("Sketch1", "")
+    last = obj("Sketch1").ConstraintCount - 1
+    ok = "constraints conflict" in said and "and %d)" % last in said and "Remove at" not in said
+    _print(ok, "which constraints, counted as get_sketch does: %s" % said)
+    do("sketch_delete", {"sketch": "Sketch1", "constraints": [last]})
+    _print(not _red(), "it solves again: %s" % _red())
+
+    # a side of the outline deleted
+    plate(80, 50, 10)
+    obj("Sketch1").delGeometry(1)
+    _saved_again("open")
+    said = _red().get("Extrude1", "")
+    _print("open curve at (80, 0) and (80, 50)" in said, "where it is open: %s" % said)
+    do("add_to_sketch", {"sketch": "Sketch1", "geometry": [{"line": [80, 0, 80, 50]}]})
+    near(40000, "closed again")
+    _print(not _red(), "nothing red: %s" % _red())
+
+    # a hole without its circle, a loft without its end
+    plate(80, 50, 10)
+    spot = {"plane": "XY", "offset": 10, "name": "Spot", "geometry": [{"circle": [20, 25, 3]}]}
+    do("create_sketch", spot)
+    do("hole", {"sketch": "Spot", "diameter": 6, "through_all": True})
+    obj("Sketch2").deleteAllGeometry()
+    _saved_again("empty")
+    said = _red().get("Hole1", "")
+    _print("Its sketch Spot is empty" in said, "the hole's sketch: %s" % said)
+    do("add_to_sketch", {"sketch": "Sketch2", "geometry": [{"circle": [20, 25, 3]}]})
+    near(40000 - 90 * math.pi, "the hole is back")
+    do("new_design", {"name": "Neck"})
+    do("create_sketch", {"plane": "XY", "name": "Low", "geometry": [{"rect": [0, 0, 40, 30]}]})
+    high = {"plane": "XY", "offset": 30, "name": "High", "geometry": [{"circle": [20, 15, 8]}]}
+    do("create_sketch", high)
+    do("loft", {"profiles": [{"profile": "Low"}, {"profile": "High"}], "name": "Neck"})
+    obj("Sketch2").deleteAllGeometry()
+    _saved_again("loft")
+    _print("section High is empty" in _red().get("Loft1", ""), "the loft's end: %s" % _red())
+
+    # a formula that names a parameter that is gone
+    do("new_design", {"name": "Formula"})
+    do("set_parameter", {"name": "thick", "value": 12})
+    do("create_sketch", {"plane": "XY", "name": "Flat", "geometry": [{"rect": [0, 0, 80, 50]}]})
+    do("extrude", {"profile": "Flat", "distance": "thick", "name": "Flat"})
+    next(o for o in App.ActiveDocument.Objects if "thick" in o.PropertiesList).removeProperty(
+        "thick"
+    )
+    obj("Extrude1").touch()
+    _saved_again("formula")
+    said = _red().get("Extrude1", "")
+    _print(
+        "Its Distance follows thick, and there is no parameter" in said, "the formula: %s" % said
+    )
+    do("set_parameter", {"name": "thick", "value": 9})
+    near(36000, "it follows again")
+
+    # a pipe whose path was drawn again
+    do("new_design", {"name": "Bar"})
+    way = [{"line": [0, 0, 0, 40]}]
+    do("create_curve_sketch", {"plane": "XZ", "name": "Way", "curves": way, "dimensions": "none"})
+    do("pipe", {"path": {"sketch": "Way", "curve": 0}, "section_size": 10, "name": "Bar"})
+    obj("Sketch1").deleteAllGeometry()
+    _saved_again("pipe")
+    _print("path" in _red().get("Pipe1", ""), "the pipe: %s" % _red())
+    do("add_to_sketch", {"sketch": "Sketch1", "curves": [{"line": [0, 0, 0, 60]}]})
+    near(math.pi * 25 * 60, "drawn again, the pipe is back", 0.05)
+    other = [{"line": [0, 0, 90, 0]}]
+    do("create_curve_sketch", {"plane": "XZ", "name": "Other way", "curves": other})
+    do("edit_step", {"step": "Pipe1", "set": {"path": {"sketch": "Other way"}}})
+    near(math.pi * 25 * 90, "another path", 0.05)
+    _print(not _red(), "nothing red: %s" % _red())
 
 
 def case_stayed_near():

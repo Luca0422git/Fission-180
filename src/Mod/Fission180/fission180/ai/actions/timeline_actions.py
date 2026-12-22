@@ -393,7 +393,7 @@ def _option_keys(obj, kind):
         "sf_shell": lambda o: list(shelling.read(o)[2]) + ["thickness"],
         "sf_primitive": lambda o: primitives.read(o)[2],
         "sf_coil": lambda o: coil.read(o)[1],
-        "sf_pipe": lambda o: pipe.read(o)[1],
+        "sf_pipe": lambda o: list(pipe.read(o)[1]) + ["path"],
         "sf_gear": lambda o: gear.read(o)[1],
         "sf_draft2": lambda o: drafting.read(o)[3],
         "sf_revolve": lambda o: list(revolve.read(o)[2]) + ["expressions"],
