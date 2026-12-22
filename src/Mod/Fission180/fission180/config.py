@@ -164,6 +164,11 @@ SHORTCUTS = {
     "Std_ViewFitAll": "F6",
     "Fission180_ToggleViewCube": "Ctrl+Alt+V",  # Fusion: show/hide the ViewCube
     "Fission180_DataPanel": "Ctrl+Alt+P",  # Fusion: show/hide the Data Panel
+    "Fission180_ToggleBrowser": "Ctrl+Alt+B",  # Fusion's File > View
+    "Fission180_ToggleNavigationBar": "Ctrl+Alt+N",
+    "Fission180_TextCommands": "Ctrl+Alt+C",
+    "Fission180_ResetLayout": "Ctrl+Alt+R",
+    "Fission180_FullScreen": "Ctrl+Shift+F",
     "Fission180_RecoverySaveNow": "Ctrl+Shift+S",  # Fusion: write a recovery copy now
     "Fission180_ComputeAll": "Ctrl+B",  # Fusion: Compute All
     "Fission180_ScriptsAddIns": "Shift+S",  # Fusion: Scripts and Add-Ins

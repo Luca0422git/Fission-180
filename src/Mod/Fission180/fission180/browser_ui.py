@@ -867,6 +867,16 @@ def _edit_object(obj):
     taskui.edit_object(obj)
 
 
+def _look(node):
+    """Named Views > Top, Front, Right, Home: the ViewCube's own directions and Home."""
+    try:
+        from . import viewcube_ui
+
+        viewcube_ui.look(node["key"].partition(":")[2].lower())
+    except Exception:
+        Gui.runCommand(node["object"])
+
+
 def _toggle_lock(joint):
     from . import joint_lock
 
@@ -2302,7 +2312,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 self._set_visible(node, not node["visible"])
                 return
             if node["kind"] == "view":
-                Gui.runCommand(node["object"])
+                _look(node)
             elif node["kind"] == "saved_view":
                 self._go_to_view(node["object"])
             elif node["kind"] == "units":
@@ -2750,7 +2760,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Manage Plastic Rules": lambda: Gui.runCommand("Fission180_ManagePlasticRules"),
             "New Named View": self.new_named_view,
             "Go to View": lambda: (
-                Gui.runCommand(node["object"])
+                _look(node)
                 if node["kind"] == "view"
                 else self._go_to_view(node["object"])
             ),

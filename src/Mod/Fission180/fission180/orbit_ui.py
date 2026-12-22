@@ -353,9 +353,16 @@ def turn_about_pivot(view, centre, dx, dy, width, height, settings=None):
     cam, position, rotation = _camera(view)
     deg_x, deg_y = orbit.degrees_per_pixel(width, height, sensitivity)
     new_position, new_rotation = orbit.orbit_camera(
-        position, rotation, (centre.x, centre.y, centre.z), dx, dy, how, deg_x, deg_y
+        position, rotation, (centre.x, centre.y, centre.z), dx, dy, how, deg_x, deg_y, _frame()
     )
     _place(view, cam, new_position, new_rotation)
+
+
+def _frame():
+    """How the design's ViewCube is turned (Set Current View as Front)."""
+    from . import viewcube_ui
+
+    return viewcube_ui.frame_of(App.ActiveDocument)
 
 
 def drag_camera(view, dx, dy, deg_per_pixel=viewcube.ORBIT_DEG_PER_PIXEL, deg_y=None):
@@ -367,7 +374,7 @@ def drag_camera(view, dx, dy, deg_per_pixel=viewcube.ORBIT_DEG_PER_PIXEL, deg_y=
     if centre is None:
         centre = App.Vector(*orbit.focal_point(position, rotation, cam.focalDistance.getValue()))
     new_position, new_rotation = orbit.orbit_camera(
-        position, rotation, (centre.x, centre.y, centre.z), dx, dy, mode(), deg_per_pixel, deg_y
+        position, rotation, (centre.x, centre.y, centre.z), dx, dy, mode(), deg_per_pixel, deg_y, _frame()
     )
     _place(view, cam, new_position, new_rotation)
 

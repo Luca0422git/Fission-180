@@ -6,7 +6,9 @@ Cancel puts the old title block back. Save as Template keeps the layout by name:
 Drawing's Template list offers it for new drawings (drawing_templates.py). A field named
 @projection holds the projection symbol, @standard the standard's name."""
 
-from . import commands, drawing, drawing_templates, drawing_ui, warn
+import FreeCAD as App
+
+from . import commands, drawing, drawing_templates, drawing_ui, transactions, warn
 from . import drawing_core as core
 from .compat import QtWidgets
 from .drawing_ui import DrawingPanel
@@ -178,4 +180,36 @@ class TitleBlockLayoutCommand(drawing_ui._Base):
         drawing_ui._start(TitleBlockLayoutPanel)
 
 
-COMMANDS = {"Fission180_DrawingTitleBlockLayout": TitleBlockLayoutCommand}
+class NewDrawingTemplateCommand(drawing_ui._Base):
+    """File > New Drawing Template: an empty sheet of its own with Title Block Layout open on
+    it. The template is what Save as Template keeps; the sheet need not be saved."""
+
+    title = "New Drawing Template"
+    tip = "Lay out a title block of your own and save it as a template for new drawings"
+    icon = "dw_title_block"
+
+    def IsActive(self):
+        return True
+
+    def run(self):
+        if not commands.finish_open_dialog():
+            return
+        drawing_ui.load_techdraw()
+        doc = App.newDocument("DrawingTemplate")
+        doc.Label = "Drawing Template"
+        doc.openTransaction("New Drawing Template")
+        page = drawing.create_drawing(doc, [], label="Template", empty=True)
+        doc.recompute()
+        transactions.close(doc)
+        drawing_ui.open_drawing(page)
+        drawing_ui._later(_lay_out, page, ms=300)  # (its tab first, as New Drawing)
+
+
+def _lay_out(page):
+    drawing_ui._open_panel(lambda: TitleBlockLayoutPanel(page), "New Drawing Template")
+
+
+COMMANDS = {
+    "Fission180_DrawingTitleBlockLayout": TitleBlockLayoutCommand,
+    "Fission180_NewDrawingTemplate": NewDrawingTemplateCommand,
+}
