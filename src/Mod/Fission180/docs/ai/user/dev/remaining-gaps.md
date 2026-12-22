@@ -182,15 +182,12 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   older revolve or a pattern from the timeline rolls the design back to it while its dialog
   is open, and forward after OK / Cancel (`edit_rollback.py`; checked by
   `gaps_edit_rollback.py`). What is left of G-07 is the double-click in the 3D view.
-<<<<<<< HEAD
 - **drawings** (2026-12-22, parity/drawings): G-21 Hole and Thread Note, G-24 a sheet's own size
   (Sheet Settings), G-41 Leader / Text (Fusion has no separate Note) and Welding Symbol, G-42 Export
   DWG (through an installed converter; without one a DXF is offered), G-62 Exploded View, G-85
   Hole Table, Renumber, Align Balloons and Export CSV were in the code already; G-43 Section Depth
   on cut lines with bends and Thread Edges (threads seen from the side) are new.
-=======
 - **ui-shell, inspect** (2026-12-22, parity/display): G-71 closed (Display Settings > Environment lights the
   model with lamps by numbers; Ground Reflection, Object Shadow, Ambient Occlusion and a live
   Anti-Aliasing switch: `view_effects.py`; what still needs C++ is in `parity/ui-shell.md`), G-36 was
   closed already (browser right-click > Cycle Component Color), G-92 narrowed to Enter Full Screen.
->>>>>>> 1f9f72b146
