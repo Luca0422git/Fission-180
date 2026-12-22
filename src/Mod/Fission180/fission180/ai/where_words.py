@@ -384,10 +384,10 @@ def words(tool, made):
     if tool == "gear":
         return mesh_words(made)
     if tool == "press_pull":
-        return pressed_words(made)
+        return thread_words(made) or pressed_words(made)
     if tool == "thread" and not getattr(made, "Modeled", True):
         return " Drawn only, not cut (modeled true cuts it)."
-    if tool in ("thread", "press_pull"):
+    if tool == "thread":
         return thread_words(made)
     return ""
 
@@ -406,7 +406,11 @@ def thread_words(made):
             text = "%.2f mm major, %.2f mm minor diameter (%s thread)" % (large, small, kind)
             if text not in said:
                 said.append(text)
-        return " Cut: %s." % "; ".join(said) if said else ""
+        if not said:
+            return ""
+        from . import thread_facts
+
+        return " Cut: %s.%s" % ("; ".join(said), thread_facts.play_words(made))
     except Exception:
         return ""
 

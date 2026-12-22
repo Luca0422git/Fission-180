@@ -4,7 +4,7 @@ properties, centre of mass, interference, section analysis, the material librari
 and the tool list. Built on Fission 180's own INSPECT code (measure.py, analysis.py,
 section.py, material.py)."""
 
-from .. import bridge_core, catalog, executor, geometry_facts, reply, step_words
+from .. import bridge_core, catalog, executor, geometry_facts, progress, reply, step_words
 from ..executor import UserError, json_result, state
 from . import action
 
@@ -401,14 +401,33 @@ def interference(ctx, args):
         raise UserError(analysis.TOO_FEW + note)
     shapes = [bodies.global_shape(b) for b in found]
     named = list(zip([b.Label for b in found], shapes))
+    from .. import assembly_facts, overlap_facts, thread_facts
+
+    # (two threads made for each other: whether they mesh, and at which angle, is worked out)
+    mates = thread_facts.pairs(found, bool(args.get("bodies")) or len(found) == 2)
+    known = {
+        (i, j): not mate.meshes
+        for i, j, mate in mates
+        if not mate.why and mate.turn is not None and mate.engaged
+    }
     try:
-        pairs = analysis.interference(named, bool(args.get("include_coincident")))
+        progress.step("comparing %d bodies" % len(found))
+        pairs = analysis.interference(named, bool(args.get("include_coincident")), known)
     except analysis.AnalysisError as exc:
         raise UserError(str(exc))
-    from .. import assembly_facts, overlap_facts
-
     pairs, touch = assembly_facts.split_pairs(pairs)
     rows = overlap_facts.add(pairs, found, shapes)
+    threads = []
+    for i, j, mate in mates:
+        rest = None
+        if known.get((i, j)):
+            progress.step("turning %s to where its thread meshes" % found[j].Label)
+            left, _touch = assembly_facts.split_pairs(
+                thread_facts.overlap_when_meshed(shapes[i], shapes[j], mate)
+            )
+            rest = sum(pair[2] for pair in left)
+        threads.append(thread_facts.row(found[i], found[j], mate, rest))
+        note += thread_facts.words(found[i], found[j], mate, rest)
     text = (
         "No bodies overlap."
         if not rows
@@ -424,7 +443,10 @@ def interference(ctx, args):
         where = overlap_facts.words(row)
         if where:
             text += " %s and %s%s." % (row["body1"], row["body2"], where)
-    return json_result({"pairs": rows}, text + note, compact=True)
+    out = {"pairs": rows}
+    if threads:
+        out["threads"] = threads
+    return json_result(out, text + note, compact=True)
 
 
 @action("section_analysis")

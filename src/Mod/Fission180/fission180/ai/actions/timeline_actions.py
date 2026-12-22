@@ -58,7 +58,8 @@ def _joint_value_off(doc, row):
 
 @action("get_timeline")
 def get_timeline(ctx, args):
-    from ... import timeline_ops
+    from ... import thread, timeline_ops
+    from .. import thread_facts
 
     doc = ctx.need_doc()
     tl = timeline_ops.timeline(doc)
@@ -87,6 +88,8 @@ def get_timeline(ctx, args):
         if item.group:
             row["group"] = item.group
             row["group_name"] = item.group_name
+        if thread.is_thread(obj):
+            values[item.name] = thread_facts.values(obj, values.get(item.name, {}))
         if item.name in values:
             row["values"], cut = reply.few(values[item.name], args.get("values", reply.VALUES))
             if cut:
@@ -872,6 +875,7 @@ def _edit_one(ctx, doc, edit, before):
     facts += where_words.edges_at(obj) if facts and executor._alive(obj) else ""
     words += (" It is now: %s." % facts if facts else "") + change_notes.pattern_words(obj)
     words += where_words.others_words(obj) if kind in _TAKES_BODIES else ""
+    words += where_words.thread_words(obj) if kind == "thread" else ""
     return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
 
 
@@ -1022,6 +1026,19 @@ def _edit_extrude(doc, feature, changes):
     return feature  # (made anew when its bodies changed: it stands in the first of them)
 
 
+def _known_class(changes, standard):
+    """The class spelled as Fission 180 has it; one there is none of is refused."""
+    from .. import thread_facts
+
+    if "thread_class" not in changes:
+        return changes
+    try:
+        only = {"thread_class": changes["thread_class"]}
+        return dict(changes, **thread_facts.checked(only, standard, True))
+    except thread_facts.NotOffered as exc:
+        raise UserError("%s Nothing was changed." % (str(exc)[:1].upper() + str(exc)[1:]))
+
+
 def _hole_changes(feature, old, changes):
     """The changes with size and designation agreeing, as the hole tool and the dialog make
     them ("make the holes fit M5": size "M5" alone was ignored, the hole stayed M6 and the
@@ -1030,6 +1047,7 @@ def _hole_changes(feature, old, changes):
     from ..ops.core import BuildError
 
     changes = {k: v for k, v in changes.items() if k != "fastener_head"}
+    changes = _known_class(changes, changes.get("standard", old["standard"]))
     tap = changes.get("tap_type", old["tap_type"])
     named = [k for k in ("size", "designation") if k in changes]
     if named and tap not in ("clearance", "tapped"):
@@ -1073,12 +1091,17 @@ def _edit_with(doc, feature, changes, kind):
         except hole.HoleError as exc:
             raise UserError(str(exc))
     elif kind == "thread":
+        from .. import thread_facts
+
         options = thread.read(feature)
         options.update(changes)
         try:
+            options.update(
+                thread_facts.checked(changes, options["standard"], bool(options["modeled"]))
+            )
             thread.apply(feature, None, options)
-        except thread.ThreadError as exc:
-            raise UserError(str(exc))
+        except (thread.ThreadError, thread_facts.NotOffered) as exc:
+            raise UserError("%s Nothing was changed." % (str(exc)[:1].upper() + str(exc)[1:]))
     else:
         base, profiles, names, options, formulas = emboss.read(feature)
         options.update(changes)
