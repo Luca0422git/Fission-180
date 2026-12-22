@@ -2,8 +2,12 @@
 
 ## Next
 
-Order of the list: G-19, G-18, G-49, G-45, G-25, G-26, G-46, G-48 done; next: G-64, then Delete Face on
-one wall of a pocket.
+Done: G-19, G-18, G-49, G-45, G-25, G-26, G-46, G-48.
+In work: G-64. Plan: `direct_features.py` keeps a record of each step a direct design bakes away (title,
+sizes, the surfaces of its faces) in a property of the body; the browser lists them in a "Features" folder;
+Edit Feature (Fillet, Chamfer, Hole: what Fusion allows) heals the faces away, makes the step again and
+opens its dialog, all in one undo step (`taskui` must not open a second one); Dissolve, Delete.
+Then: Delete Face on one wall of a pocket; merge `origin/develop`, run the area's suites again.
 
 ## Built
 
