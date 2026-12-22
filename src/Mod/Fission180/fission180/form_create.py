@@ -103,9 +103,10 @@ def place(cage, matrix):
             if name in entry:
                 v = turn @ np.asarray(entry[name], dtype=float)
                 entry[name] = (v + move if name == "origin" else _unit(v)).tolist()
-        if "isolated" in entry:
-            entry["isolated"] = (np.asarray(entry["isolated"], dtype=float).reshape(-1, 3)
-                                 @ turn.T + move).tolist()  # fmt: skip
+        for name in ("isolated", "on"):
+            if name in entry:
+                places = np.asarray(entry[name], dtype=float).reshape(-1, 3)
+                entry[name] = (places @ turn.T + move).tolist()
     return flipped(out) if np.linalg.det(turn) < 0 else out
 
 
@@ -251,7 +252,7 @@ def _symmetry(cage, symmetry, middle, faces):
     from . import form_symmetry
 
     form_symmetry.check(out)
-    return out
+    return form_symmetry._settle(out)
 
 
 # -------------------------------------------------------------------- the primitives
@@ -343,7 +344,9 @@ def quadball(diameter, faces=2, symmetry=None):
     cage = fc.box(2, 2, 2, (n, n, n))
     places = np.tan(cage.points * math.pi / 4.0)  # (even angles: no small faces at the corners)
     places *= radius / np.linalg.norm(places, axis=1)[:, None]
-    return _symmetry(_exact(through(cage.copy(places), places), 2 * radius), symmetry, (0, 0, 0), 4 * n)
+    return _symmetry(
+        _exact(through(cage.copy(places), places), 2 * radius), symmetry, (0, 0, 0), 4 * n
+    )
 
 
 def outward(cage):
@@ -472,7 +475,9 @@ class Line:
         self.corners = sorted({int(i) for i in corners if closed or 0 < i < last})
         chain = np.vstack([points, points[:1]]) if closed else points
         self.chain = chain
-        self.along = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(chain, axis=0), axis=1))])
+        self.along = np.concatenate(
+            [[0.0], np.cumsum(np.linalg.norm(np.diff(chain, axis=0), axis=1))]
+        )
         self.length = float(self.along[-1])
         if self.length < 1e-9:
             raise FormError("The curve has no length.")
@@ -481,7 +486,9 @@ class Line:
         """The place at a distance along it."""
         if self.closed:
             distance = np.mod(distance, self.length)
-        return np.column_stack([np.interp(distance, self.along, self.chain[:, d]) for d in range(3)])
+        return np.column_stack(
+            [np.interp(distance, self.along, self.chain[:, d]) for d in range(3)]
+        )
 
     def _turning(self):
         """How much the line bends at each of its places, for spacing by curvature."""
@@ -685,7 +692,7 @@ def revolve(profile, origin, axis, angle=360.0, revolve_faces=8, faces=4, spacin
         if not whole or n % around:
             raise FormError("Circular symmetry needs a whole turn whose faces it can share out.")
         cage.symmetry.append({"kind": "circular", "origin": origin.tolist(), "axis": axis.tolist(),
-                              "count": around})  # fmt: skip
+                              "count": around, "on": [cage.points[0].tolist()]})  # fmt: skip
     return cage
 
 
@@ -776,7 +783,8 @@ def loft(profiles, faces=8, loft_faces=None, closed=False, spacing="uniform", en
          rails=(), keep_creases=False):  # fmt: skip
     """profiles: Lines, all open or all closed, in their order. loft_faces: along the whole loft
     (None: two between each pair). ends: for the first and the last, None (Free) or (direction,
-    weight): the surface leaves that way. rails: Lines the surface is bent to between the profiles."""
+    weight): the surface leaves that way. rails: Lines the surface is bent to between the profiles.
+    """
     lines = [_line(p) for p in profiles]
     if len(lines) < 2 or (closed and len(lines) < 3):
         raise FormError("A closed loft needs three profiles." if closed
@@ -872,7 +880,9 @@ def _leaving(rows, gaps, closed, ends):
             straight = (rows[1] - rows[0]) / gaps[0]
             for i in (0, 1):
                 if ways[i] is None:
-                    ways[i] = straight if ways[1 - i] is None else 1.5 * straight - 0.5 * ways[1 - i]
+                    ways[i] = (
+                        straight if ways[1 - i] is None else 1.5 * straight - 0.5 * ways[1 - i]
+                    )
     return [(ways[i], ways[(i + 1) % len(rows)]) for i in range(count)]
 
 

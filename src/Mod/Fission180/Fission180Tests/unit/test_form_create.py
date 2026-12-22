@@ -42,13 +42,17 @@ class Primitives(Shapes):
         cage = self.sound(create.box(20, 10, 6, symmetry=every), True, (-10, -5, 0), (10, 5, 6))
         self.assertEqual((len(cage.faces), len(cage.symmetry)), (24, 3))
         # one face along a side: the cage is larger, the body is still what was typed
-        cage = self.sound(create.box(20, 10, 6, (1, 3, 1), symmetry=every), True, (-10, -5, 0), (10, 5, 6))
+        cage = self.sound(
+            create.box(20, 10, 6, (1, 3, 1), symmetry=every), True, (-10, -5, 0), (10, 5, 6)
+        )
         self.assertGreater(np.ptp(cage.points[:, 0]), 21)
         self.sound(create.box(20, 10, 6, direction="symmetric"), True, (-10, -5, -3), (10, 5, 3))
         self.sound(create.box(20, 10, -6), True, (-10, -5, -6), (10, 5, 0))
 
     def test_plane(self):
-        cage = self.sound(create.plane(30, 20, (3, 2), {"length": True}), False, (-15, -10, 0), (15, 10, 0))
+        cage = self.sound(
+            create.plane(30, 20, (3, 2), {"length": True}), False, (-15, -10, 0), (15, 10, 0)
+        )
         self.assertEqual(len(cage.faces), 6)
 
     def test_cylinder(self):
@@ -115,11 +119,17 @@ class Primitives(Shapes):
 
 class FromSketches(Shapes):
     def test_extrude(self):
-        cage = self.sound(create.extrude(circle(10), [(20, 0, 3)]), False, (-10, -10, 0), (10, 10, 20))
+        cage = self.sound(
+            create.extrude(circle(10), [(20, 0, 3)]), False, (-10, -10, 0), (10, 10, 20)
+        )
         self.assertEqual(len(cage.faces), 24)
-        self.sound(create.extrude(circle(10), [(20, 0, 1), (5, 0, 1)]), False, (-10, -10, -5), (10, 10, 20))
+        self.sound(
+            create.extrude(circle(10), [(20, 0, 1), (5, 0, 1)]), False, (-10, -10, -5), (10, 10, 20)
+        )
         wide = 10 + 20 * math.tan(math.radians(10))
-        self.sound(create.extrude(circle(10), [(20, 10, 2)]), False, (-wide, -wide, 0), (wide, wide, 20), 4)
+        self.sound(
+            create.extrude(circle(10), [(20, 10, 2)]), False, (-wide, -wide, 0), (wide, wide, 20), 4
+        )
         # which way round the sketch was drawn makes no difference: the outside is outside
         back = create.Line(circle(10).points[::-1], closed=True)
         for line in (circle(10), back):
@@ -151,11 +161,15 @@ class FromSketches(Shapes):
         self.sound(create.extrude(line, [(10, 0, 1)], (0, 0, 1), 3), False, (0, 0, 0), (30, 0, 10))
 
     def test_revolve(self):
-        half = create.Line([[10 * math.sin(a), 0, -10 * math.cos(a)] for a in np.linspace(0, math.pi, 361)])
+        half = create.Line(
+            [[10 * math.sin(a), 0, -10 * math.cos(a)] for a in np.linspace(0, math.pi, 361)]
+        )
         cage = self.sound(create.revolve(half, (0, 0, 0), (0, 0, 1), symmetry={"circular": 4}), True,
                           (-10,) * 3, (10,) * 3)  # fmt: skip
         self.assertEqual(len(cage.faces), 32)
-        cage = create.revolve(create.polyline([[5, 0, 0], [5, 0, 10]]), (0, 0, 0), (0, 0, 1), 90, 4, 1)
+        cage = create.revolve(
+            create.polyline([[5, 0, 0], [5, 0, 10]]), (0, 0, 0), (0, 0, 1), 90, 4, 1
+        )
         self.sound(cage, False, (0, 0, 0), (5, 5, 10))
         cage = create.revolve(create.polyline([[5, 0, 0], [5, 0, 10]]), (0, 0, 0), (0, 0, 1), 90, 4, 1,
                               symmetric=True)  # fmt: skip
@@ -174,7 +188,9 @@ class FromSketches(Shapes):
         self.sound(create.sweep(circle(3), straight), False, (-3, -3, 0), (3, 3, 40))
         self.sound(create.sweep(circle(3), straight, distance=0.25), False, (-3, -3, 0), (3, 3, 10))
         # begun at the path's other end when the profile is there
-        self.sound(create.sweep(circle(3, 40), straight, distance=0.25), False, (-3, -3, 30), (3, 3, 40))
+        self.sound(
+            create.sweep(circle(3, 40), straight, distance=0.25), False, (-3, -3, 30), (3, 3, 40)
+        )
         bent = create.polyline([[0, 0, 0], [0, 0, 40], [30, 0, 40]])
         cage = self.sound(create.sweep(circle(3), bent), False)
         low, high = create.size_of(cage)
@@ -188,7 +204,9 @@ class FromSketches(Shapes):
         cage = self.sound(create.sweep(circle(3), slanted, orientation="parallel"), False,
                           (-3, -3, 0), (23, 3, 20))  # fmt: skip
         ring = create.Line(circle(3).points[:, [0, 2, 1]] + (40, 0, 0), closed=True)
-        self.sound(create.sweep(ring, circle(40), path_faces=12), True, (-43, -43, -3), (43, 43, 3), 4)
+        self.sound(
+            create.sweep(ring, circle(40), path_faces=12), True, (-43, -43, -3), (43, 43, 3), 4
+        )
 
     def test_loft(self):
         rings = [circle(10), circle(5, 20), circle(10, 40)]
@@ -203,15 +221,21 @@ class FromSketches(Shapes):
         cage = create.loft([circle(10), circle(5, 20)], loft_faces=8, ends=(((0, 0, 1), 1.0), None))
         near = fs.Refined(cage, 3).points
         near = near[(near[:, 2] > 1) & (near[:, 2] < 1.5)]
-        self.assertGreater(np.linalg.norm(near[:, :2], axis=1).min(), 9.85)  # (9.7 when it leaves freely)
+        self.assertGreater(
+            np.linalg.norm(near[:, :2], axis=1).min(), 9.85
+        )  # (9.7 when it leaves freely)
         with self.assertRaisesRegex(fc.FormError, "two profiles"):
             create.loft([circle(10)])
         with self.assertRaisesRegex(fc.FormError, "all be closed"):
             create.loft([circle(10), create.polyline([[0, 0, 5], [3, 0, 5]])])
 
     def test_loft_along_a_rail(self):
-        rail = create.Line([[10 + 4 * math.sin(t * math.pi), 0, 20 * t] for t in np.linspace(0, 1, 200)])
-        cage = self.sound(create.loft([circle(10), circle(10, 20)], loft_faces=4, rails=[rail]), False)
+        rail = create.Line(
+            [[10 + 4 * math.sin(t * math.pi), 0, 20 * t] for t in np.linspace(0, 1, 200)]
+        )
+        cage = self.sound(
+            create.loft([circle(10), circle(10, 20)], loft_faces=4, rails=[rail]), False
+        )
         self.assertAlmostEqual(create.size_of(cage)[1][0], 14, places=3)
         self.assertAlmostEqual(create.size_of(cage)[0][0], -10, places=2)
         with self.assertRaisesRegex(fc.FormError, "rail does not touch"):
@@ -263,7 +287,9 @@ class Faces(Shapes):
         self.assertEqual(len(both.points), 15)
         upside_down = create.place(two, np.diag([1.0, 1.0, -1.0, 1.0]))
         self.sound(create.joined(one, upside_down), False)
-        far = create.joined(one, create.place(two, create.turned_matrix((50, 0, 0), (1, 0, 0), (0, 0, 1))))
+        far = create.joined(
+            one, create.place(two, create.turned_matrix((50, 0, 0), (1, 0, 0), (0, 0, 1)))
+        )
         self.assertEqual((far.problems(), len(far.bodies())), ([], 2))
 
 
@@ -309,24 +335,34 @@ class Pipe(Shapes):
         self.sound(form_pipe.pipe([square], 6), True, (-3, -3, -3), (43, 43, 3))
         self.sound(form_pipe.pipe([circle(20)], 6), True, (-23, -23, -3), (23, 23, 3), 5)
         cage = self.sound(form_pipe.pipe([circle(20), [[-20, 0, 0], [20, 0, 0]]], 6), True)
-        self.assertEqual(len(cage.points) - len(cage.edges()) + len(cage.faces), 2 - 2 * 2)  # two holes
+        self.assertEqual(
+            len(cage.points) - len(cage.edges()) + len(cage.faces), 2 - 2 * 2
+        )  # two holes
         cube = [[np.array(p) * 30.0, (np.array(p) + step) * 30.0] for p in np.ndindex(2, 2, 2)
                 for step in np.eye(3) if (np.array(p) + step).max() < 2]  # fmt: skip
         cage = self.sound(form_pipe.pipe(cube, 6), True, (-3,) * 3, (33,) * 3, 1)
         self.assertEqual(len(cage.points) - len(cage.edges()) + len(cage.faces), 2 - 2 * 5)
 
     def test_in_space(self):
-        helix = create.Line([[20 * math.cos(a), 20 * math.sin(a), 3 * a] for a in np.linspace(0, 12, 2000)])
+        helix = create.Line(
+            [[20 * math.cos(a), 20 * math.sin(a), 3 * a] for a in np.linspace(0, 12, 2000)]
+        )
         cage = self.sound(form_pipe.pipe([helix], 6, end="square"), True)
         length = 12 * math.hypot(20, 3)
         # its section is 2 % larger than the circle, and read off as a ring of 16 flats 2.6 % smaller
-        self.assertAlmostEqual(fs.Refined(cage, 2).volume() / (math.pi * 9 * length), 0.994, delta=0.01)
+        self.assertAlmostEqual(
+            fs.Refined(cage, 2).volume() / (math.pi * 9 * length), 0.994, delta=0.01
+        )
 
     def test_what_cannot_be(self):
         with self.assertRaisesRegex(fc.FormError, "too short"):
-            form_pipe.pipe([[[0, 0, 0], [4, 0, 0]], [[0, 0, 0], [-30, 0, 0]], [[0, 0, 0], [0, 30, 0]]], 10)
+            form_pipe.pipe(
+                [[[0, 0, 0], [4, 0, 0]], [[0, 0, 0], [-30, 0, 0]], [[0, 0, 0], [0, 30, 0]]], 10
+            )
         with self.assertRaisesRegex(fc.FormError, "almost the same way"):
-            form_pipe.pipe([[[0, 0, 0], [40, 0, 0]], [[0, 0, 0], [40, 2, 0]], [[0, 0, 0], [0, 30, 0]]], 5)
+            form_pipe.pipe(
+                [[[0, 0, 0], [40, 0, 0]], [[0, 0, 0], [40, 2, 0]], [[0, 0, 0], [0, 30, 0]]], 5
+            )
 
 
 if __name__ == "__main__":

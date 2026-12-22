@@ -86,7 +86,9 @@ def _split(lines, near):
         cuts = []
         for p in ends:
             a, step = line.chain[:-1], np.diff(line.chain, axis=0)
-            t = np.clip(np.einsum("ij,ij->i", p - a, step) / np.maximum((step**2).sum(axis=1), 1e-300), 0, 1)
+            t = np.clip(
+                np.einsum("ij,ij->i", p - a, step) / np.maximum((step**2).sum(axis=1), 1e-300), 0, 1
+            )
             far = np.linalg.norm(a + t[:, None] * step - p, axis=1)
             k = int(np.argmin(far))
             s = float(line.along[k] + t[k] * (line.along[k + 1] - line.along[k]))
@@ -107,7 +109,9 @@ def _split(lines, near):
             inner = [(s, i) for s, i in inner if a + near / 10 < s < b - near / 10]
             points = np.vstack([line.at([a]), line.points[[i for _s, i in inner]].reshape(-1, 3),
                                 line.at([b])])  # fmt: skip
-            out.append(create.Line(points, [k + 1 for k, (_s, i) in enumerate(inner) if i in line.corners]))
+            out.append(
+                create.Line(points, [k + 1 for k, (_s, i) in enumerate(inner) if i in line.corners])
+            )
     return out
 
 
@@ -236,8 +240,12 @@ class _Tube:
             if both is not None:
                 fold = both[1] - both[0]
                 fold = fold / np.linalg.norm(fold)
-                step = step + fold * float(step @ fold) * (1.0 / max(float(way @ both[1]), 0.2) - 1.0)
-            out.append(build.add(place + step * r * WIDER, place + step * r * CORNER if free else None))
+                step = step + fold * float(step @ fold) * (
+                    1.0 / max(float(way @ both[1]), 0.2) - 1.0
+                )
+            out.append(
+                build.add(place + step * r * WIDER, place + step * r * CORNER if free else None)
+            )
         return out
 
     def make(self, build):
@@ -252,14 +260,19 @@ class _Tube:
             first = marks[0] if marks else 0.0
             stops = (marks or [0.0]) + [first + line.length]
         for s, _r in self.sizes:
-            if stops[0] + 1e-6 < s < stops[-1] - 1e-6 and min(abs(s - q) for q in stops) > self.radius / 4:
+            if (
+                stops[0] + 1e-6 < s < stops[-1] - 1e-6
+                and min(abs(s - q) for q in stops) > self.radius / 4
+            ):
                 stops.append(s)
         stops.sort()
         if not self.faces:  # (short faces beside a corner: the bend stays near it)
             near = []
             for p, q in zip(stops, stops[1:]):
                 by = min(3.0 * self.radius, 0.4 * (q - p))
-                near += [p + by] * (p in marks) + [q - by] * (q in marks or q - line.length in marks)
+                near += [p + by] * (p in marks) + [q - by] * (
+                    q in marks or q - line.length in marks
+                )
             stops = sorted(stops + near)
         spots = []
         turning = np.cumsum(line._turning())
@@ -269,7 +282,11 @@ class _Tube:
         for i, (p, q) in enumerate(zip(stops, stops[1:])):
             bend = np.interp(q % line.length or line.length, line.along, turning) - np.interp(
                 p % line.length, line.along, turning)  # fmt: skip
-            n = shares[i] if shares else max(2 if len(stops) == 2 else 1, math.ceil(abs(bend) / 0.53))
+            n = (
+                shares[i]
+                if shares
+                else max(2 if len(stops) == 2 else 1, math.ceil(abs(bend) / 0.53))
+            )
             spots += [p + (q - p) * k / n for k in range(n)]
         if line.closed and len(spots) < 3:
             spots = [stops[0] + line.length * k / 3 for k in range(3)]
@@ -319,7 +336,9 @@ def _end(build, tube, at_end, kind):
         build.creases += [fc.edge(a, b) for a, b in zip(ring, ring[1:] + ring[:1])]
         return
     s = tube.line.length if at_end else 0.0
-    tip = build.add(tube.line.points[-1 if at_end else 0] + tube.middle[at_end] * tube.width(s) * 2.0)
+    tip = build.add(
+        tube.line.points[-1 if at_end else 0] + tube.middle[at_end] * tube.width(s) * 2.0
+    )
     build.faces += [(a, b, tip) for a, b in zip(ring, ring[1:] + ring[:1])]
 
 
@@ -347,13 +366,17 @@ def _shorten(tube, at_end, by):
 def _flat_junction(build, place, ways, outs, half, up):
     x = outs[0]
     y = np.cross(up, x)
-    order = sorted(range(len(outs)), key=lambda i: math.atan2(outs[i] @ y, outs[i] @ x) % (2 * math.pi))
+    order = sorted(
+        range(len(outs)), key=lambda i: math.atan2(outs[i] @ y, outs[i] @ x) % (2 * math.pi)
+    )
     n = len(order)
     left_of, right_of, reach = {}, {}, {i: 0.0 for i in order}
     gaps = []
     for k, i in enumerate(order):
         j = order[(k + 1) % n]
-        gap = (math.atan2(outs[j] @ y, outs[j] @ x) - math.atan2(outs[i] @ y, outs[i] @ x)) % (2 * math.pi)
+        gap = (math.atan2(outs[j] @ y, outs[j] @ x) - math.atan2(outs[i] @ y, outs[i] @ x)) % (
+            2 * math.pi
+        )
         gaps.append((i, j, gap))
         if gap < FLAT:
             far = half / math.tan(gap / 2.0)
@@ -395,7 +418,9 @@ def _hull_junction(build, place, ways, outs, wide):
     for (tube, at_end), way in zip(ways, outs):
         _shorten(tube, at_end, by)
         if tube.to - tube.from_ < 0.2 * tube.radius:
-            raise FormError("A line of %.4g mm is too short for a pipe this wide." % tube.line.length)
+            raise FormError(
+                "A line of %.4g mm is too short for a pipe this wide." % tube.line.length
+            )
         first = np.eye(3)[int(np.argmin(abs(way)))]
         left = create._unit(np.cross(first, way))
         rings.append(tube.ring(build, place + way * by, way, wide / WIDER, left, np.cross(way, left),

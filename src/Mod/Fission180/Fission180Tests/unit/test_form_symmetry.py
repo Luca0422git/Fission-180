@@ -39,7 +39,12 @@ def pull_out(cage, picks, numbers):
                 continue
             part[f] = start
             face = cage.faces[f]
-            todo += [g for a, b in zip(face, face[1:] + face[:1]) for g in beside_[fc.edge(a, b)] if g in mine]
+            todo += [
+                g
+                for a, b in zip(face, face[1:] + face[:1])
+                for g in beside_[fc.edge(a, b)]
+                if g in mine
+            ]
     new, points, faces = {}, cage.points.tolist(), []
     for f in picks["faces"]:
         for i in cage.faces[f]:
@@ -105,7 +110,9 @@ class Alike(unittest.TestCase):
             far = cage.points[found.points[g]] - symmetry.moved(way, cage.points)
             self.assertLess(abs(far).max(), near)
             self.assertEqual(sorted(found.faces[g]), list(range(len(cage.faces))))
-            self.assertEqual({fc.edge(*map(int, found.points[g][list(e)])) for e in cage.creases}, cage.creases)
+            self.assertEqual(
+                {fc.edge(*map(int, found.points[g][list(e)])) for e in cage.creases}, cage.creases
+            )
         return cage
 
 
@@ -142,7 +149,9 @@ class Moves(Alike):
         self.alike(out)
         moved = np.nonzero(abs(out.points - cage.points).max(axis=1) > 1e-12)[0]
         self.assertEqual(len(moved), 4)
-        self.assertLess(abs(np.linalg.norm((out.points - cage.points)[moved], axis=1) - 3).max(), 1e-9)
+        self.assertLess(
+            abs(np.linalg.norm((out.points - cage.points)[moved], axis=1) - 3).max(), 1e-9
+        )
 
     def test_creases_and_held_points(self):
         cage = create.box(20, 20, 20, symmetry=EVERY)
@@ -177,7 +186,9 @@ class NewFaces(Alike):
     def test_a_far_pull_across_the_mirror(self):
         cage = create.box(20, 20, 20, (4, 4, 4), symmetry={"length": True})
         f = face_at(cage, (7.5, 2.5, 20))
-        out, _ = symmetry.apply(pull_out, cage, {"faces": [f]}, {"by": (-30, 0, 5)}, vectors=("by",))
+        out, _ = symmetry.apply(
+            pull_out, cage, {"faces": [f]}, {"by": (-30, 0, 5)}, vectors=("by",)
+        )
         self.alike(out)
         at(out, (-20, 0, 25))
         at(out, (20, 0, 25))
@@ -204,8 +215,8 @@ class NewFaces(Alike):
         for shape in (create.box(20, 20, 20, (4, 4, 4), symmetry={"length": True}),
                       create.box(20, 20, 20, (5, 3, 3), symmetry={"length": True})):  # fmt: skip
             for f in range(0, len(shape.faces), 7):
-                x = [round(shape.points[i][0], 6) for i in shape.faces[f]]
-                if min(x) < 0 < max(x):  # (one line at a quarter of a face the mirror runs through)
+                face = shape.points[list(shape.faces[f])]
+                if face[0][0] * face[1][0] < -1e-6:  # (the mirror runs between the cut's two sides)
                     with self.assertRaisesRegex(fc.FormError, "same way on every side"):
                         symmetry.apply(split, shape, {"faces": [f]}, {"at": 0.25})
                     continue
@@ -227,13 +238,103 @@ class NewFaces(Alike):
                     f = int(chance.integers(len(cage.faces)))
                     by = {"by": chance.uniform(-1.5, 1.5, 3).tolist()}
                     if turn % 3 == 1:
-                        cage, _ = symmetry.apply(pull_out, cage, {"faces": [f]}, by, vectors=("by",))
+                        cage, _ = symmetry.apply(
+                            pull_out, cage, {"faces": [f]}, by, vectors=("by",)
+                        )
                     elif turn % 3 == 2:
                         e = fc.edge(*cage.faces[f][:2])
                         cage, _ = symmetry.apply(crease, cage, {"edges": [e]})
                     else:
                         cage, _ = symmetry.apply(move, cage, {"faces": [f]}, by, vectors=("by",))
                     self.alike(cage)
+
+
+class SeveralBodies(unittest.TestCase):
+    """A visit's cage holds all its bodies: each has a symmetry of its own."""
+
+    def setUp(self):
+        one = create.box(20, 20, 20, (4, 4, 4), symmetry={"length": True})
+        two = create.place(create.cylinder(20, 30, (8, 2), symmetry={"circular": 4}),
+                           create.turned_matrix((50, 7, 0), (1, 0, 0), (0, 0, 1)))  # fmt: skip
+        plain = create.place(
+            create.sphere(10), create.turned_matrix((0, 40, 0), (1, 0, 0), (0, 0, 1))
+        )
+        self.cage = create.added(create.added(one, two)[0], plain)[0]
+        self.first = {"one": len(one.points), "two": len(one.points) + len(two.points)}
+
+    def moved(self, before, after):
+        far = abs(after.points - before.points).max(axis=1) > 1e-9
+        a, b = self.first["one"], self.first["two"]
+        return int(far[:a].sum()), int(far[a:b].sum()), int(far[b:].sum())
+
+    def test_each_on_its_own(self):
+        symmetry.check(self.cage)
+        a, b = self.first["one"], self.first["two"]
+        for pick, want in ((0, (2, 0, 0)), (a, (0, 4, 0)), (b, (0, 0, 1))):
+            out, _ = symmetry.apply(
+                move, self.cage, {"points": [pick]}, {"by": (1, 2, 3)}, vectors=("by",)
+            )
+            self.assertEqual(self.moved(self.cage, out), want)
+            symmetry.check(out)
+        out, _ = symmetry.apply(
+            move, self.cage, {"points": [0, a, b]}, {"by": (1, 2, 3)}, vectors=("by",)
+        )
+        self.assertEqual(self.moved(self.cage, out), (2, 4, 1))
+
+    def test_a_body_moved_far_keeps_its_own(self):
+        """The noted point of a body goes along with it, past the others."""
+        cage = self.cage
+        a, b = self.first["one"], self.first["two"]
+        for _ in range(4):
+            cage, _ = symmetry.apply(
+                move, cage, {"points": list(range(a))}, {"by": (0, 30, 0)}, vectors=("by",)
+            )
+            self.assertEqual([len(c.points) for c in symmetry.clusters(cage)], [a, b - a])
+        out, _ = symmetry.apply(move, cage, {"points": [0]}, {"by": (1, 0, 0)}, vectors=("by",))
+        self.assertEqual(self.moved(cage, out), (2, 0, 0))
+
+    def test_new_faces_beside_other_bodies(self):
+        n = len(self.cage.faces)
+        for f, more in ((0, 8), (100, 16), (n - 1, 3)):  # (the last: three corners, at a pole)
+            out, _ = symmetry.apply(
+                pull_out, self.cage, {"faces": [f]}, {"by": (1, 2, 3)}, vectors=("by",)
+            )
+            self.assertEqual((out.problems(), len(out.faces), len(out.bodies())), ([], n + more, 3))
+            symmetry.check(out)
+            self.assertEqual(len(symmetry.clusters(out)), 2)
+            self.assertNotIn("isolated", out.to_text())
+        out, _ = symmetry.apply(
+            split, self.cage, {"faces": [77]}, {"at": 0.25}
+        )  # (made from one side)
+        self.assertEqual(
+            (out.problems(), len(out.bodies()), len(symmetry.clusters(out))), ([], 3, 2)
+        )
+        symmetry.check(out)
+        # faces of two bodies in one go
+        out, _ = symmetry.apply(pull_out, self.cage, {"faces": [0, 100]}, {"by": (0, 0, 0)})
+        self.assertEqual((len(out.faces), len(out.symmetry)), (n + 24, 2))
+
+    def test_clear_one(self):
+        out = symmetry.clear(self.cage, [0])
+        self.assertEqual([s["kind"] for s in out.symmetry], ["circular"])
+        with self.assertRaisesRegex(fc.FormError, "no symmetry"):
+            symmetry.clear(out, [0])
+
+    def test_copies_of_one(self):
+        out, _ = symmetry.mirror_duplicate(
+            self.cage, (0, 80, 0), (0, 1, 0), [len(self.cage.faces) - 1]
+        )
+        self.assertEqual((len(out.bodies()), len(out.symmetry)), (4, 3))
+        symmetry.check(out)
+        # a body with a symmetry of its own keeps it when it fits the copies'
+        out, _ = symmetry.mirror_duplicate(self.cage, (0, 80, 0), (0, 1, 0), [0])
+        self.assertEqual((len(out.bodies()), len(out.symmetry)), (4, 3))
+        symmetry.check(out)
+        out, _ = symmetry.apply(
+            move, out, {"points": [at(out, (10, 10, 20))]}, {"by": (1, 0, 0)}, vectors=("by",)
+        )
+        for place in ((11, 10, 20), (-11, 10, 20), (11, 150, 20), (-11, 150, 20)):
+            at(out, place)
 
 
 class Commands(Alike):
@@ -296,7 +397,9 @@ class Commands(Alike):
         self.assertGreaterEqual(count, 2)
 
     def test_mirror_duplicate(self):
-        half = create.place(create.plane(20, 10), create.turned_matrix((10.05, 0, 0), (1, 0, 0), (0, 0, 1)))
+        half = create.place(
+            create.plane(20, 10), create.turned_matrix((10.05, 0, 0), (1, 0, 0), (0, 0, 1))
+        )
         out, welds = symmetry.mirror_duplicate(half, (0, 0, 0), (1, 0, 0))
         self.alike(out)
         self.assertEqual((welds, len(out.points), len(out.bodies())), (3, 15, 1))
@@ -310,13 +413,17 @@ class Commands(Alike):
 
     def test_circular_duplicate(self):
         a = math.radians(60)
-        wedge = create.revolve(create.polyline([[5, 0, 0], [15, 0, 0]]), (0, 0, 0), (0, 0, 1), 60, 2, 2)
+        wedge = create.revolve(
+            create.polyline([[5, 0, 0], [15, 0, 0]]), (0, 0, 0), (0, 0, 1), 60, 2, 2
+        )
         out, welds = symmetry.circular_duplicate(wedge, (0, 0, 0), (0, 0, 1), 6)
         self.alike(out)
         self.assertEqual((len(out.faces), len(out.bodies()), welds), (24, 1, 18))
         self.assertEqual(len(out.rim()), 24)
         at(out, (15 * math.cos(a), 15 * math.sin(a), 0))
-        ball = create.place(create.sphere(5), create.turned_matrix((20, 0, 0), (1, 0, 0), (0, 0, 1)))
+        ball = create.place(
+            create.sphere(5), create.turned_matrix((20, 0, 0), (1, 0, 0), (0, 0, 1))
+        )
         out, _ = symmetry.circular_duplicate(ball, (0, 0, 0), (0, 0, 1), 5)
         self.alike(out)
         self.assertEqual(len(out.bodies()), 5)

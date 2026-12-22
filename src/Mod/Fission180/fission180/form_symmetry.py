@@ -4,8 +4,9 @@
 A cage's `symmetry` is a list of plain entries, in the form's own coordinates:
     {"kind": "mirror", "origin": [x, y, z], "normal": [x, y, z]}
     {"kind": "circular", "origin": [x, y, z], "axis": [x, y, z], "count": n}
-and, on the first of them, "isolated": [[x, y, z], ...]: the places of the points Isolate Symmetry
-took out. No point numbers are kept, since every tool may number the points anew: which point is
+with "on": [[x, y, z], ...], a point of each body it belongs to (the point nearest to it tells the body:
+a visit's cage holds several, each with a symmetry of its own), and, on the first of a body's,
+"isolated": [[x, y, z], ...]: the places of the points Isolate Symmetry took out. No point numbers are kept, since every tool may number the points anew: which point is
 whose partner is read from the cage itself (Partners), face by face, so that two points at the
 same place on both sides of an unwelded edge are not mixed up.
 
@@ -79,9 +80,74 @@ def _tolerance(cage):
     return NEAR * max(float(np.ptp(cage.points, axis=0).max()) if len(cage.points) else 0.0, 1e-3)
 
 
-def isolated(cage, near=None):
+class Cluster:
+    """The bodies that share symmetries: entries (their numbers in cage.symmetry), points, faces."""
+
+    def __init__(self, cage, entries, points, faces):
+        self.entries, self.points, self.faces = sorted(entries), points, faces
+        self.group = moves([cage.symmetry[k] for k in self.entries])
+
+    def others(self, cage):
+        return set(range(len(cage.points))) - self.points
+
+
+def clusters(cage):
+    """[Cluster]: a form without symmetry has none; bodies without one are in none."""
+    if not cage.symmetry or not cage.faces:
+        return []
+    pieces = cage.bodies()
+    corners = [{i for f in piece for i in cage.faces[f]} for piece in pieces]
+    if len(pieces) == 1:
+        return [
+            Cluster(cage, range(len(cage.symmetry)), corners[0] | set(cage.tees), set(pieces[0]))
+        ]
+    home = {i: k for k, there in enumerate(corners) for i in there}
+    groups = []
+    for number, entry in enumerate(cage.symmetry):
+        mine = set(range(len(pieces)))
+        if entry.get("on"):
+            places = np.array(entry["on"], dtype=float)
+            far = ((cage.points[None] - places[:, None]) ** 2).sum(axis=2)
+            mine = {home[int(i)] for i in far.argmin(axis=1) if int(i) in home}
+        entries = {number}
+        for other in [g for g in groups if g[1] & mine]:
+            groups.remove(other)
+            entries |= other[0]
+            mine |= other[1]
+        groups.append((entries, mine))
+    return [Cluster(cage, entries, set().union(*(corners[k] for k in mine)),
+                    {f for k in mine for f in pieces[k]}) for entries, mine in groups if mine]  # fmt: skip
+
+
+def _settle(cage, old=None, cluster=None):
+    """Notes a point of each body on its symmetries (changes `cage`). old, cluster: the form before a
+    tool that changed its faces: its bodies are those that kept most of its points."""
+    if old is None:
+        for one in clusters(cage):
+            on = [cage.points[min(i for f in piece for i in cage.faces[f])].tolist()
+                  for piece in cage.bodies() if set(piece) & one.faces]  # fmt: skip
+            for k in one.entries:
+                cage.symmetry[k]["on"] = on
+        return cage
+    there = {tuple(p) for p in np.round(old.points[sorted(cluster.points)], 6).tolist()}
+    rest = {tuple(p) for p in np.round(old.points[sorted(cluster.others(old))], 6).tolist()}
+    on = []
+    for piece in cage.bodies():
+        spots = sorted({i for f in piece for i in cage.faces[f]})
+        keys = [tuple(p) for p in np.round(cage.points[spots], 6).tolist()]
+        mine = [k in there for k in keys]
+        if any(mine) or not any(k in rest for k in keys):
+            on.append(cage.points[spots[mine.index(True) if any(mine) else 0]].tolist())
+    for k in cluster.entries:
+        if on and k < len(cage.symmetry):
+            cage.symmetry[k]["on"] = on
+    return cage
+
+
+def isolated(cage, near=None, entries=None):
     """The numbers of the points taken out of the symmetry."""
-    places = [p for entry in cage.symmetry for p in entry.get("isolated", ())]
+    places = [p for k, entry in enumerate(cage.symmetry) if entries is None or k in entries
+              for p in entry.get("isolated", ())]  # fmt: skip
     if not places or not len(cage.points):
         return set()
     far = np.linalg.norm(cage.points[None] - np.array(places, dtype=float)[:, None], axis=2)
@@ -92,11 +158,17 @@ def isolated(cage, near=None):
 class Partners:
     """points[g][i], faces[g][f]: the partner of a point and of a face under move g (-1: none)."""
 
-    def __init__(self, cage, group=None, near=None, places=None, out=None):
-        """places: one array of places for each move (what apply's runs gave); else the cage's own."""
-        self.cage, self.moves = cage, moves(cage.symmetry) if group is None else group
+    def __init__(self, cage, cluster=None, near=None, places=None, out=None):
+        """cluster: which bodies' symmetry (else the only one's). places: one array of places for each
+        move (what apply's runs gave); else the cage's own. out: points left out."""
+        if cluster is None:
+            found = clusters(cage)
+            if len(found) > 1:
+                raise ValueError("several bodies with a symmetry: name one")
+            cluster = found[0] if found else Cluster(cage, (), set(range(len(cage.points))), set())
+        self.cage, self.cluster, self.moves = cage, cluster, cluster.group
         near = near or _tolerance(cage)
-        out = isolated(cage, near) if out is None else out
+        out = isolated(cage, near, cluster.entries) | cluster.others(cage) if out is None else out
         self.isolated = out
         base = cage.points if places is None else places[0]
         n, m = len(base), len(cage.faces)
@@ -157,7 +229,20 @@ class Partners:
                 rows = []
                 for f in picked:
                     held = set(self.cage.faces[f]) <= self.isolated
-                    rows.append([f] + ([] if held else [int(self.faces[g][f]) for g in range(1, n)]))
+                    rows.append(
+                        [f] + ([] if held else [int(self.faces[g][f]) for g in range(1, n)])
+                    )
+            elif kind == "bodies":
+                out[kind] = list(picked)
+                whole = {f: tuple(sorted(piece)) for piece in self.cage.bodies() for f in piece}
+                seen = {whole[body[0]] for body in picked if len(body)}
+                for g in range(1, n):
+                    for body in picked:
+                        f = int(self.faces[g][body[0]]) if len(body) else -1
+                        if f >= 0 and whole[f] not in seen:
+                            seen.add(whole[f])
+                            out[kind].append(list(whole[f]))
+                continue
             elif kind == "edges":
                 rows = []
                 for a, b in picked:
@@ -235,7 +320,8 @@ def _inward(cage, points):
 # -------------------------------------------------------------------- points that move
 class Drag:
     """Partners worked out once: places(points) gives the whole form's places when the person's own
-    points have moved to `points` (every point of the cage, in its order). Quick: a drag calls it."""
+    points have moved to `points` (every point of the cage, in its order). Quick: a drag calls it.
+    """
 
     def __init__(self, cage, partners=None):
         self.partners = partners or Partners(cage)
@@ -317,7 +403,9 @@ def _turned_numbers(numbers, matrix, vectors, places, matrices):
             out[name] = moved(matrix, out[name]).tolist()
     for name in matrices:
         if out.get(name) is not None:
-            out[name] = (matrix @ np.asarray(out[name], dtype=float) @ np.linalg.inv(matrix)).tolist()
+            out[name] = (
+                matrix @ np.asarray(out[name], dtype=float) @ np.linalg.inv(matrix)
+            ).tolist()
     return out
 
 
@@ -326,19 +414,51 @@ def apply(tool, cage, picks, numbers=None, vectors=(), places=(), matrices=()):
     and to all their partners. vectors, places, matrices: the names in `numbers` (a dict) that are a
     direction, a place, a 4 x 4 move: they are turned with the partner. The picks after are those of
     the person's own part and its partners'."""
-    group = moves(cage.symmetry)
-    if len(group) == 1:
+    found = clusters(cage)
+    if not found:
         return _result(tool(cage, picks, numbers))
-    partners = Partners(cage, group)
     first, after = _result(tool(cage, picks, numbers))
     if first.faces == cage.faces and len(first.points) == len(cage.points):
-        return _same_faces(cage, first, partners, picks, after)
-    return _new_faces(tool, cage, partners, picks, numbers, vectors, places, matrices)
+        cleared = len(first.symmetry) != len(cage.symmetry)
+        for one in () if cleared else found:
+            first = _same_faces(cage, first, Partners(cage, one), picks)
+        return first, after
+    touched = [one for one in found if _touches(cage, picks, one)]
+    if not touched:
+        return first, after
+    if len(touched) == 1:
+        return _new_faces(tool, cage, Partners(cage, touched[0]), picks, numbers,
+                          vectors, places, matrices)  # fmt: skip
+    # bodies with different symmetries in one go: what still is alike afterwards keeps its own
+    for one in touched:
+        picks = Partners(cage, one).picks(picks)
+    made, after = _result(tool(cage, picks, numbers))
+    made = made.copy()
+    for one in touched:
+        _settle(made, cage, one)
+    kept = {k for one in clusters(made) if not _alone(made, one) for k in one.entries}
+    made.symmetry = [s for k, s in enumerate(made.symmetry) if k in kept]
+    return made, after
 
 
-def _same_faces(cage, first, partners, picks, after):
+def _alone(cage, cluster):
+    try:
+        return Partners(cage, cluster).alone()
+    except FormError:
+        return {0}
+
+
+def _touches(cage, picks, cluster):
+    picks = picks or {}
+    return bool(set(picks.get("points", ())) & cluster.points
+                or {i for e in picks.get("edges", ()) for i in e} & cluster.points
+                or set(picks.get("faces", ())) & cluster.faces
+                or {f for body in picks.get("bodies", ()) for f in body} & cluster.faces)  # fmt: skip
+
+
+def _same_faces(cage, first, partners, picks):
     group, table = partners.moves, partners.points
-    leader = _leader(cage, picks)
+    leader = _leader(cage, picks, partners.cluster.points)
     out = first.copy(Drag(cage, partners).places(first.points, leader))
     for name in ("corners", "frozen"):
         old, new = getattr(cage, name), getattr(first, name)
@@ -352,22 +472,33 @@ def _same_faces(cage, first, partners, picks, after):
             p, q = int(table[g][a]), int(table[g][b])
             if p >= 0 and q >= 0:
                 (out.creases.add if (a, b) in first.creases else out.creases.discard)(fc.edge(p, q))
-    out.symmetry = [dict(s) for s in cage.symmetry] if first.symmetry == cage.symmetry else out.symmetry
-    if partners.isolated:
-        _isolate(out, partners.isolated)
-    return level(out, Partners(out, group, out=partners.isolated)), after
+    _isolate(out, partners.isolated & partners.cluster.points, partners.cluster.entries)
+    out = level(out, Partners(out, partners.cluster, out=partners.isolated))
+    return _settle(out, *(() if len(cage.bodies()) == 1 else (_Now(cage, out), partners.cluster)))
 
 
-def _leader(cage, picks):
+class _Now:
+    """The old form's joining-up with the new places, for _settle: the points kept their numbers."""
+
+    def __init__(self, cage, out):
+        self.points, self.faces = out.points, cage.faces
+
+
+def _leader(cage, picks, mine):
     """The point the person's own side is known by: a corner of what was picked first."""
     picks = picks or {}
     for kind in ("points", "edges", "faces"):
         for one in picks.get(kind, ()) or ():
-            if kind == "points":
-                return int(one)
-            spots = cage.points[list(one if kind == "edges" else cage.faces[one])]
-            middle = spots.mean(axis=0)
-            return int(np.argmin(np.linalg.norm(cage.points - middle, axis=1)))
+            corners = (
+                [int(one)]
+                if kind == "points"
+                else list(one if kind == "edges" else cage.faces[one])
+            )
+            if corners[0] not in mine:
+                continue
+            middle = cage.points[corners].mean(axis=0)
+            best = [i for i in corners if i in mine]
+            return min(best, key=lambda i: float(np.linalg.norm(cage.points[i] - middle)))
     return None
 
 
@@ -404,26 +535,51 @@ def _new_faces(tool, cage, partners, picks, numbers, vectors, places, matrices):
         if len(kept):
             far = np.linalg.norm(first.points[:, None] - kept[None], axis=2)
             out = {int(i) for i in np.nonzero((far < _tolerance(cage)).any(axis=1))[0]}
-        found = Partners(first, group, places=runs, out=out)
+        found = Partners(first, partners.cluster, places=runs, out=out)
         lone = found.alone()
+        found.isolated = out
         if out and lone:  # (new points beside isolated ones: they are on their own as well)
             out |= lone
-            found, lone = Partners(first, group, places=runs, out=out), set()
+            found, lone = Partners(first, partners.cluster, places=runs, out=out), set()
         if len(lone) <= len(partners.alone()):
             points = _from_runs(first, runs, group, middle) if turns else first.points
-            for i in out:
-                points = points.copy()
-                points[i] = runs[0][i]
-            made = first.copy(points)
-            if out:
-                _isolate(made, out)
-            made = _alike(made, found)
-            return level(made, found), after
-    made = _from_one_side(first, group, middle, _tolerance(cage))
+            points = points.copy()
+            points[sorted(out)] = runs[0][sorted(out)]
+            made = _alike(first.copy(points), found)
+            _isolate(made, out - _others(made, cage, partners.cluster), partners.cluster.entries)
+            return _settle(level(made, found), cage, partners.cluster), after
+    made, away = None, _others(first, cage, partners.cluster)
+    if not away and not len(kept):
+        made = _from_one_side(first, group, middle, _tolerance(cage))
+    elif len(kept) and len(kept) == len(
+        partners.cluster.others(cage)
+    ):  # (only other bodies left out)
+        mine = [f for f, face in enumerate(first.faces) if face[0] not in away]
+        rest = [f for f, face in enumerate(first.faces) if face[0] in away]
+        entries = [first.symmetry[k] for k in partners.cluster.entries]
+        one, two = _part(first, mine), _part(first, rest)
+        one.symmetry = [dict(s) for s in entries]
+        two.symmetry = [dict(s) for s in first.symmetry if s not in entries]
+        made = _from_one_side(one, group, middle, _tolerance(cage))
+        made = made and form_create.added(made, two)[0]
     if made is None:
         raise FormError("This cannot be done the same way on every side. Clear the symmetry first, or "
                         "pick something that lies on one side only.")  # fmt: skip
     return made, None
+
+
+def _others(made, cage, cluster):
+    """The points of the new form that belong to bodies outside the cluster."""
+    others = sorted(cluster.others(cage))
+    if not others:
+        return set()
+    far = _nearest(made.points, cage.points[others], _tolerance(cage))
+    out = set()
+    for piece in made.bodies():
+        spots = {i for f in piece for i in made.faces[f]}
+        if any(far[i] >= 0 for i in spots):
+            out |= spots
+    return out
 
 
 def _alike(cage, found):
@@ -485,7 +641,9 @@ def _from_one_side(cage, group, middle, near):
         if not any(only[i] for i in face):
             continue
         ring = [points[i] for i in face]
-        if len(inside) < len(face):  # it lies across the mirror: my half of it and that half mirrored
+        if len(inside) < len(
+            face
+        ):  # it lies across the mirror: my half of it and that half mirrored
             k = len(face)
             starts = [j for j in range(k) if mine[face[j]] and not mine[face[j - 1]]]
             if len(starts) != 1 or len(inside) * 2 != k or not mirrors:
@@ -515,7 +673,7 @@ def _from_one_side(cage, group, middle, near):
                 creases.add(fc.edge(at(moved(way, points[a])), at(moved(way, points[b]))))
     out = fc.Cage(np.array(new).reshape(-1, 3), faces, (), corners, None, frozen, cage.symmetry)
     out.creases = {e for e in creases if e in out.edges()}
-    out = fc.compact(out)[0]
+    out = _settle(fc.compact(out)[0])
     if cage.tees or out.problems() or (cage.is_closed() and not out.is_closed()):
         return None
     return level(out)
@@ -524,25 +682,31 @@ def _from_one_side(cage, group, middle, near):
 # -------------------------------------------------------------------- the commands
 def check(cage):
     """Raises when the cage is not alike on all sides of its symmetry."""
-    alone = Partners(cage).alone()
+    alone = set().union(*(Partners(cage, one).alone() for one in clusters(cage)))
     if alone:
         raise FormError("The form is not the same on every side: %d of its %d points have no partner."
                         % (len(alone), len(cage.points)))  # fmt: skip
 
 
-def clear(cage):
-    """Clear Symmetry: the shape stays, its parts no longer follow each other."""
+def clear(cage, faces=()):
+    """Clear Symmetry: the shape stays, its parts no longer follow each other. faces: one of each body
+    meant (none: all)."""
     out = cage.copy()
-    out.symmetry = []
+    if not cage.symmetry:
+        raise FormError("The form has no symmetry.")
+    gone = {k for one in clusters(cage) if not faces or one.faces & set(faces) for k in one.entries}
+    if not gone:
+        raise FormError("This body has no symmetry.")
+    out.symmetry = [s for k, s in enumerate(out.symmetry) if k not in gone]
     return out
 
 
-def _isolate(cage, points):
+def _isolate(cage, points, entries):
     """Notes the points as taken out, by their places (changes `cage`)."""
-    for entry in cage.symmetry:
-        entry.pop("isolated", None)
-    if cage.symmetry and points:
-        cage.symmetry[0]["isolated"] = cage.points[sorted(points)].tolist()
+    for k in entries:
+        cage.symmetry[k].pop("isolated", None)
+    if points:
+        cage.symmetry[min(entries)]["isolated"] = cage.points[sorted(points)].tolist()
 
 
 def isolate(cage, picks):
@@ -555,10 +719,15 @@ def isolate(cage, picks):
     points.update(i for f in picks.get("faces", ()) for i in cage.faces[f])
     if not points:
         raise FormError("Pick the faces, edges or points to leave out of the symmetry.")
-    table = Partners(cage).points
-    points |= {int(j) for i in points for j in table[:, i] if j >= 0}
-    out = cage.copy()
-    _isolate(out, points | isolated(cage))
+    out, done = cage.copy(), False
+    for one in clusters(cage):
+        mine = points & one.points
+        if mine:
+            table, done = Partners(cage, one).points, True
+            mine |= {int(j) for i in mine for j in table[:, i] if j >= 0}
+            _isolate(out, mine | isolated(cage, entries=one.entries), one.entries)
+    if not done:
+        raise FormError("This body has no symmetry.")
     return out
 
 
@@ -609,7 +778,11 @@ def _leading_side(cage, table, one):
     seen, todo, far = set(), [i for i in cage.faces[one] if table.get(i) != i], cage.neighbours()
     if any(table.get(i) in cage.faces[one] for i in todo):
         half = todo[:1]  # (the mirror runs through the face: the side of its first corner)
-        half += [i for i in todo[1:] if i in far[todo[0]] and table[i] not in half and i != table[todo[0]]]
+        half += [
+            i
+            for i in todo[1:]
+            if i in far[todo[0]] and table[i] not in half and i != table[todo[0]]
+        ]
         todo = half
     while todo:
         i = todo.pop()
@@ -628,19 +801,23 @@ def _with_entry(cage, table, entry):
             out.creases.add(fc.edge(table[a], table[b]))
     out.corners.update(table[i] for i in cage.corners if i in table)
     out.frozen.update(table[i] for i in cage.frozen if i in table)
+    entry["on"] = [out.points[min(table)].tolist()]
     out.symmetry.append(entry)
-    for _ in range(3):
-        alone = Partners(out).alone() & set(table)
-        if not alone:
-            return level(out)
-        out = level(out)
+    for _ in range(4):
+        one = next(c for c in clusters(out) if len(out.symmetry) - 1 in c.entries)
+        found = Partners(out, one)
+        if not found.alone() & set(table):
+            return _settle(level(out, found))
+        out = level(out, found)
     raise FormError("This symmetry does not fit the one the form has: clear that one first.")
 
 
 def _mirror_through(a, b):
     """(origin, normal) of the plane that mirrors places a to b as well as possible."""
     steps, normal, weight = b - a, None, np.ones(len(a))
-    for _ in range(30):  # (most of the pairs decide, not the few that were moved: least absolute rest)
+    for _ in range(
+        30
+    ):  # (most of the pairs decide, not the few that were moved: least absolute rest)
         normal = np.linalg.svd(steps * weight[:, None], full_matrices=False)[2][0]
         where = np.average((a + b) @ normal / 2.0, weights=weight)
         rest = np.linalg.norm(steps - np.outer(steps @ normal, normal), axis=1)
@@ -712,7 +889,9 @@ def _spread(cage, around, one, two, table, back):
     if len(set(table.values())) != len(table):
         return None
     for a, b in cage.tees.items():
-        if a in table and fc.edge(table.get(b[0], -1), table.get(b[1], -1)) != cage.tees.get(table[a]):
+        if a in table and fc.edge(table.get(b[0], -1), table.get(b[1], -1)) != cage.tees.get(
+            table[a]
+        ):
             return None
     return table
 
@@ -793,9 +972,8 @@ def _by_distance(cage, face):
 
 
 def _copies(cage, faces, group, entry, weld, tolerance):
-    """The picked bodies (faces of them; all when none) and their copies under every move."""
-    if cage.symmetry and any(k in cage.symmetry[0] for k in ("isolated",)):
-        raise FormError("Some of the form was taken out of its symmetry: clear the symmetry first.")
+    """The picked bodies (faces of them; all when none) and their copies under every move. A symmetry
+    they have stays when it fits the new one."""
     pieces = cage.bodies()
     picked = [p for p in pieces if not faces or set(p) & set(faces)]
     mine = [f for p in picked for f in p]
@@ -815,10 +993,24 @@ def _copies(cage, faces, group, entry, weld, tolerance):
         out, joints = _weld_copies(out, tolerance)
     if rest:
         out = form_create.added(out, _part(cage, rest))[0]
-    out.symmetry = [dict(s) for s in cage.symmetry if not faces] + [entry]
-    if Partners(out).alone() and not rest:
-        out.symmetry = [entry]
-    return level(out), joints
+    count = len(one.faces) * len(group)
+    entry["on"] = [out.points[out.faces[piece[0]][0]].tolist() for piece in out.bodies()
+                   if piece[0] < count]  # fmt: skip
+    had = [s for s in one.symmetry if "isolated" not in s]
+    out.symmetry = [dict(s) for s in cage.symmetry if s not in one.symmetry]
+    for old in (had, []):
+        whole = out.copy()
+        whole.symmetry += [dict(s, on=entry["on"]) for s in old] + [entry]
+        try:
+            for part in clusters(whole):
+                found = Partners(whole, part)
+                if found.alone():
+                    raise FormError("They do not fit.")
+                whole = level(whole, found)
+            return _settle(whole), joints
+        except FormError:
+            continue
+    raise FormError("The copies do not come out alike.")
 
 
 def _weld_copies(cage, tolerance):
@@ -842,8 +1034,9 @@ def _weld_copies(cage, tolerance):
 
 
 def _part(cage, faces):
+    mine = {k for one in clusters(cage) if one.faces <= set(faces) for k in one.entries}
     out = fc.Cage(cage.points, [cage.faces[f] for f in faces], (), cage.corners, None, cage.frozen,
-                  [dict(s) for s in cage.symmetry])  # fmt: skip
+                  [s for k, s in enumerate(cage.symmetry) if k in mine])  # fmt: skip
     there = out.edges()
     out.creases = {e for e in cage.creases if e in there}
     used = {i for f in out.faces for i in f}
