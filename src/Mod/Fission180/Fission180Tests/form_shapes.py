@@ -100,6 +100,40 @@ def dome(n=4, size=30.0):
     return fc.Cage(p, cage.faces)
 
 
+def _wavy(cage, by=0.6):
+    """The same cage with its points a little out of line, so that nothing is right by symmetry."""
+    p = cage.points
+    move = np.stack([np.sin(p[:, 1] * 0.7 + p[:, 2]), np.cos(p[:, 0] * 0.9 - p[:, 2] * 0.4),
+                     np.sin(p[:, 0] * 0.5 + p[:, 1] * 1.1)], axis=1)  # fmt: skip
+    return cage.copy(p + by * move)
+
+
+def crease_ends(size=20.0):
+    """A crease along half of the middle of a box's top: it ends in the middle of the surface."""
+    cage = fc.box(size, size, size, (4, 4, 4))
+    row = [e for e in level_edges(cage, size / 2)
+           if (abs(cage.points[list(e), 1]) < 1e-9).all() and cage.points[list(e), 0].max() < 1e-9]  # fmt: skip
+    return _wavy(fc.Cage(cage.points, cage.faces, row))
+
+
+def crease_meets(size=20.0):
+    """Two creases on a box's top that meet as a T."""
+    cage = fc.box(size, size, size, (4, 4, 4))
+    p = cage.points
+    row = [e for e in level_edges(cage, size / 2)
+           if (abs(p[list(e), 1]) < 1e-9).all()
+           or ((abs(p[list(e), 0]) < 1e-9).all() and p[list(e), 1].min() > -1e-9)]  # fmt: skip
+    return _wavy(fc.Cage(cage.points, cage.faces, row))
+
+
+def held_point(size=20.0):
+    """A point in the middle of a box's top held sharp."""
+    cage = fc.box(size, size, size, (4, 4, 4))
+    p = cage.points
+    cage.corners.add(int(np.argmin(np.linalg.norm(p - (0, 0, size / 2), axis=1))))
+    return _wavy(cage)
+
+
 def all_shapes():
     return {
         "box 2 x 2 x 2": fc.box(20, 20, 20, (2, 2, 2)),
@@ -111,6 +145,12 @@ def all_shapes():
         "mouse": mouse(),
         "sheet": dome(),
         "ring": ring(),
+        "crease that ends": crease_ends(),
+        "creases as a T": crease_meets(),
+        "point held": held_point(),
+        "box out of line": _wavy(fc.box(20, 20, 20, (3, 3, 3))),
+        "pulled out of line": _wavy(pulled()),
+        "star of 8 out of line": _wavy(star(8)),
         "star of 3": star(3),
         "star of 5": star(5),
         "star of 6": star(6),

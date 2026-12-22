@@ -7,12 +7,26 @@ smooth edge, the volume against the surface itself, time.
 import math
 import time
 
-import numpy as np
+import FreeCAD as App
+import Part
 
 STEPS = [0.0] + [2.0**-n for n in range(14, 1, -1)] + [0.4, 0.5]  # fine towards both ends
 
 
-def measure(shape):
+def sharp_middles(builder):
+    """Where the middle of each creased edge is (to tell them from the smooth ones)."""
+    lay, border, out = builder.layout, builder.surface.quads.border, []
+    for chain in lay.chains:
+        if border[chain[0]]:
+            poles, knots = builder.surface.curve(chain)
+            curve = Part.BSplineCurve()
+            ends = [4] + [1] * (len(knots) - 2) + [4]
+            curve.buildFromPolesMultsKnots([App.Vector(*p) for p in poles], ends, list(knots), False, 3)
+            out.append(curve.value(0.5 * knots[-1]))
+    return out
+
+
+def measure(shape, sharp=()):
     """(largest gap mm, largest angle in degrees along the edges that are smooth, where it is)."""
     gap, angle, where = 0.0, 0.0, None
     for edge in shape.Edges:
@@ -25,8 +39,8 @@ def measure(shape):
                 found = None
             if found:
                 tracks.append(found[:2])
-        middle = _turn(tracks, 0.5 * (a + b))
-        smooth = len(tracks) == 2 and middle is not None and middle < 2.0
+        middle = edge.valueAt(0.5 * (a + b))
+        smooth = len(tracks) == 2 and not any((middle - p).Length < 1e-9 for p in sharp)
         for t in [a + (b - a) * s for s in STEPS] + [b - (b - a) * s for s in STEPS]:
             place = edge.valueAt(t)
             for curve, surface in tracks:
@@ -66,7 +80,8 @@ def main(levels=None):
         began = time.perf_counter()
         shape = form_brep.shape(cage, levels or form_patches.LEVELS)
         took = time.perf_counter() - began
-        gap, angle, where = measure(shape)
+        sharp = sharp_middles(form_brep.Builder(cage, levels or form_patches.LEVELS))
+        gap, angle, where = measure(shape, sharp)
         if shape.ShapeType == "Solid":
             true = volume_of(cage)
             volume = "%.1e" % abs(shape.Volume / true - 1)

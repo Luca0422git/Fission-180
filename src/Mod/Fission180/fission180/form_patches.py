@@ -10,6 +10,13 @@ rings fit one patch too, when its knots halve towards the star point: ..., 1/4, 
 follows the surface exactly except in the last corner cell, 2^-LEVELS of a face wide, where the
 only number left free is the corner's own pole: the star point's place on the surface.
 
+There the patches would meet at a small angle (0.2 degrees at a point of five edges, 0.9 at eight).
+`Smoothing` takes it away: the few poles nearest the star point move up or down along its normal,
+as little as it takes. Two patches meet smoothly where the line's direction and the two directions
+across it lie in one plane; with the places in the star's own plane held still that is a linear
+equation in the heights, so one small least-squares sum for each star point does it (0.02 degrees
+and less; the poles move by thousandths of a face).
+
 So: no extra patches round star points, no fitting; neighbours share their edge curve number for
 number. (Peters' PCCM and Loop and Schaefer's bicubic patches were the two other ways: both leave
 the surface by about a hundredth of a face and need a patch for each face of the refined cage.)
@@ -22,7 +29,7 @@ import numpy as np
 from . import form_cage as fc
 from . import form_subdiv as fs
 
-LEVELS = 8  # how often the knots halve towards a star point
+LEVELS = 6  # how often the knots halve towards a star point (at least 4: Smoothing's rows)
 FLAT = 1e-9  # of the body's size: control points this near one plane make a real plane
 
 
@@ -277,6 +284,141 @@ def _turns():
 TURNS = _turns()
 
 
+# -------------------------------------------------------------------- no angle at star points
+class Smoothing:
+    """The poles beside a star point, moved so that the patches round it meet smoothly. Lengths along
+    a line out of the star point are measured in its corner cells: the knots are 0, 1, 2, 4, 8."""
+
+    ROWS = 3  # poles moved along each line, counted from the star point
+    SAMPLES = 6  # places looked at in each of the cells 0-1, 1-2, 2-4, 4-8
+    DAMPING = 3e-3  # radians a move of one corner cell counts for: what holds the poles back
+    _tables = None
+
+    @classmethod
+    def tables(cls):
+        if cls._tables is None:
+            t = np.array([0, 0, 0, 0, 1, 2, 4, 8, 16, 32, 64, 128], dtype=float)
+            x = np.arange(cls.SAMPLES) / float(cls.SAMPLES)
+            u = np.concatenate([x] + [2.0**r * (1 + x) for r in range(cls.ROWS)])
+            value = np.stack([cls._basis(t, i, u, 3) for i in range(cls.ROWS + 1)], axis=1)
+            slope = np.zeros_like(value)
+            for i in range(cls.ROWS + 1):
+                if t[i + 3] > t[i]:
+                    slope[:, i] += 3.0 / (t[i + 3] - t[i]) * cls._basis(t, i, u, 2)
+                slope[:, i] -= 3.0 / (t[i + 4] - t[i + 1]) * cls._basis(t, i + 1, u, 2)
+            b = np.stack([(1 - x) ** 3, 3 * x**3 - 6 * x**2 + 4,
+                          -3 * x**3 + 3 * x**2 + 3 * x + 1, x**3], axis=1) / 6.0  # fmt: skip
+            d = np.stack([-((1 - x) ** 2), 3 * x**2 - 4 * x, -3 * x**2 + 2 * x + 1, x**2], axis=1) / 2.0
+            read = []  # each pole (i, j) of the corner: from which ring and cell, with what weights
+            for i in range(4):
+                for j in range(4):
+                    if i == j == 0:
+                        continue
+                    a, c = max(0, i - 1), max(0, j - 1)
+                    if a == c == 0:
+                        a, c = (1, 0) if i else (0, 1)
+                    r = max(a, c)
+                    size, cx, cy = 2.0 ** (r - 1), int(a == r), int(c == r)
+                    read.append((i, j, r, 2 if cx and cy else (0 if cx else 1),
+                                 np.outer(blossom(t[i + 1 : i + 4] / size - cx),
+                                          blossom(t[j + 1 : j + 4] / size - cy))))  # fmt: skip
+            cls._tables = value, slope, b, d, read
+        return cls._tables
+
+    @staticmethod
+    def _basis(t, i, x, degree):
+        if degree == 0:
+            return ((t[i] <= x) & (x < t[i + 1])).astype(float)
+        out = np.zeros_like(x)
+        if t[i + degree] > t[i]:
+            out += (x - t[i]) / (t[i + degree] - t[i]) * Smoothing._basis(t, i, x, degree - 1)
+        if t[i + degree + 1] > t[i + 1]:
+            out += ((t[i + degree + 1] - x) / (t[i + degree + 1] - t[i + 1])
+                    * Smoothing._basis(t, i + 1, x, degree - 1))  # fmt: skip
+        return out
+
+    @classmethod
+    def moves(cls, fan, rings, nets, star):
+        """How far each pole near the star point goes: (sectors, 4, 4, 3). nets: (level, sector, cell,
+        4, 4, 3), the finest last. star: the star point's place on the surface."""
+        k = len(fan.sides)
+        out = np.zeros((k, 4, 4, 3))
+        lines = [q for q in range(k) if fan.round or q > 0]  # (with a face on both sides)
+        if not lines or fan.kind == "held round":
+            return out
+        value, slope, b, d, read = cls.tables()
+        nets = nets - star
+        poles = np.zeros((k, 4, 4, 3))
+        for i, j, r, cell, weights in read:
+            poles[:, i, j] = np.einsum("ab,sabc->sc", weights, nets[-r, :, cell])
+        near = np.concatenate([poles[:, 1, 0], poles[:, 0, 1], poles[:, 1, 1]])
+        normal = np.linalg.svd(near)[2][2]
+        scale = np.linalg.norm(poles[:, 1, 0], axis=1).mean()
+        q = np.array(lines)
+        before = (q - 1) % k
+        n = cls.SAMPLES
+        # along the line, and across it to the left (face q) and to the right (the face before)
+        along = [np.einsum("xi,qic->qxc", slope[:n], poles[q, :, 0])]
+        left = [3 * np.einsum("xi,qic->qxc", value[:n], poles[q, :, 1] - poles[q, :, 0])]
+        right = [3 * np.einsum("xi,qic->qxc", value[:n], poles[before, 1] - poles[before, 0])]
+        flat, out_ = np.array([1.0, 4.0, 1.0, 0.0]) / 6.0, np.array([-0.5, 0.0, 0.5, 0.0])
+        for r in range(1, cls.ROWS + 1):
+            size = 2.0 ** (r - 1)
+            one, two = nets[-r, q, 0], nets[-r, before, 1]
+            along.append(np.einsum("xa,b,qabc->qxc", d, flat, one) / size)
+            left.append(np.einsum("xa,b,qabc->qxc", b, out_, one) / size)
+            right.append(np.einsum("a,xb,qabc->qxc", out_, b, two) / size)
+        along, left, right = (np.concatenate(v, axis=1) for v in (along, left, right))
+        tl, tr, lr = np.cross(along, left), np.cross(along, right), np.cross(left, right)
+        long = np.linalg.norm(tl, axis=2) * np.linalg.norm(tr, axis=2)
+        weight = np.where(long > 0, np.linalg.norm(along, axis=2) / np.where(long > 0, long, 1.0), 0.0)
+        if fan.first:  # the crease that ends here stays one, but for the star point itself
+            weight[0, 1:] = 0.0
+        off = np.einsum("qxc,qxc->qx", tl, right) * weight
+        by_line, by_left, by_right = (lr @ normal) * weight, -(tr @ normal) * weight, (tl @ normal) * weight
+        # the unknowns: heights of the poles in the two rows beside each line
+        number, held = {}, set() if fan.round else {(0, 0, 0)}
+
+        def name(s, i, j):
+            s %= k
+            if i == 0 and j == 0:
+                return 0, 0, 0
+            if i == 0:
+                s, i, j = (s + 1) % rings.lines, j, 0
+            if j == 0:
+                return ("line", s, i)
+            return s, i, j
+
+        if not fan.round:  # what the neighbours across the borders share stays
+            held |= {("line", s, i) for s in (0, rings.lines - 1) for i in range(1, 4)}
+        for s in range(k):
+            for i in range(4):
+                for spot in (name(s, i, 0), name(s, 0, i), name(s, i, 1), name(s, 1, i)):
+                    if spot not in held and spot not in number:
+                        number[spot] = len(number)
+        if not number:
+            return out
+        table = np.zeros((len(lines), value.shape[0], len(number) + 1))  # (the last: held ones)
+        at = lambda *spot: number.get(name(*spot), -1)  # noqa: E731
+        for m, (one, two) in enumerate(zip(q.tolist(), before.tolist())):
+            for i in range(4):
+                table[m, :, at(one, i, 0)] += by_line[m] * slope[:, i] - 3 * by_left[m] * value[:, i]
+                table[m, :, at(one, i, 1)] += 3 * by_left[m] * value[:, i]
+                table[m, :, at(two, 1, i)] += 3 * by_right[m] * value[:, i]
+                table[m, :, at(two, 0, i)] -= 3 * by_right[m] * value[:, i]
+        a = table.reshape(-1, len(number) + 1)[:, :-1] * scale
+        square = a.T @ a + cls.DAMPING**2 * np.eye(len(number))
+        if not np.isfinite(square).all():
+            return out
+        height = np.append(np.linalg.solve(square, -(a.T @ off.ravel())) * scale, 0.0)
+        for s in range(k):
+            for i in range(4):
+                for j in range(4):
+                    if i < 2 or j < 2:
+                        out[s, i, j] = height[at(s, i, j)] * normal
+        return out
+
+
 class Patch:
     """One B-spline patch: poles (nu, nv, 3), distinct knots u and v (cubic, each once, the ends four
     times), and grid: the side of the four-cornered cage's faces that runs along u at the bottom of
@@ -294,7 +436,7 @@ class Surface:
     def __init__(self, cage, levels=LEVELS):
         if not cage.faces:
             raise fc.FormError("The form has no faces.")
-        self.cage, self.levels = cage, max(1, int(levels))
+        self.cage, self.levels = cage, max(Smoothing.ROWS + 1, int(levels))
         source, base = np.arange(len(cage.faces)), cage
         while any(len(f) != 4 for f in base.faces) or self._folded(base):
             base, _w, below = fs.refine(base)
@@ -329,7 +471,7 @@ class Surface:
         f = quads.faces
         self.spot = base.points.copy()  # each point's place on the surface
         self.star_net = np.full(len(corner), -1)  # where a star side's ring cells begin
-        self.star_disk = {}
+        self.star_disk, self.moves = {}, {}
         count = len(corner)
         for number, fan in enumerate(self.fans):
             rings = Rings.of(fan)
@@ -349,8 +491,6 @@ class Surface:
             if fan.regular:
                 continue
             self.star_disk[number] = disk
-            if self.levels < 2:
-                continue
             every = np.empty((self.levels - 1, rings.size(3), 3))
             for level in range(self.levels - 1):
                 every[level] = rings.step @ disk
@@ -358,6 +498,11 @@ class Surface:
             made = every[:, rings.nets]  # (level, sector, cell, 4, 4, 3)
             for s, c, i, j, i1, j1, i2, j2 in rings.mirrored:
                 made[:, s, c, i, j] = 2.0 * made[:, s, c, i1, j1] - made[:, s, c, i2, j2]
+            moves = Smoothing.moves(fan, rings, made, self.spot[fan.point])
+            self.spot[fan.point] += moves[0, 0, 0]
+            moves[:, 0, 0] = 0.0
+            for s, side in enumerate(fan.sides):
+                self.moves[side] = moves[s]
             made = made.transpose(1, 0, 2, 3, 4, 5)  # (sector, level, cell, ...)
             for s, side in enumerate(fan.sides):
                 self.star_net[side] = count + s * 3 * (self.levels - 1)
@@ -397,8 +542,17 @@ class Surface:
         poles = np.einsum("ija,ijb,ijabc->ijc", wu, wv, net)
         for k, (i, j) in enumerate(((0, 0), (-1, 0), (-1, -1), (0, -1))):
             if star[k]:
-                side = turned[i, j] + (r[i, j] + k) % 4
+                side = int(turned[i, j] + (r[i, j] + k) % 4)
                 poles[i, j] = self.spot[self.fans[self.fan_of[side]].point]
+                move = self.moves[side]
+                if k == 0:
+                    poles[:4, :4] += move
+                elif k == 1:
+                    poles[-4:, :4] += move.transpose(1, 0, 2)[::-1]
+                elif k == 2:
+                    poles[-4:, -4:] += move[::-1, ::-1]
+                else:
+                    poles[:4, -4:] += move.transpose(1, 0, 2)[:, ::-1]
         return Patch(poles, u, v, grid)
 
     def _look_up(self, grid, u, v, star):
@@ -463,9 +617,12 @@ class Surface:
         wv = blossom(-(lows[1][:, 0] / size)[:, None] * np.ones(3))
         net = np.take_along_axis(self.nets[nets], TURNS[turns][..., None], axis=1)
         poles = np.einsum("ia,ib,iabc->ic", wu, wv, net.reshape(-1, 4, 4, 3))
-        for end, side in ((0, first), (-1, last)):
-            if not self.regular[side]:
-                poles[end] = self.spot[self.fans[self.fan_of[side]].point]
+        if star[0]:
+            poles[0] = self.spot[self.fans[self.fan_of[first]].point]
+            poles[:4] += self.moves[int(first)][:, 0]
+        if star[1]:  # (seen from the last corner the line is the side before its own)
+            poles[-1] = self.spot[self.fans[self.fan_of[last]].point]
+            poles[-4:] += self.moves[int(last)][0, ::-1]
         return poles, u
 
 
