@@ -212,7 +212,16 @@ def leave_edit():
 def finish_open_dialog():
     """Fusion: starting a command ends the one in progress. Fission 180 dialogs are
     finished (OK, or Cancel if OK is not possible) and a sketch being edited is
-    closed. Returns True when nothing is open any more."""
+    closed, also one of a design behind the one in front. Returns True when nothing is open
+    any more."""
+    from . import behind
+
+    done = behind.in_its_design(_finish_open_dialog)
+    behind.follow()  # (the panel, hidden with a sketch left behind, shows again)
+    return done
+
+
+def _finish_open_dialog():
     if not Gui.Control.activeDialog():
         try:  # (wave 7, components-2) a command without a dialog left a body of another
             # component as the active body: the active component's own body takes new work
@@ -348,6 +357,8 @@ def _undo_would_leave_sketch():
         if session is None or session.closed or session.undo_steps > 0:
             return False
         doc = session.doc
+        if App.ActiveDocument is None or doc.Name != App.ActiveDocument.Name:
+            return False  # (another design is in front: its own steps)
         if not doc.UndoCount:
             return False
         if doc.HasPendingTransaction and tuple(doc.UndoNames) != session._undo_names:
