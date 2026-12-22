@@ -139,9 +139,9 @@ def _on_the_flat(fmap, T, face=None):
 def _strips(faces, fmap, T):
     """The parts of the wall or bend, laid flat, where only the stationary side has material."""
     behind = _far_faces(faces, fmap, T)
-    if not behind:
-        return []
     near = _on_the_flat(fmap, T)
+    if not behind:  # (a scrap of a bend a round relief left at a wall's end: all of it)
+        return [near] if near.Area < T * T else []
     left = near.cut([_on_the_flat(fmap, T, face) for face in behind])
     return [face for face in left.Faces if face.Area > 1e-6 * T * T]
 
@@ -278,6 +278,8 @@ def square_ends(solid, faces, adj, result, T):
         if tools:
             cut = slab.cut(tools)
             pieces = sorted(cut.Solids, key=lambda piece: piece.Volume)
+            if cut.Volume < 1e-6 * T**3:
+                continue
             if pieces and sum(piece.Volume for piece in pieces[:-1]) < 0.01 * T**3:
                 slab = pieces[-1]
             else:
