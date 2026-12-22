@@ -1255,12 +1255,16 @@ def _candidates(doc):
                 # body a Combine used up) is not taken by a box, even with Select Through
                 if tip is None or not body_visibility.body_shown(obj):
                     continue
+                if bodies.hidden_by_component(obj):
+                    continue
                 shape = _where_it_stands(obj)
                 if shape.isNull():
                     continue
                 found.append((obj, tip, shape, tip.Name + "."))
             elif obj.TypeId == core.SKETCH_TYPE:
                 if not obj.ViewObject.Visibility or _is_edited(obj):
+                    continue
+                if bodies.hidden_by_component(obj):
                     continue
                 shape = _where_it_stands(obj)
                 if shape.isNull():

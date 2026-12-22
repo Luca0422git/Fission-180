@@ -109,7 +109,7 @@ def clipped_objects(doc):
             if not obj.isDerivedFrom("Part::Feature"):
                 continue
             shape = obj.Shape
-            if not shape.isNull() and shape.Solids:
+            if not shape.isNull() and shape.countElement("Solid"):
                 found.append(obj)
         except Exception:
             continue
@@ -144,7 +144,7 @@ def misses(box, place):
 
 def cap_faces(shape, place):
     """The faces where the cut plane passes through `shape` (global), [] if it misses."""
-    if shape is None or shape.isNull() or not shape.Solids:
+    if shape is None or shape.isNull() or not shape.countElement("Solid"):
         return []
     if misses(shape.BoundBox, place):
         return []  # (no boolean for a part far from the cut: most parts of an assembly)
