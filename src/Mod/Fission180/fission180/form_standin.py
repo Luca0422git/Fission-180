@@ -10,32 +10,14 @@ What the workspace asks of the module that makes the steps (form_draft.steps):
   cage_of(step)    its Cage
   is_form(obj)"""
 
-import Part
 import FreeCAD as App
 
 from . import bodies, components
 from . import form_cage as fc
-from . import form_subdiv
+from . import form_brep
 
 TYPE = "PartDesign::FeaturePython"
 KIND = "Form"
-
-
-def shape(cage):
-    fine = form_subdiv.Refined(cage, 1)
-    points = [App.Vector(*p) for p in fine.points]
-    faces = []
-    for a, b, c, d in fine.quads:
-        for three in ((a, b, c), (a, c, d)):
-            wire = Part.makePolygon([points[i] for i in three] + [points[three[0]]])
-            faces.append(Part.Face(wire))
-    shell = Part.Shell(faces)
-    if not cage.is_closed():
-        return shell
-    solid = Part.Solid(shell)
-    if solid.Volume < 0:
-        solid.reverse()
-    return solid
 
 
 class FormStep:
@@ -47,7 +29,7 @@ class FormStep:
         bodies.mark(obj, KIND)
 
     def execute(self, obj):
-        obj.Shape = shape(fc.Cage.from_text(obj.Cage))
+        obj.Shape = form_brep.shape(fc.Cage.from_text(obj.Cage))
 
     def dumps(self):
         return None

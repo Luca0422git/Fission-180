@@ -127,6 +127,7 @@ class Mouse(QtCore.QObject):
     def _pressed(self, event):
         pos = QtCore.QPointF(event.position())
         self._drop()
+        self._skip_release = False
         if not self._ours() or selection_ui._handle_under(self.gl, pos):
             return False
         session, panel = self.session, self.session.panel

@@ -158,8 +158,8 @@ def d_done():
     h.check("the form is closed", f.session() is None)
     h.check("the design's tabs", f.tab()[0] == "solid" and "form" not in f.tab()[1], f.tab())
     h.check("one solid", len(f.steps_made()) == 1 and f.steps_made()[0].Shape.isValid())
-    h.check("its volume", abs(volume() / keep["volume"] - 1) < 0.03, (volume(), keep["volume"]))
-    h.check("one step in the timeline", i.timeline_titles().count("Form") == 1, i.timeline_titles())
+    h.check("its volume", abs(volume() / keep["volume"] - 1) < 1e-3, (volume(), keep["volume"]))
+    h.check("one step in the timeline", len(i.timeline_titles()) == 1, i.timeline_titles())
     h.shot("finished")
     i.undo()
 
@@ -172,12 +172,13 @@ def e_back():
 
 def e_edit():
     h.check("Ctrl+Y: finished again", f.session() is None and len(f.steps_made()) == 1)
+    keep["body"] = f.steps_made()[0].getParentGeoFeatureGroup().Name
     s.timeline_double_click(f.steps_made()[0])
 
 
 def e_uncrease():
     h.check("opened with its creases", f.session() is not None and len(f.cage().creases) == 4)
-    h.check("the solid is out of sight", not s.shown(App.ActiveDocument.getObject("Body")) or True)
+    h.check("the solid is out of sight", not s.shown(h.App.ActiveDocument.getObject(keep["body"])))
     h.shot("edited")
     f.click("edges", keep["seen"][0])
     s.menu("MODIFY", "UnCrease")

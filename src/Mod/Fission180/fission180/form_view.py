@@ -19,6 +19,7 @@ HOVER = Live((0.45, 0.78, 1.0), "hover")
 MIRROR = Live((0.20, 0.75, 0.40), "rail")  # what a symmetry moves along
 FROZEN = Live((0.55, 0.80, 0.95), "preview")
 WRONG = Live((0.92, 0.30, 0.25), "cut")
+NEARER = 0.9992
 NEON_ROLES = {"BODY": "ghost_glow", "LINES": "primary", "SHARP": "bright", "FRAME": "text_dim"}
 
 
@@ -67,7 +68,9 @@ class _Lines:
         light = coin.SoLightModel()
         light.model = coin.SoLightModel.BASE_COLOR
         self.lines = coin.SoIndexedLineSet()
-        for node in (light, self.colour, style, coords, self.lines):
+        front = coin.SoDepthBuffer()  # (a hair nearer: a wide line would sink half into the body)
+        front.range.setValue(0.0, NEARER)
+        for node in (front, light, self.colour, style, coords, self.lines):
             self.node.addChild(node)
         parent.addChild(self.node)
 
@@ -109,7 +112,9 @@ class _Dots:
         light = coin.SoLightModel()
         light.model = coin.SoLightModel.BASE_COLOR
         self.coords, self.dots = coin.SoCoordinate3(), coin.SoPointSet()
-        for node in (light, self.colour, style, self.coords, self.dots):
+        front = coin.SoDepthBuffer()
+        front.range.setValue(0.0, NEARER)
+        for node in (front, light, self.colour, style, self.coords, self.dots):
             self.node.addChild(node)
         parent.addChild(self.node)
         self.which = np.zeros(0, dtype=np.int64)
@@ -171,8 +176,8 @@ class FormView:
         self.mirror = _Lines(*shared, MIRROR, 2.6)
         self.held = _Lines(*shared, FROZEN, 2.6)
         self.dots = _Dots(coin, self.root, FRAME["dark"], 5.0)
-        self.picked_lines = _Lines(*shared, PICK, 4.0)
-        self.hover_line = _Lines(*shared, HOVER, 4.0)
+        self.picked_lines = _Lines(*shared, PICK, 5.0)
+        self.hover_line = _Lines(*shared, HOVER, 5.0)
         self.picked_dots = _Dots(coin, self.root, PICK, 9.0)
         self.hover_dot = _Dots(coin, self.root, HOVER, 9.0)
         for part in (self.lines, self.sharp, self.mirror, self.held, self.dots) if bare else ():
