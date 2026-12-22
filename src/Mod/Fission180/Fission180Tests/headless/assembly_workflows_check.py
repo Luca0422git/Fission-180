@@ -675,12 +675,39 @@ def gripper():
     )
 
 
+def reread():
+    """A linked design read again the way the window does it for one without a tab (closed and
+    opened): the copies find their bodies again, also two bodies of one name."""
+    folder = tempfile.mkdtemp(prefix="fission180 reread ")
+    part = App.newDocument("Pair")
+    boxes = {}
+    for label, size in (("Left", 10), ("Right", 20)):
+        boxes[label] = _box(part, components.new_component(part, label), (size, size, size))[1]
+    part.recompute()
+    part.saveAs(os.path.join(folder, "Pair.FCStd"))
+    g = App.newDocument("Holder")
+    g.saveAs(os.path.join(folder, "Holder.FCStd"))
+    comp = di.insert_linked(g, part)
+    boxes["Left"].Height = 40
+    part.recompute()
+    part.save()
+    plain = di.reread
+    di.reread = lambda doc, hidden=None: plain(doc, True)
+    try:
+        di.get_latest(comp)
+    finally:
+        di.reread = plain
+    found = {k: v[0] for k, v in _tree(g, comp).items()}
+    wanted = {"Pair/Left/Body1": 4000.0, "Pair/Right/Body1": 8000.0}
+    _say(found == wanted and not di.broken(g), "read again without a tab", found, di.broken(g))
+
+
 def main(only=()):
     group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
     before = group.GetBool("DuplicateLabels", False)
     group.SetBool("DuplicateLabels", True)
     try:
-        for run in (frame, lamp, drawer, gripper):
+        for run in (frame, lamp, drawer, gripper, reread):
             if only and run.__name__ not in only:
                 continue
             try:

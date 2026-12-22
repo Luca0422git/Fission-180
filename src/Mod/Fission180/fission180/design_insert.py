@@ -319,6 +319,24 @@ def out_of_date(component):
     return bool(now) and now != stored
 
 
+def reread(doc, hidden=None):
+    """An open design read again from its file. FreeCAD's own restore() gives a design that was
+    open only for its links (no tab: `hidden`, asked of the window by default) a tab of its own,
+    which nobody opened: such a one is closed and opened again without. Returns the design."""
+    if hidden is None:
+        hidden = False
+        if App.GuiUp:
+            from . import versions_ui
+
+            hidden = not versions_ui._has_views(doc)
+    if not hidden:
+        doc.restore()  # (the XLinks of the copies find its bodies again)
+        return doc
+    path = doc.FileName
+    App.closeDocument(doc.Name)
+    return App.openDocument(path, True)
+
+
 def _open_source(path):
     """The other design as an open document, read again from its file: a design open only
     for its links (hidden, or partly) or open and unchanged is reloaded; one open with
@@ -343,8 +361,7 @@ def _open_source(path):
                 raise
             except Exception:
                 pass
-        doc.restore()  # (the XLinks of the copies find its bodies again)
-        return doc
+        return reread(doc)
     return App.openDocument(path, True)
 
 
