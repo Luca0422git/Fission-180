@@ -314,11 +314,20 @@ def square_ends(solid, faces, adj, result, T):
     return out
 
 
+def _another(shared, fmap, T):
+    """True when what a strip shares with the part is more than the slant it was laid from (that
+    lies on the wall's or bend's own face: a hole's edge across a bend always has some)."""
+    for piece in shared.Solids:
+        if piece.Volume > 1e-6 * T**3 and piece.common(fmap.face).Area < 1e-6 * T * T:
+            return True
+    return False
+
+
 def _share_space(strips, solid, T):
     """Marks the strips that would run into each other, or into the part, folded back."""
     left = [(row, _folded(row[0], row[1], T)) for row in strips if not row[2]]
     for row, pieces in left:
-        if any(piece.common(solid).Volume > 1e-6 * T**3 for piece in pieces):
+        if any(_another(piece.common(solid), row[0], T) for piece in pieces):
             row[2] = True
     for (one, a), (two, b) in itertools.combinations(left, 2):
         if one[0] is two[0] or (one[2] and two[2]):

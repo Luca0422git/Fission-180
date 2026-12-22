@@ -580,6 +580,31 @@ def _watch_closing():
 
 
 # -- inspect_design ---------------------------------------------------------------------------
+def flat_lines(doc):
+    """One line for each flat pattern: "FlatPattern of Bracket: 176.5 x 146.5 mm, 2 bends, up to
+    date", or what is wrong with it."""
+    from ... import flatpattern
+    from ...sheetmetal_unfold import bends_text
+
+    out = []
+    for fp in flatpattern.all_of(doc):
+        try:
+            text = "%s of %s: %s x %s mm, %s" % (
+                fp.Name,
+                fp.Body.Label if fp.Body is not None else "a part that is gone",
+                _r(fp.FlatLength.Value, 4),
+                _r(fp.FlatWidth.Value, 4),
+                bends_text(fp.BendCount),
+            )
+            wrong = flatpattern.trouble(fp)
+            if not wrong and "Touched" in fp.State:
+                wrong = "not computed again yet (recompute)"
+            out.append(text + (", " + wrong if wrong else ", up to date"))
+        except Exception as exc:
+            out.append("%s: %s" % (fp.Name, exc))
+    return out
+
+
 @action("inspect_design")
 def inspect_design(ctx, args):
     doc = ctx.doc
@@ -631,6 +656,9 @@ def inspect_design(ctx, args):
         info["selection"] = ctx.host.selection(doc)
     except Exception:
         info["selection"] = []
+    flats = flat_lines(doc)
+    if flats:
+        info["flat_patterns"] = flats
     failed = [s for s in steps if s.get("status") == "error"]
     invalid = [b for b in rows if b.get("solid") and not b.get("valid", True)]
     info["summary"] = {
