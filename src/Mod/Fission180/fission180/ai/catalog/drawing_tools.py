@@ -322,7 +322,7 @@ define(
     "drawing",
     "DRAWING > MODIFY > Edit View (or double-click a view)",
     "Change a view as its dialog does: orientation (a base view; its projected views turn "
-    "with it), style, tangent_edges, scale (its projected views follow; the title block's "
+    "with it), style, tangent_edges, thread_edges, scale (its projected views follow; the title block's "
     "Scale follows the first base view), label (its text) and show_label, center_marks "
     "{holes, extrudes, cuts: true | false} (automated centre marks and lines that follow the "
     "design), storyboard (a base view's Representation: a storyboard's name, or Model for the "
@@ -336,6 +336,7 @@ define(
             "orientation": enum(ORIENTATIONS),
             "style": enum(STYLES),
             "tangent_edges": enum(TANGENT_EDGES),
+            "thread_edges": boolean("the lines of threads that are not modeled (default on)"),
             "scale": positive("0.5 for 1:2"),
             "label": string("the view label's text"),
             "show_label": boolean("show the view label under the view"),

@@ -244,7 +244,8 @@ def sync_trails(view):
     tags = []
     for (u1, v1), (u2, v2) in pieces:
         try:
-            tag = view.makeCosmeticLine(
+            tag = drawing.cosmetic_line(
+                view,
                 App.Vector(u1, v1, 0), App.Vector(u2, v2, 0), TRAIL_STYLE, TRAIL_WEIGHT
             )
         except Exception as exc:

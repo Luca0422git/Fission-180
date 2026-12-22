@@ -724,13 +724,22 @@ def sync_thread_marks(view):
     """Draw the cosmetic threads a view sees end on (ISO 6410: a thin three-quarter circle,
     its gap up and right; ASME Y14.6: a hidden circle). Before, a tapped hole that was not
     modeled showed its drill only, so its Hole and Thread Note could not stand on its thread.
-    True when the view's marks changed (it is drawn again)."""
-    if view is None or view.TypeId not in (drawing.PART_VIEW, drawing.ITEM):
+    And its lines where it is seen from the side (drawing_threads.py), unless the view's
+    Thread Edges box is off. True when the view's marks changed (it is drawn again)."""
+    from . import drawing_threads
+
+    kinds = (drawing.PART_VIEW, drawing.ITEM, drawing.SECTION, drawing.COMPLEX)
+    if view is None or view.TypeId not in kinds:
         return False
     page = drawing.page_of(view)
     standard = drawing.standard_of(page) if page is not None else "ISO"
-    circles = thread_circles(view)
-    key = json.dumps([standard] + [[round(c, 6) for c in circle[:3]] for circle in circles])
+    circles, lines = [], []
+    if drawing_threads.shown(view):
+        circles, lines = thread_circles(view), drawing_threads.side_lines(view)
+    key = [standard, "solid"] + [[round(c, 6) for c in circle[:3]] for circle in circles]
+    if lines:
+        key.append([[round(c, 4) for c in line] for line in lines])
+    key = json.dumps(key)
     if drawing._get(view, THREAD_KEY, "") == key:
         return False
     for tag in list(drawing._get(view, THREAD_TAGS, []) or []):
@@ -742,9 +751,12 @@ def sync_thread_marks(view):
     for u, v, radius, _internal in circles:
         try:
             if standard == "ASME":
-                tag = view.makeCosmeticCircle(V(u, v, 0), radius, HIDDEN, THREAD_WEIGHT)
+                tag = drawing.cosmetic(
+                    HIDDEN, view.makeCosmeticCircle, V(u, v, 0), radius, HIDDEN, THREAD_WEIGHT
+                )
             else:
-                tag = view.makeCosmeticCircleArc(V(u, v, 0), radius, 90.0, 360.0, 1, THREAD_WEIGHT)
+                arc = (V(u, v, 0), radius, 90.0, 360.0, 1, THREAD_WEIGHT)
+                tag = drawing.cosmetic(1, view.makeCosmeticCircleArc, *arc)
         except Exception as exc:
             log("thread mark on %s: %s" % (view.Label, exc))
             tag = None
@@ -752,6 +764,16 @@ def sync_thread_marks(view):
             tags.append(str(tag))
         else:
             complete = False  # (TechDraw has not made the view ready: the next look draws it)
+    for x1, y1, x2, y2, style, weight in lines:
+        try:
+            tag = drawing.cosmetic_line(view, V(x1, y1, 0), V(x2, y2, 0), style, weight)
+        except Exception as exc:
+            log("thread edge on %s: %s" % (view.Label, exc))
+            tag = None
+        if tag:
+            tags.append(str(tag))
+        else:
+            complete = False
     if tags or THREAD_TAGS in view.PropertiesList:
         drawing._add(view, "App::PropertyStringList", THREAD_TAGS, tags)
     drawing._add(view, "App::PropertyString", THREAD_KEY, key if complete else "")

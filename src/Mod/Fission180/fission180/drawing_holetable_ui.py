@@ -43,6 +43,18 @@ class HoleTablePanel(DrawingPanel):
             return True
         if self.origin is None:
             view, name, local = pick_at(self.page, point, self.tolerance(), want_vertex=True)
+            corner = None
+            if not (name or "").startswith("Vertex"):  # (where a rounded corner would be)
+                s = drawing.scale_of(self.view) or 1.0
+                local_here = drawing.page_to_local(self.view, point)
+                corner = drawing_holetable.corner_anchor(
+                    self.view, local_here, 1.5 * self.tolerance() / s
+                )
+            if corner is not None:
+                self.origin = corner
+                self.message.setText("")
+                self.say("Click where the table's top left corner goes.")
+                return True
             if view is None or not drawing.same(view, self.view):
                 self.message.setText("Click a corner (or any point) of the same view.")
                 return True

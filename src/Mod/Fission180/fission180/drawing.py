@@ -775,6 +775,33 @@ def refresh_title(page):
     return False
 
 
+# ------------------------------------------------------------------ cosmetic lines
+def cosmetic(style, make, *args):
+    """What TechDraw makes with `make(*args)` (a cosmetic line, circle or arc) drawn in a line
+    style. TechDraw 1.1 keeps the style it is given but draws by a line number it takes from a
+    preference when the line is made (Decorations/CenterLineStyle, dashed by default): every
+    centre line came out dashed instead of dash-dot, a thread's and a breakout's hatching
+    dashed instead of solid. The preference says `style` while the line is made."""
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations")
+    unset = -99
+    before = group.GetInt("CenterLineStyle", unset)
+    if before == style:
+        return make(*args)
+    group.SetInt("CenterLineStyle", style)
+    try:
+        return make(*args)
+    finally:
+        if before == unset:
+            group.RemInt("CenterLineStyle")
+        else:
+            group.SetInt("CenterLineStyle", before)
+
+
+def cosmetic_line(view, start, end, style, weight):
+    """A cosmetic line on a view (unscaled view coordinates): its tag."""
+    return cosmetic(style, view.makeCosmeticLine, start, end, style, weight)
+
+
 # ------------------------------------------------------------------ views
 def _style(view, style, tangent="Full Length"):
     hidden = style in ("Visible and Hidden Edges", "Shaded with Hidden Edges")
@@ -2155,8 +2182,8 @@ def _mark_lines(view, center, radius):
     reach = radius + CENTER_EXTENSION / s
     cx, cy = center
     return [
-        view.makeCosmeticLine(V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18),
-        view.makeCosmeticLine(V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18),
+        cosmetic_line(view, V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18),
+        cosmetic_line(view, V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18),
     ]
 
 
@@ -2361,7 +2388,7 @@ def _carry_marks(broken):
     if fresh:
         _erase(broken, drawn.get("tags"))
         tags = [
-            broken.makeCosmeticLine(V(a, b, 0), V(c, d, 0), LINE_DASHDOT, 0.18)
+            cosmetic_line(broken, V(a, b, 0), V(c, d, 0), LINE_DASHDOT, 0.18)
             for a, b, c, d in lines
         ]
         text = json.dumps({"lines": lines, "tags": tags})
@@ -2729,13 +2756,13 @@ def refresh_auto_marks(view, force=False):
     for cx, cy, r in geometry["marks"]:
         reach = r + CENTER_EXTENSION / s
         tags.append(
-            view.makeCosmeticLine(V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18)
+            cosmetic_line(view, V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18)
         )
         tags.append(
-            view.makeCosmeticLine(V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18)
+            cosmetic_line(view, V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18)
         )
     for x1, y1, x2, y2 in geometry["lines"]:
-        tags.append(view.makeCosmeticLine(V(x1, y1, 0), V(x2, y2, 0), LINE_DASHDOT, 0.18))
+        tags.append(cosmetic_line(view, V(x1, y1, 0), V(x2, y2, 0), LINE_DASHDOT, 0.18))
     _add(view, "App::PropertyStringList", "Fission180AutoTags", tags)
     _add(
         view, "App::PropertyString", "Fission180AutoGeometry", json.dumps(geometry, sort_keys=True)
@@ -2789,7 +2816,7 @@ def _extension_cosmetics(view, item):
         near = min(line, key=lambda p: math.hypot(p[0] - point[0], p[1] - point[1]))
         if math.hypot(near[0] - point[0], near[1] - point[1]) > 1e-6:
             tags.append(
-                view.makeCosmeticLine(V(near[0], near[1], 0), V(point[0], point[1], 0), 1, 0.13)
+                cosmetic_line(view, V(near[0], near[1], 0), V(point[0], point[1], 0), 1, 0.13)
             )
     vertex = view.makeCosmeticVertex(V(point[0], point[1], 0))
     return {
@@ -4228,6 +4255,7 @@ def export_dxf(page, path):
     dxf.layer("HIDDEN", 8, "HIDDEN")
     dxf.layer("CENTER", 1, "CENTER")
     dxf.layer("HATCH", 8)
+    dxf.layer("THREAD", 8)
     dxf.layer("DIMENSIONS", 3)
     dxf.layer("TEXT", 7)
     dxf.layer("TABLE", 7)
@@ -4349,7 +4377,8 @@ def _cosmetic_layers(view, s):
     """{_edge_key: layer} of the view's TechDraw centre lines and of its cosmetic lines that
     are not solid, as getVisibleEdges(True) gives them (scaled by s): a dash-dot line (a
     centre line, a centre mark pattern's) goes on CENTER, a dashed one (a hidden thread's
-    circle) on HIDDEN. They were all solid lines on VISIBLE."""
+    circle) on HIDDEN, a thread's thin line on THREAD. They were all solid lines on
+    VISIBLE."""
     layers = {}
     i = 0
     while i < 5000:
@@ -4372,6 +4401,8 @@ def _cosmetic_layers(view, s):
                 cosmetic = view.getCosmeticEdgeBySelection(name)
                 style = cosmetic.Format.get("style") if cosmetic is not None else None
                 layer = {LINE_DASHDOT: "CENTER", LINE_DASHED: "HIDDEN"}.get(style)
+                if cosmetic is not None and style == 1 and cosmetic.Format.get("weight", 1) < 0.2:
+                    layer = "THREAD"  # (a thread's thin line: R12 has no line widths)
             except Exception:
                 pass
         if layer:

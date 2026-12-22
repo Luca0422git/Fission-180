@@ -858,6 +858,10 @@ def edit_drawing_view(ctx, args):
             drawing_exploded.set_representation(view, name)
         if "orientation" in args:
             drawing.set_base_orientation(view, args["orientation"])
+        if "thread_edges" in args:
+            from ... import drawing_threads
+
+            drawing_threads.set_shown(view, bool(args["thread_edges"]))
         if "style" in args or "tangent_edges" in args:
             drawing.set_view_style(
                 view, args.get("style", drawing.style_of(view)), args.get("tangent_edges")
@@ -1309,9 +1313,10 @@ def _texts_taken(view):
     return out
 
 
-def _clear_spot(page, view, start, reach):
-    """Where a symbol or a note placed without `at` goes: `reach` mm out from its edge, or
-    turned aside or further out when a dimension's text or another symbol is there."""
+def _clear_spot(page, view, start, reach, width=0.0):
+    """Where a symbol or a note placed without `at` goes: `reach` mm out from its edge, turned
+    aside or further out when a dimension's text, another symbol or another view is there. A
+    note (`width` mm of text, written away from the edge) goes outside the view's outline."""
     from ... import drawing, drawing_annot
 
     x, y = drawing.view_position(view)
@@ -1320,15 +1325,52 @@ def _clear_spot(page, view, start, reach):
     for obj in drawing.annotations(page):
         if drawing_annot.is_annotation(obj) and drawing._get(obj, "Fission180Rendered", None):
             taken.append((drawing._value(obj.X), drawing._value(obj.Y)))
-    first = aicore.outward(drawing.view_rect(view), start, reach)
+    rect = drawing.view_rect(view)
+    blocked = _blocked(page, skip=(view.Name,))
+    sheet = drawing_core_frame(page)
+    first = aicore.outward(rect, start, reach)
     way = math.atan2(first[1] - start[1], first[0] - start[0])
+
+    def leaves(a):
+        """How far from the edge the outline ends in a direction."""
+        c, n = math.cos(a), math.sin(a)
+        out = []
+        for k, low, high in ((c, rect[0] - start[0], rect[2] - start[0]),
+                             (n, rect[1] - start[1], rect[3] - start[1])):  # fmt: skip
+            if abs(k) > 1e-6:
+                out.append((high if k > 0 else low) / k)
+        return max(0.0, min(out)) if out else 0.0
+
+    turns = (0.0, 35.0, -35.0, 60.0, -60.0)
+    if width:
+        # (the shortest way out first: a hole in the middle of a plate has no "outward")
+        ways = [math.radians(d) for d in range(15, 360, 15) if d % 90]
+        ways.sort(key=lambda a: (leaves(a), abs(math.remainder(a - way, 2 * math.pi))))
+    else:
+        ways = [way + math.radians(t) for t in turns]
     for far in (1.0, 1.5, 2.2):
-        for turn in (0.0, 35.0, -35.0, 60.0, -60.0):
-            a = way + math.radians(turn)
-            spot = (start[0] + math.cos(a) * reach * far, start[1] + math.sin(a) * reach * far)
-            if all(abs(spot[0] - t[0]) > 12.0 or abs(spot[1] - t[1]) > 7.0 for t in taken):
+        for a in ways:
+            out = leaves(a) + reach * 0.6 * far if width else reach * far
+            spot = (start[0] + math.cos(a) * out, start[1] + math.sin(a) * out)
+            side = 1.0 if spot[0] >= start[0] else -1.0
+            x0, x1 = sorted((spot[0], spot[0] + side * width))
+            box = (x0 - 2.0, spot[1] - 7.0, x1 + 2.0, spot[1] + 4.0)
+            if width and not (sheet[0] < box[0] and box[2] < sheet[2]
+                              and sheet[1] < box[1] and box[3] < sheet[3]):  # fmt: skip
+                continue
+            if width and any(aicore.overlaps(box, b) for b in blocked):
+                continue
+            if all(
+                t[0] < x0 - 12.0 or t[0] > x1 + 12.0 or abs(spot[1] - t[1]) > 7.0 for t in taken
+            ):
                 return spot
     return first
+
+
+def drawing_core_frame(page):
+    from ... import drawing, drawing_core
+
+    return drawing_core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page))
 
 
 def _refs_for(view, infos, result):
@@ -1696,7 +1738,7 @@ def _find_row(ctx, page, table, ident):
 
 @action("add_drawing_annotation")
 def add_drawing_annotation(ctx, args):
-    from ... import drawing, drawing_annot, drawing_core, flatpattern_drawing
+    from ... import drawing, drawing_annot, drawing_annot_core, drawing_core, flatpattern_drawing
 
     kind = args["kind"]
     view = _view(ctx, args["view"]) if args.get("view") else None
@@ -1713,6 +1755,14 @@ def add_drawing_annotation(ctx, args):
 
     if kind == "text":
         at = args.get("at", (0.1 * w, 0.12 * h))
+        # (TechDraw centres a note on its place: a long line near the left edge began off the
+        # sheet; it is moved in as far as it needs)
+        size = args.get("size", 3.5)
+        lines = str(args["text"]).split("\n")
+        half = 1.25 * max(drawing_annot_core.text_width(t, size) for t in lines) / 2.0
+        fx0, _fy0, fx1, _fy1 = drawing_core_frame(page)
+        if 2.0 * half + 4.0 < fx1 - fx0:
+            at = (min(max(at[0], fx0 + half + 2.0), fx1 - half - 2.0), at[1])
         note = _change(
             ctx,
             lambda: drawing.add_text(
@@ -1728,7 +1778,8 @@ def add_drawing_annotation(ctx, args):
         info = _find(view, view_elements(view), args["pick"], 0, "pick")
         anchor = _anchor_of(view, info)
         start = drawing_annot.page_point(view, anchor)
-        at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0)
+        room = max(drawing_annot_core.text_width(t, 3.5) for t in str(args["text"]).split("\n"))
+        at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0, room)
         base = drawing.view_position(view)
         data = {
             "kind": "leader",
@@ -1754,7 +1805,7 @@ def add_drawing_annotation(ctx, args):
         info = _find(view, view_elements(view), args["pick"], 0, "pick")
         anchor = _anchor_of(view, info)
         start = drawing_annot.page_point(view, anchor)
-        at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0)
+        at = tuple(args["at"]) if "at" in args else _clear_spot(page, view, start, 15.0, 45.0)
         obj = _change(ctx, lambda: drawing_holenote.add_note(page, view, anchor, at), doc)
         return bridge_core.result(
             "Done: hole note %r on %s (%s), at [%g, %g]: %s."
@@ -1771,22 +1822,30 @@ def add_drawing_annotation(ctx, args):
     if kind == "hole_table":
         from ... import drawing_holetable
 
-        x0, _y0, _x1, y1 = drawing_core.drawing_area(
-            drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
-        )
-        at = tuple(args.get("at", (x0 + 4.0, y1 - 4.0)))
         vertexes = [e for e in view_vertexes(view) if e.get("point")]
         if "origin" in args:
             info = _find(view, view_elements(view) + vertexes, args["origin"], 0, "origin")
-        elif vertexes:  # (the corner most to the left and down, as a person starts)
-            info = min(vertexes, key=lambda e: e["point"][0] + e["point"][1])
+            anchor = _anchor_of(view, info)
         else:
+            hw, hh = _local_extent(view)
+            anchor = drawing_holetable.corner_anchor(view, (-hw, -hh))
+            if anchor is None and vertexes:
+                info = min(vertexes, key=lambda e: e["point"][0] + e["point"][1])
+                anchor = _anchor_of(view, info)
+        if anchor is None:
             raise UserError("%s has no corner to measure from: give origin." % view.Label)
-        point = aicore.element_point(info)
+        point = anchor.get("local") or (0.0, 0.0)
+        if "at" in args:
+            at = tuple(args["at"])
+        else:  # (on empty paper, near the top left)
+            rows, _marks, _origin = drawing_holetable.work_out(view, anchor)
+            layout = drawing_core.table_layout(rows, columns=drawing_holetable.COLUMNS)
+            tw, th = layout["width"], layout["height"]
+            x0, _y0, _x1, y1 = _area(page)
+            spot = aicore.free_spot(_area(page), _blocked(page), (tw, th))
+            at = (spot[0] - tw / 2.0, spot[1] + th / 2.0) if spot else (x0 + 4.0, y1 - 4.0)
         table = _change(
-            ctx,
-            lambda: drawing_holetable.add_hole_table(page, view, _anchor_of(view, info), at),
-            doc,
+            ctx, lambda: drawing_holetable.add_hole_table(page, view, anchor, at), doc
         )
         rows = drawing_holetable.rows_of(table)
         return bridge_core.result(
