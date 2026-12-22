@@ -5,8 +5,7 @@ What the earlier hunt (`files.md`) had done was not done again; this is what it 
 
 ## Next
 
-1. The unit suite once more in full, then the scenarios of the area; then the message to the parent.
-2. Open, for somebody else: see "Not done, not confirmed".
+Nothing is under way. Open, for somebody else: see "Not done, not confirmed".
 
 ## Built
 
@@ -109,13 +108,72 @@ What differs, only once a step is computed again:
 - `jobs_close_hunt` failed once in a busy run and passed the second time: a stopped simulation's folder stayed
   in the temporary files. `simulation.py` removes it once (`shutil.rmtree`, errors ignored) while the solver may still
   be writing. A lead for the simulation's helper; not changed here.
-- `test_sketch_chamfer_d_freecad` fails on `origin/develop` deb9993d too: its AI calls name nothing, which the
-  connector refuses now (the other checks set FISSION180_AI_NAMES=off).
 - Windows, a real power cut, a real network drive and a real slicer were not tried here.
 
 ## Tests run
 
-TESTS
+GUI scenarios (the last run of each):
+
+    cloud_place: PASS (46 checks)
+    data_panel_fusion: PASS (61 checks)
+    delete_designs: PASS (36 checks)
+    exchange2_export: PASS (89 checks)
+    exchange2_link: PASS (42 checks)
+    files_crash_recover: PASS (28 checks)
+    files_damaged: PASS (14 checks)
+    files_open_old_designs: PASS (30 checks)
+    files_partly_read: PASS (9 checks)
+    files_recovery_crash_copy: PASS (11 checks)
+    files_references_close: PASS (24 checks)
+    files_save_safe: PASS (26 checks)
+    files_slow_drive: PASS (29 checks)
+    files_two_windows: PASS (16 checks)
+    home_screen: PASS (76 checks)
+    jobs_close_hunt: PASS (17 checks)
+    lose_find_design: PASS (30 checks)
+    lose_many_designs: PASS (14 checks)
+    lose_print_colours: PASS (14 checks)
+    lose_recover_versions: PASS (23 checks)
+    misc_derive: PASS (77 checks)
+    nas_offline: PASS (12 checks)
+    polish2_data_panel: PASS (39 checks)
+    polish2_derive: PASS (55 checks)
+    polish2_versions: PASS (67 checks)
+    regress_save_reopen: PASS (37 checks)
+    save_enter: PASS (88 checks)
+    send_to_slicer: PASS (107 checks)
+    tips_solid_hover: PASS (44 checks)
+    unfinished_save: PASS (14 checks)
+    versions_data_panel: PASS (30 checks)
+    versions_link: PASS (25 checks)
+    versions_recovery: PASS (55 checks)
+    versions_recovery_unchanged: PASS (8 checks)
+    versions_save: PASS (69 checks)
+    lose_kill_moments: PASS (121 checks)
+    exchange_get_latest: PASS (65 checks)
+    export_everything: PASS (27 checks)
+    export_formats: PASS (54 checks)
+    export_print: PASS (44 checks)
+    export_report: PASS (62 checks)
+    insert_reopen: PASS (25 checks)
+    mesh_print: PASS (34 checks)
+
+`jobs_close_hunt` failed once, then passed (above). `lose_kill_moments` on the code before this branch's
+second list: FAIL, 14 checks.
+
+Unit suite, in three parts side by side: `Ran 2252 tests ... OK (skipped=12)`, `Ran 2335 tests ... FAILED
+(failures=4)`, `Ran 2505 tests ... FAILED (failures=13, errors=1, skipped=12)`. Of these:
+- two were this branch's (a colour word in a comment, ">" in a 3MF's names): fixed, run again: `Ran 6 tests ... OK`;
+- those of the hardware stack, the old SciForge designs and the sketch corners came from how the parts
+  were started (without the settings of run_tests.sh); with them: `Ran 4 tests ... OK`, `Ran 96 tests ... OK (skipped=1)`;
+- the AI documents and the parity checklist are generated and not committed, as asked; once made:
+  `Ran 59 tests ... OK`. **There is a new tool: run `tools/fission180/parity.py`, then `make_ai_docs.py`;**
+- `test_big_part_speed_freecad` was too slow with the machine busy (28.3 s, 25 allowed); alone: `Ran 2 tests ... OK`.
+The whole suite was not run again after these fixes.
+
+Golden models: `{'pass': 720, 'xfail': 2}`. Headless: `1106 calls, 0 failed, 225 tools called, 0 missing`,
+`docs summary: 260 items, 0 failed`, `agent summary: 81 checks, 0 failed`, `rebuild summary: 6 parts, 178 checks, 0
+failed`, `recognize summary: 71 parts, 0 failed`. `check_waits`: 0 fixed waits.
 
 ## Change list
 
