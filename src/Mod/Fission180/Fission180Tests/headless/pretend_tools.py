@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Pretend tools for the tests of calls that hang (FISSION180_TEST_TOOLS): rename's `name` says
+what to do instead of renaming. "pretend sleep 30": a change is begun, then plain Python sleeps
+(no safe point). "pretend loop 30": Python with safe points. "pretend boolean": a change is
+begun, then OpenCASCADE cuts a block with N balls at once (120: about 12 s, 400: minutes)."""
+
+import math
+import time
+
+
+def install():
+    from fission180.ai import actions, executor
+
+    executor.actions_loaded() if hasattr(executor, "actions_loaded") else None
+    table = actions.ACTIONS
+    real = table["rename"]
+
+    def rename(ctx, args):
+        words = str(args.get("name") or "").split()
+        if words[:1] != ["pretend"]:
+            return real(ctx, args)
+        amount = float(words[2])
+
+        def work():
+            half = ctx.need_doc().addObject("Part::Box", "HalfMade")
+            half.Length = 1
+            {"sleep": _sleep, "loop": _loop, "boolean": _boolean}[words[1]](amount)
+
+        ctx.change(work)
+        return ctx.done("Done: pretended.")
+
+    table["rename"] = rename
+
+
+def _sleep(seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        time.sleep(0.05)  # on purpose: a tool that hangs in Python
+
+
+def _loop(seconds):
+    from fission180.ai import progress
+
+    end = time.time() + seconds
+    while time.time() < end:
+        progress.step("pretending", 1, 2)
+        time.sleep(0.05)  # on purpose: work with safe points
+
+
+def _boolean(balls):
+    import FreeCAD as App
+    import Part
+
+    count, tools = int(balls), []
+    for i in range(count):
+        angle, far = i * 2.39996, 45 * math.sqrt(i / count)
+        at = App.Vector(
+            50 + far * math.cos(angle), 50 + far * math.sin(angle), 18 + (i % 5) * 0.37
+        )
+        tools.append(Part.makeSphere(6, at))
+    Part.makeBox(100, 100, 20).cut(tools)

@@ -82,6 +82,40 @@ def busy_text(tool, current, seconds, doing=""):
     )
 
 
+def _runs(facts):
+    """ "press_pull has been calculating for 3 min 20 s on 'Bottle' (comparing faces 3 of 9)"."""
+    text = "%s has been calculating for %s" % (facts["tool"], duration_words(facts["seconds"]))
+    if facts.get("design"):
+        text += " on '%s'" % facts["design"]
+    return text + (" (%s)" % facts["doing"] if facts.get("doing") else "")
+
+
+def calculating_text(tool, facts):
+    """(The MCP server) A call that came while another one runs: what runs, and what can be
+    done."""
+    return (
+        "%s was not done: %s, and Fission 180 does one thing at a time. Ask again later, or call "
+        "undo: it stops %s and leaves the design as it was before it."
+        % (tool, _runs(facts), facts["tool"])
+    )
+
+
+def still_text(facts):
+    """(The MCP server) The answer of a call that is not finished, before the AI app gives up."""
+    return (
+        "Not finished yet: %s, and it goes on. Call it again with the same arguments to wait for "
+        "its result (it is not done twice), or call undo to stop it: the design is then as it "
+        "was before it. Tell the person when it takes minutes." % _runs(facts)
+    )
+
+
+def not_stopped_text(facts):
+    return (
+        "%s was asked to stop but sits in one long geometry calculation inside the window: it "
+        "stops when that is over. The person can also end Fission 180 there." % facts["tool"]
+    )
+
+
 def dropped_text(tool, current, seconds):
     """A call that waited its whole time in the queue (behind `current`) and was then dropped,
     not run later when nobody waits for its answer."""
