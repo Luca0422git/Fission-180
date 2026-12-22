@@ -3083,6 +3083,9 @@ class _KeyFilter(QtCore.QObject):
             if session.closed or self.pass_escape:
                 return False
             kind = event.type()
+            if kind == QtCore.QEvent.FocusOut and isinstance(obj, QtWidgets.QAbstractSpinBox):
+                session.names.field_left(obj)
+                return False
             if kind not in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
                 return False
             tool = session.tool

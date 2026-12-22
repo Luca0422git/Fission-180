@@ -155,6 +155,7 @@ class FieldNames:
         self.bound = 0  # how many dimensions the last shape's formulas were bound to (tests)
         self.reading = False  # a typed `Name = value` is being read (its own undo step)
         self._fed = False  # _settle_field put a plain number into FreeCAD's box
+        self._left = None  # (FreeCAD's box, what was typed there) as it lost the keyboard
 
     # -- starting ---------------------------------------------------------------------------
     def wants(self, field, event):
@@ -229,6 +230,14 @@ class FieldNames:
             return False
         return self._settle_field(field, key)
 
+    def field_left(self, field):
+        """FreeCAD's box is about to lose the keyboard (a click in the view takes it first of
+        all): it then rewrites what it can only read in part ("1 1/2 in" becomes "1  in")."""
+        if self.feeding:
+            return
+        text = self.typed_so_far(field)
+        self._left = None if text is None else (field, text + self.typed_behind(field))
+
     def field_clicked(self):
         """The view is about to be clicked with something typed in FreeCAD's own box: settled as
         with Enter ("1 1/2" and a click drew 1 in, without a word: 2026-12-21). True when it is no
@@ -248,6 +257,12 @@ class FieldNames:
         text = self.typed_so_far(field)
         if text is not None:
             text += self.typed_behind(field)
+            left, self._left = self._left, None
+            if key is None and left is not None:
+                from . import sketch_mode
+
+                if sketch_mode._same(left[0], field):
+                    text = left[1]
         if not text or not text.strip():
             return False
         try:
