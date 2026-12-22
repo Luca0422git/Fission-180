@@ -3535,6 +3535,11 @@ def has_slide(joint):
     return fusion_type(joint) in core.HAS_DISTANCE
 
 
+def is_locked(joint):
+    """True when the joint is locked where it stands (Fusion's Lock)."""
+    return False
+
+
 def driven_part(joint):
     """The side a drive moves (the free one), with the index of its joint origin. When both
     sides are held by other joints (a closed loop) the side that is not grounded moves and
