@@ -6,7 +6,7 @@ Fusion: INSPECT > Interference. Category: Inspect and measure. Read-only. Needs 
 
 ## What it does
 
-Find where bodies overlap (Fusion's Interference): every pair that overlaps with the overlapping volume (mm3) and where: places, the biggest first, each with its box (design coordinates), its thinnest side (about how far to move) and the faces of either body that bound it. bodies: step ids (default every body); include_coincident: count bodies that only touch.
+Find where bodies overlap (Fusion's Interference): every pair that overlaps with the overlapping volume (mm3) and where: places, the biggest first, each with its box (design coordinates), its thinnest side (about how far to move) and the faces of either body that bound it. Two bodies with modeled threads (a jar and its lid): also whether they screw together, the play on each flank and the turn at which they mesh, in one call. bodies: step ids (default every body); include_coincident: count bodies that only touch.
 
 ## Arguments
 

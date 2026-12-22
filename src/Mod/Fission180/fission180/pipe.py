@@ -862,15 +862,32 @@ def read(feature):
     if section is not None:
         options["section_size"] = section.SectionSize.Value
         options["thickness"] = section.Thickness.Value
-        options["expressions"] = primitives.kept_formulas(
-            meta,
-            {
-                "section_size": [(section, "SectionSize")],
-                "thickness": [(section, "Thickness")],
-                "distance": [(spine, "Distance")],
-            },
-        )
+        # (each size has a property of its own: its formula as it is now, also one given in
+        # Change Parameters)
+        from . import preview
+
+        for holder, prop, key in (
+            (section, "SectionSize", "section_size"),
+            (section, "Thickness", "thickness"),
+            (spine, "Distance", "distance"),
+        ):
+            text = preview.formula_of(holder, prop) if holder is not None else ""
+            if text:
+                options["expressions"][key] = text
     return path, options
+
+
+def size_holders(feature):
+    """The hidden section and path that keep the pipe's sizes (Change Parameters)."""
+    if not is_ours(feature):
+        return []
+    found = [
+        feature.Document.getObject(name)
+        for name in primitives.load_meta(feature, META).get("helpers", [])
+    ]
+    kinds = (PipeSection, PipePath)
+    held = [h for h in found if h is not None and isinstance(getattr(h, "Proxy", None), kinds)]
+    return sorted(held, key=lambda h: isinstance(h.Proxy, PipePath))
 
 
 def is_ours(feature):

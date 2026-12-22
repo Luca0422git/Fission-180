@@ -284,6 +284,8 @@ GOALS = (
      ("anim_storyboard", "anim_explode", "anim_publish_video")),
     ("assembly, joints, hinge, slider, make parts move together, components",
      ("components_from_bodies", "joint", "ground", "drive_joint")),
+    ("set joint limits, how far a joint turns or slides, joint range, stop at an angle",
+     ("edit_joint",)),
     ("open the lid, close the lid, turn the crank by degrees, try the travel",
      ("drive_joint", "joint")),
     ("collisions, parts that overlap, interference, clearance", ("interference", "check_design")),
@@ -1053,8 +1055,7 @@ _SHAPE_HINTS = (
      "a smooth shape: loft between profiles or sweep along a path"),
     (("shelled", "shell"), "shell", "hollow: shell, after the shape is whole"),
     (("thread", "threaded", "tapped"), "thread",
-     "real threads; to print them, then press_pull their faces -0.1 on both parts or -0.2 on "
-     "one (offset_face) for clearance"),
+     "real threads (modeled: true); to print them, clearance 0.1 on both parts or 0.2 on one"),
 )  # fmt: skip
 
 
@@ -2108,8 +2109,13 @@ def _route_assembly(text, facts, target):
             _step("new_component", "one for each part, then its shape in it (activate goes back to "
                   "one)"),
             _step("create_sketch", "the part's outline"),
-            _step("extrude", "the part's body (or revolve, gear, primitive...)"),
+            _step("extrude", "the part's body (or revolve, primitive...)"),
         ]  # fmt: skip
+        if has(text, "gear*"):
+            steps.append(
+                _step("gear", "each gear in one call: x, y half the sum of the teeth x module from "
+                      "its partner, rotation so that a tooth faces a gap")  # fmt: skip
+            )
         if has(text, "box", "boxes", "case", "housing", "enclosure", "container"):
             steps.append(_step("shell", "a box is a solid block, then hollow"))
         equal = _EQUAL.search(text)
@@ -2140,7 +2146,7 @@ def _route_assembly(text, facts, target):
         _step(
             "as_built_joint" if in_place else "joint",
             "how each other part moves (rigid: it stays with the first, as a hinge's pin; revolute, "
-            "slider, cylindrical...) and how far (limits)"
+            "slider, cylindrical...) and how far (limits: also a parameter's name)"
             + (": the parts are where they belong; joint brings two together" if in_place else ""),
         ),
         _step("drive_joint", "move it to check the motion (interference: also on the way)"),
@@ -2587,6 +2593,17 @@ def _detect(text, facts, target):
         "turn together",
         "turns together",
         "components",
+        "linkages",
+        "toggle clamp",
+        "gripper*",
+        "gearbox*",
+        "gear box*",
+        "gear reduction",
+        "gear train*",
+        "drawer slide*",
+        "scissor lift*",
+        "desk lamp arm",
+        "lamp arm",
     ) or _MOVES.search(text)
     if moves and not question and not has(text, "assembly instructions"):
         add("assembly", "assembly words")

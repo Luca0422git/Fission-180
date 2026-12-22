@@ -155,8 +155,9 @@ b_pick.done_what = "the component is Short"
 
 def b_undo():
     h.check("B: its name follows", linked()[0].Label == "Bracket - Short", linked()[0].Label)
-    Gui.getMainWindow().activateWindow()
-    QtWidgets.QApplication.processEvents()
+    main = Gui.getMainWindow()
+    main.activateWindow()  # (a shortcut needs it; the dialog that just closed had the keyboard)
+    h.wait_for(main.isActiveWindow, "the main window has the keyboard again")
     h.press(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
 
 

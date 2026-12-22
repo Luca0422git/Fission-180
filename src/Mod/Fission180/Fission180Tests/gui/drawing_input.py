@@ -404,6 +404,16 @@ def previews_left():
     return count
 
 
+def texts_on_sheet(text):
+    """[(left, bottom, right, top)] in page mm of the texts on the sheet that say `text`."""
+    found = []
+    for item in gv().scene().items() if gv() is not None else []:
+        if isinstance(item, QtWidgets.QGraphicsTextItem) and item.toPlainText().strip() == text:
+            r = item.sceneBoundingRect()  # (10 a mm, y down)
+            found.append((r.left() / 10, -r.bottom() / 10, r.right() / 10, -r.top() / 10))
+    return found
+
+
 def drag_page(a, b, steps=12):
     """Press at page point a, move to b, release (a person dragging a view)."""
     view = gv()

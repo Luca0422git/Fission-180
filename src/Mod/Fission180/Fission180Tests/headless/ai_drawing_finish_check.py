@@ -16,6 +16,9 @@ The part: a plate 100 x 60 x 12 with two holes 8 through at (20, 15) and (80, 15
 5 The answers say that the drawing is saved with the design, and whether that has changes.
 6 The general tolerance and the surface finish: asked for once with a workshop drawing, written over
   the title block, changed, carried to a new sheet, taken away.
+7 A design opened again: for a moment its views are drawn and its dimensions measure from (0, 0) to
+  (0, 0) (the window; seen there step by step). A look at that moment moves no number (one moved by
+  20, and the design just opened was "changed": drawing_reopen, now and then on GitHub).
 """
 
 import json
@@ -165,6 +168,40 @@ def followed(ai, page):
     _print(DIA + "8 DEEP 5" in got, "1 a person's words stay", got)
 
 
+class _Unmeasured:
+    """A dimension as TechDraw has it before it has measured it."""
+
+    def __init__(self, dim):
+        self.__dict__["dim"] = dim
+
+    def __getattr__(self, name):
+        return getattr(self.dim, name)
+
+    def __setattr__(self, name, value):
+        setattr(self.dim, name, value)
+
+    def getLinearPoints(self):
+        return [App.Vector(), App.Vector()]
+
+
+def opened_again(ai, folder):
+    from fission180 import drawing_dim_place
+
+    path = os.path.join(folder, "again.FCStd")
+    ai("save", path=path)
+    name = App.ActiveDocument.Name
+    known = [k for k in drawing_dim_place._LAST if k[0] == name]
+    App.closeDocument(name)
+    left = [k for k in drawing_dim_place._LAST if k[0] == name]
+    _print(known and not left, "7 a closed design's places are forgotten", (len(known), left))
+    App.openDocument(path)
+    dim = next(o for t, o in _texts(_page()).items() if t == "100")
+    was = (dim.X.Value, dim.Y.Value)
+    seen = [drawing_dim_place.follow(one) for one in (_Unmeasured(dim), dim, _Unmeasured(dim), dim)]
+    now = (dim.X.Value, dim.Y.Value)
+    _print(not any(seen) and now == was, "7 its numbers stay", (seen, was, now))
+
+
 def main():
     ai = _Ai()
     folder = tempfile.mkdtemp(prefix="fission180_finish_")
@@ -176,6 +213,7 @@ def main():
         general(ai, said, page)
         reading(ai, folder)
         followed(ai, page)
+        opened_again(ai, folder)
     except Exception as exc:
         import traceback
 

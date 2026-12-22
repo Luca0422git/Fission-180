@@ -536,6 +536,23 @@ WORKFLOW = (
     "and roll_timeline / suppress_step / move_step / delete_step change it. 5. undo takes "
     "back the last change. 6. save / save_as / export / export_drawing write files."
 )
+ASSEMBLY_HELP = (
+    "Assemblies. All numbers are design coordinates (mm, degrees), also inside a component that "
+    "stands elsewhere. 1. Every part that moves is a component of its own: new_component, then "
+    "its sketch and steps (it is the active one), or operation new_component; "
+    "components_from_bodies for bodies that are there. 2. ground the part that stays still. 3. "
+    "as_built_joint where the parts stand in place already, joint to bring two together (faces "
+    "against each other; flip turns the first over); limits as {angle: {min, max, rest}, slide: "
+    "{...}}, a number or a parameter's name. edit_joint changes limits, offset, angle or flip "
+    "later. A joint that cannot hold says which joints it fights with. 4. motion_link ties two "
+    "joints (gears: the teeth the other way round, reversed; a rack: pi x module x teeth a turn; a "
+    "screw: its pitch). 5. drive_joint moves it and answers what else moved; with interference, "
+    "or motion_study with interference, what touches on the way. get_design lists each joint "
+    "with its limits and where it stands. Gears: centres half the sum of the teeth x module apart; "
+    "rotation turns one so that a tooth faces a gap (180 / teeth when both have a tooth on the "
+    "line between them), offset puts it along its axis. A drawing: drawing_sheet with bodies (one "
+    "part to a sheet) and dimensions, and one of the whole with a parts list."
+)
 CHECKING_HELP = (
     "Check your work with numbers before trusting a picture. inspect_design: every body "
     "(valid?, volume, area, bounding box, centre of mass, faces / edges / corners), every "
@@ -572,6 +589,7 @@ HELP = {
     "geometry": GEOMETRY_HELP + " " + MORE_GEOMETRY_HELP,
     "curves": CURVES_HELP,
     "steps": STEP_HELP,
+    "assemblies": ASSEMBLY_HELP,
     "expressions": EXPRESSION_HELP
     + " User parameters are made with set_parameter; formulas use their names with + - * / "
     "( ) and mm / deg units.",

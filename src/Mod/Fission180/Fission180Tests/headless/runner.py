@@ -2224,6 +2224,7 @@ def main():
         run_session(
             run, design_tools.TANGENT_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
         )
+        run_session(run, design_tools.WISHES, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         # --- at-tools --- (beta 3: Auto Timeline, every rebuild tool; rebuild_e2e.py)
         from Fission180Tests.headless import rebuild_e2e
 
@@ -2296,6 +2297,20 @@ def main():
         )
         report["missing"] = []
         report["tools_called"] = 0
+    if not report["results"]:  # (a filter that fits no call said "all passed")
+        report["results"].append(
+            {
+                "label": "nothing ran",
+                "tool": "",
+                "status": "fail",
+                "problems": [
+                    "no call's label contains %r" % os.environ.get("FISSION180_HEADLESS_FILTER", "")
+                ],
+                "answer": "",
+                "is_error": True,
+                "seconds": 0,
+            }
+        )
     report["passed"] = not report["missing"] and all(
         r["status"] == "pass" for r in report["results"]
     )

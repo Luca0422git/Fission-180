@@ -246,6 +246,13 @@ def problems(page, only=None, known=None):
         if _outside(frame, points):
             add("%s reaches outside the sheet's frame" % one["says"], one["name"])
     views = {t["name"]: t for t in every if t["kind"] == "view"}
+    for view in drawing.all_views(page):
+        if drawing._get(view, drawing.EMPTIED, False) or (
+            view.Name in views and not drawing.has_geometry(view)
+        ):
+            if wanted(view.Name):
+                says = "the view %s (%s)" % (view.Label, view.Name)
+                add("%s shows nothing: its parts are hidden or gone" % says, view.Name)
     for one in every:
         if wanted(one["name"]) and _across_edge(one, views):
             add(
@@ -353,6 +360,27 @@ def note_rects(page, skip=()):
             xs, ys = [p[0] for p in points], [p[1] for p in points]
             out.append((min(xs), min(ys), max(xs), max(ys)))
     return out
+
+
+def paper_of(page, view):
+    """(the rectangle a view takes with its caption, those of what is written at its other views and
+    round it: dimensions, notes, the cut lines and circles of the views made from it)."""
+    mine, rest = list(drawing.view_rect(view)), []
+    for one in things(page):
+        if one["kind"] == "table" or one["view"] is None:
+            continue
+        caption = str(drawing._get(one["view"], "Caption", "") or "").strip()
+        points = one["ink"].lines + [box for text, box in one["ink"].texts if text != caption]
+        points = [p for some in points for p in some]
+        if one["kind"] == "view" and one["name"] == view.Name:
+            boxes = [box for text, box in one["ink"].texts if caption and text == caption]
+            for x, y in [p for box in boxes for p in box]:
+                mine = [min(mine[0], x), min(mine[1], y), max(mine[2], x), max(mine[3], y)]
+        of = one["view"].Name if one["kind"] == "note" else _parent(one["view"])
+        if of == view.Name and points:
+            xs, ys = [p[0] for p in points], [p[1] for p in points]
+            rest.append((min(xs), min(ys), max(xs), max(ys)))
+    return tuple(mine), rest
 
 
 def clear(page, obj, spots, put):

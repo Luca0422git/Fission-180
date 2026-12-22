@@ -727,6 +727,10 @@ def apply_view_looks(page):
     hatching is drawn in the edges' colour."""
     try:
         drawing_settings.apply_looks(page)  # (the drawing's text height and line widths)
+        from . import drawing_letters
+
+        for view in drawing.all_views(page):
+            drawing_letters.apply_look(view)
     except Exception as exc:
         log("looks of %s: %s" % (getattr(page, "Label", "?"), exc))
     for view in drawing.all_views(page):
@@ -3351,6 +3355,13 @@ class DimensionPanel(DrawingPanel):
     def _place(self, point):
         drawing.place_dimension(self.dim, point)
         self.doc.recompute()
+        try:
+            from . import drawing_dim_place
+
+            if drawing_dim_place.set_beside(self.dim):  # (a short one's number has no room)
+                self.doc.recompute()
+        except Exception as exc:
+            warn("place of a short dimension: %s" % exc)
         self.made.append(self.dim.Name)
         self.dim = None
         self.picks = []

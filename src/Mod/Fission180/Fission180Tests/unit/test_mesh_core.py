@@ -654,5 +654,37 @@ class AtSize(unittest.TestCase):
         self.assertEqual(len(one), len(some))
 
 
+class Flaps(unittest.TestCase):
+    """What FreeCAD's decimation leaves hanging on a body: two facets back to back."""
+
+    CUBE = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4), (1, 2, 6),
+            (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
+
+    def left(self, facets):
+        keep = mc.without_flaps(facets)
+        return None if keep is None else [tuple(f) for f, k in zip(facets, keep) if k]
+
+    def test_a_body_without_flaps_is_left_alone(self):
+        self.assertIsNone(self.left(self.CUBE))
+        self.assertIsNone(mc.without_flaps([]))
+
+    def test_a_flap_comes_off(self):
+        self.assertEqual(self.left(self.CUBE[:5] + [(8, 0, 1)] + self.CUBE[5:] + [(1, 0, 8)]), self.CUBE)
+
+    def test_a_flap_on_a_flap(self):
+        self.assertEqual(self.left(self.CUBE + [(0, 1, 8), (0, 8, 1), (1, 8, 9), (8, 1, 9)]), self.CUBE)
+
+    def test_the_wall_between_two_bodies_stays(self):
+        other = [(1, 9, 2), (8, 9, 1), (5, 6, 11), (5, 11, 10), (1, 5, 10), (1, 10, 8), (8, 10, 11),
+                 (8, 11, 9), (9, 11, 6), (9, 6, 2), (1, 6, 2), (1, 5, 6)]
+        self.assertIsNone(self.left(self.CUBE + other))
+
+    def test_the_same_facet_twice_the_same_way_stays(self):
+        self.assertIsNone(self.left(self.CUBE + [(0, 1, 8), (1, 8, 0)]))
+
+    def test_nothing_but_a_flap_is_left_alone(self):
+        self.assertIsNone(self.left([(0, 1, 2), (0, 2, 1)]))
+
+
 if __name__ == "__main__":
     unittest.main()

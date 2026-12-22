@@ -589,7 +589,7 @@ def flat_lines(doc):
     out = []
     for fp in flatpattern.all_of(doc):
         try:
-            text = "%s of %s: %s x %s mm, %s" % (
+            text = "%s of %s: %.9g x %.9g mm, %s" % (
                 fp.Name,
                 fp.Body.Label if fp.Body is not None else "a part that is gone",
                 _r(fp.FlatLength.Value, 4),
@@ -734,6 +734,8 @@ def target_shape(ctx, ident=None):
 
 @action("query_geometry")
 def query_geometry(ctx, args):
+    import FreeCAD as App
+
     from .. import geometry_facts as gf
     from ..ops import selectors
 
@@ -1083,7 +1085,7 @@ def check_design(ctx, args):
                     "Sketch %s has %s constraints (numbers %s)."
                     % (sk["id"], key, ", ".join(str(n) for n in sk[key + "_constraints"]))
                 )
-    overlap, notes, nearest = [], [], ""
+    overlap, notes, mating, nearest = [], [], {}, ""
     if args.get("interference", True):
         solid = [b for b in chosen if bodies.has_solid(b)]
         # (beta 3 QA) the original of a rebuild going on lies under its rebuild on purpose
@@ -1111,6 +1113,7 @@ def check_design(ctx, args):
                 except Exception as exc:  # (then every overlap is told as a clash)
                     warnings.append("Screws in their holes could not be told apart: %s" % exc)
                 overlap = overlap_facts.add(pairs, solid, shapes, biting)
+                mating = _only_the_angle(solid, overlap) if overlap else {}
             except Exception as exc:
                 warnings.append("Interference could not be checked: %s" % exc)
             if biting:  # (as it should be: the screw cuts its thread in the hole's wall)
@@ -1129,12 +1132,13 @@ def check_design(ctx, args):
                     pair.pop("places", None)  # (as it should be: nothing to look for there)
                     continue
                 problems.append(
-                    "Bodies %s and %s overlap by %.6g mm3%s."
+                    "Bodies %s and %s overlap by %.6g mm3%s.%s"
                     % (
                         pair["body1"],
                         pair["body2"],
                         pair["volume_mm3"],
                         overlap_facts.words(pair),
+                        mating.get(tuple(pair.get("ids") or ()), ""),
                     )
                 )
     if not args.get("bodies"):
@@ -1241,11 +1245,23 @@ def _joint_problems(doc, problems, warnings):
                 )
         left = facts.loose(doc)
         if left:
-            warnings.append(
-                "No joint, rigid group or ground holds %s." % ", ".join(left)
-            )
+            warnings.append("No joint, rigid group or ground holds %s." % ", ".join(left))
     except Exception as exc:
         warnings.append("The joints could not be checked: %s" % exc)
+
+
+def _only_the_angle(solid, overlap):
+    """{(id, id): words} of the overlapping pairs whose threads are made for each other: a lid on
+    its jar drawn at another angle is no mistake in the threads."""
+    from .. import thread_facts
+
+    ids = {name for pair in overlap for name in pair.get("ids") or ()}
+    chosen = [body for body in solid if body.Name in ids]
+    said = {}
+    for i, j, mate in thread_facts.pairs(chosen, False):
+        text = thread_facts.words(chosen[i], chosen[j], mate)
+        said[(chosen[i].Name, chosen[j].Name)] = said[(chosen[j].Name, chosen[i].Name)] = text
+    return said
 
 
 # -- check_print ---------------------------------------------------------------------------------
@@ -1274,9 +1290,8 @@ def check_print(ctx, args):
 
 def _print_row(print_facts, body, shape, up, angle, least):
     skin = print_facts.Skin(shape)
-    skin.threads = _thread_flanks(body, shape)
     bed, under = skin.supports(up, angle)
-    bridges, flanks = dict(skin.bridges), skin.flanks
+    bridges, flanks = dict(skin.bridges), len(skin.flanks)
     need = sum(area for area, _p in under.values())
     row = {"id": body.Name, "label": body.Label, "supports_mm2": _r(need, 0)}
     words = []
@@ -1312,7 +1327,7 @@ def _print_row(print_facts, body, shape, up, angle, least):
     else:
         words.append("prints as it stands without support")
     if flanks:
-        words.append("the slopes of its upright thread need none")
+        words.append("the flanks of its upright thread need none (60 degrees, but narrow)")
     if bridges:
         wide = max(bridges.values())
         row["bridges"] = {"count": len(bridges), "widest_mm": _r(wide, 1)}
@@ -1334,27 +1349,6 @@ def _print_row(print_facts, body, shape, up, angle, least):
     if _inside_shells(shape):
         words.append("it has a closed hollow inside: nothing gets in, support stays in")
     return row, words
-
-
-def _thread_flanks(body, shape):
-    """{number of a face of `shape` (in design coordinates): the thread's axis} of the winding faces
-    of the body's modeled threads: check_print told of a lid that its thread "needs support",
-    and to print it on its side (blind round 3)."""
-    from ... import thread
-
-    axes = []
-    for step in body.Group:
-        try:
-            if thread.is_thread(step) and step.Modeled:
-                base, names = step.Faces
-                turn = body.getGlobalPlacement().Rotation
-                axes += [turn.multVec(thread.cylinder_of(base.Shape, n).axis) for n in names]
-        except Exception:
-            continue
-    if not axes:
-        return {}
-    winds = "Part::GeomBSplineSurface"
-    return {i: axes[0] for i, f in enumerate(shape.Faces, 1) if f.Surface.TypeId == winds}
 
 
 # -- render -------------------------------------------------------------------------------------

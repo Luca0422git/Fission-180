@@ -209,6 +209,16 @@ def thickness_sign(ref, options):
     return 1.0
 
 
+def _offset(ref, options):
+    """Where the gear lies in its plane's frame: its centre, how far off the plane (to the side
+    its thickness counts to) and how far it is turned."""
+    away = float(options["offset"]) * thickness_sign(ref, options)
+    return App.Placement(
+        App.Vector(float(options["x"]), float(options["y"]), away),
+        App.Rotation(App.Vector(0, 0, 1), float(options["rotation"])),
+    )
+
+
 def _tool_shape(ref, options):
     """The gear as a solid in global coordinates (for the Join-touches-nothing test and the
     operation the dialog proposes)."""
@@ -218,9 +228,7 @@ def _tool_shape(ref, options):
         face.translate(App.Vector(0, 0, -abs(t) / 2.0))
         t = abs(t)
     solid = face.extrude(App.Vector(0, 0, t))
-    place = primitives.global_frame(ref).multiply(
-        App.Placement(App.Vector(float(options["x"]), float(options["y"]), 0), App.Rotation())
-    )
+    place = primitives.global_frame(ref).multiply(_offset(ref, options))
     solid.Placement = place.multiply(solid.Placement)
     return solid
 
@@ -288,8 +296,7 @@ def _update(feature, body, ref, options):
     primitives.drop_helpers(doc, old_names, {h.Name for h in helpers})
     profile.Label = "%s profile" % feature.Label
     primitives.set_support(profile, support)
-    offset = App.Placement(App.Vector(float(options["x"]), float(options["y"]), 0), App.Rotation())
-    offset = primitives.attachment_offset(body, support, ref, offset)
+    offset = primitives.attachment_offset(body, support, ref, _offset(ref, options))
     if not profile.AttachmentOffset.isSame(offset, 1e-12):
         profile.AttachmentOffset = offset
     primitives.let_go(meta, options, profile, PROFILE_PROPS.values())

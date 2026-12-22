@@ -1352,6 +1352,9 @@ class _RowDelegate(QtWidgets.QStyledItemDelegate):
         radio = self.has_radio(node)
         mark = row_color(node) if radio else None  # (library-2: Component Color Swatch)
         shifted = QtWidgets.QStyleOptionViewItem(option)
+        # no keyboard frame round the row used last (or, after a menu closed, round the first
+        # one): it looked like the mouse over it
+        shifted.state &= ~QtWidgets.QStyle.State_HasFocus
         room = (RADIO + 10 + (MARK + 4 if mark else 0)) if radio else 0
         shifted.rect = option.rect.adjusted(EYE + 2, 0, -room, 0)
         if room and neon_paint.on():  # ... and under the activate mark at the end

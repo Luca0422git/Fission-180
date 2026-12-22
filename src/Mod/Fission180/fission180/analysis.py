@@ -517,10 +517,21 @@ def _threads_common(a, b):
     return volume, columns
 
 
-def _overlap(a, b):
-    """(volume, shape) two solids share; (0.0, None) when nothing."""
+def _overlap(a, b, threads=None):
+    """(volume, shape) two solids share; (0.0, None) when nothing. `threads`: whether their threads
+    overlap where they stand, when that is known (thread_mate.py): the kernel's answer is taken
+    when it says the same, without the slower count along rays."""
     from . import overlap_rays
 
+    if threads is not None:
+        try:
+            exact = a.common(b)
+            if (exact.Volume > VOLUME_EPS and exact.isValid()) or (
+                not threads and abs(exact.Volume) <= VOLUME_EPS
+            ):
+                return max(0.0, exact.Volume), exact
+        except Exception as exc:
+            log("interference: the kernel could not compare two threads (%s)" % exc)
     try:
         if overlap_rays.two_threads(a, b):
             return _threads_common(a, b)
@@ -530,9 +541,10 @@ def _overlap(a, b):
     return mass_exact.volume(common), common  # (exact, as Measure gives it)
 
 
-def interference(named_shapes, include_coincident=False):
+def interference(named_shapes, include_coincident=False, threads=None):
     """[(label 1, label 2, volume, shape)] for every pair of the shapes that overlap (and,
-    with include_coincident, that only touch: volume 0, shape = the shared faces)."""
+    with include_coincident, that only touch: volume 0, shape = the shared faces). `threads`:
+    {(i, j): whether the threads of these two shapes overlap where they stand}, when known."""
     found = []
     # Each shape's box once (FreeCAD works a box out again on every read): n boxes, not n^2
     boxes = [shape.BoundBox for _label, shape in named_shapes]
@@ -542,7 +554,7 @@ def interference(named_shapes, include_coincident=False):
             if not boxes[i].intersect(boxes[j]):
                 continue
             try:
-                volume, common = _overlap(a, b)
+                volume, common = _overlap(a, b, (threads or {}).get((i, j)))
             except Exception as exc:
                 raise AnalysisError("Could not compare %s and %s: %s" % (la, lb, exc))
             if volume > VOLUME_EPS:

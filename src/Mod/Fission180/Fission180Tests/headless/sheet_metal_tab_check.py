@@ -801,7 +801,7 @@ def answers_for_an_ai():
     size = _flat(dict(BOTTOM, normal=[0, 0, 1], at={"axis": "z", "value": "max"}))
     _call("inspect_design", snapshot=False)
     line = _data().get("flat_patterns", [""])[0]
-    _print(line.startswith("Flat") and "%s x " % size[1] in line and "1 bend, up to date" in line,
+    _print(line.startswith("Flat") and ": %g x " % size[1] in line and "1 bend, up to date" in line,
            "inspect_design: %s" % line)
 
 

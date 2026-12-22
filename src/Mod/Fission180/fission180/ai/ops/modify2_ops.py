@@ -84,6 +84,8 @@ def _draft_options(builder, step, base, what):
         "flip": bool(step.get("flip", False)),
         "draft_type": step.get("draft_type", "fixed"),
         "sides": step.get("sides", "one"),
+        # (a recipe from before Angle Mode keeps its shape)
+        "angle_mode": step.get("angle_mode", "absolute"),
     }
     if "parting" in step:
         options["parting"] = _ref(builder, step["parting"], base, what, "edges")

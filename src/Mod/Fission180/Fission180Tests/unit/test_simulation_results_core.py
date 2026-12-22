@@ -263,6 +263,12 @@ class AnimationTests(unittest.TestCase):
         self.assertEqual(core.animation_file("/tmp/beam"), "/tmp/beam.gif")
         self.assertEqual(core.animation_file(" /tmp/beam.WEBP "), "/tmp/beam.WEBP")
         self.assertEqual(core.animation_file("/tmp/beam.gif"), "/tmp/beam.gif")
+        self.assertEqual(core.animation_file("/tmp/beam.mp4"), "/tmp/beam.mp4")
+
+    def test_a_video_of_a_loop_plays_it_three_times(self):
+        self.assertEqual(core.video_plan(20, 50, "loop"), (20, 3))
+        self.assertEqual(core.video_plan(20, 100, "once"), (10, 1))
+        self.assertEqual(core.video_plan(20, 5000, "once")[0], 1)
 
     def test_speed(self):
         slow = core.animation_interval_ms(0.25, 20)
