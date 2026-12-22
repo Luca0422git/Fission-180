@@ -6,8 +6,8 @@ A  Create Form; Cylinder 40 across and 20 high on the Top plane, 12 x 2 faces, c
 B  Fill Hole above (round) and below, as a star: four-cornered faces cannot
    be alike six times round, and the default way says so. Crease round the bottom: it stands flat.
 C  Edit Form: one point of the upper rim pushed inwards: six dents for the fingers.
-D  Finish Form; the bottom's edge filleted; a square for the shaft cut out of it; 3D Print; the form
-   opened again from the timeline, a face on top pulled up: fillet and square follow."""
+D  Finish Form; the bottom's edge filleted; a Shell; Export as STL; a square for the shaft cut through
+   it; 3D Print; the form opened again from the timeline, a face pulled out: the steps follow."""
 
 import numpy as np
 
@@ -110,6 +110,6 @@ h.run("form_body_knob", [
                          "symmetry": "Circular", "symmetric_faces": 6}),
     b_top, b_top_edge, b_ok, b_bottom, b_bottom_edge, b_ok, b_flat, b_rim, b_ok,
     c_edit, c_point, c_push, c_ok, d_shape,
-    *fb.after("knob", (5.2, -19.3, 0), 1, (-3, -3, 3, 3), 12, [d_face, d_pull], view="below",
-              shell=((-10, 0, 0), "below", 1.5)),
+    *fb.after("knob", (5.2, -19.3, 0), 1, (-3, -3, 3, 3), 40, [d_face, d_pull], view="below",
+              shell=((-10, 0, 0), "below", 0.8)),
 ], paced_by="state")  # fmt: skip

@@ -382,6 +382,9 @@ def _thick(solid, faces, offset, join, what):
         if built is not None:
             return built
     _refuse_collapse(_kept(solid, faces), offset, what)  # (before OpenCASCADE: see collapse)
+    built = _skin(solid, faces, offset)
+    if built is not None:
+        return built
     try:
         result = _kernel_thick(solid, faces, offset, join)
         if _sound(result, solid, offset) and not _unchanged(solid, result):
@@ -1555,6 +1558,38 @@ def _on_surface(surface, point, tol):
         return False
 
 
+def _skin(solid, faces, offset):
+    """The inside wall of a part with free-form faces (a finished Form): its skin without the
+    openings moved in, the gap at the rims closed. OpenCASCADE's thick solid of the whole part
+    gives up on such faces (they run on into each other smoothly, where it looks for a line to
+    trim them at) or turns the inside out; its skin alone goes well, in half a second. Only
+    where the walls stand square or smooth at the openings (_rim_exact: else the rims would
+    slant), and measured like the other ways. None: not such a part, or not built."""
+    if offset >= 0 or not faces:
+        return None
+    try:
+        import Part
+
+        kept = _kept(solid, faces)
+        if not any(f.Surface.TypeId == "Part::GeomBSplineSurface" for f in kept):
+            return None
+        if _rim_exact(solid, faces) is None:
+            return None
+        result = Part.Shell(kept).makeOffsetShape(offset, TOL, False, False, 0, 0, True)
+        if len(result.Solids) != 1 or not _sound(result, solid, offset):
+            return None
+        result = result.Solids[0]
+        if _unchanged(solid, result) or solid.Volume <= result.Volume:
+            return None
+        if misplaced(solid, kept, result, offset, False, faces) is not None:
+            return None
+        if thin_spot(solid, kept, faces, result, -offset) is not None:
+            return None
+        return result
+    except Exception:
+        return None
+
+
 def thin_spot(solid, kept, removed, wall, thickness):
     """Where `wall` is thinner than `thickness`: (point, its distance to the part's surface),
     or None. `wall` is the shell (or one of its walls, or the offset solid of a hollow body)
@@ -1654,11 +1689,21 @@ def _box(shape):
     """The exact bounding box. shape.BoundBox comes from the display triangles once the
     part has been drawn: a round part's box is then a little too small (a cylinder of
     radius 10 measured 9.997), and a 1 mm cup wall looked like "sticking out of the part"
-    (it was refused as too thick)."""
+    (it was refused as too thick). Remembered for the last shapes: measuring free-form faces takes
+    a second, and every try at a wall asks for the part's again."""
+    for known, box in _BOXES:
+        if known.isSame(shape):
+            return box
     try:
-        return shape.optimalBoundingBox(False, False)
+        box = shape.optimalBoundingBox(False, False)
     except Exception:
         return shape.BoundBox
+    _BOXES.insert(0, (shape, box))
+    del _BOXES[4:]
+    return box
+
+
+_BOXES = []  # [(a shape, its exact box)], newest first
 
 
 def _inside_box(inner, outer, margin):

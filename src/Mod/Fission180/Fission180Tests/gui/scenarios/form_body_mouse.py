@@ -5,8 +5,8 @@ A  Create Form; Box 100 x 60 x 30 on the Top plane, 4 x 2 x 2 faces.
 B  Mirror - Internal between its two long halves: what is done on one side is done on the other.
 C  Edit Form: the back's middle point pulled up, the front's edge pushed down.
 D  Seen from below: Crease round the bottom, one half clicked, the other follows: it stands flat.
-E  Finish Form; the bottom's edge filleted; a slot for the wheel cut out of it; 3D Print; the form
-   opened again from the timeline, a face on top pulled up: fillet and slot follow."""
+E  Finish Form; the bottom's edge filleted; a Shell; Export as STL; a slot for the wheel cut out of it;
+   3D Print; the form opened again from the timeline, a face on top pulled up: the steps follow."""
 
 import numpy as np
 
@@ -111,5 +111,5 @@ h.run("form_body_mouse", [
     b_mirror, b_first, b_second, b_ok, c_edit, c_back, c_up, c_front, c_down, c_ok,
     d_crease, d_pick, d_ok, d_done,
     *fb.after("mouse", (12, -30, 0), 1.5, (22, -4, 38, 4), 60, [e_face, e_pull],
-              shell=((-20, 0, 0), "below", 2)),
+              shell=((-20, 0, 0), "below", 1)),
 ], paced_by="state")  # fmt: skip

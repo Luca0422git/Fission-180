@@ -5,8 +5,8 @@ A  Create Form; Plane 100 x 100 on the Top plane, 4 x 4 faces.
 B  Edit Form: the four edges of the far side pulled up and back: the back rest;
    the middle pushed down: the seat.
 C  Thicken 4 mm, sharp: a closed body with a rim.
-D  Finish Form; the rim's edge filleted; a hole for the hand cut out of it; 3D Print; the form opened
-   again from the timeline, a face of the seat pulled: fillet and hole follow."""
+D  Finish Form; the rim's edge filleted; a Shell; Export as STL; a hole for the hand cut out of it; 3D
+   Print; the form opened again from the timeline, a face of the seat pulled: the steps follow."""
 
 from PySide import QtCore
 
