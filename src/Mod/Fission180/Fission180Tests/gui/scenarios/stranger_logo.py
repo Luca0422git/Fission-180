@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """A stranger traces a logo over a canvas, quickly and carelessly (stranger_input).
 Report: hunt-reports/sketch-workflows.md.
+
+A  INSERT > Canvas, the picture on the XY plane.
+B  A line and a spline of seven points along the logo's edge, closed by a click near the start.
+C  Extrude 4.
 """
 
 from Fission180Tests.gui import beginner_input as b
@@ -44,7 +48,15 @@ def b_trace():
     p.at(0.8 * w, -0.7 * t)
     p.key("escape")
     p.menu("CREATE", "Fit Point Spline")
-    for x, y in ((0.8, -0.7), (0.9, 0.1), (0.4, 0.7), (0, 0.3), (-0.5, 0.75), (-0.9, 0.0), (-0.8, -0.7)):
+    for x, y in (
+        (0.8, -0.7),
+        (0.9, 0.1),
+        (0.4, 0.7),
+        (0, 0.3),
+        (-0.5, 0.75),
+        (-0.9, 0.0),
+        (-0.8, -0.7),
+    ):
         p.at(x * w, y * t)
     p.key("enter")
     p.key("escape")
@@ -63,8 +75,11 @@ def c_part():
         p.on_part(0, -0.3 * s["h"] / 2, 0)
     b.finish_with("4")
     p.end()
-    p.note("C volume %.1f" % b.volume())
-    h.check("C a solid", b.volume() > 0)
+    h.check(
+        "C one solid, 4 high",
+        [round(x[2].ZLength, 6) for x in b.solids()] == [4.0],
+        b.solids(),
+    )
     b.say_nothing_wrong("C")
     h.shot("part")
 

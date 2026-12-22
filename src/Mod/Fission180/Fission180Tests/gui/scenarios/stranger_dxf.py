@@ -36,7 +36,12 @@ def write(path):
     lines += [(60 + k, -20, 60 + k, 20) for k in range(30)]
     text = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n"
     for x0, y0, x1, y1 in lines:
-        text += "0\nLINE\n8\n0\n10\n%.6f\n20\n%.6f\n30\n0\n11\n%.6f\n21\n%.6f\n31\n0\n" % (x0, y0, x1, y1)
+        text += "0\nLINE\n8\n0\n10\n%.6f\n20\n%.6f\n30\n0\n11\n%.6f\n21\n%.6f\n31\n0\n" % (
+            x0,
+            y0,
+            x1,
+            y1,
+        )
     with open(path, "w", encoding="ascii") as out:
         out.write(text + "0\nENDSEC\n0\nEOF\n")
     return len(lines)
@@ -97,8 +102,13 @@ def c_part():
     p.note("C areas %d" % len(b.panel().profiles))
     b.finish_with("3")
     p.end()
-    want = 3 * 0.5 * sum(
-        outline(k)[0] * outline(k + 1)[1] - outline(k + 1)[0] * outline(k)[1] for k in range(360)
+    want = (
+        3
+        * 0.5
+        * sum(
+            outline(k)[0] * outline(k + 1)[1] - outline(k + 1)[0] * outline(k)[1]
+            for k in range(360)
+        )
     )
     h.check("C the wavy plate", b.near(b.volume(), want, 0.5), (b.volume(), want))
     b.say_nothing_wrong("C")

@@ -31,7 +31,12 @@ def begin(name):
 def end():
     """The line of the report for the sketch begun."""
     seconds = time.monotonic() - count["start"]
-    text = "%s: %d clicks, %d keys, %.0f s" % (count["name"], count["clicks"], count["keys"], seconds)
+    text = "%s: %d clicks, %d keys, %.0f s" % (
+        count["name"],
+        count["clicks"],
+        count["keys"],
+        seconds,
+    )
     note(text)
     path = os.path.join(os.environ.get("FISSION180_SMOKE_OUT") or os.getcwd(), "stranger-notes.md")
     with open(path, "a", encoding="utf-8") as out:
@@ -45,7 +50,8 @@ def note(text):
 
 def beside(point, careless=CARELESS):
     return QtCore.QPoint(
-        point.x() + rng.randint(-careless, careless), point.y() + rng.randint(-careless, careless)
+        point.x() + rng.randint(-careless, careless),
+        point.y() + rng.randint(-careless, careless),
     )
 
 
@@ -112,6 +118,15 @@ def plane(role):
     b.plane(role)
 
 
+def operation(name):
+    """The Extrude dialog's Operation chosen (it proposes Cut where the profile lies in a body)."""
+    from Fission180Tests.gui import dialog_input as di
+
+    count["clicks"] += 2
+    di.choose(b.panel().operation, name)
+    h.settle()
+
+
 def finish():
     count["clicks"] += 1
     b.finish()
@@ -153,7 +168,13 @@ def state(where=""):
     note(
         "%s: curves %s; constraints %s; free %d; solve %d, conflicts %s, redundant %s"
         % (
-            where, kinds, cons, sk.DoF, code, list(sk.ConflictingConstraints), list(sk.RedundantConstraints),
+            where,
+            kinds,
+            cons,
+            sk.DoF,
+            code,
+            list(sk.ConflictingConstraints),
+            list(sk.RedundantConstraints),
         )
     )
     return sk
@@ -167,11 +188,23 @@ def listed(where=""):
             text = "centre (%.2f, %.2f) r %.3f" % (g.Center.x, g.Center.y, g.Radius)
         elif hasattr(g, "StartPoint"):
             text = "(%.2f, %.2f) - (%.2f, %.2f)" % (
-                g.StartPoint.x, g.StartPoint.y, g.EndPoint.x, g.EndPoint.y
+                g.StartPoint.x,
+                g.StartPoint.y,
+                g.EndPoint.x,
+                g.EndPoint.y,
             )
         else:
             text = ""
-        note("  %s %d %s %s%s" % (where, i, t, text, " construction" if h.in_sketch().getConstruction(i) else ""))
+        note(
+            "  %s %d %s %s%s"
+            % (
+                where,
+                i,
+                t,
+                text,
+                " construction" if h.in_sketch().getConstruction(i) else "",
+            )
+        )
 
 
 def tell(where):

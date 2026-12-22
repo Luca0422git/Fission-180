@@ -14,7 +14,9 @@ def widget(name):
     from fission180 import sketch_panel_buttons
 
     panel = Gui.getMainWindow().findChild(QtWidgets.QFrame, "Fission180SketchPatternPanel")
-    found = sketch_panel_buttons.find(panel, "Fission180Pattern" + name) if panel is not None else None
+    found = (
+        sketch_panel_buttons.find(panel, "Fission180Pattern" + name) if panel is not None else None
+    )
     return found if h.check("the pattern panel has %s" % name, found is not None) else None
 
 

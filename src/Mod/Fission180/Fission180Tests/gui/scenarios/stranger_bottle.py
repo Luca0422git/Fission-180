@@ -47,7 +47,10 @@ def a_lines():
     lines = h.in_sketch().Geometry
     h.check("A five lines", len(lines) == 5, len(lines))
     s["neck"] = lines[2].StartPoint
-    h.check("A every point on the grid", all(on_grid(q) for g in lines for q in (g.EndPoint.x, g.EndPoint.y)))
+    h.check(
+        "A every point on the grid",
+        all(on_grid(q) for g in lines for q in (g.EndPoint.x, g.EndPoint.y)),
+    )
 
 
 def b_shoulder():

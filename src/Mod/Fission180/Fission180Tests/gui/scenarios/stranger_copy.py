@@ -5,8 +5,10 @@ Report: hunt-reports/sketch-workflows.md.
 A  A dimensioned bracket outline on XY.
 B  A box round all of it, Ctrl+C, Finish; a new sketch on YZ, Ctrl+V, Enter: the same curves
    with the same sizes, loose as a whole.
-C  Both extruded; a size changed in the first does not change the second (a copy, not a link).
+C  The copy extruded; a size changed in the first does not change it (a copy, not a link).
 """
+
+import math
 
 from Fission180Tests.gui import beginner_input as b
 from Fission180Tests.gui import harness as h
@@ -51,9 +53,29 @@ def b_copy():
     h.check("B the same curves and sizes", found == s["first"], (found, s["first"]))
     h.shot("pasted")
     p.finish()
-    p.end()
-    p.note("B timeline %s" % b.titles())
     b.say_nothing_wrong("B")
 
 
-h.run("stranger_copy", [a_first, b_copy], paced_by="state")
+def c_both():
+    p.key("e")
+    p.note("C " + b.said())
+    if not b.panel().profiles:
+        p.on_part(0, 40, 20)
+    b.finish_with("5")
+    area = 1500 - math.pi * 36
+    h.check("C the copy", b.near(b.volume(), 5 * area, 1e-2), (b.volume(), 5 * area))
+    p.end()
+    b.step("Sketch 1", twice=True)
+    h.settle()
+    b.change_size(50, 70)
+    b.finish()
+    h.check(
+        "C the first one's size is its own",
+        b.near(b.volume(), 5 * area, 1e-2),
+        b.volume(),
+    )
+    b.say_nothing_wrong("C")
+    h.shot("part")
+
+
+h.run("stranger_copy", [a_first, b_copy, c_both], paced_by="state")

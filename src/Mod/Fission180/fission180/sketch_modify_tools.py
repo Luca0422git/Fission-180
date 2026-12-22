@@ -78,9 +78,15 @@ class _CurveTool(draw.DrawTool):
         """The sketch's own curve under the pointer (not the axes or projected edges:
         those cannot be changed; not a helper of another curve, such as a spline's control
         circles: build.internal_geometry), or None. Of two curves on top of each other, the
-        drawn one rather than the construction one."""
-        geo = self.geometry()
+        drawn one rather than the construction one. With none under the pointer, one up to
+        twice as far away: what the click will do shows before it (a side of a rectangle
+        clicked six pixels off was not trimmed: the stranger's spanner, 2026-12-22)."""
         tol = draw.pick_pixels() * self._px()
+        found = self._own_curve_within(snap, tol)
+        return found if found is not None else self._own_curve_within(snap, 2 * tol)
+
+    def _own_curve_within(self, snap, tol):
+        geo = self.geometry()
         cached = getattr(self, "_helpers", None)  # (kept with the geometry: every move)
         if cached is None or cached[0] is not geo:
             cached = self._helpers = (geo, build.internal_geometry(self.sketch))

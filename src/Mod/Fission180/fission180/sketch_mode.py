@@ -216,6 +216,7 @@ SPLINE_COMMANDS = (
 )
 SPLINE_STEP = "Add Sketch B-Spline"
 ELLIPSE_STEP = "Add sketch ellipse"  # FreeCAD's Ellipse tool's undo step
+SIZE_BESIDE_PX = 30  # how far beyond its circle the text of a typed size is written
 LINE_STEP = "Add sketch line"  # ...and its Line tool's
 RECTANGLE_STEP = "Add sketch box"  # ...and its rectangle tools'
 SLIVER_PIXELS = 2.5  # a rectangle thinner than this on the screen, not typed so, is none
@@ -1825,7 +1826,8 @@ class SketchSession:
                 splines = [i for i in new if geometry[i].TypeId == helpers.BSPLINE]
             if ELLIPSE_STEP in steps:
                 ellipses = [i for i in new if geometry[i].TypeId == helpers.ELLIPSE]
-            if not splines and not ellipses and not centerlines:
+            sizes = self._sizes_inside(new, geometry)
+            if not splines and not ellipses and not centerlines and not sizes:
                 return
             from . import recent
 
@@ -1854,7 +1856,11 @@ class SketchSession:
                     from . import sketch_centerline
 
                     sketch_centerline.set_centerline(sketch, centerlines, True)
-                sketch.solve()
+                for index, distance in sizes:
+                    sketch.setLabelDistance(index, distance)
+                    sketch.setLabelPosition(index, math.pi / 4.0)
+                if splines or ellipses or centerlines:
+                    sketch.solve()
             except Exception:
                 transactions.close(doc, abort=True)
                 raise
@@ -1868,6 +1874,20 @@ class SketchSession:
                 infer.invalidate()
         except Exception as exc:
             warn("sketch helpers: %s" % exc)
+
+    def _sizes_inside(self, new, geometry):
+        """[(constraint, label distance)] of the sizes typed for new circles that FreeCAD wrote
+        across the circle's middle: they go beside the circle, as Fusion writes them. There the
+        text hid the middle, and a press on it took the text, not the point (the stranger's
+        cam and lattice, 2026-12-22)."""
+        circles = [i for i in new if geometry[i].TypeId == "Part::GeomCircle"]
+        if not circles or self.infer is None or not self.infer.last_px:
+            return []
+        out = []
+        for index, c in enumerate(self.sketch.Constraints):
+            if c.Type in ("Diameter", "Radius") and c.First in circles and c.LabelDistance < 0:
+                out.append((index, SIZE_BESIDE_PX * self.infer.last_px))
+        return out
 
     def _level_ellipse(self, major):
         """The major axis of an ellipse just drawn within HVDegrees of level or upright

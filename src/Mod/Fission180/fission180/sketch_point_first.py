@@ -7,7 +7,7 @@ the press took hold of the dimension instead (the stranger's cam, 2026-12-22). A
 point is the smallest thing there, so it wins, as the end of a line wins over the line.
 
 While the pointer is within the pick radius of a point, the constraints and dimensions of the
-open sketch let the mouse through: an SoPickStyle before FreeCAD's "ConstraintGroup" node, and
+open sketch let the mouse through (but for a dimension's own text written over the point): an SoPickStyle before FreeCAD's "ConstraintGroup" node, and
 one after it that gives the rest its own style back. Anywhere else on them (their text, their
 arrows, a constraint's sign beside the point) nothing changes."""
 
@@ -52,7 +52,12 @@ class PointFirst:
         if not view.ok:
             return False
         reach = infer._pick_pixels(view.ratio) * view.px
-        return core.nearest_vertex(view.raw, session.infer._geometry()[0], reach) is not None
+        if core.nearest_vertex(view.raw, session.infer._geometry()[0], reach) is None:
+            return False
+        from . import sketch_dimension_tool
+
+        # (a dimension's own text over the point: a press or a double-click there means it)
+        return sketch_dimension_tool.dimension_at(session, event.position()) is None
 
     def _put_in(self, coin):
         from . import sketch_mode

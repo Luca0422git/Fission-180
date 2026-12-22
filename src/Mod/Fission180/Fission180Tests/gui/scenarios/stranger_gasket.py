@@ -7,8 +7,8 @@ A  R, two clicks; D on the bottom edge where the Y axis crosses it: the edge is 
 B  Fillet 10 on the four corners: four equal arcs.
 C  C, fourteen clicks, 6 typed after each: fourteen holes of 6, none of another size.
 D  Halfway through a circle Ctrl+Z takes back its centre only; Esc ends the tool.
-E  Extrude 2: the area worked out by hand. A chamfer and a shelled... edit: the width is
-   changed to 140 after three later steps: every step follows.
+E  Extrude 2: the volume worked out by hand.
+F  Press Pull 1 more, then the width in the sketch from 120 to 140: the part follows.
 """
 
 import math
@@ -42,6 +42,12 @@ def a_plate():
     p.at(55, 38)
     p.key("escape")
     p.key("d")
+    p.at(-20, 10)
+    p.typed("1")
+    from fission180 import sketch_mode
+
+    said = sketch_mode.current().tool.hint_text() or ""
+    h.check("A a size typed for nothing: told what to click", "click a line" in said, said)
     p.at(0, -40)
     p.at(0, -55)
     p.typed("120\n")
@@ -98,7 +104,11 @@ def d_undo_in_the_middle():
     p.key("escape")
     p.key("escape")
     big = [g for g in curves("Circle") if b.near(g.Radius, 17.5)]
-    h.check("D the middle hole", len(big) == 1 and len(curves("Circle")) == 15, len(curves("Circle")))
+    h.check(
+        "D the middle hole",
+        len(big) == 1 and len(curves("Circle")) == 15,
+        len(curves("Circle")),
+    )
 
 
 def flat(width):
@@ -112,12 +122,15 @@ def e_part():
         p.on_part(s["box"][0] + 60 - 25, 0, 0)
     b.finish_with("2")
     p.end()
-    h.check("E the plate", b.near(b.volume(), 2 * flat(120), 1e-2), (b.volume(), 2 * flat(120)))
+    h.check(
+        "E the plate",
+        b.near(b.volume(), 2 * flat(120), 1e-2),
+        (b.volume(), 2 * flat(120)),
+    )
     p.note("timeline %s" % b.titles())
 
 
 def f_later_steps():
-    """Three later steps: a thicker plate, a round edge... then the width."""
     p.key("q")
     p.on_part(s["box"][0] + 60 - 25, 0, 2)
     b.finish_with("1")
@@ -127,7 +140,11 @@ def f_later_steps():
     h.settle()
     b.change_size(120, 140)
     b.finish()
-    h.check("F 140 wide", b.near(b.volume(), 3 * flat(140), 1e-2), (b.volume(), 3 * flat(140)))
+    h.check(
+        "F 140 wide",
+        b.near(b.volume(), 3 * flat(140), 1e-2),
+        (b.volume(), 3 * flat(140)),
+    )
     b.say_nothing_wrong("F after the edit")
     h.shot("part")
 

@@ -63,7 +63,11 @@ def b_slot():
     p.state("B")
     p.listed("B")
     arcs = [g for g in h.in_sketch().Geometry if g.TypeId == "Part::GeomArcOfCircle"]
-    h.check("B the slot is half an inch wide", [round(g.Radius, 6) for g in arcs] == [6.35, 6.35], arcs)
+    h.check(
+        "B the slot is half an inch wide",
+        [round(g.Radius, 6) for g in arcs] == [6.35, 6.35],
+        arcs,
+    )
     if len(arcs) == 2:
         apart = (arcs[0].Center - arcs[1].Center).Length
         h.check("B and two inches between its centres", b.near(apart, 2 * IN), apart)

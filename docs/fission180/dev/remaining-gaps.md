@@ -182,3 +182,10 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   does, folder cards dragged; Move / Copy of folders was there since wave 7), G-32 (DWG in and out through a
   free converter, with help to get one), G-33 (value box on the decal's scale arrow), G-60 (decals listed in
   every copy, kept when a face moves and changes shape at once), G-65 but for curved SAT (FBX, USD, flat SAT).
+- **sketch** (2026-12-22, `parity/sketch`): G-87 AutoConstrain, Finish with AutoConstrain and
+  Intersection Curve; G-44 a sketch stays on when its face is there without the suppressed step;
+  G-02 the last piece, a driven size between two parallel projected edges (Break Link, sizes to
+  projected edges and projections found again were built between 2026-11 and 2026-12-18). Found
+  closed already: G-09 Centerline (wave 7), G-12 (every body rolls back while an older sketch is
+  open, 2026-12-18). G-30 was no gap: Fusion scales a sketch uniformly only (its API: "if the scaling
+  is non-uniform, this collection cannot contain sketches"); Fission 180 says so in words.

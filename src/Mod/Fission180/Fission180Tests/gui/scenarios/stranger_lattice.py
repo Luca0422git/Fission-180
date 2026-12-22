@@ -78,7 +78,11 @@ def d_part():
     h.settle()
     b.change_size(8, 10)
     b.finish()
-    h.check("D all fifteen are 10", b.near(b.volume(), want(10), 1e-2), (b.volume(), want(10)))
+    h.check(
+        "D all fifteen are 10",
+        b.near(b.volume(), want(10), 1e-2),
+        (b.volume(), want(10)),
+    )
     b.say_nothing_wrong("D")
     h.shot("part")
 

@@ -625,6 +625,9 @@ class PickConstraint(draw.DrawTool):
             # a click on a circle's centre picks the circle
             if vertex[0][1] == 3 and vertex[0][0] >= 0 and (vertex[0][0], 0) not in out:
                 out.append((vertex[0][0], 0))
+        if not out:  # nothing right there: a curve up to twice as far away (it lights up)
+            out = [(index, 0) for index in geo.curves_under(snap.raw, 2 * tol, kinds=CURVES)]
+            out = [item for item in out if item[0] not in icore.AXES]
         return out
 
     def item_at(self, snap):

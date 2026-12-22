@@ -75,7 +75,11 @@ def b_flanks():
         end = curve(flanks()[-1]).EndPoint
         gap = math.hypot(end.x - clicked[0], end.y - clicked[1]) / p.one_pixel()
         h.check("B the flank ends within 12 pixels of its click", gap <= 12, "%.1f px" % gap)
-        h.check("B the small circle did not move", b.near(small().Center.y, up, 1e-3), small().Center)
+        h.check(
+            "B the small circle did not move",
+            b.near(small().Center.y, up, 1e-3),
+            small().Center,
+        )
     p.state("B")
     h.shot("flanks")
 
@@ -92,7 +96,10 @@ def c_tangent():
             p.at(*middle_of(i))
             p.at(side * 3, small().Center.y + math.sqrt(64 - 9))
     p.key("escape")
-    h.check("C both flanks touch both circles", max(off(i)[k] for i in flanks() for k in (0, 1)) < 1e-6)
+    h.check(
+        "C both flanks touch both circles",
+        max(off(i)[k] for i in flanks() for k in (0, 1)) < 1e-6,
+    )
     h.check("C nothing fights", not h.in_sketch().ConflictingConstraints)
     p.state("C")
 
@@ -141,4 +148,8 @@ def f_part():
     h.shot("part")
 
 
-h.run("stranger_cam", [a_circles, b_flanks, c_tangent, d_trim, e_drag, f_part], paced_by="state")
+h.run(
+    "stranger_cam",
+    [a_circles, b_flanks, c_tangent, d_trim, e_drag, f_part],
+    paced_by="state",
+)
