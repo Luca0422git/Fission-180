@@ -779,16 +779,19 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     original = mesh
     if fit is None:
         fit = method in ("Prismatic", "Organic")
+    first = None
     tried = fit and method == "Prismatic" and mesh.CountFacets >= FIT_FIRST and mesh.countComponents() == 1
     if tried:
-        fitted = _fitted_solid(mesh)
-        if fitted is not None and _crosses_nowhere(fitted):
-            return fitted
-        if fitted is None and fit == "only":
+        first = _fitted_solid(mesh)
+        if first is not None and _crosses_nowhere(first):
+            return first
+        if first is None and fit == "only":
             raise InsertError("Its faces could not be fitted.")
     mesh, clean = _untangled(mesh)
     mesh = _without_crumbs(original, mesh)
     parted = original if _only_folds(original, mesh) else mesh
+    if first is not None and (mesh is original or parted is original):
+        return first  # (the mesh cuts itself nowhere, or only where its noise folds over)
     if parted.countComponents() > 1:
         return _solid_of_parts(parted, method, tolerance, fit)
     if fit:
