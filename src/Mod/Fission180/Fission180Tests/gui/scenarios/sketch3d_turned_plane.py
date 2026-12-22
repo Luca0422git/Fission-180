@@ -8,6 +8,7 @@ A sketch on XY, 3D Sketch on, Line; the origin.
   B  a click 20 out along the turned plane's Y: the line runs there, 30 degrees up
   C  length 10 and angle 90 typed: 10 more along the same slanted direction
   D  a click on a ball straightens the planes again; the next command starts straight too
+  E  with straight planes a click on a ball is a click like any other: the point goes there
 """
 
 import math
@@ -126,6 +127,20 @@ def straight():
 
 def again():
     h.check("D the next Line starts on straight planes", layer().turn is None, layer().turn)
+    click((0, -30, 0))
+
+
+def on_ball():
+    ball = st.tool().manipulator.handles["Z"]
+    s["ball"] = V(*ball)
+    click(ball)
+
+
+def drawn():
+    chain = [V(*p) for p, _tie in st.tool().chain]
+    h.check("E a click on a ball of straight planes draws there",
+            len(chain) == 2 and (chain[1] - s["ball"]).Length < 0.5, (chain, s["ball"]))
+    st.esc()
     st.esc()
 
 
@@ -136,6 +151,6 @@ def done():
 h.run(
     "sketch3d_turned_plane",
     st.start_steps("Sketch3DTurned")
-    + [setup, line, origin, turn, turned, slanted, typed, straight, line, again, done],
+    + [setup, line, origin, turn, turned, slanted, typed, straight, line, again, on_ball, drawn, done],
     paced_by="state",
 )

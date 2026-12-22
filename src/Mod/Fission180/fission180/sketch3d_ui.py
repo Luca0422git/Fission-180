@@ -1561,15 +1561,21 @@ class Line3D(draw.DrawTool):
         return True
 
     def _let_go_handle(self):
+        """The ball let go. False when that was a plain click with the planes straight: it is the
+        click of a point like any other (a triangle's last corner lay under a ball)."""
         held, self._turning = self._turning, None
         if not held["moved"]:
+            if held["frame"] is None:
+                return False
             layer(self.session).turn = None  # (a click: the planes are straight again)
         log("3D Sketch: drawing on the %s" % self._plane_name())
         self._show_manipulator()
         self._tell()
+        return True
 
     def pressed(self, snap, view):
-        if self._grab_handle():
+        self._plane_press = self._turning = None
+        if (snap is None or snap.on != "point") and self._grab_handle():
             return
         plane = self.manipulator.plane_at(self.press_pos) if self.press_pos is not None else None
         last = self.chain[-1][0] if self.chain else None
@@ -1582,8 +1588,7 @@ class Line3D(draw.DrawTool):
         self._plane_press = plane
 
     def released(self, press_snap, snap, moved):
-        if self._turning is not None:
-            self._let_go_handle()
+        if self._turning is not None and self._let_go_handle():
             return
         plane = getattr(self, "_plane_press", None)
         if plane is not None:
