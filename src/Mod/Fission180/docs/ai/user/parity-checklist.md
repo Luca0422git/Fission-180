@@ -11,9 +11,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 641 / 714 (89.8%)**
+**Fusion commands present: 643 / 714 (90.1%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **640 / 643 (99.5%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **642 / 643 (99.8%)**.
 
 What the number means:
 
@@ -124,15 +124,15 @@ What the number means:
 | | Ring | 9 | 9 | 100.0% |
 | | Overflow list | 8 | 8 | 100.0% |
 | | While a command runs | 2 | 2 | 100.0% |
-| **BROWSER** | all | **121** | **119** | **98.3%** |
+| **BROWSER** | all | **121** | **121** | **100.0%** |
 | | Design (top node) | 13 | 13 | 100.0% |
 | | Units | 1 | 1 | 100.0% |
 | | Named Views | 1 | 1 | 100.0% |
 | | Named view | 3 | 3 | 100.0% |
 | | Origin | 1 | 1 | 100.0% |
 | | Folder (Bodies, Sketches, Construction...) | 1 | 1 | 100.0% |
-| | Component | 30 | 29 | 96.7% |
-| | Body | 20 | 19 | 95.0% |
+| | Component | 30 | 30 | 100.0% |
+| | Body | 20 | 20 | 100.0% |
 | | Mesh body | 5 | 5 | 100.0% |
 | | Sketch | 11 | 11 | 100.0% |
 | | Construction plane, axis or point | 6 | 6 | 100.0% |
@@ -178,11 +178,6 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 ### MESH (1)
 
 - MODIFY > Convert Face Groups (not sure)
-
-### BROWSER (2)
-
-- Component > Display Detail Control (not sure)
-- Body > Display Detail Control (not sure)
 
 ## Present in another place
 
