@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 722 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet. A model without "rules" builds with the step language's first rules, as it was written: on XZ its plus goes to -Y, its automatic operation looks at the current body only. Your tool calls follow the newest rules (plus is +Y on XZ, as on Fusion's Front plane; every shown body counts for the automatic operation).
+Fission 180's golden models are 728 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet. A model without "rules" builds with the step language's first rules, as it was written: on XZ its plus goes to -Y, its automatic operation looks at the current body only. Your tool calls follow the newest rules (plus is +Y on XZ, as on Fusion's Front plane; every shown body counts for the automatic operation).
 
 ## By feature
 
@@ -347,6 +347,39 @@ Each model is listed under its first tag; its other tags follow it.
 - `plastic_rule_boss_wall`: A plastic rule's wall drives a Constant Thickness boss (rule edited to 2.5 mm) [boss, rules]
 - `plastic_rule_edit_moves_boss`: Editing the plastic rule moves the boss that follows it (2 mm -> 2.5 mm) [boss, rules]
 
+### pattern (30)
+
+- `book_pattern_bodies_follow_quantity`: Metric Bolt: a pattern of bodies whose Quantity is a parameter; the parameter changed from 3 to 5, then to 2 [rectangular, bodies, parameter, book]
+- `book_pattern_repeats_split_face`: Saturn V: a feature pattern with a Split Face among its features [split, book]
+- `flange_polar_holes`: Disc r40 x 10 with 6 holes r4 on a circular pattern [circular]
+- `modify2_pattern_adjust_to_slope`: Wedge, a hole cut from below up to the sloped top, repeated 3 times with Compute Option Adjust [compute-option, adjust, fusion-dialog]
+- `modify2_pattern_identical_to_slope`: The same wedge and hole, repeated 3 times with Compute Option Identical [compute-option, identical, fusion-dialog]
+- `modify2_pattern_multibody_cut`: Two boxes, one cut through both, repeated 3 times: the copies cut both bodies [multi-body, extrude, fusion-dialog]
+- `modify2_pattern_path_auto_start`: The same boss and L path, the pattern starting by itself (nearest the boss) [path, start-point, fusion-dialog]
+- `modify2_pattern_path_start_point`: Box 40x40x10, a boss repeated along an L path that starts a quarter of the way along it [path, start-point, fusion-dialog]
+- `pattern_adjust_hole_to_slope`: A counterbored hole to a slanted face: every copy as deep as the slope is there [adjust]
+- `pattern_adjust_post_and_round`: Posts up to a slanted plane with a rounded edge: every copy has its round on its own top [adjust]
+- `pattern_adjust_revolve_to_plane`: A ring segment turned to a plane: every copy turns as far as the plane is from it [adjust]
+- `pattern_bodies_in_moved_component`: A body in a component turned 90 degrees and moved 100 along X, patterned along its own X: the copy lands beside it [rectangular, bodies, new-body, components, fusion-dialog]
+- `pattern_bodies_move_original_after`: A body patterned along X (Spacing 50, Quantity 3), then the original moved 20 up: the copies stay [rectangular, bodies, new-body, move, fusion-dialog]
+- `pattern_bodies_rect_new`: A 20x10x5 body patterned along X (Spacing 30, Quantity 3): two new bodies [rectangular, bodies, new-body, fusion-dialog]
+- `pattern_circ_after_primitive_off_origin`: A box primitive centred on the origin (its corner at -20, -20), a hole r2 at (12, 0) cut through it, a Circular Pattern of the hole about Z, 4: the copies are where the holes go (wave 7, the book replay: a feature made after a primitive that is not at the origin) [circular, primitive, book-replay]
+- `pattern_circ_faces_bolt_circle`: Disc r40x10: the wall of a hole r4 patterned around Z, Full, 6 (Pattern Type Faces) [circular, faces, fusion-dialog]
+- `pattern_circ_suppressed_bodies`: A 4x4x4 body patterned around Z (Full, 4) into new bodies, one copy suppressed [circular, bodies, suppression, fusion-dialog]
+- `pattern_circ_symmetric_holes`: Disc r40x10, a hole r4 at (30, 0) patterned Symmetric, 2 per side over 60 degrees [circular, symmetric, fusion-dialog]
+- `pattern_edit_keeps_later_fillet`: A hole pattern, a fillet on the patterned part's edge, then one copy suppressed [rectangular, edit, suppression, fillet, fusion-dialog]
+- `pattern_edit_quantity_fusion`: Hole pattern edited in the dialog from 3 over 20 mm to 5 over 40 mm [rectangular, edit, fusion-dialog]
+- `pattern_fission180_extrude`: A tapered column (Fission 180's own extrude: taper to a face) repeated along X [rectangular, features, fusion-dialog]
+- `pattern_path_bosses`: Box 40x30x10, a boss r2x4 repeated 4 times over 30 mm of a sketch line [path, fusion-dialog]
+- `pattern_path_circle_turned`: A 4x2 boss repeated 4 times round a circle path, Orientation Path Direction [path, orientation, fusion-dialog]
+- `pattern_quantity_parameter`: A row of holes whose Quantity is a parameter n; n changed from 3 to 5 [rectangular, parameter, fusion-dialog]
+- `pattern_rect_features_any_order`: A boss with a hole in it, picked hole first, repeated along X: each copy keeps its hole [rectangular, features, order, fusion-dialog]
+- `pattern_rect_hole_grid_fusion`: Plate 60x40x5, a 3x2 Rectangular Pattern of a hole (Fusion dialog, Extent) [rectangular, fusion-dialog]
+- `pattern_rect_suppressed`: Plate 60x40x5, a 3x2 hole pattern with the middle copy of the back row suppressed [rectangular, suppression, fusion-dialog]
+- `pattern_rect_symmetric_bosses`: Plate 60x40x5 centred, a boss r3x4 patterned symmetric 3x2 per side (15 bosses) [rectangular, symmetric, fusion-dialog]
+- `pattern_symmetric_parameter`: A tab patterned Symmetric with Spacing = gap; gap changed from 20 to 30 [rectangular, symmetric, parameter, fusion-dialog]
+- `plate_hole_grid`: Plate 60x40x5 with a 3x2 rectangular pattern of holes [rectangular]
+
 ### press-pull (30)
 
 - `modify2_presspull_modify_extrude`: Press Pull, Offset Type Modify Existing Feature: the box's top pulled 5 mm makes the extrude 15 long [offset-type, fusion-dialog]
@@ -410,36 +443,6 @@ Each model is listed under its first tag; its other tags follow it.
 - `bodies_split_sketch_line`: Split Body with a sketch line across the box's diagonal: two wedges [split, sketch-tool]
 - `bodies_split_two_planes`: Split Body with two splitting tools at once (YZ and XZ planes): four bodies, one step [split]
 - `bodies_split_yz`: A box centred on the origin split by the YZ origin plane into two bodies [split]
-
-### pattern (27)
-
-- `book_pattern_bodies_follow_quantity`: Metric Bolt: a pattern of bodies whose Quantity is a parameter; the parameter changed from 3 to 5, then to 2 [rectangular, bodies, parameter, book]
-- `book_pattern_repeats_split_face`: Saturn V: a feature pattern with a Split Face among its features [split, book]
-- `flange_polar_holes`: Disc r40 x 10 with 6 holes r4 on a circular pattern [circular]
-- `modify2_pattern_adjust_to_slope`: Wedge, a hole cut from below up to the sloped top, repeated 3 times with Compute Option Adjust [compute-option, adjust, fusion-dialog]
-- `modify2_pattern_identical_to_slope`: The same wedge and hole, repeated 3 times with Compute Option Identical [compute-option, identical, fusion-dialog]
-- `modify2_pattern_multibody_cut`: Two boxes, one cut through both, repeated 3 times: the copies cut both bodies [multi-body, extrude, fusion-dialog]
-- `modify2_pattern_path_auto_start`: The same boss and L path, the pattern starting by itself (nearest the boss) [path, start-point, fusion-dialog]
-- `modify2_pattern_path_start_point`: Box 40x40x10, a boss repeated along an L path that starts a quarter of the way along it [path, start-point, fusion-dialog]
-- `pattern_bodies_in_moved_component`: A body in a component turned 90 degrees and moved 100 along X, patterned along its own X: the copy lands beside it [rectangular, bodies, new-body, components, fusion-dialog]
-- `pattern_bodies_move_original_after`: A body patterned along X (Spacing 50, Quantity 3), then the original moved 20 up: the copies stay [rectangular, bodies, new-body, move, fusion-dialog]
-- `pattern_bodies_rect_new`: A 20x10x5 body patterned along X (Spacing 30, Quantity 3): two new bodies [rectangular, bodies, new-body, fusion-dialog]
-- `pattern_circ_after_primitive_off_origin`: A box primitive centred on the origin (its corner at -20, -20), a hole r2 at (12, 0) cut through it, a Circular Pattern of the hole about Z, 4: the copies are where the holes go (wave 7, the book replay: a feature made after a primitive that is not at the origin) [circular, primitive, book-replay]
-- `pattern_circ_faces_bolt_circle`: Disc r40x10: the wall of a hole r4 patterned around Z, Full, 6 (Pattern Type Faces) [circular, faces, fusion-dialog]
-- `pattern_circ_suppressed_bodies`: A 4x4x4 body patterned around Z (Full, 4) into new bodies, one copy suppressed [circular, bodies, suppression, fusion-dialog]
-- `pattern_circ_symmetric_holes`: Disc r40x10, a hole r4 at (30, 0) patterned Symmetric, 2 per side over 60 degrees [circular, symmetric, fusion-dialog]
-- `pattern_edit_keeps_later_fillet`: A hole pattern, a fillet on the patterned part's edge, then one copy suppressed [rectangular, edit, suppression, fillet, fusion-dialog]
-- `pattern_edit_quantity_fusion`: Hole pattern edited in the dialog from 3 over 20 mm to 5 over 40 mm [rectangular, edit, fusion-dialog]
-- `pattern_fission180_extrude`: A tapered column (Fission 180's own extrude: taper to a face) repeated along X [rectangular, features, fusion-dialog]
-- `pattern_path_bosses`: Box 40x30x10, a boss r2x4 repeated 4 times over 30 mm of a sketch line [path, fusion-dialog]
-- `pattern_path_circle_turned`: A 4x2 boss repeated 4 times round a circle path, Orientation Path Direction [path, orientation, fusion-dialog]
-- `pattern_quantity_parameter`: A row of holes whose Quantity is a parameter n; n changed from 3 to 5 [rectangular, parameter, fusion-dialog]
-- `pattern_rect_features_any_order`: A boss with a hole in it, picked hole first, repeated along X: each copy keeps its hole [rectangular, features, order, fusion-dialog]
-- `pattern_rect_hole_grid_fusion`: Plate 60x40x5, a 3x2 Rectangular Pattern of a hole (Fusion dialog, Extent) [rectangular, fusion-dialog]
-- `pattern_rect_suppressed`: Plate 60x40x5, a 3x2 hole pattern with the middle copy of the back row suppressed [rectangular, suppression, fusion-dialog]
-- `pattern_rect_symmetric_bosses`: Plate 60x40x5 centred, a boss r3x4 patterned symmetric 3x2 per side (15 bosses) [rectangular, symmetric, fusion-dialog]
-- `pattern_symmetric_parameter`: A tab patterned Symmetric with Spacing = gap; gap changed from 20 to 30 [rectangular, symmetric, parameter, fusion-dialog]
-- `plate_hole_grid`: Plate 60x40x5 with a 3x2 rectangular pattern of holes [rectangular]
 
 ### draft (26)
 
@@ -744,6 +747,16 @@ Each model is listed under its first tag; its other tags follow it.
 - `sf_gear_rack`: Rack on XY: module 2, 10 teeth, 20 degrees, root fillet 0.5, 5 mm under the root, 6 thick [rack]
 - `sf_gear_spur_basic`: Spur gear on XY: module 2, 24 teeth, 20 degrees, root fillet 0.5, 10 thick, 10 mm bore [spur]
 
+### reference-stability (7)
+
+- `deep_edit_flange`: A gearbox flange: its thickness, then its diameter, changed 20 steps later [edit, flange]
+- `deep_edit_motor_bracket`: A motor bracket: its width changed 20 steps later [edit, bracket]
+- `deep_edit_pi5_case`: A Raspberry Pi 5 case: its height, then its width, changed 20 steps later [edit, case]
+- `edit_extrude_then_shell`: Shelled box whose extrude height is edited 30 -> 50 [edit, shell]
+- `edit_fillet_radius`: Fillet all edges r1, then edit radius to 3 [edit, fillet]
+- `edit_pattern_count`: Hole pattern count edited from 3 to 5 [edit, pattern]
+- `edit_width_after_fillet_and_hole`: Change the first sketch's width after fillet + hole [edit]
+
 ### web (7)
 
 - `sf_web_arc`: Web: a half circle r10 on the rim, its free ends carried on to the near wall [fusion-web]
@@ -786,13 +799,6 @@ Each model is listed under its first tag; its other tags follow it.
 - `emboss_cylinder_rect`: Emboss a 10x4 rectangle 1 mm round a cylinder r20 (wrapped like a label) [cylinder]
 - `emboss_flat_deboss`: Deboss a 10x4 rectangle 1 mm into the top of a 40x20x10 block
 - `emboss_flat_rect`: Emboss a 10x4 rectangle 1 mm up on the top of a 40x20x10 block [basic]
-
-### reference-stability (4)
-
-- `edit_extrude_then_shell`: Shelled box whose extrude height is edited 30 -> 50 [edit, shell]
-- `edit_fillet_radius`: Fillet all edges r1, then edit radius to 3 [edit, fillet]
-- `edit_pattern_count`: Hole pattern count edited from 3 to 5 [edit, pattern]
-- `edit_width_after_fillet_and_hole`: Change the first sketch's width after fillet + hole [edit]
 
 ### cut (3)
 
@@ -888,9 +894,9 @@ Each model is listed under its first tag; its other tags follow it.
 | `anim_show_hide` | `anim_show_hide` | 1 | `anim_sequential_transform_reverse` |
 | `anim_storyboard` | `anim_storyboard` | 2 | `anim_auto_explode_one_level`, `anim_sequential_transform_reverse` |
 | `anim_transform` | `anim_transform` | 1 | `anim_sequential_transform_reverse` |
-| `blend_chamfer` | `chamfer` | 16 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `book_carabiner_full_round_4` |
+| `blend_chamfer` | `chamfer` | 19 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `book_carabiner_full_round_4` |
 | `blend_edit` | `edit_step` | 1 | `blend_edit_keeps_later_chamfer` |
-| `blend_fillet` | `fillet` | 17 | `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature`, `blend_fillet_edit_radius`, `blend_fillet_presspull_radius`, `blend_fillet_slot_chain` |
+| `blend_fillet` | `fillet` | 21 | `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature`, `blend_fillet_edit_radius`, `blend_fillet_presspull_radius`, `blend_fillet_slot_chain` |
 | `blend_insert` | `fillet`, `chamfer` | 1 | `blend_insert_chamfer_before_fillet` |
 | `blend_radius_expect` | (a test helper) | 2 | `fillet2_variable_points`, `live_fillet2_variable_points` |
 | `body_material` | `physical_material` | 2 | `export_report_design`, `inspect_com_materials` |
@@ -902,28 +908,28 @@ Each model is listed under its first tag; its other tags follow it.
 | `cam_post` | `cam_post` | 1 | `cam_plate_face_contour_drill` |
 | `cam_setup` | `cam_setup` | 3 | `cam_block_contour3d`, `cam_block_side_setup`, `cam_plate_face_contour_drill` |
 | `chamfer` | (a test helper) | 3 | `carabiner_full_round`, `chamfer_one_edge`, `chamfer_top_edges` |
-| `check` | (a test helper) | 94 | `blend_edit_keeps_later_chamfer`, `blend_fillet_edit_radius`, `blend_insert_chamfer_before_fillet`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool` |
-| `circular_pattern` | `circular_pattern` | 4 | `pattern_circ_after_primitive_off_origin`, `pattern_circ_faces_bolt_circle`, `pattern_circ_suppressed_bodies`, `pattern_circ_symmetric_holes` |
+| `check` | (a test helper) | 97 | `blend_edit_keeps_later_chamfer`, `blend_fillet_edit_radius`, `blend_insert_chamfer_before_fillet`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool` |
+| `circular_pattern` | `circular_pattern` | 6 | `deep_edit_flange`, `pattern_adjust_revolve_to_plane`, `pattern_circ_after_primitive_off_origin`, `pattern_circ_faces_bolt_circle`, `pattern_circ_suppressed_bodies` |
 | `com_expect` | (a test helper) | 2 | `inspect_com_interference`, `inspect_com_materials` |
 | `combine` | `combine` | 10 | `bodies_combine_cut`, `bodies_combine_cut_cylinder`, `bodies_combine_edit_operation`, `bodies_combine_follows_tool`, `bodies_combine_intersect` |
 | `component_move` | `move_copy` | 5 | `anim_auto_explode_one_level`, `anim_sequential_transform_reverse`, `comp_move_captured_roll`, `comp_move_rotate_pivot`, `pattern_bodies_in_moved_component` |
 | `component_paste` | `copy_component` | 3 | `comp_paste_instance_follows`, `comp_paste_new_independent`, `export_report_design` |
 | `component_pattern` | `pattern_components` | 2 | `comp_pattern_circular_6`, `comp_pattern_rect_extent` |
 | `components_from_bodies` | `components_from_bodies` | 10 | `anim_auto_explode_one_level`, `anim_sequential_transform_reverse`, `comp_move_captured_roll`, `comp_move_rotate_pivot`, `comp_paste_instance_follows` |
-| `construct` | `construct_plane`, `construct_axis`, `construct_point` | 6 | `inspect_angle_plane_notch`, `inspect_construct_all`, `inspect_midplane_hole`, `inspect_offset_plane_boss`, `inspect_offset_plane_to_object` |
+| `construct` | `construct_plane`, `construct_axis`, `construct_point` | 7 | `inspect_angle_plane_notch`, `inspect_construct_all`, `inspect_midplane_hole`, `inspect_offset_plane_boss`, `inspect_offset_plane_to_object` |
 | `construct_expect` | (a test helper) | 6 | `inspect_angle_plane_notch`, `inspect_construct_all`, `inspect_midplane_hole`, `inspect_offset_plane_boss`, `inspect_offset_plane_to_object` |
 | `construct_extrude` | (a test helper) | 5 | `inspect_angle_plane_notch`, `inspect_midplane_hole`, `inspect_offset_plane_boss`, `inspect_offset_plane_to_object`, `inspect_three_points_oblique_hole` |
 | `delete` | `delete_step` | 6 | `book_thread_survives_deleted_chamfer`, `extrude_multi_cut_timeline`, `extrude_multi_join_delete`, `hole_second_survives_first`, `tl_delete_before_fillet` |
 | `delete_bodies` | `delete_bodies` | 2 | `bodies_combine_new_body_target_deleted`, `bodies_combine_tool_deleted` |
 | `delete_face` | `delete_face` | 2 | `bodies_delete_face_fillet`, `bodies_delete_face_hole` |
-| `edit` | `set_sketch_dimension`, `edit_step` | 37 | `blend_fillet_edit_radius`, `bodies_combine_follows_tool`, `book_thread_face_offset`, `boundary_fill_box_one_cell`, `comp_paste_instance_follows` |
+| `edit` | `set_sketch_dimension`, `edit_step` | 40 | `blend_fillet_edit_radius`, `bodies_combine_follows_tool`, `book_thread_face_offset`, `boundary_fill_box_one_cell`, `comp_paste_instance_follows` |
 | `emboss` | `emboss` | 4 | `emboss_cylinder_deboss`, `emboss_cylinder_rect`, `emboss_flat_deboss`, `emboss_flat_rect` |
 | `expect_bodies` | (a test helper) | 78 | `boundary_fill_box_one_cell`, `boundary_fill_box_two_cells`, `boundary_fill_join_plate`, `extrude_multi_cut`, `extrude_multi_cut_all` |
 | `expect_component` | (a test helper) | 1 | `sf_cylinder_new_component` |
 | `expect_move_refused` | (a test helper) | 1 | `extrude_multi_move` |
 | `expect_radius` | (a test helper) | 1 | `sf_sweep_guide_surface` |
 | `export_report_expect` | (a test helper) | 2 | `export_report_design`, `export_report_sketch_dxf` |
-| `extrude` | `extrude` | 491 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `extrude` | `extrude` | 497 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `fillet` | (a test helper) | 38 | `bodies_delete_face_fillet`, `bracket_inner_fillet`, `edit_fillet_radius`, `edit_width_after_fillet_and_hole`, `fillet_all_edges` |
 | `fillet_sets` | `fillet_sets` | 14 | `fillet2_chamfer_sets_angle_flip`, `fillet2_chord_90_120`, `fillet2_face_and_its_edge_in_two_sets`, `fillet2_presspull_set_radius`, `fillet2_sets_tangent_chain_each` |
 | `full_round` | `full_round_fillet` | 1 | `fillet2_full_round_rib` |
@@ -932,7 +938,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `history_off` | `capture_design_history` | 1 | `direct_history_off_on` |
 | `history_on` | `capture_design_history` | 1 | `direct_history_off_on` |
 | `hole` | `hole` | 3 | `hole_blind`, `hole_counterbore`, `hole_countersink` |
-| `hole_at` | `hole` | 29 | `hardware_auto_wall_similar`, `hardware_bearing_608_bore`, `hardware_countersunk_m4_on_rim`, `hardware_dowel_3x10`, `hardware_hex_m6` |
+| `hole_at` | `hole` | 30 | `hardware_auto_wall_similar`, `hardware_bearing_608_bore`, `hardware_countersunk_m4_on_rim`, `hardware_dowel_3x10`, `hardware_hex_m6` |
 | `hole_points` | `hole` | 1 | `hole_points_flipped` |
 | `import_report_expect` | (a test helper) | 1 | `export_report_imports` |
 | `interference_expect` | (a test helper) | 1 | `inspect_com_interference` |
@@ -953,7 +959,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `pattern_rect` | `pattern` | 3 | `edit_pattern_count`, `plate_hole_grid`, `shell_edit_thickness_own_step` |
 | `press_pull` | `press_pull` | 33 | `blend_fillet_presspull_radius`, `direct_history_off_on`, `direct_split_face_then_press_pull`, `fillet2_presspull_set_radius`, `pp_boss_grow` |
 | `press_pull_type` | `press_pull` | 4 | `modify2_presspull_modify_extrude`, `modify2_presspull_modify_offset`, `modify2_presspull_modify_pocket`, `modify2_presspull_new_offset` |
-| `rectangular_pattern` | `rectangular_pattern` | 19 | `book_pattern_bodies_follow_quantity`, `book_pattern_repeats_split_face`, `mirror_hole_and_its_pattern`, `modify2_pattern_adjust_to_slope`, `modify2_pattern_identical_to_slope` |
+| `rectangular_pattern` | `rectangular_pattern` | 22 | `book_pattern_bodies_follow_quantity`, `book_pattern_repeats_split_face`, `deep_edit_pi5_case`, `mirror_hole_and_its_pattern`, `modify2_pattern_adjust_to_slope` |
 | `remove_bodies` | `remove_bodies` | 1 | `direct_remove_body` |
 | `reopen` | (a test helper) | 20 | `boundary_fill_box_two_cells`, `carabiner_full_round`, `fillet2_two_sets`, `live_fillet2_two_sets`, `picks_fillet_chamfer_kept_after_reopen` |
 | `reopen_check` | (a test helper) | 2 | `extrude_multi_cut_reopen`, `surface3_stitch_join` |
@@ -987,7 +993,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_primitive_edit` | `edit_step` | 4 | `sf_box_pocket_edit_join`, `sf_coil_edit_turns`, `sf_coil_section_inside_outside`, `sf_pipe_triangle_edit` |
 | `sf_refold` | `refold` | 2 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside` |
 | `sf_rest` | `rest` | 3 | `plastic_rest_closed_box`, `plastic_rest_cut`, `plastic_rest_cylinder` |
-| `sf_revolve` | `revolve` | 21 | `modify2_replace_face_cone`, `sf_auto_cut_other_body`, `sf_revolve_cone`, `sf_revolve_construction_follows`, `sf_revolve_cut_other_body` |
+| `sf_revolve` | `revolve` | 22 | `modify2_replace_face_cone`, `pattern_adjust_revolve_to_plane`, `sf_auto_cut_other_body`, `sf_revolve_cone`, `sf_revolve_construction_follows` |
 | `sf_revolve_edit` | `edit_step` | 3 | `sf_revolve_edit_operation`, `sf_revolve_face_profile_follows`, `sf_revolve_to_then_angle` |
 | `sf_rib` | `rib`, `web` | 21 | `sf_rib_arc`, `sf_rib_depth`, `sf_rib_draft`, `sf_rib_draft_edit`, `sf_rib_draft_pull_flipped` |
 | `sf_rib_edit` | `edit_step` | 4 | `sf_rib_draft_edit`, `sf_rib_edit_thickness`, `sf_web_not_extended`, `sf_web_one_side_flip` |
@@ -998,7 +1004,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_scale_sketch` | `scale` | 1 | `modify2_scale_sketch` |
 | `sf_scale_sketch_edit` | `edit_step` | 1 | `modify2_scale_sketch` |
 | `sf_sheet_rule` | `sheet_metal_rule` | 9 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_rule_edit_recomputes`, `sheetmetal_smm_corner_closure_rule_square`, `sm_flat_k_factor`, `sm_flat_lofted_brake_k_factor` |
-| `sf_shell` | `shell` | 13 | `picks_shell_kept_on_taper`, `sf_draft_then_shell`, `sf_shell_both`, `sf_shell_both_edit_presspull`, `sf_shell_both_follows_extrude_edit` |
+| `sf_shell` | `shell` | 14 | `deep_edit_pi5_case`, `picks_shell_kept_on_taper`, `sf_draft_then_shell`, `sf_shell_both`, `sf_shell_both_edit_presspull` |
 | `sf_shell_bodies` | `shell` | 1 | `modify2_shell_two_bodies` |
 | `sf_shell_edit` | `edit_step` | 3 | `sf_shell_both_edit_presspull`, `sf_shell_edit_to_both`, `sf_shell_swap_presspull_follows` |
 | `sf_sm_bend` | `bend` | 14 | `sheetmetal_smm_bend_after_flange`, `sheetmetal_smm_bend_box`, `sheetmetal_smm_bend_center`, `sheetmetal_smm_bend_diagonal`, `sheetmetal_smm_bend_flip_start_45` |
@@ -1021,7 +1027,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_unfold` | `unfold` | 3 | `sm_flat_unfold_cut_refold`, `sm_flat_unfold_cut_refold_inside`, `sm_flat_unfold_one_bend` |
 | `shell` | `shell` | 36 | `edit_extrude_then_shell`, `plastic2_groove_only`, `plastic2_lip_and_groove`, `plastic2_lip_drafted`, `plastic2_lip_open_chain` |
 | `silhouette_split` | `silhouette_split` | 3 | `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere` |
-| `sketch` | `create_sketch` | 622 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
+| `sketch` | `create_sketch` | 628 | `blend_chamfer_angle`, `blend_chamfer_top_face`, `blend_chamfer_two_flip`, `blend_edit_keeps_later_chamfer`, `blend_fillet_boss_feature` |
 | `sketch_extras` | (a test helper) | 1 | `export_report_sketch_dxf` |
 | `sketch_offset_expect` | (a test helper) | 4 | `sketch_offset_circle_symmetric`, `sketch_offset_rect_edit`, `sketch_offset_rounded_fixed_out`, `sketch_offset_slot_fixed_in` |
 | `sketch_polygon` | `sketch_polygon` | 2 | `sketch_inscribed_pentagon`, `sketch_nut_trap_polygon` |

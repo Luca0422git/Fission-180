@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 228 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 229 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -35,6 +35,7 @@ Fission 180 offers 228 tools to AI apps (through MCP, the built-in chat panel an
 | [`set_sketch_dimension`](fission180://docs/reference/set_sketch_dimension.md) | Set sketch dimension | Sketch | SKETCH > double-click a dimension (or MODIFY > Change Parameters, Model Parameters) | changes the design (one undo step) | an open design |
 | [`sketch_delete`](fission180://docs/reference/sketch_delete.md) | Delete in sketch | Sketch | SKETCH > select > Delete | changes the design (one undo step), destructive | an open design |
 | [`sketch_break_link`](fission180://docs/reference/sketch_break_link.md) | Break Link | Sketch | SKETCH > select projected curves > right-click > Break Link | changes the design (one undo step) | an open design |
+| [`sketch_in_space`](fission180://docs/reference/sketch_in_space.md) | 3D Sketch | Sketch | SKETCH PALETTE > 3D Sketch, then Line, 3-Point Arc, Spline, Fillet, the constraints and Sketch Dimension | changes the design (one undo step) | an open design |
 | [`sketch_polygon`](fission180://docs/reference/sketch_polygon.md) | Polygon | Sketch | SKETCH > CREATE > Polygon > Circumscribed / Inscribed Polygon | changes the design (one undo step) | an open design |
 | [`sketch_trim`](fission180://docs/reference/sketch_trim.md) | Trim | Sketch | SKETCH > MODIFY > Trim (T) | changes the design (one undo step) | an open design |
 | [`sketch_text`](fission180://docs/reference/sketch_text.md) | Text | Sketch | SKETCH > CREATE > Text | changes the design (one undo step) | an open design |
@@ -253,7 +254,7 @@ Fission 180 offers 228 tools to AI apps (through MCP, the built-in chat panel an
 - [`redo`](fission180://docs/reference/redo.md): Redo the change undo took back (one AI call or one Fission 180 command at a time; a new change after an undo clears what could be redone).
 - [`save`](fission180://docs/reference/save.md): Save the design.
 - [`new_design`](fission180://docs/reference/new_design.md): Start a new, empty design (with one body) and make it the active one.
-- [`open_design`](fission180://docs/reference/open_design.md): Open a design (.FCStd) or a STEP / IGES file as a new design (its components and bodies kept).
+- [`open_design`](fission180://docs/reference/open_design.md): Open a design (.FCStd) or a STEP / IGES / SAT file as a new design (its components and bodies kept).
 - [`save_as`](fission180://docs/reference/save_as.md): Save the design under a new name (a full path ending in .FCStd); the design then lives there.
 - [`close_design`](fission180://docs/reference/close_design.md): Close a design (default: the active one).
 - [`list_designs`](fission180://docs/reference/list_designs.md): List the open designs: name, label, file, whether it has unsaved changes and which one is active.
@@ -285,6 +286,7 @@ Fission 180 offers 228 tools to AI apps (through MCP, the built-in chat panel an
 - [`set_sketch_dimension`](fission180://docs/reference/set_sketch_dimension.md): Change a sketch dimension: by its name (rectangles made by create_sketch with a name have <name>.width, <name>.height, <name>.x, <name>.y; circles <name>.diameter, <name>.x, <name>.y; any dimension also by the name Change Parameters gives it, d7, get_sketch's parameter) or by its index (get_sketch).
 - [`sketch_delete`](fission180://docs/reference/sketch_delete.md): Delete curves and / or constraints of a sketch by their indexes (get_sketch).
 - [`sketch_break_link`](fission180://docs/reference/sketch_break_link.md): Fusion's Break Link: projected (purple) curves become the sketch's own curves where they are (with the constraints on them; a curve that made no profile becomes a construction curve), kept 3D curves (Include 3D Geometry's, Project to Surface's, Isoparametric) the sketch's own 3D curves.
+- [`sketch_in_space`](fission180://docs/reference/sketch_in_space.md): Draw and hold curves of a sketch that leave its plane: paths for sweep and pipe, rails for loft (a new sketch for them: create_curve_sketch with one point).
 - [`sketch_polygon`](fission180://docs/reference/sketch_polygon.md): Add a regular polygon to a sketch, Fusion's way: center and point, where point is the middle of an edge (circumscribed, default) or a corner (inscribed).
 - [`sketch_trim`](fission180://docs/reference/sketch_trim.md): Trim sketch curves, as clicking Trim at each point in turn: the curve nearest the point loses the piece between its neighbouring intersections.
 - [`sketch_text`](fission180://docs/reference/sketch_text.md): Write text in a sketch (Fusion's sketch Text): its letters become areas you can extrude (profile: the text's id) or emboss.
@@ -437,7 +439,7 @@ Fission 180 offers 228 tools to AI apps (through MCP, the built-in chat panel an
 ## Import and export
 
 - [`export`](fission180://docs/reference/export.md): Export the design's bodies to a file: format step (.step / .stp), stl or 3mf (for 3D printing).
-- [`import_file`](fission180://docs/reference/import_file.md): Bring a file into the active design: STEP / IGES (one component with the file's structure, its bodies and colours), STL / OBJ / 3MF (a mesh body; unit: the file's unit; a 3MF comes in at the unit it names), DXF (its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else in the design's unit), FCStd (another design's bodies as a component; configuration: which of its variants).
+- [`import_file`](fission180://docs/reference/import_file.md): Bring a file into the active design: STEP / IGES (one component with the file's structure, its bodies and colours), SAT (flat-faced bodies), STL / OBJ / 3MF / FBX / USD (a mesh body; unit: the file's unit; a 3MF, FBX or USD comes in at the unit it names), DXF or DWG (DWG with a free converter installed; its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else in the design's unit), FCStd (another design's bodies as a component; configuration: which of its variants).
 - [`print_part`](fission180://docs/reference/print_part.md): Fusion's 3D Print: the bodies as one mesh file for 3D printing.
 - [`export_everything`](fission180://docs/reference/export_everything.md): Write the whole design in every open format at once (Fission 180's Export Everything): STEP (solids; a mesh body has none), STL, 3MF and OBJ of every shown body, a picture of the view (with the window) and a README saying what each file is, in folder (a full path; default: "<design>-export" beside the saved design file).
 - [`decal`](fission180://docs/reference/decal.md): Stick a picture on a face (Fusion's Decal): a label, a logo.
@@ -592,7 +594,7 @@ Degenerated edges (a point kept as an edge where a revolved curve meets its axis
 
 ### picks
 
-A pick is one of {"plane": "XY"|"XZ"|"YZ"}, {"axis": "X"|"Y"|"Z"}, {"origin": true}, {"face": face selector}, {"edge": edge selector}, {"vertex": [x, y, z]} (a corner of the part), {"construct": id} (a construction plane, axis or point made earlier) or {"sketch": id, "at": [x, y]} (the sketch curve or point there; at not needed for its one curve). Face and edge selectors must pick exactly one element of the current body.
+A pick is one of {"plane": "XY"|"XZ"|"YZ"}, {"axis": "X"|"Y"|"Z"}, {"origin": true}, {"face": face selector}, {"edge": edge selector}, {"vertex": [x, y, z]} (a corner of the part), {"construct": id} (a construction plane, axis or point made earlier) or {"sketch": id} with "curve": i (get_sketch's index) or "at": [x, y] (the corner, end or point there, else the curve through it), neither for its one curve. Face and edge selectors must pick exactly one element of the current body.
 
 <a id="help-body_picks"></a>
 
@@ -616,7 +618,7 @@ Each geometry item is an object with exactly one of: rect [x0, y0, x1, y1] (two 
 
 ### curves
 
-Curves (paths, rails, rib curves) are given as "<sketch id>" (every curve of that sketch), {"sketch": id, "at": [x, y]} (the curve through that sketch point and the curves joined smoothly to it, like Fusion's chain selection; "chain": false for that curve alone; "at" may also be a list of points) or {"edge": edge selector} (edges of the part as it is now).
+Curves (paths, rails, rib curves) are given as "<sketch id>" (every curve of that sketch), {"sketch": id, "at": [x, y]} (the curve through that sketch point and the curves joined smoothly to it, like Fusion's chain selection; "chain": false for that curve alone; "at" may also be a list of points; [x, y, z] picks one of the sketch's 3D curves, sketch_in_space) or {"edge": edge selector} (edges of the part as it is now).
 
 <a id="help-steps"></a>
 

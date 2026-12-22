@@ -128,5 +128,5 @@ Done: AI: Hole 5.5 mm. Its id is 'Hole1': 1 hole, 5.5 mm across, through, head 1
 - Recipe: [rebuild a part that has no timeline (reverse engineering)](fission180://docs/recipes/reverse-engineer.md)
 - Recipe: [sheet-like U bracket (thin extrude with bends)](fission180://docs/recipes/sheet-like-part.md)
 - Recipe: [is this bracket strong enough? (Static Stress)](fission180://docs/recipes/static-stress.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `hole_blind`, `hole_counterbore`, `hole_countersink`, `hole_points_flipped`, `hardware_auto_wall_similar`, `hardware_bearing_608_bore`, `hardware_countersunk_m4_on_rim`, `hardware_dowel_3x10`, `hardware_hex_m6`, `hardware_inch_shcs_quarter`, `hardware_pan_phillips_m3`, `hardware_set_screw_inch_dog` and 21 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `hole_blind`, `hole_counterbore`, `hole_countersink`, `hole_points_flipped`, `hardware_auto_wall_similar`, `hardware_bearing_608_bore`, `hardware_countersunk_m4_on_rim`, `hardware_dowel_3x10`, `hardware_hex_m6`, `hardware_inch_shcs_quarter`, `hardware_pan_phillips_m3`, `hardware_set_screw_inch_dog` and 22 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

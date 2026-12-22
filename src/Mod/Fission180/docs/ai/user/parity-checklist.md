@@ -239,18 +239,19 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 Fission 180's own additions (beyond Fusion), entries Fusion has in a place the list does
 not cover, or a name the alias file should map. Greyed entries are left out.
 
-- `tab:solid`: Gear, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
-- `tab:surface`: Merge, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
-- `tab:mesh`: Scale Mesh, Delete Faces, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties
-- `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
-- `tab:plastic`: Assign Plastic Rule, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Properties, Design Advice, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:solid`: Gear, Texture Map Controls, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:surface`: Merge, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:mesh`: Scale Mesh, Delete Faces, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
+- `tab:sheet_metal`: Lofted Flange, Join by Bend, Corner Closure, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part...
+- `tab:plastic`: Assign Plastic Rule, Export Configurations, User Coordinate System, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Design Advice, Insert Component, Insert STEP, Insert Catalogue Part...
 - `tab:utilities`: Export, Export Everything, Add-on Manager, AI, Add an AI App, AI Chat, AI Activity, Rebuild with Timeline (AI)..., Compare with Reference, Finish Rebuild, Stop Rebuild..., FreeCAD Tools, Project and Recovery Settings, Version History, Recover Documents, Save As, Fission 180 Diagnostics, Report a Problem, Command Search, VR (beta)
-- `tab:sketch`: Isoparametric Curve, Environmental Map Analysis, Component Color Swatch, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
+- `tab:sketch`: Isoparametric Curve, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
 - `tab:drawing`: Title Block Layout, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table
-- `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Properties, Export STEP
-- `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Properties
+- `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
+- `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
+- `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
-- `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Properties
+- `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `file`: Home, Version History, Export Everything, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical

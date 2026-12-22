@@ -7,7 +7,7 @@ It builds the design step(s) `sf_loft` (the golden models' step language).
 
 ## What it does
 
-Loft through profiles in order (Fusion's Loft). Each profile is {"profile": sketch id} (its one area, else the whole sketch), {"profile": id, "region": [x, y]} (one area), {"face": selector} or {"point": {"sketch": id, "at": [x, y]}} (a sketch point, first or last only). rails: guide rails (each a curves spec), or centerline: one centre line. closed: the loft comes back to the first profile. start_* / end_*: Fusion's end conditions of the first / last profile (free, direction, tangent, curvature, point_tangent) with weight 0.1..2 and angle. merge: merge tangent edges. operation, bodies. (rules: [curves](fission180://docs/tools.md#help-curves))
+Loft through profiles in order (Fusion's Loft). Each profile is {"profile": sketch id} (its one area, else the whole sketch), {"profile": id, "region": [x, y]} (one area), {"face": selector} or {"point": {"sketch": id, "at": [x, y]}} (a sketch point, first or last only). rails: any number of guide rails (each a curves spec, touching every profile), or centerline: one centre line. closed: the loft comes back smoothly to the first profile (3 profiles or more; its rails or centerline are closed curves). start_points: against a twist, one place per profile that loft to each other: [x, y] in its sketch (a face: [x, y, z]) or null. start_* / end_*: Fusion's end conditions of the first / last profile (free, direction, tangent, curvature, point_tangent) with weight 0.1..2 and angle. merge: merge tangent edges. operation, bodies. (rules: [curves](fission180://docs/tools.md#help-curves))
 
 ## Arguments
 
@@ -19,6 +19,7 @@ Loft through profiles in order (Fusion's Loft). Each profile is {"profile": sket
 | `guide` | `rails` \| `centerline` |  | `"rails"` |  |  |
 | `closed` | boolean |  | `false` |  |  |
 | `merge` | boolean |  | `false` |  | merge tangent edges |
+| `start_points` | array of array or nulls |  |  | at least 2 item(s) | one per profile |
 | `start_condition` | `free` \| `direction` \| `tangent` \| `curvature` \| `point_tangent` |  | `"free"` |  |  |
 | `start_weight` | number |  | `1` | >= 0.1, <= 2 | how strongly the start condition pulls (0.1..2) |
 | `start_angle` | number | deg | `0` |  | (degrees) |

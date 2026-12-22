@@ -72,5 +72,5 @@ Done: AI: Revolve 360 degrees. Its id is 'Revolve1'. Bodies now: Body1: 9424.78 
 - Recipe: [flange with a bolt circle](fission180://docs/recipes/flange-bolt-pattern.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `modify2_replace_face_cone`, `sf_auto_cut_other_body`, `sf_revolve_cone`, `sf_revolve_construction_follows`, `sf_revolve_cut_other_body`, `sf_revolve_cut_two_bodies`, `sf_revolve_cylinder`, `sf_revolve_edit_operation`, `sf_revolve_face_edge`, `sf_revolve_face_profile_follows`, `sf_revolve_groove_auto_cut`, `sf_revolve_intersect` and 9 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `modify2_replace_face_cone`, `pattern_adjust_revolve_to_plane`, `sf_auto_cut_other_body`, `sf_revolve_cone`, `sf_revolve_construction_follows`, `sf_revolve_cut_other_body`, `sf_revolve_cut_two_bodies`, `sf_revolve_cylinder`, `sf_revolve_edit_operation`, `sf_revolve_face_edge`, `sf_revolve_face_profile_follows`, `sf_revolve_groove_auto_cut` and 10 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)
