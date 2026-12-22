@@ -478,7 +478,12 @@ def unfold(
         raise UnfoldError("there is no solid to unfold")
     solids = shape.Solids
     if len(solids) != 1:
-        raise UnfoldError("the body must be one solid (it has %d)" % len(solids))
+        if solids:
+            raise UnfoldError(
+                "the body is in %d separate pieces (a cut left loose ones, like the middle of a "
+                "letter O): join them or remove the loose ones first" % len(solids)
+            )
+        raise UnfoldError("the body must be one solid (it has none)")
     solid = solids[0]
     index = face_index(face_name)
     if index >= len(shape.Faces):

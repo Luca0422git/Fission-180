@@ -174,11 +174,29 @@ class Profiles:
         self.far = []  # ... on the other side
 
 
+def _meets_material(solid, lid, T):
+    """True when a few points under `lid` (flat, at z = 0) already are in the material: the
+    floor of an engraved letter, which saves its boolean (a second each)."""
+    u0, u1, v0, v1 = lid.ParameterRange
+    for i in range(1, 6):
+        for j in range(1, 6):
+            u, v = u0 + (u1 - u0) * i / 6.0, v0 + (v1 - v0) * j / 6.0
+            if not lid.isPartOfDomain(u, v):
+                continue
+            p = lid.Surface.value(u, v)
+            for part in (0.02, 0.5, 0.98):
+                if solid.isInside(App.Vector(p.x, p.y, -part * T), TOL, False):
+                    return True
+    return False
+
+
 def _empty_below(solid, wire, T):
     """No material straight through the sheet inside `wire`: a cutter may cut along it."""
     lid = _plane_face([wire])
     z = wire.Edges[0].Vertexes[0].Point.z
     lid.translate(App.Vector(0, 0, -z))
+    if _meets_material(solid, lid, T):
+        return False
     plug = lid.extrude(App.Vector(0, 0, -T))
     return plug.common(solid).Volume <= max(1e-6, 1e-5 * lid.Area * T)
 

@@ -374,6 +374,17 @@ def why_it_is_no_sheet():
           operation="join")
     _print(_flat() is None and "stands on the sheet" in _state["text"],
            "a boss on the sheet: " + _state["text"][:200])
+    from fission180 import sheetmetal_unfold
+
+    _call("new_design")
+    _plate()
+    _cut(({"circle": [20, 20, 8]}, {"circle": [20, 20, 4]}), direction="symmetric")
+    try:
+        sheetmetal_unfold.unfold(_shape(), "Face1", 0.44)
+        reason = "none"
+    except sheetmetal_unfold.UnfoldError as exc:
+        reason = str(exc)
+    _print("2 separate pieces" in reason, "a loose piece in the sheet: " + reason)
 
 
 # -- a flange beside sheet that stays --------------------------------------------------------------
