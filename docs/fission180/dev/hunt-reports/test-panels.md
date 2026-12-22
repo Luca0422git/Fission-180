@@ -6,12 +6,10 @@ UTILITIES. Checks: `Fission180Tests/headless/test_panels_hunt_check.py` (run by
 
 ## Next
 
-- Done: CONSTRUCT without a window (all 19 commands on 9 kinds of part, STEP-imported, in a moved
-  component, at 1/100 size, saved and opened); Interference; Measure's distances; SVG and DXF; Canvas
-  frame; Derive; parameters export and import (built).
-- Next: decal, mesh, STEP, catalogue parts; scripts and add-ins; Command Search; versions; Section,
-  Draft, Curvature, Zebra, Minimum Radius, Accessibility, Component Color; then the same through the
-  window from the other tabs (GUI scenarios).
+Nothing is half done. Not looked at in this round, in the order I would take them: Version History and
+Recover through the window (the files hunt covered saving, not the lists), catalogue parts in holes of odd
+sizes, Isocurve and Environmental Map, Insert Mesh with many bodies, Canvas > Calibrate in a turned
+component through the window.
 
 ## Built
 
@@ -51,8 +49,53 @@ reader takes any of them). The AI has no tool of its own for it: it sets paramet
 11. **Derive: unticking (or deleting) a derived parameter that a step uses left a formula with a name that
     was gone**; the step could not be changed any more. It now keeps its value. Check I.
 
+12. **A Tangent Plane (or an axis square to a round face) swung round when the round part moved**: a boss
+    moved 8 mm turned its plane by 53 degrees. It keeps the side it was made on now, as in Fusion. Check K.
+    A design made before gets this from its first rebuild on: a move made in that same rebuild still swings.
+13. **Curvature Map and Minimum Radius: a dot of the wrong colour at the poles of every ball.** Check J.
+14. **A script could not use a second file beside it; an add-in stopped, changed and run again went on with
+    its old helper file; two add-ins with a `utils.py` each shared one.** `scripts_core.own_files_first`,
+    `unit/test_scripts_own_files.py`.
+
+## Tried and right
+
+- CONSTRUCT: every command on a STEP-imported cylinder, half cylinder, cone, pointed cone, ball, ring, box,
+  wedge and a loft from a square to a circle, at the root and in a moved component, at full and 1/100
+  size, saved and opened; a sketch and an extrude on them; 16 of them on a part whose sizes change.
+- Measure: 13 kinds of thing against each other (91 pairs, 25 places each) against a search of its own; by hand:
+  shafts, balls, rings, circles inside each other, 0.01 mm and 100 m parts, endless planes far away.
+- Interference, Center of Mass, Measure, Section, a plane and Draft's pull on a copy of a component.
+- Draft, Curvature, Minimum Radius with sharp corners, Accessibility, Isocurves, Combs on plain, turned,
+  mirrored, spline and tiny parts.
+- OBJ and STL in the spellings other programs write; STL, 3MF, OBJ out and in again in mm, inch and metre;
+  STEP and IGES out and in again with a component in a component; decals on every kind of face.
+- CONSTRUCT and INSPECT opened from SURFACE, SHEET METAL, PLASTIC and MESH (scenario `panels_every_tab`).
+
 ## Not done, not confirmed
 
 - An SVG's hidden things (`display:none`) come in. What Fusion does with them is not confirmed.
+- The MESH tab has no INSERT panel. I could not confirm whether Fusion's has one (its help pages do not open
+  from here), so it was left.
+- Measure takes no mesh bodies. Autodesk's forum says that Fusion's hardly does either; left.
 - Combine > Intersect of two rings in one place, a hair apart, may accept an empty result
   (`boolean_guard.judge` passes it; Interference now looks further). Not changed: another helper's area.
+
+## Tests run
+
+(still running; filled in when they finish)
+
+## Change list
+
+- Change Parameters has Export and Import: user parameters go to a CSV file and come from one.
+- Interference finds the overlap of two bodies that lie almost exactly on each other.
+- Insert DXF: blocks come in once and in the right place, also in rows and columns; parts of ellipses stay
+  parts; mirrored arcs, circles, polylines, ellipses and blocks are on the right side.
+- Insert SVG puts the middle of the picture on the middle of the sketch.
+- A midplane between two walls of an imported part stands between them.
+- Tangent planes keep their side when the round part they touch is moved.
+- Plane at Angle and Tangent Plane understand angles over 360 degrees.
+- Canvas and Save As DXF work on slanted walls.
+- Derive: sketches and planes stand in the right place in their component; unticking a parameter that is in
+  use no longer breaks the part.
+- Measure is exact between free-form faces and curves.
+- Scripts and add-ins can be made of several files.
