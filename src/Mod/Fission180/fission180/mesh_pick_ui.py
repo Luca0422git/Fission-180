@@ -12,7 +12,7 @@ docs/fission180/parity/mesh.md."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import insert_ui, log, mesh, mesh_near, mesh_ui, warn
+from . import design_units, insert_ui, log, mesh, mesh_near, mesh_ui, warn
 from . import mesh_core as core
 from .compat import QtCore, QtWidgets
 from .mesh_near_core import Faces
@@ -107,7 +107,8 @@ class FacePickPanel(mesh_ui.MeshPanel):
                 size = mesh.size_of(self.body.Mesh)
                 self._quiet = True
                 try:
-                    self.brush.set_value(round(max(size * 0.05, 0.1), 2))
+                    start = round(max(size * 0.05, 0.1), 2)
+                    self.brush.set_value(design_units.start_length(start, self.doc))
                 finally:
                     self._quiet = False
             except Exception:
