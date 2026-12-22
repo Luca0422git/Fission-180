@@ -9,9 +9,13 @@ combine  how two bodies touch is not looked for when the exact way gives the ans
 convert  a flat face is made once, however many rounds it takes; too many faces are refused with
          words, not tried; Cancel in each part stops the whole conversion
 scan     so is the cleaning of a noisy scan and the try with its small rounded edges sharp
+count    Reduce comes to the number of faces asked for; a saved one stays as it was
 ai       its Direct Edit picks faces of a body of 5,000 faces and more
 cancel   the numbers of a long step are worked out beside the window, and Cancel leaves the body as
          it was"""
+
+import os
+import tempfile
 
 import FreeCAD as App
 import Mesh
@@ -310,6 +314,54 @@ def check_hardly_round():
         mesh_fit.MANY_FACES, mesh_fit.HARDLY_ROUND = kept
 
 
+def check_count():
+    """Reduce comes to the number of faces asked for where FreeCAD's decimation gives up above it
+    (here it always does, at three times the number). A step saved before keeps its faces."""
+    doc = App.newDocument("Count")
+    ball = doc.addObject("Mesh::Feature", "Ball")
+    ball.Mesh = Mesh.createSphere(20.0, 100)
+
+    def reduce(version, target="Face Count", kind="Adaptive"):
+        step = mesh.new_step(doc, "MeshReduce", ball)
+        step.Target, step.FaceCount, step.Proportion, step.ReduceType = target, 2000, 10.0, kind
+        if version is None:
+            step.removeProperty("ReduceVersion")
+        elif version != step.ReduceVersion:
+            step.ReduceVersion = version
+        doc.recompute()
+        return step
+
+    real = mesh._decimated
+    mesh._decimated = lambda m, *how: real(m, *(int(3 * how[0]),) + how[1:]) if len(how) == 1 else real(m, *how)
+    path = None
+    try:
+        new, share, even = reduce(2), reduce(2, "Proportion"), reduce(2, kind="Uniform")
+        first, before = reduce(1), reduce(None)
+        whole = ball.Mesh.CountFacets
+        _print(mesh.near_count(new.Mesh.CountFacets, 2000) and mesh.is_closed(new.Mesh)
+               and abs(new.Mesh.Volume / ball.Mesh.Volume - 1) < 0.01,
+               "Reduce comes to the number asked for", new.Mesh.CountFacets)
+        _print(mesh.near_count(share.Mesh.CountFacets, 0.1 * whole)
+               and mesh.near_count(even.Mesh.CountFacets, 2000),
+               "... to a Proportion too, and with even faces", (share.Mesh.CountFacets, even.Mesh.CountFacets))
+        _print(first.Mesh.CountFacets == before.Mesh.CountFacets == 6000,
+               "a Reduce saved before stays as it was", (first.Mesh.CountFacets, before.Mesh.CountFacets))
+        path = os.path.join(tempfile.mkdtemp(), "count.FCStd")
+        names = new.Name, before.Name
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        again = [doc.getObject(n) for n in names]
+        for step in again:
+            step.touch()
+        doc.recompute()
+        _print([mesh.near_count(again[0].Mesh.CountFacets, 2000), again[1].Mesh.CountFacets] == [True, 6000],
+               "... after saving, opening and working it out again", [o.Mesh.CountFacets for o in again])
+    finally:
+        mesh._decimated = real
+        App.closeDocument(doc.Name)
+
+
 def check_flaps():
     """Reduce takes off the faces that lie back to back when FreeCAD's decimation leaves some,
     so that a closed body stays one."""
@@ -405,7 +457,7 @@ def check_ai():
 def main():
     from fission180 import memory_back
 
-    for check in (check_redo, check_combine, check_convert, check_scan, check_hardly_round, check_flaps, check_cancel, check_ai):
+    for check in (check_redo, check_combine, check_convert, check_scan, check_hardly_round, check_count, check_flaps, check_cancel, check_ai):
         try:
             check()
         except Exception as exc:

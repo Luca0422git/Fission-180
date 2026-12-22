@@ -1029,8 +1029,12 @@ def reduce_mesh(
     proportion=core.DEFAULT_PROPORTION,
     face_count=None,
     reduce_type="Adaptive",
+    version=None,
 ):
-    """Reduce: fewer faces, within a deviation (Tolerance) or to a number of faces."""
+    """Reduce: fewer faces, within a deviation (Tolerance) or to a number of faces. version 1 (a
+    step saved before 2026-12-22): FreeCAD's decimation alone, which can stop far above the
+    number (77,174 for 20,000 of a scan of 4 million); 2: see _to_count."""
+    fewer = _decimated if version == 1 else _to_count
     count = mesh.CountFacets
     if count < 8:
         raise MeshError("The body has only %d faces: there is nothing to reduce." % count)
@@ -1041,12 +1045,57 @@ def reduce_mesh(
     elif reduce_type == "Uniform" and is_closed(mesh):
         edge = math.sqrt(work.Area / (0.4330127018922193 * wanted))
         work = _uniform_checked(mesh, edge, sharp=True) or mesh.copy()
+        for _ in range(3 if version != 1 else 0):
+            if work.CountFacets >= wanted or near_count(work.CountFacets, wanted):
+                break
+            edge *= 0.97 * math.sqrt(work.CountFacets / wanted)  # (too few: smaller faces)
+            work = _uniform_checked(mesh, edge, sharp=True) or mesh.copy()
         if work.CountFacets > wanted:
-            work = _decimated(work, int(wanted))
+            work = fewer(work, int(wanted))
     else:
-        work = _decimated(work, int(wanted))
+        work = fewer(work, int(wanted))
     _orient_outward(work)
     return work
+
+
+REDUCE_VERSION = 2  # what a new Reduce step computes (reduce_mesh)
+AT_MOST_TENTH = 200000  # faces: FreeCAD's decimation takes nine tenths of a bigger mesh at most
+NEAR = 0.05  # of the number of faces asked for: this close is there
+
+
+def near_count(got, wanted):
+    return abs(got - wanted) <= max(1.0, NEAR * wanted)
+
+
+def _to_count(mesh, wanted):
+    """The mesh with `wanted` faces. FreeCAD's decimation is the quicker one, but on a big rough
+    mesh it gives up far above the number, and what it leaves then is damaged (a scanned ball of
+    a million faces came back 4 % smaller, more than 1.6 mm off): it takes the first part, where
+    it is sound, and our own reducer goes on to the number (mesh_region_core; 0.2 mm off)."""
+    import numpy as np
+
+    from . import mesh_region_core as region
+
+    count, closed = mesh.CountFacets, is_closed(mesh)
+    first = wanted if count <= AT_MOST_TENTH else max(wanted, count // 10)
+    work = _decimated(mesh.copy(), int(first))
+    sound = near_count(work.CountFacets, first) and is_closed(work) == closed
+    if sound and first == wanted:
+        return work
+    points, facets = _arrays(work if sound else mesh)
+
+    def numbers(report):
+        found = region.reduce_region(
+            points, facets, np.ones(len(facets), dtype=bool), None, target=wanted, progress=report
+        )[:2]
+        keep = core.without_flaps(found[1])
+        return found if keep is None else core.compact(found[0], found[1][keep])
+
+    result = from_topology(*aside(numbers))
+    if is_closed(result) != closed or not result.CountFacets:
+        log("mesh Reduce: %d faces would tear the body" % wanted)
+        return work  # (as near as FreeCAD's comes: the dialog says so)
+    return result
 
 
 REDUCE_STEPS = 8  # tries at most when FreeCAD's decimation strays too far (_reduce_within)
@@ -2761,6 +2810,9 @@ def ensure_properties(obj, step_kind):
         _add(obj, "App::PropertyBool", "PreserveSharpEdges", group, "Keep sharp edges", False)
         _add(obj, "App::PropertyBool", "PreserveBoundaries", group, "Keep open edges", False)
     elif step_kind == "MeshReduce":
+        # (a step saved before 2026-12-22 has none: 1, so the design looks as it did)
+        _add(obj, "App::PropertyInteger", "ReduceVersion", group,
+             "1: FreeCAD's decimation alone, 2: comes to the number asked for", 1, hidden=True)
         _add(obj, "App::PropertyIntegerList", "Groups", group, "Face groups (none: every face)")
         _enum(obj, "Target", group, "What the reduction aims for", core.REDUCE_TARGETS, "Tolerance")
         _add(
@@ -3254,8 +3306,16 @@ def _compute(obj, step_kind):
             obj.Proportion,
             obj.FaceCount or None,
             obj.ReduceType,
+            int(getattr(obj, "ReduceVersion", 1) or 1),
         )
-        return result, None, "%d -> %d faces" % (before, result.CountFacets)
+        info = "%d -> %d faces" % (before, result.CountFacets)
+        wanted = core.reduce_target_count(before, obj.Target, obj.Proportion, obj.FaceCount or None)
+        if wanted is not None and not near_count(result.CountFacets, wanted):
+            if int(getattr(obj, "ReduceVersion", 1) or 1) == 1:
+                info += ". %d were asked for: a new Reduce comes nearer." % wanted
+            else:
+                info += ". %d were asked for: that would damage this body." % wanted
+        return result, None, info
     if step_kind == "MeshSmooth":
         groups = _source_groups(obj)
         chosen = list(getattr(obj, "Groups", []) or [])
@@ -3846,6 +3906,8 @@ def new_step(doc, step_kind, source, label=None):
         obj.SmoothVersion = SMOOTH_VERSION
     if step_kind == "MeshRemesh":
         obj.RemeshVersion = REMESH_VERSION
+    if step_kind == "MeshReduce":
+        obj.ReduceVersion = REDUCE_VERSION
     if step_kind == "MeshFaceGroups":
         obj.GroupsVersion = GROUPS_VERSION
     obj.Source = source
