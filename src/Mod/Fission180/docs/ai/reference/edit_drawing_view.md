@@ -10,6 +10,8 @@ Change a view as its dialog does: orientation (a base view; its projected views 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `view` (required) | string |  |  |  | the view |
@@ -27,11 +29,11 @@ Change a view as its dialog does: orientation (a base view; its projected views 
 | `storyboard` | string |  |  |  | a storyboard's name, or "Model" |
 | `configuration` | string |  |  |  | a configuration's name, or "" for the active one |
 | `depth_mode` | `Full` \| `Slice` \| `Distance` |  |  |  | a section's depth |
-| `depth` | number or string |  |  | > 0 | section Distance / breakout depth (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `depth` | number or string |  |  | > 0 | section Distance / breakout depth (mm) |
 | `through_all` | boolean |  |  |  | a breakout through everything |
 | `hatch` | boolean |  |  |  | a section's hatching |
 | `uncut` | array of strings |  |  |  | a section's parts drawn whole (part numbers or body ids; fasteners are) |
-| `gap` | number or string |  |  | > 0 | a broken view's gap (mm on the sheet) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `gap` | number or string |  |  | > 0 | a broken view's gap (mm on the sheet) |
 | `remove_breakout` | boolean |  |  |  | take the breakout away |
 
 ## Answer

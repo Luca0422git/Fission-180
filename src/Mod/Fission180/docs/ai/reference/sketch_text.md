@@ -10,11 +10,13 @@ Write text in a sketch (Fusion's sketch Text): its letters become areas you can 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch to write in |
 | `text` (required) | string |  |  |  | the text |
-| `height` | number or string |  | `5` | > 0 | the font's size (mm); capitals are about 0.7 of it A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `height` | number or string |  | `5` | > 0 | the font's size (mm); capitals are about 0.7 of it |
 | `corner` | array of 2 numbers | mm |  |  | the frame's bottom-left corner [x, y] |
 | `font` | string |  |  |  | a font family |
 | `bold` | boolean |  | `false` |  |  |
@@ -22,9 +24,9 @@ Write text in a sketch (Fusion's sketch Text): its letters become areas you can 
 | `angle` | number | deg | `0` |  | degrees |
 | `h_align` | `left` \| `center` \| `right` |  | `"left"` |  |  |
 | `v_align` | `top` \| `middle` \| `bottom` |  | `"top"` |  |  |
-| `width` | number or string |  |  | >= 0 | frame width (mm, 0: fits the text) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `frame_height` | number or string |  |  | >= 0 | frame height (mm, 0: fits the text) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `spacing` | number or string |  |  |  | extra letter spacing (percent) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `width` | number or string |  |  | >= 0 | frame width (mm, 0: fits the text) |
+| `frame_height` | number or string |  |  | >= 0 | frame height (mm, 0: fits the text) |
+| `spacing` | number or string |  |  |  | extra letter spacing (percent) |
 | `path` | object |  |  |  | write along a curve: {curve: its index, side: above \| below} |
 | `path.curve` (required) | integer |  |  | >= 0 |  |
 | `path.side` | `above` \| `below` |  | `"above"` |  |  |

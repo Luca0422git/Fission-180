@@ -11,6 +11,8 @@ Insert a standard part: on a flat face of the current body at at ([x, y, z], des
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `face` | object |  |  |  | the flat face clicked (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -26,17 +28,17 @@ Insert a standard part: on a flat face of the current body at at ([x, y, z], des
 | `auto` | boolean |  | `true` |  | on a hole: size from the hole, no second hole, the head seated |
 | `standard` | `iso4762` \| `iso7380` \| `iso10642` \| `din7984` \| `iso4017` \| `iso7045` \| `iso1580` \| `asme_shcs` \| `asme_bhcs` \| `asme_fhcs` \| `asme_lhcs` \| `asme_hex` \| `asme_pan_ph` \| `asme_pan_sl` \| `iso4029` \| `iso4026` \| `iso4027` \| `iso4028` \| `asme_ss_cup` \| `asme_ss_flat` \| `asme_ss_cone` \| `asme_ss_dog` \| `iso7379` \| `asme_shoulder` \| `iso4032` \| `iso4035` \| `iso7040` \| `asme_nut` \| `asme_jam` \| `asme_locknut` \| `iso7089` \| `din127` \| `asme_washer_sae` \| `asme_washer_uss` \| `asme_lockwasher` \| `as568` \| `oring_metric` \| `bearing` \| `bearing_inch` \| `din471` \| `din472` \| `asme_ring_ext` \| `asme_ring_int` \| `iso2338` \| `asme_dowel` \| `din6885` \| `asme_key` \| `standoff_hex` \| `spacer_round` \| `insert` \| `magnet` |  | `"iso4762"` |  |  |
 | `size` | string |  |  |  | e.g. 3 (M3), 1/4, #10, 012 (AS568), 6202 (a bearing) or 6x3 |
-| `length` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `length` | number or string |  |  | > 0 | mm |
 | `thread` | string |  |  |  | "" = the coarse thread, or a fine one, e.g. 1/4-28 UNF |
 | `modeled` | boolean |  | `false` |  | cut the real thread |
 | `variant` | `open` \| `zz` \| `2rs` |  | `"zz"` |  |  |
 | `flip` | boolean |  | `false` |  |  |
-| `offset` | number or string |  |  |  | mm along the axis, out of the part A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `offset` | number or string |  |  |  | mm along the axis, out of the part |
 | `make_hole` | boolean |  | `true` |  |  |
 | `fit` | `close` \| `normal` \| `loose` |  | `"normal"` |  |  |
 | `sink_head` | boolean |  |  |  | counterbore / countersink for the head; default true, false for iso7380 (a button head sits on the face) |
 | `hole_depth` | `all` \| `length` |  | `"all"` |  |  |
-| `clearance` | number or string |  |  | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `clearance` | number or string |  |  | >= 0 | mm |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer

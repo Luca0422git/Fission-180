@@ -11,26 +11,28 @@ Drill holes into the part (Fission 180's Hole). First create_sketch on the face 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` | string |  |  |  | id of the sketch with the centres |
-| `diameter` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `depth` | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `diameter` | number or string |  |  | > 0 |  |
+| `depth` | number or string |  |  | > 0 |  |
 | `through_all` | boolean |  | `false` |  |  |
 | `counterbore` | object |  |  |  |  |
-| `counterbore.diameter` (required) | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `counterbore.depth` (required) | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `counterbore.diameter` (required) | number or string |  |  | > 0 |  |
+| `counterbore.depth` (required) | number or string |  |  | > 0 |  |
 | `countersink` | object |  |  |  |  |
-| `countersink.diameter` (required) | number or string |  |  | > 0 | A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `countersink.diameter` (required) | number or string |  |  | > 0 |  |
 | `countersink.angle` | number | deg | `90` | > 0, <= 179 |  |
 | `face` | object |  |  |  | Single Hole: the flat face the hole starts on (one face) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `at` | array of 3 numbers | mm |  |  | Single Hole: the clicked point on that face |
 | `references` | array of objects |  |  | at most 2 item(s) | Single Hole: up to two edges that place the centre |
 | `concentric` | object |  |  |  | Single Hole: a round edge level with the face; the hole goes to its centre (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `hole_type` | `simple` \| `counterbore` \| `countersink` |  | `"simple"` |  |  |
-| `cbore_diameter` | number or string |  |  | > 0 | counterbore diameter (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `cbore_depth` | number or string |  |  | > 0 | counterbore depth (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `csink_diameter` | number or string |  |  | > 0 | countersink diameter (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `cbore_diameter` | number or string |  |  | > 0 | counterbore diameter (mm) |
+| `cbore_depth` | number or string |  |  | > 0 | counterbore depth (mm) |
+| `csink_diameter` | number or string |  |  | > 0 | countersink diameter (mm) |
 | `csink_angle` | number | deg |  | > 0, <= 179 | countersink angle (degrees) |
 | `extent` | `distance` \| `all` \| `to` |  | `"distance"` |  |  |
 | `to` | object |  |  |  | extent to: {"plane": "XY"\|"XZ"\|"YZ"} or {"face": selector} |
@@ -49,7 +51,7 @@ Drill holes into the part (Fission 180's Hole). First create_sketch on the face 
 | `thread_direction` | `right` \| `left` |  | `"right"` |  |  |
 | `modeled` | boolean |  |  |  | cut the real thread (default: cosmetic) |
 | `full_tap` | boolean |  |  |  | thread the whole depth |
-| `tap_depth` | number or string |  |  | > 0 | thread depth (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `tap_depth` | number or string |  |  | > 0 | thread depth (mm) |
 | `flip` | boolean |  |  |  | drill along the sketch's normal (left out: into the part, whichever side the sketch is on) |
 
 ## Answer

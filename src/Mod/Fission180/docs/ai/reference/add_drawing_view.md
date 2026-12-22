@@ -10,6 +10,8 @@ Add a view. kind base (orientation, scale, style; bodies or flat_pattern, defaul
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `drawing` | string |  |  |  | the drawing or sheet (default: the newest drawing) |
@@ -20,12 +22,12 @@ Add a view. kind base (orientation, scale, style; bodies or flat_pattern, defaul
 | `line` | array of arrays |  |  | at least 2 item(s), at most 12 item(s) | section line [[x1, y1], [x2, y2], ...]; auxiliary: the edge's 2 ends |
 | `side` | integer |  |  |  | section: 1 looks from the left of the line's direction, -1 from the right (default: from where the view is placed); auxiliary: 1 stands left of the edge's direction, -1 right |
 | `center` | array of 2 numbers | mm |  |  | detail centre [x, y] |
-| `radius` | number or string |  |  | > 0 | detail circle radius (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `radius` | number or string |  |  | > 0 | detail circle radius (mm) |
 | `start` | array of 2 numbers |  |  |  | break: one end of the part left out [x, y] |
 | `end` | array of 2 numbers |  |  |  | break: the other end [x, y] |
-| `gap` | number or string |  | `10` | > 0 | break: the gap between the two ends on the sheet (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `gap` | number or string |  | `10` | > 0 | break: the gap between the two ends on the sheet (mm) |
 | `boundary` | array of arrays |  |  | at least 3 item(s), at most 64 item(s) | breakout: the boundary's corners [[x, y], ...] |
-| `depth` | number or string |  |  | > 0 | breakout: how deep from the front (mm); section: Distance (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `depth` | number or string |  |  | > 0 | breakout: how deep from the front (mm); section: Distance (mm) |
 | `depth_mode` | `Full` \| `Slice` \| `Distance` |  | `"Full"` |  | section depth |
 | `through_all` | boolean |  |  |  | breakout: cut through everything |
 | `storyboard` | string |  |  |  | exploded: the storyboard (default: the front one) |

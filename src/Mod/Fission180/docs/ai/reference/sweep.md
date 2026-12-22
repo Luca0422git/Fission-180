@@ -11,6 +11,8 @@ Sweep a profile along a path (Fusion's Sweep). profile: a sketch id (its one are
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `profile` | string |  |  |  | the profile sketch |
@@ -20,8 +22,8 @@ Sweep a profile along a path (Fusion's Sweep). profile: a sketch id (its one are
 | `rail` | string or object |  |  |  | type rail: the guide rail |
 | `surface` | object |  |  |  | type surface: the guide surface faces (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `type` | `single` \| `rail` \| `surface` |  | `"single"` |  |  |
-| `distance` | number or string |  | `1` | >= 0, <= 1 | how far along the path, 0..1 A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `distance2` | number or string |  |  | >= 0, <= 1 | side two, 0..1 A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  | `1` | >= 0, <= 1 | how far along the path, 0..1 |
+| `distance2` | number or string |  |  | >= 0, <= 1 | side two, 0..1 |
 | `taper` | number | deg | `0` |  | taper angle (degrees) |
 | `twist` | number | deg | `0` |  | twist angle (degrees) |
 | `orientation` | `perpendicular` \| `parallel` |  | `"perpendicular"` |  |  |

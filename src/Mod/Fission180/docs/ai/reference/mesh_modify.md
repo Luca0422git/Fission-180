@@ -10,6 +10,8 @@ Change a mesh body as a MODIFY dialog does (one undo and timeline step). kind re
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `kind` (required) | `remesh` \| `reduce` \| `plane_cut` \| `shell` \| `smooth` \| `move` \| `combine` \| `separate` \| `reverse_normal` \| `erase_and_fill` \| `delete_faces` \| `direct_edit` |  |  |  |  |
@@ -20,18 +22,18 @@ Change a mesh body as a MODIFY dialog does (one undo and timeline step). kind re
 | `preserve_sharp_edges` | boolean |  | `false` |  | remesh |
 | `preserve_boundaries` | boolean |  | `false` |  | remesh: keep open edges |
 | `target` | `tolerance` \| `proportion` \| `face_count` |  | `"tolerance"` |  | reduce |
-| `tolerance` | number or string |  |  | > 0 | reduce tolerance: largest deviation (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `tolerance` | number or string |  |  | > 0 | reduce tolerance: largest deviation (mm) |
 | `proportion` | number |  |  | > 0, <= 100 | reduce proportion: percent of the faces kept |
 | `face_count` | integer |  |  | >= 4 | reduce face_count: faces kept |
 | `reduce_type` | `adaptive` \| `uniform` |  | `"adaptive"` |  | reduce |
 | `plane` | string |  |  |  | plane_cut: XY, XZ, YZ or the id of a construction plane |
-| `distance` | number or string |  |  |  | plane_cut: move the plane along its normal (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  |  |  | plane_cut: move the plane along its normal (mm) |
 | `angle_x` | number | deg |  |  | plane_cut: tilt about the plane's x axis (degrees) |
 | `angle_y` | number | deg |  |  | plane_cut: tilt about the plane's y axis (degrees) |
 | `cut_type` | `trim` \| `split_body` \| `split_faces` |  | `"trim"` |  | plane_cut |
 | `fill` | `uniform` \| `minimal` \| `no_fill` |  |  |  | plane_cut: how the cut is closed; erase_and_fill: uniform \| minimal |
 | `flip` | boolean |  | `false` |  | plane_cut: remove the other side |
-| `thickness` | number or string |  |  | > 0 | shell: wall thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `thickness` | number or string |  |  | > 0 | shell: wall thickness (mm) |
 | `smoothness` | number | 0..1 |  | >= 0, <= 1 | smooth: 0..1 |
 | `offset` | array of 3 numbers | mm |  |  | move: [x, y, z] mm |
 | `rotate` | array of 3 numbers | deg |  |  | move: degrees about X, then Y, then Z |

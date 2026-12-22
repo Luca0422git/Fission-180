@@ -11,10 +11,12 @@ Create a sketch with closed shapes (and lines) in it, ready for extrude, revolve
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `plane` | `XY` \| `XZ` \| `YZ` |  |  |  |  |
-| `offset` | number or string |  | `0` |  | mm along the plane's normal (XZ: +Y, as in Fusion) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `offset` | number or string |  | `0` |  | mm along the plane's normal (XZ: +Y, as in Fusion) |
 | `face` | object |  |  |  | Instead of plane: the flat face to sketch on (one face). With plane and offset too: the sketch lies on that face (the face at that offset) in the plane's axes, and follows the face when the part changes (a pocket or a hole on a plate's top stays on top when the plate gets thicker). A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), loop outer \| inner (with on_faces), near [x, y, z] (the nearest one), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
 | `on` | string |  |  |  | Instead of plane: the id of a construction plane to sketch on |
 | `dimensions` | `sizes` \| `origin` \| `none` |  | `"sizes"` |  | how outlines are dimensioned: sizes = lengths of their sides; origin = every corner from the sketch's axes (a profile to revolve: radii and heights); none = only joined, still loose (rect, circle and slot always have theirs) |
@@ -107,6 +109,7 @@ Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. The body's size an
 - Recipe: [rebuild a part that has no timeline (reverse engineering)](fission180://docs/recipes/reverse-engineer.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md)
+- Recipe: [a sheet metal box with a lid, and the flat pieces of both (SHEET METAL)](fission180://docs/recipes/sheet-box-with-lid.md)
 - Recipe: [sheet-like U bracket (thin extrude with bends)](fission180://docs/recipes/sheet-like-part.md)
 - Recipe: [a sheet metal drawing with the flat pattern, a bend table and bend notes](fission180://docs/recipes/sheet-metal-drawing.md)
 - Recipe: [cantilever snap-fit hook](fission180://docs/recipes/snap-fit.md)

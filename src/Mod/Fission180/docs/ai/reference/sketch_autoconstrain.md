@@ -10,6 +10,8 @@ Find the constraints and dimensions a sketch still misses and add them in one st
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `sketch` (required) | string |  |  |  | the sketch |
@@ -17,7 +19,7 @@ Find the constraints and dimensions a sketch still misses and add them in one st
 | `datum` | object |  |  |  | a curve, or one of its points |
 | `datum.curve` (required) | integer |  |  | >= -2 | the curve's index (get_sketch); -1 the sketch's x axis, -2 its y axis; the origin is curve -1 point start |
 | `datum.point` | `start` \| `end` \| `center` \| `whole` |  | `"whole"` |  | which point of it (whole: the curve itself) |
-| `tolerance` | number or string |  |  | >= 0, <= 5 | Modify Geometry's tolerance in mm (0: no curve moves) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `tolerance` | number or string |  |  | >= 0, <= 5 | Modify Geometry's tolerance in mm (0: no curve moves) |
 | `fix_splines` | boolean |  | `false` |  | fix a spline that stays free where it is |
 | `preview` | boolean |  | `false` |  | list the results, change nothing |
 
