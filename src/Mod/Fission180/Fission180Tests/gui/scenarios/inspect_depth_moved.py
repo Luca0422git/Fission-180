@@ -16,6 +16,7 @@ mesh cube of 20 at x -40 .. -20, y 15 .. 35, z 0 .. 20.
      along (y = 30), and so do the zebra stripes on the Post; Undo: both back
   F  INSPECT > Interference: the two components clicked in the browser: their two bodies; the
      Plate's component clicked again: only the Post left; again: both; Compute: no overlap
+  G  the mesh cube's row right-clicked > Properties: Volume 8000, Area 2400, its Mesh Analysis
 """
 
 import FreeCAD as App
@@ -251,6 +252,28 @@ def f_none():
     h.check("F nothing overlaps", p.computed and p.rows() == [], p.rows())
 
 
+# -- G --------------------------------------------------------------------------------------------
+def g_properties():
+    from Fission180Tests.gui import timeline_input as ti
+
+    h.task_button("Cancel")
+    ti.row_menu("Cube", "Properties")
+
+
+def g_shown():
+    from fission180 import properties_ui
+
+    p = properties_ui.dialog()
+    h.check("G Properties opens", p is not None)
+    if p is None:
+        return
+    h.check("G its volume", str(p.value("Physical", "Volume")).startswith("8000"), p.values)
+    h.check("G its area", str(p.value("Physical", "Area")).startswith("2400"), p.values)
+    h.check("G closed", p.value("Mesh Analysis", "Closed") == "Yes", p.values)
+    h.shot("2-mesh-properties")
+    p.close()
+
+
 h.run(
     "inspect_depth_moved",
     [
@@ -294,6 +317,8 @@ h.run(
         f_picked("F and back", "Plate", "Post"),
         f_compute,
         f_none,
+        g_properties,
+        g_shown,
     ],
     paced_by="state",
 )

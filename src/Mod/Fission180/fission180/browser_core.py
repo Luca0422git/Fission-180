@@ -856,6 +856,7 @@ MENUS = {
         "Opacity Control",
         "Find in Window",
         "Find in Timeline",
+        "Properties",
         "-",
         "Rename",
         "Delete",

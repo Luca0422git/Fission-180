@@ -509,6 +509,35 @@ def mass_numbers():
     d.close()
 
 
+def mesh_mass_numbers():
+    """A block 8 x 12 x 40 with a hollow 2 x 3 x 10, as a mesh in moved components: mass,
+    centre and moments as the textbook gives them for the block less the hollow."""
+    import numpy as np
+
+    from fission180 import material, properties_ui
+
+    d = Design()
+    hollow = Part.makeBox(2, 3, 10, V(1, 2, 5))
+    me = d.mesh("M", mesh_of(Part.makeBox(8, 12, 40).cut(hollow)))
+    rho = material.effective(me)[1]
+    inside = WORLD.multiply(App.Placement(V(1, 2, 5), App.Rotation()))
+    mass, centre, own, origin = _textbook([(8, 12, 40, WORLD, rho), (2, 3, 10, inside, -rho)])
+    found = properties_ui.gather(d.doc, [me])[0]
+    check("mesh: mass", near(found["mass"], mass, 1e-9), found["mass"], mass)
+    for key, want in (("center", centre), ("inertia_center", own), ("inertia_origin", origin)):
+        off = np.abs(np.array(found[key]) - want).max()
+        check("mesh: %s" % key, off <= 1e-6 * np.abs(want).max(), found[key], want)
+    want = {"Closed": "Yes", "Oriented": "Yes", "Positive Volume": "Yes"}
+    check("mesh analysis", dict(properties_ui.mesh_analysis(me)[0][1]) == want)
+    kernel = me.Mesh.copy()
+    kernel.removeFacets([0])
+    torn = d.mesh("Torn", kernel)
+    check("an open mesh holds nothing", properties_ui.gather(d.doc, [torn])[3] == [])
+    rows = dict(properties_ui.mesh_analysis(torn)[0][1])
+    check("it says open", rows["Closed"] == "No" and rows["Positive Volume"] == "No", rows)
+    d.close()
+
+
 def interference_numbers():
     from fission180 import analysis
 
@@ -655,6 +684,7 @@ CASES = (
     comb_numbers,
     draft_and_access,
     mass_numbers,
+    mesh_mass_numbers,
     interference_numbers,
 )
 

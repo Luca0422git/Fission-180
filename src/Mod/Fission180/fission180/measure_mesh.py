@@ -39,6 +39,34 @@ def volume(tris):
     return abs(float((t[:, 0] * np.cross(t[:, 1], t[:, 2])).sum() / 6.0))
 
 
+def mass_properties(tris):
+    """{volume, area, center, inertia, box} of a closed mesh, as properties_core.combine wants
+    them (inertia: 3 x 3 rows of volume times mm^2 about the centre). Each triangle makes a
+    tetrahedron with one corner of the mesh; what lies outside counts away again."""
+    base = tris[0, 0]
+    t = tris - base
+    six = (t[:, 0] * np.cross(t[:, 1], t[:, 2])).sum(axis=1)
+    total = six.sum() / 6.0
+    if abs(total) < 1e-9:
+        return None
+    if total < 0:  # (its faces point inward)
+        six, total = -six, -total
+    s = t.sum(axis=1)
+    centre = (six[:, None] * s).sum(axis=0) / 24.0 / total
+    second = np.einsum("i,ij,ik->jk", six, s, s)
+    second = (second + np.einsum("i,inj,ink->jk", six, t, t)) / 120.0
+    second -= total * np.outer(centre, centre)
+    inertia = np.trace(second) * np.eye(3) - second
+    points = tris.reshape(-1, 3)
+    return {
+        "volume": float(total),
+        "area": area(tris),
+        "center": tuple(float(c) for c in centre + base),
+        "inertia": [[float(v) for v in row] for row in inertia],
+        "box": tuple(float(c) for c in (*points.min(axis=0), *points.max(axis=0))),
+    }
+
+
 def to_plane(tris, origin, normal):
     """distance() to an endless plane."""
     n = np.array(tuple(normal), dtype=float)
