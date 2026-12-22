@@ -190,6 +190,21 @@ class DecalCore(unittest.TestCase):
         self.assertAlmostEqual(abs(decal_core._dot(x, (1, 0, 0))), 0.0)
         self.assertAlmostEqual(decal_core._dot(decal_core._cross(x, y), z), 1.0)
 
+    def test_in_triangle(self):
+        corners = [(0, 0, 5), (20, 0, 5), (0, 10, 5)]
+        for point, want in (
+            ((3, 3, 5), True),
+            ((3, 3, 5.04), True),
+            ((3, 3, 5.2), False),  # (a hand above it)
+            ((-0.04, 3, 5), True),
+            ((-1, 3, 5), False),
+            ((15, 8, 5), False),
+        ):
+            self.assertEqual(decal_core.in_triangle(point, corners, 0.05), want, point)
+            turned = [corners[0], corners[2], corners[1]]
+            self.assertEqual(decal_core.in_triangle(point, turned, 0.05), want, point)
+        self.assertFalse(decal_core.in_triangle((0, 0, 0), [(0, 0, 0)] * 3, 0.05))
+
     def test_upright_on_a_wall(self):
         hint = decal_core.upright_hint((0, -1, 0))  # the front wall
         x, y, z = decal_core.frame_axes((0, -1, 0), hint)

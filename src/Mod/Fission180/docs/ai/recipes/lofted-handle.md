@@ -36,7 +36,7 @@ between them: check the bounding box, and add profiles or guide it with `rails` 
     {"profile": "Sketch3"}]},
    "expect": {"contains": ["Its id is 'Loft1'"]}},
   {"tool": "inspect_design", "args": {},
-   "expect": {"json": {"bodies.0.solids": 1, "bodies.0.valid": true,
+   "expect": {"json": {"bodies.0.solids": null, "summary.solid_bodies": 1,
      "bodies.0.bbox_mm.size.2": [80, 0.001], "bodies.0.bbox_mm.size.0": [24, 0.001],
      "bodies.0.bbox_mm.size.1": [16, 0.001]}}}
 ]

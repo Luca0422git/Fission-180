@@ -42,6 +42,7 @@ What the solver's answer means is decided in sketch_constrain_core.judge (unit t
 import math
 
 from . import log, warn
+from . import sketch_solved
 from . import sketch_build as build
 from . import sketch_constrain_core as core
 from . import sketch_draw as draw
@@ -89,7 +90,7 @@ def read_state(sketch):
     from . import preview
 
     with preview.quiet():
-        code = sketch.solve()
+        code = sketch_solved.solve(sketch)
     conflicting, redundant = explain.bad_sets(sketch)
     try:
         dof = int(sketch.DoF)
@@ -142,11 +143,11 @@ def _rollback(sketch, new, geometry):
     for i in sorted(new, reverse=True):
         sketch.delConstraint(i, True)
     with preview.quiet():
-        sketch.solve()
+        sketch_solved.solve(sketch)
     try:
         if sketch_geometry.moved(sketch, geometry):
             sketch_geometry.restore(sketch, geometry)
-            sketch.solve()
+            sketch_solved.solve(sketch)
     except Exception as exc:
         warn("constraint: could not put the curves back: %s" % exc)
 
@@ -387,7 +388,7 @@ def _add_forms(sketch, title, forms, holds, replace_first):
         sketch.addConstraint(list(form))
         for i in sorted(which, reverse=True):
             sketch.delConstraint(i, True)
-        sketch.solve()
+        sketch_solved.solve(sketch)
         log("%s: it now says what %s said: taken out" % (title, words))
         return Outcome(True)
 
@@ -624,6 +625,9 @@ class PickConstraint(draw.DrawTool):
             # a click on a circle's centre picks the circle
             if vertex[0][1] == 3 and vertex[0][0] >= 0 and (vertex[0][0], 0) not in out:
                 out.append((vertex[0][0], 0))
+        if not out:  # nothing right there: a curve up to twice as far away (it lights up)
+            out = [(index, 0) for index in geo.curves_under(snap.raw, 2 * tol, kinds=CURVES)]
+            out = [item for item in out if item[0] not in icore.AXES]
         return out
 
     def item_at(self, snap):
@@ -829,7 +833,7 @@ class PickConstraint(draw.DrawTool):
 
     def _settle(self):
         try:
-            self.sketch.solve()
+            sketch_solved.solve(self.sketch)
         except Exception:
             pass
         self._geometry = None
@@ -881,7 +885,7 @@ class PickConstraint(draw.DrawTool):
         for i in reversed(ours):
             sketch.delConstraint(i)
         if ours:
-            sketch.solve()
+            sketch_solved.solve(sketch)
         if len(sketch.Constraints) == first:
             raise TakeBack(Outcome(False, "%s: not added, it is so already." % self.title))
         return Outcome(True, note=note or "")
@@ -1689,7 +1693,7 @@ class Fix(PickConstraint):
             indices = self._locks(item)
         for i in sorted(indices, reverse=True):
             sketch.delConstraint(i, True)
-        sketch.solve()
+        sketch_solved.solve(sketch)
 
     def constrain_one(self, picks):
         sketch = self.sketch

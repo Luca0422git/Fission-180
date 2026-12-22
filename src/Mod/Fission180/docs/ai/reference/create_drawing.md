@@ -6,7 +6,7 @@ Fusion: File > New Drawing > From Design / From Animation. Category: Drawings. C
 
 ## What it does
 
-Make a 2D drawing of the design, kept in the design and updated with it. What it shows: bodies (step ids; default every visible body), contents full_assembly (every body, also ones made later), flat_pattern (a sheet metal body or its flat pattern: drawn from the top, for bend_table / bend_note) or storyboard (From Animation: the views show that storyboard's end, exploded). standard ISO | ASME, sheet (A4..A0 ISO, A..E ASME), units mm | in, title_block. automatic true: base Front, Top, Right and an isometric laid out at the largest standard scale that fits. Else a base view (base_view orientation, at [x, y] sheet mm, scale, style) and projected views (Top, Right, FrontTopRight...). Answers the ids and the scale. Slow on big designs: TechDraw works out each view's hidden lines, about 15 s a view of a 1,000-face assembly (draw only the bodies needed).
+Make a 2D drawing of the design, kept in the design and updated with it. What it shows: bodies (default every visible body), contents full_assembly (every body, also ones made later), flat_pattern (a sheet metal body, from the top, for bend_table / bend_note) or storyboard (that storyboard's end, exploded). standard ISO | ASME, sheet (A4..A0 ISO, A..E ASME), units mm | in, title_block. automatic true: base Front, Top, Right and an isometric at the largest standard scale that fits. Else a base view (base_view, at [x, y] sheet mm, scale, style) and projected views (Top, Right, FrontTopRight...). parts_list true: the parts list with balloons; dimensions true: the sizes a workshop needs (as add_drawing_dimension type auto; for one part, not an assembly). Answers the ids and the scale. Slow on big designs: about 15 s a view of a 1,000-face assembly (draw only the bodies needed).
 
 ## Arguments
 
@@ -17,9 +17,9 @@ Make a 2D drawing of the design, kept in the design and updated with it. What it
 | `flat_pattern` | string |  |  |  | a sheet metal body (or its flat pattern) to draw flat |
 | `storyboard` | string |  |  |  | an animation storyboard: every view shows its end, exploded |
 | `configuration` | string |  |  |  | a configuration's name: every view shows it, active or not |
-| `standard` | `ISO` \| `ASME` |  | `"ISO"` |  |  |
+| `standard` | `ISO` \| `ASME` |  |  |  | default: ISO, in an inch design ASME |
 | `sheet` | string |  |  |  | A4, A3, A2, A1, A0 (ISO) or A, B, C, D, E (ASME) |
-| `units` | `mm` \| `in` |  | `"mm"` |  |  |
+| `units` | `mm` \| `in` |  |  |  | default: the design's |
 | `title_block` | boolean |  | `true` |  |  |
 | `label` | string |  |  |  | the drawing's name |
 | `automatic` | boolean |  |  |  | base, two projected and an isometric view, laid out to fit |
@@ -28,6 +28,8 @@ Make a 2D drawing of the design, kept in the design and updated with it. What it
 | `scale` | number |  |  | > 0 | view scale, 0.5 for 1:2 (default: fits the sheet) |
 | `style` | `Visible Edges` \| `Visible and Hidden Edges` \| `Shaded` \| `Shaded with Hidden Edges` |  | `"Visible and Hidden Edges"` |  |  |
 | `projected` | array of strings |  |  |  | projected views to add |
+| `parts_list` | boolean |  |  |  | the parts list with balloons, where there is room |
+| `dimensions` | boolean |  |  |  | the sizes a workshop needs, on every view |
 
 ## Answer
 
@@ -62,7 +64,7 @@ The call:
 The answer:
 
 ```text
-Done: drawing 'Example Drawing' (id 'Drawing') on a ISO A3 sheet, scale 2:1; views BaseView (Base View), ProjectedView (Top View), ProjectedView001 (Right View), ProjectedView002 (Isometric (top right) View). Steel is only the default material, nobody chose it for Body1 (physical_material).
+Done: drawing 'Example Drawing' (id 'Drawing') on a ISO A3 sheet, scale 2:1; views BaseView (Base View), ProjectedView (Top View), ProjectedView001 (Right View), ProjectedView002 (Isometric (top right) View). Steel is only the default material, nobody chose it for Body1 (physical_material): the title block's MATERIAL stays empty.
 ```
 
 ## More argument examples

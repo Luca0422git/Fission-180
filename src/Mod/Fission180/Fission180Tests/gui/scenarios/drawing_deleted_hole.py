@@ -100,6 +100,19 @@ def a_delete():
     doc.commitTransaction()
 
 
+def said_hidden():
+    from fission180 import RECENT
+
+    return [t for t in RECENT if "A dimension on" in t and "is hidden" in t]
+
+
+# The dimension is hidden as the hole goes; the sentence comes with the sheet's later look, once
+# TechDraw has drawn the views again (drawing_ui.refresh_drawings, up to 1.5 s): on a busy machine
+# the check came first and found no sentence (GitHub, run 51024792666).
+a_delete.done = lambda: bool(said_hidden())
+a_delete.done_what = "the sentence about the hidden dimension"
+
+
 def gone(when):
     h.check("%s: its dimension is hidden" % when, not on_sheet("dia"), w.STORE["dia"].State)
     h.check("%s: its centre mark is gone, on no other hole" % when, marks() == [], marks())
@@ -112,10 +125,8 @@ def back(when):
 
 
 def a_gone():
-    from fission180 import RECENT
-
     gone("deleted")
-    said = [t for t in RECENT if "A dimension on" in t and "is hidden" in t]
+    said = said_hidden()
     h.check("said in one plain sentence", len(said) == 1, said)
     found = pdf_text("deleted")
     h.check("the PDF has the length, no diameter",

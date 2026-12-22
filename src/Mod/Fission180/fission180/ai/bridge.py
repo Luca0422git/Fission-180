@@ -48,18 +48,25 @@ from . import bridge_core, progress
 # The tool catalogue and the executor (and GuiHost, made on them) are imported when the bridge
 # starts or the first call comes (_load), not with this module: ai_ui imports this module at
 # every start, with AI control off by default, and the catalogue is 20+ modules.
-catalog = executor = None
+catalog = executor = recorder = window_safe = None
 
 
 def _load():
     """The catalogue and the executor, imported once (on Fission 180's own thread: start(),
     call(), host(); never first on the bridge's thread, which runs only after start())."""
-    global catalog, executor
+    global catalog, executor, recorder, window_safe
     if executor is None:
         from . import catalog as _catalog
         from . import executor as _executor
 
-        catalog, executor = _catalog, _executor
+        from . import recorder as _recorder
+        from . import window_safe as _window_safe
+
+        catalog, executor, recorder, window_safe = _catalog, _executor, _recorder, _window_safe
+        if os.environ.get("FISSION180_TEST_TOOLS"):
+            from Fission180Tests.headless import pretend_tools
+
+            pretend_tools.install()
 
 
 def __getattr__(name):
@@ -354,9 +361,9 @@ def _status():
 def _stop(call_id, why):
     """The AI app cancelled the call `call_id` (fission180_mcp.py: notifications/cancelled).
     Not started yet: it is not run. Running and read-only: it stops at its next safe point.
-    Running and changing the design: it is left to finish (stopping it would only make the AI
-    start it all again, and its result is there when the AI looks; the person can press Stop).
-    The bridge's own thread."""
+    Running and changing the design: the same, and its change is taken back (until 2026-12-22 it
+    was left to finish; a call of 40 minutes was too). Inside one long calculation this thread
+    does not even run: the nurse ends it (window_safe.py). The bridge's own thread."""
     with _LOCK:
         job = _state["queued"].pop(call_id, None)
     if job is not None:
@@ -368,7 +375,7 @@ def _stop(call_id, why):
     live = progress.current()
     if live is None or live.get("call_id") != call_id:
         return {"stopped": False, "running": False}
-    stopped = progress.request_stop(why, call_id, only_read_only=True)
+    stopped = progress.request_stop(why, call_id)
     return {"stopped": bool(stopped), "running": True, "read_only": bool(live.get("read_only"))}
 
 
@@ -400,15 +407,34 @@ def start():
     )
     _state["thread"].start()
     _state["file"] = bridge_core.bridge_path(App.getUserAppDataDir())
-    bridge_core.write_bridge_file(
-        _state["file"], bridge_core.bridge_info(server.server_address[1], _state["key"])
-    )
+    _write_file()
     if _state["timer"] is None:
         _state["timer"] = QtCore.QTimer()
         _state["timer"].setInterval(50)
         _state["timer"].timeout.connect(_pump)
     _state["timer"].start()
     log("AI bridge on (127.0.0.1, port %d)" % server.server_address[1])
+
+
+def _write_file():
+    """bridge.json: where the MCP server finds this program, and its journal once there is one."""
+    from . import recorder
+
+    port = _state["server"].server_address[1]
+    session = recorder.folder() or ""
+    bridge_core.write_bridge_file(
+        _state["file"], bridge_core.bridge_info(port, _state["key"], session=session)
+    )
+    _state["told_session"] = session
+
+
+def took_over(consent):
+    """This window goes on for one that was ended (window_safe.come_back): what the person had
+    allowed there is allowed here."""
+    if consent:
+        _state["consent"] = True
+    if running():
+        _write_file()
 
 
 def stop():
@@ -726,7 +752,13 @@ def call(tool, args, from_chat=False, call_id=None):
             reason, finished = _finish_sketch()
         if reason:
             return _record(tool, bridge_core.error_result(reason))
-    answer = executor.run(tool, args, host(), call_id)
+    window_safe.before(tool, call_id, _state["consent"])
+    if running() and _state.get("told_session") != (recorder.folder() or ""):
+        _write_file()
+    try:
+        answer = recorder.run(tool, args, host(), call_id)
+    finally:
+        window_safe.after()
     if finished:
         answer = bridge_core.with_note(answer, bridge_core.SKETCH_FINISHED % finished)
     return _record(tool, answer)

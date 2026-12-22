@@ -394,6 +394,24 @@ class PartsListTests(unittest.TestCase):
         short = core.parts_rows([{"name": "Grip"}])
         self.assertEqual(core.fitted_columns(short), core.PARTS_COLUMNS)
 
+    def test_a_column_is_as_wide_as_its_caption(self):
+        # (a bend table's BEND ID and K-FACTOR ran over their columns' lines)
+        columns = (("Item", "BEND ID", 14.0), ("K", "K-FACTOR", 10.0))
+        fitted = core.fitted_columns([{"Item": "1", "K": "0.44"}], columns, 3.5)
+        for (_key, caption, width), (_k, _c, was) in zip(fitted, columns):
+            self.assertGreaterEqual(width, len(caption) * 3.5 * core.TABLE_CHAR + 2.0)
+            self.assertGreaterEqual(width, was)
+
+    def test_a_table_stays_inside_the_frame(self):
+        frame = (20.0, 10.0, 410.0, 287.0)
+        # room: the corner stays where it was clicked
+        self.assertEqual(core.corner_inside(frame, (100.0, 200.0), (80.0, 60.0)), (100.0, 200.0))
+        # past the right and the bottom: pulled in (410 - 80, 10 + 60)
+        self.assertEqual(core.corner_inside(frame, (390.0, 30.0), (80.0, 60.0)), (330.0, 70.0))
+        self.assertEqual(core.corner_inside(frame, (0.0, 300.0), (80.0, 60.0)), (20.0, 287.0))
+        # too big for the sheet: its top left corner shows
+        self.assertEqual(core.corner_inside(frame, (50.0, 50.0), (500.0, 400.0)), (20.0, 287.0))
+
     def test_table_layout(self):
         rows = core.parts_rows([{"name": "Plate"}, {"name": "Pin"}])
         layout = core.table_layout(rows)
@@ -629,8 +647,25 @@ class DxfTests(unittest.TestCase):
         # ($MEASUREMENT and $INSUNITS came with AC1015: not in an R12 file)
         self.assertNotIn("$MEASUREMENT", header)
         self.assertNotIn("$INSUNITS", header)
-        self.assertTrue(text.startswith("999\n%s\n" % core.DxfWriter.UNITS_COMMENT))
-        self.assertIn("millimetres", core.DxfWriter.UNITS_COMMENT)
+        self.assertTrue(text.startswith("999\nFission 180 DXF: units millimetres"))
+
+    def test_an_inch_drawing_is_written_in_inches(self):
+        """Everything is given in mm; the file of an inch drawing says inches and holds them
+        (Fusion: ASME = inch scaling). It was millimetres: a shop read 2 in as 50.8 in."""
+        dxf = core.DxfWriter(limits=(431.8, 279.4), unit="in")
+        dxf.line(25.4, 0, 76.2, 12.7)
+        dxf.circle(50.8, 25.4, 3.175)
+        dxf.arc(0, 0, 25.4, 0, 90)
+        dxf.text(25.4, 25.4, 3.048, "A", rotation=90.0)
+        text = dxf.to_text()
+        self.assertTrue(text.startswith("999\nFission 180 DXF: units inches"))
+        self.assertIn("$EXTMAX\n 10\n3\n 20\n1.125\n", text)
+        self.assertIn("$LIMMAX\n 10\n17\n 20\n11\n", text)
+        line, circle, arc, words = core.read_dxf_entities(text)
+        self.assertEqual([line[1][c][0] for c in (10, 20, 11, 21)], ["1", "0", "3", "0.5"])
+        self.assertEqual([circle[1][c][0] for c in (10, 20, 40)], ["2", "1", "0.125"])
+        self.assertEqual([arc[1][c][0] for c in (40, 50, 51)], ["1", "0", "90"])
+        self.assertEqual([words[1][c][0] for c in (10, 40, 50)], ["1", "0.12", "90"])
 
     def test_arc_extents_across_zero_degrees(self):
         dxf = core.DxfWriter()

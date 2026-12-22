@@ -11,24 +11,26 @@ Make a coil (spring, helix) or a flat spiral (Fusion's Coil): plane and x / y of
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `plane` | string or object |  |  |  | "XY" \| "XZ" \| "YZ" (an origin plane of the current body), {"face": selector} (a flat face of the part, as clicked) or {"construct": id} (a construction plane) |
-| `x` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `y` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `diameter` | number or string |  | `20` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `x` | number or string |  | `0` |  | (mm) |
+| `y` | number or string |  | `0` |  | (mm) |
+| `diameter` | number or string |  | `20` | > 0 | mm |
 | `type` | `rev_height` \| `rev_pitch` \| `height_pitch` \| `spiral` |  | `"rev_height"` |  |  |
 | `revolutions` | number |  | `5` | > 0 |  |
-| `height` | number or string |  | `20` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `pitch` | number or string |  | `4` | > 0 | mm per turn A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `height` | number or string |  | `20` |  | (mm) |
+| `pitch` | number or string |  | `4` | > 0 | mm per turn |
 | `angle` | number | deg | `0` |  | taper (degrees) |
 | `clockwise` | boolean |  | `true` |  |  |
 | `section` | `circular` \| `square` \| `tri_ext` \| `tri_int` |  | `"circular"` |  |  |
 | `section_position` | `inside` \| `center` \| `outside` |  | `"inside"` |  |  |
-| `section_size` | number or string |  | `2` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `section_size` | number or string |  | `2` | > 0 | mm |
 | `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` |  | `"auto"` |  | auto (default: what the dialog picks by itself: cut when more than half of it goes into shown bodies of any component, which it then cuts; join when it touches a body of the active component; else new_body), join, cut, intersect or new_body |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 

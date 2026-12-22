@@ -18,11 +18,12 @@ stepover, coolant, and Suggest: starting values from the usual formulas), Post P
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, ui_icon, warn
+from . import commands, design_units, log, ui_icon, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
 from .simulation_dialogs import FocusBack
+from .number_box import NumberBox
 
 OPEN = {"library": None, "editor": None}
 COLUMNS = (
@@ -131,7 +132,7 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         self.fields[key] = box
 
     def _spin(self, form, key, label, value, low=0.0, high=100000.0, decimals=4, suffix=""):
-        box = QtWidgets.QDoubleSpinBox()
+        box = NumberBox()
         box.setObjectName("Fission180CamTool_" + key)
         box.setRange(low, high)
         box.setDecimals(decimals)
@@ -650,14 +651,14 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
 
     def _first_library(self, keys):
         """Where it opens: the library the last tool was picked from, else the design's own
-        tools, else Fission 180's metric samples; never one without a tool for this operation."""
+        tools, else Fission 180's samples in its units; never one without a tool for this operation."""
         for key in (LibraryDialog.last if self.on_select is not None else None, "document"):
             try:
                 if key in keys and any(self._fits(t) for t in _lib().tools(key, self.doc)):
                     return key
             except Exception:
                 pass
-        return "sample:mm"
+        return "sample:in" if design_units.design_is_inch(self.doc) else "sample:mm"
 
     def library_key(self):
         item = self.libraries.currentItem()

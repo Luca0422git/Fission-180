@@ -202,7 +202,9 @@ def _lip_said(self, feature):
     o = plastic_lip.current_options(feature)
     own, mate = bodies.body_of(feature), plastic_lip.mate_of(feature)
     lip = "lip %s wide x %s high" % (_mm(o["lip_width"]), _mm(o["lip_height"]))
-    groove = "groove %s wide x %s deep" % (_mm(o["groove_width"]), _mm(o["groove_depth"]))
+    # (of Lip And Groove it follows from the lip and the clearance, not from its own two sizes)
+    (a, b), _bottom, deep = plastic_lip.core.groove_section(o)
+    groove = "groove %s wide x %s deep" % (_mm(b - a), _mm(deep))
     if o["type"] == "lip_and_groove":
         first, second = (groove, lip) if o["swap"] else (lip, groove)
         if mate is None:

@@ -22,7 +22,7 @@ Options (dict, see DEFAULTS):
   distance     mm along the profile normal; negative goes the other way (one side, two
                sides). Symmetric: each side's length ("half") or the total ("whole"),
                see measurement.
-  extent_object  (object, sub) where "to_object" ends: a face, a plane or a body
+  extent_object  (object, sub) where "to_object" ends: a face, a plane, a body or a point
   extend       To Object's Extend choice (Fusion): "face" To Selected Face (the face's surface
                extended, the default for a face), "adjacent" To Adjacent Faces (the face and
                the faces next to it, as they are: the extrusion follows the part's shape
@@ -873,11 +873,28 @@ def is_front_plane(plane):
     return False
 
 
+def from_behind(sketch):
+    """True for a sketch that lies on a flat face of a body and looks the other way than the
+    face: one drawn in an origin plane's axes (create_sketch with plane and face), on a face
+    that looks against that plane."""
+    try:
+        if sketch.MapMode != "FlatFace" or len(sketch.AttachmentSupport) != 1:
+            return False
+        if not str(sketch.AttachmentSupport[0][1][0]).split(".")[-1].lstrip("?").startswith("Face"):
+            return False
+        return sketch.AttachmentOffset.Rotation.multVec(Z).z < -1.0 + 1e-9
+    except Exception:
+        return False
+
+
 def on_front_plane(sketch):
     """True when the sketch lies on the origin's Front (XZ) plane or on a construction plane
     made from it and parallel to it (an offset plane), looking FreeCAD's way (-Y in its
-    body)."""
+    body); or on a face from behind, drawn in that plane's axes (from_behind, marked FRONT
+    when it is made: it stays so when the face tilts)."""
     try:
+        if from_behind(sketch):
+            return getattr(sketch, FRONT, False) is True
         normal = sketch.Placement.Rotation.multVec(Z)
         if (normal - App.Vector(0, -1, 0)).Length > 1e-6:
             return False
@@ -934,17 +951,23 @@ def adopt_fusion_side(sketch, lead=None):
     try:
         if not adoptable(sketch, lead):
             return False
+        mark_front(sketch)
+        return True
+    except Exception:
+        return False
+
+
+def mark_front(sketch):
+    """Note that the sketch's distances count away from the front (+Y), as on Fusion's Front."""
+    if FRONT not in sketch.PropertiesList:
         sketch.addProperty(
             "App::PropertyBool", FRONT, "Fission180", "Plus is away from the front, as in Fusion", 0
         )
         sketch.setEditorMode(FRONT, 2)
-        touched = "Touched" in sketch.State
-        setattr(sketch, FRONT, True)
-        if not touched:
-            sketch.purgeTouched()  # a note only: the sketch itself is the same
-        return True
-    except Exception:
-        return False
+    touched = "Touched" in sketch.State
+    setattr(sketch, FRONT, True)
+    if not touched:
+        sketch.purgeTouched()  # a note only: the sketch itself is the same
 
 
 def profile_normal(profiles, local=False):
@@ -1041,7 +1064,10 @@ def expand_whole(profiles):
             for name, face in regions(obj):
                 # any point in the area tells (areas never cross the outline)
                 point = sketch_regions.inner_point(face) or interior_point(face)
-                if any(b.isInside(point) and w.isInside(point, 1e-6, True) for w, b in zip(whole, boxes)):
+                if any(
+                    b.isInside(point) and w.isInside(point, 1e-6, True)
+                    for w, b in zip(whole, boxes)
+                ):
                     found.append((obj, name))
         except Exception:
             found.append((obj, sub))
@@ -1067,7 +1093,11 @@ def profile_label(profiles):
     if len(profiles) == 1:
         obj, sub = profiles[0]
         if is_sketch(obj):
-            return "%s (whole sketch)" % shown_label(obj) if not sub else "1 profile of %s" % shown_label(obj)
+            return (
+                "%s (whole sketch)" % shown_label(obj)
+                if not sub
+                else "1 profile of %s" % shown_label(obj)
+            )
         if is_text(obj):
             return "%s (text)" % shown_label(obj)
         return "1 face of %s" % shown_label(obj)
@@ -1109,10 +1139,13 @@ def options_with_defaults(options):
 
 def object_kind(ref):
     """What a To Object pick is: "plane" (an origin or construction plane, a flat face's
-    plane is a face), "face" or "body" (a whole solid), or "" for nothing."""
+    plane is a face), "face", "point" (a corner, extrude_to_point.py) or "body" (a whole
+    solid), or "" for nothing."""
     if not ref or ref[0] is None:
         return ""
     obj, sub = ref
+    if (sub or "").startswith("Vertex"):
+        return "point"
     if obj.TypeId in PLANE_TYPES:
         return "plane"
     if sub and sub.startswith("Face"):
@@ -2042,6 +2075,7 @@ def _insert(body, type_id, name, before=None):
 
 FRAME = "Fission180Frame"  # where another body's profile sits in this body (fixed at creation)
 FRAME_OF = "Fission180FrameOf"  # the container that frame was taken against
+KEPT = "Fission180Kept"  # the copy's place without what its source adds (_place_copy)
 
 
 def _container(obj):
@@ -2055,7 +2089,7 @@ def _container(obj):
     return None, App.Placement()
 
 
-def _freeze_frame(binder, body, container, container_placement):
+def _freeze_frame(binder, body, container, container_placement, like=None):
     """Remember, once, where the profile's container sits in `body`.
 
     A New Body made from a sketch in another body must stay the same solid when a joint
@@ -2063,7 +2097,8 @@ def _freeze_frame(binder, body, container, container_placement):
     follows the sketch's *global* position, so the body's own geometry would shift every
     time the solver moved it. The frame is taken when the binder is made and kept through
     later edits, so the body keeps its shape; it is taken again only when the profile moves
-    to a different body."""
+    to a different body. like: another copy of the same step (a revolve's profile, for its
+    axis): from the same container it is seen from the same place."""
     name = container.Name if container is not None else ""
     if FRAME not in binder.PropertiesList:
         binder.addProperty("App::PropertyPlacement", FRAME, "Fission180", "Profile frame", 0)
@@ -2072,23 +2107,59 @@ def _freeze_frame(binder, body, container, container_placement):
         binder.setEditorMode(FRAME_OF, 2)
     elif getattr(binder, FRAME_OF, None) == name:
         return
-    frame = body.getGlobalPlacement().inverse().multiply(container_placement)
+    if like is not None and getattr(like, FRAME_OF, None) == name:
+        frame = App.Placement(getattr(like, FRAME))
+    else:
+        frame = body.getGlobalPlacement().inverse().multiply(container_placement)
     setattr(binder, FRAME, frame)
     setattr(binder, FRAME_OF, name)
 
 
 def _frozen_placement(binder, support, container_placement, shift):
-    """The binder placement for a non-relative copy: frame * start shift * where the copied
-    shapes sit in the profile's container. FreeCAD copies several shapes in their object's
-    parent's coordinates, a single one with its own placement stripped."""
+    """The place of a non-relative copy, without the source's own placement: frame * start
+    shift * where the source's parent sits in the profile's container."""
     frame = getattr(binder, FRAME)
     obj = support[0][0]
     own = obj.getGlobalPlacement().multiply(obj.Placement.inverse())  # obj's parent, global
-    # FreeCAD strips a single copied shape's own placement (a sketch's, a face's): put it back
-    own = own.multiply(copied_strip(support))
     local = container_placement.inverse().multiply(own)  # copy -> container coordinates
     local_shift = container_placement.Rotation.inverted().multVec(shift)
     return frame.multiply(App.Placement(local_shift, App.Rotation()).multiply(local))
+
+
+def _place_copy(binder, support, kept):
+    """Place a non-relative copy at `kept`. FreeCAD copies several shapes in their object's
+    parent's coordinates, but takes the own placement off a single one (a sketch's, a
+    construction plane's): that is put back by an expression, so the copy goes along when its
+    source moves inside its own part. As a number it stayed behind: a New Body extruded from a
+    sketch on a face stood still when that part grew (2026-12-22)."""
+    strip = copied_strip(support)
+    obj = support[0][0]
+    expr = None
+    if (
+        not strip.isIdentity(1e-12) or obj.TypeId in PLANE_TYPES or _is_sketch(obj)
+    ) and obj.Document is binder.Document:
+        if strip.isSame(obj.Placement, 1e-9):
+            expr = "%s * %s.Placement" % (KEPT, obj.Name)
+    if KEPT not in binder.PropertiesList:
+        if expr is None:
+            _set_place(binder, kept.multiply(strip), None)
+            return
+        binder.addProperty("App::PropertyPlacement", KEPT, "Fission180", "Copy's place", 0)
+        binder.setEditorMode(KEPT, 2)
+    if not getattr(binder, KEPT).isSame(kept, 1e-12):
+        setattr(binder, KEPT, kept)
+    _set_place(binder, kept.multiply(strip), expr)
+
+
+def _set_place(binder, place, expr):
+    if dict(binder.ExpressionEngine).get("Placement") != expr:
+        binder.setExpression("Placement", expr)
+    if not binder.Placement.isSame(place, 1e-12):
+        binder.Placement = place
+
+
+def _is_sketch(obj):
+    return obj.isDerivedFrom("Part::Part2DObject")
 
 
 def copied_strip(support):
@@ -2116,6 +2187,9 @@ def keep_copy_in_place(binder, old_support):
         if FRAME not in binder.PropertiesList or getattr(binder, "Relative", True):
             return False
         new_support = [(o, tuple(s)) for o, s in binder.Support]
+        if KEPT in binder.PropertiesList:
+            _place_copy(binder, new_support, App.Placement(getattr(binder, KEPT)))
+            return True
         old = copied_strip(old_support)
         new = copied_strip(new_support)
         if old.isSame(new, 1e-12):
@@ -2127,6 +2201,30 @@ def keep_copy_in_place(binder, old_support):
 
         warn("profile copy of %s: %s" % (getattr(binder, "Label", "?"), exc))
         return False
+
+
+def copy_support(binder, body, support, offset=None, again=False, like=None):
+    """Make `binder` (in `body`) copy `support` [(object, subs)] so that the copy stands where
+    the original stands in the design, moved by `offset`. FreeCAD's own way (Relative) reads an
+    object linked without its component as if that component stood at the design's origin: an
+    Extrude To Object a face of a component that had been moved ended where the part once was,
+    a Revolve's New Body in one landed beside its sketch (2026-12-22). again: another pick
+    takes the frame anew (something to extrude to, unlike a profile, is where it is now)."""
+    shift = App.Vector(offset) if offset is not None else App.Vector()
+    container, container_placement = _container(support[0][0])
+    cross = container is not body
+    if cross:
+        if again and FRAME_OF in binder.PropertiesList and list(binder.Support) != support:
+            setattr(binder, FRAME_OF, "?")
+        _freeze_frame(binder, body, container, container_placement, like)
+    if "Relative" in binder.PropertiesList and binder.Relative == cross:
+        binder.Relative = not cross  # before Support: setting Support copies at once
+    binder.Support = support
+    if cross:
+        _place_copy(binder, support, _frozen_placement(binder, support, container_placement, shift))
+        return
+    rot = body.getGlobalPlacement().Rotation
+    _set_place(binder, App.Placement(rot.inverted().multVec(shift), App.Rotation()), None)
 
 
 def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"):
@@ -2156,12 +2254,6 @@ def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"
         if sub:
             grouped[obj.Name][1].append(sub)
     support = [(grouped[n][0], tuple(grouped[n][1])) for n in order]
-    container, container_placement = _container(support[0][0])
-    cross = role == "ExtrudeProfile" and container is not body
-    if cross:
-        _freeze_frame(binder, body, container, container_placement)
-    if "Relative" in binder.PropertiesList and binder.Relative == cross:
-        binder.Relative = not cross  # before Support: setting Support copies at once
     # Several whole sketches: the binder keeps each sketch's own lines, and the Pad / Pocket
     # (or local_faces) makes a face of every loop. With MakeFace on, FreeCAD chains the lines
     # of all the sketches into wires first, so two sketches that share a side became one face
@@ -2172,13 +2264,7 @@ def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"
     if role == "ExtrudeProfile" and "MakeFace" in binder.PropertiesList:
         if binder.MakeFace != (whole < 2):
             binder.MakeFace = whole < 2
-    binder.Support = support
-    shift = App.Vector(offset)
-    if cross:
-        binder.Placement = _frozen_placement(binder, support, container_placement, shift)
-    else:
-        rot = body.getGlobalPlacement().Rotation
-        binder.Placement = App.Placement(rot.inverted().multVec(shift), App.Rotation())
+    copy_support(binder, body, support, offset, again=role != "ExtrudeProfile")
     try:
         binder.Visibility = False
     except Exception:
@@ -2193,11 +2279,22 @@ def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"
     return binder
 
 
-def _local_ref(body, feature, ref, helpers, old_refs, extend=""):
+def _local_ref(body, feature, ref, helpers, old_refs, extend="", profiles=()):
     """A reference FreeCAD may link from `feature` (same body); otherwise a hidden binder
     (re-used from the last update when there is one). To Adjacent Faces on a face of
-    another body: the binder carries the face and its neighbours (linked whole)."""
+    another body: the binder carries the face and its neighbours (linked whole). A point: a
+    helper that is the level of it (extrude_to_point.py)."""
+    from . import extrude_to_point
+
     obj, sub = ref
+    kept = [h for h in old_refs if extrude_to_point.is_level(h)]
+    if extrude_to_point.is_point(ref):
+        if kept:
+            old_refs.remove(kept[0])
+        helper = extrude_to_point.level(body, feature, ref, profiles, kept[0] if kept else None)
+        helpers.append(helper)
+        return (helper, "Face1")
+    old_refs[:] = [h for h in old_refs if h not in kept]
     if obj.TypeId in PLANE_TYPES and owner_body(obj) is body:
         return (obj, "")
     if owner_body(obj) is body:
@@ -2214,7 +2311,10 @@ def _local_ref(body, feature, ref, helpers, old_refs, extend=""):
     helpers.append(binder)
     if adjacent:
         return (binder, "")
-    return (binder, "Face1" if sub.startswith("Face") else "")
+    # (a plane too is one face: as a whole shape it was refused, "nothing faces the extrusion",
+    # when it looks the way the extrusion goes)
+    one_face = sub.startswith("Face") or obj.TypeId in PLANE_TYPES
+    return (binder, "Face1" if one_face else "")
 
 
 def _native_normal(feature):
@@ -2884,7 +2984,7 @@ def _update(feature, body, profiles, options, hide=True):
             continue
         if options[ext] == "to_object" and options.get(opt) is not None:
             refs[side] = _local_ref(
-                body, feature, options[opt], helpers, old_refs, extend_of(options, side)
+                body, feature, options[opt], helpers, old_refs, extend_of(options, side), profiles
             )
     # Helpers that are no longer needed go (a profile binder after "start: profile", ...).
     keep = {h.Name for h in helpers}

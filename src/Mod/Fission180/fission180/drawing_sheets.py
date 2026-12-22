@@ -14,6 +14,7 @@ is each sheet's own (its first base view).
 
 import os
 
+import FreeCAD as App
 
 from . import drawing, drawing_settings
 from . import log, warn
@@ -366,6 +367,34 @@ def set_title_everywhere(page, values):
         drawing.set_title(sheet, values, by_hand=True)
 
 
+LOGO_PIXELS = 1200  # a bigger picture is made smaller: a logo is a few centimetres wide
+
+
+def logo_from(path):
+    """A picture file as a drawing's logo (drawing_core.logo_of): a PNG or JPEG of a fair size as
+    it is, else drawn into a PNG (a TIFF, an SVG, a photo of 6000 pixels). Raises ValueError or
+    OSError with what is wrong."""
+    with open(path, "rb") as handle:
+        raw = handle.read(40_000_000)
+    size = drawing.core.picture_size(raw)
+    if not size or max(size) > LOGO_PIXELS:
+        from PySide import QtCore, QtGui
+
+        reader = QtGui.QImageReader(path)
+        reader.setAutoTransform(True)
+        full = reader.size()
+        if full.isValid() and (max(full.width(), full.height()) > LOGO_PIXELS or not size):
+            reader.setScaledSize(full.scaled(LOGO_PIXELS, LOGO_PIXELS, QtCore.Qt.KeepAspectRatio))
+        image = reader.read()
+        if image.isNull():
+            raise ValueError("That file is not a picture that can be read: %s" % reader.errorString())
+        data = QtCore.QBuffer()
+        data.open(QtCore.QIODevice.WriteOnly)
+        image.save(data, "PNG")
+        raw = bytes(data.data())
+    return drawing.core.logo_of(raw)
+
+
 def set_logo(page, logo):
     """The drawing's logo (drawing_core.logo_of; None: none) in every sheet's title block. A block
     that has no field for one gets it on its left (Title Block Layout moves it)."""
@@ -381,6 +410,21 @@ def set_logo(page, logo):
 
 
 # ------------------------------------------------------------------ export
+def caught_up(pages):
+    """Before sheets go to a file or a printer: the dimensions on the edges they measure and their
+    texts beside them (with the window that look comes up to 1.5 s after a change)."""
+    from . import drawing_track
+
+    for sheet in pages:
+        try:
+            for obj in drawing.annotations(sheet):
+                if obj.TypeId == drawing.DIMENSION and obj.References2D:
+                    obj.recompute()
+            drawing_track.follow_page(sheet)
+        except Exception as exc:
+            warn("dimensions of %s: %s" % (sheet.Label, exc))
+
+
 def export_pdf(page, path, which="all"):
     """Fusion's Export PDF: all sheets in one PDF (which="all") or the given sheet, each
     page its sheet's size, with layers, searchable text, links and metadata
@@ -388,6 +432,11 @@ def export_pdf(page, path, which="all"):
     from . import drawing_pdf_export
 
     pages = sheets(page) if which == "all" else [page]
+    caught_up(pages)
+    if not App.GuiUp:  # (TechDraw prints from its window only)
+        from . import drawing_pdf_plain
+
+        return drawing_pdf_plain.export(pages, path)
     return drawing_pdf_export.export(pages, path)
 
 
@@ -421,6 +470,7 @@ def _safe(name):
 
 def export_dxf(page, path, which="all"):
     written = []
+    caught_up(sheets(page) if which == "all" else [page])
     for sheet, target in dxf_paths(page, path, which):
         drawing.export_dxf(sheet, target)
         written.append(target)

@@ -395,6 +395,8 @@ def case_lip():
     around = 2 * (52 + 28) + 2 * math.pi * 2
     _near(volume("Box") - box, around + math.pi, 1e-3, "rim inner: a lip all round the inside")
     _print("On Box: lip 1 wide x 1 high; on Lid: groove" in said, "who got what: %s" % said[-160:])
+    # (the groove follows from the lip and its room: 0.1 on each side, 0.2 below by default)
+    _print("groove 1.2 wide x 1.1 deep" in said, "the groove as it was cut: %s" % said[-260:])
     call(
         "create_sketch",
         {"plane": "XY", "offset": 27, "geometry": [{"circle": [30, 18, 2]}], "name": "LED"},

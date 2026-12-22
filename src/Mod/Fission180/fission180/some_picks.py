@@ -53,11 +53,21 @@ def _note(obj, rows, now):
             text = ""
             if rows:
                 what = STEPS[obj.TypeId] + ("s" if len(rows) + now > 1 else "")
-                text = "%d of its %d %s %s %s: it goes on with the others. Edit it to pick again." % (
+                text = "%d of its %d %s %s %s%s: it goes on with the others. Edit it to pick again." % (
                     len(rows), len(rows) + now, what, "is" if len(rows) == 1 else "are", SAID,
+                    _last_at(rows),
                 )  # fmt: skip
         if getattr(obj, prop) != text:
             setattr(obj, prop, text)
+
+
+def _last_at(rows):
+    """ " (last at (0, 50, 5))": where the missing picks were, up to three."""
+    try:
+        spots = ["(%s)" % ", ".join("%.6g" % (round(v, 3) + 0.0) for v in r[1]["c"]) for r in rows]
+        return " (last at %s)" % " and ".join(spots[:3])
+    except Exception:
+        return ""
 
 
 def forget(obj):

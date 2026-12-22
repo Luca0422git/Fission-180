@@ -410,17 +410,17 @@ class HardwarePanel(Panel):
         if want is None:
             return "None"
         if want["tap_type"] == "tapped":
-            return "Tapped %s, %g deep" % (core.thread_name(self.options), want["depth"])
+            return "Tapped %s, %g mm deep" % (core.thread_name(self.options), want["depth"])
         if want["tap_type"] == "clearance":
             text = "Clearance %g mm" % core.clearance(self.options)
             if want["hole_type"] == "counterbore":
-                text += ", counterbore %g x %g" % (want["cbore_diameter"], want["cbore_depth"])
+                text += ", counterbore %g x %g mm" % (want["cbore_diameter"], want["cbore_depth"])
             elif want["hole_type"] == "countersink":
-                text += ", countersink %g x %g deg" % (want["csink_diameter"], want["csink_angle"])
+                text += ", countersink %g mm x %g°" % (want["csink_diameter"], want["csink_angle"])
             if want["extent"] == "all":
                 return text + ", through all"
-            return text + ", %g deep" % want["depth"]
-        return "%g mm, %g deep, flat bottom" % (want["diameter"], want["depth"])
+            return text + ", %g mm deep" % want["depth"]
+        return "%g mm, %g mm deep, flat bottom" % (want["diameter"], want["depth"])
 
     def _collect(self):
         o = self.options

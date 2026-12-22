@@ -165,7 +165,31 @@ class Search(unittest.TestCase):
         self.assertIn("Nothing in the documentation matches", text)
         text, failed = docs_core.tool_answer("docs_search", {"query": "fillet"}, lib=LIB)
         self.assertFalse(failed)
-        json.loads(text[text.index("{") :])
+        self.assertIn("reference/fillet.md", text)
+        self.assertLess(len(text), 3500)  # (was 5,000: each address stood there three times)
+        self.assertNotIn("<!--", text)
+
+    def test_docs_read_is_for_the_reader(self):
+        """(blind round 2) No "expect" of our tests, no column of proofs, links short, and a
+        first page of a long document under 7,000 characters (it was 13,414)."""
+        text, _bad = docs_core.tool_answer("docs_read", {"path": "recipes/bracket.md"}, lib=LIB)
+        self.assertNotIn("expect", text)
+        self.assertNotIn("](fission180://docs/", text)
+        blocks = docs_core.call_blocks(text)
+        whole = docs_core.call_blocks(LIB.doc("recipes/bracket.md").text)
+        self.assertEqual(
+            [[{"tool": c["tool"], "args": c.get("args", {})} for c in b] for _l, b in whole],
+            [[{"tool": c["tool"], "args": c.get("args", {})} for c in b] for _l, b in blocks],
+        )
+        table = "\n".join(
+            ["| # | Fusion | Proof |", "|---|---|---|", "| 1 | a \\| b | `x_check.py` |", "end"]
+        )
+        self.assertEqual(
+            docs_core.served(table), "| # | Fusion |\n|---|---|\n| 1 | a \\| b |\nend"
+        )
+        for path in ("user/parity/hole-thread.md", "recipes/reverse-engineer.md"):
+            text, _bad = docs_core.tool_answer("docs_read", {"path": path}, lib=LIB)
+            self.assertLess(len(text), 9000, path)
 
 
 class Read(unittest.TestCase):
@@ -226,6 +250,19 @@ class Examples(unittest.TestCase):
         self.assertTrue(tagged)
         ranked = docs_core.examples("flange bolt circle", limit=3, lib=LIB)["results"]
         self.assertEqual(ranked[0]["id"], "flange-bolt-pattern")
+        for asked, best in (  # (blind round 1: ten long hits, none of them the part asked for)
+            ("flat plate long wide thick needs hole every corner", "plate-corner-holes"),
+            ("something for my desk to put pens in 3D printer", "pen-cup"),
+            ("plastic cover circuit board posts screw", "one-part-cover"),
+            ("box with a lid", "enclosure-with-lid"),
+            ("bolt circle flange", "flange-bolt-pattern"),
+        ):
+            found = docs_core.examples(asked, lib=LIB)["results"]
+            self.assertEqual(found[0]["id"], best, asked)
+            text, _failed = docs_core.tool_answer("examples_search", {"query": asked}, lib=LIB)
+            self.assertLess(len(text), 1500, asked)
+            self.assertLessEqual(text.count("\n- "), 3)
+            self.assertIn("recipes/%s.md" % best, text.split("\n")[1])
         text, failed = docs_core.tool_answer("examples_search", {"query": "zzqqxx"}, lib=LIB)
         self.assertFalse(failed)
         self.assertIn("No example matches", text)
@@ -255,6 +292,14 @@ class Accuracy(unittest.TestCase):
                     problems = catalog.validate(tool, call.get("args", {}))
                     if problems and not expect.get("error"):
                         bad.append((doc.rel, line, tool, problems))
+                    if tool != "run_steps" or expect.get("error"):
+                        continue
+                    # the steps inside too: the pen cup gave fillet and shell a name, which
+                    # they do not take (blind round 2)
+                    for step in call.get("args", {}).get("steps") or []:
+                        problems = catalog.validate(step["tool"], step.get("args", {}))
+                        if problems:
+                            bad.append((doc.rel, line, "run_steps: " + step["tool"], problems))
         self.assertEqual(bad, [])
         self.assertGreater(total, 250)
 

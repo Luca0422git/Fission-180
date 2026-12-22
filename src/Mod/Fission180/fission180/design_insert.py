@@ -522,6 +522,71 @@ def source_path(component):
     return path
 
 
+# folders looked through for a linked design that is not where it was, at most (a project on a
+# network drive: each takes a moment)
+SEARCH_FOLDERS = 2000
+
+
+def find_moved(component):
+    """The linked design's file when somebody moved it into another folder of the project: the
+    one file of its name under the project folder (or this design's folder), its content the
+    same as when it was last taken if there are several. "" when there is none, or no telling
+    which."""
+    from . import versions
+
+    name = os.path.basename((getattr(component, LINKED_FILE, "") or "").replace("\\", "/"))
+    here = component.Document.FileName
+    if not name or not here:
+        return ""
+    roots = [os.path.dirname(os.path.abspath(here))]
+    if App.GuiUp:
+        try:
+            from . import versions_ui
+
+            project = versions_ui.project_folder()
+            if project and (roots[0] + os.sep).startswith(os.path.abspath(project) + os.sep):
+                roots = [os.path.abspath(project)]
+        except Exception:
+            pass
+    found, looked = [], 0
+    for root in roots:
+        for folder, inside, files in os.walk(root):
+            inside[:] = [  # (not the trash, nor the saved versions of a design)
+                d
+                for d in inside
+                if d not in versions.HIDDEN_FOLDERS
+                and not d.startswith(".")
+                and not d.endswith(versions.VERSIONS_SUFFIX)
+            ]
+            looked += 1
+            if looked > SEARCH_FOLDERS:
+                log("%s: not looked for in every folder of %s" % (name, root))
+                return ""
+            if name in files:
+                found.append(os.path.join(folder, name))
+    found = [f for f in found if os.path.abspath(f) != os.path.abspath(here)]
+    if len(found) > 1:
+        wanted = getattr(component, LINKED_STAMP, "") or ""
+        found = [f for f in found if wanted and stamp(f) == wanted]
+    return found[0] if len(found) == 1 else ""
+
+
+def follow_moved(component):
+    """Link a component whose design file is not where it was to the place it was moved to
+    (find_moved), with the others that take the same file. Returns the new path or ""."""
+    path = source_path(component)
+    if path and os.path.isfile(path):
+        return ""
+    found = find_moved(component)
+    if not found:
+        return ""
+    doc = component.Document
+    for comp in same_source(component):
+        setattr(comp, LINKED_FILE, _relative(doc, found))
+    log("%s: its design is in %s now" % (component.Label, os.path.dirname(found)))
+    return found
+
+
 def out_of_date(component):
     """True when the other design's file changed since the component was last brought up to
     date with it (Fusion marks such an external component and offers Get Latest)."""
@@ -535,7 +600,7 @@ def out_of_date(component):
     return bool(now) and now != stored
 
 
-def _open_source(path, note=" (Get Latest takes the saved design)"):
+def open_source(path, note=" (Get Latest takes the saved design)"):
     """The other design as an open document, read again from its file: a design open only
     for its links (hidden, or partly) or open and unchanged is reloaded; one open with
     changes not saved is refused (Get Latest takes the saved design)."""
@@ -843,12 +908,15 @@ def get_latest(component, undo=True):
         raise ValueError("%s is not linked to another design." % component.Label)
     if in_place(component):
         raise ValueError("%s is being edited in place: Finish Edit In Place first." % component.Label)
-    path = _found_path(component)
+    path = source_path(component)
+    if not path or not os.path.isfile(path):
+        # (linked to its new place in the undo step below)
+        path = find_moved(component) or _found_path(component)
     doc = component.Document
     before = [_volume(copy_body(f)) for f in copy_features(component)]
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     try:
-        other = _open_source(path)
+        other = open_source(path)
     finally:
         keep_active(active)  # (reading the other design again makes it the active one)
     taking = [c for c in same_source(component) if not in_place(c)]
@@ -856,6 +924,7 @@ def get_latest(component, undo=True):
     lost = []
 
     def follow():
+        follow_moved(component)
         for comp in taking:
             _grow_tree(comp, other)
             chosen = configuration_of(comp)
@@ -902,7 +971,8 @@ def _found_path(component):
     path = source_path(component)
     if not path or not os.path.isfile(path):
         raise ValueError(
-            "%s is not found (%s): put it back in the project folder, or Break Link."
+            "%s is not found (%s): put it back in the project folder, or Break Link (the part "
+            "stays as it is, without its features)."
             % (
                 design_name(getattr(component, LINKED_FILE, "")),
                 getattr(component, LINKED_FILE, ""),
@@ -930,7 +1000,15 @@ def on_opened(doc):
                 if path and os.path.isfile(path):
                     _set_stamp(comp, stamp(path))  # from now on its changes are told
                 continue
-            if out_of_date(comp) and not in_place(comp):
+            if in_place(comp):
+                continue
+            path = source_path(comp)
+            if not (path and os.path.isfile(path)):
+                if find_moved(comp):
+                    get_latest(comp, undo=False)
+                    updated += [c.Label for c in same_source(comp) if c.Label not in updated]
+                continue
+            if out_of_date(comp):
                 get_latest(comp, undo=False)  # (and the others that take the same file)
                 updated += [c.Label for c in same_source(comp) if c.Label not in updated]
         except ValueError as exc:
@@ -1103,11 +1181,11 @@ def _own_parameters(doc):
 
 
 def _full_source(path):
-    """The other design, open as a whole and as its file has it (_open_source: refused while it
+    """The other design, open as a whole and as its file has it (open_source: refused while it
     is open with changes not saved, or they would be saved with ours)."""
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     try:
-        other = _open_source(path, "")
+        other = open_source(path, "")
         if getattr(other, "Partial", False):
             other = App.openDocument(path, True)  # (FreeCAD opened only what the links need)
         return other
@@ -1385,6 +1463,8 @@ def _add_copy(doc, comp, source):
     # (beta 3 QA) the body's name, to find it again if it is replaced (_relink)
     bodies.add_prop(feature, "App::PropertyString", "SourceLabel", "Linked", "", False)
     feature.SourceLabel = source.Label
+    bodies.add_prop(feature, "App::PropertyString", "SourceName", "Linked", "", False)
+    feature.SourceName = source.Name  # (names are given once in a design: bodies share labels)
     row = _row_for(comp, source)
     row.addObject(feature)
     body = components.new_body_in(doc, row, label=source.Label)
@@ -1471,10 +1551,6 @@ def _relink(doc, comp, feature):
     path = versions.resolve_relative(doc.FileName, relative)
     if not os.path.isfile(path):
         return False
-    body = copy_body(feature)
-    wanted = getattr(feature, "SourceLabel", "") or (body.Label if body is not None else "")
-    if not wanted:
-        return False
     other = None
     for name in App.listDocuments():
         if versions.same_path(App.getDocument(name).FileName, path):
@@ -1483,11 +1559,28 @@ def _relink(doc, comp, feature):
         # (FreeCAD opens a linked design partly, with only the objects linked: none of them
         # is there any more; opening it again loads it whole)
         other = App.openDocument(path, True)
+    return connect_copy(doc, comp, feature, other)
+
+
+def connect_copy(doc, comp, feature, other):
+    """The copy repeats the body of the open design `other` that has its body's name. True when
+    there is one."""
+    body = copy_body(feature)
+    wanted = getattr(feature, "SourceLabel", "") or (body.Label if body is not None else "")
     found = [b for b in source_bodies(other) if b.Label == wanted]
+    if len(found) > 1:  # Body1 of every component: the same object, else the same component's
+        name = getattr(feature, "SourceName", "")
+        row = components.container_of(feature)
+        there = getattr(row, LINKED_OF, "") if row is not None else ""
+        found = [b for b in found if name and b.Name == name] or [
+            b
+            for b in found
+            if getattr(components.container_of(b), "Name", "") == there
+        ]
     if len(found) != 1:
         return False
     feature.Source = found[0]
-    log("linked %s: %s found again in %s" % (comp.Label, wanted, design_name(path)))
+    log("linked %s: %s found again in %s" % (comp.Label, wanted, design_name(other.FileName)))
     return True
 
 
@@ -1598,7 +1691,17 @@ def break_link(component):
         raise ValueError("%s is not linked to another design." % component.Label)
     if in_place(component):
         raise ValueError(busy_reason(component))
+    path = source_path(component)
+    there = bool(path and os.path.isfile(path))
     chosen = configuration_of(component)
+    if (chosen is not None and not there) or any(
+        f.Source is None or not bodies.alive(f.Source) for f in copy_features(component)
+    ):
+        if there or find_moved(component):
+            if chosen is None or not there:
+                get_latest(component, undo=False)
+        else:
+            return _keep_solids(component)
     if chosen is not None:
         return _break_configured(component, chosen[0])
     return _break_link(component, [f.Source for f in copy_features(component)])
@@ -1625,8 +1728,8 @@ def _break_link(component, sources):
     features = copy_features(component)
     if not sources or any(s is None or not bodies.alive(s) for s in sources):
         raise ValueError(
-            "The design %s is not found, so its features cannot be copied in. Put it back "
-            "in the project folder first." % getattr(component, LINKED_FILE)
+            "Some bodies of %s are not found in its design %s: Get Latest first."
+            % (component.Label, getattr(component, LINKED_FILE))
         )
     from . import animation, appearance, design_paste, handover, joints_carry
 
@@ -1707,6 +1810,39 @@ def _break_link(component, sources):
     _carry_joints(other, doc, zip(tops, copies), names)
     log("%s is no longer linked (%d bodies copied in)" % (component.Label, len(made)))
     return made
+
+
+def _keep_solids(component):
+    """Break Link of a component whose design is gone (its file deleted): there are no features to
+    copy in, so its solids stay in this design as they are, to be worked on like an imported
+    part. Returns the bodies."""
+    made = []
+    for feature in copy_features(component):
+        feature.Source = None
+        body = copy_body(feature)
+        if body is not None:
+            made.append(body)
+    for row in linked_rows(component):
+        row.removeProperty(LINKED_OF)
+        row.Fission180Timeline = True
+    for prop in (
+        LINKED_FILE,
+        LINKED_STAMP,
+        LINKED_TREE,
+        LINKED_CONFIGURATION,
+        LINKED_CONFIGURATION_NAME,
+    ):
+        if prop in component.PropertiesList:
+            component.removeProperty(prop)
+    _component_step_first(component)
+    component.Document.recompute()
+    log("%s is no longer linked: its design is gone, %d solids kept" % (component.Label, len(made)))
+    return made
+
+
+def features_came(made):
+    """True when Break Link's bodies have features of their own (not only kept solids)."""
+    return any(not is_copy_feature(getattr(b, "BaseFeature", None)) for b in made)
 
 
 def _component_step_first(part):

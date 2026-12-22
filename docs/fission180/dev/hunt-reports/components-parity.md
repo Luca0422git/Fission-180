@@ -4,12 +4,12 @@
 
 The first list is done and merged by the parent (in `next/integration`). Second list, 2026-12-22 08:35:
 
-1. [ ] a. joints between the parts inside a pasted component come along
-   [ ] b. a mirrored copy pasted into another design, as a real mirrored component there
-   [ ] c. designs inserted with a link before get their component tree on Get Latest, keeping joints and places
-2. [ ] A stranger's test of assemblies, own report `assembly-workflows.md`: gripper (12 linked files), desk
+1. [x] a. joints between the parts inside a pasted component come along
+   [x] b. a mirrored copy pasted into another design, as a real mirrored component there
+   [x] c. designs inserted with a link before get their component tree on Get Latest, keeping joints and places
+2. [x] A stranger's test of assemblies, own report `assembly-workflows.md`: gripper (12 linked files), desk
    lamp (top-down), drawer unit (patterns, hardware), machine frame (60 parts, nested)
-3. [ ] Speed at 60, 200, 500 components: activate, move, open, save (not the drawing of the view)
+3. [x] Speed at 60, 200, 500 components: activate, move, open, save (not the drawing of the view)
 
 **For the merge: run `tools/fission180/make_ai_docs.py`** (generated files are not committed here). Edit In Place,
 Cut, Lock and Save Copy As are another helper's: only reported.
@@ -32,6 +32,16 @@ Cut, Lock and Save Copy As are another helper's: only reported.
   Checks: `unit/test_step_names.py`, `component_parity_check.py` (step), scenario `export_report` (C).
 - **AI tools:** `copy_component` has `from_design`; `scale` has `component`. Check:
   `component_parity_check.py` (ai).
+
+- **Second list: joints come along (1a).** Paste New, a paste into another design, a design dragged in and Break
+  Link bring the joints between the copied parts (type, name, limits, offsets, formulas), Rigid Groups, Motion
+  Links and Contact Sets. Code: `joints_carry.py`. Check: `component_parity_check.py` (joints).
+- **A mirrored copy goes to another design (1b)** as a component of its own: the original's features and a last
+  Mirror step in each body, so a dimension can still be changed. When the mirrored copy has steps of its own, it
+  comes in with those on the solid as it is. Code: `mirrored_part.py`, `design_paste.py`. Checks:
+  `component_parity_check.py` (mirrored), scenario `assembly_from_files` (D).
+- **Designs inserted before this round grow their component tree on Get Latest (1c)**, keeping joints, places and
+  copied faces. Code: `design_insert._grow_tree`. Check: `component_parity_check.py` (flat).
 
 ## Fixed
 
@@ -67,16 +77,17 @@ Part 6 and `parity/shell-draft-scale.md` S2b).
 
 ## Not done, not confirmed
 
-- Joints between the parts inside a pasted component are not copied (Paste New in one design does not
-  either); the parts stand where they stood.
-- A mirrored copy cannot be pasted into another design (refused with the reason).
-- A design inserted with a link before this change stays flat until Break Link.
+- A mirrored part has no joints when pasted (a Mirror has none either). A single part out of a mirrored
+  sub-assembly is refused: copy the whole mirrored one.
 - A scaled component's own origin stays where it is.
 - Whether Fusion itself keeps body names over STEP: its forum contradicts itself.
 - `dev/remaining-gaps.md`, `core-workflows.md` and the generated `docs/ai` still say these gaps are open: for
   the merge.
 
 ## Tests run
+
+The second list, on the code with `develop` of 2026-12-22 merged in: see `assembly-workflows.md`, "Tests run".
+The first list:
 
 `origin/develop` had nothing newer to merge. On the final code (6859e10fee):
 

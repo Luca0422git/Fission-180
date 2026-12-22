@@ -40,6 +40,7 @@ from . import transactions
 from . import sketch_infer_core as icore
 from .compat import QtCore, QtGui, QtWidgets
 from . import pointer
+from . import typed_number
 
 PRESSES = (QtCore.QEvent.MouseButtonPress, QtCore.QEvent.MouseButtonDblClick)
 VERTEX_POSITIONS = {
@@ -513,8 +514,10 @@ class Field:
             raise ValueError("Type a value.")
         if self.kind in (COUNT, RATIO):
             try:
-                value = float(text.replace(",", "."))
+                value = typed_number.plain(text)
             except ValueError:
+                if text.strip("+- ").lower() in ("nan", "inf"):
+                    raise ValueError("Not a number: %s" % text)
                 # "2*3", "1/3", a number parameter: read as every value box reads
                 from . import parameters
 
@@ -1661,6 +1664,10 @@ class DrawTool:
             if result is not None:
                 return Snap(result.point, raw, result=result)
         grid, reach = opt.grid, opt.grid_reach
+        if grid and reach == icore.FULL:
+            beside = icore.curve_before_grid(raw, geo.hits, grid, pick, start)
+            if beside is not None:
+                return Snap(beside[1], raw, curve=beside[0])
         point = (icore.grid_snap(raw[0], grid, reach), icore.grid_snap(raw[1], grid, reach))
         margin = icore.grid_hold_margin(grid, reach, snap_pixels(getattr(self, "_ratio", 1.0)) * px)
         held = icore.grid_held(raw, held_grid, grid, reach, margin)

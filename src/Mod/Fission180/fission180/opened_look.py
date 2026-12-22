@@ -8,8 +8,8 @@ FreeCAD's restore then hides every body and shows its sketches: opened, the desi
 Sketch 1 alone, no part (fixtures/before_rename_box.FCStd, files bug hunt 2026-12-18).
 
 Here: once such a design is opened (doc_opened), every body with a solid that the design
-does not use up shows (its Tip), and the sketches its steps were made from are hidden, as
-Fusion shows a design (a sketch no step uses stays shown). The design is not marked as
+does not use up shows (its Tip) with the components it is in, and the sketches its steps were
+made from are hidden, as Fusion shows a design (a sketch no step uses stays shown). The design is not marked as
 changed. A design that has its GuiDocument.xml keeps what it was saved with.
 
     saved_without_window(path)   True for such a file (plain Python, unit tested)
@@ -54,7 +54,7 @@ def show_parts(doc):
     objects changed. Never raises."""
     changed = 0
     try:
-        from . import bodies, body_visibility
+        from . import bodies, body_visibility, components
 
         gone = set(bodies.unlisted(doc))
         for body in bodies.list_bodies(doc):
@@ -69,6 +69,13 @@ def show_parts(doc):
                 if not body_visibility.body_shown(body):
                     body_visibility.show_body(body, True)
                     changed += 1
+                # (a part in a hidden component is not drawn, and a storyboard, which starts
+                # with the design's eyes, made an empty exploded view: drawing hunt 2026-12-22)
+                for one in components.ancestors(body):
+                    vobj = one.ViewObject
+                    if vobj is not None and not vobj.Visibility:
+                        vobj.Visibility = True
+                        changed += 1
             except Exception as exc:
                 from . import warn
 

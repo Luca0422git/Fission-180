@@ -17,11 +17,11 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from fission180.ai import catalog, mcp_core  # noqa: E402
-from fission180.ai.catalog import brief, core_set, wire  # noqa: E402
+from fission180.ai.catalog import brief, core_set, kit, wire  # noqa: E402
 
 # Characters of compact JSON, as mcp_core.encode sends it (an AI's token is about 4 of them).
 # Before 2026-12-22: 454,461 for 224 tools (2,029 a tool), the largest 10,118.
-PER_TOOL = 1050  # tools/list, on average
+PER_TOOL = 1030  # tools/list, on average (234,000 for 233 tools on 2026-12-22)
 LARGEST = 4300
 CORE_LIST = 40000
 BRIEF_LIMIT = 600
@@ -139,7 +139,8 @@ class NothingLost(unittest.TestCase):
     def test_the_full_rules_are_in_get_help(self):
         for name in ("extrude", "flange", "cam_operation", "insert_hardware"):
             text = catalog.help_text(name)
-            self.assertIn(catalog.tool(name)["description"][:2000], text, name)
+            words = catalog.tool(name)["description"].split(kit.UNITS)[0].strip()
+            self.assertIn(words[:2000], text, name)
 
     def test_a_refusal_brings_the_rules(self):
         def refused(name, args):
@@ -185,7 +186,9 @@ class ShortList(unittest.TestCase):
         for name in ("claude-code", "claude-ai", "local-agent-mode-fission180", None, ""):
             instructions, tools = start(name)
             self.assertEqual(len(tools), len(catalog.TOOLS), name)
-            self.assertEqual(instructions, catalog.INSTRUCTIONS)
+            cut = name in ("claude-code", "local-agent-mode-fission180")  # (after 4,096 characters)
+            self.assertEqual(instructions, catalog.ESSENTIALS if cut else catalog.INSTRUCTIONS)
+            self.assertLess(len(instructions), 4096 if cut else 7300)
         for name in ("gemini-cli-mcp-client", "codex-mcp-client", "Cursor"):
             instructions, tools = start(name)
             names = [t["name"] for t in tools]
@@ -201,6 +204,37 @@ class ShortList(unittest.TestCase):
         self.assertEqual(mcp_core.set_tools("all"), "all")
         self.assertEqual(len(start("Cursor")[1]), len(catalog.TOOLS))
         self.assertEqual(mcp_core.set_tools("nonsense"), "auto")
+
+    def test_a_route_says_what_to_load(self):
+        """(blind round 2) "Next: new_design" was refused as not loaded, and each tool of the
+        route took a search of its own."""
+        text = 'Plan: x.\nRoute: a -> b.\nNext: new_design.\n{"route":[%s]}' % ",".join(
+            '{"tool":"%s"}' % name for name in ("new_design", "extrude", "extrude", "shell")
+        )
+        tool = {"name": "plan_approach", "arguments": {"request": "a box"}}
+
+        def answer(app):
+            start(app)
+            got = mcp_core.handle(
+                request("tools/call", tool), lambda _n, _a: {"text": text, "is_error": False}
+            )
+            return got["result"]["content"][0]["text"]
+
+        told = answer("claude-code")
+        self.assertEqual(told.count("Load what is not loaded yet in one search"), 1)
+        line = next(li for li in told.split("\n") if li.startswith("Load what"))
+        self.assertIn("extrude, shell", line)
+        self.assertLess(told.index(line), told.index("Next: new_design"))
+        self.assertEqual(answer("Cursor"), text)
+        mcp_core.reset_session()
+
+    def test_nothing_is_cut_where_an_app_cuts(self):
+        """(blind round 2) "The full rules..." ended in the middle of a sentence."""
+        for app in core_set.CUTS:
+            words = start(app)[0]
+            self.assertLessEqual(len(words), 4096, app)
+            self.assertTrue(words.rstrip().endswith("."), words[-60:])
+        mcp_core.reset_session()
 
     def test_find_tools(self):
         start("Cursor")

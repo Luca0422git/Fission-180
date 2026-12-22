@@ -6,7 +6,7 @@ Fusion: Browser: right-click a body > Rebuild with Timeline (AI)... (beyond Fusi
 
 ## What it does
 
-What the reference of a rebuild is made of, read by Fission 180 from its faces: summary (volume, area, size, counts, the kinds of faces), base (the base shape: an extrude with its plane, profile and distance, a revolve, a box...), features (holes, counterbores, pockets, bosses, slots, fillets, chamfers, patterns, each with its numbers), plan (tool calls in Fusion's order: base, cuts and bosses, holes, patterns, chamfers, fillets last; send each step's args as they are, adjusting ids the answers give), unrecognized (faces it could not read, why), confidence (0..1) and notes. Coordinates are the rebuilt body's (the design's for a part at the origin). On a mesh it cannot fit (domes, fillets, free-form areas) it says so first, with what the mesh is made of and the two honest routes (convert_mesh, or the main shapes by hand); a pattern's copies are named by id in the pattern. detail: plan | summary (numbers only, quick) | full.
+What the reference of a rebuild is made of, read by Fission 180 from its faces: summary (volume, area, size, counts, the kinds of faces), base (the base shape: an extrude with its plane, profile and distance, a revolve, a box...), features (holes, counterbores, pockets, bosses, slots, fillets, chamfers, patterns, each with its numbers), plan (tool calls in Fusion's order: base, cuts and bosses, holes, patterns, chamfers, fillets last; send each step's args as they are, adjusting ids the answers give), unrecognized (faces it could not read, why), confidence (0..1) and notes. Coordinates are the rebuilt body's (the design's for a part at the origin). On a mesh it cannot read (free-form and lofted shapes, and rounds that run into each other at a corner) it says so first, with what the mesh is made of and the two honest routes (convert_mesh, or the main shapes by hand); a pattern's copies are named by id in the pattern. detail: plan | summary (numbers only, quick) | full.
 
 ## Arguments
 
@@ -54,9 +54,9 @@ The call:
 The answer:
 
 ```text
-Body1, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in the active body 'Body1 (rebuilt)', compare_to_reference after each feature.
+plate, read from its 7 faces: 1 feature, a plan of 4 steps. Build the plan in the active body 'plate (rebuilt)', compare_to_reference after each feature.
 {"reference":"RebuildReference",
-"original":"Body1",
+"original":"plate",
 "original_kind":"body",
 "rebuilt":"Body002",
 "coordinates":"design",

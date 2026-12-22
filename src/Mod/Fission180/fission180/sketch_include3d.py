@@ -406,7 +406,12 @@ def _pieces_of(linked, sub, to_local, owner=None):
     if linked is None or sub.startswith("?") or (not sub and not is_work_geometry(linked)):
         return None
     size_by = _size_of(owner, linked) if owner is not None and is_axis(linked) else None
-    shape = element(linked, sub, size_by)
+    if owner is not None:
+        from . import sketch_places  # (a part moved since: where it stood when it was picked)
+
+        shape = sketch_places.element(owner, linked, sub, size_by)
+    else:
+        shape = element(linked, sub, size_by)
     if shape is None:
         return None
     if to_local is not None:
@@ -578,7 +583,7 @@ def include(sketch, obj, sub):
     in space (the sketch's Included Curves, made on first use). Returns the number of edges
     (or corners) it brought: 0 when it is in already. Raises ValueError with a sentence for
     the person. No undo step of its own."""
-    from . import sketch_companions, sketch_external
+    from . import sketch_companions, sketch_external, sketch_places
 
     if obj is None or obj is sketch or sketch_companions.owner(obj) is sketch:
         raise ValueError("that is in this sketch already.")
@@ -606,7 +611,11 @@ def include(sketch, obj, sub):
         raise ValueError("%s of %s has no edge to bring in." % (sub, obj.Label))
     found = curves_of(sketch)
     if found is not None and _has(found, obj, sub):
-        return 0
+        if not sketch_places.picked(found, obj, sub):
+            return 0
+        found.touch()
+        found.recompute()  # (its part was moved since: taken where it is seen now)
+        return len(brought)
     found = ensure(sketch)
     before = list(found.Elements)
     flat = links(found)

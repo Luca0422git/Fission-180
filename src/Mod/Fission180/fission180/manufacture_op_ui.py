@@ -24,7 +24,7 @@ picked, a tool of the wrong kind, heights out of order.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, log, warn
+from . import bodies, commands, design_units, log, warn
 from . import manufacture_core as core
 from . import manufacture_curves
 from . import manufacture_panels as panels
@@ -1347,12 +1347,13 @@ class OpPanel(panels.CamPanel):
         if tool:
             speed = float(self.value("feed_spindle_speed"))
             feed = float(self.value("feed_cutting_feed"))
+            surface, unit = 3.14159265 * tool["diameter"] * speed / 1000.0, "m/min"
+            if design_units.design_is_inch(self.doc):
+                surface, unit = surface / 0.3048, "ft/min"
+            tooth = feed / max(speed * max(tool["flutes"], 1), 1.0)
             self.derived.setText(
-                "Surface speed %s m/min, feed per tooth %s mm"
-                % (
-                    core.fmt(3.14159265 * tool["diameter"] * speed / 1000.0, 0),
-                    core.fmt(feed / max(speed * max(tool["flutes"], 1), 1.0), 3),
-                )
+                "Surface speed %s %s, feed per tooth %s mm"
+                % (core.fmt(surface, 0), unit, core.fmt(tooth, 4 if unit == "ft/min" else 3))
             )
         if problem:
             self.say(problem, error=False)

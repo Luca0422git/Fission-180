@@ -12,6 +12,7 @@ browser_core.py; deleting goes through timeline_ops.py (one undo step, later ste
 kept working where possible).
 """
 
+import os
 import time
 
 import FreeCAD as App
@@ -20,7 +21,7 @@ import FreeCADGui as Gui
 from . import body_visibility
 from . import transactions
 from . import _remember, browser_core as core, direct_features_ui
-from . import commands, components, doc_epoch, hover_ghost, selectable, theme
+from . import commands, components, deleted_need, doc_epoch, hover_ghost, selectable, theme
 from . import timeline_ops as ops
 from . import log, neon_shell_paint as neon_paint, ui_icon, warn
 from .compat import QtCore, QtGui, QtWidgets
@@ -241,6 +242,16 @@ def _locked(obj):
     if reason:
         commands.tell(reason)
     return bool(reason)
+
+
+def _is_missing(obj):
+    """A component inserted from another design whose file is not there."""
+    try:
+        from . import design_insert
+
+        return _is_linked(obj) and not os.path.isfile(design_insert.source_path(obj))
+    except Exception:
+        return False
 
 
 def _can_configure(obj):
@@ -566,7 +577,7 @@ def _objects(doc):
             _joint_row(row, obj)
             if row["fission180_type"] == "FlatPattern":  # sheet metal: the flat's size
                 try:
-                    from . import design_units
+                    from . import design_units, flatpattern
 
                     # (wave 7) in the design's units: an inch design read millimetres
                     row["describe"] = "Flat %s x %s, %d bend(s)" % (
@@ -574,6 +585,9 @@ def _objects(doc):
                         design_units.length_text(obj.FlatWidth.Value, doc),
                         obj.BendCount,
                     )
+                    wrong = flatpattern.trouble(obj)
+                    if wrong:
+                        row["describe"] += "\n" + wrong
                 except Exception:
                     pass
             try:
@@ -1681,10 +1695,20 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
             class Observer:
                 """3D view selection -> browser (deferred: no work inside FreeCAD's
-                selection handling)."""
+                selection handling; once for all that is selected in one go: a box round 100
+                parts takes 1900 faces and edges, and the browser read the whole selection
+                again after each, 3 s)."""
+
+                waiting = False
 
                 def _later(self, *args):
-                    QtCore.QTimer.singleShot(30, widget._sync_selection)
+                    if not self.waiting:
+                        self.waiting = True
+                        QtCore.QTimer.singleShot(30, self._now)
+
+                def _now(self):
+                    self.waiting = False
+                    widget._sync_selection()
 
                 def _hover(self, *args):
                     widget._hover_soon()
@@ -2698,7 +2722,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         if steps or body_names or part_names:
             whole = steps + body_names + part_names
             labels = [doc.getObject(n).Label for n in whole if doc.getObject(n) is not None]
-            with ops.joined(doc, "Delete %s" % ", ".join(labels[:3])):  # (one undo step)
+            with deleted_need.watch(doc), ops.joined(doc, "Delete %s" % ", ".join(labels[:3])):
+                # (one undo step)
                 if steps:
                     ops.delete(doc, [s for s in steps if doc.getObject(s) is not None])
                 if body_names:
@@ -2948,6 +2973,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Save As Mesh": lambda: _exchange_action("save_as_mesh", obj),
             "Break Link": lambda: _exchange_action("break_link", obj),
             "Get Latest": lambda: _exchange_action("get_latest", obj),
+            "Find Design": lambda: _exchange_action("find_design", obj),
             "Open": lambda: _exchange_action("open_linked", obj),
             "Edit In Place": lambda: _edit_in_place("start", obj),
             "Finish Edit In Place": lambda: _edit_in_place("finish", obj),
@@ -3032,6 +3058,8 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 obj
             ):
                 continue  # only a component inserted from another design
+            if entry == "Find Design" and not _is_missing(obj):
+                continue
             if entry in ("Break Link", "Get Latest", "Edit In Place") and _in_place(obj):
                 continue  # (while it is edited in place: Finish Edit In Place first)
             if entry == "Finish Edit In Place" and not _in_place(obj):
@@ -3042,6 +3070,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 continue
             if entry == "Opacity Control":
                 if self._opacity_menu(menu, node, obj, selected_nodes):
+                    added = True
+                continue
+            if entry == "Display Detail Control":
+                if self._detail_menu(menu, obj, selected_nodes):
                     added = True
                 continue
             action = (
@@ -3147,12 +3179,23 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return False
         from . import opacity_ui
 
-        kinds = ("body", "mesh_body", "component")
+        targets = self._look_targets(obj, selected_nodes, ("body", "mesh_body", "component"))
+        return opacity_ui.add_menu(menu, targets, self._handlers) is not None
+
+    def _look_targets(self, obj, selected_nodes, kinds):
+        """The selected rows' objects of these kinds when `obj` is one of them, else `obj`."""
         targets = [self._object(n) for n in selected_nodes if n["kind"] in kinds]
         targets = [t for t in targets if t is not None]
-        if obj not in targets:
-            targets = [obj]
-        return opacity_ui.add_menu(menu, targets, self._handlers) is not None
+        return targets if obj in targets else [obj]
+
+    def _detail_menu(self, menu, obj, selected_nodes):
+        """Fusion's Display Detail Control, for the same rows (display_detail_ui)."""
+        if obj is None:
+            return False
+        from . import display_detail_ui
+
+        targets = self._look_targets(obj, selected_nodes, ("body", "component"))
+        return display_detail_ui.add_menu(menu, targets, self._handlers) is not None
 
     def _selected_draggable(self):
         return [
@@ -3241,9 +3284,13 @@ class BrowserWidget(QtWidgets.QTreeWidget):
 
     def _all_bodies(self):
         """Every body of the design a person knows (Physical Material on the design's row)."""
-        found = list(components.present_bodies_in(self._doc, None))
+        from . import bodies
+
+        gone = bodies.unlisted(self._doc)
+        found = list(components.present_bodies_in(self._doc, None, gone=gone))
         for comp in components.list_components(self._doc):
-            found += [b for b in components.present_bodies_in(self._doc, comp) if b not in found]
+            inside = components.present_bodies_in(self._doc, comp, gone=gone)
+            found += [b for b in inside if b not in found]
         return found
 
     def _rigid_group(self, obj, nodes):
@@ -3583,6 +3630,26 @@ def open_units_panel():
 _state = {"widget": None, "dock": None, "original": None, "title": None}
 
 
+# FreeCAD's own tree lives on, hidden, behind the browser. With its Sync View (on by default) a
+# timer of its brought the design with the selection to the front 0.1 s after every change of the
+# selection, and gave its 3D view the keyboard: a linked component's Open, right after the
+# right-click that selected its row, showed the new design and went back to the old one (scenario
+# exchange_get_latest on GitHub). Off while the browser stands in for that tree.
+TREE_SETTINGS = [("User parameter:BaseApp/Preferences/TreeView", "Bool", "SyncView", False)]
+TREE_BACKUP = "User parameter:BaseApp/Preferences/Mod/Fission180/TreeBackup"
+
+
+def _tree_sync(on):
+    """on=False: the hidden tree leaves the tabs and the keyboard alone; True: as the user had it."""
+    try:
+        if on:
+            theme.give_back(TREE_SETTINGS, TREE_BACKUP)
+        else:
+            theme.keep_and_set(TREE_SETTINGS, TREE_BACKUP)
+    except Exception as exc:
+        warn("browser: FreeCAD's tree: %s" % exc)
+
+
 def show():
     """Put the browser inside FreeCAD's "Model" dock in place of its tree. The dock
     itself stays visible, so FreeCAD never saves it as hidden."""
@@ -3601,6 +3668,7 @@ def show():
             _state["original"].hide()
         dock.setWidget(_state["widget"])
     _state["dock"] = dock
+    _tree_sync(False)
     _out_of_overlay(dock)
     _watch_overlay(dock)
     dock.setWindowTitle("BROWSER")
@@ -3628,12 +3696,14 @@ def _title_buttons(dock, own):
                     kept[id(button)] = (button, button.icon(), button.isVisibleTo(bar))
                 if "Close" in what:
                     button.setIcon(ui_icon("panel_close"))
+                    button.setProperty("fission180Icon", "panel_close")  # (redrawn for a new look)
                     button.setToolTip("Close the browser")
                     button.setVisible(True)
                 else:
                     button.setVisible(False)
             elif id(button) in kept:
                 _b, icon, shown = kept.pop(id(button))
+                button.setProperty("fission180Icon", None)
                 button.setIcon(icon)
                 button.setVisible(shown)
     except RuntimeError:
@@ -3745,6 +3815,7 @@ def hide():
         if _state["title"]:
             dock.setWindowTitle(_state["title"])
     _title_buttons(dock, False)
+    _tree_sync(True)
     _state["dock"] = None
     guard, guarded = _state.get("overlay_guard"), _state.pop("guarded", None)
     if guard is not None and guarded is not None:

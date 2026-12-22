@@ -78,7 +78,12 @@ class Run:
 def json_of(answer):
     text = answer["text"]
     start = text.find("{")
-    return json.loads(text[start:]) if start >= 0 else None
+    data = json.loads(text[start:]) if start >= 0 else None
+    if isinstance(data, dict) and "shape_of" in data:  # (a long list says its keys once)
+        from fission180.ai import reply
+
+        data["elements"] = reply.rows_of(data["elements"], "type")
+    return data
 
 
 def _substitute(value, ids):
@@ -182,6 +187,28 @@ def _json_check(fn):
     return check
 
 
+def _moved(old, new):
+    """A file moved behind Fission 180's back, once the call is done."""
+
+    def check(_answer, run):
+        os.replace(run.path(old), run.path(new))
+
+    return check
+
+
+def _closed_file(name):
+    """The design read from `name` only for its link is closed again."""
+
+    def check(_answer, _run):
+        import FreeCAD as App
+
+        for doc in list(App.listDocuments().values()):
+            if os.path.basename(doc.FileName) == name:
+                App.closeDocument(doc.Name)
+
+    return check
+
+
 def _file(name, min_size=1):
     def check(answer, run):
         path = run.path(name)
@@ -270,7 +297,7 @@ SESSION = [
     {
         "tool": "docs_search",
         "args": {"query": "fillet radius too big", "limit": 3},
-        "check": _json_check(lambda d, r: None if d["results"] else "docs_search found nothing"),
+        "contains": ["matching sections", "fillet"],
     },
     {
         "tool": "docs_read",
@@ -411,7 +438,7 @@ SESSION = [
     {
         "tool": "physical_properties",
         "args": {},
-        "check": _json_check(lambda d, r: None if d["bodies"][0]["valid"] else "not valid"),
+        "check": _json_check(lambda d, r: None if d["bodies"][0].get("valid", True) else "not valid"),
     },
     {
         "tool": "physical_material",
@@ -471,6 +498,7 @@ SESSION = [
         "args": {},
         "check": _json_check(lambda d, r: None if d["ok"] else "not ok: %s" % d["problems"]),
     },
+    {"tool": "check_print", "args": {}, "contains": ["prints as it stands"]},
     {"tool": "diff_design", "args": {"since": "$snapshot"}, "contains": ["nothing changed"]},
     {
         "tool": "diff_design",
@@ -618,9 +646,9 @@ SESSION = [
         "tool": "sketch_constraint",
         "expect": "error",
         "args": {"sketch": "$s_edit", "kind": "concentric", "items": [{"curve": 1}, {"curve": 2}]},
-        # both centres are already pinned to (30, 0): FreeCAD flags the old dimensions as the
-        # redundant ones, and the refusal names them (sketch_explain.check_new)
-        "contains": ["Concentric: not added", "already make it so"],
+        # both centres are already pinned to one place: the refusal names what does it
+        # (sketch_explain.check_new)
+        "contains": ["Concentric: not added", "it so (constraint"],
     },
     {
         "tool": "add_to_sketch",
@@ -1158,13 +1186,13 @@ SESSION = [
     {
         "tool": "export_drawing",
         "args": {"format": "pdf", "path": "{tmp}/drawing.pdf"},
-        "expect": "error",
-        "contains": ["window"],
+        "contains": ["Exported ", "drawing.pdf"],  # (without the window too: drawing_pdf_plain)
     },
     # -- the window's tools say they need it --------------------------------------------------------
     {"tool": "screenshot", "args": {}, "expect": "error", "contains": ["window"]},
     {"tool": "set_view", "args": {"orientation": "top"}, "expect": "error", "contains": ["window"]},
     {"tool": "get_view", "args": {}, "expect": "error", "contains": ["window"]},
+    {"tool": "display_settings", "args": {}, "expect": "error", "contains": ["window"]},
     {"tool": "named_view", "args": {"action": "list"}},
     {
         "tool": "named_view",
@@ -1233,9 +1261,39 @@ SESSION = [
         "contains": ["Save this design first"],
     },
     {"tool": "save_as", "args": {"path": "{tmp}/imports.FCStd"}},
-    {"tool": "import_file", "args": {"path": "{tmp}/tools.FCStd"}, "contains": ["linked"]},
+    {
+        "tool": "import_file",
+        "args": {"path": "{tmp}/tools.FCStd"},
+        "contains": ["linked"],
+        "check": _moved("tools.FCStd", "moved_tools.FCStd"),  # (as in the file manager)
+    },
+    {
+        "tool": "find_design",
+        "args": {},
+        "contains": ["designs_not_found", "moved_tools.FCStd", '"same_file": true'],
+    },
+    {
+        "tool": "find_design",
+        "args": {"path": "{tmp}/moved_tools.FCStd"},
+        "contains": ["followed again"],
+        "check": _moved("moved_tools.FCStd", "tools.FCStd"),
+    },
+    {
+        "tool": "find_design",
+        "args": {"missing": "moved_tools", "path": "{tmp}/tools.FCStd"},
+        "contains": ["followed again"],
+        "check": _closed_file("moved_tools.FCStd"),
+    },
+    {
+        "tool": "find_design",
+        "args": {"path": "{tmp}/tools.FCStd"},
+        "expect": "error",
+        "contains": ["Nothing like that is missing"],
+    },
     {"tool": "capture_design_history", "args": {"on": False}},
     {"tool": "capture_design_history", "args": {"on": True}},
+    {"tool": "design_units", "args": {"units": "in"}, "contains": ["is in in", "No size"]},
+    {"tool": "design_units", "args": {"units": "mm"}, "contains": ["is in mm"]},
     {"tool": "switch_design", "args": {"design": "tools"}, "contains": ["tools"]},
     {
         "tool": "close_design",
@@ -2160,6 +2218,12 @@ def main():
         run = Run(folder)
         run_session(run, SESSION + FIX_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         run_session(run, VERIFY_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # Tangent Relationship and Lock on a cam of their own (design_tools.py)
+        from Fission180Tests.headless import design_tools
+
+        run_session(
+            run, design_tools.TANGENT_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
+        )
         # --- at-tools --- (beta 3: Auto Timeline, every rebuild tool; rebuild_e2e.py)
         from Fission180Tests.headless import rebuild_e2e
 

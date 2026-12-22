@@ -140,7 +140,7 @@ page: only what a search excerpt shows counts). "All" means every size of the ta
 |---|---|---|---|
 | Socket head cap screw, ISO 4762 | all 13 (dk, k, s, t) | bd_warehouse; M1.6, M3, M6, M24 also in a published metric table (irad.pages.dev) | none |
 | Socket head cap screw, ASME B18.3 | all 18 (A, H, J, T) | bd_warehouse | none |
-| Button head, ISO 7380-1 | all 7 (dk, k, s, t) | bd_warehouse; M3, M4, M6, M10, M12 (dk, k, s) in ISO 7380-1's table (search: iteh.ai sample, fastenerdata.co.uk) | none |
+| Button head, ISO 7380-1 | all 7 (dk, k, s, t) | bd_warehouse; M3, M4, M6, M10, M12 (dk, k, s) in ISO 7380-1's table (search: iteh.ai sample, fastenerdata.co.uk) | the table none; the drawn head was 0.1 to 0.8 mm lower than k (its dome was cut by the socket): put right 2026-12-22 (`hardware_sizes_check` measures every size of every family) |
 | Button head, ASME B18.3 | 1/4 (0.437, 0.132, 5/32) | McMaster-Carr's listing of a 1/4-20 button head (search excerpt) | none; the other sizes not found |
 | Countersunk, ISO 10642 | M10 (dk 22.40, k 6.2), M5 (k 3.1, s 3); every row dk = 2.24 d and k = (dk - d) / 2 | Wurth's ISO 10642 listings (search). bd_warehouse's "iso10642" column holds DIN 7991's smaller head (dk = 2 d) and was not used | none |
 | Flat head, ASME B18.3 | none confirmed (a seller's chart lists the smallest head, 0.507 for 1/4, where the table has the sharp-cornered 0.531); every row by the 82 degree formula | Albany County Fasteners (search) | none |

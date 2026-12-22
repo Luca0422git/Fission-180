@@ -11,6 +11,7 @@ out over an open side; here the floor grows past its open sides (never into mate
 import FreeCAD as App
 
 from . import manufacture_core as core
+from . import merge_faces
 
 V = App.Vector
 NEAR = 1e-4  # mm
@@ -125,7 +126,7 @@ def open_region(shapes, wire, reach, bottom=None):
     if best is None and left.Faces:
         best = max(left.Faces, key=lambda f: f.Area)
     if best is not None and best.Area > 1e-9:
-        cleaned = best.removeSplitter()
+        cleaned = merge_faces.splitter(best)
         if cleaned.Faces:
             best = cleaned.Faces[0]
     return best, opened, walled
@@ -177,7 +178,7 @@ def rest_region(face, before, now):
         room = _grown(piece, float(now) + 0.1).common(face)
         out += [f for f in room.Faces if inset(f, float(now) / 2.0 - 1e-3)]
     if len(out) > 1:
-        joined = out[0].multiFuse(out[1:]).removeSplitter()
+        joined = merge_faces.splitter(out[0].multiFuse(out[1:]))
         out = list(joined.Faces) or out
     return out, cleared
 

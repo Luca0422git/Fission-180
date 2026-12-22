@@ -6,25 +6,27 @@ Fusion: DRAWING > TEXT (Text, Leader, Hole and Thread Note, Bend Note) and TABLE
 
 ## What it does
 
-Add to a drawing: kind text (lines at [x, y]), leader (view, pick: the edge its arrow is on, at: the text's place, text), hole_note (view, pick: a hole's or thread's circle; it writes size, depth or THRU, counterbore, thread and count itself), hole_table (a view looking into the holes: tag, X, Y, size of each; origin: the 0 corner, default bottom left), revision_table (revisions: [{description, by, date}] are added; one a sheet), configuration_table (a row for each configuration of the design), bend_note (a flat pattern view: along bends, default all), parts_list (the view's components, with balloons), bend_table (a flat pattern view), balloon (view, component: part number or body id), center_marks (on every circle without one) or sketch (shapes of your own on the sheet, or in a view's own mm with view). at: a table's top-left corner. Notes and tables follow the design. Answers the ids.
+Add to a drawing: kind text (lines at [x, y]), leader (view, pick: the edge its arrow is on, at: the text's place, text), hole_note (view, pick: a hole's or thread's circle; it writes size, depth or THRU, counterbore, thread and count itself), hole_table (a view looking into the holes: tag, X, Y, size of each; origin: the 0 corner, default bottom left), revision_table (revisions: [{description, by, date}] are added; one a sheet), configuration_table (a row for each configuration of the design), bend_note (a flat pattern view: along bends, default all), parts_list (with balloons; view: default the base view), bend_table (a flat pattern view), balloon (view, component: part number or body id), center_marks (on every circle) or sketch (your own shapes on the sheet, or in a view's own mm with view). at: a table's top-left corner. Notes and tables follow the design. Answers the ids.
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `drawing` | string |  |  |  | the drawing or sheet (default: the view's, or the newest) |
 | `kind` (required) | `text` \| `leader` \| `bend_note` \| `parts_list` \| `bend_table` \| `balloon` \| `center_marks` \| `sketch` \| `hole_note` \| `hole_table` \| `revision_table` \| `configuration_table` |  |  |  |  |
 | `text` | string |  |  |  | text (new lines split it) |
-| `size` | number or string |  | `3.5` | > 0 | text height (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `size` | number or string |  | `3.5` | > 0 | text height (mm) |
 | `view` | string |  |  |  | the view it belongs to |
 | `pick` | object |  |  |  | leader: the edge the arrow goes on; hole_note: the hole's circle |
 | `pick.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `pick.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
-| `pick.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `pick.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) |
 | `origin` | object |  |  |  | hole_table: the corner X and Y count from |
 | `origin.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `origin.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
-| `origin.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `origin.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) |
 | `revisions` | array of objects |  |  | at least 1 item(s), at most 40 item(s) | revision_table: the revisions to add, oldest first (letters A, B... follow) |
 | `component` | string |  |  |  | balloon: a parts-list part number (component name) or body id |
 | `bends` | array of integers |  |  |  | bend_note: bend numbers (B1 = 1) |
@@ -67,7 +69,7 @@ The call:
 The answer:
 
 ```text
-Done: text 'Text' on Example Drawing, its middle at [49.5625, 40].
+Done: text 'Text' on Example Drawing, its middle at [52.3187, 40].
 ```
 
 ## More argument examples

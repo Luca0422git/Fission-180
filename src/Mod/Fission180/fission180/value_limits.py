@@ -121,10 +121,17 @@ def decimals(default=2):
 
 
 def step_for(unit="mm"):
-    """The precision a limit is rounded to: the box's shown decimals in mm, 0.1 of a degree
-    (the angle handles turn in steps of 0.1 deg)."""
+    """The precision a limit is rounded to: the box's shown decimals in mm (0.001 in, in mm, in
+    a design in inches: at 0.01 mm the note's "0.137 in" was more than the 3.47 mm found, and
+    typing it was refused), 0.1 of a degree (the angle handles turn in steps of 0.1 deg)."""
     if unit == "deg":
         return 0.1
+    if unit == "mm":
+        from . import design_units_core
+
+        design = _design_unit()
+        if design in design_units_core.INCH_UNITS:
+            return design_units_core.drag_step(design)
     return 10.0 ** -decimals()
 
 

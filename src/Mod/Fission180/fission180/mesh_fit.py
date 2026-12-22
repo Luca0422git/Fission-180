@@ -25,13 +25,13 @@ from . import log
 PROGRESS = None
 PROGRESS_FROM = 8000  # triangles: a mesh this big shows the progress window with Cancel
 STATE = {"last": None, "windows": 0, "cancelled": False}  # what the tests look at
-MAX_REBUILDS = 10
+MAX_REBUILDS = 10  # times a solid is built again with the regions that spoiled it as triangles
 BIG_SHARE = 0.1  # of the part's area: a region this big is not given back to its triangles
 AREA_SLACK = 0.06  # a fitted face's area may be this share off its triangles' (and the noise's)
 # the face fixer's repairs that would take loops out of a round face (a small inner loop, a
 # loop it reads as the wrong way round): the loops are given as the mesh has them
 FIXER_OFF = ("FixSmallAreaWireMode", "FixOrientationMode", "FixSplitFaceMode",
-             "FixIntersectingWiresMode", "FixLoopWiresMode")  # times a solid is built again with the regions that spoiled it as triangles
+             "FixIntersectingWiresMode", "FixLoopWiresMode")
 
 
 class _Window:
@@ -40,56 +40,59 @@ class _Window:
     it shows itself only when the fitting takes longer than a moment (Qt's own timer)."""
 
     def __init__(self, triangles):
-        import FreeCADGui as Gui
+        from .progress_window import ProgressWindow
 
-        from .compat import QtCore, QtWidgets
-
-        self.qt = QtWidgets
-        self.main = Gui.getMainWindow()
-        self.focus = QtWidgets.QApplication.focusWidget()
-        dialog = QtWidgets.QProgressDialog(self.main)
-        dialog.setObjectName("Fission180ConvertMeshProgress")
-        dialog.setWindowTitle("Fission 180")
-        dialog.setLabelText(
-            "Convert Mesh: fitting the round faces of %s triangles..." % "{:,}".format(triangles)
+        self.window = ProgressWindow(
+            "Convert Mesh: fitting the round faces of %s triangles..." % "{:,}".format(triangles),
+            name="Fission180ConvertMeshProgress",
+            after_ms=700,
         )
-        dialog.setRange(0, 100)
-        dialog.setWindowModality(QtCore.Qt.ApplicationModal)
-        dialog.setMinimumDuration(700)
-        dialog.setAutoClose(False)
-        dialog.setAutoReset(False)
-        dialog.setCancelButtonText("Cancel")
-        dialog.setValue(0)
-        self.dialog = dialog
-        from .mesh_progress import Stops
-
-        self.stops = Stops(dialog)  # Esc and Cancel come here, not to FreeCAD's own question
+        self.window.set(0.0)
+        self.dialog = self.window.dialog
         STATE["windows"] += 1
         STATE["window"] = self
 
     def __call__(self, fraction):
         try:
-            self.dialog.setValue(int(max(0.0, min(1.0, fraction)) * 100))
-            self.qt.QApplication.processEvents()
-            return not self.dialog.wasCanceled()
+            self.window.set(fraction)
+            self.window.pump()
+            return not self.window.cancelled()
         except Exception:
             return True  # (a window that went away: go on)
 
     def close(self):
         STATE["window"] = None
-        self.stops.remove()
+        self.window.close()
+
+
+def _numbers(work, progress):
+    """work(progress) of plain numbers on a worker thread while the window of a long fitting
+    keeps answering; at once where there is no window."""
+    import threading
+
+    if not isinstance(progress, _Window):
+        return work(progress)
+    state = {"fraction": 0.0, "go on": True}
+
+    def report(fraction):
+        state["fraction"] = fraction
+        return state["go on"]
+
+    def target():
         try:
-            self.dialog.reset()
-            self.dialog.close()
-            self.dialog.deleteLater()
-        except Exception:
-            pass
-        try:
-            self.main.activateWindow()
-            if self.focus is not None:
-                self.focus.setFocus()
-        except Exception:
-            pass
+            state["value"] = work(report)
+        except BaseException as exc:  # (raised below, on the window's thread)
+            state["error"] = exc
+
+    worker = threading.Thread(target=target, name="Fission180MeshFit", daemon=True)
+    worker.start()
+    while worker.is_alive():
+        worker.join(0.03)  # (until it is done, at most; then the window's turn)
+        if progress(state["fraction"]) is False:
+            state["go on"] = False
+    if "error" in state:
+        raise state["error"]
+    return state["value"]
 
 
 def _window_for(triangles):
@@ -286,7 +289,8 @@ def _face(f, wires, outline_areas):
     # of a whole cylinder), on the surface's own side; turned to face out afterwards
     surf = surface(f)
     if m.kind in ("cylinder", "cone", "sphere", "torus"):
-        wires = _split_at_seam(surf, wires)
+        if not _seam_away(surf, wires):
+            wires = _split_at_seam(surf, wires)
     probe = wires[0].Vertexes[0].Point if wires[0].Vertexes else wires[0].Edges[0].valueAt(0)
     u, v = surf.parameter(probe)
     natural = surf.normal(u, v)
@@ -328,6 +332,42 @@ def _face(f, wires, outline_areas):
     if not same:
         face.reverse()
     return face
+
+
+def _seam_away(surf, wires, least=math.radians(8.0)):
+    """Turn a round surface about its axis so that its seam (where its angle starts again)
+    lies in the middle of the widest gap its outline leaves. False when the outline goes all
+    the way round (a hole). With the seam across the piece the face fixer gave a knob's flute
+    the wrong side out, and a noisy scan's fillet too much area: both stayed triangles."""
+    try:
+        centre, axis = surf.Center, surf.Axis
+        x = surf.value(0.0, 0.0) - centre
+        x = x - axis * x.dot(axis)
+        x.normalize()
+        y = axis.cross(x)
+        angles = []
+        for w in wires:
+            for e in w.Edges:
+                t0, t1 = e.FirstParameter, e.LastParameter
+                for k in range(17):
+                    q = e.valueAt(t0 + (t1 - t0) * k / 16.0) - centre
+                    along, across = q.dot(x), q.dot(y)
+                    if math.hypot(along, across) < 1e-6 * max(q.Length, 1e-9):
+                        return False  # (through a pole or an apex: every angle)
+                    angles.append(math.atan2(across, along) % (2.0 * math.pi))
+        angles.sort()
+        gaps = [(b - a, a) for a, b in zip(angles, angles[1:] + [angles[0] + 2.0 * math.pi])]
+        gap, start = max(gaps)
+        if gap < least:
+            return False
+        import FreeCAD as App
+
+        turn = App.Rotation(axis, math.degrees(start + gap / 2.0))
+        surf.rotate(App.Placement(centre, turn))
+        return True
+    except Exception as err:
+        log("Convert Mesh: a round face's seam was not moved (%s)" % err)
+        return False
 
 
 def _split_at_seam(surf, wires):
@@ -412,7 +452,7 @@ def _outline_edges(face):
     return sum(1 for n in count.values() if n == 1)
 
 
-def build(found, mesh_points, tolerance=0.0):
+def build(found, mesh_points, tolerance=0.0, progress=None):
     """The faces of mesh_fit_core.outline's answer, sewn: (faces, regions, compound, failed):
     faces[i] is region regions[i]'s face; failed: the regions whose face could not be made."""
     import Part
@@ -428,10 +468,16 @@ def build(found, mesh_points, tolerance=0.0):
             v = vertices[i] = Part.Vertex(_vec(pos[i]))
         return v
 
+    def look():
+        if progress is not None and progress(0.9) is False:
+            raise fc.Cancelled("Convert Mesh was cancelled")
+
     edges = []
     failed = set()
     broken = set()  # regions with an edge that could not be made: they wait for the next try
     for ch in found["chains"]:
+        if len(edges) % 500 == 0:
+            look()
         try:
             edges.append(_chain_edges(ch, pos, vertex))
         except Exception:
@@ -439,7 +485,9 @@ def build(found, mesh_points, tolerance=0.0):
             failed.update(_smaller(ch["faces"], found))
             broken.update(ch["faces"])
     faces, regions = [], []
-    for r in sorted(found["faces"]):
+    for n, r in enumerate(sorted(found["faces"])):
+        if n % 250 == 0:
+            look()
         f = found["faces"][r]
         try:
             wires = []
@@ -541,24 +589,27 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
 
 def _solid(mesh, tolerance, progress, organic=False):
     import numpy as np
-    import Part
 
     from . import mesh_convert_core as convert
     from . import mesh_fit_core as fc
 
-    points_v, facets_t = mesh.Topology
-    points = [(p.x, p.y, p.z) for p in points_v]
-    facets = [tuple(f) for f in facets_t]
+    from . import mesh as mesh_steps
+
+    points, facets = mesh_steps._arrays(mesh)
     stats = {"triangles": len(facets)}
     STATE["last"] = stats
     if not convert.closed_two_manifold(facets):
         stats["why"] = "not a closed mesh"
         return None, stats
-    region, models, tol, m = fc.segment(points, facets, tolerance, progress, organic=organic)
-    if organic:  # the free-form areas left: smooth B-spline patches
-        from . import mesh_organic_core
+    def regions(progress):
+        region, models, tol, m = fc.segment(points, facets, tolerance, progress, organic=organic)
+        if organic:  # the free-form areas left: smooth B-spline patches
+            from . import mesh_organic_core
 
-        region, models = mesh_organic_core.patches(m, region, models, tol, progress)
+            region, models = mesh_organic_core.patches(m, region, models, tol, progress)
+        return region, models, tol, m
+
+    region, models, tol, m = _numbers(regions, progress)
     kinds = {}
     for info in models:
         if info is not None:
@@ -567,7 +618,8 @@ def _solid(mesh, tolerance, progress, organic=False):
     if not any(k != "plane" for k in kinds):
         stats["why"] = "no round area found"
         return None, stats
-    models = fc.tidy(m, region, models, tol)
+    models = _numbers(lambda _progress: fc.tidy(m, region, models, tol), progress)
+    points = list(map(tuple, points.tolist()))
     # built; a region whose face cannot be made, does not close with the others or spoils
     # the solid goes back to its triangles (only that region: the rest keeps its fitted
     # faces), and the solid is built again
@@ -576,8 +628,8 @@ def _solid(mesh, tolerance, progress, organic=False):
     for attempt in range(MAX_REBUILDS):
         if progress is not None and progress(0.9) is False:
             raise fc.Cancelled("Convert Mesh was cancelled")
-        found = fc.outline(m, region, models, tol)
-        out, bad, why = _assemble(found, points, m, tol, mesh)
+        found = _numbers(lambda _progress: fc.outline(m, region, models, tol), progress)
+        out, bad, why = _assemble(found, points, m, tol, mesh, progress)
         if out is not None:
             break
         bad = {r for r in bad if found["faces"].get(r, {}).get("exact")} - demoted
@@ -617,20 +669,20 @@ def _solid(mesh, tolerance, progress, organic=False):
     return out, stats
 
 
-def _assemble(found, points, m, tol, mesh):
+def _assemble(found, points, m, tol, mesh, progress=None):
     """(solid, None, "") or (None, regions to blame, why)."""
-    import Part
 
     from . import mesh_fit_core as fc
 
     areas = fc.region_areas(m, found)
     found["areas"] = areas
-    faces, regions, joined, failed = build(found, points, tol)
+    faces, regions, joined, failed = build(found, points, tol, progress)
     if failed:
         return None, failed, "%d face(s) could not be made" % len(failed)
     # each fitted face must cover what its triangles cover (a face made on the wrong side of
     # its outline, or a sliver squeezed between two surfaces, does not)
     chords = fc.chord_slack(found)
+    swept = fc.outline_shift(m, found)
     off = set()
     for face, r in zip(faces, regions):
         f = found["faces"][r]
@@ -639,6 +691,7 @@ def _assemble(found, points, m, tol, mesh):
         mine = areas[r]
         slack = (
             AREA_SLACK * mine + 4.0 * tol * math.sqrt(max(mine, 0.0)) + chords.get(r, 0.0) + 1e-9
+            + swept.get(r, 0.0)
         )
         if abs(face.Area - mine) > slack:
             off.add(r)

@@ -17,11 +17,13 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import animation, animation_ui as ui, animation_view, commands, log, taskui, warn
+from . import animation, animation_ui as ui, animation_view, commands, design_units, log
+from . import taskui, warn
 from . import animation_core as core
 from . import animation_video_core as video_core
 from .compat import QtCore, QtWidgets
 from . import pointer
+from .number_box import NumberBox, WholeBox
 
 V = App.Vector
 PREFIX = "Fission180Anim_"
@@ -908,7 +910,7 @@ class ManualExplodePanel(AnimPanel):
             self.doc, None, {c.Name: c.Placement for c in animation.movables(self.doc)}
         )
         size = max(core.box_size(core.box_union(boxes.values()))) if boxes else 20.0
-        return float(max(1.0, round(size / 2.0)))
+        return design_units.start_length(float(max(1.0, round(size / 2.0))), self.doc)
 
     def scale_value(self):
         return core.scale_from_slider(self.scale.value())
@@ -1320,7 +1322,7 @@ class EditActionPanel(AnimPanel):
             self._shown.append(self.angle.value())
 
     def _time(self, key, value, changed):
-        box = self.named(QtWidgets.QDoubleSpinBox(), key)
+        box = self.named(NumberBox(), key)
         box.setRange(0.0, 36000.0)
         box.setDecimals(2)
         box.setSingleStep(0.1)
@@ -1547,7 +1549,7 @@ class PublishPanel(AnimPanel):
         self._changed()
 
     def _pixels(self, key, value):
-        box = self.named(QtWidgets.QSpinBox(), key)
+        box = self.named(WholeBox(), key)
         box.setRange(16, 8192)
         box.setSingleStep(2)
         box.setValue(int(value))

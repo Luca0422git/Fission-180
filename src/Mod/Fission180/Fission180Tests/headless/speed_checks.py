@@ -23,6 +23,8 @@ def _json(answer):
 
 def _boxes_agree(answer, run):
     """Every solid body's kept exact box against optimalBoundingBox, and inspect_design's."""
+    import Part
+
     from fission180 import bodies
     from fission180.ai import geometry_facts
 
@@ -50,7 +52,13 @@ def _boxes_agree(answer, run):
             problems.append("%s: inspect_design says %s, optimal %s" % (body.Label, said, want))
         if abs(row["volume_mm3"] - shape.Volume) > 1e-6 * max(1.0, shape.Volume):
             problems.append("%s volume %s != %s" % (body.Label, row["volume_mm3"], shape.Volume))
-        if row["faces"] != len(shape.Faces) or row["edges"] != len(shape.Edges):
+        # (a round face's seam is no edge to anybody, unless there is nothing else, as a selector
+        # has it: geometry_facts.counts)
+        real = [e for e in shape.Edges if not e.Degenerated]
+        seen = [
+            e for e in real if not any(e.isSeam(f) for f in shape.ancestorsOfType(e, Part.Face))
+        ]
+        if (row["faces"], row["edges"]) != (len(shape.Faces), len(seen or real)):
             problems.append("%s counts %s" % (body.Label, row))
         if row.get("valid") is not bool(shape.isValid()):
             problems.append("%s valid %s" % (body.Label, row.get("valid")))

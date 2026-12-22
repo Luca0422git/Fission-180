@@ -128,6 +128,7 @@ def _build(builder, step, kind, options):
         builder.all_bodies = True  # the copies are new bodies: measure all of them
     builder.doc.recompute()
     _check(builder, step, feature)
+    _tell_copies(builder, feature)
     return feature
 
 
@@ -142,6 +143,38 @@ def _check(builder, step, feature):
                 "%s %r failed: %s"
                 % (step["op"], step.get("id", step.get("target")), obj.getStatusString())
             )
+
+
+def copies_of(feature):
+    """The bodies a pattern or mirror of bodies made, in its order."""
+    from fission180 import pattern
+
+    if not pattern.is_body_pattern(feature):
+        return []
+    found = [pattern._body_of_copy(c) for c in pattern._copies_of(feature)]
+    return [b for b in found if b is not None]
+
+
+def _tell_copies(builder, feature):
+    """The ids of the new bodies a pattern or mirror of bodies made: a joint, a component or a
+    Combine needs them, and the answer only had the step's."""
+    from fission180 import components, pattern
+
+    notes = getattr(builder, "notes", None)
+    if notes is None or not pattern.is_body_pattern(feature):
+        return
+    found = copies_of(feature)
+    rows = {b.Name: b.Label for b in found}
+    if not rows:
+        return
+    text = "New bodies: %s." % ", ".join("%s (%s)" % item for item in rows.items())
+    home = components.container_of(found[0])
+    if home is not None:
+        text += (
+            " They are in the component %s and move with it; components_from_bodies gives them "
+            "components of their own." % home.Label
+        )
+    notes.append(text)
 
 
 def op_rectangular_pattern(self, step):

@@ -14,7 +14,7 @@ import re
 import FreeCAD as App
 
 from . import parameters_core as core, parameters_text
-from . import transactions
+from . import primitive_sizes, saved_formulas, transactions, typed_number
 
 GROUP = "Parameters"
 DERIVED_GROUP = "Derived"  # parameters a Derive brought in (derive.py): read-only, linked
@@ -437,6 +437,8 @@ def _legacy(row):
     `unit` saying which of the two ("mm", "deg" or ""), whatever unit the person sees it in."""
     out = {key: row[key] for key in _LEGACY_KEYS}
     out["unit"] = {"length": "mm", "angle": "deg"}.get(row["kind"], "")
+    if row["unit"] != out["unit"]:  # what the person reads in Change Parameters ("1.5 in")
+        out["shown"] = value_text(row["value"], row["unit"])
     return out
 
 
@@ -467,7 +469,8 @@ def user_rows(doc):
 def user_parameters(doc):
     """[{name, unit, expression, value, comment}] in creation order: the value in mm /
     degrees and `unit` "mm", "deg" or "" (scripts and the AI tools: the same answer as
-    before a parameter could be shown in inches). Texts are not in it (text_parameters)."""
+    before a parameter could be shown in inches), with `shown` ("1.5 in") for one the person
+    sees in another unit. Texts are not in it (text_parameters)."""
     return [_legacy(row) for row in user_rows(doc) if row["unit"] != parameters_text.UNIT]
 
 
@@ -592,6 +595,7 @@ def rename_user(doc, name, new):
     sketch_named_dimensions.renamed(doc, name, new)
     parameters_text.renamed(doc, name, new)
     _renamed_in_configurations(doc, name, new)
+    saved_formulas.renamed(doc, name, new)
 
 
 def _renamed_in_configurations(doc, name, new):
@@ -1209,6 +1213,18 @@ def compute(doc, expr, host=None):
     return App.Units.Quantity(expr)  # an empty design: arithmetic only
 
 
+_SIZE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?) ([A-Za-z]+)(?![\w(])")
+
+
+def _sum_of(expr, kind):
+    """The value of a sum of sizes that is a length or an angle as a whole ("1 mm/2"), in a design
+    with nothing in it: FreeCAD's reader of quantities takes no sum with units, and "1/2" typed for
+    the first size of a new design was "not a value"."""
+    number = _SIZE.sub(lambda m: "(%s*%r)" % (m.group(1), core.per_unit(m.group(2))), expr)
+    unit = {"length": "mm", "angle": "deg"}[kind]
+    return App.Units.Quantity("%r %s" % (typed_number.worked_out(number), unit))
+
+
 def _kind_of_value(value):
     unit = getattr(value, "Unit", None)
     if unit is None or unit == App.Units.Unit():
@@ -1277,6 +1293,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
     extra, spelled = {}, {}
     if core.names_a_dimension(rest, every):
         rest, extra, spelled = core.with_dimensions(rest, dimension_entries(doc), set(every))
+        primitive_sizes.ready(doc, spelled.values())
     params.update(extra)
     try:
         out = core.read(
@@ -1291,7 +1308,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         # out: "Visibility" was 1 mm, "Label" a raw error, 2026-12-21 hunt.)
         try:
             # Nor a sign no formula has: FreeCAD's reader leaves it out ("w!" was w).
-            if isinstance(mine, (core.UnknownName, core.UnknownSign)):
+            if isinstance(mine, (core.UnknownName, core.UnknownSign, core.DoubtfulNumber)):
                 raise mine
             names = user_names(doc)
             if skip is not None and skip in names:
@@ -1319,7 +1336,12 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         core.refuse_endless(typed, out.value, out.kind)
         return out
     try:
-        value = compute(doc, out.freecad)
+        try:
+            value = compute(doc, out.freecad)
+        except Exception:
+            if _host(doc) is not None or out.kind not in ("length", "angle"):
+                raise
+            value = _sum_of(out.freecad, out.kind)
     except Exception as exc:
         dotted = _dotted_dimension(doc, typed)
         if dotted:
@@ -1719,7 +1741,9 @@ def _step_size_name(doc, obj, path):
         return None
     from . import model_names
 
-    name = model_names.stored(obj).get("." + path if path == OFFSET_PATH[1:] else path)
+    names = model_names.stored(obj)
+    name = names.get("." + path if path == OFFSET_PATH[1:] else path)
+    name = name or names.get(primitive_sizes.path_of(path))
     return name if name and _IDENTIFIER.match(name) else None
 
 
@@ -2036,6 +2060,8 @@ def _object_rows(obj, expressions, raw=False):
         return _construction_rows(obj, raw)
     if getattr(obj, "Fission180Type", "") == "Coil":
         return _coil_rows(obj)
+    if primitive_sizes.is_primitive(obj):
+        return primitive_sizes.rows(obj)
     sizes = _pattern_sizes(obj)
     if sizes is not None:
         return [
@@ -2090,6 +2116,8 @@ def _spelled(doc, row):
     path = row["path"]
     if path == OFFSET_PATH:
         return "%s%s" % (row["object"], OFFSET_PATH)
+    if path.startswith(primitive_sizes.PATH):
+        return primitive_sizes.spelled(row["object"], path)
     if path.startswith(COIL_PATH):
         try:
             from . import coil, primitives
@@ -2287,6 +2315,8 @@ def _value_at(obj, path):
     """What `path` of `obj` holds (a property, a sketch dimension, an offset plane's distance)."""
     if path.startswith(COIL_PATH):
         return _coil_options(obj)
+    if path.startswith(primitive_sizes.PATH):
+        return primitive_sizes.options_of(obj)
     if path.startswith(".Constraints["):
         return obj.getDatum(int(path[len(".Constraints[") : -1]))
     if path == OFFSET_PATH:
@@ -2302,6 +2332,8 @@ def _put_value(obj, path, value):
         from . import coil
 
         coil.update(obj, options=value)
+    elif path.startswith(primitive_sizes.PATH):
+        primitive_sizes.put_back(obj, value)
     elif path == OFFSET_PATH:
         offset = obj.AttachmentOffset
         number = float(getattr(value, "Value", value))
@@ -2379,6 +2411,8 @@ def kind_of_path(obj, path):
         return "length"
     if path.startswith(COIL_PATH):
         return {key: kind for key, _label, kind in COIL_FIELDS}[path[len(COIL_PATH) :]]
+    if path.startswith(primitive_sizes.PATH):
+        return "length"
     type_id = obj.getTypeIdOfProperty(path)
     if "Integer" in type_id or type_id in ("App::PropertyFloat", "App::PropertyFloatConstraint"):
         return "number"
@@ -2426,6 +2460,9 @@ def _set(obj, path, text, names=None, unit="mm"):
     got = read(doc, text, kind, unit=unit, skip=skip)
     if path.startswith(COIL_PATH):
         _coil_set(obj, path[len(COIL_PATH) :], got)
+        return
+    if path.startswith(primitive_sizes.PATH):
+        primitive_sizes.put(obj, path, got)
         return
     sizes = _pattern_sizes(obj)
     if sizes is not None and sizes.managed(obj) and sizes.field_of(obj, path):
@@ -2978,3 +3015,4 @@ def rename_model(doc, row, new):
     model_names.rename(doc, row, new)
     if old:
         _renamed_in_configurations(doc, old, new)
+        saved_formulas.renamed(doc, old, new)

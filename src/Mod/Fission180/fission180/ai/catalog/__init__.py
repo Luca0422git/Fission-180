@@ -24,6 +24,7 @@ imports it).
 """
 
 import copy
+import re
 
 from .. import approach_core
 from . import kit, registry, spellings  # noqa: F401  (spellings: arguments as they are meant)
@@ -109,12 +110,12 @@ def _add_name_argument():
         props = entry["input_schema"].setdefault("properties", {})
         if "name" in props:
             continue
-        what = "the new sketch" if name in SKETCH_TOOLS else "the new body (several: numbered)"
+        what = "the new sketch" if name in SKETCH_TOOLS else "the new body (several: numbered; no new body: the step)"
         what = NAME_WHAT.get(name, what)
         props["name"] = {
             "type": "string",
-            "description": 'a descriptive name for %s, e.g. "Base plate" (required in effect: '
-            "unnamed bodies and sketches must be renamed before the next change)" % what,
+            "description": "a descriptive name for %s: an unnamed body or sketch must be renamed "
+            "before the next change" % what,
         }
 
 
@@ -185,7 +186,7 @@ AI_TOOLS_TO_COME = ()
 
 def tool(name):
     """The tool's entry for this name, or None."""
-    return registry.BY_NAME.get(name)
+    return registry.BY_NAME.get(registry.bare(name))
 
 
 def is_read_only(name):
@@ -232,10 +233,12 @@ ALWAYS_LOAD = ("plan_approach", "ask_person", "list_tools", "get_help", "inspect
 
 def mcp_tool(item):
     """One tool in MCP "tools/list" shape: the short texts of catalog/wire.py. (A client takes
-    a missing hint as its default: not read-only, destructive, open world.)"""
-    read_only = registry.is_read_only(item)
-    hints = {"readOnlyHint": True} if read_only else {"destructiveHint": bool(item["destructive"])}
-    hints["openWorldHint"] = False
+    a missing hint as its default: not read-only, destructive, open world. A tool that only reads
+    needs no more than that said.)"""
+    if registry.is_read_only(item):
+        hints = {"readOnlyHint": True}
+    else:
+        hints = {"destructiveHint": bool(item["destructive"]), "openWorldHint": False}
     row = {
         "name": item["name"],
         "title": item["title"],
@@ -502,8 +505,7 @@ CHEAPEST_HELP = (
     "sketch and made in one call, or made once and patterned; holes with hole, threads with "
     "thread, screws with insert_hardware; change what exists with edit_step or "
     "set_model_parameter instead of building it again; name the key sizes with set_parameter. "
-    "On big parts (thousands of faces) each check takes seconds: read the numbers every answer "
-    "gives before calling another check."
+    "On big parts each check takes seconds: read the numbers an answer gives first."
 )
 WORKSPACES_HELP = (
     "Workspaces, as in Fusion: DESIGN (the SOLID, SURFACE, MESH, SHEET METAL, PLASTIC and "
@@ -626,11 +628,19 @@ def tool_help(name):
     args = entry["input_schema"].get("properties") or {}
     needed = entry["input_schema"].get("required") or []
     lines = ["%s (%s): %s" % (name, entry["ribbon"], entry["description"]), "", "Arguments:"]
+    lengths = any(kit.LENGTH_TEXT in str(s.get("description")) for s in args.values())
+    if lengths and kit.UNITS not in entry["description"]:
+        lines[0] += " " + kit.UNITS
+    told = {}
     for key, spec in args.items():
         kind = spec.get("type", "")
         kind = " or ".join(kind) if isinstance(kind, list) else kind
+        kind = "length" if kind == "number or string" else kind
         if "enum" in spec:
             kind = " | ".join(str(v) for v in spec["enum"])
+        words = kit.without_unit_text(spec.get("description"))
+        if len(words) > 60:  # (extrude's to, to2 and start_from took 430 characters each)
+            words = "as %s" % told[words] if words in told else told.setdefault(words, key) and words
         lines.append(
             "  %s%s: %s%s%s"
             % (
@@ -638,12 +648,55 @@ def tool_help(name):
                 " (required)" if key in needed else "",
                 kind,
                 ", default %s" % json.dumps(spec["default"]) if "default" in spec else "",
-                ". " + spec["description"] if spec.get("description") else "",
+                ". " + words if words else "",
             )
         )
     if entry["examples"]:
         lines += ["", "Examples:"]
         lines += ["  %s  (%s)" % (json.dumps(e["arguments"]), e["note"]) for e in entry["examples"]]
+    page = "\n".join(lines).replace(kit.LENGTH_TEXT, "")
+    for block in (kit.GEOMETRY_HELP, kit.MORE_GEOMETRY_HELP):  # (its pieces are no sentences)
+        first, found, rest = page.partition(block)
+        page = first + found + rest.replace(block, "The shapes are described above.")
+    for long, short in _PAGE_SHORT:
+        page = page.replace(long, short)
+    return _said_once(page)
+
+
+# what a tool's page says shorter than its documentation: the topics have the full rules
+_PAGE_SHORT = (
+    (kit.UNITS, kit.UNITS_SHORT),
+    (kit.FULL_SELECTOR_SUMMARY, kit.SELECTOR_SHORT),
+    (
+        kit.CURVES_HELP,
+        'Curves: "<sketch id>" (all of it), {"sketch": id, "at": [x, y]} (that curve and the ones '
+        'joined smoothly to it) or {"edge": edge selector} (more: get_help curves)',
+    ),
+    (
+        ": an unnamed body or sketch must be renamed before the next change",
+        " (needed before the next change)",
+    ),
+)
+_SENTENCE = re.compile(r"(?<=[.])[ ]+(?=[A-Z\[])")
+
+
+def _said_once(page):
+    """The page without the sentences it has said before: the units on every argument, the
+    shapes of a sketch in its description and again at geometry (blind round 2)."""
+    seen, lines = set(), []
+    for line in page.split("\n"):
+        kept, dropped = [], 0
+        for sentence in _SENTENCE.split(line):
+            known = sentence.strip()
+            if len(known) >= 12 and known in seen:
+                dropped += len(known)
+                if not kept or kept[-1] != "(as above)":
+                    kept.append("(as above)")
+                continue
+            seen.add(known)
+            kept.append(sentence)
+        # (an example stays whole; so does a short text, "[x, y, z] in design coordinates (mm)")
+        lines.append(" ".join(kept) if dropped >= 60 and not line.startswith("  {") else line)
     return "\n".join(lines)
 
 
@@ -664,7 +717,8 @@ SHARED_HELP = (
     "one (ref) for each face or edge. Origin planes: XY (Top, plus is +Z), XZ (Front, plus is "
     "+Y), YZ (Right, plus is +X). Left out: the body is the active one, bodies are all shown "
     "ones, a study, setup, storyboard or drawing is the newest; operation auto is what the "
-    "dialog would pick. An existing file is refused unless overwrite is true."
+    "dialog would pick. Files take a full path: the folder the person named, else beside "
+    "the design or their Documents; an existing one is refused unless overwrite is true."
 )
 ESSENTIALS = (
     "Fission 180 is a parametric CAD program that works like Autodesk Fusion. These tools "
@@ -684,13 +738,13 @@ ESSENTIALS = (
     "design again; diff_design since last_change says what a change did; check_design at the "
     "end; render for a picture. Every body and sketch you make must get a descriptive name "
     "(the name argument, or rename right after); the next change is refused until they are "
-    "named. Errors are plain sentences: fix the arguments and call again. More rules: get_help "
+    "named. An error says what to correct. More rules: get_help "
     "topics selectors, picks, sketches, geometry, curves, expressions; documentation and "
     "tested recipes: docs_search, docs_read, examples_search."
 )
 INSTRUCTIONS = (
     ESSENTIALS
-    + "\n\nThe full rules. Selectors: "
+    + "\n\nThe full rules (cut off? get_help selectors, get_help sketches). Selectors: "
     + SELECTOR_HELP.replace("\n", " ")
     + " Sketches: "
     + SKETCH_HELP

@@ -10,6 +10,7 @@ from . import simulation_core as core
 from . import simulation_setup_core as score
 from .compat import QtWidgets
 from .simulation_panels import ERROR_STYLE, HINT_STYLE, _flush_picks, _Gate, doc_units
+from .number_box import NumberBox
 
 
 class ManualContactPanel(pickpanel.PickPanel):
@@ -41,7 +42,7 @@ class ManualContactPanel(pickpanel.PickPanel):
             side.button.setObjectName("Fission180SimManualContactBody%d" % (index + 1))
             self.layout.addRow("Body %d" % (index + 1), side.widget)
             self.sides.append(side)
-        self.friction = QtWidgets.QDoubleSpinBox()
+        self.friction = NumberBox()
         self.friction.setObjectName("Fission180SimManualContactFriction")
         self.friction.setRange(0.0, 10.0)
         self.friction.setDecimals(2)

@@ -86,13 +86,14 @@ def _overlap_words(feature, o):
 
 
 _ENDS = {}  # (a cut's own shape, the part before it) -> through()'s number for them
+BESIDE = -1
 
 
 def through(doc):
     """{name of a cut or hole: how many points of its ends lie inside the material there is
-    before it (0: it goes all the way through)}. A cut the last change did not touch is not
-    asked again (_ENDS, as the design is now): asking all of them before and after each edit
-    was a third of an edit's time in a case of 13 cuts (2026-12-22)."""
+    before it (0: it goes all the way through; BESIDE: it cuts nothing)}. A cut the last change
+    did not touch is not asked again (_ENDS, as the design is now): asking all of them before and
+    after each edit was a third of an edit's time in a case of 13 cuts (2026-12-22)."""
     global _ENDS
     from .. import pattern, shape_id
 
@@ -127,6 +128,8 @@ def through(doc):
                             break
                         beyond = point + normal * STEP
                         inside += box.isInside(beyond) and solid.isInside(beyond, 1e-6, False)
+                if solid.Volume - cut.Shape.Volume <= 1e-6 * tool.Volume:
+                    inside = BESIDE
                 out[cut.Name] = _ENDS[key] = inside
             except Exception:
                 continue
@@ -152,21 +155,77 @@ def _inside(face):
     return out
 
 
-def blind_words(doc, before):
-    """ " Look: Extrude 4 came out of the part before this change and now stops inside it..." """
+def now_blind(doc, before):
+    """The names of the cuts and holes that went through the part before and stop inside now."""
+    if not before:
+        return []
+    now = through(doc)
+    return [name for name, was in before.items() if was != BESIDE and now.get(name, 0) > was]
+
+
+def beside_words(doc, before):
+    """ " Look: Extrude 3 cuts nothing now: all of it lies beside the material." """
     if not before:
         return ""
     now = through(doc)
-    names = []
-    for name, was in before.items():
-        if now.get(name, 0) > was:
-            obj = doc.getObject(name)
-            names.append(obj.Label if obj is not None else name)
+    names = [
+        doc.getObject(name).Label
+        for name, was in before.items()
+        if was != BESIDE and now.get(name) == BESIDE
+    ]
     if not names:
         return ""
+    return " Look: %s cut%s nothing now: no material is left where %s." % (
+        ", ".join(names),
+        "s" * (len(names) == 1),
+        "it is" if len(names) == 1 else "they are",
+    )
+
+
+def pieces(doc):
+    """{body name: how many separate solids it is}."""
+    try:
+        return {
+            o.Name: len(o.Shape.Solids)
+            for o in doc.Objects
+            if o.TypeId == "PartDesign::Body" and not o.Shape.isNull()
+        }
+    except Exception:
+        return {}
+
+
+def loose_words(doc, before):
+    """ " Look: Foot fell into 2 pieces: x 0 to 60...; x 17.5 to 42.5..." (a base made thinner
+    leaves the block that stood on it in the air: the answer said "Done")"""
+    try:
+        said = []
+        for name, count in pieces(doc).items():
+            if count > max(1, (before or {}).get(name, count)):
+                from . import where_words
+
+                body = doc.getObject(name)
+                spots = [where_words.ranges(s.BoundBox) for s in body.Shape.Solids[:3]]
+                said.append("%s fell into %d pieces: %s" % (body.Label, count, "; ".join(spots)))
+        return " Look: %s." % ". ".join(said) if said else ""
+    except Exception:
+        return ""
+
+
+def blind_words(doc, before):
+    """ " Look: Extrude 4 went through the part and now stops inside it..." """
+    names = [doc.getObject(name).Label for name in now_blind(doc, before)]
+    if not names:
+        return ""
+    one = len(names) == 1
     return (
-        " Look: %s came out of the part before this change and now stop%s inside it. If it should still go through, edit_step it (an extrude: through_all true; a hole: "
-        "extent all)." % (", ".join(names), "s" if len(names) == 1 else "")
+        " Look: %s went through the part and now stop%s inside it. To keep %s through: edit_step "
+        "with through_all true (a hole: extent all)%s."
+        % (
+            ", ".join(names),
+            "s" * one,
+            "it" if one else "them",
+            "" if one else ", the others in also",
+        )
     )
 
 
@@ -197,6 +256,51 @@ def sketch_points(sketch):
     except Exception:
         return []
     return rows
+
+
+def tools_at(body):
+    """{step: the box of what it adds or takes away} of a body's steps, in its coordinates."""
+    from .. import bodies, pattern
+
+    out = {}
+    for step in bodies.solid_steps(body)[:MOST_TOOLS]:
+        try:
+            if not pattern.is_add_sub(step) or not bodies.is_active_step(step):
+                continue
+            if step.AddSubShape.countSubElements("Face") > MAX_TOOL_FACES:
+                continue
+            box = pattern.add_sub_shape(step).BoundBox
+            if box.isValid():
+                out[step.Name] = tuple(
+                    round(v, 4)
+                    for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
+                )
+        except Exception:
+            continue
+    return out
+
+
+MAX_TOOL_FACES = 200  # (a relief or a text: copying it to measure it takes long)
+MOST_TOOLS = 150  # (a body with more steps is told by its size and place only)
+
+
+def inside_words(doc, before, now):
+    """ " Inside it Hole1 moved [0, -10, 0] mm." for steps that went elsewhere in a body whose
+    size and place stayed: a hole moved 10 mm was answered "as before" (blind round 2)."""
+    said = []
+    for name, box in now.items():
+        was = before.get(name)
+        if was is None or was == box:
+            continue
+        by = [round(b - a, 3) for a, b in zip(was, box)]
+        label = getattr(doc.getObject(name), "Label", name)
+        if all(abs(by[i] - by[i + 3]) < 1e-3 for i in range(3)):
+            said.append("%s moved [%s] mm" % (label, ", ".join("%.6g" % (v + 0.0) for v in by[:3])))
+        else:
+            said.append("%s changed its size" % label)
+    if len(said) > 6:
+        said = said[:6] + ["%d more changed" % (len(said) - 6)]
+    return "; ".join(said)
 
 
 def places(doc):
@@ -255,6 +359,58 @@ def left_behind_words(doc, before):
             " Look: not everything that sat at the place that moved came along: %s%s. Move it "
             "too if it belongs there (set_sketch_dimension)." % ("; ".join(said[:4]), more)
         )
+    except Exception:
+        return ""
+
+
+def stayed_near_words(doc, before, sketch, index):
+    """ " 4 centres of Posts stay: 8 from the moved side before, 13 now." A side of the sketch
+    moved straight, its outermost one (a wall made thicker is no such side); what sat near it (within a quarter of the sketch's size) and stayed: centres
+    of other sketches, corners of its own. Not what the dimension is measured from."""
+    try:
+        now = places(doc)
+        if not before or set(before) != set(now):
+            return ""
+        own = [key for key in before if key[0] == sketch.Name]
+        ways = {}
+        for key in own:
+            by = now[key] - before[key]
+            if by.Length > 1e-4:
+                ways.setdefault(tuple(round(v, 3) for v in by), []).append(key)
+        c = sketch.Constraints[index]
+        ends = {(c.First, c.FirstPos), (c.Second, c.SecondPos)}
+        what = {"start": 1, "end": 2, "centre": 3}
+        said = {}
+        for by, keys in ways.items():
+            by = App.Vector(*by)
+            way = App.Vector(by).normalize()
+            along = {k: before[k].dot(way) for k in before}
+            side = max(along[k] for k in keys)
+            if side < max(along[k] for k in own) - 1e-4:
+                continue
+            size = max(along[k] for k in own) - min(along[k] for k in own)
+            fixed = [along[k] for k in own if (k[1], what[k[2]]) in ends and k not in keys]
+            for key, was in before.items():
+                gap = side - along[key]
+                if key in own and (
+                    key[2] == "centre" or any(abs(along[key] - f) < 1e-4 for f in fixed)
+                ):
+                    continue
+                if key not in own and key[2] != "centre":
+                    continue
+                if not 1e-4 < gap <= size / 4 or (now[key] - was).Length > 1e-4:
+                    continue
+                spots = said.setdefault((key[0], round(gap, 3), round(gap + by.Length, 3)), set())
+                spots.add(tuple(round(v, 4) for v in was))
+        rows = []
+        for (name, gap, wider), spots in list(said.items())[:3]:
+            kind = "corner" if name == sketch.Name else "centre"
+            rows.append(
+                "%d %s%s of %s stay%s: %s from the moved side before, %s now"
+                % (len(spots), kind, "s" * (len(spots) > 1), doc.getObject(name).Label,
+                   "s" * (len(spots) == 1), _num(gap), _num(wider))
+            )  # fmt: skip
+        return " Look: %s." % "; ".join(rows) if rows else ""
     except Exception:
         return ""
 

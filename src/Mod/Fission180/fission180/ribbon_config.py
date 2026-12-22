@@ -283,7 +283,7 @@ INSERT = group(
             "Insert Mesh",
             "Fission180_InsertMesh",
             "insert_mesh",
-            note="An STL, OBJ or 3MF file as a mesh body.",
+            note="An STL, OBJ, 3MF or PLY file as a mesh body.",
         ),
         SEP,
         item(
@@ -969,6 +969,7 @@ MESH_MODIFY = group(
         ),
         item("Shell", "Fission180_MeshShell", "mesh_shell"),
         item("Smooth", ("Fission180_MeshSmooth", "Mesh_Smoothing"), "mesh_smooth"),
+        item("Move/Copy", "Fission180_MeshMove", "move"),
         item(
             "Scale Mesh",
             "Fission180_MeshScale",
@@ -1166,6 +1167,12 @@ UTIL_UTILITY = group(
         SEP,
         item("Version History", "Fission180_VersionHistory", "document"),
         item("Recover Documents", "Fission180_RecoverDocuments", "document"),
+        item(
+            "Find Design",
+            "Fission180_FindDesign",
+            "document",
+            note="Inserted or derived designs whose file is not where it was",
+        ),
         item("Save As", "Fission180_SaveAs", "qa_save"),
         SEP,
         item("Fission 180 Diagnostics", "Fission180_Diagnostics", "compute"),
@@ -1285,12 +1292,14 @@ SKETCH_CREATE = group(
                 ),
                 item("Include 3D Geometry", "Fission180_SketchInclude3D", "sk_project"),
                 item("Project to Surface", "Fission180_SketchProjectToSurface", "sk_project"),
+                item("Spun Profile", "Fission180_SketchSpunProfile", "sk_spun"),
                 item(
                     "Isoparametric Curve", "Fission180_SketchIsoparametricCurve", "isocurve"
                 ),  # owner: surface-3
                 item("Intersection Curve", "Fission180_SketchIntersectionCurve", "sk_intersect"),
             ],
         ),
+        item("Fit Curves to Mesh Section", "Fission180_SketchFitSection", "mesh_section"),
         item(
             "Sketch Dimension",
             ("Fission180_SketchDimension", "Sketcher_Dimension"),
@@ -1655,6 +1664,7 @@ DRAWING_EXPORT = group(
     "EXPORT",
     ["Export PDF", "Export DXF"],
     [
+        item("Print", "Fission180_DrawingPrint", "dw_print", "Ctrl+P"),
         item("Export PDF", "Fission180_DrawingExportPDF", "dw_export_pdf"),
         item("Export DXF", "Fission180_DrawingExportDXF", "dw_export_dxf"),
         item(
@@ -2439,6 +2449,7 @@ FILE_MENU = [
     item("Export", ("Fission180_Export", "Std_Export"), "export"),
     item("3D Print", "Fission180_3DPrint", "print_3d"),
     item("Export Everything", "Fission180_ExportEverything", "export_all"),
+    item("Print", "Fission180_DrawingPrint", "dw_print", "Ctrl+P", note="A drawing's sheets"),
     item("Capture Image", ("Fission180_CaptureImage", "Std_ViewScreenShot"), "canvas"),
     SEP,
     item("Insert Mesh", "Fission180_InsertMesh", "insert_mesh"),
@@ -2893,6 +2904,7 @@ MARKING_LIST = [
     SEP,
     item("Find in Browser", "Fission180_FindInBrowser", "folder"),
     item("Find in Window", "Fission180_FindInWindow", "nav_zoom"),
+    item("Select Other", "Fission180_SelectOther", "select_other"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),

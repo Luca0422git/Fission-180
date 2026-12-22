@@ -272,6 +272,7 @@ ITEM_ICONS = {
     ("constraint", "pin"): "sim_pin",
     ("constraint", "frictionless"): "sim_frictionless",
     ("constraint", "displacement"): "sim_displacement",
+    ("constraint", "remote"): "sim_fixed",
     ("load", "force"): "sim_force",
     ("load", "pressure"): "sim_pressure",
     ("load", "moment"): "sim_moment",
@@ -822,7 +823,8 @@ UNIT_SETS = {
         "moment": "N mm",
         "length": "mm",
         "acceleration": "m/s^2",
-        "density": "kg/m^3"
+        "density": "kg/m^3",
+        "mass": "kg",
     },
     "cm": {
         "force": "N",
@@ -830,7 +832,8 @@ UNIT_SETS = {
         "moment": "N mm",
         "length": "cm",
         "acceleration": "m/s^2",
-        "density": "kg/m^3"
+        "density": "kg/m^3",
+        "mass": "kg",
     },
     "m": {
         "force": "N",
@@ -838,7 +841,8 @@ UNIT_SETS = {
         "moment": "N m",
         "length": "m",
         "acceleration": "m/s^2",
-        "density": "kg/m^3"
+        "density": "kg/m^3",
+        "mass": "kg",
     },
     "in": {
         "force": "lbf",
@@ -846,7 +850,8 @@ UNIT_SETS = {
         "moment": "lbf in",
         "length": "in",
         "acceleration": "in/s^2",
-        "density": "lb/ft^3"
+        "density": "lb/ft^3",
+        "mass": "lb",
     },
     "ft": {
         "force": "lbf",
@@ -854,7 +859,8 @@ UNIT_SETS = {
         "moment": "lbf ft",
         "length": "ft",
         "acceleration": "ft/s^2",
-        "density": "lb/ft^3"
+        "density": "lb/ft^3",
+        "mass": "lb",
     }
 }
 MAGNITUDE_FAMILY = {  # (the other loads: force)
@@ -879,8 +885,10 @@ def describe(category, kind, opts, units=None):
     try:
         opts = core.options(category, kind, opts)
         title = core.kind_info(category, kind)["title"]
+        if category == "load" and kind == "point_mass":
+            return "%s %s" % (title, format_quantity(opts["mass"], "mass", 4, units.get("mass")))
         if category == "load" and "magnitude" not in opts:
-            return text  # (rad/s, kg: the same in every design)
+            return text  # (rad/s: the same in every design)
         if category == "constraint" and kind == "bolt_connector":
             family = {"axial": "force", "torque": "moment"}.get(opts["preload"])
             if family is None:

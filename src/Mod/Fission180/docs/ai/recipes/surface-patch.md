@@ -51,13 +51,13 @@ the surface (so the solid is a little larger than 40 x 30).
   {"tool": "surface", "args": {"kind": "thicken", "refs": [{"step": "Surface1"}],
     "options": {"thickness": 2}},
    "expect": {"contains": ["Its id is 'Surface2'"]}},
-  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true, "warnings.#": 2},
-   "contains": ["is empty", "a surface body"]}}
+  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true, "warnings.#": 1},
+   "contains": ["a surface body"]}}
 ]
 ```
 
-`check_design` is OK with two warnings that are expected here: the empty first body and the
-surface body (keep it to edit the patch later, or hide it with `show_hide`).
+`check_design` is OK with one warning that is expected here: the surface body (keep it to edit
+the patch later, or hide it with `show_hide`).
 
 ## 3. Check the shape
 
@@ -71,7 +71,7 @@ For a flatter panel use flatter arcs (a bigger radius over a shorter angle).
   {"tool": "inspect_design", "args": {"bodies": ["Surface1"]},
    "expect": {"json": {"bodies.0.bbox_mm.max.2": [14.84, 0.05]}}},
   {"tool": "inspect_design", "args": {"bodies": ["Surface2"]},
-   "expect": {"json": {"bodies.0.solid": true, "bodies.0.valid": true}}},
+   "expect": {"json": {"summary.solid_bodies": 1, "summary.invalid_bodies": []}}},
   {"tool": "render", "args": {"view": "iso", "width": 480, "height": 360},
    "expect": {"image": [480, 360]}}
 ]

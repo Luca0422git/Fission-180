@@ -539,7 +539,7 @@ def _split_stamp(obj):
         return ()
 
 
-def hidden_of(obj, shape=None):
+def hidden_of(obj, shape=None, lines=None):
     """hidden() for a document object's shape (a body, a step, a solid), Split Face lines kept,
     remembered while the shape and its body's Split Faces stay the same."""
     try:
@@ -551,13 +551,46 @@ def hidden_of(obj, shape=None):
     kept = _CACHE.get(key)
     if kept is not None and kept[1] == splits and _same(kept[0], shape):
         return kept[2]
-    found = hidden(shape, split_lines(obj, shape)) if splits else _plain(shape)
+    found = hidden(shape, split_lines(obj, shape)) if splits else _plain(shape, lines)
     _CACHE[key] = (shape, splits, found)
     return found
 
 
-def _plain(shape):
-    """hidden(shape), taken from the last shapes looked at when it is one of them."""
+_TWINS = {}  # what a part measures and how its edges are drawn -> its hidden lines
+TWINS = 400
+
+
+def _twin(shape, lines):
+    """A key two parts share only when they are the same part twice (an assembly's screws are
+    a few shapes hundreds of times, each read from the file as a shape of its own): the same
+    faces, edges and corners, drawn with the very same lines, their edges as long together to
+    nine digits. None: not told."""
+    if lines is None:
+        return None
+    return (
+        shape.countElement("Face"),
+        shape.countElement("Edge"),
+        shape.countElement("Vertex"),
+        tuple(lines),
+        "%.9g" % shape.Length,
+    )
+
+
+def _plain(shape, lines=None):
+    """hidden(shape), taken from the last shapes looked at when it is one of them, or from a
+    twin's."""
+    twin = _twin(shape, lines)
+    if twin is not None and twin in _TWINS:
+        return _TWINS[twin]
+    found = _alone(shape)
+    if twin is not None:
+        if len(_TWINS) >= TWINS:
+            _TWINS.clear()
+        _TWINS[twin] = found
+    return found
+
+
+def _alone(shape):
     for known_shape, found in _LAST:
         if _same(known_shape, shape):
             return found

@@ -11,6 +11,8 @@ Pattern a whole component (its copies are linked instances, as Fusion's): kind r
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `component` (required) | string |  |  |  | the component |
@@ -20,8 +22,8 @@ Pattern a whole component (its copies are linked instances, as Fusion's): kind r
 | `direction2` | `X` \| `Y` \| `Z` |  |  |  |  |
 | `quantity` | integer | count | `2` | >= 1 |  |
 | `quantity2` | integer | count |  | >= 1 |  |
-| `distance` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `distance2` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  |  |  | (mm) |
+| `distance2` | number or string |  |  |  | (mm) |
 | `angle` | number | deg | `360` |  | (degrees) |
 | `circular_type` | `full` \| `angle` \| `symmetric` |  | `"full"` |  |  |
 | `distribution` | `extent` \| `spacing` |  | `"extent"` |  |  |
@@ -64,7 +66,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); 2 others as before.
+Done: AI: Pattern of components. Its id is 'CircularPattern'. Bodies now: Body1 of Wheel:2: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1 of Wheel:3: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); 2 others as before.
 ```
 
 ## More argument examples

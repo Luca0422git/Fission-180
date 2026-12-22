@@ -34,6 +34,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, cut_preview, drag_guard, extrude, log, preview, profile_pick, taskui
+from . import design_units
 from . import bodies, extrude_bodies, extrude_to_face, protractor, text, ui_icon_path, warn
 from . import drag_snap, extrude_finish, live_shapes, sketch_open_ends, value_limits
 from . import extrude_bodies_core as bodies_core
@@ -619,7 +620,8 @@ class ExtrudePanel(
         self.editing = feature is not None
         self.body = commands.find_body() if feature is None else extrude.owner_body(feature)
         self.profiles = []
-        self.options = dict(extrude.DEFAULTS)
+        walls = ("wall_thickness", "wall_thickness2")
+        self.options = design_units.start_values(extrude.DEFAULTS, walls, doc)
         self.options["measurement"] = "half"  # Fusion's default for Symmetric
         self.options["signed_sides"] = True  # each side's arrow and number have their own way
         if feature is None:
@@ -1586,8 +1588,14 @@ class ExtrudePanel(
         """A pick for Start / To Object: a plane, a face or a whole body."""
         if obj.TypeId in extrude.PLANE_TYPES:
             return (obj, "")
+        if short.startswith("Vertex") and self.active != "start_object":
+            # Fusion's To Object takes a vertex: a corner, a sketch point, a 3D line's end
+            if self._ours(obj) and not self._base_has_vertex(obj, short):
+                self.message.setText("That corner belongs to this extrude itself.")
+                return None
+            return (obj, short)
         if extrude.is_sketch(obj):
-            self.message.setText("Pick a face, a plane or a body.")
+            self.message.setText("Pick a face, a plane, a point or a body.")
             return None
         if short.startswith("Face"):
             ref = self._base_face(obj, short)
@@ -1609,7 +1617,7 @@ class ExtrudePanel(
                 self.message.setText("Pick a face of this body, a plane, or another body.")
                 return None
             return (body.Tip, "") if body.Tip is not None else None
-        self.message.setText("Pick a face, a plane or a body.")
+        self.message.setText("Pick a face, a plane, a point or a body.")
         return None
 
     def _base_face(self, obj, short):
@@ -2147,7 +2155,7 @@ class ExtrudePanel(
         if snap is not None:
             value = snap[0]
         else:
-            value = round(value, 2)
+            value = design_units.dragged(value, self.doc)
             if self.direction.currentData() == "symmetric":
                 value = abs(value)
                 if self.measurement.currentData() == "whole":
@@ -2162,7 +2170,9 @@ class ExtrudePanel(
         again = self._again("distance2", value, released)
         self.drop_formula("distance2")
         snap = self._drag_snap("distance2")
-        value = snap[0] if snap is not None else round(value, 2)  # (below 0: side one's way)
+        value = (
+            snap[0] if snap is not None else design_units.dragged(value, self.doc)
+        )  # (below 0: side one's way)
         if self._snapped("distance2", self.distance2, value, snap) and not again:
             self._changed(live=True)
         elif again and not self._timer.isActive():
@@ -2199,7 +2209,7 @@ class ExtrudePanel(
         self.drop_formula("start_offset")
         self._quiet = True
         try:
-            self.start_offset.set_value(round(value, 2))
+            self.start_offset.set_value(design_units.dragged(value, self.doc))
         finally:
             self._quiet = False
         self._changed()
@@ -3686,6 +3696,8 @@ def _ref_text(ref):
     obj, sub = ref
     if obj.TypeId in extrude.PLANE_TYPES:
         return obj.Label
+    if sub.startswith("Vertex"):
+        return "Point of %s" % obj.Label
     if sub:
         return "%s of %s" % (sub.rstrip("0123456789") or sub, obj.Label)
     body = extrude.owner_body(obj)

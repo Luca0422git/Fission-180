@@ -104,7 +104,7 @@ def c_thermal():
     names = ("ThermalConductivity", "SpecificHeat", "ThermalExpansionCoefficient")
     if not h.check("thermal values are offered", all(n in boxes for n in names), sorted(boxes)):
         return
-    want = material.shown_value("steel", "ThermalConductivity")
+    want = material.box_value("steel", "ThermalConductivity")
     h.check(
         "with Steel's",
         want is not None and boxes["ThermalConductivity"].text() and near(float(boxes["ThermalConductivity"].text()), want, 1e-4),

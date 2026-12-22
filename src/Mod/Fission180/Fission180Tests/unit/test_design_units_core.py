@@ -85,8 +85,62 @@ class MessageLengths(unittest.TestCase):
     def test_other_units_and_texts(self):
         self.assertEqual(core.mm_texts_in("Too thin: 0.80 mm", "cm"), "Too thin: 0.08 cm")
         self.assertEqual(core.mm_texts_in("a -3 mm offset", "in"), "a -0.118 in offset")
-        for plain in ("Draft 0.50 deg", "M3 screws", "12 mm3", "Body2 (12mm)", ""):
+        flat = "Flat: 50.80 mm x 25.40 mm, 1 bend(s), thickness 1.00 mm."
+        self.assertEqual(
+            core.mm_texts_in(flat, "in"), "Flat: 2 in x 1 in, 1 bend(s), thickness 0.039 in."
+        )
+        for plain in ("Draft 0.50 deg", "M3 screws", "M3x10mm", "Body2 (12mm)", "1e-3 mm", ""):
             self.assertEqual(core.mm_texts_in(plain, "in"), plain)
+
+    def test_pairs_areas_and_small_numbers(self):
+        for text, inches in (
+            # (MANUFACTURE's dialogs said mm in every design: the inch walk, 2026-12-22)
+            ("0.51 mm deep at (12.7, 0, 25.4) mm.", "0.02 in deep at (0.5, 0, 1) in."),
+            ("feed per tooth 0.0212 mm", "feed per tooth 0.0008 in"),
+            ("6000 rpm, 1016 mm/min", "6000 rpm, 40 in/min"),
+            (
+                "Clearance 7.1 mm, counterbore 12.7 x 6.35 mm",
+                "Clearance 0.28 in, counterbore 0.5 x 0.25 in",
+            ),
+            ("0.5 to 2 mm wide", "0.02 to 0.079 in wide"),
+            ("645.16 mm\u00b2 and 16387.064 mm3", "1 in\u00b2 and 1 in3"),
+            ("more than 0.01 mm", "more than 0.0004 in"),
+        ):
+            self.assertEqual(core.mm_texts_in(text, "in"), inches)
+
+
+class StartValues(unittest.TestCase):
+    """What a new step starts with, and what a drag stops at, in round numbers of the design's
+    units (the inch walk, 2026-12-22: a hole started 0.19685 in wide and 0.3937 deep)."""
+
+    def test_round_inches(self):
+        for mm, inches in ((0.1, 0.004), (1, 0.04), (2, 0.08), (5, 0.25), (10, 0.5), (20, 0.75)):
+            self.assertAlmostEqual(core.start_length(mm, "in"), inches * 25.4, 6)
+            self.assertEqual(core.start_length(mm, "mm"), mm)
+        self.assertEqual(core.start_length(0.0, "in"), 0.0)
+        self.assertAlmostEqual(core.start_length(-5, "ft"), -0.25 * 25.4, 6)
+
+    def test_only_the_lengths_change(self):
+        start = {"depth": 10.0, "angle": 90.0, "count": 2, "flip": False, "to": None}
+        found = core.start_values(start, ("depth", "to"), "in")
+        self.assertEqual(found, dict(start, depth=12.7))
+        self.assertEqual(start["depth"], 10.0)
+
+    def test_the_last_step_in_other_units(self):
+        """5 mm typed in a metric design is no start in an inch one; what is no length stays."""
+        start = {"depth": 10.0, "kind": "simple"}
+        kept = {"depth": 5.0, "kind": "counterbore", "units": "mm"}
+        self.assertEqual(
+            core.start_values(start, ("depth",), "in", kept), {"depth": 12.7, "kind": "counterbore"}
+        )
+        self.assertEqual(
+            core.start_values(start, ("depth",), "mm", kept), {"depth": 5.0, "kind": "counterbore"}
+        )
+
+    def test_a_dragged_length_is_what_the_box_shows(self):
+        self.assertAlmostEqual(core.drag_round(12.71, "in") / 25.4, 0.5, 6)
+        self.assertAlmostEqual(core.drag_round(3.175, "in") / 25.4, 0.125, 6)
+        self.assertEqual(core.drag_round(3.177, "mm"), 3.18)
 
 
 class _Doc:

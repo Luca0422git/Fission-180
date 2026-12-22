@@ -11,14 +11,16 @@ Copy a component and paste it: new false (default) makes a linked instance (it c
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `component` (required) | string |  |  |  | the component |
 | `from_design` | string |  |  |  | another open design's id or name (list_designs) |
 | `new` | boolean |  | `false` |  | Paste New: an independent copy |
-| `dx` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `dy` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `dz` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `dx` | number or string |  | `0` |  | (mm) |
+| `dy` | number or string |  | `0` |  | (mm) |
+| `dz` | number or string |  | `0` |  | (mm) |
 
 ## Answer
 
@@ -56,7 +58,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (25, -15, 20).
+Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1 of Wheel:2: 3534.29 mm3, 30 x 30 x 5 mm from (25, -15, 20).
 ```
 
 ## More argument examples

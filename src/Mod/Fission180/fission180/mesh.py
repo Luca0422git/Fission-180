@@ -21,7 +21,7 @@ mesh_core (pure Python) where it has not.
 
 import math
 
-from . import log, warn
+from . import log, memory_back, warn
 from . import mesh_core as core
 from . import mesh_edit_core as edit_core
 from .mesh_core import MeshError
@@ -52,6 +52,7 @@ KINDS = {
     "MeshReduce": ("Reduce", "Reduce"),
     "MeshSmooth": ("Smooth", "Smooth"),
     "MeshScale": ("MeshScale", "Scale"),
+    "MeshMove": ("MeshMove", "Move"),
     "MeshPlaneCut": ("PlaneCut", "Plane Cut"),
     "MeshSeparate": ("Separate", "Separate"),
     "MeshCombine": ("MeshCombine", "Combine"),
@@ -350,11 +351,33 @@ def size_text(box):
         return "%.4g x %.4g x %.4g mm" % sides
 
 
-def describe(mesh):
-    """One line for a dialog: faces, size, closed or what is wrong."""
-    info = analyze(mesh)
+BEING_CHECKED = "; looking for problems..."
+
+
+def analysis(obj, then=None):
+    """analyze() of a mesh body. A big one is looked at beside the window (_Check): None until
+    that is done, `then` is called after it. (For a million faces it held the window 2 s each
+    time a dialog opened or its preview changed.)"""
+    if obj.Mesh.CountFacets < NOTE_BIG:
+        return analyze(obj.Mesh)
+    found = checked(obj, then, details=True)
+    if found is None:
+        return None
+    from . import mesh_fast_core as fast
+
+    return fast.analysis(found)
+
+
+def describe_body(obj, then=None):
+    """One line for a dialog: faces, size, closed or what is wrong (see analysis)."""
+    mesh = obj.Mesh  # (its size does not change when its component is only moved)
+    if not container_placement(obj).Rotation.isIdentity():
+        mesh = global_mesh(obj)
     box = mesh.BoundBox
-    text = "%d faces, %s" % (info["facets"], size_text(box))
+    info = analysis(obj, then)
+    text = "%d faces, %s" % (mesh.CountFacets, size_text(box))
+    if info is None:
+        return text + BEING_CHECKED
     problems = core.analysis_lines(info)
     if info["closed"] and not problems:
         return text + ", closed"
@@ -377,6 +400,9 @@ class _HealthWatch:
         try:
             if prop == "Mesh":
                 _forget_note(obj.Document.Name, obj.Name)
+            elif prop == "FaceGroups":
+                _COUNTER[0] += 1
+                _CHANGES[(obj.Document.Name, obj.Name, prop)] = _COUNTER[0]
         except Exception:
             pass
 
@@ -408,6 +434,7 @@ class _HealthWatch:
 
     def slotDeletedDocument(self, doc):
         self._forget_document(doc)
+        memory_back.design_closed()
 
     def slotUndoDocument(self, doc):
         self._forget_document(doc)
@@ -437,6 +464,23 @@ def _mesh_state(obj):
         return None
     doc = obj.Document.Name
     return _CHANGES.get(doc, 0), _CHANGES.get((doc, obj.Name), 0)
+
+
+def mesh_stamp(obj):
+    """The same: also without the observer, from the mesh's numbers."""
+    state = _mesh_state(obj)
+    if state is None:
+        mesh = obj.Mesh
+        state = (mesh.CountFacets, mesh.CountPoints, round(mesh.Area, 9), mesh.BoundBox.ZMax)
+    return state
+
+
+def groups_stamp(obj):
+    """What tells one state of an object's face groups from another."""
+    if not _health_watched():
+        return hash(tuple(getattr(obj, "FaceGroups", []) or []))
+    doc = obj.Document.Name
+    return _CHANGES.get(doc, 0), _CHANGES.get((doc, obj.Name, "FaceGroups"), 0)
 
 
 def _health_watched():
@@ -524,11 +568,11 @@ class _Check:
     """What is wrong with one big mesh, worked out in a thread from copies of its numbers
     (mesh_fast_core.check); the browser and the dialogs show it when it is there."""
 
-    def __init__(self, key, stamp, state, points, faces):
+    def __init__(self, key, stamp, state, points, faces, details=False):
         import threading
 
         self.key, self.stamp, self.state = key, stamp, state
-        self.points, self.faces = points, faces
+        self.points, self.faces, self.details = points, faces, details
         self.then = []  # called when the answer is there
         self.found = self.error = None
         self.thread = threading.Thread(target=self.run, name="Fission180MeshCheck", daemon=True)
@@ -538,12 +582,14 @@ class _Check:
             from . import mesh_fast_core as fast
 
             self.found = fast.check(self.points, self.faces)
+            if self.details:
+                fast.look_closer(self.found, self.points, self.faces)
         except Exception as exc:
             self.error = exc
         self.points = self.faces = None
 
 
-def _big_note(obj, key, stamp):
+def _big_note(obj, key, stamp, details=False):
     """The note of a mesh of NOTE_BIG triangles or more: None until its check is done (with
     a window; without one the check runs at once)."""
     import FreeCAD as App
@@ -557,7 +603,7 @@ def _big_note(obj, key, stamp):
     if numbers is None:
         _HEALTH[key] = (stamp, None)
         return None
-    check = _Check(key, stamp, state, *numbers)
+    check = _Check(key, stamp, state, *numbers, details)
     if not App.GuiUp:
         check.run()
         return _keep_note(check)
@@ -580,16 +626,25 @@ def _keep_note(check):
     return note
 
 
-def checked(obj, then=None):
+def checked(obj, then=None, details=False):
     """mesh_fast_core.check's answer for a big mesh body, or None while it is being worked out
-    (`then` is called when it is there). FreeCAD's own check took 16 s for 4 million
-    triangles, with the window frozen."""
+    (`then` is called when it is there). `details`: with what a dialog says and the browser does
+    not (look_closer). FreeCAD's own check took 16 s for 4 million triangles, with the window
+    frozen."""
     browser_note(obj)
     key = (obj.Document.Name, obj.Name)
-    known = _HEALTH.get(key)
-    if known is not None and len(known) > 2:
-        return known[2]
-    if then is not None and key in _CHECKING:
+
+    def answer():
+        known = _HEALTH.get(key)
+        if known is not None and len(known) > 2 and (not details or "degenerate" in known[2]):
+            return known[2]
+        return None
+
+    if answer() is None and key not in _CHECKING:
+        _big_note(obj, key, (obj.Mesh.CountFacets, obj.Mesh.CountPoints), details)
+    if answer() is not None:
+        return answer()
+    if then is not None and key in _CHECKING and then not in _CHECKING[key].then:
         _CHECKING[key].then.append(then)
     return None
 
@@ -632,6 +687,8 @@ def checks_done():
                     call()
         if _CHECKING:
             _look_for_checks()
+        else:
+            memory_back.soon()
     except Exception as exc:
         log("mesh: %s" % exc)
     return not _CHECKING
@@ -721,6 +778,8 @@ def _containers(parts, volumes=None):
 
 def outward(mesh):
     """The closed mesh with every part facing out: itself, or a turned copy."""
+    if mesh.countComponents() < 2 and signed_volume(mesh) >= 0:
+        return mesh
     copy = mesh.copy()
     try:
         return copy if _turn_outward(copy) else mesh
@@ -906,7 +965,7 @@ def repair_mesh(
         _orient_outward(work)
         points, facets = topology(work)
         tick(0.3)
-        new_points, new_facets = core.rebuild(points, facets, density, rebuild_type)
+        new_points, new_facets = aside(lambda _report: core.rebuild(points, facets, density, rebuild_type))
         tick(0.8)
         work = from_topology(new_points, new_facets)
         work.removeDuplicatedPoints()
@@ -1050,7 +1109,7 @@ class _Deviation:
 
         self.tolerance = tolerance
         points, facets = _arrays(original)
-        self.surface = distance.Surface(points[facets], tolerance)
+        self.surface = aside(lambda _report: distance.Surface(points[facets], tolerance))
         self.points = points[:: max(1, len(points) // most)]
 
     def strays(self, reduced):
@@ -1062,9 +1121,11 @@ class _Deviation:
         tris = points[facets]
         # (cheapest first: the result's corners, then its face centres, then the original's
         # corners, each stopping at the first point too far)
-        if self.surface.strays(points) or self.surface.strays(tris.mean(axis=1)):
-            return True
-        return distance.Surface(tris, self.tolerance).strays(self.points)
+        return aside(
+            lambda _report: self.surface.strays(points)
+            or self.surface.strays(tris.mean(axis=1))
+            or distance.Surface(tris, self.tolerance).strays(self.points)
+        )
 
 
 FAST_READ = 5000  # faces: a bigger mesh is read through a file in memory's format (_arrays)
@@ -1207,7 +1268,9 @@ def _uniform_surface(mesh, edge, sharp=False):
     size = size_of(mesh)
     density = core.clamp(size / max(edge, 1e-9), core.REBUILD_DENSITY[0], core.REBUILD_DENSITY[1])
     kind = "Preserve Sharp Edges" if sharp else "Accurate"
-    new_points, new_facets = core.rebuild(points, facets, density, kind, join=False)
+    new_points, new_facets = aside(
+        lambda _report: core.rebuild(points, facets, density, kind, join=False)
+    )
     work = from_topology(new_points, new_facets)
     work.removeDuplicatedPoints()
     return work
@@ -1271,8 +1334,8 @@ def remesh_mesh(
         if wanted > work.CountFacets:
             points, facets = topology(work)
             fine = edge if remesh_type == "Uniform" else edge * 0.5
-            points, facets, _done = core.split_long_edges(
-                points, facets, fine, max_facets=4 * wanted
+            points, facets, _done = aside(
+                lambda _report: core.split_long_edges(points, facets, fine, max_facets=4 * wanted)
             )
             work = from_topology(points, facets)
         tick(0.2)
@@ -1302,10 +1365,11 @@ def _onto_surface(original, work, edge, closed):
         return work
     tick(0.6)
     mine, faces = _arrays(work)
-    moved = distance.nearest(mine, points[facets], max(0.5 * edge, 1e-6))
+    moved = aside(lambda _report: distance.nearest(mine, points[facets], max(0.5 * edge, 1e-6)))
     tick(0.9)
     if closed:
-        moved = core.keep_volume(moved, faces, signed_volume(original), as_array=True)
+        want = signed_volume(original)
+        moved = aside(lambda _report: core.keep_volume(moved, faces, want, as_array=True))
     result = from_topology(moved, faces)
     if closed and not is_closed(result):
         return work  # (never a broken body: as FreeCAD made it)
@@ -1439,8 +1503,8 @@ def smooth_mesh(mesh, smoothness=core.DEFAULT_SMOOTHNESS, version=SMOOTH_VERSION
         work.smooth(Method="Taubin", Iteration=rounds)
         return work
     points, facets = _arrays(work)
-    moved = core.taubin_keep_volume(
-        points, facets, rounds, as_array=True, progress=lambda done: tick(0.1 + 0.7 * done))
+    moved = aside(lambda report: core.taubin_keep_volume(
+        points, facets, rounds, as_array=True, progress=lambda done: report(0.1 + 0.7 * done)))
     return from_topology(moved, facets)
 
 
@@ -1503,7 +1567,7 @@ def shell_mesh(mesh, thickness):
     work = mesh.copy()
     _orient_outward(work)
     points, facets = _arrays(work)
-    inner_points = core.offset_points(points, facets, -thickness)
+    inner_points = aside(lambda _report: core.offset_points(points, facets, -thickness))
     inner_facets = facets
     tick(0.4)
     inner = from_topology(inner_points, facets)
@@ -2008,9 +2072,11 @@ CANCELLED_WORDS = "Cancelled: the bodies were not combined."
 STOPPED = "Cancelled: the body is as it was."
 
 
-def _in_background(work, title, cancelled=STOPPED):
+def _in_background(work, title, cancelled=STOPPED, here=False, leave=False):
     """work(report) with the window's progress and Cancel (PROGRESS), on a worker thread when
-    there is a window: plain numbers only in `work`, no FreeCAD object. Cancel: MeshError."""
+    there is a window: plain numbers only in `work`, no FreeCAD object. Cancel: MeshError.
+    `here`: FreeCAD objects are made in it, so on this thread; the window answers at each
+    report(how far, 0..1). `leave`: Cancel does not wait for the thread (mesh_progress.run)."""
     from .mesh_boolean_core import Cancelled
 
     progress = running = _RUNNING[0]
@@ -2021,8 +2087,10 @@ def _in_background(work, title, cancelled=STOPPED):
     except Exception as exc:
         log("mesh: no progress shown (%s)" % exc)
     try:
+        if here:
+            return work(progress or (lambda _fraction: None))
         if progress is not None and hasattr(progress, "run"):
-            return progress.run(work)
+            return progress.run(work, leave)
         return work(progress)
     except Cancelled:
         log("mesh: cancelled (%s)" % title.rstrip("."))
@@ -2104,6 +2172,10 @@ def _from_triangles(points, facets):
 
     if not len(facets):
         return Mesh.Mesh()
+    if len(facets) > FAST_READ:
+        result = _mesh_by_file(points, facets)  # (None when an edge is on more than two faces)
+        if result is not None and is_closed(result):
+            return result
     vectors = [App.Vector(*p) for p in points.tolist()]
     tris = [tuple(f) for f in facets.tolist()]
     result = Mesh.Mesh((vectors, tris))
@@ -2151,7 +2223,8 @@ def _boolean(target, tool, operation):
     done while the bodies' boxes meet is checked once with another order: MeshCore also gave
     a closed, uncut body once (CI 2026-12-15), and its answer for the same facets varies
     between runs."""
-    contact = _contact(target, tool)
+    # (how the two touch is only asked when the exact way leaves a question: looked for face by
+    # face, 47 s for two bodies of a million, and not needed for nearly every Combine)
     small = target.CountFacets + tool.CountFacets <= EXACT_MAX_FACETS
     overlap = _boxes_meet(target, tool)
     # 1. the exact co-refinement (mesh_boolean_core): any size, touching or not
@@ -2164,7 +2237,7 @@ def _boolean(target, tool, operation):
         try:
             if small:
                 second = _exact_boolean(target, tool, operation, "checked a second way")
-            elif contact != "plane":
+            elif _contact(target, tool) != "plane":
                 second = _mesh_core_boolean(target, tool, operation)[0]
         except MeshError as exc:
             log("mesh %s: the second way gave no answer (%s)" % (operation, exc))
@@ -2181,6 +2254,7 @@ def _boolean(target, tool, operation):
             )
         return result
     # 2. the ways used before it (it gave no answer: none known; a bug, a body it cannot read)
+    contact = _contact(target, tool)
     if contact == "plane" or (contact and small):
         # (faces in one plane crash MeshCore; a corner on a face gives wrong bodies but has
         # not crashed it, so big touching bodies still try it below, checked as always)
@@ -2310,7 +2384,9 @@ def _contact(target, tool):
         return None
     points_a, facets_a = topology(target)
     points_b, facets_b = topology(tool)
-    return core.touching(points_a, facets_a, points_b, facets_b, tolerance)
+    return aside(
+        lambda _report: core.touching(points_a, facets_a, points_b, facets_b, tolerance)
+    )
 
 
 def _mesh_solid(mesh):
@@ -2401,11 +2477,11 @@ def _picked_indices(mesh, picks):
 
 
 def _without_picked(mesh, picks):
-    """(points, facets left, the original facets, how many picks were lost)."""
+    """(points, facets, a yes or no for each: it stays, how many picks were lost)."""
     if not picks:
         raise MeshError("Pick the faces first (click them on the body).")
     points, facets, found, lost = _picked_indices(mesh, picks)
-    if not found:
+    if not len(found):
         raise MeshError("The picked faces are no longer on the body: pick them again.")
     if len(found) >= len(facets):
         raise MeshError("That is every face of the body: use Delete on the body instead.")
@@ -2413,40 +2489,23 @@ def _without_picked(mesh, picks):
 
     keep = np.ones(len(facets), dtype=bool)
     keep[found] = False
-    return points, facets[keep], facets, lost
+    return points, facets, keep, lost
 
 
 def delete_faces_mesh(mesh, picks):
     """Delete (Direct Edit): the picked faces removed, the hole they leave left open."""
-    points, kept, _facets, lost = _without_picked(mesh, picks)
-    return from_topology(*core.compact(points, kept)), lost
+    points, facets, kept, lost = _without_picked(mesh, picks)
+    return from_topology(*core.compact(points, facets[kept])), lost
 
 
 def erase_fill_mesh(mesh, picks, fill="Uniform", density=core.ERASE_DENSITY):
     """Erase and Fill: the picked faces removed and the gap they leave closed (Minimal: no
     new points; Uniform: even triangles, finer with a higher Density). Holes the body had
     before stay as they were."""
-    points, kept, facets, lost = _without_picked(mesh, picks)
-    # (rim_loops: also where faces round the gap were turned over and disagree on winding)
-    before = {tuple(sorted(loop)) for loop in edit_core.rim_loops(facets)}
-    loops = [loop for loop in edit_core.rim_loops(kept) if tuple(sorted(loop)) not in before]
-    import numpy as np
-
-    patch, corners = [], core.PointList(points)
-    for loop in loops:
-        try:
-            patch += core.fill_loop(corners, loop)
-        except MeshError:
-            continue
-    if not patch:
-        raise MeshError("The erased area could not be filled: pick a smaller area.")
-    start = len(kept)
-    joined = np.vstack([kept, np.array(patch, dtype=np.int64)])
-    if fill == "Uniform":
-        mean = _volume_and_area(points, kept)[1] / len(kept)
-        edge = math.sqrt(core.erase_fill_area(mean, density) / 0.4330127018922193)
-        points, joined, _from = core.split_patch(points, joined, start, edge)
-    result = from_topology(*core.compact(points, core.drop_degenerate(joined)))
+    points, facets, kept, lost = _without_picked(mesh, picks)
+    mean = _volume_and_area(points, facets[kept])[1] / kept.sum() if fill == "Uniform" else None
+    points, facets, _from = edit_core.patched(points, facets, kept, fill, density, mean)
+    result = from_topology(points, facets)
     _orient_outward(result)
     return result, lost
 
@@ -2484,7 +2543,7 @@ def face_groups_of(
             for i, g in zip(rest, sub):
                 groups[i] = number + g
         return _renumber(groups, points, facets)
-    return core.face_groups(points, facets, angle, min_size)
+    return aside(lambda _report: core.face_groups(points, facets, angle, min_size))
 
 
 def _fitted_groups(points, facets, deviation):
@@ -2493,21 +2552,24 @@ def _fitted_groups(points, facets, deviation):
     from . import mesh_fit_core
     from .mesh_boolean_core import Cancelled as Stopped
 
-    reports = [0]
+    def work(report):
+        reports = [0]
 
-    def progress(_fraction):
-        reports[0] += 1
-        tick(min(0.95, 0.5 + 0.45 * reports[0] / FITTING_REPORTS))
-        return reports[0] <= FITTING_REPORTS
+        def progress(_fraction):
+            reports[0] += 1
+            report(min(0.95, 0.5 + 0.45 * reports[0] / FITTING_REPORTS))
+            return reports[0] <= FITTING_REPORTS
 
-    try:
         # (its flat pieces found at the fine tolerance of Convert Mesh, and the default
         # Boundary Tolerance is the fitting's own, 5e-5 of the size: with a looser one a ball
         # was taken for many strips of cylinders)
-        tick(0.1)
+        report(0.1)
         fine = mesh_fit_core.Mesh(points, facets, None, 1e-4)
-        tick(0.5)
-        region, models, _tol, _mesh = mesh_fit_core.segment(fine, None, 0.05 * deviation, progress)
+        report(0.5)
+        return mesh_fit_core.segment(fine, None, 0.05 * deviation, progress)
+
+    try:
+        region, models, _tol, _mesh = aside(work)
     except Stopped:
         raise
     except mesh_fit_core.Cancelled:
@@ -2722,6 +2784,10 @@ def ensure_properties(obj, step_kind):
         for axis in "XYZ":
             _add(obj, "App::PropertyFloat", "Factor" + axis, group,
                  "Non Uniform: along " + axis, 1.0)
+    elif step_kind == "MeshMove":
+        _add(obj, "App::PropertyPlacement", "MoveBy", group, "The whole movement")
+        _add(obj, "App::PropertyVector", "Pivot", group, "The point it turns about", hidden=True)
+        _add(obj, "App::PropertyBool", "KeepBody", group, "Create Copy: the body stays too", False)
     elif step_kind == "MeshPlaneCut":
         _enum(obj, "CutType", group, "Trim, Split Body or Split Faces", core.CUT_TYPES, "Trim")
         _enum(obj, "FillType", group, "How the cut is closed", core.FILL_TYPES, core.DEFAULT_FILL)
@@ -2862,6 +2928,9 @@ class MeshStep:
             _cache(obj).pop("done", None)
             result, groups, info = compute(obj, step_kind)
             _set_result(obj, result)
+            made = _cache(obj).pop("made", None)
+            if made is not None:
+                _cache(obj)["shown"] = (_mesh_state(obj),) + made
             _set_groups(obj, groups)
             _note(obj, "")
             if obj.StepInfo != (info or ""):
@@ -2906,8 +2975,7 @@ def _asked(obj, step_kind):
         state = _mesh_state(source)
         if state is None:
             raise LookupError("meshes are not watched")
-        groups = tuple(getattr(source, "FaceGroups", []) or [])
-        return source.Name, state, plain(global_placement(source)), hash(groups), len(groups)
+        return source.Name, state, plain(global_placement(source)), groups_stamp(source)
 
     try:
         values = tuple(
@@ -2963,6 +3031,9 @@ def rebase(obj):
         obj.Picks = [move.multVec(p) for p in obj.Picks]
     if "PlaneFrame" in obj.PropertiesList:
         obj.PlaneFrame = move.multiply(obj.PlaneFrame)
+    if "MoveBy" in obj.PropertiesList:
+        obj.MoveBy = move.multiply(obj.MoveBy).multiply(move.inverse())
+        obj.Pivot = move.multVec(obj.Pivot)
     if "Edits" in obj.PropertiesList and len(obj.Edits):
         import FreeCAD as App
 
@@ -2992,6 +3063,8 @@ def _set_result(obj, mesh):
 
 
 def _set_groups(obj, groups):
+    if hasattr(groups, "tolist"):
+        groups = groups.tolist()
     groups = list(groups) if groups and core.group_count(groups) > 1 else []
     if list(obj.FaceGroups) == groups and len(obj.FaceColors) == len(groups):
         return
@@ -3018,12 +3091,16 @@ def _pass_through(obj):
 
 
 def source_mesh(obj):
+    return global_mesh(_source_body(obj))
+
+
+def _source_body(obj):
     source = getattr(obj, "Source", None)
     if source is None or not bodies.alive(source):
         raise MeshError("Its mesh body is gone (deleted?): edit the step and pick a body.")
     if not is_mesh(source):
         raise MeshError("%s is not a mesh body." % source.Label)
-    return global_mesh(source)
+    return source
 
 
 def _source_groups(obj):
@@ -3051,7 +3128,7 @@ def hold(obj, on):
 # over a second shows the progress window from the start (compute)
 SECONDS_A_MILLION = {
     "MeshRepair": 6.0, "MeshRemesh": 12.0, "MeshReduce": 5.0, "MeshSmooth": 7.0, "MeshShell": 6.0,
-    "MeshScale": 0.2, "MeshReverseNormal": 0.2, "MeshSeparate": 2.0, "MeshPlaneCut": 8.0,
+    "MeshScale": 0.2, "MeshMove": 0.2, "MeshReverseNormal": 0.2, "MeshSeparate": 2.0, "MeshPlaneCut": 8.0,
     "MeshFaceGroups": 8.0, "MeshEraseFill": 5.0, "MeshDeleteFaces": 1.0, "MeshCreateFaceGroup": 5.0,
     "MeshCombineFaceGroups": 5.0, "MeshCombine": 1.0,
 }
@@ -3063,6 +3140,17 @@ def tick(fraction):
     here when Cancel or Esc was pressed in it."""
     if _RUNNING[0] is not None:
         _RUNNING[0](fraction)
+
+
+def aside(work):
+    """work(report) of plain numbers (no FreeCAD object in it): while a step's progress window is
+    up, on a worker thread, so the window answers and Cancel counts at once."""
+    running = _RUNNING[0]
+    if running is None:
+        return work(lambda _fraction: None)
+    if not hasattr(running, "run"):
+        return work(running)
+    return running.run(work, leave=True)
 
 
 def compute(obj, step_kind):
@@ -3103,6 +3191,9 @@ def _compute(obj, step_kind):
         return _piece(obj)
     if step_kind == "Tessellate":
         return _tessellate(obj)
+    if step_kind == "MeshDirectEdit" and not (bodies.is_suppressed(obj) or held(obj)):
+        _source_body(obj)
+        return _direct_edit(obj)
     source = source_mesh(obj)
     if bodies.is_suppressed(obj) or held(obj):
         return source, _source_groups(obj), ""
@@ -3159,8 +3250,12 @@ def _compute(obj, step_kind):
         factors = [obj.Factor] * 3 if one else [obj.FactorX, obj.FactorY, obj.FactorZ]
         result = scale_mesh(source, factors, obj.About, container_placement(obj))
         return result, _source_groups(obj), size_text(result.BoundBox)
-    if step_kind == "MeshDirectEdit":
-        return _direct_edit(obj, source)
+    if step_kind == "MeshMove":
+        if source.CountFacets == 0:
+            raise MeshError("The body has no faces to move.")
+        result = source.copy()
+        result.transform(obj.MoveBy.toMatrix())
+        return result, _source_groups(obj), size_text(result.BoundBox)
     if step_kind == "MeshCreateFaceGroup":
         return _create_face_group(obj, source)
     if step_kind == "MeshCombineFaceGroups":
@@ -3225,12 +3320,39 @@ def _cache(obj):
 # ----------------------------------------------------------------------------- Direct Edit
 def edit_state(mesh, groups=None):
     """The mesh_edit_core working copy of a mesh (and its face groups)."""
-    points, facets = topology(mesh)
+    points, facets = _arrays(mesh) if mesh.CountFacets >= core.MANY_FACETS else topology(mesh)
     return edit_core.EditState(points, facets, groups)
 
 
 def state_mesh(state):
     return from_topology(state.points, state.facets)
+
+
+FEW_POINTS = 50000  # moved at most to be set one by one in a copy of the mesh
+
+
+def _changed_mesh(obj, state):
+    """state_mesh of a step. When it has the faces the step shows already (a move being dragged,
+    a smoothing, a face group) it is a copy of that mesh with the points set that moved: 40 ms
+    for a million faces, where a new mesh takes half a second."""
+    cache = _cache(obj)
+    shown = cache.get("shown")
+    cache["made"] = (state.facets, state.points) if state.many() else None
+    if (
+        shown is not None and state.many() and shown[1] is state.facets
+        and shown[0] == _mesh_state(obj)
+        and obj.Placement.isIdentity() and container_placement(obj).isIdentity()
+    ):
+        import FreeCAD as App
+        import numpy as np
+
+        moved = np.flatnonzero((shown[2] != state.points).any(axis=1))
+        if len(moved) <= FEW_POINTS:
+            mesh = obj.Mesh.copy()
+            for index, point in zip(moved.tolist(), state.points[moved].tolist()):
+                mesh.setPoint(index, App.Vector(*point))
+            return mesh
+    return state_mesh(state)
 
 
 def direct_edits(obj):
@@ -3291,15 +3413,26 @@ def _stamp(mesh, groups):
     )
 
 
+def _source_stamp(obj, source):
+    """What tells one state of what a step works on from another: `source`, or its body."""
+    body = getattr(obj, "Source", None)
+    if source is not None or body is None or not _health_watched():
+        return _stamp(source_mesh(obj) if source is None else source, _source_groups(obj))
+    placement = tuple(global_placement(body).toMatrix().A)
+    return body.Name, mesh_stamp(body), groups_stamp(body), placement
+
+
 def replayed(obj, source, edits):
-    """(state after `edits`, faces lost, edits skipped) on the body `source` as the step
-    before leaves it. The state after the last replay is kept, so a new edit (or a move
-    being dragged) plays only what is new. The state handed back may be the kept one:
-    copy it before changing it (_direct_edit does)."""
-    groups = _source_groups(obj)
-    stamp = _stamp(source, groups)
+    """(state after `edits`, faces lost, edits skipped) on the body as the step before leaves
+    it (`source`; None: read when it is needed). The state after the last replay is kept, so a
+    new edit (or a move being dragged) plays only what is new. The state handed back may be the
+    kept one: copy it before changing it (_direct_edit does)."""
+    stamp = _source_stamp(obj, source)
     texts = tuple(edit_core.encode(e) for e in edits)
     cache = _cache(obj)
+    tried = cache.pop("tried", None)
+    if tried is not None and tried[:2] == (stamp, texts):
+        cache["direct"] = tried  # (try_edit played it already)
     kept = cache.get("direct")
     if kept is not None and kept[0] == stamp and texts == kept[1]:
         # nothing new to play (a move being dragged is the pending edit): the kept state
@@ -3310,7 +3443,8 @@ def replayed(obj, source, edits):
         rest = edits[len(kept[1]) :]
         offset = len(kept[1])
     else:
-        state, lost, skipped = edit_state(source, groups), 0, []
+        source = source_mesh(obj) if source is None else source
+        state, lost, skipped = edit_state(source, _source_groups(obj)), 0, []
         rest = edits
         offset = 0
     more_lost, more_skipped = edit_core.replay(state, rest)
@@ -3320,7 +3454,25 @@ def replayed(obj, source, edits):
     return state, lost, skipped
 
 
-def _direct_edit(obj, source):
+def try_edit(obj, edit):
+    """Plays one more edit on what a Direct Edit step shows. Raises MeshError, which says why,
+    when it cannot be done. What it makes is kept: the step that then gets the edit has it."""
+    edits = direct_edits(obj)
+    state, lost, skipped = replayed(obj, None, edits)
+    state = state.copy()
+    lost += edit_core.apply(state, edit)
+    texts = tuple(edit_core.encode(e) for e in edits + [edit])
+    _cache(obj)["tried"] = (_source_stamp(obj, None), texts, state, lost, list(skipped))
+
+
+def forget_edits(obj):
+    """The Direct Edit dialog closed: the step's kept states go (a later change plays its edits
+    again)."""
+    for key in ("direct", "tried", "shown", "made"):
+        _cache(obj).pop(key, None)
+
+
+def _direct_edit(obj, source=None):
     edits = direct_edits(obj)
     state, lost, skipped = replayed(obj, source, edits)
     extra = pending(obj)
@@ -3338,7 +3490,7 @@ def _direct_edit(obj, source):
             len(skipped),
             "" if len(skipped) == 1 else "s",
         )
-    return state_mesh(state), state.result_groups(), info
+    return _changed_mesh(obj, state), state.result_groups(), info
 
 
 def _create_face_group(obj, source):
@@ -3347,7 +3499,7 @@ def _create_face_group(obj, source):
         raise MeshError("Pick the faces of the new face group (click them on the body).")
     state = edit_state(source, _source_groups(obj))
     which, lost = state.find(picks)
-    if not which:
+    if not len(which):
         raise MeshError("The picked faces are no longer on the body: pick them again.")
     edit_core.new_group(state, which)
     count = core.group_count(state.groups)
@@ -3362,8 +3514,8 @@ def groups_at(state, picks):
     found = []
     for pick in picks:
         which, _lost = state.find([pick])
-        if which:
-            group = state.groups[which[0]]
+        if len(which):
+            group = int(state.groups[which[0]])
             if group not in found:
                 found.append(group)
     return found
@@ -3395,9 +3547,14 @@ def smooth_groups(mesh, groups, chosen, smoothness):
     """Smooth on face groups: only the faces of the chosen groups are smoothed, their rim
     stays where it is."""
     state = edit_state(mesh, groups)
-    wanted = set(chosen)
-    which = [i for i, g in enumerate(state.groups) if g in wanted]
-    if not which:
+    if state.many():
+        import numpy as np
+
+        which = np.flatnonzero(np.isin(state.groups, list(chosen)))
+    else:
+        wanted = set(chosen)
+        which = [i for i, g in enumerate(state.groups) if g in wanted]
+    if not len(which):
         raise MeshError("The picked face groups are no longer on the body: pick them again.")
     edit_core.smooth_facets(state, which, smoothness)
     return state_mesh(state), state.result_groups(), "%d faces smoothed" % len(which)
@@ -3578,6 +3735,7 @@ ICONS = {
     "MeshReduce": "mesh_reduce",
     "MeshSmooth": "mesh_smooth",
     "MeshScale": "scale",
+    "MeshMove": "move",
     "MeshPlaneCut": "mesh_plane_cut",
     "MeshSeparate": "mesh_separate",
     "MeshCombine": "mesh_combine",
@@ -3798,7 +3956,7 @@ def _used_up(step):
     source = getattr(step, "Source", None)
     if k == PIECE:
         return [source] if source is not None else []
-    if k == "MeshSeparate" and getattr(step, "KeepBody", False):
+    if k in ("MeshSeparate", "MeshMove") and getattr(step, "KeepBody", False):
         return []
     found = [source] if source is not None else []
     if k == "MeshCombine" and not getattr(step, "KeepTools", False):
@@ -3911,11 +4069,29 @@ def install_watch():
 
 
 # ----------------------------------------------------------------------------- the section sketch
+def _near_plane(mesh, origin, normal, eps):
+    """(points, facets) of the triangles the plane touches, as topology() gives them: a million
+    triangles hold a few thousand of those, and the section looks at each one by one."""
+    import numpy as np
+
+    P, F = _arrays(mesh)
+    if not len(F):
+        return [], []
+    n = np.asarray(core.unit(normal), dtype=float)
+    dist = (P - np.asarray(origin, dtype=float)) @ n
+    at = dist[F]
+    chosen = F[(at.min(axis=1) <= 2.0 * eps) & (at.max(axis=1) >= -2.0 * eps)]
+    used, back = np.unique(chosen, return_inverse=True)
+    return [tuple(p) for p in P[used].tolist()], [
+        tuple(f) for f in back.reshape(-1, 3).tolist()
+    ]
+
+
 def section_polylines(mesh, origin, normal, tolerance):
     """Where the plane cuts the mesh, as simplified polylines ([[points]], closed ones end
     where they start)."""
-    points, facets = topology(mesh)
     eps = max(size_of(mesh) * 1e-7, 1e-9)  # STL corners are single precision
+    points, facets = _near_plane(mesh, origin, normal, eps)
     segments = core.plane_section_segments(points, facets, origin, normal, eps)
     lines = []
     for pts in core.chain_segments(segments, max(eps * 10.0, 1e-9)):
@@ -4025,6 +4201,35 @@ def section_into_sketch(sketch, mesh, fixed=True):
             [Sketcher.Constraint("Block", first + i) for i in range(len(geometry))]
         )
     return len(geometry)
+
+
+# ----------------------------------------------------------------------------- standing square
+def stand(movement, pivot, name, place, normal):
+    """`movement` (App.Placement) with the flat area at `place`, facing `normal` on the unmoved
+    body, laid on the ground (name "flat") or turned square to X or Y ("side"). It turns about
+    the pivot; "flat" then moves up or down until the area is at Z 0."""
+    import FreeCAD as App
+    import numpy as np
+
+    from . import mesh_orient_core
+
+    V = App.Vector
+    facing = np.array(tuple(movement.Rotation.multVec(V(*map(float, normal)))))
+    if name == "flat":
+        turn = mesh_orient_core.lay_down(facing)
+    else:
+        turn = mesh_orient_core.square_up(facing)
+    matrix = App.Matrix()
+    for row in range(3):
+        for column in range(3):
+            setattr(matrix, "A%d%d" % (row + 1, column + 1), float(turn[row][column]))
+    rotation = App.Placement(matrix).Rotation
+    centre = movement.multVec(pivot)
+    found = App.Placement(centre - rotation.multVec(centre), rotation).multiply(movement)
+    if name == "flat":
+        height = found.multVec(V(*map(float, place))).z
+        found = App.Placement(found.Base - V(0, 0, height), found.Rotation)
+    return found
 
 
 # ----------------------------------------------------------------------------- export

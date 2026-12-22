@@ -31,6 +31,7 @@ from . import (
     change_notes,
     formulas,
     geometry_facts,
+    out_of_date,
     plain_errors,
     progress,
     value_fit,
@@ -271,10 +272,17 @@ def run(tool, args, host, call_id=None):
     call (a cancel names it: progress.request_stop)."""
     if args is None:
         args = {}
+    tool = catalog.registry.bare(tool)
     # (core before any other ops module: it registers every step on the builder. An action that
     # imported another one first left most steps unregistered for the whole session: opening a
     # saved design and editing it at once failed, 2026-12-22)
     from .ops import core  # noqa: F401
+    if not App.GuiUp:
+        # (FreeCAD's window puts the active design's units in force; without one a design in mm
+        # made after one in inches said "1.97 in" for its 50 mm: the inch walk, 2026-12-22)
+        from .. import design_units
+
+        design_units.resync()
     # "Top" is XY, sketch is the profile, one selector is a list of one (catalog/spellings.py)
     args, read_as = catalog.spellings.read(tool, args)
     args, step_name = catalog.spellings.step_name(tool, args)
@@ -306,6 +314,10 @@ def run(tool, args, host, call_id=None):
         progress.end(token)
     if outer:
         _told(answer)
+    if tool in out_of_date.LOOKS_AT_SHAPES and isinstance(answer.get("text"), str):
+        old = out_of_date.line(App.ActiveDocument, args) if App.ActiveDocument is not None else ""
+        if old:
+            answer = dict(answer, text=old + "\n" + answer["text"])
     if read_as and isinstance(answer.get("text"), str):
         answer = _with_words(answer, catalog.spellings.said(read_as))
     if answer.get("is_error") and redo:
@@ -326,6 +338,7 @@ LOOKS_AT_CUTS = (
     "set_model_parameter",
     "set_sketch_dimension",
     "sketch_dimension",
+    "sketch_pattern",
     "press_pull",
 )
 # tools that move points of a sketch: what sat there in another sketch may stay behind
@@ -334,6 +347,7 @@ LOOKS_AT_PLACES = (
     "set_model_parameter",
     "set_sketch_dimension",
     "sketch_dimension",
+    "sketch_pattern",
 )
 LOST_SOLID = (
     "it left %s without any solid (the geometry kernel lost it, with no error of its own). Often "
@@ -535,7 +549,10 @@ def _run(tool, args, host, found=None, step_name=None):
                 return bridge_core.error_result(naming.refusal(owed))
         made_before = naming.snapshot(doc) if entry["changes_design"] else None
         ctx.made_before = made_before
-        before = verify_actions.before_change(doc) if entry["changes_design"] else None
+        # (not for each step of a run: "last change" is the whole of it, and reading a design of
+        # 60 parts before every one of its 180 steps was a third of the time)
+        inner = _TELLING["calls"] > 1
+        before = verify_actions.before_change(doc) if entry["changes_design"] and not inner else None
         handler = None
         if entry["kind"] != "steps":
             handler = actions.ACTIONS.get(tool)
@@ -551,6 +568,9 @@ def _run(tool, args, host, found=None, step_name=None):
         finally:
             if entry["changes_design"]:
                 _close_left_transaction(ctx.title, failed)
+        if ctx.formulas and entry["changes_design"] and not answer.get("is_error"):
+            tied = formulas.tied_text(tool, ctx.formulas, ctx.untied)
+            answer = dict(answer, text=answer["text"].rstrip() + tied) if tied else answer
         if ctx.untied and entry["changes_design"] and not answer.get("is_error"):
             answer = dict(answer, text=answer["text"].rstrip() + formulas.left_text(ctx.untied))
         if before is not None and not answer.get("is_error"):
@@ -558,18 +578,20 @@ def _run(tool, args, host, found=None, step_name=None):
         if not answer.get("is_error") and entry["changes_design"]:
             if tool == "new_design" or ctx.began_design:
                 made_before = set()  # its empty body is the AI's too
-            elif doc is None and entry["kind"] == "steps":
-                made_before = set()  # (the call began a design: all of it is the AI's)
             elif App.ActiveDocument is not doc:
                 made_before = None  # another design opened: nothing of it was made here
         if made_before is not None and not answer.get("is_error"):
             now = App.ActiveDocument
             made = naming.wait_for_solid(now, tool, naming.made_since(now, made_before))
             try:
-                told = summary(now) if args.get("name") else ""
+                told = summary(now) if args.get("name") or tool in naming.FROM_FILE else ""
+                naming.name_by_file(tool, made)
                 naming.apply_name(tool, args.get("name"), made)
-                unused = "" if ctx.named_step else naming.unused_note(tool, args.get("name"), made)
+                known = ctx.named_step or naming.body_called(now, args.get("name"))
+                unused = "" if known else naming.unused_note(tool, args.get("name"), made)
                 unused += _name_twice(App.ActiveDocument, args.get("name"), made_before)
+                if isinstance(answer.get("text"), str):  # (the name given, beside the id)
+                    answer = dict(answer, text=naming.with_names(answer["text"], made))
                 if unused and not told and isinstance(answer.get("text"), str):
                     answer = dict(answer, text=answer["text"].rstrip() + unused)
                 if told and isinstance(answer.get("text"), str):  # ("Body2" has its name now)
@@ -631,6 +653,10 @@ def settled_recompute(doc):
         from .. import timeline_ops
 
         timeline_ops.recompute(doc)
+        if not App.GuiUp:  # (with the window its watch does this: joints_ui.Watch)
+            from .. import joints
+
+            joints.after_rebuild(doc)
     except Exception as exc:
         warn("AI: settling the design after a change: %s" % exc)
         try:
@@ -654,7 +680,7 @@ class Context:
     formulas = {}  # {path: (formula, value)}: the values given as a parameter (formulas.py)
     untied = {}  # the ones of them nothing follows: said in the answer
     _why_not = ""  # why the call's value did not fit, in the kernel's or the tool's words
-    began_design = False  # run_steps made the design it works in
+    began_design = False  # the call (a step of run_steps) made the design it works in
     step_name = None  # the "name" given to a tool that makes a step (a hole, a pattern)
     made_before = None  # the bodies and sketches there were before the call (naming.snapshot)
     named_step = False  # the call's name went to its step
@@ -677,6 +703,7 @@ class Context:
             doc = self.host.new_document("Untitled")
             self.host.ready(doc)
             self.host.ensure_body(doc)
+            self.began_design = True
             log("AI: new design %s" % doc.Name)
         if doc is None:
             raise UserError(catalog.NEEDS["design"])
@@ -756,6 +783,7 @@ class Context:
         title = title or self.title
         if self.tool in LOOKS_AT_CUTS:
             self.through = change_notes.through(doc)
+            self.pieces = change_notes.pieces(doc)
         if self.tool in LOOKS_AT_PLACES:
             self.places = change_notes.places(doc)
         looked = self.tool in LOOKS_AT_CUTS
@@ -764,6 +792,8 @@ class Context:
         doc.openTransaction(title)
         try:
             value = fn()
+            if self.args.get("keep_through"):
+                self._open_again(doc, self.through)
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
             lost = _lost_solids(doc, broken, had) if looked else []
             if lost:
@@ -793,10 +823,11 @@ class Context:
         before = _broken(doc)
         shapes_before = shape_signature(doc) if self.tool not in KEEPS_SHAPES else None
         through = change_notes.through(doc) if self.tool in LOOKS_AT_CUTS else None
+        pieces = change_notes.pieces(doc) if self.tool in LOOKS_AT_CUTS else None
         places = change_notes.places(doc) if self.tool in LOOKS_AT_PLACES else None
         limited = bool(value_fit.candidates(self.tool, self.args))
         began = time.perf_counter()
-        failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited)
+        failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited, through)
         for _attempt in range(8):  # a step named as get_timeline shows it ("Sketch 1")
             args = _ids_for_names(doc, self.args, self._missing) if failed else None
             if args is None:
@@ -805,7 +836,7 @@ class Context:
             steps = catalog.to_steps(self.tool, args, step_id)
             steps = [_prepared(doc, builder, s) for s in steps]
             began = time.perf_counter()  # (one try: the one with the ids)
-            failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited)
+            failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, limited, through)
         if failed is not None:
             text, no_change = failed
             if limited and (no_change or value_fit.is_limit(text)):
@@ -835,7 +866,9 @@ class Context:
             # below (as before value_fit)
             steps = catalog.to_steps(self.tool, self.args, step_id)
             steps = [_prepared(doc, builder, s) for s in steps]
-            failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, False)
+            failed = self._run_steps(
+                doc, builder, steps, step_id, before, shapes_before, False, through
+            )
             if failed is not None:
                 return bridge_core.error_result("Not done (%s): %s" % (self.title, failed[0]))
         if builder.body is not None and _alive(builder.body):
@@ -865,17 +898,34 @@ class Context:
         said = ""
         for note in dict.fromkeys(getattr(builder, "notes", None) or []):
             said += " " + note
-        if made is not None and _alive(made):
-            said += change_notes.pattern_words(made) + where_words.words(self.tool, made)
-        said += change_notes.blind_words(doc, through)
-        said += change_notes.left_behind_words(doc, places)
+        try:
+            if made is not None and _alive(made):
+                said += change_notes.pattern_words(made) + where_words.words(self.tool, made)
+                if self.tool == "create_sketch":
+                    said += where_words.size_words(made, said)
+            said += _look(doc, through, places, pieces)
+        except Exception as exc:  # (the step is made: never "Not done" for want of a sentence)
+            warn("AI tool %s: the notes of its answer: %s" % (self.tool, exc))
         told = summary(doc, tl)
         if unchanged and told.endswith(AS_BEFORE):  # (said once, with what it may come from)
-            told = ""
+            told, unchanged = (told, "") if told.startswith("Changed: ") else ("", unchanged)
         text = (told + broke + unchanged + said).strip()
         return bridge_core.result(("Done: %s.%s %s" % (self.title, named, text)).rstrip())
 
-    def _run_steps(self, doc, builder, steps, step_id, before, shapes_before, limited):
+    def _open_again(self, doc, through):
+        """keep_through: the cuts and holes that went through before this change and stop inside
+        the part now go through all of it (in the same Undo step)."""
+        from .actions import timeline_actions
+
+        doc.recompute()
+        for name in change_notes.now_blind(doc, through):
+            step = doc.getObject(name)
+            if step.TypeId == "PartDesign::Hole":
+                timeline_actions._edit_with(doc, step, {"extent": "all"}, "hole")
+            else:
+                timeline_actions._edit_extrude(doc, step, {"through_all": True})
+
+    def _run_steps(self, doc, builder, steps, step_id, before, shapes_before, limited, through):
         """Build the steps as one Undo step. None when done; else (the reason in words,
         True when the steps built but changed no solid: only checked when `limited`, a
         call with a size value that may not fit). A failure takes everything back."""
@@ -893,6 +943,8 @@ class Context:
                     progress.step("building %s" % step.get("op", "a step"), n, len(steps))
                 builder.run(step)
             self._follow_formulas(doc, builder, steps, step_id, names_before)
+            if self.args.get("keep_through"):
+                self._open_again(doc, through)
             self._name_step(builder.objects.get(step_id))
             if limited and self._changed_nothing(doc, before, shapes_before):
                 raise _NoChange(self.title)  # (a shell thicker than the part)
@@ -1058,8 +1110,7 @@ class Context:
         tail = ""
         if doc is not None:
             tail = " " + summary(doc) + (broke_text(doc, before) if before is not None else "")
-            tail += change_notes.blind_words(doc, getattr(self, "through", None))
-            tail += change_notes.left_behind_words(doc, getattr(self, "places", None))
+            tail += _look(doc, *(getattr(self, n, None) for n in ("through", "places", "pieces")))
         return bridge_core.result(text.rstrip() + tail)
 
 
@@ -1492,12 +1543,38 @@ def _told(answer):
 
 @contextlib.contextmanager
 def told_at_the_end():
-    """No summary() of the bodies until the run of steps is over (run_steps gives one)."""
+    """No summary() of the bodies until the run of steps is over (run_steps gives one), and no
+    word on what a change did to other steps: looks() has it, of the whole run."""
     was, _TELLING["quiet"] = _TELLING.get("quiet", False), True
+    if not was:
+        _TELLING["first"] = {}
     try:
         yield
     finally:
         _TELLING["quiet"] = was
+
+
+def _look(doc, through, places, pieces):
+    """What a change did to other steps, in words; in a run of steps kept for its end (half way,
+    a pocket whose block is not yet moved seems to go through)."""
+    if _TELLING.get("quiet"):
+        first = _TELLING["first"].setdefault(doc.Name, ({}, {}, {}))
+        for kept, found in zip(first, (through, places, pieces)):
+            for key, value in (found or {}).items():
+                kept.setdefault(key, value)
+        return ""
+    return (
+        change_notes.blind_words(doc, through)
+        + change_notes.beside_words(doc, through)
+        + change_notes.loose_words(doc, pieces)
+        + change_notes.left_behind_words(doc, places)
+    )
+
+
+def looks(doc):
+    """The words _look() kept back during a run of steps, as things stand after it."""
+    first = _TELLING.get("first", {}).pop(doc.Name, None)
+    return _look(doc, *first) if first else ""
 
 
 def _place_of(body):
@@ -1507,6 +1584,25 @@ def _place_of(body):
         return parent.getGlobalPlacement() if parent is not None else None
     except Exception:
         return None
+
+
+def _names(found):
+    """{body id: its name}, with the component's where two bodies share one: an imported STEP
+    file has a "Body1" in each of its components."""
+    from .. import components
+
+    labels = [b.Label for b in found]
+    names = {}
+    for body in found:
+        names[body.Name] = body.Label
+        if labels.count(body.Label) > 1:
+            try:
+                holder = components.container_of(body)
+            except Exception:
+                holder = None
+            if holder is not None:
+                names[body.Name] = "%s of %s" % (body.Label, holder.Label)
+    return names
 
 
 def _corner(box):
@@ -1520,6 +1616,7 @@ def summary(doc, tl=None):
     if _TELLING.get("quiet"):
         return ""
     parts, same = [], 0  # (what is told, how many bodies are as they were told last)
+    inside = []  # (what moved in a body whose size and place stayed)
     seen = _TELLING["seen"].get(doc.Name) or {}
     now = {}
     try:
@@ -1528,6 +1625,7 @@ def summary(doc, tl=None):
     except Exception:
         found = []
     unit, per = _design_unit(doc)
+    names = _names(found)
     for body in found:
         shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
         box = geometry_facts.placed_box(shape, _place_of(body))  # (in the design: a hinge's leaf)
@@ -1548,16 +1646,25 @@ def summary(doc, tl=None):
                 unit,
             )
         text += " from (%s)" % _corner(box)  # (where it stands: its lowest corner)
-        now[body.Name] = text
-        known = seen.get(body.Name) == text
+        tools = change_notes.tools_at(body)
+        now[body.Name] = (text, tools)
+        was, stood = seen.get(body.Name) or ("", {})
+        known = was == text
+        if known and tools != stood:
+            changed = change_notes.inside_words(doc, stood, tools)
+            inside += ["in %s, %s" % (names[body.Name], changed)] if changed else []
         same += known
         if not known or len(found) <= LISTED:
-            parts.append("%s: %s" % (body.Label, text))
+            parts.append("%s: %s" % (names[body.Name], text))
     _TELLING["now"][doc.Name] = now
     if same and same == len(found) == len(seen):  # (a sketch, a plane: the sizes told last still hold)
         # (size and place: a pin turned about its own axis did move, and is told so elsewhere)
         whose = "The body's size and place" if same == 1 else "The %d bodies' sizes and places" % same
+        if inside:
+            return "Changed: %s. %s%s" % ("; ".join(inside), whose, AS_BEFORE)
         return whose + AS_BEFORE
+    if inside:
+        parts.append("; ".join(inside))
     if same and len(found) > LISTED:
         parts.append("%d other%s as before" % (same, "" if same == 1 else "s"))
     return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."

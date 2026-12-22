@@ -15,7 +15,8 @@ import threading
 import time
 
 from . import log
-from .compat import QtCore, QtWidgets
+from .compat import QtWidgets
+from .progress_window import ProgressWindow
 
 SHOW_AFTER_S = 0.7
 LEAVE_AFTER_S = 2.0  # after Stop: how long a worker may take to notice before it is left alone
@@ -40,7 +41,7 @@ class Window:
         self.text = text
         self.big = big
         self.dialog = None
-        self.focus = None
+        self.window = None
 
     def __enter__(self):
         if self.big:
@@ -50,56 +51,31 @@ class Window:
 
     def __exit__(self, *_exc):
         STATE["open"] = None
-        dialog, self.dialog = self.dialog, None
-        try:
-            if dialog:
-                dialog.reset()
-                dialog.close()
-                dialog.deleteLater()
-                # (the main window takes the keys again where no window manager hands them back)
-                import FreeCADGui as Gui
-
-                Gui.getMainWindow().activateWindow()
-                if self.focus is not None:
-                    self.focus.setFocus()
-        except RuntimeError:
-            pass
+        self.dialog = None
+        window, self.window = self.window, None
+        if window is not None:
+            window.close()
         return False
 
     def _open(self):
         if self.dialog is not None or QtWidgets.QApplication.instance() is None:
             return
         try:
-            import FreeCADGui as Gui
-
-            self.focus = QtWidgets.QApplication.focusWidget()
-            dialog = QtWidgets.QProgressDialog(Gui.getMainWindow())
-            dialog.setObjectName("Fission180SaveProgress")
-            dialog.setWindowTitle("Fission 180")
-            dialog.setLabelText(self.text + "...")
-            if self.stop:
-                dialog.setCancelButtonText("Stop")
-            else:
-                dialog.setCancelButton(None)  # (an empty text leaves an empty button)
-            dialog.setRange(0, 0)
-            dialog.setWindowModality(QtCore.Qt.ApplicationModal)
-            dialog.setMinimumDuration(0)
-            dialog.setMinimumWidth(380)
-            dialog.setAutoClose(False)
-            dialog.setAutoReset(False)
-            self.dialog = dialog
-            STATE["open"] = dialog
+            self.window = ProgressWindow(
+                self.text + "...", "Stop" if self.stop else None, "Fission180SaveProgress", width=380
+            )
+            self.dialog = self.window.dialog
+            STATE["open"] = self.dialog
             STATE["shown"] += 1
-            dialog.show()
             if ON_SHOW is not None:
-                ON_SHOW(dialog)
+                ON_SHOW(self.dialog)
         except Exception as exc:  # the save goes on without its window
             log("save progress: no window (%s)" % exc)
             self.dialog = False
 
     def _pump(self):
         if self.dialog:
-            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
+            self.window.pump()
 
     def run(self, work):
         """work(report, stopped) on a worker thread; returns or raises what it did."""
@@ -130,13 +106,12 @@ class Window:
                 continue
             done, total = state["done"]
             if total and stopped_at is None:
-                self.dialog.setRange(0, 1000)
-                self.dialog.setValue(int(1000 * done / total))
+                self.window.set(done / total)
                 label = "%s: %s" % (self.text, megabytes(done, total))
-                self.dialog.setLabelText(label)
+                self.window.tell(label)
                 STATE["labels"] = (STATE["labels"] + [label])[-200:]
             self._pump()
-            if self.dialog.wasCanceled() and stopped_at is None:
+            if self.window.cancelled() and stopped_at is None:
                 stop.set()
                 stopped_at = clock()
             if stopped_at is not None and clock() - stopped_at > LEAVE_AFTER_S:

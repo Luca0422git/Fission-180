@@ -339,6 +339,9 @@ class Session:
             opened = self.quiet("open_design", {"path": path})
             if opened.get("isError"):
                 raise Problem("the task's design did not open: %s" % text_of(opened))
+        if task and task.get("file"):
+            source = os.path.join(HERE, "ai_tasks", "data", task["file"])
+            shutil.copyfile(source, their_file(self.folder, task))
         said = shown_at_start(kind, answer.get("instructions", ""), self.tools)
         write_text(os.path.join(self.folder, "app.md"), said)
         self.log(
@@ -396,7 +399,8 @@ class Session:
             if item.get("type") != "image":
                 continue
             data = base64.b64decode(item["data"])
-            path = os.path.join(self.folder, "pictures", "%03d-%s.png" % (self.count, name))
+            part = "-%d" % (len(pictures) + 1) if pictures else ""
+            path = os.path.join(self.folder, "pictures", "%03d-%s%s.png" % (self.count, name, part))
             with open(path, "wb") as handle:
                 handle.write(data)
             size = [int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")]
@@ -596,6 +600,11 @@ def printed(text, folder, name):
     return "(%d characters: read all of %s)" % (len(text), path)
 
 
+def their_file(folder, task):
+    """Where the file a task comes with lies in this session's folder."""
+    return os.path.join(os.path.abspath(folder), "work", task["file"])
+
+
 def show(folder):
     info = read_json(os.path.join(folder, "session.json"), {})
     task = tasks.BY_ID.get(info.get("task") or "")
@@ -604,6 +613,8 @@ def show(folder):
         parts += ["# What the person asks", "", task["text"], ""]
         if task.get("design"):
             parts += ["(They have the design %s open in Fission 180.)" % task["design"][:-6], ""]
+        if task.get("file"):
+            parts += ["(Their file: %s)" % their_file(folder, task), ""]
     parts += ["# What the AI app shows you", "", printed(ask(folder, "show"), folder, "app.md")]
     return "\n".join(parts)
 

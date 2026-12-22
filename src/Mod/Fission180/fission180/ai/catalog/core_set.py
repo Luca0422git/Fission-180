@@ -27,6 +27,10 @@ ENVIRONMENT = "FISSION180_AI_TOOLS"
 # Claude Code "claude-code", Claude Desktop "claude-ai", Cowork "local-agent-mode-...".
 ON_DEMAND = ("claude", "anthropic", "local-agent-mode")
 
+# The ones that cut a server's instructions after 4,096 characters: they get the essentials
+# only (the rest ended in the middle of a sentence: blind round 2).
+CUTS = ("claude-code", "local-agent-mode")
+
 CORE = (
     "plan_approach",
     "get_help",
@@ -87,6 +91,17 @@ def choose(setting, client_name):
     if not name or any(word in name for word in ON_DEMAND):
         return "all"  # (an app that gives no name: nothing is held back from it)
     return "core"
+
+
+def on_demand(client_name):
+    """Whether this AI app shows the model the tools' names and loads a definition when asked."""
+    name = str(client_name or "").strip().lower()
+    return any(word in name for word in ON_DEMAND)
+
+
+def cuts_instructions(client_name):
+    name = str(client_name or "").strip().lower()
+    return any(word in name for word in CUTS)
 
 
 def extra_tools():
@@ -165,7 +180,7 @@ def find(args):
     args = args if isinstance(args, dict) else {}
     names = args.get("names")
     names = [names] if isinstance(names, str) else names
-    names = [str(n) for n in names] if isinstance(names, list) else []
+    names = [registry.bare(str(n)) for n in names] if isinstance(names, list) else []
     goal = args.get("goal")
     if names:
         found = [registry.BY_NAME[n] for n in names if n in registry.BY_NAME]

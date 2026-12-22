@@ -4,8 +4,8 @@ Branch `parity/timeline`.
 
 ## Next
 
-1. **Needs a full build: the C++ patch below.** It makes long timelines about 13 times quicker; nothing
-   else in this report comes near it.
+1. **Needs a full build: the C++ patch below.** Compiled and compared since: `fast-timeline.md` has the patch
+   file and the results.
 2. The boxes that still take only a number (list under "Not done").
 3. Text parameters: in an `if` (`Material = 'Steel'`), and the text of a sketch as a model parameter.
 
@@ -16,7 +16,7 @@ nothing moves, but OpenCASCADE adds an entry for "no move" to a list on every fa
 never cancel: at step 80 every face carries well over 100, and every look at a face walks through them
 (seen in the stack of a running rebuild: `TopLoc_Location::Multiplied` over 100 deep).
 
-The patch, two functions of FreeCAD's Part module (**not made here: this round may not change C++**):
+The patch, two functions of FreeCAD's Part module (**the file to apply, slightly different, is in `fast-timeline.md`**):
 
 ```cpp
 // src/Mod/Part/App/PartFeature.cpp, Feature::getLocation(), after `pl` is read

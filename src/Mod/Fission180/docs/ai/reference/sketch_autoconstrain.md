@@ -6,9 +6,11 @@ Fusion: SKETCH > CONSTRAINTS > AutoConstrain. Category: Sketch. Changes the desi
 
 ## What it does
 
-Find the constraints and dimensions a sketch still misses and add them in one step: ends that meet are joined, level and upright lines, smooth joints, equal circles and rows of holes are kept, then the sizes and places that are left get dimensions, until nothing can move. What the sketch has stays, no curve moves (unless tolerance is given). result picks how it is measured: best (default: the fewest dimensions), sizes (lengths, then places), datum (every place from the datum), symmetric (halves held alike; only when the drawing is). datum: the point places are measured from (default the sketch origin). tolerance: Modify Geometry, how far (mm) curves may move so that nearly level lines become level and ends that nearly meet are joined. preview true lists the results and changes nothing. A spline stays free: the answer names what can still move. Use it on a sketch drawn with add_to_sketch or taken from an SVG / DXF, before extruding.
+Find the constraints and dimensions a sketch still misses and add them in one step: ends that meet are joined, level and upright lines, smooth joints, equal circles and rows of holes are kept, then the sizes and places that are left get dimensions, until nothing can move. What the sketch has stays, no curve moves (unless tolerance is given). result picks how it is measured: best (default: the fewest dimensions), sizes (lengths, then places), datum (every place from the datum), symmetric (halves held alike; only when the drawing is). datum: the point places are measured from (default the sketch origin). tolerance: Modify Geometry, how far (mm) curves may move so that nearly level lines become level and ends that nearly meet are joined. preview true lists the results and changes nothing. Sizes do not hold a spline's middle: the answer names it; fix_splines true fixes it in place. Use it on a sketch drawn with add_to_sketch or taken from an SVG / DXF, before extruding.
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
@@ -17,7 +19,8 @@ Find the constraints and dimensions a sketch still misses and add them in one st
 | `datum` | object |  |  |  | a curve, or one of its points |
 | `datum.curve` (required) | integer |  |  | >= -2 | the curve's index (get_sketch); -1 the sketch's x axis, -2 its y axis; the origin is curve -1 point start |
 | `datum.point` | `start` \| `end` \| `center` \| `whole` |  | `"whole"` |  | which point of it (whole: the curve itself) |
-| `tolerance` | number or string |  |  | >= 0, <= 5 | Modify Geometry's tolerance in mm (0: no curve moves) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `tolerance` | number or string |  |  | >= 0, <= 5 | Modify Geometry's tolerance in mm (0: no curve moves) |
+| `fix_splines` | boolean |  | `false` |  | fix a spline that stays free where it is |
 | `preview` | boolean |  | `false` |  | list the results, change nothing |
 
 ## Answer
@@ -38,7 +41,7 @@ Starting from this design (made by these calls):
 ```json
 [
   {"tool": "new_design", "args": {"name": "Example"}},
-  {"tool": "create_curve_sketch", "args": {"plane": "XY", "curves": [{"line": [0, 0, 40, 2]}, {"line": [40, 2, 40, 30]}], "dimensions": "none"}}
+  {"tool": "create_sketch", "args": {"plane": "XY", "dimensions": "none", "geometry": [{"polyline": [[0, 0], [40, 2], [40, 30]]}]}}
 ]
 ```
 
@@ -61,7 +64,7 @@ Starting from this design (made by these calls):
 ```json
 [
   {"tool": "new_design", "args": {"name": "Example"}},
-  {"tool": "create_curve_sketch", "args": {"plane": "XY", "curves": [{"line": [0, 0, 40, 2]}, {"line": [40, 2, 40, 30]}], "dimensions": "none"}}
+  {"tool": "create_sketch", "args": {"plane": "XY", "dimensions": "none", "geometry": [{"polyline": [[0, 0], [40, 2], [40, 30]]}]}}
 ]
 ```
 

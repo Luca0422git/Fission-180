@@ -24,11 +24,13 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import analysis_core as core
+from . import design_units
 from . import bodies, bodypick, commands, construct, hole_common, log, pickpanel, preview, warn
 from . import surface_analysis as sa
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField
+from .number_box import NumberBox, WholeBox
 
 STRIPE_TEXELS = 64
 
@@ -71,6 +73,7 @@ def refresh(doc):
     """Draw every analysis of `doc` again (what did not change comes from a cache)."""
     if not App.GuiUp or Gui.getDocument(doc.Name) is None:
         return
+    sa.follow(doc)
     for obj in sa.analyses(doc):
         proxy = _proxy(obj)
         if proxy is not None:
@@ -116,6 +119,9 @@ def _proxy(obj):
     return proxy if isinstance(proxy, ViewProviderSurfaceAnalysis) else None
 
 
+PLACES = ("App::Part", "PartDesign::Body")  # what an analysis' picture stands in
+
+
 class _DocWatch:
     """What can change an analysis' drawing: a recompute (the model changed), a body shown
     or hidden, undo / redo, an analysis or a body deleted."""
@@ -128,6 +134,11 @@ class _DocWatch:
         try:
             if prop == "Visibility" and obj.Document is not None and sa.analyses(obj.Document):
                 schedule(obj.Document)
+            elif prop == "Placement" and obj.TypeId in PLACES:
+                # a component moved without a recompute (a joint, a drag): the picture stayed
+                doc = obj.Document
+                if doc is not None and doc.Name not in _PENDING["docs"] and sa.analyses(doc):
+                    schedule(doc)
         except Exception:
             pass
 
@@ -1269,7 +1280,8 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
         self.what = sa.picks(kind)
         self.entries = []  # [(owner, [names])]
         self.direction = None  # (obj, sub) or None: +Z
-        self.values = dict(DEFAULTS[kind])
+        lengths = [name for name, how, _what in FIELDS[kind] if how == "length"]
+        self.values = design_units.start_values(DEFAULTS[kind], lengths, doc)
         self.active = "targets"
         self.widgets = {}
         if analysis is not None:
@@ -1337,13 +1349,13 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
             )
             return box
         if widget_kind == "int":
-            box = QtWidgets.QSpinBox()
+            box = WholeBox()
             box.setRange(*extra)
             box.setValue(int(value))
             box.valueChanged.connect(lambda v, p=prop: self._changed(p, int(v)))
             return box
         if widget_kind == "float":
-            box = QtWidgets.QDoubleSpinBox()
+            box = NumberBox()
             box.setRange(*extra)
             box.setDecimals(2)
             box.setSingleStep(0.1)

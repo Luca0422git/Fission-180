@@ -36,7 +36,7 @@ class RestError(ValueError):
 
 def default_options(rule):
     return {
-        "thickness": round(float(rule["thickness"]), 3),
+        "thickness": round(float(rule["thickness"]), 5),
         "draft": float(rule["draft_angle"]),
         "flip": False,
         "links": {"thickness": True, "draft": True},
@@ -47,7 +47,7 @@ def apply_rule(options, rule):
     out = dict(options)
     links = options.get("links") or {}
     if links.get("thickness"):
-        out["thickness"] = round(float(rule["thickness"]), 3)
+        out["thickness"] = round(float(rule["thickness"]), 5)
     if links.get("draft"):
         out["draft"] = float(rule["draft_angle"])
     return out

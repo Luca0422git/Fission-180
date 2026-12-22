@@ -25,7 +25,7 @@ changed. Never lets an exception out.
 
 import ctypes
 
-from . import log, mesh_fast_core as core, warn
+from . import log, memory_back, mesh_fast_core as core, warn
 
 FROM = 20000  # triangles: smaller bodies are left alone
 LEAF = None  # triangles in a piece (None: by the body's size)
@@ -310,6 +310,7 @@ class _Drawing:
         self.fast, self.order, self.count = top, order, size
         self.stale, self.seen_colours = False, None
         COUNTS["built"] += 1
+        memory_back.soon()
         return True
 
     # a colour for each face .................................................................
@@ -612,6 +613,15 @@ def arrays(obj):
     return stored_arrays(obj)
 
 
+def order_of(obj):
+    """The order the body's triangles are drawn in (neighbours together: mesh_fast_core.near_order),
+    or None when it is not drawn by this module as it is now."""
+    drawing = _STATE["drawings"].get((obj.Document.Name, obj.Name))
+    if drawing is None or drawing.stale or drawing.count != obj.Mesh.CountFacets:
+        return None
+    return drawing.order
+
+
 def stored_arrays(obj):
     """The same from the mesh as FreeCAD writes it to a file: a header of 272 bytes, the points
     (3 numbers), the triangles (3 points and 3 neighbours)."""
@@ -649,6 +659,16 @@ def node_of(obj):
     if numbers is None:
         return None
     return _pieces_node(*numbers, core.near_order(*numbers))
+
+
+def marks_node(points, faces):
+    """A node that draws many triangles (neighbours together), for a mark over a body; None:
+    few, or this way of drawing is off."""
+    if not _STATE["on"] or len(faces) < FROM:
+        return None
+    import numpy as np
+
+    return _pieces_node(points, faces, np.arange(len(faces)))
 
 
 def _usable():

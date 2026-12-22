@@ -12,12 +12,14 @@ import tempfile
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from . import length_spin
 from . import log, simulation, taskui, ui_icon, warn
 from . import simulation_core as sim
 from . import simulation_results as results_data
 from . import simulation_results_core as core
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
+from .number_box import NumberBox
 
 
 def studies_with_results(doc):
@@ -408,10 +410,8 @@ class SlicePanel:
         self.axis_box.setCurrentIndex(max(0, self.axis_box.findData(spec["axis"])))
         self.axis_box.currentIndexChanged.connect(self._axis_changed)
         layout.addRow("Plane", self.axis_box)
-        self.offset = QtWidgets.QDoubleSpinBox()
+        self.offset = length_spin.LengthSpin(session.doc)
         self.offset.setObjectName("Fission180SimSliceOffset")
-        self.offset.setDecimals(3)
-        self.offset.setSuffix(" mm")
         self.offset.setKeyboardTracking(False)
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.slider.setObjectName("Fission180SimSliceSlider")
@@ -763,21 +763,13 @@ def slice_panel(session):
 # -- Point Probes ----------------------------------------------------------------------------------
 def _length(text):
     """mm from what was typed in a coordinate cell ("12.5", "12.5 mm", "0.5 in"); None when it
-    is not a length."""
+    is empty, ValueError when it is not a length."""
     text = str(text).strip()
     if not text:
         return None
-    try:
-        return float(text)
-    except ValueError:
-        pass
-    try:
-        quantity = App.Units.Quantity(text)
-        if quantity.Unit != App.Units.Quantity("1 mm").Unit:
-            return None
-        return float(quantity.getValueAs("mm"))
-    except Exception:
-        return None
+    from . import parameters_core
+
+    return parameters_core.read(text, {}, "mm", "length").value  # (says why when it is none)
 
 
 class PointProbePanel:
@@ -1016,9 +1008,14 @@ class PointProbePanel:
             r, c = item.row(), item.column()
             if c not in (1, 2, 3) or r >= len(self.session.points):
                 return
-            value = _length(item.text())
+            why = "Type a length for %s, such as 12.5 or 0.5 in." % "XYZ"[c - 1]
+            try:
+                value = _length(item.text())
+            except ValueError as exc:
+                value = None
+                why = str(exc) if "can mean" in str(exc) else why
             if value is None:
-                self.message.setText("Type a length for %s, such as 12.5 or 0.5 in." % "XYZ"[c - 1])
+                self.message.setText(why)
                 self.refresh()
                 return
             at = list(self.session.points[r]["at"])
@@ -1138,7 +1135,7 @@ class IsoPanel:
         self.result_label = QtWidgets.QLabel("")
         self.result_label.setObjectName("Fission180SimIsoResult")
         layout.addRow("Result", self.result_label)
-        self.value = QtWidgets.QDoubleSpinBox()
+        self.value = NumberBox()
         self.value.setObjectName("Fission180SimIsoValue")
         self.value.setDecimals(4)
         self.value.setKeyboardTracking(False)
@@ -1191,10 +1188,9 @@ class IsoPanel:
         self.result_label.setText(core.result_name(self.key))
         factor = core.convert(1.0, self.unit) or 1.0
         self.value.blockSignals(True)
-        self.value.setRange(
-            min(self.low, self.high) * factor - abs(self.high - self.low) * factor,
-            max(self.low, self.high) * factor + abs(self.high - self.low) * factor,
-        )
+        # (far wider than the result: a value it does not have is taken and said to be nowhere)
+        room = 1000.0 * abs(self.high - self.low) * factor
+        self.value.setRange(self.low * factor - room, self.high * factor + room)
         self.value.setSingleStep(max(abs(self.high - self.low) * factor / 50.0, 1e-6))
         self.value.setSuffix(" " + self.unit if self.unit else "")
         self.value.setValue(core.convert(session.iso_level(self.key), self.unit))
@@ -1375,9 +1371,9 @@ class DetailsDialog(QtWidgets.QDialog):
 
         targets = QtWidgets.QHBoxLayout()
         targets.addWidget(QtWidgets.QLabel("Safety factor target:"))
-        self.lower = QtWidgets.QDoubleSpinBox()
+        self.lower = NumberBox()
         self.lower.setObjectName("Fission180SimTargetLower")
-        self.upper = QtWidgets.QDoubleSpinBox()
+        self.upper = NumberBox()
         self.upper.setObjectName("Fission180SimTargetUpper")
         for spin in (self.lower, self.upper):
             spin.setRange(0.01, sim.SAFETY_CAP)
@@ -1689,9 +1685,9 @@ class RangeDialog(QtWidgets.QDialog):
         lo, hi, _reverse = session.scale()
         layout = QtWidgets.QFormLayout(self)
         layout.addRow(QtWidgets.QLabel(core.result_name(key)))
-        self.low = QtWidgets.QDoubleSpinBox()
+        self.low = NumberBox()
         self.low.setObjectName("Fission180SimRangeMin")
-        self.high = QtWidgets.QDoubleSpinBox()
+        self.high = NumberBox()
         self.high.setObjectName("Fission180SimRangeMax")
         span = max(abs(stats.get("max") or 0.0), abs(stats.get("min") or 0.0), 1e-9) * 10.0
         for spin in (self.low, self.high):

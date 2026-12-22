@@ -19,6 +19,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, emboss, extrude, handles3d, log, preview, profile_pick, text
+from . import design_units
 from . import ui_icon_path, warn
 from . import emboss_core as core
 from .compat import QtCore, QtWidgets
@@ -47,17 +48,23 @@ def _safe(method):
     return wrapper
 
 
+def _depth_name():
+    """The last depth is kept for metric and inch designs apart (1 mm is 0.039 in)."""
+    return "DepthInch" if design_units.design_is_inch() else "Depth"
+
+
 def remembered_depth():
+    start = design_units.start_length(core.DEFAULT_DEPTH)
     try:
-        value = App.ParamGet(PREFS).GetFloat("Depth", core.DEFAULT_DEPTH)
-        return value if value >= core.MIN_DEPTH else core.DEFAULT_DEPTH
+        value = App.ParamGet(PREFS).GetFloat(_depth_name(), start)
+        return value if value >= core.MIN_DEPTH else start
     except Exception:
-        return core.DEFAULT_DEPTH
+        return start
 
 
 def remember_depth(value):
     try:
-        App.ParamGet(PREFS).SetFloat("Depth", float(value))
+        App.ParamGet(PREFS).SetFloat(_depth_name(), float(value))
     except Exception:
         pass
 

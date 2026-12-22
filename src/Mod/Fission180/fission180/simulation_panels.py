@@ -112,21 +112,6 @@ def body_pick(obj, short):
     return None
 
 
-def _pick_normal(picks):
-    """The outward normal (x, y, z) at the middle of the first picked face, or None."""
-    for obj, sub in picks:
-        if not sub or not sub.startswith("Face"):
-            continue
-        try:
-            face = bodies.global_shape(obj, copy=False).getElement(sub)
-            u0, u1, v0, v1 = face.ParameterRange
-            n = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
-            return [n.x, n.y, n.z]
-        except Exception:
-            continue
-    return None
-
-
 def doc_units(doc):
     """{family: unit} the design's value fields show: Fusion's Simulation follows the
     document's units (N, MPa, mm in a metric design; lbf, psi, in in an inch design)."""
@@ -204,16 +189,7 @@ def _toggle(name, text, on, tip=""):
 
 
 # Types Fusion lists that Fission 180 does not build (research 9.2): shown greyed in the Type list.
-LATER = {
-    "constraint": (
-        (
-            "Remote",
-            "remote",
-            "Not in Fission 180 yet: hold the faces themselves (Fixed, Pin or Frictionless).",
-        ),
-    ),
-    "load": (),
-}
+LATER = {"constraint": (), "load": ()}
 
 TITLES = {
     "constraint": "Structural Constraints",
@@ -259,8 +235,14 @@ TOGGLE_TEXT = {
     "radial": ("Radial", "The hole keeps its size and place across the axis"),
     "axial": ("Axial", "No sliding along the axis"),
     "tangential": ("Tangential", "No turning about the axis (off: the part may turn)"),
+    "rx": ("Rx", "Hold the turning about X"),
+    "ry": ("Ry", "Hold the turning about Y"),
+    "rz": ("Rz", "Hold the turning about Z"),
 }
 KIND_NOTES = {
+    "remote": "Holds the faces from a point away from them, like a stiff arm to a wall that is not "
+    "drawn: as a whole they do not move (U) or turn (R) about that point, but they can still "
+    "change shape.",
     "frictionless": "The faces cannot move through themselves; they may slide along them (a "
     "support without friction, a symmetry plane).",
     "pin": "Round faces only. Fusion's default holds Radial and Axial and lets the part turn "
@@ -301,6 +283,8 @@ class ItemPanel(pickpanel.PickPanel):
         self.editing = item is not None
         self.made = None
         table = _table(category)
+        self.reference = None  # Bearing Load, Direction Type Reference: (object, element name)
+        self.active = 0  # the box that takes the clicks: 0 the targets, 1 the reference
         self.whole = False  # Local Mesh Control's Body Selection: a click picks the body
         self.angles = None  # Direction Type Angle: the turns about X, Y, Z (degrees)
         if item is not None:
@@ -313,6 +297,11 @@ class ItemPanel(pickpanel.PickPanel):
             self.angles = stored_angles(item, self.opts)
             if self.angles is not None:
                 self.opts["direction"] = "angle"
+            self.reference = sim.direction_reference(item, self.opts)
+            if self.reference is not None:
+                self.opts["direction"] = "reference"
+                if sim.reference_direction(self.reference) is None:
+                    self.reference = None  # (gone: picked again)
         else:
             built = [k for k, info in table.items() if info.get("built")]
             self.kind = kind if kind in table and table[kind].get("built") else built[0]
@@ -390,6 +379,10 @@ class ItemPanel(pickpanel.PickPanel):
         body = bodies.body_of(obj)
         if body is None or body.Name not in self.study_names:
             return False
+        if self._syncing:
+            return True  # (a pick of this dialog lit again: it was allowed when it was clicked)
+        if self.active == 1:
+            return _sim().reference_direction((obj, short)) is not None
         if self.whole:
             return True  # Body Selection: any element stands for its body
         kind = element_kind(short)
@@ -418,7 +411,22 @@ class ItemPanel(pickpanel.PickPanel):
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
 
+    def _reference_changed(self, added, dropped):
+        for obj, short, _point in added[-1:]:
+            if self.allow(obj, short):
+                self.reference = body_pick(obj, short) or (obj, short)
+                self._update_text()
+                return True
+        for obj, short, _point in dropped:
+            if self.reference is not None and body_pick(obj, short) == self.reference:
+                self.reference = None
+                self._update_text()
+                return True
+        return False
+
     def picks_changed(self, added, dropped):
+        if self.active == 1:
+            return self._reference_changed(added, dropped)
         changed = False
         for obj, short, _point in dropped:
             if self.whole and short:
@@ -446,7 +454,10 @@ class ItemPanel(pickpanel.PickPanel):
     def shown(self):
         grouped = {}
         order = []
-        for body, sub in self.picks:
+        picks = list(self.picks)
+        if self._vector_mode() == "reference" and self.reference not in [None] + picks:
+            picks.append(self.reference)
+        for body, sub in picks:
             if not bodies.alive(body):
                 continue
             if not sub:
@@ -460,12 +471,19 @@ class ItemPanel(pickpanel.PickPanel):
             grouped[target.Name][1].append(sub)
         return [grouped[n] for n in order]
 
-    def activate(self, _index):
-        self.select.set_active(True)
+    def activate(self, index):
+        self.active = index
+        self.select.set_active(index == 0)
+        if "reference" in self.fields:
+            self.fields["reference"].set_active(index == 1)
 
-    def clear_field(self, _index):
+    def clear_field(self, index):
         try:
-            self.picks = []
+            if index == 1:
+                self.reference = None
+            else:
+                self.picks = []
+            self.activate(index)
             self._sync()
             self._update_text()
             self.schedule()
@@ -489,6 +507,10 @@ class ItemPanel(pickpanel.PickPanel):
         per = self.fields.get("per_entity")
         if per is not None:
             per.setEnabled(len(self.picks) > 1)
+        if "reference" in self.fields:
+            picked = self.reference
+            word = None if picked is None else "edge" if picked[1].startswith("Edge") else "face"
+            self.fields["reference"].set_text(word and "1 " + word)
 
     # -- the type and its options --------------------------------------------------------------
     def _type_changed(self, *_a):
@@ -532,6 +554,7 @@ class ItemPanel(pickpanel.PickPanel):
         fluid = kind == "hydrostatic"
         if self.category == "constraint":
             toggles = [k for k in ("x", "y", "z", "radial", "axial", "tangential") if k in opts]
+            turns = [k for k in ("rx", "ry", "rz") if k in opts]
             if kind == "displacement":
                 for axis in ("x", "y", "z"):
                     value = opts.get(axis)
@@ -552,16 +575,17 @@ class ItemPanel(pickpanel.PickPanel):
                     form.addRow(holder)
                     self.fields[axis] = (tick, field)
             elif toggles:
-                holder = QtWidgets.QWidget()
-                row = QtWidgets.QHBoxLayout(holder)
-                row.setContentsMargins(0, 0, 0, 0)
-                for key in toggles:
-                    text, tip = TOGGLE_TEXT.get(key, (key.title(), ""))
-                    button = _toggle(key, text, opts.get(key), tip)
-                    button.toggled.connect(lambda _on: self.schedule())
-                    row.addWidget(button)
-                    self.fields[key] = button
-                form.addRow("Directions" if kind == "fixed" else "Hold", holder)
+                title = {"fixed": "Directions", "remote": "Movement"}.get(kind, "Hold")
+                self._toggle_row(form, title, toggles, opts)
+                if turns:
+                    self._toggle_row(form, "Turning", turns, opts)
+                    for axis, value in zip("xyz", opts["point"]):
+                        field = _number_field(
+                            "p" + axis, value, "length", shown=self.units.get("length")
+                        )
+                        field.editingFinished.connect(self._value_typed)
+                        form.addRow("Point %s" % axis.upper(), field)
+                        self.fields["p" + axis] = field
         elif self.category == "mesh":
             size = float(opts.get("size", 1.0))
             self.global_size = max(_global_size(self.study), 0.05)
@@ -586,16 +610,21 @@ class ItemPanel(pickpanel.PickPanel):
             self.fields["size"] = field
             self.fields["size_slider"] = slider
         else:
-            if "direction" in opts:
+            bearing = kind == "bearing"
+            if "direction" in opts or bearing:
                 box = QtWidgets.QComboBox()
                 box.setObjectName("Fission180Sim_direction")
-                box.addItem("Normal", "normal")
+                if not bearing:
+                    box.addItem("Normal", "normal")
                 box.addItem("Angle", "angle")
                 box.addItem("Vector", "vector")
+                if bearing:
+                    box.addItem("Reference", "reference")
+                    opts.setdefault("direction", "vector")
                 box.setItemData(
-                    1,
-                    "Start square to the first picked face and turn about the design's X, Y "
-                    "and Z axes",
+                    box.findData("angle"),
+                    "Start %s and turn about the design's X, Y and Z axes"
+                    % ("across the hole" if bearing else "square to the first picked face"),
                     QtCore.Qt.ToolTipRole,
                 )
                 box.setCurrentIndex(max(0, box.findData(opts.get("direction"))))
@@ -608,11 +637,21 @@ class ItemPanel(pickpanel.PickPanel):
                     "magnitude",
                     opts.get("magnitude", 0.0),
                     unit_family,
-                    "How heavy the fluid is: water 1000 kg/m^3" if fluid else "The size of the load",
+                    (
+                        "How heavy the fluid is: water %s"
+                        % score.format_quantity(1000.0, "density", 3, self.units.get("density"))
+                        if fluid
+                        else "The size of the load"
+                    ),
                     self.units.get(unit_family),
                 )
                 field.editingFinished.connect(self._value_typed)
                 self._row(form, "magnitude", "Fluid Density" if fluid else "Magnitude", field)
+            if bearing:
+                side = hole_common.SelectionField(self, 1, "Select a flat face or straight edge")
+                side.button.setObjectName("Fission180SimItemReference")
+                self._row(form, "reference", "Reference", side.widget)
+                self.fields["reference"] = side
             if "direction" in opts:
                 # Fusion's Angle direction type: the face's normal turned about X, then Y, Z
                 for axis, value in zip("xyz", self.angles or (0.0, 0.0, 0.0)):
@@ -678,7 +717,7 @@ class ItemPanel(pickpanel.PickPanel):
                 per.setChecked(bool(opts.get("per_entity")))
                 per.setToolTip(
                     "Off: the value is shared by the picks (by face area or edge length). On: "
-                    "every pick gets the whole value (3 faces at 100 N make 300 N)."
+                    "every pick gets the whole value (3 faces at 100 make 300)."
                 )
                 per.toggled.connect(lambda _on: self.schedule())
                 form.addRow(per)
@@ -690,6 +729,18 @@ class ItemPanel(pickpanel.PickPanel):
             label.setStyleSheet(HINT_STYLE)
             form.addRow(label)
         self._update_text()
+
+    def _toggle_row(self, form, title, keys, opts):
+        holder = QtWidgets.QWidget()
+        row = QtWidgets.QHBoxLayout(holder)
+        row.setContentsMargins(0, 0, 0, 0)
+        for key in keys:
+            text, tip = TOGGLE_TEXT.get(key, (key.title(), ""))
+            button = _toggle(key, text, opts.get(key), tip)
+            button.toggled.connect(lambda _on: self.schedule())
+            row.addWidget(button)
+            self.fields[key] = button
+        form.addRow(title, holder)
 
     def _limit_rows(self, form, opts):
         """Fusion's Limit Target: a tick, then the circle's radius and its middle on the face
@@ -792,19 +843,17 @@ class ItemPanel(pickpanel.PickPanel):
             elif key in ("fx", "fy", "fz"):
                 holder.setVisible(mode == "vector")
             elif key in ("vx", "vy", "vz"):
-                holder.setVisible(mode not in ("normal", "angle"))
+                holder.setVisible(mode not in ("normal", "angle", "reference"))
+            elif key == "reference":
+                holder.setVisible(mode == "reference")
             elif key in ("ax", "ay", "az"):
                 holder.setVisible(mode == "angle")
             elif key in ("limit", "px", "py", "pz") and "limit_on" in self.fields:
                 holder.setVisible(limit.isChecked())
 
     def _angle_base(self):
-        """Where the Angle direction starts: square to the first picked face (into it for a
-        force, as Normal pushes; out of it for a moment's axis), or None without a face."""
-        normal = _pick_normal(self.picks)
-        if normal is None:
-            return None
-        return [-c for c in normal] if self.kind == "force" else list(normal)
+        """Where the Angle direction starts (simulation.angle_base), or None without a face."""
+        return _sim().angle_base(self.kind, self.picks)
 
     def _angles(self):
         """The turns about X, Y, Z typed for the Angle direction (degrees)."""
@@ -819,6 +868,8 @@ class ItemPanel(pickpanel.PickPanel):
             if mode == "angle":
                 base = self._angle_base()
                 return None if base is None else score.turned(base, self._angles())
+            if mode == "reference":
+                return self.reference and _sim().reference_direction(self.reference)
             if all(k in self.fields for k in ("fx", "fy", "fz")):
                 parts = [_value(self.fields[k]) for k in ("fx", "fy", "fz")]
                 return score.force_from_components(*parts)[1]
@@ -858,6 +909,8 @@ class ItemPanel(pickpanel.PickPanel):
                     _put(self.fields["a" + axis], 0.0)
             self.opts["direction"] = mode
             self._show_direction_rows()
+            self.activate(1 if mode == "reference" and self.reference is None else 0)
+            self._sync()
             self.schedule()
         except core.SimulationError as exc:
             self.say(str(exc), error=True)
@@ -873,7 +926,7 @@ class ItemPanel(pickpanel.PickPanel):
         engine as the vector it gives (the angles are kept beside it: keep_angles)."""
         opts = dict(self.opts)
         try:
-            for key in ("x", "y", "z", "radial", "axial", "tangential"):
+            for key in ("x", "y", "z", "rx", "ry", "rz", "radial", "axial", "tangential"):
                 widget = self.fields.get(key)
                 if isinstance(widget, QtWidgets.QPushButton):
                     opts[key] = bool(widget.isChecked())
@@ -893,6 +946,7 @@ class ItemPanel(pickpanel.PickPanel):
             if all(("v" + a) in self.fields for a in "xyz") and opts.get("direction") not in (
                 "normal",
                 "angle",
+                "reference",
             ):
                 opts["vector"] = [_value(self.fields["v" + a]) for a in "xyz"]
             if opts.get("direction") == "angle":
@@ -904,6 +958,13 @@ class ItemPanel(pickpanel.PickPanel):
                         "(or choose Normal or Vector)."
                     )
                 opts["vector"] = score.turned(base, self._angles())
+            if opts.get("direction") == "reference":
+                opts["vector"] = self._direction_of("reference")
+                if not opts["vector"]:
+                    opts["vector"] = self.opts.get("vector")
+                    raise core.SimulationError(
+                        "Click the flat face or the straight edge that gives the direction."
+                    )
             limit = self.fields.get("limit_on")
             if limit is not None:
                 opts["limit"] = _value(self.fields["limit"]) if limit.isChecked() else 0.0
@@ -951,6 +1012,11 @@ class ItemPanel(pickpanel.PickPanel):
         if self.kind != "bearing" or not self.picks:
             return None
         try:
+            if self._vector_mode() != "vector":
+                direction = self._direction_of(self._vector_mode())
+                axis = _sim().round_axis(self.picks)
+                along = direction and axis and core.runs_along(direction, axis)
+                return core.BEARING_ALONG if along else None
             found = _glyphs()._round_axis(self.picks)
             if found is None or not all(("v" + a) in self.fields for a in "xyz"):
                 return None
@@ -1051,8 +1117,13 @@ class ItemPanel(pickpanel.PickPanel):
                     self.study, self.category, self.kind, list(self.picks), opts
                 )
             _keep_whole_bodies(self.made, self.picks)
-            if "direction" in opts:
-                keep_angles(self.made, self._angles() if self._vector_mode() == "angle" else None)
+            mode = self._vector_mode()
+            if mode is not None:
+                sim.keep_direction(
+                    self.made,
+                    self._angles() if mode == "angle" else None,
+                    self.reference if mode == "reference" else None,
+                )
         except core.SimulationError as exc:
             self.say(str(exc), error=True)
             return False
@@ -1061,7 +1132,10 @@ class ItemPanel(pickpanel.PickPanel):
             self.say("It could not be kept: %s" % exc, error=True)
             return False
         label = self.made.Label
+        tell_next = not self.editing and self.category in ("constraint", "load")
         self.finish_ok()
+        if tell_next:
+            say_next(self.study, self.category)
         log("%s %s" % ("edited" if self.editing else "added", label))
         _ui().refresh()
         return True
@@ -1091,32 +1165,28 @@ def _flush_picks(panel):
         warn("%s: %s" % (panel.title, exc))
 
 
-# Direction Type Angle: the engine keeps the direction it gives (a vector); the turns typed
-# are kept beside it, with that vector, so that Edit shows Angle again (and does not when the
-# vector was changed another way since: Undo, a script, the AI).
-ANGLES_PROP = "SimDirectionAngles"  # (simulation.ANGLES_PROP)
+# Direction Type Angle and Reference: the engine keeps the direction they give (a vector); what
+# it was counted from is kept beside it, so that Edit shows it again (simulation.keep_direction).
+def say_next(study, category=None):
+    """The next step of a first study, next to the mouse (simulation_core.next_step): when it
+    was just made, or when its first constraint or load was."""
+    sim = _sim()
+    case = sim.active_case(study)
+    held = [i for i in sim.items(study, "constraint", case) if sim.is_holding(i)]
+    pushed = sim.items(study, "load", case)
+    first = {"constraint": held, "load": pushed, None: sim.studies(study.Document)}[category]
+    if len(first) == 1:
+        commands.tell(core.next_step(held, pushed or sim.settings(study)["gravity"]["on"]))
 
 
 def keep_angles(item, angles):
     """Remember the Angle direction's turns of `item` (None: it has no Angle direction)."""
-    if angles is None:
-        if getattr(item, ANGLES_PROP, None):
-            bodies.save_meta(item, ANGLES_PROP, {})
-        return
-    vector = _sim().item_data(item)["options"].get("vector")
-    bodies.save_meta(item, ANGLES_PROP, {"angles": list(angles), "vector": vector})
+    _sim().keep_direction(item, angles)
 
 
 def stored_angles(item, opts):
     """The turns (degrees) of an item made with Direction Type Angle, or None."""
     return _sim().direction_angles(item, opts)
-
-
-def copy_angles(source, target):
-    """Clone Study: the copies keep their Angle directions."""
-    meta = bodies.load_meta(source, ANGLES_PROP)
-    if meta:
-        bodies.save_meta(target, ANGLES_PROP, meta)
 
 
 def _keep_whole_bodies(item, picks):

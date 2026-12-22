@@ -17,6 +17,8 @@ import math
 import operator
 import re
 
+from . import typed_number
+
 # Bend relief at the ends of a bend that does not run the whole edge (Fusion's
 # BendReliefShapes: Straight, Tear, Round).
 BEND_RELIEF_SHAPES = ("straight", "tear", "round")
@@ -95,6 +97,7 @@ LIBRARY = (
     make_rule("Copper (in)", units="in", thickness="0.04"),
 )
 DEFAULT_RULE = LIBRARY[0]["name"]
+DEFAULT_RULE_INCH = LIBRARY[1]["name"]  # in a design in inches
 
 
 def library_rule(name):
@@ -132,6 +135,9 @@ def display_value(rule, key):
     """A rule field as the dialog shows it: the expression text, with the rule's units for a
     plain-number length ("1.0 mm", "Thickness * 2")."""
     text = str(rule.get(key, FIELDS[key][1]))
+    entry = (rule.get("formulas") or {}).get(key)
+    if entry and entry["value"] == text:
+        return entry["text"]  # (a parameter of the design: sheetmetal_formulas)
     if FIELDS[key][0] == "length":
         try:
             float(text)
@@ -152,7 +158,7 @@ def parse_length(text, units):
             text = text[: -len(unit)].strip()
             break
     evaluate_expression(text, 1.0)  # raises ValueError with a reason
-    return text
+    return typed_number.with_dots(text)
 
 
 def rule_text(value, units, read):
@@ -207,6 +213,7 @@ def evaluate_expression(text, thickness=None):
     if not text:
         raise ValueError("empty value")
     names = {} if thickness is None else {"Thickness": thickness}
+    text = typed_number.with_dots(text)
     try:
         tree = ast.parse(text, mode="eval")
     except SyntaxError:

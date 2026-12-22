@@ -107,6 +107,17 @@ def face_type(face):
         return "other"
 
 
+def is_flat(face):
+    """A flat face, whatever surface the file or a loft gave it: type "plane", normal and
+    parallel take it (every wall of some STEP files is a free-form surface, flat as it is)."""
+    kind = face_type(face)
+    if kind != "bspline":
+        return kind == "plane"
+    from fission180 import flat_faces
+
+    return flat_faces.flat(face)
+
+
 def face_normal(face):
     u0, u1, v0, v1 = face.ParameterRange
     return _xyz(face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0))
@@ -195,7 +206,8 @@ def select(shape, spec, element="edges"):
         was = items
 
     if "type" in spec:
-        items = [(i, e) for i, e in items if classify(e) == spec["type"]]
+        flat = element == "faces" and spec["type"] == "plane"
+        items = [(i, e) for i, e in items if classify(e) == spec["type"] or flat and is_flat(e)]
         checked("type")
     if "normal" in spec:
         if element != "faces":
@@ -204,7 +216,7 @@ def select(shape, spec, element="edges"):
         items = [
             (i, f)
             for i, f in items
-            if face_type(f) == "plane" and _dot(_unit(face_normal(f)), want) > 1 - 1e-6
+            if is_flat(f) and _dot(_unit(face_normal(f)), want) > 1 - 1e-6
         ]
         checked("normal")
     if "parallel" in spec:
@@ -216,7 +228,7 @@ def select(shape, spec, element="edges"):
                 if d is None:  # (not straight, or a closed line: no direction)
                     continue
             else:
-                if face_type(e) != "plane":
+                if not is_flat(e):
                     continue
                 d = _unit(face_normal(e))
             if abs(_dot(d, want)) > 1 - 1e-6:
@@ -286,6 +298,40 @@ def select(shape, spec, element="edges"):
     result = ["%s%d" % (prefix, i) for i, _ in items]
     _check_count(spec, result, element, shape, items, emptied)
     return result
+
+
+def select_in_design(shape, spec, element, place, one=None):
+    """(names, note) of what a selector picks on a part that stands elsewhere than where it was
+    drawn (`place`, its placement in the design). inspect_design gives design coordinates, and
+    at, point and vertex of the same calls are design coordinates, but a selector looked at the
+    part as drawn: on an arm turned over by its joint "the lowest y" was the other side, and the
+    screw went in from there without a word. So the selector's numbers are the design's; a ref of
+    query_geometry (it names its body) is the part's own, and so is a selector that finds exactly
+    its element only that way (its numbers read off query_geometry). one(names): the names left
+    when some of them are pieces of the same thing (the halves of a round edge)."""
+    one = one or (lambda names: names)
+    if isinstance(spec, dict) and spec.get("body"):
+        return one(select(shape, spec, element)), ""
+    if place is None or place.isIdentity():
+        return one(select(shape, spec, element)), ""
+    moved = shape.copy(False)
+    moved.Placement = place.multiply(shape.Placement)
+    failed = None
+    try:
+        names = one(select(moved, spec, element))
+        if len(names) == 1:
+            return names, ""
+    except SelectionError as exc:
+        names, failed = [], exc
+    try:
+        own = one(select(shape, spec, element))
+    except SelectionError:
+        own = []
+    if len(own) == 1:
+        return own, "The selector was read in the part's own coordinates (as query_geometry's)."
+    if failed is not None:
+        raise failed
+    return names, ""
 
 
 def _seen(shape, spec, items, element):

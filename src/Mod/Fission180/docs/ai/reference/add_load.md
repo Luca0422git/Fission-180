@@ -10,21 +10,23 @@ Push on part of the model in a study (Fusion's structural loads). kind: force (N
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
 | `load_case` | string |  |  |  | its load case (name; default: the active one) |
 | `kind` (required) | `force` \| `pressure` \| `moment` \| `bearing` \| `remote_force` \| `remote_moment` \| `hydrostatic` \| `linear_global` \| `angular_global` \| `point_mass` \| `point_mass_auto` |  |  |  | the kind of load |
 | `on` | array of objects |  |  | at least 1 item(s) | where it pushes |
-| `magnitude` | number or string |  |  |  | N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment) or kg/m3 (hydrostatic) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `magnitude` | number or string |  |  |  | N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment) or kg/m3 (hydrostatic) |
 | `direction` | `normal` \| `vector` |  | `"normal"` |  | force / moment: along the face's normal or along vector |
 | `vector` | array of 3 numbers |  |  |  | the direction [x, y, z] (design axes) |
 | `point` | array of 3 numbers | mm |  |  | remote_force: where it acts from; hydrostatic: a point of the fluid's surface; with limit: the middle of the circle (mm) |
-| `limit` | number or string |  |  | > 0 | force: only on a circle of this radius about point (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `limit` | number or string |  |  | > 0 | force: only within this radius of point (mm) |
 | `per_entity` | boolean |  | `false` |  | force / moment: every pick gets the whole value |
 | `options` | object |  |  |  | mass loads: their options |
 | `flip` | boolean |  | `false` |  | reverse the direction |
-| `label` | string |  |  |  | its name (default: Force 1, Pressure 1...) |
+| `label` | string |  |  |  | its name (default: Force 1) |
 
 ## Answer
 

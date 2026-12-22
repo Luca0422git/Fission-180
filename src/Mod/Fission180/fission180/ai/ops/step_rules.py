@@ -65,11 +65,14 @@ golden model asks for them with a top-level "rules" (Fission180Tests/golden/runn
   9  a closed loft (sf_loft, sf_surface loft) passes smoothly through its first profile, as
      Fusion's does and as the dialogs build it (loft.py, smooth_close). Rules 8 and before
      turn a corner there, as OpenCASCADE's loft does.
+  10 a sweep along a guide rail (sf_sweep) shorter than its path ends square to the path where
+     the rail ends (the dialog's Extent, Perpendicular to Path) unless "rail_extent" says
+     "full". Rules 9 and before go on to the path's end.
 
 Needs FreeCAD only inside the functions that measure.
 """
 
-RULES = 9  # what the AI tools' calls are built with
+RULES = 10  # what the AI tools' calls are built with
 AUTO_INTO = 2  # the first rules whose automatic operation looks at every shown body
 PICKED_INTO = 3  # the first rules whose given operation acts on the body it goes into
 OWN_COMPONENT = 4  # the first rules whose steps stay in the component they work in
@@ -78,6 +81,7 @@ FRONT_AWAY = 6  # the first rules that count the Front plane Fusion's way (+Y)
 TOUCHED = 7  # the first rules whose extrude acts on the bodies it reaches
 CORNERS = 8  # the first rules whose sweep and pipe paths chain round sharp corners
 SMOOTH_CLOSE = 9  # the first rules whose closed lofts have no corner at the first profile
+SQUARE_END = 10  # the first rules whose rail sweeps end square where a shorter rail ends
 
 
 def of(step):
@@ -111,6 +115,11 @@ def chains_corners(step):
 def closes_smoothly(step):
     """True when a closed loft goes smoothly through its first profile (rules >= 9)."""
     return of(step) >= SMOOTH_CLOSE
+
+
+def rail_extent(step):
+    """Where a sweep along a guide rail ends when the step does not say (rules 10)."""
+    return "perpendicular" if of(step) >= SQUARE_END else "full"
 
 
 def keeps_areas(step):

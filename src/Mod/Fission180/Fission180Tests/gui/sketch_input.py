@@ -360,6 +360,8 @@ def _point(sketch, geo, pos):
     if geo == -1 and pos == 1:
         return App.Vector(0, 0, 0)  # (the sketch's origin, not the last curve)
     g = sketch.Geometry[geo]
+    if g.TypeId == "Part::GeomPoint":  # (a corner a sketch fillet took away)
+        return App.Vector(g.X, g.Y, 0)
     if pos == 1:
         return g.StartPoint
     if pos == 2:

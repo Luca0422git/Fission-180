@@ -76,7 +76,7 @@ STEP_KEYS = {
         {"id", "distance"},
         {"faces", "edges", "fillet_face", "offset_face", "comment"},  # (offset_face: wave 8)
     ),
-    "parameter": ({"name", "value"}, {"unit", "comment", "several"}),
+    "parameter": ({"name", "value"}, {"unit", "comment", "several", "names"}),
     "edit": ({"target"}, {"set", "constraint", "value", "expressions", "comment"}),
     "check": ({"expect"}, {"comment"}),
     # SKETCH tab tools (golden/sketch_ops.py)
@@ -145,7 +145,7 @@ def _fail(where, msg):
 # The step language's rules (fission180/ai/ops/step_rules.py): a model or a step that says
 # "rules": N builds with them; one that says nothing with rules 1, as it always did. Only a
 # NEW model asks for newer rules: an existing one must keep building what it built.
-RULES_MAX = 9
+RULES_MAX = 10
 
 
 def _check_rules(where, value):
@@ -1188,6 +1188,7 @@ STEP_KEYS["sf_sweep"] = (
         "twist",
         "orientation",
         "scaling",
+        "rail_extent",
         "operation",
         "comment",
     },
@@ -1202,12 +1203,14 @@ SWEEP_SET = {
     "twist",
     "orientation",
     "scaling",
+    "rail_extent",
     "operation",
 }
 SWEEP_CHOICES = {
     "type": ("single", "rail", "surface"),
     "orientation": ("perpendicular", "parallel"),
     "scaling": ("scale", "stretch", "none"),
+    "rail_extent": ("perpendicular", "full"),
     "operation": ("auto", "join", "cut", "intersect", "new_body"),
 }
 CURVE_SKETCHES = ("sketch", "sf_curves")
@@ -1797,7 +1800,7 @@ def _check_fillet2_steps(model):
 # Whole components (golden/component_ops.py; fission180/components.py, component_move.py,
 # instances.py, component_pattern.py: the same code as their dialogs). components-2.
 _COMPONENT_MOVE_KEYS = {"move_type", "dx", "dy", "dz", "rx", "ry", "rz", "pivot", "axis", "angle"}
-STEP_KEYS["components_from_bodies"] = ({"id", "bodies"}, {"label", "comment"})
+STEP_KEYS["components_from_bodies"] = ({"id", "bodies"}, {"label", "parent", "comment"})
 STEP_KEYS["component_move"] = (
     {"id", "components"},
     _COMPONENT_MOVE_KEYS | {"capture", "comment"},

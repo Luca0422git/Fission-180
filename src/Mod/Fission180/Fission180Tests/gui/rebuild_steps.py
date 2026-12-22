@@ -78,7 +78,7 @@ def new_design(name):
 _HOST = {"host": None}
 
 
-def tool(name, **args):
+def tool(name, /, **args):  # (a step may have a "name" of its own)
     """One AI tool call in the window, like the AI bridge makes it; returns the answer."""
     from fission180.ai import bridge, executor
 
@@ -87,7 +87,7 @@ def tool(name, **args):
     return executor.run(name, args, _HOST["host"])
 
 
-def tool_json(name, **args):
+def tool_json(name, /, **args):
     import json
 
     answer = tool(name, **args)

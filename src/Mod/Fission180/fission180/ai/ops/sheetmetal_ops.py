@@ -101,10 +101,16 @@ def _edge_refs(builder, step, where):
 
     tip = builder._tip()
     refs = []
+    edges = [(edge, edge.BoundBox) for edge in tip.Shape.Edges]
+    for _edge, box in edges:
+        box.enlarge(1e-3)
     for point in step["edges"]:
-        vertex = Part.Vertex(App.Vector(*[float(c) for c in point]))
+        at = App.Vector(*[float(c) for c in point])
+        vertex = Part.Vertex(at)
         best = None
-        for i, edge in enumerate(tip.Shape.Edges, 1):
+        for i, (edge, box) in enumerate(edges, 1):
+            if not box.isInside(at):
+                continue
             if edge.distToShape(vertex)[0] < 1e-4 and edge_kind.is_line(edge):
                 best = "Edge%d" % i
                 break
@@ -149,6 +155,7 @@ def _read_length(doc):
 def op_sf_sheet_rule(self, step):
     from fission180 import sheetmetal
     from fission180 import sheetmetal_core as core
+    from fission180 import sheetmetal_formulas as formulas
     from fission180 import sheetmetal_rules as rules
 
     where = "sf_sheet_rule %r" % step["name"]
@@ -175,6 +182,9 @@ def op_sf_sheet_rule(self, step):
     try:
         for key, value in changes.items():
             if key in core.LENGTH_FIELDS:
+                formulas.forget(rule, key)
+                if isinstance(value, str) and formulas.put(self.doc, rule, key, value):
+                    continue  # (a parameter of the design: the rule follows it)
                 value = core.rule_text(value, rule["units"], _read_length(self.doc))
             rule[key] = value if isinstance(value, str) else repr(float(value))
         sheetmetal.save_rule(self.doc, rule)

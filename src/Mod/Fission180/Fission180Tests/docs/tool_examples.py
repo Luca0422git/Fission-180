@@ -188,6 +188,15 @@ SETUPS = {
             dimensions="none",  # (what these examples add is what is still missing)
         )
     ],
+    "sketch_loose": EMPTY
+    + [
+        call(
+            "create_sketch",
+            plane="XY",
+            dimensions="none",
+            geometry=[{"polyline": [[0, 0], [40, 2], [40, 30]]}],
+        )
+    ],
     "sweep": EMPTY
     + [
         call("create_sketch", plane="XY", geometry=[{"circle": [0, 0, 3]}]),
@@ -404,6 +413,12 @@ EXAMPLES = [
     },
     {"tool": "check_design", "setup": "plate_hole", "args": {}, "note": "is the design sound"},
     {
+        "tool": "check_print",
+        "setup": "plate_hole",
+        "args": {"up": [1, 0, 0]},
+        "note": "printed on its side: what needs support",
+    },
+    {
         "tool": "render",
         "setup": "plate_hole",
         "args": {"width": 400, "height": 300, "highlight": {"faces": {"type": "cylinder"}}},
@@ -452,13 +467,13 @@ EXAMPLES = [
     },
     {
         "tool": "sketch_autoconstrain",
-        "setup": "sketch_lines",
+        "setup": "sketch_loose",
         "args": {"sketch": "Sketch1", "preview": True},
         "note": "what it would add (nothing is changed yet)",
     },
     {
         "tool": "sketch_autoconstrain",
-        "setup": "sketch_lines",
+        "setup": "sketch_loose",
         "args": {"sketch": "Sketch1"},
         "note": "the constraints and dimensions the lines still miss, in one step",
     },
@@ -1071,10 +1086,22 @@ EXAMPLES = [
     },
     {"tool": "list_designs", "setup": "two_designs", "args": {}, "note": "the open designs"},
     {
+        "tool": "design_units",
+        "setup": "plate",
+        "args": {"units": "in"},
+        "note": "the open design in inches; no size changes",
+    },
+    {
         "tool": "switch_design",
         "setup": "two_designs",
         "args": {"design": "Example"},
         "note": "make another open design the active one",
+    },
+    {
+        "tool": "find_design",
+        "setup": "saved",
+        "args": {},
+        "note": "are inserted or derived designs missing, and where may they be",
     },
     {
         "tool": "export",
@@ -1129,7 +1156,7 @@ EXAMPLES = [
         "tool": "export_drawing",
         "setup": "drawing",
         "args": {"format": "dxf", "path": "{tmp}/plate.dxf"},
-        "note": "the drawing as DXF (PDF needs the window)",
+        "note": "the drawing as DXF",
     },
     # -- view -----------------------------------------------------------------------------------
     {
@@ -1137,6 +1164,13 @@ EXAMPLES = [
         "setup": "plate",
         "args": {"orientation": "top"},
         "note": "look from the top (needs the Fission 180 window)",
+        "gui": True,
+    },
+    {
+        "tool": "display_settings",
+        "setup": "plate",
+        "args": {"visual_style": "Shaded with Hidden Edges"},
+        "note": "hidden edges dashed (needs the Fission 180 window)",
         "gui": True,
     },
     {
@@ -1980,6 +2014,12 @@ SETUPS.update(
 )
 EXAMPLES += [
     {
+        "tool": "edit_joint",
+        "setup": "asm_hinged",
+        "args": {"joint": "Joint", "limits": {"angle": {"min": -90, "max": 30}}},
+        "note": "the arm turns from -90 to 30 degrees; drive_joint and drags stop there",
+    },
+    {
         "tool": "as_built_joint",
         "setup": "asm_arm",
         "args": {
@@ -2189,6 +2229,9 @@ MESH_PLATE = PLATE_HOLE + [
     call("import_file", path="{tmp}/plate.stl"),
 ]
 SETUPS.update({"mesh_plate": MESH_PLATE})
+SETUPS["mesh_plate_section"] = MESH_PLATE + [
+    {"tool": "mesh_section_sketch", "args": {"plane": "XY", "distance": 5}},
+]
 EXAMPLES += [
     {
         "tool": "inspect_mesh",
@@ -2229,5 +2272,11 @@ EXAMPLES += [
         "setup": "mesh_plate",
         "args": {"plane": "XY", "distance": 5},
         "note": "a sketch of the plate's outline and hole at 5 mm",
+    },
+    {
+        "tool": "fit_mesh_section",
+        "setup": "mesh_plate_section",
+        "args": {},
+        "note": "four lines and a circle on that section, ready to extrude",
     },
 ]

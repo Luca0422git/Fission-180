@@ -11,15 +11,17 @@ Fusion's Rest: a flat landing on a curved or sloping plastic wall (for a label, 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `rect` (required) | array of 4 numbers | mm |  |  | [x0, y0, x1, y1] in the sketch (mm) |
 | `plane` | `XY` \| `XZ` \| `YZ` |  | `"XY"` |  | the sketch plane (an origin plane) |
-| `offset` | number or string |  | `0` |  | the plane moved along its normal (XZ: +Y, as in Fusion) (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `thickness` | number or string |  |  | > 0 | the wall under the landing (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `offset` | number or string |  | `0` |  | the plane moved along its normal (XZ: +Y, as in Fusion) (mm) |
+| `thickness` | number or string |  |  | > 0 | the wall under the landing (mm) |
 | `draft` | number | deg |  | >= 0 | the pedestal walls' draft (degrees) |
 | `flip` | boolean |  | `false` |  |  |
-| `name` | string |  |  |  | a descriptive name for what this makes: its sketch of the rest's rectangle becomes "<name> sketch", e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for what this makes: its sketch of the rest's rectangle becomes "<name> sketch": an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 

@@ -22,6 +22,8 @@ without a window. Run by Fission180Tests/unit/test_sketch3d_constrain_freecad.py
 10 Saved and opened: everything there and still driven.
 11 In a component that is moved and turned.
 12 A design without 3D constraints gets no new property.
+14 Symmetry about a plane, and a spline as round as the arc it joins (curvature measured on
+  the finished edges), also after the arc's radius changes.
 13 The AI tool sketch_in_space: a path drawn, held, rounded and dimensioned in one call and one undo
   step, swept (path by the sketch's id and by a point in space), a value changed, a
   constraint on a face of the part, refusals that change nothing, and get_sketch's listing.
@@ -406,6 +408,39 @@ def twelve():
     App.closeDocument(doc.Name)
 
 
+def fourteen():
+    from fission180 import sketch3d, sketch3d_constrain as con
+
+    doc = App.newDocument("Fourteen")
+    sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+    doc.recompute()
+    sketch3d.add_line(sketch, (2, 1, 0), (6, 3, 9))
+    obj, _n = sketch3d.add_line(sketch, (-7, 2, 8), (-1, 0, 1))
+    con.add(obj, C("symmetric", "l0", "l1", "YZ", "x"))
+    p = pts(sketch)
+    check("14 mirrored", near(p[2], (-6, 3, 9)) and near(p[3], (-2, 1, 0)), p)
+    sketch3d.move_point(obj, 1, (8, 4, 12))
+    check("14 it follows", near(pts(sketch)[2], (-8, 4, 12)), pts(sketch))
+    sketch3d.add_arc(sketch, (-10, 40, 0), (-7.5, 40, 2.5 * 3 ** 0.5 - 1), (0, 40, 5))
+    obj, _n = sketch3d.add_spline(sketch, [(0, 40, 5), (12, 43, 9), (25, 40, 0)])
+    con.add(obj, C("radius", "a0"))
+    con.add(obj, C("curvature", *con.bend_refs(obj, sketch, ["a0", "s0"])))
+    for radius in (None, "14"):
+        if radius:
+            n = [k for k, c in enumerate(con.constraints(obj)) if c.kind == "radius"][0]
+            con.set_value(obj, n, radius)
+        edges = {o[0]: e for e, o in sketch3d.built(obj, sketch)}
+        bend, arc = edges["spline"], edges["arc"]
+        u = bend.FirstParameter
+        at = bend.valueAt(u)
+        k = bend.curvatureAt(u)
+        check("14 as round as its arc", abs(k - 1 / arc.Curve.Radius) < 1e-6, (k, arc.Curve.Radius))
+        way = bend.centerOfCurvatureAt(u) - at
+        check("14 to the same side", (way - (arc.Curve.Center - at)).Length < 1e-4, way)
+        check("14 its points stay", bend.distToShape(Part.Vertex(V(12, 43, 9)))[0] < 1e-6)
+    App.closeDocument(doc.Name)
+
+
 def thirteen():
     from fission180 import sketch3d, sketch3d_constrain as con
     from fission180.ai import headless
@@ -484,7 +519,7 @@ def main():
     doc = App.newDocument("Three")
     doc.UndoMode = 1
     steps = [lambda f=f: f(doc) for f in (one_to_five, six, seven, eight, nine, ten)]
-    for step in steps + [eleven, twelve, thirteen]:
+    for step in steps + [eleven, twelve, thirteen, fourteen]:
         try:
             step()
         except Exception:

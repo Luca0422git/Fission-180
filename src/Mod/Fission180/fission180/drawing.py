@@ -138,7 +138,11 @@ def all_pages(doc):
     """Every TechDraw page of the design: each sheet of each drawing."""
     if doc is None:
         return []
-    return sorted([o for o in doc.Objects if o.TypeId == PAGE], key=lambda o: o.ID)
+    try:  # (FreeCAD's own filter: an assembly that opens asks this once for each component)
+        found = doc.findObjects(PAGE)
+    except Exception:
+        found = doc.Objects
+    return sorted([o for o in found if o.TypeId == PAGE], key=lambda o: o.ID)
 
 
 def drawings(doc):
@@ -425,6 +429,10 @@ def sources_for(doc, contents, chosen=None):
     return found
 
 
+# account names that are nobody's: DRAWN BY stays empty for the person to fill in
+NOBODY = ("root", "user", "admin", "administrator", "guest", "ubuntu", "runner", "nobody")
+
+
 def _author():
     try:
         name = App.ParamGet("User parameter:BaseApp/Preferences/Document").GetString(
@@ -435,9 +443,10 @@ def _author():
     except Exception:
         pass
     try:
-        return getpass.getuser()
+        name = getpass.getuser()
     except Exception:
         return ""
+    return "" if name.lower() in NOBODY else name
 
 
 def _material_text(sources):
@@ -449,7 +458,8 @@ def _material_text(sources):
             label = material.effective(body)[0]
         except Exception:
             label = ""
-        label = label.replace(" (default)", "")
+        if label.endswith("(default)"):
+            return ""  # (nobody chose it: "Steel" on a printed part's sheet is wrong)
         if label and label not in names:
             names.append(label)
     return names[0] if len(names) == 1 else ""
@@ -877,6 +887,31 @@ def _style(view, style, tangent="Full Length"):
     view.SeamHidden = False
     _add(view, "App::PropertyString", "Fission180Style", style)
     _add(view, "App::PropertyString", "Fission180Tangent", tangent)
+    _quick_lines(view)
+
+
+QUICK_EDGES = 1000  # edges of the parts from which an isometric view is drawn the quick way ...
+QUICK_FLAT_EDGES = 2500  # ... and any other new view
+
+
+def _quick_lines(view):
+    """TechDraw compares every drawn line with every other one to merge those that lie on each
+    other (ScrubCount). Seen from a slant the teeth of a gear are ellipses and splines, slow to
+    compare: the isometric view of a two-stage gearbox was not drawn after five minutes, and is
+    in 4 seconds without; its other views took twice as long with it. Dimensions sit on merged
+    lines: a view that takes them keeps it but for a big assembly, where it is made."""
+    try:
+        slanted = is_isometric(view)
+        if not slanted and page_of(view) is not None:
+            return  # (a style change: its dimensions know its lines by number)
+        count = 0
+        for source in view.Source:
+            count += source.Shape.countElement("Edge")
+        wanted = 0 if count >= (QUICK_EDGES if slanted else QUICK_FLAT_EDGES) else 1
+        if (view.ScrubCount == 0) != (wanted == 0):
+            view.ScrubCount = wanted
+    except Exception as exc:
+        warn("view %s: %s" % (getattr(view, "Label", "?"), exc))
 
 
 def style_of(view):
@@ -944,14 +979,17 @@ def automatic_scale(page, sources, orientation="Front"):
     )
 
 
-def automatic_plan(page, sources, orientation="Front"):
+def automatic_plan(page, sources, orientation="Front", turn=None):
     """core.automatic_layout for this sheet and these parts: the scale and the places of
     the base view and the three views Automatic adds (core.AUTO_KINDS)."""
-    direction, xdir = orientation_axes(orientation, sources)
+    direction, xdir = _turned_axes(orientation, turn, sources)
     axes = core.view_axes(direction, xdir)
     width, height, depth = model_extent(sources, axes)
     iso_axes = core.view_axes(*core.projected_axes(axes, "FrontTopRight"))
     iso_w, iso_h, _iso_d = model_extent(sources, iso_axes)
+    standard, sheet, layout = standard_of(page), sheet_of(page), layout_of(page)
+    x0, y0, x1, y1 = core.frame_rect(standard, sheet)
+    titled = _get(page, "Fission180TitleBlock", True)
     return core.automatic_layout(
         (width, height),
         (width, depth),
@@ -959,16 +997,19 @@ def automatic_plan(page, sources, orientation="Front"):
         (iso_w, iso_h),
         core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page)),
         _get(page, "ProjectionType", "") or core.projection_of(standard_of(page)),
+        whole=(x0 + 8.0, y0 + 8.0, x1 - 8.0, y1 - 8.0),
+        title=core.title_block_rect(standard, sheet, layout) if titled else None,
     )
 
 
-def add_automatic_views(page, sources, storyboard="", configuration=""):
+def add_automatic_views(page, sources, storyboard="", configuration="", part=None):
     """Fusion's Automatic views: a base view (Front; a flat pattern from the top), two
     projected views and an isometric one, laid out on the sheet at the scale at which the
     block of four fits (automatic_plan). storyboard: every view shows its end (a drawing
     made From Animation). Returns the four views; Fission180AutoFits on the page says
-    whether they fit. (Create Drawing's Automatic and the AI's create_drawing automatic.)"""
-    base = add_base_view(page, sources, 0.0, 0.0, "Front", scale=1.0)
+    whether they fit. (Create Drawing's Automatic and the AI's create_drawing automatic.)
+    part: see add_base_view."""
+    base = add_base_view(page, sources, 0.0, 0.0, "Front", scale=1.0, part=part)
     if storyboard:
         from . import drawing_exploded
 
@@ -978,15 +1019,22 @@ def add_automatic_views(page, sources, storyboard="", configuration=""):
 
         drawing_configuration.set_configuration(base, configuration)
     # (the base view's own orientation: a flat pattern is drawn from the top)
-    plan = automatic_plan(page, list(base.Source), orientation_of(base))
+    plan = automatic_plan(page, list(base.Source), orientation_of(base), part_turn(base))
     set_scale(base, plan["scale"])
     base.X, base.Y = plan["views"]["Base"]
     views = [base]
     for kind_name in core.AUTO_KINDS:
         x, y = plan["views"][kind_name]
         views.append(add_projected(base, kind_name, x, y))
+    plain_isometric(views[-1])
     _add(page, "App::PropertyBool", "Fission180AutoFits", bool(plan["fits"]))
     return views
+
+
+def plain_isometric(view):
+    """A new isometric view shows visible edges only: with the hidden ones nobody can read it."""
+    if is_isometric(view) and style_of(view) == "Visible and Hidden Edges":
+        set_view_style(view, "Visible Edges")
 
 
 def set_place(view, x, y):
@@ -1027,8 +1075,61 @@ def orientation_axes(name, sources=()):
     return core.ORIENTATIONS[0][1], core.ORIENTATIONS[0][2]
 
 
-def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=None, tangent=None):
-    """The first view of a drawing (Fusion's Base View)."""
+PART_AXES = "Fission180PartAxes"  # on a base view: the component whose own axes it is drawn in
+
+
+def part_turn(view):
+    """How the component a view is drawn square to is turned in the design (a base view made
+    with `part`, and the views projected from it), or None: a sheet for one arm of a lamp
+    shows the arm level whichever way the lamp stands."""
+    seen = 0
+    while view is not None and seen < 20:
+        name = _get(view, PART_AXES, "")
+        if name:
+            part = view.Document.getObject(name)
+            return part.getGlobalPlacement().Rotation if alive(part) else None
+        view, seen = _get(view, "Fission180Parent", None), seen + 1
+    return None
+
+
+def _turned_axes(orientation, turn, sources=()):
+    direction, xdir = orientation_axes(orientation, sources)
+    if turn is None:
+        return direction, xdir
+    out = []
+    for axis in (direction, xdir):
+        v = turn.multVec(V(*axis))
+        out.append(tuple(round(c, 12) for c in (v.x, v.y, v.z)))
+    return tuple(out)
+
+
+def follow_parts(page):
+    """The base views drawn in their part's own axes turn with it when the assembly moves. True
+    when one did."""
+    changed = False
+    for view in all_views(page):
+        if not _get(view, PART_AXES, ""):
+            continue
+        direction, xdir = _turned_axes(orientation_of(view), part_turn(view), list(view.Source))
+        if (V(*direction) - view.Direction).Length < 1e-7:
+            if (V(*xdir) - view.XDirection).Length < 1e-7:
+                continue
+        view.Direction, view.XDirection = V(*direction), V(*xdir)
+        _turn_children(view)
+        changed = True
+        if not App.GuiUp:
+            family = [view] + children_of(view)
+            for one in family:
+                one.recompute()
+            just_drawn(family)
+    return changed
+
+
+def add_base_view(
+    page, sources, x, y, orientation="Front", style=None, scale=None, tangent=None, part=None
+):
+    """The first view of a drawing (Fusion's Base View). part: a component: the view and those
+    projected from it stand square to its own axes (part_turn)."""
     doc = page.Document
     if sources and all(kind(s) == "FlatPattern" for s in sources) and orientation == "Front":
         orientation = "Top"  # a flat pattern lies on XY: drawn from the top (sm-flat)
@@ -1036,8 +1137,11 @@ def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=No
     tangent = tangent or "Full Length"
     if scale is None:
         scale = automatic_scale(page, sources, orientation)
-    direction, xdir = orientation_axes(orientation, sources)
+    turn = part.getGlobalPlacement().Rotation if part is not None else None
+    direction, xdir = _turned_axes(orientation, turn, sources)
     view = doc.addObject(PART_VIEW, "BaseView")
+    if part is not None:
+        _add(view, "App::PropertyString", PART_AXES, part.Name)
     view.Source = list(sources)
     view.Direction = V(*direction)
     view.XDirection = V(*xdir)
@@ -1055,7 +1159,7 @@ def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=No
 
 def set_base_orientation(view, orientation):
     """A base view's orientation; its projected views turn with it."""
-    direction, xdir = orientation_axes(orientation, list(view.Source))
+    direction, xdir = _turned_axes(orientation, part_turn(view), list(view.Source))
     view.Direction = V(*direction)
     view.XDirection = V(*xdir)
     _add(view, "App::PropertyString", "Fission180Orientation", orientation)
@@ -1079,6 +1183,15 @@ def _turn_children(view):
         _turn_children(child)
 
 
+def seen_from(view):
+    """What a view looks at, in a word: a projected view's own side ("Top"), a base view's
+    orientation, "" for a section or detail (every projected view said "Front")."""
+    side = _get(view, "Fission180Kind", "")
+    if side:
+        return "Isometric" if core.is_iso_kind(side) else side
+    return orientation_of(view) if kind(view) == "BaseView" else ""
+
+
 def orientation_of(view):
     return _get(view, "Fission180Orientation", "") or "Front"
 
@@ -1093,6 +1206,9 @@ def is_isometric(view):
         parent = view.BaseView
         return is_isometric(parent) if alive(parent) else False
     d = view.Direction
+    turn = part_turn(view)
+    if turn is not None:
+        d = turn.inverted().multVec(d)
     big = [abs(c) for c in (d.x, d.y, d.z) if abs(c) > 1e-6]
     return len(big) > 1
 
@@ -2822,6 +2938,42 @@ def auto_marks_of(view):
         return {}
 
 
+def round_centres(view):
+    """The centres (view coordinates) of the circles and arcs of its parts a view shows, without
+    what is drawn on it: a hole the design has covered has no circle here any more."""
+    import Part
+
+    found = []
+    i = 0
+    while i < 20000:
+        name = "Edge%d" % i
+        i += 1
+        try:
+            edge = view_edge(view, name)
+            if edge is None:
+                break
+        except Exception:
+            break
+        try:
+            if isinstance(edge.Curve, Part.Circle) and not is_added(view, name, edge):
+                c = edge.Curve.Center
+                found.append((c.x, c.y))
+        except Exception:
+            continue
+    return found
+
+
+def seen_end_on(view, rounds):
+    """Those of `rounds` ((u, v, ...) each) whose hole or boss the view shows. (All of them
+    while TechDraw has not drawn it.)"""
+    if not rounds or not has_geometry(view):
+        return rounds
+    centres = round_centres(view)
+    return [
+        r for r in rounds if any(math.hypot(r[0] - u, r[1] - v) < 1e-3 for u, v in centres)
+    ]
+
+
 def refresh_auto_marks(view, force=False):
     """Make the automatic centre marks and lines again when the design changed them."""
     if "Fission180AutoMarks" not in view.PropertiesList and not force:
@@ -2829,6 +2981,8 @@ def refresh_auto_marks(view, force=False):
     if not has_geometry(view):
         return False
     geometry = auto_mark_geometry(view)
+    # (a hole the design covered kept its cross on the empty face)
+    geometry["marks"] = seen_end_on(view, geometry["marks"])
     geometry["scale"] = scale_of(view) or 1.0  # (the marks reach past their circles on the paper)
     old = auto_marks_of(view)
     if (
@@ -3476,9 +3630,16 @@ def _header_at_bottom(page, top_left):
     return top_left[1] < height / 2.0
 
 
+def _parts_layout(page, rows, top_left):
+    from . import drawing_settings
+
+    bottom = _header_at_bottom(page, top_left)
+    high = drawing_settings.table_text(page)
+    return core.table_layout(rows, header_at_bottom=bottom, text=high)
+
+
 def _draw_table(table, rows, top_left):
-    page = page_of(table)
-    layout = core.table_layout(rows, header_at_bottom=_header_at_bottom(page, top_left))
+    layout = _parts_layout(page_of(table), rows, top_left)
     table.Symbol = core.table_svg(layout)
     table.X = top_left[0] + layout["width"] / 2.0
     table.Y = top_left[1] - layout["height"] / 2.0
@@ -3499,11 +3660,7 @@ def table_rows(table):
 
 def table_layout_of(table):
     corner = list(_get(table, "Fission180Corner", []) or [0.0, 0.0])
-    page = page_of(table)
-    return (
-        core.table_layout(table_rows(table), header_at_bottom=_header_at_bottom(page, corner)),
-        corner,
-    )
+    return _parts_layout(page_of(table), table_rows(table), corner), corner
 
 
 def refresh_parts_list(table):
@@ -3576,11 +3733,45 @@ def add_row_balloons(view, rows):
     if _get(page, "Fission180TitleBlock", False):
         blocked.append(core.title_block_rect(standard_of(page), sheet_of(page), layout_of(page)))
     area = core.frame_rect(standard_of(page), sheet_of(page))
-    spots = core.balloon_layout(view_rect(view), [anchor for _row, anchor in found], blocked, area)
+    anchors = [anchor for _row, anchor in found]
+    runs = runs_at(view, anchors)
+    spots = core.balloon_layout(balloon_box(view), anchors, blocked, area, runs=runs)
     return [
         add_balloon_at(view, anchor, spot, row["Item"], middle=middle)
         for (row, anchor), spot in zip(found, spots)
     ]
+
+
+def runs_at(view, anchors):
+    """"level", "upright" or None for each page point: how the view's edge there runs."""
+    x, y = view_position(view)
+    boxes = [box for box, _edge in _edge_boxes(view)]
+    found = []
+    for ax, ay in anchors:
+        run = None
+        for box in boxes:
+            wide, high = box[2] - box[0], box[3] - box[1]
+            if core.box_gap(box, (ax - x, ay - y)) < 1e-2:
+                if high < 1e-3 < wide:
+                    run = "level"
+                elif wide < 1e-3 < high:
+                    run = "upright"
+        found.append(run)
+    return found
+
+
+def balloon_box(view):
+    """The box round a view that its balloons stand outside of: the view with the texts of its
+    dimensions (a balloon lay on a height's number: a welded frame, 2026-12-22)."""
+    x0, y0, x1, y1 = view_rect(view)
+    x, y = view_position(view)
+    for dim in annotations(page_of(view)):
+        if dim.TypeId != DIMENSION or not dim.References2D or not getattr(dim, "Visibility", True):
+            continue
+        if same(dim.References2D[0][0], view):
+            u, v = x + _value(dim.X), y + _value(dim.Y)
+            x0, y0, x1, y1 = min(x0, u - 5.0), min(y0, v - 5.0), max(x1, u + 5.0), max(y1, v + 5.0)
+    return x0, y0, x1, y1
 
 
 def view_rect_of_symbol(table):
@@ -3699,7 +3890,7 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
             if not _segment_meets_box(a, b, box):
                 continue
             test = Part.makeLine(a, b)
-            dist, pairs, _info = shape.distToShape(test)
+            dist, pairs, shape = _nearest_to_line(shape, test, a, b, tolerance)
         except Exception:
             continue
         if dist > tolerance or not pairs:
@@ -3716,6 +3907,35 @@ def _sight_hit(view, bodies, local_point, tolerance=0.05, middle=None):
         if best is None or depth > best[1] + 1e-6:
             best = (body, depth)
     return best
+
+
+def _nearest_to_line(shape, line, a, b, tolerance):
+    """(distance, [(point on the shape, point on the line)], the faces measured) from a shape
+    to the line a-b, which starts and ends outside it: only the faces whose box the line
+    passes through are measured. A gear has hundreds of faces and takes half a second whole:
+    the balloons of a gearbox's parts list took 40 seconds."""
+    import Part
+
+    faces = shape.Faces
+    if not faces:
+        dist, pairs, _info = shape.distToShape(line)
+        return dist, pairs, shape
+    near = []
+    for face in faces:
+        box = face.BoundBox
+        box.enlarge(tolerance)
+        if _segment_meets_box(a, b, box):
+            near.append(face)
+    if not near:
+        return float("inf"), [], shape
+    dist, pairs = float("inf"), []
+    for face in near:
+        gap, found, _info = face.distToShape(line)
+        if gap < dist - 1e-9:
+            dist, pairs = gap, list(found)
+        elif gap <= dist + 1e-9:
+            pairs += found
+    return dist, pairs, Part.makeCompound(near)
 
 
 def _shown_placement(view, body):
@@ -3937,6 +4157,24 @@ def _techdraw_busy():
         return False
 
 
+def waiting_views(doc):
+    """The views the next recompute of the design draws (new or changed ones)."""
+    return [v for v in doc.Objects if is_view(v) and "Touched" in getattr(v, "State", [])]
+
+
+def just_drawn(views):
+    """Without the window: these views were drawn a moment ago, their parts where they stand.
+    follow_placements drew every new view a second time (a gearbox's four: 40 s more)."""
+    if App.GuiUp:
+        return
+    for view in views:
+        try:
+            if alive(view):
+                _PLACED[(view.Document.Name, view.Name)] = (_placed_key(view), _lines_key(view))
+        except Exception as exc:
+            log("view just drawn: %s" % exc)
+
+
 def follow_placements(page):
     """A view draws its parts where their components stand, but TechDraw draws a view
     again only when a body it links changed: a component moved (Move, a joint, Undo of
@@ -4079,6 +4317,10 @@ def refresh(page):
             changed |= drawing_spots.follow(view)
         except Exception as exc:
             warn("place of %s: %s" % (view.Label, exc))
+    try:
+        changed |= follow_parts(page)
+    except Exception as exc:
+        warn("views in a part's own axes: %s" % exc)
     redrawing = []
     try:
         redrawing = follow_placements(page)
@@ -4387,10 +4629,11 @@ def print_pdf(page, path):
     return path
 
 
-def export_dxf(page, path):
+def export_dxf(page, path, unit=None):
     """The sheet as a DXF (R12): frame and title block, every view (visible, hidden,
-    centre lines on their own layers), dimensions, text, balloons and the parts list."""
-    dxf = core.DxfWriter()
+    centre lines on their own layers), dimensions, text, balloons and the parts list. Its
+    numbers are in the drawing's units (Fusion: an inch drawing's DXF is in inches), or `unit`."""
+    dxf = core.DxfWriter(unit=unit or units_of(page))
     dxf.layer("SHEET", 7)
     dxf.layer("VISIBLE", 7)
     dxf.layer("HIDDEN", 8, "HIDDEN")
@@ -4405,6 +4648,20 @@ def export_dxf(page, path):
         dxf.limits = core.sheet_size(standard, sheet)  # (the paper: $LIMMIN / $LIMMAX)
     except Exception:
         pass
+    write_sheet(dxf, page)
+    from . import export
+
+    with export.whole(path, DrawingError) as part:
+        with open(part, "w", encoding="utf-8", newline="\r\n") as handle:
+            handle.write(dxf.to_text())
+    return path
+
+
+def write_sheet(dxf, page):
+    """Everything a sheet shows, given to a writer as lines, circles, arcs, texts and filled
+    arrow heads in page mm on named layers: core.DxfWriter, or drawing_pdf_plain.SheetInk, which
+    also takes the frame's line widths (`pen`) and pictures (`image`)."""
+    standard, sheet = standard_of(page), sheet_of(page)
     values = title(page)
     for prim in core.template_primitives(
         standard,
@@ -4414,15 +4671,18 @@ def export_dxf(page, path):
         layout_of(page),
         page.ProjectionType,
     ):
+        dxf.pen = prim[-1] if prim[0] in ("line", "circle") else None
         if prim[0] == "line":
             dxf.line(prim[1], prim[2], prim[3], prim[4], "SHEET")
         elif prim[0] == "circle":
             dxf.circle(prim[1], prim[2], prim[3], "SHEET")
         elif prim[0] == "image":
-            continue  # (a DXF of this kind, R12, holds no pictures)
+            if hasattr(dxf, "image"):  # (a DXF of this kind, R12, holds no pictures)
+                dxf.image(*prim[1:6])
         elif prim[4]:
             align = {"middle": "center", "end": "right"}.get(prim[6], "left")
             dxf.text(prim[1], prim[2], prim[3], prim[4], "SHEET", align)
+    dxf.pen = None
     for view in all_views(page):
         if not _get(view, "Visibility", True):
             continue
@@ -4433,13 +4693,7 @@ def export_dxf(page, path):
         try:
             dxf_object(dxf, obj)
         except Exception as exc:
-            warn("DXF: %s: %s" % (getattr(obj, "Label", "?"), exc))
-    from . import export
-
-    with export.whole(path, DrawingError) as part:
-        with open(part, "w", encoding="utf-8", newline="\r\n") as handle:
-            handle.write(dxf.to_text())
-    return path
+            warn("sheet: %s: %s" % (getattr(obj, "Label", "?"), exc))
 
 
 def _dxf_edge(dxf, edge, ox, oy, layer):
@@ -4702,11 +4956,15 @@ def dxf_object(dxf, obj):
         lines = list(obj.Text)
         size = _value(obj.TextSize)
         x, y = _value(obj.X), _value(obj.Y)
+        room = _value(_get(obj, "MaxWidth", 0.0))
+        if room > 0.0:  # (a note in a box: wrapped in it, from its left edge)
+            lines = [part for line in lines for part in _wrapped(line, size, room)]
         top = y - 0.7 * size + (len(lines) - 1) * size * NOTE_LINE / 2.0
         # (several lines start under one another, as on the sheet)
-        many = len(lines) > 1
+        many = len(lines) > 1 or room > 0.0
         align = "left" if many else "center"
-        left = x - NOTE_CHAR * size * max(map(len, lines)) / 2.0 if many else x
+        wide = room if room > 0.0 else max(text_width(line, size) for line in lines)
+        left = x - wide / 2.0 if many else x
         for i, line in enumerate(lines):
             dxf.text(left, top - i * size * NOTE_LINE, size, line, "TEXT", align)
     elif obj.TypeId == BALLOON:
@@ -4740,7 +4998,7 @@ def dxf_object(dxf, obj):
             # left out of the DXF, so of the AI's picture of the sheet too)
             from . import flatpattern_drawing
 
-            layout = core.table_layout(table_rows(obj), columns=flatpattern_drawing.COLUMNS)
+            layout = flatpattern_drawing.layout_of(obj)
             corner = (
                 _value(obj.X) - layout["width"] / 2.0,
                 _value(obj.Y) + layout["height"] / 2.0,
@@ -4980,12 +5238,18 @@ def _dxf_section_line(dxf, section):
         return
     # arrows at both ends point the way the section is seen (against `look`)
     lx, ly = -info["look"][0], -info["look"][1]
+    high = _label_size()
     for end in (a, b):
         tail = (end[0] - lx * 8.0, end[1] - ly * 8.0)
         dxf.line(tail[0], tail[1], end[0], end[1], "DIMENSIONS")
         _arrow(dxf, end, (lx, ly), "DIMENSIONS")
         dxf.text(
-            tail[0] - lx * 4.0, tail[1] - ly * 4.0, 5.0, section.SectionSymbol, "TEXT", "center"
+            tail[0] - lx * 6.5,
+            tail[1] - ly * 6.5 - high / 2.0,
+            high,
+            section.SectionSymbol,
+            "TEXT",
+            "center",
         )
 
 
@@ -5008,6 +5272,7 @@ DIM_PAST = 2.8  # mm an extension line goes past the dimension line
 CAPTION_DROP = 11.6  # mm from a view's lower edge to the foot of its caption
 NOTE_LINE = 2.25  # x h, from one line of a note to the next
 NOTE_CHAR = 0.62  # x h, how wide a letter of a note is on the whole
+LEVEL_BIT = 3.0  # mm of level line before an ASME radius or diameter
 KINK = 5.0  # mm of level line at a balloon
 CUT_PAST = 10.0  # mm a cut line goes past the part
 
@@ -5018,11 +5283,147 @@ def _label_size():
     return group.GetFloat("LabelSize", 5.0)
 
 
+_LETTERS = {}  # osifont, read once: {"font": it or None}
+
+
+def text_width(text, high):
+    """How wide a text with capitals `high` mm high is on the sheet (osifont's own letters: a
+    note in capitals started 12 mm too far right in the DXF)."""
+    if "font" not in _LETTERS:
+        try:
+            from . import drawing_pdf_export, drawing_pdf_font
+
+            font, why = drawing_pdf_font.load(drawing_pdf_export.font_path())
+            _LETTERS["font"] = None if why else font
+        except Exception as exc:
+            log("letters of the sheet: %s" % exc)
+            _LETTERS["font"] = None
+    font = _LETTERS["font"]
+    if font is None:
+        return NOTE_CHAR * high * len(text)
+    return font.width(text) / 1000.0 * high * core.FONT_SIZE
+
+
+def _wrapped(line, high, room):
+    """A line of a note cut at its spaces into lines no wider than `room` mm."""
+    out = [""]
+    for word in line.split(" "):
+        longer = word if not out[-1] else out[-1] + " " + word
+        if out[-1] and text_width(longer, high) > room:
+            out.append(word)
+        else:
+            out[-1] = longer
+    return out
+
+
+# A dimension with its two tolerances over one another, measured on the window's PDF (x the
+# number's height h): their height, how far behind the number, their feet above the number's middle,
+# how much lower the dimension's line runs.
+TOLERANCE, TOL_GAP, TOL_OVER, TOL_UNDER, TOL_DROP = 0.65, 0.42, 0.22, -0.83, 0.31
+
+
+def _stack_of(dxf, dim):
+    """{"main", "over", "under"} for a writer that sets tolerances over one another (SheetInk; a
+    DXF has them in one line), or None."""
+    if not getattr(dxf, "stacks", False):
+        return None
+    from . import drawing_annot
+
+    texts = drawing_annot.dimension_texts(dim)
+    if not texts or not (texts["over"] or texts["under"]):
+        return None
+    return None if texts["framed"] or len(texts["lines"]) > 1 else texts
+
+
+def _stacked(dxf, texts, middle, angle, high, layer):
+    small = TOLERANCE * high
+    first = text_width(texts["main"], high)
+    behind = max(text_width(texts[k] or "0", small) for k in ("over", "under"))
+    start = -(first + TOL_GAP * high + behind) / 2.0
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+
+    def put(along, up, size, text):
+        x = middle[0] + along * c - up * s
+        y = middle[1] + along * s + up * c
+        dxf.text(x, y, size, text, layer, "left", angle)
+
+    put(start, -high / 2.0, high, texts["main"])
+    start += first + TOL_GAP * high
+    put(start, TOL_OVER * high, small, texts["over"] or "0")
+    put(start, TOL_UNDER * high, small, texts["under"] or "0")
+
+
 def _dxf_centred(dxf, middle, angle, high, text, layer):
     """A text whose middle is at `middle`, written at an angle (degrees)."""
     a = math.radians(angle)
     foot = (middle[0] + math.sin(a) * high / 2.0, middle[1] - math.cos(a) * high / 2.0)
     dxf.text(foot[0], foot[1], high, text, layer, "center", angle)
+
+
+def _dxf_level(dxf, dim, origin, middle, high, text):
+    """A dimension laid out the ASME way (Y14.5): its text level, in a gap of its line, or at the
+    level end of a round one's leader. False for an angle (written as ISO's)."""
+    layer = "DIMENSIONS"
+    wide = high * (NOTE_CHAR * len(text) + 0.8)  # (the text and a little air)
+    tall = high * 1.8
+    lx, ly = middle
+    view = dim.References2D[0][0]
+    if dim.Type in core.LINEAR_TYPES:
+        p, q = dim.getLinearPoints()
+        a, b = (origin[0] + p.x, origin[1] - p.y), (origin[0] + q.x, origin[1] - q.y)
+        along = {"DistanceX": (1.0, 0.0), "DistanceY": (0.0, 1.0)}.get(dim.Type)
+        if along is None:
+            n = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+            along = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
+        up = (-along[1], along[0])
+        spots = []
+        for end in (a, b):
+            off = (lx - end[0]) * up[0] + (ly - end[1]) * up[1]
+            if abs(off) > 1e-6:
+                past = off + math.copysign(DIM_PAST, off)
+                tip = (end[0] + up[0] * past, end[1] + up[1] * past)
+                dxf.line(end[0], end[1], tip[0], tip[1], layer)
+            spots.append((end[0] - lx) * along[0] + (end[1] - ly) * along[1])
+        # half of the gap: where the line leaves the text's box
+        half = min(
+            wide / 2.0 / abs(along[0]) if abs(along[0]) > 1e-9 else 1e9,
+            tall / 2.0 / abs(along[1]) if abs(along[1]) > 1e-9 else 1e9,
+        )
+        low, top = sorted(spots)
+
+        def stroke(s, e):
+            if e - s > 1e-6:
+                ends = [(lx + along[0] * t, ly + along[1] * t) for t in (s, e)]
+                dxf.line(ends[0][0], ends[0][1], ends[1][0], ends[1][1], layer)
+
+        stroke(low, min(top, -half))
+        stroke(max(low, half), top)
+        for t, way in ((low, -1.0), (top, 1.0)):
+            at = (lx + along[0] * t, ly + along[1] * t)
+            _arrow(dxf, at, (along[0] * way, along[1] * way), layer)
+    elif dim.Type in ("Radius", "Diameter"):
+        name = dim.References2D[0][1]
+        info = edge_info(view, name if isinstance(name, str) else name[0])
+        if not info or "center" not in info:
+            return False
+        cx, cy = local_to_page(view, info["center"])
+        r = info["radius"] * scale_of(view)
+        side = 1.0 if lx >= cx else -1.0
+        knee = (lx - side * (wide / 2.0 + LEVEL_BIT), ly)
+        n = math.hypot(knee[0] - cx, knee[1] - cy)
+        if n < 1e-9:
+            return False
+        ux, uy = (knee[0] - cx) / n, (knee[1] - cy) / n
+        start = (cx - ux * r, cy - uy * r) if dim.Type == "Diameter" else (cx, cy)
+        dxf.line(start[0], start[1], knee[0], knee[1], layer)
+        dxf.line(knee[0], knee[1], lx - side * wide / 2.0, ly, layer)
+        _arrow(dxf, (cx + ux * r, cy + uy * r), (ux, uy), layer)
+        if dim.Type == "Diameter":
+            _arrow(dxf, start, (-ux, -uy), layer)
+    else:
+        return False
+    _dxf_centred(dxf, middle, 0.0, high, text, layer)
+    return True
 
 
 def _dxf_dimension(dxf, dim):
@@ -5036,7 +5437,10 @@ def _dxf_dimension(dxf, dim):
     text = dimension_text(dim)
     lx, ly = ox + _value(dim.X), oy + _value(dim.Y)
     layer = "DIMENSIONS"
-    drop = DIM_DROP * high
+    stack = _stack_of(dxf, dim) if dim.Type in core.LINEAR_TYPES else None
+    drop = (DIM_DROP + (TOL_DROP if stack else 0.0)) * high
+    if drawing_settings.level(page_of(dim)) and _dxf_level(dxf, dim, (ox, oy), (lx, ly), high, text):
+        return
     if dim.Type in core.LINEAR_TYPES:
         p, q = dim.getLinearPoints()  # (y down, from the view's centre)
         a = (ox + p.x, oy - p.y)
@@ -5065,7 +5469,10 @@ def _dxf_dimension(dxf, dim):
         dxf.line(a2[0], a2[1], b2[0], b2[1], layer)
         _arrow(dxf, a2, (a2[0] - b2[0], a2[1] - b2[1]), layer)
         _arrow(dxf, b2, (b2[0] - a2[0], b2[1] - a2[1]), layer)
-        _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
+        if stack:
+            _stacked(dxf, stack, (lx, ly), angle, high, layer)
+        else:
+            _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
     elif dim.Type in ("Radius", "Diameter"):
         name = dim.References2D[0][1]
         info = edge_info(view, name if isinstance(name, str) else name[0])

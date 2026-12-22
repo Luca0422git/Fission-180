@@ -19,6 +19,7 @@ from .. import log
 FREE_TOOLS = ("rename", "undo", "redo")  # what an AI may still call while names are owed
 _OWED = {}  # design name -> {object name: the label it was made with}
 _LATER = {}  # the same, of empty bodies: owed once they hold a solid (wait_for_solid)
+FROM_FILE = ("import_file",)  # (a file's parts have names: name_by_file)
 ASKED_BODY = ("new_body",)  # (made because the AI asked for one: named at once)
 from .catalog import NAMEABLE, SKETCH_TOOLS  # noqa: E402  (the tools that take a "name")
 FORCE = None  # a test of the rule itself: True turns it on whatever the environment says
@@ -182,15 +183,54 @@ def fresh(doc, before):
         return True
 
 
+def body_called(doc, name):
+    """Whether the body this call began has this name already (new_body "Lid", extrude "Lid")."""
+    try:
+        wanted = name.strip()
+        return any(
+            o.Label == wanted and o.Tip is not None and getattr(o.Tip, "BaseFeature", 1) is None
+            for o in _named_kinds(doc)
+            if _kind(o) == "body"
+        )
+    except Exception:
+        return False
+
+
 def unused_note(tool, name, made):
     """The sentence for a "name" that named nothing (the step went into a body there was)."""
     name = name.strip() if isinstance(name, str) else ""
     if not name or tool not in NAMEABLE or made:
         return ""
-    return (
-        " The name %r was not used: this made no new body or sketch (rename names the step or "
-        "the body)." % name
-    )
+    return " (No new body to call %r: something there has that name already.)" % name
+
+
+def name_by_file(tool, made):
+    """The bodies of an imported file take the name of the component they are alone in ("Leaf
+    A" of a STEP file; the file named the part, its solid is only "Body1"): an AI does not have
+    to name every solid of a bought assembly first."""
+    if tool not in FROM_FILE:
+        return
+    from .. import components
+
+    held = {}
+    for obj in made:
+        if _kind(obj) == "body":
+            holder = components.container_of(obj)
+            if holder is not None and not _default_label(holder):
+                held.setdefault(holder.Name, []).append((obj, holder.Label))
+    for rows in held.values():
+        for i, (obj, label) in enumerate(rows):
+            if _default_label(obj):
+                obj.Label = label if i == 0 else "%s %d" % (label, i + 1)
+
+
+def with_names(text, made):
+    """The answer with the name beside the id: "Its id is 'Sketch1' (shown as 'Outline')"."""
+    for obj in made:
+        said = "Its id is %r" % obj.Name
+        if obj.Label != obj.Name and said in text and said + " (shown as" not in text:
+            text = text.replace(said, "%s (shown as %r)" % (said, obj.Label), 1)
+    return text
 
 
 def apply_name(tool, name, made):
