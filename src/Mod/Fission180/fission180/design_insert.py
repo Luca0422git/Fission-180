@@ -327,7 +327,9 @@ def _take_parts(comp, other, parts):
     wanted = {p["name"]: p for p in parts}
     for feature in copy_features(comp):
         name = getattr(feature, "SourceName", "") or (feature.Source.Name if feature.Source else "")
-        if name not in wanted:
+        source = feature.Source
+        moved = source is not None and bodies.alive(source) and not _in_its_row(comp, feature, source)
+        if name not in wanted or moved:  # (moved: in another component of its design since)
             old = copy_body(feature)
             if old is not None:
                 bodies.remove_body(old)
@@ -341,13 +343,12 @@ def _take_parts(comp, other, parts):
     for part in parts:
         feature = have.get(part["name"])
         if feature is None:
-            _add_copy(doc, comp, other.getObject(part["name"]))
-            feature = [f for f in copy_features(comp) if f.Source is not None][-1]
+            feature = _add_copy(doc, comp, other.getObject(part["name"])).BaseFeature
         bodies.add_prop(feature, "App::PropertyString", "SourceName", "Linked", "", True)
         bodies.add_prop(feature, "App::PropertyBool", CHOSEN, "Linked", "", True)
         feature.SourceName = part["name"]
         setattr(feature, CHOSEN, True)
-        feature.Shape = part["shape"]
+        feature.Shape = _in_row(comp, feature, part["shape"])
         body = copy_body(feature)
         if body is None:
             continue
@@ -358,6 +359,22 @@ def _take_parts(comp, other, parts):
             setattr(body, appearance.PROP, part["look"])
         for step in body.Group:
             step.touch()
+    _drop_empty_rows(comp)
+
+
+def _in_row(comp, feature, shape):
+    """`shape`, in the coordinates of the other design, as the copy feature has to hold it: in
+    those of the row it is in. (The rows of a configured design stay where they were made: where
+    a configuration has the component is in its solids.)"""
+    place, holder = App.Placement(), components.container_of(feature)
+    while holder is not None and holder is not comp:
+        place = holder.Placement.multiply(place)
+        holder = components.container_of(holder)
+    if place.isIdentity():
+        return shape
+    moved = shape.copy()
+    moved.Placement = place.inverse().multiply(moved.Placement)
+    return bodies.baked(moved)
 
 
 def switch_configuration(component, row_id):
@@ -570,11 +587,17 @@ def sync_bodies(component, other):
             _add_copy(doc, component, source)
             log("%s: %s came in" % (component.Label, source.Label))
             changed = True
+    return _drop_empty_rows(component) or changed
+
+
+def _drop_empty_rows(component):
+    """Rows with nothing left in them go. True when one went."""
+    gone = False
     for row in linked_rows(component):  # deepest first
         if not list(row.Group):
-            doc.removeObject(row.Name)
-            changed = True
-    return changed
+            component.Document.removeObject(row.Name)
+            gone = True
+    return gone
 
 
 # -- the other design's components, as rows ------------------------------------------------------
@@ -624,9 +647,11 @@ def _in_its_row(comp, feature, source):
 
 def _sync_rows(comp):
     """The rows named and placed like the components they show. A design FreeCAD read in part
-    (only the bodies linked) has no components: the rows stay as they are. True when one
-    changed."""
+    (only the bodies linked) has no components: the rows stay as they are, and so do those of a
+    component that shows one configuration (_in_row). True when one changed."""
     changed = False
+    if configuration_of(comp) is not None:
+        return False
     done = set()
     for feature in copy_features(comp):
         source = feature.Source

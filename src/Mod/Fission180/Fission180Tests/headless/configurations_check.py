@@ -389,7 +389,17 @@ def themes():
 
 
 def _volumes(comp):
-    return sorted(round(b.Shape.Volume, 6) for b in components.bodies_in(comp.Document, comp))
+    return sorted(round(b.Shape.Volume, 6) for b in _bodies(comp))
+
+
+def _bodies(comp):
+    return components.bodies_in(comp.Document, comp, recursive=True)
+
+
+def _boxes(comp):
+    """Where its bodies stand in the design: [x min, x max] of each, smallest first."""
+    boxes = [bodies.global_shape(b).BoundBox for b in _bodies(comp)]
+    return sorted((round(b.XMin, 3), round(b.XMax, 3)) for b in boxes)
 
 
 def _source(folder):
@@ -835,11 +845,32 @@ def assembly_rows():
     check(left == [], "no copy is left in the folder", left)
     outer = App.newDocument("Outer")
     outer.saveAs(os.path.join(folder, "Outer.FCStd"))
+    comp.Placement = App.Placement(App.Vector(100, 0, 0), App.Rotation())  # (away from the origin)
+    doc.recompute()
+    doc.save()
     whole = design_insert.insert_linked(outer, doc, configuration=large)
     check(_volumes(whole) == [500, 2170], "the assembly inserted as Large", _volumes(whole))
+    rows_in = design_insert.linked_rows(whole)
+    check(len(rows_in) == 1, "with a row for the bracket", [r.Label for r in rows_in])
+    stand = _boxes(whole)
+    check(min(x for x, _y in stand) >= 100, "standing where it stands there", stand)
+    outer.recompute()
+    design_insert.refresh(outer)
+    outer.recompute()
+    check(_boxes(whole) == stand, "and after an update", _boxes(whole))
+    design_insert.switch_configuration(whole, small)
+    check(_volumes(whole) == [500, 920], "switched to the small one", _volumes(whole))
+    check(min(x for x, _y in _boxes(whole)) >= 100, "in the same place", _boxes(whole))
     App.setActiveDocument(doc.Name)
     design_insert.break_link(comp)
     check(column not in core.resolve(conf.load(doc), small), "Break Link: the Insert column goes")
+    doc.undo()
+    comp.Placement = App.Placement(App.Vector(300, 0, 0), App.Rotation())
+    doc.recompute()
+    doc.save()
+    # (reads the file again: `doc` and `comp` are gone after it)
+    design_insert.get_latest(whole)
+    check(min(x for x, _y in _boxes(whole)) >= 300, "Get Latest: moved with it", _boxes(whole))
 
 
 def rules():

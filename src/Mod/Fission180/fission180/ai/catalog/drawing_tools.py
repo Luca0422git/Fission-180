@@ -714,8 +714,8 @@ define(
     "revision_table (revisions: [{description, by, date}] are added; one a sheet), "
     "configuration_table (a row for each configuration of the design), bend_note (a "
     "flat pattern view: along bends, default all), parts_list (the view's components, with "
-    "balloons), bend_table (a flat pattern view), balloon (view, component: a part number or body "
-    "id), center_marks (on every circle that has none) or sketch (shapes of your own on the sheet, "
+    "balloons), bend_table (a flat pattern view), balloon (view, component: part number or body "
+    "id), center_marks (on every circle without one) or sketch (shapes of your own on the sheet, "
     "or in a view's own mm with view). at: a table's top-left corner. Notes and tables follow the "
     "design. Answers the ids.",
     schema(
