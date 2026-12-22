@@ -247,7 +247,7 @@ def _quoted(text):
     """A text as an XML attribute (without the characters XML cannot hold at all)."""
     text = re.sub("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]", "", str(text))
     text = " ".join(text.split())
-    for sign, name in (("&", "&amp;"), ("<", "&lt;"), (">", "&gt;"), ('"', "&quot;")):
+    for sign, name in (("&", "&amp;"), ("<", "&lt;"), ('"', "&quot;")):
         text = text.replace(sign, name)
     return text
 
@@ -259,7 +259,8 @@ def _rows(form, table):
 
 
 def colour_word(colour, opacity=1.0):
-    """(r, g, b) from 0 to 1 as 3MF writes it: "#B34D1A", with the opacity when see-through."""
+    """(r, g, b) from 0 to 1 as 3MF writes it: two hex digits each after a #, the opacity
+    after them when see-through."""
     parts = list(colour[:3]) + ([opacity] if opacity < 1.0 else [])
     return "#" + "".join("%02X" % int(round(255.0 * min(1.0, max(0.0, c)))) for c in parts)
 
