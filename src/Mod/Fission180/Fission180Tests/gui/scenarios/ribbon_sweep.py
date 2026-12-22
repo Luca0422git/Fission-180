@@ -30,6 +30,9 @@ INTENDED = {
     "Derive": "Save",  # Derive takes the saved design: an unsaved one is saved first
     "Insert Derive": "Save",  # the source is kept relative to this design: saved first
     "3D Print": "3D Print",
+    "Create Configured Design": "Configuration Table: Sweep",
+    "Configuration Table": "Configuration Table: Sweep",
+    "Export Configurations": "Export Configurations",
     "Sheet Metal Rules": "Sheet Metal Rules",  # the rules window (sheetmetal_rules_ui)
     "Export": "Export",
     "Export Everything": "Export everything to",  # the folder picker
