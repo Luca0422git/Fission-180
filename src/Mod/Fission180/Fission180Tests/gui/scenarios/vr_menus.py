@@ -371,7 +371,12 @@ def a_open_palette():
     expected = tab_bigs("solid")
     h.check("A the inner arc: SOLID's pinned tools in the ribbon's order", st.get("tools") == expected,
             (st.get("tools"), expected))
-    titles = [g["title"] for g in solid_groups()]
+    # (CONFIGURE's tools are in ASSEMBLE's place: the ring keeps its size)
+    titles = [g["title"] for g in solid_groups() if g["title"] != "CONFIGURE"]
+    h.check("A CONFIGURE's tool is on the ring", "Create Configured Design" in st["tools"], st["tools"])
+    kept = [palette()._context(group_index("ASSEMBLE"), label)[1]
+            for label in ("New Component", "Create Configured Design", "Configuration Table")]
+    h.check("A a pin there is kept under its own panel", kept == ["assemble", "configure", "configure"], kept)
     h.check("A the ring: SOLID's groups", st.get("groups") == titles, (st.get("groups"), titles))
     panel = fake_panels.find(vm().PALETTE)
     h.check("A a palette panel on the left controller", panel is not None and panel.parent is ctx().room.left)

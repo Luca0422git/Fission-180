@@ -100,13 +100,33 @@ class PaletteArcs(unittest.TestCase):
         from fission180 import ribbon_config as cfg
 
         solid = [t for t in cfg.TABS if t["id"] == "solid"][0]
-        layout = core.palette_layout([(g["title"], list(g["big"])) for g in solid["groups"]])
+        places = core.with_guests([(g, list(g["big"])) for g in solid["groups"]])
+        layout = core.palette_layout([(p[0][0]["title"], sum((b for _g, b in p), [])) for p in places])
         self.assertTrue(near(layout.tools.r0, core.RING_INNER_M))
         slot = layout.tools.slots[0]
         self.assertGreaterEqual((slot.hi - slot.lo) * layout.tools.mid, core.SLOT_M - 1e-4)
         # a number pad fits in the hole (another workstream puts it there)
         self.assertGreater(core.RING_INNER_M, 0.12)
         self.assertLess(core.RING_OUTER_M, 0.25)
+
+    def test_the_ring_is_the_size_luca_knows(self):
+        self.assertEqual((core.RING_INNER_M, round(core.RING_OUTER_M, 6)), (0.163, 0.219))
+
+    def test_configure_shares_assembles_place(self):
+        """Every tool of every tab is on the ring once, in one place only."""
+        from fission180 import ribbon_config as cfg
+
+        for tab in cfg.TABS:
+            groups = [(g, list(g["big"])) for g in tab["groups"]]
+            places = core.with_guests(groups)
+            self.assertEqual(
+                sorted(id(g) for p in places for g, _b in p), sorted(id(g) for g, _b in groups)
+            )
+            for place in places:
+                ids = [g["id"] for g, _b in place]
+                self.assertIn(ids[1:], ([], ["configure"]), tab["id"])
+        alone = core.with_guests([(cfg.CONFIGURE, ["x"])])
+        self.assertEqual(alone, [[(cfg.CONFIGURE, ["x"])]])
 
     def test_many_tools_push_the_ring_out(self):
         many = core.palette_layout([("A", ["t%d" % i for i in range(40)])])

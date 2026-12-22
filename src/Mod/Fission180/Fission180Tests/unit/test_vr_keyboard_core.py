@@ -165,7 +165,7 @@ class PadClearTest(unittest.TestCase):
     def test_the_old_place_overlapped_the_pad(self):
         width, height = core.size()
         old = core.rect(width, height, core.KEYBOARD_LEFT, core.KEYBOARD_TOP)
-        pad = self.pad(0.163)  # (the ring's size when that was measured, before CONFIGURE)
+        pad = core.pad_rect()
         self.assertTrue(core.overlap(old, pad))
         across = min(old[2], pad[2]) - max(old[0], pad[0])
         down = min(old[3], pad[3]) - max(old[1], pad[1])
