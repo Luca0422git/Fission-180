@@ -183,10 +183,14 @@ def fresh(doc, before):
 
 
 def body_called(doc, name):
-    """Whether the body worked in has this name already (new_body "Lid", then extrude "Lid")."""
+    """Whether the body this call began has this name already (new_body "Lid", extrude "Lid")."""
     try:
         wanted = name.strip()
-        return any(o.Label == wanted for o in _named_kinds(doc) if _kind(o) == "body")
+        return any(
+            o.Label == wanted and o.Tip is not None and getattr(o.Tip, "BaseFeature", 1) is None
+            for o in _named_kinds(doc)
+            if _kind(o) == "body"
+        )
     except Exception:
         return False
 

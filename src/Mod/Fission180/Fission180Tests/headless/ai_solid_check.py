@@ -122,6 +122,7 @@ def main():
         case_check_print,
         case_bevel,
         case_bridges,
+        case_same_name,
         case_plane_offset,
         case_end_of_a_run,
         case_gears_mesh,
@@ -1508,6 +1509,16 @@ def case_check_print():
     _print(ok, "a lid is printed upside down, and its wall is thin: %s" % row)
 
 
+def case_same_name():
+    do("new_design", {"name": "Tin"})
+    do("primitive", {"kind": "box", "length": 9, "width": 9, "height": 9, "name": "Tin"})
+    do("new_body", {"label": "Lid"})
+    lid = {"plane": "XY", "offset": 20, "name": "Lid outline", "geometry": [{"rect": [0, 0, 9, 9]}]}
+    do("create_sketch", lid)
+    text = do("extrude", {"profile": "Lid outline", "distance": 2, "name": "Lid"})
+    _print("was not used" not in text, "the new body is called that already: %s" % text[-120:])
+
+
 def case_bridges():
     """A slot's roof held on both sides is a bridge up to 15 mm; a wide one and a ledge are not."""
     for wide, bridged in ((12, True), (22, False)):
@@ -1541,8 +1552,7 @@ def case_bevel():
     do("primitive", {"kind": "cylinder", "diameter": 10, "height": 40, "name": "Post"})
     disc = {"plane": "XY", "offset": 40, "name": "Disc", "geometry": [{"circle": [0, 0, 16]}]}
     do("create_sketch", disc)
-    text = do("extrude", {"profile": "Disc", "distance": 5, "name": "Post"})
-    _print("was not used" not in text, "the body is called that already: %s" % text[-120:])
+    do("extrude", {"profile": "Disc", "distance": 5})
     ring = {"type": "circle", "radius": 5, "at": {"axis": "z", "value": 40}, "count": 1}
     text = do("chamfer", {"edges": ring, "distance": 12, "distance2": 11})
     _print("1 edge" in text and "z 28 to 40" in text, "where a bevel lies: %s" % text[-200:])
