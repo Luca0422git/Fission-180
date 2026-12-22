@@ -633,6 +633,7 @@ def _answered(qid, text, facts):
         return bool(
             re.search(_NUMBER + r"\s?mm\s?(thick|sheet|plate|steel|aluminium)", text)
             or re.search(_THIN_METAL, text)
+            or sheet_thickness(text)
         ) or has(text, "gauge", "ga")
     if qid == "cutter_file":
         return has(text, "dxf", "dwg", "svg")
@@ -1378,6 +1379,29 @@ _THIN_METAL = (
 )
 
 
+_SHEET = r"(?:steel|stainless|galvani[sz]ed|zinc|alumini?um|brass|copper|tin|metal|sheet)"
+_THICK = r"(?<![0-9./x-])(\d+/\d+|\d+(?:\.\d+)?|\.\d+)\s?(mm|in|inch|inches|\")(?![a-z0-9])"
+_THICKNESS = (  # "1 mm galvanised steel", "2 mm thick", "sheet steel of 1 mm", "thickness 1.5 mm"
+    _THICK + r" ?(?:thick\b|(?:\w+ ){0,2}?" + _SHEET + r"\b)",
+    r"\b" + _SHEET + r" (?:\w+ ){0,2}?(?:of |is |in |, ?)?" + _THICK
+    + r"(?! ?(?:x|by|long|wide|high|tall|deep|holes?|slots?|screws?|radius|from|apart|flanges?|walls?|"
+    r"sides?|hems?|gap)\b)",
+    r"\bthickness (?:of |is |= ?|: ?)?" + _THICK,
+)  # fmt: skip
+
+
+def sheet_thickness(text):
+    """The thickness of the sheet a request names ("1 mm"), or "": "sheet steel of 1 mm" was
+    asked for its thickness again, with 1.5 mm as the default."""
+    for pattern in _THICKNESS:
+        for found in re.finditer(pattern, text):
+            top, _bar, under = found.group(1).partition("/")
+            size, unit = float(top) / float(under or 1), found.group(2)
+            if 0 < size <= (6 if unit == "mm" else 0.25):
+                return "%g %s" % (size, "mm" if unit == "mm" else "in")
+    return ""
+
+
 _A_THING = r"^\s*(?:please )?(?:make |create |design |model |build )?(?:me )?an? "
 
 
@@ -1451,9 +1475,10 @@ def _second_sheet(text):
         ),
         _step(
             "flange",
-            "the lid's plate from a sketch over the box, then its edges down: leave it wider than "
-            "the box by the sheet, the play and most of the bend radius each side (a round bend "
-            "over a sharp corner)",
+            "the lid's plate from a sketch over the box, then its edges down: each side as much "
+            "wider than the box as the sheet and the play. Its round bend (inside radius r) meets "
+            "the box's sharp edge: with a play under r lift the lid by r - sqrt(r^2 - (r - play)^2) "
+            "(0.2 mm for r 1, play 0.4)",
             {"kind": "base"},
         ),
         _step("check_design", "the lid and the box must not overlap (it says where)"),
@@ -1515,8 +1540,12 @@ def _route_sheet(text, facts, target):
     else:
         goal = "a sheet metal part and its flat pattern for the cutter"
         steps += _new_design_step(facts) if fresh or not solids else []
+        said = sheet_thickness(text)
         steps += [
-            _step("sheet_metal_rule", "the sheet's thickness, bend radius and K-factor"),
+            _step(
+                "sheet_metal_rule",
+                "the sheet's thickness%s, bend radius and K-factor" % (said and " (%s)" % said),
+            ),
             _step("create_sketch", "the outline of the base plate (or the side profile)"),
             _step(
                 "flange",

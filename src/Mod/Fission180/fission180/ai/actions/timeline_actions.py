@@ -278,7 +278,7 @@ def _read(obj, kind):
 
 @action("get_step")
 def get_step(ctx, args):
-    from ... import joints, timeline_ops
+    from ... import flatpattern, joints, timeline_ops
 
     obj = ctx.resolve(args["step"])
     doc = obj.Document
@@ -308,6 +308,15 @@ def get_step(ctx, args):
         info["note"] = "edit_step changes its limits, offset, angle, flip; drive_joint moves it."
     elif kind == "sketch":
         info["note"] = "A sketch: read it with get_sketch."
+    elif flatpattern.is_flat_pattern(obj):
+        from .sheetmetal_actions import flat_definition
+
+        info["kind"] = "flat_pattern"
+        info["note"] = 'edit_step set {"face": selector} lays it flat from another face.'
+        try:
+            info["definition"] = flat_definition(obj)
+        except Exception as exc:
+            info["definition_error"] = str(exc)
     else:
         try:
             read = _read(obj, kind)
@@ -618,14 +627,17 @@ def _redefine_sketch_plane(ctx, sketch, plane):
 
 @action("edit_step")
 def edit_step(ctx, args):
-    from ... import joints, parameters_core
+    from ... import flatpattern, joints, parameters_core
     from .. import formulas
     from .assemble_actions import edit_joint
+    from .sheetmetal_actions import edit_flat
 
     obj = ctx.resolve(args["step"])
     doc = obj.Document
     if joints.is_joint(obj):
         return edit_joint(ctx, obj, dict(args.get("set") or {}))
+    if flatpattern.is_flat_pattern(obj):
+        return edit_flat(ctx, obj, dict(args.get("set") or {}))
     kind = step_kind(obj)
     changes = dict(args.get("set") or {})
     if kind is None:

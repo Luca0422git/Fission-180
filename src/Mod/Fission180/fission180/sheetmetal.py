@@ -34,7 +34,7 @@ The contract of the SHEET METAL builders (wave 6; extend it, never rename or rem
 
 import json
 
-from . import bodies, log, sheetmetal_core as core, warn
+from . import bodies, log, sheetmetal_core as core, sheetmetal_formulas as formulas, warn
 
 STORE_NAME = "SheetMetalRules"
 RULE_PROP = "Fission180SheetMetalRule"
@@ -83,11 +83,6 @@ def _stray_stores(doc):
     return found
 
 
-def _stored(obj):
-    rules = json.loads(obj.RulesJson or "[]")
-    return [r for r in rules if isinstance(r, dict) and r.get("name")]
-
-
 def design_rules(doc):
     """The rules In This Design: the store's, then those only a copied store has (an
     inserted design's own rules; the next save_rule keeps them in the store)."""
@@ -95,13 +90,13 @@ def design_rules(doc):
     rules = [core.library_rule(core.DEFAULT_RULE)]
     if obj is not None:
         try:
-            rules = _stored(obj)
+            rules = formulas.read(obj)
         except Exception as exc:
             warn("sheet metal rules of %s unreadable: %s" % (doc.Name, exc))
     names = {r["name"] for r in rules}
     for stray in _stray_stores(doc):
         try:
-            extra = _stored(stray)
+            extra = formulas.read(stray)
         except Exception:
             continue
         for rule in extra:
@@ -122,6 +117,16 @@ def _uses(doc, name):
     return [b for b in sheet_metal_bodies(doc, used_up=True) if body_rule_name(b) == name]
 
 
+def rule_changed(doc, name):
+    """The bodies that follow the rule `name` are to be computed again."""
+    for body in _uses(doc, name):
+        for feature in getattr(body, "Group", []):
+            try:
+                feature.touch()
+            except Exception:
+                pass
+
+
 def save_rule(doc, rule):
     """Add the rule to the design or replace the one with its name. The bodies that follow it
     are marked to recompute (their steps read rule_for_body when they run)."""
@@ -131,13 +136,8 @@ def save_rule(doc, rule):
     obj = rules_object(doc, create=True)
     rules = [r for r in design_rules(doc) if r["name"] != rule["name"]]
     rules.append(dict(rule))
-    obj.RulesJson = json.dumps(rules)
-    for body in _uses(doc, rule["name"]):
-        for feature in getattr(body, "Group", []):
-            try:
-                feature.touch()
-            except Exception:
-                pass
+    formulas.write(obj, rules)
+    rule_changed(doc, rule["name"])
     log("sheet metal rule '%s' saved" % rule["name"])
 
 
@@ -151,12 +151,13 @@ def delete_rule(doc, name):
     obj = rules_object(doc)
     if obj is None:
         return
-    obj.RulesJson = json.dumps([r for r in design_rules(doc) if r["name"] != name])
+    formulas.write(obj, [r for r in design_rules(doc) if r["name"] != name])
     for stray in _stray_stores(doc):
         try:
-            kept = [r for r in _stored(stray) if r["name"] != name]
-            if len(kept) != len(_stored(stray)):
-                stray.RulesJson = json.dumps(kept)
+            held = formulas.read(stray)
+            kept = [r for r in held if r["name"] != name]
+            if len(kept) != len(held):
+                formulas.write(stray, kept)
         except Exception:
             pass
 

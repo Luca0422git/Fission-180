@@ -26,6 +26,10 @@ LENGTH_TEXT = (
     " A text with its unit is taken too (\"1 1/2 in\", \"3/4 in\", \"38 mm\"); without a "
     "unit it is in the design's units."
 )
+LENGTH_ONCE = (
+    "A length also takes a text with its unit (\"1 1/2 in\", \"38 mm\"; no unit: the design's "
+    "units) or a parameter's name or formula."
+)
 _MM_WORD = re.compile(r"\bmm\b")
 
 EDGE_TYPES = ("line", "circle", "ellipse", "bspline")
@@ -891,6 +895,12 @@ def is_length(schema_obj, name=None):
     if "number" not in kinds:
         return False
     return name in LENGTH_NAMES or bool(_MM_WORD.search(schema_obj.get("description") or ""))
+
+
+def without_unit_text(text):
+    """An argument's description without the sentence about units every length carries: a page on
+    a tool says it once (flange's help said it 15 times)."""
+    return (text or "").replace(LENGTH_TEXT, "").replace(LENGTH_TEXT.strip(), "").strip()
 
 
 def lengths_take_text(schema_obj, name=None):

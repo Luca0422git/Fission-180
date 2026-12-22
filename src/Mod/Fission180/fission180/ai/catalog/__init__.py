@@ -627,7 +627,10 @@ def tool_help(name):
     args = entry["input_schema"].get("properties") or {}
     needed = entry["input_schema"].get("required") or []
     lines = ["%s (%s): %s" % (name, entry["ribbon"], entry["description"]), "", "Arguments:"]
+    if any(kit.LENGTH_TEXT.strip() in (spec.get("description") or "") for spec in args.values()):
+        lines[-1] = "Arguments (%s):" % kit.LENGTH_ONCE.rstrip(".")
     for key, spec in args.items():
+        text = kit.without_unit_text(spec.get("description"))
         kind = spec.get("type", "")
         kind = " or ".join(kind) if isinstance(kind, list) else kind
         if "enum" in spec:
@@ -639,7 +642,7 @@ def tool_help(name):
                 " (required)" if key in needed else "",
                 kind,
                 ", default %s" % json.dumps(spec["default"]) if "default" in spec else "",
-                ". " + spec["description"] if spec.get("description") else "",
+                ". " + text if text else "",
             )
         )
     if entry["examples"]:
