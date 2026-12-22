@@ -21,6 +21,7 @@ from . import transactions
 from .compat import QtCore
 
 ICONS = {
+    "Form": "form_create",
     "Combine": "combine",
     "SplitBody": "split_body",
     "MoveCopy": "move",

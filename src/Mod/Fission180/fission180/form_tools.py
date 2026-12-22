@@ -368,3 +368,20 @@ def _uncrease(cage, picks, values, context):
 # (setdefault: a tool of the same name in its owner's file counts)
 TOOLS.setdefault("Crease", Tool("Crease", ["edges"], [], _crease))
 TOOLS.setdefault("UnCrease", Tool("UnCrease", ["edges"], [], _uncrease))
+
+
+def _box(cage, picks, values, context):
+    """A stand-in until form_create's Box is there: round the origin."""
+    size = [values[k] for k in ("length", "width", "height")]
+    new = fc.box(*size, [values[k] for k in ("length_faces", "width_faces", "height_faces")])
+    first = len(cage.faces)
+    return join(cage, new), {"faces": list(range(first, first + len(new.faces)))}
+
+
+TOOLS.setdefault("Box", Tool(
+    "Box", [],
+    [number("length", "Length", 40, low=0.01), number("width", "Width", 40, low=0.01),
+     number("height", "Height", 40, low=0.01), count("length_faces", "Length Faces", 2, high=100),
+     count("width_faces", "Width Faces", 2, high=100),
+     count("height_faces", "Height Faces", 2, high=100)],
+    _box, needs_cage=False))  # fmt: skip
