@@ -8,10 +8,12 @@ with the mouse and keyboard: the PLASTIC tab, its buttons and menus, clicks on s
 points, edges and browser rows, typing into the dialog's fields, dragging its arrows,
 double-clicking the timeline, Esc / OK / Cancel, Undo / Redo."""
 
+import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
+
 from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
@@ -27,6 +29,11 @@ BASE = 60 * 40 * 20 - 56 * 36 * 18  # 11712
 LID_PLATE = 60 * 40 * 2  # 4800
 LID_SHELL = 60 * 40 * 10 - 56 * 36 * 8  # 7872
 GROOVE = 1.1 * 6.2 * 3.2  # 21.824: one snap fit's groove with the default rule
+# the room for the 1 mm rounding at the hook's base, taken off the rim it would stand in, 0.1
+# clear of it: along the 6.2 mm, at its two corners, the 0.1 mm of its sides in the wall, and
+# the 0.1 mm between the hook and the wall it touches
+ROOM = (1.0 - math.pi / 4.0) * (6.2 + 2 * 0.1) + 2 * (5.0 / 3.0 - math.pi / 2.0) + 0.1 * 6.2
+CUT = GROOVE + ROOM  # what the wall beside a hook that touches it loses
 
 
 def near(a, b, tol=1e-6):

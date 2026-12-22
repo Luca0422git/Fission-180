@@ -11,7 +11,8 @@ the beam there, so no other body (said in the dialog), the hook alone. Parallel;
 Distance: an arrow for the base's length, the base stands above the lid, dragged 4 mm
 longer it grows by its section times the drag; To Next again: as before. Automatic,
 a click on the sketch's browser row: 3 points; Aligned: the catches face away from the
-middle, two grooves in the side walls (2 x 21.824) and a note that one snap fit found no
+middle, two grooves in the side walls (2 x 21.824, and the room for the rounding at each
+hook) and a note that one snap fit found no
 wall. Independent with the angles 0, 180, 90: the same two grooves. Catch Length 1 (shorter
 than the lead-in ramp): held at the smallest that fits, with the note (refused before
 2026-12-18). Esc: nothing left.
@@ -20,6 +21,8 @@ Then the base and the lid as components, the lid's component moved up 20 (its li
 part is left out with a note (the same one groove). An empty design: Snap Fit and Lip say
 what they need, no dialog.
 """
+
+import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -181,7 +184,7 @@ def aligned():
     ps.settle(ps.snap_panel)
     p = ps.snap_panel()
     cut = -base_change()
-    h.check("Aligned: two grooves in the side walls", ps.near(cut, 2 * ps.GROOVE, 1e-6), cut)
+    h.check("Aligned: two grooves in the side walls", ps.near(cut, 2 * ps.CUT, 1e-6), cut)
     h.check("the note: one snap fit found no wall", "1 of 3" in ps.message(p), ps.message(p))
     h.check("Face In shown for Aligned", p.inward.isVisible())
     ps.choose(p.rotation, "Independent")
@@ -199,7 +202,7 @@ def independent_angles():
     p = ps.snap_panel()
     h.check("the angles taken", p.options["angles"] == [0.0, 180.0, 90.0], p.options["angles"])
     cut = -base_change()
-    h.check("Independent 0 / 180: the same two grooves", ps.near(cut, 2 * ps.GROOVE, 1e-6), cut)
+    h.check("Independent 0 / 180: the same two grooves", ps.near(cut, 2 * ps.CUT, 1e-6), cut)
     turns = sorted(k for k in p.arrows if k.startswith("angle"))
     h.check("a rotation handle per snap fit", turns == ["angle1", "angle2", "angle3"], turns)
     handle = p.arrows.get("angle1")
@@ -216,7 +219,7 @@ def turned_one():
     h.check("the others kept their angles", p.options["angles"][1:] == [180.0, 90.0])
     h.check("the Angles field follows", p.angles.text().startswith("%g" % first), p.angles.text())
     cut = -base_change()
-    h.check("the right groove changed", not ps.near(cut, 2 * ps.GROOVE, 1e-6), cut)
+    h.check("the right groove changed", not ps.near(cut, 2 * ps.CUT, 1e-6), cut)
     ps.choose(p.rotation, "Aligned")
 
 
@@ -246,8 +249,9 @@ def aligned_to_face():
     # the right hook now faces into the box: its groove box only grazes the right wall (the
     # 0.1 clearance behind the catch: 0.1 x 6.2 x 3.2); the left one cuts its groove; the
     # middle one finds no wall
-    graze = 0.1 * 6.2 * 3.2
-    h.check("the catches face away from it", ps.near(cut, ps.GROOVE + graze, 1e-6), cut)
+    # (that hook stands in the wall: its rounding needs room along its two 2 mm sides only)
+    graze = 0.1 * 6.2 * 3.2 + (1.0 - math.pi / 4.0 + 0.1) * 4.0
+    h.check("the catches face away from it", ps.near(cut, ps.CUT + graze, 1e-6), cut)
     h.check("the note: one found no wall", "1 of 3" in ps.message(p), ps.message(p))
     ps.ui.click(p.align_field.clear)
 
@@ -256,7 +260,7 @@ def align_cleared():
     ps.settle(ps.snap_panel)
     p = ps.snap_panel()
     cut = -base_change()
-    h.check("cleared: the middle of the points again", ps.near(cut, 2 * ps.GROOVE, 1e-6), cut)
+    h.check("cleared: the middle of the points again", ps.near(cut, 2 * ps.CUT, 1e-6), cut)
     ps.ui.click(p.align_field.button)
 
 
@@ -283,7 +287,7 @@ def aligned_to_edge():
 def edge_cleared():
     ps.settle(ps.snap_panel)
     p = ps.snap_panel()
-    h.check("cleared again", ps.near(-base_change(), 2 * ps.GROOVE, 1e-6), base_change())
+    h.check("cleared again", ps.near(-base_change(), 2 * ps.CUT, 1e-6), base_change())
     ps.ui.click(p.other_field.button)
 
 
@@ -301,7 +305,7 @@ def other_picked():
         p.other_field.button.text() == "Base",
         p.other_field.button.text(),
     )
-    h.check("still the grooves", ps.near(-base_change(), 2 * ps.GROOVE, 1e-6), base_change())
+    h.check("still the grooves", ps.near(-base_change(), 2 * ps.CUT, 1e-6), base_change())
     ps.toggle(p.hide_other)
 
 
@@ -330,7 +334,11 @@ def refused():
         held > 1 and not core.validate(dict(p.options, catch_length=held)),
         held,
     )
-    h.check("the note says so", "1 mm does not fit: limited to" in p.limit_note.text(), p.limit_note.text())
+    h.check(
+        "the note says so",
+        "1 mm does not fit: limited to" in p.limit_note.text(),
+        p.limit_note.text(),
+    )
 
 
 def ok_refused():
@@ -375,7 +383,9 @@ def across_components():
     if not h.check("the dialog", p is not None):
         return
     cut = -base_change()
-    h.check("the groove in the base component: 21.824", ps.near(cut, ps.GROOVE, 1e-6), cut)
+    h.check(
+        "the groove in the base component, and the rounding's room", ps.near(cut, ps.CUT, 1e-6), cut
+    )
     added = ps.volume(s["lid"]) - 4800.0
     h.check("the hook on the lid component", 150 < added < 165, added)
     from fission180 import bodies
@@ -422,7 +432,7 @@ def hooks_back_on_lid():
     from fission180 import bodies
 
     h.check("cleared: the hooks on the lid again", bodies.body_of(p.target) is s["lid"])
-    h.check("and the groove again", ps.near(-base_change(), ps.GROOVE, 1e-6), base_change())
+    h.check("and the groove again", ps.near(-base_change(), ps.CUT, 1e-6), base_change())
     ps.ok()
 
 
@@ -442,7 +452,7 @@ def point_off_the_part():
     h.check("a point off the part: it still computes", "Invalid" not in state, state)
     note = getattr(steps[0], "Fission180Warning", "")
     h.check("and says that snap fit is left out", "2 left out" in note, note)
-    h.check("the same one groove", ps.near(-base_change(), ps.GROOVE, 1e-6), base_change())
+    h.check("the same one groove", ps.near(-base_change(), ps.CUT, 1e-6), base_change())
 
 
 def empty_design():

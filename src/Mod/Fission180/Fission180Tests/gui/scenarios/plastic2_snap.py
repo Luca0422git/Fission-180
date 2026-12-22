@@ -5,7 +5,8 @@ A base (60 x 40 x 20, 2 mm walls, open top) with a 2 mm lid on it; a sketch of o
 the parting plane (z = 20) against the inside of the right wall (58, 20). PLASTIC tab >
 Snap Fit: the dialog asks for a sketch; a click on the sketch's row in the browser takes
 its point (Automatic). The hook hangs from the lid (the body behind the sketch plane) and
-its groove is cut in the base's wall: 1.1 x 6.2 x 3.2 = 21.824 (the default rule: clearance
+its groove is cut in the base's wall: 1.1 x 6.2 x 3.2 = 21.824, and the room for the
+rounding at the hook's base off its rim, 1.565 (the default rule: clearance
 0.1). The dialog shows the rule and the strain at the beam's root. Beam Length typed 14:
 the hook grows, the groove moves down (same size). The catch depth arrow dragged deeper:
 the groove deepens. OK: one "Snap Fit 1" in the timeline (the groove step in the base is
@@ -64,7 +65,11 @@ def hook_and_groove():
     s["lid1"] = ps.volume(s["lid"])
     h.check("a hook on the lid (beam ~144 + catch ~12 + base fillet)", 150 < added < 165, added)
     cut = ps.BASE - ps.volume(s["base"])
-    h.check("the groove in the base wall: 21.824", ps.near(cut, ps.GROOVE, 1e-6), cut)
+    h.check(
+        "the groove in the base wall: 21.824, and the rounding's room",
+        ps.near(cut, ps.CUT, 1e-6),
+        cut,
+    )
     h.check("the other body is the base", p.other_label.text() == "Base", p.other_label.text())
     box = s["lid"].Shape.BoundBox
     h.check("the hook hangs 12 below the lid", ps.near(box.ZMin, 8.0, 1e-6), box)
@@ -88,7 +93,7 @@ def longer_beam():
     lid = ps.volume(s["lid"])
     h.check("Beam Length 14: the hook grows", lid > s["lid1"] + 20, (lid, s["lid1"]))
     cut = ps.BASE - ps.volume(s["base"])
-    h.check("the groove keeps its size", ps.near(cut, ps.GROOVE, 1e-6), cut)
+    h.check("the groove keeps its size", ps.near(cut, ps.CUT, 1e-6), cut)
     groove = ps.followers(p.target)
     h.check("one groove step in the base", len(groove) == 1, groove)
     if groove:
@@ -104,7 +109,7 @@ def deeper_catch():
     depth = p.options["catch_depth"]
     h.check("the catch depth arrow dragged deeper", depth > 1.05, depth)
     cut = ps.BASE - ps.volume(s["base"])
-    h.check("the groove deepens with the catch", cut > ps.GROOVE + 0.5, cut)
+    h.check("the groove deepens with the catch", cut > ps.CUT + 0.5, cut)
     ps.type_field(p, "catch_depth", "1")
 
 
@@ -122,7 +127,7 @@ def one_step():
     h.check("the groove step is not listed", not any("Groove" in t for t in titles), titles)
     s["lidOK"] = ps.volume(s["lid"])
     s["baseOK"] = ps.volume(s["base"])
-    h.check("still the groove", ps.near(ps.BASE - s["baseOK"], ps.GROOVE, 1e-6), s["baseOK"])
+    h.check("still the groove", ps.near(ps.BASE - s["baseOK"], ps.CUT, 1e-6), s["baseOK"])
     sketch = ps.by_label("SnapPoints")
     h.check("the sketch is hidden after OK", not sketch.ViewObject.Visibility)
     ps.undo()
