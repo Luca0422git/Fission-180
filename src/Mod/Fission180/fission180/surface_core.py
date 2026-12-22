@@ -149,6 +149,7 @@ KINDS = {
             "scaling": "scale",
             "rail_extent": "perpendicular",
             "rail_distance": 1.0,
+            "rail_square": True,  # (no row: False only in a step of an older design)
             "chain": True,
             "operation": "new_body",
         },
@@ -307,11 +308,12 @@ KINDS = {
 
 # Options a step saved before Fission 180 had them reads as it was built then (a reopened
 # design keeps its shape): an Offset without Offset Type was Rounded, a Revolve without
-# Project Axis used the axis where it is, a rail Sweep ran both curves to their ends.
+# Project Axis used the axis where it is, a rail Sweep ran both curves to their ends and took
+# the rail at the same share of its length (sweep.square_rail tells what that did).
 LEGACY = {
     "offset": {"offset_type": "rounded"},
     "revolve": {"project_axis": False},
-    "sweep": {"rail_extent": "full"},
+    "sweep": {"rail_extent": "full", "rail_square": False},
 }
 
 # Fission180Type -> kind
