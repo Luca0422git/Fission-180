@@ -100,7 +100,7 @@ each: parabolic); "finer" is 4 %. In brackets how far from the formula.
 
 - **With 10-node elements, the default, every row is within 1.5 %.** The bars bend a little too little (0.4
   to 1.3 %): a rigid support holds the end from getting thinner, which the formula knows nothing of.
-- **With 4-node elements bending is 40 to 75 % off.** That is what these elements are (one stress in each,
+- **With 4-node elements bending and twisting are 40 to 75 % off.** That is what these elements are (one stress in each,
   one or two of them across the bar), in Fusion too, and why 10 nodes are the default. Fixed as far as it can
   be: see fault 8. Pure pulling and pressing is exact with them.
 - Pulling, twisting, global loads, spinning rings, plates, thick cylinders, pins and bolts are in the older
@@ -150,7 +150,14 @@ and whether an Angle follows its face. A look at the real program would settle t
 
 ## Tests run
 
-On the branch with the other helpers' work merged in (their commit fddbf981):
+Last round (merged from c93328c1; formulas, Remote, Bearing Load, first walk):
+
+- `sim depth done 75`, `formulas done 24`: none BAD. `--only sim`: 256 and 228 checks, 0 failed.
+- 51 scenarios (all of simulation, its journeys, the AI's, typed numbers, looking without changing): PASS.
+- Unit tests without FreeCAD: 7096, all pass. Not run: the whole scenario list, golden and headless on this
+  last code, Windows.
+
+The round before, on the branch with the other helpers' work merged in (their commit fddbf981):
 
 - `sim depth done 59`, `extras check done 124`, `configurations check done 212`, `animation depth done
   55`, component parity 81: none BAD.
