@@ -2503,7 +2503,9 @@ def erase_fill_mesh(mesh, picks, fill="Uniform", density=core.ERASE_DENSITY):
     before stay as they were."""
     points, facets, kept, lost = _without_picked(mesh, picks)
     mean = _volume_and_area(points, facets[kept])[1] / kept.sum() if fill == "Uniform" else None
-    points, facets, _from = edit_core.patched(points, facets, kept, fill, density, mean)
+    points, facets, _from = aside(
+        lambda _report: edit_core.patched(points, facets, kept, fill, density, mean)
+    )
     result = from_topology(points, facets)
     _orient_outward(result)
     return result, lost

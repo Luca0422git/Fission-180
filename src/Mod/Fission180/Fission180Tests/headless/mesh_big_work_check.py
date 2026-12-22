@@ -180,9 +180,12 @@ def check_cancel():
     body = doc.addObject("Mesh::Feature", "Ball")
     body.Mesh = _rough()
     whole = body.Mesh.CountFacets
+    points, facets = mesh._arrays(body.Mesh)
+    middles = points[facets].mean(axis=1)
     kinds = {
         "MeshReduce": {"Tolerance": 0.05}, "MeshRemesh": {}, "MeshSmooth": {"Smoothness": 0.5},
         "MeshShell": {"Thickness": 0.5}, "MeshFaceGroups": {},
+        "MeshEraseFill": {"Picks": [App.Vector(*map(float, middles[k])) for k in (10, 11, 12)]},
     }
     slow = dict(mesh.SECONDS_A_MILLION)
     mesh.SECONDS_A_MILLION.update({kind: 1e9 for kind in kinds})
