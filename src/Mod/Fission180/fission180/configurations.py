@@ -26,6 +26,7 @@ from . import parameters_core, timeline_ops, transactions, warn
 
 STORE = "Fission180Configurations"  # the hidden object's name (saved in designs: keep it)
 Error = core.ConfigurationError
+SWITCHING = set()  # names of the designs that are changing to another configuration now
 
 
 class ConfigurationsStore:
@@ -599,7 +600,11 @@ def activate(doc, row_id):
 def _switch(doc, table, row_id):
     now = core.resolve(table, table["active"])
     then = core.resolve(table, row_id)
-    _apply(doc, table, {k: v for k, v in then.items() if now.get(k) != v})
+    SWITCHING.add(doc.Name)  # (a drawing of the old one must not take the new one's solids)
+    try:
+        _apply(doc, table, {k: v for k, v in then.items() if now.get(k) != v})
+    finally:
+        SWITCHING.discard(doc.Name)
     table["active"] = row_id
 
 
@@ -788,6 +793,8 @@ class Variants:
         if not is_configured(self.doc):
             self.__exit__(None, None, None)
             raise Error("This design has no configurations.")
+        for page in self.doc.findObjects("TechDraw::DrawPage"):
+            page.KeepUpdated = False  # (nobody sees its drawings: they need not be drawn)
         return self
 
     def __exit__(self, *exc):
@@ -825,6 +832,11 @@ class Variants:
                 }
             )
         return found
+
+
+def in_a_copy(doc):
+    """True for the hidden copy of a design that Variants works in."""
+    return os.path.basename(doc.FileName or "").startswith(".fission180-")
 
 
 def _open_copy(doc):

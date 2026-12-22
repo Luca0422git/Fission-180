@@ -549,8 +549,80 @@ def exported():
     check(len(App.listDocuments()) == 1, "no copy is left open")
 
 
+def drawn():
+    """A drawing of a configuration that is not active. The lengths come from the view's own
+    lines: the front view of Bracket is 20 x 5 with the second block (to x = 60)."""
+    from fission180 import drawing
+    from fission180 import drawing_configuration as dc
+
+    folder = tempfile.mkdtemp()
+    doc, ids, wide, single = _source(folder)
+    first = rows(doc)[0]["id"]
+    page = drawing.create_drawing(
+        doc, drawing.design_bodies(doc), contents="Full Assembly", sheet="A3"
+    )
+    view = drawing.add_base_view(page, drawing.design_bodies(doc), 100, 100, "Top", scale=1.0)
+    side = drawing.add_projected(view, "Right", 200, 100)
+    doc.recompute()
+
+    def size(what):
+        boxes = [e.BoundBox for e in what.getVisibleEdges()]
+        return (
+            round(max(b.XMax for b in boxes) - min(b.XMin for b in boxes), 4),
+            round(max(b.YMax for b in boxes) - min(b.YMin for b in boxes), 4),
+        )
+
+    check(size(view) == (60, 10), "as it is: 60 x 10", size(view))
+    check(dc.set_configuration(view, single), "Single chosen for the view")
+    doc.recompute()
+    check(size(view) == (20, 10), "Single has only the first block", size(view))
+    check(size(side)[0] in (5, 10), "its projected view follows", size(side))
+    near(components.bodies_in(doc, None)[0].Shape.Volume, 920, "the design stays as it is")
+    dc.set_configuration(view, wide)
+    doc.recompute()
+    check(size(view) == (60, 15), "Wide is 15 deep", size(view))
+
+    # it follows a change made while another one is active...
+    conf.set_cell(doc, wide, ids[0], "44 mm")
+    drawing.refresh(page)
+    check(size(view) == (60, 22), "a changed cell of it: 22 deep", size(view))
+    other = doc.getObject("Other")
+    parameters.set_model(doc, {"object": other.Name, "path": ".Constraints[10]"}, "14 mm")
+    doc.recompute()
+    drawing.refresh(page)
+    check(size(view) == (64, 22), "a change of all of them: to x = 64", size(view))
+    # ...and is not disturbed when the active one changes
+    conf.activate(doc, single)
+    drawing.refresh(page)
+    check(size(view) == (64, 22), "another one active: the view stays", size(view))
+    conf.activate(doc, wide)
+    drawing.refresh(page)
+    parameters.set_user(doc, "width", "30 mm")
+    doc.recompute()
+    drawing.refresh(page)
+    check(size(view) == (64, 15), "while it is active it follows the design", size(view))
+    conf.activate(doc, first)
+    doc.recompute()
+    drawing.refresh(page)
+    check(size(view) == (64, 15), "and keeps that afterwards", size(view))
+
+    doc.save()
+    path, name = doc.FileName, view.Name
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    page, view = drawing.all_pages(doc)[0], doc.getObject(name)
+    doc.recompute()
+    drawing.refresh(page)
+    check(dc.configuration_of(view) == wide and size(view) == (64, 15), "opened again", size(view))
+    dc.set_configuration(view, "")
+    doc.recompute()
+    check(size(view) == (64, 10), "back to the design as it is", size(view))
+    check(not [o for o in doc.Objects if dc.is_copy(o)], "the stand-in is gone")
+    check(len(App.listDocuments()) == 1, "no copy is left open")
+
+
 def main():
-    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported):
+    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn):
         try:
             part()
         except Exception as exc:
