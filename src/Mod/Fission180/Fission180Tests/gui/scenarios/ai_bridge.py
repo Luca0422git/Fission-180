@@ -152,14 +152,16 @@ def start_server():
 
     command, args = ai_ui.server_command()
     s["command"], s["args"] = command, args
-    h.check("the server runs with Fission 180's own script", args[0].endswith("fission180_mcp.py"), args)
+    h.check(
+        "the server runs with Fission 180's own script", args[0].endswith("fission180_mcp.py"), args
+    )
     s["mcp"] = Mcp(command, args, ai_ui.server_env())
     s["init"] = mcp().send(
         "initialize",
         {
             "protocolVersion": "2025-06-18",
             "capabilities": {},
-            "clientInfo": {"name": "scenario", "version": "1"},
+            "clientInfo": {"name": "claude-code-scenario", "version": "1"},
         },
     )
 
@@ -325,7 +327,9 @@ def refused_while_busy():
     h.check(
         "a changing call is refused while a sketch is open", is_error(s["busy"]), text_of(s["busy"])
     )
-    h.check("... Fission 180 is busy", "Fission 180 is busy" in text_of(s["busy"]), text_of(s["busy"]))
+    h.check(
+        "... Fission 180 is busy", "Fission 180 is busy" in text_of(s["busy"]), text_of(s["busy"])
+    )
     Gui.Control.closeDialog()
 
 
@@ -345,8 +349,6 @@ def activity_listed():
     h.check("one line each", all("\n" not in line for line in lines), lines[:3])
     h.shot("activity")
     wi.click(p.undo_button)
-
-
 
 
 def fillet_undone():

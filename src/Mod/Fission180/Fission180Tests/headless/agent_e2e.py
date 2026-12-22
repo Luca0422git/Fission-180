@@ -511,7 +511,7 @@ def run_over_mcp(command, out_dir=None):
             {
                 "protocolVersion": "2025-11-25",
                 "capabilities": {},
-                "clientInfo": {"name": "fission180-agent-test", "version": "1"},
+                "clientInfo": {"name": "claude-code-agent-test", "version": "1"},
             },
         )
         caps = init.get("result", {}).get("capabilities", {})

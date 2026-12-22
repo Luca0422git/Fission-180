@@ -172,7 +172,7 @@ def start():
         {
             "protocolVersion": "2025-11-25",
             "capabilities": {"elicitation": {"form": {}}},
-            "clientInfo": {"name": "scenario", "version": "1"},
+            "clientInfo": {"name": "claude-code-scenario", "version": "1"},
         },
     )
     instructions = (init.get("result") or {}).get("instructions", "")

@@ -130,6 +130,12 @@ def _parser():
     p.add_argument(
         "--allow-overwrite", action="store_true", help="headless: tools may replace existing files"
     )
+    p.add_argument(
+        "--tools",
+        choices=("auto", "all", "core"),
+        help="which tools to list: all, core (the most used, the others by name) or auto (by "
+        "the AI app; the default)",
+    )
     return parser
 
 
@@ -208,7 +214,9 @@ def _docs(options, out):
     if options.action == "export":
         target = os.path.abspath(words)
         if os.path.exists(target) and not options.force:
-            sys.stderr.write("[Fission 180] %s already exists: add --force to replace it\n" % target)
+            sys.stderr.write(
+                "[Fission 180] %s already exists: add --force to replace it\n" % target
+            )
             return 1
         text = docs_core.export_text(full=options.full, compact=options.compact)
         with open(target, "w", encoding="utf-8", newline="\n") as handle:
@@ -291,6 +299,8 @@ def main(argv=None, out=None):
             args += ["--bridge-file", options.bridge_file]
         if options.allow_overwrite:
             args.append("--allow-overwrite")
+        if options.tools:
+            args += ["--tools", options.tools]
         return fission180_mcp.main(args)
     calls = []
     if options.command == "run":
