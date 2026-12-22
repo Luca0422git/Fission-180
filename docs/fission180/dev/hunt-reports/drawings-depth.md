@@ -77,3 +77,24 @@ the files, laid over one another and measured:
 | SVG, print | the app has no such command for a sheet (no excerpt of Fusion's drawing export names one either): a sheet is printed from its PDF, at "actual size" | open: say if a Print command is wanted |
 
 Not the same in a DXF by its kind (R12): no logo, a tolerance on one line, the reader's own font.
+
+## Sections (the three things `drawings-parity.md` named)
+
+`drawing_cut.py`: the Section View dialog's Objects to Cut (Autodesk help "Create a section view");
+fasteners start unticked and are drawn whole; parts that touch are hatched at different angles and
+spacings, a face under 1 mm on the paper is not; a detail of a section takes over its hatching, whole
+parts, thread lines and what its depth leaves out. The angles and spacings are chosen here
+(unconfirmed). On the way: lines taken off a view stayed in TechDraw's list until it drew the view
+again and were taken for lines of the part, so the depth was worked out from them over and over.
+Checks: `headless/drawing_cut_check.py` (21), `drawing_workshop_check.py`, scenario
+`drawing_objects_to_cut`.
+
+## For whoever merges
+
+- Run `tools/fission180/parity.py`, then `tools/fission180/make_ai_docs.py` (in this order): the
+  parity checklist and the AI documents are generated and not committed here.
+- CHANGELOG: Document Settings of a drawing; alternate units; a logo and own fields in the title
+  block; Objects to Cut and a hatching per part; details, sections, hole notes and hole tables follow
+  a changed design; the DXF has dimensions, balloons, cut lines and captions where the sheet has them.
+- New drawings write dimensions 3.5 mm high (5 before), as notes are; Document Settings > Large gives
+  the old height. A person will notice: worth a line in the CHANGELOG.
