@@ -149,8 +149,78 @@ def drawn_per_configuration():
     App.closeDocument(doc.Name)
 
 
+def ai(doc):
+    """call(tool, **args) -> (answer text, refused)."""
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+    App.setActiveDocument(doc.Name)
+
+    def call(name, **args):
+        answer = headless.call(name, args, host)
+        return answer["text"], bool(answer["is_error"])
+
+    return call
+
+
+def spans(doc, board="Storyboard1"):
+    return [
+        (a["id"], a["target"], a["start"], a["end"])
+        for a in core.ordered(animation.storyboard(doc, board))
+    ]
+
+
+def tools():
+    """The AI's copies and edits. The housing lies in Pump, which is turned a quarter about Z:
+    40 along the design's X is -40 along Pump's own Y."""
+    doc, parts = design("AnimationTools")
+    parts["Pump"].Placement = App.Placement(V(200, 0, 0), App.Rotation(V(0, 0, 1), 90))
+    doc.recompute()
+    call = ai(doc)
+    lid, housing = parts["Lid"].Name, parts["Housing"].Name
+    text, wrong = call("anim_transform", at=2, of=[lid], move=[0, 0, 50])
+    check(not wrong, "C: a move", text)
+    text, wrong = call("anim_action", actions=[1], copy_to=4, reversed=True)
+    check(not wrong and spans(doc)[1][2:] == (4.0, 6.0), "C: the way back", text)
+    near(place(doc, parts["Lid"], "Storyboard1"), (0, 0, 10), "C: home at the end")
+    text, wrong = call("anim_action", actions=[1], duration=1, move=[40, 0, 0])
+    check(not wrong and spans(doc)[0][2:] == (0.0, 1.0), "C: a duration", text)
+    near(place(doc, parts["Lid"], "Storyboard1", 1.0), (40, 0, 10), "C: another move")
+    text, wrong = call("anim_action", actions=[1], copy_to=7, onto=housing)
+    check(not wrong, "C: onto the housing", text)
+    near(place(doc, parts["Housing"], "Storyboard1"), (0, -40, 0), "C: the same way in the design")
+    where = animation.global_placements_at(doc, "Storyboard1")[housing].Base
+    near(tuple(where), (240, 0, 0), "C: 40 along X")
+    text, wrong = call("anim_action", actions=[1], move=[0, 0, 0])
+    check(wrong and "not move at all" in text, "C: nothing left is refused", text)
+    text, wrong = call("anim_storyboard", action="copy")
+    text, wrong = call("anim_storyboard", action="paste")
+    check(animation.storyboards(doc) == ["Storyboard1", "Storyboard1 (copy)"], "C: pasted", text)
+    check(animation.COPIED["actions"] is None, "C: what a person copied is left alone")
+    App.closeDocument(doc.Name)
+
+
+def hidden_parts():
+    """A base, a lid on it and a storage crate around them, hidden: Auto Explode moves what is
+    seen. The two are 100 long, so the gap is a quarter of it: the lid goes up 25."""
+    doc = App.newDocument("AnimationHidden")
+    base = part(doc, "Base", (100, 100, 20), (0, 0, 0))
+    lid = part(doc, "Lid", (100, 100, 10), (0, 0, 20))
+    crate = part(doc, "Crate", (400, 400, 400), (-100, -100, -50))
+    doc.recompute()
+    crate.Visibility = False
+    plan = dict(animation.explode_plan(doc, core.new_storyboard("S"), 1.0))
+    check(list(plan) == [lid.Name], "D: only the lid moves", plan)
+    near(plan.get(lid.Name, (0, 0, 0)), (0, 0, 25), "D: up a gap")
+    board = core.new_storyboard("S")
+    core.record_visibility(board, crate.Name, True, 3.0)
+    plan = dict(animation.explode_plan(doc, board, 1.0))
+    check(base.Name in plan, "D: the crate shown later in the storyboard counts", plan)
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for step in (per_configuration, drawn_per_configuration):
+    for step in (per_configuration, drawn_per_configuration, tools, hidden_parts):
         try:
             step()
         except Exception as exc:

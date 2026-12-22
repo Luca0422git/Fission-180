@@ -1330,5 +1330,20 @@ def ruler_span(storyboard):
     return max(DEFAULT_SPAN, math.ceil(need * 1.25 + 1.0))
 
 
+MOST_ZOOM = 40.0
+
+
+def zoom_ruler(span, zoom, first, factor, t):
+    """The ruler zoomed by `factor` with the time `t` kept where it is: (zoom, first), `zoom` 1
+    for the whole ruler of `span` seconds, `first` the time at its left end."""
+    new = min(MOST_ZOOM, max(1.0, float(zoom) * float(factor)))
+    return new, scroll_ruler(span, new, t - (t - first) * float(zoom) / new)
+
+
+def scroll_ruler(span, zoom, first):
+    """`first` kept inside the ruler."""
+    return min(max(0.0, float(first)), max(0.0, span - span / float(zoom)))
+
+
 def time_text(t):
     return "%.1f s" % (round(float(t) * 10.0) / 10.0 + 0.0)

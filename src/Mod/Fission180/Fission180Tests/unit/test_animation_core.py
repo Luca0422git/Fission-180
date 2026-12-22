@@ -934,6 +934,19 @@ class CopyPasteTest(unittest.TestCase):
         self.assertRaises(core.AnimationError, core.paste, board, both, 0.0, False, "door")
 
 
+class RulerZoomTest(unittest.TestCase):
+    def test_the_time_under_the_mouse_stays(self):
+        # 20 s of ruler; at 15 s, twice as big: 10 s are seen, 15 s still at 3/4 of the width
+        self.assertEqual(core.zoom_ruler(20.0, 1.0, 0.0, 2.0, 15.0), (2.0, 7.5))
+        self.assertEqual(core.zoom_ruler(20.0, 2.0, 7.5, 0.5, 15.0), (1.0, 0.0))
+
+    def test_it_never_leaves_the_ruler(self):
+        self.assertEqual(core.zoom_ruler(20.0, 1.0, 0.0, 0.5, 3.0), (1.0, 0.0))
+        self.assertEqual(core.zoom_ruler(20.0, 30.0, 0.0, 2.0, 0.0)[0], core.MOST_ZOOM)
+        self.assertEqual(core.scroll_ruler(20.0, 2.0, 99.0), 10.0)
+        self.assertEqual(core.scroll_ruler(20.0, 2.0, -1.0), 0.0)
+
+
 class ConfigurationPartsTest(unittest.TestCase):
     def test_each_keeps_its_own(self):
         data = core.empty()

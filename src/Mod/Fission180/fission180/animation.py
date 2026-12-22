@@ -682,6 +682,24 @@ def paste_actions(doc, name, playhead, backwards=False, onto=None, step="Paste A
     return change(doc, step, run)
 
 
+def set_move(doc, board, act, move=None, angle=None):
+    """What a transform action does, changed: `move` (dx, dy, dz) in design coordinates, `angle`
+    in degrees about the axis it has."""
+    comp = component(doc, act.get("target"))
+    if act["kind"] != "transform" or comp is None:
+        raise AnimationError("Only a move or a turn of a component has a distance or an angle.")
+    if move is not None:
+        world = global_of(doc, placements_of(doc, board, float(act["start"])))
+        act["move"] = [float(c) for c in to_parent_frame(comp, V(*move), world=world)]
+    if angle is not None:
+        act["angle"] = float(angle)
+    if core.v_len(tuple(act["move"])) < 1e-9 and abs(float(act["angle"])) < 1e-9:
+        raise AnimationError(
+            "It would not move at all: give it a distance, or delete the action (Del in the "
+            "timeline)."
+        )
+
+
 def _fit(doc, source, target):
     """core.paste's `fit`: directions stay as the design has them, a turn goes about the same
     spot seen from the middle of the component."""
@@ -849,6 +867,18 @@ def explode_plan(doc, board, t, selected=None, levels="one", scale=1.0):
     return plan_from(explode_boxes(doc, board, t, selected, levels), scale)
 
 
+def _unseen(doc, board, t):
+    """The components hidden at time t that the storyboard does not show later either: Auto
+    Explode moves what is seen, and a crate nobody sees sent the parts in it flying past its
+    walls. (One that comes back later is moved with the others.)"""
+    later = {
+        a["target"]
+        for a in core.ordered(board, "visibility")
+        if a.get("show") and core._end(a) > float(t)
+    }
+    return hidden_of(doc, board, t) - later
+
+
 def explode_boxes(doc, board, t, selected=None, levels="one"):
     """[(names of the members, {name: box})] of each group an Auto Explode at time t of a
     storyboard moves: the half of explode_plan that measures the bodies, which does not
@@ -856,8 +886,10 @@ def explode_boxes(doc, board, t, selected=None, levels="one"):
     Read it, never change it."""
     local = placements_of(doc, board, t)
     found = []
+    unseen = _unseen(doc, board, t) - {c.Name for c in (selected or [])}
     for parent, members in explode_groups(doc, selected, levels):
         boxes = sibling_boxes(doc, parent, local)
+        boxes = {name: box for name, box in boxes.items() if name not in unseen}
         if len(boxes) < 2:
             continue  # a single part has nothing to move away from
         found.append(({m.Name for m in members}, boxes))

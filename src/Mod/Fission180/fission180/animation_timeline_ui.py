@@ -13,9 +13,14 @@ row), and the storyboards as tabs. Spec: docs/fission180/parity/animation.md.
     drag a bar's end                            make it longer or shorter
     double-click a bar / right-click > Edit Start/End   type its times
     click a bar, Del                            delete it (Ctrl+click picks several)
+    Ctrl+C, Ctrl+V, Ctrl+A                      copy the selected bars, paste them at the
+                                                playhead, select all (right-click: also Paste
+                                                Reversed; on a row's name: onto that component)
+    Ctrl+wheel, Shift+wheel                     zoom the ruler at the mouse, move along it
     Space                                       play / pause
     a tab                                       show that storyboard; right-click: Rename,
-                                                Duplicate, Reverse, Delete; drag to reorder
+                                                Copy, Paste, Duplicate, Reverse, Delete; drag
+                                                to reorder
     +                                           New Storyboard
 
 Times snap to tenths of a second. Every change is one undo step (animation_ui.edit).
@@ -106,6 +111,9 @@ class Canvas(QtWidgets.QWidget):
         self.labels = {}
         self.playhead = 0.0
         self.span = core.DEFAULT_SPAN
+        self.zoom = 1.0  # Ctrl+wheel: how much bigger than the whole ruler
+        self.first = 0.0  # the time at the ruler's left end (Shift+wheel, the scroll bar)
+        self.zoomed = lambda: None  # (the panel's scroll bar follows)
         self.selected = set()
         self._box = None  # a selection box being dragged over empty rows
         self._drag = None  # {"id", "part", "x", "start", "end", "moved", "now": (start, end)}
@@ -117,9 +125,14 @@ class Canvas(QtWidgets.QWidget):
         self.board = board
         self.rows = core.rows(board)
         self.labels = labels
+        moved = abs(self.playhead - float(playhead)) > 1e-9
         self.playhead = float(playhead)
         if self._drag is None:
             self.span = core.ruler_span(dict(board, playhead=playhead))
+            self.look_at(self.first)
+        seen = self.span / self.zoom
+        if moved and not self._scrub and not self.first <= self.playhead <= self.first + seen:
+            self.look_at(self.playhead - seen / 10.0)  # (playing, a button: it stays in sight)
         ids = {a["id"] for a in board["actions"]}
         self.selected &= ids
         self.setMinimumHeight(RULER_H + max(MIN_ROWS, len(self.rows)) * ROW_H + 2)
@@ -130,17 +143,49 @@ class Canvas(QtWidgets.QWidget):
         return LABEL_W + SCRATCH_W
 
     def pixels_per_second(self):
-        return max(1.0, (self.width() - self.zero_x() - RIGHT_PAD) / float(self.span))
+        whole = max(1.0, (self.width() - self.zero_x() - RIGHT_PAD) / float(self.span))
+        return whole * self.zoom
+
+    def look_at(self, first):
+        """The ruler from the time `first` on (as far as it goes)."""
+        self.first = core.scroll_ruler(self.span, self.zoom, first)
+        self.zoomed()
+        self.update()
+
+    def zoom_by(self, factor, t):
+        self.zoom, self.first = core.zoom_ruler(self.span, self.zoom, self.first, factor, t)
+        self.zoomed()
+        self.update()
+
+    def wheelEvent(self, event):
+        """Ctrl+wheel zooms the ruler at the mouse, Shift+wheel moves along it; the wheel alone
+        scrolls the rows."""
+        try:
+            keys = event.modifiers()
+            turn = event.angleDelta().y() or event.angleDelta().x()
+            if keys & QtCore.Qt.ControlModifier:
+                x = max(self.zero_x(), event.position().x())
+                t = self.first + (x - self.zero_x()) / self.pixels_per_second()
+                self.zoom_by(1.25 ** (turn / 120.0), t)
+                event.accept()
+                return
+            if keys & QtCore.Qt.ShiftModifier or not event.angleDelta().y():
+                self.look_at(self.first - turn / 120.0 * self.span / self.zoom / 10.0)
+                event.accept()
+                return
+        except Exception as exc:
+            warn("animation timeline: %s" % exc)
+        event.ignore()
 
     def time_x(self, t):
         """The x of a time on the ruler (widget pixels)."""
-        return self.zero_x() + float(t) * self.pixels_per_second()
+        return self.zero_x() + (float(t) - self.first) * self.pixels_per_second()
 
     def time_at(self, x):
         """The time under an x, snapped to the ruler's small marks (the scratch zone: 0)."""
         if x <= self.zero_x():
             return 0.0
-        return core.snap((x - self.zero_x()) / self.pixels_per_second())
+        return core.snap(self.first + (x - self.zero_x()) / self.pixels_per_second())
 
     def playhead_x(self):
         """Where the playhead is drawn: in the middle of the scratch zone at time 0."""
@@ -192,6 +237,8 @@ class Canvas(QtWidgets.QWidget):
     def _hit(self, pos):
         """(action id, "start" / "end" / "body") under a point, or None. The bar drawn last
         (on top) wins."""
+        if pos.x() < self.zero_x() - 7:
+            return None  # (a bar of a zoomed ruler goes on under the names)
         for act in reversed(core.ordered(self.board)):
             rect = self.bar_rect(act["id"])
             if rect is None or not rect.adjusted(-2, -2, 2, 2).contains(pos):
@@ -282,6 +329,9 @@ class Canvas(QtWidgets.QWidget):
         second = 0
         while second <= self.span + 1e-9:
             x = int(self.time_x(second))
+            if x < zero:
+                second += 1
+                continue
             painter.setPen(line)
             painter.drawLine(x, RULER_H - 7, x, RULER_H)
             if second % step == 0:
@@ -296,11 +346,17 @@ class Canvas(QtWidgets.QWidget):
             while tenth < self.span * 10:
                 if tenth % 10:
                     x = int(self.time_x(tenth / 10.0))
+                    if x > w:
+                        break
+                    if x < zero:
+                        tenth += 1
+                        continue
                     painter.drawLine(x, RULER_H - (5 if tenth % 5 == 0 else 3), x, RULER_H)
                 tenth += 1
         # bars
         painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
         neon = _neon_on()
+        painter.setClipRect(zero - 7, 0, w, h)  # (never over the names: a zoomed ruler)
         for act in core.ordered(self.board):
             rect = self.bar_rect(act["id"])
             if rect is None:
@@ -345,6 +401,7 @@ class Canvas(QtWidgets.QWidget):
                     painter.drawRoundedRect(rect, 3, 3)
                 if rect.width() > 46:
                     painter.setPen(QtGui.QColor(colours["text"] if neon else "#10151c"))
+                    rect.setLeft(max(rect.left(), zero))  # (its name stays in sight)
                     painter.drawText(
                         rect.adjusted(5, 0, -3, 0),
                         int(QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft),
@@ -353,7 +410,11 @@ class Canvas(QtWidgets.QWidget):
                         ),
                     )
         # the playhead
+        painter.setClipping(False)
         x = int(self.playhead_x())
+        if x < zero and not core.in_scratch(self.playhead):
+            painter.end()
+            return
         accent = QtGui.QColor(colours["primary"] if neon else "#ff5c5c")
         if neon:  # the playhead as a bright beam: a faint wide line under it
             beam = QtGui.QColor(accent)
@@ -954,7 +1015,33 @@ class TimelinePanel(QtWidgets.QWidget):
         self.add.setObjectName("Fission180Animation_new")
         bottom.addWidget(self.add)
         bottom.addStretch(1)
+        self.along = QtWidgets.QScrollBar(QtCore.Qt.Horizontal)
+        self.along.setObjectName("Fission180Animation_along")
+        self.along.setToolTip("Along the ruler (Ctrl+wheel over it zooms, Shift+wheel moves)")
+        self.along.setMinimumWidth(240)
+        self.along.setVisible(False)
+        self.along.valueChanged.connect(self._along)
+        self.canvas.zoomed = self._zoomed
+        bottom.addWidget(self.along, 1)
         layout_items.add_layout(outer, bottom)
+
+    def _zoomed(self):
+        """The scroll bar shows the part of the ruler in sight (hundredths of a second)."""
+        bars, page = self.canvas, int(100 * self.canvas.span / self.canvas.zoom)
+        self.along.blockSignals(True)
+        self.along.setRange(0, max(0, int(100 * bars.span) - page))
+        self.along.setPageStep(page)
+        self.along.setSingleStep(max(1, page // 20))
+        self.along.setValue(int(round(100 * bars.first)))
+        self.along.blockSignals(False)
+        if self.along.isHidden() != (bars.zoom <= 1.0 + 1e-9):
+            self.along.setVisible(bars.zoom > 1.0 + 1e-9)
+
+    def _along(self, value):
+        try:
+            self.canvas.look_at(value / 100.0)
+        except Exception as exc:
+            warn("animation timeline: %s" % exc)
 
     def _tool(self, icon, tip, fn):
         button = QtWidgets.QToolButton()

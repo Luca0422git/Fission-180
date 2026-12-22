@@ -1409,16 +1409,14 @@ class EditActionPanel(AnimPanel):
             act["target"], act["point"] = _pinned(self.doc, board, self.point_on, self.point, self.at)
         if self.distances:
             values = [f.value() for f in self.distances]
-            if values != self._shown[:3]:  # (else as it was, to the last digit)
-                world = self._world(board, float(act["start"]))
-                act["move"] = list(animation.to_parent_frame(self.comp, V(*values), world=world))
-            if self.angle is not None and self.angle.value() != self._shown[3]:
-                act["angle"] = float(self.angle.value())
-            if core.v_len(tuple(act["move"])) < 1e-9 and abs(float(act["angle"])) < 1e-9:
-                raise core.AnimationError(
-                    "It would not move at all: type a distance, or delete the action (Del in "
-                    "the timeline)."
-                )
+            turn = None if self.angle is None else self.angle.value()
+            animation.set_move(  # (what was not changed stays as it was, to the last digit)
+                self.doc,
+                board,
+                act,
+                None if values == self._shown[:3] else values,
+                None if turn is None or turn == self._shown[3] else turn,
+            )
         return act
 
     def preview_board(self):
