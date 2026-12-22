@@ -12,7 +12,9 @@ meets the last (Fusion's end conditions): a sketch profile Connected or Directio
 Weight, Takeoff Angle), a face of the part Connected (G0), Tangent (G1) or Curvature (G2), a
 point Sharp or Point Tangent (a dome), with a Tangency Weight; with rails or a centerline too
 (they bend the loft near its ends), and on a closed loft at the first profile (Direction: the
-loop passes through it that way). Rails may be sketch curves or edges of any body. Lofting
+loop passes through it that way). A ball on every closed profile is where its outline starts:
+the balls loft to each other, and dragging one along its outline untwists a loft (Fusion's
+points). Rails may be sketch curves or edges of any body. Lofting
 into material switches to Cut, unless you picked the operation yourself. Problems are shown
 in the dialog, which then stays open.
 """
@@ -23,7 +25,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_row_ui, commands, curve_pick, curves, extrude, extrude_finish, log
-from . import extrude_bodies, loft, loft_ends_core
+from . import extrude_bodies, loft, loft_dots_ui, loft_ends_core
 from . import preview, profile_pick, taskui, ui_icon_path, warn
 from .compat import QtCore, QtGui, QtWidgets
 from . import layout_items
@@ -139,6 +141,8 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         self.centerline = []
         self.options = dict(loft.DEFAULTS)
         self.formulas = {}  # end value -> the formula typed for it
+        self.starts = {}  # profile key -> its start point, once one was dragged
+        self.dots = loft_dots_ui.Dots(self._start_moved)
         self.user_picked_operation = feature is not None
         self.error = ""
         self.dirty = False
@@ -154,6 +158,11 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
                 self.profiles, self.rails, self.centerline, read = loft.read(feature)
                 stored = read.pop("bodies", None)
                 self.options.update(read)
+                spots = read.get("start_points") or []
+                if len(spots) == len(self.profiles):
+                    self.starts = {
+                        loft.key(p): s for p, s in zip(self.profiles, spots) if s is not None
+                    }
                 for key, prop in END_PROPS.items():
                     text = preview.formula_of(feature, prop)
                     if text:
@@ -171,6 +180,8 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
             self._refresh_picks()
             self._test_bodies()  # the row starts from the bodies it was saved with
             self._show_bodies_row()
+            self._collect()  # (the start points as they were saved)
+            self._sync_dots()
         else:
             self._start()
 
@@ -255,6 +266,14 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         self.merge.setObjectName("Fission180Loft_merge")
         self.merge.setToolTip(MERGE_TIP)
         form.addRow("", self.merge)
+        self.reset_starts = QtWidgets.QPushButton("Reset Start Points")
+        self.reset_starts.setObjectName("Fission180Loft_reset_starts")
+        self.reset_starts.setToolTip(
+            "Every profile starts where Fission 180 puts it again. (Drag the balls on the "
+            "profiles to choose which places loft to each other.)"
+        )
+        self.reset_starts.clicked.connect(self._reset_starts)
+        form.addRow("", self.reset_starts)
         self.ends = {}
         self.formula_inputs = {}
         for end, title in END_TITLES:
@@ -325,6 +344,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
             (self.fields["centerline"].widget, not rails),
         ):
             widget.setVisible(show)
+        self.reset_starts.setVisible(bool(self.starts))
         self._update_ends()
 
     # -- end conditions (first / last profile) ------------------------------------------------
@@ -427,9 +447,45 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
             except Exception as exc:
                 warn("loft formula: %s" % exc)
 
+    # -- start points ----------------------------------------------------------------------------
+    def _start_moved(self, key, start):
+        if self._closed:
+            return
+        if not self.starts:
+            self.starts = self.dots.starts()  # the others stay where they are shown
+        if self.starts.get(key) == start:
+            return
+        self.starts[key] = start
+        self._changed()
+
+    @safe
+    def _reset_starts(self, *_):
+        self.starts = {}
+        self._changed()
+
+    def _sync_dots(self):
+        """The balls at the start points, while the Profiles box takes the clicks (rails run
+        through the corners the balls stand on)."""
+        places = []
+        if not self._closed and self.active == "profiles" and len(self.profiles) >= 2:
+            if self.dots.dragging():
+                return
+            try:
+                places = [
+                    (loft.key(profile), shape, point)
+                    for profile, shape, point in loft.start_places(self.profiles, self.options)
+                ]
+            except Exception:
+                places = []  # (the profiles do not loft: the dialog says why)
+        self.dots.show(places if len(places) >= 2 else [])
+
     def _collect(self):
         self.options["guide"] = self.guide.currentData()
         self.options["closed"] = bool(self.closed.isChecked())
+        if not self.options["closed"]:
+            self.options["smooth_close"] = True  # (an old closed loft keeps its corner)
+        spots = [self.starts.get(loft.key(p)) for p in self.profiles]
+        self.options["start_points"] = spots if any(s is not None for s in spots) else None
         self.options["operation"] = self.operation.currentData()
         self.options["chain"] = bool(self.chain.isChecked())
         self.options["merge"] = bool(self.merge.isChecked())
@@ -445,6 +501,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         for key, field in self.fields.items():
             field.set_active(key == name)
         self._show_bodies_row()
+        self._sync_dots()
 
     def _test_bodies(self):
         """The Objects To Cut row: which bodies the loft's solid is in."""
@@ -524,6 +581,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
                 occluder=self._occluder,
                 skip=lambda position: self.active == "bodies"
                 or self._origin_dot(position) is not None
+                or self.dots.at(position)
                 or curve_pick.line_meant(
                     self.doc, position, self.picker, self.profiles, self.active == "profiles"
                 ),
@@ -617,6 +675,8 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
             Gui.Selection.clearSelection()
             if region:
                 return
+            if self.dots.busy():
+                return  # a start point was taken hold of
             if time.time() - getattr(self, "_origin_press", 0.0) < 0.6:
                 return  # the click was on the origin's dot: taken as the origin point
             if self.active == "bodies":
@@ -884,6 +944,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
         self._update_visibility()
         waiting = self._waiting_for()
         if waiting:
+            self._sync_dots()
             if self.target is not None and not self.editing:
                 loft.remove(self.target)
                 self.target = None
@@ -952,6 +1013,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
                 self.dirty = False
                 self._apply()
             preview.recompute(self.doc)
+            self._sync_dots()
             self.show_status()
         except Exception as exc:
             self.message.setText("⚠ %s" % exc)
@@ -1104,6 +1166,7 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
 
     def cleanup(self):
         self._closed = True
+        self.dots.remove()
         self._unwatch()
         self.bodies_row.cleanup()
         for guard in (self.escape, self.undo_guard, self.enter):
