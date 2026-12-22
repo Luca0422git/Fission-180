@@ -565,8 +565,6 @@ def _run(tool, args, host, found=None, step_name=None):
         if not answer.get("is_error") and entry["changes_design"]:
             if tool == "new_design" or ctx.began_design:
                 made_before = set()  # its empty body is the AI's too
-            elif doc is None and entry["kind"] == "steps":
-                made_before = set()  # (the call began a design: all of it is the AI's)
             elif App.ActiveDocument is not doc:
                 made_before = None  # another design opened: nothing of it was made here
         if made_before is not None and not answer.get("is_error"):
@@ -661,7 +659,7 @@ class Context:
     formulas = {}  # {path: (formula, value)}: the values given as a parameter (formulas.py)
     untied = {}  # the ones of them nothing follows: said in the answer
     _why_not = ""  # why the call's value did not fit, in the kernel's or the tool's words
-    began_design = False  # run_steps made the design it works in
+    began_design = False  # the call (a step of run_steps) made the design it works in
     step_name = None  # the "name" given to a tool that makes a step (a hole, a pattern)
     made_before = None  # the bodies and sketches there were before the call (naming.snapshot)
     named_step = False  # the call's name went to its step
@@ -684,6 +682,7 @@ class Context:
             doc = self.host.new_document("Untitled")
             self.host.ready(doc)
             self.host.ensure_body(doc)
+            self.began_design = True
             log("AI: new design %s" % doc.Name)
         if doc is None:
             raise UserError(catalog.NEEDS["design"])
@@ -1517,6 +1516,25 @@ def _place_of(body):
         return None
 
 
+def _names(found):
+    """{body id: its name}, with the component's where two bodies share one: an imported STEP
+    file has a "Body1" in each of its components."""
+    from .. import components
+
+    labels = [b.Label for b in found]
+    names = {}
+    for body in found:
+        names[body.Name] = body.Label
+        if labels.count(body.Label) > 1:
+            try:
+                holder = components.container_of(body)
+            except Exception:
+                holder = None
+            if holder is not None:
+                names[body.Name] = "%s of %s" % (body.Label, holder.Label)
+    return names
+
+
 def _corner(box):
     return ", ".join("%.4g" % (round(v, 6) + 0.0) for v in (box.XMin, box.YMin, box.ZMin))
 
@@ -1536,6 +1554,7 @@ def summary(doc, tl=None):
     except Exception:
         found = []
     unit, per = _design_unit(doc)
+    names = _names(found)
     for body in found:
         shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
         box = geometry_facts.placed_box(shape, _place_of(body))  # (in the design: a hinge's leaf)
@@ -1558,9 +1577,9 @@ def summary(doc, tl=None):
         text += " from (%s)" % _corner(box)  # (where it stands: its lowest corner)
         now[body.Name] = text
         if len(found) > LISTED and seen.get(body.Name) == text:
-            same.append(body.Label)
+            same.append(body.Name)
         else:
-            parts.append("%s: %s" % (body.Label, text))
+            parts.append("%s: %s" % (names[body.Name], text))
     _TELLING["now"][doc.Name] = now
     if same and parts:
         parts.append("%d other%s as before" % (len(same), "" if len(same) == 1 else "s"))

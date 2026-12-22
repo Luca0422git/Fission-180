@@ -193,6 +193,10 @@ WORDS = {
     "csink": "countersink",
     "sockethead": "socket_head",
     "socketheadcap": "socket_head",
+    "center": "centre",
+    "centerpoint": "centre",
+    "centre": "center",
+    "middle": "midpoint",
 }
 _TRUE = ("true", "yes", "on")
 _FALSE = ("false", "no", "off")

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Makes the designs three tasks start from (data/*.FCStd), with Fission 180's own tools:
+"""Makes the designs and the file four tasks start from (data/), with Fission 180's own tools:
 
     freecadcmd -c "import sys; sys.path.insert(0, 'tools/fission180'); \
 from ai_tasks import make_designs; make_designs.main()"
@@ -114,8 +114,45 @@ def cover_plate():
     doc.recompute()
 
 
+def hinge():
+    """Hinge.step, lying open flat: two leaves of 60 x 36 x 3 with knuckles of 10 mm, a pin of
+    6 mm along y at z 5, four screw holes of 4 mm. As a shop's file: solids, no steps."""
+    import Import
+    import Part
+
+    way = App.Vector(0, 1, 0)
+
+    def leaf(name, knuckles, turned):
+        shape = Part.makeBox(30, 60, 3, App.Vector(6, 0, 0))
+        for start, length in knuckles:
+            at = App.Vector(0, start, 0)
+            shape = shape.fuse(Part.makeCylinder(5, length, at + App.Vector(0, 0, 5), way))
+            shape = shape.fuse(Part.makeBox(6, length, 3, at))
+        shape = shape.cut(Part.makeCylinder(3, 60, App.Vector(0, 0, 5), way))
+        for y in (12, 48):
+            shape = shape.cut(Part.makeCylinder(2, 10, App.Vector(24, y, -2)))
+        if turned:
+            shape.rotate(App.Vector(0, 30, 0), App.Vector(0, 0, 1), 180)
+        return name, shape.removeSplitter()
+
+    doc = App.newDocument("Hinge")
+    whole = doc.addObject("App::Part", "Hinge")
+    for name, shape in (
+        leaf("Leaf A", ((0, 20), (40, 20)), False),
+        leaf("Leaf B", ((20, 20),), True),
+        ("Pin", Part.makeCylinder(3, 60, App.Vector(0, 0, 5), way)),
+    ):
+        part = doc.addObject("Part::Feature", "Piece")
+        part.Label, part.Shape = name, shape
+        whole.addObject(part)
+    doc.recompute()
+    Import.export([whole], os.path.join(DATA, "Hinge.step"))
+    App.closeDocument(doc.Name)
+
+
 def main():
     os.makedirs(DATA, exist_ok=True)
+    hinge()
     for make in (mounting_block, stepped_plate, cover_plate):
         make()
         doc = App.ActiveDocument
