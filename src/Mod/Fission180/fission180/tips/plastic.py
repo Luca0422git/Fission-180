@@ -98,7 +98,7 @@ TIPS = {
             "plastic rule: Lip Width = Thickness / 2, Lip Height = Reveal Height."
         ),
         "steps": [
-            "Click Lip, then click the inner edge of the rim (or the rim's flat face).",
+            "Click Lip, then click the inner edge of the rim (or the rim's face).",
             "Pick the Type: Lip, Groove or Lip And Groove.",
             "Drag the arrows or open Advanced to set Lip Height and Lip Width.",
             "Click OK.",
