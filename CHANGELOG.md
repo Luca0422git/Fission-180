@@ -131,6 +131,10 @@ itself when a newer one is out.
 
 ### Timeline, parameters, assemblies
 
+- **A step behind a thread, coil, loft or sweep stays on its edge or face** when you change an
+  earlier sketch: a chamfer could jump to another edge, and a sketch to another face, without a word.
+- **What you extruded from a face of another part keeps that face** when that part is changed.
+- Ctrl+Z of a joint or a step no longer rebuilds parts it has nothing to do with.
 - Rolled back, a new sketch or feature goes in at the marker. Deleting several things is one Undo
   step. Undo after an edit that broke later steps brings them all back.
 - A step that lost its face, no longer touches the part or could not be built is marked and says why.

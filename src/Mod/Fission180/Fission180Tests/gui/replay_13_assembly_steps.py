@@ -206,7 +206,11 @@ def slider_made():
     h.check(
         "Slider 1 is made", made is not None and made.JointType == "Slider", inner2.joints_now()
     )
-    h.check("the wall is back where it was made", r.near(place_y(STEAM), S["steam_y"], 1e-6))
+    h.check(
+        "the wall is back where it was made",
+        r.near(place_y(STEAM), S["steam_y"], 1e-6),
+        (place_y(STEAM), S["steam_y"], jm().global_placement(r.component(STEAM))),
+    )
     h.check("the joints are satisfied", jm().solve(r.doc()) == 0)
 
 

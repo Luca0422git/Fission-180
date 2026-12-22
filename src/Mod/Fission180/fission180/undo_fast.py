@@ -30,6 +30,13 @@ ledger cannot vouch for (a transaction it did not see start, its stack out of st
 FreeCAD's) is rebuilt as before. The touched marks are then cleared (the design is up to
 date: nothing for the next recompute to redo).
 
+A sketch the Undo has nothing to do with: FreeCAD (1.1.4) marks every sketch a cancelled
+command changed ("solve again when the Undo / Redo is finished", also set by an abort) and
+only clears that mark at the end of the next Undo / Redo, whatever that one undoes. The
+sketch was then solved again, to the same place, and left touched, and everything built on it
+was rebuilt: Ctrl+Z of a joint rebuilt a whole housing (found 2026-12-22). The ledger knows
+those sketches (marked) and their touched mark is cleared when they were up to date.
+
 Ledger (the decisions) is pure Python and unit tested (test_undo_fast.py); install() and
 the observer need FreeCAD.
 """
@@ -76,6 +83,9 @@ class Ledger:
         # its "undoing" flag already cleared: those changes are part of the Undo / Redo.
         self.applying = False  # an Undo / Redo (or an abort) is being applied
         self.follow_up = 0  # sketch changes since, not counted (yet) as outside changes
+        self.marked = set()  # sketches cancelled commands changed: the next Undo solves them
+        self.sketches = set()  # sketches the running Undo / Redo / abort changed itself
+        self.rested = set()  # of `marked`, those up to date when the running one began
 
     # -- recording
     def outside_change(self, sketch=False):
@@ -87,9 +97,25 @@ class Ledger:
         self.seq += 1
         self.restored = set()  # (an Undo / Redo is one block of changes)
 
-    def transacting_change(self):
-        """FreeCAD changed a property while it applies an Undo / Redo (or an abort)."""
+    def begins(self, up_to_date):
+        """An Undo / Redo (or an abort) is about to be applied. `up_to_date(name)`: asked
+        for the sketches earlier cancelled commands left marked."""
+        self.sketches = set()
+        self.rested = {name for name in self.marked if up_to_date(name)}
+
+    def transacting_change(self, sketch=None):
+        """FreeCAD changed a property while it applies an Undo / Redo (or an abort).
+        `sketch`: the name of the sketch it belongs to, if it is one's."""
         self.applying = True
+        if sketch:
+            self.sketches.add(sketch)
+
+    def only_solved(self):
+        """The sketches the Undo / Redo just signalled solved again though it did not change
+        them, and which were up to date before it: they still are (once)."""
+        out, self.rested = self.rested - self.sketches, set()
+        self.marked, self.sketches = set(), set()  # (FreeCAD clears every mark)
+        return out
 
     def shape_restored(self, name):
         self.applying = True
@@ -138,6 +164,8 @@ class Ledger:
 
     def aborted(self):
         self._end_applying(False)
+        self.marked |= self.sketches
+        self.sketches, self.rested = set(), set()
         self.pending = None
         self.restored = set()
 
@@ -259,6 +287,14 @@ def _clean(doc):
         return False
 
 
+def _up_to_date(doc, name):
+    try:
+        obj = doc.getObject(name)
+        return obj is not None and not any(s in obj.State for s in PROBLEMS)
+    except Exception:
+        return False
+
+
 def _dirty(doc):
     """Names of the design's objects not up to date (None when they cannot be read)."""
     try:
@@ -276,10 +312,12 @@ class _Watch:
             if doc.Restoring:
                 return
             if doc.Transacting:
+                led = self._begins(doc)
+                sketch = obj.Name if obj.isDerivedFrom("Sketcher::SketchObject") else None
                 if prop == "Shape" or obj.TypeId in VALUE_ONLY:
-                    ledger(doc.Name).shape_restored(obj.Name)
-                else:
-                    ledger(doc.Name).transacting_change()
+                    led.shape_restored(obj.Name)
+                if sketch or prop != "Shape":
+                    led.transacting_change(sketch)
                 return
             if (doc.Name, obj.Name) in _quiet or derived(obj):
                 return
@@ -289,6 +327,13 @@ class _Watch:
                     print("[Fission 180] undo ledger: outside change %s.%s" % (obj.Name, prop), flush=True)
         except Exception:
             pass
+
+    @staticmethod
+    def _begins(doc):
+        led = ledger(doc.Name)
+        if not led.applying:
+            led.begins(lambda name: _up_to_date(doc, name))
+        return led
 
     def slotCreatedObject(self, obj):
         try:
@@ -302,12 +347,17 @@ class _Watch:
                 # change is signalled for it and it is marked touched. Without this every
                 # Ctrl+Y of a new step built the step again (the book's 25 times knurl:
                 # 40 s for each Redo; wave 7, modify-c).
-                ledger(doc.Name).shape_restored(obj.Name)
+                self._begins(doc).shape_restored(obj.Name)
         except Exception:
             pass
         self._structure(obj)
 
     def slotDeletedObject(self, obj):
+        try:
+            if obj.Document.Transacting and not obj.Document.Restoring:
+                self._begins(obj.Document).transacting_change()
+        except Exception:
+            pass
         self._structure(obj)
 
     def _structure(self, obj):
@@ -347,14 +397,25 @@ class _Watch:
     def slotUndoDocument(self, doc):
         try:
             ledger(doc.Name).undone(doc.UndoCount)
+            self._keep_rested(doc)
         except Exception:
             pass
 
     def slotRedoDocument(self, doc):
         try:
             ledger(doc.Name).redone(doc.UndoCount)
+            self._keep_rested(doc)
         except Exception:
             pass
+
+    def _keep_rested(self, doc):
+        """The sketches FreeCAD only solved again are not out of date (see the module)."""
+        for name in ledger(doc.Name).only_solved():
+            obj = doc.getObject(name)
+            if obj is not None and "Invalid" not in obj.State:
+                obj.purgeTouched()
+                if _DEBUG:
+                    print("[Fission 180] undo ledger: %s was only solved again" % name, flush=True)
 
     def slotDeletedDocument(self, doc):
         try:

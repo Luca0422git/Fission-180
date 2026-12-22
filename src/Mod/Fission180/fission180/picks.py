@@ -22,8 +22,21 @@ lost curve move to the new one and the lost (frozen) curve goes (_refind_project
 2026-12-18 a lost projected curve stayed frozen where it was, silently: a hole constrained to
 the edge of a part made wider stayed behind.
 
+A step whose shape has no element names at all (a modeled thread, a coil, a loft, a sweep, a
+fillet built another way than by FreeCAD's one run...) loses nothing: FreeCAD keeps "Edge12" of
+it by the number, which is another edge once an edit numbers them anew. A corner cut off the
+first sketch moved a chamfer behind a thread to another edge, and a sketch to another face,
+without a word. The later steps' picks on such a step are compared with what is remembered as
+soon as it was computed, and one that is another element now goes back (_renumbered).
+
+The hidden helpers that carry a picked face into a step are watched too: the copy (FreeCAD's
+SubShapeBinder) an Extrude of a face makes, and a reference to another component's face
+(components.ReferenceCopy). FreeCAD empties a binder's lost pick ("", not "?Face14"), and the
+binder copies the whole part instead of the face: a gasket extruded from a housing's face was
+gone after an edit of the housing (_entries).
+
 Steps that remember their picks in their own code (Sweep, Loft, Press Pull, the
-constructions: curves.MEMORY) are left to it. No GUI code: the golden-model builder installs
+constructions: curves.MEMORY) find what is lost there; what was numbered anew, here. No GUI code: the golden-model builder installs
 the watcher too.
 """
 
@@ -32,6 +45,7 @@ import FreeCAD as App
 from . import curves, log, pattern_copies
 
 PICKS = "Fission180Picks"
+BINDER = "PartDesign::SubShapeBinder"
 PROJECTED = "Fission180PickedCurves"  # a sketch's projected curves: their FreeCAD references
 _PAUSED = [0]  # > 0 while a timeline operation that keeps references itself runs
 CHAIN = {"BaseFeature", "_Body", "Origin", "Tip", "Group", "ExpressionEngine"}
@@ -69,8 +83,60 @@ def _in_body(obj):
     return parent is not None and parent.TypeId == "PartDesign::Body"
 
 
+def _is_binder(obj):
+    return obj.TypeId == BINDER
+
+
+def _is_helper(obj):
+    """A hidden copy of a picked face or edge that a step of the body is made from."""
+    from . import components
+
+    if _is_binder(obj):
+        return True
+    return getattr(obj, components.ROLE_PROP, "") == components.REF_ROLE
+
+
+_CHOSEN = set()  # {(document, binder)}: linked to a whole object on purpose since its last compute
+
+
+def _entries(obj, prop):
+    """curves._items of a link property; a binder's picks FreeCAD emptied as "?Face14" again
+    (what is remembered at that place of its list)."""
+    entries = curves._items(getattr(obj, prop, None))
+    if prop != "Support" or not _is_binder(obj):
+        return entries
+    if any("." in sub for _linked, subs in entries for sub in subs):
+        return []  # (named by its way through components: not one of the step's own names)
+    if not any(sub == "" for linked, subs in entries if linked is not None for sub in subs):
+        return entries
+    if (obj.Document.Name, obj.Name) in _CHOSEN:
+        return entries
+    import json
+
+    try:
+        rows = json.loads(getattr(obj, PICKS, "") or "{}").get(prop) or []
+    except Exception:
+        return entries
+    mine = [linked for linked, subs in entries if linked is not None and not curves.is_sketch(linked) for _s in subs]
+    if [row[0] for row in rows] != [linked.Name for linked in mine]:
+        return entries
+    out, k = [], 0
+    for linked, subs in entries:
+        if linked is None or curves.is_sketch(linked):
+            out.append((linked, subs))
+            continue
+        named = []
+        for sub in subs:
+            named.append(sub or "?" + rows[k][1])
+            k += 1
+        out.append((linked, named))
+    return out
+
+
 def _link_props(obj):
     """Link properties of `obj` that can name elements of other objects."""
+    if _is_binder(obj):
+        return ["Support"]
     props = []
     for prop in obj.PropertiesList:
         if prop in CHAIN or prop in NOT_PICKS:
@@ -89,10 +155,10 @@ def _picks(obj, prop):
     sketches' own curves: a sketch keeps its own names)."""
     out = []
     try:
-        value = getattr(obj, prop)
+        entries = _entries(obj, prop)
     except Exception:
         return out
-    for linked, subs in curves._items(value):
+    for linked, subs in entries:
         if linked is None or curves.is_sketch(linked):
             continue
         for sub in subs:
@@ -117,11 +183,11 @@ def _off(obj):
 
 
 def watched(obj):
-    """True for a step or sketch of a body whose picks this module keeps."""
+    """True for a step, a sketch or a hidden helper of a body whose picks this module keeps."""
     try:
         if not _in_body(obj) or curves.MEMORY in obj.PropertiesList or _off(obj):
             return False
-        return obj.isDerivedFrom("PartDesign::Feature") or curves.is_sketch(obj)
+        return obj.isDerivedFrom("PartDesign::Feature") or curves.is_sketch(obj) or _is_helper(obj)
     except Exception:
         return False
 
@@ -142,6 +208,10 @@ def _remember_picks(obj):
     if "Invalid" in state or "Error" in state:
         return
     props = [p for p in _link_props(obj) if _picks(obj, p)]
+    if _is_binder(obj):
+        _CHOSEN.discard((obj.Document.Name, obj.Name))
+        if not props and getattr(obj, PICKS, ""):
+            setattr(obj, PICKS, "")  # (linked to something else on purpose: nothing to find)
     if not props or any(_lost(_picks(obj, p)) for p in props):
         return  # nothing picked, or a pick is lost (its old place must stay remembered)
     curves.remember(obj, props, memory=PICKS)
@@ -283,14 +353,22 @@ def _steps_of_bodies(doc):
     return [o for b in doc.Objects if b.TypeId == "PartDesign::Body" for o in b.Group]
 
 
-def _records(obj):
+def _records(obj, memory=PICKS, each=False):
     """{property: [record of each pick, in order]} where the memory of `obj` is of the picks it
-    has now (a pick changed while the step was red is not in it)."""
+    has now (a pick changed while the step was red is not in it). `each`: pick by pick, None
+    for one that is not in it."""
     import json
 
     found = {}
-    for prop, rows in json.loads(getattr(obj, PICKS, "") or "{}").items():
+    for prop, rows in json.loads(getattr(obj, memory, "") or "{}").items():
         picks = _picks(obj, prop)
+        if each:
+            if rows and len(rows) == len(picks):
+                found[prop] = [
+                    row[2] if curves._element(sub) == row[1] else None
+                    for (_linked, sub), row in zip(picks, rows)
+                ]
+            continue
         names = [sub.startswith("?") or curves._element(sub) for _linked, sub in picks]
         if rows and names == [row[1] for row in rows]:
             found[prop] = [row[2] for row in rows]
@@ -308,12 +386,15 @@ def remember_now(doc):
             _remember_picks(obj)
 
 
-def _put_right(obj, prop, records):
-    """The picks of `prop` that are lost, or are another element than the one they were when the
-    operation began (refind.another_now), pointed at that one. True when one changed."""
+def _wrong(obj, prop, records, only=None, skip=None, strict=False, near=False):
+    """[(entry, place in it, linked object, name now, name it should be)] of the picks of
+    `prop` that are lost, or are another element than the one remembered (`records`), and
+    whose own element is found (refind.another_now, find_again). `only`: picks on this object;
+    `skip(record)`: left alone; `strict`: only an element that is where it was, or that moved
+    with all the others like it; `near`: a lost one also where only one like it is near."""
     from . import refind as finder
 
-    entries = curves._items(getattr(obj, prop, None))
+    entries = _entries(obj, prop)
     flat = [
         (e, k, linked, curves._element(sub), sub)
         for e, (linked, subs) in enumerate(entries)
@@ -321,30 +402,79 @@ def _put_right(obj, prop, records):
         if linked is not None and not curves.is_sketch(linked) and curves._element(sub)
     ]
     if len(flat) != len(records):
-        return False
-    fixed = [(linked, list(subs)) for linked, subs in entries]
-    taken, wrong = {}, []
+        return []
+    taken, wrong, found = {}, [], []
     for (e, k, linked, short, sub), rec in zip(flat, records):
+        if only is not None and linked is not only:
+            continue
+        if rec is None or (skip is not None and skip(rec)):
+            if not sub.startswith("?"):
+                taken.setdefault(linked.Name, set()).add(short)
+            continue
         lost = sub.startswith("?") or not curves._exists(linked, short)
         if lost or finder.another_now(finder.pool_of(linked.Shape), short, rec):
             wrong.append((e, k, linked, short, rec, lost))
         else:
             taken.setdefault(linked.Name, set()).add(short)
-    changed = False
     for e, k, linked, short, rec, lost in wrong:
         used = taken.setdefault(linked.Name, set())
         result = finder.find_again(finder.pool_of(linked.Shape), rec, used)
         # (a lost one whose own step went stays lost, whatever is near: the timeline says so)
-        if result.name is None or (lost and result.why not in (finder.SAME, finder.TOGETHER)):
+        sure = result.why in (finder.SAME, finder.TOGETHER)
+        if result.name is None or ((strict or (lost and not near)) and not sure):
             continue
         finder.tell(obj, linked, short, result)
         used.add(result.name)
-        fixed[e][1][k] = result.name
-        changed = True
-    if changed:
-        single = curves._single(getattr(obj, prop, None))
-        setattr(obj, prop, fixed[0] if single else fixed)
-    return changed
+        found.append((e, k, linked, short, result.name))
+    return found
+
+
+def _put_right(obj, prop, records, **how):
+    """The picks of `prop` that are lost, or are another element than the one they were when the
+    operation began (_wrong), pointed at that one. True when one changed."""
+    found = _wrong(obj, prop, records, **how)
+    if not found:
+        return False
+    fixed = [(linked, list(subs)) for linked, subs in _entries(obj, prop)]
+    for e, k, _linked, _short, name in found:
+        fixed[e][1][k] = name
+    if _is_binder(obj):
+        # (one still lost stays emptied, as FreeCAD has it)
+        fixed = [(o, tuple("" if s.startswith("?") else s for s in subs)) for o, subs in fixed]
+    single = curves._single(getattr(obj, prop, None))
+    setattr(obj, prop, fixed[0] if single else fixed)
+    return True
+
+
+def _numbering(shape):
+    """(has element names, faces, edges) of a shape, None for no shape."""
+    if shape is None or shape.isNull():
+        return None
+    return (shape.ElementMapSize > 0, shape.countElement("Face"), shape.countElement("Edge"))
+
+
+def _renumbered(obj, before, skip=None):
+    """`obj` was computed and FreeCAD could not follow its elements by name (its shape has none
+    now, or had none `before`: _numbering): the later steps' picks on it that are another
+    element now go back to the one they were on (_wrong)."""
+    now = _numbering(obj.Shape)
+    if now is None or (before is not None and before[0] and now[0]):
+        return
+    # (as many faces and edges as before: most likely numbered as before, so what moved and
+    # turned is still what it was; only one like it standing in its very place says otherwise)
+    how = {"only": obj, "skip": skip, "strict": before is not None and before[1:] == now[1:]}
+    for user in {user.Name: user for user in obj.InList}.values():
+        own = curves.MEMORY in user.PropertiesList and not _off(user)
+        if not own and not (watched(user) and PICKS in user.PropertiesList):
+            continue
+        for prop, records in _records(user, curves.MEMORY if own else PICKS, each=True).items():
+            try:
+                if prop != "ExternalGeometry":
+                    _put_right(user, prop, records, **how)
+                elif curves.is_sketch(user):
+                    _projected_again(user, obj, _wrong(user, prop, records, **how))
+            except Exception as exc:
+                log("%s: its picks stay as they are: %s" % (user.Label, exc))
 
 
 def put_back(doc):
@@ -379,6 +509,9 @@ def refind(obj, props=None, exact=False):
     lost = [p for p in props if _lost(_picks(obj, p))]
     if not lost:
         return False
+    if _is_binder(obj):
+        records = _records(obj, each=True).get("Support")
+        return bool(records) and _put_right(obj, "Support", records, strict=exact, near=True)
     projected = False
     if curves.is_sketch(obj) and "ExternalGeometry" in lost:
         lost.remove("ExternalGeometry")  # (read-only: projected again instead)
@@ -432,6 +565,70 @@ def reattach(doc):
         except Exception as exc:
             log("%s: could not look for its face: %s" % (sketch.Label, exc))
     return changed
+
+
+def _projected_again(sketch, linked, wrong):
+    """The curves of `sketch` projected from elements of `linked` that are other elements now
+    (`wrong`: _wrong's): the right elements projected, the constraints on each curve moved to
+    the right one's, and the curves of the wrong ones taken out."""
+    import json
+
+    import Sketcher
+
+    names = {short: name for _e, _k, _linked, short, name in wrong}
+    if not names:
+        return
+    refs = json.loads(getattr(sketch, PROJECTED, "") or "{}")
+    types = list(getattr(sketch, "ExternalTypes", []) or [])
+    rows = [s for o, subs in curves._items(sketch.ExternalGeometry) for s in subs if o is linked]
+    places = {}
+    k = -1
+    for _owner, subs in curves._items(sketch.ExternalGeometry):
+        for sub in subs:
+            k += 1
+            if _owner is linked:
+                places[curves._element(sub)] = k
+
+    def ids(short):
+        """The curves projected from the element that was `short`, by their references."""
+        mine = set(refs.get("%s.%s" % (linked.Name, short)) or [])
+        geos = list(sketch.ExternalGeo)
+        return [
+            -(i + 1)
+            for i, geo in enumerate(geos)
+            if i >= 2 and Sketcher.ExternalGeometryFacade(geo).Ref in mine
+        ]
+
+    there = {curves._element(s) for s in rows}
+    old = {short: ids(short) for short in names}
+    if not all(old.values()):
+        return  # (its curves cannot be told: they stay as they are)
+    remap = {}
+    for short, name in names.items():
+        if name in there:
+            new = ids(name)  # (projected already: two of them changed places)
+        else:
+            facade = Sketcher.ExternalGeometryFacade(sketch.ExternalGeo[-old[short][0] - 1])
+            place = places.get(short, -1)
+            crossing = 0 <= place < len(types) and types[place] == 1
+            before = len(sketch.ExternalGeo)
+            sketch.addExternal(linked.Name, name, bool(facade.testFlag("Defining")), crossing)
+            new = [-(i + 1) for i in range(before, len(sketch.ExternalGeo))]
+        remap.update(zip(old[short], new))
+    moved = []
+    for constraint in sketch.Constraints:
+        for attr in ("First", "Second", "Third"):
+            value = getattr(constraint, attr)
+            if value in remap:
+                setattr(constraint, attr, remap[value])
+        moved.append(constraint)
+    sketch.Constraints = moved
+    kept = {names.get(short, short) for short in there}
+    for short in names:
+        if short not in kept:
+            gone = ids(short)
+            if gone:
+                sketch.delExternal(max(gone))  # (FreeCAD deletes every curve of the link)
 
 
 def _refind_projected(sketch, exact=False):
@@ -515,10 +712,26 @@ class Keeper:
     def __init__(self):
         self._pending = set()  # (document, object, property) marked lost
         self._patterned = set()  # documents a pattern was computed in, in this recompute
+        self._before = {}  # (document, object) -> _numbering of its shape before this recompute
 
     def slotBeforeChangeObject(self, obj, prop):
         if prop == "Shape":
             pattern_copies.shape_changes(obj)
+            self._shape_changes(obj)
+
+    def _shape_changes(self, obj):
+        try:
+            key = (obj.Document.Name, obj.Name)
+            if key in self._before or _busy(obj.Document) or curves.is_sketch(obj):
+                return
+            self._before[key] = _numbering(obj.Shape)
+            if self._before[key] is not None:
+                # (a design made before its steps were watched: their picks are still right now)
+                for user in {user.Name: user for user in obj.InList}.values():
+                    if PICKS not in user.PropertiesList and not operating(obj.Document):
+                        _remember_picks(user)
+        except Exception:
+            pass
 
     def slotChangedObject(self, obj, prop):
         if prop == "Shape":
@@ -526,9 +739,17 @@ class Keeper:
         if prop in NOT_PICKS:
             return
         try:
-            if not obj.getTypeIdOfProperty(prop).startswith("App::PropertyLinkSub"):
+            if prop == "Support" and _is_binder(obj):
+                if _busy(obj.Document) or PICKS not in obj.PropertiesList:
+                    return
+                key = (obj.Document.Name, obj.Name)
+                if not obj.Document.Recomputing:  # (FreeCAD empties a lost pick in a recompute)
+                    _CHOSEN.add(key)
+                    return
+            elif not obj.getTypeIdOfProperty(prop).startswith("App::PropertyLinkSub"):
                 return
-            pattern_copies.pick_changed(obj, prop)
+            else:
+                pattern_copies.pick_changed(obj, prop)
             if _busy(obj.Document) or PICKS not in obj.PropertiesList:
                 return
             if _lost(_picks(obj, prop)):
@@ -545,6 +766,15 @@ class Keeper:
                 self._patterned.add(doc.Name)
             if doc.Name in self._patterned:
                 self._follow(doc, obj)
+            key = (doc.Name, obj.Name)
+            if key in self._before:
+                before = self._before.pop(key)
+                # (a timeline operation puts them right once it has settled: put_back)
+                if not _busy(doc) and not operating(doc):
+                    on_copy = None
+                    if doc.Name in self._patterned:
+                        on_copy = lambda rec: "p" in rec  # noqa: E731  (_follow's)
+                    _renumbered(obj, before, on_copy)
             remember(obj)
         except Exception as exc:
             from . import _remember
@@ -555,6 +785,8 @@ class Keeper:
         try:
             self._pending = {p for p in self._pending if p[0] != doc.Name}
             self._patterned.discard(doc.Name)
+            for key in [key for key in self._before if key[0] == doc.Name]:
+                del self._before[key]
             pattern_copies.settled(doc.Name)
         except Exception:
             pass
@@ -565,6 +797,7 @@ class Keeper:
             from . import refind as finder
 
             finder.forget(doc.Name)
+            _CHOSEN.difference_update([key for key in _CHOSEN if key[0] == doc.Name])
             pattern_copies.forget(doc.Name)
         except Exception:
             pass

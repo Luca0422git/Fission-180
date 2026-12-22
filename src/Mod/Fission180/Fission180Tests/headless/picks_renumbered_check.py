@@ -1,0 +1,299 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Later steps keep their faces and edges when an edit renumbers those of a step without
+FreeCAD's element names (real FreeCAD, no window; run by
+Fission180Tests/unit/test_picks_renumbered_freecad.py). Prints "picks check BAD <what>" for every
+failed check and "picks check done <n>" at the end.
+
+A modeled thread, a coil, a loft, a sweep, and a fillet built another way than by FreeCAD's one run,
+hand on a shape without element names, so FreeCAD keeps a later step's "Edge12" by its number alone. A hole added to
+the first sketch numbers the edges anew: "Edge12" was another edge by then, and the chamfer
+went there without a word (found 2026-12-22 in the Tesla turbine's housing: its fillet came back
+numbered another way and the chamfer behind it took the round wall for a flat side).
+"""
+
+import FreeCAD as App
+import Part
+import Sketcher
+
+_count = [0]
+V = App.Vector
+
+
+def _print(ok, what, detail=""):
+    _count[0] += 1
+    print("\npicks check %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True)
+
+
+def _edge(shape, *points):
+    """The name of the straight edge between two points."""
+    for i, e in enumerate(shape.Edges, 1):
+        ends = [v.Point for v in e.Vertexes]
+        if len(ends) == 2 and all(min((p - q).Length for q in ends) < 1e-5 for p in points):
+            return "Edge%d" % i
+    raise ValueError("no edge between %s" % (points,))
+
+
+def _face(shape, normal, at):
+    """The name of the flat face facing `normal` whose plane holds the point `at`."""
+    for i, f in enumerate(shape.Faces, 1):
+        if type(f.Surface).__name__ != "Plane" or (f.normalAt(0, 0) - normal).Length > 1e-6:
+            continue
+        if abs((f.CenterOfMass - at).dot(normal)) < 1e-6:
+            return "Face%d" % i
+    raise ValueError("no face facing %s at %s" % (normal, at))
+
+
+def _middle(obj, name):
+    e = obj.Shape.getElement(name)
+    return e.CenterOfMass
+
+
+class Nameless:
+    """A step that hands its base on without element names, as those named above do (or, `named`,
+    with them: a fillet does one or the other, by the way it could be built)."""
+
+    named = False
+
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        if self.named:
+            obj.Shape = obj.BaseFeature.Shape
+            return
+        shape = Part.Shape()
+        shape.importBrepFromString(obj.BaseFeature.Shape.exportBrepToString())
+        obj.Shape = shape
+
+    def dumps(self):
+        return None
+
+    def loads(self, _state):
+        return None
+
+
+def _plate(doc):
+    """A plate 45 x 30 x 10 from a sketch, handed on without element names."""
+    body = doc.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    corners = [V(0, 0, 0), V(45, 0, 0), V(45, 30, 0), V(0, 30, 0)]
+    for a, b in zip(corners, corners[1:] + corners[:1]):
+        sketch.addGeometry(Part.LineSegment(a, b), False)
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sketch
+    pad.Length = 10
+    doc.recompute()
+    return body, sketch, _nameless(doc, body, pad, "Plain")
+
+
+def _nameless(doc, body, base, name):
+    step = body.newObject("PartDesign::FeaturePython", name)
+    Nameless(step)
+    step.BaseFeature = base
+    body.Tip = step
+    doc.recompute()
+    return step
+
+
+def _hole(sketch, x=10, y=15, r=4):
+    sketch.addGeometry(Part.Circle(V(x, y, 0), V(0, 0, 1), r), False)
+
+
+def _cut_corner(sketch):
+    """The corner at the origin cut off: a new first edge of the outline."""
+    points = [V(0, 5, 0), V(5, 0, 0), V(45, 0, 0), V(45, 30, 0), V(0, 30, 0)]
+    sketch.Geometry = [Part.LineSegment(a, b) for a, b in zip(points, points[1:] + points[:1])]
+
+
+def later_steps(what, edit, high=10.0):
+    """A chamfer, a Press Pull of the top and a sketch on the top with an edge projected on
+    it, each on a step without names; then `edit` of the first sketch or its extrude. Returns
+    how many of the picks have another number afterwards."""
+    from fission180 import presspull
+
+    doc = App.newDocument("PicksRenumbered")
+    try:
+        body, sketch, plain = _plate(doc)
+        _print(plain.Shape.ElementMapSize == 0, "%s: the step has no element names" % what)
+        chamfer = body.newObject("PartDesign::Chamfer", "Chamfer")
+        chamfer.Base = (plain, [_edge(plain.Shape, V(0, 30, 10), V(45, 30, 10))])
+        chamfer.Size = 2
+        doc.recompute()
+        bare = _nameless(doc, body, chamfer, "Bare")
+        up = V(0, 0, 1)
+        pull = presspull.make(body, bare, [_face(bare.Shape, up, V(0, 0, 10))], 3.0)
+        doc.recompute()
+        last = _nameless(doc, body, pull, "Last")
+        top = body.newObject("Sketcher::SketchObject", "Top")
+        top.AttachmentSupport = (last, [_face(last.Shape, up, V(0, 0, 13))])
+        top.MapMode = "FlatFace"
+        doc.recompute()
+        top.addExternal(last.Name, _edge(last.Shape, V(45, 0, 13), V(45, 25, 13)))
+        top.addExternal(last.Name, _edge(last.Shape, V(0, 25, 13), V(45, 25, 13)))
+        # (a circle kept 6 from the first projected edge and 8 from the second)
+        top.addGeometry(Part.Circle(V(30, 12, 0), V(0, 0, 1), 2), False)
+        top.addConstraint(Sketcher.Constraint("Distance", 0, 3, -3, 6.0))
+        top.addConstraint(Sketcher.Constraint("Distance", 0, 3, -4, 8.0))
+        doc.recompute()
+        ok = all("Invalid" not in o.State for o in doc.Objects)
+        _print(ok, "%s: the design is built" % what)
+
+        def picks():
+            return [
+                chamfer.Base[1][0],
+                pull.Faces[1][0],
+                top.AttachmentSupport[0][1][0],
+                [x for _o, subs in top.ExternalGeometry for x in subs],
+            ]
+
+        before = picks()
+        edit(doc, sketch, doc.getObject("Pad"))
+        doc.recompute()
+        after = picks()
+        broken = [o.Name for o in doc.Objects if "Invalid" in o.State or "Error" in o.State]
+        _print(not broken, "%s: no step breaks" % what, broken)
+        at = _middle(plain, after[0])
+        _print(
+            (at - V(22.5, 30, high)).Length < 1e-6,
+            "%s: the chamfer stays on its edge" % what, (before[0], after[0], at),
+        )
+        at = _middle(bare, after[1])
+        _print(abs(at.z - high) < 1e-6, "%s: the Press Pull stays on its face" % what,
+               (before[1], after[1], at))
+        at = _middle(last, after[2])
+        _print(abs(at.z - high - 3) < 1e-6, "%s: the sketch stays on its face" % what,
+               (before[2], after[2], at))
+        def places(wanted, points):
+            """Every wanted x or y holds for one of the points, and none is left over."""
+            on = [abs(p.x - 45) < 1e-6 and 0 <= p.y <= 25 for p in points]
+            on2 = [abs(p.y - 25) < 1e-6 and 0 <= p.x <= 45 for p in points]
+            return len(points) == wanted and any(on) and any(on2) and all(
+                (a or b) and abs(p.z - high - 3) < 1e-6 for a, b, p in zip(on, on2, points)
+            )
+
+        at = [_middle(last, x.lstrip("?")) for x in after[3]]
+        _print(places(2, at), "%s: its projected edges are the same" % what, (before[3], after[3], at))
+        geo = top.ExternalGeo[2:]
+        ends = [top.Placement.multVec(p) for g in geo for p in (g.StartPoint, g.EndPoint)]
+        _print(places(4, ends), "%s: and drawn where those edges are" % what, ends)
+        at = top.Placement.multVec(top.Geometry[0].Center)
+        _print(
+            (at - V(39, 17, high + 3)).Length < 1e-6,
+            "%s: the circle keeps its distances to them" % what, (at, [str(c) for c in top.Constraints]),
+        )
+        return sum(a != b for a, b in zip(before, after))
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def other_bodies(what, edit, high=10.0, remembered=True):
+    """A Pad of another body from the top face of a chamfered plate (through a binder, as an
+    Extrude of a face makes it), and a reference to that face from another component; then
+    `edit`. The face is the one the step without names renumbers and the chamfer names after
+    it. `remembered`: False for a design made before the helpers were watched."""
+    from fission180 import components, picks
+
+    doc = App.newDocument("PicksRenumbered")
+    try:
+        body, sketch, plain = _plate(doc)
+        chamfer = body.newObject("PartDesign::Chamfer", "Chamfer")
+        chamfer.Base = (plain, [_edge(plain.Shape, V(0, 30, 10), V(45, 30, 10))])
+        chamfer.Size = 2
+        doc.recompute()
+        top = _face(chamfer.Shape, V(0, 0, 1), V(0, 0, 10))
+        other = doc.addObject("PartDesign::Body", "Other")
+        binder = other.newObject("PartDesign::SubShapeBinder", "Binder")
+        binder.Support = [(chamfer, (top,))]
+        pad = other.newObject("PartDesign::Pad", "OtherPad")
+        pad.Profile = binder
+        pad.Length = 4
+        ref = components.reference_binder(other, chamfer, [top], pad)
+        doc.recompute()
+        ok = all("Invalid" not in o.State for o in doc.Objects)
+        _print(ok and len(binder.Shape.Faces) == 1, "%s: the bodies are built" % what)
+        if not remembered:
+            for helper in (binder, ref):
+                helper.removeProperty(picks.PICKS)
+        edit(doc, sketch, doc.getObject("Pad"))
+        doc.recompute()
+        broken = [o.Name for o in doc.Objects if "Invalid" in o.State or "Error" in o.State]
+        _print(not broken, "%s: no step breaks" % what, broken)
+        for helper, called in ((binder, "the extruded face"), (ref, "the reference")):
+            faces = helper.Shape.Faces
+            _print(
+                len(faces) == 1
+                and abs(faces[0].CenterOfMass.z - high) < 1e-6
+                and faces[0].Area > 1000,
+                "%s: %s is the same one" % (what, called),
+                [(round(f.Area, 3), f.CenterOfMass) for f in faces],
+            )
+        box = pad.Shape.BoundBox
+        _print(
+            abs(box.ZMin - high) < 1e-6 and abs(box.ZMax - high - 4) < 1e-6,
+            "%s: the other body stands on it" % what, box,
+        )
+        # the whole part instead of its face, on purpose: that stays
+        binder.Support = [(chamfer, ("",))]
+        pad.Length = 5
+        doc.recompute()
+        plain.touch()
+        doc.recompute()
+        subs = [x for _o, names in binder.Support for x in names]
+        _print(subs in ([], [""]), "%s: linked to the whole part on purpose, it stays so" % what, subs)
+    finally:
+        App.closeDocument(doc.Name)
+
+
+def main():
+    from fission180 import picks
+
+    picks.install()
+
+    def hole(_doc, sketch, _pad):
+        _hole(sketch)
+
+    def corner(_doc, sketch, _pad):
+        _cut_corner(sketch)
+
+    def corner_hole_and_height(_doc, sketch, pad):
+        _cut_corner(sketch)
+        _hole(sketch)
+        pad.Length = 12
+
+    cases = [
+        ("a hole added", hole, 10.0),
+        ("a corner cut", corner, 10.0),
+        ("a corner cut, a hole and thicker", corner_hole_and_height, 12.0),
+    ]
+
+    def names_again(change):
+        def edit(doc, sketch, pad):
+            doc.getObject("Plain").Proxy.named = True
+            doc.getObject("Plain").touch()
+            change(doc, sketch, pad)
+
+        return edit
+
+    renumbered = 0
+    for what, edit, high in cases:
+        try:
+            renumbered += later_steps(what, edit, high)
+        except Exception as exc:
+            import traceback
+
+            _print(False, "%s: ran" % what, repr(exc) + traceback.format_exc().replace("\n", " | "))
+    cases += [
+        ("a corner cut, names again", names_again(corner), 10.0),
+        ("corner, hole, thicker, names again", names_again(corner_hole_and_height), 12.0),
+    ]
+    for what, edit, high in cases:
+        for remembered in (True, False):
+            told = "other bodies, %s%s" % (what, "" if remembered else ", an older design")
+            try:
+                other_bodies(told, edit, high, remembered)
+            except Exception as exc:
+                import traceback
+
+                _print(False, "%s: ran" % told, repr(exc) + traceback.format_exc().replace("\n", " | "))
+    _print(renumbered >= 6, "the edits do number the picked elements anew", renumbered)
+    print("\npicks check done %d" % _count[0], flush=True)

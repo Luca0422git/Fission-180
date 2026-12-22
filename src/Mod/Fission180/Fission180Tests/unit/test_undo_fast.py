@@ -236,6 +236,55 @@ class LedgerTest(unittest.TestCase):
         led.created("Fillet")  # no transaction: ignored
         self.assertIsNone(led.pending)
 
+    # FreeCAD marks a sketch a cancelled command changed, and solves it at the end of the next
+    # Undo / Redo, whatever that one undoes: it is left touched though nothing changed
+    def cancelled(self, led, *sketches):
+        led.begins(lambda name: True)
+        for name in sketches:
+            led.transacting_change(name)
+        led.aborted()
+
+    def test_a_sketch_only_solved_again_is_up_to_date(self):
+        led = Ledger()
+        self.cancelled(led, "Sketch")
+        edit(led)
+        led.begins(lambda name: True)
+        led.shape_restored("Body")
+        led.outside_change(sketch=True)  # (FreeCAD solves it)
+        led.undone(0)
+        self.assertEqual(led.only_solved(), {"Sketch"})
+        self.assertEqual(led.why_not([("Body", True, False)]), "")
+        self.assertEqual(led.only_solved(), set())  # once
+
+    def test_a_sketch_the_undo_changed_is_not(self):
+        led = Ledger()
+        self.cancelled(led, "Sketch", "Other")
+        edit(led)
+        led.begins(lambda name: True)
+        led.transacting_change("Sketch")
+        led.undone(0)
+        self.assertEqual(led.only_solved(), {"Other"})
+
+    def test_a_sketch_out_of_date_before_the_undo_is_not(self):
+        led = Ledger()
+        self.cancelled(led, "Sketch")
+        edit(led)
+        led.begins(lambda name: False)
+        led.shape_restored("Body")
+        led.undone(0)
+        self.assertEqual(led.only_solved(), set())
+
+    def test_the_undo_after_that_starts_afresh(self):
+        led = Ledger()
+        self.cancelled(led, "Sketch")
+        edit(led)
+        edit(led)
+        for left in (1, 0):
+            led.begins(lambda name: True)
+            led.shape_restored("Body")
+            led.undone(left)
+            self.assertEqual(led.only_solved(), {"Sketch"} if left else set())
+
     def test_no_undo_seen(self):
         self.assertIn("no Undo", Ledger().why_not(TOUCHED))
 
