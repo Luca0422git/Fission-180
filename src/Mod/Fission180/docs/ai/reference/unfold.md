@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Unfold. Its id is 'Unfold1'. Bodies now: Body1: 2330.48 mm3, 116.5 x 20 x 1 mm.
+Done: AI: Unfold. Its id is 'Unfold1'. Bodies now: Body1: 2330.48 mm3, 116.5 x 20 x 1 mm. Laid flat, the bends lie between these pairs of lines (design coordinates, mm): 1) from [58, 0, 1]-[58, 20, 1] to [60.262, 0, 1]-[60.262, 20, 1]; 2) from [2, 0, 1]-[2, 20, 1] to [-0.262, 0, 1]-[-0.262, 20, 1].
 ```
 
 ## More argument examples

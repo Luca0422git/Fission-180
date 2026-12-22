@@ -119,8 +119,9 @@ def unisolate(doc):
     log("isolate ended")
 
 
-def move_objects(doc, objs, target, transaction=True):
-    """Move bodies / components into ``target`` (None: the root), one undo step."""
+def move_objects(doc, objs, target, transaction=True, title=None):
+    """Move bodies / components into ``target`` (None: the root), one undo step (called
+    ``title``, "Move to <component>" without one)."""
     from . import timeline_ops as ops
 
     objs = [o for o in objs if components.is_body(o) or components.is_component(o)]
@@ -129,7 +130,7 @@ def move_objects(doc, objs, target, transaction=True):
     where = target.Label if target is not None else "the root"
     active = components.active_component(doc)
     if transaction:
-        ops._transaction(doc, "Move to %s" % where)
+        ops._transaction(doc, title or "Move to %s" % where)
     moved = 0
     try:
         for obj in objs:

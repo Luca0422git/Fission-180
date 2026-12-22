@@ -909,7 +909,7 @@ def run_over_mcp(command, out_dir=None):
             {
                 "protocolVersion": "2025-11-25",
                 "capabilities": {},
-                "clientInfo": {"name": "fission180-rebuild-test", "version": "1"},
+                "clientInfo": {"name": "claude-code-rebuild-test", "version": "1"},
             },
         )
         client.notify("notifications/initialized")

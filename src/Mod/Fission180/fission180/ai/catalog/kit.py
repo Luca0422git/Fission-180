@@ -570,8 +570,6 @@ def check_selector(spec, path, element, problems):
             if element != "edges":
                 problems.append("%s.%s only applies to edges" % (path, key))
             check_selector(spec[key], "%s.%s" % (path, key), "faces", problems)
-    if "on_faces" in spec and "not_on_faces" in spec:
-        problems.append("%s: give on_faces or not_on_faces, not both" % path)
     if "at" in spec:
         check_at(spec["at"], path, problems)
 

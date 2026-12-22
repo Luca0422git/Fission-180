@@ -101,6 +101,7 @@ def _study_row(study, units=None):
             case = by_id.get(sim.case_of(item)) or cases[0]
             case["constraints" if row["category"] == "constraint" else "loads"].append(row)
         {"constraint": constraints, "load": loads}.get(row["category"], local).append(row)
+    simplify = [_item_row(i, set(), units) for i in sim.items(study, "simplify")]
     settings = sim.settings(study)
     gravity = settings["gravity"]
     summary = sim.summary(study)
@@ -150,6 +151,7 @@ def _study_row(study, units=None):
         ),
         "mesh_text": mesh_text,
         "local": local,
+        "simplify": simplify,
         "solved": solved,
         "out_of_date": solved and sim.out_of_date(study),
         "results_text": results_text,
@@ -482,7 +484,7 @@ def clone_study(doc, study):
         made["study"] = sim.clone_study(study)
         from . import simulation_panels
 
-        for source, target in zip(sim.items(study), sim.items(made["study"])):
+        for source, target in zip(sim.items(study, "all"), sim.items(made["study"], "all")):
             simulation_panels.copy_angles(source, target)
 
     _transaction(doc, "Clone Study", change)

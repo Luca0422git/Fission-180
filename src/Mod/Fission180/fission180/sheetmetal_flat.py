@@ -180,6 +180,7 @@ class UnfoldFeature:
             bodies.pass_through(obj)
             raise
         obj.Shape = result.shape
+        self.bends = [bend.as_dict() for bend in result.bends]  # (where they lie now; not saved)
         if obj.BendCount != len(result.bends):
             obj.BendCount = len(result.bends)
 

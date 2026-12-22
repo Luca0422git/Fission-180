@@ -1,0 +1,254 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The actions of the CONFIGURE panel for an AI (gap G-66; the catalogue is
+fission180/ai/catalog/configuration_tools.py), with the same code as the Configuration Table
+(fission180/configurations.py)."""
+
+import os
+
+from ..executor import UserError, _broken, json_result
+from . import action
+
+
+def _modules():
+    from ... import configurations, configurations_core
+
+    return configurations, configurations_core
+
+
+def _row(doc, name):
+    conf, core = _modules()
+    try:
+        return core.row_named(conf.need(doc), name)["id"]
+    except core.ConfigurationError as exc:
+        raise UserError(str(exc))
+
+
+def _columns(doc, table):
+    """[{"id", "kind", "name"}] of the aspects, as an AI names them."""
+    conf, core = _modules()
+    kinds = {"model": "size", "visible": "visibility"}
+    return [
+        {
+            "id": column["id"],
+            "kind": kinds.get(column["kind"], column["kind"]),
+            "name": conf.column_label(doc, column),
+            **({"target": column["object"]} if column.get("object") else {}),
+        }
+        for _theme, column in core.places(table)
+    ]
+
+
+def _column(doc, table, text):
+    found = _columns(doc, table)
+    for test in (
+        lambda c: c["id"] == text,
+        lambda c: c["name"] == text,
+        lambda c: c["name"].lower() == text.lower(),
+        lambda c: c["name"].startswith("%s (" % text),  # ("d1" of "d1 (Extrude 1 Distance)")
+        lambda c: c.get("target") == text,
+    ):
+        hits = [c for c in found if test(c)]
+        if len(hits) == 1:
+            return hits[0]["id"]
+    raise UserError(
+        "The table has no column %r. It has: %s."
+        % (text, ", ".join("%s (%s)" % (c["id"], c["name"]) for c in found) or "none yet")
+    )
+
+
+def _value(doc, column, value):
+    """A value as a cell takes it: a plain number is millimetres or degrees, whatever the
+    design's units (as in every AI tool); a material or a look by its name."""
+    from ... import appearance, material, parameters
+
+    kind = column["kind"]
+    if kind in ("suppress", "visible"):
+        if not isinstance(value, bool):
+            raise UserError("%s takes true or false, not %r." % (column.get("label"), value))
+        return value
+    if kind == "material":
+        for row in material.available():
+            if str(value).lower() in (row["key"].lower(), row["label"].lower()):
+                return row["key"]
+        raise UserError("There is no material %r (physical_material lists them)." % value)
+    if kind == "appearance":
+        looks = [look for look, _users in appearance.looks_in_design(doc)]
+        for look in looks + appearance.my_looks() + appearance.library():
+            if str(value).lower() in (look["key"].lower(), look["label"].lower()):
+                return look["key"]
+        if value in ("", None):
+            return ""
+        raise UserError("There is no appearance %r (appearance lists them)." % value)
+    if isinstance(value, bool):
+        raise UserError("%s takes a size, not %r." % (column.get("label"), value))
+    if isinstance(value, (int, float)):
+        size = (
+            parameters.kinds(doc).get(column["name"])
+            if kind == "parameter"
+            else parameters.kind_of_path(*_place(doc, column))
+        )
+        return "%r%s" % (value, {"length": " mm", "angle": " deg"}.get(size, ""))
+    return str(value)
+
+
+def _place(doc, column):
+    conf, _core = _modules()
+    return conf._place(doc, column)
+
+
+def _values(doc, values):
+    conf, core = _modules()
+    table = conf.need(doc)
+    found = {}
+    for name, value in (values or {}).items():
+        column_id = _column(doc, table, name)
+        found[column_id] = _value(doc, core.place_of(table, column_id)[1], value)
+    return found
+
+
+def _described(doc):
+    conf, core = _modules()
+    from ... import design_insert
+
+    table = conf.load(doc)
+    data = {"configured": table is not None}
+    if table is not None:
+        columns = _columns(doc, table)
+        data["columns"] = columns
+        data["configurations"] = []
+        for item in table["rows"]:
+            values = core.resolve(table, item["id"])
+            data["configurations"].append(
+                {
+                    "name": item["name"],
+                    "active": item["id"] == table["active"],
+                    "values": {c["name"]: values[c["id"]] for c in columns},
+                }
+            )
+    shown = [
+        {"component": c.Name, "name": c.Label, "configuration": design_insert.configuration_of(c)[1]}
+        for c in design_insert.linked_components(doc)
+        if design_insert.configuration_of(c) is not None
+    ]
+    if shown:
+        data["inserted"] = shown
+    return data
+
+
+@action("list_configurations")
+def list_configurations(ctx, args):
+    return json_result(_described(ctx.need_doc()))
+
+
+def _aspect(ctx, doc, wanted):
+    conf, _core = _modules()
+    from ... import bodies, components, parameters
+
+    kind, target = wanted["kind"], wanted["target"]
+    if kind == "parameter":
+        return conf.aspect_for(doc, "parameter", name=target)
+    obj = ctx.resolve(target, "step, body or component")
+    if kind == "size":
+        rows = [r for r in parameters.model_parameters(doc) if r["object"] == obj.Name]
+        label = wanted["size"].lower()
+        hits = [r for r in rows if label in (r["label"].lower(), str(r.get("name", "")).lower())]
+        if len(hits) != 1:
+            raise UserError(
+                "%s has no size %r (it has: %s)."
+                % (obj.Label, wanted["size"], ", ".join(r["label"] for r in rows) or "none")
+            )
+        return conf.aspect_for(doc, "model", obj, hits[0]["path"])
+    if kind in ("material", "appearance") or (
+        kind == "visibility" and not components.is_component(obj)
+    ):
+        obj = bodies.body_of(obj) or obj
+    return conf.aspect_for(doc, {"visibility": "visible"}.get(kind, kind), obj)
+
+
+@action("edit_configurations")
+def edit_configurations(ctx, args):
+    conf, core = _modules()
+    from ... import design_insert, timeline_ops
+
+    doc = ctx.need_doc()
+    what = args["action"]
+    before = _broken(doc)
+    row_id = None
+    if "configuration" in args and what != "switch":
+        row_id = _row(doc, args["configuration"])
+    text = "Done."
+    try:
+        with timeline_ops.undo_title(ctx.title), conf.one_step(doc, ctx.title):
+            if what == "create":
+                conf.create(doc)
+                text = "The design is a configured one; its configuration is %r." % (
+                    conf.load(doc)["rows"][0]["name"]
+                )
+            elif what == "add_columns":
+                made = conf.add_columns(doc, [_aspect(ctx, doc, c) for c in args["columns"]])
+                text = "Added the columns %s." % ", ".join(made)
+            elif what == "remove_column":
+                conf.remove_column(doc, _column(doc, conf.need(doc), args["column"]))
+            elif what in ("add", "duplicate"):
+                conf.need(doc)
+                values = _values(doc, args.get("values"))
+                (row_id,) = (
+                    conf.add_rows(doc) if what == "add" else conf.copy_rows(doc, [row_id])
+                )
+                if args.get("name"):
+                    conf.rename_row(doc, row_id, args["name"])
+                if values:
+                    conf.set_values(doc, row_id, values)
+                text = "Added the configuration %r." % core.row(conf.load(doc), row_id)["name"]
+            elif what == "set":
+                conf.set_values(doc, row_id, _values(doc, args["values"]))
+            elif what == "activate":
+                broken = conf.activate(doc, row_id)
+                text = "%s is the active configuration." % args["configuration"]
+                if broken:
+                    text += " But %s" % broken
+            elif what == "rename":
+                conf.rename_row(doc, row_id, args["name"])
+            elif what == "move":
+                conf.move_row(doc, row_id, args["position"])
+            elif what == "delete":
+                conf.delete_rows(doc, [row_id])
+            elif what == "switch":
+                comp = ctx.resolve(args["component"], "component")
+                if design_insert.configuration_of(comp) is None:
+                    raise UserError("%s shows no configuration of another design." % comp.Label)
+                other = design_insert.whole_source(design_insert.source_path(comp))
+                design_insert.switch_configuration(comp, _row(other, args["configuration"]))
+                text = "%s shows %s." % (comp.Name, args["configuration"])
+    except core.ConfigurationError as exc:
+        raise UserError(str(exc))
+    except ValueError as exc:
+        raise UserError(str(exc))
+    ctx.host.after_change(doc)
+    return ctx.done(text, doc, before)
+
+
+@action("export_configurations")
+def export_configurations(ctx, args):
+    conf, core = _modules()
+    from ... import configurations_export as ce
+    from .document_actions import _check_overwrite
+
+    doc = ctx.need_doc()
+    try:
+        table = conf.need(doc)
+        rows = [_row(doc, name) for name in args.get("configurations") or core.names(table)]
+        folder = ctx.full_path(args["folder"])
+        fmt = args.get("format", "STEP")
+        old = ce.replaced(doc, rows, folder, fmt)
+        if old:
+            _check_overwrite(ctx, old)
+        done = ce.export_configurations(doc, rows, folder, fmt)
+    except core.ConfigurationError as exc:
+        raise UserError(str(exc))
+    return json_result(
+        {
+            "files": [{"file": p, "bytes": os.path.getsize(p)} for p in done["files"]],
+            "not_done": [{"configuration": n, "reason": why} for n, why in done["failed"]],
+        }
+    )

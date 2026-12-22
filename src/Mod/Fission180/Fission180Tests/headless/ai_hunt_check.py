@@ -189,7 +189,7 @@ def case_hardware():
     )
     _print(error and "is no washer" in text, "a nut given stack head is refused (it landed on the other nut): %s" % text)
     text, _error, _w = call("check_design", {})
-    _print('"ok": true' in text, "the screw and the nut stand apart: %s" % text[:200])
+    _print('"ok":true' in text, "the screw and the nut stand apart: %s" % text[:200])
 
 
 def case_drawing_picks():

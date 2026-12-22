@@ -71,7 +71,7 @@ m-p/12566467); SolidWorks' help (an analogue) says fillets become bends.
 | Fusion | Fission 180 | Src |
 |---|---|---|
 | Export bend center lines (on), Export bend extent lines (on), Convert Splines to Polylines (off), Tolerance 0.01 cm | Same options and defaults, in the dialog with the file name; a name typed for a file that exists asks first ("exists: OK again replaces it", QA) | A[R36], F[F4] |
-| Outer profiles, interior profiles, bend centre lines, bend extent lines, text on their own layers; bend lines in another line type | Layers OUTER_PROFILES, INTERIOR_PROFILES, BEND_CENTER_LINES_UP (red, CENTER), BEND_CENTER_LINES_DOWN (blue, CENTER), BEND_EXTENT_LINES (HIDDEN), TEXT (a note per bend: "UP 90.0%%d R1", which CAD shows as UP 90.0° R1) | F[F4], F[F9], G (names, notes) |
+| Outer profiles, interior profiles, bend centre lines, bend extent lines, text on their own layers; bend lines in another line type | Layers OUTER_PROFILES, INTERIOR_PROFILES, BEND_CENTER_LINES_UP (red, CENTER), BEND_CENTER_LINES_DOWN (blue, CENTER), BEND_EXTENT_LINES (HIDDEN), TEXT (a note per bend: "UP 90.0%%d R1", which CAD shows as UP 90.0° R1). Since 2026-12-22 the cutting layers hold only what goes through the sheet: a countersunk or counterbored hole at its narrow size, its mouth (and a pocket that does not go through) on FEATURE_PROFILES_UP / FEATURE_PROFILES_DOWN, layers written only when there is something on them. Before, a 4.5 mm hole with a 7.5 mm countersink was cut at 7.5 mm. The flat itself keeps countersinks, counterbores and pockets too. (Inventor has such feature-profile layers; what Fusion writes for a countersink could not be confirmed) | F[F4], F[F9], G (names, notes) |
 | 1:1 in document units | AutoCAD R12 in mm: LINE, CIRCLE, ARC; a spline as SPLINE (POLYLINE when converting); an ellipse (a slanted hole meeting a wall) as a SPLINE within 0.001 mm (QA: it became a polyline at the greyed-out 0.1 mm Tolerance) | G |
 
 ## Unfold / Refold (SHEET METAL > MODIFY)
@@ -249,9 +249,12 @@ numbers, run by `unit/test_sheet_metal_tab_freecad.py`):
   0.5 mm deep was a full hole in the flat pattern and its DXF when it lay in the stationary
   face, and gone when it lay in the other one; counterbored sheets were refused. The flat
   pattern now has them as deep as the part, and the DXF puts their outlines on layers of their
-  own: `FEATURE_PROFILES` (cut from the shown face) and `FEATURE_PROFILES_DOWN` (from behind).
-  OUTER_PROFILES and INTERIOR_PROFILES hold only what is cut straight through. The two layer
-  names are Fission 180's own choice: how Fusion exports them is not confirmed.
+  own, `FEATURE_PROFILES_UP` (worked into the shown face) and `FEATURE_PROFILES_DOWN` (into the
+  underside), written only when there are any. OUTER_PROFILES and INTERIOR_PROFILES hold only
+  what is cut straight through, such a hole at its narrowest. Two helpers built this at the
+  same time (`parity/ai-sheet-plastic` too): one reader is left, `sheetmetal_pockets.py`, used by
+  the unfolder, the DXF and the AI's facts (`flatpattern.hole_wires`). The layer names follow
+  Inventor's feature profiles: how Fusion exports them is not confirmed.
 - **A flange beside sheet that stays** (on an edge ending at an L's inside corner, at the bottom
   of a notch): the rule's bend relief is cut there (sheet-metal.md), and where two pieces that
   no bend joins touch in the flat, a 0.05 mm slit (`sheetmetal_unfold._cut_apart`) shows the
@@ -262,7 +265,7 @@ numbers, run by `unit/test_sheet_metal_tab_freecad.py`):
 - **Convert to Sheet Metal**: a second part of the same thickness with another bend radius gets
   a rule of its own ("Converted 1 mm (2)"); it used to change the first part's rule.
 - **Speed**: the preview, the check and the flat pattern unfold a part once instead of three
-  times (`flatpattern.laid_flat`): 62 s to 22 s for a plate with 460 holes.
+  times (`flatpattern.unfolded`): 62 s to 22 s for a plate with 460 holes.
 
 Still open: a groove across the whole sheet is refused (uneven thickness); a boss smaller than
 the volume tolerance disappears from the flat without a word.
