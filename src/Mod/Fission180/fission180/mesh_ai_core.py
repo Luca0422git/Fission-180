@@ -26,8 +26,9 @@ SECONDS_PER_1000 = {"prismatic": 0.25, "faceted": 0.75, "organic": 1.5}
 ROUGH_PER_1000 = {"prismatic": 1.5, "organic": 2.0, "faceted": 0.0}
 # A dense noisy scan is cleaned first (mesh_denoise_core) and then takes no longer than a CAD
 # export: 170,000 triangles of a bracket with 0.05 mm noise 41 s. (Its noise tilts the triangles
-# by 6 degrees or more: 0.05 mm on triangles of 0.8 mm.)
-SCAN_ROUGH = 3.1
+# by 8 degrees or more: 0.05 mm on triangles of 0.6 mm. On coarser ones the fitting copes with
+# the noise as it is.)
+SCAN_ROUGH = 4.2
 SCAN_FROM = 5000  # triangles
 SLOW = 60.0  # seconds: a conversion estimated longer than this is refused unless allowed
 BIG = 200000  # triangles: inspect_mesh leaves out the slow counts above this

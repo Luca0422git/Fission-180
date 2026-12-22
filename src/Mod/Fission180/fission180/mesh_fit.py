@@ -585,8 +585,10 @@ def _solid(mesh, tolerance, progress, organic=False):
             fc.Mesh(points, facets, None, 0.2 * off), None, 1.4 * off, progress
         )
         out = _sharp(m, region, models, tol, progress, stats)
-        if out is not None:
-            return out, stats
+        if out is None:  # (fitting its narrow rounds too took minutes and ended in triangles)
+            stats["free_form"] = m.free_form
+            stats["why"] = "a noisy scan with areas that are neither flat nor round"
+        return out, stats
     stats["free_form"] = m.free_form  # the share of the area where nothing flat or round fits
     if organic:  # the free-form areas left: smooth B-spline patches
         from . import mesh_organic_core
@@ -678,6 +680,8 @@ def _cleaned(points, facets, progress, stats):
 def _sharp(m, region, models, tol, progress, stats):
     """The solid of a noisy scan's big faces and holes, its narrow rounded edges left sharp
     (mesh_scan_core), or None. stats["rounded"]: what the user is told about them."""
+    import numpy as np
+
     from . import mesh_fit_core as fc, mesh_scan_core
 
     def tick(_fraction):
@@ -692,6 +696,12 @@ def _sharp(m, region, models, tol, progress, stats):
         points, region, models, info = made
         tick(0)
         flat = fc.Mesh(points, m.F, region)
+        # (a triangle folded over where points were moved onto an edge counts against the others
+        # it lies on: what is left is the face's true area)
+        for r, one in enumerate(models):
+            i = np.flatnonzero(region == r)
+            way = one["sense"] * (one["model"].normal(flat.centroid[i]) * flat.normal[i]).sum(axis=1)
+            flat.area[i] *= np.where(way < 0.0, -1.0, 1.0)
         found = fc.outline(flat, region, models, tol)
         out, _bad, why = _assemble(found, points.tolist(), flat, tol, _volume(flat))
     except (fc.OutlineError, ValueError, ArithmeticError) as exc:

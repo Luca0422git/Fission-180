@@ -733,6 +733,7 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     mesh, clean = _untangled(mesh)
     if fit is None:
         fit = method in ("Prismatic", "Organic")
+    mesh = _without_crumbs(original, mesh)
     parted = original if _only_folds(original, mesh) else mesh
     if parted.countComponents() > 1:
         return _solid_of_parts(parted, method, tolerance, fit)
@@ -854,15 +855,35 @@ def _solid_with_hollows(outer, hollows, method, tolerance, fit):
     return solid.cut(inner)
 
 
+def _without_crumbs(original, untangled):
+    """The untangled mesh without the specks its untangling cut off a mesh in one piece (blisters
+    where a scan's noise folds over: a dome came out as itself and 5 specks of 4 faces)."""
+    try:
+        if untangled is original or original.countComponents() != 1 or untangled.countComponents() < 2:
+            return untangled
+        parts = sorted(untangled.getSeparateComponents(), key=lambda p: -abs(float(p.Volume)))
+        least = 1e-4 * abs(float(parts[0].Volume))
+        kept = parts[0]
+        for part in parts[1:]:
+            if abs(float(part.Volume)) >= least:
+                kept.addMesh(part)
+        return kept if kept.isSolid() else untangled
+    except Exception as exc:
+        log("Convert Mesh: specks were not looked for (%s)" % exc)
+        return untangled
+
+
 def _only_folds(original, untangled):
     """Whether untangling changed the mesh only a little (folds of a scan's noise, not two
-    bodies pushed into each other): under 1 % of its triangles and 0.1 % of its volume."""
+    bodies pushed into each other): under 0.1 % of its volume and 1 % of its triangles (10 % of
+    a mesh in one piece: a fine noisy scan of 12,600 triangles had 2.4 %)."""
     if untangled is original:
         return False
     try:
         before, after = int(original.CountFacets), int(untangled.CountFacets)
         volume = abs(float(original.Volume))
-        return abs(after - before) <= 0.01 * before and abs(abs(float(untangled.Volume)) - volume) <= 1e-3 * volume
+        share = 0.1 if original.countComponents() == 1 else 0.01
+        return abs(after - before) <= share * before and abs(abs(float(untangled.Volume)) - volume) <= 1e-3 * volume
     except Exception:
         return False
 
