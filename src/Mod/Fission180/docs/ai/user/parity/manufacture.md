@@ -102,7 +102,7 @@ fingerprint of the model, the setup and the options.
 | Face | `Path.Op.MillFace` (BoundaryShape Stock, ZigZag or Line) on the model's top faces | The tool's middle runs out to the stock's edge, as Fusion's passes do: ExtraOffset = the tool's radius + Pass Extension (FreeCAD keeps the whole tool inside the outline; with the edge only reaching the stock's edge its corners stayed uncut over the part, and a face mill as wide as the stock gave no toolpath: found by the beginner's run through, 2026-12-18). Saved Face toolpaths need regenerating |
 | 2D Adaptive Clearing | `Path.Op.Adaptive` (Clearing, Inside) | Optimal Load = StepOver %; Keep Tool Down off = KeepToolDownRatio 0 (every link retracts) |
 | 2D Pocket | `Path.Op.PocketShape` (Offset pattern) for the rounds, Fission 180's own ways between them (`manufacture_pocket.link`) | Down once a depth on a helix that fits (else along the round), sideways to the next round out; with Keep Tool Down off it lifts between rounds and goes down again where the depth is cut already. FreeCAD's ramp went down along every round: a 50 x 40 mm tray took 184 s, now 86 s |
-| 2D Contour | `Path.Op.Profile` + `Dressup.Tags` (tabs) + Fission 180's leads and ramps | One Profile per loop, each with its side |
+| 2D Contour (closed) | `Path.Op.Profile` + `Dressup.Tags` (tabs) + Fission 180's leads and ramps | One Profile per loop, each with its side |
 | Slot | `Path.Op.Slot` | FreeCAD's Slot reads only its first two picks (one: along it; two: from the middle of one to the other) and drops the rest: each pick is made its own Slot part, along it (before: four edges of a loop gave one diagonal cut; 2026-12-21 hunt) |
 | Trace; Engrave with V-Carve off | `Path.Op.Engrave` | The tool's centre follows the picked curves at the Bottom Height |
 | Engrave | Fission 180's own (`manufacture_vcarve`, on FreeCAD's Voronoi diagram) | Fusion's Engrave: the areas inside closed outlines carved with a chamfer mill (any angle, a flat tip too), the V's sides ending on the outline (within 0.015 mm, checked point by point), up to the surface in sharp corners, Multiple Depths in steps. A stroke wider than the tool cuts at the Bottom Height is followed at that depth inside its outline and its middle left, with a warning. FreeCAD's own Vcarve cuts only the middle line of such a stroke, and reads the depth only at the ends of each piece |
@@ -112,7 +112,7 @@ fingerprint of the model, the setup and the options.
 | 3D Adaptive Clearing | `Path.Op.Adaptive` with ModelAwareExperiment | FreeCAD marks it experimental: the dialog and the browser say so and point at Simulate (`manufacture_core.EXPERIMENTAL`). FreeCAD's gives no toolpath at all, not even for a pocket in the part, while the stock is less than about a sixth of the tool wider than the part (the flipped second setup of a part whose sides the first one finished: found by the beginner's run through, 2026-12-18); while it computes it is given a box half the tool plus 1 mm wider than the part (`manufacture_engine._wide_scan`, as 3D Contour), the real stock is put back for Simulate |
 | 3D Pocket Clearing | `Path.Op.Pocket` | |
 | 3D Parallel | `Path.Op.Surface` (OpenCAMLib, in the AppImage as `opencamlib`) | FreeCAD's drop cutter finds the tool's height every Sample Interval and cuts straight from one to the next: beside a pocket that straight line went down through the top of the wall (4 to 6 mm into a 60 x 40 block's wall with the sample 6 mm mills: found by the beginner's run through, 2026-12-18). A cut between two samples that is very steep, or much steeper than the cuts round it, stays at the higher of its two heights (across, then down; up, then across: `manufacture_core.wall_steps`); smooth slopes and the long cuts FreeCAD makes of a flat slope are kept. Saved Parallel toolpaths need regenerating. The Sample Interval is d / 12, at most 0.5 mm (`manufacture_core.parallel_sample`): at d / 6 a flat or bull nose mill crossing a dish's sharp rim cut up to 0.1 mm into it (2026-12-21 hunt) |
-| 3D Contour | `Path.Op.Waterline` (OCL Dropcutter, BoundBox Stock, LayerMode Multi-pass with Multiple Depths) | The engine scans 1.5 x the tool's diameter + 2 mm round the part where the stock is narrower (`waterline_margin`; for its computing only, the stock put back after); grid step = the tool's diameter / 24, 0.1 to 0.5 mm (`waterline_sample`): the passes stand at most that far outside the walls |
+| 3D Contour | `Path.Op.Waterline` (OCL Dropcutter, BoundBox Stock, LayerMode Multi-pass with Multiple Depths) | The engine scans 1.5 x the tool's diameter + 2 mm round the part where the stock is narrower (`waterline_margin`; for its computing only, the stock put back after); grid step = the tool's diameter / 24, 0.1 to 0.5 mm (`waterline_sample`): then every point is moved onto the wall, within the Tolerance |
 | Thread | `Path.Op.ThreadMilling` with a custom thread (one FreeCAD operation per diameter and depth) | Fission 180 works out the thread itself (`manufacture_thread`: the size table of the Thread tool, or a custom pitch and Pitch Diameter Offset) and hands FreeCAD the diameters that give it. Reason: for a boss FreeCAD allows for the tool tip's width the wrong way round (it takes it off the radius instead of adding it), so an M10 x 1.5 cut with a tip 0.06 mm wide came 0.104 mm too deep. Passes take equal areas. Right hand and climb in a hole: up and counterclockwise. Under the Feed Height the rapid moves beside the thread are fed, as for Bore. The thread must be reached: neck, tooth depth, pitch and tool width are checked first, with the reason |
 | Scallop, Pencil, Spiral, Radial | none | Listed greyed with the reason |
 
@@ -292,14 +292,26 @@ not followed.
   aluminum, brass or steel for any tool (`manufacture_core.STOCK_MATERIALS`; the next tool of the
   job keeps it). Setup > Machine (a kind of machine and its spindle range and fastest feedrate,
   not Fusion's machine library with its kinematics) keeps the speeds of picked tools in reach
-  and has an operation that asks for more say so. A tool saved in a library has one set of data,
-  not Fusion's list of named presets.
+  and has an operation that asks for more say so. Presets of one's own, as Fusion's: a tool has any
+  number of named sets of cutting data beside its own (`presets` in the tool, `core.add_preset`):
+  made, renamed and deleted in the tool editor's Cutting Data tab, or saved from an operation's
+  Tool tab (Save...), which keeps them in the tool's library too when that is one of your own.
+- **Operation templates** (`manufacture_templates`, `manufacture_templates_ui`): right-click an
+  operation (or several picked ones) > Save as Template... keeps tool, heights, passes and linking
+  under a name, without what was picked; right-click a setup > New from Template... makes them at
+  its end, one undo step. Files: the tool library's folder, Templates/<name>.json. Not built:
+  Fusion's Template Library window, shared templates, patterns of operations.
 - **Sketch curves and texts as geometry** (Trace, Engrave, 2D Contour, 2D Pocket, 2D Adaptive,
   Slot; `manufacture_curves`): a click on a curve takes its chain, on a letter the whole text; a
   loop in a loop is an island (2D Pocket) or is cut from inside (2D Contour). The curves must lie
   level in the setup. The browser's Models folder (Fusion's) has an eye for every body and
   sketch: a sketch the design used is hidden there. A changed sketch makes its toolpaths out of
-  date. Not built: 2D Contour along an open sketch line (Trace follows it), 2D Chamfer on sketches.
+  date. 2D Contour along an open sketch line, Trace with Sideways Compensation (Left / Right: the
+  tool beside the curve by its radius) and 2D Chamfer on sketch curves are Fission 180's own paths
+  (`manufacture_side`): beside the curve, round outside corners on an arc, cut short where the tool
+  does not fit. An open line is cut on its left as it was drawn, Machine the Other Side turns to its
+  right; climb milling turns the way round, not the side (whether Fusion changes the side for
+  conventional milling could not be confirmed). Compensation In Control is for closed contours.
 - **Floors open on a side** (`manufacture_regions`): a step's floor grows over its open sides,
   never into a wall, for 2D Pocket and 2D Adaptive (the tool comes in from outside); 2D Contour
   follows its walls from inside. Loops picked at a pocket's rim work as loops at its floor.
@@ -309,11 +321,25 @@ not followed.
   lead-out of their own (`manufacture_core.wall_passes / pocket_walls`).
 - **Rest Machining** (2D Pocket, Geometry tab): the diameter of the tool before; what that tool
   could not reach of the floor is worked out from the floor's outline
-  (`manufacture_regions.rest_region`), not from the operations before it.
-- Rest machining for the 3D strategies, **dragging
-  the height planes**, **templates**, **patterns of operations**,
-  **stock contours / machining boundaries** for the 3D strategies (they machine the whole
-  model inside the stock): not built.
+  (`manufacture_regions.rest_region`), not from the operations before it. 2D Adaptive and the four
+  3D operations (`manufacture_limits.Rest`, on a height field of the part): From Tool (its Diameter
+  and Corner Radius: what an ideal pass of it leaves) or, 3D, From Operations Before (the simulation
+  of those, and Ignore Less Than, 0.5 mm: a ball end mill's ridges are no rest). The toolpath is
+  made whole and cut down to where this tool would take something; made again when an operation
+  before it changes.
+- **Machining Boundary** (3D Adaptive, Parallel, Contour): None, Bounding Box, Silhouette or
+  Selection (flat faces, a closed run of edges, closed sketch curves; one in another is an island),
+  Tool Containment (inside, center on it, outside), Additional Offset. Parallel and Contour are cut
+  down to it (`manufacture_limits.kept`), 3D Adaptive's engine gets it as the area to clear. Which
+  containment Fusion starts with could not be confirmed (Fission 180: center).
+- **3D option by option** (2026-12-22, `headless/manufacture_options_check`): Parallel stays under a
+  lower Top Height and goes on to the next row without going up; Contour's Climb is climb milling on
+  bosses and in pockets (FreeCAD's rounds turn alike whichever side the material is on), and its
+  rounds touch the part within the Tolerance (`manufacture_engine._exact_rounds`; FreeCAD's follow
+  its grid: up to 0.11 mm off a dome, whatever the Tolerance); both go down at the Plunge Feedrate.
+  Adaptive's Keep Tool Down crosses at the cutting feed (FreeCAD's rapid moves began in the last of
+  the material); its helix gets narrower where the asked one does not fit (it left such areas out).
+- **Dragging the height planes** and **patterns of operations**: not built.
 - **Thread** (Fusion's 2D > Thread): one thread mill with one ring of teeth. Stepover (0: every
   pass takes the same amount), Repeat Finishing Pass and Do Multiple Threads (2 to 8 side by
   side: each turn climbs pitch x number, hole by hole, each thread turned on by 360 / number)
