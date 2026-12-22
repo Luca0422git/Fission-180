@@ -931,21 +931,23 @@ def _can_paste(doc, new):
     try:
         from . import clipboard_ui
 
-        return clipboard_ui.has_components(doc) if new else clipboard_ui.has_anything(doc)
+        if new:  # (what was cut only moves: no Paste New of it)
+            return clipboard_ui.has_components(doc) and not clipboard_ui.is_cut(doc)
+        return clipboard_ui.has_anything(doc)
     except Exception:
         return False
 
 
 def _clipboard_action(name, node, obj, selected_nodes, tree):
-    """Copy / Paste / Paste New from the right-click menu (clipboard_ui does the work):
-    Copy takes the selected rows; Paste goes into the row's component (the design's row:
-    the root)."""
+    """Copy / Cut / Paste / Paste New from the right-click menu (clipboard_ui does the
+    work): Copy and Cut take the selected rows; Paste goes into the row's component (the
+    design's row: the root)."""
     from . import clipboard_ui
 
-    if name == "copy":
+    if name in ("copy", "cut"):
         picked = [tree._object(n) for n in selected_nodes if n["kind"] in ("body", "component")]
         picked = [o for o in picked if o is not None] or ([obj] if obj is not None else [])
-        clipboard_ui.copy(picked)
+        (clipboard_ui.cut if name == "cut" else clipboard_ui.copy)(picked)
         return
     into = obj if node["kind"] == "component" else None
     if node["kind"] == "body" and obj is not None:
@@ -2739,6 +2741,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Suppress": lambda: self._toggle_suppress(obj),
             "Open Drawing": lambda: _open_drawing(obj),
             "Copy": lambda: _clipboard_action("copy", node, obj, selected_nodes, self),
+            "Cut": lambda: _clipboard_action("cut", node, obj, selected_nodes, self),
             "Paste": lambda: _clipboard_action("paste", node, obj, selected_nodes, self),
             "Paste New": lambda: _clipboard_action("paste_new", node, obj, selected_nodes, self),
             "Save As DXF": lambda: _exchange_action("save_as_dxf", (obj, "")),

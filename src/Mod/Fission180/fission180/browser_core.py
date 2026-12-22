@@ -704,6 +704,7 @@ MENUS = {
         "-",
         "Move/Copy",  # (wave 7: Fusion's component menu has it; Move opens on the component)
         "Copy",
+        "Cut",  # (Paste then moves it into the component pasted into)
         "Paste",
         "Paste New",
         "-",
@@ -743,6 +744,7 @@ MENUS = {
         "-",
         "Move/Copy",  # (as on a component's row: Move opens on the body)
         "Copy",
+        "Cut",  # (Paste then moves it into the component pasted into)
         "Paste",
         "-",
         "Show/Hide",

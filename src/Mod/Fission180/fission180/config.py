@@ -178,6 +178,7 @@ SHORTCUTS = {
     # Fusion: Ctrl+C / Ctrl+V copy and paste components and bodies (sketch curves in a
     # sketch: sketch_mode takes the keys there)
     "Fission180_Copy": "Ctrl+C",
+    "Fission180_Cut": "Ctrl+X",
     "Fission180_Paste": "Ctrl+V",
     "Fission180_ComponentColors": "Shift+N",  # Fusion: Display Component Colors
     "Fission180_ViewportsToggle": "Shift+1",  # Fusion: Shift+! switches Multiple Views
