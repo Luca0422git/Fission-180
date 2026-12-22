@@ -4,16 +4,54 @@
 
 Nothing half done. If someone goes on, best first:
 
-1. Fit Curves to Mesh Section could offer to make almost-level lines level and to round radii (8.02 -> 8).
-2. A colour map of how far a rebuilt part is from the scan (Fusion has none of its own; now: a section through both).
-3. Convert Mesh, Prismatic, of a soft form with nothing round or flat in it: 16,000 triangles took 3.5 minutes to give
-   one face each. It could say so early and offer Organic. A knob of 4,000 triangles takes 9 to 12 s.
-4. For the parent, after merging, in this order: `python3 tools/fission180/parity.py`, then
-   `python3 tools/fission180/make_ai_docs.py` (generated files, not committed here).
-5. For the parent: `src/Mod/Fission180/docs/ai/recipes/mesh-to-solid.md`, part 4 (that folder is not mine to commit)
-   still says domes cannot be read, and its example expects "No plan could be read from this mesh". It now gets
-   "2 features, a plan of 5 steps": the plate, one dome revolved, a 5 x 4 pattern. A free-form part is the example
-   to use there for the two routes by hand.
+1. Sizes read from a scan are its own (60.0007, 9.9998, 2.0066 mm). Offering the round ones (60, 10, 2) as the user's
+   choice would save typing.
+2. Convert Mesh leaves a scan's small rounded edges sharp and says so; it could offer the Fillet itself (one click on an
+   edge already puts a whole chain back).
+3. A noisy scan of a soft form (nothing flat or round) still becomes one flat face per triangle: Organic is offered.
+4. A colour map of how far a rebuilt part is from the scan (now: a section through both).
+5. For the parent, after merging, in this order: `python3 tools/fission180/parity.py`, then
+   `python3 tools/fission180/make_ai_docs.py` (generated files, not committed here; the texts of `start_rebuild`,
+   `describe_reference`, `inspect_mesh` changed). The recipe mesh-to-solid.md part 4 was left to the parent.
+
+## Third list: scans as they come in real life
+
+The scan tried: a bracket 60 x 40 x 35 mm with three 2 mm holes, a 10 mm bore, a fillet of 5, corners of 8 and edges
+rounded by 1 mm; 170,775 triangles, 0.05 mm of noise, a 6 mm patch missing, standing askew. Made here, so its true
+sizes are known. No scan of a real scanner was at hand.
+
+| Step, by the connector or by clicks | before | now |
+|---|---|---|
+| inspect_mesh | "no big flat face, free-form all over" | says it is a noisy scan and that Convert Mesh finds its faces |
+| Repair (closes the patch) | worked | the same |
+| Convert Mesh | refused ("about 5 minutes"), or minutes and then triangles | 27 s: 15 true faces, holes 1.000 to 1.003 (true 1), fillet 5.009, corners 7.99 |
+| start_rebuild | refused over 10,000 triangles | taken; 31 s; the plan has 10 steps, confidence 1: base, wall, bore, one 2 mm hole and its pattern, the fillets, a turn into place |
+| the plan built and compared (a smaller such scan, 37,900 triangles) | | match 0.9997 with every face, then a size edited: every step rebuilds |
+
+What Convert Mesh does with such a scan (from 8 degrees of tilt by noise, 5,000 triangles): takes the noise out while edges
+stay sharp (bilateral normal filter, Zheng and others 2011), finds the big faces and the holes, leaves edges rounded by
+only a few triangles sharp, as a person rebuilding a scan does, and says their radius and length. How Fusion treats noisy
+scans is not confirmed.
+
+| Also fixed | Cause | Check |
+|---|---|---|
+| The outside of a body was called a through hole (a lofted knob) | inside and outside were not told apart | `test_mesh_sides_core`: knob, cone, post, dome, bottle, ring, vase |
+| "domes ... it cannot" in three tools | each had its own text; now one (`mesh_words.py`) | `test_mesh_ai` |
+| Prismatic on 16,000 free-form triangles took 3.5 minutes, Cancel did nothing for long | sewing, and fitting where nothing fits | 9 s, and Organic is offered; Cancel within about a second, but for FreeCAD's last step (4 s): `mesh_convert_stop` |
+| **Domes of any part standing askew came out as triangles** (clean files too) | the dome's rim crossed the ball's own seam | `mesh_fit_check` "askew domes" |
+| **A clean plate came out 0.0006 degrees askew**, and no base was read from it at once | the holes' axes were averaged into the flat faces' direction | `rebuild_qa` "big mesh" |
+| start_rebuild refused every mesh over 10,000 triangles | the limit was by count | a plate of 16,780 triangles: 2 s, a plan of 5 steps; a free form is refused in 1 s |
+| Convert Mesh searched long for places where a mesh cuts itself (35 s for 16,780 thin triangles) | now the fitted solid is checked first | the same check |
+| Specks of a scan's noise became bodies of their own | cut off where the noise folds over | 17 made-up scans (bracket, box, turned part, dome, step) |
+
+New checks: `test_mesh_scan_core`, `test_mesh_sides_core`, `mesh_fit_check` (17 cases), `rebuild_e2e` "scan", scenarios
+`scan_noisy_bracket` (Insert, Repair, Convert Mesh, Fillet, undo and redo) and `mesh_convert_stop`. `rebuild_qa` "big mesh"
+asked for a refusal; it now asks for the 8 true faces, and for the refusal only of a free form.
+
+Run on the code merged with `develop` (2026-12-22): 93 unit modules (mesh, insert, AI, recognize, rebuild) OK but
+`test_ai_docs_contract`, which wants the generated pages of Next, 5; rebuild end to end 193 checks, 0 failed; mesh tools 83
+calls, 0 failed; 21 window scenarios of this area PASS. `check_waits` names one, from `develop`: sketch_text_drag_lost.py line 48. Not run after this list: the full unit, golden and headless suites,
+the other scenarios.
 
 ## How it was tried
 
@@ -54,7 +92,7 @@ expected "no plan" ask for this plan now (`mesh_tools`, `ai_mesh_relic`).
 | housing | 39 | exact | both work |
 | gear | 207 | 0.1 % | both work, 2 s and 10 s |
 | knob | 50 | 0.01 % | Press Pull works, 4 s; Fillet refused, in words, at 4 of 32 edges |
-| face, Prismatic | 16,020 | the mesh's own | nothing flat to pick; it took 3.5 minutes (Organic is the one for it) |
+| face, Prismatic | 16,020 | the mesh's own | nothing flat to pick; 9 s (was 3.5 minutes); Organic is the one for it |
 | face, Organic | 144 | 0.1 % off the mesh | nothing flat to pick; 64 s |
 
 (Some small flat faces stay on the gear and the knob beside the round ones: 65 and 21.)
@@ -103,6 +141,12 @@ After the last merge of `develop` (its FBX, USD, SAT and DWG beside this branch'
 
 ## Change list
 
+- Convert Mesh turns noisy 3D scans into clean solids: flat faces and holes at their true sizes, small rounded edges left
+  sharp for you to fillet, and it says so.
+- Rebuild with Timeline takes scans and big meshes of parts (it refused more than 10,000 triangles).
+- Convert Mesh keeps domes round on parts that stand at an angle.
+- Convert Mesh is much faster on sculpted shapes, offers Organic for them, and Cancel stops it.
+- An AI no longer calls the outside of a round part a hole.
 - New: Fit Curves to Mesh Section turns the outline of a scan into lines, arcs, circles and splines you can extrude.
 - New: Move/Copy works on mesh bodies, and can stand a scan square: click a flat face, then a side.
 - New: Insert Mesh opens PLY files.

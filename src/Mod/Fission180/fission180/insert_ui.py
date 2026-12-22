@@ -1121,7 +1121,7 @@ class ConvertMeshPanel(_InsertPanel):
             except Exception:
                 pass
             if self.step.Method == "Prismatic" and not mesh_fit.STATE.get("cancelled"):
-                note = insert.free_form_note()
+                note = insert.convert_note()
                 if note:
                     self.say(note)
 
