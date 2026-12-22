@@ -56,7 +56,7 @@ import math
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore, QtGui, QtWidgets
+from PySide import QtCore, QtGui, QtTest, QtWidgets
 
 from Fission180Tests.gui import bodies_steps as s
 from Fission180Tests.gui import harness as h
@@ -353,6 +353,45 @@ def a_marking_check():
 
 a_marking_check.done = lambda: ski.marking_menu() is None
 a_marking_check.done_what = "the marking menu closed"
+
+
+def a_row():
+    """Select Other in the right-click list, the desktop looking elsewhere: it is about what the
+    laser was on, not what the desktop's camera sees there."""
+    desktop_away()
+    approach(TOP)
+    a_marking()
+
+
+a_row.done = lambda: ski.marking_menu() is not None
+a_row.done_what = "the marking menu open, the desktop camera looking elsewhere"
+
+
+def a_row_pick():
+    rows = ski.marking_menu().list
+    row = next(rows.item(i) for i in range(rows.count()) if rows.item(i).text() == "Select Other")
+    rows.scrollToItem(row)
+    QtTest.QTest.mouseClick(
+        rows.viewport(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, rows.visualItemRect(row).center()
+    )
+
+
+a_row_pick.done = lambda: ski.marking_menu() is None
+a_row_pick.done_what = "the row run, the marking menu closed"
+
+
+def a_row_check():
+    menu = other_menu()
+    rows = [(r.obj, r.sub) for r in menu.rows] if menu is not None else []
+    h.check("A: Select Other in the right-click list: the top face under the laser",
+            any(face_at_z(r, 20.0) for r in rows), rows)
+    if menu is not None:
+        menu.close()
+    desktop_back()
+
+
+a_row_check.done = lambda: other_menu() is None
+a_row_check.done_what = "Select Other's list closed"
 
 
 def other_menu():
@@ -1005,6 +1044,9 @@ h.run(
         a_click,
         a_marking,
         a_marking_check,
+        a_row,
+        a_row_pick,
+        a_row_check,
         a_other,
         a_other_check,
         a_other_after,

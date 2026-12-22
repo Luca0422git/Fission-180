@@ -461,7 +461,9 @@ class CameraOnly(unittest.TestCase):
 
     def test_the_marking_menu_s_list(self):
         labels = [entry["label"] for entry in core.CAMERA.keep_items(cfg.MARKING_LIST, cfg.SEP) if entry is not cfg.SEP]
-        self.assertEqual(labels, ["Redo", "Fillet", "Measure", "Hide", "Show All", "Fit", "Find in Browser"])
+        # (Select Other works in the headset too: vr_pointer's a_row)
+        self.assertEqual(labels, ["Redo", "Fillet", "Measure", "Hide", "Show All", "Fit",
+                                  "Find in Browser", "Select Other"])
 
 
 if __name__ == "__main__":
