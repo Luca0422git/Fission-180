@@ -18,7 +18,7 @@ Delete, the DXF (layer TABLE) and the PDF's searchable text take it like the par
 import json
 import math
 
-from . import drawing, log
+from . import drawing, drawing_settings, log
 from . import drawing_core as core
 
 TYPE = "HoleTable"
@@ -55,7 +55,9 @@ def rows_of(table):
 
 def layout_of(table):
     """(layout, top left corner) of a hole table on its sheet (page mm)."""
-    layout = core.table_layout(rows_of(table), columns=COLUMNS)
+    layout = core.table_layout(
+        rows_of(table), columns=COLUMNS, text=drawing_settings.table_text(table)
+    )
     corner = list(drawing._get(table, "Fission180Corner", []) or [0.0, 0.0])[:2]
     return layout, (corner[0], corner[1])
 
@@ -183,7 +185,7 @@ def work_out(view, anchor, elems=None):
 
 # ------------------------------------------------------------------ on the sheet
 def _draw(table, rows):
-    layout = core.table_layout(rows, columns=COLUMNS)
+    layout = core.table_layout(rows, columns=COLUMNS, text=drawing_settings.table_text(table))
     x0, top = list(drawing._get(table, "Fission180Corner", []) or [0.0, 0.0])[:2]
     table.Symbol = core.table_svg(layout)
     table.X = x0 + layout["width"] / 2.0

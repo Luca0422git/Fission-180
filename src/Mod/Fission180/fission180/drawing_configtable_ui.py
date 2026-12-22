@@ -58,7 +58,7 @@ class ConfigurationTablePanel(DrawingPanel):
         if self._closed or self.table is not None:
             return
         self.clear_overlay()
-        w, h = drawing_configtable.size_for(self.page.Document, self.chosen())
+        w, h = drawing_configtable.size_for(self.page.Document, self.chosen(), self.page)
         self.overlay_rect(point[0], point[1], point[0] + w, point[1] - h)
 
     def on_press(self, point, event):

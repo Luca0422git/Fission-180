@@ -14,7 +14,7 @@ import json
 
 from . import configurations as conf
 from . import configurations_core
-from . import drawing, log
+from . import drawing, drawing_settings, log
 from . import drawing_core as core
 
 TYPE = "ConfigurationTable"
@@ -59,21 +59,26 @@ def _work_out(doc, chosen):
     return [[NAME, "CONFIGURATION"]] + [[c, captions[c].upper()] for c in chosen], rows
 
 
-def columns_of(table):
-    """((key, caption, width), ...) of a table as it is drawn."""
+def columns_of(table, text=None):
+    """((key, caption, width), ...) of a table as it is drawn, its text `text` mm high."""
+    text = text or drawing_settings.table_text(table)
     try:
         captions = json.loads(table.Fission180Captions)
     except Exception:
         captions = [[NAME, "CONFIGURATION"]]
     return tuple(
-        (key, caption, max(20.0, round(len(caption) * core.TABLE_TEXT * core.TABLE_CHAR + 3.0, 1)))
+        (key, caption, max(20.0, round(len(caption) * text * core.TABLE_CHAR + 3.0, 1)))
         for key, caption in captions
     )
 
 
 def layout_of(table):
     """(layout, top left corner) on its sheet (page mm)."""
-    layout = core.table_layout(drawing.table_rows(table), columns=columns_of(table))
+    layout = core.table_layout(
+        drawing.table_rows(table),
+        columns=columns_of(table),
+        text=drawing_settings.table_text(table),
+    )
     corner = list(drawing._get(table, "Fission180Corner", []) or [0.0, 0.0])[:2]
     return layout, (corner[0], corner[1])
 
@@ -83,14 +88,15 @@ def rect_of(table):
     return x0, top - layout["height"], x0 + layout["width"], top
 
 
-def size_for(doc, chosen):
+def size_for(doc, chosen, page=None):
     """(width, height) the table will have (the dialog's outline under the mouse)."""
     captions, rows = _work_out(doc, chosen)
+    high = drawing_settings.table_text(page) if page is not None else core.TABLE_TEXT
 
     class Shown:
         Fission180Captions = json.dumps(captions)
 
-    layout = core.table_layout(rows, columns=columns_of(Shown))
+    layout = core.table_layout(rows, columns=columns_of(Shown, high), text=high)
     return layout["width"], layout["height"]
 
 

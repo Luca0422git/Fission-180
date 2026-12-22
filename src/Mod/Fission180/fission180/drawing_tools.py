@@ -70,7 +70,7 @@ def table_rect(table):
     try:
         from . import flatpattern_drawing
 
-        layout = core.table_layout(drawing.table_rows(table), columns=flatpattern_drawing.COLUMNS)
+        layout = flatpattern_drawing.layout_of(table)
         w, h = layout["width"] / 2.0, layout["height"] / 2.0
     except Exception:
         w, h = 40.0, 15.0

@@ -3430,7 +3430,7 @@ class TablePanel(DrawingPanel):
     def _use(self, view):
         self.view = view
         rows = drawing.parts_rows_for(view)
-        layout = core.table_layout(rows)
+        layout = core.table_layout(rows, text=drawing_settings.table_text(self.page))
         self.layout_size = (layout["width"], layout["height"])
         self.say("Move the table where you want it and click to place its top left corner.")
 
@@ -3622,31 +3622,6 @@ def edit_view(view):
     return _open_panel(lambda: EditViewPanel(page, view), "edit view")
 
 
-LOGO_PIXELS = 1200  # a bigger picture is made smaller: a logo is a few centimetres wide
-
-
-def _picture_bytes(path):
-    """A picture file as the bytes of a PNG or JPEG: as it is when it is one of a fair size,
-    else drawn into a PNG (a TIFF, an SVG, a photo of 6000 pixels)."""
-    with open(path, "rb") as handle:
-        raw = handle.read(40_000_000)
-    size = core.picture_size(raw)
-    if size and max(size) <= LOGO_PIXELS:
-        return raw
-    reader = QtGui.QImageReader(path)
-    reader.setAutoTransform(True)
-    full = reader.size()
-    if full.isValid() and (max(full.width(), full.height()) > LOGO_PIXELS or not size):
-        reader.setScaledSize(full.scaled(LOGO_PIXELS, LOGO_PIXELS, QtCore.Qt.KeepAspectRatio))
-    image = reader.read()
-    if image.isNull():
-        raise ValueError("That file is not a picture that can be read: %s" % reader.errorString())
-    data = QtCore.QBuffer()
-    data.open(QtCore.QIODevice.WriteOnly)
-    image.save(data, "PNG")
-    return bytes(data.data())
-
-
 class TitleBlockPanel(DrawingPanel):
     """Fusion: double-click the title block to fill it in. A field typed here stops
     following the design."""
@@ -3705,7 +3680,7 @@ class TitleBlockPanel(DrawingPanel):
         from . import drawing_sheets
 
         try:
-            logo = core.logo_of(_picture_bytes(path)) if path else None
+            logo = drawing_sheets.logo_from(path) if path else None
             drawing_sheets.set_logo(self.page, logo)
             self.message.setText("")
             self.no_logo_button.setEnabled(logo is not None)

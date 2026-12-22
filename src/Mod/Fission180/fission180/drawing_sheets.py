@@ -366,6 +366,34 @@ def set_title_everywhere(page, values):
         drawing.set_title(sheet, values, by_hand=True)
 
 
+LOGO_PIXELS = 1200  # a bigger picture is made smaller: a logo is a few centimetres wide
+
+
+def logo_from(path):
+    """A picture file as a drawing's logo (drawing_core.logo_of): a PNG or JPEG of a fair size as
+    it is, else drawn into a PNG (a TIFF, an SVG, a photo of 6000 pixels). Raises ValueError or
+    OSError with what is wrong."""
+    with open(path, "rb") as handle:
+        raw = handle.read(40_000_000)
+    size = drawing.core.picture_size(raw)
+    if not size or max(size) > LOGO_PIXELS:
+        from PySide import QtCore, QtGui
+
+        reader = QtGui.QImageReader(path)
+        reader.setAutoTransform(True)
+        full = reader.size()
+        if full.isValid() and (max(full.width(), full.height()) > LOGO_PIXELS or not size):
+            reader.setScaledSize(full.scaled(LOGO_PIXELS, LOGO_PIXELS, QtCore.Qt.KeepAspectRatio))
+        image = reader.read()
+        if image.isNull():
+            raise ValueError("That file is not a picture that can be read: %s" % reader.errorString())
+        data = QtCore.QBuffer()
+        data.open(QtCore.QIODevice.WriteOnly)
+        image.save(data, "PNG")
+        raw = bytes(data.data())
+    return drawing.core.logo_of(raw)
+
+
 def set_logo(page, logo):
     """The drawing's logo (drawing_core.logo_of; None: none) in every sheet's title block. A block
     that has no field for one gets it on its left (Title Block Layout moves it)."""

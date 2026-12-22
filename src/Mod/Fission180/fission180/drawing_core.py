@@ -369,7 +369,12 @@ AUTO_KEYS = ("Title", "PartNumber", "Scale", "Size", "Sheet", "Units", "Material
 PROJECTION_CELL = (110.0, 0.0, 30.0, 9.0)
 BRAND_CELL = (140.0, 0.0, 40.0, 9.0)
 CAPTION_SIZE = 1.8
-FONT = "sans-serif"
+# osifont, the lettering TechDraw writes dimensions in and brings along: one font on the sheet. A
+# text's size here is the height of its capitals on the paper (ISO 3098; a DXF's too); an SVG wants
+# the size of the whole letter, and osifont's capitals are 0.7373 of that (measured in the font
+# file). Until 2026-12-22 the size was given to the SVG as it is: "3.5 mm" text was 2.55 mm high.
+FONT = "osifont"
+FONT_SIZE = 1.0 / 0.7373
 # A title block layout a person edited (drawing_templates.py, the Title Block Layout dialog):
 #     {"width": mm, "height": mm, "cells": [[key, caption, x, y, w, h, size], ...]}
 # A cell keyed "@projection" holds the projection symbol, "@standard" the standard's name;
@@ -585,7 +590,7 @@ def _text(x, y, size, value, editable=None, anchor="start", weight="normal"):
         x,
         y,
         FONT,
-        size,
+        size * FONT_SIZE,
         weight,
     )
     if anchor != "start":
@@ -652,10 +657,10 @@ def template_primitives(
     for i in range(cols):
         x = fx0 + (i + 0.5) * step_x
         label = str(i + 1)
-        out.append(("text", x, fy1 + top / 2.0 - 1.2, 3.0, label, None, "middle"))
-        out.append(("text", x, fy0 - bottom / 2.0 - 1.2, 3.0, label, None, "middle"))
+        out.append(("text", x, fy1 + top / 2.0 - 1.5, 3.0, label, None, "middle"))
+        out.append(("text", x, fy0 - bottom / 2.0 - 1.5, 3.0, label, None, "middle"))
     for i in range(rows):
-        y = fy0 + (i + 0.5) * step_y - 1.2
+        y = fy0 + (i + 0.5) * step_y - 1.5
         label = LABEL_LETTERS[(rows - 1 - i) % len(LABEL_LETTERS)]
         out.append(("text", fx0 - left / 2.0, y, 3.0, label, None, "middle"))
         out.append(("text", fx1 + right / 2.0, y, 3.0, label, None, "middle"))
@@ -671,7 +676,7 @@ def template_primitives(
         cy0 = ty0 + y
         rect(cx0, cy0, cx0 + w * scale_x, cy0 + h, 0.25)
         out.append(("text", cx0 + 1.2, cy0 + h - 2.4, CAPTION_SIZE, caption, None, "start"))
-        out.append(("text", cx0 + 1.5, cy0 + 1.8, size, values.get(key, ""), key, "start"))
+        out.append(("text", cx0 + 1.5, cy0 + _foot(h, size), size, values.get(key, ""), key, "start"))
     # projection symbol (a truncated cone seen from the side and from its end)
     px, py, pw, ph = PROJECTION_CELL
     px0, py0 = tx0 + px * scale_x, ty0 + py
@@ -693,6 +698,13 @@ def template_primitives(
         )
     )
     return out
+
+
+def _foot(height, size, caption=True):
+    """How high above a title block field's lower edge its text stands: 1.8 mm, less where a big
+    text would run into the field's caption."""
+    room = height - (2.4 if caption else 0.0) - 0.4 - size
+    return max(0.6, min(1.8, room))
 
 
 def _layout_primitives(standard, sheet, values, layout, projection):
@@ -731,7 +743,8 @@ def _layout_primitives(standard, sheet, values, layout, projection):
                 at = ((cx0 + cx1 - iw) / 2.0, cy0 + (h - ih) / 2.0)
                 out.append(("image", at[0], at[1], iw, ih, logo["data"]))
         else:
-            out.append(("text", cx0 + 1.5, cy0 + 1.8, size, values.get(key, ""), key, "start"))
+            foot = cy0 + _foot(h, size, caption)
+            out.append(("text", cx0 + 1.5, foot, size, values.get(key, ""), key, "start"))
     return out
 
 
@@ -1367,33 +1380,35 @@ def next_revision(revs):
     return letters[0] + "".join(letters[d] for d in digits)
 
 
-TABLE_CHAR = 0.6  # a letter's width, as a share of the text height (the sheet's sans font)
+TABLE_CHAR = 0.66  # a letter's width, as a share of the text height (osifont: 0.62, capitals 0.72)
 
 
-def fitted_columns(rows, columns=PARTS_COLUMNS):
+def fitted_columns(rows, columns=PARTS_COLUMNS, text=TABLE_TEXT):
     """The columns with each width grown to fit its longest text (and 1.5 mm each side)."""
     out = []
     for key, caption, width in columns:
         longest = max([len(str(row.get(key, ""))) for row in rows] + [0])
-        need = longest * TABLE_TEXT * TABLE_CHAR + 3.0
+        need = longest * text * TABLE_CHAR + 3.0
         out.append((key, caption, max(width, round(need, 1))))
     return tuple(out)
 
 
-def table_layout(rows, columns=PARTS_COLUMNS, header_at_bottom=False):
+def table_layout(rows, columns=PARTS_COLUMNS, header_at_bottom=False, text=TABLE_TEXT):
     """Lines and texts of the parts-list table, origin at its top left corner, y up
     (everything below 0). Fusion flips the header to the bottom when the table sits in
     the lower half of the sheet; the items then count upwards from the header. A column is
     as wide as its widest text needs (a hardware part's "M3 x 10 Socket Head Cap Screw" ran
-    over the DESCRIPTION column), never narrower than its standard width."""
-    columns = fitted_columns(rows, columns)
+    over the DESCRIPTION column), never narrower than its standard width. text: its height."""
+    columns = fitted_columns(rows, columns, text)
+    row_h = max(ROW_H, 2.0 * text)
+    foot = (row_h - text) / 2.0  # (the text in the middle of its row)
     width = sum(c[2] for c in columns)
     count = len(rows) + 1
-    height = count * ROW_H
+    height = count * row_h
     lines = []
     texts = []
     for i in range(count + 1):
-        y = -i * ROW_H
+        y = -i * row_h
         lines.append((0.0, y, width, y, 0.5 if i in (0, count) else 0.25))
     x = 0.0
     for _key, _caption, w in columns:
@@ -1410,16 +1425,16 @@ def table_layout(rows, columns=PARTS_COLUMNS, header_at_bottom=False):
         data_slots = list(range(1, count))
     for slot, row in zip(data_slots, rows):
         x = 0.0
-        y = -(slot + 1) * ROW_H + 2.0
+        y = -(slot + 1) * row_h + foot
         for key, _caption, w in columns:
             anchor = "middle" if key in ("Item", "Qty") else "start"
             tx = x + w / 2.0 if anchor == "middle" else x + 1.5
-            texts.append((tx, y, TABLE_TEXT, str(row.get(key, "")), anchor))
+            texts.append((tx, y, text, str(row.get(key, "")), anchor))
             x += w
     x = 0.0
-    y = -(header_slot + 1) * ROW_H + 2.0
+    y = -(header_slot + 1) * row_h + foot
     for _key, caption, w in columns:
-        texts.append((x + w / 2.0, y, TABLE_TEXT, caption, "middle"))
+        texts.append((x + w / 2.0, y, text, caption, "middle"))
         x += w
     return {"width": width, "height": height, "lines": lines, "texts": texts}
 
@@ -1437,7 +1452,7 @@ def table_svg(layout):
                 x,
                 -y,
                 FONT,
-                size,
+                size * FONT_SIZE,
                 ' text-anchor="middle"' if anchor == "middle" else "",
                 escape(text),
             )

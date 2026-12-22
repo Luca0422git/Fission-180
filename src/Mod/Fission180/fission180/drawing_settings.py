@@ -23,7 +23,10 @@ LINE_WIDTHS = (0.25, 0.35, 0.5, 0.7, 1.0)  # mm of a visible edge; thin lines ar
 PROJECTIONS = ("First angle", "Third angle")
 BALLOON = 10.0 / 7.0  # an item number is written bigger than a dimension (ISO 6433): 5 to 3.5
 LOWEST, HIGHEST = 1.0, 25.0  # mm, a text height
-DEFAULTS = dict(dc.DOCUMENT, text=3.5, line=0.5, projection="")
+LAYOUTS = ("", "Aligned", "Level")  # how dimensions are laid out ("": as the standard does)
+STYLES = {"Aligned": "ISO Oriented", "Level": "ASME Inlined"}  # TechDraw's names
+ROUND_STYLES = {"Aligned": "ISO Oriented", "Level": "ASME Referencing"}  # radius and diameter
+DEFAULTS = dict(dc.DOCUMENT, text=3.5, line=0.5, projection="", layout="")
 # (a drawing without settings: notes 3.5 mm as they were, dimensions and lines left alone)
 KEEP = dict(DEFAULTS, text=None, line=None)
 
@@ -63,6 +66,13 @@ def clean(data):
             )
     for key in ("leading", "trailing", "units_shown", "alternate"):
         out[key] = bool(out[key])
+    if out["fraction"] not in dc.FRACTIONS:
+        raise drawing.DrawingError(
+            "%r is no fraction of an inch: choose one of %s."
+            % (out["fraction"], ", ".join(dc.FRACTIONS[1:]))
+        )
+    if out["layout"] not in LAYOUTS:
+        raise drawing.DrawingError("Lay dimensions out by the standard, Aligned or Level.")
     if out["projection"] not in ("",) + PROJECTIONS:
         raise drawing.DrawingError("Choose first angle or third angle.")
     return out
@@ -87,6 +97,56 @@ def text_height(page):
     return settings(page)["text"] or DEFAULTS["text"]
 
 
+def table_text(obj):
+    """How high the text of a table (or of the tables of a sheet) is written (mm): as the notes;
+    3 mm in a drawing made before it had settings, as it was."""
+    return settings(drawing.page_of(obj))["text"] or drawing.core.TABLE_TEXT
+
+
+def _table_corners(page):
+    """{table: its top left corner on the sheet}"""
+    from . import drawing_tools
+
+    found = {}
+    for obj in drawing.annotations(page):
+        if drawing_tools._is_table(obj):
+            x0, _y0, _x1, y1 = drawing_tools.table_rect(obj)
+            found[obj.Name] = (x0, y1)
+    return found
+
+
+def _draw_tables(page, corners):
+    """The tables again, their text as high as the settings say, their top left where it was (a
+    revision table its top right)."""
+    from . import drawing_configtable, drawing_holetable, drawing_revisions, flatpattern_drawing
+
+    ways = {
+        "PartsList": drawing.table_layout_of,
+        "HoleTable": drawing_holetable.layout_of,
+        "RevisionTable": drawing_revisions.layout_of,
+        "ConfigurationTable": drawing_configtable.layout_of,
+    }
+    for name, corner in corners.items():
+        table = page.Document.getObject(name)
+        way = ways.get(drawing.kind(table))
+        if way is not None:
+            layout, corner = way(table)
+        else:
+            layout = flatpattern_drawing.layout_of(table)
+        table.Symbol = drawing.core.table_svg(layout)
+        table.X = corner[0] + layout["width"] / 2.0
+        table.Y = corner[1] - layout["height"] / 2.0
+
+
+def level(page):
+    """Dimension texts are level, in their lines (ASME Y14.5), not along them (ISO 129-1). A
+    drawing made before it had settings keeps the ISO way it was drawn in."""
+    now = settings(page)
+    if now["layout"]:
+        return now["layout"] == "Level"
+    return now["text"] is not None and drawing.standard_of(page) == "ASME"
+
+
 def projection_for(page, standard):
     """The projection a sheet of a standard has in this drawing."""
     return settings(page)["projection"] or drawing.core.projection_of(standard)
@@ -103,9 +163,13 @@ def set_settings(page, data):
 
     before = text_height(page)
     data = clean(dict(settings(page), **data))
+    corners = [_table_corners(sheet) for sheet in drawing_sheets.sheets(page)]
+    tables = table_text(page)
     store(page, data)
     now = text_height(page)
-    for sheet in drawing_sheets.sheets(page):
+    for sheet, tops in zip(drawing_sheets.sheets(page), corners):
+        if table_text(page) != tables:
+            _draw_tables(sheet, tops)
         drawing_sheets.set_projection(sheet, projection_for(sheet, drawing.standard_of(sheet)))
         for obj in drawing.annotations(sheet):
             if obj.TypeId == drawing.ANNOTATION and now != before:
@@ -136,6 +200,8 @@ def apply_looks(page):
     now = settings(page)
     for obj in drawing.annotations(page):
         if now["text"] and obj.TypeId in (drawing.DIMENSION, drawing.BALLOON):
+            if obj.TypeId == drawing.DIMENSION:
+                _lay_out(obj, "Level" if level(page) else "Aligned")
             size = now["text"] * (BALLOON if obj.TypeId == drawing.BALLOON else 1.0)
             _set(obj, "Fontsize", size)
     if now["line"]:
@@ -143,6 +209,14 @@ def apply_looks(page):
             _set(view, "LineWidth", now["line"])
             for prop in ("HiddenWidth", "IsoWidth"):
                 _set(view, prop, now["line"] / 2.0)
+
+
+def _lay_out(dim, way):
+    styles = ROUND_STYLES if dim.Type in ("Radius", "Diameter") else STYLES
+    vo = getattr(dim, "ViewObject", None)
+    if vo is not None and "StandardAndStyle" in vo.PropertiesList:
+        if vo.StandardAndStyle != styles[way]:
+            vo.StandardAndStyle = styles[way]
 
 
 def _set(obj, prop, value):

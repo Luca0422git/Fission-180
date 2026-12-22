@@ -186,5 +186,25 @@ class DocumentTests(unittest.TestCase):
         self.assertEqual(self.said(45, "Angle", alternate=True, units_shown=True), "45\u00b0")
 
 
+    def test_fractions_of_an_inch(self):
+        inch = 25.4
+        for value, step, want in (
+            (1.375, "1/16", "1 3/8"),
+            (0.3125, "1/16", "5/16"),
+            (2.0, "1/64", "2"),
+            (0.0, "1/8", "0"),
+            (1.97, "1/16", "2"),  # (31.52 sixteenths: 32)
+            (1.95, "1/16", "1 15/16"),  # (31.2: 31)
+            (0.999, "1/16", "1"),
+        ):
+            self.assertEqual(dc.fraction(value * inch, step), want)
+        said = self.said(34.925, units="in", fraction="1/16", alternate=True, units_shown=True)
+        self.assertEqual(said, "1 3/8 in [34.92 mm]")
+        self.assertEqual(self.said(34.925, units="mm", fraction="1/16"), "34.92")
+        own = {"precision": "0.123"}
+        self.assertEqual(self.said(34.925, units="in", data=own, fraction="1/16"), "1.375")
+        self.assertEqual(self.said(12.7, "Radius", units="in", fraction="1/8"), "R1/2")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -3471,9 +3471,16 @@ def _header_at_bottom(page, top_left):
     return top_left[1] < height / 2.0
 
 
+def _parts_layout(page, rows, top_left):
+    from . import drawing_settings
+
+    bottom = _header_at_bottom(page, top_left)
+    high = drawing_settings.table_text(page)
+    return core.table_layout(rows, header_at_bottom=bottom, text=high)
+
+
 def _draw_table(table, rows, top_left):
-    page = page_of(table)
-    layout = core.table_layout(rows, header_at_bottom=_header_at_bottom(page, top_left))
+    layout = _parts_layout(page_of(table), rows, top_left)
     table.Symbol = core.table_svg(layout)
     table.X = top_left[0] + layout["width"] / 2.0
     table.Y = top_left[1] - layout["height"] / 2.0
@@ -3494,11 +3501,7 @@ def table_rows(table):
 
 def table_layout_of(table):
     corner = list(_get(table, "Fission180Corner", []) or [0.0, 0.0])
-    page = page_of(table)
-    return (
-        core.table_layout(table_rows(table), header_at_bottom=_header_at_bottom(page, corner)),
-        corner,
-    )
+    return _parts_layout(page_of(table), table_rows(table), corner), corner
 
 
 def refresh_parts_list(table):
@@ -4470,7 +4473,7 @@ def export_dxf(page, path):
                     # left out of the DXF, so of the AI's picture of the sheet too)
                     from . import flatpattern_drawing
 
-                    layout = core.table_layout(table_rows(obj), columns=flatpattern_drawing.COLUMNS)
+                    layout = flatpattern_drawing.layout_of(obj)
                     corner = (
                         _value(obj.X) - layout["width"] / 2.0,
                         _value(obj.Y) + layout["height"] / 2.0,
@@ -4962,12 +4965,18 @@ def _dxf_section_line(dxf, section):
         return
     # arrows at both ends point the way the section is seen (against `look`)
     lx, ly = -info["look"][0], -info["look"][1]
+    high = _label_size()
     for end in (a, b):
         tail = (end[0] - lx * 8.0, end[1] - ly * 8.0)
         dxf.line(tail[0], tail[1], end[0], end[1], "DIMENSIONS")
         _arrow(dxf, end, (lx, ly), "DIMENSIONS")
         dxf.text(
-            tail[0] - lx * 4.0, tail[1] - ly * 4.0, 5.0, section.SectionSymbol, "TEXT", "center"
+            tail[0] - lx * 6.5,
+            tail[1] - ly * 6.5 - high / 2.0,
+            high,
+            section.SectionSymbol,
+            "TEXT",
+            "center",
         )
 
 
@@ -4990,6 +4999,7 @@ DIM_PAST = 2.8  # mm an extension line goes past the dimension line
 CAPTION_DROP = 11.6  # mm from a view's lower edge to the foot of its caption
 NOTE_LINE = 2.25  # x h, from one line of a note to the next
 NOTE_CHAR = 0.62  # x h, how wide a letter of a note is on the whole
+LEVEL_BIT = 3.0  # mm of level line before an ASME radius or diameter
 KINK = 5.0  # mm of level line at a balloon
 CUT_PAST = 10.0  # mm a cut line goes past the part
 
@@ -5007,6 +5017,72 @@ def _dxf_centred(dxf, middle, angle, high, text, layer):
     dxf.text(foot[0], foot[1], high, text, layer, "center", angle)
 
 
+def _dxf_level(dxf, dim, origin, middle, high, text):
+    """A dimension laid out the ASME way (Y14.5): its text level, in a gap of its line, or at the
+    level end of a round one's leader. False for an angle (written as ISO's)."""
+    layer = "DIMENSIONS"
+    wide = high * (NOTE_CHAR * len(text) + 0.8)  # (the text and a little air)
+    tall = high * 1.8
+    lx, ly = middle
+    view = dim.References2D[0][0]
+    if dim.Type in core.LINEAR_TYPES:
+        p, q = dim.getLinearPoints()
+        a, b = (origin[0] + p.x, origin[1] - p.y), (origin[0] + q.x, origin[1] - q.y)
+        along = {"DistanceX": (1.0, 0.0), "DistanceY": (0.0, 1.0)}.get(dim.Type)
+        if along is None:
+            n = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+            along = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
+        up = (-along[1], along[0])
+        spots = []
+        for end in (a, b):
+            off = (lx - end[0]) * up[0] + (ly - end[1]) * up[1]
+            if abs(off) > 1e-6:
+                past = off + math.copysign(DIM_PAST, off)
+                tip = (end[0] + up[0] * past, end[1] + up[1] * past)
+                dxf.line(end[0], end[1], tip[0], tip[1], layer)
+            spots.append((end[0] - lx) * along[0] + (end[1] - ly) * along[1])
+        # half of the gap: where the line leaves the text's box
+        half = min(
+            wide / 2.0 / abs(along[0]) if abs(along[0]) > 1e-9 else 1e9,
+            tall / 2.0 / abs(along[1]) if abs(along[1]) > 1e-9 else 1e9,
+        )
+        low, top = sorted(spots)
+
+        def stroke(s, e):
+            if e - s > 1e-6:
+                ends = [(lx + along[0] * t, ly + along[1] * t) for t in (s, e)]
+                dxf.line(ends[0][0], ends[0][1], ends[1][0], ends[1][1], layer)
+
+        stroke(low, min(top, -half))
+        stroke(max(low, half), top)
+        for t, way in ((low, -1.0), (top, 1.0)):
+            at = (lx + along[0] * t, ly + along[1] * t)
+            _arrow(dxf, at, (along[0] * way, along[1] * way), layer)
+    elif dim.Type in ("Radius", "Diameter"):
+        name = dim.References2D[0][1]
+        info = edge_info(view, name if isinstance(name, str) else name[0])
+        if not info or "center" not in info:
+            return False
+        cx, cy = local_to_page(view, info["center"])
+        r = info["radius"] * scale_of(view)
+        side = 1.0 if lx >= cx else -1.0
+        knee = (lx - side * (wide / 2.0 + LEVEL_BIT), ly)
+        n = math.hypot(knee[0] - cx, knee[1] - cy)
+        if n < 1e-9:
+            return False
+        ux, uy = (knee[0] - cx) / n, (knee[1] - cy) / n
+        start = (cx - ux * r, cy - uy * r) if dim.Type == "Diameter" else (cx, cy)
+        dxf.line(start[0], start[1], knee[0], knee[1], layer)
+        dxf.line(knee[0], knee[1], lx - side * wide / 2.0, ly, layer)
+        _arrow(dxf, (cx + ux * r, cy + uy * r), (ux, uy), layer)
+        if dim.Type == "Diameter":
+            _arrow(dxf, start, (-ux, -uy), layer)
+    else:
+        return False
+    _dxf_centred(dxf, middle, 0.0, high, text, layer)
+    return True
+
+
 def _dxf_dimension(dxf, dim):
     if not dim.References2D:
         return
@@ -5019,6 +5095,8 @@ def _dxf_dimension(dxf, dim):
     lx, ly = ox + _value(dim.X), oy + _value(dim.Y)
     layer = "DIMENSIONS"
     drop = DIM_DROP * high
+    if drawing_settings.level(page_of(dim)) and _dxf_level(dxf, dim, (ox, oy), (lx, ly), high, text):
+        return
     if dim.Type in core.LINEAR_TYPES:
         p, q = dim.getLinearPoints()  # (y down, from the view's centre)
         a = (ox + p.x, oy - p.y)

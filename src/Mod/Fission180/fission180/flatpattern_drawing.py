@@ -21,7 +21,7 @@ import math
 
 import FreeCAD as App
 
-from . import drawing, flatpattern
+from . import drawing, drawing_settings, flatpattern
 from . import drawing_core as core
 
 TYPE = "BendTable"
@@ -102,6 +102,12 @@ def bend_anchors(view, fp):
     return out
 
 
+def layout_of(table):
+    """A bend table's lines and texts as it is drawn (drawing_core.table_layout)."""
+    high = drawing_settings.table_text(table)
+    return core.table_layout(json.loads(table.Fission180Rows), columns=COLUMNS, text=high)
+
+
 def add_bend_table(page, view, top_left):
     """The bend table of the flat pattern `view` shows, its top left corner at `top_left`,
     and the bend identifiers on the view. Raises drawing.DrawingError."""
@@ -119,11 +125,11 @@ def add_bend_table(page, view, top_left):
     drawing._add(table, "App::PropertyLink", "Fission180View", view)
     table.Label = "Bend Table"
     drawing._add_to_page(page, table)
-    layout = core.table_layout(rows, columns=COLUMNS)
+    drawing._add(table, "App::PropertyString", "Fission180Rows", json.dumps(rows))
+    layout = layout_of(table)
     table.Symbol = core.table_svg(layout)
     table.X = top_left[0] + layout["width"] / 2.0
     table.Y = top_left[1] - layout["height"] / 2.0
-    drawing._add(table, "App::PropertyString", "Fission180Rows", json.dumps(rows))
     balloons = []
     # each identifier just above the flat, over its bend (offsets in the view's own units)
     scale = drawing.scale_of(view) or 1.0
@@ -273,7 +279,8 @@ def _refresh_table(page):
     rows = bend_rows(fp)
     changed = False
     if json.dumps(rows) != getattr(table, "Fission180Rows", ""):
-        layout = core.table_layout(rows, columns=COLUMNS)
+        high = drawing_settings.table_text(table)
+        layout = core.table_layout(rows, columns=COLUMNS, text=high)
         x = table.X.Value - _old_width(table) / 2.0
         y = table.Y.Value + _old_height(table) / 2.0
         table.Symbol = core.table_svg(layout)
@@ -302,14 +309,14 @@ def _refresh_table(page):
 
 def _old_width(table):
     try:
-        return core.table_layout(json.loads(table.Fission180Rows), columns=COLUMNS)["width"]
+        return layout_of(table)["width"]
     except Exception:
         return 0.0
 
 
 def _old_height(table):
     try:
-        return core.table_layout(json.loads(table.Fission180Rows), columns=COLUMNS)["height"]
+        return layout_of(table)["height"]
     except Exception:
         return 0.0
 

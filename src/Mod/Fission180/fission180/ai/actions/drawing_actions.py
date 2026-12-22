@@ -1081,12 +1081,36 @@ def edit_title_block(ctx, args):
     page = _page(ctx, args.get("drawing"))
     if drawing.title_template(page) is None or not getattr(page, "Fission180TitleBlock", True):
         raise UserError("This sheet has no title block (it was made with title_block false).")
-    values = {k: str(v) for k, v in args["values"].items()}
-    _change(ctx, lambda: drawing_sheets.set_title_everywhere(page, values), page.Document)
+    values = {k: str(v) for k, v in (args.get("values") or {}).items()}
+    own = {k: str(v) for k, v in (args.get("fields") or {}).items()}
+    unknown = sorted(set(own) - set(drawing.title(page)))
+    if unknown:
+        mine = sorted(set(drawing.title(page)) - set(drawing.core.TITLE_KEYS))
+        raise UserError(
+            "This title block has no field %s (its own fields: %s). A person adds one with "
+            "MODIFY > Title Block Layout." % (", ".join(unknown), ", ".join(mine) or "none")
+        )
+    values.update(own)
+    logo = None
+    if args.get("logo"):
+        try:
+            logo = drawing_sheets.logo_from(args["logo"])
+        except (OSError, ValueError) as exc:
+            raise UserError("The logo %s cannot be used: %s" % (args["logo"], exc))
+
+    def change():
+        if "logo" in args:
+            drawing_sheets.set_logo(page, logo)
+        if values:
+            drawing_sheets.set_title_everywhere(page, values)
+
+    _change(ctx, change, page.Document)
     now = drawing.title(page)
+    said = ["%s %r" % (k, now.get(k, "")) for k in values]
+    if "logo" in args:
+        said.append("the logo %s" % ("in every title block" if logo else "taken out"))
     return bridge_core.result(
-        "Done: title block of %s: %s."
-        % (page.Label, ", ".join("%s %r" % (k, now.get(k, "")) for k in values))
+        "Done: title block of %s: %s." % (page.Label, ", ".join(said))
     )
 
 
@@ -1923,7 +1947,10 @@ def add_drawing_annotation(ctx, args):
             at = tuple(args["at"])
         else:  # (on empty paper, near the top left)
             rows, _marks, _origin = drawing_holetable.work_out(view, anchor)
-            layout = drawing_core.table_layout(rows, columns=drawing_holetable.COLUMNS)
+            from ... import drawing_settings
+
+            high = drawing_settings.table_text(page)
+            layout = drawing_core.table_layout(rows, columns=drawing_holetable.COLUMNS, text=high)
             tw, th = layout["width"], layout["height"]
             x0, _y0, _x1, y1 = _area(page)
             spot = aicore.free_spot(_area(page), _blocked(page), (tw, th))
