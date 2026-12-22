@@ -1535,6 +1535,23 @@ def is_value_key(event):
         return False
 
 
+def starts_name(event):
+    """True for a letter that begins the name of one of the design's own parameters (upper and
+    lower case as in the name), typed without Ctrl / Alt / Meta."""
+    try:
+        text = event.text()
+        if len(text) != 1 or not (text.isalpha() or text == "_"):
+            return False
+        if event.modifiers() & ~QtCore.Qt.ShiftModifier:
+            return False
+        from . import parameters
+
+        doc = App.ActiveDocument
+        return doc is not None and any(n.startswith(text) for n in parameters.own_names(doc))
+    except Exception:
+        return False
+
+
 def sketch_open():
     """True while a sketch is being edited (its own keys then rule)."""
     try:
@@ -1566,7 +1583,9 @@ class TypeOverView:
     lost. A digit, a minus sign or a decimal point typed on the 3D view now goes into the
     dialog's current value box (`panel.typing_box()`: the box of the handle last dragged
     or hovered, else the main one), which takes the keyboard with its text selected, so the
-    person types straight on; Enter there is OK, as always in the box. A dialog without a
+    person types straight on; Enter there is OK, as always in the box. The first letter of a
+    parameter's name goes there too (Fusion's box has the keyboard: "Height" over the view
+    opened Hole with its H and extruded nothing). A dialog without a
     box (or none shown yet) names a field instead (`panel.typing_field()`: by default the
     main value's). With neither, the number does nothing: no view key either. An event
     filter on the 3D view's widgets (where the keys arrive), active only while the dialog is open; it never acts inside an open sketch,
@@ -1624,14 +1643,19 @@ class TypeOverView:
                 return False
             if self.on_their_way:
                 return self._follow(event)
-            if not is_value_key(event):
-                return False
             text = event.text()
-            if not text or _typing_somewhere() or sketch_open() or _shortcut_key(text):
+            name = not is_value_key(event)
+            if name and not starts_name(event):
+                return False
+            if not text or _typing_somewhere() or sketch_open():
+                return False
+            if not name and _shortcut_key(text):
                 return False
             target = panel.typing_box() if hasattr(panel, "typing_box") else None
             if target is None and hasattr(panel, "typing_field"):
                 target = panel.typing_field()
+            if name and target is None:
+                return False  # nothing to type a name into: the letter stays a shortcut
             event.accept()  # ShortcutOverride accepted: FreeCAD's view key does not fire
             if kind == QtCore.QEvent.ShortcutOverride and obj is self.window:
                 # the keyboard is on something that takes no number (the Tasks panel, a
