@@ -677,14 +677,14 @@ class InsertMeshPanel(_InsertPanel):
 
     def _describe(self):
         try:
-            info = insert.mesh_info(insert.kernel_copy(self.obj))
+            info = insert.mesh_info(insert.kernel_copy(self.obj), self.obj, self._checked)
             size = info["size"]
             text = "%d triangles, %s x %s x %s%s" % (
                 info["facets"],
                 _length(size[0]),  # (wave 7: in the design's units)
                 _length(size[1]),
                 _length(size[2]),
-                "" if info["solid"] else "; the mesh is not watertight (open edges)",
+                "; the mesh is not watertight (open edges)" if info["solid"] is False else "",
             )
             for more in (self.read_note, insert.size_hint(size)):
                 if more:
@@ -692,6 +692,11 @@ class InsertMeshPanel(_InsertPanel):
             self.say(text)
         except Exception:
             pass
+
+    def _checked(self):
+        """The background check of a big mesh is done: its answer goes into the text."""
+        if not getattr(self, "_closed", False) and bodies.alive(self.obj):
+            self._describe()
 
     def _apply(self):
         if not bodies.alive(self.obj):

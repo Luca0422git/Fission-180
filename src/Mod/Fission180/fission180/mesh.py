@@ -509,22 +509,23 @@ _CHECKING = {}  # (document, object) -> the running background check
 
 
 class _Check:
-    """browser_note's answer for one big mesh, worked out in a thread from copies of its
-    numbers (mesh_fast_core.check); the browser shows it when it is there."""
+    """What is wrong with one big mesh, worked out in a thread from copies of its numbers
+    (mesh_fast_core.check); the browser and the dialogs show it when it is there."""
 
     def __init__(self, key, stamp, state, points, faces):
         import threading
 
         self.key, self.stamp, self.state = key, stamp, state
         self.points, self.faces = points, faces
-        self.text = self.error = None
+        self.then = []  # called when the answer is there
+        self.found = self.error = None
         self.thread = threading.Thread(target=self.run, name="Fission180MeshCheck", daemon=True)
 
     def run(self):
         try:
             from . import mesh_fast_core as fast
 
-            self.text = fast.note(fast.check(self.points, self.faces))
+            self.found = fast.check(self.points, self.faces)
         except Exception as exc:
             self.error = exc
         self.points = self.faces = None
@@ -557,11 +558,28 @@ def _big_note(obj, key, stamp):
 def _keep_note(check):
     if check.error is not None:
         log("mesh: %s could not be checked (%s)" % (check.key[1], check.error))
-    note = ("warning", check.text) if check.text else None
+    from . import mesh_fast_core as fast
+
+    text = fast.note(check.found) if check.found else None
+    note = ("warning", text) if text else None
     if len(_HEALTH) > 500:
         _HEALTH.clear()
-    _HEALTH[check.key] = (check.stamp, note)
+    _HEALTH[check.key] = (check.stamp, note, check.found)
     return note
+
+
+def watertight(obj, then=None):
+    """Whether a big mesh body has no open edges: True, False, or None while that is being
+    worked out (`then` is called when it is known). FreeCAD's isSolid took 16 s for 4 million
+    triangles, with the window frozen."""
+    browser_note(obj)
+    known = _HEALTH.get((obj.Document.Name, obj.Name))
+    found = known[2] if known is not None and len(known) > 2 else None
+    if found is not None:
+        return found["closed"] or not found["holes"]
+    if then is not None and (obj.Document.Name, obj.Name) in _CHECKING:
+        _CHECKING[(obj.Document.Name, obj.Name)].then.append(then)
+    return None
 
 
 def _look_for_checks():
@@ -588,6 +606,8 @@ def checks_done():
                 if _mesh_state(obj) == check.state:
                     _keep_note(check)
                 doc_epoch.bump()
+                for call in check.then:
+                    call()
         if _CHECKING:
             _look_for_checks()
     except Exception as exc:

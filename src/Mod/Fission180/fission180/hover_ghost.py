@@ -62,10 +62,11 @@ def _visible(obj):
         return False
 
 
-def _placed(obj, copied=True):
+def _placed(obj, copied=True, big=True):
     """(shape or mesh in design coordinates, key) of one solid thing, or (None, None).
     `copied` False: (None, key) without the copy, enough to find a kept ghost (copying the
-    whole body on every hover took 7-49 ms on big plates: efficiency sweep S06-04)."""
+    whole body on every hover took 7-49 ms on big plates: efficiency sweep S06-04). `big`:
+    a mesh body of very many triangles as a _BigMesh, which only _build_counted can draw."""
     try:
         place = obj.getGlobalPlacement()
     except Exception:
@@ -79,6 +80,9 @@ def _placed(obj, copied=True):
         key = ("mesh", obj.Name, size, tuple(place.toMatrix().A))
         if not copied:
             return None, key
+        drawn = _big_mesh(obj, place) if big else None
+        if drawn is not None:
+            return drawn, key
         copy = mesh.copy()
         copy.Placement = place
         return copy, key
@@ -94,6 +98,21 @@ def _placed(obj, copied=True):
     copy = shape.copy()
     copy.Placement = place
     return copy, key
+
+
+class _BigMesh:
+    """A mesh body of very many triangles, placed: drawn by mesh_fast's node (the lists of
+    points and triangles made below took half a minute for 4 million)."""
+
+    def __init__(self, node, place, count):
+        self.node, self.place, self.count = node, place, count
+
+
+def _big_mesh(obj, place):
+    from . import mesh_fast
+
+    node = mesh_fast.node_of(obj)
+    return None if node is None else _BigMesh(node, place, obj.Mesh.CountFacets)
 
 
 def _pieces(obj):
@@ -133,7 +152,7 @@ def placed_pieces(obj):
     use them too: a joint's limits, joints_limit_drag)."""
     out = []
     for piece in _pieces(obj):
-        shape, _key = _placed(piece)
+        shape, _key = _placed(piece, big=False)
         if shape is not None:
             out.append(shape)
     return out
@@ -169,6 +188,17 @@ def _build_counted(pieces, colour=COLOUR, transparency=TRANSPARENCY):
     sep.addChild(material)
     drawn = size = 0
     for placed in pieces:
+        if isinstance(placed, _BigMesh):
+            group = coin.SoSeparator()
+            move = coin.SoMatrixTransform()
+            a = placed.place.toMatrix().A
+            move.matrix.setValue(*[a[4 * column + row] for row in range(4) for column in range(4)])
+            group.addChild(move)
+            group.addChild(placed.node)
+            sep.addChild(group)
+            drawn += 1
+            size += 4 * placed.count
+            continue
         points, triangles = _faces(placed)
         if not points or not triangles:
             continue
