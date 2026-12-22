@@ -481,8 +481,11 @@ def keep_snapshot(doc, numbers=None):
 
 def before_change(doc):
     """The executor calls this before a call that changes the design: a record, or None."""
+    from ... import timeline_ops
+
     try:
-        return record(doc) if doc is not None else None
+        with timeline_ops.one_read():
+            return record(doc) if doc is not None else None
     except Exception:
         return None
 

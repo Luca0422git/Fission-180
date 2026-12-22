@@ -849,7 +849,7 @@ class Context:
             if made.Label not in (made.Name, step_id):
                 named = " Its id is %r (shown as %r)." % (made.Name, made.Label)
         log(self.title)
-        tl = _timeline(doc)  # (one read of the timeline for both questions: S02-09)
+        tl = _timeline(doc)  # (one read of the timeline for all three questions: S02-09)
         broke = broke_text(doc, before, tl)
         unchanged = ""
         if (
@@ -872,7 +872,8 @@ class Context:
         said += change_notes.blind_words(doc, through)
         said += change_notes.left_behind_words(doc, places)
         return bridge_core.result(
-            "Done: %s.%s %s%s%s%s" % (self.title, named, summary(doc), broke, unchanged, said)
+            "Done: %s.%s %s%s%s%s"
+            % (self.title, named, summary(doc, tl), broke, unchanged, said)
         )
 
     def _run_steps(self, doc, builder, steps, step_id, before, shapes_before, limited):
@@ -1512,7 +1513,8 @@ def _corner(box):
     return ", ".join("%.4g" % (round(v, 6) + 0.0) for v in (box.XMin, box.YMin, box.ZMin))
 
 
-def summary(doc):
+def summary(doc, tl=None):
+    """What bodies there are now. tl: the timeline just read (the design unchanged since)."""
     from .. import bodies, timeline_ops
 
     if _TELLING.get("quiet"):
@@ -1522,7 +1524,7 @@ def summary(doc):
     now = {}
     try:
         # (not the copies of a pattern, mirror or paste the history marker stands before)
-        found = timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc))
+        found = timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc), tl)
     except Exception:
         found = []
     unit, per = _design_unit(doc)
