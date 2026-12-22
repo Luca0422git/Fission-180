@@ -189,8 +189,11 @@ define(
     'Loft through profiles in order (Fusion\'s Loft). Each profile is {"profile": sketch id} '
     '(its one area, else the whole sketch), {"profile": id, "region": [x, y]} (one area), '
     '{"face": selector} or {"point": {"sketch": id, "at": [x, y]}} (a sketch point, first or '
-    "last only). rails: guide rails (each a curves spec), or centerline: one centre line. "
-    "closed: the loft comes back to the first profile. start_* / end_*: Fusion's end "
+    "last only). rails: any number of guide rails (each a curves spec, touching every "
+    "profile), or centerline: one centre line. closed: the loft comes back smoothly to the "
+    "first profile (3 profiles or more; its rails or centerline are closed curves). "
+    "start_points: against a twist, one place per profile that loft to each other: [x, y] in "
+    "its sketch (a face: [x, y, z]) or null. start_* / end_*: Fusion's end "
     "conditions of the first / last profile (free, direction, tangent, curvature, "
     "point_tangent) with weight 0.1..2 and angle. merge: merge tangent edges. operation, "
     "bodies. " + kit.CURVES_HELP,
@@ -202,6 +205,15 @@ define(
             "guide": enum(["rails", "centerline"], default="rails"),
             "closed": boolean(default=False),
             "merge": boolean("merge tangent edges", default=False),
+            "start_points": array(
+                {
+                    "type": ["array", "null"],
+                    "items": {"type": "number"},
+                    "description": "[x, y], [x, y, z] or null",
+                },
+                "one per profile",
+                2,
+            ),
             "start_condition": _END,
             "start_weight": number(
                 "how strongly the start condition pulls (0.1..2)", default=1, minimum=0.1, maximum=2

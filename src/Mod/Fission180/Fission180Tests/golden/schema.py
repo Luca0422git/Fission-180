@@ -145,7 +145,7 @@ def _fail(where, msg):
 # The step language's rules (fission180/ai/ops/step_rules.py): a model or a step that says
 # "rules": N builds with them; one that says nothing with rules 1, as it always did. Only a
 # NEW model asks for newer rules: an existing one must keep building what it built.
-RULES_MAX = 8
+RULES_MAX = 9
 
 
 def _check_rules(where, value):
@@ -1302,10 +1302,11 @@ LOFT_END_KEYS = {
 }
 STEP_KEYS["sf_loft"] = (
     {"id", "profiles"},
-    {"rails", "centerline", "guide", "closed", "merge", "operation", "comment"} | LOFT_END_KEYS,
+    {"rails", "centerline", "guide", "closed", "merge", "operation", "comment", "start_points"}
+    | LOFT_END_KEYS,
 )
 STEP_KEYS["sf_loft_edit"] = ({"target", "set"}, {"comment"})
-LOFT_SET = {"guide", "closed", "merge", "operation"} | LOFT_END_KEYS
+LOFT_SET = {"guide", "closed", "merge", "operation", "start_points"} | LOFT_END_KEYS
 STEP_KEYS["sf_rib"] = (
     {"id", "curves"},
     {
@@ -1353,6 +1354,9 @@ def _check_loft_options(here, options):
         _fail(here, "'closed' is true or false")
     if "merge" in options and not isinstance(options["merge"], bool):
         _fail(here, "'merge' (Tangent Edges Merge) is true or false")
+    for spot in options.get("start_points") or []:
+        if spot is not None and (not isinstance(spot, list) or len(spot) not in (2, 3)):
+            _fail(here, "'start_points' lists [x, y], [x, y, z] or null, one per profile")
     for end in ("start", "end"):
         condition = options.get(end + "_condition", "free")
         if condition not in LOFT_CONDITIONS:

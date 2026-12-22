@@ -33,7 +33,9 @@ the package is imported.
    "operation": "auto" | join | cut | intersect | new_body}
       profiles in loft order: {"profile": "s1"} (its one area, else the whole sketch),
       {"profile": "s1", "region": [x, y]}, {"face": selector}, {"point": {"sketch": "p1",
-      "at": [x, y]}} (a sketch point, first or last only). Each rails entry is one rail.
+      "at": [x, y]}} (a sketch point, first or last only). Each rails entry is one rail (any
+      number of them). "start_points": [[x, y] | null, ...] one per profile, in its sketch (a
+      face: [x, y, z] in the design): where its outline starts, against a twist.
 
   {"op": "sf_loft_edit", "target": "l1", "set": {"closed": true, ...}}
 
@@ -276,7 +278,7 @@ def _loft_profile(builder, spec, where):
     return profiles_of(builder, spec, where)[0]
 
 
-LOFT_KEYS = ("guide", "closed", "merge", "operation") + (
+LOFT_KEYS = ("guide", "closed", "merge", "smooth_close", "operation") + (
     "start_condition",
     "start_weight",
     "start_angle",
@@ -284,6 +286,32 @@ LOFT_KEYS = ("guide", "closed", "merge", "operation") + (
     "end_weight",
     "end_angle",
 )  # Fusion's end conditions of the first / last profile (fission180/loft_ends.py)
+
+
+def _start_points(profiles, spots, where):
+    """start_points: per profile [x, y] in its sketch (a face: [x, y, z] in the design), or
+    null; the nearest place of its outline starts it."""
+    from fission180 import loft
+
+    if not spots:
+        return None
+    if len(spots) != len(profiles):
+        raise BuildError(
+            "%s: start_points needs one place (or null) per profile: %d for %d profiles"
+            % (where, len(spots), len(profiles))
+        )
+    found = []
+    for profile, spot in zip(profiles, spots):
+        if spot is None:
+            found.append(None)
+            continue
+        point = App.Vector(*[float(c) for c in spot])
+        if len(spot) == 2:
+            if not loft.is_sketch(profile[0]):
+                raise BuildError("%s: a face's start point is [x, y, z] in the design" % where)
+            point = profile[0].getGlobalPlacement().multVec(point)
+        found.append(loft.start_at_point(profile, point))
+    return found
 
 
 def op_sf_loft(self, step):
@@ -300,6 +328,12 @@ def op_sf_loft(self, step):
         options["bodies"] = self._extrude_bodies(step)
     if "centerline" in step:
         options.setdefault("guide", "centerline")
+    options.setdefault("smooth_close", step_rules.closes_smoothly(step))
+    if step.get("start_points"):
+        try:
+            options["start_points"] = _start_points(profiles, step["start_points"], where)
+        except loft.LoftError as exc:
+            raise BuildError("%s: %s" % (where, exc))
     if options.get("operation", "auto") == "auto" and step_rules.auto_into(step):
         # (rules 2: every shown body counts, as in the dialog; step_rules.py)
         try:
@@ -324,6 +358,12 @@ def op_sf_loft(self, step):
 def op_sf_loft_edit(self, step):
     from fission180 import curves, loft
 
+    if step["set"].get("start_points"):
+        target = self.objects.get(step["target"])
+        if target is not None:
+            where = "sf_loft_edit %r" % step["target"]
+            spots = _start_points(loft.read(target)[0], step["set"]["start_points"], where)
+            step = dict(step, set=dict(step["set"], start_points=spots))
     return _edit(self, step, "sf_loft", loft, (loft.LoftError, curves.CurveError))
 
 

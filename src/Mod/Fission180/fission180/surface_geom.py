@@ -533,14 +533,13 @@ def _nearest_hit(shape, foot, n, size):
 
 def _extrude_from_face(wires, n, origin, start, o, target, through):
     """Start From Object on a slanted plane or a curved face: every line of the extrusion
-    starts where it meets the object nearest the profile."""
-    if abs(float(o["taper"])) > 1e-9 or (
-        o["direction"] == "two_sides" and abs(float(o["taper2"])) > 1e-9
-    ):
-        raise SurfaceError(
-            "A taper needs a start parallel to the profile (Profile Plane, Offset, or a plane, "
-            "flat face or point parallel to it). Set the taper to 0."
-        )
+    starts where it meets the object nearest the profile (with a taper: surface_taper.py)."""
+    from . import surface_taper
+
+    tapers = [float(o["taper"])] * 2  # (against n, along n)
+    if o["direction"] == "two_sides":
+        tapers[0] = float(o["taper2"])
+    tapered = max(abs(t) for t in tapers) > 1e-9 and o["extent"] != "to_object"
     shapes = [start] + list(wires) + ([target[1]] if target and target[0] == "shape" else [])
     size = reach(shapes + list(through or []), 0.0)
     for p in _samples(wires):
@@ -555,6 +554,10 @@ def _extrude_from_face(wires, n, origin, start, o, target, through):
 
     if o["extent"] == "distance":
         lo, hi = core.extrude_range(o["direction"], o["distance"], o["distance2"], o["measurement"])
+        if tapered:
+            return surface_result(
+                sew(surface_taper.extrude(wires, n, start, (max(0.0, -lo), max(0.0, hi)), tapers))
+            )
         cutters = [start]
         for amount in (lo, hi):
             if abs(amount) > 1e-9:
@@ -587,6 +590,11 @@ def _extrude_from_face(wires, n, origin, start, o, target, through):
     room_up = max(top - h for h in heights)
     room_down = max(h - bottom for h in heights)
     room_up, room_down = core.all_lengths(o["direction"], o.get("flip"), room_up, room_down)
+    if tapered:
+        stops = (plane_face(origin + n * bottom, n, size), plane_face(origin + n * top, n, size))
+        return surface_result(
+            sew(surface_taper.extrude(wires, n, start, (room_down, room_up), tapers, stops))
+        )
     cutters = [start]
     if room_up > 1e-7:
         cutters.append(plane_face(origin + n * top, n, size))
@@ -1251,12 +1259,21 @@ def loft_surface(items, options, rails=None, centerline=None, profiles=None):
     items = list(items)
     guide_rails = o["guide"] == "rails" and bool(rails)
     guide_line = o["guide"] == "centerline" and centerline is not None
-    if (guide_rails or guide_line) and closed:
-        raise SurfaceError(
-            "A closed loft cannot follow %s. Clear Closed or the %s."
-            % (("rails", "rails") if guide_rails else ("a centerline", "centerline"))
-        )
     _check_loft_items(items, closed)
+    if (
+        (guide_rails and len(rails) > 2)
+        or any(s is not None for s in o.get("start_points") or [])
+        or (closed and (guide_rails or guide_line or o.get("smooth_close")))
+    ):
+        return surface_result(
+            _loft_skin(
+                items,
+                o,
+                rails if guide_rails else None,
+                centerline if guide_line else None,
+                profiles,
+            )
+        )
     if o.get("merge"):
         items = [s if s.ShapeType == "Vertex" else loft_ends.merged_wire(s) for s in items]
     ends = loft_ends.active(o)
@@ -1298,6 +1315,51 @@ def loft_surface(items, options, rails=None, centerline=None, profiles=None):
         return surface_result(_thru_shell(match_corners(items), closed))
     except loft_ends.EndError as exc:
         raise SurfaceError(str(exc))
+
+
+def _loft_skin(items, o, rails, centerline, profiles):
+    """Fission 180's own skin (loft_skin.py): three rails or more, a closed loft (its rails or
+    centerline too), start points."""
+    from . import curves, loft_ends, loft_skin
+
+    closed = bool(o.get("closed"))
+    ends = None
+    try:
+        if loft_ends.active(o):
+            if profiles is None or len(profiles) != len(items):
+                raise SurfaceError("internal: the end conditions need the profiles")
+            loft_ends.check(profiles, o, closed=closed)
+            first = loft_ends._end_rule(profiles[0], profiles[1], o, "start")
+            last = first if closed else loft_ends._end_rule(profiles[-1], profiles[-2], o, "end")
+            ends = (first, last)
+        starts = list(o.get("start_points") or [])
+        if len(starts) != len(items):
+            starts = None
+        return loft_skin.loft(
+            skin_profiles(items, bool(o.get("merge"))),
+            rails,
+            centerline,
+            starts,
+            closed,
+            ends,
+            solid=False,
+        )
+    except (loft_skin.SkinError, loft_ends.EndError, curves.CurveError) as exc:
+        raise SurfaceError(str(exc))
+
+
+def skin_profiles(items, merge=False):
+    """The profiles of a surface loft as loft_skin.py takes them."""
+    from . import loft_skin
+
+    return [
+        (
+            loft_skin.Profile(point=s.Point)
+            if s.ShapeType == "Vertex"
+            else loft_skin.Profile(s, merge=merge)
+        )
+        for s in items
+    ]
 
 
 def _corners_of(wire):
@@ -1453,11 +1515,6 @@ def _rail_stations(items, rails):
 
     if any(s.ShapeType == "Vertex" for s in items):
         raise SurfaceError("Rails need curves as profiles at both ends, not points.")
-    if len(rails) > 2:
-        raise SurfaceError(
-            "Fission 180's loft follows one or two rails (%d picked). Take the others away."
-            % len(rails)
-        )
     base = _thru_shell(items, False)
     faces = list(base.Faces)
     if not faces:
@@ -1572,16 +1629,18 @@ def _anchored(curves, wire, faces, vs):
 
 
 # -- CREATE: Patch ---------------------------------------------------------------------------------
-def patch(boundary, continuity="connected", interior=(), points=(), reverse=False):
+def patch(boundary, continuity="connected", interior=(), points=(), reverse=False, weight=0.5):
     """Fusion's Patch: a surface filling closed boundary loops.
 
-    boundary: [(edge, support face or None[, order])]; a support face (the face of a body
+    boundary: [(edge, support face or None[, order[, weight]])]; a support face (the face of a body
     the edge bounds) carries the continuity (Connected G0, Tangent G1, Curvature G2); sketch
     curves have none (Fusion ignores the continuity for them too). An order per edge (0, 1,
     2: Group Edges off) replaces `continuity` for that edge. interior: curves the patch
-    must pass through; points: Part.Vertex / App.Vector it must pass through. reverse:
+    must pass through; points: Part.Vertex / App.Vector it must pass through. weight: Fusion's
+    Tangency Weight (surface_patch_weight.py), a weight per edge replaces it. reverse:
     Fusion's Reverse Normal in the Patch dialog (the patch faces the other way)."""
     group = core.CONTINUITY[continuity]
+    weights = [float(weight) if len(b) < 4 or b[3] is None else float(b[3]) for b in boundary]
     boundary = [(b[0], b[1], group if len(b) < 3 or b[2] is None else int(b[2])) for b in boundary]
     order = max([o for _e, f, o in boundary if f is not None] or [0])
     edges = [e for e, _f, _o in boundary]
@@ -1606,7 +1665,8 @@ def patch(boundary, continuity="connected", interior=(), points=(), reverse=Fals
     if result is None:
         faces = []
         for wire in wires:
-            faces.append(_fill(wire, boundary, order, interior, points))
+            face = _fill(wire, boundary, order, interior, points)
+            faces.append(_weighed(face, wire, boundary, weights, interior or points))
         result = compound(faces)
     if reverse:
         result = result.copy()
@@ -1697,6 +1757,50 @@ def _fill(wire, boundary, order, interior, points):
                 "Connected, or patch an opening whose walls slope less." % math.degrees(off)
             )
     return face
+
+
+def _weighed(face, wire, boundary, weights, held):
+    """The patch with the Tangency Weight of its edges (surface_patch_weight.py). held: it goes
+    through interior rails or points, which a weight would lift it off."""
+    from . import surface_patch_weight
+
+    own, smooth = [], []
+    for (edge, support, order), weight in zip(boundary, weights):
+        if support is None or order < 1:
+            continue
+        if any(e.isSame(edge) or _same_place_edge([e], edge) is not None for e in wire.Edges):
+            own.append((edge, weight))
+            smooth.append((edge, support, order))
+    if all(abs(w - surface_patch_weight.START) < 1e-9 for _e, w in own):
+        return face
+    if held:
+        raise SurfaceError(
+            "Tangency Weight and Interior Rails / Points do not go together in Fission 180: the "
+            "weight would lift the patch off them. Set the weight to 0.5, or take them away."
+        )
+    flat = plane_of([wire])
+    base, normal = None, None
+    if flat is None:
+        base = _fill(wire, [(e, None, 0) for e, _f, _o in boundary], 0, (), ())
+        points = [e.valueAt(e.FirstParameter) for e in wire.OrderedEdges]
+        points = wire.discretize(64) if len(points) < 64 else points
+        normal = App.Vector()
+        for a, b in zip(points[1:], points[2:]):
+            normal += (a - points[0]).cross(b - points[0])
+    try:
+        made = surface_patch_weight.weighted(
+            face, flat, base, own, flat[1] if flat else normal, any(o > 1 for _e, _f, o in smooth)
+        )
+        off = _tangency_off(made, [(e, f) for e, f, _o in smooth])
+        fine = made.isValid() and off <= max(TANGENCY_TOLERANCE, 1.5 * _tangency_off(
+            face, [(e, f) for e, f, _o in smooth]))
+    except Exception:
+        fine = False
+    if not fine:
+        raise SurfaceError(
+            "The patch cannot take this Tangency Weight here. Use a weight nearer to 0.5."
+        )
+    return made
 
 
 def _tangency_off(face, boundary):

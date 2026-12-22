@@ -134,6 +134,12 @@ def _resolve_patterns(doc):
         changed = combine.resolve_all(doc) or changed
     except Exception:
         pass
+    try:  # a surface Extrude's All goes through the bodies that stand before it
+        from . import surface_through_all
+
+        changed = surface_through_all.resolve_all(doc) or changed
+    except Exception:
+        pass
     return changed
 
 

@@ -55,7 +55,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 25 | G-28 | patterns | Undo of a marker roll before a step outside the bodies leaves the marker after it | Low | S |
 | 26 | G-29 | components | No "position pending" question | Low | S |
 | 27 | G-30 | shell-draft-scale | No non-uniform scale of a sketch | Low | S |
-| 28 | G-31 | surface | Surface Extrude All counts the bodies visible when the step was made | Low | S |
 | 29 | G-32 | insert-export | DWG needs a free converter (none bundled) | Low | S |
 | 30 | G-33 | insert-export | The decal's scale arrow has no value box | Low | S |
 | 31 | G-34 | inspect | Analyses other than Zebra refuse mesh bodies (only Zebra is documented for meshes) | Low | S |
@@ -74,12 +73,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 48 | G-48 | bodies | Move Object Faces: faces of one body per Move | Low | M |
 | 49 | G-49 | primitives | No snapping to edge midpoints or to points off the plane | Low | M |
 | 50 | G-50 | shell-draft-scale | Components are not scaled | Low | M |
-| 51 | G-51 | sweep-loft-rib | Three or more rails are refused; a closed loft with rails or a centerline is refused | Low | M |
-| 52 | G-52 | sweep-loft-rib | No start-point matching for closed lofts | Low | M |
-| 53 | G-53 | surface | Surface Sweep Path + Guide Rail: no extents | Low | M |
-| 54 | G-54 | surface | No taper from a slanted or curved start | Low | M |
-| 55 | G-55 | surface | Patch: no per-edge continuity and Tangency Weight | Low | M |
-| 56 | G-56 | surface | Extend: no Align Edges | Low | M |
 | 57 | G-57 | insert-export | A linked copy can be edited in place (Fusion: Edit In Place on a linked component) | Low | M |
 | 58 | G-58 | mesh | No contextual ribbon tab for mesh Direct Edit (one dialog); Move is an arrow, not Fusion's triad | Low | M |
 | 59 | G-59 | mesh | No Remesh / Reduce on picked face groups; no Shift+F face-group colours; no Convert Face Groups (MODIFY) | Low | M |
@@ -189,3 +182,9 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   model with lamps by numbers; Ground Reflection, Object Shadow, Ambient Occlusion and a live
   Anti-Aliasing switch: `view_effects.py`; what still needs C++ is in `parity/ui-shell.md`), G-36 was
   closed already (browser right-click > Cycle Component Color), G-92 narrowed to Enter Full Screen.
+- **loft, surface** (parity round of 2026-12-22): any number of rails, closed lofts with rails or a
+  centerline and smooth where they close (closes G-51); start points of closed profiles, dragged on
+  the profiles (closes G-52); Patch: Tangency Weight, for all edges or each (closes G-55; the
+  continuity per edge was there since surface part 3); a taper from a slanted or curved start
+  (closes G-54); Extrude All follows the timeline (closes G-31). Extend: Align Edges (G-56) and
+  the extents of a rail Sweep (G-53) were built in surface part 3 already.
