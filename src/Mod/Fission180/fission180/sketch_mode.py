@@ -222,6 +222,8 @@ RECTANGLE_STEP = "Add sketch box"  # ...and its rectangle tools'
 SLIVER_PIXELS = 2.5  # a rectangle thinner than this on the screen, not typed so, is none
 ARC_SLOT_STEP = "Add sketch arc slot"  # ...and its Center Point Arc Slot tool's
 # how Ctrl+Z names the half drawn shape it takes back (take_back_click), by sketch_infer's kinds
+SAME_SPOT_PX = 2  # two clicks this near are one spot
+ELLIPSE_COMMANDS = ("Sketcher_CreateEllipseByCenter", "Sketcher_CreateEllipseBy3Points")
 SHAPE_WORDS = {
     "line": "Line",
     "rect": "Rectangle",
@@ -1339,6 +1341,8 @@ class SketchSession:
         self.palette = None
         self.leaving = False  # Finish Sketch is closing it (finish_sketch)
         self.last_press = None
+        self._loose_clicks = []  # where the tools the guides do not know were clicked (note_click)
+        self._loose_said = ""  # ...and what to say should nothing come of the last one
         self._drawing_cursor = False  # what the view's cursor said last (drawing_cursor)
         self.undo_steps = 0  # steps of the undo list made in this sketch (_count_undo)
         self._tidy_seen = len(sketch.Geometry)  # curves already looked at by _tidy_new
@@ -1534,6 +1538,7 @@ class SketchSession:
         else:
             QtCore.QTimer.singleShot(0, self._uses_now)
         if kind == "commit":
+            self._loose_said = ""  # (something came of the click)
             self._typed_since_commit = False  # the next shape: nothing typed yet
             QtCore.QTimer.singleShot(0, self._empty_drag)
             QtCore.QTimer.singleShot(0, self._repair)
@@ -1603,11 +1608,43 @@ class SketchSession:
             return None
         return name, self.sketch.GeometryCount, len(self.doc.UndoNames)
 
-    def note_click(self):
+    def note_click(self, position=None):
         """A left press in the view, before FreeCAD has it."""
         try:
-            if self.infer is not None:
-                self.infer.loose = self._loose_click() if self.drawing_cursor() else None
+            if self.infer is None:
+                return
+            now = self._loose_click() if self.drawing_cursor() else None
+            clicks = self._loose_clicks if now is not None and now == self.infer.loose else []
+            self.infer.loose = now
+            if now is None or position is None:
+                self._loose_clicks = []
+                return
+            if clicks and (clicks[-1] - position).manhattanLength() <= SAME_SPOT_PX:
+                self._loose_clicks = clicks
+                self._loose_said = "that is the spot clicked before: click further away."
+                return
+            self._loose_clicks = clicks + [QtCore.QPointF(position)]
+            self._loose_said = ""
+            if now[0] in ELLIPSE_COMMANDS and len(self._loose_clicks) >= 3:
+                self._loose_said = (
+                    "no ellipse comes of that point: it is on the first axis or its middle. "
+                    "Click beside the axis."
+                )
+        except Exception as exc:
+            warn("sketch click: %s" % exc)
+
+    def _say_no_shape(self):
+        """After the click: nothing came of it, and FreeCAD's tool waits in silence."""
+        try:
+            said, self._loose_said = self._loose_said, ""
+            if not said or self.closed or self.infer is None or self.infer.loose is None:
+                return
+            if self._loose_click() != self.infer.loose or not self.drawing_cursor():
+                return  # (it drew something, or it is another tool's click by now)
+            from . import commands
+
+            title = SHAPE_WORDS.get(self.infer.loose[0], "Sketch")
+            commands.tell("%s: %s" % (title, said))
         except Exception as exc:
             warn("sketch click: %s" % exc)
 
@@ -1656,6 +1693,8 @@ class SketchSession:
             if step == RECTANGLE_STEP:
                 self._refuse_sliver(step, len(names), typed)
                 return
+            if self._drawn_twice(step, len(names), typed):
+                return
             if step not in (ARC_SLOT_STEP, ELLIPSE_STEP):
                 return
             new = self.sketch.Geometry[self._tidy_seen :]
@@ -1684,6 +1723,26 @@ class SketchSession:
         if self.infer is not None:
             self.infer.pending = []  # (nothing to make exact in a shape taken back)
         QtCore.QTimer.singleShot(0, lambda: self._no_shape(step, count, said, title))
+
+    def _drawn_twice(self, step, count, typed):
+        """One of FreeCAD's drawing tools made a shape that is there already (sketch_twice): it
+        is taken back. A click is as exact as the screen, a typed size as its number."""
+        from . import commands, recent, sketch_twice
+
+        name = recent.running_tool(commands.KEEPS_SKETCH_TOOL)
+        if step in (LINE_STEP, SPLINE_STEP) or name not in RESTARTED or step in GLUED_STEPS:
+            return False
+        if not step.startswith("Add ") or "constraint" in step.lower():
+            return False  # (the tool's own step: "Add sketch circle", "Add polygon")
+        near = 1e-6 if typed else 1.5 * self._mm_per_pixel()
+        if not sketch_twice.drawn_twice(self.sketch, self._tidy_seen, near):
+            return False
+        if self.infer is not None:
+            self.infer.pending = []
+        title = SHAPE_WORDS.get(name) or SHAPE_WORDS.get(getattr(self.infer, "kind", None))
+        said = sketch_twice.SAID
+        QtCore.QTimer.singleShot(0, lambda: self._no_shape(step, count, said, title or "Sketch"))
+        return True
 
     def _refuse_sliver(self, step, count, typed):
         """FreeCAD's rectangle a pixel or two high (the second corner level with the first, or
@@ -3447,7 +3506,7 @@ class _ViewFilter(QtCore.QObject):
                 # (a double-click whose release never came: Qt's test clicks send none)
                 session.select.swallow_release = False
                 if event.button() == QtCore.Qt.LeftButton:
-                    session.note_click()
+                    session.note_click(event.position())
                     session.drag_from = None
                     if not session.tool_running():  # (a drag may begin: _empty_drag)
                         session.drag_from = sketch_geometry.snapshot(session.sketch)
@@ -3464,6 +3523,8 @@ class _ViewFilter(QtCore.QObject):
                     return True
             elif kind == QtCore.QEvent.MouseButtonRelease:
                 if event.button() == QtCore.Qt.LeftButton:
+                    if session._loose_said:
+                        QtCore.QTimer.singleShot(0, session._say_no_shape)
                     if session.select.swallow_release:
                         # the release of a double-click that selected a chain: FreeCAD
                         # would toggle the clicked curve off again

@@ -176,6 +176,24 @@ def pick(session, pos):
     return (best[1], best[2]) if best is not None else None
 
 
+def box(session, start, end, plan):
+    """The kept curves (3D ones too, with 3D Sketch on as well) the box dragged from widget pixel
+    `start` to `end` takes: left to right those fully inside, right to left those it touches.
+    plan (sketch_select_core.box_plan): "toggle" lets go of the ones selected, else added. The
+    box took the sketch's own curves only, so select everything and Delete left the 3D lines."""
+    from . import sketch_mirror_core
+
+    screen = _Screen(session)
+    found = candidates(session.sketch)
+    lines = {i: [screen(p) for p in points] for i, (_o, _n, _k, points) in enumerate(found)}
+    taken = sketch_mirror_core.boxed(lines, (start.x(), start.y()), (end.x(), end.y()))
+    held = selected(session.doc) if plan == "toggle" else []
+    for i in taken:
+        obj, name = found[i][:2]
+        select(obj, name, (obj, name) not in held)
+    return len(taken)
+
+
 # -- the selection ---------------------------------------------------------------------------
 def _path(obj):
     """(top object, sub path) to select `obj` by: through the components it is in."""

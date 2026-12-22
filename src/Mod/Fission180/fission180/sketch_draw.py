@@ -1828,6 +1828,9 @@ class DrawTool:
             except Exception as exc:
                 warn("%s: the typed formula was not kept: %s" % (self.title, exc))
             sketch.solve()
+            from . import sketch_twice
+
+            twice = not self.absorbs_twins and sketch_twice.drawn_twice(sketch, count, 1e-6)
         except Exception as exc:
             transactions.close(doc, abort=True)
             self._applying = False
@@ -1840,6 +1843,15 @@ class DrawTool:
             self.preview.clear()
             self._tell()
             self.say("that shape could not be made. Nothing was added: try other points.")
+            return
+        if twice:
+            transactions.close(doc, abort=True)
+            self._applying = False
+            sketch.solve()
+            self._enter_step(0)
+            self.preview.clear()
+            self._tell()
+            self.say(sketch_twice.SAID)
             return
         transactions.close(doc)
         self._applying = False
