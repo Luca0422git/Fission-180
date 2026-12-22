@@ -974,10 +974,14 @@ def _alive(widget):
         return False
 
 
+_WHOLE_NUMBER = re.compile(r"^[-+]?(\d+([.,]\d*)?|[.,]\d+)\s*(mm|cm|m|in|ft|deg|°|\")?$")
+
+
 class ArrowValueBox(QtWidgets.QLineEdit):
     """The value box next to a drag arrow in the 3D view, like Fusion's: it shows exactly
     what the dialog's field shows (with units) and moves with the arrow while it is
-    dragged. Click it and type a value or a formula; Enter (or clicking elsewhere) takes
+    dragged. Click it and type a value or a formula; the preview follows a number while it is
+    typed (_show_meanwhile), Enter (or clicking elsewhere) takes
     it like the dialog's field does. Esc cancels the command, as it does anywhere else.
     It never takes the keyboard by itself, and it never covers the arrow's heads.
 
@@ -1189,8 +1193,28 @@ class ArrowValueBox(QtWidgets.QLineEdit):
             return False
 
     # -- typing --------------------------------------------------------------------------
+    LIVE_MS = 300  # a number typed is shown in the preview once the hand rests this long
+
     def _typed(self, _text):
         self.edited = True
+        self._keys = keys = getattr(self, "_keys", 0) + 1
+        QtCore.QTimer.singleShot(self.LIVE_MS, lambda: self._show_meanwhile(keys))
+
+    def _show_meanwhile(self, keys):
+        """Fusion's preview follows a number while it is typed. A whole number (with its unit or
+        without) goes to the dialog's field, as the same typed there does; the box keeps the
+        keyboard and what is typed, and Enter still takes it. Formulas and names wait for
+        Enter: half a name is an error."""
+        try:
+            if keys != self._keys or not self.edited or not self.hasFocus():
+                return
+            text = self.text().strip()
+            if _WHOLE_NUMBER.match(text) and any(c in "123456789" for c in text):
+                self._commit(self.text())
+        except RuntimeError:
+            pass  # the box went with its dialog
+        except Exception as exc:
+            warn("value box: %s" % exc)
 
     def _enter(self):
         self._take()
