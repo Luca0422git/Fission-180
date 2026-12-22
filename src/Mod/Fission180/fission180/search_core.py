@@ -166,6 +166,9 @@ NO_DESIGN = "Open a design or start a new one first."
 SKETCH_ONLY = "Works inside a sketch: open a sketch, or start one with Create Sketch."
 RESULTS_ONLY = "Works on a solved study: Solve it first (SOLVE > Solve), then its results show."
 REBUILD_ONLY = "Only while a design is being rebuilt (UTILITIES > AI > Rebuild with Timeline (AI)...)."
+SELECTION = "Select a body, component or sketch first."
+TWO_PARTS = "Needs two bodies or components in the design."
+CONFIGURED = "Needs a configured design: start one with CONFIGURE > Create Configured Design."
 GENERIC = "Not available here now: it needs something selected first, or another kind of design."
 # Fission 180's commands that are often greyed, and what they wait for (their IsActive)
 WHY = {
@@ -174,6 +177,16 @@ WHY = {
     "Fission180_MotionLink": "Needs two joints that move (not Rigid): add them with ASSEMBLE > Joint.",
     "Fission180_CapturePosition": "Nothing has moved since the last position (or there are no joints yet).",
     "Fission180_RevertPosition": "Nothing has moved since the last position (or there are no joints yet).",
+    "Fission180_Joint": TWO_PARTS,
+    "Fission180_AsBuiltJoint": TWO_PARTS,
+    "Fission180_RigidGroup": TWO_PARTS,
+    "Fission180_TangentRelationship": TWO_PARTS,
+    "Fission180_NewContactSet": TWO_PARTS,
+    "Fission180_JointOrigin": "Needs a body or component in the design to put it on.",
+    "Fission180_ConfigurationTable": CONFIGURED,
+    "Fission180_ExportConfigurations": CONFIGURED,
+    "Fission180_FindInBrowser": SELECTION,
+    "Fission180_FindInWindow": SELECTION,
     "Fission180_CompareReference": REBUILD_ONLY,
     "Fission180_FinishRebuild": REBUILD_ONLY,
     "Fission180_StopRebuild": REBUILD_ONLY,

@@ -84,6 +84,16 @@ def hide_mdi_tabs(on):
         warn("document tabs: %s" % exc)
 
 
+def step(by):
+    """Ctrl+Tab (1) and Ctrl+Shift+Tab (-1): the next / previous tab, round and round in the
+    order they stand in the bar, Home too. (Qt's own Ctrl+Tab went to the tab used last: with
+    three designs open it only ever went to and fro between two of them.)"""
+    bar = mdi_tabs()
+    if bar is None or bar.count() < 2:
+        return
+    bar.setCurrentIndex((bar.currentIndex() + by) % bar.count())
+
+
 class DocumentTabs(QtWidgets.QTabBar):
     """The mirror of FreeCAD's document tabs, in the application bar."""
 

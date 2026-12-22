@@ -510,6 +510,9 @@ class HomeView(QtWidgets.QWidget):
         super().__init__()
         self.setObjectName("Fission180Home")
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
+        # The page itself takes the keyboard when Home is shown: Qt gave it to the search box,
+        # where Ctrl+Tab and the other keys with Ctrl go nowhere (shortcuts.run_from_text_box).
+        self.setFocusPolicy(QtCore.Qt.StrongFocus)
         neon_qss_panels.style(self, QSS.format(**_colours()), "home")
         self.generation = 0  # tiles of an older listing ignore late answers
         self.tiles = {}  # tile id -> QListWidgetItem waiting for its picture
@@ -771,6 +774,7 @@ class HomeView(QtWidgets.QWidget):
         super().hideEvent(event)
         try:
             self.banner_timer.stop()
+            self.setFocus()  # (Home shown again: the keyboard is Home's, not the search box's)
         except Exception:
             pass
 

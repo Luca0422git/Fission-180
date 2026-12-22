@@ -437,6 +437,10 @@ def make_way_for(name):
         cmd = None
     if cmd is None:
         return True
+    if _on_home(cmd, name):
+        return False
+    if not _in_sketch() and sketch_draws(name) and _design_in_front():
+        return _draw_in_new_sketch(name, _label_of(cmd, name))
     if name in NEEDS_BODY and not _body_for(name):
         return False
     if name == "Std_AddonMgr":
@@ -511,14 +515,116 @@ def make_way_for(name):
     return _cannot(cmd, name)
 
 
-def _cannot(cmd, name):
+def _label_of(cmd, name):
     try:
-        label = (cmd.getInfo().get("menuText") or name).replace("&", "")
+        return (cmd.getInfo().get("menuText") or name).replace("&", "")
     except Exception:
-        label = name
-    tell("%s cannot start here (it needs something selected or another kind of design)." % label)
+        return name
+
+
+def _on_home(cmd, name):
+    """The Home tab is in front: a command that works on a design has none to work on there. A
+    key (or the command search) reached the design open behind Home: E put Extrude's dialog over
+    Home, Ctrl+Z took back a step of a design nobody saw. Never raises."""
+    try:
+        from . import home_commands, home_ui
+
+        if not home_commands.needs_design(name) or not home_ui.is_active():
+            return False
+    except Exception as exc:
+        warn("on Home: %s" % exc)
+        return False
+    tell("%s works in a design: open one, or click New design." % _label_of(cmd, name))
+    return True
+
+
+def _cannot(cmd, name):
+    label = _label_of(cmd, name)
+    if App.ActiveDocument is None:
+        tell("%s works in a design: open one, or click New design." % label)
+    elif _is_sketch_command(name) and not _in_sketch():
+        tell("%s works inside a sketch: click Create Sketch (or edit a sketch) first." % label)
+    else:
+        from . import search_core
+
+        tell("%s cannot start now. %s" % (label, search_core.why_greyed(name)))
     log("command %s is not available now" % name)
     return False
+
+
+def _design_in_front():
+    """A design's 3D view is in front, in the DESIGN workspace: a sketch can start there."""
+    try:
+        from . import workspace_switch
+
+        gdoc = Gui.ActiveDocument
+        view = gdoc.ActiveView if gdoc is not None else None
+        return hasattr(view, "getCamera") and workspace_switch.current() == "design"
+    except Exception:
+        return False
+
+
+def sketch_draws(name):
+    """True for the tools that draw a new curve (Line, the rectangles, circles, arcs...): the
+    ones Fusion starts from the design too."""
+    if not _is_sketch_command(name):
+        return False
+    from . import ribbon_config as cfg
+
+    for entry in cfg.SKETCH_CREATE["items"]:
+        if entry is cfg.SEP:
+            continue
+        inner = entry.get("submenu") or [entry]
+        for one in cfg.iter_items(inner):
+            if one["label"] in ("Text", "Mirror"):  # (Text brings its own way in)
+                return False
+            if name in cfg.command_names(one["command"]):
+                return True
+    return False
+
+
+def _draw_in_new_sketch(name, label):
+    """L, C, R... with no sketch open: Create Sketch first (a plane or face to click, or the
+    flat face that is selected), then the tool starts in the new sketch (Autodesk's blog on
+    keyboard shortcuts: a sketch key pressed in the modeling environment starts a new sketch and
+    brings up its command). Returns False: the command itself starts later."""
+    from . import sketch_ui
+
+    def then(sketch):
+        _when_sketching(sketch, lambda: _start_drawing(name, label))
+
+    if finish_open_dialog():
+        after_positions(lambda: sketch_ui.start(then))
+    return False
+
+
+def _when_sketching(sketch, run, tries=600):
+    """Run once the sketch is open and Fission 180's sketch mode has it (a moment after)."""
+    from . import sketch_mode
+    from .compat import QtCore
+
+    def look():
+        try:
+            session = sketch_mode.current()
+            if session is not None and session.sketch is sketch and _in_sketch():
+                run()
+            elif tries > 0 and sketch.Document is not None:
+                _when_sketching(sketch, run, tries - 1)
+        except ReferenceError:
+            pass  # (the design was closed meanwhile)
+        except Exception as exc:
+            warn("the drawing tool did not start: %s" % exc)
+
+    QtCore.QTimer.singleShot(30, look)
+
+
+def _start_drawing(name, label):
+    from . import recent
+
+    if not make_way_for(name):
+        return
+    recent.record(name, label)
+    Gui.runCommand(name)
 
 
 def ensure_body():
@@ -547,7 +653,11 @@ def ensure_body():
     except Exception:
         body = None
     finally:
-        _give_back_selection(held)
+        if held:
+            _give_back_selection(held)
+        else:
+            # (FreeCAD selects the body it makes: Delete in a new design took it away)
+            Gui.Selection.clearSelection()
     if body is None:
         body = doc.addObject("PartDesign::Body", "Body")
         doc.recompute()
