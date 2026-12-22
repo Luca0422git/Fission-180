@@ -366,6 +366,26 @@ class Nurse(unittest.TestCase):
         waiting.join(10)
         self.assertIn("ended by itself", said[0])
 
+    def test_a_call_refused_by_a_window_that_is_just_ending_goes_to_the_new_one(self):
+        import socket
+
+        with socket.socket() as nobody:
+            nobody.bind(("127.0.0.1", 0))
+            port = nobody.getsockname()[1]
+        client = fission180_mcp.BridgeClient()
+        client.session = self.folder
+        old = {"port": port, "key": "k", "pid": 1}
+        window = [old, old, old, None]  # (still there for the system, then gone)
+        client._bridge = lambda: window.pop(0) if window else dict(old, pid=2)
+        client._come_back = lambda since=0.0: "it was started again"
+        real = client._send
+
+        def send(info, *rest):
+            return {"text": "one body"} if info["pid"] == 2 else real(info, *rest)
+
+        client._send = send
+        self.assertEqual(client.call_tool("primitive", {})["text"], "one body")
+
     def test_a_question_asked_while_it_ends_is_answered_by_the_new_window(self):
         client = fission180_mcp.BridgeClient()
         client.session = self.folder

@@ -109,6 +109,10 @@ class _LostReply(Exception):
         self.timed_out = timed_out
 
 
+class _Refused(Exception):
+    """Nobody takes the call: it was never sent."""
+
+
 def log(text):
     try:
         sys.stderr.write(text + "\n")
@@ -387,6 +391,22 @@ class BridgeClient:
             return False
 
     def _call(self, name, args, call_id=None):
+        try:
+            return self._call_once(name, args, call_id)
+        except _Refused:
+            pass
+        # (a window that was just ended refuses calls a moment before its program is gone: the
+        # call waits for the new one, "Fission 180 is not running" was the answer)
+        info = self._bridge()
+        end = time.monotonic() + STOP_WAIT
+        while self.session and self._bridge() == info and time.monotonic() < end:
+            time.sleep(0.05)
+        try:
+            return self._call_once(name, args, call_id)
+        except _Refused:
+            return bridge_core.error_result(bridge_core.NOT_RUNNING)
+
+    def _call_once(self, name, args, call_id):
         info = self._bridge()
         if info is None and self.session:
             self._come_back()
@@ -520,9 +540,9 @@ class BridgeClient:
                 raise _LostReply("no answer within %d seconds" % timeout, True)
             if isinstance(reason, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
                 raise _LostReply("the connection broke")
-            return bridge_core.error_result(bridge_core.NOT_RUNNING)  # refused: never sent
+            raise _Refused()
         except ConnectionRefusedError:
-            return bridge_core.error_result(bridge_core.NOT_RUNNING)
+            raise _Refused()
         except (
             ConnectionResetError,
             ConnectionAbortedError,
@@ -533,7 +553,7 @@ class BridgeClient:
         ) as exc:
             raise _LostReply("the connection broke: %s" % (exc.__class__.__name__,))
         except ConnectionError:
-            return bridge_core.error_result(bridge_core.NOT_RUNNING)
+            raise _Refused()
         answer = bridge_core.decode_result(body)
         if answer["text"] == bridge_core.UNREADABLE and not body:
             raise _LostReply("an empty answer")
