@@ -1,33 +1,40 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The entries of FORM > CREATE, SYMMETRY and UTILITIES, run the way their dialogs run them."""
 
+import itertools
 import math
 import unittest
 
 import numpy as np
 
-from fission180 import form_cage as fc, form_create as create, form_create_tools  # noqa: F401
+from fission180 import form_cage as fc, form_create as create, form_entries  # noqa: F401
 from fission180 import form_subdiv as fs, form_symmetry as symmetry, form_tools as ft
 
 TOOLS, EMPTY = ft.TOOLS, fc.Cage([], [])
 
 
+NAMES = itertools.count()  # (two picks of one name would be the same thing picked twice)
+
+
 def plane(origin=(0, 0, 0), normal=(0, 0, 1)):
-    return ft.Outside("plane", points=[origin, np.add(origin, normal)])
+    x = (1, 0, 0) if normal[0] == 0 else (0, 1, 0)
+    return ft.Outside("plane", frame=np.column_stack([origin, x, np.cross(normal, x), normal]))
 
 
 def axis(origin=(0, 0, 0), way=(0, 0, 1)):
-    return ft.Outside("axis", points=[origin, np.add(origin, way)])
+    return ft.Outside("axis", frame=np.column_stack([origin, np.zeros((3, 2)), way]))
 
 
 def circle(radius, z=0.0, turn=np.eye(3)):
-    a = 2 * math.pi * np.arange(361) / 360
-    ring = np.column_stack([radius * np.cos(a), radius * np.sin(a), np.full(361, float(z))])
-    return ft.Outside("curves", points=ring @ turn.T, closed=True)
+    a = 2 * math.pi * np.arange(360) / 360
+    ring = np.column_stack([radius * np.cos(a), radius * np.sin(a), np.full(360, float(z))])
+    return ft.Outside("curves", points=ring @ turn.T, closed=True, name=str(next(NAMES)))
 
 
 def line(*points):
-    return ft.Outside("curves", points=points)
+    return ft.Outside(
+        "curves", points=points, corners=range(1, len(points) - 1), name=str(next(NAMES))
+    )
 
 
 class Entries(unittest.TestCase):

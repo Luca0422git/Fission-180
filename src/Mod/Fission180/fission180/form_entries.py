@@ -2,10 +2,8 @@
 """Form: the CREATE, SYMMETRY and UTILITIES entries of form_tools (no Qt, no FreeCAD): which boxes and
 rows each dialog has, and the call into form_create, form_pipe, form_symmetry and form_utilities.
 
-A primitive lies on the picked plane: X and Y count from the plane's origin along its axes (`axes`:
-level lines run along the first one), as a sketch on it would."""
-
-import math
+A primitive lies on the picked plane: X and Y count from the plane's origin along its axes, as a
+sketch on it would."""
 
 import numpy as np
 
@@ -23,47 +21,25 @@ OPERATION = choice("operation", "Operation", (NEW, JOIN),
 
 
 # -------------------------------------------------------------------- shared
-def axes(normal):
-    """(x, normal) of a plane's own axes: x is level, and along X on a level plane."""
-    normal = create._unit(normal)
-    if abs(normal[2]) > 1 - 1e-9:
-        return np.array([1.0, 0.0, 0.0]), normal
-    return create._unit(np.cross((0.0, 0.0, 1.0), normal)), normal
-
-
 def frame(picks, x=0.0, y=0.0):
-    """The 4 x 4 matrix of the picked plane (none: XY), moved by x, y on it."""
-    origin, normal = np.zeros(3), np.array([0.0, 0.0, 1.0])
+    """The 4 x 4 matrix of the picked plane, moved by x, y on it."""
+    out = np.eye(4)
     if picks["plane"]:
-        points = np.asarray(picks["plane"][0].points, dtype=float)
-        origin, normal = points[0], points[1] - points[0]
-    along, normal = axes(normal)
-    return create.turned_matrix(origin + x * along + y * np.cross(normal, along), along, normal)
+        stand = np.asarray(picks["plane"][0].frame, dtype=float)
+        out[:3, :3], out[:3, 3] = stand[:, 1:], stand[:, 0]
+    out[:3, 3] += x * out[:3, 0] + y * out[:3, 1]
+    return out
 
 
 def lines(curves):
     """The picked curves as form_create.Lines, those that meet end to end as one."""
     found = []
     for one in curves:
-        points = np.asarray(one.points, dtype=float).reshape(-1, 3)
-        if one.closed and len(points) > 1 and np.linalg.norm(points[0] - points[-1]) < 1e-7:
-            points = points[:-1]
-        found.append(create.Line(points, corners(points, one.closed), one.closed))
+        found.append(create.Line(one.points, one.corners, one.closed))
     if not found:
         raise FormError("Pick the curves first.")
     size = max(float(np.ptp(np.vstack([line.points for line in found]), axis=0).max()), 1e-3)
     return form_pipe._chains(found, 1e-5 * size)[0]
-
-
-def corners(points, closed):
-    """The numbers of the places where a row of points turns by more than 15 degrees at once."""
-    steps = np.diff(np.vstack([points, points[:1]]) if closed else points, axis=0)
-    ways = steps / np.maximum(np.linalg.norm(steps, axis=1), 1e-300)[:, None]
-    turn = np.einsum("ij,ij->i", ways, np.roll(ways, -1, axis=0))
-    sharp = [k + 1 for k in np.nonzero(turn[:-1] < math.cos(math.radians(15)))[0].tolist()]
-    if closed and turn[-1] < math.cos(math.radians(15)):
-        sharp = [0] + sharp
-    return sharp
 
 
 def together(cage, new, values):
@@ -237,9 +213,9 @@ ft.TOOLS["Face"] = Tool("Face", [
 
 def _extrude(cage, picks, values, context):
     made, way = [], None
-    if picks["plane"]:
-        points = np.asarray(picks["plane"][0].points, dtype=float)
-        way = points[1] - points[0]
+    for one in (*picks["plane"], *picks["curves"]):  # (the plane picked, else the sketch's own)
+        if way is None and one.frame is not None:
+            way = np.asarray(one.frame, dtype=float)[:, 3]
     d, n = values["distance"], values["front faces"]
     if values["direction"] == SYMMETRIC:
         sides = [(d / 2.0, values["angle"], n), (d / 2.0, values["angle"], n)]
@@ -249,9 +225,6 @@ def _extrude(cage, picks, values, context):
             sides.append((values["distance 2"], values["angle 2"], values["front faces 2"]))
     for line in lines(picks["curves"]):
         normal = line.normal() if way is None else way
-        if normal is not None:  # (the way the plane looks, not the way the line was drawn)
-            k = int(np.argmax(abs(np.round(normal, 9))))
-            normal = -normal if way is None and normal[k] < 0 else normal
         made.append(create.extrude(line, sides, normal, values["faces"], _spacing(values),
                                    values["keep creases"]))  # fmt: skip
     return _all(cage, made, values)
@@ -282,8 +255,8 @@ ft.TOOLS["Extrude"] = Tool("Extrude", [
 
 
 def _axis(picks):
-    points = np.asarray(picks["axis"][0].points, dtype=float)
-    return points[0], points[1] - points[0]
+    stand = np.asarray(picks["axis"][0].frame, dtype=float)
+    return stand[:, 0], stand[:, 3]
 
 
 def _revolve(cage, picks, values, context):
@@ -424,8 +397,8 @@ def _copied(out, welds):
 
 
 def _mirror_duplicate(cage, picks, values, context):
-    points = np.asarray(picks["plane"][0].points, dtype=float)
-    return _copied(*symmetry.mirror_duplicate(cage, points[0], points[1] - points[0], _one_each(picks),
+    stand = np.asarray(picks["plane"][0].frame, dtype=float)
+    return _copied(*symmetry.mirror_duplicate(cage, stand[:, 0], stand[:, 3], _one_each(picks),
                                               values["weld"], values["tolerance"]))  # fmt: skip
 
 
