@@ -2196,7 +2196,13 @@ class _Reader:
         elif best is not None:
             chosen = best[1]
         else:
-            chosen = None
+            chosen = None if self.late() else _main_extrude(solid)
+            if chosen is not None:
+                self.notes.append(
+                    "The base is the part's main shape along %s, not the whole of it (some "
+                    "faces fit no extrude or revolve, such as a rounded or bevelled rim): "
+                    "compare_to_reference after it says what is left." % chosen["public"]["direction"]
+                )
         if chosen is None:
             self.notes.append(
                 "The base shape is neither an extrude along X, Y or Z nor a revolve about "
@@ -4144,6 +4150,52 @@ def _mark_shell(ops, solid):
         "thickness": core.snap(guess),
         "open": "both" if (open_top and open_bottom) else ("top" if open_top else "bottom"),
     }
+
+
+MAIN_ERROR = 0.1  # the share of the volume a main extrude may be wrong by
+
+
+def _main_extrude(solid):
+    """The one extrude along X, Y or Z nearest to a solid no exact reading fits (one odd face
+    left the AI with no base at all: a bearing block whose bore has a bevelled rim), or None
+    when none is within MAIN_ERROR of its volume. The profile is the section in the middle of
+    the longest stretch without a flat face square to the axis."""
+    best = None
+    box = _tight_box(solid)
+    for axis_name in ("Z", "Y", "X"):
+        axis = core.AXES[axis_name]
+        plane = core.PLANE_OF_AXIS[axis_name]
+        sign = 1 if core.dot(core.PLANES[plane]["n"], axis) > 0 else -1
+        k = "XYZ".index(axis_name)
+        ends = (
+            (box.XMin, box.XMax),
+            (box.YMin, box.YMax),
+            (box.ZMin, box.ZMax),
+        )[k]
+        hs = {round(sign * h, 6) for h in ends}
+        for face in solid.Faces:
+            normal = _flat_normal(face)
+            if normal is not None and core.parallel(normal, axis, 1e-6):
+                hs.add(round(sign * _t(face.CenterOfMass)[k], 6))
+        hs = sorted(hs)
+        if len(hs) < 2 or len(hs) - 1 > MAX_SLABS:
+            continue
+        a, b = max(zip(hs, hs[1:]), key=lambda pair: pair[1] - pair[0])
+        try:
+            faces = _section(solid, plane, 0.5 * (a + b), solid.BoundBox)
+            if not faces:
+                continue
+            first = _op("base", faces, plane, hs[0], hs[-1])
+            if first is None:
+                continue
+            prism = _extrude_faces(faces, plane, hs[0], hs[-1])
+            error = prism.cut(solid).Volume + solid.cut(prism).Volume
+        except Exception as exc:
+            warn("recognize: main extrude along %s not read (%s)" % (axis_name, exc))
+            continue
+        if error <= MAIN_ERROR * solid.Volume and (best is None or error < best[0]):
+            best = (error, _prismatic_result(first, [first], 1, plane, axis_name, hs))
+    return best[1] if best else None
 
 
 def _prismatic_result(first, ops, slabs, plane, axis_name, hs):

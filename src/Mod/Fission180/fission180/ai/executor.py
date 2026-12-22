@@ -25,7 +25,7 @@ import FreeCAD as App
 
 from .. import log, value_limits, warn
 from . import (
-    bridge_core, catalog, formulas, geometry_facts, plain_errors, progress, value_fit
+    bridge_core, catalog, change_notes, formulas, geometry_facts, plain_errors, progress, value_fit
 )
 
 DEFAULT_IDS = {
@@ -256,6 +256,11 @@ def run(tool, args, host, call_id=None):
     call (a cancel names it: progress.request_stop)."""
     if args is None:
         args = {}
+    # (core before any other ops module: it registers every step on the builder. An action that
+    # imported another one first left most steps unregistered for the whole session: opening a
+    # saved design and editing it at once failed, 2026-12-22)
+    from .ops import core  # noqa: F401
+
     # (units hunt) a length given as a text with its unit ("1 1/2 in", "3/4 in") is made mm
     # first, read the way a person's value box reads it (no unit: the design's units)
     given = {}
@@ -286,6 +291,15 @@ def run(tool, args, host, call_id=None):
     return answer
 
 
+# tools that change sizes of what is there: a cut of a fixed length may no longer go through
+LOOKS_AT_CUTS = (
+    "edit_step",
+    "set_parameter",
+    "set_model_parameter",
+    "set_sketch_dimension",
+    "sketch_dimension",
+    "press_pull",
+)
 LABELS_GROUP = "User parameter:BaseApp/Preferences/Document"
 
 
@@ -690,6 +704,8 @@ class Context:
         """Run fn() as one Undo step; a failure takes it back. Returns fn's value."""
         doc = self.need_doc()
         title = title or self.title
+        if self.tool in LOOKS_AT_CUTS:
+            self.through = change_notes.through(doc)
         doc.openTransaction(title)
         try:
             value = fn()
@@ -785,6 +801,8 @@ class Context:
         said = ""
         for note in dict.fromkeys(getattr(builder, "notes", None) or []):
             said += " " + note
+        if made is not None and _alive(made):
+            said += change_notes.hole_words(made) + change_notes.pattern_words(made)
         return bridge_core.result(
             "Done: %s.%s %s%s%s%s" % (self.title, named, summary(doc), broke, unchanged, said)
         )
@@ -798,6 +816,7 @@ class Context:
         self._missing = None
         body = builder.body  # (a failed step that made a new body takes it with it)
         names_before = {o.Name for o in doc.Objects} if self.formulas else None
+        solids_before = _bodies_with_solid(doc)
         doc.openTransaction(self.title)
         try:
             for n, step in enumerate(steps):
@@ -808,6 +827,13 @@ class Context:
             if limited and self._changed_nothing(doc, before, shapes_before):
                 raise _NoChange(self.title)  # (a shell thicker than the part)
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
+            lost = _lost_solids(doc, before, solids_before)
+            if lost:
+                raise BuildError(
+                    "it left %s without any solid (the geometry kernel lost it, with no error of "
+                    "its own). Often two walls lie almost, not exactly, on each other: change the "
+                    "size or the place a little (0.01 mm)" % ", ".join(lost)
+                )
             doc.commitTransaction()
             _close_left_transaction(self.title, False)
             return None
@@ -935,6 +961,7 @@ class Context:
         tail = ""
         if doc is not None:
             tail = " " + summary(doc) + (broke_text(doc, before) if before is not None else "")
+            tail += change_notes.blind_words(doc, getattr(self, "through", None))
         return bridge_core.result(text.rstrip() + tail)
 
 
@@ -967,6 +994,41 @@ def _solids_valid(doc, shapes_before):
         except Exception:
             return False
     return True
+
+
+def _bodies_with_solid(doc):
+    """{name: label} of the bodies that hold a solid."""
+    from .. import bodies
+
+    try:
+        return {b.Name: b.Label for b in bodies.solid_bodies(doc)}
+    except Exception:
+        return {}
+
+
+def _lost_solids(doc, broken_before, had):
+    """The labels of bodies that held a solid and are still there without one, while no step
+    is marked as failed: a kernel step that gave nothing back and called it valid."""
+    out = []
+    now = _bodies_with_solid(doc)
+    gone = [name for name in had if name not in now]
+    if not gone or not _marker_at_end(doc):
+        return out
+    if any(k not in (broken_before or {}) for k in _broken(doc)):
+        return out  # (the answer names the steps that failed)
+    from .. import bodies
+
+    for name in gone:
+        body = doc.getObject(name)
+        tip = getattr(body, "Tip", None) if body is not None and bodies.is_body(body) else None
+        try:
+            if tip is not None and tip.TypeId.startswith("PartDesign::") and not (
+                tip.Shape.Solids or tip.Shape.Faces
+            ):
+                out.append(had[name])
+        except Exception:
+            continue
+    return out
 
 
 class _NoChange(Exception):
