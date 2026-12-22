@@ -84,18 +84,47 @@ def find_body():
 
 
 def nothing_to_use():
-    """True when the design has nothing a feature tool could take: no body in the active
-    component, and no sketch or body anywhere else. An empty component that is active is no
+    """True when the design has nothing a feature tool could take: no sketch, no body with
+    something in it and no other shape, in any component. An empty component that is active is no
     reason to refuse: a profile of any component in view is taken (Fusion). Revolve, Sweep, Loft
     and Pipe asked for a sketch there, with one in full view, and Extrude's dialog picked
     nothing (2026-12-21)."""
-    if find_body() is not None:
-        return False
     doc = App.ActiveDocument
-    return doc is None or not any(
-        obj.TypeId == "PartDesign::Body" or obj.isDerivedFrom("Sketcher::SketchObject")
-        for obj in doc.Objects
-    )
+    return doc is None or not any(_usable(obj) for obj in doc.Objects)
+
+
+def _usable(obj):
+    """A sketch, a body with something in it (a new design has an empty one: Extrude, Revolve,
+    Sweep... pressed first asked for clicks where there was nothing to click), a surface, an
+    inserted part. A construction plane is none of them."""
+    try:
+        if obj.isDerivedFrom("Sketcher::SketchObject"):
+            return True
+        if obj.TypeId == "PartDesign::Body":
+            return obj.BaseFeature is not None or any(
+                o.isDerivedFrom("PartDesign::Feature") for o in obj.Group
+            )
+        if obj.isDerivedFrom("App::Link"):
+            return obj.LinkedObject is not None
+        if obj.isDerivedFrom("Part::Datum") or not obj.isDerivedFrom("Part::Feature"):
+            return False
+        return not obj.Shape.isNull()
+    except Exception:
+        return False
+
+
+def _nothing_there():
+    """An open design with nothing in it a person could click: no body, sketch, surface, mesh or
+    canvas."""
+    try:
+        doc = App.ActiveDocument
+        return doc is not None and nothing_to_use() and not any(
+            obj.isDerivedFrom("Mesh::Feature") or obj.isDerivedFrom("Image::ImagePlane")
+            for obj in doc.Objects
+        )
+    except Exception as exc:
+        warn("what is in the design: %s" % exc)
+        return False
 
 
 def not_made_yet(body):
@@ -459,6 +488,9 @@ def make_way_for(name):
             return False
     if not _in_sketch() and sketch_draws(name) and _design_in_front():
         return _draw_in_new_sketch(name, _label_of(cmd, name))
+    if name in search_core.NEEDS_FIRST and _nothing_there():
+        tell(search_core.NEEDS_FIRST[name] % _label_of(cmd, name))
+        return False
     if name in NEEDS_BODY and not _body_for(name):
         return False
     if name == "Std_AddonMgr":
@@ -563,9 +595,9 @@ def _cannot(cmd, name):
     elif _is_sketch_command(name) and not _in_sketch():
         tell("%s works inside a sketch: click Create Sketch (or edit a sketch) first." % label)
     else:
-        from . import search_core
+        from . import search_core, search_ui
 
-        tell("%s cannot start now. %s" % (label, search_core.why_greyed(name)))
+        tell("%s cannot start now. %s" % (label, search_core.why_greyed(name, "", search_ui._facts())))
     log("command %s is not available now" % name)
     return False
 

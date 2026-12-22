@@ -215,6 +215,10 @@ REBUILD_ONLY = "Only while a design is being rebuilt (UTILITIES > AI > Rebuild w
 SELECTION = "Select a body, component or sketch first."
 TWO_PARTS = "Needs two bodies or components in the design."
 CONFIGURED = "Needs a configured design: start one with CONFIGURE > Create Configured Design."
+A_DRAWING = "Works in a drawing: open one, or make one with File > New Drawing."
+A_STUDY = "Works in SIMULATION: choose it in the workspace list, left of the toolbar."
+FINISH_RESULTS = "Works on the study's setup: click Finish Results first."
+DIRECT_EDIT = "Works while a mesh is edited: MESH > Direct Edit first."
 GENERIC = "Not available here now: it needs something selected first, or another kind of design."
 # Fission 180's commands that are often greyed, and what they wait for (their IsActive)
 WHY = {
@@ -237,6 +241,7 @@ WHY = {
     "Fission180_FinishRebuild": REBUILD_ONLY,
     "Fission180_StopRebuild": REBUILD_ONLY,
     "Fission180_FinishBaseFeature": "Only while a base feature is open (Create Base Feature).",
+    "Std_HideSelection": SELECTION,
     "Fission180_VR": "This copy of Fission 180 was built without VR.",
 }
 # a menu entry's note that says when it works ("Only for a study solved with ..."): its reason
@@ -264,7 +269,30 @@ def why_greyed(name, note="", facts=None):
     note = (note or "").strip()
     if note.lower().startswith(CONDITION_STARTS):
         return note if note.endswith(".") else note + "."
+    if name.startswith("Fission180_Drawing"):
+        return A_DRAWING
+    if name.startswith("Fission180_MeshDirect"):
+        return DIRECT_EDIT
+    if name.startswith("Fission180_Sim") and not name.startswith("Fission180_SimResults"):
+        return FINISH_RESULTS if facts.get("results") else A_STUDY
     return GENERIC
+
+
+# Commands that take a click on something: in a design with nothing in it yet their dialog asked
+# for clicks where there was nothing to click. What to do first is said instead.
+A_BODY = "%s has nothing to work on yet: make a body first (Create Sketch, then Extrude)."
+TWO_BODIES = "%s works on two bodies or more, and there is none yet: make them first (Create Sketch, then Extrude)."
+A_SKETCH = "%s has nothing to start from yet: draw it with Create Sketch first."
+A_SURFACE = "%s works on a surface, and there is none yet: make one first (SURFACE > Create)."
+FIRST = {A_BODY: "Move Align OffsetFace ReplaceFace SplitFace SplitBody SilhouetteSplit Remove TextureMapControls "
+                 "Thicken BoundaryFill CurvatureCombAnalysis ZebraAnalysis DraftAnalysis CurvatureMapAnalysis "
+                 "IsocurveAnalysis AccessibilityAnalysis MinimumRadiusAnalysis SurfaceOffset "
+                 "Construct_TangentPlane Construct_PlaneAtPoint Construct_AxisCylinder Construct_AxisNormal "
+                 "Construct_AxisEdge Construct_PointVertex Construct_PlaneThreePoints Construct_PlaneTwoEdges",
+         TWO_BODIES: "Combine Interference",
+         A_SKETCH: "SurfaceExtrude SurfaceRevolve SurfaceSweep SurfaceLoft Patch Ruled Flange",
+         A_SURFACE: "Trim Untrim SurfaceExtend Stitch Unstitch ReverseNormal"}
+NEEDS_FIRST = {"Fission180_" + n: words for words, names in FIRST.items() for n in names.split()}
 
 
 def rank(query, entries, limit=30):

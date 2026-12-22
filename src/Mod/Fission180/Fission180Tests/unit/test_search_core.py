@@ -209,6 +209,25 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class FirstWordsTests(unittest.TestCase):
+    """What a command says when it cannot start, or has nothing to work on yet."""
+
+    def test_the_other_workspaces(self):
+        why = search_core.why_greyed
+        self.assertIn("New Drawing", why("Fission180_DrawingBaseView"))
+        self.assertIn("SIMULATION", why("Fission180_SimLoads"))
+        self.assertIn("Finish Results", why("Fission180_SimLoads", "", {"results": True}))
+        self.assertIn("Direct Edit", why("Fission180_MeshDirectGrow"))
+
+    def test_nothing_to_work_on_yet(self):
+        from fission180 import ribbon_config
+
+        there = {n for i in ribbon_config.all_items() if i["command"]
+                 for n in ([i["command"]] if isinstance(i["command"], str) else i["command"])}
+        self.assertEqual(sorted(set(search_core.NEEDS_FIRST) - there), [])
+        self.assertIn("Move/Copy has nothing", search_core.NEEDS_FIRST["Fission180_Move"] % "Move/Copy")
+
+
 class WordsTests(unittest.TestCase):
     """What people type for what a command does (search_words)."""
 
