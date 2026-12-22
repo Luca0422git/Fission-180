@@ -67,6 +67,8 @@ class Worker:
             )
         recorder.begin(self.folder, self.front)
         self.send({"ready": back})
+        if recorder.copy_wanted():
+            recorder.save_copies()
         threading.Thread(target=self._tell, daemon=True).start()
         while True:
             job = self.jobs.get()

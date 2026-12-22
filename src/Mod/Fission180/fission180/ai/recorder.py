@@ -22,7 +22,9 @@ def folder():
 
 def begin(into, front=0, kind="headless"):
     """Write into the folder `into` from now on."""
-    _state.update(journal=journal.Journal(into), since=0.0, copies=0, quiet=False)
+    _base, calls, _all = journal.plan(journal.rows(into))
+    _state.update(journal=journal.Journal(into), copies=0, quiet=False)
+    _state["since"] = sum(c["s"] for c in calls)  # (what a third program would do again)
     _state["journal"].start(os.getpid(), front, kind)
 
 
@@ -104,7 +106,7 @@ def save_copies(must=False, write=None):
         return False
     began = time.monotonic()
     _state["copies"] += 1
-    inside = os.path.join(book.folder, "copy-%d-%d" % (book.n, _state["copies"]))
+    inside = os.path.join(book.folder, "copy-%d-%d-%d" % (book.n, os.getpid(), _state["copies"]))
     try:
         os.makedirs(inside)
         made = []
