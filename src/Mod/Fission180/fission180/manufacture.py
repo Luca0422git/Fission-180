@@ -37,7 +37,8 @@ import FreeCAD as App
 
 from . import bodies, edge_faces, log, os_files, warn
 from . import manufacture_core as core
-from . import manufacture_curves, manufacture_leads, manufacture_pocket, manufacture_regions
+from . import manufacture_curves, manufacture_leads, manufacture_pocket, manufacture_post
+from . import manufacture_regions
 from . import manufacture_thread as thread_mill
 from . import manufacture_vcarve
 from . import merge_faces
@@ -2221,10 +2222,11 @@ class Run:
                 if self.post_spec["post"] in core.EXPAND_CYCLES_POSTS:
                     # (a controller without G73 / G85: the cycles as plain moves)
                     text = core.expand_cycles(text)
-                lines = (self.post_spec.get("prefix") or {}).get(op.Name)
-                if lines:
-                    # (another setup's work offset, or a stop before it)
-                    text = "\n".join(lines) + "\n" + text
+                text = manufacture_post.short_arcs(manufacture_post.start_high(text))
+                # (before it: another setup's work offset, a stop, the coolant; after it: off)
+                before = (self.post_spec.get("prefix") or {}).get(op.Name) or []
+                after = (self.post_spec.get("suffix") or {}).get(op.Name) or []
+                text = "\n".join(before + [text.strip("\n")] + after)
                 items.append({"label": op.Label, "tool": key, "gcode": text})
             job["post"] = {
                 "post": self.post_spec["post"],
@@ -2499,10 +2501,12 @@ def _with_feeds(found, planned_parts):
                     warnings.append(sentence)
         chunks.append(text)
         programs.append(program if program is not None else text)
-    joined = "\n".join(c.strip("\n") for c in chunks if c.strip())
+    # (to its beginning at the Clearance Height, not at the Retract Height)
+    joined = manufacture_post.start_high("\n".join(c.strip("\n") for c in chunks if c.strip()))
     if not any(p is not c for p, c in zip(programs, chunks)):
         return joined, None, warnings
-    return joined, "\n".join(p.strip("\n") for p in programs if p.strip()), warnings
+    own = "\n".join(p.strip("\n") for p in programs if p.strip())
+    return joined, manufacture_post.start_high(own), warnings
 
 
 # what the engine found out about a toolpath while it made it
@@ -2617,22 +2621,32 @@ def post_expect(setup, ops, units="mm"):
     return expect
 
 
-def _header(label, post, program, comment):
+def _header(label, post, program, comment, tools=()):
+    """The program's first lines: its name, comment and setups, and each tool with how deep it
+    goes (as Fusion's posts list them), to check against what is on the machine."""
     if post in ("heidenhain", "opensbp"):
         return ""
-    mark = (
-        ("; %s", "; %s") if post in ("marlin", "rrf", "smoothie", "snapmaker") else ("(%s)", "(%s)")
-    )
-    clean = lambda text: "".join(c for c in str(text) if c not in "()\r\n;")[:60]  # noqa: E731
-    lines = [mark[0] % clean("Program %s" % program)]
+    mark = "; %s" if post in manufacture_post.SEMICOLON else "(%s)"
+    lines = ["Program %s" % program]
     if comment:
-        lines.append(mark[1] % clean(comment))
-    lines.append(mark[1] % clean("Setup %s - check before running" % label))
-    return "\n".join(lines) + "\n"
+        lines.append(comment)
+    lines.append("Setup %s - check before running" % label)
+    lines += manufacture_post.tool_lines(tools)
+    lines.append("Made by Fission 180 with FreeCAD's %s post" % post)
+    return "\n".join(mark % _comment_text(line) for line in lines) + "\n"
 
 
 def post_process(
-    setup, post=None, units="mm", ops=None, program=None, comment=None, path=None, background=False
+    setup,
+    post=None,
+    units="mm",
+    ops=None,
+    program=None,
+    comment=None,
+    path=None,
+    background=False,
+    retract="clearance",
+    split="none",
 ):
     """Fusion's Post Process for `setup` (or some of its operations): the toolpaths through
     FreeCAD's post processor `post` (manufacture_core.POSTS) as one program. Toolpaths that
@@ -2644,36 +2658,107 @@ def post_process(
             "There is no operation to post: add one to %s first (or unsuppress them)." % setup.Label
         )
     return post_groups(
-        [(setup, chosen)], post, units, program, comment, path, background=background
+        [(setup, chosen)],
+        post,
+        units,
+        program,
+        comment,
+        path,
+        background=background,
+        retract=retract,
+        split=split,
     )
 
 
-def turn_stop(label):
+def turn_stop(label, tool, speed):
     """The lines that stop the machine before a setup that uses the same work offset as the
-    one before it (the part is turned or moved in the same vise between them)."""
-    return ["(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label), "M0"]
+    one before it (the part is turned or moved in the same vise between them): the spindle
+    off too (M0 leaves it turning, with a hand at the vise) and on again after it."""
+    left = tool.get("type") == "tap" and tool.get("hand") == "left"
+    turn = "M4" if left else "M3"
+    return [
+        "M5",
+        "(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label),
+        "M0",
+        "%s S%d" % (turn, round(float(speed))),
+    ]
 
 
 def _comment_text(text):
     return "".join(c for c in str(text) if c not in "()\r\n;")[:60]
 
 
+def _split_files(groups, path, give):
+    """Fusion's Split File > By tool: a program for each tool, in the order they are cut
+    ("1001_1_T1.nc", "1001_2_T3.nc"...), answered as one (post_groups' answer and "files")."""
+    parts = manufacture_post.by_tool(groups, lambda o: int(op_data(o)["options"]["tool"]["number"]))
+    if len(parts) == 1:
+        return give(parts[0][1], path)
+    done = []
+    for index, (number, part) in enumerate(parts):
+        base, ext = os.path.splitext(path or "")
+        done.append(give(part, "%s_%d_T%d%s" % (base, index + 1, number, ext) if path else None))
+    out = dict(done[0], files=[p["file"] for p in done if p["file"]])
+    out["gcode"] = "\n".join(p["gcode"] for p in done)
+    out["operations"] = [label for p in done for label in p["operations"]]
+    checks = [p["check"] for p in done]
+    check = out["check"] = dict(checks[0])
+    for key in ("problems", "notes"):
+        check[key] = []
+        for (number, _part), one in zip(parts, checks):
+            said = ["T%d: %s" % (number, text) if key == "problems" else text for text in one[key]]
+            check[key] += [text for text in said if text not in check[key]]
+    check["lines"] = sum(c["lines"] for c in checks)
+    check["tools"] = [t for c in checks for t in c["tools"]]
+    check["ended"] = all(c["ended"] for c in checks)
+    for key, pick in (("min_z", min), ("max_z", max)):
+        found = [c[key] for c in checks if c.get(key) is not None]
+        check[key] = pick(found) if found else None
+    boxes = [c["bounds"] for c in checks if c.get("bounds") and None not in c["bounds"]]
+    if boxes:
+        check["bounds"] = [
+            f(b[i] for b in boxes) for i, f in enumerate((min, min, max, max)[: len(boxes[0])])
+        ]
+    return out
+
+
 def post_groups(
-    groups, post=None, units="mm", program=None, comment=None, path=None, background=False
+    groups,
+    post=None,
+    units="mm",
+    program=None,
+    comment=None,
+    path=None,
+    background=False,
+    retract="clearance",
+    split="none",
 ):
     """One program of the operations of one or more setups (Fusion's NC Program): `groups`
     [(setup, [operations])] in the order they are cut. Each setup's operations run in its
     own work offset (WCS Offset: G54, G55...); where a setup uses the same offset as the one
-    before it, the program stops (M0) with what to do first. Same answer as post_process."""
+    before it, the program stops (M0) with what to do first. `retract`: how the tool goes up
+    at the start, before a tool change and at the end (manufacture_post.SAFE_RETRACTS);
+    `split`: "tool" writes a file for each tool. Same answer as post_process."""
     post = post or core.DEFAULT_POST
     if post not in core.POSTS:
         raise CamError("Unknown post processor %r." % (post,))
     refused = core.units_refusal(post, units)
     if refused:
         raise CamError(refused)
+    refused = manufacture_post.retract_refusal(post, retract)
+    if refused:
+        raise CamError(refused)
     groups = [(setup, list(ops)) for setup, ops in groups if ops]
     if not groups:
         raise CamError("There is no operation to post: pick at least one.")
+    if split == "tool":
+        return _split_files(
+            groups,
+            path,
+            lambda part, to: post_groups(
+                part, post, units, program, comment, to, background, retract, "each"
+            ),
+        )
     for setup, ops in groups:
         todo = [o for o in ops if state(o, setup) != "valid"]
         if todo:
@@ -2705,21 +2790,31 @@ def post_groups(
     program = str(program or opts["program"])
     comment = opts["comment"] if comment is None else comment
     fixtures = ["G%d" % (53 + int(setup_options(st)["post"]["wcs_offset"])) for st, _o in groups]
-    prefix = {}
+    prefix, suffix = {}, {}
+    steps = []
     for index, (setup, ops) in enumerate(groups):
-        lines = []
-        if index and fixtures[index] == fixtures[index - 1] and setup != groups[index - 1][0]:
-            lines = turn_stop(setup.Label)
+        same = index and fixtures[index] == fixtures[index - 1] and setup != groups[index - 1][0]
         for k, op in enumerate(ops):
+            options = op_data(op)["options"]
+            cutting = core.feeds(options)
+            stop = bool(same and k == 0)
+            lines = (
+                turn_stop(setup.Label, options["tool"], cutting["spindle_speed"]) if stop else []
+            )
             # (FreeCAD's post puts the job's offset before every operation)
             own = [fixtures[index]] if fixtures[index] != fixtures[0] else []
-            prefix[op.Name] = (lines if k == 0 else []) + own
+            prefix[op.Name] = lines + own
+            steps.append((cutting["coolant"], int(options["tool"]["number"]), stop))
+    for op, (on, off) in zip(chosen, manufacture_post.coolant(steps)):
+        prefix[op.Name] += on
+        suffix[op.Name] = off
     spec = {
         "post": post,
         "args": core.post_args(post, units),
         "ops": chosen,
         "fixture": fixtures[0],  # WCS Offset 1 is G54
         "prefix": prefix,
+        "suffix": suffix,
     }
     run = Run(first_setup, [], post=spec, background=background).start()
     run.wait()
@@ -2732,17 +2827,23 @@ def post_groups(
             _engine_sentence(run.posted, "The %s post processor failed" % core.post_title(post))
         )
     gcode = run.posted["gcode"]
+    scale = 1.0 / core.MM_PER_IN if units == "in" else 1.0
+    names, lowest = {}, {}
+    for o in chosen:
+        t = core.tool(op_data(o)["options"]["tool"])
+        number = int(t["number"])
+        names.setdefault(number, t.get("name") or core.tool_size_name(t))
+        bounds = (result(o).get("stats") or {}).get("bounds")
+        if bounds:
+            lowest[number] = min(lowest.get(number, bounds[2] * scale), bounds[2] * scale)
     if post in core.NO_TOOL_CHANGE_POSTS:
-        names = {}
-        for o in chosen:
-            t = core.tool(op_data(o)["options"]["tool"])
-            names.setdefault(int(t["number"]), t.get("name") or core.tool_size_name(t))
         gcode = core.tool_change_stops(gcode, names)
+    rapid = float(setup_options(first_setup)["machine"].get("max_feed") or 0.0)
+    gcode = manufacture_post.dress(gcode, post, units, names, retract, rapid or None)
     if comp:
         gcode = manufacture_leads.fix_posted(gcode)  # (G1 and the D register on G41 / G42)
     if taps and post == "linuxcnc":
         # (FreeCAD's LinuxCNC post leaves out G33.1's K: each tapped hole's pitch, in order)
-        scale = 1.0 / core.MM_PER_IN if units == "in" else 1.0
         pitches = []
         for o in chosen:
             p = float(op_data(o)["options"]["tool"].get("pitch") or 0.0)
@@ -2751,7 +2852,8 @@ def post_groups(
                     pitches.append(p * scale)
         gcode = core.fix_g331(gcode, pitches)
     label = ", ".join(st.Label for st, _o in groups)
-    header = _header(label, post, program, comment)
+    tools = [(number, name, lowest.get(number)) for number, name in names.items()]
+    header = _header(label, post, program, comment, tools)
     if gcode.lstrip().startswith("%"):  # (a tape start: the comments go after it)
         first, _nl, rest = gcode.lstrip().partition("\n")
         gcode = first + "\n" + header + rest
@@ -2778,13 +2880,19 @@ def post_groups(
                     max(a[2], b[2]),
                     max(a[3], b[3]),
                 ]
+    check = core.check_gcode(gcode, expect)
+    if post == "marlin":  # (it has no end word: its M30 deletes a file from the card)
+        check["notes"] = [n for n in check["notes"] if "end word" not in n]
+    check["notes"] += manufacture_post.notes(
+        post, [t for _c, t, _s in steps], [c for c, _t, _s in steps], split
+    )
     out = {
         "gcode": gcode,
         "file": None,
         "post": post,
         "units": units,
         "operations": [o.Label for o in chosen],
-        "check": core.check_gcode(gcode, expect),
+        "check": check,
     }
     if path:
         folder = os.path.dirname(os.path.abspath(path))
@@ -2907,6 +3015,8 @@ def post_nc_program(obj, background=False):
         comment=opts["comment"],
         path=path,
         background=background,
+        retract=opts["retract"],
+        split=opts["split"],
     )
 
 
