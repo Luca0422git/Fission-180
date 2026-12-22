@@ -537,7 +537,7 @@ def face_record(face, point, shape=None):
     rec = {
         "v": 1,
         "mapped": _mapped_name(shape, face),
-        "faces": len(shape.Faces) if shape is not None else 0,
+        "faces": _build_of(shape),
         "kind": surface_kind(face),
         "uv": [uv[0], uv[1]],
         "frame": _plc_list(_surface_frame(face, uv)),
@@ -609,9 +609,21 @@ def _mapped_at(shape, name):
         mapped = shape.getElementMappedName(name)
         if isinstance(mapped, (tuple, list)):
             mapped = mapped[0]
-        return mapped if mapped and mapped != name else ""
+        # ("?Face6": a step that lost the names, a Move; it says no more than the number)
+        return mapped if mapped and mapped != name and not mapped.startswith("?") else ""
     except Exception:
         return ""
+
+
+def _build_of(shape):
+    """How the body is put together (each face's kind and number of corners, in order): while
+    this stays, a face without a name of its own keeps its number."""
+    import zlib
+
+    if shape is None:
+        return ""
+    parts = ["%s%d" % (surface_kind(f)[:1], len(f.Vertexes)) for f in shape.Faces]
+    return "%d:%08x" % (len(parts), zlib.crc32(" ".join(parts).encode("ascii")))
 
 
 def _same_by_history(obj, rec, shape):
@@ -627,7 +639,7 @@ def _same_by_history(obj, rec, shape):
                 return name, face
         return None, None
     # a primitive's faces have no names of their own: they keep their numbers
-    if rec.get("faces") == len(faces) and not any(_mapped_at(shape, n) for n, _f in faces):
+    if rec.get("faces") == _build_of(shape) and not any(_mapped_at(shape, n) for n, _f in faces):
         for name, face in faces:
             if name == obj.FaceName and surface_kind(face) == rec["kind"]:
                 return name, face

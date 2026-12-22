@@ -7,6 +7,7 @@ FreeCAD without a window (gap G-60).
   sketch    a 40 x 30 x 10 pad with a decal in the middle of its top; the sketch edited to 60 x 20 at
             (100, 50) and the pad 25 high at once: the decal in the middle of the new top (130, 60, 25)
   box       an additive box (faces without names of their own) the same way
+  no names  a face whose name a step lost goes by its number only while the body is built alike
   turned    the pad lying on XY put upright on XZ and made longer: the decal on the same face, looking
             the new way
   cylinder  r 5 at (0, 0), 20 high, made r 8 at (50, 0), 30 high: the decal at the same angle, on r 8
@@ -131,6 +132,23 @@ def check_box():
     App.closeDocument(doc.Name)
 
 
+def check_no_names():
+    """Faces whose names a step lost ("?Face6"): by number only while the body is built alike."""
+    from fission180 import decal
+
+    class Named:
+        def getElementMappedName(self, _name):
+            return "?Face6"
+
+    _say(decal._mapped_at(Named(), "Face6") == "", "no names: ?Face6 is no name")
+    box = Part.makeBox(40, 30, 10)
+    _say(decal._build_of(box) == decal._build_of(Part.makeBox(9, 8, 7)), "no names: alike")
+    cut = box.cut(Part.makeBox(5, 5, 10))
+    _say(decal._build_of(box) != decal._build_of(cut), "no names: a corner cut off is another")
+    a, b = Part.makeCylinder(5, 10), Part.makeCone(5, 2, 10)
+    _say(decal._build_of(a) != decal._build_of(b), "no names: as many faces of another kind too")
+
+
 def check_turned():
     doc = App.newDocument("Turned")
     body, sketch, pad = _pad(doc)
@@ -230,7 +248,7 @@ def check_copies():
 
 def main():
     for check in (
-        check_sketch, check_box, check_turned, check_cylinder, check_gone, check_corner, check_copies,
+        check_sketch, check_box, check_no_names, check_turned, check_cylinder, check_gone, check_corner, check_copies,
     ):  # fmt: skip
         try:
             check()
