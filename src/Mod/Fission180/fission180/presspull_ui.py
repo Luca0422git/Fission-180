@@ -22,8 +22,8 @@ before it would remove the body or cut it in two.
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, cut_preview, live_shapes, log, offset_type, preview, presspull
-from . import presspull_blends, presspull_core as core, presspull_local, taskui
+from . import commands, cut_preview, drag_snap, live_shapes, log, offset_type, preview, presspull
+from . import presspull_blends, presspull_core as core, presspull_local, protractor, taskui
 from . import ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
@@ -192,6 +192,8 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             self.offset_type.setItemData(
                 self.offset_type.count() - 1, offset_type.TIPS[key], QtCore.Qt.ToolTipRole
             )
+        self.snap = None  # drag_snap.DragSnap of the arrow
+        self._arrow_moved = False  # dragged once: a click snaps the face (_snap_click)
         self.offset_type_label = QtWidgets.QLabel("Offset Type")
         self.layout.addRow(self.offset_type_label, self.offset_type)
         self._modify = None  # (feature, property, sign, value before) for Modify Existing
@@ -385,6 +387,8 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 QtCore.QTimer.singleShot(0, lambda: self._to_extrude(areas))
                 return
         for obj, short, point in picks:
+            if self._snap_click(obj, short):
+                continue  # the pulled face now ends level with what was clicked
             if obj.isDerivedFrom("Sketcher::SketchObject") or sketch_text.is_text(obj):
                 continue  # sketch lines and texts are not part of the solid
             if short.startswith("Face"):
@@ -670,6 +674,61 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             self.dragger.remove()
             self.dragger = None
 
+    # -- the arrow snaps to what the mouse is over, the face to what is clicked (drag_snap) ----
+    def _start_snap(self, face, origin, direction):
+        """The snap of the arrow that stands on `face` (global)."""
+        from . import extrude
+
+        body = self.body
+        # the part before the push: with Modify Existing the base itself changes meanwhile
+        before = extrude._to_global(self.base.Shape, self.base).copy()
+        measure = drag_snap.ruler(origin, direction, face)
+        self._drop_snap()
+        self.snap = drag_snap.DragSnap(
+            own=lambda obj: extrude.owner_body(obj) is body and not extrude.is_sketch(obj),
+            base=lambda: before,
+            measure=lambda arrow: measure,
+            # never onto a value known not to work (a push that would take the body away)
+            allow=lambda value: self.limits.known(self.limit_key("value"), value) is None,
+        )
+
+    def _drop_snap(self):
+        snap, self.snap = self.snap, None
+        if snap is not None:
+            snap.remove()
+
+    def _snap_click(self, obj, short):
+        """Once the arrow has been dragged, a click on a flat face parallel to the pulled one,
+        a plane, a corner, an edge or a sketch point makes the face level with it (Jeff Strater,
+        Autodesk Community, "How to pull face that it aligns / snaps with offset plane?").
+        Ctrl+click, a picked face or a face that is not parallel: adds or drops it as before.
+        True when the click was used."""
+        if self.mode != "faces" or not self._arrow_moved or self.snap is None:
+            return False
+        if protractor.ctrl_held() or self.dragger is None or self.target is None:
+            return False
+
+        if short.startswith("Face") and self.snap.own(obj):
+            try:
+                name = core.match_pick(
+                    self.base.Shape, obj.Shape.getElement(short), None, self.names, self.field.value()
+                )
+            except Exception:
+                return False
+            if name is None or name in self.names:
+                return False
+            obj = self.base
+            short = name
+        found = self.snap.click(self.dragger, obj, short)
+        if found is None:
+            return False
+        if abs(found[0]) < 1e-6:
+            self.message.setText("That is where the face already was. Click another one.")
+            return True
+        self._dragged(found[0], exact=found)
+        log("press pull: %s" % found[1])
+        return True
+
     def _make_dragger(self):
         self._remove_dragger()
         try:
@@ -692,6 +751,9 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 on_drag=self._dragged,
                 on_release=self._released,
             )
+            from . import extrude
+
+            self._start_snap(extrude._to_global(face, self.base), point, normal)
             self._value_box()
         except Exception as exc:
             warn("press pull arrow unavailable: %s" % exc)
@@ -800,7 +862,8 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         DRAFT-2-F6)."""
         try:
             last = getattr(self, "_drag_last", None)
-            if last is not None and abs(round(value, 2) - last) < 1e-12:
+            on = self.snap.at(self.dragger, value, released=True) if self.snap else None
+            if on is not None or (last is not None and abs(round(value, 2) - last) < 1e-12):
                 if not self._timer.isActive():
                     self.show_status()
                 return
@@ -810,9 +873,15 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         finally:
             self._drag_last = None
 
-    def _dragged(self, value):
+    def _dragged(self, value, exact=None):
+        """The arrow dragged to `value`, or (`exact`: (value, words)) the face sent level with
+        something clicked."""
         self.formula_cleared("value")  # a drag gives a plain number
-        value = round(value, 2)
+        found = exact
+        if found is None and self.snap is not None and self.mode == "faces":
+            found = self.snap.at(self.dragger, value)
+        value = found[0] if found is not None else round(value, 2)
+        self._arrow_moved = True
         self._drag_last = value
         held = self.limit_edit("value", value, "dragged")
         if held != value:
@@ -823,6 +892,10 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 if self.limits.note and not self.error:
                     self.show_status()  # held at the limit: nothing to rebuild
                 return
+        elif found is not None and abs(self.field.value() - value) < 1e-12:
+            if self.dragger is not None:
+                self.dragger.set_distance(value)  # still on it: the arrow waits there
+            return
         self.field.set_value(value)
         self._apply_value(value, dragged=True)
 
@@ -1112,7 +1185,8 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             self.message.setText("⚠ " + text)
             return
         note = getattr(getattr(self.target, "Proxy", None), "note", "") if self.target else ""
-        self.message.setText(note)
+        words = self.snap.words(self.field.value()) if self.snap is not None else ""
+        self.message.setText(note or words)
         # a distance held at its limit: "Furthest that fits here: -9.99 mm"
         value_limits.show_note(self.limit_label, self.limits.note)
 
@@ -1292,6 +1366,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         self.undo_guard.remove()
         self.enter.remove()
         self._remove_dragger()
+        self._drop_snap()
         self._discard_value_box()
         try:
             self._remove_cut_preview()

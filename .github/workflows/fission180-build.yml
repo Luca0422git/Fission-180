@@ -661,7 +661,7 @@ jobs:
           echo "[Fission 180] pivy step: ${PIVY_STEP}; checking the pivy of ${py}"
           "$py" -I tools/fission180/pivy/check_pivy.py --installed
 
-  # The GUI scenarios on the built Linux AppImage, in 9 parts side by side (as fission180-tests.yml). They test the
+  # The GUI scenarios on the built Linux AppImage, in 11 parts side by side (as fission180-tests.yml). They test the
   # C++ fixes through the interface; the uploads above do not wait for them. The same machine
   # image and GUI environment (tools/fission180/gui_env.sh) as the tests workflow's scenario parts,
   # so a scenario green there is green here unless the compiled program differs. A failed part
@@ -757,7 +757,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/9", "2/9", "3/9", "4/9", "5/9", "6/9", "7/9", "8/9", "9/9"]
+        shard: ["1/11", "2/11", "3/11", "4/11", "5/11", "6/11", "7/11", "8/11", "9/11", "10/11", "11/11"]
     steps:
       - name: Checkout
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0

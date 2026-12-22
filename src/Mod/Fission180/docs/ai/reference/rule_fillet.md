@@ -57,7 +57,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Rule fillet. Its id is 'Fillet1'. Bodies now: Body1: 24393.3 mm3, 60 x 40 x 15 mm.
+Done: AI: Rule fillet. Its id is 'Fillet1'. Bodies now: Body1: 24393.3 mm3, 60 x 40 x 15 mm from (0, 0, 0).
 ```
 
 ## More argument examples

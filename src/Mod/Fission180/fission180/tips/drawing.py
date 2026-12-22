@@ -183,6 +183,22 @@ TIPS = {
         ],
         "picture": "drawing_title_block_layout.png",
     },
+    "Fission180_DrawingDocumentSettings": {
+        "summary": "Set the text height, decimals and units of the whole drawing.",
+        "what": "What every sheet of the drawing shares: how high its text is, how many decimals "
+        "its dimensions have, whether zeros and units show, a second unit in brackets, the line "
+        "width and the projection. A dimension with settings of its own keeps them.",
+        "steps": [
+            "Click Document Settings (or right-click a sheet's tab).",
+            "Change a setting: the sheet shows it at once.",
+            "Click OK. Tick the last box to start new drawings the same way.",
+        ],
+        "tips": [
+            "Alternate units write millimetres and inches together: 25.4 [1].",
+            "Heights and widths are measured on the paper, whatever the scale of a view.",
+        ],
+        "picture": "drawing_title_block.png",
+    },
     "Fission180_DrawingTitleBlock": {
         "summary": "Fill in the title block: title, part number, drawn by, and more.",
         "what": "The title block fills itself from the design (name, material, scale, date). "
@@ -195,6 +211,7 @@ TIPS = {
         ],
         "tips": [
             "Fields you type show on every sheet of the drawing.",
+            "Logo > Choose... puts a picture of your own in the title block.",
         ],
         "picture": "drawing_title_block.png",
     },
@@ -477,6 +494,21 @@ TIPS = {
             "Move takes the table elsewhere; Export CSV writes it to a file.",
         ],
         "picture": "drawing_hole_table.png",
+    },
+    "Fission180_DrawingConfigurationTable": {
+        "summary": "List the design's configurations with their values.",
+        "what": "One drawing for all the variants of a design: a row for each configuration and a "
+        "column for each value you tick. A size typed as a formula shows its value. The table "
+        "changes when the design's configuration table does.",
+        "steps": [
+            "Untick the columns you do not need and drag the others into order.",
+            "Click where the table's top left corner goes, then OK.",
+        ],
+        "tips": [
+            "Double-click the table to change its columns.",
+            "CONFIGURE > Create Configured Design makes the configurations.",
+        ],
+        "picture": "drawing_configuration_table.png",
     },
     "Fission180_DrawingRevisionMarker": {
         "summary": "Mark where the drawing changed.",

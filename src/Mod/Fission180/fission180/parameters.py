@@ -13,7 +13,7 @@ import re
 
 import FreeCAD as App
 
-from . import parameters_core as core
+from . import parameters_core as core, parameters_text
 from . import transactions
 
 GROUP = "Parameters"
@@ -65,6 +65,16 @@ FISSION180_PROPS = {
 }
 # Fission 180's own Fillet / Chamfer step (fillet_sets.py): one size per selection set (row)
 FISSION180_PROPS["FilletSets"] = [("Size%d" % i, "Set %d Size" % i) for i in range(1, 13)]
+for _i in range(1, 13):  # a Variable set's own sizes
+    FISSION180_PROPS["FilletSets"] += [
+        ("StartRadius%d" % _i, "Set %d Start Radius" % _i),
+        ("EndRadius%d" % _i, "Set %d End Radius" % _i),
+    ]
+    for _k in range(1, 13):
+        FISSION180_PROPS["FilletSets"] += [
+            ("PointRadius%d_%d" % (_i, _k), "Set %d Point %d Radius" % (_i, _k)),
+            ("PointPosition%d_%d" % (_i, _k), "Set %d Point %d Position" % (_i, _k)),
+        ]
 FISSION180_PROPS["ChamferSets"] = [
     item
     for i in range(1, 13)
@@ -105,11 +115,34 @@ COIL_PATH = "coil:"
 
 
 def container(doc, create=False):
+    """The object that holds the parameters of the design worked on: `doc`'s, or while a component
+    inserted from another design is edited in place and active, that design's (Fusion shows
+    and changes the parameters of the design that is edited)."""
+    edited = _edited_in_place(doc)
+    if edited is not None:
+        from . import design_insert
+
+        return design_insert.parameters_in(edited, create)
     obj = doc.getObject(core.CONTAINER)
     if obj is None and create:
         obj = doc.addObject("App::VarSet", core.CONTAINER)
         obj.Label = "Parameters"
     return obj
+
+
+def _edited_in_place(doc):
+    """The active component of `doc`, or the one it is in, that is edited in place; or None."""
+    try:
+        from . import components, design_insert
+
+        part = components.active_component(doc)
+        while part is not None:
+            if design_insert.in_place(part):
+                return part
+            part = components.container_of(part)
+    except Exception:
+        pass
+    return None
 
 
 def _in_group(doc, groups):
@@ -134,6 +167,7 @@ class Names(list):
     kinds = None
     unit = "mm"
     doc = None
+    holder = core.CONTAINER  # the name of the object they are in
 
     @property
     def dimensions(self):
@@ -147,13 +181,15 @@ class Names(list):
 
 def user_names(doc):
     """Every parameter a formula can name: the user's own and the derived ones."""
-    names = Names(_in_group(doc, (GROUP, DERIVED_GROUP)))
+    held = _in_group(doc, (GROUP, DERIVED_GROUP))
+    names = Names(name for name in held if not parameters_text.is_text(doc, name))
     obj = container(doc)
     try:
         names.kinds = {
             n: core.kind_of_type(obj.getTypeIdOfProperty(core.prop_name(n))) for n in names
         }
         names.unit = design_unit(doc)
+        names.holder = obj.Name if obj is not None else core.CONTAINER
     except Exception:
         names.kinds = None
     # (the sketch dimensions a formula can name too: to_freecad spells them)
@@ -162,8 +198,8 @@ def user_names(doc):
 
 
 def own_names(doc):
-    """The user's own parameters (the ones Change Parameters edits)."""
-    return _in_group(doc, (GROUP,))
+    """The user's own parameters (the ones Change Parameters edits), texts too."""
+    return _in_group(doc, (GROUP, parameters_text.TEXT_GROUP))
 
 
 def derived_names(doc):
@@ -248,6 +284,8 @@ def unit_of_parameter(doc, name):
     prop = core.prop_name(name)
     if prop not in obj.PropertiesList:
         return ""
+    if parameters_text.is_text(doc, name):
+        return parameters_text.UNIT
     kind = core.kind_of_type(obj.getTypeIdOfProperty(prop))
     try:
         unit = (
@@ -370,6 +408,8 @@ def value_text(value, unit):
 
 def _row_of(doc, obj, name, expressions, derived=False):
     prop = core.prop_name(name)
+    if parameters_text.is_text(doc, name):
+        return parameters_text.row(doc, obj, name)
     value = getattr(obj, prop)
     base = value.Value if hasattr(value, "Value") else float(value)
     kind = core.kind_of_type(obj.getTypeIdOfProperty(prop))
@@ -427,8 +467,17 @@ def user_rows(doc):
 def user_parameters(doc):
     """[{name, unit, expression, value, comment}] in creation order: the value in mm /
     degrees and `unit` "mm", "deg" or "" (scripts and the AI tools: the same answer as
-    before a parameter could be shown in inches)."""
-    return [_legacy(row) for row in user_rows(doc)]
+    before a parameter could be shown in inches). Texts are not in it (text_parameters)."""
+    return [_legacy(row) for row in user_rows(doc) if row["unit"] != parameters_text.UNIT]
+
+
+def text_parameters(doc):
+    """[{name, text, expression, comment}] of the parameters that hold a text."""
+    return [
+        {"name": r["name"], "text": r["value"], "expression": r["expression"], "comment": r["comment"]}
+        for r in user_rows(doc)
+        if r["unit"] == parameters_text.UNIT
+    ]
 
 
 def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
@@ -436,9 +485,13 @@ def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
     shown in, and what a number typed for it without a unit means."""
     core.check_name(name, existing=set(user_names(doc)))
     _not_a_model_name(doc, name)
-    kind = core.property_type(unit)
+    if not str("" if text is None else text).strip():
+        raise core.ParameterError("Type a value or a formula for '%s'." % name)
+    texts = unit == parameters_text.UNIT
+    kind = parameters_text.PROPERTY if texts else core.property_type(unit)
     obj = container(doc, create=True)
-    obj.addProperty(kind, core.prop_name(name), GROUP, comment)
+    group = parameters_text.TEXT_GROUP if texts else GROUP
+    obj.addProperty(kind, core.prop_name(name), group, comment)
     units = dict(getattr(obj, UNITS_PROP)) if UNITS_PROP in obj.PropertiesList else {}
     units[name] = unit
     _remember(doc, UNITS_PROP, "App::PropertyMap", units)
@@ -456,6 +509,8 @@ def add_user(doc, name, unit="mm", text="1", comment="", favorite=True):
 def _not_a_model_name(doc, name):
     """Raise ParameterError when a model parameter has the name `name` (d7, or the name one
     was given): a formula could not tell them apart. A name like d7 is looked for only."""
+    if name in parameters_text.names(doc):
+        raise core.ParameterError("A parameter named '%s' already exists." % name)
     try:
         if not name or name in user_names(doc):
             return
@@ -502,6 +557,12 @@ def remove_user(doc, name):
             "'%s' comes from another design (Derive): untick it in the Derive to remove it." % name
         )
     users = _users_of(doc, name)
+    try:
+        from . import configurations
+
+        users = users + configurations.parameter_users(doc, name)
+    except Exception as exc:
+        App.Console.PrintWarning("[Fission 180] parameters: configurations: %s\n" % exc)
     if users:
         raise core.ParameterError(
             "'%s' is used by: %s. Change those first." % (name, ", ".join(users))
@@ -529,6 +590,15 @@ def rename_user(doc, name, new):
     from . import sketch_named_dimensions
 
     sketch_named_dimensions.renamed(doc, name, new)
+    parameters_text.renamed(doc, name, new)
+    _renamed_in_configurations(doc, name, new)
+
+
+def _renamed_in_configurations(doc, name, new):
+    """The formulas in the cells of a configured design's table follow a rename too."""
+    from . import configurations
+
+    configurations.parameter_renamed(doc, name, new)
 
 
 def set_unit(doc, name, unit):
@@ -538,8 +608,13 @@ def set_unit(doc, name, unit):
     "10 deg"), and a formula must still give the new kind."""
     if name not in own_names(doc):
         raise core.ParameterError("There is no parameter named '%s'." % name)
-    if unit not in core.PARAMETER_UNITS:
-        raise core.ParameterError("Unit must be one of: mm, cm, m, in, ft, deg, rad, No Units.")
+    if unit not in core.PARAMETER_UNITS and unit != parameters_text.UNIT:
+        raise core.ParameterError(
+            "Unit must be one of: mm, cm, m, in, ft, deg, rad, No Units, Text."
+        )
+    if parameters_text.UNIT in (unit, unit_of_parameter(doc, name)):
+        _to_or_from_text(doc, name, unit)
+        return
     obj = container(doc)
     prop = core.prop_name(name)
     old_unit = unit_of_parameter(doc, name)
@@ -583,18 +658,64 @@ def set_unit(doc, name, unit):
         set_favorite(doc, name, favorite)
 
 
-def _users_of(doc, name):
-    import re
+def _to_or_from_text(doc, name, unit):
+    """set_unit between a text and a number: 12 mm becomes the text '12', the text '12' 12 mm."""
+    old = unit_of_parameter(doc, name)
+    if old == unit:
+        return
+    users = _users_of(doc, name)
+    if users:
+        raise core.ParameterError(
+            "'%s' is used by: %s. It cannot change between a text and a number while they use it: "
+            "change those first." % (name, ", ".join(users))
+        )
+    row = [r for r in user_rows(doc) if r["name"] == name][0]
+    text = row["display"] if parameters_text.UNIT in (old, unit) else row["shown"]
+    if unit != parameters_text.UNIT:
+        try:
+            read(doc, text, core.PARAMETER_UNITS[unit], unit=unit or None, skip=name)
+        except core.ParameterError as exc:
+            raise core.ParameterError("%s cannot be a number: %s" % (name, exc))
+    order = own_names(doc)
+    _forget(doc, name)
+    add_user(doc, name, unit, text, row["comment"], row["favorite"])
+    _remember(doc, ORDER_PROP, "App::PropertyStringList", order)
 
-    prop = core.prop_name(name)
-    needle = "%s.%s" % (core.CONTAINER, prop)
+
+def _named_in_formulas(doc, prop):
+    """(the parameter as other objects' formulas name it, as the container's own do)."""
+    holder = container(doc)
+    named = holder.Name if holder is not None else core.CONTAINER
     whole = re.compile(
-        r"(?:<<%s>>|%s)\.%s(?![A-Za-z0-9_])" % (core.CONTAINER, core.CONTAINER, prop)
+        r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s)\.%s(?![A-Za-z0-9_])" % (core.CONTAINER, named, prop)
     )
     # Another parameter's formula ("half = w / 2") lives in the container itself, where
     # FreeCAD writes the reference without the container's name ("w / 2"): look for the bare
     # name there (before, deleting w left half with a broken formula).
     bare = re.compile(r"(?<![A-Za-z0-9_.])%s(?![A-Za-z0-9_])" % re.escape(prop))
+    return whole, bare
+
+
+def keep_values_without(doc, name):
+    """The parameter `name` is about to go (a derived one unticked, its Derive deleted): what a
+    formula with it drove keeps the value it has, as a plain number, like a deleted step's sizes
+    (keep_values_of). It went on naming a parameter that was gone (2026-12-22). How many."""
+    prop = core.prop_name(name)
+    whole, bare = _named_in_formulas(doc, prop)
+    holder = container(doc)
+    count = 0
+    for obj in doc.Objects:
+        for path, expr in obj.ExpressionEngine:
+            if whole.search(expr) or (obj is holder and path != prop and bare.search(expr)):
+                set_expression(obj, path, None)
+                count += 1
+    return count
+
+
+def _users_of(doc, name):
+    prop = core.prop_name(name)
+    needle = ".%s" % prop
+    whole, bare = _named_in_formulas(doc, prop)
     holder = container(doc)
     labels = _step_names(doc)
     found = []
@@ -607,11 +728,11 @@ def _users_of(doc, name):
                 # a construction's formula lives on its hidden helper ("Plane1 frame"): the
                 # person knows the construction (2026-12-18: "used by: Plane1 frame")
                 target = _construction_of(obj)
-                name = labels.get(target.Name) or target.Label
-                if name not in found:
-                    found.append(name)
+                step = labels.get(target.Name) or target.Label
+                if step not in found:
+                    found.append(step)
                 break
-    return found
+    return found + [user for user in parameters_text.users(doc, name) if user not in found]
 
 
 def _construction_of(obj):
@@ -680,9 +801,35 @@ def set_user(doc, name, text):
     prop = core.prop_name(name)
     if obj is None or prop not in obj.PropertiesList:
         raise core.ParameterError("There is no parameter named '%s'." % name)
+    if parameters_text.is_text(doc, name):
+        parameters_text.put(doc, name, text)
+        return
     before = _snapshot(obj, prop)
-    _set(obj, prop, text, user_names(doc), unit=unit_of_parameter(doc, name))
+    try:
+        _set(obj, prop, text, user_names(doc), unit=unit_of_parameter(doc, name))
+    except core.ParameterError as exc:
+        way = _way_round(doc, name, text) if str(exc).endswith(ROUND) else ""
+        raise core.ParameterError("'%s' cannot be worked out from itself: %s." % (name, way)) if way else exc
     _refuse_endless(doc, obj, name, prop, before)
+
+
+ROUND = "cannot be worked out from itself, not even through another value."
+
+
+def _way_round(doc, name, text):
+    """How the formula `text` leads back to the parameter `name` through other parameters: "Cc uses
+    Bb, Bb uses Aa"; "" when it goes through a step of the design."""
+    uses = {row["name"]: _names_in(row["expression"]) for row in user_rows(doc)}
+    ways = [[first] for first in user_names(doc) if first in _names_in(text)]
+    seen = set()
+    while ways:
+        way = ways.pop(0)
+        if way[-1] == name:
+            return ", ".join("%s uses %s" % pair for pair in zip(way, way[1:]))
+        if way[-1] not in seen:
+            seen.add(way[-1])
+            ways += [way + [n] for n in uses if n in uses.get(way[-1], ())]
+    return ""
 
 
 def _refuse_endless(doc, obj, name, prop, before):
@@ -690,7 +837,7 @@ def _refuse_endless(doc, obj, name, prop, before):
     k = 0) made h infinite: every step using h then failed with no word on why. The
     parameters are worked out again at once; one that is no finite number any more puts the
     change back and is named."""
-    if not any(path.lstrip(".") != prop for path, _expr in obj.ExpressionEngine):
+    if not obj.ExpressionEngine:  # (its own formula counts: 100 mm / (k - 5) with k = 5)
         return
     try:
         obj.recompute()
@@ -807,8 +954,7 @@ def _bind(obj, path, expr):
 
             name = sketch_dimension_names.name_of(obj, int(path[len("Constraints[") : -1]))
         raise core.ParameterError(
-            "%s cannot be worked out from itself, not even through another value."
-            % (name or "This value")
+            "%s %s" % (name or "This value", ROUND)
         )
 
 
@@ -1084,7 +1230,7 @@ def _resolver(doc):
 
 def check_new(doc, name):
     """Raise ParameterError unless `Name = value` typed in a value box can make `name`."""
-    if name in user_names(doc):
+    if name in user_names(doc) or name in parameters_text.names(doc):
         raise core.ParameterError(
             "A parameter named '%s' already exists: type %s to use it, or change its "
             "value in MODIFY > Change Parameters." % (name, name)
@@ -1153,6 +1299,11 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
             expr = core.to_freecad(typed, names)
             compute(doc, expr)
         except Exception:
+            if isinstance(mine, core.UnknownName) and mine.name in parameters_text.names(doc):
+                raise core.ParameterError(
+                    "'%s' is a text, and a size needs a number. A text goes in a sketch's Text "
+                    "or in another text." % mine.name
+                )
             if isinstance(mine, core.UnknownName) and not every:
                 raise core.ParameterError(
                     "%s This design has no user parameters yet (MODIFY > Change Parameters, "
@@ -1162,6 +1313,8 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         out = core.Read()
         out.freecad, out.formula = expr, core.from_freecad(expr)
     out.created = None
+    if every and out.freecad:
+        out.freecad = core.held_by(out.freecad, user_names(doc))
     if out.plain:
         core.refuse_endless(typed, out.value, out.kind)
         return out
@@ -1365,7 +1518,7 @@ def bind_typed(sketch, first, fields):
 def _names_in(text):
     import re
 
-    return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text or ""))
+    return set(re.findall(r"[^\W\d]\w*", text or ""))
 
 
 def _dotted_dimension(doc, text):
@@ -1403,6 +1556,11 @@ def _reason(exc):
     missing = re.search(r"property '([^']*)' not found in '([^']*)'", text, re.I)
     if missing:
         return "there is no parameter, dimension or step called '%s'." % missing.group(2)
+    if "divisible by root" in low:
+        return (
+            "a root needs a number or an area in it, not a length (sqrt(A * B), or "
+            "sqrt(A / 1 mm) * 1 mm)."
+        )
     if "out of bound" in low:
         return "there is no constraint with that number (get_sketch lists them)."
     if "division by zero" in low or "divide by zero" in low or "modulo" in low:
@@ -2192,13 +2350,15 @@ def _move_siblings(obj, path):
     """The other steps of a Move of several bodies (one Fusion feature: a value set on one
     of them is set on all)."""
     try:
-        if getattr(obj, "Fission180Type", "") != "MoveCopy" or not getattr(obj, "MoveId", ""):
+        kind = getattr(obj, "Fission180Type", "")
+        if kind not in ("MoveCopy", "MoveFace") or not getattr(obj, "MoveId", ""):
             return []
-        from . import move
+        from . import move, move_face
 
+        faces = kind == "MoveFace"
         return [
             o
-            for o in move.steps_of(obj.MoveId, obj.Document)
+            for o in (move_face.steps_of(obj) if faces else move.steps_of(obj.MoveId, obj.Document))
             if o is not obj and path in o.PropertiesList
         ]
     except Exception:
@@ -2295,7 +2455,12 @@ def _set(obj, path, text, names=None, unit="mm"):
         _set_whole(obj, path, text, got.value)
         _count_copies(obj, path)
         return
-    setattr(obj, path, got.value)
+    value = got.value
+    if kind == "angle" and _is_frame(obj):
+        from . import construct
+
+        value = construct.within_a_turn(value)  # (400 became 360: the plane stood at 0)
+    setattr(obj, path, value)
     held = getattr(obj, path)
     held = held.Value if hasattr(held, "Value") else float(held)
     if abs(held - got.value) > 1e-9 and obj is holder:
@@ -2303,6 +2468,16 @@ def _set(obj, path, text, names=None, unit="mm"):
         # older design at 0 or more, an angle within one turn): a formula is not held back
         suffix = {"length": " mm", "angle": " deg"}.get(kind, "")
         set_expression(obj, path, "%r%s" % (got.value, suffix))
+
+
+def _is_frame(obj):
+    """`obj` is the hidden helper of a construction plane, axis or point."""
+    try:
+        from . import construct
+
+        return construct.is_helper(obj)
+    except Exception:
+        return False
 
 
 def _set_whole(obj, path, text, value):
@@ -2799,4 +2974,7 @@ def rename_model(doc, row, new):
     name (they hold where the value is, not its name). Raises ParameterError."""
     from . import model_names
 
+    old = row.get("name")
     model_names.rename(doc, row, new)
+    if old:
+        _renamed_in_configurations(doc, old, new)

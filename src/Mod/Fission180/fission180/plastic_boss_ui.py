@@ -671,7 +671,7 @@ class BossPanel(Panel):
                     continue
                 label = "Side %d" % s["side"]
                 for frame in frames:
-                    pb.side_shapes(base, frame, s, label)
+                    pb.side_shapes(base, frame, s, label, quick=True)
                 if build:
                     pb.build_shape(base, frames, s, label, [])
         except pb.BossError:
@@ -706,7 +706,9 @@ class BossPanel(Panel):
                     )
                     if how == "typed" and field is not None:
                         value_limits.show_held(self.holder.shower, path, field, value, limit)
-                    value_limits.show_note(self.limit_note, ("%s: %s" % (name, note)) if name else note)
+                    value_limits.show_note(
+                        self.limit_note, ("%s: %s" % (name, note)) if name else note
+                    )
                     self._build_edit = None
                     return limit
         return self.holder.hold(
@@ -1036,7 +1038,9 @@ class BossPanel(Panel):
         return self.steps[0] if self.steps else None
 
     def show_status(self):
-        failed = self.error or next((preview.failure(st) for st in self.steps if preview.failure(st)), "")
+        failed = self.error or next(
+            (preview.failure(st) for st in self.steps if preview.failure(st)), ""
+        )
         if failed and self._hold_built():
             self.message.setText("")
             return

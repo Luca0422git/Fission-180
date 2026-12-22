@@ -255,6 +255,15 @@ def check_programs():
         errors = cam.generate(ops)
         _print(not errors, "job %s: generated" % name, errors)
         want = path_ends(cam, core, ops)
+        for post in core.POSTS if name == "A" else ():  # (FreeCAD's posts: some write none)
+            text = cam.post_process(setup, post, "mm", ops)["gcode"]
+            words = [
+                w for line in text.splitlines() for w in line.split("(")[0].split(";")[0].split()
+            ]
+            on = [
+                w.replace("M0", "M") for w in words if w in ("M7", "M8", "M9", "M07", "M08", "M09")
+            ]
+            _print(on == ["M8", "M9", "M7", "M9"], "%s: coolant on and off" % post, on)
         for post in ("grbl", "linuxcnc", "mach3_mach4", "marlin"):
             for units in ("mm", "in") if post != "marlin" else ("mm",):
                 what = "job %s, %s, %s" % (name, post, units)

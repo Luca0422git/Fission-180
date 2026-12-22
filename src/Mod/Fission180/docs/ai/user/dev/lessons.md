@@ -23,7 +23,7 @@ version (in chat), start the workflow yourself; do not send him to the Actions t
 
 - Full release (the compiled part changed): Claude publishes it too, no tag pushed by Luca. Start
   the test build on `develop`'s release commit with the Linux half on Luca's server, and when it
-  is green (both platforms, all 9 scenario parts) and Luca has said to release it, publish that
+  is green (both platforms, all 11 scenario parts) and Luca has said to release it, publish that
   build's files (the workflow makes the tag; `ref=develop` until `Release` has this mode):
 
       gh api -X POST repos/Luca0422git/Fission-180/actions/workflows/fission180-build.yml/dispatches \
@@ -854,6 +854,30 @@ test there only checks that the border is asked for.
 - **A script that types 1 mm beside a point clicks on that point when the view is zoomed out**, and a sketch
   beside other parts keeps its scale after the first size: bring the spot into view first
   (`beginner_input.bring_out`).
+
+## The parity night (2026-12-22, 7 helpers here and 17 cloud sessions)
+
+- **The release has a time limit of its own.** 0.1.0-beta.4.5.3 was cut off after 60 minutes with every test
+  passing: the hunt had added so many tests that the release's Linux job needed 66. "cancelled" with no failed
+  step means a limit, not a fault. When a round adds hundreds of tests, compare `timeout-minutes` in all the
+  workflows with the last times (`gh api .../actions/runs/<id>/jobs`) BEFORE the release.
+- **A second try that is likely to fail needs a plan B running beside it**: the corrected commit tested on
+  another branch while the first one runs again. A release accepts a green run of that exact commit on any
+  branch.
+- **The window tests are divided by their known seconds** (`tools/fission180/scenario_shares.py`; `--plan 11`
+  says how long each part takes, `--learn LOG...` learns the seconds from a run's logs). Every ninth of them
+  made parts of 54 to 85 minutes.
+- **Never call FreeCAD's `getElementHistory()`**: with some shapes it never ends and fills the memory (13 GB).
+  `lineage.history` answers the same.
+- **Plain freecadcmd scripts must set Assembly's `SolveOnRecompute` to false**, as the app does, or components
+  inside components jump.
+- **Check a new test with its fix switched off BEFORE saying that it guards the fix.** One passed both ways.
+- **A name that moved to another module breaks only when somebody clicks** (Save Copy As, after a merge):
+  `test_module_names` looks up every name one file takes from another.
+- **After merging many branches look at `remaining-gaps.md`**: a table row that one branch closed comes back when "keep
+  both sides" settles the conflict. Compare the rows with every merged branch's own copy.
+- **A pasted or imported thing is not checked by its own round trip.** Reading FBX, DXF or SVG that this app wrote
+  showed nothing; files written by other programs showed mirrored blocks and wrong scales.
 
 ## Building for the Quest (Android) (2026-12-14)
 

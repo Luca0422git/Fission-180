@@ -264,6 +264,11 @@ def shape_of(study, body):
     return _placed(body, _local(body, entry[1])[0])
 
 
+def taken_off(study):
+    """{body name: the body as the study has it} of the bodies Simplify takes something off."""
+    return {name: shape_of(study, entry[0]) for name, entry in plan(study).items()}
+
+
 def _placed(body, local):
     out = local.copy(False)
     place = body.getGlobalPlacement()

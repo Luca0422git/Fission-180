@@ -6,7 +6,7 @@ Fusion: SIMULATION > SETUP > MATERIALS > Study Materials. Category: Simulation. 
 
 ## What it does
 
-Choose the material a body is made of in one study only (Fusion's Study Materials; the design keeps its own): material is a key of the material library (steel, stainless, iron, aluminium, aluminium_6061, copper, titanium, abs, pla, pet, nylon, polycarbonate, acetal, acrylic, polypropylene, ptfe, peek, wood, glass) or same_as_model to go back to the body's physical material. safety_basis: what the safety factor divides for the whole study (yield: yield strength / von Mises, Fusion's default; ultimate: ultimate tensile strength / 1st principal stress, or the 3rd where the part is pushed together harder than pulled). Answers the values the study uses (E, Poisson's ratio, density, yield and ultimate strength). study: the study's id or name (create_study answers it; default the newest study).
+Choose the material a body is made of in one study only (Fusion's Study Materials; the design keeps its own): material is a key of the material library (steel, stainless, iron, aluminium, aluminium_6061, copper, titanium, abs, pla, pet, nylon, polycarbonate, acetal, acrylic, polypropylene, ptfe, peek, wood, glass) or same_as_model to go back to the body's physical material. safety_basis: what this body's safety factor divides (study_settings sets it for every body; yield: yield strength / von Mises, Fusion's default; ultimate: ultimate tensile strength / 1st principal stress, or the 3rd where the part is pushed together harder than pulled). Answers the values the study uses (E, Poisson's ratio, density, yield and ultimate strength). study: the study's id or name (create_study answers it; default the newest study).
 
 ## Arguments
 
@@ -51,19 +51,7 @@ The answer:
 
 ```text
 Done: Body1 is Aluminum-Generic in Study 1 - Static Stress (units MPa, kg/m3).
-{
- "material": "Aluminum-Generic",
- "from": "this study",
- "youngs_mpa": 70000.0,
- "poisson": 0.3499999940395355,
- "density": 2700.0,
- "yield_mpa": 95.0,
- "ultimate_mpa": 310.0,
- "filled_in": [
-  "yield_mpa"
- ],
- "safety_basis": "yield"
-}
+{"material":"Aluminum-Generic","from":"this study","youngs_mpa":70000,"poisson":0.3499999940395355,"density":2700,"yield_mpa":95,"ultimate_mpa":310,"filled_in":["yield_mpa"],"safety_basis":"yield"}
 ```
 
 ## More argument examples

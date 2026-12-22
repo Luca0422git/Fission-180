@@ -217,6 +217,27 @@ class Layout:
         return self.groups.r1
 
 
+# A ribbon group that has no place of its own on the ring: its tools and its drop-down join a
+# neighbour's. (CONFIGURE's name needs three slots for one tool: the ring had to grow by 2 cm, or
+# every icon to shrink. ASSEMBLE has room for two more tools under its own name. Luca knows the
+# ring's size by hand: 2026-12-22.)
+GUESTS = {"configure": "assemble"}
+
+
+def with_guests(groups):
+    """groups: [(ribbon group, its big icons)] in the ribbon's order. Returns one list per place
+    on the ring: [(group, bigs), ...], the group whose name it has first, then its guests. A guest
+    whose neighbour is not in the tab keeps a place of its own."""
+    ids = [group["id"] for group, _bigs in groups]
+    places = [[entry] for entry in groups if GUESTS.get(entry[0]["id"]) not in ids]
+    for entry in groups:
+        host = GUESTS.get(entry[0]["id"])
+        for place in places:
+            if host is not None and place[0][0]["id"] == host:
+                place.append(entry)
+    return places
+
+
 def _title_slots(title):
     return int(math.ceil(len(title or "") * TITLE_CHAR_M / SLOT_M - 1e-9))
 

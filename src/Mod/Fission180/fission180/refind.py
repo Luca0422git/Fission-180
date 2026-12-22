@@ -29,6 +29,12 @@ one is looked for (find_again()) - and taken only when there is no doubt:
     the fillet's edge, although it is the nearest one like it (picks.py chose it until
     2026-12-18).
 
+Before all that, an element whose faces came from a sketch's curves is known by them
+(lineage.py): the edge between the sides two curves of the sketch made is that edge, wherever it
+is and however big (a leg three times as thick, a shaft three times as wide). One that was cut in
+pieces is all of them (pieces(): Autodesk's Design.findEntityByToken says so of a split face,
+the nearest first).
+
 What is not found for sure stays lost, and the step says so in the timeline ("pick it
 again"), as before. describe() / find_again() work on records (JSON-able dicts) so the
 memory survives saving and reopening; records made before 2026-12-18 (no count of the
@@ -49,6 +55,7 @@ SIZE = 5.0  # an area or a length up to this many times smaller or bigger
 OTHERS = 400  # alike elements remembered with an element at most (beyond: counted only)
 VERSION = 2
 TOGETHER = "moved with the others like it"
+MADE = "made by the same sketch curves"
 SAME = "in the same place"  # (Found.why: the alike element at the same place, of the same size)
 
 LINE_TYPES = ("Part::GeomLine", "Part::GeomLineSegment")
@@ -159,8 +166,12 @@ class Pool:
     for a few shapes (pool_of) so that the steps built on one part share it in a recompute (a
     fillet of a hundred edges described them once, not a hundred times)."""
 
-    def __init__(self, shape):
+    def __init__(self, shape, owner=None):
         self.shape = shape
+        self.owner = owner  # the object whose shape it is (its elements' history: lineage.py)
+        self._origins = {}  # face index -> lineage.origin
+        self._by_origins = {}  # kind -> {origins: [index]}: made_by()'s
+        self._sketches = None
         self._box = None
         self._items = {}
         self._shape_recs = {}
@@ -206,6 +217,94 @@ class Pool:
             element = self.element(kind, index)
             self._place_recs[key] = _place_part(element, kind) if element is not None else {}
         return self._place_recs[key]
+
+    def origin(self, index):
+        """What face `index` was made by (lineage.origin), "" when that cannot be told."""
+        if self.owner is None:
+            return ""
+        if index not in self._origins:
+            from . import lineage
+
+            try:
+                if self._sketches is None:
+                    self._sketches = lineage.sketches_of(self.owner.Document)
+                found = lineage.origin(self.owner, "Face%d" % index, self._sketches)
+            except Exception:
+                found = ""
+            self._origins[index] = found
+        return self._origins[index]
+
+    def beside(self, index):
+        """The indices of the faces on both sides of edge `index`."""
+        self.neighbours("Edge", index)
+        edge = self.element("Edge", index)
+        if edge is None or not self._edge_faces:
+            return []
+        return self._edge_faces.get(edge.hashCode(), [])
+
+    def origins(self, kind, index):
+        """The sorted origins an element is known by (a face: its own; an edge: those of the
+        faces on both sides, "" for one that has none); [] when it cannot be told by them."""
+        if self.owner is None or kind not in ("Face", "Edge"):
+            return []
+        faces = [index] if kind == "Face" else self.beside(index)
+        if kind == "Edge" and len(faces) != 2:
+            return []
+        found = sorted(self.origin(f) for f in faces)
+        return found if any(found) else []
+
+    def made_by(self, kind, rec):
+        """The indices of the elements with `rec`'s origins (of its kind of curve or surface;
+        beside a face without an origin: with the same kind of face there)."""
+        wanted = rec.get("m")
+        if not wanted or self.owner is None:
+            return []
+        index = self._by_origins.get(kind)
+        if index is None:  # (once for the shape: a hundred rims each looked through them all)
+            index = self._by_origins[kind] = {}
+            for i in range(1, self.count(kind) + 1):
+                made = self.origins(kind, i)
+                if made:
+                    index.setdefault(tuple(made), []).append(i)
+        found = [
+            i
+            for i in index.get(tuple(wanted), [])
+            if self.shape_rec(kind, i).get("t") == rec.get("t")
+            and self._on_its_side(kind, i, rec)
+            and ("" not in wanted or _neighbours_alike(rec.get("n"), self.neighbours(kind, i)))
+        ]
+        if len(found) > 1:  # (two edges between the same two faces: the one facing as it did)
+            close = [
+                i
+                for i in found
+                if _shape_alike(dict(rec, r=0.0), self.shape_rec(kind, i))
+                and (kind != "Edge" or _neighbours_alike(rec.get("n"), self.neighbours(kind, i)))
+            ]
+            found = close or found
+        return found
+
+    def _on_its_side(self, kind, index, rec):
+        """False for the wall of a pocket where the wall of a boss was: the same sketch curve
+        made it, but it faces the other way (an Extrude changed from Join to Cut)."""
+
+        def turned(a, b):
+            flat = a[0] == b[0] == PLANE and a[1] and b[1]
+            return a[0] != b[0] or (flat and _dot(a[1], b[1]) < 1e-6)
+
+        if kind == "Face":
+            here = self.shape_rec(kind, index)
+            return not turned([rec.get("t"), rec.get("d")], [here.get("t"), here.get("d")])
+        was, now = rec.get("n") or [], self.neighbours(kind, index) or []
+        if len(was) != 2 or len(now) != 2:
+            return True
+        return any(
+            not turned(was[0], one) and not turned(was[1], other)
+            for one, other in (now, now[::-1])
+        )
+
+    def pieces_now(self, kind, index, rec):
+        """How many pieces the element of `rec` (element `index`) is in: 1 for a whole one."""
+        return len(_pieces_of(self, kind, index, self.made_by(kind, rec)))
 
     def neighbours(self, kind, index):
         """[[t, d]] of the faces on both sides of edge `index` (sorted), or None."""
@@ -293,16 +392,17 @@ _POOLS = []  # [(shape, Pool)] most recent last
 POOLS_KEPT = 6
 
 
-def pool_of(shape):
+def pool_of(shape, owner=None):
     """The Pool of `shape`, shared while the same shape is asked for again (a recompute's
-    steps on one part); a new shape (the part recomputed) gets a new one."""
+    steps on one part); a new shape (the part recomputed) gets a new one. `owner`: the object
+    it is the shape of now, so that its elements are known by what made them."""
     for kept, pool in _POOLS:
         try:
-            if kept.isSame(shape):
+            if kept.isSame(shape) and (owner is None or pool.owner is owner):
                 return pool
         except Exception:
             continue
-    pool = Pool(shape)
+    pool = Pool(shape, owner)
     _POOLS.append((shape, pool))
     del _POOLS[:-POOLS_KEPT]
     return pool
@@ -416,6 +516,10 @@ def describe(pool, name):
     rec = pool.record(kind, index)
     rec["b"] = pool.box()
     rec["v"] = VERSION
+    made = pool.origins(kind, index)
+    if made:
+        rec["m"] = made
+        rec["mc"] = pool.pieces_now(kind, index, rec)
     others = []
     count = 0
     for i in pool.alike(kind, rec):
@@ -480,22 +584,77 @@ def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
     if not lost_others or len(alike) != 1 + len(lost_others):
         return None
     places = {i: pool.place_rec(kind, i) for i in alike}
+    among = set(alike)
     fits = []
     for i in alike:
         c = places[i].get("c")
         if c is None or not _same_size(rec, places[i]):
             continue
         shift = [a - b for a, b in zip(c, rec["c"])]
-        left = [j for j in alike if j != i]
+        used = {i}
         for other in lost_others:
+            # (looked up in the grid of places: one after another, the rims of 176 holes took
+            # 27 s, 29 million comparisons)
             spot = {"c": [a + b for a, b in zip(other, shift)]}
-            hit = next((j for j in left if _same_place(spot, places[j], scale)), None)
+            hit = pool.spot(kind, spot, scale, among, used)
             if hit is None:
                 break
-            left.remove(hit)
+            used.add(hit)
         else:
             fits.append("%s%d" % (kind, i))
     return fits[0] if len(fits) == 1 and fits[0] not in taken else None
+
+
+def _pieces_of(pool, kind, index, among):
+    """Those of `among` that lie on the same line, circle or surface as element `index`: pieces
+    of one element (a pattern's copies come from the same sketch curves too, but lie beside)."""
+    from . import blend
+
+    if list(among) == [index]:
+        return [index]
+    here = pool.element(kind, index)
+    if kind == "Edge":
+        return [i for i in among if blend._same_curve(here, pool.element(kind, i), 1e-5)]
+    try:
+        surface = here.Surface
+        return [
+            i for i in among if blend._same_surface(surface, pool.element(kind, i).Surface, 1e-5)
+        ]
+    except Exception:
+        return [index]
+
+
+def pieces(pool, rec, name):
+    """The names of all the pieces of the element that was `rec` and is called `name` now."""
+    kind = rec.get("k") if rec else None
+    if not rec or not rec.get("m") or getattr(pool, "owner", None) is None:
+        return []
+    index = int(name[len(kind) :])
+    found = pool.made_by(kind, rec)
+    return ["%s%d" % (kind, i) for i in _pieces_of(pool, kind, index, found)]
+
+
+def _by_origin(pool, kind, rec, taken, scale):
+    """Found for the element made by the same sketch curves, or None (not known by them, or one
+    of several that were alike before: told by place and size)."""
+    if not rec.get("m") or getattr(pool, "owner", None) is None:
+        return None
+    found = [i for i in pool.made_by(kind, rec) if "%s%d" % (kind, i) not in taken]
+    if not found or (len(found) > 1 and rec.get("mc") != 1):
+        return None
+    if len(found) == 1:
+        return Found("%s%d" % (kind, found[0]), MADE, 1) if rec.get("mc") == 1 else None
+    if len(_pieces_of(pool, kind, found[0], found)) != len(found):
+        return None  # (copies of it: told by place)
+    old, new = rec.get("b"), pool.box()
+
+    def away(i):
+        c = pool.place_rec(kind, i).get("c", rec["c"])
+        if old and new:
+            return _gap(_where(c, new), _where(rec["c"], old))
+        return _gap(c, rec["c"]) / scale
+
+    return Found("%s%d" % (kind, min(found, key=away)), MADE, len(found))
 
 
 def find_again(pool, rec, taken=()):
@@ -510,6 +669,9 @@ def find_again(pool, rec, taken=()):
     box_new = pool.box()
     scale = _scale(box_new or box_old)
     taken = set(taken or ())
+    made = _by_origin(pool, kind, rec, taken, scale)
+    if made is not None:
+        return made
     alike = pool.alike(kind, rec)
     among = set(alike)
     i = pool.spot(kind, rec, scale, among)

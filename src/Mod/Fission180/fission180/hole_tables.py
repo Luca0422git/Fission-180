@@ -18,12 +18,17 @@ clearance hole starts with (the dialog fills them in; they can still be typed ov
                            and the usual ASME B18.3 counterbore table (inch)
   hex head screws / bolts  ISO 4017 / ASME B18.2.1 heads, a counterbore wide enough for a
                            socket wrench (DIN 974-1's row for hexagon heads, metric)
-  countersunk screws       ISO 10642 (90 degrees) / ASME B18.3 flat head (82 degrees): the
-                           countersink is the head's theoretical diameter, so the head sits
-                           flush
+  button, low and pan      ISO 7380-1, DIN 7984, ISO 7045 (cross recess), ISO 1580 (slotted),
+  heads, cheese heads,     ISO 1207, EN 1665 / ASME B18.3 and B18.6.3 heads: a counterbore 1 mm
+  hex flange bolts         (1/32 in) wider than the head, as the hardware library cuts it
+                           (hardware_core.head_cut; Fission 180's rule, a Guess), as deep as
+                           DIN 974-1's
+  countersunk screws       ISO 10642, ISO 7046 / 2009 (90 degrees) / ASME B18.3 flat head and
+                           B18.6.3 machine screws (82 degrees): the countersink is the head's
+                           theoretical diameter, so the head sits flush
 
 Taper pipe threads (Fusion: Hole Tap Type "Taper Tapped", a tapered hole tapped with a pipe
-thread; the thread itself is cosmetic, as in Fusion):
+thread; cosmetic, as in Fusion, or cut for real with Modeled ticked, which Fusion has not):
 
   NPT   ASME B1.20.1, 60 degree thread, h = 0.8 P. At the opening of an internal thread
         (the hand-tight gauge plane) the pitch diameter is E1 = E0 + L1 / 16 with
@@ -36,6 +41,8 @@ Both taper 1 in 16 on the diameter: the hole's wall leans in by atan(1/32) = 1.7
 """
 
 import math
+
+from . import hardware_tables
 
 INCH = 25.4
 
@@ -269,6 +276,81 @@ _ASME_HEX = (
 )
 
 
+# ISO 7046-1 (cross recess) and ISO 2009 (slotted) countersunk machine screws, one head
+# (ISO 7721): size -> theoretical head diameter (90 degrees).
+_ISO_7046 = (
+    ("1.6", 3.6),
+    ("2", 4.4),
+    ("2.5", 5.5),
+    ("3", 6.3),
+    ("3.5", 8.2),
+    ("4", 9.4),
+    ("5", 10.4),
+    ("6", 12.6),
+    ("8", 17.3),
+    ("10", 20.0),
+)
+# ISO 1207 slotted cheese head screws: size -> (head diameter dk, head height k).
+_ISO_1207 = (
+    ("1.6", 3.0, 1.1),
+    ("2", 3.8, 1.4),
+    ("2.5", 4.5, 1.8),
+    ("3", 5.5, 2.0),
+    ("3.5", 6.0, 2.4),
+    ("4", 7.0, 2.6),
+    ("5", 8.5, 3.3),
+    ("6", 10.0, 3.9),
+    ("8", 13.0, 5.0),
+    ("10", 16.0, 6.0),
+)
+# EN 1665 / ISO 4162 hex flange bolts: size -> (flange diameter dc, head height k).
+_EN_1665 = (
+    ("5", 11.8, 5.4),
+    ("6", 14.2, 6.6),
+    ("8", 18.0, 8.1),
+    ("10", 22.3, 9.2),
+    ("12", 26.6, 11.5),
+    ("14", 30.5, 12.8),
+    ("16", 35.0, 14.4),
+    ("20", 43.0, 17.1),
+)
+# ASME B18.6.3 flat countersunk head machine screws: size -> theoretical head diameter (82
+# degrees), inches.
+_ASME_FHMS = (
+    ("#0", 0.119),
+    ("#1", 0.146),
+    ("#2", 0.172),
+    ("#3", 0.199),
+    ("#4", 0.225),
+    ("#5", 0.252),
+    ("#6", 0.279),
+    ("#8", 0.332),
+    ("#10", 0.385),
+    ("1/4", 0.507),
+    ("5/16", 0.635),
+    ("3/8", 0.762),
+    ("7/16", 0.812),
+    ("1/2", 0.875),
+)
+ROOM = 1.0  # mm a counterbore is wider than a button, pan, low or flange head
+ROOM_INCH = 1.0 / 32.0
+
+
+def _wide(rows):
+    """{size: (counterbore diameter, depth)} for (size, head diameter, head height) rows, mm."""
+    return {s: (round(dk + ROOM, 4), _cbore_depth(k, _size_mm(s))) for s, dk, k in rows}
+
+
+def _wide_inch(rows):
+    """The same for inch rows of the sizes the clearance table has."""
+    return {s: _inch((dk + ROOM_INCH, k)) for s, dk, k in rows if s in ASME_B18_2_8}
+
+
+def _heads(table, height=2):
+    """(size, head diameter, head height) of a hardware table."""
+    return [(size, row[1], row[height]) for size, row in table.items()]
+
+
 def _size_mm(size):
     try:
         return float(size)
@@ -296,11 +378,57 @@ FASTENERS = (
         {s: (cb, _cbore_depth(k, _size_mm(s))) for s, _s, k, cb in _ISO_4017},
     ),
     Fastener(
+        "button_head",
+        "Socket Button Head Screw (ISO 7380-1)",
+        "iso",
+        "counterbore",
+        _wide(_heads(hardware_tables.ISO_7380)),
+    ),
+    Fastener(
+        "low_head",
+        "Low Head Socket Cap Screw (DIN 7984)",
+        "iso",
+        "counterbore",
+        _wide(_heads(hardware_tables.DIN_7984)),
+    ),
+    Fastener(
+        "pan_head",
+        "Cross Recessed Pan Head Screw (ISO 7045)",
+        "iso",
+        "counterbore",
+        _wide(_heads(hardware_tables.ISO_7045)),
+    ),
+    Fastener(
+        "slotted_pan_head",
+        "Slotted Pan Head Screw (ISO 1580)",
+        "iso",
+        "counterbore",
+        _wide(_heads(hardware_tables.ISO_1580)),
+    ),
+    Fastener(
+        "cheese_head",
+        "Slotted Cheese Head Screw (ISO 1207)",
+        "iso",
+        "counterbore",
+        _wide(_ISO_1207),
+    ),
+    Fastener(
+        "hex_flange", "Hex Flange Bolt (EN 1665)", "iso", "counterbore", _wide(_EN_1665)
+    ),
+    Fastener(
         "countersunk",
         "Countersunk Socket Head Screw (ISO 10642)",
         "iso",
         "countersink",
         {s: (dk, 0.0) for s, dk in _ISO_10642},
+        angle=90.0,
+    ),
+    Fastener(
+        "countersunk_machine",
+        "Countersunk Machine Screw (ISO 7046, ISO 2009)",
+        "iso",
+        "countersink",
+        {s: (dk, 0.0) for s, dk in _ISO_7046},
         angle=90.0,
     ),
     Fastener(
@@ -318,6 +446,34 @@ FASTENERS = (
         {s: _inch((_sixteenths_up(1.75 * f), h)) for s, f, h in _ASME_HEX},
     ),
     Fastener(
+        "button_head",
+        "Button Head Socket Cap Screw (ASME B18.3)",
+        "ansi",
+        "counterbore",
+        _wide_inch(_heads(hardware_tables.ASME_BHCS)),
+    ),
+    Fastener(
+        "low_head",
+        "Low Head Socket Cap Screw (ASME B18.3)",
+        "ansi",
+        "counterbore",
+        _wide_inch(_heads(hardware_tables.ASME_LHCS)),
+    ),
+    Fastener(
+        "pan_head",
+        "Phillips Pan Head Screw (ASME B18.6.3)",
+        "ansi",
+        "counterbore",
+        _wide_inch(_heads(hardware_tables.ASME_PAN, 3)),
+    ),
+    Fastener(
+        "slotted_pan_head",
+        "Slotted Pan Head Screw (ASME B18.6.3)",
+        "ansi",
+        "counterbore",
+        _wide_inch(_heads(hardware_tables.ASME_PAN)),
+    ),
+    Fastener(
         "countersunk",
         "Flat Head Socket Cap Screw (ASME B18.3)",
         "ansi",
@@ -325,12 +481,21 @@ FASTENERS = (
         {s: (round(d * INCH, 4), 0.0) for s, d in _ASME_FHSCS},
         angle=82.0,
     ),
+    Fastener(
+        "countersunk_machine",
+        "Flat Head Machine Screw (ASME B18.6.3)",
+        "ansi",
+        "countersink",
+        {s: (round(d * INCH, 4), 0.0) for s, d in _ASME_FHMS},
+        angle=82.0,
+    ),
 )
+FASTENER_KEYS = tuple(dict.fromkeys(f.key for f in FASTENERS))  # (the AI's names for them)
 
 
 def fasteners(standard, hole_type="simple"):
     """The fastener types Fusion's clearance hole offers for this standard and hole type: a
-    counterbore holds socket and hex heads, a countersink the countersunk ones, a simple
+    counterbore holds the heads that stand up, a countersink the countersunk ones, a simple
     hole any of them (the shank only goes through)."""
     found = []
     for f in FASTENERS:
@@ -428,6 +593,22 @@ class TaperThread:
         """The hole's (minor) diameter `depth` mm below the opening (1 in 16 on the
         diameter)."""
         return self.minor - float(depth) / 16.0
+
+    @property
+    def crest(self):
+        """The major diameter FreeCAD's Hole cuts a modeled thread to at the opening. BSPT: the
+        thread's own. NPT: FreeCAD's 60 degree groove has a flat of P / 8 at its bottom, where
+        NPT has less, so it is laid with its pitch diameter right (the groove as wide as the
+        ridge, 3 sqrt(3) / 16 P below its bottom); 0.075 P shallower on each side than the
+        standard's basic form (0.07 mm for 1/8), about the most its truncation allows."""
+        if self.kind == "bspt":
+            return self.major
+        return (self.major + self.minor) / 2.0 + 2.0 * 3.0 * math.sqrt(3.0) / 16.0 * self.pitch
+
+    @property
+    def freecad(self):
+        """(ThreadType, ThreadSize) of FreeCAD's Hole."""
+        return ("NPT" if self.kind == "npt" else "BSP", self.size)
 
     def __repr__(self):
         return "<TaperThread %s>" % self.label

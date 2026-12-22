@@ -12,6 +12,8 @@ What the hole cut is saved with it (AddSubShape) and is not touched by the openi
 measured on it and its values put back before anything is computed. Only for holes that came
 from a file or a copy: a head changed by hand differs from the last cut too.
 
+The same for the drill diameter of a modeled pipe thread (_pipe_drill).
+
 No Qt; never raises.
 """
 
@@ -67,12 +69,28 @@ def measured(hole):
     return {}
 
 
+def _pipe_drill(hole):
+    """The drill diameter of a modeled pipe thread, which FreeCAD replaces by its own rule's as
+    the design opens (a 1/8 NPT hole of 8.737 mm opened as 8.971). True when it was put back."""
+    from . import hole as holes
+
+    taper = holes.modeled_taper(hole)
+    if taper is None or abs(hole.Diameter.Value - taper.minor) <= NEAR:
+        return False
+    touched = "Touched" in hole.State
+    hole.Diameter = taper.minor
+    if not touched:
+        hole.purgeTouched()
+    return True
+
+
 def put_back(hole):
     """The head's values as `hole` last cut it, where the opening changed them. True when it
     changed something."""
+    pipe = _pipe_drill(hole)
     found = measured(hole)
     if all(abs(getattr(hole, name).Value - value) <= NEAR for name, value in found.items()):
-        return False
+        return pipe
     touched = "Touched" in hole.State
     for name, value in found.items():
         setattr(hole, name, round(value, 6))
@@ -116,6 +134,12 @@ class _Observer:
     def slotBeforeRecomputeDocument(self, doc):
         if _new:
             check(doc)
+        try:  # (Undo, Redo and Cancel put a hole's properties back one by one too)
+            for hole in doc.findObjects("PartDesign::Hole"):
+                if hole.Tapered and hole.ModelThread:
+                    _pipe_drill(hole)
+        except Exception as exc:
+            warn("the drill of a pipe thread could not be checked: %s" % exc)
 
     def slotDeletedDocument(self, doc):
         try:
