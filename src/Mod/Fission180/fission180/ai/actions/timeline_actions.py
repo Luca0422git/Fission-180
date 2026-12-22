@@ -9,7 +9,7 @@ later steps keep their faces and edges (follow.py)."""
 import time
 
 from ... import warn
-from .. import bridge_core, change_notes, executor, value_fit
+from .. import bridge_core, change_notes, executor, value_fit, where_words
 from ..executor import UserError, _broken, json_result, jsonable, summary
 from . import action
 
@@ -69,6 +69,9 @@ def get_timeline(ctx, args):
             row["group_name"] = item.group_name
         if item.name in values:
             row["values"] = values[item.name]
+        where = where_words.spot(obj) if obj is not None else ""
+        if where:
+            row["where"] = where
         rows.append(row)
     after = tl.items[tl.marker - 1].name if 0 < tl.marker <= len(tl.items) else None
     return json_result(
@@ -573,10 +576,36 @@ class _Unchanged(UserError):
 
 @action("edit_step")
 def edit_step(ctx, args):
+    obj = ctx.resolve(args["step"])
+    doc = obj.Document
+    edits = [_edit_plan(ctx, args, obj)]
+    for name in dict.fromkeys(args.get("also") or []):
+        other = ctx.resolve(name)
+        if other is not obj:
+            edits.append(_edit_plan(ctx, args, other))
+    before = _broken(doc)
+    if len(edits) == 1:
+        return _edit_one(ctx, doc, edits[0], before)
+
+    def work():
+        for _obj, _kind, _changes, one, _builder in edits:
+            one()
+        if all(_edit_state(doc, e[0], e[1]) == was for e, was in zip(edits, states)):
+            raise _Unchanged(obj.Label)
+
+    states = [_edit_state(doc, e[0], e[1]) for e in edits]
+    try:
+        ctx.change(work)
+    except _Unchanged:
+        return bridge_core.result("No change: these steps already have these values.")
+    return ctx.done("Done: %s and %d more." % (ctx.title, len(edits) - 1), doc, before)
+
+
+def _edit_plan(ctx, args, obj):
+    """(step, its kind, the changes, work(changes) that makes them, builder) of an edit_step."""
     from ... import parameters_core
     from .. import formulas
 
-    obj = ctx.resolve(args["step"])
     doc = obj.Document
     kind = step_kind(obj)
     changes = dict(args.get("set") or {})
@@ -600,8 +629,6 @@ def edit_step(ctx, args):
     except parameters_core.ParameterError as exc:
         raise UserError("%s Nothing was changed." % exc)
     builder = ctx.builder(doc)
-    before = _broken(doc)
-    state = _edit_state(doc, obj, kind)
 
     def work(changes=changes):
         target = obj.Name
@@ -670,6 +697,13 @@ def edit_step(ctx, args):
             formulas.bind_steps(doc, [made if executor._alive(made) else obj], follows)
             doc.recompute()
         ctx.untied = follows
+
+    return obj, kind, changes, work, builder
+
+
+def _edit_one(ctx, doc, edit, before):
+    obj, kind, changes, work, builder = edit
+    state = _edit_state(doc, obj, kind)
 
     def checked_work():
         work()

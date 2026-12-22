@@ -168,7 +168,7 @@ def _inside(face):
 
 
 def blind_words(doc, before):
-    """ " Look: Extrude 4 came out of the part before this change and now stops inside it..." """
+    """ " Look: Extrude 4 went through the part and now stops inside it..." """
     if not before:
         return ""
     now = through(doc)
@@ -179,9 +179,16 @@ def blind_words(doc, before):
             names.append(obj.Label if obj is not None else name)
     if not names:
         return ""
+    one = len(names) == 1
     return (
-        " Look: %s came out of the part before this change and now stop%s inside it. If it should still go through, edit_step it (an extrude: through_all true; a hole: "
-        "extent all)." % (", ".join(names), "s" if len(names) == 1 else "")
+        " Look: %s went through the part and now stop%s inside it. To keep %s through: edit_step "
+        "with through_all true (a hole: extent all)%s."
+        % (
+            ", ".join(names),
+            "s" * one,
+            "it" if one else "them",
+            "" if one else ", the others in also",
+        )
     )
 
 

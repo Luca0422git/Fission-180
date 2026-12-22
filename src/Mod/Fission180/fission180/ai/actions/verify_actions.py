@@ -14,7 +14,7 @@ import base64
 import copy
 import time
 
-from .. import bridge_core, geometry_facts, progress
+from .. import bridge_core, geometry_facts, progress, where_words
 from ..executor import UserError, json_result
 from . import action
 
@@ -201,6 +201,9 @@ def _steps(doc, detail="summary"):
             row["component"] = item.component_name or item.component
         if item.name in values:
             row["values"] = values[item.name]
+        where = where_words.spot(obj) if obj is not None else ""
+        if where:
+            row["where"] = where
         if detail == "full" and obj is not None:
             try:
                 kind = step_kind(obj)

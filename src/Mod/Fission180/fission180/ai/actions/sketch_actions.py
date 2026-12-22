@@ -12,7 +12,7 @@ import re
 import FreeCAD as App
 
 from ... import warn
-from .. import bridge_core, change_notes, outlines
+from .. import bridge_core, change_notes, outlines, stretch
 from ..executor import UserError, json_result
 from . import action, sketch_checks
 
@@ -2378,14 +2378,16 @@ def sketch_pattern(ctx, args):
             ids = tools.moving_group(sketch, _once(args["curves"]))
             pivot = _xy2(args.get("about", (0.0, 0.0)))
             mover = tools.SketchMove._copy if args.get("copy") else tools.SketchMove._move
+            by = [float(args.get(key, 0)) for key in ("dx", "dy", "rotate")]
             try:
-                result = mover(
+                result = None
+                if not args.get("copy") and not by[2]:
+                    result = stretch.move(sketch, tool, ids, by[0], by[1])
+                result = result or mover(
                     tool,
                     ids,
                     pivot,
-                    float(args.get("dx", 0)),
-                    float(args.get("dy", 0)),
-                    float(args.get("rotate", 0)),
+                    *by,
                 )
             except RuntimeError as exc:
                 raise UserError("move_copy: %s." % exc)

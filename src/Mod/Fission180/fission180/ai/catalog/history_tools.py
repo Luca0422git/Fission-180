@@ -4,6 +4,7 @@
 
 from . import kit
 from .kit import (
+    array,
     boolean,
     enum,
     number,
@@ -76,6 +77,7 @@ define(
     schema(
         {
             "step": step_id("the step to change"),
+            "also": array(step_id("a step"), "more steps of its kind that get the same set"),
             "set": kit.free_object("{option: value}"),
             "add_edges": kit.selector("fillet / chamfer: more edges", "edges"),
             "add_faces": kit.selector("fillet / chamfer: every edge around more faces"),

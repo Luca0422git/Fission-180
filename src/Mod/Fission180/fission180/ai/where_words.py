@@ -229,3 +229,73 @@ def several_faces(shape, names):
         said.append(text)
     more = " and %d more" % (len(names) - 4) if len(names) > 4 else ""
     return "%s%s" % ("; ".join(said), more)
+
+
+def spot(obj):
+    """Where a step is, for a list of steps: "6 across at x 13, y 13, z 0 to 7"; "4 edges, x 0 to
+    86, y 0 to 64, z 7"; "x 33 to 57, y 26 to 39, z 4 to 7". A design somebody else made calls
+    its steps Extrude 1 to Extrude 9: this tells which one is the front right hole. "" for a step
+    that has no place of its own (a sketch, a pattern)."""
+    try:
+        from .. import pattern
+
+        if obj.isDerivedFrom("PartDesign::DressUp"):
+            return edge_words(obj).strip().rstrip(".").replace(", at ", ", ")
+        if not pattern.is_add_sub(obj) or obj.AddSubShape.isNull():
+            return ""
+        tool = pattern.add_sub_shape(obj)
+        if len(tool.Faces) > SPLIT:
+            return ranges(tool.BoundBox)
+        box = _box(tool)
+        base = getattr(obj, "BaseFeature", None)
+        if pattern.is_subtractive(obj) and base is not None and not base.Shape.isNull():
+            cut = box.intersected(base.Shape.BoundBox)
+            box = cut if cut.isValid() else box
+        rounds, axis = _rounds(tool)
+        if not rounds:
+            return ranges(box)
+        said = dict(zip("xyz", ranges(box).split(", ")))
+        if len(rounds) == 1:
+            ((radius, middle),) = rounds
+            for k, name in enumerate("xyz"):
+                if k != axis:
+                    said[name] = "%s %s" % (name, _n(middle[k]))
+            return "%s across at %s" % (_n(2 * radius), ", ".join(said[n] for n in "xyz"))
+        plane = [k for k in range(3) if k != axis]
+        spots = ["(%s, %s)" % tuple(_n(m[k]) for k in plane) for _r, m in rounds[:4]]
+        more = " and %d more" % (len(rounds) - 4) if len(rounds) > 4 else ""
+        sizes = sorted({_n(2 * r) for r, _m in rounds})
+        return "%d round, %s across at %s %s%s, %s" % (
+            len(rounds), " / ".join(sizes), "".join("xyz"[k] for k in plane),
+            " ".join(spots), more, said["xyz"[axis]],
+        )  # fmt: skip
+    except Exception:
+        return ""
+
+
+def _rounds(tool):
+    """([(radius, middle)], axis 0 | 1 | 2) when the shape is nothing but whole round pins along
+    one of the axes, else ([], None)."""
+    found, axis = {}, None
+    for face in tool.Faces:
+        kind = face.Surface.TypeId
+        if kind == "Part::GeomPlane":
+            continue
+        if kind != "Part::GeomCylinder":
+            return [], None
+        way = face.Surface.Axis
+        k = max(range(3), key=lambda n: abs(way[n]))
+        if abs(abs(way[k]) - 1) > 1e-6 or axis not in (None, k):
+            return [], None
+        axis = k
+        middle, r = face.Surface.Center, face.Surface.Radius
+        key = tuple(round(middle[n], 4) for n in range(3) if n != k)
+        turn = face.ParameterRange[1] - face.ParameterRange[0]
+        old = found.get(key, (r, middle, 0.0))
+        found[key] = (max(r, old[0]), middle, old[2] + turn * (abs(old[0] - r) < 1e-6))
+    if axis is None or any(turn < 6.28 for _r, _m, turn in found.values()):
+        return [], None
+    flats = [f for f in tool.Faces if f.Surface.TypeId == "Part::GeomPlane"]
+    if any(any(e.Curve.TypeId != "Part::GeomCircle" for e in f.Edges) for f in flats):
+        return [], None
+    return [(r, m) for r, m, _t in found.values()], axis

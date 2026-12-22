@@ -299,6 +299,7 @@ LOOKS_AT_CUTS = (
     "set_model_parameter",
     "set_sketch_dimension",
     "sketch_dimension",
+    "sketch_pattern",
     "press_pull",
 )
 # tools that move points of a sketch: what sat there in another sketch may stay behind
@@ -307,6 +308,7 @@ LOOKS_AT_PLACES = (
     "set_model_parameter",
     "set_sketch_dimension",
     "sketch_dimension",
+    "sketch_pattern",
 )
 LOST_SOLID = (
     "it left %s without any solid (the geometry kernel lost it, with no error of its own). Often "
@@ -824,12 +826,15 @@ class Context:
         said = ""
         for note in dict.fromkeys(getattr(builder, "notes", None) or []):
             said += " " + note
-        if made is not None and _alive(made):
-            said += change_notes.hole_words(made) + change_notes.pattern_words(made)
-            said += change_notes.plane_words(made)
-            said += where_words.words(self.tool, made)
-        said += change_notes.blind_words(doc, through)
-        said += change_notes.left_behind_words(doc, places)
+        try:
+            if made is not None and _alive(made):
+                said += change_notes.hole_words(made) + change_notes.pattern_words(made)
+                said += change_notes.plane_words(made)
+                said += where_words.words(self.tool, made)
+            said += change_notes.blind_words(doc, through)
+            said += change_notes.left_behind_words(doc, places)
+        except Exception as exc:  # (the step is made: never "Not done" for want of a sentence)
+            warn("AI tool %s: the notes of its answer: %s" % (self.tool, exc))
         return bridge_core.result(
             "Done: %s.%s %s%s%s%s" % (self.title, named, summary(doc), broke, unchanged, said)
         )
