@@ -30,6 +30,7 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 | The x of a tab that is not in front | the one in front stays | on Home, the last design came to the front | fixed (`tabs_left_behind` D) |
 | Recent files: one that is gone | says so, with a way on | "Not found" on its tile; a double-click says where it was and to Locate or Remove it | ok |
 | Headset scenario `vr_app`, `ai_menu_over_home` and `ai_type` | | the AI panel takes the dock's new size with its next picture; the test aimed before that | test fixed: it waits for the panel to have the dock's size (made slow on purpose: failed at both steps, passes now, 439 checks) |
+| S, then what a command does: round, bevel, subtract, weight, cube, screw, hexagon... (100 words tried) | the command | only names were searched: nothing, or names that happen to hold the letters ("weight": Warm Light); "cube" ran FreeCAD's own Cube | fixed: `search_words.py`; Fission 180's commands before FreeCAD's own (`search_by_use`) |
 | Shift+H (Autodesk Assistant), Ctrl+Alt+A (comments) | need Autodesk's cloud | nothing | left out |
 | Ctrl+W | not in Autodesk's list | nothing | left as it is |
 | `drawing_deleted_hole`: "said in one plain sentence []" (GitHub, run 51024792666) | - | the test: the sentence comes with the sheet's later look (up to 1.5 s after the hole went), the check did not wait for it | fixed: the step waits for the sentence |
@@ -38,7 +39,6 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 
 (kept up to date, for whoever goes on)
 
-- The S box finds commands by name only: words for what a command does ("subtract", "round", "weight").
 - Save As, live; the ribbon at narrow widths; the marking menu on every kind of thing.
 - Gap rows G-11, G-23, G-35, G-88, G-90, G-91, G-92 against the code; G-68 (floating dialogs): what it takes.
 - Preferences: what each setting does, after a restart too. The 40 mistakes and their messages.
