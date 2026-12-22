@@ -322,7 +322,12 @@ def tab_bigs(tab_id):
     from fission180 import ribbon_config as cfg
 
     tab = [t for t in cfg.TABS if t["id"] == tab_id][0]
-    return [label for g in tab["groups"] for label in g["big"]]
+    return [label for g in tab["groups"] for label in on_ring(g["big"])]
+
+
+def on_ring(bigs):
+    """Create Form is pinned on the desktop only (vr_menus_core.NOT_PINNED: SOLID's ring is full)."""
+    return [label for label in bigs if label != "Create Form"]
 
 
 # -- the steps -------------------------------------------------------------------------------------
@@ -767,7 +772,7 @@ def solid_with(group_id, label):
     """SOLID's inner arc with label pinned after the group's own tools."""
     out = []
     for g in solid_groups():
-        out += list(g["big"]) + ([label] if g["id"] == group_id else [])
+        out += on_ring(g["big"]) + ([label] if g["id"] == group_id else [])
     return out
 
 

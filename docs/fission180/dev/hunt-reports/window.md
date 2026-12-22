@@ -74,7 +74,8 @@ Nothing.
 
 ## Tests run
 
-On the last joining (`3d0a8338e9`; only this report changed after it):
+On `5820cdec9a` (with `form/solid` 9a77df4221); after it only the VR ring changed, checked by `vr_menus` PASS (311) and the VR
+and ribbon unit tests (845, OK).
 
 - Form: `form_arrow` PASS (11), `form_bodies` (35), `form_create` (19), `form_edit` (35), `form_first` (47), `form_looks` (4),
   `form_modify` (48), `form_modify_part` (30), `form_outside` (15), `form_speed` (4), `form_body_mouse` (48),
@@ -87,7 +88,13 @@ On the last joining (`3d0a8338e9`; only this report changed after it):
   `develop` 633133d63c alone: not from Form.
 - **Red: `check_waits`** 1 fixed wait, in `sketch_text_drag_lost.py`, which came with `develop`.
 - With FreeCAD, without a window: `test_{form_ai,form_convert,form_modify,form_solid,form_step,seam_circle,seam_edges}_freecad` OK.
-- Without FreeCAD: all `test_form_*` OK (237), `test_ai_wire` OK (16). The whole unit suite: running when this was written.
+- The whole unit suite: 8,190 tests in 643 files. All of Form's are green. Red:
+  - `test_vr_menus_core` was **ours**: Create Form was the 29th tool on the VR palette's SOLID ring, which holds 28 at full
+    size. It is left off that ring now (it stays in CREATE's drop-down there), since a form cannot be shaped with VR hands
+    yet. Decided here, not asked of Luca.
+  - `test_ai_docs_contract` (6), `test_parity` (1): generated pages, to be made again by the parent.
+  - `test_edge_kinds_freecad`, `test_legacy_freecad`: the same reds on `develop` 633133d63c alone, on this machine.
+  - `test_thread_faces_freecad`: the same red on `develop` alone (a volume 0.0125 mm3 off in 11,251 after a rebuild).
 
 ## Change list
 

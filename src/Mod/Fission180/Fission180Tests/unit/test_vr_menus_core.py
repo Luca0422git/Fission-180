@@ -95,6 +95,14 @@ class PaletteArcs(unittest.TestCase):
         width = lambda layout: layout.tools.slots[0].hi - layout.tools.slots[0].lo  # noqa: E731
         self.assertGreater(width(few), width(self.layout))
 
+    def test_create_form_is_not_on_the_ring(self):
+        """29 tools do not fit SOLID's ring at full size, and a form cannot be shaped with VR hands yet:
+        it stays in CREATE's drop-down. The palette itself gives (label, entry) pairs."""
+        group = {"id": "create", "title": "CREATE"}
+        for bigs in (["Extrude", "Create Form"], [("Extrude", {}), ("Create Form", {})]):
+            place = core.with_guests([(group, bigs)])[0]
+            self.assertEqual(place, [(group, bigs[:1])])
+
     def test_the_rings_are_solids(self):
         """The fixed rings hold SOLID's pinned tools (the biggest everyday tab) at full size."""
         from fission180 import ribbon_config as cfg

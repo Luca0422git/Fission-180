@@ -222,12 +222,17 @@ class Layout:
 # every icon to shrink. ASSEMBLE has room for two more tools under its own name. Luca knows the
 # ring's size by hand: 2026-12-22.)
 GUESTS = {"configure": "assemble"}
+# Pinned in the ribbon, not on the ring (it stays in its group's drop-down): Create Form would be the
+# 29th tool of SOLID and shrink every icon, and the FORM workspace has no VR hands yet.
+NOT_PINNED = {"Create Form"}  # (labels)
 
 
 def with_guests(groups):
-    """groups: [(ribbon group, its big icons)] in the ribbon's order. Returns one list per place
+    """groups: [(ribbon group, its big icons: labels or (label, entry))] in the ribbon's order. Returns one list per place
     on the ring: [(group, bigs), ...], the group whose name it has first, then its guests. A guest
     whose neighbour is not in the tab keeps a place of its own."""
+    groups = [(group, [b for b in bigs if (b[0] if isinstance(b, tuple) else b) not in NOT_PINNED])
+              for group, bigs in groups]  # fmt: skip
     ids = [group["id"] for group, _bigs in groups]
     places = [[entry] for entry in groups if GUESTS.get(entry[0]["id"]) not in ids]
     for entry in groups:
