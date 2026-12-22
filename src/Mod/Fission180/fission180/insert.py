@@ -483,13 +483,20 @@ def placed_bounds(obj, rotation_only=False):
     return mesh_bounds(mesh)
 
 
-def mesh_info(mesh):
-    """What the dialog says about a mesh: triangles, points, watertight, size."""
+def mesh_info(mesh, obj=None, then=None):
+    """What the dialog says about a mesh: triangles, points, watertight, size. Of a big mesh
+    body `obj` the watertight part is None until it is known; `then` is called when it is."""
+    from . import mesh as mesh_mod
+
     (x0, y0, z0), (x1, y1, z1) = mesh_bounds(mesh)
+    if obj is not None and mesh.CountFacets >= mesh_mod.NOTE_BIG:
+        solid = mesh_mod.watertight(obj, then)
+    else:
+        solid = bool(mesh.isSolid())
     return {
         "facets": mesh.CountFacets,
         "points": mesh.CountPoints,
-        "solid": bool(mesh.isSolid()),
+        "solid": solid,
         "size": (x1 - x0, y1 - y0, z1 - z0),
     }
 
