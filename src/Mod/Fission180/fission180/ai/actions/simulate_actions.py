@@ -230,8 +230,6 @@ def _material_row(name, props, source):
 
 @action("set_study_material")
 def set_study_material(ctx, args):
-    from ... import material
-
     sim = _sim()
     study = _study(ctx, args.get("study"))
     body = ctx.body_of(args["body"])
@@ -240,9 +238,10 @@ def set_study_material(ctx, args):
     key = args["material"]
     if key == "same_as_model":
         key = None
-    elif material.entry(key) is None:
-        keys = [row[0] for row in material.LIBRARY]
-        raise UserError("There is no material %r: use one of %s." % (key, ", ".join(keys)))
+    else:
+        from .assemble_actions import material_key
+
+        key = material_key(key)
 
     def work():
         sim.set_study_material(study, body, key)
@@ -312,9 +311,7 @@ def study_settings(ctx, args):
         if kind == "automatic":
             kind = None
         elif not core.contact_type_available(kind):
-            raise UserError(
-                "%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE)
-            )
+            raise UserError("%s: %s" % (core.contact_title(kind), core.CONTACT_NOT_AVAILABLE))
         pairs.append((a, b, kind, row.get("friction"), row.get("penetration")))
     if change or pairs:
 
@@ -690,10 +687,12 @@ def _case_solved(study, case):
             % (
                 sim.case_label(study, case),
                 study.Label,
-                " (or give load_case: %s has results)"
-                % ", ".join(sim.case_label(study, c) for c in solved)
-                if solved
-                else "",
+                (
+                    " (or give load_case: %s has results)"
+                    % ", ".join(sim.case_label(study, c) for c in solved)
+                    if solved
+                    else ""
+                ),
             )
         )
 

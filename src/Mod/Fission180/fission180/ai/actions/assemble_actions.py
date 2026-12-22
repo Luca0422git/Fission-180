@@ -701,17 +701,65 @@ def _body(ctx, args):
     return body
 
 
+def _plain_word(text):
+    """ "Aluminum 6061-T6" and "aluminium_6061" alike: letters and digits, one spelling."""
+    text = str(text).lower().replace("aluminum", "aluminium").replace("fiber", "fibre")
+    return "".join(c for c in text if c.isalnum())
+
+
+def material_key(given):
+    """The library's key for a material as people write it: its key, its name ("Stainless
+    Steel", "PETG"), American spelling, a temper behind it ("6061-T6"). A UserError with the
+    nearest ones otherwise."""
+    from ... import material
+
+    if material.entry(given) is not None:
+        return given
+    rows = [(row[0], row[1]) for row in list(material.LIBRARY) + list(material.OWN)]
+    rows += [(row["key"], row["label"]) for row in material.user_entries()]
+    want = _plain_word(given)
+    exact, begins = [], []
+    for key, label in rows:
+        names = {_plain_word(key), _plain_word(label)}
+        names |= {_plain_word(part) for part in label.replace("(", "/").split("/")}
+        names.discard("")
+        if want in names:
+            exact.append(key)
+        elif any(len(n) > 3 and want.startswith(n) for n in names):
+            begins.append((-max(len(n) for n in names if want.startswith(n)), key))
+    if len(set(exact)) == 1:
+        return exact[0]
+    if begins and not exact:
+        begins.sort()
+        if len(begins) == 1 or begins[0][0] != begins[1][0]:
+            # (only a temper or grade behind the name: "6061-T6", never "steel wool")
+            if any(c.isdigit() for c in want):
+                return begins[0][1]
+    import difflib
+
+    keys = [key for key, _label in rows]
+    close = [k for k in keys if want and (want in _plain_word(k) or _plain_word(k) in want)]
+    close += difflib.get_close_matches(str(given).lower(), keys, n=5, cutoff=0.5)
+    close = list(dict.fromkeys(close))[:6]
+    raise UserError(
+        "There is no material %r. %s (list_materials shows them all)."
+        % (
+            given,
+            (
+                "Like it: %s" % ", ".join(close)
+                if close
+                else "Some there are: %s" % ", ".join(keys[:12])
+            ),
+        )
+    )
+
+
 @action("physical_material")
 def physical_material(ctx, args):
     from ... import material
 
     body = _body(ctx, args)
-    key = args["material"]
-    if material.entry(key) is None:
-        keys = [row[0] for row in material.LIBRARY]
-        raise UserError(
-            "There is no material %r (list_materials lists them: %s)." % (key, ", ".join(keys))
-        )
+    key = material_key(args["material"])
 
     def work():
         try:

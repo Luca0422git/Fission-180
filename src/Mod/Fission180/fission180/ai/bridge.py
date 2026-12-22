@@ -687,7 +687,7 @@ def call(tool, args, from_chat=False, call_id=None):
             )
         )
     _load()
-    problems = catalog.validate(tool, args)
+    _read, problems = catalog.spellings.check(tool, args, catalog.validate)  # ("Top" is XY)
     if problems:
         return bridge_core.error_result("Not done: " + "; ".join(problems) + ".")
     if not from_chat and _state["consent"] is None:

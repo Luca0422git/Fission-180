@@ -43,7 +43,7 @@ is one of:
 
 from . import selectors
 from .bodies_ops import _alive, _body, _check_state, _measure, _origin
-from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError
+from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, unknown_step
 
 ELEMENTS = {"face": "faces", "edge": "edges", "vertex": "vertexes"}
 
@@ -227,7 +227,7 @@ def op_modify_edit(self, step):
     target = self.objects.get(step["target"])
     kind = self.ops.get(step["target"])
     if target is None:
-        raise BuildError("modify_edit: unknown step %r" % step["target"])
+        raise unknown_step(step["target"], "modify_edit: ")
     changes = dict(step.get("set", {}))
     refs = ("target", "tool", "direction", "from", "to")
     for key in refs:

@@ -180,9 +180,7 @@ def check_geometry(geometry, problems, path="geometry"):
             corners = value[:-1] if len(value) > 3 and not kit.apart(value[0], value[-1]) else value
             kit.check_repeats(corners, "%s.%s" % (where, kind), problems)
             if kit.in_line(corners):
-                problems.append(
-                    "%s.%s has no area: its points are all in one line" % (where, kind)
-                )
+                problems.append("%s.%s has no area: its points are all in one line" % (where, kind))
             continue
         if not isinstance(value, list) or not all(is_type(v, "number") for v in value):
             continue  # polygon / polyline / spline, or already reported by the schema check
@@ -204,11 +202,8 @@ def check_geometry(geometry, problems, path="geometry"):
             if not kit.apart(value[:2], value[2:4]):
                 problems.append("%s.slot needs two different centre points" % where)
         if kind == "ellipse" and len(value) == 4:
-            if value[3] <= kit.TINY or value[2] < value[3]:
-                problems.append(
-                    "%s.ellipse: the minor radius must be above 0 and the major radius (along "
-                    "x) the larger" % where
-                )
+            if min(value[2:]) <= kit.TINY:  # (taller than wide is fine: ops/core.py turns it)
+                problems.append("%s.ellipse: both radii must be above 0" % where)
 
 
 def _check_segment(seg, where, problems):
@@ -258,7 +253,12 @@ def _check_control_spline(spec, where, problems):
         problems.append("%s must be an object {control_points: [[x, y], ...], ...}" % where)
         return
     known = (
-        "control_points", "degree", "knots", "multiplicities", "weights", "periodic",
+        "control_points",
+        "degree",
+        "knots",
+        "multiplicities",
+        "weights",
+        "periodic",
     )
     for key in spec:
         if key not in known and key not in GET_SKETCH_SAYS:
@@ -1552,7 +1552,7 @@ define(
     "one_file_per_body. STEP keeps the components (and the colours when Fission 180's window "
     "is open); mesh files keep only the triangles. No exchange file keeps the timeline, "
     "sketches or parameters. The answer lists, after the file written, what this file does "
-    "not keep of this design (\"Not kept in this file:\" and one line each: the timeline "
+    'not keep of this design ("Not kept in this file:" and one line each: the timeline '
     "steps, sketches, hidden bodies, colours, names, bodies merged into one mesh...), the "
     "same facts File > Export's message shows; nothing is listed when nothing is lost.",
     schema(

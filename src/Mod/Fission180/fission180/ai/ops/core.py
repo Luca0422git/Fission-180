@@ -32,7 +32,6 @@ import Sketcher
 from . import selectors, step_rules
 
 
-
 def _red_before(obj):
     """True when a solid step before obj in its body is red (Invalid / Error)."""
     try:
@@ -49,6 +48,14 @@ def _red_before(obj):
     except Exception:
         return False
     return False
+
+
+def unknown_step(name, where=""):
+    """The error for a step the builder does not know: `missing` tells the executor which
+    name it was, so a step or body called by its label ("Lid") is found and tried again."""
+    exc = BuildError("%sunknown step %r" % (where, name))
+    exc.missing = name
+    return exc
 
 
 class BuildError(RuntimeError):
@@ -257,8 +264,17 @@ class Builder:
 
     # A step put in with the history marker rolled back: the steps after it keep the faces and
     # edges they use (follow.py), as the window's dialogs do (pickpanel.follow_later).
-    NOT_INSERTS = ("roll", "edit", "reopen", "parameter", "use_body", "suppress", "unsuppress",
-                   "delete", "move")
+    NOT_INSERTS = (
+        "roll",
+        "edit",
+        "reopen",
+        "parameter",
+        "use_body",
+        "suppress",
+        "unsuppress",
+        "delete",
+        "move",
+    )
 
     def _later_steps(self, step):
         if step["op"] in self.NOT_INSERTS:
@@ -784,8 +800,8 @@ class Builder:
         self.doc.recompute()
         if old and not parameters.users_of(self.doc, name):
             self.notes.append(
-                "Nothing uses %s yet, so no size changed: give its name as a value (\"distance\": "
-                "\"%s\"), or tie a size to it with set_model_parameter or set_sketch_dimension "
+                'Nothing uses %s yet, so no size changed: give its name as a value ("distance": '
+                '"%s"), or tie a size to it with set_model_parameter or set_sketch_dimension '
                 "(expression)." % (name, name)
             )
         now = parameters.unit_of_parameter(self.doc, name)
@@ -795,7 +811,7 @@ class Builder:
             self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
         if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
             self.notes.append(
-                "Its name says an angle but it is %s: give unit \"deg\" for an angle."
+                'Its name says an angle but it is %s: give unit "deg" for an angle.'
                 % words.get(now, "in " + now)
             )
 
@@ -1037,7 +1053,10 @@ def draw(sketch, geometry, first_index=0, notes=None):
             sketch.addGeometry(Part.LineSegment(_v(x0, y0), _v(x1, y1)))
         elif "ellipse" in item:  # [cx, cy, major radius (along X), minor radius]
             cx, cy, major, minor = item["ellipse"]
-            sketch.addGeometry(Part.Ellipse(_v(cx, cy), major, minor))
+            if minor > major:  # (taller than wide: its long axis is along Y)
+                sketch.addGeometry(Part.Ellipse(_v(cx, cy + minor), _v(cx + major, cy), _v(cx, cy)))
+            else:
+                sketch.addGeometry(Part.Ellipse(_v(cx, cy), major, minor))
         elif "spline_loop" in item:  # a closed smooth B-spline through the points
             curve = Part.BSplineCurve()
             pts = item["spline_loop"]
@@ -1074,7 +1093,8 @@ def _loose_ends(pieces):
             if (a - b).Length > 1e-4:
                 ends += [a, b]
         loose = [
-            p for i, p in enumerate(ends)
+            p
+            for i, p in enumerate(ends)
             if not any(i != j and (p - q).Length <= 1e-4 for j, q in enumerate(ends))
         ]
         if not loose:

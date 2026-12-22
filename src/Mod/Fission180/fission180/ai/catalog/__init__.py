@@ -26,7 +26,7 @@ imports it).
 import copy
 
 from .. import approach_core
-from . import kit, registry
+from . import kit, registry, spellings  # noqa: F401  (spellings: arguments as they are meant)
 from . import core_tools  # noqa: F401  (the first sixteen first: tools/list keeps their order)
 
 # wave 8, ai-behaviour: how an AI decides, asks and shows its work (right after the sixteen:
@@ -37,6 +37,7 @@ from . import create_tools  # noqa: F401
 from . import modify_tools  # noqa: F401
 from . import more_tools  # noqa: F401
 from . import history_tools  # noqa: F401
+
 # wave 8, ai-drawing: every command of the DRAWING workspace (the six drawing tools of
 # history_tools.py moved there, first, in their old order)
 from . import drawing_tools  # noqa: F401
@@ -51,9 +52,11 @@ from . import animation_tools  # noqa: F401  (the ANIMATION workspace, wave 7)
 
 # wave 8, ai-workspaces
 from . import make_tools  # noqa: F401,E402  (UTILITIES > MAKE: 3D Print, Export Everything)
+
 # wave 8, ai-design: the DESIGN workspace's commands that had no tool (ASSEMBLE, INSERT,
 # CONSTRUCT's User Coordinate System, base features, Compute All, INSPECT's analyses)
 from . import design2_tools  # noqa: F401,E402
+
 # wave 8, ai-mesh: the MESH tab (inspect_mesh, convert_mesh, mesh_prepare, mesh_modify,
 # tessellate, mesh_section_sketch); its own category "mesh" is entered by the module
 from . import mesh_tools  # noqa: F401,E402

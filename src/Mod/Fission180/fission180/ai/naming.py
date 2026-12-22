@@ -20,6 +20,7 @@ _OWED = {}  # design name -> {object name: the label it was made with}
 _LATER = {}  # the same, of empty bodies: owed once they hold a solid (wait_for_solid)
 ASKED_BODY = ("new_body",)  # (made because the AI asked for one: named at once)
 from .catalog import NAMEABLE, SKETCH_TOOLS  # noqa: E402  (the tools that take a "name")
+
 FORCE = None  # a test of the rule itself: True turns it on whatever the environment says
 
 
@@ -105,7 +106,7 @@ def refusal(items):
     return (
         "Not done: name what you made first. In Fission 180 every body and sketch an AI makes "
         "must have a name that says what it is (mandatory). Call rename for %s (target: its "
-        "id, name: for example \"Base plate\", \"Mounting bracket\", \"Hole pattern sketch\"), "
+        'id, name: for example "Base plate", "Mounting bracket", "Hole pattern sketch"), '
         "then try this again." % _list(items)
     )
 
@@ -150,6 +151,20 @@ def wait_for_solid(doc, tool, made):
             table.pop(name)
             out.append(obj)
     return sorted(out, key=lambda o: o.ID)
+
+
+def fresh(doc, before):
+    """Whether the design has a body or sketch it had not (`before`: snapshot), or an empty
+    body of the AI's that has just got its solid: the call's "name" is that one's."""
+    try:
+        later = _LATER.get(doc.Name) or {}
+        return any(
+            o.Name not in before
+            or (o.Name in later and _kind(o) == "body" and not o.Shape.isNull())
+            for o in _named_kinds(doc)
+        )
+    except Exception:
+        return True
 
 
 def unused_note(tool, name, made):
