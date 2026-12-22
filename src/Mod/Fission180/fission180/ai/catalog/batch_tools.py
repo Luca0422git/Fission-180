@@ -78,8 +78,8 @@ define(
     "run: the steps before it stand, and the answer says which one failed and why, so give "
     'only the rest again (on_error "undo": take everything back). Each step answers with its '
     "id and any warning; the bodies are told once, at the end. Not in it: tools that delete, "
-    "undo, redo, questions and help. Several renders give several pictures (the last %d). More "
-    "than 20 changes: Undo reaches only the last 20." % PICTURES,
+    "undo, redo, questions and help. Several renders give several pictures (the last %d)."
+    % PICTURES,
     schema(
         {
             "steps": array(

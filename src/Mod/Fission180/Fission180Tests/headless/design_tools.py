@@ -557,6 +557,76 @@ ASSEMBLY = (
     ]
 )
 
+_TOP = {"normal": [0, 0, 1], "count": 1}
+_BACK = {"normal": [0, 1, 0], "count": 1}
+
+
+def _one_solid(label, **size):
+    """A component with one solid in it."""
+    return [
+        {"tool": "new_component", "args": {"label": label}},
+        {"tool": "primitive", "args": dict(size, name=label + "Body")},
+    ]
+
+
+# A flat follower on a round cam that turns about a point 4 mm beside its middle; then the
+# small body among them is found by its size and put into another component.
+CAM = (
+    [{"tool": "new_design", "args": {"name": "Cam AI"}}]
+    + _one_solid("CamBase", kind="box", x=-40, y=-40, length=80, width=80, height=5)
+    + [{"tool": "ground", "args": {"component": "CamBase"}}]
+    + _one_solid("Cam", kind="cylinder", x=4, y=0, offset=5, diameter=20, height=6)
+    + _one_solid("Follower", kind="box", x=-25, y=20, offset=5, length=50, width=10, height=6)
+    + [
+        {
+            "tool": "as_built_joint",
+            "args": {
+                "type": "revolute",
+                "components": ["Cam", "CamBase"],
+                "position": {"component": "CamBase", "face": _TOP, "snap": "centre"},
+            },
+        },
+        {
+            "tool": "as_built_joint",
+            "args": {
+                "type": "slider",
+                "components": ["Follower", "CamBase"],
+                "position": {"component": "CamBase", "face": _BACK, "snap": "centre"},
+            },
+        },
+        {
+            # (the cam reaches y 10: the follower comes down from y 20 to it)
+            "tool": "tangent_relationship",
+            "args": {
+                "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "contains": ["touch and stay touching", "50 x 10 x 6 mm from (-25, 10, 5)"],
+        },
+        {
+            "tool": "find_bodies",
+            "args": {"max_size": 40},
+            "contains": ['"count":1', "CamBody"],
+        },
+        {
+            "tool": "find_bodies",
+            "args": {"min_size": 40, "max_size": 30},
+            "expect": "error",
+        },
+        {"tool": "new_component", "args": {"label": "Loose"}},
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["Loose"], "component": "CamBase"},
+            "contains": ["moved into CamBase"],
+        },
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["CamBase"], "component": "Loose"},
+            "expect": "error",
+        },
+    ]
+)
+
 INSERT = [
     # -- INSERT: a canvas, a decal and an SVG ----------
     {
@@ -1401,6 +1471,7 @@ SKETCH = [
         "save": "auto",
         "args": {
             "plane": "XY",
+            "dimensions": "none",  # (AutoConstrain's work here)
             "curves": [
                 {"line": [5, 5, 45, 5]},
                 {"line": [45, 5, 45, 25]},
@@ -1533,7 +1604,7 @@ SKETCH = [
 ]
 
 
-SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH
+SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH + CAM
 
 
 def main():

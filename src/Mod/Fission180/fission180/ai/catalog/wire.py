@@ -22,6 +22,7 @@ from . import brief, kit
 
 ARG_LIMIT = 90  # characters an argument's shortened text may have
 TOOL_LIMIT = 320  # the same for a tool that has no brief.py entry
+AGAIN = 18  # an argument's text longer than this is said once in a tool
 
 FACE = "face selector"
 EDGE = "edge selector"
@@ -79,7 +80,7 @@ _SHARED = re.compile(
     r"|design))?\)?)$"
 )
 _SMALL = frozenset("a an the of its or id ids name s this to for is".split())
-SAME = 25  # characters: a longer text is said once in a tool, not at each of its arguments
+_FORM = re.compile(r"\[[^\[\]]*\]")
 _STOP = re.compile(r"(?<=[.;:)])\s+|,\s+")
 
 
@@ -113,7 +114,22 @@ def short(entry):
 
 def argument_text(tool_name, name, node, seen):
     """An argument's description for the list ("" when its name and type say it). seen: what
-    this tool's list has shown already ("face", "edge", "pick"...)."""
+    this tool's list has shown already ("face", "edge", "pick"..., and its longer texts: the
+    same one again is left out, but for the "[x, y, z]" it may begin with)."""
+    text = _SHARED.sub("", _argument_text(tool_name, name, node, seen))
+    words = set(re.findall(r"[a-z]+", text.lower()))
+    if words and words - _SMALL <= set(name.replace("[]", "").split("_")):
+        return ""  # ("the view" of the argument view says nothing)
+    if len(text) <= AGAIN:
+        return text
+    if ("text", text) in seen:
+        form = _FORM.match(text)
+        return form.group(0) if form else ""
+    seen.add(("text", text))
+    return text
+
+
+def _argument_text(tool_name, name, node, seen):
     full = node.get("description") or ""
     text = brief.ARGS.get("%s.%s" % (tool_name, name))
     if text is not None:
@@ -181,12 +197,8 @@ def _node(tool_name, name, node, seen):
             out[key] = _node(tool_name, name + "[]", value, seen)
         else:
             out[key] = value
-    said = _SHARED.sub("", said)
-    if set(re.findall(r"[a-z]+", said.lower())) - _SMALL <= set(name.rstrip("[]").split("_")):
-        said = ""  # ("the sketch" for sketch)
-    if said and (len(said) <= SAME or ("text", said) not in seen):
+    if said:
         out["description"] = said
-        seen.add(("text", said))
     return out
 
 

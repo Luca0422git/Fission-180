@@ -270,7 +270,7 @@ def steps_together():
         ],
     )
     _print(
-        ok and "One undo takes back its last 20 changes" in text, "what Undo reaches is said", text
+        ok and "One undo takes back" not in text, "24 changes: one undo reaches them all", text
     )
 
 

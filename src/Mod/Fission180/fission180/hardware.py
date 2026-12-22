@@ -252,6 +252,20 @@ def component_of(feature):
     return components.container_of(body_of(feature))
 
 
+def number_of(component):
+    """The part number of a component Insert Hardware made while it has the name it was given
+    then: what it is. (Two M3 x 10 screws of two inserts are the same part to buy; the second
+    component is called "... (2)" and was a row of its own in the parts list.) "" for others."""
+    try:
+        for feature in _features_in(component):
+            meta = load_meta(feature) if is_hardware(feature) else {}
+            if meta.get("label") and meta["label"] == component.Label:
+                return core.name(core.check(meta["options"]))
+    except Exception:
+        pass
+    return ""
+
+
 def _named(doc, name, test=None):
     obj = doc.getObject(name) if name else None
     if obj is None or (test is not None and not test(obj)):

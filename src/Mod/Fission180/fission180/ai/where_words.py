@@ -6,12 +6,17 @@ expects a sketch on a face to have the axes it imagines, a plus on Front to come
 and a number in inches to be inches; each gave a part that was wrong and an answer that said
 "Done". These sentences give the facts to notice it by: which face, which axes, which way, from
 where to where. Coordinates are the body's own, as query_geometry gives them. Every function
-returns "" when it has nothing to say; none raises."""
+returns "" when it has nothing to say; none raises. A fact the answer has already is not said
+again (2026-12-22): what a step is and its sizes are step_words', the bodies' sizes the
+summary's (executor.summary)."""
+
+import math
 
 import math
 
 import FreeCAD as App
 
+from . import step_words
 from .change_notes import _num
 
 SPLIT = 200  # faces beyond which a shape's quick box is used, not the exact one
@@ -114,9 +119,13 @@ def sketch_words(sketch):
         text = ""
         if name is not None:
             text = " It is on " + face_words(base.Shape, name) + "."
-        text += " Its (0, 0) is at %s, x goes %s, y goes %s" % (
-            point(put.Base), direction(x), direction(y),
-        )  # fmt: skip
+        axes = "x goes %s, y goes %s" % (direction(x), direction(y))
+        if math.hypot(put.Base.dot(x), put.Base.dot(y)) > 1e-6:  # (not over the body's own)
+            text += " Its (0, 0) is at %s, %s" % (point(put.Base), axes)
+        elif turned:
+            text += " Its " + axes
+        else:
+            text += " Its x, y are the body's"
         if name is None:
             return text + "; an extrude goes %s." % direction(toward)
         out = App.Vector(*face_normal(base.Shape, name)).dot(toward) > 0
@@ -187,11 +196,12 @@ def reach_words(feature):
 
         if not pattern.is_add_sub(feature) or feature.AddSubShape.isNull():
             return ""
+        base = getattr(feature, "BaseFeature", None)
+        first = base is None or base.Shape.isNull()
         tool = pattern.add_sub_shape(feature)
         cut = pattern.is_subtractive(feature)
         if cut:
-            base = getattr(feature, "BaseFeature", None)
-            if base is None or base.Shape.isNull():
+            if first:
                 return ""
             if len(base.Shape.Faces) <= SPLIT:
                 tool = tool.common(base.Shape)  # (only what is really taken)
@@ -200,6 +210,8 @@ def reach_words(feature):
             box = _box(tool).intersected(base.Shape.BoundBox)
             if not box.isValid():
                 return ""
+        elif first:  # (it is the whole body: the summary has its size and place)
+            return ""
         else:
             box = _box(tool)
         return " It %s %s." % ("takes away" if cut else "adds", ranges(box))
@@ -207,8 +219,14 @@ def reach_words(feature):
         return ""
 
 
-def edge_words(feature):
-    """ " 4 edges, at x 0 to 10, y 0 to 40, z 30." (a fillet's or chamfer's)"""
+def facts(made):
+    """What the step is (step_words) with where it is when that is one thing with it: "4 edges,
+    at x 0 to 10, y 0 to 40, z 30"."""
+    return step_words.words(made) + edges_at(made)
+
+
+def edges_at(feature):
+    """ ", at x 0 to 10, y 0 to 40, z 30" (a fillet's or chamfer's edges)"""
     try:
         base, names = feature.Base
         edges = [n for n in names if n.startswith("Edge")]
@@ -217,8 +235,20 @@ def edge_words(feature):
         box = App.BoundBox()
         for name in edges:
             box.add(base.Shape.getElement(name).BoundBox)
-        count = "1 edge" if len(edges) == 1 else "%d edges" % len(edges)
-        return " %s, at %s." % (count, ranges(box))
+        return ", at " + ranges(box)
+    except Exception:
+        return ""
+
+
+def plane_words(made):
+    """ " It goes through (43.5, 23.5, 28), facing (0.12, -0.14, 0.98)." (a construction plane
+    at an angle can lean either way: only a picture told which)"""
+    try:
+        if made.TypeId != "PartDesign::Plane":
+            return ""
+        put = made.getGlobalPlacement()
+        normal = put.Rotation.multVec(App.Vector(0, 0, 1))
+        return " It goes through %s, facing %s." % (point(put.Base), direction(normal))
     except Exception:
         return ""
 
@@ -268,8 +298,8 @@ def words(tool, made):
         return sketch_words(made)
     if tool in ("extrude", "hole"):
         return reach_words(made) + inch_words(made)
-    if tool in ("fillet", "chamfer"):
-        return edge_words(made)
+    if tool == "construct_plane":
+        return plane_words(made)
     if tool == "revolve":
         return inch_words(made)
     return ""
