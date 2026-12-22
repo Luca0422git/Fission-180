@@ -1590,6 +1590,15 @@ UNAVAILABLE = (
 )  # fmt: skip
 
 
+# a question about temperature without the word: "will the heat sink stay under 70 degrees with a
+# 10 W chip" (only "a heat sink 60 x 40" is a shape to model)
+_HEAT = re.compile(r"(?<![a-z])(?:heat ?sinks?|cool\w*|heats?|hot|chip|overheat\w*)(?![a-z])")
+_HEAT_ASKED = re.compile(
+    r"(?<![a-z0-9])(?:\d+(?:\.\d+)? ?(?:w|watts?|degrees?|°c?|celsius|c)|too hot|how hot|overheat\w*|"
+    r"cool enough)(?![a-z])"
+)
+
+
 # (goal id, the words that mean it, the route). Order: the order a job's parts are done in.
 def _is_mesh_words(text):
     return has(
@@ -1984,9 +1993,10 @@ def plan(request, facts=None, target=None, tools=None):
             "(inspect_design), find tools by goal (list_tools with goal), and ask the person."
         )
         parts.append(part)
-    for words, sentence in UNAVAILABLE:
-        if has(text, *words):
-            notes.append(sentence)
+    not_here = [sentence for words, sentence in UNAVAILABLE if has(text, *words)]
+    if not not_here and _HEAT.search(text) and _HEAT_ASKED.search(text):
+        not_here.append(next(s for words, s in UNAVAILABLE if "thermal" in words))
+    notes += not_here
     # the route: every part's steps in order, a tool repeated only where a part needs it again
     route, seen = [], set()
     missing = []
@@ -2065,6 +2075,7 @@ def plan(request, facts=None, target=None, tools=None):
         "cost": cost,
         "avoid": avoid,
         "notes": notes,
+        **({"not_here": not_here} if not_here else {}),
     }
     if single:
         result["single_step"] = True
@@ -2169,6 +2180,8 @@ def plan_text(result):
             name += " (if needed)"
         tools.append(name)
     lines = ["Plan: %s%s." % (goals or "look at the design", what)]
+    if result.get("not_here"):  # (before: only among the notes, after the whole route)
+        lines.append("Say this to the person first: %s" % " ".join(result["not_here"]))
     if result.get("single_step"):
         lines.append(
             "A single step: just call %s (no plan needed)."

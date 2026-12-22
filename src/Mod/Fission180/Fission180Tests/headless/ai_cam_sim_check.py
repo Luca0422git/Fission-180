@@ -39,6 +39,10 @@ def main():
         case_tool_numbers,
         case_deep_pass,
         case_open_pocket,
+        case_peak_at_a_support,
+        case_peak_in_a_sharp_corner,
+        case_pushed_by_a_movement,
+        case_plans_say_what_is_missing,
     ):
         try:
             case()
@@ -339,3 +343,101 @@ def case_open_pocket():
         )
         for row in sim["operations"]:
             call("cam_delete", {"target": row["id"]})
+
+
+def case_peak_at_a_support():
+    """The shelf bracket: 300 N at x = 100 on a leg 5 thick and 30 wide. The leg bends with
+    300 x 97.5 = 29250 N mm, W = 30 x 5 x 5 / 6 = 125 mm3: 234 MPa, and 276 / 234 = 1.18 for
+    aluminium 6061. The solve's lowest was 0.55, on the rim of the fixed hole."""
+    call("new_design", {"name": "Shelf bracket"})
+    side = [[0, 0], [5, 0], [5, 75], [100, 75], [100, 80], [0, 80]]
+    call("create_sketch", {"plane": "XZ", "geometry": [{"polyline": side}], "name": "Side"})
+    call("extrude", {"profile": "Side", "distance": 30, "name": "Bracket"})
+    holes = [{"circle": [15, 15, 2.5]}, {"circle": [15, 55, 2.5]}]
+    call("create_sketch", {"plane": "YZ", "offset": 5, "geometry": holes, "name": "Screw holes"})
+    call("hole", {"sketch": "Screw holes", "diameter": 5, "through_all": True})
+    call("physical_material", {"material": "aluminium_6061"})
+    call("create_study", {"label": "Shelf load"})
+    screws = {"face": {"type": "cylinder", "radius": 2.5, "count": 2}}
+    call("add_constraint", {"kind": "fixed", "on": [screws], "label": "Screws"})
+    at = [{"axis": "x", "value": 100}, {"axis": "z", "value": 80}]
+    call(
+        "add_load",
+        {
+            "kind": "force",
+            "on": [{"edge": {"type": "line", "parallel": [0, 1, 0], "at": at, "count": 1}}],
+            "magnitude": 300,
+            "vector": [0, 0, -1],
+        },
+    )
+    for text in (call("solve_study"), call("study_results", {"target": 3})):
+        _print(
+            "edge of the support 'Screws'" in text, "the peak is on the support: %s" % text[:900]
+        )
+        _print("held only in its holes" in text, "held only in its holes is said")
+        _print("carry 300 N in all (0, 0, 300)" in text, "what the supports carry is said")
+    worth = data(text)["worth"]
+    away = worth["away_from_it"]
+    _near(away["von_mises"], 234.0, 47.0, "the stress away from the supports (within 20 %)")
+    _near(away["safety"], 276.0 / 234.0, 0.25, "the safety factor away from the supports")
+
+
+def case_peak_in_a_sharp_corner():
+    """An L, 10 thick, its foot held, pulled 500 N sideways at the top: the peak is in the
+    square inside corner. The same with a fillet of 6 mm: no such word, and a stress near the
+    beam's: M = 500 x 60 = 30000, W = 20 x 100 / 6 = 333: 90 MPa, times Kt about 1.3 at r / h
+    0.6 (Peterson, bending of a stepped bar)."""
+    for fillet in (0, 6):
+        call("new_design", {"name": "Angle"})
+        side = [[0, 0], [60, 0], [60, 10], [10, 10], [10, 80], [0, 80]]
+        call("create_sketch", {"plane": "XZ", "geometry": [{"polyline": side}], "name": "Side"})
+        call("extrude", {"profile": "Side", "distance": 20, "name": "Angle"})
+        if fillet:
+            corner = {
+                "type": "line",
+                "at": [{"axis": "x", "value": 10}, {"axis": "z", "value": 10}],
+            }
+            call("fillet", {"edges": dict(corner, count=1), "radius": fillet})
+        call("physical_material", {"material": "aluminium_6061"})
+        call("create_study", {"label": "Pull"})
+        foot = {"face": {"normal": [1, 0, 0], "at": {"axis": "x", "value": 60}, "count": 1}}
+        call("add_constraint", {"kind": "fixed", "on": [foot], "label": "Foot"})
+        top = {"face": {"normal": [0, 0, 1], "at": {"axis": "z", "value": 80}, "count": 1}}
+        call("add_load", {"kind": "force", "on": [top], "magnitude": 500, "vector": [1, 0, 0]})
+        text = call("solve_study")
+        _print(
+            ("sharp inside corner" in text) == (not fillet),
+            "fillet %s, the corner's word: %s" % (fillet, text[:700]),
+        )
+        _print("only in its holes" not in text, "a held face is no hole")
+
+
+def case_pushed_by_a_movement():
+    """A face pushed 2 mm loads the model: no "Nothing pushes on the model"; a face held at 0
+    without a load does get it."""
+    block(40, 10, 3)
+    call("create_study", {"label": "Press"})
+    left = {"face": {"normal": [-1, 0, 0], "count": 1}}
+    right = {"face": {"normal": [1, 0, 0], "count": 1}}
+    call("add_constraint", {"kind": "fixed", "on": [left]})
+    text = call("precheck_study")
+    _print("Nothing pushes" in text, "no load at all is said")
+    call("add_constraint", {"kind": "displacement", "on": [right], "z": 2})
+    text = call("precheck_study")
+    _print("Nothing pushes" not in text, "a movement of 2 mm is a load: %s" % text[:300])
+
+
+def case_plans_say_what_is_missing():
+    """What Fission 180 does not have is said in the plan's first lines, not only in its notes."""
+    for request, word in (
+        (
+            "turn this shaft on a lathe, with a groove and a thread, and give me the program",
+            "turning",
+        ),
+        ("a heat sink with 9 fins for a 10 W chip: will it stay under 70 degrees", "thermal"),
+    ):
+        text = call("plan_approach", {"request": request})
+        head = text[: text.index("{")]
+        _print(word in head, "%s: %s" % (request[:30], head[:400]))
+    text = call("plan_approach", {"request": "model a heat sink 60 x 40 with 9 fins"})
+    _print("thermal" not in text, "only a heat sink's shape: no word about temperatures")

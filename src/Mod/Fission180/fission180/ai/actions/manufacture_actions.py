@@ -513,6 +513,11 @@ def _deep_pass(op):
     )
 
 
+def _with_edit(text):
+    """A sentence about two cutters with one number, with the tool that changes it."""
+    return text.replace("(Tool Library >", "(cam_edit, tool.number; in the window Tool Library >")
+
+
 def _checked(setup, ops, rows):
     """The warning text of generated toolpaths (" WARNING: ..." or ""); every sentence is added
     to its operation's row too."""
@@ -539,7 +544,7 @@ def _checked(setup, ops, rows):
             if _cam().op_data(o)["options"].get("tool")
         ]
     )
-    texts += clashes
+    texts += [_with_edit(text) for text in clashes]
     return " WARNING: " + " ".join(texts) if texts else ""
 
 
@@ -1085,7 +1090,7 @@ def cam_post(ctx, args):
             path=path,
         )
     except core.CamError as exc:
-        raise UserError("Not posted: %s" % exc)
+        raise UserError("Not posted: %s" % _with_edit(str(exc)))
     check = posted["check"]
     # the toolpaths against the part (before: "no problem" for a program that cuts into it)
     chosen = cam.postable(setup, _ops(ctx, setup, args.get("operations")))
