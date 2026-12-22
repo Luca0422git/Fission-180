@@ -9,6 +9,10 @@ B  Find with 8 mm picks both holes' walls; the block is unticked; OK: the study'
 C  One Undo takes it all back, Redo brings it again.
 D  Double-click on the row: the dialog with the same picks; a face that cannot go is refused in
    words; clicked away again; Clear, OK: the row goes.
+E  Replace with Primitives: a click on the bracket; a Box as big as it; Cylinder shows its
+   axis, Box again; 200 typed as its length: the message says how much more it weighs; OK. The
+   study's bracket is a box, the row says so. The command again on the bracket: the same sizes.
+F  Simplify lists it; unticked, OK: the bracket is itself again.
 """
 
 from PySide import QtCore, QtWidgets
@@ -169,6 +173,88 @@ def d_ok():
 def d_gone():
     h.check("the row went", simp().item_of(s.active_study()) is None)
     h.check("the block stays out", len(s.sim().study_bodies(s.active_study())) == 1)
+    s.menu_item("SIMPLIFY", "Replace with Primitives")
+
+
+# -- E ------------------------------------------------------------------------------------------
+def replace():
+    from fission180 import simulation_primitives_ui
+
+    p = simulation_primitives_ui.ReplacePanel.last
+    return p if p is not None and not p._closed else None
+
+
+def lengths():
+    return [f.text() for f in replace().sizes if f.isVisible()]
+
+
+def e_pick():
+    if not h.check("Replace with Primitives opened", replace() is not None):
+        return
+    h.check("it asks for a body", "Click a body" in s.message(), s.message())
+    bracket = s.body("Bracket")
+    s.click_face(bracket, s.arm_top(bracket))
+
+
+def e_shape():
+    h.check("the bracket", [b.Label for b in replace().picks] == ["Bracket"], replace().picks)
+    box = s.body("Bracket").Shape.BoundBox
+    state["box"] = (box.XLength, box.YLength, box.ZLength)
+    s.choose("Fission180Sim_shape", "Box")
+    got = [float(t.split()[0]) for t in lengths()]
+    h.check(
+        "as big as the bracket",
+        len(got) == 3 and all(abs(a - b) < 0.01 for a, b in zip(got, state["box"])),
+        (got, state["box"]),
+    )
+    h.check("a box needs no axis", replace().axis.isHidden())
+    s.choose("Fission180Sim_shape", "Cylinder")
+    h.check("a cylinder does", not replace().axis.isHidden() and len(lengths()) == 2, lengths())
+    s.choose("Fission180Sim_shape", "Box")
+    s.type_in("Fission180Sim_size1", "200 mm")
+
+
+def e_ok():
+    times = 200.0 * state["box"][1] * state["box"][2] / s.body("Bracket").Shape.Volume
+    h.check("says how much bigger", ("has %.3g times" % times) in s.message(), (times, s.message()))
+    h.check("drawn", taken_off() == 1)
+    h.shot("replace")
+    s.ok()
+
+
+def e_made():
+    h.check("a box in the study", len(shape().Faces) == 6)
+    want = 200.0 * state["box"][1] * state["box"][2]
+    h.check("200 long", abs(shape().Volume - want) < 1.0, (shape().Volume, want))
+    h.check("the design keeps the bracket", len(s.body("Bracket").Shape.Faces) == state["faces"])
+    h.check("a row in the browser", "Simplify" in s.browser_labels(), s.browser_labels())
+    h.check("drawn over the model", s.glyph_counts().get("primitives") == 1, s.glyph_counts())
+    s.menu_item("SIMPLIFY", "Replace with Primitives")
+
+
+def e_again():
+    bracket = s.body("Bracket")
+    s.click_face(bracket, s.arm_top(bracket))
+
+
+def e_same():
+    h.check("the same shape and sizes", lengths()[0].startswith("200") and replace()._kind() == "box")
+    s.cancel()
+
+
+# -- F ------------------------------------------------------------------------------------------
+def f_open():
+    h.ribbon("Simplify")
+
+
+def f_untick():
+    tick("Fission180Sim_replaced_list", "Bracket as a box")
+    s.ok()
+
+
+def f_back():
+    h.check("the bracket itself again", len(shape().Faces) == state["faces"], len(shape().Faces))
+    h.check("no row left", simp().item_of(s.active_study()) is None)
 
 
 h.run(
@@ -191,6 +277,15 @@ h.run(
         d_clear,
         d_ok,
         d_gone,
+        e_pick,
+        e_shape,
+        e_ok,
+        e_made,
+        e_again,
+        e_same,
+        f_open,
+        f_untick,
+        f_back,
     ],
     paced_by="state",
 )

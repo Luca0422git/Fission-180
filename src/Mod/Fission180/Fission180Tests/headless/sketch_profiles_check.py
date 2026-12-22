@@ -173,6 +173,11 @@ def cases():
         [circle(0, 0, 10), line(-20, 10, 20, 10)], [100 * pi])
     found["a line from a corner outwards"] = (
         rect(0, 0, 40, 20) + [line(40, 20, 60, 40)], [800.0])
+    # an old drawing: corners that miss by a hair, two sides that meet in one drawn twice
+    # (their ends touch their own copies: no gap was seen there, the outline stayed open)
+    twice = [line(40.0004, 20, 0, 20), line(0, 19.9996, 0, 0)]
+    found["a rectangle with hair gaps and two sides drawn twice"] = (
+        [line(0, 0, 40, 0), line(40, 0, 40, 20)] + twice + twice, [800.0])
     # other curves
     found["an ellipse"] = ([ellipse(0, 0, 10, 5)], [50 * pi])
     found["an ellipse cut by a line"] = (
@@ -419,6 +424,33 @@ def says_where_open():
         _print("no closed area" in str(exc) and "open at (0, 0), (0, 0.5)." in str(exc),
                "an open outline is refused, with where it is open: %s" % exc)
     App.closeDocument(doc.Name)
+    # two sides a hair too long: they cross there, so that corner is closed
+    long = [e.toShape() for e in (line(0, 0, 40.0004, 0), line(40, -0.0004, 40, 20),
+                                  line(40, 20, 0, 20), line(0, 20, 0, 0))]
+    from fission180 import sketch_regions
+
+    points = sketch_regions.open_ends(long)
+    _print(len(sketch_regions.regions(long)) == 1 and not points,
+           "sides a hair too long are one closed area, open nowhere (%s)" % points)
+
+
+def outline_of_a_loft():
+    """A lofted board's outline as Intersect draws it (replay_03_surfboard): two splines of 1000
+    poles, their ends a millionth apart. Its loose ends took 9 s to look at, at every click."""
+    import os
+    import time
+
+    import Part
+    from fission180 import sketch_regions
+
+    shape = Part.Shape()
+    here = os.path.dirname(os.path.abspath(__file__))
+    shape.importBrep(os.path.join(os.path.dirname(here), "fixtures", "board_outline.brep"))
+    started = time.monotonic()
+    made = sketch_regions.bridges(shape.Edges)
+    took = time.monotonic() - started
+    _print(len(made) == 1 and took < 4.0,
+           "a lofted board's outline: its gap is closed, and quickly (%d, %.1f s)" % (len(made), took))
 
 
 def main():
@@ -438,4 +470,5 @@ def main():
     curves_added_later()
     whole_on_the_front_plane()
     says_where_open()
+    outline_of_a_loft()
     print("profiles check done %d" % _count[0], flush=True)

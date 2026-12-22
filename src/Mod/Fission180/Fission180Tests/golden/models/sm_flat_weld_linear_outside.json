@@ -70,7 +70,7 @@
     }
   ],
   "expect": {
-    "volume": 2222.2431,
+    "volume": 2204.2431,
     "bbox": [
       0,
       0,
@@ -82,6 +82,6 @@
     "solids": 1,
     "abs_tol": 0.001,
     "source": "analytic",
-    "note": "sm_flat_weld_linear's part laid out from the plate's bottom (the bends' outside face). The seam is cut square through the sheet along the inner face's chord, so here too each bend's seam is straight, from 0.70711 short of the start lines' corner (48, 28) to 0.29289 past it on the end line; the walls' mitres are bevelled through the thickness, so on this face each wall's end lies 1 further out (1.29289 past 48 / 28) and the outline steps along the bend's end line to it: the polygon (0,0) (59.26195,0) (59.26195,29.29289) (50.26195,29.29289) (50.26195,28.29289) (48,27.29289) (48,28) (47.29289,28) (48.29289,30.26195) (49.29289,30.26195) (49.29289,39.26195) (0,39.26195): shoelace area x T 1. (The first weld cut, folded back from the flat, left a curved sliver on this face: 2222.77383.)"
+    "note": "sm_flat_weld_linear's part laid out from the plate's bottom (the bends' outside face). The seam is cut square through the sheet along the inner face's chord. The walls' mitres are bevelled through the thickness: on this face each wall's end lies 1 further out (1.29289 past 48 / 28) than on the inside face. Until 2026-12-22 the piece was cut that long (2222.2431), and folded up its two 9 mm high walls shared a strip 1 wide: it could not be bent into the part. Now it ends where both sides of the sheet have material: the very piece laid out from the inside face, 2204.2431 (2222.2431 - 2 walls x 1 x 9 x T 1)."
   }
 }

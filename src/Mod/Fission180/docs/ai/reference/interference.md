@@ -47,8 +47,9 @@ The call:
 The answer:
 
 ```text
-1 pair(s) overlap, 4000 mm3 in all.
-{"pairs":[{"body1":"Body1","body2":"Body2","volume_mm3":4000}]}
+1 pair(s) overlap, 4000 mm3 in all. Body1 and Body2 at x 40 to 60, y 10 to 30, z 0 to 10 (10 mm along z).
+{"pairs":[
+{"body1":"Body1","body2":"Body2","volume_mm3":4000,"ids":["Body","Body001"],"count":1,"places":[{"volume_mm3":4000,"box_mm":{"min":[40,10,0],"max":[60,30,10]},"thinnest_mm":10,"thinnest_along":"z","faces":{"Body":[{"name":"Face5","type":"plane","normal":[0,0,-1],"ref":{"type":"plane","normal":[0,0,-1],"count":1,"body":"Body"}},{"name":"Face6","type":"plane","normal":[0,0,1],"ref":{"type":"plane","normal":[0,0,1],"count":1,"body":"Body"}}],"Body001":[{"name":"Face5","type":"plane","normal":[0,0,-1],"ref":{"type":"plane","normal":[0,0,-1],"count":1,"body":"Body001"}},{"name":"Face4","type":"plane","normal":[0,1,0],"ref":{"type":"plane","normal":[0,1,0],"count":1,"body":"Body001"}}]}}]}]}
 ```
 
 ## More argument examples
@@ -60,4 +61,5 @@ The answer:
 
 - Recipe: [enclosure with a lid](fission180://docs/recipes/enclosure-with-lid.md)
 - Recipe: [a pair of meshing spur gears](fission180://docs/recipes/gear-pair.md)
+- Recipe: [a sheet metal box with a lid, and the flat pieces of both (SHEET METAL)](fission180://docs/recipes/sheet-box-with-lid.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

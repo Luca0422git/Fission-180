@@ -28,11 +28,11 @@ Loft through profiles in order (Fusion's Loft). Each profile is {"profile": sket
 | `end_angle` | number | deg | `0` |  | (degrees) |
 | `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` |  | `"auto"` |  | auto (default: what the dialog picks by itself: cut when more than half of it goes into shown bodies of any component, which it then cuts; join when it touches a body of the active component; else new_body), join, cut, intersect or new_body |
 | `bodies` | string or array |  |  |  | Objects To Cut: "auto" (every body in the way) or a list of step ids |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -73,5 +73,6 @@ Done: AI: Loft. Its id is 'Loft1'. Bodies now: Body1: 14619.6 mm3, 30 x 30 x 25 
 ## See also
 
 - Recipe: [lofted handle](fission180://docs/recipes/lofted-handle.md)
+- Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `sf_loft_centerline_ends`, `sf_loft_centerline_torus`, `sf_loft_closed_direction`, `sf_loft_cone_point`, `sf_loft_cut_cone`, `sf_loft_cut_two_bodies`, `sf_loft_edit_intersect`, `sf_loft_ends_direction`, `sf_loft_ends_direction_weight`, `sf_loft_ends_dome`, `sf_loft_ends_face_curvature`, `sf_loft_ends_face_tangent` and 10 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

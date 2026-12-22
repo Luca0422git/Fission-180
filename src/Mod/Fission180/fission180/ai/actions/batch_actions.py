@@ -6,7 +6,7 @@ import re
 
 import FreeCAD as App
 
-from ... import undo_groups, warn
+from ... import undo_depth, undo_groups, warn
 from .. import approach_core, bridge_core, catalog, executor, naming, progress
 from ..catalog import batch_tools
 from . import action
@@ -42,6 +42,35 @@ def _row(text):
     return "%s = %s%s" % (name, title, text[found.end() :].rstrip()), ident
 
 
+_LOCKED = " Fully locked: nothing can be dragged."
+_PLANE = re.compile(r" Its x goes [^.;]*; an extrude goes [^.;]*\.")
+
+
+def _said_once(rows):
+    """The rows without what each sketch's row says again: that it is locked (said once, at the
+    end) and which way its plane's x and y go (a third of a hinge's answer: blind round 2)."""
+    sketches = [r for r in rows if " = Sketch on " in r]
+    locked = [r for r in sketches if r.endswith(_LOCKED)]
+    seen, out = set(), []
+    for row in rows:
+        if len(locked) > 1 and row.endswith(_LOCKED):
+            row = row[: -len(_LOCKED)]
+        found = _PLANE.search(row)
+        plane = re.search(r" = Sketch on (XY|XZ|YZ)\b", row)
+        if found and plane:
+            key = (plane.group(1), found.group(0))
+            row = row.replace(found.group(0), "") if key in seen else row
+            seen.add(key)
+        out.append(row)
+    if len(locked) > 1:
+        out.append(
+            "%s fully locked: nothing in %s can be dragged."
+            % (("Every sketch is", "them") if len(locked) == len(sketches)
+               else ("%d of the %d sketches are" % (len(locked), len(sketches)), "those"))
+        )  # fmt: skip
+    return out
+
+
 def _take_back(done, count):
     """Every design as it was before the run, as far as Undo reaches."""
     from .document_actions import _settle_after_undo
@@ -57,14 +86,13 @@ def _take_back(done, count):
         _settle_after_undo(doc)
 
 
-def _out_of_reach(count):
+def _out_of_reach(count, kept):
     """The sentence for steps Undo no longer reaches ("" for none)."""
     if count <= 0:
         return ""
     return (
-        " Undo does not reach the first %d change%s of it: without a window FreeCAD keeps only "
-        "the last 20. Give fewer steps in one call to have all of it in one undo."
-        % (count, "" if count == 1 else "s")
+        " One undo takes back the last %d changes, not the first %d change%s: fewer steps in one "
+        "call to have all of it in one undo." % (kept, count, "" if count == 1 else "s")
     )
 
 
@@ -72,7 +100,7 @@ def _added(tool, now, before):
     """How many Undo steps a call added. In a full list of steps of one name ("AI: Box", again
     and again) one more changes nothing to see: a call that changes the design counts as one."""
     added = len(progress.added_steps(now, before))
-    if not added and now and len(now) == len(before) and len(now) >= 20:
+    if not added and now and len(now) == len(before) and len(now) >= undo_depth.FREECADS:
         return 0 if catalog.is_read_only(tool) or now != before else 1
     return added
 
@@ -86,10 +114,12 @@ def run_steps(ctx, args):
     steps = args["steps"]
     total = len(steps)
     before = _undo_lists()
-    made, rows, picture, failed = {}, [], None, None
+    made, rows, pictures, failed = {}, [], [], None
     watch, hint = approach_core.RepeatWatch(), ""
     count = {}  # design -> the changes of this call (Undo may keep fewer)
     ctx.began_design = False
+    open_before = set(App.listDocuments())
+    active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     try:
         with naming.held(), executor.told_at_the_end():
             for i, step in enumerate(steps, 1):
@@ -109,7 +139,8 @@ def run_steps(ctx, args):
                     count[name] = count.get(name, 0) + added
                 row, made[i] = _row(answer.get("text"))
                 rows.append("%d. %s" % (i, row))
-                picture = answer.get("image_png_base64") or picture
+                if answer.get("image_png_base64"):
+                    pictures.append(answer["image_png_base64"])
                 ctx.began_design = ctx.began_design or tool == "new_design"
                 if not catalog.is_read_only(tool):
                     hint = watch.note(tool, given, True, True) or hint
@@ -117,8 +148,17 @@ def run_steps(ctx, args):
                     before.setdefault(name, names if tool == "open_design" else [])
         doc = App.ActiveDocument
         lost = count.get(doc.Name, 0) - len(doc.UndoNames) if doc is not None else 0
+        kept = undo_depth.of(doc) if doc is not None else undo_depth.STEPS
         if failed and args.get("on_error") == "undo":
             _take_back(before, count)
+    except progress.Stopped:  # (nothing of it stays, as with any other call that is stopped)
+        _take_back(before, count)
+        for name in [n for n in App.listDocuments() if n not in open_before]:
+            App.closeDocument(name)
+        if active is not None and active in App.listDocuments():
+            App.setActiveDocument(active)
+        count.clear()
+        raise
     finally:  # (also when the run was stopped in the middle: what stands is one Undo step)
         for name, doc in App.listDocuments().items():
             try:
@@ -129,15 +169,44 @@ def run_steps(ctx, args):
                 undo_groups.note(name, new, ctx.title)
             except Exception as exc:
                 warn("AI: the undo of a run of steps: %s" % exc)
-    return _answer(args, rows, picture, failed, total, hint, _out_of_reach(lost))
+    return _answer(
+        args,
+        rows,
+        pictures[-batch_tools.PICTURES :],
+        failed,
+        total,
+        hint,
+        _out_of_reach(lost, kept),
+    )
 
 
-def _answer(args, rows, picture, failed, total, hint, lost):
+def _unused(doc, rows):
+    """The rows with "Nothing uses X yet" said once, for what nothing uses in the end (ten
+    parameters set again said it ten times)."""
+    from ... import parameters
+    from ..ops import core
+
+    def still(name):
+        return doc is None or not parameters.users_of(doc, name)
+
+    try:
+        return core.unused_once(rows, still)
+    except Exception as exc:
+        warn("AI: the parameters of a run of steps: %s" % exc)
+        return rows, ""
+
+
+def _answer(args, rows, pictures, failed, total, hint, lost):
+    picture, earlier = (pictures[-1], pictures[:-1]) if pictures else (None, None)
+    rows = _said_once(rows)
     doc = App.ActiveDocument
-    now = executor.summary(doc) if doc is not None else ""
+    now = executor.summary(doc) + executor.looks(doc) if doc is not None else ""
+    rows, unused = _unused(doc, rows)
+    if unused:
+        rows.append(unused)
     if failed is None:
         text = "Done: all %d steps. %s%s\n%s%s" % (total, now, lost, "\n".join(rows), hint)
-        return bridge_core.result(text, picture)
+        return bridge_core.result(text, picture, earlier_images=earlier)
     i, tool, why = failed
     why = _NOT_DONE.sub("", why)
     head = "Stopped at step %d of %d (%s): %s" % (i, total, tool, why)
@@ -161,4 +230,4 @@ def _answer(args, rows, picture, failed, total, hint, lost):
                 "\n".join(rows),
             )
         )
-    return dict(bridge_core.error_result(text), image_png_base64=picture)
+    return bridge_core.result(text, picture, True, earlier)

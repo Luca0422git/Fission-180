@@ -15,7 +15,8 @@ dialog and keeps it open."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, hole_common, insert_ui, log, mesh, mesh_near, mesh_progress, warn
+from . import bodies, commands, design_units, hole_common, insert_ui, log, mesh, mesh_near
+from . import mesh_progress, warn
 from . import mesh_core as core
 from .compat import QtCore, QtWidgets
 
@@ -696,9 +697,8 @@ class ReducePanel(_FaceGroupPicks, MeshPanel):
         self.reduce_target = self.combo(
             "Reduce Target", core.REDUCE_TARGETS, "Tolerance", self.changed
         )
-        self.tolerance = self.number(
-            "Tolerance", core.DEFAULT_TOLERANCE, "mm", lambda: self.changed()
-        )
+        start = design_units.start_length(core.DEFAULT_TOLERANCE, self.doc)
+        self.tolerance = self.number("Tolerance", start, "mm", lambda: self.changed())
         self.proportion = self.spin(
             "Proportion", core.DEFAULT_PROPORTION, 0.0, 100.0, self.changed, 1, 5.0
         )
@@ -866,7 +866,8 @@ class ShellPanel(MeshPanel):
     wait_text = "Click the closed mesh body to hollow."
 
     def build(self):
-        self.thickness = self.number("Thickness", core.DEFAULT_SHELL, "mm", lambda: self.changed())
+        start = design_units.start_length(core.DEFAULT_SHELL, self.doc)
+        self.thickness = self.number("Thickness", start, "mm", lambda: self.changed())
 
     def load(self, feature):
         self._quiet = True

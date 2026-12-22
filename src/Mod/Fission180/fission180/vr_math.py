@@ -364,6 +364,92 @@ def steady_weight(weight, speed):
     return 1.0 / (2.0 * math.pi * cutoff)
 
 
+class PullHold:
+    """The laser while the finger closes the trigger: pulling it turns the controller by up to a
+    degree before the press counts, so a click landed beside what was aimed at ("the Heisenberg
+    effect of spatial interaction", Bowman et al. 2001; Wolf et al., CHI 2020). From the first
+    touch of the trigger (TOUCH) until the press has gone out, the laser stays where it was BACK_S
+    earlier. Not longer than HOLD_S (a finger that rests on the trigger does not stop the laser),
+    and not while the hand turns more than TURN_DEG (it goes somewhere)."""
+
+    TOUCH = 0.05  # of the trigger's way, past where the finger rests on it
+    REST_S = 0.5  # how slowly a finger that stays pulled a little counts as resting there
+    CLOSED = 0.55  # vr_input.PRESS: the press counts from here
+    BACK_S = 0.03
+    HOLD_S = 0.25
+    TURN_DEG = 2.0
+
+    def __init__(self):
+        self._trail = []  # [(seconds ago, origin, direction)] with the finger off the trigger
+        self._held = None  # (origin, direction, the hand's direction then)
+        self._since = 0.0
+        self._armed = True  # the trigger was let go since the last hold
+        self._rest = 0.0  # how far the resting finger holds the trigger
+
+    def update(self, origin, direction, hand, trigger, dt):
+        """(origin, direction) of the laser this frame. hand: the unsmoothed aim direction."""
+        if origin is None:
+            self.__init__()
+            return None, None
+        dt = max(float(dt), 0.0)
+        if trigger < self._rest:
+            self._rest = float(trigger)
+        elif trigger < self.CLOSED:
+            self._rest += (trigger - self._rest) * follow_part(dt, self.REST_S)
+        if trigger < self._rest + self.TOUCH:
+            self._held, self._armed = None, True
+            self._trail = [(ago + dt, o, d) for ago, o, d in self._trail if ago + dt <= 3 * self.BACK_S]
+            self._trail.append((0.0, origin, direction))
+            return origin, direction
+        if self._armed:
+            self._armed, self._since = False, 0.0
+            older = [(o, d) for ago, o, d in self._trail if ago + dt >= self.BACK_S]
+            newest = (self._trail[-1][1:] if self._trail else None)
+            found = older[-1] if older else newest
+            self._held = found + (hand,) if found is not None else None
+            self._trail = []
+        if self._held is None:
+            return origin, direction
+        self._since += dt
+        turned = dot(self._held[2], normalized(hand)) < math.cos(math.radians(self.TURN_DEG))
+        if self._since > self.HOLD_S or turned:
+            self._held = None
+            return origin, direction
+        held = self._held
+        if trigger > self.CLOSED:
+            self._held = None  # (the press goes out this frame; then the press itself holds still)
+        return held[0], held[1]
+
+
+class SteadyPoint:
+    """The hand's place without its tremor, for the laser's ray: it follows with `weight`
+    (seconds), and never lies further than LIMIT metres from the hand, so a moving hand is
+    followed at once and the ray still starts at the controller. A tremor of 0.4 mm moved the
+    laser's end by 1 mm at arm's length, whatever was done to its direction (2026-12-22)."""
+
+    LIMIT = 0.0015
+
+    def __init__(self):
+        self.point = None
+
+    def update(self, target, dt, weight):
+        """The place now, or None for None (the next one starts afresh)."""
+        if target is None:
+            self.point = None
+            return None
+        target = tuple(float(c) for c in target)
+        if self.point is None or weight <= 0.0:
+            self.point = target
+            return target
+        now = add(self.point, mul(sub(target, self.point), follow_part(dt, weight)))
+        off = sub(now, target)
+        far = length(off)
+        if far > self.LIMIT:
+            now = add(target, mul(off, self.LIMIT / far))
+        self.point = now
+        return now
+
+
 class SteadyDirection:
     """A direction that follows another with a weight that falls as the other turns faster (the
     One Euro filter, see steady_weight): update(target, dt, weight) -> the direction now (unit),

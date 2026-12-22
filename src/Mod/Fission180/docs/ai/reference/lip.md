@@ -11,6 +11,8 @@ Fusion's Lip (Lip, Groove or Lip And Groove): a lip on the rim of one half of a 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `rim` | `inner` \| `outer` |  |  |  | the rim's whole inside / outside outline |
@@ -21,20 +23,20 @@ Fusion's Lip (Lip, Groove or Lip And Groove): a lip on the rim of one half of a 
 | `type` | `lip_and_groove` \| `lip` \| `groove` |  | `"lip_and_groove"` |  |  |
 | `guide` | `pull` \| `face` |  | `"pull"` |  |  |
 | `swap` | boolean |  | `false` |  |  |
-| `lip_width` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `lip_height` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `clearance` | number or string |  |  | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `clearance_height` | number or string |  |  | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `groove_width` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `groove_depth` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `lip_width` | number or string |  |  | > 0 | mm |
+| `lip_height` | number or string |  |  | > 0 | mm |
+| `clearance` | number or string |  |  | >= 0 | mm |
+| `clearance_height` | number or string |  |  | >= 0 | mm |
+| `groove_width` | number or string |  |  | > 0 | mm |
+| `groove_depth` | number or string |  |  | > 0 | mm |
 | `inner_draft` | number | deg |  | >= 0 | (degrees) |
 | `outer_draft` | number | deg |  | >= 0 | (degrees) |
-| `tip_radius` | number or string |  |  | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `root_radius` | number or string |  |  | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `tip_radius` | number or string |  |  | >= 0 | mm |
+| `root_radius` | number or string |  |  | >= 0 | mm |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 

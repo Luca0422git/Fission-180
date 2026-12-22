@@ -2,10 +2,52 @@
 
 ## Next
 
-Everything on the list is built. Open: "Not done, not confirmed" below. The parent session has to run
-`tools/fission180/make_ai_docs.py` after merging (one new AI tool, `sketch_in_space`, one new parity section):
-until then six checks of `test_ai_docs_contract` say the pages are out of date (with the pages
-written they pass: tried, then taken away again).
+Both lists are built. Two faults on `develop` for others to look at: end of "Tests run, second list". Open: "Not done, not confirmed" below. After merging, run
+`tools/fission180/make_ai_docs.py`: until then the checks of the AI's generated pages say they are out of
+date (`sketch_project` has a new kind, `sketch_in_space` two new constraints, extrude's `to` takes a point).
+
+VR sketching has its own report: `vr-sketching.md`.
+
+## Second list (2026-12-22)
+
+### Built
+
+| What | How to try it | Check |
+|---|---|---|
+| Symmetry between 3D curves | 3D Sketch on, CONSTRAINTS > Symmetry: two points (lines, arcs), then the plane's coloured square or a line | scenario `sketch3d_mirror` A |
+| Curvature at a 3D spline's end | CONSTRAINTS > Curvature: the spline, then the line it joins | `sketch3d_mirror` B; the finished edges' curvature measured in `sketch3d_constrain_check` 14 |
+| Extrude To Object on a point follows | Extrude, Extent To Object, click a 3D line's end or any corner; change it later | `extrude_point_check` (19), `sketch3d_mirror` C-D |
+| Intersection Curve: a plane as what it meets | CREATE > Project / Include: a circle, Next, a construction plane | `surface_curves_follow_check` 11 |
+| Spun Profile (new) | CREATE > Project / Include: a block, Next, one of the sketch's axes; Finish, Revolve or Extrude its area | scenario `sketch_spun_profile`; `spun_profile_check` (24); `test_sketch_spun_core` |
+| Project to Surface shows its result before OK and takes a direction | Along Vector, Direction, click an edge | `sketch_spun_profile` E; `surface_curves_follow_check` 10 |
+| The AI connector does all of these | `sketch_project` kind `spun_profile`; `sketch_in_space` `symmetric`, `curvature`; extrude `to` `{"point": ..., "of": ...}` | the headless tool run |
+
+### Fixed
+
+- **Project to Surface and Isoparametric curves landed in the wrong place** on a part whose component does not
+  stand at the origin, and **were lost when the part's outline changed** (an error, the curves stayed where they
+  were). 20 of the 30 first checks of `surface_curves_follow_check` failed before.
+- **Included curves, 3D constraints on a part and the point an extrude ends on jumped** when a component had been
+  moved and anything was computed again. Now they follow the part's changes and not its later moves, as in Fusion (an
+  Autodesk employee on the forum: a move after the sketch is computed after it), as Project already did here.
+- Many 3D curves (300 lines, 600 constraints): a drag step 0.35 s to 0.04 s without a window, 0.68 s to 0.31 s in the
+  window here (no graphics card); setting a dimension 0.58 s to 0.1 s; opening such a sketch about 1 s. Scenario
+  `sketch3d_many`.
+
+### Closed already
+
+- Intersection Curve was built here and on `parity/sketch` at the same time. When merging `develop` the other one was
+  kept (it can be edited again, and designs may use it already); this branch's was taken out, its two extras moved over.
+- Include 3D Geometry and Isoparametric Curve have what Fusion's have, apart from the fixes above.
+- Offset of a curve on a face, or of 3D curves: Fusion has neither (Autodesk's help: flat sketch curves only).
+
+### Not done, not confirmed
+
+- Spun Profile takes whole bodies; Fusion also single faces. A line of the open sketch itself cannot be the axis (its
+  two axes can). When the part later sweeps more separate areas than before, it says so and has to be made again. A plate
+  with 42 crossing holes takes about 10 s to work out, a usual part well under one.
+- Fusion's Projection Link box is not in the two new tools (Break Link does it for Intersection Curve).
+- Where a sketch stands in the timeline against a Move is not looked at: "later" means after the pick.
 
 ## Decision: which solver (written before building on it)
 
@@ -90,9 +132,6 @@ under a constraint, a moved component, save and open, an old design left as it w
 
 - Autodesk's help cannot be opened from here: the exact look of Fusion's 3D value boxes, and whether Fusion
   adds constraints to a typed 3D line, are guesses (marked in `parity/sketch.md`).
-- Symmetry and Curvature between 3D curves: not built (both still work on flat curves).
-- Extrude > To Object on the end of a 3D line takes its height at that moment and does not follow it later
-  (so for every corner picked there, 3D or not).
 - The manipulator has no turning handles: a slanted plane is reached by typing the angle and the rise.
 - Nothing here needs a full build.
 
@@ -112,6 +151,41 @@ under a constraint, a moved component, save and open, an old design left as it w
 One older check was changed because the behaviour changed on purpose: `sketch3d_follow` looked for the first
 tied 3D point, which is now the one on the origin; it skips that one.
 
+## Tests run, second list (2026-12-22)
+
+After the merge at `fea390687c`, everything once:
+
+- Unit suite in three parts: `Ran 2458 tests`, `Ran 2662 tests`, `Ran 2400 tests`; 8 failures.
+- Window: 219 scenarios, 4 failed twice: `ribbon_customize`, `look_unchanged`, `ribbon_sweep`, `sketch_spun_profile`.
+- Headless: `headless summary: 1143 calls, 3 failed, 230 tools called, 3 missing`; `docs summary: 271 items, 28 failed`;
+  `agent summary: 212 checks, 5 failed`; rebuild, rebuild-mcp and recognize 0 failed.
+- `xr_check: passed` (`fake: 515 checks, 0 failed`; `leave-exit: 25`, `leave-again: 16`, flat mode `85`, 0 failed).
+  Step 8, the characters on Android, was skipped: a piece is missing here.
+
+Then `develop` at `7c95e7df2f` (it holds this branch too): not everything again, only what had failed, this area's
+suites and the whole headless run.
+
+- Unit, what failed plus all sketch, theme and laser tests: `Ran 1024 tests`, 2 failures, both the same generated page
+  (`docs/ai/user/dev/lessons.md is out of date`): run `make_ai_docs.py`. The other earlier failures pass.
+- Window: `ribbon_customize`, `look_unchanged`, `ribbon_sweep`, `sketch2_project`, `sketch_intersection_curve` and all
+  13 `sketch3d_*` pass.
+- `sketch_spun_profile` failed again, by the scenario's own aim: its two clicks in Extrude fell on the arrow and on the
+  taper ring. It clicks beside them now and also checks that the circle was dropped: 3 of 3 on a slowed machine.
+- Headless: `headless summary: 1204 calls, 2 failed, 238 tools called, 0 missing`; `docs summary: 278 items, 0 failed`;
+  `agent summary: 212 checks, 0 failed`; `rebuild summary: 6 parts, 178 checks, 1 failed`; `rebuild-mcp summary: 15
+  checks, 0 failed`; `recognize summary: 71 parts, 0 failed`.
+- `check_waits.py`: fixed waits 0, timer paced 0. The VR checks were not run again on this `develop`.
+
+The fixture `theme_identity.json` got one new key, the new icon `sk_spun.svg`; nothing in it was changed.
+
+**Three failures left on `develop`, not from this branch and not touched here:**
+
+1. `inspect_design` calls 005 and 010: the check itself is wrong. `Fission180Tests/headless/speed_checks.py` line 59
+   calls `ancestorsOfShape`, which FreeCAD 1.1.4 does not have (it has `ancestorsOfType`). From `b3fd9575c7`.
+2. `rebuild`, "free form: the forged lever": with an empty body being rebuilt, Hole answers "Done" where it used to say
+   the body has no solid yet. It fails every time (2 of 2) and passed at `fea390687c`. Perhaps from `a165d9c597` (steps
+   work in the body that has the solid): then the hole goes into another body than the one meant. Not proven.
+
 ## Change list
 
 - 3D Sketch: type a line's length and angles while drawing it; the line keeps what you typed.
@@ -125,3 +199,10 @@ tied 3D point, which is now the one on the origin; it skips that one.
 - "Fully constrained" and the padlock count the 3D curves.
 - Pipes, sweeps and lofts along 3D curves follow their dimensions.
 - The AI connector can draw and dimension 3D curves.
+- Symmetry and Curvature work between 3D curves.
+- Extrude To Object: a corner or the end of a line is followed when it moves.
+- Intersection Curve also takes a plane.
+- New: Spun Profile, the outline a part sweeps when it turns.
+- Project to Surface shows its result before OK, and Along Vector takes a direction you click.
+- Projected, included and isoparametric curves stay on the part when it changes, also in components that were moved.
+- Sketches with hundreds of 3D curves are quicker to work in.

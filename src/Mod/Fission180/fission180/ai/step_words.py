@@ -58,6 +58,34 @@ def _hole(obj):
     return text
 
 
+def _blend_size(obj):
+    """ "radius 10 mm", "1 mm", "1 x 2 mm" or "1 mm at 30 degrees"."""
+    if obj.TypeId == "PartDesign::Fillet":
+        return "radius %s mm" % _num(obj.Radius)
+    kind = str(_of(obj, "ChamferType", ""))
+    if kind == "Two distances":
+        return "%s x %s mm" % (_num(obj.Size), _num(obj.Size2))
+    if kind == "Distance and Angle":
+        return "%s mm at %s degrees" % (_num(obj.Size), _num(obj.Angle))
+    return "%s mm" % _num(obj.Size)
+
+
+def _faces_rounded(obj):
+    """ "every edge of 2 faces, 10 in all, also round the 2 holes in them": a fillet by faces."""
+    base, names = obj.Base
+    faces = [base.Shape.getElement(n) for n in names if n.startswith("Face")]
+    if not faces:
+        return ""
+    edges = {edge.hashCode() for face in faces for edge in face.Edges}
+    holes = sum(len(face.Wires) - 1 for face in faces)
+    text = "every edge of %d face%s, %d in all" % (
+        len(faces), "" if len(faces) == 1 else "s", len(edges))  # fmt: skip
+    if holes:
+        text += ", also round the %s in %s (only outside: edges with on_faces, loop outer)" % (
+            "hole" if holes == 1 else "%d holes" % holes, "it" if len(faces) == 1 else "them")  # fmt: skip
+    return text
+
+
 # the one size that says most of a step, for the timeline's rows (a new step's answer has it in
 # its title): type -> (property, what it is)
 _SIZE = {
@@ -84,6 +112,18 @@ def row(obj):
         return ""
 
 
+def picked_edges(obj):
+    """(the solid before, ["Edge3", ...]) of a fillet or chamfer, FreeCAD's or Fission 180's own
+    (fillet_sets: two distances, chamfers of round edges); (None, []) of another step."""
+    if obj.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+        base, names = obj.Base
+    elif _of(obj, "Fission180Blend") and _of(obj, "Picks"):
+        base, names = obj.Picks
+    else:
+        return None, []
+    return base, [n for n in names if n.startswith("Edge")]
+
+
 def words(obj):
     """ "4 holes, M6x1 clearance (normal fit), 6.6 mm across, through, head 11 mm wide" or ""."""
     try:
@@ -93,8 +133,13 @@ def words(obj):
         if type_id == "PartDesign::Hole":
             return _hole(obj)
         if type_id in ("PartDesign::Fillet", "PartDesign::Chamfer"):
-            count = len([s for s in obj.Base[1] if s.startswith("Edge")])
-            return "%d edge%s" % (count, "" if count == 1 else "s") if count else ""
+            if not picked_edges(obj)[1]:
+                return _faces_rounded(obj)
+            count = len(picked_edges(obj)[1])
+            return "%d edge%s, %s" % (count, "" if count == 1 else "s", _blend_size(obj))
+        count = len(picked_edges(obj)[1])  # (Fission 180's own: two distances, round edges)
+        if count:
+            return "%d edge%s" % (count, "" if count == 1 else "s")
     except Exception as exc:
         warn("AI: the words for %s: %s" % (getattr(obj, "Name", "a step"), exc))
     return ""

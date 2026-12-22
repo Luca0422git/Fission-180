@@ -250,9 +250,12 @@ def _hide(obj):
 
 # -- coordinates -------------------------------------------------------------------------------
 def placement_of(obj):
-    """The global placement of the body `obj` belongs to (identity outside a body)."""
+    """The global placement of the body `obj` belongs to; outside a body, of its component (a
+    component's own origin plane), identity at the top of the design."""
     body = bodies.body_of(obj)
     try:
+        if body is None:
+            body = obj.getParentGeoFeatureGroup()
         return body.getGlobalPlacement() if body is not None else App.Placement()
     except Exception:
         return App.Placement()

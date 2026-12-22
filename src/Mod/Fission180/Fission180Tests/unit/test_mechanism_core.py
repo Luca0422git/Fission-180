@@ -203,6 +203,15 @@ class Others(unittest.TestCase):
         self.assertLessEqual(abs(mech.value("rack", "slide")), 5.0 + 1e-6)
         self.assertGreater(abs(mech.value("rack", "slide")), 0.5)
 
+    def test_upside_down_is_never_as_good_as_right(self):
+        """A joint whose axes point against each other exactly is as far from holding as can be."""
+        up, down = mc.frame(), mc.frame(rot=np.diag([1.0, -1.0, -1.0]))
+        mech = mc.Mechanism(
+            {"base": up, "bar": up}, "base", [mc.Joint("j", "slider", "bar", "base", up, up)]
+        )
+        rest, _rows = mech._held_by(mc.Joint("k", "revolute", "bar", "base", down, up), mech.state)
+        self.assertGreater(max(abs(r) for r in rest), mech.size)
+
     def test_ball_and_planar(self):
         poses = {"base": np.eye(4), "plate": at(10, 0), "stick": at(20, 0)}
         flat = mc.Joint("flat", "planar", "plate", "base", np.eye(4), at(10, 0))

@@ -97,7 +97,7 @@ def contour_pick():
 def contour_fields():
     h.check(
         "the outline is picked",
-        cam.box_text("geometry") != "Select edges",
+        not cam.box_text("geometry").startswith("Select"),
         cam.box_text("geometry"),
     )
     h.check("the Tool tab", cam.tab("Tool"))
@@ -313,7 +313,7 @@ def oval_pick():
 def oval_linking():
     h.check(
         "the outline is picked",
-        cam.box_text("geometry") != "Select edges",
+        not cam.box_text("geometry").startswith("Select"),
         cam.box_text("geometry"),
     )
     h.check("the Linking tab", cam.tab("Linking"))

@@ -17,11 +17,11 @@ Find worked examples: recipes (tested sequences of tool calls that build a commo
 | `op` | string |  |  |  | only golden models with this design-step op, e.g. sf_shell |
 | `tag` | string |  |  |  | only examples with this tag, e.g. fillet |
 | `kind` | `all` \| `recipe` \| `golden` |  | `"all"` |  | which examples |
-| `limit` | integer |  | `10` | >= 1, <= 50 | how many to answer |
+| `limit` | integer |  | `3` | >= 1, <= 50 | how many to answer |
 
 ## Answer
 
-A plain sentence, then JSON with: `results`, `total`. The example below shows a real one.
+A plain sentence. The example below shows a real one.
 
 ## Errors
 
@@ -42,12 +42,10 @@ The call:
 The answer:
 
 ```text
-3 of 157 examples (read one with docs_read and its uri; a golden model's steps are design steps, the tools that build them are listed):
-{"results":[
-{"kind":"recipe","id":"flange-bolt-pattern","title":"Recipe: flange with a bolt circle","tags":["flange","bolt-pattern","pcd","revolve","hole","circular_pattern","fillet","chamfer","turned-part"],"ops":[],"tools":["new_design","create_sketch","revolve","hole","undo","circular_pattern","query_geometry","fillet","chamfer","diff_design","check_design","inspect_design"],"note":"A pipe flange: a 100 mm disc, 10 mm thick, with a 40 mm hub 30 mm tall, a 20 mm bore, a","calls":14,"uri":"fission180://docs/recipes/flange-bolt-pattern.md","score":17.668},
-{"kind":"golden","id":"pattern_circ_faces_bolt_circle","title":"Disc r40x10: the wall of a hole r4 patterned around Z, Full, 6 (Pattern Type Faces)","tags":["pattern","circular","faces","fusion-dialog"],"ops":["sketch","extrude","circular_pattern"],"tools":["create_sketch","extrude","circular_pattern"],"note":"The picked wall is closed with the top and bottom faces into the hole's cylinder, which is cut at 60 degree steps. V = pi*40^2*10 - 6*pi*4^2*10; A = 2*1600pi + 2pi*40*10 - 12*16pi + 6*2pi*4*10 (same as flange_polar_holes).","known_gap":false,"uri":"fission180://examples/golden/pattern_circ_faces_bolt_circle","score":13.491},
-{"kind":"recipe","id":"threaded-fastener","title":"Recipe: threaded fastener (hex bolt M8 x 30)","tags":["bolt","screw","fastener","thread","hexagon","polygon","chamfer","modeled-thread"],"ops":[],"tools":["new_design","create_sketch","extrude","chamfer","inspect_design","thread","diff_design","check_design"],"note":"A hex head bolt M8 x 30: a 13 mm across-flats head 5.3 mm high (ISO 4017), a 30 mm shank","calls":10,"uri":"fission180://docs/recipes/threaded-fastener.md","score":9.531}],
-"total":157}
+3 of 161 examples, best first (docs_read with its path gives all its calls); more with limit:
+- recipes/flange-bolt-pattern.md: flange with a bolt circle. A pipe flange: a 100 mm disc, 10 mm thick, with a 40 mm hub 30 mm tall, a 20 mm bore, a 3 mm fillet where the hub meets the disc, and six 9 mm bolt holes (for M8) on a. Tools: create_sketch, revolve, hole, undo, circular_pattern, query_geometry, fillet, chamfer, ...
+- recipes/threaded-fastener.md: threaded fastener (hex bolt M8 x 30). A hex head bolt M8 x 30: a 13 mm across-flats head 5.3 mm high (ISO 4017), a 30 mm shank of 8 mm with a 0.8 mm chamfer at its end, and a real (modeled) M8 x 1.25 thread. Tools: create_sketch, extrude, chamfer, thread, diff_design
+- golden/pattern_circ_faces_bolt_circle: Disc r40x10: the wall of a hole r4 patterned around Z, Full, 6 (Pattern Type Faces). The picked wall is closed with the top and bottom faces into the hole's cylinder, which is cut at 60 degree steps. Tools: create_sketch, extrude, circular_pattern
 ```
 
 ## More argument examples

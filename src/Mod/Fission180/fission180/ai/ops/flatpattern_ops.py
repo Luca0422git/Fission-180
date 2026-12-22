@@ -31,6 +31,11 @@ def _one(shape, selector, kind, step, what):
     return names[0]
 
 
+def one_face(body, selector):
+    """The face of the body's solid a selector picks (the AI's edit_step on a flat pattern)."""
+    return _one(body.Shape, selector, "faces", {"op": "edit_step"}, "face")
+
+
 def op_sf_sm_convert(self, step):
     from fission180 import sm_convert
 
@@ -52,6 +57,7 @@ def op_sf_sm_convert(self, step):
 def op_sf_flat_pattern(self, step):
     from fission180 import flatpattern
 
+    self.work_in_the_solid("unfold")
     shape = self.body.Shape
     face = _one(shape, step["face"], "faces", step, "face")
     try:

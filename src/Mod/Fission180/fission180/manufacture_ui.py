@@ -325,7 +325,9 @@ def refresh_view(force=False):
         setup = active_setup(doc)
         dialog = taskui.current()
         own = getattr(dialog, "cam_view", None) if dialog is not None else None
-        shown = [o.Name for o in shown_ops(doc)]
+        # (a new operation's dialog: the other toolpaths would lie over what is to be picked)
+        ops = [] if getattr(dialog, "hides_paths", False) else shown_ops(doc)
+        shown = [o.Name for o in ops]
         key = (
             doc.Name if doc is not None else None,
             setup.Name if setup is not None else None,
@@ -350,7 +352,7 @@ def refresh_view(force=False):
             return  # (Simulate draws its own stock)
         manufacture_view.show_setup(doc, frame, stock=not getattr(setup, "Suppressed", False))
         lists = []
-        for op in shown_ops(doc):
+        for op in ops:
             if cam.setup_of(op) is setup and cam.state(op, setup) in ("valid", "stale"):
                 lists.append(cam.segments(op))
         manufacture_view.show_paths(doc, frame, lists)

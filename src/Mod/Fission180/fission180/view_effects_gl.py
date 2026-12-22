@@ -20,8 +20,11 @@ darkened with the face they lie on.
 """
 
 import ctypes
+import time
 
-from . import lighting_core
+from . import effects_core, lighting_core
+
+CLOCK = time.perf_counter  # (tests drive their own)
 
 # -- OpenGL's numbers ----------------------------------------------------------------------------
 READ_FB, DRAW_FB, FRAMEBUFFER = 0x8CA8, 0x8CA9, 0x8D40
@@ -47,6 +50,9 @@ _p = ctypes.c_void_p
 _FUNCTIONS = {
     "glGetIntegerv": (None, _u, _p),
     "glGetFloatv": (None, _u, _p),
+    "glGetString": (ctypes.c_char_p, _u),
+    "glReadPixels": (None, _i, _i, _i, _i, _u, _u, _p),
+    "glScissor": (None, _i, _i, _i, _i),
     "glGetError": (_u,),
     "glFinish": (None,),
     "glEnable": (None, _u),
@@ -105,21 +111,53 @@ _FUNCTIONS = {
 }
 
 
+def _quietly(text):
+    """The compiler's own words, for whoever looks into it: FreeCAD's log file, not the person."""
+    try:
+        import FreeCAD as App
+
+        App.Console.PrintLog("[Fission 180] %s\n" % text.strip())
+    except Exception:
+        pass
+
+
 class Unavailable(Exception):
     """This computer's OpenGL cannot draw an effect (the text says why)."""
+
+
+def _address(context, name):
+    address = context.getProcAddress(name.encode())
+    return int(address) if address else 0
 
 
 class GL:
     """The OpenGL functions of the current context, called by name: gl.glClear(...)."""
 
     def __init__(self, context):
+        self.missing = []
+        kind = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)
         for name, (result, *arguments) in _FUNCTIONS.items():
-            address = context.getProcAddress(name.encode())
-            address = int(address) if address else 0
-            if not address:
-                raise Unavailable("the graphics driver has no %s" % name)
-            kind = getattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE)
-            setattr(self, name, kind(result, *arguments)(address))
+            address = _address(context, name)
+            if address:
+                setattr(self, name, kind(result, *arguments)(address))
+            else:
+                self.missing.append(name)
+
+    def words(self, what):
+        try:
+            return (self.glGetString(what) or b"").decode("latin-1")
+        except AttributeError:
+            return ""
+
+    def errors(self):
+        """OpenGL's own list of mistakes since the last call, emptied."""
+        found = []
+        while len(found) < 20:  # (a lost context answers for ever)
+            code = self.glGetError()
+            if not code:
+                break
+            found.append(code)
+        return found
 
     def integer(self, what, count=1):
         box = (_i * max(4, count))()
@@ -298,14 +336,15 @@ class Program:
             if not ok[0]:
                 text = ctypes.create_string_buffer(1000)
                 gl.glGetShaderInfoLog(shader, 999, None, text)
-                raise Unavailable("the %s shader: %s" % (name, text.value.decode("utf-8", "replace")))
+                _quietly("effects: the %s shader: %s" % (name, text.value.decode("utf-8", "replace")))
+                raise Unavailable("the graphics driver does not take its shader")
             gl.glAttachShader(self.number, shader)
             gl.glDeleteShader(shader)  # (goes with the program)
         gl.glLinkProgram(self.number)
         ok = (_i * 1)()
         gl.glGetProgramiv(self.number, LINK_OK, ok)
         if not ok[0]:
-            raise Unavailable("the %s shader does not link" % name)
+            raise Unavailable("the graphics driver cannot put its shader together (%s)" % name)
 
     def use(self, **values):
         gl = self.gl
@@ -395,6 +434,7 @@ class Target:
 
 
 SHADOW_SIZE = 2048
+TRIAL = 32  # pixels of a trial picture
 
 
 LEFT = []  # [("texture" or "program", number)] of closed views
@@ -424,9 +464,194 @@ class Painter:
         self.mirrored = False
         self.effects = True
         self.depth_form = None  # the view buffer's kind of depth, once found
-        # (a card may have fewer samples than asked for: it takes what it has)
-        self.most_samples = self.gl.integer(MAX_SAMPLES)
+        self.failed = {}  # effect -> why; it is left out from then on, the frame goes on
+        self.tried = set()  # effects whose trial picture came out right
+        self.measuring = False
+        self.costs = {}  # effect -> ms of this frame, while measuring
+        self.frames = 0
+        self._ask()
         self.shadows_drawn = 0  # (tests: only drawn again when something changed)
+
+    # -- what this card can do ------------------------------------------------------------------
+    def _ask(self):
+        gl = self.gl
+        self.card = " | ".join(gl.words(w) for w in (0x1F00, 0x1F01, 0x1F02))
+        self.most_samples = self.most_texture = 0
+        extensions = ()
+        if "glGetIntegerv" not in gl.missing and "glGetError" not in gl.missing:
+            self.most_texture = gl.integer(0x0D33)
+            self.most_samples = gl.integer(MAX_SAMPLES)  # (unknown to an old driver: 0)
+            extensions = gl.words(0x1F03).split()
+            gl.errors()
+        self.shadow_size = min(SHADOW_SIZE, self.most_texture)
+        self.cannot = effects_core.what_card_can(
+            gl.words(0x1F02),
+            gl.words(0x8B8C),
+            extensions,
+            gl.missing,
+            self.most_texture,
+            self.most_samples,
+        )
+
+    def ready(self, want, effect):
+        """Whether `effect` is asked for and works here. The first time it draws a small trial
+        picture off screen with the effect's own code and looks at the result: a shader that
+        does not compile, a buffer the card refuses or a wrong picture shows there, not in the
+        design."""
+        if not want[effect] or effect in self.failed:
+            return False
+        if effect in self.cannot:
+            self.failed[effect] = self.cannot[effect]
+            return False
+        if effect not in self.tried:
+            try:
+                self._aside(lambda: getattr(self, "_trial_" + effect)(want))
+                self.tried.add(effect)
+            except Exception as exc:
+                self.failed[effect] = str(exc)
+                return False
+        return True
+
+    def _attempt(self, effects, run):
+        """run() for these effects in a frame; False (and they are given up) when it fails.
+        OpenGL is asked for mistakes in the first frames."""
+        checking = self.frames < 3
+        if checking:
+            self.gl.errors()
+        try:
+            if self.measuring:
+                self.gl.glFinish()
+                began = CLOCK()
+            run()
+            if self.measuring:
+                self.gl.glFinish()
+                took = (CLOCK() - began) * 1000.0
+                self.costs[effects[-1]] = self.costs.get(effects[-1], 0.0) + took
+            wrong = self.gl.errors() if checking else []
+            if wrong:
+                raise Unavailable("the graphics driver reports error 0x%x" % wrong[0])
+            return True
+        except Exception as exc:
+            for effect in effects:
+                self.failed[effect] = str(exc)
+            return False
+
+    def _aside(self, run):
+        """run() and then every buffer, camera and setting as it was."""
+        gl = self.gl
+        view = gl.integer(FB_BINDING)
+        x, y, w, h = gl.integer(VIEWPORT, 4)
+        try:
+            self._nested(lambda _size: run(), None)
+        finally:
+            gl.glUseProgram(0)
+            gl.glBindFramebuffer(FRAMEBUFFER, view)
+            gl.glViewport(x, y, w, h)
+            self._drop("stage", "depth", "shade", "mirror", "samples")
+            self.depth_form = None
+            self.shadow_stamp = None
+
+    def _stage(self, half):
+        """A small white picture to try on: nothing in its left half, a flat face (half: 0.5
+        deep) in its right one."""
+        gl = self.gl
+        stage = self._target("stage", TRIAL, TRIAL)
+        gl.glBindFramebuffer(FRAMEBUFFER, stage.number)
+        gl.glViewport(0, 0, TRIAL, TRIAL)
+        plain = (_f * 16)(*[1.0 if i % 5 == 0 else 0.0 for i in range(16)])
+        for which in (PROJECTION, MODELVIEW):
+            gl.glMatrixMode(which)
+            gl.glLoadMatrixf(plain)
+        for what in (SCISSOR_TEST, LIGHTING, CULL_FACE, ALPHA_TEST, BLEND, POLYGON_STIPPLE, FOG):
+            gl.glDisable(what)
+        gl.glPolygonMode(FRONT_AND_BACK, FILL)
+        self._clear((1.0, 1.0, 1.0), 1.0)
+        if half:
+            gl.glEnable(SCISSOR_TEST)
+            gl.glScissor(TRIAL // 2, 0, TRIAL // 2, TRIAL)
+            gl.glClearDepth(0.5)
+            gl.glClear(DEPTH_BIT)
+            gl.glDisable(SCISSOR_TEST)
+        gl.glDepthMask(0)
+        return stage
+
+    def _clear(self, colour, depth):
+        gl = self.gl
+        gl.glColorMask(1, 1, 1, 1)
+        gl.glDepthMask(1)
+        gl.glClearColor(*colour, 1.0)
+        gl.glClearDepth(depth)
+        gl.glClear(COLOR_BIT | DEPTH_BIT)
+
+    def _seen(self, x, y):
+        """(r, g, b) 0..1 of the bound picture's pixel."""
+        box = (ctypes.c_ubyte * 4)()
+        self.gl.glReadPixels(x, y, 1, 1, RGBA, UBYTE, box)
+        return tuple(c / 255.0 for c in box[:3])
+
+    def _expect(self, what, x, y, colour):
+        seen = self._seen(x, y)
+        wrong = self.gl.errors()
+        if wrong:
+            raise Unavailable("the graphics driver reports error 0x%x in a trial picture" % wrong[0])
+        if max(abs(a - b) for a, b in zip(seen, colour)) > 0.08:
+            raise Unavailable(
+                "a trial picture came out wrong (%s: %s, not %s)"
+                % (what, *("%.2f %.2f %.2f" % c for c in (seen, colour)))
+            )
+
+    def _trial_shade(self, shadow):
+        gl = self.gl
+        gl.errors()
+        light = None
+        if shadow:  # something nearer the light than everything: all in shadow
+            light = self._target("light", self.shadow_size, self.shadow_size)
+            gl.glBindFramebuffer(FRAMEBUFFER, light.number)
+            gl.glDisable(SCISSOR_TEST)
+            self._clear((0.0, 0.0, 0.0), 0.0)
+        stage = self._stage(half=True)
+        want = {"shadow": shadow, "occlusion": not shadow}
+        self._shade(dict(want, key=(0.0, 0.0, -1.0), ball=((0.0, 0.0, 0.0), 1.0)), light)
+        gl.glBindFramebuffer(FRAMEBUFFER, stage.number)
+        left = 1.0 - (SHADOW if shadow else 0.0)
+        self._expect("the background", TRIAL // 4, TRIAL // 2, (1.0, 1.0, 1.0))
+        self._expect("a face", TRIAL * 3 // 4, TRIAL // 2, (left, left, left))
+
+    def _trial_shadow(self, _want):
+        self._trial_shade(True)
+
+    def _trial_occlusion(self, _want):
+        self._trial_shade(False)
+
+    def _trial_mirror(self, _want):
+        gl = self.gl
+        gl.errors()
+        target = self._target("mirror", TRIAL, TRIAL)
+        gl.glBindFramebuffer(FRAMEBUFFER, target.number)
+        gl.glDisable(SCISSOR_TEST)
+        self._clear((1.0, 0.0, 0.0), 1.0)
+        self._stage(half=False)
+        self._mirror({"ball": ((0.0, 0.0, 0.0), 1.0), "ground": 0.0})
+        rest = 1.0 - REFLECTION
+        self._expect("the ground", TRIAL // 2, TRIAL // 2, (1.0, rest, rest))
+
+    def _trial_samples(self, want):
+        gl = self.gl
+        gl.errors()
+        if gl.integer(SAMPLES) > 1:
+            return  # (the view has samples of its own)
+        stage = self._stage(half=False)
+        many = self._target("samples", TRIAL, TRIAL, min(want["samples"], self.most_samples))
+        gl.glBindFramebuffer(READ_FB, stage.number)
+        gl.glBindFramebuffer(DRAW_FB, many.number)
+        self._whole(TRIAL, TRIAL, COLOR_BIT)
+        gl.glBindFramebuffer(READ_FB, stage.number)
+        gl.glBindFramebuffer(DRAW_FB, stage.number)
+        self._clear((1.0, 0.0, 0.0), 1.0)
+        gl.glBindFramebuffer(READ_FB, many.number)
+        self._whole(TRIAL, TRIAL, COLOR_BIT)
+        gl.glBindFramebuffer(FRAMEBUFFER, stage.number)
+        self._expect("smoothed", TRIAL // 2, TRIAL // 2, (1.0, 1.0, 1.0))  # (white came back)
 
     # -- keeping pictures -----------------------------------------------------------------------
     def _target(self, name, width, height, samples=0, depth=None):
@@ -479,40 +704,61 @@ class Painter:
     def before(self, want, effects=True):
         """effects False: this frame does without them (Budget), their pictures are kept."""
         gl = self.gl
+        self.effects = effects
+        self.costs = {}
+        self.held = None
+        self.shaded = self.mirrored = False
+        self._sweep()
         view = gl.integer(FB_BINDING)
         x, y, w, h = gl.integer(VIEWPORT, 4)
-        self.effects = effects
-        self._sweep()
+        if effects:
+            for effect, run in (("shadow", self._light_picture), ("mirror", self._mirror_picture)):
+                if self.ready(want, effect):
+                    self._attempt([effect], lambda: self._aside_view(run, want, w, h, view, x, y))
+            occlusion, shadow = self.ready(want, "occlusion"), self.ready(want, "shadow")
+            self.shaded = occlusion or shadow
+            self.mirrored = self.ready(want, "mirror")
+            for name, used in (
+                ("light", shadow),
+                ("mirror", self.mirrored),
+                ("depth", self.shaded),
+                ("shade", self.shaded),
+            ):
+                if not used:
+                    self._drop(name)
+        if gl.integer(SAMPLES) > 1:  # (a view made with Anti-Aliasing on has its own samples)
+            (gl.glEnable if want["samples"] else gl.glDisable)(MULTISAMPLE)
+        elif not want["samples"]:
+            self._drop("samples")
+        elif effects and self.ready(want, "samples"):
+            if not self._attempt(["samples"], lambda: self._begin_samples(want, view, x + w, y + h)):
+                self.held = None
+                gl.glBindFramebuffer(FRAMEBUFFER, view)
+        self.began = CLOCK()
+
+    def _aside_view(self, run, want, w, h, view, x, y):
+        gl = self.gl
         try:
-            if effects:
-                self._pictures(want, w, h)
+            run(want, w, h)
         finally:
             gl.glBindFramebuffer(FRAMEBUFFER, view)
             gl.glViewport(x, y, w, h)
-        self.held = None
-        if gl.integer(SAMPLES) > 1:  # (a view made with Anti-Aliasing on has its own samples)
-            (gl.glEnable if want["samples"] else gl.glDisable)(MULTISAMPLE)
-            self._drop("samples")
-        elif want["samples"] and not effects:
-            pass  # (jagged while the view turns on a weak card, smooth when it rests)
-        elif want["samples"]:
-            count = min(want["samples"], self.most_samples)
-            if count < 2:
-                return  # (no smooth edges on this card; the other effects go on)
-            target = self._target("samples", x + w, y + h, count)
-            gl.glBindFramebuffer(READ_FB, view)
-            gl.glBindFramebuffer(DRAW_FB, target.number)
-            self._whole(x + w, y + h, COLOR_BIT)
-            gl.glBindFramebuffer(FRAMEBUFFER, target.number)
-            gl.glPushAttrib(ALL_ATTRIB)  # (see-through things drawn last leave depth unwritable)
-            gl.glDepthMask(1)
-            gl.glClearDepth(1.0)
-            gl.glClear(DEPTH_BIT)
-            gl.glPopAttrib()
-            gl.glEnable(MULTISAMPLE)
-            self.held = view
-        else:
-            self._drop("samples")
+
+    def _begin_samples(self, want, view, w, h):
+        gl = self.gl
+        # (a card may have fewer samples than asked for: it takes what it has)
+        target = self._target("samples", w, h, min(want["samples"], self.most_samples))
+        gl.glBindFramebuffer(READ_FB, view)
+        gl.glBindFramebuffer(DRAW_FB, target.number)
+        self._whole(w, h, COLOR_BIT)
+        gl.glBindFramebuffer(FRAMEBUFFER, target.number)
+        gl.glPushAttrib(ALL_ATTRIB)  # (see-through things drawn last leave depth unwritable)
+        gl.glDepthMask(1)
+        gl.glClearDepth(1.0)
+        gl.glClear(DEPTH_BIT)
+        gl.glPopAttrib()
+        gl.glEnable(MULTISAMPLE)
+        self.held = view
 
     def _whole(self, w, h, bits):
         self.gl.glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, bits, NEAREST)
@@ -520,38 +766,33 @@ class Painter:
     def after(self):
         view, self.held = self.held, None
         target = self.targets.get("samples")
-        if view is None or target is None:
-            return
+        if view is not None and target is not None:
+            if not self._attempt(["samples"], lambda: self._end_samples(view, target)):
+                self.gl.glBindFramebuffer(FRAMEBUFFER, view)
+        self.frames += 1
+
+    def _end_samples(self, view, target):
         gl = self.gl
         gl.glBindFramebuffer(READ_FB, target.number)
         gl.glBindFramebuffer(DRAW_FB, view)
         self._whole(*target.size, COLOR_BIT)
         gl.glBindFramebuffer(FRAMEBUFFER, view)
 
-    def _pictures(self, want, w, h):
-        gl = self.gl
-        if want["shadow"]:
-            size = SHADOW_SIZE
-            target = self._target("light", size, size)
-            if self.shadow_stamp != want["stamp"]:
-                gl.glBindFramebuffer(FRAMEBUFFER, target.number)
-                self._blank(size, size)
-                self._nested(want["draw_light"], size)
-                self.shadow_stamp = want["stamp"]
-                self.shadows_drawn += 1
-        else:
-            self._drop("light")
-            self.shadow_stamp = None
-        self.mirrored = bool(want["mirror"])
-        if self.mirrored:
-            target = self._target("mirror", w, h)
-            gl.glBindFramebuffer(FRAMEBUFFER, target.number)
-            self._blank(w, h)
-            self._nested(want["draw_mirror"], (w, h))
-        else:
-            self._drop("mirror")
-        if not (want["shadow"] or want["occlusion"]):
-            self._drop("depth", "shade")
+    def _light_picture(self, want, _w, _h):
+        size = self.shadow_size
+        target = self._target("light", size, size)
+        if self.shadow_stamp != want["stamp"]:
+            self.gl.glBindFramebuffer(FRAMEBUFFER, target.number)
+            self._blank(size, size)
+            self._nested(want["draw_light"], size)
+            self.shadow_stamp = want["stamp"]
+            self.shadows_drawn += 1
+
+    def _mirror_picture(self, want, w, h):
+        target = self._target("mirror", w, h)
+        self.gl.glBindFramebuffer(FRAMEBUFFER, target.number)
+        self._blank(w, h)
+        self._nested(want["draw_mirror"], (w, h))
 
     def _nested(self, draw, size):
         """Coin draws the bodies in the middle of drawing something else: OpenGL's settings,
@@ -586,9 +827,13 @@ class Painter:
 
     def scene(self, want):
         gl = self.gl
-        shade = want["shadow"] or want["occlusion"]
-        if not self.effects or not (shade or self.mirrored):
+        if self.measuring and self.held is not None:
+            gl.glFinish()  # drawing the bodies with several samples a pixel: about half is theirs
+            self.costs["samples"] = self.costs.get("samples", 0.0) + (CLOCK() - self.began) * 500.0
+        if not (self.shaded or self.mirrored):
             return
+        view = gl.integer(FB_BINDING)
+        x, y, w, h = gl.integer(VIEWPORT, 4)
         gl.glPushAttrib(ALL_ATTRIB)
         try:
             for what in (LIGHTING, CULL_FACE, ALPHA_TEST, SCISSOR_TEST, POLYGON_STIPPLE, FOG):
@@ -597,11 +842,16 @@ class Painter:
                 gl.glDisable(CLIP_PLANE0 + plane)
             gl.glPolygonMode(FRONT_AND_BACK, FILL)
             gl.glDepthMask(0)
-            if shade:
-                self._shade(want)
+            if self.shaded:
+                on = {e: bool(want[e]) and e not in self.failed for e in ("shadow", "occlusion")}
+                light = self.targets.get("light") if on["shadow"] else None
+                self._attempt([e for e in on if on[e]], lambda: self._shade(dict(want, **on), light))
             if self.mirrored:
-                self._mirror(want)
+                gl.glBindFramebuffer(FRAMEBUFFER, view)
+                gl.glViewport(x, y, w, h)
+                self._attempt(["mirror"], lambda: self._mirror(want))
         finally:
+            gl.glBindFramebuffer(FRAMEBUFFER, view)  # (whatever went wrong: the view goes on)
             gl.glUseProgram(0)
             for unit in (1, 0):
                 gl.glActiveTexture(TEXTURE0 + unit)
@@ -619,7 +869,7 @@ class Painter:
             gl.glVertex3f(x, y, 0.0)
         gl.glEnd()
 
-    def _shade(self, want):
+    def _shade(self, want, light):
         gl = self.gl
         view = gl.integer(FB_BINDING)
         x, y, w, h = gl.integer(VIEWPORT, 4)
@@ -634,7 +884,6 @@ class Painter:
         centre, ball = want["ball"]
         rows = lighting_core.shadow_matrix(want["key"], centre, ball)
         key = [-sum(eye[r][c] * want["key"][c] for c in range(3)) for r in range(3)]
-        light = self.targets.get("light") if want["shadow"] else None
         self._texture(1, light.depth if light is not None else 0)
         self._texture(0, depth.depth)
         self._program("shade", SCREEN, SHADE).use(
@@ -649,7 +898,7 @@ class Painter:
             occlusion=OCCLUSION if want["occlusion"] else 0.0,
             shadow=SHADOW if light is not None else 0.0,
             lift=ball * 0.004,
-            shadowPixel=1.0 / SHADOW_SIZE,
+            shadowPixel=1.0 / self.shadow_size,
             grain=1.0 / 65536.0 if self.depth_form[0] == 0x81A5 else 1.0 / 16777216.0,
         )
         self._cover()
@@ -672,9 +921,7 @@ class Painter:
                 self._drop("depth")
                 self.targets["depth"] = Target(gl, w, h, depth=form)
             target = self._target("depth", w, h, depth=form)
-            for _old in range(20):  # (errors from before are not ours)
-                if not gl.glGetError():
-                    break
+            gl.errors()  # (from before: not ours)
             gl.glBindFramebuffer(READ_FB, view)
             gl.glBindFramebuffer(DRAW_FB, target.number)
             gl.glBlitFramebuffer(x, y, x + w, y + h, 0, 0, w, h, DEPTH_BIT, NEAREST)

@@ -11,6 +11,8 @@ Fusion's Pattern on Path: repeat features, faces or the body along a sketch curv
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `features` | array of strings |  |  | at least 1 item(s) | Pattern Type Features: the steps to repeat |
@@ -22,16 +24,16 @@ Fusion's Pattern on Path: repeat features, faces or the body along a sketch curv
 | `compute` | `optimized` \| `identical` \| `adjust` |  |  |  | Compute Option |
 | `path` (required) | object |  |  |  | {"sketch": id}, {"sketch": id, "curve": i} or {"sketch": id, "edge": n} |
 | `quantity` | integer | count | `2` | >= 1 |  |
-| `distance` | number or string |  | `20` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `distance` | number or string |  | `20` |  | (mm) |
 | `distribution` | `extent` \| `spacing` |  | `"extent"` |  |  |
 | `direction_type` | `one` \| `symmetric` |  | `"one"` |  |  |
 | `orientation` | `identical` \| `path` |  | `"identical"` |  |  |
 | `start_point` | number |  |  | >= 0, <= 1 | 0 (start) .. 1 (end) |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 

@@ -18,6 +18,7 @@ import FreeCAD as App
 
 
 from . import bodies, curve_pick, curves, loft_dots_ui, preview, surface, taskui, ui_icon_path
+from . import design_units
 from . import value_limits
 from . import warn
 from . import surface_core as core
@@ -25,6 +26,7 @@ from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtWidgets
 from .surface_pick import RED, CellPicker, ShapeOverlay
 from .neon_scene_core import Live
+from .number_box import NumberBox
 
 PICKED_COLOR = Live((0.12, 0.53, 0.90), "pick")
 GREEN = (0.20, 0.75, 0.35)
@@ -133,7 +135,8 @@ class SurfacePanel(BodyPanel):
         spec = core.spec(self.kind)
         self.title = spec["title"]
         self.icon = spec["icon"]
-        self.options = core.with_defaults(self.kind)
+        start = core.with_defaults(self.kind)
+        self.options = design_units.start_values(start, ("tolerance",), doc)
         self.picks = {b[0]: [] for b in self.boxes}
         self.formulas = {}
         self.rows = {}
@@ -2251,7 +2254,7 @@ class PatchPanel(SurfacePanel):
             box.currentIndexChanged.connect(
                 lambda *_a, i=index: self._guarded(lambda: self._edge_chosen(i))
             )
-            weight = QtWidgets.QDoubleSpinBox()
+            weight = NumberBox()
             weight.setObjectName("Fission180Surface_edge_weight_%d" % (index + 1))
             weight.setToolTip(WEIGHT_TIP)
             weight.setRange(*core.WEIGHT_RANGE)
@@ -3378,7 +3381,8 @@ class BoundaryFillPanel(SurfacePanel):
         try:
             self.list.clear()
             for i, cell in enumerate(self.cell_data):
-                item = QtWidgets.QListWidgetItem(core.cell_name(i, cell["size"], True))
+                name = design_units.in_design_units(core.cell_name(i, cell["size"], True), self.doc)
+                item = QtWidgets.QListWidgetItem(name)
                 item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
                 item.setCheckState(QtCore.Qt.Checked if self._is_chosen(i) else QtCore.Qt.Unchecked)
                 self.list.addItem(item)

@@ -33,6 +33,7 @@ Fission180Tests/golden/manufacture_schema.py.
       tool      type flat | ball | bull | face | chamfer | drill | spot | tap (pitch), diameter (mm), and
                 anything of manufacture_core.TOOL_DEFAULTS (number, flutes, cutting {...})
       chain     edges: the whole closed loop each picked edge belongs to (as a click does)
+      sketch    a sketch step: all its curves and its texts are the geometry
       options   the dialog's tabs: geometry, heights {clearance | retract | feed | top |
                 bottom: {"from", "offset"}}, passes, linking, feeds
       generate  make the toolpath now (default true)
@@ -102,7 +103,7 @@ def _pick(self, spec, what):
 
 def op_cam_setup(self, step):
     cam = _cam()
-    options = {k: step[k] for k in ("stock", "wcs", "post") if k in step}
+    options = {k: step[k] for k in ("stock", "wcs", "post", "machine") if k in step}
     stock = dict(options.get("stock") or {})
     wcs = dict(options.get("wcs") or {})
     stock_body = stock.pop("stock_body", None)
@@ -170,7 +171,27 @@ def _refs(self, step, setup):
             refs += [(body, name) for name in names]
     except selectors.SelectionError as exc:
         raise BuildError("cam_operation %r: %s" % (step["id"], exc))
+    if step.get("sketch"):
+        from fission180 import manufacture_curves, text
+
+        sketch = self.objects.get(step["sketch"])
+        if not manufacture_curves.is_sketch(sketch):
+            raise BuildError("cam_operation %r: 'sketch' must name a sketch" % step["id"])
+        refs += [(sketch, "Edge%d" % (i + 1)) for i in range(len(sketch.Shape.Edges))]
+        refs += [(letters, "") for letters in text.texts_of(sketch)]
     return refs
+
+
+def _ways(kind, options):
+    """Conventional milling asked of an operation that only climb mills is refused, not dropped."""
+    from fission180 import manufacture_core as core
+
+    way = ((options or {}).get("passes") or {}).get("direction")
+    if kind in core.CLIMB_ONLY and way == "conventional":
+        raise BuildError(
+            "%s always climb mills: leave passes.direction out, or use 2D Pocket / 3D Pocket for "
+            "conventional milling" % core.op_info(kind)["title"]
+        )
 
 
 def op_cam_operation(self, step):
@@ -179,11 +200,18 @@ def op_cam_operation(self, step):
     if setup is None or not cam.is_setup(setup):
         raise BuildError("cam_operation %r: 'setup' must name a cam_setup step" % step["id"])
     options = dict(step.get("options") or {})
+    _ways(step["kind"], options)
     tool = _tool(step)
     if tool is not None:
         options["tool"] = tool
     try:
-        op = cam.add_operation(setup, step["kind"], _refs(self, step, setup), options)
+        refs = _refs(self, step, setup)
+        if refs and step["kind"] in cam.core.BOUNDARY_KINDS:
+            # (what is picked for a 3D strategy is its Machining Boundary)
+            geometry = dict(options.get("geometry") or {})
+            geometry.setdefault("boundary", "selection")
+            options["geometry"] = geometry
+        op = cam.add_operation(setup, step["kind"], refs, options)
         if step.get("generate", True):
             errors = cam.generate([op])
             if errors:
@@ -202,9 +230,11 @@ def op_cam_edit(self, step):
     target = self.objects.get(step["target"])
     try:
         if target is not None and cam.is_setup(target):
-            cam.update_setup(target, {k: step[k] for k in ("stock", "wcs", "post") if k in step})
+            keys = ("stock", "wcs", "post", "machine")
+            cam.update_setup(target, {k: step[k] for k in keys if k in step})
         elif target is not None and cam.is_op(target):
             data = cam.operation_data(target)
+            _ways(data["kind"], step.get("options"))
             options = core.merge(data["options"], step.get("options"))
             tool = _tool(step)
             if tool is not None:

@@ -51,6 +51,14 @@ def cut_texts(form):
     return found
 
 
+def past_the_window(form):
+    """How many pixels of the dialog lie past the main window's right edge (FreeCAD widens its
+    panel for a dialog that needs more, without a scroll bar: Boss' X buttons were out there)."""
+    main = Gui.getMainWindow()
+    right = form.mapToGlobal(QtCore.QPoint(form.width(), 0)).x()
+    return right - main.mapToGlobal(QtCore.QPoint(main.width(), 0)).x()
+
+
 def buttons():
     main = Gui.getMainWindow()
     return [
@@ -85,6 +93,9 @@ def look_at(panel, case):
         area = area.parentWidget()
     if area is not None and area.horizontalScrollBar().maximum() > 0:
         wrong.append("%d px wider than the panel" % area.horizontalScrollBar().maximum())
+    over = past_the_window(form)
+    if over > 0:
+        wrong.append("%d px of it outside the window" % over)
     wrong += cut_texts(form)
     wrong += ["blank button %s" % b for b in h.blank_buttons(form)]
     folder = os.path.join(h.OUT_DIR, h.state["name"] + "-dialogs")

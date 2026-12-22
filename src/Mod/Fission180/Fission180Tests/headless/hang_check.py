@@ -1,0 +1,396 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""AI calls that hang, are stopped, or break the program, through the real MCP server without a
+window (tools/fission180/fission180-cli mcp --headless): python3 hang_check.py [--out DIR]. Not
+in FreeCAD: this is the AI app. The pretend tools (pretend_tools.py) sleep in Python or sit in one
+long OpenCASCADE cut. Each answer is timed: 2 s is what an AI may wait for the end of a call."""
+
+import argparse
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+CLI = os.path.join(ROOT, "..", "..", "..", "tools", "fission180", "fission180-cli")
+LONG = "pretend boolean 300"  # minutes in one call of OpenCASCADE
+
+
+class App:
+    """The AI app's side: requests that may stay open while others are sent."""
+
+    def __init__(self, command, env):
+        self.proc = subprocess.Popen(
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            env=env,
+        )  # fmt: skip
+        self.answers, self.notes, self.last = {}, [], 0
+        self.changed = threading.Condition()
+        threading.Thread(target=self._read, daemon=True).start()
+        params = {"protocolVersion": "2025-11-25", "capabilities": {}}
+        self.wait(self.send("initialize", dict(params, clientInfo={"name": "claude-code"})))
+
+    def _read(self):
+        for line in self.proc.stdout:
+            message = json.loads(line)
+            with self.changed:
+                if "id" in message:
+                    self.answers[message["id"]] = message
+                else:
+                    self.notes.append(message)
+                self.changed.notify_all()
+
+    def _write(self, message):
+        self.proc.stdin.write((json.dumps(message) + "\n").encode("utf-8"))
+        self.proc.stdin.flush()
+
+    def send(self, method, params):
+        self.last += 1
+        self._write({"jsonrpc": "2.0", "id": self.last, "method": method, "params": params})
+        return self.last
+
+    def cancel(self, ident):
+        self._write(
+            {
+                "jsonrpc": "2.0",
+                "method": "notifications/cancelled",
+                "params": {"requestId": ident, "reason": "the app gave up"},
+            }
+        )
+
+    def wait(self, ident, timeout=120):
+        with self.changed:
+            self.changed.wait_for(lambda: ident in self.answers, timeout)
+            return self.answers.get(ident)
+
+    def begin(self, tool, args=None, token=None):
+        params = {"name": tool, "arguments": args or {}}
+        if token is not None:
+            params["_meta"] = {"progressToken": token}
+        return self.send("tools/call", params)
+
+    def text(self, ident, timeout=120):
+        answer = self.wait(ident, timeout) or {}
+        content = (answer.get("result") or {}).get("content") or []
+        return " ".join(c.get("text", "") for c in content) or str(answer.get("error") or "")
+
+    def call(self, tool, args=None):
+        """(the answer's text, how long it took)"""
+        began = time.monotonic()
+        return self.text(self.begin(tool, args)), time.monotonic() - began
+
+    def pretend(self, what, token=None):
+        return self.begin("rename", {"target": "Plate", "name": what}, token)
+
+
+def running(pid):
+    try:
+        with open("/proc/%d/stat" % pid, "r", errors="replace") as handle:
+            return handle.read().rsplit(")", 1)[1].split()[0] not in ("Z", "X")
+    except OSError:
+        return False
+
+
+def programs(sessions, key):
+    """The programs whose environment names `sessions` and has `key` (the worker's, a window's)."""
+    found = []
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            with open("/proc/%s/environ" % name, "rb") as handle:
+                env = handle.read()
+            with open("/proc/%s/cmdline" % name, "rb") as handle:
+                line = handle.read().split(b"\0")
+        except OSError:
+            continue
+        if sessions.encode() in env and key(env, line) and running(int(name)):
+            found.append(int(name))
+    return found
+
+
+def is_worker(_env, line):
+    return any(part.endswith(b"worker.py") for part in line)
+
+
+def is_front(env, line):
+    return any(part.endswith(b"cli.py") for part in line) and b"freecadcmd" in line[0].lower()
+
+
+def until(what, seconds=20.0):
+    began = time.monotonic()
+    while not what() and time.monotonic() - began < seconds:
+        time.sleep(0.02)  # on purpose: looking from outside
+    return time.monotonic() - began
+
+
+class Check:
+    def __init__(self):
+        self.done, self.failed = 0, 0
+
+    def __call__(self, ok, what):
+        self.done += 1
+        self.failed += not ok
+        words = "[Fission 180] hang %s %s" % ("PASS" if ok else "FAIL", what)
+        print(words.replace("\n", " ")[:700], flush=True)
+
+
+def all_of_it(check, app, volume, gone, ends_program):
+    """What holds with and without a window. volume(): the plate's; gone(): the program that ran
+    the call is no more; ends_program: whether plain Python that sleeps needs that too."""
+    for what in ("pretend loop 60", "pretend sleep 60", LONG):
+        if what.startswith("pretend sleep") and not ends_program:
+            continue
+        ident = app.pretend(what)
+        time.sleep(5.5)  # on purpose: a call that has run for a while
+        text, took = app.call("inspect_design")
+        ok = took < 1.0 and "calculating for 6 s on 'Tag'" in text
+        check(
+            ok and "call undo" in text,
+            "%s: another call hears of it (%.2f s): %s" % (what, took, text),
+        )
+        text, took = app.call("get_help", {"topic": "hole"})
+        check(took < 1.0 and "Drill" in text, "... and help is given (%.2f s)" % took)
+        text, took = app.call("undo")
+        check(
+            took < 2.0 and text.startswith("Stopped rename"),
+            "undo stops it (%.2f s): %s" % (took, text),
+        )
+        check("Nothing was changed" in app.text(ident), "... its own answer says so")
+        check(volume() == 4000, "... the design is as before: %s" % volume())
+    check("Undo: AI: Box" in app.call("undo")[0], "Undo goes on where it was")
+    check("Redo: AI: Box" in app.call("redo")[0] and volume() == 4000, "Redo too")
+
+    ident = app.pretend(LONG)
+    time.sleep(1.5)  # on purpose: in the middle of the cut
+    app.cancel(ident)
+    took = until(gone())
+    check(took < 2.0, "a cancelled call ends (%.2f s)" % took)
+    check(volume() == 4000, "... and leaves the design as before")
+    check(ident not in app.answers, "... and is not answered (MCP)")
+
+    ident = app.pretend("pretend loop 9", token="t1")
+    text = app.text(ident)
+    said = [
+        n["params"]["message"] for n in app.notes if n.get("method") == "notifications/progress"
+    ]
+    check(
+        len(said) > 2 and "pretending 1 of 2" in said[-1],
+        "progress says what it does: %s" % said[-1:],
+    )
+    check("Done: pretended" in text, "a call with progress is waited for: %s" % text)
+    app.call("undo")
+
+
+def kept_file(check, app, folder):
+    """A design opened, changed and saved over: brought back with its own steps, once."""
+    path = os.path.join(folder, "Saved plate.FCStd")
+    app.call("save_as", {"path": path})
+    app.call("close_design", {"design": "Saved plate"})
+    app.call("open_design", {"path": path})
+    top = {"normal": [0, 0, 1], "count": 1}
+    hole = {"face": top, "at": [10, 10, 5], "diameter": 4, "through_all": True}
+    app.call("hole", hole)
+    app.call("save")
+    app.call("hole", dict(hole, at=[30, 10, 5]))
+    was = os.stat(path).st_mtime_ns
+    return path, was
+
+
+def headless(check):
+    folder = tempfile.mkdtemp(prefix="fission180-hang-")
+    sessions = os.path.join(folder, "sessions")
+    os.makedirs(sessions)
+    env = dict(
+        os.environ,
+        FISSION180_AI_SESSIONS=sessions,
+        FISSION180_TEST_TOOLS="1",
+        FISSION180_AI_NAMES="off",
+        FISSION180_AI_EARLY="12",
+    )
+    command = [CLI, "mcp", "--headless"]
+    app = App(command, env)
+
+    def bodies():
+        text = app.call("get_design")[0]
+        return json.loads(text[text.index("{") :])["bodies"]
+
+    def volume():
+        return round(bodies()[0]["volume_mm3"], 2)
+
+    def gone():
+        were = set(programs(sessions, is_worker))
+        return lambda: not were & set(programs(sessions, is_worker))
+
+    app.call("new_design", {"name": "Tag"})
+    size = {"kind": "box", "length": 40, "width": 20, "height": 5, "name": "Plate"}
+    app.call("primitive", size)
+    all_of_it(check, app, volume, gone, True)
+
+    path, was = kept_file(check, app, folder)
+    holed = volume()
+    app.pretend(LONG)
+    time.sleep(1.5)  # on purpose: in the middle of the cut
+    for pid in programs(sessions, is_worker):
+        os.kill(pid, signal.SIGKILL)
+    text = app.text(app.last)
+    check("broke down while it ran rename" in text, "a killed program is told: %s" % text)
+    check(volume() == holed, "... the opened design has both holes, once each: %s" % volume())
+    check(os.stat(path).st_mtime_ns == was, "... and its file was not written again")
+
+    began = time.monotonic()
+    text = app.text(app.pretend("pretend sleep 15"))
+    took = time.monotonic() - began
+    ok = 11 < took < 13 and "Not finished yet: rename" in text
+    check(ok, "a long call is answered before the app gives up (%.1f s): %s" % (took, text))
+    text, took = app.call("rename", {"target": "Plate", "name": "pretend sleep 15"})
+    check("Done: pretended" in text and took < 6, "asked again it gives its result (%.1f s)" % took)
+    app.call("undo")
+
+    steps = [
+        {"tool": "primitive", "args": dict(size, kind="box", x=100, name="Second")},
+        {"tool": "rename", "args": {"target": "Second", "name": "pretend loop 60"}},
+    ]
+    app.begin("run_steps", {"steps": steps})
+    time.sleep(3)  # on purpose: the first step is done, the second runs
+    app.call("undo")
+    check(len(bodies()) == 1 and volume() == holed, "a stopped run of steps leaves none of them")
+
+    app.pretend(LONG)
+    time.sleep(1.5)  # on purpose: in the middle of the cut
+    end = gone()
+    for pid in programs(sessions, is_front):
+        os.kill(pid, signal.SIGKILL)
+    took = until(end)
+    check(took < 2.0, "the server killed: what calculates ends with it (%.2f s)" % took)
+    app = App(command, dict(env, FISSION180_AI_EARLY=""))
+    text = app.call("inspect_design")[0]
+    ok = "cut off while rename ran" in text and volume() == holed
+    check(ok, "the next session has the design again: %s" % text)
+    app.pretend(LONG)
+    time.sleep(1.5)  # on purpose: in the middle of the cut
+    end = gone()
+    app.proc.stdin.close()
+    took = until(end)
+    check(took < 2.0, "the connection closed: the call ends (%.2f s)" % took)
+    app.proc.wait(20)
+    check(os.listdir(sessions) == [], "nothing is left behind: %s" % os.listdir(sessions))
+
+
+START = """
+import os
+from {qt} import QtCore
+def go():
+    from Fission180Tests.headless import pretend_tools
+    pretend_tools.allow_in_window()
+def by_hand():  # what the person does between two calls
+    if os.path.exists({flag!r}):
+        import FreeCAD as App
+        doc = App.ActiveDocument
+        doc.openTransaction("By hand")
+        doc.addObject("Part::Box", "ByHand")
+        doc.commitTransaction()
+        doc.recompute()
+        os.remove({flag!r})
+QtCore.QTimer.singleShot(1000, go)
+timer = QtCore.QTimer()
+timer.timeout.connect(by_hand)
+timer.start(200)
+"""
+
+
+def in_a_window(check, program, qt):
+    """The same in Fission 180's window: one of its own, that may be ended."""
+    folder = tempfile.mkdtemp(prefix="fission180-hang-")
+    home, sessions = os.path.join(folder, "home"), os.path.join(folder, "sessions")
+    flag, macro = os.path.join(folder, "by-hand"), os.path.join(folder, "start.py")
+    os.makedirs(os.path.join(home, "Mod"))
+    os.makedirs(sessions)
+    os.symlink(ROOT, os.path.join(home, "Mod", "Fission180"))
+    with open(macro, "w", encoding="utf-8") as handle:
+        handle.write(START.format(qt=qt, flag=flag))
+    env = {k: v for k, v in os.environ.items() if not k.startswith("FISSION180_SCENARIO")}
+    env.update(
+        FREECAD_USER_HOME=home,
+        FISSION180_AI_SESSIONS=sessions,
+        FISSION180_TEST_TOOLS="1",
+        FISSION180_AI_NAMES="off",
+        FISSION180_NO_INTERNET="1",
+    )
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    subprocess.Popen([program, macro], env=env, start_new_session=True, **quiet)
+
+    def is_window(_env, line):
+        return os.path.basename(line[0]) in (b"freecad", b"fission180", b"Fission180")
+
+    def windows():
+        return programs(sessions, is_window)
+
+    def bridge():
+        for here, _dirs, files in os.walk(home):
+            if "bridge.json" in files:
+                return os.path.join(here, "bridge.json")
+        return None
+
+    until(bridge, 90)
+    check(bridge(), "the second window is up, with AI control")
+    server = os.path.join(ROOT, "fission180", "ai", "fission180_mcp.py")
+    app = App([sys.executable, server, "--bridge-file", bridge()], env)
+
+    def volume():
+        found = app.call("get_design")[0]
+        return round(json.loads(found[found.index("{") :])["bodies"][0]["volume_mm3"], 2)
+
+    def gone():
+        were = set(windows())
+        return lambda: not were & set(windows())
+
+    app.call("new_design", {"name": "Tag"})
+    # (before the AI's own step: only the window started here has this hand in it)
+    open(flag, "w").close()
+    until(lambda: not os.path.exists(flag))
+    app.call("primitive", {"kind": "box", "length": 40, "width": 20, "height": 5, "name": "Plate"})
+    all_of_it(check, app, volume, gone, False)
+
+    ident = app.pretend(LONG)
+    time.sleep(2)  # on purpose: in the middle of the cut
+    for pid in windows():
+        os.kill(pid, signal.SIGKILL)
+    text = app.text(ident)
+    check("ended by itself while an AI did rename" in text, "a killed window is told: %s" % text)
+    text = app.call("get_timeline")[0]
+    check(
+        "ByHand" in text and volume() == 4000, "... and is back, the person's step too: %s" % text
+    )
+    app.proc.stdin.close()
+    app.proc.wait(20)
+    for pid in windows():
+        os.kill(pid, signal.SIGKILL)
+    until(lambda: not os.listdir(sessions))
+    check(os.listdir(sessions) == [], "nothing is left behind: %s" % os.listdir(sessions))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--out")
+    parser.add_argument("--window", help="Fission 180's program: check with its window")
+    parser.add_argument("--qt", default="PySide6")
+    options = parser.parse_args()
+    check = Check()
+    try:
+        if options.window:
+            in_a_window(check, options.window, options.qt)
+        else:
+            headless(check)
+    except Exception as exc:
+        check(False, "the check itself stopped: %r" % exc)
+    print("[Fission 180] hang summary: %d checks, %d failed" % (check.done, check.failed))
+    return 1 if check.failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

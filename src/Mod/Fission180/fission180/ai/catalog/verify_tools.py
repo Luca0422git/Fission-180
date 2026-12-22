@@ -10,7 +10,19 @@ Properties and Interference; here they come back as JSON. Pure Python (the work 
 fission180/ai/actions/verify_actions.py)."""
 
 from . import kit
-from .kit import boolean, enum, integer, number, obj, schema, selector, step_id, step_ids, string
+from .kit import (
+    array,
+    boolean,
+    enum,
+    integer,
+    number,
+    obj,
+    schema,
+    selector,
+    step_id,
+    step_ids,
+    string,
+)
 from .registry import define, example
 
 VIEWS = ("iso", "front", "back", "top", "bottom", "left", "right")
@@ -29,8 +41,9 @@ define(
     "get_step shows them); user parameters; components and joints; construction geometry; "
     "sketches (closed areas, fully constrained); drawings; and what is selected in Fission 180 "
     "(window only). The answer has a snapshot id: diff_design since it shows what changed "
-    "later. bodies: only these (step ids). The summary leaves out what is as usual (a body that "
-    "is shown and closed, a step that is done and ok); a "
+    "later. bodies: only these (step ids). The summary leaves out what is as usual (a body of "
+    "one valid, closed solid, shown; a step that is done and ok; a name or kind its id says) "
+    "and what physical_properties tells (area, centre of mass); a "
     "big design answers its first 30 bodies and 60 steps, and says how to get the others.",
     schema(
         {
@@ -147,6 +160,32 @@ define(
 )
 
 
+define(
+    "check_print",
+    "Check for 3D printing",
+    "inspect",
+    "Fission 180's own check (Fusion shows overhangs when it slices)",
+    "Can the bodies be 3D printed as they stand: which faces need support (they look down and "
+    "lie flatter than angle from upright), which way up needs the least, how much stands on the "
+    "bed, walls thinner than min_wall, separate pieces and closed hollows. up: the direction "
+    "that points up on the printer. Small round holes on their side print by themselves and are "
+    "not counted. Changes nothing.",
+    schema(
+        {
+            "bodies": step_ids("only these bodies (default: all)"),
+            "up": kit.vector3("what points up on the printer (default [0, 0, 1])"),
+            "angle": kit.number(
+                "degrees from upright that print without support", default=45, minimum=0, maximum=80
+            ),
+            "min_wall": kit.positive("mm", default=0.8),
+        }
+    ),
+    changes=False,
+    needs=("solid",),
+    examples=[example({}, "what needs support, and which way up is best")],
+)
+
+
 def _extra_render(args, problems):
     if "view" in args and "direction" in args:
         problems.append("give view or direction, not both")
@@ -154,6 +193,21 @@ def _extra_render(args, problems):
     if isinstance(high, dict):
         if "faces" not in high and "edges" not in high:
             problems.append("highlight needs faces and / or edges (selectors)")
+
+
+def _extra_look(args, problems):
+    """look's names, from display_settings' own lists."""
+    from .history_tools import LOOK
+
+    look = args.get("look") or {}
+    lists = {"visual_style": LOOK["visual_style"]["enum"], "environment": LOOK["environment"]["enum"]}
+    for key, names in lists.items():
+        if look.get(key) and look[key] not in names:
+            problems.append("look.%s must be one of: %s" % (key, ", ".join(names)))
+    names = LOOK["effects"]["items"]["enum"]
+    for name in look.get("effects") or ():
+        if name not in names:
+            problems.append("look.effects takes: %s (not %s)" % (", ".join(names), name))
 
 
 define(
@@ -176,8 +230,8 @@ define(
         {
             "view": enum(VIEWS, default="iso"),
             "direction": dict(kit.vector3("where the camera looks from")),
-            "width": integer("picture width in pixels", default=640, minimum=64, maximum=2048),
-            "height": integer("picture height in pixels", default=480, minimum=64, maximum=2048),
+            "width": integer("pixels", default=640, minimum=64, maximum=2048),
+            "height": integer("pixels", default=480, minimum=64, maximum=2048),
             "fit": boolean("frame the whole design", default=True),
             "highlight": obj(
                 {
@@ -198,11 +252,19 @@ define(
             ),
             "of": step_id("draw only this body, step or rebuild reference, hidden or not"),
             "renderer": enum(("auto", "window", "software"), default="auto"),
+            "look": obj(  # (names checked by _extra_look: their lists are in one schema only)
+                {
+                    "visual_style": string(),
+                    "environment": string(),
+                    "effects": array(string()),
+                },
+                description="as display_settings, this picture only",
+            ),
         }
     ),
     changes=False,
     needs=("design",),
-    extra=_extra_render,
+    extra=lambda args, problems: (_extra_render(args, problems), _extra_look(args, problems)),
     examples=[
         example({}, "an iso picture of the whole design, 640 x 480"),
         example(

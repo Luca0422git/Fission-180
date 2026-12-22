@@ -12,7 +12,7 @@ T4 Escape closes it, and it stays closed while the pointer stays; a click on the
 T5 MODIFY's drop-down: Fillet's entry has its tooltip beside the menu (the menu uncovered),
    then the expanded one; Esc closes the menu and the tooltip.
 T6 The short tooltips that were there stay: Extrude's button says its note (in Qt's tooltip
-   text and on the card); SELECT > Selection Filters' greyed Components entry says why.
+   text and on the card); a greyed entry of MANUFACTURE's 3D menu (Scallop) says why.
 T7 A command pinned to the toolbar (Thicken) has its tooltip on its new button.
 T8 Preferences > General: Show expanded tooltips off (OK): the pointer kept still on Fillet
    longer than the delay shows only the small one; on again with a delay of 300 ms: the
@@ -388,53 +388,54 @@ def t6_notes():
     wait_mode("", "the tooltip to close")
 
 
+def t6_manufacture():
+    from fission180 import ribbon_ui
+
+    ribbon_ui.switch_workspace("manufacture")  # (its 3D menu has entries nothing makes yet)
+
+
+t6_manufacture.done = lambda: group_label("cam_3d") is not None
+t6_manufacture.done_what = "MANUFACTURE's 3D group is on the ribbon"
+
+
 def t6_greyed():
-    label = group_label("select")
-    h.check("T6 SELECT's drop-down", label is not None)
-    if label is None:
-        return
+    from fission180 import ribbon_config as cfg
+
+    entry = next(e for e in cfg.CAM_3D["items"] if e and e.get("label") and not e.get("command"))
+    name, note = entry["label"], entry["note"]
     seen = {}
 
     def read(menu):
-        filters = h.find_entry(menu, "Selection Filters")
-        if filters is None:
-            h.check(
-                "T6 SELECT > Selection Filters", False, [h.entry_text(a) for a in h.entries(menu)]
-            )
-            return
-        h.light_entry(menu, filters)
-        sub = h.submenu(menu, filters)
-        h.wait_for(lambda: sub is not None and sub.isVisible(), "the Selection Filters submenu")
-        menu = sub
-        action = h.find_entry(menu, "Components")
+        action = h.find_entry(menu, name)
         if action is None:
-            h.check(
-                "T6 Components is in Selection Filters",
-                False,
-                [h.entry_text(a) for a in h.entries(menu)],
-            )
+            h.check("T6 %s is in the 3D menu" % name, False, [h.entry_text(a) for a in h.entries(menu)])
             return
         seen["greyed"] = not action.isEnabled()
         seen["qt_tip"] = action.toolTip()
         hover(menu, menu.actionGeometry(action).center())
-        wait_mode("small", "the small tooltip of the greyed Components entry")
+        wait_mode("small", "the small tooltip of the greyed %s entry" % name)
         c = card()
         seen["card"] = (c.title.text(), c.note.text(), c.note.isVisible())
 
-    h.choose_from(label.click, [], "SELECT's drop-down", read=read)
-    note = "Components are not in Fission 180 yet"
-    h.check("T6 Components is greyed", seen.get("greyed"), seen)
+    h.choose_from(group_label("cam_3d").click, [], "3D's drop-down", read=read)
+    h.check("T6 %s is greyed" % name, seen.get("greyed"), seen)
     h.check("T6 its Qt tooltip text says why", seen.get("qt_tip") == note, seen.get("qt_tip"))
-    h.check(
-        "T6 its card says why",
-        seen.get("card") == ("Components", note, True),
-        seen.get("card"),
-    )
+    h.check("T6 its card says why", seen.get("card") == (name, note, True), seen.get("card"))
     h.wait_for(lambda: h.open_menu() is None, "the menu to close")
     wait_mode("", "the tooltip to close with its menu")
 
 
 t6_greyed.timeout_s = 30
+
+
+def t6_design():
+    from fission180 import ribbon_ui
+
+    ribbon_ui.switch_workspace("design")
+
+
+t6_design.done = lambda: button("Extrude") is not None
+t6_design.done_what = "DESIGN is back"
 
 
 # -- T7 ----------------------------------------------------------------------------------------
@@ -589,7 +590,9 @@ h.run(
         t4_cancel,
         t5_menu,
         t6_notes,
+        t6_manufacture,
         t6_greyed,
+        t6_design,
         t7_pinned,
         t7_unpin,
         t8_open_prefs,

@@ -171,6 +171,7 @@ SHORTCUTS = {
     "Fission180_FullScreen": "Ctrl+Shift+F",
     "Fission180_RecoverySaveNow": "Ctrl+Shift+S",  # Fusion: write a recovery copy now
     "Fission180_ComputeAll": "Ctrl+B",  # Fusion: Compute All
+    "Fission180_DrawingPrint": "Ctrl+P",  # (in a drawing)
     "Fission180_ScriptsAddIns": "Shift+S",  # Fusion: Scripts and Add-Ins
     # FreeCAD only honours its own Ctrl+Z etc. while its menu bar is visible, and
     # Fission 180 hides the menu bar: without these, undo/redo/save/delete keys did nothing.
@@ -188,7 +189,19 @@ SHORTCUTS = {
     "Fission180_ComponentColors": "Shift+N",  # Fusion: Display Component Colors
     "Fission180_MeshShowFaceGroups": "Shift+F",  # Fusion: Display Mesh Face Groups
     "Fission180_ViewportsToggle": "Shift+1",  # Fusion: Shift+! switches Multiple Views
+    # Autodesk's "Fusion keyboard shortcuts reference" (help): these too
+    "Fission180_ToggleVisibility": "V",
+    "Fission180_AsBuiltJoint": "Shift+J",
+    "Fission180_NextTab": "Ctrl+Tab",  # cycles through the open designs, in the tabs' order
+    "Fission180_PreviousTab": "Ctrl+Shift+Tab",
+    "Fission180_PreviousWorkspace": "Ctrl+[",
+    "Fission180_NextWorkspace": "Ctrl+]",
+    "Fission180_ZoomIn": "Ctrl++",
+    "Fission180_ZoomOut": "Ctrl+-",
 }
+
+# A second key for a command, as the first one is typed on many keyboards: "+" without Shift
+ALSO_KEYS = {"Ctrl++": "Ctrl+="}
 
 # When Fission 180 has its own Fusion-style version of a command, the key runs that
 # one instead (the ribbon does the same: see the ("Fission180_X", "FreeCAD_X") pairs

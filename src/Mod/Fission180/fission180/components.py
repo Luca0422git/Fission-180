@@ -259,10 +259,12 @@ def bodies_in(doc, component, recursive=False):
     return sorted(found, key=lambda o: o.ID)
 
 
-def present_bodies_in(doc, component, recursive=False):
+def present_bodies_in(doc, component, recursive=False, gone=None):
     """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off) and
     those that are no body to a person (bodies.is_placeholder): what the component has now,
-    as the browser lists it (bodies.present_bodies)."""
+    as the browser lists it (bodies.present_bodies). `gone`: bodies.unlisted(doc), for a caller
+    that asks for every component of the design (each time a look at all its objects: half a
+    second for 100 components)."""
     from . import bodies
 
     off = bodies.suppressed_components(doc)
@@ -273,7 +275,8 @@ def present_bodies_in(doc, component, recursive=False):
     ]
     if not found:
         return found
-    gone = bodies.unlisted(doc)
+    if gone is None:
+        gone = bodies.unlisted(doc)
     return [b for b in found if b.Name not in gone] if gone else found
 
 

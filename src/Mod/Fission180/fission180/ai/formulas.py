@@ -165,8 +165,9 @@ def _dimensions(item, formulas):
         if kind in item:
             for i in formulas:
                 text = formulas[i][1]
-                if dimensions[i] == "diameter":
-                    text = "2 * (%s)" % text  # (a circle is drawn by its radius)
+                if dimensions[i] == "diameter":  # (a circle is drawn by its radius)
+                    half = re.match(r"^\s*([A-Za-z_]\w*|\([^()]*\))\s*/\s*2(?:\.0)?\s*$", text)
+                    text = half.group(1) if half else "2 * (%s)" % text
                 out[dimensions[i]] = (text, paths(i))
     return out
 
@@ -178,6 +179,8 @@ def bind_steps(doc, objects, left):
     from .. import parameters
 
     _bind_moves(objects, left)
+    if "start_offset" in left:
+        _bind_start(objects, left)
     if left:
         for path in _kept_by_step(objects):
             left.pop(path, None)
@@ -227,6 +230,25 @@ def bind_steps(doc, objects, left):
             break
 
 
+def _bind_start(objects, left):
+    """An extrude's Start: Offset keeps its formula as its dialog does (it is no size in the
+    list of parameters: the answer said "NOT following ... To tie it: set_model_parameter", which
+    knows no such size: blind round 2)."""
+    from .. import extrude
+
+    for obj in objects:
+        if not extrude.is_extrude(obj):
+            continue
+        profiles, options = extrude.read(obj)
+        if options["start"] != "offset":
+            continue
+        options["expressions"] = dict(options["expressions"], start_offset=left["start_offset"][0])
+        extrude.update(obj, profiles, options)
+        if extrude.read(obj)[1]["expressions"].get("start_offset"):
+            left.pop("start_offset")
+            return
+
+
 def _bind_moves(objects, left):
     """A Move keeps its formulas with its options, as its dialog does."""
     from .. import move
@@ -251,6 +273,13 @@ def _bind_offset(sketch, left):
 
     formula, value = left["offset"]
     held = float(sketch.AttachmentOffset.Base.z)
+    support = sketch.AttachmentSupport
+    if support and str(support[0][1][0] if support[0][1] else "").startswith("Face"):
+        if abs(held) <= 1e-6 < abs(value):
+            # (plane, offset and face: the offset said which face; the sketch follows that face,
+            # and the answer said it did "NOT follow its parameter": blind round 1)
+            left.pop("offset")
+            return
     if abs(abs(held) - abs(value)) > TOLERANCE:
         return
     text = formula if abs(held - value) <= TOLERANCE else "-(%s)" % formula
@@ -338,6 +367,24 @@ def let_go(obj, keys):
 
 
 # -- the answer -----------------------------------------------------------------------------------
+def tied_text(tool, given, left):
+    """ " It follows: thickness = Wall." for a step's sizes ("Shell 2 mm" said nothing of the
+    parameter it was given: blind round 2). A sketch's dimensions say theirs one by one, and
+    set_parameter and the like are told by themselves."""
+    from . import catalog
+
+    if tool in ("create_sketch", "add_to_sketch", "create_curve_sketch"):
+        return ""
+    if not (catalog.tool(tool) or {}).get("own_id") and tool != "edit_step":
+        return ""
+    parts = [
+        "%s = %s" % (path.rsplit(".", 1)[-1] if path.startswith("set.") else path, formula)
+        for path, (formula, _value) in given.items()
+        if path not in left
+    ]
+    return " It follows: %s." % ", ".join(parts[:6]) if parts else ""
+
+
 def left_text(left):
     """The sentence for values that were worked out once and do not follow ("" for none)."""
     if not left:
@@ -345,6 +392,6 @@ def left_text(left):
     parts = ["%s (%s, now %.6g)" % (path, formula, value) for path, (formula, value) in left.items()]
     return (
         " NOT following its parameter: %s was worked out once and stays that number when the "
-        "parameter changes. To tie it: set_model_parameter or set_sketch_dimension with "
-        "expression (list_parameters with model: true lists the sizes)." % "; ".join(parts)
+        "parameter changes. If list_parameters (model: true) lists that size, set_model_parameter "
+        "or set_sketch_dimension with expression ties it." % "; ".join(parts)
     )

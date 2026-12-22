@@ -806,6 +806,60 @@ class Concentric3D(Constrain3D):
         return solver.Constraint(solver.CONCENTRIC, ["c" + r[1:] for r in refs])
 
 
+class Symmetry3D(Constrain3D):
+    """Two points, lines, arcs or circles, then the line or plane between them. About a line the
+    second one is the first turned half round it (on the sketch plane that is the flat
+    sketch's Symmetry), about a plane its mirror image."""
+
+    title = "Symmetry"
+    command = "Fission180_SketchSymmetry"
+    takes = "two points, lines or arcs, then the line or plane between them"
+    takes_faces = takes_planes = True
+    needs = 3
+    first = (POINT, LINE, ARC)
+
+    def prompt(self):
+        return (
+            "click the first point, line or arc.",
+            "click the one that mirrors it.",
+            "click the line or plane between them.",
+        )[min(len(self.items), 2)]
+
+    def fits(self, items, item):
+        if not items:
+            return item.kind in self.first
+        if len(items) == 1:
+            return item.kind == items[0].kind
+        return item.kind in (LINE, PLANE)
+
+    def build(self, items, refs):
+        if all(r[0] not in "plac" for r in refs[:2]):
+            raise ValueError("Symmetry: one of the two has to be a 3D curve or point.")
+        if items[1].is_flat or items[1].model is not None:
+            refs = [refs[1], refs[0], refs[2]]
+        if items[0].kind == LINE and any(r[0] != "l" for r in refs[:2]):
+            raise ValueError("Symmetry: both lines have to be 3D lines.")
+        m = self._model()
+        m.outside.update(constrain._outside(self.curves(), self.sketch, [solver.Constraint("", refs)]))
+        flag = [solver.CROSSED] if solver.crossed(m, refs) else []
+        return solver.Constraint(solver.SYMMETRIC, refs + flag)
+
+
+class Curvature3D(Constrain3D):
+    title = "Curvature"
+    command = "Fission180_SketchCurvature"
+    takes = "a spline and the line, arc or spline it joins"
+    first = second = (SPLINE, LINE, ARC)
+
+    def pair(self, kinds, a, b):
+        return SPLINE in kinds
+
+    def build(self, items, refs):
+        return solver.Constraint(
+            solver.CURVATURE, constrain.bend_refs(self.curves(), self.sketch, refs)
+        )
+
+
 class Fix3D(Constrain3D):
     title = "Fix/Unfix"
     command = "Fission180_SketchFix"
@@ -1172,6 +1226,8 @@ TOOLS = {
     "Fission180_SketchMidpoint": Midpoint3D,
     "Fission180_SketchConcentric": Concentric3D,
     "Fission180_SketchFix": Fix3D,
+    "Fission180_SketchSymmetry": Symmetry3D,
+    "Fission180_SketchCurvature": Curvature3D,
     "Fission180_SketchFillet": Fillet3D,
 }
 

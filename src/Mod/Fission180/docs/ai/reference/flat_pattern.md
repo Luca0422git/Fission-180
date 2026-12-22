@@ -7,7 +7,7 @@ It builds the design step(s) `sf_flat_pattern` (the golden models' step language
 
 ## What it does
 
-Fusion's Create Flat Pattern: lay a sheet metal body (body; default the active one) flat from a stationary face, every bend developed with the rule's K factor; the flat pattern follows later changes of the folded part (one per component). face: a top or bottom face of a wall (it lies on XY facing up, the sheet below z = 0). Answers the flat size (mm), thickness, K factor and every bend (angle, inside radius, up / down, allowance, its centre line in the flat's XY). export_flat_pattern writes it as DXF.
+Fusion's Create Flat Pattern: lay a sheet metal body (body; default the active one) flat from a stationary face, every bend developed with the rule's K factor; the flat pattern follows later changes of the folded part (one per component). face: a flat face of the sheet, on either side: the piece is the same, seen from that side (it lies on XY facing up, the sheet below z = 0). Another face later: edit_step. Answers the flat size (mm), thickness, K factor and every bend (angle, inside radius, up / down, allowance, its centre line in the flat's XY). export_flat_pattern writes it as DXF.
 
 ## Arguments
 
@@ -49,16 +49,16 @@ The call:
 The answer:
 
 ```text
-Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm from (0, 0, 0).
+Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. The body's size and place are as before.
 {"id":"FlatPattern1",
 "label":"Flat Pattern",
 "body":"Body",
-"stationary_face":"Face5",
+"stationary_face":"Face11",
 "flat_size_mm":[78.5239,58.5239],
 "bbox_mm":[0,0,-1,78.5239,58.5239,0],
 "thickness_mm":1,
 "k_factor":0.44,
-"volume_mm3":3553.4912,
+"volume_mm3":3553.0953,
 "openings":{"cut_through":0},
 "fold_lines":4,
 "bends":[
@@ -76,6 +76,7 @@ Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 
 ## See also
 
 - Recipe: [a laser-cut sheet metal bracket and its flat pattern (SHEET METAL)](fission180://docs/recipes/laser-cut-bracket.md)
+- Recipe: [a sheet metal box with a lid, and the flat pieces of both (SHEET METAL)](fission180://docs/recipes/sheet-box-with-lid.md)
 - Recipe: [a sheet metal drawing with the flat pattern, a bend table and bend notes](fission180://docs/recipes/sheet-metal-drawing.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_linear_weld`, `sm_flat_corner_closure_tangent`, `sm_flat_edge_flange`, `sm_flat_hem_flat`, `sm_flat_hem_open`, `sm_flat_k_factor`, `sm_flat_l_bracket`, `sm_flat_lofted_brake_angle` and 18 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

@@ -27,7 +27,9 @@ fillet built another way than by FreeCAD's one run...) loses nothing: FreeCAD ke
 it by the number, which is another edge once an edit numbers them anew. A corner cut off the
 first sketch moved a chamfer behind a thread to another edge, and a sketch to another face,
 without a word. The later steps' picks on such a step are compared with what is remembered as
-soon as it was computed, and one that is another element now goes back (_renumbered).
+soon as it was computed, and one that is another element now goes back (_renumbered). A step
+that names its elements after such a step's numbers (a hole in a bent sheet) is no better off:
+when the numbers under it are new, the picks on it are compared too (Keeper._numbers_below).
 
 The hidden helpers that carry a picked face into a step are watched too: the copy (FreeCAD's
 SubShapeBinder) an Extrude of a face makes, and a reference to another component's face
@@ -42,7 +44,7 @@ code: the golden-model builder installs the watcher too.
 
 import FreeCAD as App
 
-from . import curves, log, pattern_copies, some_picks
+from . import curves, lineage, log, params_recompute, pattern_copies, sketch_kept, some_picks
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -461,16 +463,18 @@ def _numbering(shape):
     return (shape.ElementMapSize > 0, shape.countElement("Face"), shape.countElement("Edge"))
 
 
-def _renumbered(obj, before, skip=None):
+def _renumbered(obj, before, skip=None, below=None, renamed=()):
     """`obj` was computed and FreeCAD could not follow its elements by name (its shape has none
-    now, or had none `before`: _numbering): the later steps' picks on it that are another
-    element now go back to the one they were on (_wrong)."""
+    now, or had none `before`: _numbering; or a step under it has none: `below`, True when that
+    one has as many as before): the later steps' picks on it that are another element now go
+    back to the one they were on (_wrong). `renamed`: (document, step, property) of the picks
+    FreeCAD itself gave another name in this recompute, after such numbers: maybe a wrong one."""
     now = _numbering(obj.Shape)
-    if now is None or (before is not None and before[0] and now[0]):
+    if now is None or (below is None and before is not None and before[0] and now[0]):
         return
     # (as many faces and edges as before: most likely numbered as before, so what moved and
     # turned is still what it was; only one like it standing in its very place says otherwise)
-    strict = before is not None and before[1:] == now[1:]
+    strict = before is not None and before[1:] == now[1:] and below is not False
     how = {"only": obj, "skip": skip, "strict": strict}
     for user in {user.Name: user for user in obj.InList}.values():
         own = curves.MEMORY in user.PropertiesList
@@ -484,6 +488,8 @@ def _renumbered(obj, before, skip=None):
             how["strict"] = True  # (what it picked may be gone with a step that is off too)
         changed = False
         for prop, records in _records(user, memory, each=True).items():
+            if (user.Document.Name, user.Name, prop) in renamed:
+                records = _in_order(user, prop, memory) or records
             try:
                 if prop != "ExternalGeometry":
                     changed = _put_right(user, prop, records, **how) or changed
@@ -523,6 +529,7 @@ def put_back(doc):
                         changed = _put_right(obj, prop, records) or changed
                 changed = some_picks.bring_back(obj) or changed
             changed = refind(obj, exact=True) or changed
+            changed = sketch_kept.back(obj) or changed
         except Exception as exc:
             log("%s: its picks stay as they are: %s" % (obj.Label, exc))
     return changed
@@ -550,12 +557,12 @@ def refind(obj, props=None, exact=False):
     return bool(changed) or projected
 
 
-def _in_order(obj, prop):
+def _in_order(obj, prop, memory=PICKS):
     """The records of the picks of `prop`, whatever they are called by now (one found again in
     this recompute has another name than the one remembered), or None."""
     import json
 
-    rows = json.loads(getattr(obj, PICKS, "") or "{}").get(prop) or []
+    rows = json.loads(getattr(obj, memory, "") or "{}").get(prop) or []
     return [row[2] for row in rows] if len(rows) == len(_picks(obj, prop)) else None
 
 
@@ -564,6 +571,10 @@ def how_many(doc, base, more):
     pick that is there again, and (`more`: it has more faces or edges now) all the pieces of one
     that was cut (some_picks.py)."""
     for user in {user.Name: user for user in base.InList}.values():
+        if sketch_kept.kept(user):
+            refind(user, ["AttachmentSupport"])
+            sketch_kept.back(user)
+            continue
         if not some_picks.handles(user) or user.Base[0] is not base or not watched(user):
             continue
         some_picks.bring_back(user)
@@ -571,10 +582,23 @@ def how_many(doc, base, more):
             some_picks.take_pieces(user, _in_order(user, "Base"))
 
 
+def waiting(doc):
+    """A step goes on without a face or edge it lost: after an Undo / Redo that is looked for again
+    even when nothing is left to compute (put_back)."""
+    try:
+        return any(
+            sketch_kept.kept(obj) or getattr(obj, some_picks.MISSING, "") for obj in doc.Objects
+        )
+    except Exception:
+        return False
+
+
 def go_on_without(doc):
     """After a timeline operation: steps that lost some of their picks go on with the others."""
     changed = False
     for obj in _steps_of_bodies(doc):
+        if watched(obj) and curves.is_sketch(obj):
+            changed = sketch_kept.keep(obj) or changed
         if some_picks.handles(obj) and watched(obj):
             before = ((_DURING.get(doc.Name) or ({}, None))[0].get(obj.Name) or {}).get("Base")
             records = _records(obj, each=True).get("Base")
@@ -777,11 +801,30 @@ class Keeper:
         self._pending = set()  # (document, object, property) marked lost
         self._patterned = set()  # documents a pattern was computed in, in this recompute
         self._before = {}  # (document, object) -> _numbering of its shape before this recompute
+        self._numbered = {}  # (document, object without element names) -> as many as before?
+        self._renamed = set()  # (document, object, property) of picks renamed in this recompute
 
     def slotBeforeChangeObject(self, obj, prop):
         if prop == "Shape":
             pattern_copies.shape_changes(obj)
             self._shape_changes(obj)
+        elif self._numbered:
+            self._name_changes(obj, prop)
+
+    def _name_changes(self, obj, prop):
+        """FreeCAD is about to rename picks of `obj`: noted when they are the remembered ones."""
+        try:
+            if prop in NOT_PICKS or not obj.Document.Recomputing:
+                return
+            memory = curves.MEMORY if curves.MEMORY in obj.PropertiesList else PICKS
+            if memory not in obj.PropertiesList:
+                return
+            if not obj.getTypeIdOfProperty(prop).startswith("App::PropertyLinkSub"):
+                return
+            if None not in _records(obj, memory, each=True).get(prop, [None]):
+                self._renamed.add((obj.Document.Name, obj.Name, prop))
+        except Exception:
+            pass
 
     def _shape_changes(self, obj):
         try:
@@ -816,6 +859,8 @@ class Keeper:
                 pattern_copies.pick_changed(obj, prop)
             if _busy(obj.Document) or PICKS not in obj.PropertiesList:
                 return
+            if prop == "AttachmentSupport" and not operating(obj.Document):
+                sketch_kept.picked(obj)
             if _lost(_picks(obj, prop)):
                 self._pending.add((obj.Document.Name, obj.Name, prop))
         except Exception:
@@ -838,8 +883,10 @@ class Keeper:
                     on_copy = None
                     if doc.Name in self._patterned:
                         on_copy = lambda rec: "p" in rec  # noqa: E731  (_follow's)
-                    _renumbered(obj, before, on_copy)
                     now = _numbering(obj.Shape)
+                    if now is not None and not (now[0] and before is not None and before[0]):
+                        self._numbered[key] = before is not None and before[1:] == now[1:]
+                    _renumbered(obj, before, on_copy, self._numbers_below(obj), self._renamed)
                     how_many(doc, obj, bool(before and now and now[1:] > before[1:]))
             remember(obj)
         except Exception as exc:
@@ -847,13 +894,33 @@ class Keeper:
 
             _remember("info", "picks: %s" % exc)
 
+    def _numbers_below(self, obj):
+        """None: no step under `obj` without element names was computed in this recompute; True:
+        each has as many elements as before; False: one does not."""
+        if not self._numbered:
+            return None
+        found, seen = None, 0
+        while obj is not None and seen < 10000:
+            obj, seen = getattr(obj, "BaseFeature", None), seen + 1
+            if obj is not None:
+                same = self._numbered.get((obj.Document.Name, obj.Name))
+                if same is not None:
+                    found = same and found is not False
+                    if not found:
+                        return False
+        return found
+
     def slotRecomputedDocument(self, doc):
         try:
+            for key in [key for key in self._numbered if key[0] == doc.Name]:
+                del self._numbered[key]
+            self._renamed = {key for key in self._renamed if key[0] != doc.Name}
             self._pending = {p for p in self._pending if p[0] != doc.Name}
             self._patterned.discard(doc.Name)
             for key in [key for key in self._before if key[0] == doc.Name]:
                 del self._before[key]
             pattern_copies.settled(doc.Name)
+            lineage.recomputed(doc.Name)
         except Exception:
             pass
 
@@ -883,8 +950,20 @@ class Keeper:
             target = doc.getObject(item[1])
             if target is not None and target is not just_computed:
                 refind(target, [item[2]])
+                if just_computed is not None and _to_come(target, item[2], just_computed):
+                    self._pending.add(item)  # (its face may be there once that is computed)
+                    continue
+                if item[2] == "AttachmentSupport" and _PAUSED[0] == 0 and watched(target):
+                    sketch_kept.keep(target)
                 if item[2] == "Base" and _PAUSED[0] == 0 and watched(target):
                     some_picks.go_on_without(target, _records(target, each=True).get("Base"))
+
+
+def _to_come(target, prop, just_computed):
+    """A step the picks of `target` are on is still to be computed in this recompute (after an
+    Undo the steps come back one by one: a face looked for too early was taken for gone)."""
+    steps = {linked for linked, _subs in curves._items(getattr(target, prop, None))}
+    return any(o is not just_computed and "Touched" in o.State for o in steps if o is not None)
 
 
 _keeper = {"observer": None}
@@ -892,6 +971,7 @@ _keeper = {"observer": None}
 
 def install():
     """Watch every document (once)."""
+    params_recompute.install()  # (only the steps a changed parameter reaches are computed)
     if _keeper["observer"] is None:
         _keeper["observer"] = Keeper()
         App.addDocumentObserver(_keeper["observer"])

@@ -26,6 +26,7 @@ sketch_scale_tool.py), no FreeCAD, unit tested (Fission180Tests/unit/test_sketch
 import math
 
 from . import handle_look_core as look
+from . import typed_number
 
 GEO_UNDEF = -2000
 H_AXIS, V_AXIS = -1, -2
@@ -197,7 +198,7 @@ MIN_FACTOR = 1e-4
 def parse_factor(text):
     """The scale factor typed: "0.5" (a factor), "50%" or "50 %" (a percentage), "2x" or
     "x2" (times). ValueError says what to type instead."""
-    raw = (text or "").strip().lower().replace(",", ".").replace(" ", "")
+    raw = (text or "").strip().lower()
     if not raw:
         raise ValueError("Type a scale factor, for example 2 or 50%.")
     percent = raw.endswith("%")
@@ -207,8 +208,10 @@ def parse_factor(text):
     elif raw.startswith("x") or raw.startswith("×"):
         raw = raw[1:]
     try:
-        value = float(raw)
-    except ValueError:
+        value = typed_number.plain(raw)
+    except ValueError as exc:
+        if "can mean" in str(exc):
+            raise
         raise ValueError("'%s' is not a scale factor: type for example 2, 0.5 or 50%%." % text)
     if percent:
         value /= 100.0
@@ -219,10 +222,12 @@ def parse_factor(text):
 
 def parse_percent(text):
     """The percentage typed in the Scale (%) box: "150" or "150 %" is 1.5 (a factor)."""
-    raw = (text or "").strip().replace(",", ".").replace(" ", "").rstrip("%")
+    raw = (text or "").strip().rstrip("%")
     try:
-        value = float(raw)
-    except ValueError:
+        value = typed_number.plain(raw)
+    except ValueError as exc:
+        if "can mean" in str(exc):
+            raise
         raise ValueError("'%s' is not a percentage: type for example 150 or 50." % text)
     if not math.isfinite(value) or value <= 0:
         raise ValueError("The percentage must be more than 0.")

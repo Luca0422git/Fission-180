@@ -21,13 +21,12 @@ import math
 
 import FreeCAD as App
 
-from . import drawing, flatpattern
+from . import drawing, drawing_settings, drawing_tools, flatpattern
 from . import drawing_core as core
 
 TYPE = "BendTable"
 NOTE_TYPE = "BendNote"
 NOTE_SIZE = 3.5  # mm on the paper, like the drawing's other text
-IDENTIFIER_GAP = 10.0  # mm on the paper at least between two bend identifiers
 COLUMNS = (
     ("Item", "BEND ID", 16.0),
     ("Direction", "DIRECTION", 22.0),
@@ -57,6 +56,28 @@ def _ordered(fp):
         return ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
 
     return sorted(bends, key=lambda b: (round(mid(b)[0], 6), round(mid(b)[1], 6)))
+
+
+def folded_bodies(page):
+    """The bodies a drawing of flat patterns shows folded (the parts they were made from)."""
+    made_from = []
+    for source in getattr(page, "Fission180Sources", []) or []:
+        body = getattr(source, "Body", None) if flatpattern.is_flat_pattern(source) else source
+        if drawing.alive(body) and not any(drawing.same(body, b) for b in made_from):
+            made_from.append(body)
+    return made_from or drawing.design_bodies(page.Document)
+
+
+def show_flat(view, fp):
+    """A new base view shows the flat pattern `fp`, from the top (Fusion's Representation:
+    Flat Pattern)."""
+    view.Source = [fp]
+    drawing.set_base_orientation(view, "Top")
+
+
+def show_folded(view, page):
+    """A new base view of a flat pattern shows the folded part (Representation: Model)."""
+    view.Source = folded_bodies(page)
 
 
 def bend_rows(fp):
@@ -102,9 +123,16 @@ def bend_anchors(view, fp):
     return out
 
 
+def layout_of(table):
+    """A bend table's lines and texts as it is drawn (drawing_core.table_layout)."""
+    high = drawing_settings.table_text(table)
+    return core.table_layout(json.loads(table.Fission180Rows), columns=COLUMNS, text=high)
+
+
 def add_bend_table(page, view, top_left):
-    """The bend table of the flat pattern `view` shows, its top left corner at `top_left`,
-    and the bend identifiers on the view. Raises drawing.DrawingError."""
+    """The bend table of the flat pattern `view` shows, its top left corner at `top_left`
+    (None: on empty paper; it lay on the view), and the bend identifiers beside the view.
+    Raises drawing.DrawingError."""
     fp = flat_of(view)
     if fp is None:
         raise drawing.DrawingError("Pick a view of a flat pattern (it shows its bends).")
@@ -119,26 +147,39 @@ def add_bend_table(page, view, top_left):
     drawing._add(table, "App::PropertyLink", "Fission180View", view)
     table.Label = "Bend Table"
     drawing._add_to_page(page, table)
-    layout = core.table_layout(rows, columns=COLUMNS)
+    drawing._add(table, "App::PropertyString", "Fission180Rows", json.dumps(rows))
+    layout = layout_of(table)
     table.Symbol = core.table_svg(layout)
+    if top_left is None:
+        top_left = drawing_tools.free_corner(
+            page,
+            (layout["width"], layout["height"]),
+            skip=(table.Name,),
+            margin=core.BALLOON_GAP + core.BALLOON_SIZE + 2.0,  # (room for the identifiers)
+        )
     table.X = top_left[0] + layout["width"] / 2.0
     table.Y = top_left[1] - layout["height"] / 2.0
-    drawing._add(table, "App::PropertyString", "Fission180Rows", json.dumps(rows))
-    balloons = []
-    # each identifier just above the flat, over its bend (offsets in the view's own units)
+    # each identifier beside the flat, on the side nearest its bend, none on another and no two
+    # leaders crossing (as the parts list's balloons: they stood in one row above the flat, their
+    # leaders over one another)
+    anchors = [
+        drawing.local_to_page(view, _middle(_centre_local(view, fp, bend))) for bend in _ordered(fp)
+    ]
+    area = core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page))
+    blocked = drawing_tools.taken(page, skip=(view.Name,))
+    sides = ("top", "bottom", "left", "right")
+    runs = drawing.runs_at(view, anchors)
+    box = drawing.balloon_box(view)
+    spots = core.balloon_layout(box, anchors, blocked, area, order=sides, runs=runs)
+    x, y = drawing.view_position(view)
     scale = drawing.scale_of(view) or 1.0
-    top = _half_height(view, fp) + 12.0 / scale
-    _x, y = drawing.view_position(view)
-    taken = []
-    for row, anchor in zip(rows, bend_anchors(view, fp)):
-        # (wave 8: two bends with their middles one above the other, a tray's front and
-        # back, put their identifiers on one another: the next one moves aside)
-        sx = anchor[0]
-        while any(abs(sx - other) < IDENTIFIER_GAP / scale for other in taken):
-            sx += IDENTIFIER_GAP / scale
-        taken.append(sx)
-        spot = (sx, y + top)
-        balloons.append(drawing.add_balloon(view, anchor, spot, row["Item"]))
+    balloons = [
+        # (offsets in the view's own units)
+        drawing.add_balloon(
+            view, anchor, (x + (spot[0] - x) / scale, y + (spot[1] - y) / scale), row["Item"]
+        )
+        for row, anchor, spot in zip(rows, bend_anchors(view, fp), spots)
+    ]
     return table, balloons
 
 
@@ -158,6 +199,11 @@ def _centre_local(view, fp, bend):
         p = place.multVec(App.Vector(x, y, 0.0))
         out.append(core.to_view(axes, centre, (p.x, p.y, p.z)))
     return out
+
+
+def _middle(ends):
+    (x1, y1), (x2, y2) = ends
+    return (x1 + x2) / 2.0, (y1 + y2) / 2.0
 
 
 def _to_segment(p, a, b):
@@ -273,7 +319,8 @@ def _refresh_table(page):
     rows = bend_rows(fp)
     changed = False
     if json.dumps(rows) != getattr(table, "Fission180Rows", ""):
-        layout = core.table_layout(rows, columns=COLUMNS)
+        high = drawing_settings.table_text(table)
+        layout = core.table_layout(rows, columns=COLUMNS, text=high)
         x = table.X.Value - _old_width(table) / 2.0
         y = table.Y.Value + _old_height(table) / 2.0
         table.Symbol = core.table_svg(layout)
@@ -285,6 +332,7 @@ def _refresh_table(page):
     for obj in getattr(view, "InList", []):
         if obj.TypeId == drawing.BALLOON and getattr(obj, "SourceView", None) is view:
             by_text[obj.Text] = obj
+    changed |= _make_room(view, table, by_text.values())
     x, y = drawing.view_position(view)
     for row, anchor in zip(rows, bend_anchors(view, fp)):
         balloon = by_text.get(row["Item"])
@@ -292,37 +340,92 @@ def _refresh_table(page):
             continue
         ox, oy = anchor[0] - x, anchor[1] - y
         if abs(balloon.OriginX.Value - ox) > 1e-6 or abs(balloon.OriginY.Value - oy) > 1e-6:
-            aside = balloon.X.Value - balloon.OriginX.Value  # (moved aside: add_bend_table)
+            aside = balloon.X.Value - balloon.OriginX.Value
+            above = balloon.Y.Value - balloon.OriginY.Value
             balloon.OriginX = ox
             balloon.OriginY = oy
-            balloon.X = ox + aside
+            if abs(above) >= abs(aside):  # (it stays beside the flat, along with its bend)
+                balloon.X = ox + aside
+            else:
+                balloon.Y = oy + above
             changed = True
+    _note_room(view, table, by_text.values())
+    return changed
+
+
+# (design, bend table) -> (the flat's half width and height, {identifier: (its place, its place
+# without the sheet's frame)}) at the last look, in the view's own units
+_ROOM = {}
+
+
+def _half(view):
+    scale = drawing.scale_of(view) or 1.0
+    return tuple(half / scale for half in drawing.view_extent(view))
+
+
+def _place(balloon):
+    return balloon.X.Value, balloon.Y.Value
+
+
+def _near(a, b):
+    return max(abs(p - q) for p, q in zip(a, b)) < 1e-3
+
+
+def _note_room(view, table, balloons):
+    if not drawing.has_geometry(view):
+        return
+    key = (table.Document.Name, table.Name)
+    known = _ROOM.get(key, (None, {}))[1]
+    places = {}
+    for balloon in balloons:
+        at = _place(balloon)
+        was = known.get(balloon.Name)
+        places[balloon.Name] = was if was is not None and _near(was[0], at) else (at, at)
+    _ROOM[key] = (_half(view), places)
+
+
+def _make_room(view, table, balloons):
+    """A flat that grew pushes its identifiers out as far (a flange made 10 mm higher lay under
+    them) but not over the sheet's frame; one that shrank takes them back. One that is not where
+    it was at the last look (a person moved it, Undo put it back) stays. True when any moved."""
+    known = _ROOM.get((table.Document.Name, table.Name))
+    if known is None or not drawing.has_geometry(view):
+        return False
+    from . import drawing_dim_place
+
+    was, places = known
+    now = _half(view)
+    scale = drawing.scale_of(view) or 1.0
+    changed = False
+    for balloon in balloons:
+        at = _place(balloon)
+        noted = places.get(balloon.Name)
+        if noted is None or not _near(noted[0], at):
+            continue
+        free = tuple(
+            place + (new - old) * (1.0 if place > 0 else -1.0) if abs(place) > old else place
+            for place, old, new in zip(noted[1], was, now)
+        )
+        spot = drawing_dim_place.on_sheet(
+            view, [c * scale for c in at], [c * scale for c in free], core.BALLOON_SIZE / 2.0
+        )
+        spot = tuple(c / scale for c in spot)
+        if not _near(spot, at):
+            balloon.X, balloon.Y = spot
+            changed = True
+        places[balloon.Name] = (spot, free)
     return changed
 
 
 def _old_width(table):
     try:
-        return core.table_layout(json.loads(table.Fission180Rows), columns=COLUMNS)["width"]
+        return layout_of(table)["width"]
     except Exception:
         return 0.0
 
 
 def _old_height(table):
     try:
-        return core.table_layout(json.loads(table.Fission180Rows), columns=COLUMNS)["height"]
+        return layout_of(table)["height"]
     except Exception:
         return 0.0
-
-
-def _half_height(view, fp):
-    """How far the flat reaches up the view from its centre (the view's own units)."""
-    axes = drawing.axes_of(view)
-    centre = drawing.centre_of(view)
-    bb = fp.Shape.BoundBox
-    place = fp.getGlobalPlacement()
-    reach = 0.0
-    for x in (bb.XMin, bb.XMax):
-        for yy in (bb.YMin, bb.YMax):
-            p = place.multVec(App.Vector(x, yy, 0.0))
-            reach = max(reach, abs(core.to_view(axes, centre, (p.x, p.y, p.z))[1]))
-    return reach

@@ -20,6 +20,8 @@ try:
 except Exception:  # pragma: no cover (FreeCAD ships numpy)
     np = None
 
+from . import manufacture_sim_thread
+
 MAX_CELLS = 60000
 RAPID_RATE = 5000.0  # mm/min
 COLLISION_TOL = 0.02  # mm of material a rapid move may touch before it counts
@@ -387,7 +389,9 @@ class Playback:
     too: the stock starts fresh). `hits`: [{"operation", "label", "line", "part" (shoulder |
     shaft | holder), "point", "depth"}] for every move during which a part of the tool that
     does not cut was in material. `collisions`: [{"operation", "line", "point", "depth"}] for
-    rapid moves that went into material. `surface`: ([points], [triangles]) of the material
+    rapid moves that went into material. An operation's "threads" (the arguments of a
+    manufacture_sim_thread.Wall each): the holes and bosses it threads; `walls` has them, cut
+    as far as the simulation has come. `surface`: ([points], [triangles]) of the material
     at the start when it is not the whole box (Stock.fill)."""
 
     def __init__(
@@ -398,6 +402,18 @@ class Playback:
             self.stock.fill(*surface)
         self.rapid_rate = float(rapid_rate)
         self.operations = operations
+        self.walls = []
+        self._walls_of = {}  # operation index -> its walls
+        count = sum(len(op.get("threads") or []) for op in operations)
+        for index, op in enumerate(operations):
+            for spec in op.get("threads") or []:
+                detail = max(0.4, min(1.0, math.sqrt(6.0 / count)))
+                wall = manufacture_sim_thread.Wall(detail=detail, **spec)
+                # (a hole threaded twice, roughed and finished: one wall)
+                known = [w for w in self.walls if w.key() == wall.key()]
+                if not known:
+                    self.walls.append(wall)
+                self._walls_of.setdefault(index, []).append(known[0] if known else wall)
         self.steps = []  # (operation index, kind, p0, p1, seconds, line)
         self.ways = {}  # {step: the way in before it}: checked with it, no moves of their own
         self.cut_length = 0.0
@@ -436,6 +452,8 @@ class Playback:
 
     def reset(self):
         self.stock.reset()
+        for wall in self.walls:
+            wall.reset()
         self.at = 0  # the step being played
         self.into = 0.0  # seconds into it
         self.time = 0.0
@@ -513,6 +531,9 @@ class Playback:
         if kind == "dwell":
             return
         rapid = kind == "rapid"
+        for wall in self._walls_of.get(index, []) if not rapid else []:
+            if math.hypot(b[0] - wall.center[0], b[1] - wall.center[1]) < 2.0 * wall.reach():
+                wall.cut(a, b)
         touched = []
         took = None if rapid else [0.0, 0.0]
         depth = self.stock.cut(a, b, check=rapid, contacts=touched, took=took)
@@ -556,14 +577,16 @@ class Playback:
 
     def statistics(self):
         stock = self.stock
+        threads = sum(w.volume() for w in self.walls)
         return {
             "time_s": round(self.total, 2),
             "played_s": round(self.time, 2),
             "cut_length": round(self.cut_length, 2),
             "rapid_length": round(self.rapid_length, 2),
             "start_volume": round(stock.start_volume(), 2),
-            "volume": round(stock.volume(), 2),
-            "removed": round(stock.start_volume() - stock.volume(), 2),
+            "volume": round(stock.volume() - threads, 2),
+            "removed": round(stock.start_volume() - stock.volume() + threads, 2),
+            "threads": sum(1 for w in self.walls if w.started()),
             "collisions": len(self.collisions),
             "holder_collisions": len(self.hits),
             "cell": round(stock.cell, 4),

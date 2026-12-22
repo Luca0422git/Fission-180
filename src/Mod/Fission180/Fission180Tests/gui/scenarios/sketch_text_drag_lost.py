@@ -7,6 +7,9 @@ open, and what was done next went into it).
      down ends the drag; the text stays where it was dragged, one step "Move Text"
   B  the right button pressed and let go in the middle of a drag, then the left one let go:
      the same
+Before them the sketch opens slowly, other timers running meanwhile, as on a busy computer: the
+text's handles looked for the sketch once, 50 ms after it opened, and stayed away for good when it
+was not ready by then (this scenario failed once in seven, 2026-12-22).
 """
 
 import FreeCAD as App
@@ -32,7 +35,27 @@ def layer():
     return text_ui.current_layer()
 
 
+def slow_start():
+    """Sketch mode takes longer to start than text_ui's one look at it (50 ms): events go on
+    until a timer started after that one has fired."""
+    from fission180 import sketch_mode
+
+    real = sketch_mode.repark_keys
+
+    def slowly():
+        sketch_mode.repark_keys = real
+        fired = []
+        QtCore.QTimer.singleShot(120, lambda: fired.append(True))
+        while not fired:
+            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.WaitForMoreEvents)
+        s["slow"] = True
+        real()
+
+    sketch_mode.repark_keys = slowly
+
+
 def make_text():
+    h.check("the sketch opened slowly", s.get("slow"))
     from fission180 import text
 
     view = h.view()
@@ -104,5 +127,5 @@ def b_check():
     check("B")
 
 
-h.run("sketch_text_drag_lost", st.start_steps("TextDragLost") + [make_text, a_lost, b_right, b_check],
+h.run("sketch_text_drag_lost", [slow_start] + st.start_steps("TextDragLost") + [make_text, a_lost, b_right, b_check],
       paced_by="state")

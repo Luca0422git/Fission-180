@@ -219,6 +219,35 @@ def _ends(edges):
     return found
 
 
+def _on_segment(point, a, b):
+    """The point of the segment a-b nearest to `point`."""
+    along = b - a
+    square = along.dot(along)
+    if square <= 0.0:
+        return a
+    return a + along * max(0.0, min(1.0, (point - a).dot(along) / square))
+
+
+def _beside(edge, end, length):
+    """The piece of `edge` of that length at `end`, one of its two ends; the whole edge when it
+    is short. Two whole outlines of a lofted board, splines of hundreds of pieces, took seconds to
+    measure against each other, for each loose end, at every click (replay_03_surfboard)."""
+    try:
+        if edge.Length <= 2.0 * length:
+            return edge
+        first, last = edge.ParameterRange
+        curve = edge.Curve
+        if (curve.value(first) - end).Length < (curve.value(last) - end).Length:
+            piece = curve.toShape(first, curve.parameterAtDistance(length, first))
+        else:
+            piece = curve.toShape(curve.parameterAtDistance(-length, last), last)
+        # (a curve moved by its shape's placement is somewhere else: measured whole)
+        near = min((v.Point - end).Length for v in piece.Vertexes)
+        return piece if near <= TOLERANCE else edge
+    except Exception:
+        return edge
+
+
 class _Ends:
     """The curves' ends, and what lies near a point (for bridges and open_ends)."""
 
@@ -227,12 +256,17 @@ class _Ends:
         self.tolerance = tolerance
         self.ends = _ends(edges)
         self.boxes = []  # (index, xmin, ymin, xmax, ymax), grown by the reach
+        self.straight = {}  # {index: its two ends} of the lines: measured without the kernel
         if self.ends:
             for index, edge in enumerate(edges):
                 try:
                     box = edge.BoundBox
                     self.boxes.append((index, box.XMin - reach, box.YMin - reach,
                                        box.XMax + reach, box.YMax + reach))  # fmt: skip
+                    if edge.Curve.TypeId == "Part::GeomLine":
+                        a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+                        if a.z == 0.0 and b.z == 0.0:
+                            self.straight[index] = (a, b)
                 except Exception:
                     continue
         self.cell = max(reach, tolerance) * 2.0
@@ -240,6 +274,7 @@ class _Ends:
         for k, (point, _i) in enumerate(self.ends):
             self.grid.setdefault(self._cell(point), []).append(k)
         self.free = [k for k in range(len(self.ends)) if self._is_free(k)]
+        self.crossing = set()  # the free ends found a hair too long, not too short (gap)
 
     def _cell(self, point):
         return int(point.x // self.cell), int(point.y // self.cell)
@@ -265,6 +300,11 @@ class _Ends:
         for j in close:
             if j == index:
                 continue
+            if j in self.straight and point.z == 0.0:
+                foot = _on_segment(point, *self.straight[j])
+                if (foot - point).Length <= reach:
+                    found.append(((foot - point).Length, foot, j))
+                continue
             try:
                 if vertex is None:
                     vertex = Part.Vertex(point)
@@ -288,9 +328,11 @@ class _Ends:
         if other == index:
             return False  # (its own other end: an arc that is almost a full circle)
         try:
-            apart, pairs, _info = self.edges[index].distToShape(self.edges[other])
+            reach = 10.0 * distance
+            own = _beside(self.edges[index], point, 2.0 * reach)
+            apart, pairs, _info = own.distToShape(self.edges[other])
             return apart <= self.tolerance and any(
-                (pair[0] - point).Length <= 10.0 * distance for pair in pairs
+                (pair[0] - point).Length <= reach for pair in pairs
             )
         except Exception:
             return False
@@ -316,6 +358,8 @@ class _Ends:
         for distance, target, other, j in sorted(found, key=lambda f: f[0]):
             if not self._crossed(k, j, distance):
                 return distance, target, other
+        if found:
+            self.crossing.add(k)
         return None
 
 
@@ -355,7 +399,7 @@ def open_ends(edges, near_only=False, tolerance=TOLERANCE):
     that is easily taken for closed on the screen."""
     import Part
 
-    edges = [e for e in edges if e is not None and not e.isNull() and e.Length > tolerance]
+    edges = _once([e for e in edges if e is not None and not e.isNull() and e.Length > tolerance])
     if not edges:
         return []
     closed = gap_limit(edges)
@@ -367,6 +411,7 @@ def open_ends(edges, near_only=False, tolerance=TOLERANCE):
         gap = ends.gap(k, closed)
         if gap is not None:
             joined.update((k, gap[2]))
+    joined |= ends.crossing  # (its curve is met right beside its end: closed there)
     for k in ends.free:
         if k not in joined and not (near_only and ends.gap(k, reach) is None):
             found.append(ends.ends[k][0])
@@ -436,6 +481,26 @@ def split_self_crossing(edges):
     return out
 
 
+def _once(edges):
+    """The curves without those drawn twice on exactly the same place (old drawings are full of
+    them): the two ends of such a pair touch each other, so a gap beside them was never seen as
+    one and the area stayed open."""
+    seen, out = set(), []
+    for edge in edges:
+        try:
+            first, last = edge.ParameterRange
+            points = [edge.valueAt(first + (last - first) * k / 4.0) for k in range(5)]
+            keys = tuple((round(p.x, 6), round(p.y, 6)) for p in points)
+            key = min(keys, keys[::-1])
+        except Exception:
+            out.append(edge)
+            continue
+        if key not in seen:
+            seen.add(key)
+            out.append(edge)
+    return out
+
+
 def _only_a_gap(face, closing):
     """True when the face is no wider than the closing lines (bridges) on its outline: two
     lines drawn a hair apart, not an area whose outline misses by a hair."""
@@ -443,6 +508,8 @@ def _only_a_gap(face, closing):
 
     widest = 0.0
     try:
+        if face.Area > max(bridge.Length for bridge in closing) * face.OuterWire.Length:
+            return False  # (too wide for any of them: nearly every face)
         for edge in face.OuterWire.Edges:
             middle = Part.Vertex(edge.valueAt(sum(edge.ParameterRange) / 2.0))
             for bridge in closing:
@@ -459,7 +526,7 @@ def regions(edges, tolerance=TOLERANCE, close_gaps=True):
     closed (bridges)."""
     import Part
 
-    edges = [e for e in edges if e is not None and not e.isNull() and e.Length > tolerance]
+    edges = _once([e for e in edges if e is not None and not e.isNull() and e.Length > tolerance])
     if not edges:
         return []
     closing = []

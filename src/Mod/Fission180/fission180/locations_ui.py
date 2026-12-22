@@ -590,6 +590,21 @@ class ChangedDialog(QtWidgets.QDialog):
         self.accept()
 
 
+_bases = {}  # design name -> the file its recovered work began from
+
+
+def recovered(doc, base):
+    """`doc` was just opened from a recovery copy whose work began from the file `base` (a
+    fingerprint; None: not known, and the file was saved since). Saving it asks when the file on
+    the disk is another by now: an older recovery copy went over the newer design in silence."""
+    _bases[doc.Name] = base or {"mtime": 0.0, "size": -1, "sha1": ""}
+
+
+def base_of(doc):
+    """The file the work in `doc` began from (for its recovery copy), or None."""
+    return _bases.get(doc.Name) or _fingerprints.get(doc.Name)
+
+
 def remember(doc):
     """The file as it is now is the one this design was opened from / saved to. On a network
     drive its date and size are enough: reading 60 MB again after every opening and save held
@@ -674,9 +689,8 @@ def open_read_only(path, why):
     from . import versions_ui
 
     folder = os.path.join(App.getUserAppDataDir(), "Fission180", "open")
-    os.makedirs(folder, exist_ok=True)
-    copy = os.path.join(
-        folder, "%s (%s)%s" % (versions.design_name(path), why, versions.DESIGN_SUFFIX)
+    copy = versions_ui.free_to_open(
+        folder, path, "%s (%s)%s" % (versions.design_name(path), why, versions.DESIGN_SUFFIX)
     )
     shutil.copy2(path, copy)
     doc = App.openDocument(copy)
@@ -796,6 +810,8 @@ def _opened(name):
             return
         path = doc.FileName
         remember(doc)
+        if name in _bases:
+            _fingerprints[name] = _bases.pop(name)
         note_path = _note_for(path)
         if note_path is None:
             return
@@ -855,6 +871,7 @@ class _Watch:
         try:
             name = doc.Name
             _fingerprints.pop(name, None)
+            _bases.pop(name, None)
             _read_only.discard(name)
             drop_note(name)
         except Exception as exc:

@@ -22,9 +22,14 @@ UNITS = (
     "given as a text with its unit, as a person types it (\"1 1/2 in\", \"3/4 in\", "
     "\"38 mm\"); a text without a unit is in the design's units (get_design: design_units)."
 )
+UNITS_SHORT = 'mm and degrees; a length may be a text with its unit ("3/4 in").'
 LENGTH_TEXT = (
     " A text with its unit is taken too (\"1 1/2 in\", \"3/4 in\", \"38 mm\"); without a "
     "unit it is in the design's units."
+)
+LENGTH_ONCE = (
+    "A length also takes a text with its unit (\"1 1/2 in\", \"38 mm\"; no unit: the design's "
+    "units) or a parameter's name or formula."
 )
 _MM_WORD = re.compile(r"\bmm\b")
 
@@ -91,36 +96,31 @@ SELECTOR_HELP = "\n".join(
 )
 
 SKETCH_HELP = (
-    "Sketch planes are the origin planes: XY (Top: plus is +Z, sketch x/y are X/Y), XZ (Front: "
-    "plus is +Y, away from someone looking at the front, sketch x/y are X/Z) and YZ (Right: "
-    "plus is +X, sketch x/y are Y/Z), as in Fusion and in Fission 180's dialogs. offset moves "
-    "the sketch that way, and a positive extrude distance, box / cylinder / coil height, gear "
-    "thickness, rib One Side or plane offset goes that way too (on a sketch an older step "
-    "already extruded the other way, the extrude keeps that way, as in the dialog; "
-    "get_sketch's extrudes_toward tells). get_sketch's placement normal is that plus side "
-    "(+Y on XZ); own_normal, given when it differs, is the normal the sketch is saved with "
-    "(FreeCAD's, -Y on XZ): holes drill into the part, and the tools that cut or split with a "
-    "plane, or grow a boss's sides from it, use that saved normal, as their dialogs do. Instead "
-    "of a plane you can give face, a selector that picks exactly one flat "
-    "face of the part; the sketch's x/y axes are then the ones Fission 180 gives that face. "
-    "Sketch on the face when the sketch must follow it (holes in a top face whose height may "
-    "change); an origin plane with an offset gives plain coordinates and stays where it is."
+    "Sketch planes are the origin planes, as in Fusion: XY (Top: plus is +Z, sketch x/y are "
+    "X/Y), XZ (Front: plus is +Y, away from someone looking at the front, sketch x/y are X/Z) "
+    "and YZ (Right: plus is +X, sketch x/y are Y/Z). offset moves the sketch that way, and a "
+    "positive extrude distance, box / cylinder / coil height, gear thickness, rib One Side or "
+    "plane offset goes that way too (get_sketch's extrudes_toward tells). On XZ get_sketch's "
+    "own_normal (-Y) is the normal the sketch is saved with: cuts and splits with a plane and "
+    "a boss's sides use that one, as their dialogs do; holes drill into the part. Instead of a "
+    "plane: face, a selector of exactly one flat face of the part; x/y are then the ones "
+    "Fission 180 gives that face. Sketch on the face when the sketch must follow it (holes in "
+    "a top face whose height may change); a plane with an offset gives plain coordinates and "
+    "stays where it is."
 )
 
 GEOMETRY_HELP = (
     "Each geometry item is an object with exactly one of: rect [x0, y0, x1, y1] (two opposite "
     "corners), center_rect [cx, cy, width, height], circle [cx, cy, radius], polyline "
     "[[x, y], ...] (at least 3 corners, always closed), polygon {center: [x, y], radius, sides, "
-    "rotation} (a regular polygon with its corners on that radius; rotation in degrees), slot "
-    "[x1, y1, x2, y2, width] (a straight slot between two centre points), line [x0, y0, x1, y1] "
-    "(one open line: it makes no area). Optional name: dimensions <name>.width, <name>.height, "
-    "<name>.x, <name>.y (rectangles) or <name>.diameter, <name>.x, <name>.y (circles). Shapes "
-    "inside each other make separate areas (a circle inside a rectangle makes a ring area and "
-    "a disc area); extrude and revolve without regions use the outer areas with the shapes "
-    "inside them as holes (that rectangle with its circle extrudes as a plate with a hole). "
-    "A number may be a parameter or formula as a text (center_rect [0, 0, \"box_l\", \"box_w\"]): "
-    "the dimensions of rect, center_rect, circle and slot (<name>.width, .x, .y, .x2, .y2) then "
-    "follow it."
+    "rotation} (its corners on that radius; degrees), slot [x1, y1, x2, y2, width] (the two "
+    "points are the middles of its round ends), line [x0, y0, x1, y1] (one open line: it makes "
+    "no area). Optional name: dimensions <name>.width, .height, .x, .y (rectangles) or "
+    "<name>.diameter, .x, .y (circles). Shapes inside each other make separate areas (a circle "
+    "in a rectangle: a ring and a disc); extrude and revolve without regions use the outer "
+    "areas, with the shapes inside them as holes. A number may be a parameter or formula as a "
+    "text (center_rect [0, 0, \"box_l\", \"box_w\"]): the dimensions of rect, center_rect, "
+    "circle and slot then follow it."
 )
 
 MORE_GEOMETRY_HELP = (
@@ -132,13 +132,19 @@ MORE_GEOMETRY_HELP = (
 )
 
 DIMENSIONS_HELP = (
-    "Outlines (polyline, segments, line, polygon, ellipse) come fully defined, as a Fusion user "
-    "leaves a sketch: level, square, tangent, equal and symmetric (about the sketch's axes) where "
-    "drawn so, with named dimensions the answer lists: <name>.width, .height, .w1, .h1 (walls "
-    "and steps, the thinnest first), .r, .x, .y; change one with set_sketch_dimension. "
-    "dimensions: sizes (default), origin (every corner from the sketch's axes: a profile to "
-    "revolve, its sizes are then radii) or none (left free). A corner's coordinate may be a "
+    "Every shape comes fully locked (rect, circle, slot; outlines: polyline, segments, line, "
+    "polygon, ellipse), as a Fusion user leaves a sketch: level, square, tangent, equal and "
+    "symmetric (about the sketch's axes) where drawn so, with named dimensions the answer lists: "
+    "<name>.width, .height, .w1, .h1 (walls and steps, the thinnest first), .r, .x, .y; change "
+    "one with set_sketch_dimension. A circle in the middle of a slot's end or of another circle "
+    "sits on it: one pair of dimensions places both. A corner's coordinate may be a "
     "parameter too ([\"box_l\", 0]): that corner then follows it."
+)
+
+DIMENSIONS_ARG = (
+    "how outlines are dimensioned: sizes = lengths of their sides; origin = every corner from the "
+    "sketch's axes (a profile to revolve: radii and heights); none = only joined, still loose "
+    "(rect, circle and slot always have theirs)"
 )
 
 PICK_HELP = (
@@ -386,6 +392,12 @@ FULL_SELECTOR_SUMMARY = (
     "any_of [selectors], count (always give it: the tool refuses a different number). Example: "
     'the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": '
     '4}. The full rules: the server\'s instructions (Selectors) or get_help topic selectors.'
+)
+
+SELECTOR_SHORT = (
+    "A selector: type, normal, parallel, along, radius, on_faces, not_on_faces, at, loop, near, "
+    'all, any_of, and always count, e.g. {"type": "line", "at": {"axis": "z", "value": "max"}, '
+    '"count": 4} (rules: get_help selectors).'
 )
 
 
@@ -727,13 +739,21 @@ def check_curves(spec, path, problems):
 
 
 def check_plane_or_face(spec, path, problems, allow_construct=False):
-    """ "XY" / "XZ" / "YZ" or {"face": selector}."""
+    """ "XY" / "XZ" / "YZ" or {"face": selector}; allow_construct: or {"construct": id}."""
+    ways = "%s must be XY, XZ, YZ%s" % (
+        path,
+        ', {"face": selector} or {"construct": id}' if allow_construct else ' or {"face": selector}',
+    )
     if isinstance(spec, str):
         if spec not in PLANES:
-            problems.append('%s must be XY, XZ, YZ or {"face": selector}' % path)
+            problems.append(ways)
+        return
+    if allow_construct and isinstance(spec, dict) and set(spec) == {"construct"}:
+        if not isinstance(spec["construct"], str):
+            problems.append("%s.construct must be the id of a construction plane" % path)
         return
     if not isinstance(spec, dict) or set(spec) != {"face"}:
-        problems.append('%s must be XY, XZ, YZ or {"face": selector}' % path)
+        problems.append(ways)
         return
     check_selector(spec["face"], path + ".face", "faces", problems)
 
@@ -879,6 +899,38 @@ def is_length(schema_obj, name=None):
     return name in LENGTH_NAMES or bool(_MM_WORD.search(schema_obj.get("description") or ""))
 
 
+# Lists of coordinates (mm) whose description does not say so
+POINT_NAMES = frozenset(
+    (
+        "center", "ellipse", "circle", "spline_loop", "at", "near", "vertex", "point", "points",
+        "corner", "about", "pivot", "inside", "start_points", "align_point", "stationary",
+        "regions", "boundary", "line", "start", "end",
+    )
+)
+
+
+def item_schema(schema_obj, name=None, index=0):
+    """The schema of an array's items. Those of a point ([x, y, z] in mm) are lengths, so a
+    point may be given as texts too (["1 1/2", "3/4", "0"] in an inch design); the schema
+    itself does not say it for each (it would grow every tool's description)."""
+    items = schema_obj["items"]
+    kinds = items.get("type")
+    if kinds not in ("number", ["number"], ["number", "null"]) or is_length(items):
+        return items
+    said = schema_obj.get("description") or ""
+    if name == "arc":  # ([cx, cy, r, a0, a1])
+        return dict(items, description="mm" if index < 3 else "degrees")
+    if (name in POINT_NAMES or _MM_WORD.search(said)) and not _ANGLE_WORD.search(said):
+        return dict(items, description="mm")
+    return items
+
+
+def without_unit_text(text):
+    """An argument's description without the sentence about units every length carries: a page on
+    a tool says it once (flange's help said it 15 times)."""
+    return (text or "").replace(LENGTH_TEXT, "").replace(LENGTH_TEXT.strip(), "").strip()
+
+
 def lengths_take_text(schema_obj, name=None):
     """Every length of a tool's schema also takes a text with its unit (in place)."""
     if not isinstance(schema_obj, dict):
@@ -914,6 +966,62 @@ def other_kind(schema_obj, name=None):
     return None
 
 
+def _is_selector(schema_obj):
+    if id(schema_obj) in _MARKED or "on_faces" in (schema_obj.get("properties") or {}):
+        return True
+    said = schema_obj.get("description") or ""
+    return bool(re.search(r"\bselector\b", said)) and "properties" not in schema_obj
+
+
+def _is_pick(schema_obj):
+    props = schema_obj.get("properties") or {}
+    return "construct" in props and "plane" in props and "axis" in props
+
+
+def selector_lengths(value, read, path="", problems=None):
+    """A selector (or a list of them) with the lengths in it given as a text (at's value, near,
+    radius) made mm by `read`, as lengths_from_text does for the values of a schema."""
+    problems = [] if problems is None else problems
+
+    def length(item, where):
+        if not isinstance(item, str) or item in ("max", "min"):
+            return item
+        try:
+            return float(read(item))
+        except Exception as exc:
+            problems.append("%s: '%s' is not a length (%s)" % (where, item, exc))
+            return item
+
+    if isinstance(value, list):
+        return [
+            selector_lengths(v, read, "%s[%d]" % (path, i), problems) for i, v in enumerate(value)
+        ]
+    if not isinstance(value, dict):
+        return value
+    out = {}
+    for key, item in value.items():
+        where = (path + "." if path else "") + key
+        if key in ("on_faces", "not_on_faces", "any_of", "faces", "edges", "face", "edge"):
+            item = selector_lengths(item, read, where, problems)
+        elif key == "at":
+            many = item if isinstance(item, list) else [item]
+            many = [
+                (
+                    dict(v, value=length(v["value"], where))
+                    if isinstance(v, dict) and "value" in v
+                    else v
+                )
+                for v in many
+            ]
+            item = many if isinstance(item, list) else many[0]
+        elif key == "near" and isinstance(item, list):
+            item = [length(v, where) for v in item]
+        elif key == "radius":
+            item = length(item, where)
+        out[key] = item
+    return out
+
+
 def lengths_from_text(
     schema_obj, value, read, path="", problems=None, name=None, given=None, other=None
 ):
@@ -944,27 +1052,85 @@ def lengths_from_text(
             what = "an angle" if kind == "angle" else "a whole number"
             problems.append("%s: '%s' is not %s (%s)" % (path or "the value", value, what, exc))
             return value, problems
+    if (
+        isinstance(value, (dict, list))
+        and isinstance(schema_obj, dict)
+        and _is_selector(schema_obj)
+    ):
+        return selector_lengths(value, read, path, problems), problems
     if isinstance(value, dict) and isinstance(schema_obj, dict):
         props = schema_obj.get("properties") or {}
         out = {}
+        if _is_pick(schema_obj):  # (what a face or an edge is picked by)
+            for key in ("face", "edge"):
+                if key in value:
+                    where = (path + "." if path else "") + key
+                    value = dict(
+                        value, **{key: selector_lengths(value[key], read, where, problems)}
+                    )
         for key, item in value.items():
             sub = props.get(key)
             out[key], _ = (
                 lengths_from_text(
-                    sub, item, read, (path + "." if path else "") + key, problems, key, given,
+                    sub,
+                    item,
+                    read,
+                    (path + "." if path else "") + key,
+                    problems,
+                    key,
+                    given,
                     other,
                 )
                 if sub is not None
                 else (item, problems)
             )
         return out, problems
-    if isinstance(value, list) and isinstance(schema_obj, dict) and isinstance(
-        schema_obj.get("items"), dict
+    if (
+        isinstance(value, list)
+        and isinstance(schema_obj, dict)
+        and isinstance(schema_obj.get("items"), dict)
     ):
+        inner = item_name(schema_obj, name)
         return [
             lengths_from_text(
-                schema_obj["items"], item, read, "%s[%d]" % (path, i), problems, None, given, other
+                item_schema(schema_obj, name, i),
+                item,
+                read,
+                "%s[%d]" % (path, i),
+                problems,
+                inner,
+                given,
+                other,
             )[0]
             for i, item in enumerate(value)
         ], problems
     return value, problems
+
+
+def item_name(schema_obj, name):
+    """The name the items of an array go by: a list of points is a list of such points."""
+    kinds = schema_obj["items"].get("type")
+    return name if kinds == "array" or (isinstance(kinds, list) and "array" in kinds) else None
+
+
+_FRACTION = re.compile(r"^\s*(-?)(?:(\d+)[\s-]+)?(\d+)\s*/\s*(\d+)")
+
+
+def rough_lengths(schema_obj, args):
+    """The arguments with a number about as big for every length given as a text: for the checks
+    before the executor (the MCP server, the bridge, the chat), which know no design to read
+    "1 1/2" or "width / 2" in. The executor reads the texts themselves."""
+    count = [0]
+
+    def read(text):
+        found = _FRACTION.match(text)
+        if found and int(found.group(4)):
+            whole = int(found.group(2) or 0) + int(found.group(3)) / float(found.group(4))
+            return -whole if found.group(1) else whole
+        found = re.match(r"^\s*[-+]?\d*\.?\d+", text)
+        if found:
+            return float(found.group(0))
+        count[0] += 1
+        return 1.0 + count[0] / 7.0  # (a parameter: never the same twice, as two points)
+
+    return lengths_from_text(schema_obj, args, read)[0]

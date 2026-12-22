@@ -28,13 +28,14 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import handle_look, log, warn
+from . import design_units, handle_look, log, warn
 from . import transactions
 from . import sketch3d
 from . import sketch3d_core as core
 from . import sketch_draw as draw
 from .compat import QtCore, QtWidgets
 from . import pointer
+from . import typed_number
 
 COLOURS = {"XY": (0.30, 0.55, 1.0), "YZ": (1.0, 0.35, 0.35), "ZX": (0.35, 0.85, 0.40)}
 AXIS_COLOURS = {"X": (1.0, 0.35, 0.35), "Y": (0.35, 0.85, 0.40), "Z": (0.30, 0.55, 1.0)}
@@ -90,7 +91,15 @@ class View3D:
 
     def facing(self, local):
         """(right, up, mm per pixel): the screen's directions at sketch point `local`, in
-        sketch coordinates (a snap dot faces the viewer)."""
+        sketch coordinates (a snap dot faces the viewer). In the headset: its own (the 3D
+        view's camera is the laser's, or one nobody sees)."""
+        world = self.place.multVec(_vec(local))
+        axes = pointer.drawn_axes(self.view, world)
+        size = pointer.drawn_pixel_mm(self.view, world)
+        if axes and size:
+            inv = self.inverse.Rotation
+            right, up = (_tuple(inv.multVec(App.Vector(*axis))) for axis in axes)
+            return right, up, size
         try:
             rot = self.view.getCameraOrientation()
             inv = self.inverse.Rotation
@@ -101,9 +110,20 @@ class View3D:
         a = self.screen(local)
         b = self.screen(core.add(local, right))
         d = math.hypot(a[0] - b[0], a[1] - b[1])
-        return right, up, (1.0 / d if d > 1e-9 else self.mm_per_px(local))
+        return right, up, (1.0 / d if d > 1e-9 else self._camera_mm(local))
+
+    def pixel_share(self, local):
+        """How many of the view's pixels one pixel of what is drawn at `local` covers: 1 on the
+        desktop; in the headset things have the headset's size, the laser its own camera."""
+        drawn = pointer.drawn_pixel_mm(self.view, self.place.multVec(_vec(local)))
+        return drawn / self._camera_mm(local) if drawn else 1.0
 
     def mm_per_px(self, local):
+        """Millimetres a pixel covers at `local`, for what is drawn that many pixels big."""
+        drawn = pointer.drawn_pixel_mm(self.view, self.place.multVec(_vec(local)))
+        return drawn or self._camera_mm(local)
+
+    def _camera_mm(self, local):
         a = self.screen(local)
         b = self.screen(core.add(local, (1.0, 0.0, 0.0)))
         c = self.screen(core.add(local, (0.0, 1.0, 0.0)))
@@ -679,7 +699,7 @@ class Triad:
         moved = core.dot(core.sub(self.point(), self.start), core.AXIS_DIRECTIONS[self.axis])
         text = "%s %s" % (
             self.axis,
-            self.typing if self.typing is not None else "%s mm" % _num(moved),
+            self.typing if self.typing is not None else draw._length_text(moved),
         )
         if self.box.text() != text:
             self.box.setText(text)
@@ -922,7 +942,7 @@ def _signed(field, text):
     text = (text or "").strip()
     negative = text.startswith("-")
     try:
-        if float(text.replace(",", ".")) == 0.0:
+        if typed_number.plain(text) == 0.0:
             return 0.0  # back to where it was (a field's own rule: a length is above 0)
     except ValueError:
         pass
@@ -1019,7 +1039,10 @@ class Manipulator:
             return None
         v = View3D(self.session)
         best = None
+        _origin, direction = v.ray(pos)
         for plane in core.PLANES:
+            if core.edge_on(direction, plane):
+                continue  # (a line on the screen, and nothing could be drawn on it from here)
             poly = [v.screen(p) for p in self.corners[plane]]
             if core.point_in_polygon(pos.x(), pos.y(), poly):
                 x, y = (sum(c[i] for c in poly) / len(poly) for i in (0, 1))
@@ -1434,6 +1457,13 @@ class Line3D(draw.DrawTool):
     # -- the mouse ----------------------------------------------------------------------------
     def pressed(self, snap, view):
         plane = self.manipulator.plane_at(self.press_pos) if self.press_pos is not None else None
+        last = self.chain[-1][0] if self.chain else None
+        if snap is not None and snap.on == "point" and (
+            last is None or core.length(core.sub(snap.point, last)) > 1e-9
+        ):
+            # (a point under the pointer before the square that begins there: an arc started at
+            # the end of the last line only changed the plane)
+            plane = None
         self._plane_press = plane
 
     def released(self, press_snap, snap, moved):

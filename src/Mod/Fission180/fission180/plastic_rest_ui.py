@@ -13,6 +13,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, components, curve_pick, curves, extrude, log, plastic, plastic_rest as pr
+from . import design_units
 from . import preview, profile_pick, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
@@ -22,7 +23,6 @@ safe = curve_pick.safe("rest")
 
 
 class RestPanel(Panel):
-    DESIGN_UNIT_TEXTS = True  # (its messages give lengths in mm: shown in the design's units)
     title = "Rest"
     icon = "pl_rest"
     last = None
@@ -134,7 +134,7 @@ class RestPanel(Panel):
         try:
             component = plastic.components.container_of(self.rule_body) if self.rule_body else None
             name = plastic.assigned_rule_name(self.doc, component)
-            rule = name or ("%s (default; no rule assigned)" % plastic.default_rule_name())
+            rule = name or ("%s (default; no rule assigned)" % plastic.default_rule_name(self.doc))
             self.rule_label.setText("Plastic rule: %s" % rule)
         except Exception:
             self.rule_label.setText("")
@@ -500,7 +500,7 @@ class RestPanel(Panel):
 
     @safe
     def _dragged(self, distance):
-        value = max(0.1, abs(round(distance, 2)))
+        value = max(0.1, abs(design_units.dragged(distance, self.doc)))
         self._quiet = True
         try:
             self.thickness.set_value(value)

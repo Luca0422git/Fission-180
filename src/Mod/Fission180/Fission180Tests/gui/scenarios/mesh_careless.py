@@ -16,7 +16,7 @@ F  Insert Mesh edited after that to Unit Type Centimeter: the plane now lies off
 G  Ctrl+Z back to the whole body; MESH > MODIFY > Scale Mesh, the body clicked, Scale Factor 2:
    twice as long, 24000 mm3; Non Uniform with X Scale 0.5: 1500 mm3. OK; "Scale 1" in the
    timeline.
-H  SOLID > Move/Copy, the mesh body clicked: it says how a mesh body is moved; Esc. The body
+H  SOLID > Move/Copy, the mesh body clicked: the mesh body's own Move/Copy, the body in it; Esc. The body
    selected, then SOLID > MODIFY > Scale: the Scale Mesh dialog, with the body in it; Esc.
 """
 
@@ -308,12 +308,6 @@ def g_done():
 
 
 # -- H ----------------------------------------------------------------------------------------
-def told():
-    from fission180 import commands
-
-    return commands._TOLD.get("msg") or ""
-
-
 def h_move():
     i.ribbon_tab("SOLID")
     s.menu("MODIFY", "Move/Copy")
@@ -324,7 +318,8 @@ def h_click():
 
 
 def h_said():
-    h.check("Move/Copy says how a mesh body is moved", "Insert Mesh dialog" in told(), told())
+    h.wait_for(lambda: type(m.panel()).__name__ == "MeshMovePanel", "the mesh body's Move/Copy")
+    h.check("Move/Copy takes the mesh body", m.panel() is not None and m.panel().body is not None)
     h.press(QtCore.Qt.Key_Escape)
 
 

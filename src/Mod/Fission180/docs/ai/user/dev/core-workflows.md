@@ -98,9 +98,9 @@ Evidence:
   dialog is open, as Fusion does (`edit_rollback.py`; 19 scenarios updated then).
 
 Why only partly:
-- **A face or edge that is really gone:** a sketch on it turns red, where Fusion keeps it in
-  place with a warning (what is left of G-04). Three real parts edited at step 2 after 20 more
-  steps (`deep_edit_*`) and 60 big edits (`edits_kept_check.py`) keep everything since 2026-12-22.
+- **A face or edge that is really gone:** a sketch on it stays in place with a warning, as in Fusion
+  (`sketch_kept.py`, 2026-12-22). Three real parts edited at step 2 after 20 more steps
+  (`deep_edit_*`) and 60 big edits (`edits_kept_check.py`) keep everything.
 - Patterns and older revolves edited from the timeline do roll back
   (`gaps_edit_rollback.py`, 2026-10-22).
 
@@ -121,10 +121,9 @@ Evidence:
 - Golden models: the 6 `comp_*` (moves, pivot, paste instance / new, component patterns),
   `pattern_bodies_in_moved_component`.
 
-Why only partly:
-- The Components selection filter and Component priority are still greyed (G-11); the
-  browser's component menu lacks Physical Material, Appearance, Properties, Opacity
-  Control (G-23).
+Why only partly: the two reasons given here (the Components filter and priority, the browser's
+component menu) are gone since 2026-12-22 (`selection_filters`, `selection_tools`, `browser_more`,
+`menus_by_clicks`). The verdict stays until the whole workflow has been walked again.
 
 ## 4. A drawing with dimensions, to PDF: yes
 

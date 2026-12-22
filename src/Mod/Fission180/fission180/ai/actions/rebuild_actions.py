@@ -150,10 +150,11 @@ def _mesh_start_words(ref):
     """What start_rebuild adds for a mesh (wave 8, ai-mesh): what the mesh is made of, what
     describe_reference can read of it, and the quick route when a timeline is not needed."""
     shapes = _mesh_overview(ref)
-    text = (
-        "It is a mesh: describe_reference reads plates, blocks, round holes, pockets and "
-        "bosses along X, Y or Z from its facets; domes, fillets and free-form areas it cannot "
-        "fit, and then it says so."
+    from ...mesh_words import NOT_READ, READS
+
+    text = "It is a mesh: describe_reference reads %s from it; %s it cannot read, and says so." % (
+        READS,
+        NOT_READ,
     )
     if shapes is not None:
         text = "What the mesh is made of: %s %s" % (shapes["words"], text)
@@ -305,6 +306,7 @@ def _honest_routes(ref, data, shapes, target):
     ai-mesh; Luca's Relic: an empty plan and a list of 7,606 facets made an AI first give up,
     then copy the facets one by one): said plainly, with the two honest routes."""
     from ... import insert, mesh_ai_core
+    from ...mesh_words import NOT_READ
 
     rebuild = _rebuild()
     source = rebuild.source_of(ref)
@@ -316,22 +318,20 @@ def _honest_routes(ref, data, shapes, target):
     if data.get("plan") and base != "none":
         text = (
             "Only part of this mesh could be read (confidence %s): the plan in the answer "
-            "covers what was read (%d steps); the rest, its round or free-form areas, are "
-            "small flat facets Fission 180 does not fit to features. "
-            % (confidence, len(data["plan"]))
+            "covers what was read (%d steps); the rest is what cannot be read of a mesh: %s. "
+            % (confidence, len(data["plan"]), NOT_READ)
         )
     else:
         text = (
-            "No plan could be read from this mesh (base %s, confidence %s): its round or "
-            "free-form areas are small flat facets, which Fission 180 does not fit to "
-            "features. " % (base, confidence)
+            "No plan could be read from this mesh (base %s, confidence %s): it has what cannot "
+            "be read of one (%s). " % (base, confidence, NOT_READ)
         )
     if shapes is not None:
         text += "What it is made of: %s " % shapes["words"]
     text += (
         "Two honest routes; ask the person which they want before building: (1) a solid "
         "now, without a timeline: undo (takes back start_rebuild), then convert_mesh on %s "
-        "(%s; flat faces merged, round areas stay facets; fillet, hole, cut work on it); "
+        "(%s; flat and round areas one true face each; fillet, hole, cut work on it); "
         "(2) an editable timeline: rebuild the main shapes by hand in %r: the base first%s, "
         "then each kind of detail once (a hole for a round recess, an extrude for a round "
         "boss, a revolve for a dome)%s, compare_to_reference after each. Never one feature "

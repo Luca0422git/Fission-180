@@ -101,7 +101,7 @@ def _screw(o, dm):
     else:
         top = k
         if head == "button":
-            top_part = _cap(dk / 2.0, k, 0.0)
+            top_part = _cap(dk / 2.0, core.dome_top(dk, k, dm["s"]), 0.0)
         elif head == "hex":
             top_part = _hex_prism(dm["af"], 0.0, k)
         elif head in ("pan_ph", "pan_sl"):

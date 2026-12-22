@@ -39,9 +39,9 @@ def _print(ok, what):
 
 class _Calls:
     def __init__(self):
-        from fission180.ai import headless
+        from fission180.ai import headless, reply
 
-        self.headless = headless
+        self.headless, self.reply = headless, reply
         self.host = headless.HeadlessHost()
 
     def call(self, tool, args):
@@ -52,6 +52,8 @@ class _Calls:
         if start >= 0 and not answer["is_error"]:
             try:
                 data = json.loads(text[start:])
+                if "elements" in data:  # (a long list says its keys once)
+                    data["elements"] = self.reply.rows_of(data["elements"], "type")
             except ValueError:
                 data = None
         return answer["is_error"], text, data

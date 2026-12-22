@@ -157,38 +157,3 @@ def _cross(a, b):
 def _unit(a):
     size = math.sqrt(_dot(a, a))
     return tuple(c / size for c in a)
-
-
-# -- a weak graphics card ------------------------------------------------------------------------
-SLOW_MS = 12.0  # effects dearer than this rest while the view moves
-REST_MS = 180  # ... and are drawn this long after it stopped
-
-
-class Budget:
-    """Whether the effects are drawn in this frame. Their cost is measured (the first frames,
-    then every 30th); once it is above SLOW_MS they are left out while the view moves and come
-    back when it rests, so turning a big design stays as quick as without them."""
-
-    def __init__(self):
-        self.cost = None
-        self.frames = 0
-        self.last_view = None
-
-    def measure_now(self):
-        return self.frames < 3 or self.frames % 30 == 0
-
-    def spent(self, ms):
-        # the first frame also compiles the shaders: the lowest of the first three counts
-        if self.cost is None or self.frames <= 3:
-            self.cost = ms if self.cost is None else min(self.cost, ms)
-        else:
-            self.cost = 0.5 * self.cost + 0.5 * ms
-
-    def slow(self):
-        return self.cost is not None and self.frames >= 2 and self.cost > SLOW_MS
-
-    def wants(self, view_key):
-        """True: draw them now. view_key: the camera (any comparable value)."""
-        moved = self.last_view is not None and view_key != self.last_view
-        self.last_view = view_key
-        return not (moved and self.slow())

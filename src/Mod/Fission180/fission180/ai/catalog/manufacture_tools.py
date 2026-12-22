@@ -67,6 +67,11 @@ WCS_HELP = (
     "1 (the box's low side, middle, high side: [-1, -1, 1] is the top corner at low X and Y, "
     '[0, 0, 1] the top centre) | "model_origin" | "selected" with point {"vertex": [x, y, z]}}.'
 )
+MACHINE_HELP = (
+    "machine: {kind: engraver | router | spindle_router | mill | vmc, and over its usual "
+    "limits min_spindle, max_spindle (rpm), max_feed (mm/min)}: the speeds of its tools stay in "
+    "its reach."
+)
 TOOL_HELP = (
     'tool: either a tool of a library, {"library": "sample:mm" | "sample:in" | "local:<name>" '
     '| "document", "id": its id (cam_tools lists them)}, or one described here, {"type": flat '
@@ -75,12 +80,18 @@ TOOL_HELP = (
     "passes.cycle tapping), cutting {spindle_speed rpm, "
     "cutting_feed, leadin_feed, plunge_feed, ramp_feed mm/min, stepdown, stepover mm}); "
     "sizes left out follow from the diameter, speeds and feeds from the tool's size, the number "
-    "is the next free one (the same tool keeps its number)."
+    "is the next free one (the same tool keeps its number). preset (foam | softwood | hardwood | "
+    "sheet (plywood, MDF) | plastic | aluminum | brass | steel): cutting data for that stock: give "
+    "it when the material is known."
 )
 OPTIONS_HELP = (
     "options: the dialog's tabs as nested objects, only what differs from the defaults: "
     "feeds {spindle_speed, cutting_feed, leadin_feed, plunge_feed, ramp_feed} over the "
-    "tool's own; geometry {flip_side, same_diameter (drill: every hole of the picked "
+    "tool's own; geometry {flip_side, rest with rest_diameter (only what a bigger tool of that "
+    "diameter left; 3D kinds: rest_corner its corner radius, or rest_source operations: what "
+    "those before left, thinner than rest_ignore mm not), adaptive3d / parallel / contour3d: "
+    "boundary none | box | silhouette | selection (the picks; sketch curves too), containment "
+    "inside | center | outside, boundary_offset; same_diameter (drill: every hole of the picked "
     "diameter), tabs {on, shape rectangular | triangular, width, height, positioning "
     "distance | count | points, distance, count, points [[x, y, z], ...]}}; heights "
     '{clearance | retract | feed | top | bottom: {"from": model_top | model_bottom | '
@@ -88,12 +99,15 @@ OPTIONS_HELP = (
     '| bottom, "offset": mm}}; passes {tolerance, direction climb | conventional, '
     "compensation computer | control | wear | inverse_wear | off (control / wear / "
     "inverse_wear: 2D Contour, G41 / G42 for LinuxCNC, Mach3 / Mach4 or Fanuc), stepover, optimal_load, multiple_depths, stepdown, "
-    "finishing_passes, finishing_stepover, stock_to_leave, radial_stock, axial_stock, "
-    "pass_angle, pass_extension, both_ways, chamfer_width, chamfer_tip_offset, cycle "
+    "even_stepdowns, finishing_passes, finishing_stepover, finish_final (steps first, the wall "
+    "once at full depth), roughing_passes with roughing_count, roughing_stepover (contour2d: "
+    "a wider slot), sideways center | left | right (trace), stock_to_leave, radial_stock, axial_stock, "
+    "pass_angle, pass_extension, both_ways, v_carve, chamfer_width, chamfer_tip_offset, cycle "
     "drilling | counterboring | chip_breaking | deep_drilling | reaming | tapping, peck_depth, "
     "dwell, tip_through, break_through (mm beyond the hole's bottom), pitch; "
-    'thread: thread auto | custom | "M10x1.5" | '
-    '"1/4-20 UNC", hand right | left, thread_passes, custom: thread_pitch, '
+    ' thread: thread auto | custom | "M10x1.5" | '
+    '"1/4-20 UNC", hand right | left, thread_passes, thread_stepover (mm; 0 = even), repeat_finish, '
+    "multiple_threads with thread_starts 2 - 8 (side by side), custom: thread_pitch, "
     "pitch_diameter_offset}; linking {lead_in, lead_out, lead_radius, "
     "lead_sweep (degrees), lead_linear (mm), entry_points [[x, y, z], ...] (2D Contour: where "
     "it starts), ramp "
@@ -153,12 +167,12 @@ def _extra_edit(args, problems):
     if not (isinstance(tool, dict) and tool and not {"library", "type"} & set(tool)):
         _extra_tool(args, problems)  # (sizes alone are laid over the tool the operation has)
     _extra_setup(args, problems)
-    keys = ("options", "tool", "stock", "wcs", "post", "bodies", "suppressed", "label")
-    keys += ("faces", "edges", "move")
+    keys = ("options", "tool", "stock", "wcs", "post", "machine", "bodies", "suppressed", "label")
+    keys += ("faces", "edges", "sketch", "move")
     if not any(k in args for k in keys):
         problems.append(
             "give what to change: options / tool / faces / edges / suppressed / move / label "
-            "(an operation), stock / wcs / post / bodies / suppressed / label (a setup)"
+            "(an operation), stock / wcs / post / machine / bodies / suppressed / label (a setup)"
         )
 
 
@@ -171,7 +185,8 @@ define(
     "machine and what stock it is cut from. Every operation belongs to a setup; a part "
     "machined from two sides has two. bodies: the bodies to machine (default: every solid "
     "body). " + STOCK_HELP + " " + WCS_HELP + " post: {program: its name or number, comment, "
-    "wcs_offset: 1 = G54 ... 6 = G59}. Defaults: a relative stock 1 mm larger on the sides "
+    "wcs_offset: 1 = G54 ... 6 = G59}. " + MACHINE_HELP + " Defaults: a relative stock 1 mm "
+    "larger on the sides "
     "and the top, the origin at the stock's top centre, Z up as in the design. Answers the "
     "setup's id, and its stock and model boxes in the setup's own coordinates (origin and "
     "axes of the work coordinate system: toolpath numbers are in these). The design's bodies "
@@ -185,6 +200,7 @@ define(
             "stock": free_object("the stock (see the description)"),
             "wcs": free_object("the work coordinate system (see the description)"),
             "post": free_object("program name / number, comment, wcs_offset"),
+            "machine": free_object("what the machine can do (see the description)"),
             "label": string('its name (default "Setup1", "Setup2"...)'),
         }
     ),
@@ -218,14 +234,17 @@ define(
     "Add a milling or drilling operation to a setup and make its toolpath. kind: face (the "
     "stock's top down to the model's top; no pick needed), adaptive2d / pocket2d (clear a "
     "pocket: pick its floor face), contour2d (cut along an outline: pick a face, its outer "
-    "edge is followed outside the material, or edges with chain), slot, trace (the tool's "
-    "centre along picked edges), engrave, chamfer2d (chamfer mill along edges), bore / "
+    "edge is followed outside the material, or edges with chain; an open sketch line: on its "
+    "left), slot, trace (the tool's centre along picked edges), engrave (V-carve of the areas inside closed outlines with a "
+    "chamfer mill; passes.v_carve false: along the lines), chamfer2d (chamfer mill along edges), "
+    "bore / "
     "circular (helix a round hole: pick its wall), thread (thread mill in a hole or on a boss: "
     "pick its wall), drill (pick hole walls; "
     "options.geometry.same_diameter takes every hole of that size), adaptive3d / pocket3d "
     "(3D roughing), parallel / contour3d (3D finishing; they need OpenCAMLib, the answer "
     "says when FreeCAD has none). faces / edges: selectors on the body `of` (default: the "
-    "active body); chain: each picked edge stands for the closed loop it is in. "
+    "active body); chain: each picked edge stands for the closed loop it is in; sketch: its "
+    "curves and texts instead (2D kinds; a 3D kind's boundary). "
     + TOOL_HELP
     + " "
     + OPTIONS_HELP
@@ -241,6 +260,7 @@ define(
             "edges": selector("the edges picked for it", "edges"),
             "of": step_id("the body the picks are on (default: the active body)"),
             "chain": boolean("edges: the whole closed loop of each picked edge"),
+            "sketch": step_id("a sketch: all its curves and texts are the geometry"),
             "tool": free_object("the tool (see the description)"),
             "options": free_object("the dialog's tabs (see the description)"),
             "generate": boolean("make the toolpath now", default=True),
@@ -296,7 +316,7 @@ define(
     'then read "needs regenerating" (cam_generate). '
     + STOCK_HELP
     + " "
-    + WCS_HELP
+    + "wcs, machine: as in cam_setup."
     + " "
     + TOOL_HELP
     + " "
@@ -310,11 +330,13 @@ define(
             ),
             "faces": selector("an operation's faces, picked again", "faces"),
             "edges": selector("an operation's edges, picked again", "edges"),
+            "sketch": step_id("a sketch whose curves and texts become its geometry"),
             "of": step_id("the body the new picks are on (default: the active body)"),
             "chain": boolean("edges: the whole closed loop of each picked edge"),
             "stock": free_object("a setup's stock values to change"),
             "wcs": free_object("a setup's work coordinate system values to change"),
             "post": free_object("a setup's program name / number, comment, wcs_offset"),
+            "machine": free_object("a setup's machine (as in cam_setup)"),
             "bodies": step_ids("a setup's bodies to machine"),
             "suppressed": boolean("leave it out (true) or bring it back (false)"),
             "move": enum(("up", "down"), "an operation one place up or down in its setup"),
@@ -419,7 +441,10 @@ define(
     "and check it. post: grbl (default) | linuxcnc | mach3_mach4 | fanuc | marlin | centroid "
     "| smoothie | rrf | refactored_masso_g3; units mm | in; path: the file to write (a full "
     "path; a folder: the program's name with the post's extension is added); program / "
-    "comment: over the setup's own; operations: only these. Toolpaths that are missing or "
+    "comment: over the setup's own; operations: only these; split tool: a file for each tool "
+    "(best for grbl and marlin, which cannot measure a tool's length: Z zero is set before each "
+    "file); retract G28 | G53: up to the machine's own position between tools (homed machines "
+    "only). Toolpaths that are missing or "
     "out of date are generated first. Answers the file's path, the operations in it, and "
     "the checker's result: problems (sentences: no units, spindle not started before "
     "cutting, a sideways rapid below the safe height, a move below the lowest cut or outside "
@@ -436,6 +461,12 @@ define(
             "program": string("the program's name or number (default: the setup's)"),
             "comment": string("the program's comment (default: the setup's)"),
             "operations": step_ids("only these operations (ids or names)"),
+            "split": enum(("none", "tool"), "one file, or one for each tool", default="none"),
+            "retract": enum(
+                ("clearance", "G28", "G53"),
+                "how the tool goes up at the start, between tools and at the end",
+                default="clearance",
+            ),
         },
         ["path"],
     ),

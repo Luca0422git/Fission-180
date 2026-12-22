@@ -18,6 +18,7 @@ from . import drawing_fits as fits
 from . import drawing_sketch_core as sketch
 from .compat import QtCore, QtWidgets
 from .drawing_ui import DrawingPanel, _combo, _later, pick_at, view_at
+from . import typed_number
 
 LINEAR = ("DistanceX", "DistanceY", "Distance")
 STACK_SPACING = 8.0  # mm between stacked baseline dimensions (on the paper)
@@ -144,7 +145,7 @@ def _line(text=""):
 
 def _float(text, default=None):
     try:
-        return float(str(text).strip().replace(",", ".").replace("±", ""))
+        return typed_number.plain(str(text).replace("±", ""))
     except (TypeError, ValueError):
         return default
 
@@ -1383,7 +1384,8 @@ class HoleNotePanel(AnnotationPanel):
     """Fusion's Hole and Thread Note: click a hole's edge (a circle) on a view, then where
     the note goes. The note says what the hole is (size, depth or THRU, counterbore or
     countersink, the thread, "4x" for the holes of one Hole step) and follows the hole when
-    the design changes (drawing_holenote.py)."""
+    the design changes (drawing_holenote.py). The command stays for the next hole, as Dimension
+    does: Esc or OK keeps what was placed, Cancel takes it away."""
 
     kind = "holenote"
     title = "Hole and Thread Note"
@@ -1392,6 +1394,7 @@ class HoleNotePanel(AnnotationPanel):
     place_hint = "Click where the note goes."
 
     def build(self, data):
+        self.made = 0
         self.shown = QtWidgets.QLabel("\n".join(data.get("text") or []))
         self.shown.setObjectName("Fission180HoleNoteText")
         self.shown.setWordWrap(True)
@@ -1425,16 +1428,29 @@ class HoleNotePanel(AnnotationPanel):
         from . import drawing_holenote
 
         try:
-            self.obj = drawing_holenote.add_note(self.page, view, anchor, point)
+            note = drawing_holenote.add_note(self.page, view, anchor, point)
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
             return True
-        self.view = view
+        self.made += 1
+        self.view = self.anchor = None
+        self.message.setText("")
         self.clear_overlay()
-        self.shown.setText("\n".join(drawing_annot.annotation_data(self.obj).get("text") or []))
-        self.say("The note is placed: OK, or Cancel to take it away. Drag it to move it.")
+        self.shown.setText("\n".join(drawing_annot.annotation_data(note).get("text") or []))
+        self.say("The note is placed. Click the next hole, or Enter / Esc to finish.")
         self.schedule()
         return True
+
+    def escape(self):
+        if self.made and self.anchor is None:
+            taskui.press_dialog_button("accept")
+            return
+        super().escape()
+
+    def accept(self):
+        if self.made:
+            return DrawingPanel.accept(self)
+        return super().accept()
 
 
 PANELS = {

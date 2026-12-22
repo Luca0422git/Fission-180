@@ -368,8 +368,8 @@ class _Tab(QtWidgets.QWidget):
             for prop, _label, unit in PHYSICAL_VALUES:
                 if (row or {}).get("own"):
                     number = material.value_of(key, prop, unit)
-                    text = "-" if number is None else ("%.4g %s" % (number, unit)).strip()
-                    self.detail_labels[prop].setText(text.replace("^3", "³"))
+                    text = "-" if number is None else material.shown_value(number, unit)
+                    self.detail_labels[prop].setText(text)
                 else:
                     self.detail_labels[prop].setText(_physical(mat, prop, unit))
             look = appearance.find(row["look"]) if row else None
@@ -490,7 +490,7 @@ def _physical(mat, prop, unit):
         return "-"
     try:
         if unit and hasattr(value, "getValueAs"):
-            return "%.4g %s" % (float(value.getValueAs(unit)), unit.replace("^3", "³"))
+            return material.shown_value(float(value.getValueAs(unit)), unit)
         return "%.4g" % float(value) if not hasattr(value, "Value") else str(value)
     except Exception:
         return str(value)

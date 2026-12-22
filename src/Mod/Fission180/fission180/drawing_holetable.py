@@ -18,7 +18,7 @@ Delete, the DXF (layer TABLE) and the PDF's searchable text take it like the par
 import json
 import math
 
-from . import drawing, log
+from . import drawing, drawing_settings, log
 from . import drawing_core as core
 
 TYPE = "HoleTable"
@@ -55,7 +55,9 @@ def rows_of(table):
 
 def layout_of(table):
     """(layout, top left corner) of a hole table on its sheet (page mm)."""
-    layout = core.table_layout(rows_of(table), columns=COLUMNS)
+    layout = core.table_layout(
+        rows_of(table), columns=COLUMNS, text=drawing_settings.table_text(table)
+    )
     corner = list(drawing._get(table, "Fission180Corner", []) or [0.0, 0.0])[:2]
     return layout, (corner[0], corner[1])
 
@@ -82,7 +84,7 @@ def holes_of(view, elems=None):
         c, r = info["center"], info["radius"]
         known = [h for h in found if math.hypot(h[0] - c[0], h[1] - c[1]) < 1e-3]
         if known:
-            if r < known[0][2]:  # (the drill's circle, not the counterbore's, for its tag)
+            if r > known[0][2]:  # (its outer circle: the tag stood on the counterbore's)
                 found[found.index(known[0])] = (known[0][0], known[0][1], r, known[0][3])
             continue
         hole, _ident = drawing_holenote.find(view, c, r, middle)
@@ -183,7 +185,7 @@ def work_out(view, anchor, elems=None):
 
 # ------------------------------------------------------------------ on the sheet
 def _draw(table, rows):
-    layout = core.table_layout(rows, columns=COLUMNS)
+    layout = core.table_layout(rows, columns=COLUMNS, text=drawing_settings.table_text(table))
     x0, top = list(drawing._get(table, "Fission180Corner", []) or [0.0, 0.0])[:2]
     table.Symbol = core.table_svg(layout)
     table.X = x0 + layout["width"] / 2.0
@@ -231,6 +233,13 @@ def add_hole_table(page, view, origin_anchor, corner):
     tags.Label = "Hole Tags"
     log("hole table of %s: %d holes" % (view.Label, len(rows)))
     return table
+
+
+def size_for(page, view, origin_anchor):
+    """(w, h) of the table the holes of `view` would get (before it is placed)."""
+    rows = work_out(view, origin_anchor)[0]
+    layout = core.table_layout(rows, columns=COLUMNS, text=drawing_settings.table_text(page))
+    return layout["width"], layout["height"]
 
 
 def refresh(page):

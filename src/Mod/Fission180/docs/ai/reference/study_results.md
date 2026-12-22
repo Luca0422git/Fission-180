@@ -19,7 +19,7 @@ The results of a study's last solve as numbers: the minimum and maximum of every
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `id`, `solved`, `out_of_date`, `verdict`, `safety`, `results`, `bodies`, `reactions`, `mesh`, `safety_basis`, `notes`, `units`, `solver`, `solve_seconds`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `id`, `solved`, `out_of_date`, `verdict`, `safety`, `results`, `bodies`, `reactions`, `loads_total`, `loads_arrived`, `mesh`, `safety_basis`, `notes`, `units`, `solver`, `solve_seconds`, `worth`. The example below shows a real one.
 
 ## Errors
 
@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.
+Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.
 {"study":"Study 1 - Static Stress",
 "id":"SimStudy",
 "solved":true,
@@ -62,8 +62,16 @@ Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.
 "results":{"safety":{"title":"Safety Factor","unit":"","min":1.2682905880492759,"min_at":[6.121,26.1309,10],"max":15,"max_at":[60,0,0]},
 "von_mises":{"title":"Stress: Von Mises","unit":"MPa","min":0.8704580045044562,"min_at":[0,26.5958,5.0118],"max":163.21180804343996,"max_at":[6.121,26.1309,10]},
 "displacement":{"title":"Displacement: Total","unit":"mm","min":0,"min_at":[0,0,0],"max":0.21201575620458465,"max_at":[60,20,0]}},
-"bodies":{"Body1":{"displacement_max":0.21201575620458465,"material":"Steel-Generic","name":"Body","safety_min":1.2682905880492759,"von_mises_max":163.21180804343996}},
-"reactions":{"Fixed 1":{"total":1999.9997520000024,"x":-2.3900000201138027e-05,"y":0.00010369999988313339,"z":1999.9997519999997}},
+"bodies":{"Body1":{"basis":"yield","displacement_max":0.21201575620458465,"material":"Steel-Generic","name":"Body","safety_min":1.2682905880492759,"strength":207,"von_mises_max":163.21180804343996}},
+"reactions":{"Fixed 1":{"middle":[0,20,5],
+"moment":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],
+"origin":[39999.99714665814,-120000.00030278492,0.0024676238681422547],
+"total":1999.9997520000024,
+"x":-2.3900000201138027e-05,
+"y":0.00010369999988313339,
+"z":1999.9997519999997}},
+"loads_total":[0,0,-2000],
+"loads_arrived":true,
 "mesh":{"elements":528,"largest":13.167346157534286,"mesher":"gmsh","nodes":1137,"order":"parabolic","over_limit":0,"size":7.280109889280518,"smallest":4.296612122541806,"worst_aspect":5.295692544936329},
 "safety_basis":"yield",
 "notes":[],
@@ -78,7 +86,8 @@ Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.
 "Worst aspect ratio":"5.3",
 "Elements over the aspect ratio limit":"0",
 "Mesher":"Gmsh"}},
-"solve_seconds":0.7}
+"solve_seconds":0.8,
+"worth":{"peak_at_support":null,"peak_in_sharp_corner":false,"supports_carry":{"total_n":1999.9997520000024,"xyz_n":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}
 ```
 
 ## More argument examples

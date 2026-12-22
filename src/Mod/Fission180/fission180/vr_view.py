@@ -264,18 +264,27 @@ class Laser:
         self.distance = self.DEFAULT_DISTANCE
         self.claimed = None
         self._swing = m.SteadyDirection()
+        self._place = m.SteadyPoint()
+        self._pull = m.PullHold()
 
-    def aim(self, pose, dt=0.0, weight=0.0):
+    def aim(self, pose, dt=0.0, weight=0.0, trigger=0.0):
         """A new frame: the laser from this aim pose (or none), nobody owns it. dt: seconds since
-        the frame before; weight: the laser's at rest (seconds; 0: exactly where the aim points)."""
+        the frame before; weight: the laser's at rest (seconds; 0: exactly where the aim points).
+        trigger: how far the trigger is pulled (0..1): while the finger closes it the laser stays
+        where it was, so the click lands where the person saw it (vr_math.PullHold)."""
         self.claimed = None
         self.distance = self.DEFAULT_DISTANCE
         if pose is None:
             self._swing.update(None, dt, weight)  # (the next aim starts afresh, no sweep from before)
+            self._place.update(None, dt, weight)
+            self._pull.update(None, None, None, 0.0, dt)
             self.origin = self.direction = None
         else:
-            self.origin = tuple(pose[0])
-            self.direction = self._swing.update(m.forward(pose[1]), dt, weight)
+            hand = m.forward(pose[1])
+            origin = self._place.update(pose[0], dt, weight)
+            direction = self._swing.update(hand, dt, weight)
+            self.origin, self.direction = self._pull.update(
+                origin, direction, hand, trigger if weight > 0.0 else 0.0, dt)
 
     def claim(self, name, distance):
         """A layer takes the laser (it hits something of its own `distance` metres away).
@@ -594,7 +603,8 @@ def _frame(ctx, frame_dict):
         ctx.once("follow", "VR: the design in front: %s" % exc)
     try:
         laser_weight = vr_settings_core.smoothing_weights(ctx.smoothing)[1]
-        ctx.laser.aim(vr_app_core.laser_pose(ctx.frame), ctx.frame.dt, laser_weight)  # (the right controller only)
+        trigger = getattr(ctx.frame.hands[1], "trigger", 0.0)
+        ctx.laser.aim(vr_app_core.laser_pose(ctx.frame), ctx.frame.dt, laser_weight, trigger)  # (the right one only)
     except Exception as exc:
         ctx.laser.aim(None)
         ctx.once("laser", "VR: the laser: %s" % exc)

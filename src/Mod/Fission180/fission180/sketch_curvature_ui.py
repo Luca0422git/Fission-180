@@ -22,6 +22,7 @@ import FreeCADGui as Gui
 from . import log, sketch_at_hand, ui_icon_path, warn
 from . import sketch_curvature as model
 from .compat import QtCore, QtWidgets
+from .number_box import NumberBox, WholeBox
 
 BSPLINE = "Part::GeomBSplineCurve"
 _AT_HAND = {"sketch": None, "found": None}  # "sketch": its sketch_at_hand.mark
@@ -348,11 +349,11 @@ def open_setup(combs):
         dialog.setWindowTitle("CURVATURE DISPLAY")
         dialog.setAttribute(QtCore.Qt.WA_DeleteOnClose, True)
         form = QtWidgets.QFormLayout(dialog)
-        density = QtWidgets.QSpinBox(dialog)
+        density = WholeBox(dialog)
         density.setObjectName("Fission180CurvatureDensity")
         density.setRange(*model.DENSITY_RANGE)
         density.setValue(combs.density)
-        scale = QtWidgets.QDoubleSpinBox(dialog)
+        scale = NumberBox(dialog)
         scale.setObjectName("Fission180CurvatureScale")
         scale.setRange(*model.SCALE_RANGE)
         scale.setSingleStep(0.1)

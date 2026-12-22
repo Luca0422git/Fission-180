@@ -8,15 +8,28 @@ done, what was learned, what is next. Newest session goes at the top of the log.
 AI connector ... optimize the mesh rendering ... testing other areas of the build workspace like plastic, sheet
 metal ... start working on the features that we are missing for parity with Fusion"; "I want my usage to be maxed
 out". 24 helpers, each with a report in `docs/fission180/dev/hunt-reports/`; lessons in `docs/fission180/dev/lessons.md`
-("The parity night"); open gaps with Fusion: `docs/fission180/dev/remaining-gaps.md` (640 of 714 commands present).
+("The parity night"); open gaps with Fusion: `docs/fission180/dev/remaining-gaps.md` (644 of 715 commands present; most of the rest is Form).
 - [x] Merged: test-solid, modify, test-panels, loft / sweep / surface, timeline, mesh, files, 3D sketch, sketch,
-  drawings, components, configurations, browser, joints, plastic / surface, AI connector (fewer words, run_steps).
-- [ ] Still working, to be merged: ai-assembly, ai-sheet-plastic, ai-solid, sheet metal, simulation / milling, fast
-  drawing of huge meshes, the app shell, second lists of the areas above.
-- [ ] CHANGELOG section and the next version number; full CI; `xr_check.sh`; release when Luca says so.
-- Waiting for Luca: should FORM (sculpting) be built? Nobody has tried the Quest laser fix on a headset yet. DWG was
-  not tried with a real converter. **A Face milling path of 4.5.3 can send the tool straight down into material**
-  (fixed here): no Face path on a real machine with 4.5.3.
+  drawings, components, configurations, browser, joints, plastic / surface, AI connector (fewer words, run_steps),
+  ai-sheet-plastic with safer milling paths, fast drawing of huge meshes (4 million triangles: a mouse move over
+  the mesh 917 -> 12 ms, first picture 30 -> 3 s, measured without a graphics card).
+- [x] `develop` 7c95e7df2f (18:15 UTC) has every branch above and the second lists of most; then the branch for the
+  next push took inches, sheet metal 2, mesh speed 2, drawings, configurations (typed numbers), the app shell.
+- [x] Blind rounds 1 and 2 of the AI connector (`hunt-reports/ai-blind-round-1.md`, `-2.md`): fresh readers with one
+  task each; 13 of 14 parts right in round 2. The jar lid: Press Pull on a modelled thread hung for 40 minutes.
+- [ ] **FORM is being built** (Luca, 2026-12-22, asked whether to: "are you working on this? if you arent, go for it").
+  Plan and one owner per file: `docs/fission180/dev/briefs/form.md`. Branches form/solid, form/window, form/modify,
+  form/create; merged together when whole. It goes out after the release of everything else, unless Luca says otherwise.
+- [ ] Still working, to be merged: `next/thread-fit` (threads for printing, time limits), `next/parity-sim`,
+  `next/ai-slim`, parity/ai-solid (a call that hangs is stopped), drawings, mesh-tools, sketch, timeline (fast timeline).
+- [ ] Next version: notes drafted in `docs/fission180/dev/next-release-notes.md`; then number, full CI, `xr_check.sh`;
+  released when Luca says so.
+- Wishes for the next full build (one build brings all): Qt's printsupport plug-in for Windows (Print makes a PDF
+  until then), core patch 14 (Patch: Curvature with Tangency Weight), the fast timeline's C++ part.
+- Waiting for Luca: `1,000` in a value box is refused as readable two ways (so is `2,125` for people who type a
+  decimal comma); one place in the code (`typed_number.py`). Nobody has tried the Quest laser fix on a headset yet. DWG
+  was not tried with a real converter. **Milling with 4.5.3: no Face, 2D Pocket or drilling on a real machine**
+  (coolant was never switched on, moves at 5 mm height, a Face path could go straight down): fixed here.
 
 **2026-12-21: VR menu bugs on the Quest, patch 0.1.0-beta.4.5.3 prepared (session_01FXUmC61yiA69kiCkpNBTtJ).**
 Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both in Quest mode's tests):

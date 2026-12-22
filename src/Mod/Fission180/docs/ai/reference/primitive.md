@@ -7,32 +7,35 @@ It builds the design step(s) `sf_primitive` (the golden models' step language).
 
 ## What it does
 
-Make a box, cylinder, sphere or torus (Fusion's primitives) on an origin plane or a flat face, in that plane's own x / y frame. box: x, y (first corner), length, width, height (signed: a negative height goes below the plane), sx / sy (+1 / -1: the side the box goes to); cylinder: x, y (centre), diameter, height; sphere: x, y, diameter; torus: x, y, inner_diameter, torus_diameter, position inside | center | outside. operation auto (what the dialog picks: cut when more than half of it is inside shown bodies, cutting the body it goes into most, also one other than the plane's; join when it touches a body of the active component; else new_body), join, cut, intersect, new_body or new_component. (rules: [expressions](fission180://docs/tools.md#help-expressions)) All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
+Make a box, cylinder, sphere or torus (Fusion's primitives) on an origin plane, a flat face or a construction plane, in that plane's own x / y frame; offset starts it that far above (a minus: below) the plane. box: x, y (first corner), length, width, height (signed: a negative height goes below the plane), sx / sy (+1 / -1: the side the box goes to); cylinder: x, y (centre), diameter, height; sphere: x, y, diameter; torus: x, y, inner_diameter, torus_diameter, position inside | center | outside. operation auto (what the dialog picks: cut when more than half of it is inside shown bodies, cutting the body it goes into most, also one other than the plane's; join when it touches a body of the active component; else new_body), join, cut, intersect, new_body or new_component. (rules: [expressions](fission180://docs/tools.md#help-expressions)) All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `kind` (required) | `box` \| `cylinder` \| `sphere` \| `torus` |  |  |  |  |
-| `plane` | string or object |  |  |  | "XY" \| "XZ" \| "YZ" (an origin plane of the current body) or {"face": selector} (a flat face of the part, as clicked) |
-| `x` | number or string |  | `0` |  | x in the plane (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `y` | number or string |  | `0` |  | y in the plane (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `plane` | string or object |  |  |  | "XY" \| "XZ" \| "YZ" (an origin plane of the current body), {"face": selector} (a flat face of the part, as clicked) or {"construct": id} (a construction plane) |
+| `x` | number or string |  | `0` |  | x in the plane (mm) |
+| `y` | number or string |  | `0` |  | y in the plane (mm) |
+| `offset` | number or string |  | `0` |  | starts this far above the plane, below it with a minus (mm) |
 | `sx` | integer |  | `1` |  | +1 / -1 |
 | `sy` | integer |  | `1` |  | +1 / -1 |
-| `length` | number or string |  |  |  | box length (x) (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `width` | number or string |  |  |  | box width (y) (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `height` | number or string |  |  |  | height along the plane's normal (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `diameter` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `inner_diameter` | number or string |  |  | > 0 | torus: inner diameter (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `torus_diameter` | number or string |  |  | > 0 | torus: the tube's diameter (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `length` | number or string |  |  |  | box length (x) (mm) |
+| `width` | number or string |  |  |  | box width (y) (mm) |
+| `height` | number or string |  |  |  | height along the plane's normal (mm) |
+| `diameter` | number or string |  |  | > 0 | mm |
+| `inner_diameter` | number or string |  |  | > 0 | torus: inner diameter (mm) |
+| `torus_diameter` | number or string |  |  | > 0 | torus: the tube's diameter (mm) |
 | `position` | `inside` \| `center` \| `outside` |  | `"inside"` |  | torus |
 | `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` \| `new_component` |  | `"auto"` |  |  |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
-| `name` | string |  |  |  | a descriptive name for the new body (several: numbered), e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -69,6 +72,8 @@ Done: AI: Box. Its id is 'Primitive1'. Bodies now: Body1: 8000 mm3, 40 x 20 x 10
   `{"kind": "box", "plane": "XY", "length": 40, "width": 20, "height": 10}`
 - a boss on the top face:
   `{"kind": "cylinder", "plane": {"face": {"normal": [0, 0, 1], "count": 1}}, "x": 20, "y": 10, "diameter": 8, "height": 5}`
+- a 5 mm plate, 30 mm above the ground plane:
+  `{"kind": "box", "offset": 30, "length": 20, "width": 20, "height": 5}`
 
 ## See also
 

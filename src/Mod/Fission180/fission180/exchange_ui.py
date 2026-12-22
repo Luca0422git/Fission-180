@@ -19,10 +19,10 @@ OPEN_PICKER = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 OPEN_FILTER = (
     "Designs, CAD and mesh files (*.FCStd *.fcstd *.step *.stp *.STEP *.STP *.iges *.igs *.IGES "
-    "*.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.fbx *.FBX *.usdz *.USDZ *.usda "
+    "*.IGS *.sat *.SAT *.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda "
     "*.USDA *.usdc *.USDC *.usd *.USD);;Designs (*.FCStd *.fcstd);;STEP files (*.step "
     "*.stp *.STEP *.STP);;IGES files (*.iges *.igs *.IGES *.IGS);;SAT files (*.sat *.SAT);;Mesh "
-    "files (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc "
+    "files (*.stl *.STL *.obj *.OBJ *.3mf *.3MF *.ply *.PLY *.fbx *.FBX *.usdz *.USDZ *.usda *.USDA *.usdc "
     "*.USDC *.usd *.USD);;All files (*)"
 )
 
@@ -128,8 +128,21 @@ def open_file(path):
     return doc
 
 
+def try_open(path):
+    """open_file(), for a file dropped on the window: "" when it opened, else why not."""
+    name = os.path.basename(path)
+    try:
+        open_file(path)
+        return ""
+    except core.ExchangeError as exc:
+        return "%s: %s" % (name, exc)
+    except Exception as exc:
+        warn("could not open %s: %s" % (path, exc))
+        return "%s could not be opened: %s" % (name, exc)
+
+
 def _open_mesh(path):
-    """An STL / OBJ / 3MF file as a new, unsaved design named after it: one mesh body, made as
+    """An STL / OBJ / 3MF / PLY file as a new, unsaved design named after it: one mesh body, made as
     Insert Mesh makes it (a 3MF at the unit it names, an STL / OBJ at the design's unit), so
     it is one "Insert Mesh" step in the timeline whose dialog (double-click) changes its Unit
     Type, Flip Up Direction and place."""
@@ -204,7 +217,7 @@ class OpenCommand:
         return {
             "MenuText": "Open",
             "ToolTip": "Open a design, a STEP / IGES / SAT file as a new design with its components, "
-            "or an STL / OBJ / 3MF / FBX / USD file as a new design with a mesh body",
+            "or an STL / OBJ / 3MF / PLY / FBX / USD file as a new design with a mesh body",
             "Pixmap": ui_icon_path("qa_open"),
         }
 
@@ -554,6 +567,9 @@ def break_link(component=None):
     _refresh_browser()
     commands.tell(
         "%s is now part of this design: its features can be edited here." % component.Label
+        if design_insert.features_came(made)
+        else "%s is now part of this design as it stands. Its own design was not found, so it has "
+        "no features: put that file back and press Ctrl+Z to link it again." % component.Label
     )
     return made
 
@@ -615,6 +631,16 @@ def open_linked(component):
     if not commands.finish_open_dialog():
         return None
     return versions_ui.open_design(path)
+
+
+def find_design(component=None):
+    """Right-click a linked component whose design is not found > Find Design."""
+    from . import find_design_ui
+
+    doc = component.Document if component is not None else App.ActiveDocument
+    if doc is None or not commands.finish_open_dialog():
+        return None
+    return find_design_ui.offer(doc, always=True, only=component)
 
 
 class GetLatestCommand:

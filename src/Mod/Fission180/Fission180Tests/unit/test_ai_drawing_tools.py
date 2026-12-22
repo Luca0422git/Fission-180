@@ -4,6 +4,7 @@ their lists against the drawing code's own, the placements the actions work out 
 gives no place (fission180/ai/drawing_core_ai.py) and the sheet picture
 (fission180/ai/drawing_picture.py). Plain Python (numpy for the picture)."""
 
+import json
 import os
 import struct
 import sys
@@ -174,7 +175,6 @@ class Catalogue(unittest.TestCase):
                 "leader needs pick",
             ),
             ("add_drawing_annotation", {"kind": "balloon", "view": "V"}, "balloon needs component"),
-            ("add_drawing_annotation", {"kind": "parts_list"}, "parts_list needs view"),
             ("add_drawing_annotation", {"kind": "hole_note", "view": "V"}, "hole_note needs pick"),
             ("add_drawing_annotation", {"kind": "hole_table"}, "hole_table needs view"),
             (
@@ -284,6 +284,8 @@ class Catalogue(unittest.TestCase):
             ("edit_drawing_view", {"view": "V", "center_marks": {"holes": True}}),
             ("modify_drawing", {"kind": "delete", "items": ["A", "B"]}),
             ("drawing_sheet", {"action": "add"}),
+            # (no view: the sheet's base view, or a refusal that says there is none)
+            ("add_drawing_annotation", {"kind": "parts_list"}),
             (
                 "add_drawing_dimension",
                 {
@@ -534,6 +536,45 @@ class Picture(unittest.TestCase):
         self.assertEqual(dp.glyph(" "), [])
         self.assertEqual(dp.glyph("a"), dp.GLYPHS["A"])
         self.assertTrue(dp.glyph("☃"))  # (an unknown character: a box)
+
+
+class ElementsInFewWords(unittest.TestCase):
+    """get_drawing with edges: 29,000 characters for four views of a winch (blind round 2)."""
+
+    @staticmethod
+    def _line(a, b, name, hidden=False):
+        row = {"kind": "line", "p1": list(a), "p2": list(b), "name": name}
+        return dict(row, hidden=True) if hidden else row
+
+    def _view(self):
+        seen = [self._line((i, 0), (i, 10), "Edge%d" % i) for i in range(14)]
+        hole = {"kind": "circle", "center": [5, 5], "radius": 2, "name": "Edge14"}
+        behind = [
+            self._line((3, 2), (3, 6), "Edge15", True),  # (on a seen line)
+            self._line((-5, 0), (-5, 10), "Edge16", True),
+            self._line((-5, 4), (-5, 2), "Edge17", True),  # (a piece of the one before)
+            dict(hole, name="Edge18", hidden=True),
+            {"kind": "curve", "name": "Edge19", "hidden": True},
+        ]
+        return seen + [hole] + behind
+
+    def test_grouped_without_hidden_repeats(self):
+        view = self._view()
+        short = aicore.short_elements(view)
+        self.assertEqual(len(short["line"]), 14)
+        self.assertEqual(short["line"][3], [3, 0, 3, 10])
+        self.assertEqual(short["circle"], [[5, 5, 2]])
+        self.assertEqual(short["hidden"], {"line": [[-5, 0, -5, 10]], "other_curves": 1})
+        self.assertIn("near", short["form"])
+        self.assertLess(len(json.dumps(short)), 0.5 * len(json.dumps(view)))
+
+    def test_a_small_view_stays_rows(self):
+        few = self._view()[:4]
+        self.assertEqual(aicore.short_elements(few), few)
+
+    def test_points_that_say_something_new(self):
+        points = [(3, 0), (3, 10), (5, 5), (4.5, 7)]
+        self.assertEqual(aicore.other_points(points, self._view()), [[4.5, 7]])
 
 
 if __name__ == "__main__":

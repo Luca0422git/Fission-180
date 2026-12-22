@@ -86,7 +86,7 @@ checked against Fusion):
 | # | Fusion | Fission 180 | Source |
 |---|---|---|---|
 | D1 | Draft Type: Fixed Plane or Parting Line | Same (a Type drop-down at the top) | A (1) |
-| D2 | Parting Line: Pull Direction (a plane or flat face), Parting Tool (a plane, a flat face, edges, sketch curves), Faces | Same three boxes, in that order: after the pull direction the Parting Tool box takes the clicks, then the Faces box. A construction plane's or an origin plane's browser row works as the parting tool | A (1, 2) |
+| D2 | Parting Line: Pull Direction (a plane or flat face), Parting Tool (a plane, a flat face, edges, sketch curves), Faces | Same three boxes, in that order: after the pull direction the Parting Tool box takes the clicks, then the Faces box. A construction plane's or an origin plane's browser row works as the parting tool, and so does a plane of another component, moved or turned, for both boxes (2026-12-22; that Fusion takes one: **not confirmed**) | A (1, 2) |
 | D3 | Fix Parting Line: the faces turn about the parting line, which stays where it is | Same: each picked face is split at the parting line; every piece turns about where it meets the line | A (1) |
 | D4 | Move Parting Line (the line moves, Angle Above / Below / Both, Fixed Edges) | Listed but greyed, with the reason in its tooltip (the draft would have to add a step face where the line moved: OpenCASCADE's draft cannot) | A (1); limit: kernel |
 | D5 | Draft Sides One Side: only the pull side of the parting line is drafted | Same | A (1) |

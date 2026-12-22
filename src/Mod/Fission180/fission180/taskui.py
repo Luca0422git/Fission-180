@@ -335,6 +335,23 @@ def _press_again(widget, key, modifiers, field=None):
 MOST = 1e9  # the largest number a value box takes (a length: 1000 km)
 
 
+def _show_digits(box):
+    """A length box of a design in inches shows three decimals, as Fission 180's sketch boxes
+    do (LENGTH_DIGITS): with FreeCAD's two, 3/8 in read "0.38 in" and 0.1 mm "0.00 in". The box
+    keeps the number format of the value it is given first."""
+    try:
+        from . import design_units
+
+        digits = design_units.box_digits()
+        if digits is None:
+            return
+        value = App.Units.Quantity(0.0, App.Units.Length)
+        value.Format = dict(value.Format, Precision=digits)
+        box.setProperty("value", value)
+    except Exception as exc:
+        warn("value box: %s" % exc)
+
+
 class DistanceField:
     """A plain number typed in the box is in the design's units (mm, inches...; degrees for
     an angle), like Fusion (plain_value). FreeCAD's box reads it in the unit it *shows*:
@@ -349,6 +366,8 @@ class DistanceField:
         self.widget.setProperty("unit", unit)
         self.widget.setProperty("minimum", -MOST)
         self.widget.setProperty("maximum", MOST)
+        if unit == "mm":
+            _show_digits(self.widget)
         self._put(float(value))
         # autoNormalize stays on: switched off, the box re-read its own rounded text when
         # it lost the focus ("12.57 mm" for 4*pi), a silent loss of precision. The cost: the
@@ -714,13 +733,37 @@ def _with_refused_values(accept):
             return False
         if self._refused_ok():
             return False
+        held = _held_note(self) if not running else None
         running.append(accept)
         try:
-            return accept(self, *args, **kwargs)
+            done = accept(self, *args, **kwargs)
         finally:
             running.remove(accept)
+        if held is not None:
+            _tell_held(self, held)
+        return done
 
     return wrapped
+
+
+def _held_note(dialog):
+    """The dialog's note that a typed number was held at the largest that fits, or ""."""
+    note = getattr(getattr(dialog, "limits", None), "_note", "") or ""
+    return note if " does not fit: limited to " in note else ""
+
+
+def _tell_held(dialog, before):
+    """A number too big typed and Enter at once: the largest that fits was looked for while OK
+    ran, and the dialog closed with the note nobody had seen (80 mm typed, a 10 mm fillet made,
+    no word). It is said next to the pointer then."""
+    try:
+        note = _held_note(dialog)
+        if note and note != before and dialog._closed:
+            from . import commands
+
+            commands.tell(note + ".")
+    except Exception as exc:
+        warn("the size that was made: %s" % exc)
 
 
 def connect_box(widget, name, signature, slot):
@@ -1570,6 +1613,12 @@ def sketch_open():
         return False
 
 
+def _out_of_sight():
+    from . import behind
+
+    return behind.out_of_sight()
+
+
 def _typing_somewhere():
     """True when a text field (a dialog field, a value box) has the keyboard: the keys are
     its, never ours."""
@@ -1641,6 +1690,8 @@ class TypeOverView:
             if panel is None or getattr(panel, "_closed", True):
                 return False
             if not isinstance(event, QtGui.QKeyEvent):
+                return False
+            if _out_of_sight():  # (a "7" typed on Home went into the dialog of the design behind)
                 return False
             if self.on_their_way:
                 return self._follow(event)
@@ -2274,9 +2325,10 @@ class Panel:
     # (a value of 0) says nothing of one during the drag (review finding DRAFT-2-F2: the
     # first move of a drag froze the handle for 0.5-1.3 s)
     HEAVY_FACES = 120
-    # The dialog's texts write lengths as "<number> mm" (the PLASTIC tools' messages): its
-    # labels show them in the design's units (design_units.follow_in_labels)
-    DESIGN_UNIT_TEXTS = False
+    # The dialogs' texts write lengths as "<number> mm": their labels show them in the design's
+    # units (design_units.follow_in_labels). Not where the text has units of its own (a drawing's
+    # sheet, MANUFACTURE).
+    DESIGN_UNIT_TEXTS = True
     # (field, words, time) of a typed value that was none (value_refused), until the field
     # takes a value again
     _refusal = None

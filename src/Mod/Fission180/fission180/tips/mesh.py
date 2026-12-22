@@ -198,6 +198,26 @@ TIPS = {
         ],
         "picture": "mesh_shell.png",
     },
+    "Fission180_MeshMove": {
+        "summary": "Move, turn or copy a mesh body, or stand a scan square.",
+        "what": (
+            "Moves the body with arrows and turn handles or typed values. A scan comes in at "
+            "any angle: click a flat face of it to lay that face on the ground, then a side "
+            "to turn it square to X or Y."
+        ),
+        "steps": [
+            "Click the mesh body.",
+            "Click Flat Face, then the flat area that should lie on the ground.",
+            "Click Side Face, then a flat side: it turns to face X or Y.",
+            "Or drag the arrows and handles, or type the distances and angles.",
+            "Click OK.",
+        ],
+        "tips": [
+            "Center puts it over the origin, Move to Ground on the ground plane.",
+            "M does the same when a mesh body is selected.",
+        ],
+        "picture": "mesh_move.png",
+    },
     "Fission180_MeshScale": {
         "summary": "Make a mesh body bigger or smaller by a factor.",
         "what": (

@@ -10,12 +10,14 @@ Take a picture of the design and get the image itself (PNG), to look at what was
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `view` | `iso` \| `front` \| `back` \| `top` \| `bottom` \| `left` \| `right` |  | `"iso"` |  |  |
 | `direction` | array of 3 numbers |  |  |  | where the camera looks from |
-| `width` | integer |  | `640` | >= 64, <= 2048 | picture width in pixels |
-| `height` | integer |  | `480` | >= 64, <= 2048 | picture height in pixels |
+| `width` | integer |  | `640` | >= 64, <= 2048 | pixels |
+| `height` | integer |  | `480` | >= 64, <= 2048 | pixels |
 | `fit` | boolean |  | `true` |  | frame the whole design |
 | `highlight` | object |  |  |  | faces / edges to mark in orange |
 | `highlight.faces` | object |  |  |  | the faces to mark (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -24,9 +26,13 @@ Take a picture of the design and get the image itself (PNG), to look at what was
 | `edges` | boolean |  | `true` |  | draw the edges (software renderer) |
 | `section` | object |  |  |  | cut open by this plane: the half toward the camera is left out |
 | `section.plane` (required) | `XY` \| `XZ` \| `YZ` |  |  |  |  |
-| `section.offset` | number or string |  |  |  | where along z / y / x (mm); default 0 A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `section.offset` | number or string |  |  |  | where along z / y / x (mm); default 0 |
 | `of` | string |  |  |  | draw only this body, step or rebuild reference, hidden or not |
 | `renderer` | `auto` \| `window` \| `software` |  | `"auto"` |  |  |
+| `look` | object |  |  |  | as display_settings, this picture only |
+| `look.visual_style` | string |  |  |  |  |
+| `look.environment` | string |  |  |  |  |
+| `look.effects` | array of strings |  |  |  |  |
 
 ## Answer
 
@@ -78,6 +84,7 @@ With it, the picture itself: a 400 x 300 PNG (MCP image content).
 ## See also
 
 - Recipe: [L bracket with mounting holes](fission180://docs/recipes/bracket.md)
+- Recipe: [one-part cover with screw posts](fission180://docs/recipes/one-part-cover.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [curved panel from a surface patch](fission180://docs/recipes/surface-patch.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

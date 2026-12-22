@@ -16,6 +16,7 @@ Pure Python (the MCP server imports it)."""
 
 from . import registry
 from .kit import boolean, enum, integer, schema, step_id, string
+from ...mesh_words import NOT_READ
 from .registry import define, example
 
 # The tools' own category and need, entered here so the shared lists stay untouched by beta 3
@@ -85,8 +86,8 @@ define(
     "(tool calls in Fusion's order: base, cuts and bosses, holes, patterns, chamfers, fillets "
     "last; send each step's args as they are, adjusting ids the answers give), unrecognized "
     "(faces it could not read, why), confidence (0..1) and notes. Coordinates are the "
-    "rebuilt body's (the design's for a part at the origin). On a mesh it cannot fit "
-    "(domes, fillets, free-form areas) it says so first, with what the mesh is made of and "
+    "rebuilt body's (the design's for a part at the origin). On a mesh it cannot read "
+    "(" + NOT_READ + ") it says so first, with what the mesh is made of and "
     "the two honest routes (convert_mesh, or the main shapes by hand); a pattern's copies are "
     "named by id in the pattern. detail: plan | summary (numbers only, quick) | full.",
     schema(

@@ -6,24 +6,26 @@ Fusion: SIMULATION > SETUP > CONSTRAINTS > Structural Constraints. Category: Sim
 
 ## What it does
 
-Hold part of the model in a study (Fusion's structural constraints). kind: fixed (no movement; x / y / z false frees that design axis, a roller), pin (round faces only: radial keeps the hole's size and place, axial stops sliding along it, tangential stops turning about it; default radial and axial, so it can turn like a hinge), frictionless (faces: no movement across the face, free to slide along it: a symmetry plane or a smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free). on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count). study: the study's id or name (create_study answers it; default the newest study). A model must be held so it cannot move or spin freely (six directions in all), or the solve fails with that reason. rigid_connector (as: anchor | to; options subtype rigid | interpolation) and bolt_connector (as: head = the hole's edge, nut; options subtype nut | threaded, diameter, preload none | axial | torque with force N or torque N mm) join parts and hold nothing.
+Hold part of the model in a study (Fusion's structural constraints). kind: fixed (no movement; x / y / z false frees that design axis, a roller), pin (round faces only: radial keeps the hole's size and place, axial stops sliding along it, tangential stops turning about it; default radial and axial, so it can turn like a hinge), frictionless (faces: no movement across the face, free to slide along it: a symmetry plane or a smooth support), displacement (a prescribed displacement: x / y / z in mm, null = free), remote (faces as one, held from options.point [x, y, z]; options x..rz false: free). on: where it acts, a list of picks: {"face": selector}, {"edge": selector} or {"vertex": {"at": ...}} on a body, with "of": the body (or a step in it; default the active body). Every face / edge / corner a selector picks is used (give count). study: the study's id or name (create_study answers it; default the newest study). A model must be held so it cannot move or spin freely (six directions in all), or the solve fails with that reason. rigid_connector (as: anchor | to; options subtype rigid | interpolation) and bolt_connector (as: head = the hole's edge, nut; options subtype nut | threaded, diameter, preload none | axial | torque with force N or torque N mm) join parts and hold nothing.
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
 | `load_case` | string |  |  |  | its load case (name; default: the active one) |
-| `kind` (required) | `fixed` \| `pin` \| `frictionless` \| `displacement` \| `rigid_connector` \| `bolt_connector` |  |  |  | the kind of constraint |
+| `kind` (required) | `fixed` \| `pin` \| `frictionless` \| `displacement` \| `remote` \| `rigid_connector` \| `bolt_connector` |  |  |  | the kind of constraint |
 | `on` | array of objects |  |  | at least 1 item(s) | where it holds |
-| `x` | boolean or number or null or string |  |  |  | fixed: held along X (default true); displacement: mm or null A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `y` | boolean or number or null or string |  |  |  | fixed: held along Y (default true); displacement: mm or null A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `z` | boolean or number or null or string |  |  |  | fixed: held along Z (default true); displacement: mm or null A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `x` | boolean or number or null or string |  |  |  | fixed: held along X (default true); displacement: mm or null |
+| `y` | boolean or number or null or string |  |  |  | fixed: held along Y (default true); displacement: mm or null |
+| `z` | boolean or number or null or string |  |  |  | fixed: held along Z (default true); displacement: mm or null |
 | `radial` | boolean |  | `true` |  | pin: the hole keeps its size and place |
 | `axial` | boolean |  | `true` |  | pin: no sliding along the pin |
 | `tangential` | boolean |  | `false` |  | pin: no turning about the pin |
 | `options` | object |  |  |  | connectors: their options |
-| `label` | string |  |  |  | its name (default: Fixed 1, Pin 1...) |
+| `label` | string |  |  |  | its name (default: Fixed 1) |
 
 ## Answer
 

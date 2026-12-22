@@ -14,10 +14,12 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, curve_pick, curves, extrude, log, plastic, plastic_boss as pb, preview
+from . import design_units
 from . import plastic_hold, profile_pick, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .hole_common import SelectionField
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
+from .number_box import WholeBox
 
 safe = curve_pick.safe("boss")
 
@@ -94,7 +96,6 @@ def selected_points():
 
 
 class BossPanel(Panel):
-    DESIGN_UNIT_TEXTS = True  # (its messages give lengths in mm: shown in the design's units)
     title = "Boss"
     icon = "pl_boss"
     last = None
@@ -130,7 +131,9 @@ class BossPanel(Panel):
         self.rule = plastic.rule_for_body(self.body) if self.body is not None else None
         if self.rule is None:
             self.rule = plastic.rule_for_body(None)
-        self.options = pb.default_options(self.rule)
+        self.inch = design_units.design_is_inch(doc)
+        screw = pb.SCREW_INCH if self.inch else pb.SCREW
+        self.options = pb.default_options(self.rule, screw, self.inch)
         if feature is not None:
             try:
                 self.refs, options, self.participants, self.steps = pb.read(feature)
@@ -282,7 +285,7 @@ class BossPanel(Panel):
         self.rib_side.setObjectName("Fission180Boss_rib_side")
         self.rib_side.currentIndexChanged.connect(lambda *_a: self._show_ribs())
         grid.addRow("Edit the ribs of", self.rib_side)
-        self.rib_count = QtWidgets.QSpinBox()
+        self.rib_count = WholeBox()
         self.rib_count.setRange(1, 36)
         self.rib_count.setObjectName("Fission180Boss_rib_count")
         self.rib_count.valueChanged.connect(lambda *_a: self._rib_typed("rib_count"))
@@ -376,7 +379,9 @@ class BossPanel(Panel):
             combo.setObjectName("Fission180Boss_rib_each_%d" % (i + 1))
             combo.setToolTip("Rib %d" % (i + 1))
             combo.currentIndexChanged.connect(lambda *_a, k=i: self._rib_each_typed(k))
-            self.each_layout.addWidget(combo, i // 3, i % 3)
+            # (two in a row: three made the dialog 110 pixels wider than its panel, the right
+            # end of every field and the X buttons outside the window)
+            self.each_layout.addWidget(combo, i // 2, i % 2)
             self.each_combos.append(combo)
 
     @safe
@@ -562,7 +567,7 @@ class BossPanel(Panel):
         # the sizes follow the screw (the rule-linked values stay linked)
         self.options["screw"] = screw
         for side in (1, 2):
-            fresh = pb.side_defaults(side, self.rule, screw)
+            fresh = pb.side_defaults(side, self.rule, screw, self.inch)
             s = self.options["side%d" % side]
             for key in (
                 "diameter",
@@ -1109,7 +1114,7 @@ class BossPanel(Panel):
 
     @safe
     def _offset_dragged(self, distance):
-        value = self._held(("offset",), round(distance, 2), "dragged")
+        value = self._held(("offset",), design_units.dragged(distance, self.doc), "dragged")
         self._quiet = True
         try:
             self.offset.set_value(value)

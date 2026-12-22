@@ -34,6 +34,8 @@ from . import appearance_mapping as mapping
 from . import appearance_textures as textures
 from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtWidgets
+from .number_box import NumberBox
+from . import typed_number
 
 AXES = [("X", "x"), ("Y", "y"), ("Z", "z")]
 
@@ -84,11 +86,9 @@ def handle_places(body, options):
 
 
 def _number(text):
-    """The number in what was typed in a value box ("12.5 mm" -> 12.5), or None."""
-    found = re.search(r"[-+]?\d+(?:[.,]\d*)?|[-+]?[.,]\d+", str(text or ""))
-    if not found:
-        return None
-    return float(found.group(0).replace(",", "."))
+    """The number in what was typed in a value box ("12.5 mm" -> 12.5); ValueError with what to
+    type instead."""
+    return typed_number.plain(re.sub(r"\s*(?:mm|in|deg|°|%|x)\s*$", "", str(text or "")))
 
 
 class TextureMapPanel(BodyPanel):
@@ -147,7 +147,7 @@ class TextureMapPanel(BodyPanel):
         self._show_axis()
 
     def _spin(self, low, high, decimals, suffix):
-        box = QtWidgets.QDoubleSpinBox()
+        box = NumberBox()
         box.setRange(low, high)
         box.setDecimals(decimals)
         box.setSuffix(suffix)
@@ -387,9 +387,8 @@ class TextureMapPanel(BodyPanel):
 
     def _typed(self, box):
         def commit(text):
-            value = _number(text)
-            if value is not None:
-                self._guarded(lambda: box.setValue(value))
+            value = _number(text)  # (the handle's box says why when it is none)
+            self._guarded(lambda: box.setValue(value))
 
         return commit
 

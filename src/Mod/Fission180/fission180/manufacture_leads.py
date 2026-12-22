@@ -295,146 +295,6 @@ def from_outside(text, box, reach):
     return write(out)
 
 
-OVER = 0.5  # mm over the material where a ramp begins
-
-
-def _cut_at(moves, length):
-    """The first `length` mm of moves (the last one split there)."""
-    out, left = [], float(length)
-    for m in moves:
-        size = m.length()
-        if size >= left - 1e-9:
-            out.append(m if size - left < 1e-9 else m.split(left / size)[0])
-            break
-        out.append(m)
-        left -= size
-    return out
-
-
-def _back(m):
-    """A level move the other way round."""
-    cmd = {"G2": "G3", "G3": "G2"}.get(m.cmd, m.cmd)
-    return Move(cmd, m.end, m.start, m.centre, m.feed)
-
-
-def _going_down(moves, z, slope, feed):
-    """Level moves followed while going down from z by `slope`; (moves, the z reached)."""
-    out = []
-    for m in moves:
-        low = z - m.length() * slope
-        out.append(Move(m.cmd, m.start[:2] + (z,), m.end[:2] + (low,), m.centre, feed))
-        z = low
-    return out, z
-
-
-def ramp_rings(text, spec):
-    """A pocket's (or a plain contour's) finished path with a ramp at `angle` degrees from the
-    horizontal in place of every plunge into material, as Fusion's Ramping Angle. (FreeCAD's ramp
-    dress-up takes the angle from the vertical: 2 degrees were a plunge; its helix goes down
-    in one lap whatever the angle and leaves out the level lap of every depth but the last.)
-
-    "profile" and "helix" go down along the ring, round and round if it takes that; "zigzag",
-    and any path that is no ring, back and forth along its first `size` mm. Every ring is then
-    cut whole at its depth. A ring next to one cut before at the same depth (within `near`) is
-    entered from there, sideways. spec: {"kind", "angle", "feed" mm/s, "top": where the
-    material begins, "size", "near"}."""
-    items = read(text)
-    slope = math.tan(math.radians(max(0.5, min(89.0, float(spec["angle"])))))
-    out = []
-    depths = {}  # {(x, y): the depth a ring was cut to there}
-    done = []  # [the level moves cut at the depth `level`]
-    level = None
-    i = 0
-    while i < len(items):
-        m = items[i]
-        if not _is_plunge(m):
-            out.append(m)
-            i += 1
-            continue
-        z = m.end[2]
-        run = []
-        for k in items[i + 1 :]:
-            if not isinstance(k, Move) or k.cmd == "G0" or not k.xy_moves():
-                break
-            if abs(k.start[2] - z) > 1e-6 or abs(k.end[2] - z) > 1e-6:
-                break
-            run.append(k)
-        size = sum(k.length() for k in run)
-        at = (round(m.end[0], 3), round(m.end[1], 3))
-        top = min(m.start[2], depths.get(at, float(spec["top"])) + OVER)
-        drop = top - z
-        if not run or size < 0.5 or drop <= EPS:
-            out.append(m)
-            i += 1
-            continue
-        if level is None or abs(level - z) > 1e-6:
-            done, level = [], z
-        beside = _nearest_cut(m.end, done, float(spec["near"]))
-        i += 1
-        depths[at] = z
-        if beside is not None:
-            high = m.start[2]
-            here = m.start[:2]
-            if _len(_sub(here, beside)) > 1e-6:
-                out.append(Move("G0", m.start, beside + (high,)))
-            out.append(Move("G1", beside + (high,), beside + (z,), feed=m.feed))
-            out.append(Move("G1", beside + (z,), m.end, feed=run[0].feed))
-            done += run
-            continue
-        if top < m.start[2] - EPS:
-            out.append(Move("G1", m.start, m.end[:2] + (top,), feed=m.feed))
-        ring = _len(_sub(run[-1].end, m.end)) < CLOSE
-        need = drop / slope
-        if ring and spec["kind"] != "zigzag":
-            here = top
-            while need > size + 1e-9:
-                more, here = _going_down(run, here, slope, spec["feed"])
-                out += more
-                need -= size
-            part = _cut_at(run, need)
-            more, _z = _going_down(part, here, need and (here - z) / need, spec["feed"])
-            out += more
-            # the rest of the lap at the depth, then the engine's own whole lap
-            out += _rest(run, part)
-        else:
-            legs = _cut_at(run, min(size, max(float(spec["size"]), 1.0)))
-            there = sum(k.length() for k in legs)
-            n = max(2, int(math.ceil(need / there)))
-            n += n % 2
-            here = top
-            for lap in range(n):
-                way = legs if lap % 2 == 0 else [_back(k) for k in reversed(legs)]
-                more, here = _going_down(way, here, drop / (n * there), spec["feed"])
-                out += more
-        if out and isinstance(out[-1], Move):  # (rounding: exactly the depth)
-            last = out[-1]
-            out[-1] = Move(last.cmd, last.start, last.end[:2] + (z,), last.centre, last.feed)
-        done += run
-    return write(out)
-
-
-def _rest(run, part):
-    """What is left of a lap after its first moves `part`."""
-    n = len(part)
-    whole = run[n - 1]
-    out = []
-    f = part[-1].length() / whole.length() if whole.length() > EPS else 1.0
-    if f < 1.0 - 1e-9:
-        out.append(whole.split(f)[1])
-    return out + list(run[n:])
-
-
-def _nearest_cut(at, done, near):
-    """The place (x, y) nearest to `at` on the level moves `done`, within `near`; None."""
-    best = None
-    for m in done:
-        for q in m.points(0.5):
-            d = _len(_sub(q, at))
-            if d <= near and (best is None or d < best[0]):
-                best = (d, tuple(q))
-    return None if best is None else best[1]
-
-
 def _signed_area(loop):
     pts = []
     for m in loop:
@@ -764,7 +624,17 @@ def add_leads(gcode, spec):
         )
         if not closed:
             if writes_comp:
-                raise LeadError("the contour does not close, so it has no place for the leads")
+                raise LeadError(
+                    "the contour does not close, and compensation %s is for a closed one: use "
+                    "Compensation Type In computer (Passes tab)" % _comp_title(comp)
+                )
+            if spec.get("free") and all(isinstance(m, Move) for m in loop):
+                led, small = _open_leads(loop, spec, z)
+                here = _here(head, plunge, number, lift, path_out)
+                path_out.extend(_pass(head, here, led[0].start, z, plunge.feed, led, lift))
+                if small and small not in warnings:
+                    warnings.append(small)
+                continue
             warnings.append("A pass that does not close has no lead-in or lead-out.")
             for seq in (path_out,) + ((prog_out,) if prog_out is not None else ()):
                 seq.extend(head + [plunge] + loop)
@@ -878,6 +748,56 @@ def add_leads(gcode, spec):
     if prog_out is not None:
         prog_out.extend(tail)
     return write(path_out), (write(prog_out) if prog_out is not None else None), warnings
+
+
+def _on_free_side(moves, path, left):
+    """Is every point of `moves` on the free side of an open path (or on it)?"""
+    for q in [q for m in moves for q in m.points(0.2)]:
+        d, f, m = min(((_nearest(m, q) + (m,)) for m in path), key=lambda row: row[0])
+        if d < 1e-3:
+            continue
+        at = m.point_at(f)[:2]
+        if m.is_arc():
+            rv = _sub(at, m.centre)
+            t = _right(rv) if m.cmd == "G2" else _left(rv)
+        else:
+            t = _sub(m.end, m.start)
+        across = _cross(t, _sub(q, at))
+        if (across > 0) != left and abs(across) > 1e-6 * max(_len(t), 1.0):
+            return False
+    return True
+
+
+def _open_leads(path, spec, z):
+    """An open pass with its leads: in at its start, out at its end, both on the free side
+    (spec["free"]: "left" or "right" of the way it goes). (moves, a sentence or None)."""
+    left = spec["free"] == "left"
+    arc_cmd = "G3" if left else "G2"
+    feed_out = path[-1].feed
+    feed_in = spec.get("lead_feed")
+    feed_in = float(feed_in) if feed_in is not None else path[0].feed
+    t0, t1 = path[0].tangent(), path[-1].tangent(at_end=True)
+    side = _left if left else _right
+    out, said = list(path), None
+    for key, there in (("lead_out", False), ("lead_in", True)):
+        if not spec.get(key):
+            continue
+        radius, linear = float(spec["radius"]), float(spec["linear"])
+        for attempt in range(6):
+            p, t = (path[0].start, t0) if there else (path[-1].end, t1)
+            pair = lead_moves(
+                p[:2], t, side(t), z, radius, spec["sweep"], linear, arc_cmd, feed_in, feed_out
+            )
+            made = pair[0 if there else 1]
+            if radius > 0.05 and _on_free_side(made, path, left):
+                out = made + out if there else out + made
+                if attempt:
+                    said = "The leads were made smaller to fit beside this contour."
+                break
+            radius, linear = radius * 0.5, linear * 0.5
+        else:
+            said = "The lead-in and lead-out do not fit beside this contour: they were left out."
+    return out, said
 
 
 def _ramp_for(spec, lin, n, start, poly, free_inside, arc_cmd):

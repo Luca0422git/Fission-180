@@ -344,6 +344,29 @@ def _refused_whole(info):
     return True
 
 
+def _decal_at(info):
+    """The decal lying where a face filtered out was clicked, while decals are not: with Body
+    Faces off a click on the picture selects the decal. (With faces on it is the face's, which
+    can then be worked on; Fusion takes the decal first, and its users look for a way past it.)"""
+    if _kind_of_info(info) != "faces" or not filters().allows("decals"):
+        return None
+    try:
+        from . import components, decal
+
+        body, point = _solid_owner(_pick_object(info)), _point_of(info)
+        if body is None or point is None:
+            return None
+        home = components.container_of(body)
+        if home is not None:
+            point = home.getGlobalPlacement().inverse().multVec(App.Vector(*point))
+        # (on a component's copy: the decal is its original's, drawn on each)
+        body, _face, point = decal.on_original(body, info["Component"], point)
+        return decal.at_point(body, point)
+    except Exception as exc:
+        warn("selection: decals: %s" % exc)
+        return None
+
+
 def kind_of_whole(obj):
     """The filter kind of a whole object selected: "components", "bodies"..., or None."""
     from . import components
@@ -1359,7 +1382,7 @@ def _candidates(doc):
         objects = list(doc.Objects)
     except Exception:
         return found
-    from . import body_visibility
+    from . import bodies, body_visibility
 
     for obj in objects:
         try:
@@ -1369,6 +1392,8 @@ def _candidates(doc):
                 # body a Combine used up) is not taken by a box, even with Select Through
                 if tip is None or not body_visibility.body_shown(obj):
                     continue
+                if bodies.hidden_by_component(obj):
+                    continue
                 shape = obj.Shape
                 if shape.isNull():
                     continue
@@ -1376,12 +1401,19 @@ def _candidates(doc):
             elif obj.TypeId == core.SKETCH_TYPE:
                 if not obj.ViewObject.Visibility or _is_edited(obj):
                     continue
+                if bodies.hidden_by_component(obj):
+                    continue
                 shape = obj.Shape
                 if shape.isNull():
                     continue
                 found.append((obj, obj, shape, ""))
             elif obj.TypeId.startswith("Part::") and "Shape" in obj.PropertiesList:
-                if obj.getParentGeoFeatureGroup() is not None or not obj.ViewObject.Visibility:
+                # (in a component too: the parts of an imported assembly; a step of a body
+                # comes with its body)
+                parent = obj.getParentGeoFeatureGroup()
+                if parent is not None and parent.TypeId != "App::Part":
+                    continue
+                if not bodies.on_screen(obj):
                     continue
                 if obj.TypeId in core.WORK_TYPES or getattr(obj, "Fission180Type", ""):
                     continue
@@ -1574,7 +1606,82 @@ def _is_edited(obj):
         return False
 
 
-def _elements_in(view, gl, polygon_qt, crossing, filters_):
+def _part_in_box(shape, to_screen, poly):
+    """(wholly outside the drawn box, wholly inside it): told from the corners of the shape's
+    own box, a hundredth larger (a shape on the screen is boxed by its display mesh, a
+    little short of a round side)."""
+    box = shape.BoundBox
+    grow = 0.01 * box.DiagonalLength
+    corners = [
+        to_screen(App.Vector(x, y, z))
+        for x in (box.XMin - grow, box.XMax + grow)
+        for y in (box.YMin - grow, box.YMax + grow)
+        for z in (box.ZMin - grow, box.ZMax + grow)
+    ]
+    if core.quick_reject(corners, poly):
+        return True, False
+    # (a lasso may cut through between corners that are all inside: rectangles only)
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    if len(poly) != 4 or not all(
+        x in (min(xs), max(xs)) and y in (min(ys), max(ys)) for x, y in poly
+    ):
+        return False, False
+    return False, all(
+        min(xs) < x < max(xs) and min(ys) < y < max(ys) for x, y in corners
+    )
+
+
+# FreeCAD looks through all that is selected for each thing added to it, so the time grows with the
+# square of their number: 1,900 faces and edges take half a second, 7,000 took 8 s and the 27,000
+# of 1,500 parts nearly five minutes, with the window frozen.
+MANY = 4000
+
+
+def _too_many(wholes, filters_, in_dialog):
+    """Should the parts wholly in the box be taken as whole bodies, instead of by more than MANY
+    faces and edges? Only for several parts, with the Bodies, Faces and Edges filters all on,
+    and not for a command's box: that one asked for faces or edges."""
+    if in_dialog or len(wholes) < 2:
+        return False
+    if not all(filters_.allows(kind) for kind in ("bodies", "faces", "edges")):
+        return False
+    count = sum(
+        shape.countElement("Face") + shape.countElement("Edge") for _o, _f, shape, _p in wholes
+    )
+    return count > MANY
+
+
+def _whole_part(held, feature, shape, prefix, kinds):
+    """The elements of a part that lies wholly in the box: every one of the kinds asked for.
+    held: (the part, what it is selected by, the path down to it: _box_path)."""
+    obj, root, path = held
+    doc_name = obj.Document.Name
+    if "bodies" in kinds:
+        el = _Element(doc_name, root, path, obj, "", "bodies")
+        el.faces, el.samples = list(shape.Faces), None
+        return [el]
+    out = []
+    if "faces" in kinds:
+        for i, face in enumerate(shape.Faces, start=1):
+            el = _Element(doc_name, root, "%sFace%d" % (prefix, i), feature, "Face%d" % i, "faces")
+            el.faces, el.samples = [face], None
+            out.append(el)
+    if "edges" in kinds:
+        from . import seam_edges
+
+        seams = seam_edges.hidden_of(feature)  # no edge in Fusion, not drawn
+        for i in range(1, shape.countElement("Edge") + 1):
+            if i not in seams:
+                short = "Edge%d" % i
+                out.append(_Element(doc_name, root, prefix + short, feature, short, "edges"))
+    if "vertices" in kinds:
+        for i in range(1, shape.countElement("Vertex") + 1):
+            short = "Vertex%d" % i
+            out.append(_Element(doc_name, root, prefix + short, feature, short, "vertices"))
+    return out
+
+
+def _elements_in(view, gl, polygon_qt, crossing, filters_, in_dialog=False):
     """The elements a box takes: those of the kinds the filters allow that the box
     encloses (window) or touches (crossing), and, without Select Through, only the ones
     the view actually shows."""
@@ -1592,12 +1699,22 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
     to_screen = _project(view)
     found = []
     started = time.perf_counter()
+    taken = []
+    wholes = []
     for obj, feature, shape, prefix in _candidates(doc):
         shape = _placed(obj, shape)
-        root, path = _box_path(obj)
-        prefix = path + prefix
         is_sketch = obj.TypeId == core.SKETCH_TYPE
         doc_name = obj.Document.Name
+        # The part's own box first: in an assembly most parts lie wholly outside the box, or
+        # wholly inside it, and then not a line of them need be worked out.
+        apart, inside = _part_in_box(shape, to_screen, poly)
+        if apart:
+            continue
+        root, path = _box_path(obj)
+        prefix = path + prefix
+        if inside and filters_.select_through and not is_sketch:
+            wholes.append(((obj, root, path), feature, shape, prefix))
+            continue
         if is_sketch:
             if "sketch_curves" not in kinds:
                 continue
@@ -1632,7 +1749,7 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
         if "edges" in kinds:
             from . import seam_edges
 
-            seams = seam_edges.hidden_of(feature, shape)  # no edge in Fusion, not drawn
+            seams = seam_edges.hidden_of(feature)  # no edge in Fusion, not drawn
             for i, edge in enumerate(shape.Edges, start=1):
                 if i in seams:
                     continue
@@ -1652,9 +1769,16 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
                 el.points = [to_screen(vertex.Point)]
                 el.samples = [vertex.Point]
                 found.append(el)
+    as_bodies = _too_many(wholes, filters_, in_dialog)
+    for part in wholes:
+        taken += _whole_part(*part, {"bodies"} if as_bodies else kinds)
+    if as_bodies:
+        _tell(
+            "%d parts selected as whole bodies: they have too many faces and edges to select one "
+            "by one. For those, switch off Bodies in the Selection Filter." % len(wholes)
+        )
     if "work_geometry" in kinds:
         found.extend(_work_elements(doc, to_screen))
-    taken = []
     for el in found:
         if core.quick_reject(el.points, poly):
             continue
@@ -1784,9 +1908,11 @@ def _apply(elements, plan, doc_name=None, point=None):
                 Gui.Selection.clearSelection()
         except Exception:
             pass
+    # (just emptied: asking FreeCAD about each one again cost a quarter of a big box)
+    empty = bool(plan == "replace" and doc_name and not Gui.Selection.hasSelection(doc_name))
     for el in elements:
         try:
-            selected = el.is_selected()
+            selected = not empty and el.is_selected()
             if plan == "toggle" and selected:
                 Gui.Selection.removeSelection(el.doc, el.obj, el.sub)
             elif not selected:
@@ -2420,7 +2546,7 @@ class _ViewFilter(QtCore.QObject):
         # the box's pixels mean something only with the camera they were seen with (a VR
         # pointer's own; the desktop's for the real mouse: spot None changes nothing)
         with pointer.looking_as(spot):
-            elements = _elements_in(view, gl, polygon, crossing, filters_)
+            elements = _elements_in(view, gl, polygon, crossing, filters_, press.in_dialog)
             if press.in_dialog and filters_.select_through:
                 elements = _shown_faces_first(view, gl, elements)
         picked = _apply(elements, plan, App.ActiveDocument.Name)
@@ -2521,8 +2647,16 @@ class _ViewFilter(QtCore.QObject):
         if info:
             kind = _kind_of_info(info)
             if kind is not None and not filters().allows(kind):
+                sticker = None if press.in_dialog else _decal_at(info)
+                if sticker is not None:
+                    root, sub = _box_path(sticker)  # (through the component it is in)
+                    el = _Element(sticker.Document.Name, root, sub, sticker, "", "decals")
+                    plan = core.click_plan(shift, ctrl, press.in_dialog, el.is_selected())
+                    if plan != "keep":
+                        QtCore.QTimer.singleShot(0, lambda: _safely(_apply, [el], plan, el.doc))
+                    return True
                 _tell(core.filter_message(kind))
-                # (a canvas, a decal: picked whole, where the gate does not look)
+                # (a canvas: picked whole, where the gate does not look)
                 return kind in WHOLE_KINDS
         if shift and not ctrl:
             if not info:
@@ -3412,8 +3546,10 @@ class SelectOtherCommand(_Command):
         view = _active_view()
         if view is None:
             return
+        from . import marking_menu
+
         gl = view.graphicsView().viewport()
-        global_pos = pointer.global_pos()
+        global_pos = marking_menu.asked_at() or pointer.global_pos()
         pos = gl.mapFromGlobal(global_pos)
         if not gl.rect().contains(pos):
             pos = gl.rect().center()

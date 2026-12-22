@@ -22,12 +22,13 @@ every computer and in the DXF.
 import math
 from xml.sax.saxutils import escape
 
-FONT = "sans-serif"
+from .drawing_core import FONT, FONT_SIZE
+
 LINE = 0.25  # line width of annotations (mm)
 TEXT = 3.5  # text height (mm)
 ARROW_LENGTH = 3.0
 ARROW_HALF = 0.55
-CHAR_WIDTH = 0.6  # average character width / text height (sans-serif)
+CHAR_WIDTH = 0.66  # average character width / text height (osifont: 0.62)
 
 # Fusion's Feature Control Frame characteristics (ISO 1101 / ASME Y14.5).
 CHARACTERISTICS = (
@@ -115,7 +116,7 @@ def text_lines(lines, x, y, size=TEXT, anchor="start"):
     """Lines of text whose first line's middle is at height y (more lines go below)."""
     out = []
     for i, line in enumerate(lines):
-        out.append(("text", x, y - size * 0.35 - i * size * 1.5, size, line, anchor, 0.0))
+        out.append(("text", x, y - size * 0.5 - i * size * 1.5, size, line, anchor, 0.0))
     return out
 
 
@@ -236,7 +237,7 @@ def modifier_symbol(letter, cx, cy, s=TEXT):
     """A circled M or L (material condition)."""
     return [
         ("circle", cx, cy, s * 0.45, LINE),
-        ("text", cx, cy - s * 0.27, s * 0.7, letter, "middle", 0.0),
+        ("text", cx, cy - s * 0.35, s * 0.7, letter, "middle", 0.0),
     ]
 
 
@@ -267,13 +268,13 @@ def _draw_runs(runs, x, cy, s, spoken=False):
             x += s * 1.15
         else:
             if sign is not None and spoken:
-                out.append(("text", sign, cy - s * 0.35, s, DIAMETER_CHAR + run[1], "start", 0.0))
+                out.append(("text", sign, cy - s * 0.5, s, DIAMETER_CHAR + run[1], "start", 0.0))
                 sign = None
             else:
-                out.append(("text", x, cy - s * 0.35, s, run[1], "start", 0.0))
+                out.append(("text", x, cy - s * 0.5, s, run[1], "start", 0.0))
             x += text_width(run[1], s)
     if sign is not None and spoken:
-        out.append(("text", sign, cy - s * 0.35, s, DIAMETER_CHAR, "start", 0.0))
+        out.append(("text", sign, cy - s * 0.5, s, DIAMETER_CHAR, "start", 0.0))
     return out
 
 
@@ -361,7 +362,7 @@ def feature_control_frame(data, x, y, s=TEXT, spoken=False):
                 sym_y = cy
             if spoken and row["char"] in CHARACTERISTIC_CHARS:
                 char = CHARACTERISTIC_CHARS[row["char"]]
-                out.append(("text", x + char_w / 2.0, sym_y - s * 0.35, s, char, "middle", 0.0))
+                out.append(("text", x + char_w / 2.0, sym_y - s * 0.5, s, char, "middle", 0.0))
         cx = x + char_w
         out += _draw_runs(cells[r][0], cx + pad, cy, s, spoken)
         cx += tol_w
@@ -404,7 +405,7 @@ def datum_identifier(anchor, place, letter, tangent=None, s=TEXT):
     side = max(s * 2.0, text_width(letter, s) + s)
     half = side / 2.0
     out = _rect(place[0] - half, place[1] - half, place[0] + half, place[1] + half)
-    out.append(("text", place[0], place[1] - s * 0.35, s, letter, "middle", 0.0))
+    out.append(("text", place[0], place[1] - s * 0.5, s, letter, "middle", 0.0))
     d = unit(place[0] - anchor[0], place[1] - anchor[1])
     if tangent is not None:
         tx, ty = unit(*tangent)
@@ -706,7 +707,7 @@ def ordinate(feature, place, axis, text, standard="ISO", s=TEXT, gap=1.5):
             out.append(
                 (
                     "text",
-                    x + s * 0.35,
+                    x + s * 0.5,
                     end + (0.8 if up else -0.8),
                     s,
                     text,
@@ -729,7 +730,7 @@ def ordinate(feature, place, axis, text, standard="ISO", s=TEXT, gap=1.5):
             (
                 "text",
                 end + (0.8 if right else -0.8),
-                y - s * 0.35,
+                y - s * 0.5,
                 s,
                 text,
                 "start" if right else "end",
@@ -774,7 +775,7 @@ def arc_length(center, radius, start_deg, end_deg, place, text, s=TEXT):
     mid = math.radians(a0 + sweep / 2.0)
     tx = center[0] + math.cos(mid) * (rd + s * 0.9)
     ty = center[1] + math.sin(mid) * (rd + s * 0.9)
-    out.append(("text", tx, ty - s * 0.35, s, "⌒" + str(text), "middle", 0.0))
+    out.append(("text", tx, ty - s * 0.5, s, "⌒" + str(text), "middle", 0.0))
     return out
 
 
@@ -898,7 +899,7 @@ def svg(prims, pad=1.0):
                     X(x),
                     Y(y),
                     FONT,
-                    _fmt(size),
+                    _fmt(size * FONT_SIZE),
                     ' text-anchor="%s"' % anchor if anchor in ("middle", "end") else "",
                     transform,
                     escape(str(text)),

@@ -12,6 +12,7 @@ from . import commands, drawing, drawing_templates, drawing_ui, transactions, wa
 from . import drawing_core as core
 from .compat import QtWidgets
 from .drawing_ui import DrawingPanel
+from .number_box import NumberBox
 
 COLUMNS = ("Field", "Caption", "X", "Y", "Width", "Height", "Text")
 
@@ -29,9 +30,9 @@ class TitleBlockLayoutPanel(DrawingPanel):
             )
         layout = drawing.layout_of(page) or core.default_layout()
         self.logo = layout.get("logo")  # (chosen in the Title Block dialog)
-        self.width = QtWidgets.QDoubleSpinBox()
+        self.width = NumberBox()
         self.width.setObjectName("Fission180TitleWidth")
-        self.height = QtWidgets.QDoubleSpinBox()
+        self.height = NumberBox()
         self.height.setObjectName("Fission180TitleHeight")
         for box, value in ((self.width, layout["width"]), (self.height, layout["height"])):
             box.setRange(5.0, 1000.0)

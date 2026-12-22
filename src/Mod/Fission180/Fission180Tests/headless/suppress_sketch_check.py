@@ -15,6 +15,9 @@ and its extrude, 10 high (pi 25 10 = 785.398 mm3).
 4 A sketch that projected the fillet's own round edge goes off with the fillet.
 5 The Move and the block's own extrude off together: nothing is left to lie on, all goes off.
 6 A construction plane on the moved top stays on too.
+7 A Press Pull of the top, 4 up, a sketch on that very face and its boss: with it off the sketch is
+  on the top at 10 (12000 + 785.398), on again at 14 (16800 + 785.398); with an edge of the top
+  projected too; undo; saved and reopened while it is off; a push 4 in: 7200 and up again.
 """
 
 import math
@@ -267,8 +270,64 @@ def section_6():
     App.closeDocument(doc.Name)
 
 
+def pulled(distance):
+    from fission180 import presspull
+
+    doc, body, pad = block()
+    step = presspull.make(body, pad, [top_face(pad, 10)], distance)
+    doc.recompute()
+    return doc, body, step
+
+
+def section_7():
+    from fission180 import timeline_ops as T
+
+    for distance, with_edge in ((4.0, False), (4.0, True), (-4.0, False)):
+        what = " (%g%s)" % (distance, ", an edge projected" if with_edge else "")
+        doc, body, step = pulled(distance)
+        z = 10 + distance
+        edge = None
+        if with_edge:
+            edge = [
+                "Edge%d" % (i + 1)
+                for i, e in enumerate(step.Shape.Edges)
+                if near(e.BoundBox.ZMin, z) and near(e.BoundBox.XMin, 40)
+            ][0]
+        sk, _boss = boss_on(doc, body, step, z, edge)
+        whole = 1200 * z + BOSS
+        _print(near(body.Shape.Volume, whole), "7 before" + what, body.Shape.Volume)
+        went = T.suppress(doc, step.Name)
+        _print(
+            went == [] and off(doc) == [step.Name], "7 only it goes off" + what, (went, off(doc))
+        )
+        _print(near(sk.Placement.Base.z, 10), "7 the sketch is on the top" + what, sk.Placement)
+        _print(near(body.Shape.Volume, BLOCK + BOSS), "7 block and boss" + what, body.Shape.Volume)
+        if with_edge:
+            # (its curve waits where it is: it is linked again when the step is back on, below)
+            there = [g for g in sk.ExternalGeo[2:] if near(g.StartPoint.x, 40)]
+            _print(len(there) == 1, "7 the projected edge is in its place" + what)
+        doc.undo()
+        T.recompute_kept(doc)
+        _print(near(body.Shape.Volume, whole) and not off(doc), "7 undo" + what, body.Shape.Volume)
+        doc.redo()
+        T.recompute_kept(doc)
+        path = os.path.join(tempfile.mkdtemp(), "pressed.FCStd")
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        doc.recompute()
+        body, sk = doc.getObject("Body"), doc.getObject("OnTop")
+        _print(near(body.Shape.Volume, BLOCK + BOSS), "7 reopened" + what, body.Shape.Volume)
+        T.unsuppress(doc, "PressPull")
+        _print(near(body.Shape.Volume, whole), "7 on again" + what, body.Shape.Volume)
+        _print(near(sk.Placement.Base.z, z) and not bad(doc), "7 the sketch too" + what, bad(doc))
+        if with_edge:
+            _print(len(sk.ExternalGeo) == 3 and sk.ExternalGeometry, "7 and its edge" + what)
+        App.closeDocument(doc.Name)
+
+
 def main():
-    for section in (section_1, section_2, section_3, section_4, section_5, section_6):
+    for section in (section_1, section_2, section_3, section_4, section_5, section_6, section_7):
         try:
             section()
         except Exception as exc:

@@ -78,12 +78,15 @@ class SweepLoftSchemaTests(unittest.TestCase):
         self.bad(2, path={"sketch": "p1"})
         self.bad(2, path=3)
         self.bad(2, type="rail")
+        self.bad(2, type="rail", rail="p1", rail_extent="half")
         self.bad(2, distance=1.5)
         self.bad(2, orientation="sideways")
         self.bad(2, scaling="squash")
         self.bad(2, operation="glue")
         self.bad(2, taper="steep")
         schema.validate(model(2, type="rail", rail="p1", scaling="stretch"))
+        for extent in ("perpendicular", "full"):
+            schema.validate(model(2, type="rail", rail="p1", rail_extent=extent))
         schema.validate(model(2, path={"edge": {"type": "line"}}, twist=45, taper=-5))
         schema.validate(model(2, profile=None, face={"type": "plane", "count": 1}))
 

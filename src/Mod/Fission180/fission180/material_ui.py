@@ -20,7 +20,8 @@ mass through bodies.mass(). The document side is material.py.
 
 import FreeCAD as App
 
-from . import bodies, bodies_gui, material, pointer, ui_icon_path, warn
+from . import bodies, bodies_gui, design_units, material, pointer, properties_core
+from . import ui_icon_path, warn
 from .bodies_panel import BodyPanel, start as _start
 from .compat import QtCore, QtWidgets
 
@@ -259,7 +260,7 @@ class MaterialPanel(BodyPanel):
             rho = material.density_of(row["key"], row)  # (the row: no new scan of the list)
             label = row["label"]
             if rho is not None:
-                label += "   %.3g g/cm³" % (rho * 1e6)
+                label += "   " + material.shown_value(rho * 1e6, "g/cm^3", self.doc, 3)
             item = QtWidgets.QListWidgetItem(label)
             item.setData(QtCore.Qt.UserRole, row["key"])
             item.setToolTip(
@@ -288,7 +289,7 @@ class MaterialPanel(BodyPanel):
         self._show_masses()
 
     def _show_masses(self):
-        rows = []
+        rows, unit = [], design_units.length_unit(self.doc)
         for body in bodies.solid_bodies(self.doc, visible_only=True):
             label, rho = material.effective(body)
             # material.mass(body), with the body's volume kept (_volume)
@@ -296,7 +297,7 @@ class MaterialPanel(BodyPanel):
             if rho is not None and bodies.has_solid(body):
                 kg = self._volume(body) * rho
             if kg is not None:
-                rows.append("%s: %s (%s)" % (material.body_name(body), _mass_text(kg), label))
+                rows.append("%s: %s (%s)" % (material.body_name(body), _mass_text(kg, unit), label))
         self.masses.setText("\n".join(rows))
 
     def _volume(self, body):
@@ -377,7 +378,7 @@ class MaterialPanel(BodyPanel):
         rho = material.density_of(key)
         self.copy_density.setText("%.4g" % (rho * 1e6) if rho is not None else "")
         for prop, *_rest in material.COPY_VALUES:
-            value = material.shown_value(key, prop)
+            value = material.box_value(key, prop)
             self.copy_values[prop].setText("%.6g" % value if value is not None else "")
         self.copy_box.setVisible(True)
         self.message.setText("")
@@ -402,7 +403,7 @@ class MaterialPanel(BodyPanel):
             key = material.create_user_material(
                 self.copy_name.text(),
                 base,
-                self.copy_density.text().replace(",", "."),
+                self.copy_density.text(),
                 {prop: box.text() for prop, box in self.copy_values.items()},
             )
         except material.MaterialError as exc:
@@ -607,7 +608,10 @@ class MaterialPanel(BodyPanel):
         return True
 
 
-def _mass_text(kg):
+def _mass_text(kg, unit="mm"):
+    """As Properties writes it: pounds in an inch or foot design (it said grams here)."""
+    if unit in ("in", "ft"):
+        return properties_core.mass_text(kg, unit)
     if kg >= 1.0:
         return "%.3f kg" % kg
     return "%.2f g" % (kg * 1000.0)

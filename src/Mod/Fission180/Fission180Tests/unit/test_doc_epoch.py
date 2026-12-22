@@ -61,6 +61,19 @@ class GateTest(unittest.TestCase):
             getattr(watch, name)("arg")
         self.assertEqual(doc_epoch.value(), before + len(doc_epoch._APP_SLOTS))
 
+    def test_eyes_are_counted_apart(self):
+        """Showing or hiding a part moves the counter, and the eyes with it (the timeline
+        compares the difference); anything else moves the counter alone."""
+
+        def both():
+            return doc_epoch.value(), doc_epoch.value() - doc_epoch._eyes[0]
+
+        watch = doc_epoch._watcher(doc_epoch._APP_SLOTS)
+        for prop, other in (("Visibility", 0), ("_GroupTouched", 0), ("Group", 1), ("Shape", 1)):
+            count, rest = both()
+            watch.slotChangedObject("object", prop)
+            self.assertEqual(both(), (count + 1, rest + other), prop)
+
     def test_without_freecad(self):
         """Outside FreeCAD the key is None (every poll reads, as before) and nothing raises."""
         if "FreeCAD" in sys.modules:

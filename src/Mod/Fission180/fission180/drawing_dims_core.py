@@ -9,6 +9,7 @@ two small stacked tolerance texts beside it and the frame of a basic dimension.
 """
 
 import json
+import math
 
 from . import drawing_fits as fits
 
@@ -33,7 +34,10 @@ DOCUMENT = {
     "units_shown": False,
     "alternate": False,
     "alt_precision": "Default",
+    "fraction": "",
 }
+# An inch drawing's lengths as fractions, to the nearest of these ("": decimals)
+FRACTIONS = ("", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64")
 SYMBOLS = (
     ("⌀", "Diameter"),
     ("R", "Radius"),
@@ -144,6 +148,19 @@ def number(value, decimals=None, units="mm", kind="length", plus=False):
     return text
 
 
+def fraction(value, step):
+    """A length (mm) in inches to the nearest `step` ("1/16"), in lowest terms: 1 3/8, 5/16, 2."""
+    parts = int(step.split("/")[1])
+    count = int(math.floor(abs(value) / MM_PER_IN * parts + 0.5))
+    whole, rest = divmod(count, parts)
+    sign = "-" if value < 0 and count else ""
+    if not rest:
+        return sign + str(whole)
+    common = math.gcd(rest, parts)
+    text = "%d/%d" % (rest // common, parts // common)
+    return sign + ("%d %s" % (whole, text) if whole else text)
+
+
 def tolerance_number(value, decimals, units):
     """A tolerance value (mm): signed, 0 written as 0 (Fusion: +0.015 / 0)."""
     if abs(value) < 1e-12:
@@ -178,6 +195,9 @@ class _Format:
         self.own = self.decimals is not None  # (a precision of its own is written in full)
         if not self.own:
             self.decimals = decimals_of(shared, units, self.kind)
+        # (a dimension with decimals of its own keeps them)
+        inches = units == "in" and not angular and not self.own
+        self.fraction = doc["fraction"] if inches else ""
         self.leading = chosen("leading")
         self.trailing = chosen("trailing") if s["trailing"] != "Default" else None
         if self.trailing is None:
@@ -208,7 +228,10 @@ class _Format:
         return sign + (rest[1:] if rest.startswith("0.") else rest)
 
     def value(self, value):
-        text = self._number(value, self.units, self.decimals)
+        if self.fraction:
+            text = fraction(value, self.fraction)
+        else:
+            text = self._number(value, self.units, self.decimals)
         if self.angular:
             return text + "°"
         return text + (" " + self.units if self.show_units else "")
@@ -396,3 +419,17 @@ def validate(data, value=None, kind="Distance"):
             % (number(-s["upper"]), number(-s["upper"]))
         )
     return ""
+
+
+def text_fits_line(length, off, along, wide, high, arrow):
+    """Whether a level text (`wide` by `high`) has room in its dimension line, between the two
+    arrows (ASME Y14.5 breaks the line for it). length: the line, off: the text's distance from
+    its middle along it, along: its direction (x, y), arrow: an arrow's length; mm on the sheet.
+    Measured on the PDFs of 12 to 22.5 mm lines (2026-12-22): TechDraw runs the line through the
+    text of a shorter one, and lays the text beside such a line in its other ASME way."""
+    x, y = abs(along[0]), abs(along[1])
+    half = min(
+        wide / 2.0 / x if x > 1e-9 else 1e9,
+        high * 1.3 / y if y > 1e-9 else 1e9,
+    )
+    return half + 1.43 * arrow <= length / 2.0 - abs(off) + 1e-9

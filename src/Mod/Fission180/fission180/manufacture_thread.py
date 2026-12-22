@@ -18,6 +18,7 @@ from . import thread_tables as tables
 
 HALF_SQRT3 = math.sqrt(3.0) / 2.0
 MAX_PASSES = 20
+MAX_STARTS = 8  # threads side by side in one hole (Do Multiple Threads)
 AUTO, CUSTOM = "auto", "custom"
 HANDS = (("right", "Right hand"), ("left", "Left hand"))
 
@@ -130,6 +131,31 @@ def cut(passes, diameter, internal, tip_width=0.0):
         "internal": internal,
         "left": left,
     }
+
+
+def starts(passes):
+    """How many threads lie side by side (Do Multiple Threads): 1 for the usual one."""
+    return int(passes.get("thread_starts") or 1) if passes.get("multiple_threads") else 1
+
+
+def pass_depths(passes, depth):
+    """How far the tip goes into the face on each time round: "every pass takes the same
+    amount" (no stepover: FreeCAD's rule, depth x sqrt(k / n)), or each `thread_stepover` less
+    deep than the next; the last once more with Repeat Finishing Pass."""
+    count = max(1, int(passes.get("thread_passes") or 1))
+    step = float(passes.get("thread_stepover") or 0.0)
+    if step > 0.0 and count > 1:
+        if (count - 1) * step >= depth - 1e-9:
+            raise ThreadError(
+                "%d passes %s mm apart start outside the face: the thread is only %s mm deep. "
+                "Use fewer passes or a smaller Stepover." % (count, _fmt(step), _fmt(depth))
+            )
+        depths = [depth - step * (count - 1 - k) for k in range(count)]
+    else:
+        depths = [depth * math.sqrt((k + 1.0) / count) for k in range(count)]
+    if passes.get("repeat_finish"):
+        depths.append(depths[-1])
+    return depths
 
 
 def problems(found, tool, diameter, length):

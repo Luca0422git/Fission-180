@@ -691,9 +691,13 @@ def _side_reliefs(shape, frames, ranges, corners, bends, rule):
                 continue
             a, b = (at, at + width) if end else (at - width, at)
             cuts.append(_relief(frame, a, b, start, rule, shape_name, max(stop, 0.0) + 0.01))
-    if cuts and len(shape.cut(cuts).Solids) == len(shape.Solids):
-        return cuts
-    return []  # (none, or a tab narrower than the relief: it would be cut off)
+    if not cuts or len(shape.cut(cuts).Solids) != len(shape.Solids):
+        return []  # (none, or a tab narrower than the relief: it would be cut off)
+    without = rule.get("side_reliefs")
+    if without is not None:  # (a flange of an older design stays as it was: sheetmetal_since)
+        without()
+        return []
+    return cuts
 
 
 def _half_space(point, normal, size):
@@ -919,6 +923,7 @@ def edge_flange(shape, edge_names, rule, options=None):
     base = shape
     if cuts:
         base = shape.cut(cuts)
+    boxes = [solid.BoundBox for solid in solids]
     for i, solid in enumerate(solids):
         if solid.common(base).Volume > 1e-3:
             raise FormError(
@@ -926,7 +931,8 @@ def edge_flange(shape, edge_names, rule, options=None):
                 "height or the bend position." % frames[i].name
             )
         for j in range(i + 1, len(solids)):
-            if solid.common(solids[j]).Volume > 1e-3:
+            # (20 flanges at once: 190 pairs, 1 s of booleans, most of them nowhere near)
+            if boxes[i].intersect(boxes[j]) and solid.common(solids[j]).Volume > 1e-3:
                 raise FormError(
                     "The flanges on %s and %s overlap: pick edges that meet at a corner of the "
                     "same face, or make them one at a time." % (frames[i].name, frames[j].name)

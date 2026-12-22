@@ -16,7 +16,7 @@ Read one step's definition, the way its dialog shows it when you double-click it
 
 ## Answer
 
-A plain sentence, then JSON with: `id`, `label`, `type`, `kind`, `name`, `state`, `status`, `suppressed`, `uses`, `definition`, `values`. The example below shows a real one.
+A plain sentence, then JSON with: `id`, `label`, `type`, `kind`, `name`, `state`, `status`, `suppressed`, `uses`, `definition`, `edit_step_sets`, `values`. The example below shows a real one.
 
 ## Errors
 
@@ -86,6 +86,7 @@ The answer:
 "wall_thickness2":1,
 "hole_taper":"fusion",
 "expressions":{}}},
+"edit_step_sets":["bodies","direction","distance","distance2","flip","measurement","object_offset","object_offset2","operation","start_offset","taper","taper2","through_all"],
 "values":{"Distance":10,"Taper":0}}
 ```
 

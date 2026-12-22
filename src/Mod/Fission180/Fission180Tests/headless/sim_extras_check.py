@@ -572,6 +572,18 @@ def check_simplify(doc):
         got["stats"]["displacement"]["max"], want["stats"]["displacement"]["max"], 0.2,
     )
     near("simplify: the whole force acts on the grown face", got["reactions"]["Fixed 1"]["z"], 200.0, 0.01)
+    # what the loads give is reckoned on the bar without its holes too, as it is solved
+    from fission180 import simulation_balance
+
+    press = sim.add_item(study, "load", "pressure", [face(bar, at("z", 10))], {"magnitude": 1.0})
+    sim.set_settings(study, {"gravity": {"on": True}})
+    asked = {r["kind"]: r["force"][2] for r in simulation_balance.meant(study)}
+    near("simplify: 1 MPa on the whole top", asked["pressure"], -2000.0, 0.01)
+    weight = 20000.0 * props(study, bar)[2] * 9806.65
+    near("simplify: the plain bar's weight", asked["gravity"], -weight, 0.01)
+    sim.solve(study, timeout=600)
+    sim.set_settings(study, {"gravity": {"on": False}})
+    sim.delete_item(press)
     ok("simplify: said in words", simp.describe(study).startswith("Without "), simp.describe(study))
     doc.undo()
     ok("simplify: one undo and it is the design again", simp.item_of(study) is None and simp.shape_of(study, bar).Volume == whole)
@@ -635,8 +647,131 @@ def check_simplify(doc):
     return again
 
 
+def check_primitives(doc):
+    """SIMPLIFY > Replace with Primitives: a ribbed bar as a box bends as the box by hand; a
+    bolt and its nut as one cylinder; a load on a place the primitive does not have is
+    refused; the design's edits, undo, saving."""
+    import FreeCAD as App
+    import Part
+    from fission180 import simulation as sim
+    from fission180 import simulation_simplify as simp
+
+    V = App.Vector
+    ribbed = Part.makeBox(100, 20, 4).fuse(Part.makeBox(100, 4, 10, V(0, 8, 0)))
+    ribbed = ribbed.fuse(Part.makeBox(2, 20, 10)).fuse(Part.makeBox(2, 20, 10, V(98, 0, 0)))
+    bar = _helpers().make_body(doc, ribbed.removeSplitter(), "Bar")
+    study = study_of(doc, [bar], mesh={"size_pct": 4.0})
+    sim.add_item(study, "constraint", "fixed", [face(bar, at("x", 0))])
+    down = {"direction": "vector", "vector": [0, 0, -1], "magnitude": 200.0}
+    sim.add_item(study, "load", "force", [face(bar, at("x", 100))], down)
+    before = sim.signature(study)
+    doc.UndoMode = 1
+    doc.openTransaction("Replace with Primitives")
+    simp.set_picks(study, [], [{"bodies": [bar.Name], "shape": "box"}])
+    doc.commitTransaction()
+    box = simp.shape_of(study, bar)
+    near("primitives: the box round the bar", box.Volume, 100 * 20 * 10.0, 1e-4)
+    ok("primitives: a box", len(box.Faces) == 6, len(box.Faces))
+    ok("primitives: out of date", sim.signature(study) != before)
+    ok("primitives: said in words", simp.describe(study) == "Bar as a box", simp.describe(study))
+    errors = [t for l, t in sim.precheck(study) if l == "error"]
+    ok("primitives: no error", not errors, errors)
+    got = sim.solve(study, timeout=600)
+    # by hand: F L^3 / (3 E I) with I = 20 x 10^3 / 12, and the shear's 1.2 F L / (G A)
+    e, nu, _rho = props(study, bar)
+    bend = 200.0 * 100.0**3 / (3.0 * e * 20.0 * 10.0**3 / 12.0)
+    bend += 1.2 * 200.0 * 100.0 / (e / 2.0 / (1.0 + nu) * 200.0)
+    near("primitives: it bends as a box does", got["stats"]["displacement"]["max"], bend, 1.5)
+    doc.undo()
+    ok(
+        "primitives: one undo",
+        simp.item_of(study) is None and sim.signature(study) == before,
+        simp.describe(study),
+    )
+    doc.redo()
+    # a typed size stays, the others follow the bodies
+    simp.set_picks(study, [], [{"bodies": [bar.Name], "shape": "box", "size": [None, 30.0]}])
+    near("primitives: 30 wide", simp.shape_of(study, bar).Volume, 100 * 30 * 10.0, 1e-4)
+    # a load on a face the box does not have
+    rib = face(bar, lambda f: abs(f.CenterOfMass.z - 4) < 1e-6 and f.CenterOfMass.y < 8)
+    load = sim.add_item(study, "load", "force", [rib], down)
+    errors = [t for l, t in sim.precheck(study) if l == "error"]
+    ok("primitives: refused with why", any("which is a box" in t for t in errors), errors)
+    sim.delete_item(load)
+
+    # -- a bolt and its nut, standing at 30 degrees ------------------------------------------
+    turn = App.Rotation(V(0, 1, 0), 30)
+    away = App.Placement(V(200, 0, 0), turn)
+    shank = Part.makeCylinder(4, 40).fuse(Part.makeCylinder(6.5, 5.5, V(0, 0, -5.5)))
+    nut = Part.makeCylinder(7.5, 6.0, V(0, 0, 30)).cut(Part.makeCylinder(4, 6, V(0, 0, 30)))
+    bolt = _helpers().make_body(doc, shank.removeSplitter(), "Bolt")
+    ring = _helpers().make_body(doc, nut, "Nut")
+    bolt.Placement = ring.Placement = away
+    doc.recompute()
+    pair = study_of(doc, [bolt, ring])
+    row = {"bodies": [bolt.Name, ring.Name], "shape": "cylinder"}
+    simp.set_picks(pair, [], [row])
+    ok(
+        "primitives: one body stands for both",
+        [b.Name for b in sim.study_bodies(pair)] == [bolt.Name]
+        and len(sim.chosen_bodies(pair)) == 2,
+        [b.Label for b in sim.study_bodies(pair)],
+    )
+    import math
+
+    made = simp.shape_of(pair, bolt)
+    near("primitives: 15 across and 45.5 high", made.Volume, math.pi * 7.5**2 * 45.5, 0.05)
+    lean = next(f for f in made.Faces if "Cylinder" in f.Surface.TypeId).Surface.Axis
+    ok("primitives: it leans as the bolt", abs(abs(lean.dot(turn.multVec(V(0, 0, 1)))) - 1) < 1e-6, lean)
+    ok("primitives: words", simp.describe(pair) == "Bolt and 1 more as a cylinder", simp.describe(pair))
+    simp.set_picks(pair, [], [dict(row, shape="sphere")])
+    ball = simp.shape_of(pair, bolt)
+    radius = (3.0 * ball.Volume / 4.0 / math.pi) ** (1.0 / 3.0)
+    middle = ball.Solids[0].CenterOfMass
+    for body in (bolt, ring):
+        far = max((v.Point - middle).Length for v in body.Shape.Vertexes)
+        ok("primitives: the ball holds the %s" % body.Label, far <= radius + 1e-3, (far, radius))
+    # the nut changes: the pair's fingerprint too, though it is not in the study itself
+    simp.set_picks(pair, [], [row])
+    mark, key = sim.signature(pair), simp.key(pair)
+    ring.Placement = App.Placement(away.multVec(V(0, 0, 4)), turn)
+    doc.recompute()
+    ok("primitives: a moved nut counts", sim.signature(pair) != mark and simp.key(pair) != key)
+    near("primitives: as long as before", simp.shape_of(pair, bolt).Volume, math.pi * 7.5**2 * 45.5, 0.05)
+
+    # -- the AI's way ------------------------------------------------------------------------
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+    rows = [{"bodies": ["Bolt", "Nut"], "shape": "cylinder", "size": [20]}]
+    args = {"study": pair.Label, "replace_with_primitives": rows}
+    answer = headless.call("study_settings", args, host)
+    said = answer["text"]
+    ok("primitives: the AI's", not answer["is_error"] and "as a cylinder" in said, said)
+    near("primitives: 20 across", simp.shape_of(pair, bolt).Volume, math.pi * 100 * 45.5, 0.05)
+    args["replace_with_primitives"] = rows + [{"bodies": ["Nut"], "shape": "box"}]
+    answer = headless.call("study_settings", args, host)
+    ok("primitives: twice is refused", answer["is_error"] and "Nut is in two" in answer["text"])
+    ok("primitives: and changed nothing", len(simp.replacements(pair)) == 1)
+
+    # -- saved, opened -----------------------------------------------------------------------
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180_prim_"), "p.FCStd")
+    label = pair.Label
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    again = next(st for st in sim.studies(doc) if st.Label == label)
+    ok("primitives: saved and opened", simp.describe(again) == "Bolt and 1 more as a cylinder")
+    # the bolt deleted: the nut's own cylinder is left; both: nothing
+    doc.removeObject(doc.getObjectsByLabel("Nut")[0].Name)
+    ok("primitives: without the nut", simp.describe(again) == "Bolt as a cylinder", simp.describe(again))
+    ok("primitives: taken out again", simp.set_picks(again, [], []) is None and simp.item_of(again) is None)
+    return doc
+
+
 CHECKS = {
     "simplify": check_simplify,
+    "primitives": check_primitives,
     "ai": check_ai,
     "line": check_line,
     "turning": check_turning,
@@ -647,7 +782,24 @@ CHECKS = {
 }
 
 
+def watch_the_balance():
+    """Every solve of these checks: what the loads give (worked out from the design,
+    simulation_balance) is what the constraints take, in force and in moment."""
+    from fission180 import simulation as sim
+
+    plain = sim.solve
+
+    def solve(study, *args, **kwargs):
+        done = plain(study, *args, **kwargs)
+        found = (done or {}).get("balance")
+        ok("the loads and the reactions match", bool(found and found["ok"]), found)
+        return done
+
+    sim.solve = solve
+
+
 def main():
+    watch_the_balance()
     import FreeCAD as App
 
     os.environ.setdefault("OMP_NUM_THREADS", "1")

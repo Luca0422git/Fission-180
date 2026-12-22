@@ -87,7 +87,7 @@ _GEOMETRY_ITEM = {
             "required": ["center", "radius", "sides"],
             "additionalProperties": False,
         },
-        "slot": _lengths(5, "[x1, y1, x2, y2, width]"),
+        "slot": _lengths(5, "[x1, y1, x2, y2, width]: from middle to middle of its round ends"),
         "line": _lengths(4, "[x0, y0, x1, y1]"),
         "ellipse": _numbers(4, "[cx, cy, major, minor]: major radius along x"),
         "spline_loop": {
@@ -146,7 +146,9 @@ _EXTRUDE_REF = {
     "type": "object",
     "description": 'what an extent goes to or a start is measured from: {"plane": "XY"|"XZ"|'
     '"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face '
-    'of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of '
+    'of another body), {"construct": id} (a construction plane), {"point": [x, y, z], "of": id} (a '
+    'corner of that step, or a point of that sketch or its 3D curves; extents only, it follows the '
+    'point) or {"step": id} (the solid of '
     "that step's body)",
 }
 GEOMETRY_KINDS = (
@@ -301,7 +303,7 @@ def _check_control_spline(spec, where, problems):
         problems.append("%s.weights must all be above 0" % where)
 
 
-def _extra_create_sketch(args, problems):
+def check_sketch_place(args, problems):
     given = [k for k in ("plane", "face", "on") if k in args]
     # plane and face together: on the face, in the plane's axes (it follows the face)
     if len(given) != 1 and set(given) != {"plane", "face"}:
@@ -311,6 +313,10 @@ def _extra_create_sketch(args, problems):
         )
     if "face" in args:
         kit.check_selector(args["face"], "face", "faces", problems)
+
+
+def _extra_create_sketch(args, problems):
+    check_sketch_place(args, problems)
     if args.get("auto_project") and "face" not in args:
         problems.append("auto_project projects the edges of the sketch's face: give face")
     check_geometry(args.get("geometry"), problems)
@@ -338,20 +344,25 @@ _EXTRUDE_NEW = (
 
 
 def _check_extrude_ref(spec, path, problems):
-    if not isinstance(spec, dict) or len({"plane", "face", "construct", "step"} & set(spec)) != 1:
+    if (
+        not isinstance(spec, dict)
+        or len({"plane", "face", "construct", "step", "point"} & set(spec)) != 1
+    ):
         problems.append(
-            '%s must be {"plane": ...}, {"face": selector}, {"construct": id} or {"step": id}'
-            % path
+            '%s must be {"plane": ...}, {"face": selector}, {"construct": id}, {"point": [x, y, z], '
+            '"of": id} or {"step": id}' % path
         )
         return
-    if set(spec) - {"plane", "face", "construct", "step", "of"}:
-        problems.append("%s takes plane, face (and of), construct or step" % path)
+    if set(spec) - {"plane", "face", "construct", "step", "of", "point"}:
+        problems.append("%s takes plane, face (and of), construct, point (and of) or step" % path)
+    if "point" in spec and (not kit.are_numbers(spec["point"], 3) or "of" not in spec):
+        problems.append('%s.point is [x, y, z], with "of": the step or sketch it is of' % path)
     if "plane" in spec and spec["plane"] not in kit.PLANES:
         problems.append("%s.plane must be XY, XZ or YZ" % path)
     if "face" in spec:
         kit.check_selector(spec["face"], path + ".face", "faces", problems)
-    if "of" in spec and "face" not in spec:
-        problems.append("%s.of goes with face" % path)
+    if "of" in spec and not {"face", "point"} & set(spec):
+        problems.append("%s.of goes with face or point" % path)
 
 
 def _extra_extrude(args, problems):
@@ -612,8 +623,13 @@ def _extra_set_parameter(args, problems):
     if many is None:
         problems.extend("%s is missing" % key for key in ("name", "value") if key not in args)
     elif isinstance(many, dict):
-        if not many or any(k in args for k in ("name", "value", "unit", "comment")):
-            problems.append("give name and value for one, or parameters {name: value} for several")
+        alone = [k for k in ("name", "value", "comment") if k in args]
+        if alone or not many:
+            problems.append(
+                "%sgive name and value for one, or parameters {name: value} (with one unit for "
+                "all) for several"
+                % ("%s cannot go with parameters: " % " and ".join(alone) if alone else "")
+            )
         for name, value in many.items():
             if not kit.NAME.match(name):
                 problems.append(
@@ -679,8 +695,24 @@ def _extra_export(args, problems):
 
 def _extra_measure(args, problems):
     for key in ("a", "b"):
+        spec = args.get(key)
+        if isinstance(spec, dict) and "body" in spec:
+            spec = {name: value for name, value in spec.items() if name != "body"}
+            if not spec:
+                continue  # the whole body
         if key in args:
-            kit.check_pick(args[key], key, problems)
+            kit.check_pick(spec, key, problems)
+
+
+def _measure_pick(description):
+    """A pick, or a whole body, or a pick on a named body (two bodies measured together)."""
+    found = pick(description)
+    found["properties"]["body"] = {
+        "type": "string",
+        "description": "a body's id: alone the whole body, with face, edge or vertex that "
+        "element of it (coordinates in the body's component)",
+    }
+    return found
 
 
 # -- design steps ---------------------------------------------------------------------------
@@ -723,7 +755,8 @@ def _steps_create_sketch(a, step_id):
     if a.get("offset"):
         step["offset"] = a["offset"]
     step["geometry"] = _copy_geometry(a["geometry"])
-    if any(not DIMENSIONED & set(item) for item in a["geometry"]):
+    middles = sum(1 for item in a["geometry"] if {"circle", "slot"} & set(item))  # (may share one)
+    if middles > 1 or any(not DIMENSIONED & set(item) for item in a["geometry"]):
         step["dimensions"] = a.get("dimensions", "sizes")
     return [step]
 
@@ -945,9 +978,12 @@ def _steps_set_parameter(a, step_id):
     if "parameters" in a:
         names = _parameter_order(a["parameters"])
         steps = [{"op": "parameter", "name": n, "value": a["parameters"][n]} for n in names]
-        for step in steps[:-1]:
+        if "unit" in a:  # (one unit for all; a value typed with its own, "70 deg", keeps that)
+            for step in steps:
+                step["unit"] = a["unit"]
+        for step in steps:
             step["several"] = "more"  # (the design is computed once, after the last)
-        steps[-1]["several"] = "last"
+        steps[-1].update(several="last", names=names)
         return steps
     step = {"op": "parameter", "name": a["name"], "value": a["value"]}
     if "unit" in a:
@@ -987,7 +1023,7 @@ def _title_parameter(a):
         return "AI: Parameter %s = %s" % (a["name"], a["value"])
     if isinstance(a.get("parameters"), dict):
         rows = ["%s = %s" % item for item in a["parameters"].items()]
-        return "AI: Parameters " + ", ".join(rows[:4]) + (", ..." if len(rows) > 4 else "")
+        return "AI: Parameters " + ", ".join(rows[:4]) + (" and %d more" % (len(rows) - 4) if len(rows) > 4 else "")
     return "AI: Parameter"
 
 
@@ -1056,8 +1092,19 @@ define(
     "the minimum distance (mm) and, where it makes sense, the angle (degrees), like "
     "Fission 180's Measure tool; also the X / Y / Z distances, the two nearest points and what "
     "each pick is (length, area, radius...). Only a: the size of that one pick (an edge's "
-    "length and radius, a face's area and perimeter). " + kit.PICK_HELP + " " + SELECTOR_HELP,
-    schema({"a": pick("the first pick"), "b": pick("the second pick (optional)")}, ["a"]),
+    "length and radius, a face's area and loop length, a body's volume). "
+    '{"body": id} measures a whole body (the gap between two bodies), and with a face, edge or '
+    "vertex beside it that element of it. "
+    + kit.PICK_HELP
+    + " "
+    + SELECTOR_HELP,
+    schema(
+        {
+            "a": _measure_pick("the first pick"),
+            "b": _measure_pick("the second pick (optional)"),
+        },
+        ["a"],
+    ),
     changes=False,
     needs=("design",),
     extra=_extra_measure,
@@ -1066,7 +1113,8 @@ define(
         example(
             {"a": {"face": TOP_FACE}, "b": {"plane": "XY"}},
             "the height of the top face above the XY plane",
-        )
+        ),
+        example({"a": {"body": "Body"}, "b": {"body": "Body001"}}, "the gap between two bodies"),
     ],
 )
 define(
@@ -1085,8 +1133,7 @@ define(
     + " "
     + kit.DIMENSIONS_HELP
     + " "
-    "on: the id of a construction plane (construct_plane) to sketch on instead. auto_project "
-    "(with face): the face's edges are projected into the sketch, as Fusion does. " + UNITS,
+    + UNITS,
     schema(
         {
             "plane": {"type": "string", "enum": ["XY", "XZ", "YZ"]},
@@ -1099,9 +1146,13 @@ define(
                 "plane's axes, and follows the face when the part changes (a pocket or a hole "
                 "on a plate's top stays on top when the plate gets thicker)."
             ),
-            "on": string("Instead of plane: the id of a construction plane to sketch on"),
-            "dimensions": enum(["sizes", "origin", "none"], default="sizes"),
-            "auto_project": boolean("with face: project the face's edges into the sketch"),
+            "on": string(
+                "Instead of plane: the id of a construction plane (construct_plane) to sketch on"
+            ),
+            "dimensions": enum(["sizes", "origin", "none"], kit.DIMENSIONS_ARG, default="sizes"),
+            "auto_project": boolean(
+                "with face: project the face's edges into the sketch, as Fusion does"
+            ),
             "geometry": {
                 "type": "array",
                 "items": _GEOMETRY_ITEM,
@@ -1144,17 +1195,13 @@ define(
     "leans away from the material, as Fusion's draft, so a hole in the profile narrows under "
     "a positive taper and widens under a negative one; a taper that closes a hole is "
     "refused). "
-    "More of Fusion's dialog: face (a flat face of the part as the profile, instead of a "
-    "sketch), more_profiles (more sketches extruded together), to (Extent To Object: a plane, "
-    "a face or a body to stop at), extent2 / to2 / taper2 (side two), measurement (symmetric: "
-    "whole or half length), start (profile, offset with start_offset, or object with "
-    "start_from), thin {location side1|center|side2, thickness, location2, thickness2} (a "
-    "Thin Extrude: a wall along the profile; with curves it extrudes open sketch curves), "
-    "bodies (Bodies to Cut / Join: auto or step ids; left out, a join, cut or intersect acts "
+    "More of Fusion's dialog, each told at its argument: face, more_profiles, curves, to (Extent "
+    "To Object), extent2 / to2 / taper2 (side two), measurement, start with start_offset or "
+    "start_from, thin {location side1|center|side2, thickness, location2, thickness2} (a wall "
+    "along the profile), extend, object_offset. bodies left out: a join, cut or intersect acts "
     "on the shown bodies it reaches, a join only on those of the component you work in, "
-    "whichever body is active; a join that reaches none makes a new body, the first solid "
-    "of an empty body goes into it; a cut that reaches none is refused), extend / "
-    "object_offset (To Object). " + UNITS,
+    "whichever body is active; a join that reaches none makes a new body, the first solid of an "
+    "empty body goes into it; a cut that reaches none is refused. " + UNITS,
     schema(
         {
             "profile": {"type": "string", "description": "id of a create_sketch step"},
@@ -1563,15 +1610,19 @@ define(
     "MODIFY > Change Parameters (User Parameters, +)",
     "Create or change a user parameter (Fission 180's Change Parameters). "
     'value is a number or an expression using other parameters, e.g. "width / 4". '
-    "unit: mm (default), deg or empty for a plain number. Everything that uses the "
-    "parameter updates.",
+    "unit: mm (default for a number), in, deg..., empty for a plain number or text ('Rev ' + "
+    "version, for a sketch text): the value is in it and the person sees it in it. Everything "
+    "that uses the parameter updates.",
     schema(
         {
             "name": {"type": "string", "description": "letters, digits and _"},
             "value": {"type": ["number", "string"]},
             "unit": {"type": "string", "default": "mm"},
             "comment": string("a note shown in Change Parameters"),
-            "parameters": kit.free_object('several at once: {"width": 80, "gap": "width / 4"}'),
+            "keep_through": boolean("holes and cuts that went through still do", default=False),
+            "parameters": kit.free_object(
+                'several at once, all in unit: {"width": 80, "gap": "width / 4"}'
+            ),
         },
     ),
     ops=["parameter"],
@@ -1585,6 +1636,7 @@ define(
     examples=[
         example({"name": "width", "value": "depth * 2", "unit": "mm"}, "width follows depth"),
         example({"parameters": {"wall": 3, "gap": "wall / 4"}}, "several in one Undo step"),
+        example({"parameters": {"width": 4, "depth": 2.5}, "unit": "in"}, "several in inches"),
     ],
 )
 define(
@@ -1678,6 +1730,14 @@ define(
         example(
             {"format": "dxf", "path": "/home/me/outline.dxf", "sketch": "Sketch1"},
             "Sketch1 as a DXF for a laser cutter",
+        ),
+        example(
+            {
+                "format": "dxf",
+                "path": "/home/me/plate.dxf",
+                "face": {"normal": [0, 0, 1], "count": 1},
+            },
+            "a flat plate for a laser cutter: its top face",
         ),
     ],
 )

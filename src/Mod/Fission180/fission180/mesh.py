@@ -52,6 +52,7 @@ KINDS = {
     "MeshReduce": ("Reduce", "Reduce"),
     "MeshSmooth": ("Smooth", "Smooth"),
     "MeshScale": ("MeshScale", "Scale"),
+    "MeshMove": ("MeshMove", "Move"),
     "MeshPlaneCut": ("PlaneCut", "Plane Cut"),
     "MeshSeparate": ("Separate", "Separate"),
     "MeshCombine": ("MeshCombine", "Combine"),
@@ -2785,6 +2786,10 @@ def ensure_properties(obj, step_kind):
         for axis in "XYZ":
             _add(obj, "App::PropertyFloat", "Factor" + axis, group,
                  "Non Uniform: along " + axis, 1.0)
+    elif step_kind == "MeshMove":
+        _add(obj, "App::PropertyPlacement", "MoveBy", group, "The whole movement")
+        _add(obj, "App::PropertyVector", "Pivot", group, "The point it turns about", hidden=True)
+        _add(obj, "App::PropertyBool", "KeepBody", group, "Create Copy: the body stays too", False)
     elif step_kind == "MeshPlaneCut":
         _enum(obj, "CutType", group, "Trim, Split Body or Split Faces", core.CUT_TYPES, "Trim")
         _enum(obj, "FillType", group, "How the cut is closed", core.FILL_TYPES, core.DEFAULT_FILL)
@@ -3028,6 +3033,9 @@ def rebase(obj):
         obj.Picks = [move.multVec(p) for p in obj.Picks]
     if "PlaneFrame" in obj.PropertiesList:
         obj.PlaneFrame = move.multiply(obj.PlaneFrame)
+    if "MoveBy" in obj.PropertiesList:
+        obj.MoveBy = move.multiply(obj.MoveBy).multiply(move.inverse())
+        obj.Pivot = move.multVec(obj.Pivot)
     if "Edits" in obj.PropertiesList and len(obj.Edits):
         import FreeCAD as App
 
@@ -3122,7 +3130,7 @@ def hold(obj, on):
 # over a second shows the progress window from the start (compute)
 SECONDS_A_MILLION = {
     "MeshRepair": 6.0, "MeshRemesh": 12.0, "MeshReduce": 5.0, "MeshSmooth": 7.0, "MeshShell": 6.0,
-    "MeshScale": 0.2, "MeshReverseNormal": 0.2, "MeshSeparate": 2.0, "MeshPlaneCut": 8.0,
+    "MeshScale": 0.2, "MeshMove": 0.2, "MeshReverseNormal": 0.2, "MeshSeparate": 2.0, "MeshPlaneCut": 8.0,
     "MeshFaceGroups": 8.0, "MeshEraseFill": 5.0, "MeshDeleteFaces": 1.0, "MeshCreateFaceGroup": 5.0,
     "MeshCombineFaceGroups": 5.0, "MeshCombine": 1.0,
 }
@@ -3243,6 +3251,12 @@ def _compute(obj, step_kind):
         one = obj.ScaleType == "Uniform"
         factors = [obj.Factor] * 3 if one else [obj.FactorX, obj.FactorY, obj.FactorZ]
         result = scale_mesh(source, factors, obj.About, container_placement(obj))
+        return result, _source_groups(obj), size_text(result.BoundBox)
+    if step_kind == "MeshMove":
+        if source.CountFacets == 0:
+            raise MeshError("The body has no faces to move.")
+        result = source.copy()
+        result.transform(obj.MoveBy.toMatrix())
         return result, _source_groups(obj), size_text(result.BoundBox)
     if step_kind == "MeshCreateFaceGroup":
         return _create_face_group(obj, source)
@@ -3723,6 +3737,7 @@ ICONS = {
     "MeshReduce": "mesh_reduce",
     "MeshSmooth": "mesh_smooth",
     "MeshScale": "scale",
+    "MeshMove": "move",
     "MeshPlaneCut": "mesh_plane_cut",
     "MeshSeparate": "mesh_separate",
     "MeshCombine": "mesh_combine",
@@ -3943,7 +3958,7 @@ def _used_up(step):
     source = getattr(step, "Source", None)
     if k == PIECE:
         return [source] if source is not None else []
-    if k == "MeshSeparate" and getattr(step, "KeepBody", False):
+    if k in ("MeshSeparate", "MeshMove") and getattr(step, "KeepBody", False):
         return []
     found = [source] if source is not None else []
     if k == "MeshCombine" and not getattr(step, "KeepTools", False):
@@ -4056,11 +4071,29 @@ def install_watch():
 
 
 # ----------------------------------------------------------------------------- the section sketch
+def _near_plane(mesh, origin, normal, eps):
+    """(points, facets) of the triangles the plane touches, as topology() gives them: a million
+    triangles hold a few thousand of those, and the section looks at each one by one."""
+    import numpy as np
+
+    P, F = _arrays(mesh)
+    if not len(F):
+        return [], []
+    n = np.asarray(core.unit(normal), dtype=float)
+    dist = (P - np.asarray(origin, dtype=float)) @ n
+    at = dist[F]
+    chosen = F[(at.min(axis=1) <= 2.0 * eps) & (at.max(axis=1) >= -2.0 * eps)]
+    used, back = np.unique(chosen, return_inverse=True)
+    return [tuple(p) for p in P[used].tolist()], [
+        tuple(f) for f in back.reshape(-1, 3).tolist()
+    ]
+
+
 def section_polylines(mesh, origin, normal, tolerance):
     """Where the plane cuts the mesh, as simplified polylines ([[points]], closed ones end
     where they start)."""
-    points, facets = topology(mesh)
     eps = max(size_of(mesh) * 1e-7, 1e-9)  # STL corners are single precision
+    points, facets = _near_plane(mesh, origin, normal, eps)
     segments = core.plane_section_segments(points, facets, origin, normal, eps)
     lines = []
     for pts in core.chain_segments(segments, max(eps * 10.0, 1e-9)):
@@ -4170,6 +4203,35 @@ def section_into_sketch(sketch, mesh, fixed=True):
             [Sketcher.Constraint("Block", first + i) for i in range(len(geometry))]
         )
     return len(geometry)
+
+
+# ----------------------------------------------------------------------------- standing square
+def stand(movement, pivot, name, place, normal):
+    """`movement` (App.Placement) with the flat area at `place`, facing `normal` on the unmoved
+    body, laid on the ground (name "flat") or turned square to X or Y ("side"). It turns about
+    the pivot; "flat" then moves up or down until the area is at Z 0."""
+    import FreeCAD as App
+    import numpy as np
+
+    from . import mesh_orient_core
+
+    V = App.Vector
+    facing = np.array(tuple(movement.Rotation.multVec(V(*map(float, normal)))))
+    if name == "flat":
+        turn = mesh_orient_core.lay_down(facing)
+    else:
+        turn = mesh_orient_core.square_up(facing)
+    matrix = App.Matrix()
+    for row in range(3):
+        for column in range(3):
+            setattr(matrix, "A%d%d" % (row + 1, column + 1), float(turn[row][column]))
+    rotation = App.Placement(matrix).Rotation
+    centre = movement.multVec(pivot)
+    found = App.Placement(centre - rotation.multVec(centre), rotation).multiply(movement)
+    if name == "flat":
+        height = found.multVec(V(*map(float, place))).z
+        found = App.Placement(found.Base - V(0, 0, height), found.Rotation)
+    return found
 
 
 # ----------------------------------------------------------------------------- export

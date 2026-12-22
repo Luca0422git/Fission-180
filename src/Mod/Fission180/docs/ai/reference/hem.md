@@ -11,23 +11,25 @@ Fusion's Hem: fold sheet edges of the active sheet metal body back on themselves
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `edges` (required) | object or array |  |  |  | the sheet edges: an edge selector (get_help topic selectors; give count) or a list of points [x, y, z] (mm, design coordinates), one on each edge (query_geometry's center_mm of a straight edge lies on it) |
 | `type` | `flat` \| `open` \| `rolled` \| `teardrop` \| `rope` \| `double` |  | `"open"` |  |  |
-| `length` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `gap` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `radius` | number or string |  |  | > 0 | the hem's radius (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `length` | number or string |  |  | > 0 | mm |
+| `gap` | number or string |  |  | > 0 | mm |
+| `radius` | number or string |  |  | > 0 | the hem's radius (mm) |
 | `angle` | number | deg |  |  | rolled: how far it rolls (degrees) |
-| `setback` | number or string |  |  | >= 0 | double: mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `setback` | number or string |  |  | >= 0 | double: mm |
 | `position` | `inside` \| `outside` \| `adjacent` \| `tangent` |  | `"inside"` |  |  |
 | `flip` | boolean |  | `false` |  |  |
 | `miter` | boolean |  | `true` |  |  |
-| `bend_radius` | number or string |  |  | >= 0 | rope: its second bend's inside radius (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `bend_radius` | number or string |  |  | >= 0 | rope: its second bend's inside radius (mm) |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 

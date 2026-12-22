@@ -784,12 +784,14 @@ def f_drag():
     r.look_from(V(0, 0, -1))
     r.zoom_on(r.g(V(0, 0, 0)), 2.6 * rim())
     s["mid_before"] = r.sk().Geometry[s["mid"]].Radius
-    start = polar(mid_r(), 45.0)
+    # (at 45 degrees the rim's size crosses the ring since the sizes of circles round one centre
+    # are written apart: a press there is the dimension's, it lights up under the mouse)
+    start = polar(mid_r(), 50.0)
     st.s["sk"] = r.sk()
     pos = st.press(start)
-    st.drag_to(polar(mid_r() + 3.0, 45.0))
+    st.drag_to(polar(mid_r() + 3.0, 50.0))
     s["t0"] = time.time()
-    st.release(h.screen_point(r.g(polar(mid_r() + 3.0, 45.0))))
+    st.release(h.screen_point(r.g(polar(mid_r() + 3.0, 50.0))))
     del pos
 
 

@@ -584,19 +584,22 @@ def _moved_together(pool, kind, rec, lost_others, alike, scale, taken):
     if not lost_others or len(alike) != 1 + len(lost_others):
         return None
     places = {i: pool.place_rec(kind, i) for i in alike}
+    among = set(alike)
     fits = []
     for i in alike:
         c = places[i].get("c")
         if c is None or not _same_size(rec, places[i]):
             continue
         shift = [a - b for a, b in zip(c, rec["c"])]
-        left = [j for j in alike if j != i]
+        used = {i}
         for other in lost_others:
+            # (looked up in the grid of places: one after another, the rims of 176 holes took
+            # 27 s, 29 million comparisons)
             spot = {"c": [a + b for a, b in zip(other, shift)]}
-            hit = next((j for j in left if _same_place(spot, places[j], scale)), None)
+            hit = pool.spot(kind, spot, scale, among, used)
             if hit is None:
                 break
-            left.remove(hit)
+            used.add(hit)
         else:
             fits.append("%s%d" % (kind, i))
     return fits[0] if len(fits) == 1 and fits[0] not in taken else None
