@@ -1110,6 +1110,15 @@ steps += [study_kept, study_reopened]
 def axis_open():
     from Fission180Tests.gui import inspect_steps as ist
 
+    moved = []
+    for name, values in jm().last_positions(r.doc()).items():
+        part = r.doc().getObject(name)
+        if part is not None and jm().is_part(part):
+            stood = jm()._plc_from_list(values)
+            if not part.Placement.isSame(stood, 1e-6):
+                moved.append((part.Label, str(part.Placement), str(stood)))
+    h.check("9 nothing stands elsewhere than its joints put it", not moved, moved)
+    h.check("9 so nothing is asked", not jm().positions_dirty(r.doc()))
     h.click_empty()
     h.fit()
     ist.menu("CONSTRUCT", "Axis Through Cylinder/Cone/Torus")
