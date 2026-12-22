@@ -459,9 +459,18 @@ def outline_of_a_loft():
     face = Part.Face(Part.Wire([edge, chord]))
     light = extrude_bodies._light_face(face)
     poles = max(getattr(e.Curve, "NbPoles", 0) for e in light.Edges)
-    off = max(light.OuterWire.distToShape(Part.Vertex(p))[0] for p in face.OuterWire.discretize(97))
-    _print(poles < 400 and abs(light.Area - face.Area) < 1e-3 * face.Area and off < 0.01,
-           "Extrude's start test draws it lighter (%d poles, %.4f mm off)" % (poles, off))
+    out = [p for p in light.OuterWire.discretize(97) if not face.isInside(p, 1e-6, True)]
+    _print(poles < 400 and 0.95 * face.Area < light.Area < face.Area and not out,
+           "Extrude's start test draws it lighter, just inside (%d poles, %.4f of the area)"
+           % (poles, light.Area / face.Area))
+    # (a half space that shares nothing with it, its side along the outline, and one with a half)
+    box = face.BoundBox
+    slab = light.extrude(V(0, 0, 0.01))
+    for start, share in ((box.XMin - 50, 0.0), (box.Center.x - 50, None)):
+        block = Part.makeBox(50, box.YLength + 20, 2, V(start, box.YMin - 10, -1))
+        got = block.common(slab).Volume / slab.Volume
+        want = block.common(face).Area / face.Area if share is None else share
+        _print(abs(got - want) < 0.01, "...and its share in a body is right (%.3f, %.3f)" % (got, want))
     plain = Part.Face(Part.makePolygon([V(0, 0, 0), V(9, 0, 0), V(9, 9, 0), V(0, 0, 0)]))
     _print(extrude_bodies._light_face(plain) is plain, "a plain profile is taken as it is")
 

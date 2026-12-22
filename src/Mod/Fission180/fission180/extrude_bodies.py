@@ -1416,13 +1416,31 @@ def inside_others(profiles, options, lead=None, own=None, names=None):
 
 
 HEAVY_POLES = 100  # a curve with more is drawn lighter for start_state's slices
-LIGHT_MM = 0.002  # how far the lighter curve may lie beside it
+LIGHT_MM = 0.01  # how far the lighter curve may lie beside it
+LIGHT_INSET = 0.05  # mm (at most 0.2 % of the profile's size): the slice's edges are pulled in
+
+
+def _light_edge(edge):
+    """The heavy curve through as few of its points as keep it within LIGHT_MM, or itself."""
+    import Part
+
+    checked = [Part.Vertex(p) for p in edge.discretize(Number=61)]
+    for number in (60, 150, 400):
+        curve = Part.BSplineCurve()
+        curve.interpolate(edge.discretize(Number=number))
+        light = curve.toShape()
+        if all(light.distToShape(v)[0] <= LIGHT_MM for v in checked):
+            return light
+    return edge
 
 
 def _light_face(face):
-    """The profile with its heavy curves (a lofted board's outline as Intersect draws it: a
-    spline of 1000 points) drawn with fewer points, or `face` itself: start_state asks for 1 %
-    of a slice, and one cut with the outline took 13 s, at every change in the dialog (0.2 s so)."""
+    """The profile for start_state's slices: `face`, or, when it has heavy curves (a lofted
+    board's outline as Intersect draws it, a spline of 1000 points), one with lighter ones, a
+    hair smaller. start_state asks for 1 % of a slice; one cut with the outline took 13 s, at
+    every change in the dialog. A hair smaller: such a profile runs along the body's surface, and
+    a curve almost on that surface makes FreeCAD's boolean slow or wrong (it gave all of the
+    slice, and more, where they share nothing)."""
     import Part
 
     try:
@@ -1433,14 +1451,14 @@ def _light_face(face):
             edges = []
             for edge in wire.Edges:
                 if getattr(edge.Curve, "NbPoles", 0) > HEAVY_POLES and not edge.isClosed():
-                    curve = Part.BSplineCurve()
-                    curve.interpolate(edge.discretize(Deflection=LIGHT_MM))
-                    edge = curve.toShape()
+                    edge = _light_edge(edge)
                 edges.append(edge)
             wires.append(Part.Wire(Part.__sortEdges__(edges)))
         light = Part.Face(wires)
-        same_way = light.normalAt(0, 0).dot(face.normalAt(0, 0)) > 0
-        if light.isValid() and abs(light.Area - face.Area) <= 1e-3 * face.Area:
+        inset = min(LIGHT_INSET, 0.002 * face.BoundBox.DiagonalLength)
+        light = light.makeOffset2D(-inset).Faces[0]
+        if light.isValid() and 0.9 * face.Area < light.Area < face.Area:
+            same_way = light.normalAt(0, 0).dot(face.normalAt(0, 0)) > 0
             return light if same_way else light.reversed()
     except Exception as exc:
         log("extrude: the profile's curves stay as they are for the start test (%s)" % exc)
