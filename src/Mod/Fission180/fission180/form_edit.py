@@ -296,8 +296,10 @@ def _lift(cage, faces, keep_creases):
         for p in top:
             if any(p in e for e in cage.creases):
                 creases.add(fc.edge(p, top[p]))
-    out = fc.Cage(points, new, creases, cage.corners, cage.tees, cage.frozen, cage.symmetry,
-                  cage.knots)  # fmt: skip
+    knots = dict(cage.knots)  # (the sides of the lifted faces count as much as they did)
+    knots.update({fc.edge(top.get(a, a), top.get(b, b)): k for (a, b), k in cage.knots.items()
+                  if (a, b) in sides})  # fmt: skip
+    out = fc.Cage(points, new, creases, cage.corners, cage.tees, cage.frozen, cage.symmetry, knots)
     return out, {"faces": faces, "edges": [], "points": []}
 
 

@@ -319,7 +319,7 @@ def check(name, old, text, out, picks):
             bad = ["picks not there"]
     if not bad and len(fc.Cage.from_text(out.to_text()).points) != len(out.points):
         bad = ["text"]
-    if not bad and not out.tees:
+    if not bad:
         if not np.isfinite(fs.Refined(out, 1).points).all():
             bad = ["surface"]
     return bad

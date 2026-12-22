@@ -278,7 +278,15 @@ def join(*cages):
 
 
 def part(cage, faces):
-    """(the cage of these faces alone, {old point: new point})."""
+    """(the cage of these faces alone, {old point: new point}). Of the symmetries only those of the
+    bodies these faces are of."""
+    symmetry = cage.symmetry
+    if symmetry:
+        from . import form_symmetry
+
+        wanted = set(faces)
+        own = {k for one in form_symmetry.clusters(cage) if one.faces & wanted for k in one.entries}
+        symmetry = [s for k, s in enumerate(symmetry) if k in own]
     keep = [cage.faces[f] for f in faces]
     used = {i for face in keep for i in face}
     used |= {p for p, (a, b) in cage.tees.items() if a in used and b in used}
@@ -287,7 +295,8 @@ def part(cage, faces):
         cage.points, keep, [e for e in cage.creases if e in sides],
         [i for i in cage.corners if i in used],
         {k: v for k, v in cage.tees.items() if k in used and v in sides},
-        [i for i in cage.frozen if i in used], cage.symmetry, cage.knots,
+        [i for i in cage.frozen if i in used], symmetry,
+        {e: k for e, k in cage.knots.items() if e in sides},
     )  # fmt: skip
     return fc.compact(alone)
 

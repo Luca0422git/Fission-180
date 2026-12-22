@@ -150,7 +150,8 @@ def merged(cage, same):
     out = fc.Cage(cage.points, faces, creases, map(goes, cage.corners),
                   {k: e for k, e in tees.items() if e in there and k not in e},
                   map(goes, cage.frozen), cage.symmetry,
-                  {(goes(a), goes(b)): k for (a, b), k in cage.knots.items()})  # fmt: skip
+                  {(goes(a), goes(b)): k for (a, b), k in cage.knots.items()
+                   if fc.edge(goes(a), goes(b)) in there})  # fmt: skip
     return fc.compact(out)[0]
 
 
