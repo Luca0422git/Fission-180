@@ -616,6 +616,28 @@ def case_mirror_of_a_half_circle_alone():
     _close()
 
 
+def case_arc_slot_pattern_says_nothing_twice():
+    """An arc slot in two directions: a constraint of the original was called redundant and the
+    count of free movements was wrong."""
+    for args in ({"quantity": 3, "distance": 160, "quantity2": 2, "distance2": 60},
+                 {"quantity": 5, "distance": 240}):  # fmt: skip
+        host = _host()
+        _new_design(host, "HuntSlots")
+        _call(host, "sketch_draw", {"sketch": "Sketch1", "kind": "arc_slot", "width": 8,
+                                    "points": [[0, 60], [15, 71], [40, 60]]})
+        sk = _sketch()
+        sk.solve()
+        dof = sk.DoF
+        curves = [i for i, g in enumerate(sk.Geometry) if g.TypeId == "Part::GeomArcOfCircle"]
+        r = _call(host, "sketch_pattern",
+                  dict(args, sketch="Sketch1", kind="rectangular", curves=curves))
+        sk = _sketch()
+        flagged = _flagged(sk) + [list(sk.PartiallyRedundantConstraints)]
+        _print(not r["is_error"] and flagged == [[]] * 4 and sk.DoF == dof,
+               "a pattern of an arc slot: held, nothing twice (%d -> %d, %s)" % (dof, sk.DoF, flagged))
+        _close()
+
+
 # -- 11: what belongs to a spline goes with it --------------------------------------------------
 def _with_handle(host):
     """A fit point spline (curve 1) with a tangent handle at (20, 15)."""
