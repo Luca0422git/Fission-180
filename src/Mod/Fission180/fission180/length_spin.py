@@ -43,7 +43,13 @@ class LengthSpin(QtWidgets.QDoubleSpinBox):
         """Millimetres of what is typed: as every value box reads it (parameters too)."""
         from . import parameters
 
-        return parameters.read(App.ActiveDocument, text, "length").value
+        # (Qt puts the box's own unit behind whatever is typed: "3 mm in", "width in")
+        typed = text.strip()
+        if typed.endswith(" " + self.unit):
+            bare = typed[: -len(self.unit)].strip()
+            if bare and not (bare[-1].isdigit() or bare[-1] in ".)"):
+                typed = bare
+        return parameters.read(App.ActiveDocument, typed, "length").value
 
     def valueFromText(self, text):
         if not self.length:

@@ -298,11 +298,7 @@ def _at_value(value):
             return "max"
         if low in ("min", "minimum", "lowest", "bottom"):
             return "min"
-        try:
-            return float(low.replace("mm", "").strip())
-        except ValueError:
-            return value
-    return value
+    return value  # (another text is a length: kit.selector_lengths reads it)
 
 
 def _conditions(value):
@@ -651,7 +647,10 @@ def _value(node, value, name, element, notes, tool):
         low = value.strip().lower()
         if "boolean" in kinds and low in _TRUE + _FALSE:
             return low in _TRUE
-        if ("number" in kinds or "integer" in kinds) and re.match(r"^[+-]?\d+(\.\d+)?$", low):
+        # (one of a point stays a text: "1" is 1 in in a design in inches, as "1/2" is; made a
+        # number here it was 1 mm: the inch walk, 2026-12-22)
+        plain = ("number" in kinds or "integer" in kinds) and not kit.is_length(node, name)
+        if plain and re.match(r"^[+-]?\d+(\.\d+)?$", low):
             got = float(low)
             return int(got) if got.is_integer() and "integer" in kinds else got
     if isinstance(value, dict) and node.get("properties"):
@@ -673,7 +672,11 @@ def _value(node, value, name, element, notes, tool):
         props = items.get("properties") or {}
         if "circle" in props:  # (create_sketch's shapes, create_curve_sketch's curves)
             value = [shape(v, props) for v in value]
-        return [_value(items, v, None, None, notes, tool) for v in value]
+        inner = kit.item_name(node, name)
+        return [
+            _value(kit.item_schema(node, name, i), v, inner, None, notes, tool)
+            for i, v in enumerate(value)
+        ]
     return value
 
 
@@ -1083,8 +1086,11 @@ def check(tool, args, validate):
     count that names a parameter passes here (over MCP it was refused as no number, although
     the tools' own texts offer it); the executor reads it, or says why it cannot."""
     args, _notes = read(tool, args)
-    problems = validate(tool, step_name(tool, args)[0])
     entry = registry.BY_NAME.get(tool)
+    meant = step_name(tool, args)[0]
+    if entry is not None and isinstance(meant, dict):  # (["1 1/2", "3/4"] for a point)
+        meant = kit.rough_lengths(entry["input_schema"], meant)
+    problems = validate(tool, meant)
     if problems and entry is not None and isinstance(args, dict):
         texts = {p + " must be " for p in _formulas(entry["input_schema"], args)}
         problems = [
