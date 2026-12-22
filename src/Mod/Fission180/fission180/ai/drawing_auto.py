@@ -11,7 +11,7 @@ import math
 
 TOL = 1e-3
 FIRST = 10.0  # mm on the sheet from the view to the first dimension line ...
-STEP = 8.0  # ... and from one to the next
+STEP = 10.0  # ... and from one to the next (at 8 the end of a line ran into the next number)
 MOST = 12  # dimensions along one axis at most: more is said, not drawn
 
 

@@ -1649,7 +1649,9 @@ def balloon_layout(
 
     Each balloon goes out of the view's `box` (x0, y0, x1, y1) on the side nearest its
     anchor that has room: a side is passed over when another view (`blocked`, rectangles)
-    or the edge of `area` is nearer than a balloon needs. Along a side the balloons keep
+    or the edge of `area` is nearer than a balloon needs, or when it is full (twelve balloons of
+    a small view ran off the sheet on one side): a side reaches past the view's ends as far as
+    nothing is in the way. Along a side the balloons keep
     the order of their anchors (so the leaders do not cross) and at least `size` between
     their middles. With no free side at all the nearest side is used all the same. Two leaders
     that would still cross (of different sides) change places. `runs`: for each anchor "level"
@@ -1673,12 +1675,46 @@ def balloon_layout(
         return not any(rects_overlap(strip, other) for other in blocked)
 
     usable = [side for side in order if free(side)] or list(order)
-    chosen = []
-    for ax, ay in anchors:
+
+    def reach(side):
+        """From where to where balloons can stand along a side: its own length and on to the
+        first thing in the way, or the area's edge."""
+        upright = side in ("left", "right")
+        k = 1 if upright else 0
+        lo, hi = box[k], box[k + 2]
+        if area is None:
+            return lo, hi
+        lane = strips[side]
+        low, high = min(area[k] + size / 2.0, lo), max(area[k + 2] - size / 2.0, hi)
+        for other in blocked:
+            across = 1 - k
+            if other[across] < lane[across + 2] and other[across + 2] > lane[across]:
+                if other[k] >= hi - 1e-9:
+                    high = max(hi, min(high, other[k] - size / 2.0))
+                elif other[k + 2] <= lo + 1e-9:
+                    low = min(lo, max(low, other[k + 2] + size / 2.0))
+        if not upright:  # (not into the corners the balloons at the left and right may take)
+            low = x0 - gap + size if "left" in usable else low
+            high = x1 + gap - size if "right" in usable else high
+        return low, high
+
+    ways = {side: reach(side) for side in order}
+    pitch = {s: size if s in ("left", "right") else size + 2.0 * BALLOON_ELBOW for s in order}
+    room = {s: int(max(0.0, ways[s][1] - ways[s][0]) / pitch[s] + 1e-6) + 1 for s in order}
+    wishes = []
+    for i, (ax, ay) in enumerate(anchors):
         distance = {"left": ax - x0, "right": x1 - ax, "bottom": ay - y0, "top": y1 - ay}
-        chosen.append(min(usable, key=lambda side: (round(distance[side], 3), order.index(side))))
+        near = sorted(usable, key=lambda side: (round(distance[side], 3), order.index(side)))
+        wishes.append((round(distance[near[0]], 3), i, near))
+    if area is None:
+        room = dict.fromkeys(order, len(anchors))  # (no paper to run off)
+    chosen = [None] * len(anchors)
+    for _near, i, near in sorted(wishes):  # (the nearest of all have the first choice)
+        side = next((s for s in near if room[s] > 0), near[0])
+        chosen[i] = side
+        room[side] -= 1
     spots = [None] * len(anchors)
-    for side in order:
+    for side in sorted(order, key=lambda s: s not in ("left", "right")):
         members = [i for i in range(len(anchors)) if chosen[i] == side]
         if not members:
             continue
@@ -1693,18 +1729,17 @@ def balloon_layout(
                 aside = size if upright else size + 2.0 * BALLOON_ELBOW
                 wanted[i] += aside if wanted[i] < (lo + hi) / 2.0 else -aside
         members.sort(key=lambda i: (wanted[i], i))
-        places = spread([wanted[i] for i in members], lo, hi, step)
         line = {"left": x0 - gap, "right": x1 + gap, "bottom": y0 - gap, "top": y1 + gap}[side]
+        if (len(members) - 1) * step > hi - lo:
+            lo, hi = ways[side]
+        if not upright:  # (an upright row that reaches past the corner stands in the way there)
+            beside = [s[0] for s in spots if s and abs(s[1] - line) < size]
+            lo = max([lo] + [x + size for x in beside if x < x0])
+            hi = min([hi] + [x - size for x in beside if x > x1])
+        places = spread([wanted[i] for i in members], lo, hi, step)
         places = _off_the_rest(places, line, upright, step, blocked, area)
         for i, value in zip(members, places):
-            if side == "left":
-                spots[i] = (x0 - gap, value)
-            elif side == "right":
-                spots[i] = (x1 + gap, value)
-            elif side == "bottom":
-                spots[i] = (value, y0 - gap)
-            else:
-                spots[i] = (value, y1 + gap)
+            spots[i] = (line, value) if upright else (value, line)
     return _uncrossed(anchors, spots)
 
 

@@ -1789,15 +1789,7 @@ def _route_drawing(text, facts, target):
             when="when the person says what goes in it",
         ),
         _step("get_drawing", "every view, dimension and table, to check without a picture"),
-        (
-            _step("export_drawing", "the PDF (or DXF)", {"format": "pdf"})
-            if (facts or {}).get("gui", True)
-            else _step(
-                "export_drawing",
-                "the sheet as DXF (a PDF needs Fission 180's window: say so)",
-                {"format": "dxf"},
-            )
-        ),
+        _step("export_drawing", "the PDF (or DXF)", {"format": "pdf"}),
     ]
     return {
         "goal": "a drawing of the design" + (" (an assembly drawing)" if assembly else ""),

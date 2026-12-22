@@ -599,8 +599,11 @@ def _finish_sheet(ctx, page, views, args):
     if args.get("dimensions"):
         notes.append(_dimension_views(ctx, page, views, _inside))
     if args.get("parts_list"):
-        text = _parts_list(ctx, page, views[0], {}, _inside)
-        notes.append(text[0].upper() + text[1:])
+        try:
+            text = _parts_list(ctx, page, views[0], {}, _inside)
+            notes.append(text[0].upper() + text[1:])
+        except UserError as exc:  # (the drawing is made; the list needs a decision)
+            notes.append("No parts list: %s" % exc)
     return "".join(" " + n for n in notes if n)
 
 
@@ -609,7 +612,7 @@ def _make_room(page, views, args, drawn=True):
     have paper of their own: the block of views moves over, or takes the next smaller scale."""
     from ... import drawing, drawing_core
 
-    if args.get("at") or args.get("scale") or len(views) < 2:
+    if args.get("at") or args.get("scale") or (len(views) < 2 and not args.get("parts_list")):
         return  # (the caller's own place or scale stays)
     base, children = views[0], views[1:]
     x0, y0, x1, y1 = _area(page)
@@ -628,9 +631,23 @@ def _make_room(page, views, args, drawn=True):
             y0, x0 = y0 + up, x0 + side
     areas = [(x0, y0, x1, y1)]
     if args.get("parts_list"):
-        layout = drawing_core.table_layout(drawing.parts_rows_for(base))
+        from ... import drawing_settings
+
+        high = drawing_settings.table_text(page)
+        layout = drawing_core.table_layout(drawing.parts_rows_for(base), text=high)
         w, h = layout["width"] + 8.0, layout["height"] + 8.0
         areas = [(x0, y0, x1, y1 - h), (x0, y0, x1 - w, y1)]
+        # (the narrow paper beside the title block of an A4 counts too)
+        frame = drawing_core_frame(page)
+        block = drawing_core.title_block_rect(
+            drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
+        )
+        if block[0] - frame[0] > 60.0:
+            areas.append((frame[0] + 3.0, frame[1] + 3.0, min(block[0], x1 - w), y1))
+        if len(views) == 1:  # (and the balloons round the view)
+            ring = drawing_core.BALLOON_GAP + drawing_core.BALLOON_SIZE / 2.0
+            areas = [(a + ring, b + ring, c - ring, d - ring) for a, b, c, d in areas]
+        areas = [a for a in areas if a[2] - a[0] > 10.0 and a[3] - a[1] > 10.0]
     kids = [(drawing._get(v, "Fission180Kind", "") or "Right", _size_model(v)) for v in children]
     scales = [a / float(b) for a, b in drawing_core.SCALES if a / float(b) <= before + 1e-9]
     best = None
@@ -924,6 +941,40 @@ def _dimension_room(page, dims):
     return text
 
 
+def _no_place(page, view, size):
+    """Why the parts list is not made: it lay on the view, its balloons on it and off the sheet.
+    With the scale at which there is room, when there is one."""
+    from ... import drawing, drawing_core
+
+    ring = drawing_core.BALLOON_GAP + drawing_core.BALLOON_SIZE / 2.0
+    x0, y0, x1, y1 = _area(page)
+    w, h = _size1(view)
+    now = drawing.scale_of(view)
+    scale = place = None
+    if len(drawing.all_views(page)) == 1:
+        for a, b in drawing_core.SCALES:
+            s = a / float(b)
+            wide, high = w * s + 2 * ring, h * s + 2 * ring
+            beside = wide + size[0] + 8.0 <= x1 - x0 and max(high, size[1]) <= y1 - y0
+            under = high + size[1] + 8.0 <= y1 - y0 and max(wide, size[0]) <= x1 - x0
+            if s < now + 1e-9 and (beside or under):  # (the list at the right, or on top)
+                scale = _scale_text(s)
+                place = (x0 + wide / 2.0, y1 - high / 2.0 if beside else y0 + high / 2.0)
+                break
+    ways = ["a bigger sheet (drawing_sheet)", "a sheet of its own for the list"]
+    if scale:
+        ways.insert(
+            0,
+            "%s at scale %s (edit_drawing_view) and moved to [%g, %g] (modify_drawing kind move)"
+            % (view.Label, scale, aicore.r(place[0], 1), aicore.r(place[1], 1)),
+        )
+    return (
+        "There is no free place for the parts list (%g x %g mm) and its balloons on this %s sheet. "
+        "What helps: %s. Or give at, its top left corner, to put it there all the same."
+        % (aicore.r(size[0], 1), aicore.r(size[1], 1), drawing.sheet_of(page), "; or ".join(ways))
+    )
+
+
 def _parts_list(ctx, page, view, args, change=_change):
     """The parts list of a view (add_drawing_annotation parts_list, create_drawing parts_list):
     where nothing stands yet unless a place was given; the sentence for the answer."""
@@ -939,7 +990,9 @@ def _parts_list(ctx, page, view, args, change=_change):
     )
     size = (layout["width"], layout["height"])
     free = _table_corner(page, layout, "right", None)
-    at = args.get("at") or free or _table_corner(page, layout, "right")
+    if free is None and "at" not in args:
+        raise UserError(_no_place(page, view, size))
+    at = args.get("at") or free
     want = args.get("balloons", True)
 
     def work():
@@ -3309,7 +3362,10 @@ def sheet_picture(page, width=1200):
         except OSError:
             pass
     entities = drawing_core.read_dxf_entities(text)
-    return drawing_picture.render(entities, _sheet(page), width)
+    from ... import drawing_pdf_export, drawing_pdf_font
+
+    font, _why = drawing_pdf_font.load(drawing_pdf_export.font_path())
+    return drawing_picture.render(entities, _sheet(page), width, font)
 
 
 def _faults(sheets):
@@ -3407,11 +3463,6 @@ def export_drawing(ctx, args):
     _fresh(page.Document)
     try:
         if fmt == "pdf":
-            if not ctx.host.gui:
-                raise UserError(
-                    "PDF export needs the Fission 180 window (TechDraw prints the "
-                    "sheet itself); export DXF instead, or run Fission 180."
-                )
             written = drawing_sheets.export_pdf(page, path, which)
             written = [written] if isinstance(written, str) else written
         elif fmt == "dxf":
@@ -3438,6 +3489,11 @@ def export_drawing(ctx, args):
     written = [w for w in (written or []) if w] or [path]
     from .document_actions import export_losses
 
+    plain = ""
+    if fmt == "pdf" and not ctx.host.gui:
+        from ... import drawing_pdf_plain
+
+        plain = drawing_pdf_plain.notes(drawing_sheets.sheets(page) if which == "all" else [page])
     names = os.path.basename(str(written[0])) if len(written) == 1 else "%d files" % len(written)
     lost = export_losses(
         page.Document,
@@ -3447,8 +3503,8 @@ def export_drawing(ctx, args):
         which="current" if (fmt != "pdf" and sheets == "current") else "all",
     )
     return bridge_core.result(
-        "Exported %s to %s.%s%s"
-        % (page.Label, ", ".join(map(str, written)), _before_sending(page, which), lost)
+        "Exported %s to %s.%s%s%s"
+        % (page.Label, ", ".join(map(str, written)), plain, _before_sending(page, which), lost)
     )
 
 

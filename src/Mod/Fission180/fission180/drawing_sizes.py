@@ -285,7 +285,10 @@ def _spread(places, shape, axes, rounds, sheet):
             if any(abs(n - (ends[1] - ends[0])) < NEAR for n in sheet.lengths()):
                 places[k].tie(*ends)
     for run, across, d, one in rounds.whole():
-        words = "a %s %s" % (core.DIAMETER_SIGN + "%g" % round(d, 3), "hole" if one["hole"] else "round")
+        words = "a %s %s" % (
+            core.DIAMETER_SIGN + "%g" % round(d, 3),
+            "hole" if one["hole"] else "round",
+        )
         for k, at in zip([k for k in range(3) if k != run], across):
             places[k].add(at, words)
             if sheet.says(d):  # (its size leads from its middle to its rim)

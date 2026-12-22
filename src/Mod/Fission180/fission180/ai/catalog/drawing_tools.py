@@ -1116,7 +1116,7 @@ define(
     "drawing",
     "DRAWING > EXPORT > Export PDF / DXF / DWG / CSV",
     "Export a drawing: pdf (sheets all: every sheet in one PDF, or current: the given sheet; "
-    "needs the Fission 180 window), dxf (the sheet: frame, views on their own layers, "
+    "with or without the window), dxf (the sheet: frame, views on their own layers, "
     'dimensions, text; sheets all: one file per sheet, "name - Sheet 2.dxf"), dwg (each '
     "sheet's DXF turned into DWG by a converter on this computer: LibreDWG, the ODA File "
     "Converter or QCAD; without one it is refused: export dxf) or csv (a table as a "
