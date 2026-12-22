@@ -3348,7 +3348,11 @@ class SelectOtherCommand(_Command):
             pos = gl.rect().center()
             global_pos = gl.mapToGlobal(pos)
         if not show_select_other(
-            gl, QtCore.QPointF(pos), global_pos, "add" if _in_dialog() else "replace"
+            gl,
+            QtCore.QPointF(pos),
+            global_pos,
+            "add" if _in_dialog() else "replace",
+            marking_menu.asked_spot(),
         ):
             _tell("Nothing under the pointer to choose from.")
 
