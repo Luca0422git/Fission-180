@@ -861,7 +861,7 @@ def _cut_apart(flat, slabs, joined, T):
                     if abs((two.Vertexes[0].Point - one.Vertexes[0].Point).dot(n)) > LIN_TOL:
                         continue
                     shared = one.common(two)
-                    if shared.Area > SLIT * T:
+                    if shared.Area > LIN_TOL * T:  # (all of it: a crumb left over is a bridge)
                         slits.extend(
                             f.translated(n * (-SLIT / 2.0)).extrude(n * SLIT) for f in shared.Faces
                         )

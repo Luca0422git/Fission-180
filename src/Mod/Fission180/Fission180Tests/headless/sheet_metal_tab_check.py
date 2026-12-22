@@ -400,6 +400,8 @@ def flange_in_a_notch():
     """A flange along the whole bottom of a notch, or on an edge that ends at an L's inside
     corner: its bend was joined to the sheet beside it, and laid flat the flange and that sheet
     were one piece, with nothing in the DXF to cut along."""
+    from fission180 import flatpattern
+
     # round relief 1 wide, 0.5 past the bend, along the whole bend as it lies flat (+ 0.01)
     relief = 0.5 + _allowance() + 0.01 - 0.5 + math.pi / 8
     bent = _ring() + 19 - 2  # per mm of edge: the bend, the wall, the strip it replaces
@@ -429,6 +431,12 @@ def flange_in_a_notch():
     _call("flange", kind="contour", operation="join", profile=_call(
         "create_curve_sketch", plane="YZ", offset=30, curves=[{"line": [30, 1, 30, 15]}]))
     _print(_flat() is not None and _outline() == 24, "a contour flange there too: %s" % _outline())
+    _call("new_design")
+    _plate()
+    _edge((100, 30, 1), height=20)
+    _call("hem", edges=[[50, 60, 1]], type="open")
+    interior = _flat() and flatpattern.dxf_entities(flatpattern.all_of(_doc())[0])[1]
+    _print(interior == [], "a hem beside a flange is cut free up to the edge: %s" % interior)
     _call("new_design")
     _sheet((0, 0), (100, 0), (100, 60), (70, 60), (70, 30), (1.2, 30), (1.2, 60), (0, 60))
     _edge((50, 30, 1), height=20)
