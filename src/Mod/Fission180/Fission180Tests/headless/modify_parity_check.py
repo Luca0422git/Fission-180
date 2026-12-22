@@ -743,7 +743,43 @@ def case_direct_blends():
         check("the body as it was", near(body.Shape.Volume, before), body.Shape.Volume)
 
 
-CASES = [case_direct, case_direct_blends, case_faces, case_pipe, case_variable, case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
+# -- Delete Face on one wall of a pocket (delete_heal.carried_on) ------------------------------------
+def case_wall():
+    from fission180 import delete
+
+    box = Part.makeBox(60, 40, 20)
+    tool = Part.makeBox(20, 16, 8, V(20, 12, 12))  # a pocket 20 x 16, 8 deep, 20 from the end
+
+    def gone(what, shape, at, volume):
+        face = [f for f in shape.Faces if (f.CenterOfMass - V(*at)).Length < 1e-6][0]
+        try:
+            got = delete.heal(shape, [face])
+            ok = got.isValid() and len(got.Solids) == 1 and near(got.Volume, volume)
+            check(what, ok, (got.Volume, volume))
+        except delete.DeleteError as exc:
+            check(what, False, exc)
+
+    pocket = box.cut(tool)
+    wall = (20, 20, 16)
+    way_out = 20 * 16 * 8  # from the wall to the part's end
+    gone("a pocket's wall: it opens out at the side", pocket, wall, pocket.Volume - way_out)
+    beside = box.cut([tool, Part.makeBox(8, 16, 8, V(5, 12, 12))])
+    gone("with a second pocket on the way", beside, wall, pocket.Volume - way_out)
+    step = box.cut(Part.makeBox(10, 40, 14, V(0, 0, 6))).cut(tool)
+    gone("out to a step", step, wall, step.Volume - 10 * 16 * 8)
+    through = box.cut(Part.makeBox(20, 16, 20, V(20, 12, 0)))
+    gone("a through pocket's wall", through, (20, 20, 10), through.Volume - 20 * 16 * 20)
+    slot = box.cut(Part.makeBox(60, 16, 8, V(0, 12, 12)))
+    gone("an open slot's wall: no walls beside it, the slot closes", slot, (30, 12, 16), box.Volume)
+    near_end = box.cut(Part.makeBox(20, 16, 8, V(35, 12, 12)))  # off the middle of the top face
+    gone("a pocket near the end: the same", near_end, (35, 20, 16), near_end.Volume - 35 * 16 * 8)
+    gone("its short way out", near_end, (55, 20, 16), near_end.Volume - 5 * 16 * 8)
+    gone("a pocket's floor: open below", pocket, (30, 20, 12), pocket.Volume - 20 * 16 * 12)
+    hole = box.cut(Part.makeCylinder(5, 20, V(30, 20, 0)))
+    gone("a hole's wall still closes the hole", hole, (30, 20, 10), box.Volume)
+
+
+CASES = [case_wall, case_direct, case_direct_blends, case_faces, case_pipe, case_variable, case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
 
 
 def main():
