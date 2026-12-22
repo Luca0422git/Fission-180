@@ -37,8 +37,9 @@ import FreeCAD as App
 
 from . import bodies, edge_faces, log, os_files, warn
 from . import manufacture_core as core
-from . import manufacture_leads, manufacture_regions
+from . import manufacture_curves, manufacture_leads, manufacture_regions
 from . import manufacture_thread as thread_mill
+from . import manufacture_vcarve
 from . import merge_faces
 
 SETUP = "CamSetup"
@@ -175,7 +176,8 @@ def _links(refs):
             order.append(obj.Name)
         if sub and sub not in grouped[obj.Name][1]:
             grouped[obj.Name][1].append(sub)
-    return [(grouped[n][0], tuple(grouped[n][1])) for n in order]
+    # (a whole object: "" is its element; FreeCAD drops an entry with no element at all)
+    return [(grouped[n][0], tuple(grouped[n][1]) or ("",)) for n in order]
 
 
 def picks(value):
@@ -676,6 +678,9 @@ def setup_of(op):
 def op_data(op):
     data = bodies.load_meta(op, OP_PROP)
     data.setdefault("kind", "contour2d")
+    if data["kind"] == "engrave":
+        # (an Engrave made before there was a V-carve follows its lines, as it was made)
+        data.setdefault("options", {}).setdefault("passes", {}).setdefault("v_carve", False)
     data["options"] = core.op_options(data["kind"], data.get("options"))
     return data
 
@@ -969,8 +974,12 @@ def resolve(op, fr=None):
     info = core.op_info(kind)
     options = data["options"]
     chosen = []
+    curves = []  # sketch curves and texts (manufacture_curves)
     lost = 0
     for obj, sub in op_picks(op):
+        if manufacture_curves.is_curves(obj) and not (sub or "").startswith("?"):
+            curves.append((obj, sub))
+            continue
         index = fr.index_of(bodies.body_of(obj) or obj)
         if index is None or not sub or sub.startswith("?"):
             lost += 1
@@ -993,9 +1002,23 @@ def resolve(op, fr=None):
             "%d of the picks %s gone (the design changed): pick again on the Geometry tab."
             % (lost, "is" if lost == 1 else "are")
         )
+    drawn = []
+    if curves:
+        if not info.get("curves"):
+            raise CamError(
+                "%s does not take sketch curves: pick %s of the part."
+                % (info["title"], " or ".join(info["geometry"]) or "nothing")
+            )
+        drawn, gone = manufacture_curves.parts_of(kind, curves, fr.placement, info["title"])
+        if gone:
+            out["lost"] += gone
+            out["warnings"].append(
+                "%d of the picked sketch curves %s gone (the sketch changed): pick again on the "
+                "Geometry tab." % (gone, "is" if gone == 1 else "are")
+            )
     out["counts"]["faces"] = sum(1 for _i, s, _e in chosen if s.startswith("Face"))
-    out["counts"]["edges"] = sum(1 for _i, s, _e in chosen if s.startswith("Edge"))
-    heights = [e.BoundBox.ZMin for _i, _s, e in chosen]
+    out["counts"]["edges"] = sum(1 for _i, s, _e in chosen if s.startswith("Edge")) + len(drawn)
+    heights = [e.BoundBox.ZMin for _i, _s, e in chosen] + [p["bottom"] for p in drawn]
     if "holes" in info["geometry"]:
         said = list(out["warnings"])  # (the gone picks: kept, the holes' own added)
         out.update(_resolve_holes(kind, options, fr, chosen))
@@ -1075,11 +1098,48 @@ def resolve(op, fr=None):
                 {"base": _group([item]), "bottom": round(item[2].BoundBox.ZMin, 6)}
                 for item in chosen
             ]
+        elif core.v_carve(kind, options):
+            out["parts"] = _carved(chosen)
         else:
-            out["parts"] = (
-                [{"base": _group(chosen), "bottom": out["selection"]}] if chosen else []
-            )
+            out["parts"] = [{"base": _group(chosen), "bottom": out["selection"]}] if chosen else []
+    if core.v_carve(kind, options):  # (the areas inside the curves, not the curves)
+        for part in drawn:
+            part["areas"] = part["letters"]
+            if not part["areas"]:
+                raise CamError(OPEN_CARVE)
+    out["parts"] += drawn
     return out
+
+
+OPEN_CARVE = (
+    "V-Carve needs closed outlines, and the picked curves close none: close them in the "
+    "sketch, or untick V-Carve (Passes tab) to follow the lines as they are."
+)
+
+
+def _carved(chosen):
+    """Engrave with V-Carve on the part's own faces and edges: the areas inside them."""
+    parts = {}
+    loose = {}
+    for _index, sub, element in chosen:
+        if element.BoundBox.ZLength > 1e-4:
+            raise CamError(
+                "%s is not level (at right angles to the tool): V-Carve needs a flat area." % sub
+            )
+        z = round(element.BoundBox.ZMin, 4)
+        if sub.startswith("Face"):
+            parts.setdefault(z, []).append(element)
+        else:
+            loose.setdefault(z, []).append((sub, element))
+    for z, items in loose.items():
+        wires, left = _loops(items)
+        if left:
+            raise CamError(OPEN_CARVE)
+        parts.setdefault(z, []).extend(manufacture_regions._faces_of(wires))
+    return [
+        {"base": [], "areas": faces, "bottom": z}
+        for z, faces in sorted(parts.items(), reverse=True)
+    ]
 
 
 def _inside_corner(shape, edge, step=0.05):
@@ -1615,9 +1675,11 @@ def _check_thread(op, setup, options, heights, parts, warnings):
             raise CamError(" ".join(said))
         starts = thread_mill.starts(options["passes"])
         note = "%s: pitch %s mm, %s hand, %s mm deep, %s mm long." % (
-            ("%d threads side by side, %s" % (starts, found["label"] or "custom"))
-            if starts > 1
-            else found["label"] or "Custom thread",
+            (
+                ("%d threads side by side, %s" % (starts, found["label"] or "custom"))
+                if starts > 1
+                else found["label"] or "Custom thread"
+            ),
             core.fmt(found["pitch"]),
             "left" if found["left"] else "right",
             core.fmt(found["depth"]),
@@ -1658,7 +1720,9 @@ def _check_contour_sides(options, heights, parts):
                 "tab: Selected contour(s) with an offset of, say, -2 mm), or pick the whole loop "
                 "(one click on an edge takes its loop)."
             )
-    if options["geometry"].get("flip_side") and any(p.get("closed") for p in parts):
+    if options["geometry"].get("flip_side") and any(
+        p.get("closed") and not p.get("curves") for p in parts  # (a sketch's: either side is fine)
+    ):
         raise CamError(
             "Machine the Other Side puts the tool on the part's side of the picked loop: it would "
             "cut into the part. Fission 180 already keeps the tool on the waste side (outside an "
@@ -1749,6 +1813,8 @@ def _check_tab_points(fr, parts, points, reach=1.0, what="Tab position"):
 
     outline = []
     for part in parts:
+        for area in part.get("areas") or []:
+            outline += area.Edges
         for index, names in part.get("base") or []:
             shape = fr.shapes[int(index)]
             for name in names:
@@ -1861,10 +1927,31 @@ def setup_signature(setup):
     return sig
 
 
+_CURVES = {}  # (design, sketch or text) -> (design epoch, its signature)
+
+
+def _curves_signature(obj):
+    from . import doc_epoch
+
+    key = (obj.Document.Name, obj.Name)
+    epoch = doc_epoch.value() if doc_epoch.installed() else None
+    found = _CURVES.get(key)
+    if found is not None and epoch is not None and found[0] == epoch:
+        return found[1]
+    sig = manufacture_curves.signature(obj)
+    if epoch is not None:
+        _CURVES[key] = (epoch, sig)
+    return sig
+
+
 def fingerprint(op, setup=None):
     setup = setup or setup_of(op)
     data = bodies.load_meta(op, OP_PROP)
-    refs = [[o.Name, s] for o, s in op_picks(op)]
+    refs = []
+    for o, s in op_picks(op):
+        refs.append([o.Name, s])
+        if manufacture_curves.is_curves(o):  # (the sketch as it is drawn now)
+            refs[-1].append(_curves_signature(o))
     parts = [
         setup_signature(setup) if setup is not None else "",
         data,
@@ -1963,7 +2050,9 @@ def segments(op):
     return made
 
 
-_SEGMENTS = {}  # (design, operation) -> (its toolpath text's stamp, its moves): read once per toolpath
+_SEGMENTS = (
+    {}
+)  # (design, operation) -> (its toolpath text's stamp, its moves): read once per toolpath
 
 
 def _engine_tool(options):
@@ -2053,6 +2142,8 @@ class Run:
             job["tools"][key] = _engine_tool(data["options"])
             self._planned[op.Name] = planned
             for part in planned["parts"]:  # (areas and curves made for the toolpath: files)
+                if part.get("vcarve"):
+                    part["vcarve"]["code"] = manufacture_vcarve.__file__
                 names = []
                 for shape in part.get("areas") or []:
                     if shape not in files:
@@ -2279,7 +2370,9 @@ class Run:
                     self._keys[name],
                     gcode,
                     None,
-                    list(planned["warnings"]) + more,
+                    list(planned["warnings"])
+                    + [ENGINE_NOTES[n] for n in found.get("notes") or [] if n in ENGINE_NOTES]
+                    + more,
                     stats,
                     program,
                 )
@@ -2350,6 +2443,16 @@ def _with_feeds(found, planned_parts):
     if not any(p is not c for p, c in zip(programs, chunks)):
         return joined, None, warnings
     return joined, "\n".join(p.strip("\n") for p in programs if p.strip()), warnings
+
+
+# what the engine found out about a toolpath while it made it
+ENGINE_NOTES = {
+    "wide": (
+        "Some strokes are wider than this tool cuts at the Bottom Height: their sides are "
+        "carved and the middle is left standing. Clear it with a 2D Pocket, lower the Bottom "
+        "Height or take a bigger chamfer mill."
+    ),
+}
 
 
 def _engine_sentence(found, lead="The toolpath could not be made"):

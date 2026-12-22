@@ -429,9 +429,22 @@ class FieldsThatReachTheToolpath(unittest.TestCase):
         for kind, info in core.OPERATIONS.items():
             options = self.options(kind, info["tools"][0])
             unused = core.unused_fields(kind, options)
-            self.assertEqual("tolerance" in unused, kind not in core.TOLERANCE_KINDS, kind)
+            follows = kind not in core.TOLERANCE_KINDS and kind != "engrave"
+            self.assertEqual("tolerance" in unused, follows, kind)
             for reason in unused.values():
                 self.assertTrue(reason.startswith("Not used"), reason)
+
+    def test_engrave_carves_with_a_chamfer_mill(self):
+        carve = self.options("engrave", "chamfer")
+        self.assertTrue(core.v_carve("engrave", carve))
+        self.assertNotIn("tolerance", core.unused_fields("engrave", carve))
+        line = self.options("engrave", "chamfer", passes={"v_carve": False})
+        self.assertIn("tolerance", core.unused_fields("engrave", line))
+        ball = self.options("engrave", "ball")  # (no V bit: along the lines, as asked)
+        self.assertFalse(core.v_carve("engrave", ball))
+        asked = self.options("engrave", "ball", passes={"v_carve": True})
+        said = " ".join(core.op_problems("engrave", asked, {"edges": 1}))
+        self.assertIn("V-Carve needs a chamfer mill", said)
 
     def test_the_tolerance_reaches_the_engine(self):
         for kind in core.TOLERANCE_KINDS:

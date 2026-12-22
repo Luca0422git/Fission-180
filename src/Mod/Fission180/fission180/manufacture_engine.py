@@ -170,6 +170,7 @@ class Engine:
         self.models = []
         self.controllers = {}
         self.areas = {}  # file -> its feature (areas made for the toolpaths)
+        self.notes = []  # what an operation has to say about its toolpath
         self.chooser = _Chooser()
 
     # -- the FreeCAD job -----------------------------------------------------------------
@@ -381,9 +382,30 @@ class Engine:
                 "further apart" % len(obj.Disabled)
             )
 
+    def _vcarve(self, part):
+        """Engrave's V-carve: Fission 180's own toolpath (manufacture_vcarve.py, loaded from its
+        file: this process may know nothing of the rest of Fission 180)."""
+        import importlib.util
+
+        import Path
+
+        spec = part["vcarve"]
+        loader = importlib.util.spec_from_file_location("fission180_vcarve", spec["code"])
+        module = importlib.util.module_from_spec(loader)
+        loader.loader.exec_module(module)
+        faces = []
+        for feature, subs in self._base(part):
+            faces += [feature.Shape.getElement(s) for s in subs]
+        text, wide = module.gcode(faces, spec)
+        if wide:
+            self.notes.append("wide")
+        return Path.Path(text)
+
     def _part(self, part, controller, label):
         import importlib
 
+        if part.get("vcarve"):
+            return self._vcarve(part), None
         module = importlib.import_module("Path.Op.%s" % part["module"])
         self.chooser.controller = controller
         self._tolerance(part.get("tolerance") or 0.01)
@@ -498,6 +520,7 @@ class Engine:
         started = time.time()
         out = {"gcode": "", "error": None, "messages": [], "seconds": 0.0, "parts": []}
         capture = _Capture()
+        self.notes = []
         try:
             with capture:
                 controller = self.controller(spec["tool"])
@@ -525,6 +548,7 @@ class Engine:
             out["trace"] = traceback.format_exc()[-1500:]
         out["messages"] = capture.text()[:8]
         out["warnings"] = [w for w in capture.warnings if w][:8]
+        out["notes"] = sorted(set(self.notes))
         out["seconds"] = round(time.time() - started, 3)
         return out
 
@@ -577,9 +601,9 @@ class Engine:
         except SystemExit:
             # (a post that does not take one of its arguments stops with argparse's usage
             # message and SystemExit: run in Fission 180's own process that ended the program)
-            out["error"] = (
-                "FreeCAD's %s post processor refused its options (%s)."
-                % (spec.get("post"), spec.get("args") or "")
+            out["error"] = "FreeCAD's %s post processor refused its options (%s)." % (
+                spec.get("post"),
+                spec.get("args") or "",
             )
             out["trace"] = traceback.format_exc()[-1500:]
         except Exception as exc:

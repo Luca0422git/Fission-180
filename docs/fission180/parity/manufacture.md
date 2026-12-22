@@ -102,7 +102,8 @@ fingerprint of the model, the setup and the options.
 | 2D Pocket | `Path.Op.PocketShape` (Offset pattern) + RampEntry dress-up | |
 | 2D Contour | `Path.Op.Profile` + `Dressup.Tags` (tabs) + RampEntry + LeadInOut | One Profile per loop, each with its side |
 | Slot | `Path.Op.Slot` | FreeCAD's Slot reads only its first two picks (one: along it; two: from the middle of one to the other) and drops the rest: each pick is made its own Slot part, along it (before: four edges of a loop gave one diagonal cut; 2026-12-21 hunt) |
-| Trace, Engrave | `Path.Op.Engrave` | Fusion's Engrave is a V-carve of closed shapes; here the tool's centre follows the edges at the Bottom Height |
+| Trace; Engrave with V-Carve off | `Path.Op.Engrave` | The tool's centre follows the picked curves at the Bottom Height |
+| Engrave | Fission 180's own (`manufacture_vcarve`, on FreeCAD's Voronoi diagram) | Fusion's Engrave: the areas inside closed outlines carved with a chamfer mill (any angle, a flat tip too), the V's sides ending on the outline (within 0.015 mm, checked point by point), up to the surface in sharp corners, Multiple Depths in steps. A stroke wider than the tool cuts at the Bottom Height is followed at that depth inside its outline and its middle left, with a warning. FreeCAD's own Vcarve cuts only the middle line of such a stroke, and reads the depth only at the ends of each piece |
 | 2D Chamfer | `Path.Op.Deburr` | Width and tip offset; FreeCAD works the depth out itself. Deburr reads the chamfer mill's `CuttingEdgeAngle` as the whole angle between its sides; Fission 180's Taper angle is one side's (as Fusion's): it gives FreeCAD twice that (before: a 90 degree mill driven as a 45 degree one, 0.7 mm too deep: the 2026-12-21 hunt). An inside corner (a pocket's floor, a step's foot) is refused with why: it cut into the wall (`manufacture._check_chamfer_edges`) |
 | Bore, Circular | `Path.Op.Helix` on a circular edge of each hole | Pitch = StepDown; a tool as wide as the hole is refused before FreeCAD is asked. FreeCAD's Helix goes down to the hole's top and across to the helix's start at rapid speed: under the default 1 mm of stock above the part that was a rapid move into material (found by the beginner's run through, 2026-12-18). Below the Feed Height those moves are fed (`manufacture_core.feeds_below`), as Fusion feeds down from there; saved toolpaths need regenerating |
 | Drill | `Path.Op.Drilling` with `Locations` (one FreeCAD operation per depth group) | G81 / G82 / G73 / G83. The cycle's R plane (and FreeCAD's Safe Height) is the Feed Height, or 1 mm over the stock when the Feed Height is inside it (a hole lower than the part's top, under stock: `manufacture_core.drill_start`, with a warning); FreeCAD's Tapping rapids to 3 mm over the hole whatever its heights: lifted (`lift_rapids`). A drill wider than the hole, a spot drill past its point in a narrower hole, and a blind hole that opens on the other side of the part are refused with why (2026-12-21 hunt) |
@@ -273,8 +274,16 @@ not followed.
   are fine. Seen from above, the simulation cannot know what was already gone underneath:
   the result is cut by the setup's own stock (what the setup before it left, or a stock
   solid), so a third setup sees both the first setup's cuts and the second's.
-- **Engrave** as Fusion's V-carve (variable depth in closed shapes),
-  **rest machining** (rest material), **dragging
+- **Sketch curves and texts as geometry** (Trace, Engrave, 2D Contour, 2D Pocket, 2D Adaptive,
+  Slot; `manufacture_curves`): a click on a curve takes its chain, on a letter the whole text; a
+  loop in a loop is an island (2D Pocket) or is cut from inside (2D Contour). The curves must lie
+  level in the setup. The browser's Models folder (Fusion's) has an eye for every body and
+  sketch: a sketch the design used is hidden there. A changed sketch makes its toolpaths out of
+  date. Not built: 2D Contour along an open sketch line (Trace follows it), 2D Chamfer on sketches.
+- **Floors open on a side** (`manufacture_regions`): a step's floor grows over its open sides,
+  never into a wall, for 2D Pocket and 2D Adaptive (the tool comes in from outside); 2D Contour
+  follows its walls from inside. Loops picked at a pocket's rim work as loops at its floor.
+- **rest machining** (rest material), **dragging
   the height planes**, **machine definitions**, **templates**, **patterns of operations**,
   **stock contours / machining boundaries** for the 3D strategies (they machine the whole
   model inside the stock): not built.

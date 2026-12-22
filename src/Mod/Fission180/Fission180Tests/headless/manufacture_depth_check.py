@@ -212,4 +212,225 @@ def check_open():
             _print(left < 1.0, "%s: no pin is left in the middle" % kind, left)
 
 
-GROUPS = (("open", check_open),)
+# -- sketch curves, texts and the V-carve ----------------------------------------------------------
+def poly(points):
+    import Part
+
+    return [Part.LineSegment(V(*a, 0), V(*b, 0)) for a, b in zip(points, points[1:] + points[:1])]
+
+
+def sign():
+    """A board 120 x 60 x 12 with a sketch on its top: an L with strokes 4 mm wide, a ring 7 mm
+    wide, an open line with a round end, and a text."""
+    import Part
+
+    from fission180 import text
+
+    doc, body = make_doc(Part.makeBox(120, 60, 12), "DepthSign")
+    sketch = doc.addObject("Sketcher::SketchObject", "Sketch")
+    sketch.Placement = App.Placement(V(0, 0, 12), App.Rotation())
+    curves = poly([(6, 6), (36, 6), (36, 10), (10, 10), (10, 36), (6, 36)])
+    curves += [Part.Circle(V(100, 36, 0), V(0, 0, 1), r) for r in (15, 8)]
+    curves += [Part.LineSegment(V(50, 5, 0), V(90, 5, 0))]
+    curves += [Part.ArcOfCircle(Part.Circle(V(90, 8, 0), V(0, 0, 1), 3), -1.5707963267949, 0.0)]
+    sketch.addGeometry(curves, False)
+    doc.recompute()
+    spec = text.default_spec()
+    spec.update(text="Ag8", height=16.0, corner=(28.0, 16.0), width=52.0, frame_height=26.0)
+    letters = text.make(sketch, spec)
+    doc.recompute()
+    return doc, body, sketch, letters
+
+
+def in_areas(cam, setup, op, faces, half_angle, tip, limit):
+    """Every point of a V-carve against the picked areas: how far the V stands out over the
+    outline at the worst, and how much too shallow its deepest cut is."""
+    import math
+
+    import Part
+
+    slope = math.tan(math.radians(half_angle))
+    placement = cam.frame(setup).placement
+    over, points = 0.0, 0
+    reached = 0.0
+    for seg in cam.segments(op):
+        if seg["kind"] == "rapid":
+            continue
+        for x, y, z in seg["points"]:
+            p = placement.multVec(V(x, y, z))
+            down = 12.0 - p.z
+            if down < 0.02:
+                continue
+            points += 1
+            vertex = Part.Vertex(V(p.x, p.y, 12.0))
+            inside = min(f.distToShape(vertex)[0] for f in faces) < 1e-4
+            away = min(e.distToShape(vertex)[0] for f in faces for e in f.Edges)
+            over = max(over, down * slope + tip - (away if inside else -away))
+            reached = max(reached, down)
+    return over, reached, points
+
+
+def check_sketch():
+    """Before: no operation took a sketch's curves ("Nothing is selected"), and Engrave ran the
+    tip along the lines at one depth instead of carving the letters."""
+    from fission180 import manufacture as cam
+    from fission180 import manufacture_core as core
+    from fission180 import manufacture_curves as curves
+
+    doc, _body, sketch, letters = sign()
+    setup = cam.create_setup(doc, {"stock": {"side": 3, "top": 1, "bottom": 0}})
+    _print(
+        curves.chain(sketch, "Edge3") == ["Edge%d" % i for i in range(1, 7)],
+        "a click on one line takes the closed loop",
+        curves.chain(sketch, "Edge3"),
+    )
+    _print(curves.chain(sketch, "Edge10") == ["Edge9", "Edge10"], "or the open run up to its ends")
+    closed = [(sketch, "Edge%d" % i) for i in range(1, 9)]
+    line = [(sketch, "Edge9"), (sketch, "Edge10")]
+    words = [(letters, "")]
+    vee, mill = core.make_tool("chamfer", 6), core.make_tool("flat", 3)
+
+    def depth(offset):
+        return {"bottom": {"from": "selection", "offset": offset}}
+
+    def made(kind, refs, options, what, deepest):
+        """A cut the person asked for goes into the board: as deep as asked, no deeper."""
+        op = cam.add_operation(setup, kind, refs, options)
+        errors = cam.generate([op])
+        if errors:
+            _print(False, what + ": made", errors)
+            return None
+        stats, play, compared = simulate(cam, setup, [op])
+        _print(stats["collisions"] == 0, what + ": no rapid move in material", play.collisions[:2])
+        found = compared["gouges"].get("deepest_mm") or 0.0
+        _print(abs(found - deepest) < 0.05, what + ": %.1f mm deep" % deepest, found)
+        return op, compared["gouges"].get("volume_mm3") or 0.0
+
+    made("trace", line, {"tool": mill}, "Trace of an open line", 1.0)
+    found = made(
+        "pocket2d",
+        closed,
+        {"tool": mill, "heights": depth(-2.0)},
+        "2D Pocket of an L and a ring",
+        2.0,
+    )
+    if found:  # (the L 224 mm2, the ring 505.8 mm2, less the corners a 3 mm mill leaves)
+        _print(
+            abs(found[1] - 2.0 * (224.0 + 505.8)) < 40.0,
+            "2D Pocket: the ring's middle stays",
+            found[1],
+        )
+    made(
+        "contour2d",
+        closed,
+        {"tool": mill, "heights": depth(-4.0)},
+        "2D Contour of sketch loops",
+        4.0,
+    )
+    made("slot", line[:1], {"tool": mill, "heights": depth(-2.0)}, "Slot along a sketch line", 2.0)
+    op = cam.add_operation(setup, "pocket2d", line, {"tool": mill})
+    errors = cam.generate([op])
+    _print("no closed loop" in str(errors), "2D Pocket of an open line: refused with why", errors)
+    op = cam.add_operation(setup, "engrave", line, {"tool": vee})
+    errors = cam.generate([op])
+    _print("closed outlines" in str(errors), "V-Carve of an open line: refused with why", errors)
+    made(
+        "engrave",
+        line,
+        {"tool": vee, "passes": {"v_carve": False}},
+        "Engrave along an open line, V-Carve off",
+        2.0,
+    )
+
+    # the V-carve against the outline itself, point by point
+    shapes = curves.global_shape(letters).Faces
+    areas = curves.Picked(12.0)
+    areas.edges = [sketch.Shape.copy().Edges[i] for i in range(8)]
+    for refs, faces, tool, options, what, deepest in (
+        (words, shapes, vee, {}, "a text", None),
+        (
+            words,
+            shapes,
+            core.make_tool("chamfer", 6, taper_angle=30.0, tip_diameter=0.2),
+            {"passes": {"multiple_depths": True, "stepdown": 0.5}},
+            "a text, 60 degree bit with a flat tip, in steps",
+            None,
+        ),
+        (
+            closed,
+            areas.areas(),
+            core.make_tool("chamfer", 12),
+            {"heights": depth(-6.0)},
+            "an L and a ring, as deep as they are wide",
+            3.5,
+        ),
+        (closed, areas.areas(), vee, {"heights": depth(-1.0)}, "the same, 1 mm at most", 1.0),
+    ):
+        op = cam.add_operation(setup, "engrave", refs, dict(options, tool=tool))
+        errors = cam.generate([op])
+        if errors:
+            _print(False, "V-Carve of %s: made" % what, errors)
+            continue
+        stats, play, compared = simulate(cam, setup, [op])
+        _print(stats["collisions"] == 0, "V-Carve of %s: no rapid move in material" % what)
+        over, reached, points = in_areas(
+            cam, setup, op, faces, tool["taper_angle"], tool["tip_diameter"] / 2.0, 0.0
+        )
+        _print(
+            points > 50 and over < 0.015,
+            "V-Carve of %s: the V ends on the outline, never past it" % what,
+            (over, points),
+        )
+        if deepest is not None:
+            _print(abs(reached - deepest) < 0.01, "and %.1f mm deep at most" % deepest, reached)
+        wide = any("middle is left" in w for w in cam.result(op)["warnings"])
+        _print(wide == (deepest == 1.0), "says when a middle is left standing", wide)
+    # all of the L is carved: the volume of a V over it (45 degrees: the distance to the outline)
+    ring = 2 * 3.14159265 * 11.5 * 12.25
+    op = cam.operations(setup)[-2]
+    volume = simulate(cam, setup, [op])[2]["gouges"]["volume_mm3"]
+    ell = _volume_over(areas.areas(), lambda f: f.Area < 300)
+    _print(
+        abs(volume - ring - ell) < 0.06 * volume, "the whole stroke is carved", (volume, ring, ell)
+    )
+    # an edited sketch makes its toolpaths out of date, a saved Engrave of before stays a line
+    op = cam.operations(setup)[0]
+    _print(cam.state(op) == "valid", "up to date")
+    sketch.movePoint(8, 2, V(92, 5, 0), False) if hasattr(sketch, "movePoint") else None
+    sketch.moveGeometry(8, 2, V(92, 5, 0), False) if hasattr(sketch, "moveGeometry") else None
+    doc.recompute()
+    _print(cam.state(op) == "stale", "the sketch moved: the toolpath needs making again")
+    from fission180 import bodies
+
+    meta = bodies.load_meta(op, cam.OP_PROP)
+    meta["kind"] = "engrave"
+    meta["options"]["passes"].pop("v_carve", None)
+    bodies.save_meta(op, cam.OP_PROP, meta)
+    _print(
+        cam.op_data(op)["options"]["passes"]["v_carve"] is False,
+        "an Engrave saved before there was a V-carve follows its lines",
+    )
+
+
+def _volume_over(faces, wanted, step=0.05):
+    """The volume under a 45 degree V over the faces: the distance to the outline, summed."""
+    import numpy
+
+    from fission180 import manufacture_vcarve as vcarve
+
+    total = 0.0
+    for face in faces:
+        if not wanted(face):
+            continue
+        starts, ends = vcarve._outline(face, 0.005)
+        box = face.BoundBox
+        for y in numpy.arange(box.YMin + step / 2, box.YMax, step):
+            row = [(x, y) for x in numpy.arange(box.XMin + step / 2, box.XMax, step)]
+            away = vcarve.distances(row, starts, ends)
+            for (x, _y), d in zip(row, away):
+                if (x < 10 and y < 36) or y < 10:  # (the L itself)
+                    total += float(d) * step * step
+    return total
+
+
+GROUPS = (("open", check_open), ("sketch", check_sketch))

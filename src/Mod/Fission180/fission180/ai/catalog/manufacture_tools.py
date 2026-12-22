@@ -88,7 +88,7 @@ OPTIONS_HELP = (
     "compensation computer | control | wear | inverse_wear | off (control / wear / "
     "inverse_wear: 2D Contour, G41 / G42 for LinuxCNC, Mach3 / Mach4 or Fanuc), stepover, optimal_load, multiple_depths, stepdown, "
     "finishing_passes, finishing_stepover, stock_to_leave, radial_stock, axial_stock, "
-    "pass_angle, pass_extension, both_ways, chamfer_width, chamfer_tip_offset, cycle "
+    "pass_angle, pass_extension, both_ways, v_carve, chamfer_width, chamfer_tip_offset, cycle "
     "drilling | counterboring | chip_breaking | deep_drilling | reaming, peck_depth, dwell, "
     'tip_through, break_through, pitch; thread: thread auto | custom | "M10x1.5" | '
     '"1/4-20 UNC", hand right | left, thread_passes, thread_stepover (mm; 0 = even), repeat_finish, '
@@ -216,13 +216,16 @@ define(
     "stock's top down to the model's top; no pick needed), adaptive2d / pocket2d (clear a "
     "pocket: pick its floor face), contour2d (cut along an outline: pick a face, its outer "
     "edge is followed outside the material, or edges with chain), slot, trace (the tool's "
-    "centre along picked edges), engrave, chamfer2d (chamfer mill along edges), bore / "
+    "centre along picked edges), engrave (V-carve of the areas inside closed outlines with a "
+    "chamfer mill; passes.v_carve false: along the lines), chamfer2d (chamfer mill along edges), "
+    "bore / "
     "circular (helix a round hole: pick its wall), thread (thread mill in a hole or on a boss: "
     "pick its wall), drill (pick hole walls; "
     "options.geometry.same_diameter takes every hole of that size), adaptive3d / pocket3d "
     "(3D roughing), parallel / contour3d (3D finishing; they need OpenCAMLib, the answer "
     "says when FreeCAD has none). faces / edges: selectors on the body `of` (default: the "
-    "active body); chain: each picked edge stands for the closed loop it is in. "
+    "active body); chain: each picked edge stands for the closed loop it is in; sketch: its "
+    "curves and texts instead (adaptive2d, pocket2d, contour2d, slot, trace, engrave). "
     + TOOL_HELP
     + " "
     + OPTIONS_HELP
@@ -238,6 +241,7 @@ define(
             "edges": selector("the edges picked for it", "edges"),
             "of": step_id("the body the picks are on (default: the active body)"),
             "chain": boolean("edges: the whole closed loop of each picked edge"),
+            "sketch": step_id("a sketch: all its curves and texts are the geometry"),
             "tool": free_object("the tool (see the description)"),
             "options": free_object("the dialog's tabs (see the description)"),
             "generate": boolean("make the toolpath now", default=True),

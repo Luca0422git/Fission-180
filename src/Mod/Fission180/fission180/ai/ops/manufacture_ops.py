@@ -33,6 +33,7 @@ Fission180Tests/golden/manufacture_schema.py.
       tool      type flat | ball | bull | face | chamfer | drill | spot | tap (pitch), diameter (mm), and
                 anything of manufacture_core.TOOL_DEFAULTS (number, flutes, cutting {...})
       chain     edges: the whole closed loop each picked edge belongs to (as a click does)
+      sketch    a sketch step: all its curves and its texts are the geometry
       options   the dialog's tabs: geometry, heights {clearance | retract | feed | top |
                 bottom: {"from", "offset"}}, passes, linking, feeds
       generate  make the toolpath now (default true)
@@ -170,6 +171,14 @@ def _refs(self, step, setup):
             refs += [(body, name) for name in names]
     except selectors.SelectionError as exc:
         raise BuildError("cam_operation %r: %s" % (step["id"], exc))
+    if step.get("sketch"):
+        from fission180 import manufacture_curves, text
+
+        sketch = self.objects.get(step["sketch"])
+        if not manufacture_curves.is_sketch(sketch):
+            raise BuildError("cam_operation %r: 'sketch' must name a sketch" % step["id"])
+        refs += [(sketch, "Edge%d" % (i + 1)) for i in range(len(sketch.Shape.Edges))]
+        refs += [(letters, "") for letters in text.texts_of(sketch)]
     return refs
 
 
