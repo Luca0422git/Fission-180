@@ -247,8 +247,8 @@ LINKING = {
         "ramp",
         "ramp_angle",
     ],
-    "slot": [],
-    "trace": [],
+    "slot": ["ramp", "ramp_angle"],
+    "trace": ["ramp", "ramp_angle"],
     "engrave": [],
     "chamfer2d": [],
     "thread": [],
@@ -597,6 +597,7 @@ class OpPanel(panels.CamPanel):
                     ),
                 )
                 for r in how
+                if not (key == "ramp" and r[0] == "helix" and self.kind in ("slot", "trace"))
             ]
             widget = self.choice(key, rows, value, tip)
         self._row(form, key, label, widget)

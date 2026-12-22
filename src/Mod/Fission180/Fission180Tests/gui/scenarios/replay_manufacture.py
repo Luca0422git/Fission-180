@@ -320,7 +320,7 @@ def e_pick():
 def e_depths():
     h.check(
         "E the outline is picked",
-        cam.box_text("geometry") != "Select edges",
+        not cam.box_text("geometry").startswith("Select"),
         cam.box_text("geometry"),
     )
     h.check("E the Passes tab", cam.tab("Passes"))
