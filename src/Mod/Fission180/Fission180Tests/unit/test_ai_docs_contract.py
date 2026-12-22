@@ -59,7 +59,11 @@ class FakeFission180:
     def __call__(self, name, args):
         self.calls.append((name, args))
         if self.fail:
-            return {"text": "Fission 180 is not running.", "image_png_base64": None, "is_error": True}
+            return {
+                "text": "Fission 180 is not running.",
+                "image_png_base64": None,
+                "is_error": True,
+            }
         body = json.dumps({"tool": name, "args": args})
         return {"text": "Done.\n" + body, "image_png_base64": None, "is_error": False}
 
@@ -211,7 +215,9 @@ class Resources(unittest.TestCase):
                     self.assertIn(anchor, lib.anchors(uri[len(docs_core.DOCS_URI) :]), where)
 
     def test_section_resources(self):
-        reply = rpc("resources/read", {"uri": "fission180://docs/handbook.md#units-and-coordinates"})
+        reply = rpc(
+            "resources/read", {"uri": "fission180://docs/handbook.md#units-and-coordinates"}
+        )
         text = reply["result"]["contents"][0]["text"]
         self.assertTrue(text.startswith("## Units and coordinates"), text[:80])
         self.assertNotIn("## Fusion's ideas in Fission 180", text)
@@ -325,7 +331,9 @@ class Resources(unittest.TestCase):
             try:
                 listed = {r["uri"]: r for r in mcp_resources.resources()}
                 self.assertIn("fission180://docs/guides/first.md", listed)
-                self.assertEqual(listed["fission180://docs/guides/first.md"]["title"], "First steps")
+                self.assertEqual(
+                    listed["fission180://docs/guides/first.md"]["title"], "First steps"
+                )
                 self.assertNotIn("fission180://docs/skip.bin", listed)
                 text = rpc("resources/read", {"uri": "fission180://docs/guides/first.md"})
                 self.assertIn("Hello.", text["result"]["contents"][0]["text"])
@@ -430,8 +438,8 @@ class CompactAnswers(unittest.TestCase):
         }
         text = bridge_core.compact_json(data)
         self.assertEqual(json.loads(text), data)
-        self.assertIn('"ref": {"type": "plane", "normal": [0, 0, 1], "count": 1}', text)
-        self.assertIn('"bbox_mm": {"min": [0, 0, 0], "max": [60, 40, 10]}', text)
+        self.assertIn('"ref":{"type":"plane","normal":[0,0,1],"count":1}', text)
+        self.assertIn('"bbox_mm":{"min":[0,0,0],"max":[60,40,10]}', text)
         self.assertTrue(all(len(line) <= 110 for line in text.splitlines()), text)
         self.assertEqual(bridge_core.compact_json([]), "[]")
         self.assertEqual(bridge_core.compact_json("é"), '"é"')

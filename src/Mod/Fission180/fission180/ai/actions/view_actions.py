@@ -71,7 +71,7 @@ def _no_animation(view):
 def screenshot(ctx, args):
     doc, view = _view(ctx)
     turn = ORIENTATIONS.get(args.get("view") or "")
-    width, height = int(args.get("width", 1024)), int(args.get("height", 768))
+    width, height = int(args.get("width", 800)), int(args.get("height", 600))
     with still_camera(view, "turning the 3D view and taking its picture"):
         if turn:
             getattr(view, turn)()

@@ -260,7 +260,7 @@ BRIEF = {
     "sketches, selection, and a snapshot id for diff_design. Trust it before a picture.",
     "query_geometry": "List the faces, edges or corners a selector picks, with facts (type, "
     "area / length, centre, normal, axis, radius) and a ref for each: a selector that picks "
-    "exactly that one; pass it to fillet, chamfer, shell, draft, measure, create_sketch face.",
+    'exactly that one, for edges, faces, face; as a pick: {"face": ref}.',
     "check_design": "Is the design sound? Invalid or open solids, bodies in several pieces, "
     "closed voids, failed or suppressed steps, sketch conflicts, overlapping bodies. Call it "
     "at the end, before saving or exporting.",

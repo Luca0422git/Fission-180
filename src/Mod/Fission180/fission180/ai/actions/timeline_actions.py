@@ -9,7 +9,7 @@ later steps keep their faces and edges (follow.py)."""
 import time
 
 from ... import warn
-from .. import bridge_core, executor, value_fit
+from .. import bridge_core, executor, reply, value_fit
 from ..executor import UserError, _broken, json_result, jsonable, summary
 from . import action
 
@@ -46,7 +46,9 @@ def get_timeline(ctx, args):
     tl = timeline_ops.timeline(doc)
     values = _values_of(doc)
     rows = []
-    for item in tl.items:
+    start = int(args.get("start", 0))
+    shown, _left = reply.page(tl.items, args.get("limit", reply.STEPS), start)
+    for item in shown:
         obj = doc.getObject(item.name)
         row = {
             "index": item.index,
@@ -68,15 +70,23 @@ def get_timeline(ctx, args):
             row["group"] = item.group
             row["group_name"] = item.group_name
         if item.name in values:
-            row["values"] = values[item.name]
+            row["values"], cut = reply.few(values[item.name], args.get("values", reply.VALUES))
+            if cut:
+                row["more_values"] = cut  # (get_step has them all)
+        if row["kind"]:
+            row = reply.usual(row, state="done", type=row["type"])
         rows.append(row)
     after = tl.items[tl.marker - 1].name if 0 < tl.marker <= len(tl.items) else None
-    return json_result(
-        {
-            "steps": rows,
-            "history_marker": {"after_step": after, "slot": tl.marker, "at_end": tl.at_end},
-        }
-    )
+    out = {
+        "steps": rows,
+        "history_marker": {"after_step": after, "slot": tl.marker, "at_end": tl.at_end},
+    }
+    later = len(tl.items) - start - len(rows)
+    if len(rows) < len(tl.items):
+        out["count"] = len(tl.items)
+    if later > 0:
+        out["more_steps"] = reply.more(later, "start: %d" % (start + len(rows)))
+    return json_result(out)
 
 
 # -- what kind of step --------------------------------------------------------------------------
@@ -1091,21 +1101,37 @@ def list_parameters(ctx, args):
     derived = parameters.derived_parameters(doc)
     if derived:
         out["derived"] = derived
-    if args.get("model", True):
+    if args.get("model", True) or args.get("step"):
+        found = parameters.model_parameters(doc)
+        if args.get("step"):
+            step = ctx.resolve(args["step"], "step").Name
+            found = [row for row in found if row["object"] == step]
         rows = []
-        for row in parameters.model_parameters(doc):
-            rows.append(
-                {
-                    "step": row["object"],
-                    "step_label": row["owner"],
-                    "label": row["label"],
-                    "name": row.get("name", ""),
-                    "value": _round(row["size"]),
-                    "unit": row["unit"],
-                    "expression": row["typed"],
-                }
-            )
+        start = int(args.get("start", 0))
+        shown, _left = reply.page(found, args.get("limit", reply.PARAMETERS), start)
+        labels = {}
+        for row in shown:
+            line = {"step": row["object"], "label": row["label"]}
+            if row.get("name") and row["name"] != row["label"]:
+                line["name"] = row["name"]
+            line["value"] = _round(row["size"])
+            if row["unit"] != "mm":
+                line["unit"] = row["unit"]
+            if row["typed"]:
+                line["expression"] = row["typed"]
+            rows.append(line)
+            if row["owner"] != row["object"]:
+                labels[row["object"]] = row["owner"]
         out["model"] = rows
+        if labels:
+            out["steps"] = labels
+        later = len(found) - start - len(rows)
+        if len(rows) < len(found):
+            out["count"] = len(found)
+        if later > 0:
+            out["more"] = reply.more(
+                later, "start: %d, or step for one step's" % (start + len(rows))
+            )
     return json_result(out)
 
 

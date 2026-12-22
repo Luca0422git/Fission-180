@@ -409,6 +409,7 @@ def _call(request_id, params, call_tool, log):
         )
     text = answer.get("text", "")
     if answer.get("is_error") and str(text).startswith("Not done ("):  # (refused as it is asked)
+        text = text.rstrip() + ("" if text.rstrip().endswith((".", ")")) else ".")
         text += _rules_hint(name)
     if entry["changes_design"] and isinstance(text, str):  # (wave 8: the facet-copying guard)
         text += WATCH.note(name, args, True, not answer.get("is_error", False))

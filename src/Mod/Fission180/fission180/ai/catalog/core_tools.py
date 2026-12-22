@@ -180,9 +180,7 @@ def check_geometry(geometry, problems, path="geometry"):
             corners = value[:-1] if len(value) > 3 and not kit.apart(value[0], value[-1]) else value
             kit.check_repeats(corners, "%s.%s" % (where, kind), problems)
             if kit.in_line(corners):
-                problems.append(
-                    "%s.%s has no area: its points are all in one line" % (where, kind)
-                )
+                problems.append("%s.%s has no area: its points are all in one line" % (where, kind))
             continue
         if not isinstance(value, list) or not all(is_type(v, "number") for v in value):
             continue  # polygon / polyline / spline, or already reported by the schema check
@@ -258,7 +256,12 @@ def _check_control_spline(spec, where, problems):
         problems.append("%s must be an object {control_points: [[x, y], ...], ...}" % where)
         return
     known = (
-        "control_points", "degree", "knots", "multiplicities", "weights", "periodic",
+        "control_points",
+        "degree",
+        "knots",
+        "multiplicities",
+        "weights",
+        "periodic",
     )
     for key in spec:
         if key not in known and key not in GET_SKETCH_SAYS:
@@ -930,7 +933,7 @@ define(
     "Describe the open Fission 180 design: its bodies (volume in mm3, "
     "bounding box in mm), the timeline steps with their ids (use these ids in profile, "
     "sketch and features arguments), the user parameters and the sketches with their "
-    "areas. Call it before changing a design and after each change to check the result. " + UNITS,
+    "areas. inspect_design tells more. " + UNITS,
     schema({}),
     changes=False,
     needs=(),
@@ -956,14 +959,14 @@ define(
                 "type": "integer",
                 "minimum": 64,
                 "maximum": 4096,
-                "default": 1024,
+                "default": 800,
                 "description": "picture width in pixels",
             },
             "height": {
                 "type": "integer",
                 "minimum": 64,
                 "maximum": 4096,
-                "default": 768,
+                "default": 600,
                 "description": "picture height in pixels",
             },
         }
@@ -971,7 +974,7 @@ define(
     changes=False,
     needs=("design", "gui"),
     core=True,
-    examples=[example({"view": "top", "width": 800, "height": 600}, "a top view, 800 x 600")],
+    examples=[example({"view": "top", "width": 1200, "height": 900}, "a top view, bigger")],
 )
 define(
     "measure",
@@ -1552,7 +1555,7 @@ define(
     "one_file_per_body. STEP keeps the components (and the colours when Fission 180's window "
     "is open); mesh files keep only the triangles. No exchange file keeps the timeline, "
     "sketches or parameters. The answer lists, after the file written, what this file does "
-    "not keep of this design (\"Not kept in this file:\" and one line each: the timeline "
+    'not keep of this design ("Not kept in this file:" and one line each: the timeline '
     "steps, sketches, hidden bodies, colours, names, bodies merged into one mesh...), the "
     "same facts File > Export's message shows; nothing is listed when nothing is lost.",
     schema(

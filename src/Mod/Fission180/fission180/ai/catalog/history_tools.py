@@ -6,6 +6,7 @@ from . import kit
 from .kit import (
     boolean,
     enum,
+    integer,
     number,
     schema,
     step_id,
@@ -25,8 +26,15 @@ define(
     '("Extrude 2"), its kind, the body / component it belongs to, whether it is before the '
     "history marker (done) or after it (rolled_back), suppressed, its status (ok, warning, "
     "error, with the reason in plain words) and its main values (distance, radius, "
-    "quantity...); plus where the history marker stands.",
-    schema({}),
+    "quantity...); plus where the history marker stands. A long timeline answers its first "
+    "steps, and each step its first values (get_step has them all).",
+    schema(
+        {
+            "start": integer("begin at this index", default=0, minimum=0),
+            "limit": integer("at most this many steps", default=60, minimum=1),
+            "values": integer("at most this many values of each step", default=8, minimum=0),
+        }
+    ),
     changes=False,
     examples=[example({}, "the steps, their state and the marker")],
 )
@@ -250,9 +258,17 @@ define(
     "List the design's parameters, as Change Parameters shows them: user parameters (name, "
     "unit, formula, value, comment), parameters brought in by a Derive (read-only), and "
     "model parameters: every dimension in the design (each step's values and each sketch "
-    "dimension: the step id, its label, its name (d7: a formula can use it), value, unit and "
-    "formula).",
-    schema({"model": boolean("include the model parameters", default=True)}),
+    "dimension: the step id, its label, its name (d7: a formula can use it), value, unit when "
+    "it is not mm, and formula). A design with many answers the first ones; step gives one "
+    "step's.",
+    schema(
+        {
+            "model": boolean("include the model parameters", default=True),
+            "step": kit.step_id("only the model parameters of this step or sketch"),
+            "start": integer("begin at this model parameter", default=0, minimum=0),
+            "limit": integer("at most this many model parameters", default=80, minimum=1),
+        }
+    ),
     changes=False,
     examples=[example({}, "every parameter and dimension")],
 )
@@ -598,8 +614,8 @@ define(
     "List tools",
     "help",
     "(Fission 180's command list)",
-    "Find tools: by goal in plain words (goal \"round the edges\", \"make it hollow\", \"turn a "
-    "mesh into a solid\": the best tools first), by workspace (design, simulation, "
+    'Find tools: by goal in plain words (goal "round the edges", "make it hollow", "turn a '
+    'mesh into a solid": the best tools first), by workspace (design, simulation, '
     "manufacture, animation, drawing; any: help, files, the view) or by category; each with its "
     "purpose, its Fusion command, whether it changes the design and whether it can run now "
     "(and why not). Every tool works from any workspace. Without arguments: every tool, by "

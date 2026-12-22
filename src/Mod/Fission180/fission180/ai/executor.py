@@ -17,7 +17,6 @@ mm"); a failure takes the half-made change back. Answers are bridge_core results
 sentences, JSON for the read-only tools, a PNG for screenshots. Never raises.
 """
 
-import json
 import math
 import time
 
@@ -25,7 +24,14 @@ import FreeCAD as App
 
 from .. import log, value_limits, warn
 from . import (
-    bridge_core, catalog, formulas, geometry_facts, plain_errors, progress, value_fit
+    bridge_core,
+    catalog,
+    formulas,
+    geometry_facts,
+    plain_errors,
+    progress,
+    reply,
+    value_fit,
 )
 
 DEFAULT_IDS = {
@@ -232,9 +238,7 @@ class _State(dict):
         elif key == "drawing":
             value = any(o.TypeId == "TechDraw::DrawPage" for o in doc.Objects)
         else:  # (beta 3, at-tools: a rebuild going on: rebuild_tools)
-            value = any(
-                getattr(o, "Fission180Type", "") == "RebuildReference" for o in doc.Objects
-            )
+            value = any(getattr(o, "Fission180Type", "") == "RebuildReference" for o in doc.Objects)
         self[key] = value
         return value
 
@@ -260,9 +264,7 @@ def run(tool, args, host, call_id=None):
     # first, read the way a person's value box reads it (no unit: the design's units)
     given = {}
     try:
-        args, problems = catalog.lengths_from_text(
-            tool, args, _length_reader, given, _other_reader
-        )
+        args, problems = catalog.lengths_from_text(tool, args, _length_reader, given, _other_reader)
     except Exception as exc:
         warn("AI: lengths given as text: %s" % exc)
         problems = []
@@ -272,6 +274,7 @@ def run(tool, args, host, call_id=None):
     token = progress.begin(tool, call_id, catalog.is_read_only(tool))
     undo_before = _undo_names()
     labels_were = _window_labels()
+    _TOLD.next_call()
     try:
         answer = _run(tool, args, host, _formulas_of(given))
     except progress.Stopped as stop:
@@ -883,9 +886,7 @@ class Context:
         try:
             if args.get("expressions"):  # (a formula would put the value being tried back)
                 kept = {
-                    k: v
-                    for k, v in args["expressions"].items()
-                    if args.get(k) == self.args.get(k)
+                    k: v for k, v in args["expressions"].items() if args.get(k) == self.args.get(k)
                 }
                 args = dict(args, expressions=kept)
             steps = catalog.to_steps(self.tool, args, step_id)
@@ -1206,10 +1207,15 @@ def _in_design(obj):
 
 
 # -- what a change answers ------------------------------------------------------------------
-def summary(doc):
+_TOLD = reply.Told()  # (what this session was last told about each design's bodies)
+
+
+def summary(doc, everything=False):
+    """The bodies as they are now, in a sentence; of a design with many, those that changed
+    since the last answer (everything: all of them, for a design just opened)."""
     from .. import bodies, timeline_ops
 
-    parts = []
+    rows = []
     try:
         # (not the copies of a pattern, mirror or paste the history marker stands before)
         found = timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc))
@@ -1236,8 +1242,15 @@ def summary(doc):
                 box.ZLength / per,
                 unit,
             )
-        parts.append(text)
-    return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."
+        rows.append((body.Name, text))
+    return _TOLD.words(_design_key(doc), rows, everything)
+
+
+def _design_key(doc):
+    try:
+        return "%s %s" % (doc.Name, doc.Uid)  # (a name is used again once its design closed)
+    except Exception:
+        return doc.Name
 
 
 _MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
@@ -1409,12 +1422,8 @@ def jsonable(value, depth=0):
     return str(value)
 
 
-def json_result(data, text=None, compact=False):
-    """A result whose text is the data as JSON (after a sentence when text is given).
-    compact: short lists and objects stay on one line (a bounding box, a selector), so a
-    long answer costs the AI far fewer tokens and stays easy to read."""
-    if compact:
-        body = bridge_core.compact_json(data)
-    else:
-        body = json.dumps(data, indent=1, ensure_ascii=False, default=str)
+def json_result(data, text=None, compact=True):
+    """A result whose text is the data as JSON (after a sentence when text is given), written
+    to cost the AI few tokens (reply.py). compact: kept for its callers, always so now."""
+    body = reply.compact(reply.tidy(data))
     return bridge_core.result(body if text is None else text + "\n" + body)
