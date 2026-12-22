@@ -8,10 +8,7 @@ by option, that ours has not, or has thinner? What was already there is in
 
 Everything marked "built" below is done. What could come after it, in this order:
 
-1. An inserted design moves as one piece: its own parts cannot be animated one by one (an inserted
-   design is one component here, `design_insert.py`). In Fusion they can. That is the biggest
-   difference left, and a change to how designs are inserted, not to Animation.
-2. A trail line made longer by dragging its end (seen in one forum post about Fusion).
+1. A trail line made longer by dragging its end (seen in one forum post about Fusion).
 
 ## How Fusion does it (looked up 2026-12-22)
 
@@ -46,6 +43,7 @@ real clicks and keys, U = `unit/test_animation_core.py`.
 | 8 | A callout moved to another point | not confirmed | delete it and start again | built: click the new point while Edit Start/End is open | G `animation_zoom_callout` B |
 | 9 | Timeline zoom | not confirmed | the ruler always fitted everything | built: Ctrl+wheel, Shift+wheel, a scroll bar | U, G `animation_zoom_callout` A |
 | 10 | Stretch several bars | not confirmed | only the one dragged | built: with several selected, dragging the end of one makes all longer or shorter | U, G `animation_copy_paste` C |
+| 12 | The parts of an inserted design | animated one by one | the design moved as one piece | built on the component tree of `parity/components`: animate, explode, hide its own parts; they keep their animation after Get Latest, Switch Configuration and Break Link | H `inserted`, `the_same_part`; `configurations_check` |
 | 11 | AI | - | times and Delete only | `anim_action`: duration, move, angle, text, copy_to, reversed, onto; `anim_storyboard`: copy, paste | H C |
 
 Already as deep as Fusion, looked at again and left alone: New Storyboard (Clean, From end of
@@ -64,6 +62,16 @@ hidden); Show/Hide with a fade; View on and off; Publish Video (this storyboard 
 - **Auto Explode reckoned with parts nobody sees.** With a big hidden crate around the parts, the lid
   flew 500 mm sideways instead of a gap up. Hidden parts are left out now, unless the storyboard shows
   them later or they are picked (H D, failed before).
+- **A new part got a deleted part's animation.** FreeCAD gives the internal name of a deleted part to
+  the next one. Storyboards now remember which part they mean (H, failed before).
+- **Ctrl+Z in Simulation, Manufacture, Animation or on a drawing took back steps of the design**, out of
+  sight. It now takes back only what was done in that workspace (G `workspaces_look_only`).
+- **Keys that changed the design from a workspace that only looks at it**: M, Q, E, H, J and A on a
+  drawing sheet opened design commands, and a key a person had assigned was not held back anywhere. Each
+  was tried for real in Animation, Simulation, Manufacture, View and Drawing: dragging parts, Move's
+  keys, Delete, joint limits, snapping, the marking menus and the browser's menus (G
+  `workspaces_look_only`, 134 checks). The marking menus, browser menus, Delete and double-click were
+  already clean.
 - **Edit Start/End rounded the times to hundredths** even when only a callout's text was changed (a
   Sequential Explosion has thirds of seconds). G `animation_zoom_callout` B looks at a callout that starts at a third of a second.
 
@@ -81,7 +89,7 @@ hidden); Show/Hide with a fade; View on and off; Publish Video (this storyboard 
 
 ## Tests run
 
-- `animation depth done 32`, none BAD. `test_animation_core`: 87 tests OK.
+- `animation depth done 55`, `configurations check done 206`, component parity 81, assembly hunt 74: none BAD. `test_animation_core`: 87 tests OK.
 - All 21 scenarios with "anim" in their name (book_animation_*, sweep_animation, replay_animation,
   ai_workspace_animation, animation_publish_close, book_drawings_animation and the two new ones):
   PASS. After the last change (stretching several bars) four of them again: animation_copy_paste,
@@ -109,3 +117,8 @@ hidden); Show/Hide with a fade; View on and off; Publish Video (this storyboard 
 - Fixed: dragging a part in the Animation, Simulation or Manufacture workspace no longer moves it in the
   design.
 - Fixed: Auto Explode no longer reckons with hidden parts.
+- New: the parts of an inserted design can be animated, exploded and hidden one by one, and keep their
+  animation when the design is updated or its configuration is switched.
+- Fixed: Undo and shortcut keys in Animation, Simulation, Manufacture and drawings no longer change the
+  design behind your back.
+- Fixed: a new part no longer takes over the animation of a deleted one.

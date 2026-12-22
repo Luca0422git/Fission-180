@@ -99,9 +99,9 @@ again) runs in the docs runner.
   Adaptive refinement judges the active case. Engine checks: a cantilever's two cases
   against beam theory (0.3 % each), gravity per case (rho g L in one case, only the pull in
   the other), a report with both cases' loads and reactions.
-- **Hydrostatic pressure, Remote Moment, Linear / Angular Global Load, Point Mass, Remote
-  constraint, bolt connectors**: not built (research 9.1 "Later"). A remote moment is the same
-  as a Moment on the faces for a deformable link.
+- **Linear / Angular Global Load, Point Mass, Remote constraint, bolt connectors**: not built
+  (research 9.1 "Later"). Hydrostatic Pressure, Remote Moment and Limit Target are
+  (`docs/fission180/dev/hunt-reports/simulation-depth.md`).
 - **Moment on several faces**: Fusion's sources disagree (shared vs per face, research 10 Q8);
   Fission 180 shares it about the faces' common middle by default and offers per entity.
 - **Mesh settings without a Gmsh equivalent**: the adjacent size ratio only shapes how local
@@ -210,16 +210,10 @@ G = guess (the Fission 180 choice when the sources are silent).
   Exclude from Study.
 - **Load cases**: New / Clone / Rename / Delete / Activate from the Load Case row's right-click
   menu (double-click activates); the SETUP commands add to the active case; gravity is shared.
-- **Safety factor basis per body**: Fusion chooses it per row of Study Materials; the engine
-  keeps one basis per study, so the dialog has one Safety Factor choice under the table.
 - **Manual contacts** (contacts between faces that do not touch), Bolt and
   Rigid Body Connectors, Linear / Angular Global Load, Point Mass: greyed with a sentence.
   The contact types themselves are in Automatic Contacts and the Contact Manager.
-- **Limit Target** (a force on a circle inside the face) is not in the Structural Loads dialog
-  (the engine loads whole faces); Remote Moment, Hydrostatic Pressure and the Remote constraint
-  are listed greyed with a sentence. An Angle direction is worked out from the face's normal
-  when OK is pressed: a later design change that turns the face does not turn the load (Normal
-  does follow the face).
+- The Remote constraint is listed greyed with a sentence.
 - The Job Status list of earlier solves covers this session only (Fusion's cloud keeps its
   jobs). What Fusion's Repair opens is not known (research 3.10 names the button only):
   Fission 180's goes to the first thing that stops the solve.
@@ -343,8 +337,8 @@ and 3rd principal stress; where the plot opens was not found).
   own colouring of iso-surfaces was not found); several values at once are not offered.
 - **Solver Data**: CalculiX's own output (its log) is not kept by the engine, so it is not shown;
   the timings, mesh statistics and the engine's messages are.
-- **Reaction Moment** (a result type in Fusion's list): the engine reports the force each
-  constraint takes (Reaction Force, its tags and the report's table), not the moment.
+- **Reaction Moment** (a result type in Fusion's list): in the Reaction Force window, about the
+  middle of what each constraint holds; not a plot of its own.
 - **Convergence Plot's place**: where Fusion opens its convergence plots was not found;
   Fission 180 puts it in RESULT TOOLS (greyed for a study solved without adaptive refinement).
 - **The legend's place** (top left of the 3D view) and the safety factor's colours (0 .. 15,
