@@ -11,7 +11,6 @@ D: the storyboard copied from its tab; in the browser a double-click makes the o
    configuration active, whose storyboard is empty; Paste brings the copy there; back in the
    original its one storyboard shows."""
 
-import FreeCADGui as Gui
 from PySide import QtCore
 
 from Fission180Tests.gui import animation_steps as a

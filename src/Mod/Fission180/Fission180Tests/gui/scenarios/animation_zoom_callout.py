@@ -6,7 +6,9 @@ A: Ctrl+wheel up over 1 s makes the ruler bigger with 1 s staying under the mous
    dragged there to a tenth of a second; Shift+wheel moves along; pressing "to the end" brings
    the playhead into sight; Ctrl+wheel down shows the whole ruler again and the scroll bar goes.
 B: a callout on the Lid: Edit Start/End, a click on the Knob's top, another text: the pin is on
-   the Knob and rides up with it; one Undo puts it back on the Lid."""
+   the Knob and rides up with it; one Undo puts it back on the Lid.
+C: the Knob dragged in the 3D view (Component Drag of the Design workspace) stays: Animation never
+   changes the design."""
 
 from PySide import QtCore, QtGui, QtWidgets
 
@@ -128,8 +130,21 @@ def moved():
 moved.done = lambda: a.actions("callout")[0]["target"] == a.comp("Lid").Name
 moved.done_what = "one Undo puts the callout back"
 
+
+def drag():
+    s["places"] = a.design_placements()
+    s["steps"] = list(a.doc().UndoNames)
+    start = a.top_point("Knob")
+    h.drag(h.screen_point(start), h.screen_point(start + a.V(40, 0, 0)), steps=12)
+
+
+def dragged():
+    h.check("C: the design's parts stay where they are", a.design_placements() == s["places"])
+    h.check("C: and no undo step", list(a.doc().UndoNames) == s["steps"], a.doc().UndoNames)
+
+
 h.run(
     "animation_zoom_callout",
-    [a.new_assembly(), enter, record, zoom, along, whole, point, text, moved],
+    [a.new_assembly(), enter, record, zoom, along, whole, point, text, moved, drag, dragged],
     paced_by="state",
 )

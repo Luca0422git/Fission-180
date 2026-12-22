@@ -356,7 +356,8 @@ class Canvas(QtWidgets.QWidget):
         # bars
         painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
         neon = _neon_on()
-        painter.setClipRect(zero - 7, 0, w, h)  # (never over the names: a zoomed ruler)
+        # (a zoomed ruler goes on under the names; a light bulb at 0 is as wide as itself)
+        painter.setClipRect(zero - (0 if self.first > 0 else 7), 0, w, h)
         for act in core.ordered(self.board):
             rect = self.bar_rect(act["id"])
             if rect is None:
