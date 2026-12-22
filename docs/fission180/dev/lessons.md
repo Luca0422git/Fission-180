@@ -1001,3 +1001,9 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   `git reset --keep`, nothing was pushed). In every script: `cd X || exit 1` before any git command.
 - **Recording every AI example takes about 20 minutes on a loaded machine**: a time limit of 400 s ended it
   without a word. It is done when the log has "docs summary".
+- **Numbers hang on the processor.** numpy's OpenBLAS picks other routines for each kind of processor, so a solver can
+  take another way on Luca's PC than on GitHub's machines (Curvature in a 3D sketch, 2026-12-22: wrong on "Haswell" and
+  "Zen", which is most home PCs; right on the test machines). `OPENBLAS_CORETYPE=Haswell` in front of a test runs it as
+  such a PC would. A check should ask that what is *stored* meets the rules, not only what the next recompute finds.
+- **Our own builds have other program names** (`Fission180Cmd`, not `freecadcmd`): a test that looks for a running
+  program by name must know both (hang_check, 2026-12-22).

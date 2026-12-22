@@ -139,7 +139,11 @@ def is_worker(_env, line):
 
 
 def is_front(env, line):
-    return any(part.endswith(b"cli.py") for part in line) and b"freecadcmd" in line[0].lower()
+    # (freecadcmd, or Fission180Cmd in our own builds: there no server was found to be killed)
+    program = os.path.basename(line[0]).lower()
+    return any(part.endswith(b"cli.py") for part in line) and program.startswith(
+        (b"freecadcmd", b"fission180cmd")
+    )
 
 
 def told(text):

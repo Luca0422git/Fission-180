@@ -127,6 +127,8 @@ used in an empty design say in plain words what is missing.
 - A scan with a lot of noise could come back as a solid with a hole missing. Now it is right, or it stays triangles and
   says so.
 - Thickness refuses the walls that crashed or froze the program, and says what to change.
+- 3D sketch: Curvature between a spline and an arc stays right when you change a size. On most home PCs the spline came
+  out bent too much.
 - Sketch: mirrors, patterns and circles inside each other keep their shape when you drag or change a size. Drawing a
   shape twice on the same spot leaves no hidden second one. A selection box takes 3D curves too.
 - Lofts along rails no longer ripple when their profiles are straight. Lofts in saved designs keep their shape.
