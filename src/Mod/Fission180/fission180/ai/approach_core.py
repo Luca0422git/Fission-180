@@ -1015,7 +1015,7 @@ _SHAPE_HINTS = (
     (("pipe", "tube", "hose", "wire"), "pipe", "a tube along a path"),
     (("knob", "shaft", "wheel", "pulley", "round", "cylindrical", "turned", "bottle", "cup",
       "spindle", "axle", "bushing", "sleeve", "lathe", "turn this", "turn a",
-      "vase", "bowl", "ring", "disc", "disk", "flange"), "revolve",
+      "vase", "bowl", "ring", "disc", "disk", "flange", "nozzle", "funnel"), "revolve",
      "a round part: revolve one half-profile around an axis"),
     (("enclosure", "housing", "case", "hollow", "container", "tray", "open box", "\\d ?mm walls?",
       "walls (?:are|of) \\d*", "walls and (?:a|the) (?:floor|top|bottom|base)", "dust cover",
@@ -1032,7 +1032,7 @@ _SHAPE_HINTS = (
 
 _HARDWARE_ITSELF = re.compile(
     r"^ (?:\S+ ){0,3}?(?:an?|one|two|some|\d+|the) (?:(?!%s\b)\S+ ){0,3}?"
-    r"(?:bolts?|screws?|nuts?|washers?|fasteners?)\b(?! holes?| pattern| circle| boss)"
+    r"(?:bolts?|screws?|nuts?|washers?|fasteners?)\b(?! holes?| pattern| circle| boss| threads?| on\b)"
     % _NOT_THE_THING
 )
 
@@ -1057,7 +1057,9 @@ def _route_new_part(text, facts, target):
     )
     hints = []
     # ("two screw holes" in a hook are holes, not a screw to insert as the part's body)
-    shape_text = re.sub(r"(?:screw|bolt|nut)s? (?=holes?|posts?|boss)", "", text)
+    shape_text = re.sub(r"(?:screw|bolt|nut)s? (?=holes?|posts?|boss|threads?|on\b)", "", text)
+    if has(text, "wide"):  # (a plate with a round corner is no turned part)
+        shape_text = re.sub(r"\bround\b", "", shape_text)
     if re.search(r"\d *(?:mm )?(?:x|by) *\d", text):  # (a flange 85 x 58 is no round one)
         shape_text = shape_text.replace("flange", "plate")
     for words, tool, why in _SHAPE_HINTS:
@@ -1777,6 +1779,27 @@ def _route_animation(text, facts, target):
     }
 
 
+def _their_file(text, facts):
+    """Whether the request starts from a file of theirs that is not in the design yet."""
+    return bool(
+        facts is not None
+        and not (facts.get("solids") or facts.get("meshes"))
+        and _THEIR_FILE.search(text)
+        and not _SAVE_AS.search(text)
+    )
+
+
+def _file_first(steps):
+    """The route's steps with the file brought in instead of a first part made."""
+    if any(s["tool"] in ("import_file", "open_design") for s in steps):
+        return
+    while steps and steps[0]["tool"] in ("examples_search", "set_parameter", "new_component",
+                                         "create_sketch", "extrude", "new_design"):  # fmt: skip
+        steps.pop(0)
+    steps.insert(0, _step("import_file", "their file: its parts come in as components"))
+    steps.insert(0, _step("new_design", "for it, unless it belongs in the open design"))
+
+
 def _route_assembly(text, facts, target):
     fresh = _starts_new(text)
     components = 0 if fresh else (facts or {}).get("components") or 0
@@ -1964,9 +1987,19 @@ _HOLDS = re.compile(  # "will it hold 15 kg"
 _MOVES = re.compile(  # "the lid swings open", "let the arm turn around the pin"
     r"(?<![a-z])(?:open(?:s|ing)? and (?:close|shut)\w*|swing(?:s|ing)?|pivot\w*|"
     r"(?:turn|rotate|spin|slide|fold)(?:s|ing)?(?: (?:it|them|freely|smoothly))? (?:around|about|out|in|open|up|down)|"
-    r"(?:can|should|must|to) (?:turn|rotate|slide|spin|move|swing))(?![a-z])"
+    r"(?:can|should|must|to|have to) (?:turn|rotate|slide|spin|move|swing)(?! (?:it|this|them)\b))"
+    r"(?![a-z])"  # ("so that wet hands can turn it" is a grip, no joint)
+)
+# "I got this hinge as a STEP file": theirs to bring in, not to model (nor to save as one)
+_THEIR_FILE = re.compile(
+    r"(?<![a-z])(?:(?:as|from|have|got|downloaded|the|this|my|attached|supplier\w*|shop\w*) "
+    r"(?:\w+ ){0,3}?(?:step|stp|iges|igs|sat|3mf|dwg|dxf|obj|stl) (?:file|model)|"
+    r"import(?:s|ed|ing)?|bring(?:ing)? in)(?![a-z])"
 )
 _FOR_SOMEBODY = re.compile(r" (?:so|for) (?:that )?(?:(?:my|the|a|an|our) )?\w+ (?:can|could|to|who|needs?|will)\b.*")
+_ORDERED = re.compile(  # "please make it", "I want to fold a box"
+    r"(?<![a-z])(?:make|create|design|model|build|draw|fold)(?: me)? (?:it|an?|one|this|two|some)\b"
+)
 _OF_A_PART = ("strength", "print", "cnc", "drawing", "animation")  # (each needs a part first)
 
 
@@ -2227,7 +2260,9 @@ def _detect(text, facts, target):
         "dimensions of",
         "size of",
     )
-    if (looking or question) and not found:
+    # (with nothing here, "make it ... when I look up a size later" is a part to make)
+    asked_for = facts is not None and not here and (fresh or _describes_a_part(text))
+    if (looking or question) and not found and not (asked_for and _ORDERED.search(text)):
         add("inspect", "questions about the design")
     if not found and not fresh and (facts or {}).get("solids") and _edits(text):
         add("edit", "changes of what is there")
@@ -2259,11 +2294,12 @@ def _detect(text, facts, target):
         add("new_part", "a part to model")
     elif (
         not found
-        and not looking
         and not ((facts or {}).get("solids") or meshes)
         and _describes_a_part(text)
     ):
         add("new_part", "a part described, and nothing here to change")
+    if facts is not None and not here:  # the parts first, then what is made of them
+        found.sort(key=lambda row: row[0] in _OF_A_PART)
     return found
 
 
@@ -2364,6 +2400,8 @@ def plan(request, facts=None, target=None, tools=None):
         if part is not None:
             part["id"] = goal
             parts.append(part)
+    if parts and _their_file(text, facts):
+        _file_first(parts[0]["steps"])
     if not parts:
         single = _route_single(text, facts, target, tools)
         if single is not None:

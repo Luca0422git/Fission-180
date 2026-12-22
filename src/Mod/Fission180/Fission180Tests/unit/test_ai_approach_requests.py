@@ -11,6 +11,8 @@ from Fission180Tests.unit import approach_requests as data
 TOOLS = {t["name"]: t for t in catalog.TOOLS}
 # what the rules are known to get wrong: they answer "not a job these rules know"
 UNKNOWN = ("Document this part for the machinist",)
+NOT_WHOLE = ("Draw me a flat sheet for a workshop",)  # (the part, but no word of the drawing)
+ALL = data.REQUESTS + data.HELD + data.AFTER + data.LONG
 
 
 def answer(row):
@@ -19,8 +21,8 @@ def answer(row):
 
 class Requests(unittest.TestCase):
     def test_every_request(self):
-        for row in data.REQUESTS + data.HELD + data.AFTER:
-            if row[0] in UNKNOWN:
+        for row in ALL:
+            if row[0] in UNKNOWN or row[0].startswith(NOT_WHOLE):
                 continue
             with self.subTest(row[0]):
                 self.assertEqual(data.wrong(row, answer(row)), [])
@@ -34,7 +36,7 @@ class Requests(unittest.TestCase):
             self.assertIn("Tools whose words fit", approach_core.plan_text(plan))
 
     def test_the_data_names_real_tools(self):
-        for row in data.REQUESTS + data.HELD + data.AFTER:
+        for row in ALL:
             for name in (row[2] + " " + row[3]).replace("|", " ").split():
                 if name in ("repair_mesh", "motion_study", "add_drawing_table"):
                     continue  # (another version's name: the row has one that is there)

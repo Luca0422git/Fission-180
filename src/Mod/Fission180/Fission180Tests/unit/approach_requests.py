@@ -263,6 +263,84 @@ AFTER = [
      "new_design", {}),
 ]  # fmt: skip
 
+# Longer ones, as a person describes a whole job (the five harder tasks of tools/fission180/ai_try.py
+# and ten more). Written after the rules above: those got 1 of the first five right; after they
+# were changed for these five, 7 of the other ten at the first try.
+LONG = [
+    ("My jar has a screw thread on its neck, M64 x 4, and 12 mm of the neck goes into the "
+     "lid. Make me a lid for it that I can 3D print and really screw on: closed at the "
+     "top, 3 mm thick there, and with walls that are nowhere thinner than 2.5 mm. On the "
+     "outside it needs grooves or ribs all around, so that wet hands can turn it.",
+     "nothing", NEW + " thread", "ground joint insert_hardware", {}),
+    ("I got this hinge from a shop as a STEP file: two leaves and a pin. Put it in a new "
+     "design and let me open and close it there: one leaf stays where it is, together with "
+     "the pin, and the other leaf turns around the pin, from lying open flat to closed, "
+     "but no further at either end. And the four screw holes are too small: make them 5 mm "
+     "instead of 4 mm.",
+     "nothing", "import_file ground joint|as_built_joint", "create_sketch extrude", {}),
+    ("I measured an old plate and drew it on paper. Please make it, everything in inches: "
+     "4 long, 2 1/2 wide and 3/8 thick. Seen from above, the top right corner is cut off "
+     "at 45 degrees, 1/2 along both sides, and the bottom right corner is round with a "
+     "radius of 1/2. On the left are two holes of 17/64 right through, both 1/2 from the "
+     "left side, one 3/4 from the bottom and one 3/4 from the top. On the right is a slot "
+     "right through, lying along the length, 1 1/4 long from end to end and 5/16 wide, its "
+     "middle 1 1/4 from the right side and halfway up. When I look up a size later, I want "
+     "to read inches.",
+     "nothing", NEW + " hole", "inspect_design revolve", {}),
+    ("I want to fold a box with a lid from sheet steel of 1 mm. The box is 120 mm long, 80 "
+     "mm wide and 40 mm high on the outside and open at the top, and its corners may stay "
+     "open. The lid goes over it as on a shoe box: a flat top with a side of 12 mm hanging "
+     "down all around, and at most half a millimetre of room between the lid and the box "
+     "on each side. Box and lid are two parts, the lid in its place on the box. For the "
+     "laser cutter I need the flat shape of both, as they are before folding.",
+     "nothing", "new_design flange flat_pattern", "plastic_rule", {}),
+    ("Make me a model of a small winch: a base plate of 120 x 80 mm, 8 mm thick; two "
+     "uprights, 8 mm thick, standing on it with 60 mm between them; a round shaft of 10 mm "
+     "that goes through both, with its middle 50 mm above the base plate; a round drum of "
+     "40 mm across on the shaft, between the uprights; and a crank at one end of the "
+     "shaft, outside. That makes six parts. When I turn the crank, the shaft and the drum "
+     "have to turn with it, and everything else stands still. I also need a drawing on A4 "
+     "with a list of all the parts.",
+     "nothing", NEW + " new_component as_built_joint|joint create_drawing", "", {}),
+    ("I have a wooden drawer that is 412 mm wide inside and 300 mm deep. Please design a "
+     "divider that I can 3D print in two pieces, 60 mm high and 3 mm thick, with a notch "
+     "in the middle so that the two pieces cross each other.",
+     "nothing", NEW, "", {}),
+    ("My neighbour gave me the STEP file of his lamp foot. Bring it into Fission 180 and "
+     "tell me how heavy it would be in aluminium.",
+     "nothing", "import_file physical_properties", MAKES.replace(" new_design", ""), {}),
+    ("We are building a robot at school. We need a motor mount: a plate of 60 x 60 x 5 "
+     "with a hole of 22 mm in the middle and four M3 holes on a circle of 31 mm, and at "
+     "one side it goes up as an L, 40 mm high, with two slots of 4 mm for adjusting.",
+     "nothing", NEW + " hole", "revolve", {}),
+    ("Can you make a small wheel for my trolley? Outside 80 mm, 24 mm wide, with a hub of "
+     "30 mm and a hole of 8 mm in it, five spokes, and the rim should be 6 mm thick.",
+     "nothing", NEW, "", {}),
+    ("I would like a folded tray from 1.5 mm aluminium for my workbench, 300 long, 200 "
+     "wide, the sides 30 high, with holes of 5 mm in the back side to hang it on the wall. "
+     "Please also give me the DXF for the laser cutter.",
+     "nothing", "new_design flange hole flat_pattern export_flat_pattern", "plastic_rule", {}),
+    ("Please make a model of a scissor: two equal blades with a hole of 5 mm, a pin "
+     "through both, and when I pull on one handle it should turn around the pin.",
+     "nothing", NEW + " new_component as_built_joint|joint", "", {}),
+    ("I want a lid for a food box, made in a mould from plastic, 150 x 100 mm with round "
+     "corners of 15 mm, 12 mm high and 1.8 mm thick, with a rim inside that goes into the "
+     "box.",
+     "nothing", "new_design extrude shell draft", "flange", {}),
+    ("Draw me a flat sheet for a workshop, A3, of a shaft that is 200 mm long: 30 mm "
+     "across for the first 80 mm, 25 mm for the next 70 and 20 mm for the rest. The part "
+     "does not exist yet, so make that first.",
+     "nothing", NEW + " create_drawing", "", {}),
+    ("I need a hose nozzle: it starts at 25 mm outside and gets narrower to 12 mm over a "
+     "length of 70 mm, the wall is 2 mm everywhere, and at the wide end there is a collar "
+     "of 35 mm and 5 mm thick.",
+     "nothing", "new_design revolve|loft", "pipe", {}),
+    ("Could you make a picture frame for a photo of 10 x 15 cm? The frame is 20 mm wide "
+     "and 12 mm deep, and at the back there is a step so that the glass and the photo can "
+     "lie in it.",
+     "nothing", NEW, "", {}),
+]  # fmt: skip
+
 
 def wrong(row, plan):
     """What is wrong with a plan (approach_core.plan's answer) for a row: [words], [] when
