@@ -378,8 +378,10 @@ def _depend(obj, tie):
 
 def _store_point(obj, point, tie=""):
     """The index of `point` (a stored point there is shared), adding it if new."""
-    points = [_tuple(p) for p in obj.Points]
-    index = core.join_index(points, point)
+    from . import sketch3d_constrain as constrain
+
+    points = constrain.current(obj)  # (where they are now, not where they were first put)
+    index = core.join_index(points, point, 1e-7)
     if index is not None:
         return index
     if tie and core.is_include_tie(tie) and not _depend(obj, tie):
@@ -607,7 +609,9 @@ def tie_point(sketch, point, tie):
     obj = curves_of(sketch)
     if obj is None or not tie:
         return
-    index = core.join_index([_tuple(p) for p in obj.Points], point)
+    from . import sketch3d_constrain as constrain
+
+    index = core.join_index(constrain.current(obj), point, 1e-7)
     if index is None:
         return
     ties = list(obj.PointTies) + [""] * (len(obj.Points) - len(obj.PointTies))

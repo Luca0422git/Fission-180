@@ -792,6 +792,7 @@ def _movers(model, wrong, points):
         if not own:
             continue
         if c.kind in (RADIUS, DIAMETER):
+            ends.update(own[0])  # the arc changes, the lines it joins stay
             continue
         if c.kind in (COINCIDENT, MIDPOINT, DISTANCE) and model.point_of(c.refs[0]) is not None:
             if own[0] == model.points_in(c.refs[0]) and len(own) > 1 and len(own[-1]) > 1:

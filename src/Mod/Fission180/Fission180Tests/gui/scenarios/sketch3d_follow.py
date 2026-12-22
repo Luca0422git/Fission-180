@@ -366,7 +366,7 @@ def j_undone():
 def tied_index():
     obj = curves()
     for i, t in enumerate(obj.PointTies):
-        if t.startswith("v:"):
+        if t.startswith("v:") and t != "v:-1:1":  # (not the point on the origin: tied too)
             return i, t
     return None, ""
 

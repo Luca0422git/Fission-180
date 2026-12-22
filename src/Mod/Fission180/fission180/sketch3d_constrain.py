@@ -772,8 +772,7 @@ def corner_lines(obj, point):
 def fillet(obj, point, radius, formula=None):
     """Round the corner where two 3D lines meet: an arc of `radius` (mm) tangent to both, held
     by Tangent at both ends and a radius dimension (Fusion's Sketch Fillet). The corner stays
-    as a point on both lines when something is measured from it or tied to it. Returns the
-    arc's number. ValueError with the reason."""
+    as a point on both lines. Returns the arc's number. ValueError with the reason."""
     from . import parameters, sketch3d, sketch_companions
 
     sketch = sketch_companions.owner(obj)
@@ -784,7 +783,7 @@ def fillet(obj, point, radius, formula=None):
     pairs = [list(p) for p in core.pairs(list(obj.Lines))]
     (l1, e1), (l2, e2) = corner
     c1, c2 = pairs[l1][e1], pairs[l2][e2]
-    start, middle, end, _centre = solver.fillet(
+    start, middle, end, centre = solver.fillet(
         now[c1], now[pairs[l1][1 - e1]], now[pairs[l2][1 - e2]], radius
     )
     count = len(now)
@@ -796,19 +795,20 @@ def fillet(obj, point, radius, formula=None):
     arcs = list(getattr(obj, sketch3d.ARCS, []) or [])
     sketch3d.set_arcs(obj, arcs + [core.curve_text([count, count + 1, count + 2])])
     arc = len(arcs)
-    # the corner, when something still speaks of it
-    named = {r for c in constraints(obj) if c is not None for r in c.refs}
+    # the corner stays as a point on both lines: what was measured to it still is, and another
+    # radius later finds the same corner (without it the lines turn a little to meet it)
     used = {i for pair in pairs for i in pair}
     for text in list(obj.Splines) + arcs:
         used.update(core.parse_spline(text))
     new = []
     corners = sorted({c1, c2})
     for i in corners:
-        if i in used or not ("p%d" % i in named or ties[i]):
+        if i in used:
             continue
         sketch3d.stand_alone(obj, i)
         new += ["coincident|p%d,l%d" % (i, l1), "coincident|p%d,l%d" % (i, l2)]
-    c = Constraint(solver.RADIUS, ["a%d" % arc])
+    # (its text beside the arc's centre, off the lines)
+    c = Constraint(solver.RADIUS, ["a%d" % arc], label=core.mul(core.sub(centre, middle), 0.8))
     _make_dimension(obj, c, radius)
     new += ["tangent|l%d,t%ds" % (l1, arc), "tangent|l%d,t%de" % (l2, arc), c.text()]
     _property(obj, "App::PropertyStringList", CONS, "Constraints and dimensions of the 3D curves")

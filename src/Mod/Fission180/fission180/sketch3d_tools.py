@@ -106,7 +106,8 @@ class Pick3D(ui.Line3D):
         return sketch3d.curves_of(self.sketch)
 
     def candidates(self, pos):
-        """[Item] under widget pixel `pos`, best first: points, then curves (3D before flat),
+        """[Item] under widget pixel `pos`, best first: points, then curves (of two
+        that lie on each other as seen, the flat one: the sketch seen from above works as ever),
         a plane's square, a face or edge of the design."""
         v = ui.View3D(self.session)
         here = (pos.x(), pos.y())
@@ -118,18 +119,21 @@ class Pick3D(ui.Line3D):
             d = math.hypot(s[0] - here[0], s[1] - here[1])
             if d <= reach:
                 item.point = at
-                points.append((d + (0.5 if item.is_flat else 0.0), item))
+                points.append((d + (0.0 if item.is_flat else 0.5), item))
 
         def curve(poly, item):
             found = core.polyline_nearest(here, poly, [v.screen(p) for p in poly])
             if found is not None and found[0] <= reach:
                 item.shape = poly
-                lines.append((found[0] + (0.5 if item.is_flat else 0.0), item))
+                lines.append((found[0] + (0.0 if item.is_flat else 0.5), item))
 
         obj = self.curves()
         if obj is not None:
             at = sketch3d.resolved_points(obj, self.sketch)
+            ties = list(obj.PointTies)
             for i, p in enumerate(at):
+                if i < len(ties) and ties[i].startswith("v:"):
+                    continue  # (tied to a point of the sketch: that one is picked)
                 point(p, Item(POINT, "p%d" % i))
             layer = ui.layer(self.session)
             for (kind, n), poly in layer.curve_polylines():
@@ -420,6 +424,8 @@ class Dimension3D(Pick3D):
                 return solver.Constraint(solver.DIAMETER if closed else solver.RADIUS, [ref])
             if kind == LINE and ref[0] in "lh":
                 ends = ["p%d" % i for i in m.points_in(ref)]
+            if kind == POINT and ref != "O":
+                ends = ["O", ref]  # a point alone: from the origin, as the flat tool
         elif all(i.kind == POINT for i in items):
             ends = refs
         if ends is not None:
