@@ -40,6 +40,12 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 | Combine > Join of bodies that do not touch | - | one body of two pieces, no word (what Fusion does: not confirmed) | left |
 | File > Open: damaged, empty, text, picture, F3D, SolidWorks, no file ending | says what it is | each has its sentence; a design that is gone was called "damaged", a bad STEP file said "Cannot read STEP file" twice over | fixed (`drop_files` B, D) |
 | Files dragged from the file manager onto the window | open | FreeCAD's "STEP Import Settings" with a "CodePage", or "Select Module"; a STEP file's parts loose in the design in front | fixed: as File > Open, a tab each, one message for the others (`drop_files`) |
+| Right click on a face, an edge or a curve with nothing selected, then Press Pull, Create Sketch, Look At, Fillet, Hide, Delete | on that thing (Autodesk's API page of the menu: its context is what was clicked over) | the menu was about nothing: "select a face first" | fixed: `right_click.py`, scenario `right_click_takes`. Something selected already stays selected (which of the two Fusion takes: not confirmed); Esc, Undo and Fit let the thing go |
+| The list under the ring | every row | the window was 640 px high whatever was in it: on a part the last four rows (Reset Orbit Center, Edit Feature, Rebuild with Timeline, Create Selection Set) were cut off at every window size | fixed (A) |
+| The right-click menus of the browser (design, units, views, origin, bodies, a body, sketches, a sketch) and of the timeline | each its own | each has its own | ok |
+| The ribbon at 1366, 1200, 1024, 900 and 809 px (the smallest), every tab | nothing lost | icons leave one by one down to one a panel, no panel is lost; under about 1000 px the longest names (CONFIGURE, CONSTRUCT) are cut by a few letters | ok, the cut names left |
+| The workspace list | the workspaces, a tick at the open one | Design, Animation, Simulation, Manufacture, Drawing, View | ok |
+| Save As | v1 of its own, the open design is that file, a place that refuses is said | covered by `versions_save` 8 and `files_save_safe` 4 | ok |
 | Shift+H (Autodesk Assistant), Ctrl+Alt+A (comments) | need Autodesk's cloud | nothing | left out |
 | Ctrl+W | not in Autodesk's list | nothing | left as it is |
 | `drawing_deleted_hole`: "said in one plain sentence []" (GitHub, run 51024792666) | - | the test: the sentence comes with the sheet's later look (up to 1.5 s after the hole went), the check did not wait for it | fixed: the step waits for the sentence |
@@ -48,7 +54,6 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 
 (kept up to date, for whoever goes on)
 
-- Save As, live; the ribbon at narrow widths; the marking menu on every kind of thing.
 - Gap rows G-11, G-23, G-35, G-88, G-90, G-91, G-92 against the code; G-68 (floating dialogs): what it takes.
 - Preferences: what each setting does, after a restart too. Mistakes in joints, parameters, assemblies and drawings.
 - `look_unchanged` fails before this branch too (0.65 %: the CONFIGURE panel, the window's own buttons and
