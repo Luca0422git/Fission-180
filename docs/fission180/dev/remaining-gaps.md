@@ -55,6 +55,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 27 | G-30 | shell-draft-scale | No non-uniform scale of a sketch | Low | S |
 | 29 | G-32 | insert-export | DWG needs a free converter (none bundled) | Low | S |
 | 30 | G-33 | insert-export | The decal's scale arrow has no value box | Low | S |
+| 28 | G-31 | surface | Surface Extrude All counts the bodies visible when the step was made | Low | S |
 | 31 | G-34 | inspect | Analyses other than Zebra refuse mesh bodies (only Zebra is documented for meshes) | Low | S |
 | 32 | G-35 | ui-shell | File menu: no Upload, New Design from File, Save As Latest, New Drawing Template, View submenu (show / hide panels, Reset to Default Layout); ViewCube: no Set Current View as Front / Reset Front | Low | S |
 | 34 | G-37 | timeline-browser | Groups cannot nest; no New Body command | Low | S |
@@ -74,7 +75,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 57 | G-57 | insert-export | A linked copy can be edited in place (Fusion: Edit In Place on a linked component) | Low | M |
 | 58 | G-58 | mesh | No contextual ribbon tab for mesh Direct Edit (one dialog); Move is an arrow, not Fusion's triad | Low | M |
 | 59 | G-59 | mesh | No Remesh / Reduce on picked face groups; no Shift+F face-group colours; no Convert Face Groups (MODIFY) | Low | M |
-| 60 | G-60 | misc | A decal on a component's copy is listed only under the original; a face that changes shape and moves in one step may lose its decal (red, Select Face puts it back) | Low | M |
 | 61 | G-61 | ui-shell | No COMMENTS panel (Fusion's comments are a cloud feature: probably out of scope, ask Luca) | Low | M |
 | 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
 | 64 | G-87 | sketch | No Project / Include > Intersection Curve; no AutoConstrain | Low | M |
@@ -82,7 +82,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 66 | G-91 | browser | A component's right-click menu has no Save Copy As, Open, Edit In Place, Ground to Parent, Rigid Group or Display Detail Control (a body's neither); the Design top node has no Show All Components, Physical Material, Appearance or Properties; a sketch has no Show Profile or Show Dimensions | Low | M |
 | 68 | G-63 | sketch | 3D curves have no constraints, dimensions, arcs or typed length / angle | Low | L |
 | 69 | G-64 | direct-modify | Features in a direct design cannot be edited | Low | L |
-| 70 | G-65 | insert-export | No SAT / SMT / F3D / FBX / USD (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
+| 70 | G-65 | insert-export | SAT only for bodies with flat faces (how ACIS writes curves is not published); no SMT, SAB, SketchUp, Inventor (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
 | 71 | G-66 | configure | No CONFIGURE panel (Create Configured Design, Configuration Table: variants of one design from a table). (Fusion's two "Axis Perpendicular ... at Point" entries are one in Fission 180, which does both: parity/inspect.md) | Low | L |
 | 72 | G-67 | misc | No adsk add-in API (Fusion's scripts do not run) | Low | L |
 | 73 | G-68 | ui-shell | Dialogs are docked, not floating | Low | L |
@@ -192,3 +192,7 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   checked: `timeline_parity_check.py`), G-47 (`pattern_adjust_*` models). G-37 was no gap: in Fusion "a
   group cannot contain another group" (its API help for `TimelineGroups.add`, as quoted on
   Autodesk's forum) and it has no New Body command (bodies come from Create's tools).
+- **files** (parity/files, 2026-12-22): G-38 (Get Latest for one reference, Close All asks as closing a tab
+  does, folder cards dragged; Move / Copy of folders was there since wave 7), G-32 (DWG in and out through a
+  free converter, with help to get one), G-33 (value box on the decal's scale arrow), G-60 (decals listed in
+  every copy, kept when a face moves and changes shape at once), G-65 but for curved SAT (FBX, USD, flat SAT).

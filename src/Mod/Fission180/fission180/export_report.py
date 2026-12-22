@@ -168,7 +168,7 @@ def _written(doc, key, scope, target, chosen):
     if key == "step":
         written, hidden_comps, _comps = _step_written(doc, scope, target)
         return written, hidden_comps
-    if key in ("iges", "brep"):
+    if key in ("iges", "brep", "sat"):
         return exchange._bodies_of_scope(doc, scope, target), []
     if scope == "component":
         return exchange.mesh_bodies_of(doc, target), []
@@ -261,7 +261,7 @@ def design_facts(doc, objects=None, fmt="step", unit="Millimeter", per_body=Fals
         out["names_lost"] = step_names_lost(doc, scope, target)
     elif key == "iges":
         out["names_lost"] = iges_names_lost(solids)
-    elif key == "brep":
+    elif key in ("brep", "sat"):
         out["names_lost"] = len(solids)  # one compound of solids: no names at all
     if key == "step":
         try:
@@ -806,7 +806,7 @@ def mesh_import_facts(path, mesh, unit=None):
     try:
         from . import insert
 
-        known = insert.facts_of_3mf(path) if ext == ".3mf" else None
+        known = insert.facts_of_3mf(path) if ext in insert.OWN_READERS else None
         if known is not None:  # (read by Insert Mesh just now)
             out.update({k: known[k] for k in ("objects", "colours", "file_unit")})
         elif ext == ".3mf":
