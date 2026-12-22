@@ -71,7 +71,8 @@ Left:
   (`EditModeGeometryCoinConverter.cpp`), needs a full build. Harmless.
 - FreeCAD's errors there when a rim is dragged onto its middle: the shape goes back; silencing
   them would hide our own warnings.
-- FLAKY
+- `sketch_value_new_params` failed once in 6 runs on a busy machine then. It passed both runs now, but
+  was not repeated under load, so its cause is still not known.
 
 ## Not reproduced
 

@@ -12,7 +12,7 @@ run). Then the speed of sketches with 200, 500 and 1000 curves.
    what came (the gasket's holes are not evenly spaced, the spanner's handle is 20 wide, not 12).
 3. Fixed 2026-12-22: Extrude of a 1000 pole outline measured a slice of it in 13 s, four times over,
    to choose Join or Cut. 0.2 s now, same answers (`extrude_bodies._light_face`). Making the
-   body itself (about 15 s for the surfboard's fin) is FreeCAD's boolean: needs a full build.
+   body itself (OK takes about 13 s for the surfboard's fin) is FreeCAD's boolean: needs a full build.
 4. For the merge: `tools/fission180/parity.py`, THEN `tools/fission180/make_ai_docs.py`.
 
 ## The twelve
@@ -142,6 +142,18 @@ On this branch with `develop` of 2026-12-22 18:15 (7c95e7df) merged in:
   (`replay_08_metric_bolt`: the machine was busy, 2 of 2 alone; `sketch_text_drag_lost`: a real
   fault, fixed). Failed: `replay_03_surfboard` (too slow, fixed) and `ribbon_customize` (passes now).
   They were not all run again after the merge.
+
+Closing the open lists (all sketch reports), on `develop` f22f4557 merged in:
+
+- 18 scenarios PASS, among them `sketch_twice_there` (342), `sketch3d_turned_plane` (19),
+  `sketch3d_delete`, `sketch3d_include_edit`, `sketch_undo_half_way`, `replay_03_surfboard`.
+- Before that merge all 188 sketch and extrude scenarios: 186 PASS; `sketch2_3d` and
+  `sketch3d_follow` failed by the new turning balls, fixed, they pass.
+- headless summary: 1216 calls, 0 failed; agent 212, 0 failed; rebuild 193, 0 failed; docs 282, 7
+  failed (drawings, a sheet metal rule).
+- Unit, the files of these areas: Ran 1921 tests; failed `test_ai_docs_contract` (pages to be made
+  again) and `test_ai_assembly_freecad` (joint limits). These two groups are areas this branch does
+  not touch; they were not compared with plain `develop`.
 
 ## Change list
 
