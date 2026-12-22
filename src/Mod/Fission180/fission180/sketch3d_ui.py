@@ -90,7 +90,15 @@ class View3D:
 
     def facing(self, local):
         """(right, up, mm per pixel): the screen's directions at sketch point `local`, in
-        sketch coordinates (a snap dot faces the viewer)."""
+        sketch coordinates (a snap dot faces the viewer). In the headset: its own (the 3D
+        view's camera is the laser's, or one nobody sees)."""
+        world = self.place.multVec(_vec(local))
+        axes = pointer.drawn_axes(self.view, world)
+        size = pointer.drawn_pixel_mm(self.view, world)
+        if axes and size:
+            inv = self.inverse.Rotation
+            right, up = (_tuple(inv.multVec(App.Vector(*axis))) for axis in axes)
+            return right, up, size
         try:
             rot = self.view.getCameraOrientation()
             inv = self.inverse.Rotation
@@ -101,9 +109,20 @@ class View3D:
         a = self.screen(local)
         b = self.screen(core.add(local, right))
         d = math.hypot(a[0] - b[0], a[1] - b[1])
-        return right, up, (1.0 / d if d > 1e-9 else self.mm_per_px(local))
+        return right, up, (1.0 / d if d > 1e-9 else self._camera_mm(local))
+
+    def pixel_share(self, local):
+        """How many of the view's pixels one pixel of what is drawn at `local` covers: 1 on the
+        desktop; in the headset things have the headset's size, the laser its own camera."""
+        drawn = pointer.drawn_pixel_mm(self.view, self.place.multVec(_vec(local)))
+        return drawn / self._camera_mm(local) if drawn else 1.0
 
     def mm_per_px(self, local):
+        """Millimetres a pixel covers at `local`, for what is drawn that many pixels big."""
+        drawn = pointer.drawn_pixel_mm(self.view, self.place.multVec(_vec(local)))
+        return drawn or self._camera_mm(local)
+
+    def _camera_mm(self, local):
         a = self.screen(local)
         b = self.screen(core.add(local, (1.0, 0.0, 0.0)))
         c = self.screen(core.add(local, (0.0, 1.0, 0.0)))
@@ -1019,7 +1038,10 @@ class Manipulator:
             return None
         v = View3D(self.session)
         best = None
+        _origin, direction = v.ray(pos)
         for plane in core.PLANES:
+            if core.edge_on(direction, plane):
+                continue  # (a line on the screen, and nothing could be drawn on it from here)
             poly = [v.screen(p) for p in self.corners[plane]]
             if core.point_in_polygon(pos.x(), pos.y(), poly):
                 x, y = (sum(c[i] for c in poly) / len(poly) for i in (0, 1))
@@ -1434,6 +1456,13 @@ class Line3D(draw.DrawTool):
     # -- the mouse ----------------------------------------------------------------------------
     def pressed(self, snap, view):
         plane = self.manipulator.plane_at(self.press_pos) if self.press_pos is not None else None
+        last = self.chain[-1][0] if self.chain else None
+        if snap is not None and snap.on == "point" and (
+            last is None or core.length(core.sub(snap.point, last)) > 1e-9
+        ):
+            # (a point under the pointer before the square that begins there: an arc started at
+            # the end of the last line only changed the plane)
+            plane = None
         self._plane_press = plane
 
     def released(self, press_snap, snap, moved):

@@ -1745,6 +1745,43 @@ SKETCH = [
         "contains": ["V curve"],
     },
     {
+        "tool": "create_curve_sketch",
+        "save": "k8",
+        "args": {"plane": "XZ", "curves": [{"line": [40, 30, 80, 40]}]},
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "k9",
+        "args": {"plane": "XY", "offset": 60, "curves": [{"circle": [60, 0, 3]}]},
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$k9", "kind": "intersection_curve", "curves": [0],
+            "with_sketch": "$k8", "with_curves": [0],
+        },
+        "contains": ["1 3D curve where they meet"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$k9", "kind": "intersection_curve", "curves": [0],
+            "of": "$cyl", "faces": {"normal": [0, 0, 1], "count": 1},
+        },
+        "contains": ["3D curve"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {"sketch": "$k9", "kind": "spun_profile", "of": "$cyl", "axis": "H"},
+        "contains": ["curves of the outline"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {"sketch": "$k9", "kind": "spun_profile", "of": "$cyl", "axis": "Z_Axis"},
+        "expect": "error",
+        "contains": ["does not run along the sketch plane"],
+    },
+    {
         "tool": "sketch_project",
         "args": {"sketch": "$k6", "kind": "project"},
         "expect": "error",

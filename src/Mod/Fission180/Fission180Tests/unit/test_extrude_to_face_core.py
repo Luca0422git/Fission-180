@@ -123,9 +123,11 @@ class PlanTests(unittest.TestCase):
         p = core.plan("height", 9.0, opts(extent="to_object"))
         self.assertEqual((p["action"], p["side"]), ("to_object", 1))
         self.assertEqual(p["note"], "Ends on the face (To Object)")
-        # a point is no To Object target: the distance is set instead
+        # a point too (Autodesk forum: "'To Object' supports only Face, Body and Vertex")
         q = core.plan("height", 9.0, opts(extent="to_object"), "point")
-        self.assertEqual((q["action"], q["value"]), ("distance", 9.0))
+        self.assertEqual((q["action"], q["side"]), ("to_object", 1))
+        r = core.plan("height", 9.0, opts(), "point")  # Extent Distance: its height, once
+        self.assertEqual((r["action"], r["value"]), ("distance", 9.0))
 
     def test_curved_face_switches_to_to_object(self):
         p = core.plan("object", 14.0, opts(), "curved")

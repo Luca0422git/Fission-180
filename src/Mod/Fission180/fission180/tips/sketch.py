@@ -520,9 +520,27 @@ TIPS = {
             "Pick the Projection Type, then OK (or Enter).",
         ],
         "tips": [
-            "The 3D curves cannot be dimensioned in the sketch: sketches are flat.",
+            "Along Vector goes square to the sketch; press Direction and click an edge, an axis, a "
+            "sketch line, a flat face or a plane to go another way.",
+            "The curves are drawn as soon as both are picked, before OK.",
         ],
         "picture": "sketch_project_surface.png",
+    },
+    "Fission180_SketchSpunProfile": {
+        "summary": "Draw the outline a body sweeps when it is spun about an axis.",
+        "what": "Works out how far the body reaches from the axis at every height and brings that "
+        "outline into the sketch as purple curves with a closed profile. Use it for turning, or to "
+        "cut the room a turning part needs out of the part around it.",
+        "steps": [
+            "In a sketch that holds the axis, click the bodies, then Next (or Enter).",
+            "Click the axis: one of the sketch's two axes, a straight edge or a round face.",
+            "Tick Flip for the other side of the axis; OK (or Enter).",
+        ],
+        "tips": [
+            "Tolerance is how far the outline may lie from the body where it is no line or arc.",
+            "The outline follows when the body changes.",
+        ],
+        "picture": "sketch_spun_profile.png",
     },
     "Fission180_SketchIsoparametricCurve": {
         "summary": "Draw a face's U or V curve through the place you click.",
@@ -547,7 +565,7 @@ TIPS = {
         "steps": [
             "Draw the two views in two sketches on planes at an angle, then open a third sketch.",
             "Click the curves of the first sketch, then Next (or Enter).",
-            "Click the curves of the other sketch, or faces.",
+            "Click the curves of the other sketch, faces or a plane.",
             "Click OK or press Enter.",
         ],
         "tips": [

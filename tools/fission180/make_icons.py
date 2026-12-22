@@ -1475,6 +1475,17 @@ def _():
     )
 
 
+@icon("sk_spun")
+def _():
+    # a part on its axis, the turn arrow, the outline it sweeps on one side
+    return (
+        poly([(16, 16), (26, 12), (30, 34), (16, 38)], GREY[1])
+        + line(20, 4, 20, 44, ORANGE, 1.6, 'stroke-dasharray="5 3"')
+        + path("M20 10 L38 10 L38 38 L20 38", POINT, 2.4)
+        + path("M10 8 Q20 1 30 6", STROKE, 1.8)
+    )
+
+
 # constraints (red-orange glyphs, like constraint markers in the canvas)
 @icon("c_coincident")
 def _():

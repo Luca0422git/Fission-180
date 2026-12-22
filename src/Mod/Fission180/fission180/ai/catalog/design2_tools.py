@@ -1029,6 +1029,8 @@ COVERAGE = {
         "Intersect": "sketch_project (intersect)",
         "Include 3D Geometry": "sketch_project (include_3d)",
         "Project to Surface": "sketch_project (project_to_surface)",
+        "Intersection Curve": "sketch_project (intersection_curve)",
+        "Spun Profile": "sketch_project (spun_profile)",
         "Isoparametric Curve": "sketch_project (isoparametric)",
         "Fit Curves to Mesh Section": "fit_mesh_section",
         "Intersection Curve": "sketch_project (intersection_curve)",

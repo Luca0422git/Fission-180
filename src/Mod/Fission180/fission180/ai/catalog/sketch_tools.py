@@ -540,7 +540,7 @@ _XYZ = kit.lengths(3, "[x, y, z] in the sketch's coordinates: x, y on its plane,
 CURVES_3D = ("line", "arc", "circle", "spline")
 KINDS_3D = (
     "coincident", "midpoint", "fix", "parallel", "perpendicular", "collinear", "tangent",
-    "equal", "concentric",
+    "equal", "concentric", "symmetric", "curvature",
 )
 SKETCH_3D_KEYS = ("curves", "fillets", "handles", "constraints", "dimensions", "values", "move",
                   "delete")
@@ -608,11 +608,13 @@ define(
                 obj(
                     {
                         "kind": enum(KINDS_3D),
-                        "items": array({"type": ["string", "object"]}, "what it is on", 1, 2),
+                        "items": array({"type": ["string", "object"]}, "what it is on", 1, 3),
                     },
                     ["kind", "items"],
                 ),
-                "parallel / perpendicular also take a plane or flat face; coincident a face",
+                "parallel / perpendicular also take a plane or flat face; coincident a face; "
+                "symmetric: the two things, then the line or plane between them; curvature: a "
+                "spline and the line, arc or spline it joins",
             ),
             "dimensions": array(
                 obj(
@@ -1013,6 +1015,7 @@ KIND_TITLES = {  # the SKETCH tab's names of sketch_modify / sketch_pattern / sk
     "include_3d": "Include 3D Geometry",
     "intersect": "Intersect",
     "project_to_surface": "Project to Surface",
+    "spun_profile": "Spun Profile",
     "isoparametric": "Isoparametric Curve",
     "intersection_curve": "Intersection Curve",
 }
@@ -1220,6 +1223,7 @@ PROJECT_KINDS = (
     "project_to_surface",
     "isoparametric",
     "intersection_curve",
+    "spun_profile",
 )
 
 
@@ -1229,6 +1233,7 @@ PROJECT_USES = {
     "intersect": ("faces", "edges", "body", "of"),
     "project_to_surface": ("faces", "curves", "of", "along"),
     "isoparametric": ("faces", "of", "direction", "fraction", "count"),
+    "spun_profile": ("of", "axis", "tolerance", "flip"),
     "intersection_curve": (
         "curves",
         "from_sketch",
@@ -1246,7 +1251,7 @@ def _extra_project(args, problems):
         kit.unused(
             args, PROJECT_USES[kind], kind, problems,
             common=("sketch", "kind", "name", "work"),
-            defaults={"body": False, "linked": True, "along": "closest", "direction": "U"},
+            defaults={"body": False, "linked": True, "along": "closest", "direction": "U", "flip": False},
         )
     if kind == "isoparametric" and "count" in args and "fraction" in args:
         problems.append("give fraction (one curve) or count (curves spread evenly), not both")
@@ -1261,6 +1266,8 @@ def _extra_project(args, problems):
         problems.append("intersect needs faces, edges or body")
     if kind == "project_to_surface" and not ("faces" in args and "curves" in args):
         problems.append("project_to_surface needs faces (to land on) and curves (indexes)")
+    if kind == "spun_profile" and not ("of" in args and "axis" in args):
+        problems.append("spun_profile needs of (the body that is spun) and axis")
     if kind == "isoparametric" and "faces" not in args:
         problems.append("isoparametric needs faces (one face)")
     if kind == "intersection_curve":
@@ -1277,7 +1284,7 @@ define(
     "Project / Include",
     "sketch",
     "SKETCH > CREATE > Project / Include (Project, Intersect, Include 3D Geometry, Project to "
-    "Surface, Isoparametric Curve, Intersection Curve)",
+    "Surface, Isoparametric Curve, Intersection Curve, Spun Profile)",
     "Bring model geometry into a sketch; it follows the model. project: edges / faces (their "
     "outline) / body (every edge) of body of (default: the sketch's body; another body or "
     "component works too) flattened onto the sketch (purple, they make profiles); "
@@ -1291,8 +1298,8 @@ define(
     "of one face (direction, fraction 0..1 or count spread evenly); intersection_curve: the "
     "3D curve where curves of one sketch (curves, of from_sketch, default this one) meet curves of "
     "another sketch at an angle to it (with_sketch, with_curves) or faces, each stretched along its "
-    "sketch's normal: a side view and a top view give the path for sweep or pipe. Answers "
-    "what came in.",
+    "sketch's normal: a side view and a top view give the path for sweep or pipe; spun_profile: "
+    "the outline body of sweeps when spun about axis, as closed purple curves. Answers what came in.",
     schema(
         {
             "sketch": kit.step_id("the sketch"),
@@ -1318,6 +1325,16 @@ define(
             "with_curves": array(
                 integer(minimum=0), "intersection_curve: curve indexes of with_sketch", 1
             ),
+            "axis": string(
+                "spun_profile: H or V (the sketch's own horizontal or vertical axis), or the id of "
+                "a construction or origin axis"
+            ),
+            "tolerance": number(
+                "spun_profile: how far the outline may lie from the body, mm (default 0.01)",
+                minimum=0.001,
+                maximum=10,
+            ),
+            "flip": boolean("spun_profile: the other side of the axis", default=False),
             "along": enum(["closest", "normal"], "project_to_surface", default="closest"),
             "direction": enum(["U", "V"], "isoparametric", default="U"),
             "fraction": number("isoparametric: 0..1 across the face", minimum=0, maximum=1),

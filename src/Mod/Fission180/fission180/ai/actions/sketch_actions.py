@@ -2624,6 +2624,34 @@ def _not_projected(sketch, obj, sub):
     return "it cannot be laid flat onto the sketch's plane"
 
 
+def _spun(ctx, sketch, args):
+    """spun_profile: words."""
+    from ... import sketch_external, sketch_spun
+
+    body = ctx.body_of(args["of"])
+    if body is None:
+        raise UserError("spun_profile: %r is no body." % args["of"])
+    at_body, at_step = sketch_external.design_step(sketch, body)
+    part = at_step if at_body is not None else (getattr(body, "Tip", None) or body)
+    if part is None:
+        raise UserError(
+            "spun_profile: nothing solid of %s exists yet where %s is in the timeline. Use a sketch "
+            "made after it." % (body.Label, sketch.Name)
+        )
+    if args["axis"] in ("H", "V"):
+        axis = (sketch, args["axis"] + "_Axis")
+    else:
+        axis = (ctx.resolve(args["axis"], "axis"), "")
+    try:
+        count = sketch_spun.make(
+            sketch, [part], axis, args.get("tolerance", sketch_spun.TOLERANCE), args.get("flip", False)
+        )
+    except ValueError as exc:
+        raise UserError("spun_profile: %s." % str(exc).rstrip("."))
+    sketch.Document.recompute()
+    return "%d curves of the outline %s sweeps" % (count, body.Label)
+
+
 def _intersection_curve(ctx, sketch, args):
     """sketch_project's intersection_curve: (words, the object made)."""
     from ... import sketch_external, sketch_intersection, sketch_project
@@ -2780,6 +2808,8 @@ def sketch_project(ctx, args):
                     sketch_include3d.LABEL,
                 )
             return words, sketch_include3d.curves_of(sketch) if in_space else None
+        if kind == "spun_profile":
+            return _spun(ctx, sketch, args), None
         picks, _body = _model_picks(
             ctx, sketch, {k: args[k] for k in ("faces", "of") if k in args}, ("faces",)
         )

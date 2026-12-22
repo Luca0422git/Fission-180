@@ -22,7 +22,7 @@ Options (dict, see DEFAULTS):
   distance     mm along the profile normal; negative goes the other way (one side, two
                sides). Symmetric: each side's length ("half") or the total ("whole"),
                see measurement.
-  extent_object  (object, sub) where "to_object" ends: a face, a plane or a body
+  extent_object  (object, sub) where "to_object" ends: a face, a plane, a body or a point
   extend       To Object's Extend choice (Fusion): "face" To Selected Face (the face's surface
                extended, the default for a face), "adjacent" To Adjacent Faces (the face and
                the faces next to it, as they are: the extrusion follows the part's shape
@@ -1118,10 +1118,13 @@ def options_with_defaults(options):
 
 def object_kind(ref):
     """What a To Object pick is: "plane" (an origin or construction plane, a flat face's
-    plane is a face), "face" or "body" (a whole solid), or "" for nothing."""
+    plane is a face), "face", "point" (a corner, extrude_to_point.py) or "body" (a whole
+    solid), or "" for nothing."""
     if not ref or ref[0] is None:
         return ""
     obj, sub = ref
+    if (sub or "").startswith("Vertex"):
+        return "point"
     if obj.TypeId in PLANE_TYPES:
         return "plane"
     if sub and sub.startswith("Face"):
@@ -2255,11 +2258,22 @@ def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"
     return binder
 
 
-def _local_ref(body, feature, ref, helpers, old_refs, extend=""):
+def _local_ref(body, feature, ref, helpers, old_refs, extend="", profiles=()):
     """A reference FreeCAD may link from `feature` (same body); otherwise a hidden binder
     (re-used from the last update when there is one). To Adjacent Faces on a face of
-    another body: the binder carries the face and its neighbours (linked whole)."""
+    another body: the binder carries the face and its neighbours (linked whole). A point: a
+    helper that is the level of it (extrude_to_point.py)."""
+    from . import extrude_to_point
+
     obj, sub = ref
+    kept = [h for h in old_refs if extrude_to_point.is_level(h)]
+    if extrude_to_point.is_point(ref):
+        if kept:
+            old_refs.remove(kept[0])
+        helper = extrude_to_point.level(body, feature, ref, profiles, kept[0] if kept else None)
+        helpers.append(helper)
+        return (helper, "Face1")
+    old_refs[:] = [h for h in old_refs if h not in kept]
     if obj.TypeId in PLANE_TYPES and owner_body(obj) is body:
         return (obj, "")
     if owner_body(obj) is body:
@@ -2949,7 +2963,7 @@ def _update(feature, body, profiles, options, hide=True):
             continue
         if options[ext] == "to_object" and options.get(opt) is not None:
             refs[side] = _local_ref(
-                body, feature, options[opt], helpers, old_refs, extend_of(options, side)
+                body, feature, options[opt], helpers, old_refs, extend_of(options, side), profiles
             )
     # Helpers that are no longer needed go (a profile binder after "start: profile", ...).
     keep = {h.Name for h in helpers}
