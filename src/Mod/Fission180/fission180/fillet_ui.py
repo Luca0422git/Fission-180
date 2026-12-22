@@ -3283,6 +3283,8 @@ class BlendPanel(Panel):
                     self._preview()
             finally:
                 self._accepting_limit = False
+            if self._closed:
+                return False  # (Esc, or another command, ended the dialog while OK computed)
             self._show_sizes()
             obj = self.target
             if self.error or obj is None:
@@ -3309,7 +3311,7 @@ class BlendPanel(Panel):
             return True
         except Exception as exc:
             if self._closed and not closing:
-                return False  # (Esc, or another command, ended the dialog while OK computed)
+                return False  # (as above)
             self._accepted = False
             self._say("⚠ %s" % exc)
             return self._ok_refused()
