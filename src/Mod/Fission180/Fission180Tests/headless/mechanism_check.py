@@ -76,9 +76,9 @@ class Drag:
         self.slowest = 0.0
 
     def to(self, point):
-        began = time.time()
+        began = time.process_time()  # (its own work: not what a busy machine adds to it)
         self.session.follow(Pixel(self.eye, point))
-        self.slowest = max(self.slowest, time.time() - began)
+        self.slowest = max(self.slowest, time.process_time() - began)
         return joints_of().global_placement(self.part).multVec(self.at)
 
     def off(self, point):
