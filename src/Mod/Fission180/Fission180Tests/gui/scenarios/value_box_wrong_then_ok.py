@@ -2,7 +2,11 @@
 """Something that is no value typed in a dialog's box, then OK clicked at once: the dialog stays
 open and says why, in every dialog alike (2026-12-21: some closed, the step made with the number
 from before). A 4 x 3 x 1 box with a sketch on it; each dialog is opened from its command, "7 5"
-typed in its first number box that shows, OK clicked with the mouse, then Cancel."""
+typed in its first number box that shows, OK clicked with the mouse, then Cancel.
+
+Then a Fillet with Enter pressed again while OK still computes: made once, no error (the second
+one closed the dialog under the first: "QLabel already deleted", 2026-12-22), and Esc there drops
+it without an error."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
@@ -120,7 +124,57 @@ def cancel():
         h.task_button("Cancel")
 
 
+def fillet_open():
+    Gui.Selection.clearSelection()
+    pad = s["pad"]
+    upright = [
+        i + 1
+        for i, e in enumerate(pad.Shape.Edges)
+        if abs(e.BoundBox.ZLength - 10) < 1e-6 and e.BoundBox.XLength < 1e-6
+    ]
+    s["steps"] = len(h.body().Group)
+    Gui.Selection.addSelection(App.ActiveDocument.Name, pad.Name, "Edge%d" % upright[0])
+    Gui.runCommand("Fission180_Fillet")
+
+
+def meanwhile(act):
+    """`act` runs once, in the middle of what OK computes (where the window looks after the
+    keys)."""
+    p = panel()
+    real, went = p._preview, []
+
+    def busy(*args, **kwargs):
+        done = real(*args, **kwargs)
+        if not went:
+            went.append(act(p))
+        return done
+
+    p._preview = busy
+    return p, went
+
+
+def enter_twice():
+    p, went = meanwhile(lambda p: p._enter())
+    p._enter()
+    h.check("Enter again while OK computes", len(went) == 1, went)
+    h.check("the Fillet is made", panel() is None and p._accepted, (panel(), p._accepted))
+    h.check("once", len(h.body().Group) == s["steps"] + 1, [o.Name for o in h.body().Group])
+
+
+def esc_open():
+    s["pad"] = h.body().Tip
+    fillet_open()
+
+
+def esc_meanwhile():
+    p, went = meanwhile(lambda p: p._escape())
+    p._enter()
+    h.check("Esc while OK computes: nothing is made", len(h.body().Group) == s["steps"] and panel() is None,
+            ([o.Name for o in h.body().Group], panel()))
+
+
 steps = [setup]
 for command in DIALOGS:
     steps += [opened(command), wrong(command), cancel]
+steps += [fillet_open, enter_twice, esc_open, esc_meanwhile]
 h.run("value_box_wrong_then_ok", steps, paced_by="state")

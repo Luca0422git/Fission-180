@@ -700,13 +700,24 @@ def value_taken(field):
 
 
 def _with_refused_values(accept):
-    """A dialog's accept(): not with a value just typed that was refused (Panel._refused_ok)."""
+    """A dialog's accept(): not with a value just typed that was refused (Panel._refused_ok),
+    and not again inside itself: a second Enter (or preview.EnterKey's late one) while OK still
+    computed closed the dialog under the first ("QLabel already deleted", 2026-12-22). Another
+    command that starts then ends the dialog as before (finish)."""
 
     @functools.wraps(accept)
     def wrapped(self, *args, **kwargs):
+        # (by function: super().accept() in a dialog's own accept() is no second OK)
+        running = self.__dict__.setdefault("_accepts_running", [])
+        if accept in running and not getattr(self, "_ending_for_another", False):
+            return False
         if self._refused_ok():
             return False
-        return accept(self, *args, **kwargs)
+        running.append(accept)
+        try:
+            return accept(self, *args, **kwargs)
+        finally:
+            running.remove(accept)
 
     return wrapped
 

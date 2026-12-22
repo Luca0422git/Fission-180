@@ -3244,6 +3244,7 @@ class BlendPanel(Panel):
 
     # -- OK / Cancel ------------------------------------------------------------------------
     def accept(self):
+        closing = False
         try:
             # a size typed in the box next to an arrow and not taken yet (OK clicked, or
             # Enter over the view, while typing there): taken first, as its Enter would
@@ -3291,7 +3292,7 @@ class BlendPanel(Panel):
             if "Invalid" in state or "Error" in state or not shape_checks.is_valid(obj.Shape):
                 self.show_status()
                 return self._ok_refused()
-            self._accepted = True
+            self._accepted = closing = True
             # Panel.accept() without its plain recompute: a later step this edit broke (and
             # the dialog named) would print its failure to the Report view once more.
             self.cleanup()
@@ -3307,6 +3308,8 @@ class BlendPanel(Panel):
             log("%s done" % self.title)
             return True
         except Exception as exc:
+            if self._closed and not closing:
+                return False  # (Esc, or another command, ended the dialog while OK computed)
             self._accepted = False
             self._say("⚠ %s" % exc)
             return self._ok_refused()
