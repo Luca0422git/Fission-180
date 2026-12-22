@@ -271,6 +271,42 @@ def redone():
     h.check("redo: 2 mm", sm.near(sm.volume(s["body"]), 3000.0), sm.volume(s["body"]))
 
 
+def rules_with_a_parameter():
+    from fission180 import parameters
+
+    parameters.add_user(sm.doc(), "sheet", "mm", "3")
+    open_rules()
+
+
+def parameter_typed():
+    h.check("the field shows 2 mm", sm.rules_dialog().fields["thickness"].text() == "2 mm")
+    sm.rule_field("thickness", "sheet")
+    sm.click_rules_button("save")
+
+
+def plate_3mm():
+    h.check("a parameter is taken as the thickness", sm.rules_message() == "", sm.rules_message())
+    h.check("the plate: 3 mm", sm.near(sm.volume(s["body"]), 4500.0), sm.volume(s["body"]))
+    edit_steel()
+
+
+def parameter_shown():
+    shown = sm.rules_dialog().fields["thickness"].text()
+    h.check("the rule still says the parameter", shown == "sheet", shown)
+    sm.click_rules_button("save")
+
+
+def parameter_changed():
+    from fission180 import parameters
+
+    parameters.set_user(sm.doc(), "sheet", "2.5 mm")
+    sm.doc().recompute()
+
+
+def plate_follows():
+    h.check("the plate: 2.5 mm", sm.near(sm.volume(s["body"]), 3750.0), sm.volume(s["body"]))
+
+
 h.run(
     "sheetmetal_rules",
     [
@@ -313,6 +349,14 @@ h.run(
         undone,
         redo,
         redone,
+        rules_with_a_parameter,
+        edit_steel,
+        parameter_typed,
+        plate_3mm,
+        parameter_shown,
+        close,
+        parameter_changed,
+        plate_follows,
     ],
     paced_by="state",
 )
