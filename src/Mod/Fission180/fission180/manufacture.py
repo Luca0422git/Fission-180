@@ -1065,6 +1065,10 @@ def _open_sides(fr, chosen, bottom, reach):
                 side = side * -1.0
             if face.isInside(middle + side * 1e-3, 1e-6, True):
                 continue  # (an edge inside the floor)
+            # (most sides have their wall right there: a point tells, a boolean takes 10 ms)
+            probe = middle + side * 0.02 + V(0, 0, 0.02)
+            if any(shape.isInside(probe, 1e-6, False) for shape in fr.shapes):
+                continue
             low = V(0, 0, 1e-3)
             strip = Part.Face(
                 Part.makePolygon(

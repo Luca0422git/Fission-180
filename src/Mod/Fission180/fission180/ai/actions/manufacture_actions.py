@@ -401,6 +401,7 @@ def _play(setup, play, model, only=None):
     return rows
 
 
+_TOPS = {}  # the part's heights of the last setup asked about (_model_heights)
 _PLAYED = {}  # {which operations, as they were: (the stock's heights after them, the part's)}
 
 
@@ -535,7 +536,7 @@ def _deep_pass(op, removed):
         return ""
     if options["passes"].get("multiple_depths") or not options.get("tool"):
         return ""
-    heights = _cam().op_heights(op)
+    heights = (_cam().result(op).get("stats") or {}).get("heights") or _cam().op_heights(op)
     depth, step = heights["top"] - heights["bottom"], core.stepdown(options)
     if depth <= 1.5 * step + 1e-6:  # (a little over it is no harm)
         return ""
@@ -924,7 +925,13 @@ def _model_heights(setup, stock):
     from .. import workspaces_core as wc
 
     try:
-        return _cam().part_heights(setup, stock)
+        cam = _cam()
+        # (kept while the setup, its bodies and the grid are the same: a second on a big part)
+        key = (setup.Document.Uid, setup.Name, cam.setup_signature(setup))
+        key += (tuple(stock.box), stock.cell)
+        if _TOPS.get("key") != key:
+            _TOPS.update(key=key, heights=cam.part_heights(setup, stock))
+        return _TOPS["heights"]
     except Exception as exc:
         from ... import warn
 

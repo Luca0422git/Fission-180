@@ -29,6 +29,11 @@ class HeadlessHost(executor.Host):
         if overwrite_option:
             self.overwrite_option = overwrite_option  # (fission180-cli: --force)
         self.relative_base = relative_base  # (fission180-cli: where the command was typed)
+        # what is kept until the design changes (Manufacture's setups) is kept here too: the
+        # window's panels switch this on, without a window everything was worked out again
+        from .. import doc_epoch
+
+        doc_epoch.install()
 
 
 def call(tool, args=None, host=None):
