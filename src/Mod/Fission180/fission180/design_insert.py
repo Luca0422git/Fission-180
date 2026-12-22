@@ -128,6 +128,47 @@ def design_name(path):
 
 
 # -- inserting ---------------------------------------------------------------------------------
+def _used_files(path):
+    """The design files the saved or open design `path` is built with (linked, derived)."""
+    from . import versions
+
+    found = []
+    for name in App.listDocuments():
+        document = App.getDocument(name)
+        if document.FileName and versions.same_path(document.FileName, path):
+            found += [source_path(c) for c in linked_components(document)]
+    try:
+        xml = versions.read_design_xml(path)
+        found += list(versions.link_targets(xml, os.path.dirname(path)))
+    except Exception:
+        pass  # (not saved yet, or not readable: what is open says it)
+    return [f for f in found if f]
+
+
+def refuse_circle(doc, other):
+    """Raise ValueError when `other` is this design, or is built with it: each would hold the
+    other without an end (A in B in A: every Get Latest made the other one out of date)."""
+    from . import versions
+
+    if other is doc or (doc.FileName and versions.same_path(doc.FileName, other.FileName or "")):
+        raise ValueError("A design cannot be inserted into itself.")
+    if not doc.FileName or not other.FileName:
+        return
+    seen, waiting = set(), [other.FileName]
+    while waiting and len(seen) < 500:
+        path = waiting.pop()
+        key = versions.path_key(path)
+        if key in seen:
+            continue
+        seen.add(key)
+        if versions.same_path(path, doc.FileName):
+            raise ValueError(
+                "%s is built with this design (it, or a design inserted in it, uses %s), so it "
+                "cannot be inserted here." % (design_name(other.FileName), design_name(doc.FileName))
+            )
+        waiting += _used_files(path)
+
+
 def insert_linked(doc, other, parent=None, label=None, configuration=None):
     """The design `other` (an open document, saved) as a linked component in `parent`
     (None: the root). `configuration`: the id of the row of its configuration table to show
@@ -135,6 +176,7 @@ def insert_linked(doc, other, parent=None, label=None, configuration=None):
     undo step of its own. Returns the component."""
     from . import configurations
 
+    refuse_circle(doc, other)
     table = configurations.stored(other)
     if table is not None and configuration is None:
         configuration = table["active"]

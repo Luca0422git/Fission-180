@@ -624,7 +624,17 @@ def _switch(doc, table, row_id):
 
 
 def _broken_words(doc, name, before):
-    after = parameters.broken_problems(doc)
+    from . import instances
+
+    # (the copies of a component that is off are empty on purpose: no step of theirs fails)
+    instances.follow_suppressed(doc)
+    empty = {
+        step.Name
+        for body in bodies.list_bodies(doc)
+        if instances.emptied(body)
+        for step in [body] + list(body.Group)
+    }
+    after = {k: v for k, v in parameters.broken_problems(doc).items() if k not in empty}
     labels = parameters._step_names(doc)
     parts = []
     for step, found in after.items():

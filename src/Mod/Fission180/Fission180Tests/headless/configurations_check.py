@@ -44,7 +44,7 @@ def near(got, wanted, what):
 def refused(fn, words, what):
     try:
         fn()
-    except (conf.Error, parameters.core.ParameterError) as exc:
+    except (conf.Error, parameters.core.ParameterError, ValueError) as exc:
         check(words in str(exc), what, "said: %s" % exc)
         return
     check(False, what, "not refused")
@@ -759,8 +759,101 @@ def edited_into_another_kind():
     check(len(conf.load(doc)["columns"]) == 2, "and Undo leaves both columns")
 
 
+def undo_across_switches():
+    """A stranger's test, 2026-12-22: Undo several switches back, one of them with a suppressed
+    step. The suppression ended the undo step: the table and the sizes stayed, and the part
+    was no configuration of the table any more."""
+    doc = App.newDocument("Steps")
+    doc.UndoMode = 1
+    parameters.add_user(doc, "Long", "mm", "40")
+    body = bodies.new_body(doc)
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Width, box.Height = 20, 10
+    box.setExpression("Length", "Parameters.Long")
+    hole = body.newObject("PartDesign::SubtractiveBox", "Slot")
+    hole.Length, hole.Width, hole.Height = 5, 4, 10
+    doc.recompute()
+    conf.create(doc)
+    columns = conf.add_columns(
+        doc,
+        [conf.aspect_for(doc, "parameter", name="Long"), conf.aspect_for(doc, "suppress", hole)],
+    )
+    first = rows(doc)[0]["id"]
+    longer, plain = conf.add_rows(doc, 2)
+    conf.set_cells(doc, [(longer, columns[0], "100"), (plain, columns[1], True)])
+    volumes = {first: 7800, longer: 19800, plain: 8000}  # L x 20 x 10, less 5 x 4 x 10
+    order = [longer, plain, first, plain, longer]
+
+    def stands(row_id, what):
+        doc.recompute()
+        check(conf.load(doc)["active"] == row_id, "%s: the active row" % what)
+        near(body.Shape.Volume, volumes[row_id], "%s: its part" % what)
+
+    for number, row_id in enumerate(order):
+        conf.activate(doc, row_id)
+        stands(row_id, "switch %d" % number)
+    for number, row_id in reversed(list(enumerate([first] + order[:-1]))):
+        doc.undo()
+        stands(row_id, "undo %d" % number)
+    for number, row_id in enumerate(order):
+        doc.redo()
+        stands(row_id, "redo %d" % number)
+    # the same without a table: a size changed after a suppression, in one undo step
+    conf.activate(doc, first)
+    with timeline_ops.joined(doc, "Both"):
+        timeline_ops.suppress(doc, ["Slot"])
+        parameters.set_user(doc, "Long", "50")
+    doc.recompute()
+    near(body.Shape.Volume, 10000, "both changed")
+    doc.undo()
+    stands(first, "one Undo takes both back")
+
+
+def copies_and_circles():
+    from fission180 import instances
+
+    doc = App.newDocument("Copies")
+    doc.UndoMode = 1
+    arm = components.new_component(doc, "Arm")
+    body = components.new_body_in(doc, arm, "Bar")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 40, 10, 5
+    doc.recompute()
+    instances.make_instance(arm, placement=App.Placement(V(0, 100, 0), App.Rotation()))
+    doc.recompute()
+
+    def volume():
+        found = [bodies.global_shape(b) for b in bodies.list_bodies(doc)]
+        return sum(s.Volume for s in found if not s.isNull())
+
+    conf.create(doc)
+    off = conf.add_columns(doc, [conf.aspect_for(doc, "suppress", arm)])[0]
+    first = rows(doc)[0]["id"]
+    without = conf.add_rows(doc, 1)[0]
+    conf.set_cell(doc, without, off, True)
+    said = conf.activate(doc, without)
+    check(said == "", "a component with a copy suppressed: no step fails", said)
+    near(volume(), 0, "both are gone")
+    conf.activate(doc, first)
+    near(volume(), 4000, "both are back")
+
+    folder = tempfile.mkdtemp()
+    doc.saveAs(os.path.join(folder, "Copies.FCStd"))
+    top = App.newDocument("Top")
+    top.saveAs(os.path.join(folder, "Top.FCStd"))
+    design_insert.insert_linked(top, doc, configuration=first)
+    top.save()
+    above = App.newDocument("Above")
+    above.saveAs(os.path.join(folder, "Above.FCStd"))
+    design_insert.insert_linked(above, top)
+    above.save()
+    for other, words in ((doc, "itself"), (top, "is built with"), (above, "is built with")):
+        refused(lambda: design_insert.insert_linked(doc, other), words, "%s into Copies" % other.Name)
+    check(not design_insert.linked_components(doc), "nothing came in")
+
+
 def main():
-    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai, edited_into_another_kind):
+    for part in (undo_across_switches, copies_and_circles, table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai, edited_into_another_kind):
         try:
             part()
         except Exception as exc:
