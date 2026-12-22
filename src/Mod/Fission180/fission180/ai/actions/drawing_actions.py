@@ -370,11 +370,11 @@ def _material_note(bodies):
     if not names:
         return ""
     return (
-        " Nobody chose a material for %s: MATERIAL in the title block stays empty (%s is only the "
-        "default material, a parts list says it); physical_material sets it."
+        " %s is only the default material, nobody chose it for %s (physical_material): the title "
+        "block's MATERIAL stays empty."
         % (
-            ", ".join(n for n, _m in names[:5]) + (" and others" if len(names) > 5 else ""),
             names[0][1],
+            ", ".join(n for n, _m in names[:5]) + (" and others" if len(names) > 5 else ""),
         )
     )
 
