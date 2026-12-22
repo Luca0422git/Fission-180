@@ -873,13 +873,20 @@ def cam_post(ctx, args):
         raise UserError(
             "The folder %s does not exist: make it first, or give another path." % folder
         )
-    _check_overwrite(ctx, path)
+    ops = _ops(ctx, setup, args.get("operations"))
+    split = args.get("split") or "none"
+    names = [path]
+    if split == "tool":
+        names = cam.split_names([(setup, cam.postable(setup, ops))], path)
+    _check_overwrite(ctx, names)
     try:
         posted = cam.post_process(
             setup,
             post,
             units,
-            ops=_ops(ctx, setup, args.get("operations")),
+            ops=ops,
+            split=split,
+            retract=args.get("retract") or "clearance",
             program=program,
             comment=args.get("comment"),
             path=path,
@@ -889,6 +896,7 @@ def cam_post(ctx, args):
     check = posted["check"]
     data = {
         "file": posted["file"],
+        "files": posted.get("files") or [posted["file"]],
         "post": core.post_title(post),
         "units": units,
         "program": str(program),
@@ -912,7 +920,7 @@ def cam_post(ctx, args):
     )
     text = "Posted %s to %s (%s, %d lines, %d operation%s): %s. %s" % (
         setup.Label,
-        posted["file"],
+        ", ".join(data["files"]),
         core.post_title(post),
         check["lines"],
         len(posted["operations"]),

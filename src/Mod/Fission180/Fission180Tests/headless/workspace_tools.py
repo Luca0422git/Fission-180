@@ -163,8 +163,8 @@ def libraries(*expected, any_document=False):
             rows.pop("document", None)
         if tuple(rows) != expected:
             return "libraries %s, expected %s" % (list(rows), list(expected))
-        # (43 + 26 before the taps: 7 metric, 7 UNC)
-        if rows["sample:mm"] != 50 or rows["sample:in"] != 33:
+        # (43 + 26 before the taps: 7 metric, 7 UNC; and 6 + 5 thread mills)
+        if rows["sample:mm"] != 56 or rows["sample:in"] != 38:
             return "the sample libraries have %s tools" % rows
         if "document" in rows and rows["document"] != 3:
             return "the design uses %s tools, expected 3" % rows["document"]
@@ -447,6 +447,17 @@ CAM = [
             "operations": ["Drill1"],
         },
         "check": _posted_inches,
+    },
+    {
+        "tool": "cam_post",
+        "args": {"path": "{tmp}", "program": "88", "split": "tool", "retract": "G53"},
+        "contains": ["88_1_T", "88_2_T", "no problem"],
+    },
+    {
+        "tool": "cam_post",
+        "args": {"path": "{tmp}", "program": "88", "split": "tool"},
+        "expect": "error",
+        "contains": ["88_1_T"],
     },
     {
         "tool": "cam_post",
