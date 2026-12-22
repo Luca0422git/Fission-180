@@ -464,10 +464,12 @@ define(
     "Copy (Ctrl+C) a component, then Paste / Paste New",
     "Copy a component and paste it: new false (default) makes a linked instance (it changes "
     "with the original, Fusion's Paste), new true an independent copy (Paste New); moved by "
-    "dx / dy / dz (mm).",
+    "dx / dy / dz (mm). from_design: the component is in that other open design; it comes into "
+    "this one as an independent copy with its features and the parameters they use.",
     schema(
         {
             "component": step_id("the component"),
+            "from_design": string("another open design's id or name (list_designs)"),
             "new": boolean("Paste New: an independent copy", default=False),
             "dx": length(default=0),
             "dy": length(default=0),

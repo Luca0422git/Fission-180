@@ -178,6 +178,15 @@ def part_number(part, inside=None):
     if is_nested_holder(part):
         nested = nested_source(part)
         return part_number(nested) if nested is not None else part.Label
+    from . import design_insert
+
+    if design_insert.is_linked_row(part) and not typed_number(part):
+        # a component of an inserted design: as that design says ("Screw:2" is a Screw)
+        shown = design_insert.shown_component(part)
+        if shown is not None:
+            return part_number(shown)
+        base, n = core.split_instance_label(part.Label)
+        return base if n is not None and base else part.Label
     if is_instance(part):
         source = source_of(part)
         if source is not None:
@@ -547,6 +556,42 @@ def tell_original(obj):
 def is_copy_body(body):
     base = getattr(body, "BaseFeature", None) if bodies.is_body(body) else None
     return base is not None and is_copy_feature(base)
+
+
+def carried(body):
+    """The matrix that takes a point of the design on the original's solid to the same point on
+    this copy body (InstanceCopy.execute does so with the solid); None for another body."""
+    feature = getattr(body, "BaseFeature", None)
+    if feature is None or not is_copy_feature(feature):
+        return None
+    pattern, root = feature.Pattern, feature.Root
+    if pattern is None:
+        back = root.getGlobalPlacement().inverse() if root is not None else App.Placement()
+        return body.getGlobalPlacement().multiply(back).toMatrix()
+    from . import component_pattern
+
+    moves = list(getattr(pattern, "Moves", []) or [])
+    if feature.Index >= len(moves):
+        return None
+    out = moves[feature.Index].toMatrix()
+    shift = component_pattern.seed_shift(pattern, root)
+    if shift is not None:
+        out = out.multiply(shift.toMatrix())
+    plane = component_pattern.mirror_plane(pattern)
+    if plane is not None:
+        base, normal = App.Vector(plane[0]), App.Vector(plane[1]).normalize()
+        flip = App.Matrix()
+        flip.move(base * -1)
+        n = tuple(normal)
+        turn = App.Matrix()
+        for r in range(3):
+            for c in range(3):
+                value = (1.0 if r == c else 0.0) - 2.0 * n[r] * n[c]
+                setattr(turn, "A%d%d" % (r + 1, c + 1), value)
+        back = App.Matrix()
+        back.move(base)
+        out = back.multiply(turn.multiply(flip.multiply(out)))
+    return out
 
 
 def source_bodies(source):
@@ -995,28 +1040,40 @@ def paste_new(source, parent=components.KEEP, placement=None):
     copy.Placement = outer.inverse().multiply(wanted)
     # Bodies keep their names (Body1 in every component, like Fusion's): FreeCAD numbered
     # the copies' labels when duplicate labels were not allowed.
-    originals = components.bodies_in(doc, source, recursive=True)
-    copies = components.bodies_in(doc, copy, recursive=True)
-    for original, made in zip(originals, copies):
-        if made.Label != original.Label:
+    from . import joints_carry
+
+    for original, made in joints_carry.twins(source, copy)[1:]:
+        if made.Label != original.Label and bodies.is_body(made):
             made.Label = original.Label
     _step_before_its_features(copy)
+    if joints_carry.needs(source):
+        doc.recompute()
+        joints_carry.carry_inside(source, copy)
     log("independent copy %s of %s made" % (copy.Label, source.Label))
     return copy
 
 
 def _step_before_its_features(part):
     """FreeCAD copies a component's features before the component itself: its timeline
-    step is put right before them (a component is made before what is in it)."""
+    step is put right before them (a component is made before what is in it); so are the
+    components inside it, each after the one it is in."""
+    _rank_before_features(part, 0)
+
+
+def _rank_before_features(part, depth):
+    for inner in components.components_in(part.Document, part):
+        _rank_before_features(inner, depth + 1)
     try:
         from . import timeline_ops
 
+        if getattr(part, "Fission180Timeline", True) is False:
+            return  # (an occurrence: no step of its own)
         keys = []
         for body in components.bodies_in(part.Document, part, recursive=True):
             keys += [timeline_ops._key(obj) for obj in body.Group]
         if keys and timeline_ops._key(part) > min(keys):
             timeline_ops._add_prop(part, "App::PropertyFloat", timeline_ops.RANK, "Order")
-            setattr(part, timeline_ops.RANK, min(keys) - 0.5)
+            setattr(part, timeline_ops.RANK, min(keys) - 0.5 / (depth + 1))
     except Exception as exc:
         warn("Paste New: %s" % exc)
 

@@ -16,9 +16,14 @@ the other design, a copy body whose first step is a `LinkedCopy` (Part::FeatureP
 the component, hidden from the timeline) that copies the other design's body through an
 App::PropertyXLink: FreeCAD stores the link by the file's path relative to this design and
 opens the other design (hidden) with it, so a project folder moved as a whole keeps
-working. Bodies of the other design's components come in flat (as in a copy of a
-component). Break Link copies the other design's bodies with every feature
-(``Document.copyObject`` across documents) into the component in place of the copies.
+working. The other design's own components come in as rows of the browser inside that
+component (G-22, 2026-12-22), nested, named and placed as they are there: a row is an
+App::Part with `Fission180LinkedOf`, the name of the component it shows, and it is no part
+of its own (components.is_holder): the inserted design moves and is jointed as one. Get
+Latest brings the rows in line too. (A component inserted before that date has no
+`Fission180LinkedTree`: its bodies stay flat, so nothing tied to them is lost.) Break Link
+copies the other design's components and bodies with every feature into the component in
+place of the copies (design_paste.copy_between).
 
 insert_copy (a design dragged from the Data Panel, Luca 2026-10-23: "make it a copy of the
 file") does Insert and Break Link in one go, and keeps the other design's components: its
@@ -26,6 +31,7 @@ top-level components and bodies are copied with everything in them into one new 
 """
 
 import contextlib
+import json
 import os
 
 import FreeCAD as App
@@ -34,6 +40,9 @@ from . import bodies, components, log, warn
 
 LINKED_FILE = "Fission180LinkedFile"
 LINKED_STAMP = "Fission180LinkedStamp"  # a digest of the other design's file when last taken
+LINKED_TREE = "Fission180LinkedTree"  # on a linked component: it shows the design's components
+LINKED_OF = "Fission180LinkedOf"  # on a component in it: the name of the one it shows
+LINKED_ROWS = "Fission180LinkedRows"  # on a linked component: {the component there: [name, number] of its row}
 COPY_TYPE = "LinkedCopy"
 # a component that shows one configuration of a configured design (configurations.py): the id
 # and the name of the row of that design's table. Its copies then hold that configuration's
@@ -69,7 +78,7 @@ class LinkedCopy:
             return  # the other design is not there: the copy keeps its last shape
         if source.Shape.isNull() or not source.Shape.Solids:
             return
-        obj.Shape = bodies.global_shape(source)
+        obj.Shape = _shown_shape(obj, source)
 
     def dumps(self):
         return None
@@ -96,7 +105,49 @@ def linked_components(doc):
 
 
 def copy_features(component):
-    return [o for o in getattr(component, "Group", []) if is_copy_feature(o)]
+    """The copy features of a linked component, those in the rows inside it too."""
+    found = []
+    for obj in list(getattr(component, "Group", [])):
+        if is_copy_feature(obj):
+            found.append(obj)
+        elif is_linked_row(obj):
+            found += copy_features(obj)
+    return found
+
+
+def is_linked_row(obj):
+    """True for a component inside a linked one that shows a component of the other design."""
+    return components.is_component(obj) and LINKED_OF in getattr(obj, "PropertiesList", [])
+
+
+def shown_component(row):
+    """The component of the other design a row shows; None when that design is not open whole
+    (FreeCAD reads only the linked bodies of a design opened for its links)."""
+    for feature in copy_features(row):
+        source = feature.Source
+        if source is not None and bodies.alive(source):
+            return source.Document.getObject(getattr(row, LINKED_OF))
+    return None
+
+
+def linked_rows(component):
+    """Every row inside a linked component (or a row), deepest first."""
+    found = []
+    for obj in list(getattr(component, "Group", [])):
+        if is_linked_row(obj):
+            found += linked_rows(obj)
+            found.append(obj)
+    return found
+
+
+def _shown_shape(feature, source):
+    """The solid a copy feature shows: in the coordinates of the other design's component
+    when it is in the row of that component (which stands where the component stands), else
+    in the other design's."""
+    holder = components.container_of(feature)
+    if holder is None or not is_linked_row(holder):
+        return bodies.global_shape(source)
+    return bodies.baked(source.Shape)
 
 
 def copy_body(feature):
@@ -207,6 +258,8 @@ def insert_linked(doc, other, parent=None, label=None, configuration=None):
     bodies.add_prop(comp, "App::PropertyString", LINKED_FILE, "Fission180")
     setattr(comp, LINKED_FILE, _relative(doc, other.FileName))
     _set_stamp(comp, stamp(other.FileName))
+    bodies.add_prop(comp, "App::PropertyBool", LINKED_TREE, "Fission180", "", False)
+    setattr(comp, LINKED_TREE, True)
     for source in sources:
         _add_copy(doc, comp, source)
     if parts is not None:
@@ -331,13 +384,13 @@ def _take_parts(comp, other, parts):
     for part in parts:
         feature = have.get(part["name"])
         if feature is None:
-            _add_copy(doc, comp, other.getObject(part["name"]))
-            feature = [f for f in copy_features(comp) if f.Source is not None][-1]
+            feature = _add_copy(doc, comp, other.getObject(part["name"])).BaseFeature
         bodies.add_prop(feature, "App::PropertyString", "SourceName", "Linked", "", True)
         bodies.add_prop(feature, "App::PropertyBool", CHOSEN, "Linked", "", True)
         feature.SourceName = part["name"]
         setattr(feature, CHOSEN, True)
-        feature.Shape = part["shape"]
+        row = components.container_of(feature)
+        feature.Shape = part["local"] if is_linked_row(row) else part["shape"]
         body = copy_body(feature)
         if body is None:
             continue
@@ -348,6 +401,15 @@ def _take_parts(comp, other, parts):
             setattr(body, appearance.PROP, part["look"])
         for step in body.Group:
             step.touch()
+    # the rows stand where that configuration has its components, not where the active one has
+    places = {there[0]: there[2] for part in parts for there in part["inside"]}
+    for row in linked_rows(comp):  # deepest first
+        if not list(row.Group):
+            doc.removeObject(row.Name)
+            continue
+        place = places.get(getattr(row, LINKED_OF))
+        if place is not None and not _same_place(row.Placement, place):
+            row.Placement = App.Placement(place)
 
 
 def switch_configuration(component, row_id):
@@ -536,16 +598,17 @@ def sync_bodies(component, other):
     one that is gone (deleted, used up by a Combine) goes, its joints with it. A body the
     person deleted here stays deleted. Returns True when a body came or went."""
     doc = component.Document
+    changed = _sync_rows(component)
     features = copy_features(component)
     now = source_bodies(other)
     if not now:
-        return False  # (an empty design: the component keeps what it shows)
+        return changed  # (an empty design: the component keeps what it shows)
     names = {b.Name for b in now}
-    changed = False
     for feature in features:
         source = feature.Source
         if source is not None and bodies.alive(source) and source.Name in names:
-            continue
+            if _in_its_row(component, feature, source):
+                continue
         old = copy_body(feature)
         label = old.Label if old is not None else feature.Label
         if old is not None:
@@ -559,7 +622,158 @@ def sync_bodies(component, other):
             _add_copy(doc, component, source)
             log("%s: %s came in" % (component.Label, source.Label))
             changed = True
+    for row in linked_rows(component):  # deepest first
+        if not list(row.Group):
+            doc.removeObject(row.Name)
+            changed = True
     return changed
+
+
+# -- the other design's components, as rows ------------------------------------------------------
+def _chain(source):
+    """The components of the other design a body is in, the outermost first."""
+    found = []
+    current = components.container_of(source)
+    while current is not None and len(found) < 50:
+        found.append(current)
+        current = components.container_of(current)
+    return list(reversed(found))
+
+
+def _row_for(comp, source):
+    """The component the copy of `source` goes into: the linked component itself for a body at
+    the top of its design, else the row of its component, made (with the ones around it)
+    when missing."""
+    if not getattr(comp, LINKED_TREE, False):
+        return comp
+    holder = comp
+    for there in _chain(source):
+        found = None
+        for obj in holder.Group:
+            if is_linked_row(obj) and getattr(obj, LINKED_OF) == there.Name:
+                found = obj
+                break
+        if found is None:
+            found = components.new_component(comp.Document, there.Label, holder)
+            bodies.add_prop(found, "App::PropertyString", LINKED_OF, "Fission180", "", False)
+            setattr(found, LINKED_OF, there.Name)
+            bodies.hide_from_timeline(found)
+            found.Placement = App.Placement(there.Placement)
+            _came_back(comp, found, [c.Name for c in _chain(there)] + [there.Name])
+        holder = found
+    return holder
+
+
+def _came_back(comp, row, chain):
+    """A new row for a component of the other design. One that was here before (another
+    configuration, a version without it) may come back under another name: its animation is
+    kept by name, so it goes over to this one."""
+    from . import animation
+
+    bodies.add_prop(comp, "App::PropertyString", LINKED_ROWS, "Fission180", "", True)
+    try:
+        known = json.loads(getattr(comp, LINKED_ROWS) or "{}")
+    except ValueError:
+        known = {}
+    key, doc = "/".join(chain), comp.Document
+    if key in known:
+        old, number = known[key]
+        if doc.getObject(old) is None or doc.getObject(old).ID != number:
+            animation.component_renamed(doc, old, row.Name, number)
+    known[key] = [row.Name, row.ID]
+    setattr(comp, LINKED_ROWS, json.dumps(known, sort_keys=True))
+
+
+def _in_its_row(comp, feature, source):
+    """False when the body went into another component of its design since."""
+    if not getattr(comp, LINKED_TREE, False):
+        return True
+    rows, current = [], components.container_of(feature)
+    while current is not None and is_linked_row(current):
+        rows.append(getattr(current, LINKED_OF))
+        current = components.container_of(current)
+    return list(reversed(rows)) == [c.Name for c in _chain(source)]
+
+
+def _grow_tree(comp, other):
+    """A component inserted before 2026-12-22 holds its design's bodies flat: they go into rows
+    like that design's components, the same objects, where they stand, with everything tied to
+    them (joints, grounds, sketches on their faces). True when it grew rows."""
+    if getattr(comp, LINKED_TREE, False):
+        return False
+    from . import handover
+
+    doc = comp.Document
+    moving = []
+    for feature in copy_features(comp):
+        source, body = feature.Source, copy_body(feature)
+        if body is None or source is None or not bodies.alive(source):
+            _relink(doc, comp, feature)
+            source = feature.Source
+        if body is not None and source is not None and components.container_of(source) is not None:
+            moving.append((feature, body, source))
+    bodies.add_prop(comp, "App::PropertyBool", LINKED_TREE, "Fission180", "", False)
+    setattr(comp, LINKED_TREE, True)
+    if not moving:
+        return False
+    mapping = {body.Name: body for _f, body, _s in moving}
+    ties = handover.plan_ties(doc, mapping, {comp.Name})
+    stood = {body.Name: body.getGlobalPlacement() for _f, body, _s in moving}
+    for feature, body, source in moving:
+        row = _row_for(comp, source)
+        comp.removeObject(body)
+        comp.removeObject(feature)
+        row.addObject(feature)
+        row.addObject(body)
+        for step in [feature] + [o for o in body.Group if o.TypeId == "PartDesign::FeatureBase"]:
+            step.recompute()
+        body.recompute()
+    for obj in doc.Objects:  # what copied a face of one of them: its zero is elsewhere now
+        if not components.is_reference(obj):
+            continue
+        source, _subs = components.reference_source(obj)
+        body = bodies.body_of(source) if source is not None else None
+        if body is not None and body.Name in stood:
+            frame = getattr(obj, components.REF_FRAME)
+            back = stood[body.Name].inverse().multiply(body.getGlobalPlacement())
+            setattr(obj, components.REF_FRAME, frame.multiply(back))
+    handover.retie(doc, ties, mapping)
+    log("%s shows the components of %s now" % (comp.Label, design_name(other.FileName)))
+    return True
+
+
+def _sync_rows(comp):
+    """The rows named and placed like the components they show. A design FreeCAD read in part
+    (only the bodies linked) has no components: the rows stay as they are. True when one
+    changed."""
+    if configuration_of(comp) is not None:
+        return False  # (_take_parts places them: the other design may be another configuration)
+    changed = False
+    done = set()
+    for feature in copy_features(comp):
+        source = feature.Source
+        if source is None or not bodies.alive(source):
+            continue
+        row, there = components.container_of(feature), components.container_of(source)
+        while row is not None and there is not None and is_linked_row(row):
+            if getattr(row, LINKED_OF) != there.Name or row.Name in done:
+                break
+            done.add(row.Name)
+            if not _same_place(row.Placement, there.Placement):
+                row.Placement = App.Placement(there.Placement)
+                changed = True
+            if row.Label != there.Label:
+                before = row.Label  # (without the window FreeCAD numbers a name in use)
+                row.Label = there.Label
+                changed = changed or row.Label != before
+            row, there = components.container_of(row), components.container_of(there)
+    return changed
+
+
+def _same_place(a, b):
+    from . import joints
+
+    return joints.same_place(a, b)
 
 
 def get_latest(component, undo=True):
@@ -593,6 +807,7 @@ def get_latest(component, undo=True):
 
     def follow():
         for comp in taking:
+            _grow_tree(comp, other)
             chosen = configuration_of(comp)
             if chosen is not None:
                 try:
@@ -708,8 +923,9 @@ def _add_copy(doc, comp, source):
     # (beta 3 QA) the body's name, to find it again if it is replaced (_relink)
     bodies.add_prop(feature, "App::PropertyString", "SourceLabel", "Linked", "", False)
     feature.SourceLabel = source.Label
-    comp.addObject(feature)
-    body = components.new_body_in(doc, comp, label=source.Label)
+    row = _row_for(comp, source)
+    row.addObject(feature)
+    body = components.new_body_in(doc, row, label=source.Label)
     body.BaseFeature = feature
     for obj in body.Group:
         if obj.TypeId == "PartDesign::FeatureBase":
@@ -753,6 +969,10 @@ def refresh(doc):
     other design was saved again): True when something changed."""
     changed = False
     for comp in linked_components(doc):
+        try:
+            changed = _sync_rows(comp) or changed
+        except Exception as exc:
+            warn("linked %s: %s" % (comp.Label, exc))
         for feature in copy_features(comp):
             if getattr(feature, CHOSEN, False):
                 continue  # (Get Latest brings its configuration up to date)
@@ -766,7 +986,7 @@ def refresh(doc):
                     warn("linked %s: %s" % (comp.Label, exc))
                 continue
             try:
-                new = bodies.global_shape(source)
+                new = _shown_shape(feature, source)
                 old = feature.Shape
                 if old.isNull() or not _same(old, new):
                     feature.touch()
@@ -861,9 +1081,10 @@ def insert_copy(doc, other, parent=None, label=None):
         n += 1
         unique = "%s (%d)" % (name, n)
     comp = components.new_component(doc, unique, parent)
-    copies = doc.copyObject(sources, True)
-    if not isinstance(copies, (list, tuple)):
-        copies = [copies]
+    from . import design_paste
+
+    names = {}
+    copies = design_paste.copy_between(doc, sources, names)
     for source, copied in zip(sources, copies):
         current = components.container_of(copied)
         if current is not None and current is not comp:
@@ -872,9 +1093,9 @@ def insert_copy(doc, other, parent=None, label=None):
             comp.addObject(copied)
         if components.is_component(copied):
             components.mark(copied)
-        _same_labels(source, copied)
     _component_step_first(comp)
     doc.recompute()
+    _carry_joints(other, doc, zip(sources, copies), names)
     log(
         "inserted a copy of %s (%d bodies, no link to its file)"
         % (name, sum(len(_bodies_of(c)) for c in copies))
@@ -882,30 +1103,20 @@ def insert_copy(doc, other, parent=None, label=None):
     return comp
 
 
+def _carry_joints(other, doc, pairs, names):
+    """The other design's joints between what was copied (joints_carry)."""
+    from . import joints_carry
+
+    found = []
+    for source, copied in pairs:
+        found += joints_carry.twins(source, copied)
+    return joints_carry.carry(other, doc, found, names)
+
+
 def _bodies_of(obj):
     if bodies.is_body(obj):
         return [obj]
     return components.bodies_in(obj.Document, obj, recursive=True)
-
-
-def _same_labels(source, copied):
-    """FreeCAD numbers the copies' labels when the name is taken (Body001): they keep the
-    names they have in their own design (Body1 in every component, like Fusion's)."""
-    pairs = [(source, copied)]
-    if components.is_component(source):
-        pairs += list(
-            zip(
-                components.bodies_in(source.Document, source, recursive=True),
-                components.bodies_in(copied.Document, copied, recursive=True),
-            )
-        )
-        pairs += list(zip(_components_inside(source), _components_inside(copied)))
-    for original, made in pairs:
-        try:
-            if made.Label != original.Label:
-                made.Label = original.Label
-        except Exception:
-            pass
 
 
 def _components_inside(component):
@@ -953,44 +1164,62 @@ def _break_link(component, sources):
             "The design %s is not found, so its features cannot be copied in. Put it back "
             "in the project folder first." % getattr(component, LINKED_FILE)
         )
-    from . import handover
+    from . import animation, appearance, design_paste, handover, joints_carry
 
+    other = sources[0].Document
+    if getattr(other, "Partial", False):
+        raise ValueError(
+            "The design %s is only partly open: open it, then Break Link." % other.Label
+        )
+    rows = linked_rows(component)
+    tops = top_level(other)
+    names = {}
+    copies = design_paste.copy_between(doc, tops, names)
+    twins = {}  # an object of the other design (its name) -> its copy here
+    for top, copied in zip(tops, copies):
+        twins.update({a.Name: b for a, b in joints_carry.twins(top, copied)})
+        current = components.container_of(copied)
+        if current is not None and current is not component:
+            current.removeObject(copied)
+        if components.container_of(copied) is not component:
+            component.addObject(copied)
+        if components.is_component(copied):
+            components.mark(copied)
     made = []
     mapping = {}  # the name of what goes -> what stands for it from now on
     for feature, source in zip(features, sources):
-        old = copy_body(feature)
-        label = old.Label if old is not None else source.Label
-        copied = doc.copyObject(source, True)
-        if isinstance(copied, (list, tuple)):
-            copied = [c for c in copied if bodies.is_body(c)][0]
+        old, copied = copy_body(feature), twins.get(source.Name)
+        if copied is None or not bodies.alive(copied):
+            raise ValueError("%s could not be copied from %s." % (source.Label, other.Label))
+        made.append(copied)
         try:
-            outer = source.getParentGeoFeatureGroup()
-            if outer is not None:
-                copied.Placement = outer.getGlobalPlacement().multiply(copied.Placement)
-        except Exception:
-            pass
-        current = components.container_of(copied)
-        if current is not None:
-            current.removeObject(copied)
-        component.addObject(copied)
-        copied.Label = label
-        try:
-            from . import appearance
-
             appearance.copy_body_appearance(source, copied)
         except Exception:
             pass
-        if old is not None:
-            mapping[old.Name] = copied
-            for step in old.Group:
-                if step.TypeId == "PartDesign::FeatureBase" and copied.Tip is not None:
-                    mapping[step.Name] = copied.Tip
-        made.append(copied)
+        if old is None:
+            continue
+        mapping[old.Name] = copied
+        for step in old.Group:
+            if step.TypeId == "PartDesign::FeatureBase" and copied.Tip is not None:
+                mapping[step.Name] = copied.Tip
+    for row in rows:
+        copied = twins.get(getattr(row, LINKED_OF))
+        if copied is None or not components.alive(copied):
+            continue
+        mapping[row.Name] = copied
+        planes = {getattr(f, "Role", ""): f for f in copied.Origin.OriginFeatures}
+        for feature in row.Origin.OriginFeatures:
+            if getattr(feature, "Role", "") in planes:
+                mapping[feature.Name] = planes[feature.Role]
     # its joints, sketches on its faces, drawings... go over to the body copied in, before the
     # linked copy goes (deleting a body deletes its joints: Break Link took them all)
     going = {o.Name for f in features for o in [f, copy_body(f)] if o is not None}
     going |= set(mapping)
-    ties = handover.plan_ties(doc, mapping, {component.Name})
+    going |= {r.Name for r in rows}
+    for row in rows:
+        if row.Name in mapping:
+            animation.component_renamed(doc, row.Name, mapping[row.Name].Name, row.ID)
+    ties = handover.plan_ties(doc, mapping, {component.Name} | {r.Name for r in rows})
     handover.retie(doc, ties, mapping)
     handover.relink(doc, mapping, skip=going | {component.Name} | {b.Name for b in made})
     for feature in features:
@@ -1001,11 +1230,17 @@ def _break_link(component, sources):
             doc.removeObject(feature.Name)
         except Exception:
             pass
-    component.removeProperty(LINKED_FILE)
-    if LINKED_STAMP in component.PropertiesList:
-        component.removeProperty(LINKED_STAMP)
+    for row in rows:  # deepest first
+        for left in list(row.Group):  # (anything put in a row goes on standing in the component)
+            row.removeObject(left)
+            component.addObject(left)
+        doc.removeObject(row.Name)
+    for prop in (LINKED_FILE, LINKED_STAMP, LINKED_TREE):
+        if prop in component.PropertiesList:
+            component.removeProperty(prop)
     _component_step_first(component)
     doc.recompute()
+    _carry_joints(other, doc, zip(tops, copies), names)
     log("%s is no longer linked (%d bodies copied in)" % (component.Label, len(made)))
     return made
 

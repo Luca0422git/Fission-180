@@ -1857,7 +1857,7 @@ class BaseViewPanel(DrawingPanel):
         # Fusion's Representation: the design as it is (Model) or one of its animation
         # storyboards, shown at its end: an exploded view
         boards = drawing_exploded.storyboards(page.Document)
-        shown = drawing_exploded.storyboard_of(view)
+        shown = drawing_exploded.shown_name(view)
         if shown and shown not in boards:
             boards = boards + [shown]  # (its storyboard cannot be read now: it stays)
         self.representation = _combo([drawing_exploded.MODEL] + boards, shown or None)

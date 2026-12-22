@@ -389,7 +389,9 @@ def themes():
 
 
 def _volumes(comp):
-    return sorted(round(b.Shape.Volume, 6) for b in components.bodies_in(comp.Document, comp))
+    """(An inserted design's own components keep their bodies: recursive.)"""
+    found = components.bodies_in(comp.Document, comp, recursive=True)
+    return sorted(round(b.Shape.Volume, 6) for b in found)
 
 
 def _source(folder):

@@ -13,6 +13,7 @@ it, which FreeCAD writes as a second occurrence of the same product. step_import
 a file back into the same components.
 """
 
+import contextlib
 import os
 
 import FreeCAD as App
@@ -56,6 +57,29 @@ def _units(doc, parents, shown_only, check_self=True):
     return out
 
 
+@contextlib.contextmanager
+def same_names():
+    """Two objects of a throw-away document may have one name, as in the app (theme.py). Without
+    the window FreeCAD's setting is off: a design's own part was written as "Robot001" beside its
+    assembly "Robot", and came back as a component of its own. The person's setting is put back."""
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+    had = "DuplicateLabels" in group.GetBools()
+    before = group.GetBool("DuplicateLabels", False)
+    if not before:
+        group.SetBool("DuplicateLabels", True)
+    try:
+        yield
+    finally:
+        if not before:
+            if had:
+                group.SetBool("DuplicateLabels", before)
+            else:
+                group.RemBool("DuplicateLabels")
+
+
+NAMES = []  # what _part_feature wrote for the export going on: [(label, [(body, faces)])]
+
+
 # -- the mirror document -----------------------------------------------------------------------
 def _view_colours(obj):
     return insert._view_colours(obj)
@@ -91,6 +115,18 @@ def _part_feature(tmp, label, body_list, frame):
     feature.Label = label
     solids = [s for shape in shapes for s in shape.Solids]
     feature.Shape = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
+    # (for step_names: the body each solid in it is, and its faces; the first solid of a body in
+    # several pieces has its name)
+    NAMES.append(
+        (
+            label,
+            [
+                (body.Label if i == 0 else "", len(solid.Faces))
+                for body, shape in zip(body_list, shapes)
+                for i, solid in enumerate(shape.Solids)
+            ],
+        )
+    )
     _paint(feature, colours)
     return feature
 
@@ -261,6 +297,16 @@ def _writer():
     return Import
 
 
+def _name_bodies(path):
+    """The bodies' names in the STEP file just written (FreeCAD leaves them empty)."""
+    from . import step_names
+
+    try:
+        step_names.write_names(path, NAMES)
+    except Exception as exc:  # (the file is whole without them)
+        warn("export: the bodies' names were not written (%s)" % exc)
+
+
 # -- STEP / IGES -------------------------------------------------------------------------------
 def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
     """Write STEP (with the component structure) or IGES (the solids, flat: IGES keeps no
@@ -279,13 +325,16 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
         if scope == "component":  # in the component's own coordinates, as STEP is
             frame = component_frame(target)
         scope = "bodies"
-    tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
+    del NAMES[:]
+    with same_names():
+        tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
     try:
         with export.whole(path, core.ExchangeError) as part:
             if kind == "iges":
                 _write_iges(tops, part)
             else:
                 _writer().export(tops, part)
+                _name_bodies(part)
     finally:
         _close(tmp, active)
     if not os.path.isfile(path):

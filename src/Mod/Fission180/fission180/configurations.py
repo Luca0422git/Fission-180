@@ -1006,6 +1006,7 @@ def move_row(doc, row_id, index):
 def delete_rows(doc, row_ids):
     """Deleting the active configuration makes the original one active first (Fission 180's
     choice: how Fusion does it is not confirmed)."""
+    from . import animation
 
     table = need(doc)
     first = table["rows"][0]["id"]
@@ -1015,6 +1016,7 @@ def delete_rows(doc, row_ids):
         if leaves:
             _switch(doc, table, first)
         core.delete_rows(table, row_ids)
+        animation.forget_configurations(doc, row_ids)
 
     now = core.resolve(table, table["active"])
     then = core.resolve(table, first) if leaves else now
@@ -1106,8 +1108,9 @@ class Variants:
 
     def parts(self, row_id):
         """[{"name", "label", "shape", "look", "material"}] of the bodies configuration
-        `row_id` has: those with a solid that its table does not hide. In the design's own
-        coordinates."""
+        `row_id` has: those with a solid that its table does not hide. "shape" is in the
+        design's own coordinates; "local" in those of the component the body is in, "inside" the
+        components around it, the outermost first: [(name, label, placement)]."""
         from . import design_insert
 
         self.use(row_id)
@@ -1121,6 +1124,11 @@ class Variants:
                     "name": body.Name,
                     "label": body.Label,
                     "shape": bodies.global_shape(body).copy(),
+                    "local": bodies.baked(body.Shape).copy(),
+                    "inside": [
+                        (c.Name, c.Label, App.Placement(c.Placement))
+                        for c in design_insert._chain(body)
+                    ],
                     "look": getattr(body, appearance.PROP, ""),
                     "material": material.key_of(body),
                 }
