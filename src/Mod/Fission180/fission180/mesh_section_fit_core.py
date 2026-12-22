@@ -741,7 +741,20 @@ def end_heading(curve, end):
 
 def outline(section, tolerance):
     """The whole section as lines and arcs (one circle when it is one): (curves, joints as
-    in join())."""
+    in join()). Each piece keeps to the tolerance; joined to its neighbours an arc can leave
+    it (a face's soft outline: 0.44 mm for 0.3), then the pieces are made with a tighter one."""
+    best = None
+    for share in (1.0, 0.7, 0.5, 0.35):
+        found = _outline(section, tolerance, tolerance * share)
+        off = deviation(found[0], section["points"], section["closed"])
+        if best is None or off < best[0]:
+            best = (off, found)
+        if off <= 1.05 * tolerance:
+            return found
+    return best[1]
+
+
+def _outline(section, tolerance, piece_tolerance):
     pts = np.asarray(section["points"], dtype=float)
     closed = section["closed"]
     if tolerance <= 0:
@@ -762,12 +775,12 @@ def outline(section, tolerance):
         pts = even(pts, MOST_CORNERS, closed)
     if closed:
         ring = np.vstack([pts, pts[:1]])
-        runs = _split(ring, tolerance)
+        runs = _split(ring, piece_tolerance)
         if len(runs) > 1:  # start again at a real corner: the first point was any point
             start = runs[len(runs) // 2][0]
             ring = np.vstack([pts[start:], pts[: start + 1]])
-            runs = _split(ring, tolerance)
+            runs = _split(ring, piece_tolerance)
     else:
         ring = pts
-        runs = _split(ring, tolerance)
-    return join([(ring[i : j + 1], kind) for i, j, kind in runs], closed, tolerance)
+        runs = _split(ring, piece_tolerance)
+    return join([(ring[i : j + 1], kind) for i, j, kind in runs], closed, piece_tolerance)

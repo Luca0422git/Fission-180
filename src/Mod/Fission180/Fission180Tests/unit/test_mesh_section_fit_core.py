@@ -149,6 +149,15 @@ class Outline(unittest.TestCase):
             if c["kind"] == "arc":
                 self.assertAlmostEqual(c["radius"], 8.0, delta=0.5)
 
+    def test_a_soft_outline_keeps_to_the_tolerance_when_joined(self):
+        t = np.linspace(0, 2 * math.pi, 900)[:-1]
+        r = 80 + 12 * np.cos(2 * t) + 4 * np.sin(5 * t)
+        s = section(np.column_stack([1.2 * r * np.cos(t), 0.7 * r * np.sin(t)]))
+        for tol in (0.2, 0.3, 0.6):
+            curves, _j = core.outline(s, tol)
+            self.assertLessEqual(core.deviation(curves, s["points"], True), 1.06 * tol)
+            self.assertLess(len(curves), 40)
+
     def test_neighbours_meet_in_one_point(self):
         for s in (section(rounded(60, 40, 8)), section(noisy(rounded(30, 20, 5, 20), 0.03, 0.3))):
             curves, _j = core.outline(s, core.usual_tolerance(s))
