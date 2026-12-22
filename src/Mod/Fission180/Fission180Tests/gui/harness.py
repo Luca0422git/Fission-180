@@ -506,6 +506,7 @@ class _PointerTap(QtCore.QObject):
     def __init__(self):
         super().__init__()
         self.last = None
+        self.entered = None  # where the pointer last came into one of Qt's windows
         self.expected = None
         self.menus_shown = 0  # menus that appeared (a right-click's may come and go at once)
         self.last_press = 0.0  # when the last mouse button went down (time.monotonic)
@@ -516,6 +517,8 @@ class _PointerTap(QtCore.QObject):
             kind = event.type()
             if kind == QtCore.QEvent.MouseMove and isinstance(obj, QtGui.QWindow):
                 self.last = event.globalPosition().toPoint()
+            elif kind == QtCore.QEvent.Enter and isinstance(obj, QtGui.QWindow):
+                self.entered = event.globalPosition().toPoint()
             elif kind == QtCore.QEvent.Show and isinstance(obj, QtWidgets.QMenu):
                 self.menus_shown += 1
             elif kind == QtCore.QEvent.Show and isinstance(obj, QtWidgets.QDialog):
@@ -703,7 +706,7 @@ def _pointer_step(widget, pos):
 
 def _warp(target, widget):
     """The real pointer to global `target`, then wait until Qt has been told."""
-    _pointer.last = None
+    _pointer.last = _pointer.entered = None
     _pointer.expected = target
     # The real pointer, always. (QTest.mouseMove only moves it while QTest thinks no button
     # is down; inside a menu that opened on a press, before that press's release, it sends
@@ -725,15 +728,30 @@ def _warp(target, widget):
         ratio = 1.0
     slack = 0 if ratio.is_integer() else 1
 
-    def seen():
-        last = _pointer.last
-        return last is not None and abs(last.x() - target.x()) <= slack and abs(last.y() - target.y()) <= slack
+    def there(p):
+        return p is not None and abs(p.x() - target.x()) <= slack and abs(p.y() - target.y()) <= slack
 
+    def seen():
+        return there(_pointer.last)
+
+    def only_entered():
+        return not seen() and there(_pointer.entered)
+
+    what = "Qt to see the pointer at %d, %d (%s)" % (target.x(), target.y(), name)
     try:
-        wait_for(
-            lambda: seen() or gone(),
-            "Qt to see the pointer at %d, %d (%s)" % (target.x(), target.y(), name),
-        )
+        wait_for(lambda: seen() or gone() or only_entered(), what)
+        if only_entered() and not gone():
+            # The pointer came out of another window (a tooltip that closed as it left): Qt is
+            # told that it came in, at the very pixel, and drops the move that follows as no
+            # move (plastic_boss_face waited 30 s for it, 1 run in many). One pixel aside, back.
+            QtWidgets.QApplication.processEvents()
+            if not seen():
+                aside = QtCore.QPoint(target.x() + 1 + slack, target.y())
+                QtGui.QCursor.setPos(aside)
+                wait_for(lambda: _pointer.last is not None or gone(), what)
+                if not seen():
+                    QtGui.QCursor.setPos(target)
+        wait_for(lambda: seen() or gone(), what)
         if not seen() and gone():
             check("%s still open when the pointer came to it" % name, False, seen_now())
             close_modals()
