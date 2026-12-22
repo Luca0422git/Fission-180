@@ -72,9 +72,27 @@ Making the assembly of 60 took over 110 s and now takes 53 s.
 - 100 rectangles in one sketch took minutes: the constraints now go in together (2.3 s).
 - Many small bodies: their measurements are kept by shape.
 
+## Found on the way, fixed
+
+- A hole from a rebuild's plan was drilled into the **original** part while the rebuilt body was still
+  empty. It is refused now: build the base first.
+- Right after a window was ended, a call could hear "Fission 180 is not running", or the reason of an
+  earlier end. It waits for the new window now. On a computer slowed down three times the check failed
+  about once in three runs; then it passed 20 times in a row.
+- A new window that quits at once is started again, up to three times.
+- Documentation and help are answered at once, also while a call runs or when the app closes its input.
+- `inspect_design` said a ball has 3 edges; it has none.
+- The golden button head still had the height from before the ISO 7380 correction on `develop`.
+
 ## Tests
 
 - `unit/test_ai_hang.py`: the front, the journal and the stop, with pretend programs.
 - `headless/hang_check.py`: the real server. A call that sleeps, a loop and a long real boolean;
   cancel, `undo`, closed connection and `kill -9` in them.
 - `gui/scenarios/ai_call_hangs.py`: the same with the window.
+
+Run on 2026-12-22: headless tools 1204 calls, documentation examples 278, agent 212, hanging calls 32,
+rebuild 178, recognition 71 parts, golden 726, AI solid / agent / sketch 584 / 222 / 207: none failed.
+53 window scenarios passed. Unit tests: what failed there was mine and is fixed, except these, which
+fail on `develop` here too: `slow_steps` (the decal is not drawn), and time limits a few tenths too
+tight for this machine (`mechanism`, `fighting`, `presspull_complex`, scenario `ai_speed_alive`).
