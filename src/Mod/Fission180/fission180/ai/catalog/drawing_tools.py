@@ -178,11 +178,10 @@ define(
     "later), flat_pattern (a sheet metal body, from the top, for bend_table / bend_note) or "
     "storyboard (that storyboard's end, exploded). standard ISO | ASME, sheet (A4..A0 ISO, "
     "A..E ASME), units mm | in, title_block. automatic true: base Front, Top, Right and an "
-    "isometric at the largest standard scale that fits. Else a base view (base_view, at [x, y] "
+    "isometric at the largest scale that fits, one part's holes marked. Else a base view (base_view, at [x, y] "
     "sheet mm, scale, style) and projected views (Top, Right, FrontTopRight...). parts_list "
     "true: the parts list with balloons; dimensions true: the sizes a workshop needs (as "
-    "add_drawing_dimension type auto, holes with THRU or their depth; for one part, not an "
-    "assembly). automatic views of one part have centre marks. Answers the ids and the "
+    "add_drawing_dimension type auto; for one part). Answers the ids and the "
     "scale. Slow on big designs: about 15 s a view of a 1,000-face assembly (draw only the "
     "bodies needed).",
     schema(
