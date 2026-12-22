@@ -847,7 +847,7 @@ NAVIGATION BAR [in=nav]
     Effects
       Ground Shadow
       Object Shadow?
-      Ground Reflections?
+      Ground Reflection
       Ambient Occlusion
       Anti-Aliasing?
     Object Visibility

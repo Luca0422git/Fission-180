@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 618 / 713 (86.7%)**
+**Fusion commands present: 635 / 713 (89.1%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **618 / 642 (96.3%)**.
+In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **635 / 642 (98.9%)**.
 
 What the number means:
 
@@ -20,7 +20,7 @@ What the number means:
   nothing about whether every option of Fusion's dialog is there, or whether the
   result is as good. The depth check is `docs/fission180/dev/core-workflows.md` (everyday
   workflows, end to end) and the parity docs in `docs/fission180/parity/`.
-- Fusion's list is recorded by hand, by name, from memory of stock Fusion; 115 of its
+- Fusion's list is recorded by hand, by name, from memory of stock Fusion; 109 of its
   names are marked "(not sure)" below and wait for a look at real Fusion.
 - Entries are menu entries: a command in two places (Delete in MODIFY and in the
   marking menu) counts twice; panels Fusion repeats on several tabs count once.
@@ -88,30 +88,30 @@ What the number means:
 | | MODIFY | 10 | 10 | 100.0% |
 | | CONSTRAINTS | 13 | 12 | 92.3% |
 | | FINISH SKETCH | 1 | 1 | 100.0% |
-| **DRAWING** | all | **50** | **48** | **96.0%** |
-| | CREATE | 9 | 8 | 88.9% |
+| **DRAWING** | all | **50** | **50** | **100.0%** |
+| | CREATE | 9 | 9 | 100.0% |
 | | MODIFY | 5 | 5 | 100.0% |
 | | GEOMETRY | 4 | 4 | 100.0% |
-| | DIMENSIONS | 12 | 11 | 91.7% |
+| | DIMENSIONS | 12 | 12 | 100.0% |
 | | TEXT | 3 | 3 | 100.0% |
 | | SYMBOLS | 4 | 4 | 100.0% |
 | | TABLES | 6 | 6 | 100.0% |
 | | EXPORT | 4 | 4 | 100.0% |
 | | SHEET BAR | 3 | 3 | 100.0% |
-| **SIMULATION SETUP** | all | **24** | **16** | **66.7%** |
+| **SIMULATION SETUP** | all | **24** | **23** | **95.8%** |
 | | STUDY | 1 | 1 | 100.0% |
-| | SIMPLIFY | 1 | 0 | 0.0% |
+| | SIMPLIFY | 1 | 1 | 100.0% |
 | | MATERIALS | 2 | 2 | 100.0% |
-| | CONSTRAINTS | 1 | 1 | 100.0% |
-| | LOADS | 6 | 2 | 33.3% |
-| | CONTACTS | 5 | 2 | 40.0% |
+| | CONSTRAINTS | 3 | 3 | 100.0% |
+| | LOADS | 6 | 6 | 100.0% |
+| | CONTACTS | 3 | 2 | 66.7% |
 | | DISPLAY | 1 | 1 | 100.0% |
 | | SOLVE | 4 | 4 | 100.0% |
 | | MANAGE | 3 | 3 | 100.0% |
-| **SIMULATION RESULTS** | all | **21** | **20** | **95.2%** |
+| **SIMULATION RESULTS** | all | **21** | **21** | **100.0%** |
 | | RESULT TOOLS | 5 | 5 | 100.0% |
 | | DEFORMATION | 6 | 6 | 100.0% |
-| | DISPLAY | 2 | 1 | 50.0% |
+| | DISPLAY | 2 | 2 | 100.0% |
 | | INSPECT | 7 | 7 | 100.0% |
 | | FINISH RESULTS | 1 | 1 | 100.0% |
 | **MARKING MENU** | all | **19** | **19** | **100.0%** |
@@ -148,15 +148,15 @@ What the number means:
 | **VIEWCUBE** | all | **9** | **9** | **100.0%** |
 | | (top level) | 7 | 7 | 100.0% |
 | | Set Current View as Home | 2 | 2 | 100.0% |
-| **NAVIGATION BAR** | all | **49** | **43** | **87.8%** |
+| **NAVIGATION BAR** | all | **49** | **49** | **100.0%** |
 | | Orbit | 2 | 2 | 100.0% |
 | | (top level) | 5 | 5 | 100.0% |
-| | Display Settings | 34 | 28 | 82.4% |
+| | Display Settings | 34 | 34 | 100.0% |
 | | Grid and Snaps | 6 | 6 | 100.0% |
 | | Viewports | 2 | 2 | 100.0% |
-| **MANUFACTURE MILLING** | all | **26** | **21** | **80.8%** |
+| **MANUFACTURE MILLING** | all | **26** | **22** | **84.6%** |
 | | SETUP | 1 | 1 | 100.0% |
-| | 2D | 11 | 10 | 90.9% |
+| | 2D | 11 | 11 | 100.0% |
 | | 3D | 8 | 4 | 50.0% |
 | | DRILLING | 1 | 1 | 100.0% |
 | | ACTIONS | 4 | 4 | 100.0% |
@@ -186,43 +186,11 @@ Fusion commands Fission 180 does not have (the entries left out on purpose are a
 - CREATE > Project / Include > Intersection Curve (not sure)
 - CONSTRAINTS > AutoConstrain (not sure)
 
-### DRAWING (2)
-
-- CREATE > Create Sketch (not sure)
-- DIMENSIONS > Arrange Dimensions
-
-### SIMULATION SETUP (7)
-
-- SIMPLIFY > Simplify (greyed)
-- LOADS > Linear Global Load (greyed)
-- LOADS > Angular Global Load (greyed)
-- LOADS > Point Mass (Auto) (greyed)
-- LOADS > Point Mass (Manual) (greyed, not sure)
-- CONTACTS > Bolt Connector (greyed, not sure)
-- CONTACTS > Rigid Body Connector (greyed, not sure)
-
-### SIMULATION RESULTS (1)
-
-- DISPLAY > Wireframe (not sure)
-
 ### BROWSER (3)
 
 - Component > Pin (not sure)
 - Component > Display Detail Control (not sure)
 - Body > Display Detail Control (not sure)
-
-### NAVIGATION BAR (6)
-
-- Display Settings > Environment > Soft Light (not sure)
-- Display Settings > Environment > Sharp Highlights (not sure)
-- Display Settings > Effects > Object Shadow (not sure)
-- Display Settings > Effects > Ground Reflections (not sure)
-- Display Settings > Effects > Ambient Occlusion (greyed)
-- Display Settings > Effects > Anti-Aliasing (not sure)
-
-### MANUFACTURE MILLING (1)
-
-- 2D > Thread (greyed)
 
 ## Present in another place
 
@@ -283,7 +251,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Properties
 - `file`: Home, Version History, Export Everything, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
-- `nav`: Theme, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
+- `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
 - `marking`: Set Orbit Center, Reset Orbit Center
 - `sketch-marking`: Toggle Driven, Break Link, Edit Pattern, Aligned, Horizontal, Vertical
 - `browser:selection_set`: Update Selection Set, Rename, Delete
