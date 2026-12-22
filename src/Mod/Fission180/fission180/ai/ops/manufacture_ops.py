@@ -192,7 +192,13 @@ def op_cam_operation(self, step):
     if tool is not None:
         options["tool"] = tool
     try:
-        op = cam.add_operation(setup, step["kind"], _refs(self, step, setup), options)
+        refs = _refs(self, step, setup)
+        if refs and step["kind"] in cam.core.BOUNDARY_KINDS:
+            # (what is picked for a 3D strategy is its Machining Boundary)
+            geometry = dict(options.get("geometry") or {})
+            geometry.setdefault("boundary", "selection")
+            options["geometry"] = geometry
+        op = cam.add_operation(setup, step["kind"], refs, options)
         if step.get("generate", True):
             errors = cam.generate([op])
             if errors:
