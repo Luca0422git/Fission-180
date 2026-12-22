@@ -17,7 +17,7 @@ while the body stays see-through.
 
 import FreeCAD as App
 
-from . import bodies, components, log, warn
+from . import bodies, components, draw_cache, log, warn
 from . import transactions
 from . import opacity_core as core
 
@@ -161,6 +161,7 @@ def _show(obj, transparency):
         try:
             if int(vobj.Transparency) != transparency:
                 vobj.Transparency = transparency
+                draw_cache.look_changed(vobj.Object)
                 changed = True
         except Exception:
             continue

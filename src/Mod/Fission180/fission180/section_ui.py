@@ -132,16 +132,27 @@ def _root(obj):
 
 
 def _clip_nodes(root):
-    found = []
+    """Our clip planes right in a body's display. (Coin looks: child by child from Python took
+    a third of a second for an assembly of 500, at every change of a section.)"""
     if root is None:
-        return found
-    for i in range(root.getNumChildren()):
-        child = root.getChild(i)
-        try:
-            if child.getName().getString() == CLIP_NAME:
-                found.append(child)
-        except Exception:
-            continue
+        return []
+    from pivy import coin
+
+    found = []
+    try:
+        search = coin.SoSearchAction()
+        search.setType(coin.SoClipPlane.getClassTypeId())
+        search.setInterest(coin.SoSearchAction.ALL)
+        search.setSearchingAll(True)
+        search.apply(root)
+        paths = search.getPaths()
+        for i in range(paths.getLength()):
+            if paths[i].getLength() == 2:
+                node = paths[i].getTail()
+                if node.getName().getString() == CLIP_NAME:
+                    found.append(node)
+    except Exception as exc:
+        warn("section: %s" % exc)
     return found
 
 
@@ -238,8 +249,9 @@ def refresh(doc):
         if isinstance(proxy, ViewProviderSection):
             proxy.redraw(analysis, shown)
     try:
-        from . import display_ui
+        from . import display_ui, draw_cache
 
+        draw_cache.schedule(doc)
         display_ui.schedule(doc)  # hidden edges and shadows of what the cut leaves
     except Exception as exc:
         warn("section: %s" % exc)

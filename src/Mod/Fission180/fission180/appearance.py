@@ -1002,6 +1002,9 @@ def _write(vobj, wanted):
     _STATE["writing"] += 1
     try:
         vobj.ShapeAppearance = wanted
+        from . import draw_cache
+
+        draw_cache.look_changed(vobj.Object)  # (see-through or not any more)
     finally:
         _STATE["writing"] -= 1
     _STATE["applied"] += 1

@@ -1223,6 +1223,19 @@ def _face_samples(face):
     return samples
 
 
+def _where_it_stands(obj):
+    """obj's shape where the design shows it: moved with the components that hold it (its own
+    Shape does not say so: the box looked for the parts of a moved component where they had
+    been modelled)."""
+    shape = obj.Shape
+    parent = obj.getParentGeoFeatureGroup()
+    if parent is not None and not shape.isNull():
+        place = parent.getGlobalPlacement()
+        if not place.isIdentity():
+            return shape.transformed(place.toMatrix())  # (an object's own Shape is read-only)
+    return shape
+
+
 def _candidates(doc):
     """[(object to select by, feature with the shape, shape, selection path prefix)] of the
     visible things a box can take: bodies (their Tip's shape), loose Part features,
@@ -1232,7 +1245,7 @@ def _candidates(doc):
         objects = list(doc.Objects)
     except Exception:
         return found
-    from . import body_visibility
+    from . import bodies, body_visibility
 
     for obj in objects:
         try:
@@ -1242,23 +1255,28 @@ def _candidates(doc):
                 # body a Combine used up) is not taken by a box, even with Select Through
                 if tip is None or not body_visibility.body_shown(obj):
                     continue
-                shape = obj.Shape
+                shape = _where_it_stands(obj)
                 if shape.isNull():
                     continue
                 found.append((obj, tip, shape, tip.Name + "."))
             elif obj.TypeId == core.SKETCH_TYPE:
                 if not obj.ViewObject.Visibility or _is_edited(obj):
                     continue
-                shape = obj.Shape
+                shape = _where_it_stands(obj)
                 if shape.isNull():
                     continue
                 found.append((obj, obj, shape, ""))
             elif obj.TypeId.startswith("Part::") and "Shape" in obj.PropertiesList:
-                if obj.getParentGeoFeatureGroup() is not None or not obj.ViewObject.Visibility:
+                # (in a component too: the parts of an imported assembly; a step of a body
+                # comes with its body)
+                parent = obj.getParentGeoFeatureGroup()
+                if parent is not None and parent.TypeId != "App::Part":
+                    continue
+                if not bodies.on_screen(obj):
                     continue
                 if obj.TypeId in core.WORK_TYPES or getattr(obj, "Fission180Type", ""):
                     continue
-                shape = obj.Shape
+                shape = _where_it_stands(obj)
                 if shape.isNull() or not (shape.Faces or shape.Edges):
                     continue
                 found.append((obj, obj, shape, ""))
@@ -1384,6 +1402,59 @@ def _is_edited(obj):
         return False
 
 
+def _part_in_box(shape, to_screen, poly):
+    """(wholly outside the drawn box, wholly inside it): told from the corners of the shape's
+    own box, a hundredth larger (a shape on the screen is boxed by its display mesh, a
+    little short of a round side)."""
+    box = shape.BoundBox
+    grow = 0.01 * box.DiagonalLength
+    corners = [
+        to_screen(App.Vector(x, y, z))
+        for x in (box.XMin - grow, box.XMax + grow)
+        for y in (box.YMin - grow, box.YMax + grow)
+        for z in (box.ZMin - grow, box.ZMax + grow)
+    ]
+    if core.quick_reject(corners, poly):
+        return True, False
+    # (a lasso may cut through between corners that are all inside: rectangles only)
+    xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+    if len(poly) != 4 or not all(
+        x in (min(xs), max(xs)) and y in (min(ys), max(ys)) for x, y in poly
+    ):
+        return False, False
+    return False, all(
+        min(xs) < x < max(xs) and min(ys) < y < max(ys) for x, y in corners
+    )
+
+
+def _whole_part(obj, feature, shape, prefix, kinds):
+    """The elements of a part that lies wholly in the box: every one of the kinds asked for."""
+    doc_name = obj.Document.Name
+    if "bodies" in kinds:
+        el = _Element(doc_name, obj.Name, "", obj, "", "bodies")
+        el.faces, el.samples = list(shape.Faces), None
+        return [el]
+    out = []
+    if "faces" in kinds:
+        for i, face in enumerate(shape.Faces, start=1):
+            el = _Element(doc_name, obj.Name, "%sFace%d" % (prefix, i), feature, "Face%d" % i, "faces")
+            el.faces, el.samples = [face], None
+            out.append(el)
+    if "edges" in kinds:
+        from . import seam_edges
+
+        seams = seam_edges.hidden_of(feature)  # no edge in Fusion, not drawn
+        for i in range(1, shape.countElement("Edge") + 1):
+            if i not in seams:
+                short = "Edge%d" % i
+                out.append(_Element(doc_name, obj.Name, prefix + short, feature, short, "edges"))
+    if "vertices" in kinds:
+        for i in range(1, shape.countElement("Vertex") + 1):
+            short = "Vertex%d" % i
+            out.append(_Element(doc_name, obj.Name, prefix + short, feature, short, "vertices"))
+    return out
+
+
 def _elements_in(view, gl, polygon_qt, crossing, filters_):
     """The elements a box takes: those of the kinds the filters allow that the box
     encloses (window) or touches (crossing), and, without Select Through, only the ones
@@ -1399,9 +1470,18 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
     to_screen = _project(view)
     found = []
     started = time.perf_counter()
+    taken = []
     for obj, feature, shape, prefix in _candidates(doc):
         is_sketch = obj.TypeId == core.SKETCH_TYPE
         doc_name = obj.Document.Name
+        # The part's own box first: in an assembly most parts lie wholly outside the box, or
+        # wholly inside it, and then not a line of them need be worked out.
+        apart, inside = _part_in_box(shape, to_screen, poly)
+        if apart:
+            continue
+        if inside and filters_.select_through and not is_sketch:
+            taken += _whole_part(obj, feature, shape, prefix, kinds)
+            continue
         if is_sketch:
             if "sketch_curves" not in kinds:
                 continue
@@ -1435,7 +1515,7 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
         if "edges" in kinds:
             from . import seam_edges
 
-            seams = seam_edges.hidden_of(feature, shape)  # no edge in Fusion, not drawn
+            seams = seam_edges.hidden_of(feature)  # no edge in Fusion, not drawn
             for i, edge in enumerate(shape.Edges, start=1):
                 if i in seams:
                     continue
@@ -1457,7 +1537,6 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
                 found.append(el)
     if "work_geometry" in kinds:
         found.extend(_work_elements(doc, to_screen))
-    taken = []
     for el in found:
         if core.quick_reject(el.points, poly):
             continue
