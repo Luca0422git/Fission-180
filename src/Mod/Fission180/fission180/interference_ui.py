@@ -142,12 +142,12 @@ class InterferencePanel(bodypick.BodyPickPanel):
             self.picked = [o for o in target.Bodies if o is not None]
         else:
             for obj, _short, _point in initial:
-                body = analysis.body_of(obj)
-                if body is not None and body not in self.picked:
-                    self.picked.append(body)
+                for body in bodypick.bodies_of_pick(obj):
+                    if body not in self.picked:
+                        self.picked.append(body)
         self.box = hole_common.SelectionField(self, 0, "Select")
         self.box.button.setObjectName("Fission180Interference_bodies")
-        self.box.button.setToolTip("Click the bodies to compare (two or more)")
+        self.box.button.setToolTip("Click the bodies or components to compare (two bodies or more)")
         self.box.clear.setObjectName("Fission180Interference_clear")
         self.layout.addRow("Bodies", self.box.widget)
         self.coincident = QtWidgets.QCheckBox("Include Coincident Faces")

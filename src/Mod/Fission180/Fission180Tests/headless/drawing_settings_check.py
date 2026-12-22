@@ -227,6 +227,35 @@ def _main():
     drawing_sheets.set_logo(two, None)
     _print(drawing.layout_of(two) is None, "no logo: the original title block again")
 
+    # -- the AI does the same, and the DXF's report names what it leaves out
+    from fission180 import export_report
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost(allow_overwrite=True)
+    picture = os.path.join(tempfile.mkdtemp(), "logo.png")
+    with open(picture, "wb") as handle:
+        handle.write(png(30, 30))
+    args = {"drawing": page.Name, "fields": {"Project": "P-43"}, "logo": picture}
+    answer = headless.call("edit_title_block", args, host)
+    logo_now = (drawing.layout_of(page) or {}).get("logo") or {}
+    _print(
+        drawing.title(page).get("Project") == "P-43" and logo_now.get("w") == 30.0,
+        "the AI fills an own field and sets a logo",
+        answer["text"][:300],
+    )
+    answer = headless.call("edit_title_block", {"fields": {"Colour": "red"}}, host)
+    _print(
+        answer.get("is_error") and "Colour" in answer["text"],
+        "an unknown field is refused",
+        answer["text"][:300],
+    )
+    lost = [i["key"] for i in export_report.losses(doc, page, "drawing_dxf", which="current")]
+    _print("logo" in lost, "the DXF's report names the logo", lost)
+    headless.call("edit_title_block", {"drawing": page.Name, "logo": ""}, host)
+    _print(not (drawing.layout_of(page) or {}).get("logo"), "and takes it out")
+    values = {"alternate": False, "units_shown": False, "linear": "Default"}
+    drawing_settings.set_settings(page, values)
+
     # -- 8
     doc.openTransaction("Document Settings")
     drawing_settings.set_settings(page, {"linear": "0"})

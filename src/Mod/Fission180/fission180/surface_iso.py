@@ -25,11 +25,14 @@ MODES = ("Single", "Distributed")
 SAMPLES = 256  # points along the face where a distance is measured
 
 
-def _face_of(obj, sub):
-    try:
-        face = obj.Shape.getElement(sub)
-    except Exception:
-        face = None
+def _face_of(obj, sub, owner=None):
+    """The face in design coordinates (for the curves `owner`: where its part stood)."""
+    from . import sketch_include3d, sketch_places
+
+    if owner is None:
+        face = sketch_include3d.element(obj, sub)
+    else:
+        face = sketch_places.element(owner, obj, sub)
     if face is None or face.isNull() or face.ShapeType != "Face":
         raise core.SurfaceError(
             "The face of these isoparametric curves is gone. Delete them and pick the face "
@@ -175,14 +178,18 @@ class IsoparametricCurves:
         link = obj.Face
         if not link or link[0] is None or not link[1]:
             raise core.SurfaceError("Pick the face of the isoparametric curves.")
-        from . import sketch_surface_curves
+        from . import curves, sketch_places, sketch_surface_curves
 
-        face = _face_of(link[0], link[1][0])
+        curves.refind(obj, ("Face",))  # (a face FreeCAD lost is found again where it was)
+        link = obj.Face
+        face = _face_of(link[0], link[1][0], obj)
         values = fractions(face, obj.Direction, obj.Mode, obj.Distance.Value, obj.Count)
         per_place = iso_pieces(face, obj.Direction, values)
         # (curves deleted one by one stay out: sketch_surface_curves)
         shapes = sketch_surface_curves.assemble(obj, per_place, self.signature(obj))
+        shapes = [sketch_places.for_home(obj, s) for s in shapes]
         obj.Shape = Part.makeCompound(shapes) if shapes else Part.Shape()
+        curves.remember(obj, ("Face",))
 
 
 class ViewIsoparametricCurves:

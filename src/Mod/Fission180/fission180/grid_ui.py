@@ -23,6 +23,7 @@ from . import increments, log, nav_core, warn
 from . import ui_icon_path
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
+from .number_box import WholeBox
 
 PARAMS = increments.PARAMS
 DEFAULTS = {
@@ -538,7 +539,7 @@ class GridSettingsDialog(QtWidgets.QDialog):
         self.major = DistanceField(major_spacing())
         self.major.widget.setObjectName("Fission180Grid_major")
         form.addRow("Major Grid Spacing", self.major.widget)
-        self.minor = QtWidgets.QSpinBox()
+        self.minor = WholeBox()
         self.minor.setObjectName("Fission180Grid_minor")
         self.minor.setRange(1, 100)
         self.minor.setValue(int(get("Subdivisions")))

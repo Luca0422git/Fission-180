@@ -77,8 +77,9 @@ def references(obj):
 def values(obj, cons=None):
     """{dimension name: its value in mm or radians}."""
     out = {}
+    have = set(obj.PropertiesList)  # (FreeCAD lists them again at every asking)
     for c in cons if cons is not None else constraints(obj):
-        if c is None or not c.name or c.name not in obj.PropertiesList:
+        if c is None or not c.name or c.name not in have:
             continue
         v = getattr(obj, c.name)
         v = float(getattr(v, "Value", v))
@@ -86,10 +87,10 @@ def values(obj, cons=None):
     return out
 
 
-def _model_ref(sketch, linked, sub):
+def _model_ref(obj, sketch, linked, sub):
     """("point" | "line" | "plane" | "surface", ...) of an element of the model in sketch
     coordinates, or None."""
-    from . import sketch_include3d
+    from . import sketch_include3d, sketch_places
 
     if linked is None or sub.startswith("?"):
         return None
@@ -99,6 +100,9 @@ def _model_ref(sketch, linked, sub):
         if getattr(linked, "TypeId", "") in sketch_include3d.PLANE_TYPES:
             base, normal = construct.plane_of((linked, ""))[:2]
             inverse = sketch.getGlobalPlacement().inverse()
+            moved = sketch_places.correction(obj, linked, sub)
+            if moved is not None:
+                inverse = inverse.multiply(moved)
             return (
                 "plane",
                 _tuple(inverse.multVec(App.Vector(base))),
@@ -107,7 +111,7 @@ def _model_ref(sketch, linked, sub):
     except Exception as exc:
         warn("3D Sketch: %s" % exc)
         return None
-    shape = sketch_include3d.element(linked, sub)
+    shape = sketch_places.element(obj, linked, sub)
     if shape is None:
         return None
     shape.transformShape(sketch.getGlobalPlacement().inverse().toMatrix())
@@ -161,7 +165,7 @@ def _outside(obj, sketch, cons):
         try:
             if ref[0] == "m":
                 n = int(ref[1:])
-                found = _model_ref(sketch, *linked[n]) if n < len(linked) else None
+                found = _model_ref(obj, sketch, *linked[n]) if n < len(linked) else None
             else:
                 gid, _colon, pos = ref[1:].partition(":")
                 if indexes is None:
@@ -213,9 +217,11 @@ def model(obj, sketch, points=None, only=None):
     cons = constraints(obj)
     outside = _outside(obj, sketch, cons)
     kept, numbers, skipped = [], [], []
+    have = set(obj.PropertiesList)
     for n, c in enumerate(cons):
         gone = c is None or any(r[0] in "gm" and r not in outside for r in c.refs)
-        if gone or (c.is_dimension and not c.driven and c.name not in obj.PropertiesList):
+        gone = gone or (c.kind == solver.CURVATURE and not _bends(obj, c))
+        if gone or (c.is_dimension and not c.driven and c.name not in have):
             skipped.append(n)
             continue
         kept.append(c)
@@ -229,9 +235,65 @@ def model(obj, sketch, points=None, only=None):
         values(obj, kept),
         [i for i, tie in enumerate(ties[:count]) if tie],
         outside,
+        [(core.parse_spline(t), core.is_closed(t)) for t in obj.Splines],
+        [(s, at) for s, at, _p in handles(obj)],
     )
     out.skipped, out.numbers = skipped, numbers
     return out
+
+
+def _bends(obj, c):
+    """True while the splines of a Curvature have the handles it works through (one deleted:
+    it is left out)."""
+    have = {(s, at) for s, at, _p in handles(obj)}
+    for ref in c.refs:
+        if ref[0] == "s":
+            n, count = int(ref[1:-1]), 0
+            if n < len(obj.Splines):
+                count = len(core.parse_spline(obj.Splines[n]))
+            ends = (0, 1) if ref[-1] == "s" else (count - 1, count - 2)
+            if any((n, at) not in have for at in ends):
+                return False
+    return True
+
+
+def bend_handles(obj, spline, start):
+    """The handles a Curvature at one end of a spline needs: at its last two points."""
+    count = len(core.parse_spline(obj.Splines[spline]))
+    for at in (0, 1) if start else (count - 1, count - 2):
+        add_handle(obj, spline, at)
+
+
+def bend_refs(obj, sketch, refs):
+    """The refs of a Curvature between two curves that share an end (at least one a spline):
+    their ends there. Activates the splines' handles it works through."""
+    from . import sketch3d
+
+    points = sketch3d.resolved_points(obj, sketch)
+
+    def ends(ref):
+        n = int(ref[1:])
+        if ref[0] == "l":
+            return [(points[i], ref) for i in core.pairs(list(obj.Lines))[n]]
+        text = (obj.Splines if ref[0] == "s" else getattr(obj, sketch3d.ARCS, []))[n]
+        if core.is_closed(text):
+            return []
+        idx = core.parse_spline(text)
+        name = ("s" if ref[0] == "s" else "t") + str(n)
+        return [(points[idx[0]], name + "s"), (points[idx[-1]], name + "e")]
+
+    if any(r[0] not in "lsa" for r in refs) or not any(r[0] == "s" for r in refs):
+        raise ValueError("Curvature: it takes a 3D spline and the 3D line, arc or spline it joins.")
+    if refs[0][0] != "s":
+        refs = refs[::-1]
+    for p, a in ends(refs[0]):
+        for q, b in ends(refs[1]):
+            if core.length(core.sub(p, q)) <= 1e-6:
+                for ref in (a, b):
+                    if ref[0] == "s":
+                        bend_handles(obj, int(ref[1:-1]), ref[-1] == "s")
+                return [a, b]
+    raise ValueError("Curvature: the two curves have to share an end.")
 
 
 def with_handles(obj, before, after, start=False):
@@ -345,6 +407,7 @@ def ref_words(obj, ref):
         "n": "3D arc %d",
         "t": "3D arc %d",
         "h": "tangent handle %d",
+        "s": "3D spline %d",
     }
     return names.get(ref[0], ref) % n if ref[0] in names else ref
 
@@ -369,7 +432,7 @@ def describe(obj, c):
     """"Length1 (20 mm)", "Parallel (3D line 1, the X axis)"."""
     if c.is_dimension:
         return "%s (%s)" % (c.name or solver.TITLES[c.kind], value_words(obj, c))
-    said = [r for r in c.refs if r not in "+-"]
+    said = [r for r in c.refs if r not in solver.FLAGS]
     return "%s (%s)" % (solver.TITLES[c.kind], ", ".join(ref_words(obj, r) for r in said))
 
 
@@ -432,7 +495,7 @@ def reference(obj, linked, sub):
     for n, (o, s) in enumerate(now):
         if o is linked and s == sub:
             return "m%d" % n
-    if _model_ref(sketch, linked, sub) is None:
+    if _model_ref(obj, sketch, linked, sub) is None:
         raise ValueError("a constraint takes flat or round faces, straight edges, planes and corners.")
     _property(
         obj, "App::PropertyLinkSubListGlobal", REFS, "Faces and edges its constraints name"

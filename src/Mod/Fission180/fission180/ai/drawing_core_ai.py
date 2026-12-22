@@ -393,4 +393,9 @@ def document_settings(args):
     out = {name: args[key] for key, name in DOCUMENT_NAMES.items() if key in args}
     if "projection" in args:
         out["projection"] = PROJECTIONS[args["projection"]]
+    if "inch_fractions" in args:
+        out["fraction"] = "" if args["inch_fractions"] == "off" else args["inch_fractions"]
+    if "dimension_text" in args:
+        way = args["dimension_text"]
+        out["layout"] = "" if way == "by_standard" else way.capitalize()
     return out

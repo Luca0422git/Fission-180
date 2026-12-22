@@ -63,7 +63,7 @@ def a_ok():
 def a_refused():
     p = s.item_panel()
     h.check("OK refused: still open", p is not None)
-    h.check("it says a pick is needed", "needs at least one pick" in s.message(), s.message())
+    h.check("it says a pick is needed", "Click where the" in s.message(), s.message())
     s.esc()
 
 

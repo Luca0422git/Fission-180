@@ -747,7 +747,7 @@ def thread_circles(view):
                 p, d = _shown(view, body, p, d)
                 if radius > 0:
                     add(p, d, radius, internal)
-    return found
+    return drawing.seen_end_on(view, found)  # (not over a hole the design has covered)
 
 
 def sync_thread_marks(view):
@@ -771,6 +771,14 @@ def sync_thread_marks(view):
         key.append([[round(c, 4) for c in line] for line in lines])
     key = json.dumps(key)
     if drawing._get(view, THREAD_KEY, "") == key:
+        return False
+    if not circles and not lines and not drawing._get(view, THREAD_TAGS, None):
+        # (nothing drawn and nothing to draw: only noted. The view was drawn a second time for
+        # this, whatever it shows: half the time every new drawing took)
+        waiting = "Touched" in getattr(view, "State", [])
+        drawing._add(view, "App::PropertyString", THREAD_KEY, key)
+        if not waiting:
+            view.purgeTouched()
         return False
     from . import drawing_depth
 

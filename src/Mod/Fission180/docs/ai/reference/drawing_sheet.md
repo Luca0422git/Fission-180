@@ -6,7 +6,7 @@ Fusion: DRAWING > the Sheet Bar (+, right-click a sheet: New Sheet, Rename, Dele
 
 ## What it does
 
-A drawing's sheets: action add (a new empty sheet with the same size, standard and title block: at the end, or at index; it numbers its title block 2 / 2...), rename (name), move (to index, 0 = first) or delete (the sheet and everything on it; the last sheet of a drawing stays: delete the drawing with modify_drawing) or settings (standard and / or sheet, the size of that one sheet; its views stay in place) or document_settings (of the whole drawing: text_height and line_width in mm on the paper, projection, precision, zeros, units, alternate_units; a dimension's own settings go first). Each sheet has its own id: give it as drawing to add_drawing_view and the other tools to work on it. Answers the sheets in order.
+A drawing's sheets: action add (a new empty sheet with the same size, standard and title block: at the end, or at index, called name; it numbers its title block 2 / 2...; with bodies it gets their automatic views, with dimensions true also their sizes: one call per part makes the workshop's sheets), rename (name), move (to index, 0 = first) or delete (the sheet and everything on it; the last sheet of a drawing stays: delete the drawing with modify_drawing) or settings (standard and / or sheet, the size of that one sheet; its views stay in place) or document_settings (of the whole drawing: text_height and line_width in mm on the paper, projection, precision, zeros, units, alternate_units; a dimension's own settings go first). Each sheet has its own id: give it as drawing to add_drawing_view and the other tools to work on it. Answers the sheets in order.
 
 ## Arguments
 
@@ -16,7 +16,9 @@ A drawing's sheets: action add (a new empty sheet with the same size, standard a
 | `drawing` | string |  |  |  | the drawing (add) or the sheet (rename, move, delete, settings) |
 | `standard` | `ISO` \| `ASME` |  |  |  | settings: this sheet's standard |
 | `sheet` | string |  |  |  | settings: this sheet's size, A4..A0 (ISO) or A..E (ASME) |
-| `name` | string |  |  |  | rename: the sheet's new name |
+| `name` | string |  |  |  | the sheet's name (add, rename) |
+| `bodies` | array of strings |  |  | at least 1 item(s) | add: the parts the new sheet shows |
+| `dimensions` | boolean |  |  |  | add with bodies: the sizes a workshop needs |
 | `index` | integer |  |  | >= 0 | add / move: its place, 0 = first |
 | `text_height` | number or string |  |  | > 0 | notes, dimensions and symbols, mm (3.5) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `line_width` | number or string |  |  | > 0 | visible edges, mm (0.5); thin lines are half A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
@@ -71,6 +73,8 @@ Done: sheet 'Sheet 2' (id 'Drawing001') added. Sheets: 1. Sheet 1 (id 'Drawing')
 
 - a second sheet for the details:
   `{"action": "add"}`
+- a sheet with one part, drawn and dimensioned:
+  `{"action": "add", "name": "Arm", "bodies": ["Extrude1"], "dimensions": true}`
 - that sheet as an A4:
   `{"action": "settings", "drawing": "Drawing001", "sheet": "A4"}`
 

@@ -359,6 +359,8 @@ def past_limit(asked, limits, unit):
     low, high = limits.get("min"), limits.get("max")
     if low is not None and high is not None and low > high:
         low, high = high, low
+    low = None if low is None else low + 0.0  # (no "-0 degrees")
+    high = None if high is None else high + 0.0
     if high is not None and asked > high + 1e-9:
         word, limit = "Maximum", high
     elif low is not None and asked < low - 1e-9:

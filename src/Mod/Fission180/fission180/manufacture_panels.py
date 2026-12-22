@@ -11,6 +11,7 @@ import FreeCADGui as Gui
 
 from . import bodies, hole_common, pickpanel, taskui, warn
 from .compat import QtWidgets
+from .number_box import NumberBox, WholeBox
 
 ERROR_STYLE = "color: #ff8a80;"
 HINT_STYLE = "color: #b8c4d0;"
@@ -84,7 +85,7 @@ class CamPanel(pickpanel.PickPanel):
         return field
 
     def plain_number(self, key, value, low, high, decimals=0, step=1.0, suffix="", tip=""):
-        box = QtWidgets.QDoubleSpinBox() if decimals else QtWidgets.QSpinBox()
+        box = NumberBox() if decimals else WholeBox()
         box.setObjectName(PREFIX + key)
         box.setRange(low, high)
         if decimals:

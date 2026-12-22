@@ -272,6 +272,7 @@ ITEM_ICONS = {
     ("constraint", "pin"): "sim_pin",
     ("constraint", "frictionless"): "sim_frictionless",
     ("constraint", "displacement"): "sim_displacement",
+    ("constraint", "remote"): "sim_fixed",
     ("load", "force"): "sim_force",
     ("load", "pressure"): "sim_pressure",
     ("load", "moment"): "sim_moment",

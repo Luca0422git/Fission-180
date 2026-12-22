@@ -14,7 +14,7 @@ import re
 import FreeCAD as App
 
 from . import parameters_core as core, parameters_text
-from . import transactions
+from . import transactions, typed_number
 
 GROUP = "Parameters"
 DERIVED_GROUP = "Derived"  # parameters a Derive brought in (derive.py): read-only, linked
@@ -1209,6 +1209,18 @@ def compute(doc, expr, host=None):
     return App.Units.Quantity(expr)  # an empty design: arithmetic only
 
 
+_SIZE = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?) ([A-Za-z]+)(?![\w(])")
+
+
+def _sum_of(expr, kind):
+    """The value of a sum of sizes that is a length or an angle as a whole ("1 mm/2"), in a design
+    with nothing in it: FreeCAD's reader of quantities takes no sum with units, and "1/2" typed for
+    the first size of a new design was "not a value"."""
+    number = _SIZE.sub(lambda m: "(%s*%r)" % (m.group(1), core.per_unit(m.group(2))), expr)
+    unit = {"length": "mm", "angle": "deg"}[kind]
+    return App.Units.Quantity("%r %s" % (typed_number.worked_out(number), unit))
+
+
 def _kind_of_value(value):
     unit = getattr(value, "Unit", None)
     if unit is None or unit == App.Units.Unit():
@@ -1291,7 +1303,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         # out: "Visibility" was 1 mm, "Label" a raw error, 2026-12-21 hunt.)
         try:
             # Nor a sign no formula has: FreeCAD's reader leaves it out ("w!" was w).
-            if isinstance(mine, (core.UnknownName, core.UnknownSign)):
+            if isinstance(mine, (core.UnknownName, core.UnknownSign, core.DoubtfulNumber)):
                 raise mine
             names = user_names(doc)
             if skip is not None and skip in names:
@@ -1319,7 +1331,12 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
         core.refuse_endless(typed, out.value, out.kind)
         return out
     try:
-        value = compute(doc, out.freecad)
+        try:
+            value = compute(doc, out.freecad)
+        except Exception:
+            if _host(doc) is not None or out.kind not in ("length", "angle"):
+                raise
+            value = _sum_of(out.freecad, out.kind)
     except Exception as exc:
         dotted = _dotted_dimension(doc, typed)
         if dotted:

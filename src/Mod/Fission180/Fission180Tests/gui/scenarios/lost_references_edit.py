@@ -375,7 +375,10 @@ def l4_asks():
     kind, tip = status(fillet2)
     h.check(
         "L4 the hole's fillet is red: pick its edges again",
-        kind == "error" and "pick them again" in tip and fillet2.Base[1][0].startswith("?"),
+        kind == "error"
+        and "Its edge is gone, last at (17, 15, 25)" in tip
+        and "pick it again" in tip
+        and fillet2.Base[1][0].startswith("?"),
         (kind, tip, fillet2.Base),
     )
     kind, tip = status(top)

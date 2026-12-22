@@ -204,6 +204,9 @@ def add_constraint(ctx, args):
         return _made(_add(ctx, args, "constraint", kind, opts))
     if kind == "fixed":
         opts = {axis: bool(args.get(axis, True)) for axis in ("x", "y", "z")}
+    elif kind == "remote":
+        opts = dict(args.get("options") or {})
+        opts.update({axis: bool(args[axis]) for axis in ("x", "y", "z") if axis in args})
     elif kind == "displacement":
         opts = {axis: args.get(axis) for axis in ("x", "y", "z")}
     elif kind == "pin":
@@ -518,6 +521,7 @@ def _doubted(summary, verdict):
     from ... import simulation_balance
 
     doubt = simulation_balance.sentence(summary.get("balance")) or summary.get("moves_far")
+    doubt = doubt or _core().linear_doubt(summary.get("mesh"))
     return "NOT TO BE TRUSTED YET: %s As it was solved: %s" % (doubt, verdict) if doubt else verdict
 
 
@@ -1297,8 +1301,10 @@ def _item_row(item):
     sim = _sim()
     data = sim.item_data(item)
     options = dict(data["options"])
-    if sim.direction_angles(item, options):
-        options["vector"] = sim.current_options(item)["vector"]
+    try:
+        options["vector"] = sim.current_options(item).get("vector")
+    except _core().SimulationError:
+        pass  # (what gave its direction is gone: the pre-check says so)
     options = {k: v for k, v in options.items() if v is not None}
     return {
         "id": item.Name,

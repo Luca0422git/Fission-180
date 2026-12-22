@@ -513,7 +513,9 @@ def render(obj, data=None):
     """Draw the annotation: its SVG and its place on the sheet. True when it changed."""
     data = data if data is not None else annotation_data(obj)
     prims = prims_of(obj, data)
-    if not prims and data.get("kind") != "sketch":  # (its last shape may be taken away)
+    # (a sketch's last shape may be taken away, the last tagged hole covered)
+    emptied = data.get("kind") == "sketch" or data.get("tags") == []
+    if not prims and not emptied:
         return False
     svg, centre = ac.svg(prims)
     changed = False
@@ -631,6 +633,9 @@ def _show_measured(obj, data, view):
         if not data.get("hole3d"):
             return False
         gone = drawing_holenote.identify_again(view, data["hole3d"]) is None
+        sig = (data.get("anchor") or {}).get("sig") or []
+        if not gone and len(sig) >= 3:  # (there, but the view shows it no more: covered)
+            gone = not drawing.seen_end_on(view, [(sig[0], sig[1])])
     else:
         gone = any(drawing_track.anchor_gone(view, data.get(key)) for key in ("anchor", "origin"))
     was = bool(drawing._get(obj, "Fission180EdgeGone", False))

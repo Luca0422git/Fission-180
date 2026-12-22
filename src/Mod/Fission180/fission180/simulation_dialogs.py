@@ -20,6 +20,7 @@ from . import simulation_setup_core as score
 from .compat import QtCore, QtWidgets
 from . import layout_items
 from .taskui import Panel
+from .number_box import NumberBox
 
 OPEN = {"new_study": None, "dialogs": []}  # the open windows (tests, and to keep them alive)
 NOTE_STYLE = "color: #9aa4b2;"
@@ -356,6 +357,9 @@ class NewStudyDialog(FocusBack, QtWidgets.QDialog):
             log("new study: %s" % self.study.Label)
             self.accept()
             _ui().set_active_study(self.study)
+            from . import simulation_panels
+
+            simulation_panels.say_next(self.study)
         except core.SimulationError as exc:
             self.message.setText(str(exc))
         except Exception as exc:
@@ -397,7 +401,7 @@ def new_study_dialog():
 
 # -- Study Settings -----------------------------------------------------------------------------
 def _spin(name, low, high, value, decimals=1, suffix="", step=1.0, tip=""):
-    box = QtWidgets.QDoubleSpinBox()
+    box = NumberBox()
     box.setObjectName(name)
     box.setRange(low, high)
     box.setDecimals(decimals)
@@ -417,7 +421,7 @@ def design_units(doc):
     return simulation_panels.doc_units(doc)
 
 
-class LengthSpin(QtWidgets.QDoubleSpinBox):
+class LengthSpin(NumberBox):
     """A length in the design's unit (the engine keeps mm); left untouched it gives back the
     exact value it was given (no rounding through the unit)."""
 
@@ -893,7 +897,7 @@ def _props_text(name, props, basis, units=None):
         else:
             text = "%s: %s" % (label, core.fmt(value))
         if key in filled:
-            text += "  (FreeCAD's card has none: Fission 180 filled in a typical value)"
+            text += "  (a typical value: this material came without one)"
         lines.append(text)
     if core.strength(props, basis) is None:
         lines.append(
@@ -977,6 +981,9 @@ class MaterialsPanel(_SimPanel):
             self.table.setItem(row, 2, model)
             combo = QtWidgets.QComboBox()
             combo.setObjectName("Fission180SimStudyMaterial_%s" % body.Name)
+            # (as wide as its longest material it ran out of the panel)
+            combo.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            combo.setMinimumContentsLength(14)
             combo.addItem(SAME, None)
             for label, key in self.choices:
                 combo.addItem(label, key)
@@ -991,6 +998,10 @@ class MaterialsPanel(_SimPanel):
             basis.currentIndexChanged.connect(lambda _i, r=row: self._basis_changed(r))
             self.table.setCellWidget(row, 4, basis)
             self.bases.append(basis)
+        alone = len(self.bodies) == 1
+        if alone:  # (it cannot be left out, and the box under the table is its safety factor)
+            self.table.setColumnHidden(1, True)
+            self.table.setColumnHidden(4, True)
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setStretchLastSection(True)  # (no blank header end)
         self.table.setMinimumHeight(60 + 28 * min(len(self.bodies), 6))
@@ -1001,7 +1012,7 @@ class MaterialsPanel(_SimPanel):
         self.basis = _basis_combo("Fission180SimSafetyBasis")
         self._show_shared_basis(data["settings"]["safety_basis"])
         self.basis.currentIndexChanged.connect(lambda *_a: self._basis_for_all())
-        self.layout.addRow("Safety Factor, All", self.basis)
+        self.layout.addRow("Safety Factor" if alone else "Safety Factor, All", self.basis)
         self.props = QtWidgets.QLabel()
         self.props.setObjectName("Fission180SimMaterialProps")
         self.props.setWordWrap(True)
@@ -1381,7 +1392,7 @@ class ContactManager(FocusBack, QtWidgets.QDialog):
                             "These bodies do not touch (a gap): only Offset Bonded acts "
                             "across it."
                         )
-            friction = QtWidgets.QDoubleSpinBox()
+            friction = NumberBox()
             friction.setObjectName("Fission180SimContactManagerFriction%d" % row)
             friction.setRange(0.0, 10.0)
             friction.setDecimals(2)
@@ -1520,7 +1531,10 @@ def _where(item):
 
 def _direction_text(data, item=None):
     kept = core.options(data["category"], data["kind"], data["options"])
-    opts = kept if item is None else _sim().current_options(item)
+    try:
+        opts = kept if item is None else _sim().current_options(item)
+    except core.SimulationError as exc:
+        return str(exc)
     if data["category"] != "load" or core.kind_info("load", data["kind"]).get("roles"):
         return ""
     if data["kind"] == "point_mass":
@@ -1551,6 +1565,8 @@ def _direction_text(data, item=None):
             angles = None
             if item is not None:
                 angles = _sim().direction_angles(item, kept)
+                if _sim().direction_reference(item, kept) is not None:
+                    text = "Along the picked face or edge: %s" % text
             if angles:
                 turns = ", ".join(
                     "%s %s deg" % (a, core.fmt(d, 4)) for a, d in zip("XYZ", angles) if d

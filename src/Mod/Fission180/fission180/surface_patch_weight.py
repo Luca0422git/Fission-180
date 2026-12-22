@@ -46,9 +46,11 @@ def lift(t, weight):
 def _shape(t, weight, bent):
     """What the weight adds at t; bent: where the patch also keeps the walls' curvature
     (Curvature, G2), less near the edge."""
+    if t < 0.0:  # past the edge: carried on, evenly brought to a halt (no kink out there that
+        t /= (1.0 + (t / 0.3) ** 4) ** 0.25  # the smooth surface would pass on to the edge)
     more = lift(t, weight) - t
     if bent:
-        s = min(1.0, max(0.0, t))
+        s = min(1.0, t)
         more *= s * (2.0 - s)
     return more
 

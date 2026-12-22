@@ -19,6 +19,10 @@ failed check and "workshop check done <n>" at the end.
   hatching in the DXF. A long text placed at the sheet's left edge starts inside the frame.
 4 An exploded view of two boxes: a balloon's arrow lies on its part, not on a line drawn over it;
   the parts list placed by itself on an A3 stays within the frame.
+5 The plate of drawing_changes_check, 80 made 100 long: the view's middle goes 10 mm to the right,
+  so its left edge and its holes go 10 to the left of it, and the texts of their dimensions with
+  them; the length's text stays. One text dragged 5, then 50 made 60 wide: 5 down, from where it
+  was dragged to. Undo: back.
 """
 
 import json
@@ -39,6 +43,7 @@ from fission180 import (
     drawing_cut,
     drawing_holetable,
     drawing_threads,
+    drawing_tools,
 )
 
 _count = [0]
@@ -330,6 +335,14 @@ def assembly():
         spot = drawing.component_anchor(top, [body.Name])
         if spot is not None:
             _print(abs(spot[1] - y - 7.0) > 1.0, "a balloon's arrow is not on it", spot)
+    # (a balloon beside a view with a dimension stands clear of its number)
+    box = drawing.view_rect(top)
+    name = [n for n, i in drawing_annot.elements(top) if i["kind"] == "line"][0]
+    dim = drawing.add_dimension(top, [name], "Distance", (box[0] - 12.0, y))
+    doc.recompute()
+    grown = drawing.balloon_box(top)
+    _print(abs(grown[0] - (box[0] - 17.0)) < 1e-6 and grown[1:] == box[1:], "its box", (box, grown))
+    drawing.delete_objects(doc, [dim])
     table = drawing.parts_list_of(page)
     drawing.delete_objects(doc, [table])
     ai("add_drawing_annotation", kind="parts_list", view="BaseView", balloons=False)
@@ -339,8 +352,119 @@ def assembly():
     App.closeDocument(doc.Name)
 
 
+def texts():
+    from Fission180Tests.headless.drawing_changes_check import Sheet
+
+    sheet = Sheet("Texts")
+    sheet.settle()
+    doc, box = sheet.doc, sheet.doc.getObject("Box")
+    keys = ("length", "height", "hole 1", "hole 2")
+
+    def places():
+        found = {k: sheet.dims[k] for k in keys}
+        return {k: (drawing._value(d.X), drawing._value(d.Y)) for k, d in found.items()}
+
+    def change(prop, value):
+        doc.openTransaction("Change")
+        setattr(box, prop, value)
+        doc.recompute()
+        doc.commitTransaction()
+        sheet.settle()
+
+    def went(before, after):
+        return {
+            k: tuple(round(b - a, 2) + 0.0 for a, b in zip(before[k], after[k])) for k in keys
+        }
+
+    first = places()
+    change("Length", 100.0)
+    second = places()
+    left = (-10.0, 0.0)
+    want = {"length": (0.0, 0.0), "height": left, "hole 1": left, "hole 2": left}
+    _print(went(first, second) == want, "80 to 100: the texts", went(first, second))
+    sheet.dims["hole 1"].X = drawing._value(sheet.dims["hole 1"].X) + 5.0
+    sheet.settle()
+    third = places()
+    _print(went(second, third)["hole 1"] == (5.0, 0.0), "a dragged text stays", third)
+    change("Width", 60.0)
+    fourth = places()
+    down = (0.0, -5.0)
+    want = {"length": down, "height": (0.0, 0.0), "hole 1": down, "hole 2": down}
+    _print(went(third, fourth) == want, "50 to 60: the texts", went(third, fourth))
+    doc.undo()
+    sheet.settle()
+    _print(went(third, places()) == dict.fromkeys(keys, (0.0, 0.0)), "Undo", went(third, places()))
+    # (the view's middle is 120 from the sheet's left edge, the frame 20: 10 more to the left
+    # would be on the frame; it stops 6 inside, and comes back whole)
+    sheet.dims["height"].X = -90.0
+    sheet.settle()
+    change("Length", 120.0)
+    _print(places()["height"][0] == -94.0, "a text stops at the frame", places()["height"])
+    change("Length", 100.0)
+    _print(places()["height"][0] == -90.0, "and comes back", places()["height"])
+    App.closeDocument(doc.Name)
+
+
+def flat():
+    """6 A box 60 x 40 with edges folded up 20 on all four sides, its flat pattern and bend table:
+    the table on empty paper, four identifiers 18 or more apart, outside the flat. Edges 30 high:
+    each identifier 10 further out; the table's place stays."""
+    from fission180 import flatpattern_drawing as fpd
+
+    ai = _Ai()
+    ai("new_design", name="Box")
+    ai("create_sketch", plane="XY", geometry=[{"rect": [0, 0, 60, 40]}])
+    ai("flange", kind="base", profile="Sketch1")
+    top = {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}
+    ai("flange", kind="edge", edges=top, height=20)
+    low = {"type": "plane", "normal": [0, 0, -1], "at": {"axis": "z", "value": "min"}, "count": 1}
+    ai("flat_pattern", face=low)
+    doc = App.ActiveDocument or list(App.listDocuments().values())[-1]
+    fp = [o for o in doc.Objects if drawing.kind(o) == "FlatPattern"][0]
+    page = drawing.create_drawing(doc, [fp], label="Flat")
+    view = drawing.add_base_view(page, [fp], 150.0, 180.0, orientation="Top", scale=1.0)
+    doc.recompute()
+    table, balloons = fpd.add_bend_table(page, view, None)
+    doc.recompute()
+    drawing.refresh(page)
+    rect, box = drawing_tools.table_rect(table), drawing.view_rect(view)
+    _print(not drawing_core.rects_overlap(rect, box), "the bend table beside the flat", (rect, box))
+
+    def spots():
+        return [drawing.balloon_page_points(b)[1] for b in balloons]
+
+    def outside():
+        x0, y0, x1, y1 = drawing.view_rect(view)
+        return [round(max(x0 - x, x - x1, y0 - y, y - y1), 2) for x, y in spots()]
+
+    first = spots()
+    apart = [math.dist(a, b) for i, a in enumerate(first) for b in first[i + 1 :]]
+    _print(len(first) == 4 and min(apart) >= 18.0 - 1e-6, "identifiers apart", first)
+    before = outside()
+    _print(min(before) > 7.0, "identifiers outside the flat", before)
+    [o for o in doc.Objects if "Flange2" in o.Name][0].Height = 30.0
+    doc.recompute()
+    drawing.refresh(page)
+    drawing.refresh(page)
+    moved = [round(math.dist(a, b), 2) for a, b in zip(first, spots())]
+    _print(moved == [10.0] * 4 and outside() == before, "flanges 10 higher", (moved, outside()))
+    _print(drawing_tools.table_rect(table) == rect, "the table stays", rect)
+    flange = [o for o in doc.Objects if "Flange2" in o.Name][0]
+    for height in (75.0, 20.0):  # (higher than the sheet has room for, and back)
+        flange.Height = height
+        doc.recompute()
+        drawing.refresh(page)
+        drawing.refresh(page)
+        frame = drawing_core.frame_rect("ISO", "A3")
+        inside = all(frame[0] < x < frame[2] and frame[1] < y < frame[3] for x, y in spots())
+        _print(inside, "flanges %g high: identifiers on the sheet" % height, spots())
+    back = max(math.dist(a, b) for a, b in zip(first, spots()))
+    _print(back < 1e-2, "flanges 20 high again: identifiers where they were", spots())
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for part in (housing, shaft, bracket, assembly):
+    for part in (housing, shaft, bracket, assembly, texts, flat):
         try:
             part()
         except Exception as exc:

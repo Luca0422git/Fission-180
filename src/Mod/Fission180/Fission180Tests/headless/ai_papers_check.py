@@ -150,8 +150,9 @@ def _check_tray(call, _folder):
     page = drawing.all_pages(App.ActiveDocument)[-1]
     rings = [o for o in drawing.annotations(page) if o.TypeId == drawing.BALLOON]
     spots = sorted(drawing.balloon_page_points(b)[1][1] for b in rings)
-    # the bends are 102.5894 - 25.1965 = 77.3929 mm apart, and so are their identifiers
-    _print(len(spots) == 2 and abs(spots[1] - spots[0] - 77.3929) < 0.01,
+    # the bends are 102.5894 - 25.1965 = 77.3929 mm apart: one identifier goes above the flat, the
+    # other below it, each on its bend's side
+    _print(len(spots) == 2 and spots[1] - spots[0] > 77.3929,
            "each bend's identifier stands beside its bend", spots)  # fmt: skip
     _print(not drawing_check.problems(page), "nothing lies on anything", said)
 

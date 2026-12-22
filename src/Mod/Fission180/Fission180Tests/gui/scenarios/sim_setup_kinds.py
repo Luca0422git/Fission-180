@@ -2,8 +2,8 @@
 """Every constraint and load type of the SETUP dialogs, Local Mesh Control, Generate Mesh and a
 cancelled solve, with real clicks (builder sim-ui). The bracket's study is made by script.
 
-A  Structural Constraints lists Fixed, Pin, Frictionless and Prescribed Displacement (Remote
-   greyed, not in Fission 180 yet). Pin: only
+A  Structural Constraints lists Fixed, Pin, Frictionless, Prescribed Displacement and Remote
+   (sim_remote_bearing). Pin: only
    round faces can be picked (a click on the flat plate picks nothing, a hole wall is picked);
    Fusion's default holds Radial and Axial and leaves Tangential free; OK keeps "Pin 1".
 B  Structural Loads lists Force, Pressure, Moment, Bearing Load, Remote Force, Remote Moment and
@@ -69,14 +69,14 @@ def a_pin():
         return
     listed = types(p)
     h.check(
-        "the four constraint types built, Remote listed greyed",
+        "the five constraint types",
         listed
         == [
             ("Fixed", True),
             ("Pin", True),
             ("Frictionless", True),
             ("Prescribed Displacement", True),
-            ("Remote", False),
+            ("Remote", True),
         ],
         listed,
     )

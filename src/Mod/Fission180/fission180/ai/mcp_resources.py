@@ -548,9 +548,9 @@ PROMPTS = (
         "tools": [
             "check_design",
             "inspect_design",
+            "check_print",
             "interference",
             "physical_properties",
-            "query_geometry",
             "render",
             "export",
         ],
@@ -563,9 +563,9 @@ PROMPTS = (
             "3. Call inspect_design and physical_properties: report each body's size (bounding "
             "box) and volume, and the mass in the chosen material; warn when a body is larger "
             "than a typical printer's bed (about 220 x 220 x 250 mm).\n"
-            "4. Look for thin walls and small holes with query_geometry (cylinder faces and "
-            "their radius) and render from two views.\n"
-            "5. Suggest the orientation with the largest flat face down.\n"
+            "4. Call check_print: what needs support, thin walls, and which way up is best; "
+            "render from two views.\n"
+            "5. Say which way up to print it and whether it needs support.\n"
             "6. Export with export (format {format}{path}) and report the file written."
         ),
     },

@@ -413,6 +413,12 @@ EXAMPLES = [
     },
     {"tool": "check_design", "setup": "plate_hole", "args": {}, "note": "is the design sound"},
     {
+        "tool": "check_print",
+        "setup": "plate_hole",
+        "args": {"up": [1, 0, 0]},
+        "note": "printed on its side: what needs support",
+    },
+    {
         "tool": "render",
         "setup": "plate_hole",
         "args": {"width": 400, "height": 300, "highlight": {"faces": {"type": "cylinder"}}},
@@ -2001,6 +2007,12 @@ SETUPS.update(
     }
 )
 EXAMPLES += [
+    {
+        "tool": "edit_joint",
+        "setup": "asm_hinged",
+        "args": {"joint": "Joint", "limits": {"angle": {"min": -90, "max": 30}}},
+        "note": "the arm turns from -90 to 30 degrees; drive_joint and drags stop there",
+    },
     {
         "tool": "as_built_joint",
         "setup": "asm_arm",

@@ -156,6 +156,21 @@ def _vec(p):
     return App.Vector(*p)
 
 
+def _touch(label, y, tol=1e-4):
+    """The body's lowest y in the design is `y`: it stands against a side there."""
+
+    def check(answer, run):
+        import FreeCAD as App
+
+        from fission180 import bodies
+
+        body = next(o for o in bodies.solid_bodies(App.ActiveDocument) if o.Label == label)
+        low = bodies.global_shape(body).optimalBoundingBox(False).YMin
+        return None if abs(low - y) < tol else "%s ends at y = %s, not %s" % (label, low, y)
+
+    return check
+
+
 def _copy_at(point, tol=1e-4):
     def check(answer, run):
         import FreeCAD as App
@@ -530,6 +545,17 @@ ASSEMBLY = (
         },
         # -- a motion study ------------------------------------------------------------------------
         {
+            "tool": "edit_joint",
+            "args": {"joint": "$j_arm", "limits": {"angle": {"min": 0, "max": 90}}},
+            "contains": ["limits 0 to 90 degrees", "at angle 20 degrees"],
+        },
+        {
+            "tool": "edit_joint",
+            "args": {"joint": "$j_arm", "limits": {"slide": {"max": 5}}},
+            "expect": "error",
+            "contains": ["no slide limits"],
+        },
+        {
             "tool": "motion_study",
             "args": {
                 "joints": ["$j_arm"],
@@ -641,6 +667,7 @@ TANGENT_SESSION = (
             "check": _rides,
         },
     ]
+)
 
 
 _TOP = {"normal": [0, 0, 1], "count": 1}
@@ -762,6 +789,41 @@ INSERT = [
         "check": _ucs,
     },
     {"tool": "compute_all", "args": {}, "contains": ["Compute All:", "steps in"]},
+    # -- a roller kept on a plate's side, a part found by its size and put into another ----------
+    {"tool": "new_design", "args": {"name": "Roller"}},
+    {
+        "tool": "primitive",
+        "args": {"kind": "box", "length": 40, "width": 30, "height": 10, "operation": "new_body"},
+    },
+    {
+        "tool": "primitive",
+        "args": {"kind": "cylinder", "diameter": 10, "height": 20, "x": 20, "y": 60,
+                 "name": "Roll", "operation": "new_body"},
+    },
+    {
+        "tool": "primitive",
+        "args": {"kind": "box", "length": 40, "width": 4, "height": 4, "x": 60, "name": "Bar",
+                 "operation": "new_body"},
+    },
+    {"tool": "components_from_bodies", "args": {"bodies": ["Primitive1"], "label": "Slab"}},
+    {"tool": "components_from_bodies", "args": {"bodies": ["Roll"], "label": "Roller"}},
+    {"tool": "ground", "args": {"component": "Slab"}},
+    {
+        "tool": "tangent_relationship",
+        "args": {
+            "first": {"component": "Roller", "face": {"type": "cylinder", "count": 1}},
+            "second": {"component": "Slab", "face": {"normal": [0, 1, 0], "count": 1}},
+        },
+        "contains": ["Roller and Slab touch and stay touching"],
+        "check": _touch("Roll", 30.0),  # (the slab ends at y = 30)
+    },
+    # (the roll is 10 x 10 x 20: 24.5 mm from corner to corner; the slab 51, the bar 40.4)
+    {"tool": "find_bodies", "args": {"max_size": 25}, "contains": ['"count":1', "Roll"]},
+    {
+        "tool": "move_to_component",
+        "args": {"targets": ["Bar"], "component": "Slab"},
+        "contains": ["Bar moved into Slab"],
+    },
     # -- Derive: a master design saved, then derived into another ----------
     {"tool": "new_design", "args": {"name": "Master"}},
     {"tool": "set_parameter", "args": {"name": "width", "value": 40}},
@@ -1680,6 +1742,43 @@ SKETCH = [
             "count": 3,
         },
         "contains": ["V curve"],
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "k8",
+        "args": {"plane": "XZ", "curves": [{"line": [40, 30, 80, 40]}]},
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "k9",
+        "args": {"plane": "XY", "offset": 60, "curves": [{"circle": [60, 0, 3]}]},
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$k9", "kind": "intersection_curve", "curves": [0],
+            "with_sketch": "$k8", "with_curves": [0],
+        },
+        "contains": ["1 3D curve where they meet"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$k9", "kind": "intersection_curve", "curves": [0],
+            "of": "$cyl", "faces": {"normal": [0, 0, 1], "count": 1},
+        },
+        "contains": ["3D curve"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {"sketch": "$k9", "kind": "spun_profile", "of": "$cyl", "axis": "H"},
+        "contains": ["curves of the outline"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {"sketch": "$k9", "kind": "spun_profile", "of": "$cyl", "axis": "Z_Axis"},
+        "expect": "error",
+        "contains": ["does not run along the sketch plane"],
     },
     {
         "tool": "sketch_project",

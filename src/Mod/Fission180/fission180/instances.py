@@ -163,7 +163,7 @@ def default_part_number(part):
         return part_number(nested) + core.MIRROR_TAG if nested is not None else part.Label
     from . import hardware
 
-    return hardware.number_of(part) or part.Label
+    return hardware.catalogue_name(part) or part.Label
 
 
 def part_number(part, inside=None):

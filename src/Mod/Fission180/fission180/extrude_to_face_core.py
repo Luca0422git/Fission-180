@@ -141,8 +141,9 @@ def plan(kind, level, options, what="face", tol=FLAT):
             )
         side = side_for(level, direction, options.get("distance", 0.0))
         extent = options.get("extent" if side == 1 else "extent2", "distance")
-        if extent == "to_object" and what in ("face", "plane"):
-            # To Object chosen: the click picks its object (it stays parametric).
+        if extent == "to_object" and what in ("face", "plane", "point"):
+            # To Object chosen: the click picks its object (it stays parametric; Fusion: "To
+            # Object supports only Face, Body and Vertex").
             return _to_object(side, direction, words)
         key = "distance" if side == 1 else "distance2"
         value = level if side == 1 else abs(level)

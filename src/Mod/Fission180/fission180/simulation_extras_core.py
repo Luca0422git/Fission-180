@@ -135,6 +135,50 @@ def average_terms(nodes, points, weights, at):
     return [terms(r) for r in moves], [terms(r) for r in turns]
 
 
+def held_as_a_whole(nodes, points, weights, at, moves, turns, blocked=()):
+    """([equations as term lists], {(node, dof) worked out}): the patch of nodes, taken as a
+    whole and carried to the place `at`, does not move along `moves` nor turn about `turns`
+    (0..2 each). blocked: (node, dof 1..3) a constraint holds already. The equations are solved
+    for one node's movement each, which is in no other (the solver need not chase them). Raises
+    core.SimulationError when the others leave nothing to hold."""
+    import numpy as np
+
+    along, about = average_terms(nodes, points, weights, at)
+    rows = [along[k] for k in moves] + [about[k] for k in turns]
+    column = {(n, d + 1): 3 * i + d for i, n in enumerate(nodes) for d in range(3)}
+    keys = sorted(column, key=column.get)
+    a = np.zeros((len(rows), len(column)))
+    for r, terms in enumerate(rows):
+        for node, dof, coef in terms:
+            a[r, column[(node, dof)]] += coef
+    a /= np.abs(a).max(axis=1, keepdims=True)
+    free = np.array([key not in blocked for key in keys])
+    used = []
+    for r in range(len(rows)):
+        size = np.abs(a[r]) * free
+        pivot = int(size.argmax())
+        if size[pivot] <= 1e-9:
+            raise core.SimulationError(
+                "the other constraints on its faces hold them already in one of its directions: "
+                "switch that direction off, or pick other faces."
+            )
+        a[r] /= a[r, pivot]
+        for other in range(len(rows)):
+            if other != r:
+                a[other] -= a[other, pivot] * a[r]
+        used.append(pivot)
+    out = []
+    for r, pivot in enumerate(used):
+        terms = [keys[pivot] + (1.0,)]
+        terms += [
+            keys[c] + (float(a[r, c]),)
+            for c in np.flatnonzero(np.abs(a[r]) > 1e-12)
+            if c != pivot and c not in used
+        ]
+        out.append(terms)
+    return out, {keys[c] for c in used}
+
+
 def combine(parts):
     """[(node, dof, coefficient)] of sum(factor x terms), like terms added, near-zero ones
     dropped."""

@@ -5,8 +5,10 @@ its number. The next clicks tied the new shape to itself: a rectangle of no size
 at once, constraints with invalid numbers, a sketch that never solved again.
 
 Now the tool starts afresh after an Undo or Redo (SketchSession.restart_tool), as Fission 180's
-own tools and the Line tool do. For each of FreeCAD's drawing tools: the rectangle is gone, the
-tool still runs, its next clicks draw one clean shape and nothing else.
+own tools and the Line tool do. For each of FreeCAD's drawing tools: the first Ctrl+Z takes back
+the click of the shape just begun and leaves the rectangle whole (sketch_mode.take_back_click,
+2026-12-22), the second takes the rectangle; the tool still runs, its next clicks draw one clean
+shape and nothing else.
 
 Spline: three points, Ctrl+Z takes them back; three others and Enter make one spline through
 those three (it was lost, or made through the points that were gone); after an Undo of a
@@ -88,6 +90,17 @@ def tool_steps(name, clicks, wanted):
     def first():
         st.click(CORNER)
 
+    def undo_click():
+        st.undo()
+
+    def click_undone():
+        h.check(
+            "%s: the first Undo takes the click, not the rectangle" % name,
+            kinds() == {"LineSegment": 4},
+            kinds(),
+        )
+        h.check("%s: the tool runs on after it" % name, st.session().tool_running())
+
     def undo():
         st.undo()
 
@@ -108,7 +121,8 @@ def tool_steps(name, clicks, wanted):
         sound(name)
 
     return (
-        [rectangle, corner_a, corner_b, start, first, undo, undone]
+        [rectangle, corner_a, corner_b, start, first, undo_click, click_undone]
+        + [undo, undone]
         + [click(i) for i in range(clicks)]
         + [drawn, clear]
     )

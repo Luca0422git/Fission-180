@@ -482,10 +482,6 @@ def clone_study(doc, study):
     def change():
         sim = _sim()
         made["study"] = sim.clone_study(study)
-        from . import simulation_panels
-
-        for source, target in zip(sim.items(study, "all"), sim.items(made["study"], "all")):
-            simulation_panels.copy_angles(source, target)
 
     _transaction(doc, "Clone Study", change)
     log("cloned %s as %s" % (study.Label, made["study"].Label))

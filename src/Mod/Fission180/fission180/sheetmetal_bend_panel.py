@@ -23,6 +23,7 @@ from . import bodies, commands, hole_common, log, pickpanel, preview, sheetmetal
 from . import sheetmetal_bend as sb
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
+from .number_box import NumberBox
 
 HELP_STYLE = "color: #9aa4b1;"
 
@@ -225,7 +226,7 @@ class SmPanel(pickpanel.PickPanel):
         return field
 
     def add_number(self, key, label, tip="", lo=0.0, hi=1e6, decimals=3):
-        box = QtWidgets.QDoubleSpinBox()
+        box = NumberBox()
         box.setDecimals(decimals)
         box.setRange(lo, hi)
         box.setValue(float(self.options.get(key) or 0.0))

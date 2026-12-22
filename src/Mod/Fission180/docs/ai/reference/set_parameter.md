@@ -17,6 +17,7 @@ Create or change a user parameter (Fission 180's Change Parameters). value is a 
 | `value` | number or string |  |  |  |  |
 | `unit` | string |  | `"mm"` |  |  |
 | `comment` | string |  |  |  | a note shown in Change Parameters |
+| `keep_through` | boolean |  | `false` |  | holes and cuts that went through still do |
 | `parameters` | object |  |  |  | several at once: {"width": 80, "gap": "width / 4"} |
 
 ## Answer

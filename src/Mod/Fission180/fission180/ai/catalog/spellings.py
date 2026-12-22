@@ -121,7 +121,6 @@ MEANS = {
     "uri": ("path",),
     "url": ("path",),
     "document": ("path",),
-    "file": ("path",),
 }
 # where one of MEANS' readings is wrong for a tool: (tool, argument) -> never read
 NOT_FOR = {
@@ -424,6 +423,8 @@ def selector(value, element):
         out[name] = item
     if isinstance(out.get("at"), list) and len(out["at"]) == 1 and "at" not in value:
         out["at"] = out["at"][0]
+    if out.get("all") is True and set(out) - {"all", "count"}:
+        out.pop("all")  # ("all" the edges these filters leave: what they pick anyway)
     if element == "edges" and "normal" in out and "on_faces" not in out:
         # the edges of the face that looks this way
         out["on_faces"] = {"normal": out.pop("normal")}
@@ -774,7 +775,8 @@ def _object(node, value, notes, tool, where=""):
 # -- what single tools need ---------------------------------------------------------------------------------
 def _edit_step(args, _notes):
     """edit_step {"step": id, "distance": 12}: the options beside step instead of in set."""
-    loose = {k: v for k, v in args.items() if k not in ("step", "set", "add_edges", "add_faces")}
+    own = ("step", "set", "add_edges", "add_faces", "also", "keep_through")
+    loose = {k: v for k, v in args.items() if k not in own}
     if "id" in loose and "step" not in args:
         step = loose.pop("id")
         args = dict({k: v for k, v in args.items() if k != "id"}, step=step)
@@ -830,7 +832,49 @@ def _hole(args, _notes):
 def _set_parameter(args, _notes):
     if "value" in args and "expression" in args and args["value"] in (None, "", 0):
         return dict({k: v for k, v in args.items() if k != "expression"}, value=args["expression"])
+    rows = args.get("parameters")
+    if isinstance(rows, list) and rows and all(isinstance(r, dict) and "name" in r for r in rows):
+        # ([{"name": "wall", "value": 2}] for {"wall": 2})
+        return dict(args, parameters={r["name"]: r.get("value", r.get("expression")) for r in rows})
     return args
+
+
+def _extrude(args, notes):
+    """extrude {"through_all": true, "distance": 20}: all the way through is the wider word."""
+    if args.get("through_all") is not True or args.get("distance") is None:
+        return args
+    notes.append(("distance and through_all", "through_all"))
+    return {k: v for k, v in args.items() if k != "distance"}
+
+
+def _docs_read(args, _notes):
+    """docs_read {"uri": ...}: examples_search gives each example's uri."""
+    if "uri" not in args or "path" in args:
+        return args
+    return dict({k: v for k, v in args.items() if k != "uri"}, path=args["uri"])
+
+
+_SIM_PICK = ("face", "edge", "vertex", "body")
+
+
+def _held_or_loaded(args, _notes):
+    """add_load {"on": [{"normal": [0, 0, 1]}]}: a selector where {"face": selector} stands."""
+    picks = args.get("on")
+    picks = [picks] if isinstance(picks, dict) else picks
+    if not isinstance(picks, list):
+        return args
+    return dict(args, on=[_sim_pick(one) for one in picks])
+
+
+def _sim_pick(one):
+    if not isinstance(one, dict) or not one or any(key in one for key in _SIM_PICK):
+        return one
+    if not any(key in one for key in ("type", "normal", "radius", "at", "near", "parallel", "all")):
+        return one
+    given = {k: v for k, v in one.items() if k != "of"}
+    edge = given.get("type") in ("line", "circle", "ellipse") or "parallel" in given
+    out = {"edge" if edge else "face": given}
+    return dict(out, of=one["of"]) if "of" in one else out
 
 
 _SLIDES = ("slider",)
@@ -991,6 +1035,10 @@ BEFORE = {
     "hole": _hole,
     "primitive": _primitive,
     "set_parameter": _set_parameter,
+    "extrude": _extrude,
+    "docs_read": _docs_read,
+    "add_constraint": _held_or_loaded,
+    "add_load": _held_or_loaded,
     "run_steps": _run_steps,
     "query_geometry": _query,
     "render": _picture,

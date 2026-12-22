@@ -232,6 +232,7 @@ BRIEF = {
     "joint": "Joint: the first component moves so its snap point meets the second's. Parts "
     "already in place: as_built_joint. type rigid, revolute, slider, cylindrical, pinslot, "
     "planar, ball.",
+    "edit_joint": "Set a joint's limits (how far it turns or slides), offset, angle or flip.",
     "drive_joint": "Move a joint to an angle and / or slide, within its limits.",
     "tangent_relationship": "Keep a face of one component touching a face of another while they "
     "move (follower on a cam). First give the cam a revolute joint, the follower a slider.",
@@ -281,6 +282,8 @@ BRIEF = {
     "check_design": "Is the design sound? Invalid or open solids, bodies in several pieces, "
     "closed voids, failed or suppressed steps, sketch conflicts, overlapping bodies. Call it "
     "at the end, before saving or exporting.",
+    "check_print": "Can it be 3D printed as it stands: faces that need support, the best way up, "
+    "thin walls, loose pieces, closed hollows.",
     "render": "A picture of the design (works without the window). highlight marks what a "
     "selector picks in orange. Numbers from inspect_design and query_geometry are more "
     "exact.",
@@ -356,8 +359,8 @@ BRIEF = {
     "one with docs_read.",
     # -- drawing ------------------------------------------------------------------------------
     "create_drawing": "Make a 2D drawing that follows the design. automatic: true lays out "
-    "base, projected and isometric views; else base_view and projected. Slow on big designs "
-    "(about 15 s a view of 1,000 faces).",
+    "base, projected and isometric views; else base_view and projected. Slow "
+    "on big designs (about 15 s a view of 1,000 faces).",
     "add_drawing_view": "Add a view: base, projected (parent, direction), auxiliary, section "
     "(parent, line: 2 or more points), detail (parent, center, radius), break (parent, start, "
     "end), breakout (parent, boundary) or exploded. Points on a view are its own mm "
@@ -368,11 +371,12 @@ BRIEF = {
     "view takes its dimensions and marks along; a drawing's id deletes it all.",
     "edit_title_block": "Type into the title block: Title, PartNumber, Description, Material, "
     "DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision.",
-    "drawing_sheet": "Add, rename, move or delete a drawing's sheets.",
+    "drawing_sheet": "Add, rename, move or delete a drawing's sheets. A part's workshop sheet: "
+    "add, bodies, dimensions: true.",
     "add_drawing_dimension": "Dimension a view; without type it follows from the picks: a "
     "line (length), circle, arc, two lines / points. A pick is {kind: line | circle | arc | "
     "vertex, near: [x, y]} in the view's own mm (get_drawing edges). Isometric views cannot "
-    "be dimensioned.",
+    "be dimensioned. type auto (no picks): every size a workshop needs.",
     "edit_drawing_dimension": "Change dimensions' text: override, prefix, suffix, precision, "
     "tolerance, fit, basic, reference, place.",
     "add_drawing_annotation": "Add text, a leader, bend_note, parts_list, bend_table, balloon "
@@ -390,10 +394,10 @@ BRIEF = {
     "create_study": "Make a Static Stress study: then add_constraint (where it is held), "
     "add_load, solve_study, study_results. Linear elastic only.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
-    "frictionless, displacement. The part must not be able to move or spin freely.",
+    "frictionless, displacement, remote. The part must not be free to move or spin.",
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
-    "(N, round faces), remote_force (N at point). Several picks share a force by area unless "
-    "per_entity.",
+    "(N, round faces), remote_force (N at point), remote_moment, hydrostatic. Several picks "
+    "share a force unless per_entity.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
     "aluminium_6061, abs, pla, petg... or same_as_model.",
@@ -529,6 +533,10 @@ BRIEF = {
 
 # Arguments whose own description is long, in a line. "tool.argument" or, for the same argument
 # of several tools, "argument" (used when the full text starts the same way: wire.py).
+_REFS = (
+    'picks, in order: {"face" | "edge": selector}, {"vertex": [x, y, z]}, {"plane": "XY"}, '
+    '{"axis": "X"}, {"origin": true}, {"construct": id}, {"sketch": id, "curve": i | "at": [x, y]}'
+)
 ARGS = {
     "primitive.plane": '"XY" | "XZ" | "YZ", {"face": selector} or {"construct": plane id}',
     "primitive.x": "",
@@ -536,6 +544,32 @@ ARGS = {
     "create_curve_sketch.face": 'instead of plane: face selector, e.g. {"normal": [0, 0, 1], '
     '"count": 1}',
     "create_curve_sketch.on": "instead of plane: a construction plane's id",
+    "edit_joint.limits": "{angle: {min, max, rest}, slide}: null switches one off, one left out "
+    "stays; a number or a parameter",
+    "edit_joint.offset": "",
+    "components_from_bodies.parent": 'or "top"',
+    "drive_joint.interference": "say what overlaps there",
+    "motion_study.interference": "",
+    "create_drawing.parts_list": "with balloons",
+    "create_drawing.dimensions": "sizes on every view (one part)",
+    "create_drawing.label": "",
+    "create_drawing.base_view": "",
+    "create_drawing.projected": "",
+    "drawing_sheet.name": "",
+    "drawing_sheet.bodies": "add: the parts it shows",
+    "drawing_sheet.dimensions": "add: with their sizes",
+    "drawing_sheet.standard": "settings",
+    "drawing_sheet.sheet": "settings: A4..A0 (ISO), A..E (ASME)",
+    "drawing_sheet.precision": "lengths",
+    "drawing_sheet.angular_precision": "",
+    "drawing_sheet.alternate_precision": "",
+    "drawing_sheet.alternate_units": "25.4 [1]",
+    "drawing_sheet.show_units": "",
+    "add_drawing_dimension.view": "",
+    "create_drawing.sheet": "A4..A0 (ISO), A..E (ASME)",
+    "create_drawing.bodies": "default: every visible body",
+    "drawing_sheet.leading_zeros": "",
+    "drawing_sheet.trailing_zeros": "",
     "hole.concentric": "a round edge: the hole sits at its centre and stays there",
     "hole.fastener": "clearance: the fastener it is for",
     "more_faces": "with faces: faces of other bodies that move too",
@@ -551,8 +585,37 @@ ARGS = {
     "revolve.regions": "a point [x, y] in each area to use",
     "sweep.regions": "a point [x, y] in each area to use",
     "extrude.operation": "",
-    "extrude.to": 'where it stops: {"plane": "XY"}, {"face": selector (, "of": step id)} or '
-    '{"step": id}',
+    "edit_step.keep_through": "holes that went through still do",
+    "set_parameter.keep_through": "holes that went through still do",
+    "set_sketch_dimension.keep_through": "holes that went through still do",
+    "set_sketch_dimension.constraint": "its name: base.width, d7",
+    "set_sketch_dimension.index": "or its index",
+    "set_sketch_dimension.expression": "a formula",
+    "edit_step.also": "more steps that get the same set",
+    "sketch_text.path": "write along this curve instead (index from get_sketch)",
+    "construct_plane.refs": _REFS,
+    "construct_axis.refs": _REFS,
+    "construct_point.refs": _REFS,
+    "construct_plane.points": "per ref: the clicked point, or null",
+    "construct_axis.points": "per ref: the clicked point, or null",
+    "construct_point.points": "per ref: the clicked point, or null",
+    "sketch_text.spacing": "percent",
+    "sketch_text.angle": "",
+    "sketch_text.sketch": "",
+    "construct_plane.distance": "OffsetPlane",
+    "construct_axis.fraction": "0..1 along a path",
+    "construct_axis.distance": "",
+    "construct_axis.angle": "",
+    "construct_point.distance": "",
+    "construct_point.angle": "",
+    "sketch_text.height": "font size (mm); capitals are 0.7 of it",
+    "sketch_text.corner": "bottom left [x, y]",
+    "sketch_text.width": "frame, 0: fits the text",
+    "sketch_text.frame_height": "0: fits the text",
+    "sketch_text.text": "",
+    "sketch_text.font": "",
+    "extrude.to": 'where it stops: {"plane": "XY"}, {"face": selector (, "of": step id)}, '
+    '{"construct": id} or {"step": id}',
     "extrude.to2": "side two: as to",
     "extrude.start_from": "start object: as to",
     "bodies_auto": '"auto" (every body it passes through) or step ids',

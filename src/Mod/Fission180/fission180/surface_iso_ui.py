@@ -12,6 +12,7 @@ from . import transactions
 from . import surface_core as core
 from .compat import QtCore, QtWidgets
 from .neon_scene_core import Live
+from .number_box import NumberBox, WholeBox
 
 PURPLE = Live((0.75, 0.52, 0.99), "rail")
 
@@ -193,7 +194,7 @@ class IsoBox(theme.OwnBackground, QtWidgets.QFrame):
         self.mode.addItems(list(surface_iso.MODES))
         self.mode.currentTextChanged.connect(lambda t: self._set("mode", t))
         layout.addRow("Type", self.mode)
-        self.distance = QtWidgets.QDoubleSpinBox()
+        self.distance = NumberBox()
         self.distance.setObjectName("Fission180IsoDistance")
         self.distance.setRange(0.0, 1e6)
         self.distance.setDecimals(3)
@@ -201,7 +202,7 @@ class IsoBox(theme.OwnBackground, QtWidgets.QFrame):
         self.distance.valueChanged.connect(lambda v: self._set("distance", float(v)))
         self.distance_caption = QtWidgets.QLabel("Distance")
         layout.addRow(self.distance_caption, self.distance)
-        self.count = QtWidgets.QSpinBox()
+        self.count = WholeBox()
         self.count.setObjectName("Fission180IsoCount")
         self.count.setRange(1, core.MAX_ISO_COUNT)
         self.count.setValue(tool.count)

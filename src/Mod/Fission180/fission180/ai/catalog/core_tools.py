@@ -146,7 +146,9 @@ _EXTRUDE_REF = {
     "type": "object",
     "description": 'what an extent goes to or a start is measured from: {"plane": "XY"|"XZ"|'
     '"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face '
-    'of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of '
+    'of another body), {"construct": id} (a construction plane), {"point": [x, y, z], "of": id} (a '
+    'corner of that step, or a point of that sketch or its 3D curves; extents only, it follows the '
+    'point) or {"step": id} (the solid of '
     "that step's body)",
 }
 GEOMETRY_KINDS = (
@@ -342,20 +344,25 @@ _EXTRUDE_NEW = (
 
 
 def _check_extrude_ref(spec, path, problems):
-    if not isinstance(spec, dict) or len({"plane", "face", "construct", "step"} & set(spec)) != 1:
+    if (
+        not isinstance(spec, dict)
+        or len({"plane", "face", "construct", "step", "point"} & set(spec)) != 1
+    ):
         problems.append(
-            '%s must be {"plane": ...}, {"face": selector}, {"construct": id} or {"step": id}'
-            % path
+            '%s must be {"plane": ...}, {"face": selector}, {"construct": id}, {"point": [x, y, z], '
+            '"of": id} or {"step": id}' % path
         )
         return
-    if set(spec) - {"plane", "face", "construct", "step", "of"}:
-        problems.append("%s takes plane, face (and of), construct or step" % path)
+    if set(spec) - {"plane", "face", "construct", "step", "of", "point"}:
+        problems.append("%s takes plane, face (and of), construct, point (and of) or step" % path)
+    if "point" in spec and (not kit.are_numbers(spec["point"], 3) or "of" not in spec):
+        problems.append('%s.point is [x, y, z], with "of": the step or sketch it is of' % path)
     if "plane" in spec and spec["plane"] not in kit.PLANES:
         problems.append("%s.plane must be XY, XZ or YZ" % path)
     if "face" in spec:
         kit.check_selector(spec["face"], path + ".face", "faces", problems)
-    if "of" in spec and "face" not in spec:
-        problems.append("%s.of goes with face" % path)
+    if "of" in spec and not {"face", "point"} & set(spec):
+        problems.append("%s.of goes with face or point" % path)
 
 
 def _extra_extrude(args, problems):
@@ -683,8 +690,24 @@ def _extra_export(args, problems):
 
 def _extra_measure(args, problems):
     for key in ("a", "b"):
+        spec = args.get(key)
+        if isinstance(spec, dict) and "body" in spec:
+            spec = {name: value for name, value in spec.items() if name != "body"}
+            if not spec:
+                continue  # the whole body
         if key in args:
-            kit.check_pick(args[key], key, problems)
+            kit.check_pick(spec, key, problems)
+
+
+def _measure_pick(description):
+    """A pick, or a whole body, or a pick on a named body (two bodies measured together)."""
+    found = pick(description)
+    found["properties"]["body"] = {
+        "type": "string",
+        "description": "a body's id: alone the whole body, with face, edge or vertex that "
+        "element of it (coordinates in the body's component)",
+    }
+    return found
 
 
 # -- design steps ---------------------------------------------------------------------------
@@ -1061,8 +1084,19 @@ define(
     "the minimum distance (mm) and, where it makes sense, the angle (degrees), like "
     "Fission 180's Measure tool; also the X / Y / Z distances, the two nearest points and what "
     "each pick is (length, area, radius...). Only a: the size of that one pick (an edge's "
-    "length and radius, a face's area and perimeter). " + kit.PICK_HELP + " " + SELECTOR_HELP,
-    schema({"a": pick("the first pick"), "b": pick("the second pick (optional)")}, ["a"]),
+    "length and radius, a face's area and loop length, a body's volume). "
+    '{"body": id} measures a whole body (the gap between two bodies), and with a face, edge or '
+    "vertex beside it that element of it. "
+    + kit.PICK_HELP
+    + " "
+    + SELECTOR_HELP,
+    schema(
+        {
+            "a": _measure_pick("the first pick"),
+            "b": _measure_pick("the second pick (optional)"),
+        },
+        ["a"],
+    ),
     changes=False,
     needs=("design",),
     extra=_extra_measure,
@@ -1071,7 +1105,8 @@ define(
         example(
             {"a": {"face": TOP_FACE}, "b": {"plane": "XY"}},
             "the height of the top face above the XY plane",
-        )
+        ),
+        example({"a": {"body": "Body"}, "b": {"body": "Body001"}}, "the gap between two bodies"),
     ],
 )
 define(
@@ -1577,6 +1612,7 @@ define(
             "value": {"type": ["number", "string"]},
             "unit": {"type": "string", "default": "mm"},
             "comment": string("a note shown in Change Parameters"),
+            "keep_through": boolean("holes and cuts that went through still do", default=False),
             "parameters": kit.free_object('several at once: {"width": 80, "gap": "width / 4"}'),
         },
     ),

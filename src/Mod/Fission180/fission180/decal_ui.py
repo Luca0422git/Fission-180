@@ -15,6 +15,7 @@ import FreeCADGui as Gui
 from . import bodies, commands, decal, insert_ui, log, preview, taskui, ui_icon_path, warn
 from . import decal_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from .number_box import WholeBox
 
 # Tests put a function(kind) -> path here instead of the file dialog.
 FILE_PICKER = None
@@ -424,7 +425,7 @@ class DecalPanel(insert_ui._InsertPanel):
             box.addWidget(self.face_button)
             self.layout.addRow(QtWidgets.QLabel("Face"), row)
         self.chain = self.check("Chain Faces", values["chain"], self.apply)
-        self.opacity = QtWidgets.QSpinBox()
+        self.opacity = WholeBox()
         self.opacity.setObjectName("Fission180DecalOpacity")
         self.opacity.setRange(0, 100)
         self.opacity.setSuffix(" %")

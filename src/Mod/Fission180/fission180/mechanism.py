@@ -125,6 +125,17 @@ class Mechanism:
         rigid = [x for x in links if _is_rigid(x) and not any(x is o for o in open_)]
         for link in rigid:
             stiff.join(joints.part1(link).Name, joints.part2(link).Name)
+        # what hangs on nothing but the component it sits in goes where that goes (a bolt with its
+        # nut in a linkage's rocker stayed behind when the crank turned)
+        taken = {part.Name} | {p.Name for pair in sides.values() for p in pair}
+        if still is not None:
+            taken.add(still.Name)
+        for home, anchor, members in joints.riders(doc):
+            if not taken & {m.Name for m in members}:
+                outer = [home] + joints.ancestors(home)
+                outer = next((o for o in outer if o.Name in found), None)
+                if outer is not None:
+                    stiff.join(anchor.Name, outer.Name)
         world = stiff.find(WORLD)
         self._body = {
             name: (WORLD if stiff.find(name) == world else stiff.find(name)) for name in found
