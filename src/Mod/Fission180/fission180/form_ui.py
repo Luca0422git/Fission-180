@@ -110,6 +110,32 @@ class Session:
         self.show(self.shown if self.shown is not self.visit else None)
         log("Form: better performance %s" % ("on" if on else "off"))
 
+    def fit(self, faces=None):
+        """These faces (or all that is shown) fill the view."""
+        cage = self.cage if faces is None else ft.part(self.cage, faces)[0]
+        look = form_look.Look(cage, self.view.mode, quick=True)
+        box = look.box()
+        if box is None:
+            return
+        from pivy import coin
+
+        low, high = box
+        found = App.BoundBox()
+        for x in (low[0], high[0]):
+            for y in (low[1], high[1]):
+                for z in (low[2], high[2]):
+                    found.add(self.placement.multVec(App.Vector(float(x), float(y), float(z))))
+        cube, at, root = coin.SoCube(), coin.SoTranslation(), coin.SoSeparator()
+        cube.width, cube.height, cube.depth = (max(v, 1e-3) for v in
+                                               (found.XLength, found.YLength, found.ZLength))  # fmt: skip
+        at.translation.setValue(*found.Center)
+        root.ref()
+        root.addChild(at)
+        root.addChild(cube)
+        self.view3d.getCameraNode().viewAll(root, self.view3d.getViewer().getSoRenderManager()
+                                            .getViewportRegion())  # fmt: skip
+        root.unref()
+
     # -- the picks --------------------------------------------------------------------------
     def kinds(self):
         return self.panel.kinds() if self.panel is not None else KINDS
