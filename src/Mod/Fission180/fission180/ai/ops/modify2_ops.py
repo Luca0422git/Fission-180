@@ -343,6 +343,9 @@ def op_press_pull_type(self, step):
     what = "press_pull_type %r" % step["id"]
     base = self._tip()
     names = _select_faces(base, step["faces"], what)
+    pulled = self._pull_thread(step, base, names)  # (a modeled thread's faces)
+    if pulled is not None:
+        return pulled
     kind = step.get("offset_type", "automatic")
     if kind == "modify":
         try:

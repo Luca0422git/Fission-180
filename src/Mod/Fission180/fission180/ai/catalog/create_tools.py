@@ -359,7 +359,10 @@ define(
     "hole). The size comes from the face unless designation (e.g. M6x1, 1/4-20 UNC) or size "
     "is given; standard iso | ansi; thread_class; direction right | left. modeled: true cuts "
     "the real ISO 68-1 groove (false: cosmetic, nothing changes in the solid). full_length, "
-    "or length (mm) with offset (mm from the start) and from_end.",
+    "or length (mm) with offset (mm from the start) and from_end. The answer gives the "
+    "diameters cut. PRINTED threads need clearance: afterwards press_pull the thread's faces "
+    "by -0.1 on bolt and nut both, or -0.2 on one of them (offset_face true; usual for a "
+    "0.4 mm nozzle: 0.1 to 0.2 a side). The rim can be chamfered after the thread.",
     schema(
         {
             "faces": kit.selector("the cylinder faces"),
