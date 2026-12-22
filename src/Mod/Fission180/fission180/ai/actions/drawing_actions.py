@@ -1077,6 +1077,23 @@ def drawing_sheet(ctx, args):
             "Done: sheet %r (id %r) added. Sheets: %s."
             % (drawing_sheets.sheet_name(made), made.Name, "; ".join(_sheet_rows(made)))
         )
+    if action_name == "settings":
+        off = _change(
+            ctx,
+            lambda: drawing_sheets.set_sheet_settings(
+                page, args.get("standard"), args.get("sheet")
+            ),
+            doc,
+        )
+        _gui_sheet_bars(page)
+        return bridge_core.result(
+            "Done: %s is %s %s, %g x %g mm.%s"
+            % (
+                (drawing_sheets.sheet_name(page), drawing.standard_of(page), drawing.sheet_of(page))
+                + tuple(_sheet(page))
+                + (" Now off the sheet (move them): %s." % ", ".join(off) if off else "",)
+            )
+        )
     if action_name == "rename":
         _change(ctx, lambda: drawing_sheets.rename_sheet(page, args["name"]), doc)
     elif action_name == "move":
@@ -1705,6 +1722,97 @@ def add_drawing_annotation(ctx, args):
             )
         )
 
+    if kind == "hole_note":
+        from ... import drawing_holenote
+
+        info = _find(view, view_elements(view), args["pick"], 0, "pick")
+        anchor = _anchor_of(view, info)
+        start = drawing_annot.page_point(view, anchor)
+        at = (
+            tuple(args["at"])
+            if "at" in args
+            else aicore.outward(drawing.view_rect(view), start, 15.0)
+        )
+        obj = _change(ctx, lambda: drawing_holenote.add_note(page, view, anchor, at), doc)
+        return bridge_core.result(
+            "Done: hole note %r on %s (%s), at [%g, %g]: %s."
+            % (
+                obj.Name,
+                view.Label,
+                aicore.element_text(info),
+                aicore.r(at[0], 2),
+                aicore.r(at[1], 2),
+                " / ".join(drawing_annot.annotation_data(obj).get("text") or []),
+            )
+        )
+
+    if kind == "hole_table":
+        from ... import drawing_holetable
+
+        x0, _y0, _x1, y1 = drawing_core.drawing_area(
+            drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
+        )
+        at = tuple(args.get("at", (x0 + 4.0, y1 - 4.0)))
+        vertexes = [e for e in view_vertexes(view) if e.get("point")]
+        if "origin" in args:
+            info = _find(view, view_elements(view) + vertexes, args["origin"], 0, "origin")
+        elif vertexes:  # (the corner most to the left and down, as a person starts)
+            info = min(vertexes, key=lambda e: e["point"][0] + e["point"][1])
+        else:
+            raise UserError("%s has no corner to measure from: give origin." % view.Label)
+        point = aicore.element_point(info)
+        table = _change(
+            ctx,
+            lambda: drawing_holetable.add_hole_table(page, view, _anchor_of(view, info), at),
+            doc,
+        )
+        rows = drawing_holetable.rows_of(table)
+        return bridge_core.result(
+            "Done: hole table %r of %s, X and Y from (%g, %g): %s."
+            % (
+                table.Name,
+                view.Label,
+                aicore.r(point[0]),
+                aicore.r(point[1]),
+                "; ".join("%s X %s Y %s %s" % (r["Tag"], r["X"], r["Y"], r["Size"]) for r in rows),
+            )
+        )
+
+    if kind == "revision_table":
+        from ... import drawing_revisions
+
+        def work():
+            table = drawing_revisions.revision_table_of(page)
+            new = args.get("revisions") or []
+            if table is not None and not new:
+                raise UserError(
+                    "%s has its revision table already: give revisions to add to it." % page.Label
+                )
+            if table is None:
+                table = drawing_revisions.add_revision_table(page, first=not new)
+                if "at" in args:
+                    left, _y0, _x1, top = drawing_revisions.rect_of(table)
+                    at = args["at"]
+                    drawing_revisions.move_corner(table, at[0] - left, at[1] - top)
+            for row in new:
+                drawing_revisions.add_revision(
+                    table, row["description"], row.get("by"), row.get("date")
+                )
+            return table
+
+        table = _change(ctx, work, doc)
+        return bridge_core.result(
+            "Done: revision table %r on %s: %s."
+            % (
+                table.Name,
+                page.Label,
+                "; ".join(
+                    " ".join(r[k] for k in ("Rev", "Description", "Date", "By") if r[k])
+                    for r in drawing_revisions.rows_of(table)
+                ),
+            )
+        )
+
     if kind == "parts_list":
         at = args.get("at", (0.62 * w, 0.95 * h))
         table, balloons = _change(
@@ -1935,6 +2043,37 @@ def _row(spec):
     }
 
 
+def _revision_symbol(ctx, page, view, args):
+    """A revision marker or cloud: on the sheet, moving with the view when one is given."""
+    from ... import drawing, drawing_annot, drawing_revisions
+
+    table = drawing_revisions.revision_table_of(page)
+    newest = drawing_revisions.latest(drawing_revisions.rows_of(table)) if table else ""
+    base = drawing.view_position(view) if view is not None else (0.0, 0.0)
+    at = args["at"]
+    data = {
+        "kind": "revmark" if args["kind"] == "revision_marker" else "revcloud",
+        "anchor": None,
+        "off": [at[0] - base[0], at[1] - base[1]],
+        "rev": str(args.get("revision") or newest or "A").strip().upper(),
+    }
+    if data["kind"] == "revcloud":
+        size = [float(v) for v in args["size"]]
+        if min(size) < 2.0:
+            raise UserError("A revision cloud is at least 2 x 2 mm.")
+        data["size"] = size
+    obj = _change(ctx, lambda: drawing_annot.add_annotation(page, data, view), page.Document)
+    return bridge_core.result(
+        "Done: %s %r on %s: revision %s."
+        % (
+            args["kind"].replace("_", " "),
+            obj.Name,
+            view.Label if view is not None else page.Label,
+            data["rev"],
+        )
+    )
+
+
 @action("add_drawing_symbol")
 def add_drawing_symbol(ctx, args):
     from ... import drawing, drawing_annot
@@ -1944,6 +2083,8 @@ def add_drawing_symbol(ctx, args):
     page = drawing.page_of(view) if view is not None else _page(ctx, args.get("drawing"))
     doc = page.Document
     _idle(doc)
+    if kind in ("revision_marker", "revision_cloud"):
+        return _revision_symbol(ctx, page, view, args)
     anchor = None
     info = None
     if view is not None:
@@ -1961,6 +2102,7 @@ def add_drawing_symbol(ctx, args):
             "surface_texture": "texture",
             "feature_control_frame": "fcf",
             "datum_identifier": "datum",
+            "welding_symbol": "weld",
         }[kind],
         "anchor": anchor,
         "off": [at[0] - base[0], at[1] - base[1]],
@@ -1984,6 +2126,16 @@ def add_drawing_symbol(ctx, args):
             fcf["row2"] = _row(dict(args["second_row"], characteristic=row1["char"]))
             fcf["composite"] = True
         data["fcf"] = fcf
+    elif kind == "welding_symbol":
+        data["weld"] = {
+            "type": args.get("weld", "fillet"),
+            "side": args.get("side", "arrow"),
+            "size": str(args.get("weld_size", "")).strip(),
+            "length": str(args.get("length", "")).strip(),
+            "all_around": bool(args.get("all_around", False)),
+            "field": bool(args.get("field", False)),
+            "tail": str(args.get("tail", "")).strip(),
+        }
     else:
         letter = str(args.get("letter") or drawing_annot.next_datum_letter(page)).strip().upper()
         if letter in drawing_annot.used_datum_letters(page):
@@ -2223,9 +2375,12 @@ def _annotation_row(obj):
             entry["value"] = aicore.r(drawing_annot.ordinate_value(obj) or 0.0, 4)
         return entry
     if drawing_tools._is_table(obj):
-        entry["kind"] = (
-            "bend_table" if drawing.kind(obj) == flatpattern_drawing.TYPE else "parts_list"
-        )
+        # (a hole table and a revision table said "parts_list" too, until 2026-12-22)
+        entry["kind"] = {
+            flatpattern_drawing.TYPE: "bend_table",
+            "HoleTable": "hole_table",
+            "RevisionTable": "revision_table",
+        }.get(drawing.kind(obj), "parts_list")
         rows = [
             {k: v for k, v in row.items() if k not in ("members",)}
             for row in drawing.table_rows(obj)
@@ -2409,7 +2564,9 @@ def _csv_table(ctx, page, ident):
     if ident:
         obj = ctx.resolve(ident, "table")
         if not drawing_export.is_table(obj):
-            raise UserError("%r is not a table (a parts list or a bend table)." % ident)
+            raise UserError(
+                "%r is not a table (a parts list, bend, hole or revision table)." % ident
+            )
         return obj
     if not tables:
         raise UserError(
