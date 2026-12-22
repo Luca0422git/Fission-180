@@ -644,7 +644,7 @@ define(
 # -- Patterns -----------------------------------------------------------------------------------
 _WHAT = {
     "features": step_ids("Pattern Type Features: the steps to repeat"),
-    "faces": kit.selector("Pattern Type Faces: faces of the part to repeat"),
+    "faces": kit.selector("Pattern Type Faces: the faces to repeat"),
     "body": boolean("Pattern Type Bodies: the whole body (copies: new bodies)"),
     "bodies": step_ids(
         "Pattern Type Bodies of several bodies at once: a step id in each body (one step, "
