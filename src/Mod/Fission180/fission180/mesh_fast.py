@@ -87,6 +87,46 @@ def _trusted(points, faces, coords, shape):
     return 0 <= int(faces[:, :3].min()) and int(faces[:, :3].max()) < len(points)
 
 
+def _pieces_node(points, faces, order):
+    """A separator that draws the triangles, in `order`: the buffers, then the pieces."""
+    from pivy import coin
+
+    size = len(faces)
+    corners, normals = coin.SoCoordinate3(), coin.SoNormal()
+    # one triangle more, never drawn, in front of the others: a selected body takes one colour
+    # for all, the buffer's first, which has to be FreeCAD's first (_Drawing._colour)
+    corners.point.setNum(3 * size + 3)
+    normals.vector.setNum(3 * size + 3)
+    places = _array(corners.point, 9 * size + 9, "<f4").reshape(-1, 3, 3)
+    ways = _array(normals.vector, 9 * size + 9, "<f4").reshape(-1, 3, 3)
+    core.fill_corners(points, faces, order, places[1:], ways[1:])
+    places[0], ways[0] = places[1], ways[1]
+    corners.point.finishEditing()
+    normals.vector.finishEditing()
+    top = coin.SoSeparator()
+    # a see-through body: its pieces are sorted by distance, not all its triangles each frame
+    blend = coin.SoTransparencyType()
+    blend.value = coin.SoTransparencyType.SORTED_OBJECT_BLEND
+    bind = coin.SoNormalBinding()
+    bind.value = coin.SoNormalBinding.PER_VERTEX
+    for node in (blend, corners, normals, bind):
+        top.addChild(node)
+    for together in core.pieces(size, LEAF):
+        group = coin.SoSeparator()
+        for first, count in together:
+            piece = coin.SoFaceSet()
+            piece.startIndex = 3 * first + 3
+            sides = piece.numVertices  # (each look-up of a node's field costs pivy 0.1 ms)
+            sides.setNum(count)
+            _array(sides, count, "<i4")[:] = 3
+            sides.finishEditing()
+            box = coin.SoSeparator()
+            box.addChild(piece)
+            group.addChild(box)
+        top.addChild(group)
+    return top
+
+
 # -- one body -------------------------------------------------------------------------------------
 class _Drawing:
     """The fast nodes of one mesh body, beside FreeCAD's."""
@@ -257,8 +297,6 @@ class _Drawing:
 
     def _build(self, size):
         """The buffers and the pieces. False when FreeCAD's nodes are not what is expected."""
-        from pivy import coin
-
         points, index = _points(self.coords), _faces(self.shape)
         if index is None or not _trusted(points, index, self.coords, self.shape):
             return False
@@ -267,38 +305,7 @@ class _Drawing:
         if self.fast is not None:
             self.switch.removeChild(1)
             self.fast = None
-        corners, normals = coin.SoCoordinate3(), coin.SoNormal()
-        # one triangle more, never drawn, in front of the others: a selected body takes one
-        # colour for all, the buffer's first, which has to be FreeCAD's first (_colour)
-        corners.point.setNum(3 * size + 3)
-        normals.vector.setNum(3 * size + 3)
-        places = _array(corners.point, 9 * size + 9, "<f4").reshape(-1, 3, 3)
-        ways = _array(normals.vector, 9 * size + 9, "<f4").reshape(-1, 3, 3)
-        core.fill_corners(points, faces, order, places[1:], ways[1:])
-        places[0], ways[0] = places[1], ways[1]
-        corners.point.finishEditing()
-        normals.vector.finishEditing()
-        top = coin.SoSeparator()
-        # a see-through body: its pieces are sorted by distance, not all its triangles each frame
-        blend = coin.SoTransparencyType()
-        blend.value = coin.SoTransparencyType.SORTED_OBJECT_BLEND
-        bind = coin.SoNormalBinding()
-        bind.value = coin.SoNormalBinding.PER_VERTEX
-        for node in (blend, corners, normals, bind):
-            top.addChild(node)
-        for together in core.pieces(size, LEAF):
-            group = coin.SoSeparator()
-            for first, count in together:
-                piece = coin.SoFaceSet()
-                piece.startIndex = 3 * first + 3
-                sides = piece.numVertices  # (each look-up of a node's field costs pivy 0.1 ms)
-                sides.setNum(count)
-                _array(sides, count, "<i4")[:] = 3
-                sides.finishEditing()
-                box = coin.SoSeparator()
-                box.addChild(piece)
-                group.addChild(box)
-            top.addChild(group)
+        top = _pieces_node(points, faces, order)
         self.switch.addChild(top)
         self.fast, self.order, self.count = top, order, size
         self.stale, self.seen_colours = False, None
@@ -619,6 +626,21 @@ def stored_arrays(obj):
     except Exception as exc:
         log("fast meshes: %s" % exc)
         return None
+
+
+def node_of(obj):
+    """A node that draws a big mesh body's triangles in its own place, for a ghost of it: the
+    one it is drawn with (its buffers are on the graphics card already), else a new one. None:
+    a small body, or one that cannot be read."""
+    if not _STATE["on"] or obj.Mesh.CountFacets < FROM:
+        return None
+    drawing = drawing_of(obj)
+    if drawing is not None:
+        return drawing.fast
+    numbers = arrays(obj)
+    if numbers is None:
+        return None
+    return _pieces_node(*numbers, core.near_order(*numbers))
 
 
 def _usable():

@@ -145,6 +145,8 @@ class Check(unittest.TestCase):
         points, faces = ball()
         self.assertIn("(1 hole)", self.said((points, np.delete(faces, 100, axis=0))))
         self.assertIn("(2 holes)", self.said((points, np.delete(faces, [0, 1], axis=0))))
+        found = core.check(points, np.delete(faces, [0, 1], axis=0))
+        self.assertEqual((found["open_edges"], found["crowded"]), (6, 0))
 
     def test_flipped(self):
         points, faces = ball()

@@ -13,9 +13,10 @@ C  The pointer over the middle: a pick looks at under a tenth of the triangles a
 D  Close up: the pieces off the screen are not drawn.
 E  Recolour, select, hide, show: nothing is built again. The mesh changed: once. Hidden and
    changed: not until it is shown. Undo of a deleted body: fast again.
-F  A second body, a mesh Reduce step's: the browser's warning comes from the background check:
-   closed: none; with a triangle taken out: "1 hole".
-G  mesh_fast off: FreeCAD's nodes are back in their places, none of ours left.
+F  The browser's warning comes from the background check: closed: none; with a triangle taken
+   out: "1 hole", and the import report counts its three open edges.
+G  Hidden, its browser row hovered: the ghost is made of the same buffers, in its place.
+H  mesh_fast off: FreeCAD's nodes are back in their places, none of ours left.
 """
 
 import math
@@ -339,14 +340,64 @@ def f_note():
 f_note.ready = checked
 
 
+def reports():
+    from fission180 import export_report_ui
+
+    return list(export_report_ui.recent())[state["reports"]:]
+
+
 def f_holed():
+    from fission180 import export_report_ui, insert_ui
+
     h.check("a hole is told", "1 hole" in str(note()), note())
+    state["reports"] = len(export_report_ui.recent())
+    mesh = body().Mesh.copy()
+    mesh.removeFacets([70000])
+    body().Mesh = mesh
+    insert_ui.report_mesh_import("ball.stl", body().Mesh, "Millimeter", body())
+    h.check("the report waits for the check", reports() == [], reports())
 
 
 f_holed.ready = checked
 
 
+def f_report():
+    found = str(reports())
+    h.check("the report counts the open edges", "6 " in found and "edge" in found, found)
+
+
+f_report.ready = checked
+
+
 # -- G ----------------------------------------------------------------------------------------
+def g_ghost():
+    from fission180 import hover_ghost
+    from pivy import coin
+
+    was = built()
+    ball = body()
+    buffers = drawing().fast
+    ball.Placement = App.Placement(V(7, 0, 0), App.Rotation(V(0, 0, 1), 30))
+    ball.ViewObject.Visibility = False
+    hover_ghost.show(ball)
+    ghost = hover_ghost.node()
+    if h.check("the hidden body has a ghost", ghost is not None):
+        search = coin.SoSearchAction()
+        search.setNode(buffers)
+        search.apply(ghost)
+        h.check("made of the buffers it is drawn with", search.getPath() is not None)
+        action = coin.SoGetBoundingBoxAction(h.view().getViewer().getSoRenderManager()
+                                             .getViewportRegion())
+        action.apply(ghost)
+        middle = action.getBoundingBox().getCenter().getValue()
+        h.check("where the body is", (V(*middle) - V(7, 0, 0)).Length < 0.2, middle)
+    hover_ghost.hide()
+    ball.ViewObject.Visibility = True
+    ball.Placement = App.Placement()
+    h.check("nothing is built for it", built() == was, built() - was)
+
+
+# -- H ----------------------------------------------------------------------------------------
 def names(obj):
     from pivy import coin
 
@@ -359,7 +410,7 @@ def names(obj):
     return [paths[k].getTail().getTypeId().getName().getString() for k in range(paths.getLength())]
 
 
-def g_off():
+def h_off():
     body().ViewObject.Coloring = False
     picture()
     fast().disable()
@@ -374,6 +425,7 @@ def g_off():
 h.run(
     "mesh_big_view",
     [i.new_design("MeshBig"), a_make, a_check, b_plain, b_modes, b_section, b_groups, b_clear,
-     c_pick, c_click, c_check, d_close, e_look, e_change, e_delete, f_note, f_holed, g_off],
+     c_pick, c_click, c_check, d_close, e_look, e_change, e_delete, f_note, f_holed, f_report,
+     g_ghost, h_off],
     paced_by="state",
 )

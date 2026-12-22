@@ -157,9 +157,9 @@ def check(points, faces):
     """What the browser's warning needs:
 
     closed      every edge has two triangles, running opposite ways
-    holes       loops of open edges
+    holes       loops of open edges, and `open_edges`, the number of those edges
     flipped     some triangles face the other way than their neighbours
-    crowded     edges with more than two triangles
+    crowded     the number of edges with more than two triangles
     inside_out  the number of separate parts whose faces point inward (a hollow's inside
                 wall rightly does), and `parts`, the number of separate parts
     """
@@ -171,7 +171,7 @@ def check(points, faces):
     ahead.sort()
     back.sort()
     twice = bool(np.any(ahead[1:] == ahead[:-1]))
-    found = {"closed": False, "holes": 0, "flipped": False, "crowded": False}
+    found = {"closed": False, "holes": 0, "open_edges": 0, "flipped": False, "crowded": 0}
     found.update({"parts": 0, "inside_out": 0})
     if not twice and np.array_equal(ahead, back):
         found["closed"] = True
@@ -185,8 +185,9 @@ def check(points, faces):
     line = both[order]
     fresh = np.flatnonzero(np.concatenate(([True], line[1:] != line[:-1])))
     uses = np.diff(np.append(fresh, len(line)))
-    found["crowded"] = bool(np.any(uses > 2))
+    found["crowded"] = int(np.count_nonzero(uses > 2))
     open_edges = line[fresh[uses == 1]]
+    found["open_edges"] = len(open_edges)
     if len(open_edges):
         ends = np.unique(np.concatenate((open_edges // n, open_edges % n)))
         a = np.searchsorted(ends, open_edges // n)
