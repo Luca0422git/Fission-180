@@ -556,7 +556,8 @@ class Steps(unittest.TestCase):
                 ),
             ]
         )
-        self.assertEqual([_without_defaults(s) for s in ours][3], theirs[3])
+        # (the AI's hole drills every shown body in its way, as Fusion's; a model file's its own)
+        self.assertEqual([_without_defaults(s) for s in ours][3], dict(theirs[3], bodies="auto"))
         self.assertEqual(ours[2]["geometry"], theirs[2]["geometry"])
         flange = self._model_steps("flange_polar_holes")
         circ = tools_core.to_steps(

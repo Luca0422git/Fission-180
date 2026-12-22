@@ -1424,7 +1424,7 @@ define(
     "UNC), fit close | normal | loose, fastener (its head: see the field), "
     "fastener_head (head pocket sized for it), taper_kind npt | bspt with taper_size, "
     "thread_class, thread_direction right | left, modeled (real thread), full_tap, "
-    "tap_depth, flip. bodies left out: every shown body in the hole's way is drilled. " + UNITS,
+    "tap_depth, flip. bodies left out: every shown body in its way. " + UNITS,
     schema(
         {
             "sketch": {"type": "string", "description": "id of the sketch with the centres"},

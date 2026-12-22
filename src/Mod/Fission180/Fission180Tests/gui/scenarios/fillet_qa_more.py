@@ -176,7 +176,7 @@ def p16_pick_in_b():
 def p16_switch_to_a():
     p = b.blend_panel()
     h.check("P16 B: edge picked", p is not None and len(p.refs) == 1, picks())
-    b.click_tab("FilletMore :")
+    b.click_tab("FilletMore*")  # (an unsaved design; no ": 1" since the tabs name designs alone)
 
 
 def p16_click_in_a():

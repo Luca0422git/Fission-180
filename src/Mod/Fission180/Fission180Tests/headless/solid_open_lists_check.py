@@ -8,6 +8,7 @@ mass      a round part scaled by different factors: volume and area measured rig
 turn      a circular pattern whose angle follows a parameter: 400 degrees go once round
 closed    Pattern on Path round a whole circle, Extent: evenly round, no copy on the original
 ai hole   the AI's Hole drills every shown body in its way, or the ones named
+size      how big a component is (joints.part_size), from its bodies
 left out  copies left out stay the same ones when a quantity changes, also by a parameter
 """
 
@@ -185,7 +186,23 @@ def ai_hole():
         check("ai hole: %s" % name, volumes == want, volumes)
 
 
-CASES = [mass, turn, closed, left_out, ai_hole]
+def size():
+    from fission180 import bodies, components, joints
+
+    doc = App.newDocument("Size")
+    part = components.new_component(doc, "Arm")
+    body = bodies.new_body(doc, "Body1")
+    part.addObject(body)
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 300, 20, 20
+    doc.recompute()
+    want = math.sqrt(300**2 + 2 * 20**2)
+    check("size: a component's, for a joint's demo", near(joints.part_size(part), want, 1e-3),
+          (joints.part_size(part), want))
+    App.closeDocument(doc.Name)
+
+
+CASES = [mass, turn, closed, left_out, ai_hole, size]
 
 
 def main():

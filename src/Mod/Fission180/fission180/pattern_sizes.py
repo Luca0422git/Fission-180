@@ -134,10 +134,16 @@ def _inner(text, start):
     return None
 
 
+_TURN = re.compile(r"^min\(\s*abs\((.*)\)\s*;\s*360\s*(?:deg|°)\s*\)(?:\s*/\s*\d+)?$")
+
+
 def unwrapped(expr):
     """The formula a person typed, from the one a pattern's property holds: abs(gap),
-    abs(gap) / 2 (a symmetric extent), round(n), -(gap) (patterns made before 2026-12-21)."""
+    abs(gap) / 2 (a symmetric extent), min(abs(around); 360 deg), round(n), -(gap) (patterns made before 2026-12-21)."""
     text = (expr or "").strip()
+    turn = _TURN.match(text)  # (a Total Angle's: once round is the most)
+    if turn:
+        return turn.group(1).strip()
     for lead in ("abs(", "round(", "-("):
         if text.startswith(lead):
             inner = _inner(text, len(lead) - 1)
