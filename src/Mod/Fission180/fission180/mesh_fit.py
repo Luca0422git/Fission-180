@@ -258,6 +258,12 @@ def _face(f, wires, outline_areas):
     # a round face: the face fixer builds it from the surface and its wires (adding the seam
     # of a whole cylinder), on the surface's own side; turned to face out afterwards
     surf = surface(f)
+    if m.kind == "sphere" and len(wires) == 1 and len(wires[0].Edges) == 1:
+        # (a dome on a flat face: its axis square to its rim. Of a part standing askew the rim
+        # crossed the ball's seam once and the face came out not valid)
+        rim = wires[0].Edges[0].Curve
+        if rim.TypeId == "Part::GeomCircle":
+            surf.Axis = rim.Axis
     if m.kind in ("cylinder", "cone", "sphere", "torus"):
         if not _seam_away(surf, wires):
             wires = _split_at_seam(surf, wires)

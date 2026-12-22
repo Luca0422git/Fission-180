@@ -794,6 +794,11 @@ def convert_note():
                 % (rounded["radius"], rounded["length"])
             )
         return text
+    if last.get("noise") and last.get("why"):
+        return (
+            "This noisy scan is not made of flat and round faces alone, so the solid has one flat "
+            "face per triangle. Method Organic makes smooth faces."
+        )
     if (last.get("free_form") or 0.0) < 0.5:
         return ""
     return (

@@ -297,6 +297,21 @@ def domes_are_spheres():
 
 
 @case
+def domes_standing_askew():
+    """The same plate turned in space: each dome's rim crosses the ball's own seam."""
+    import FreeCAD as App
+
+    part = domes()
+    part.Placement = App.Placement(App.Vector(70, -25, 40), App.Rotation(20, 35, -15))
+    solid, took, stats = _convert(_stl(part, 0.05, 0.5))
+    if not _solid_ok("askew domes", solid, part, 1e-4):
+        return
+    if _kinds(solid) != {"plane": 6, "sphere": 12}:
+        _bad("askew domes: faces %s, want 6 planes and 12 spheres (%s)" % (_kinds(solid), stats.get("why")))
+    _say("askew domes -> %d faces in %.2f s" % (len(solid.Faces), took))
+
+
+@case
 def a_noisy_scan():
     part = plate()
     mesh = _stl(part, max_length=1.0, noise=0.01)
