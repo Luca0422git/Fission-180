@@ -1063,12 +1063,16 @@ def side_faces(shape, center_name, chain=True):
             pair = _rib_sides(shape, center_name)
         except core.SetError:
             pair = None
-        # (a rib with leaning walls has parallel ends: its long sides are meant)
-        if pair and all(
-            any(name in group for group in wide.Around(shape, [center_name]).sides()[:2])
-            for name in pair
-        ):
-            return pair
+        # (a rib with leaning walls has parallel ends: its long sides are meant, where the face
+        # is clearly a rib's, over three times as long between the ends as they are wide)
+        if pair:
+            longest = wide.Around(shape, [center_name]).sides()[:2]
+            apart = 2.0 * full_round_plan(shape, pair[0], center_name, pair[1])["radius"]
+            if (
+                all(any(name in group for group in longest) for name in pair)
+                or apart**2 <= 3.0 * blend.element(shape, center_name).Area
+            ):
+                return pair
     return wide.find_sides(shape, center_name, chain)
 
 
