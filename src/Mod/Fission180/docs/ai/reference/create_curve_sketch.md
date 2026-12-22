@@ -48,7 +48,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Sketch of curves on XZ. Its id is 'Sketch1': no closed area, not fully constrained. No solid body yet.
+Done: AI: Sketch of curves on XZ. Its id is 'Sketch1': no closed area. No solid body yet. Dimensions of the outline: path.r 20, path.width 20, path.height 60. Its (0, 0) is at (0, 0, 0), x goes +X, y goes +Z; an extrude goes +Y.
 ```
 
 ## More argument examples

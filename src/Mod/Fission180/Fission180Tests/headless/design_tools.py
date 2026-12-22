@@ -12,6 +12,7 @@ plate with a 4 mm hole, filleted edges, a 3 mm round, a blind hole).
 
 runs these calls alone (the report goes to FISSION180_HEADLESS_OUT like the runner's)."""
 
+import copy
 import json
 import math
 import os
@@ -1407,6 +1408,7 @@ SKETCH = [
                 {"line": [45, 25, 5, 25]},
                 {"line": [5, 25, 5, 5]},
             ],
+            "dimensions": "none",
         },
     },
     {
@@ -1533,7 +1535,48 @@ SKETCH = [
 ]
 
 
-SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH
+
+
+def _made_by(name):
+    """The calls that make an example's design (Fission180Tests/docs/tool_examples.py)."""
+    from Fission180Tests.docs import tool_examples
+
+    return copy.deepcopy(tool_examples.SETUPS[name])
+
+
+BETWEEN = (
+    _made_by("components")
+    + [
+        {"tool": "find_bodies", "args": {"max_size": 50}, "contains": ["Wheel", '"count":1']},
+        {"tool": "find_bodies", "args": {"max_size": 0.1}, "contains": ['"count":0']},
+        {"tool": "new_body", "args": {"label": "Pin"}},
+        {"tool": "primitive", "args": {"kind": "cylinder", "diameter": 4, "height": 20}},
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["Pin"], "component": "Base"},
+            "contains": ["Pin", "Base"],
+        },
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["Pin"], "component": "Nowhere"},
+            "expect": "error",
+            "contains": ["Nowhere"],
+        },
+    ]
+    + _made_by("asm_cam")
+    + [
+        {
+            "tool": "tangent_relationship",
+            "args": {
+                "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "contains": ["Follower", "Cam"],
+        },
+    ]
+)
+
+SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH + BETWEEN
 
 
 def main():

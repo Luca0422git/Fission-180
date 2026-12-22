@@ -35,7 +35,7 @@ _PLANE_ROLE = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
 _AXIS_ROLE = {"X": "X_Axis", "Y": "Y_Axis", "Z": "Z_Axis"}
 
 
-def _ref(builder, spec, what):
+def _ref(builder, spec, what, points=True):
     if "plane" in spec:
         return (builder._origin(_PLANE_ROLE[spec["plane"]]), "")
     if "axis" in spec:
@@ -50,7 +50,7 @@ def _ref(builder, spec, what):
             raise exc
         return (obj, "")
     if "sketch" in spec:
-        return _sketch_ref(builder, spec, what)
+        return _sketch_ref(builder, spec, what, points)
     tip = builder._tip()
     if "face" in spec or "edge" in spec:
         kind = "faces" if "face" in spec else "edges"
@@ -67,9 +67,10 @@ def _ref(builder, spec, what):
     raise BuildError("%s: unknown pick %r" % (what, spec))
 
 
-def _sketch_ref(builder, spec, what):
+def _sketch_ref(builder, spec, what, points=True):
     """What a pick on a sketch means: the curve with that index (get_sketch's); at [x, y] the
-    corner, end or point there, else the curve through it; neither: its one curve."""
+    corner, end or point there, else the curve through it; neither: its one curve. points False:
+    the place asks for a curve (a plane along a path), so the end of one means that curve."""
     sketch = builder.objects.get(spec["sketch"])
     if sketch is None or builder.ops.get(spec["sketch"]) not in ("sketch", "sf_curves"):
         raise not_a_sketch(spec["sketch"], sketch is not None, what)
@@ -84,7 +85,7 @@ def _sketch_ref(builder, spec, what):
             )
         return (sketch, "Edge1")
     probe = Part.Vertex(sketch.getGlobalPlacement().multVec(V(spec["at"][0], spec["at"][1], 0)))
-    for i, vertex in enumerate(shape.Vertexes, start=1):
+    for i, vertex in enumerate(shape.Vertexes if points else (), start=1):
         if vertex.distToShape(probe)[0] < 1e-4:
             return (sketch, "Vertex%d" % i)
     near = sorted((edge.distToShape(probe)[0], i) for i, edge in enumerate(shape.Edges, start=1))
@@ -105,7 +106,11 @@ def _sketch_ref(builder, spec, what):
 def op_construct(self, step):
     from fission180 import construct
 
-    refs = [_ref(self, spec, "construct %r" % step["id"]) for spec in step["refs"]]
+    boxes = construct.SPECS.get(step["preset"], {}).get("inputs") or []
+    refs = [
+        _ref(self, spec, "construct %r" % step["id"], i >= len(boxes) or "point" in boxes[i]["kinds"])
+        for i, spec in enumerate(step["refs"])
+    ]
     points = [V(*p) if p is not None else None for p in step.get("points", [])]
     values = step.get("values")
     if step_rules.front(step):  # (rules 6: an offset from XZ goes +Y, as in the dialog)

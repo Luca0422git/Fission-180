@@ -84,7 +84,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Hole 6 mm. Its id is 'Hole1': 1 hole, 6 mm across, 8 deep. Bodies now: Body1: 23773.8 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Done: AI: Hole 6 mm. Its id is 'Hole1': 1 hole, 6 mm across, 8 deep. Bodies now: Body1: 23773.8 mm3, 60 x 40 x 10 mm from (0, 0, 0). It takes away x 27 to 33, y 17 to 23, z 2 to 10.
 ```
 
 ## Example 2: a counterbored hole for an M5 socket head screw
@@ -108,7 +108,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Hole 5.5 mm. Its id is 'Hole1': 1 hole, 5.5 mm across, through, head 10 mm wide and 5.5 deep. Bodies now: Body1: 23461.1 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Done: AI: Hole 5.5 mm. Its id is 'Hole1': 1 hole, 5.5 mm across, through, head 10 mm wide and 5.5 deep. Bodies now: Body1: 23461.1 mm3, 60 x 40 x 10 mm from (0, 0, 0). It takes away x 10 to 20, y 15 to 25, z 0 to 10.
 ```
 
 ## More argument examples
