@@ -438,7 +438,9 @@ def _component_nodes(by_component, parent, active_body, active_component, seen):
             node["tip"] = node["tip"] or "Active component: new sketches and bodies go here"
         if obj.get("linked"):
             note = "Linked to %s" % obj["linked"]
-            if obj.get("out_of_date"):
+            if obj.get("in_place"):
+                note += ": edited in place (Finish Edit In Place over the view saves it there)"
+            elif obj.get("out_of_date"):
                 note += ": out of date (right-click > Get Latest)"
             node["tip"] = (node["tip"] + "; " if node["tip"] else "") + note
         nodes.append(node)
@@ -737,6 +739,8 @@ MENUS = {
         "Texture Map Controls",  # (on its first body with a pattern)
         "Save As Mesh",
         "Save Copy As",  # (the component as a design of its own: save_copy_ui)
+        "Edit In Place",
+        "Finish Edit In Place",
         "Open",
         "Get Latest",
         "Break Link",

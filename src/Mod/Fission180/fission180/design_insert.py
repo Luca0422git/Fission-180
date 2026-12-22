@@ -25,6 +25,7 @@ file") does Insert and Break Link in one go, and keeps the other design's compon
 top-level components and bodies are copied with everything in them into one new component.
 """
 
+import json
 import os
 
 import FreeCAD as App
@@ -313,15 +314,9 @@ def get_latest(component, undo=True):
     when the design is not found or open with unsaved changes."""
     if not is_linked(component):
         raise ValueError("%s is not linked to another design." % component.Label)
-    path = source_path(component)
-    if not path or not os.path.isfile(path):
-        raise ValueError(
-            "%s is not found (%s): put it back in the project folder, or Break Link."
-            % (
-                design_name(getattr(component, LINKED_FILE, "")),
-                getattr(component, LINKED_FILE, ""),
-            )
-        )
+    if in_place(component):
+        raise ValueError("%s is being edited in place: Finish Edit In Place first." % component.Label)
+    path = _found_path(component)
     doc = component.Document
     before = [_volume(copy_body(f)) for f in copy_features(component)]
     active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
@@ -329,7 +324,7 @@ def get_latest(component, undo=True):
         other = _open_source(path)
     finally:
         keep_active(active)  # (reading the other design again makes it the active one)
-    taking = same_source(component)
+    taking = [c for c in same_source(component) if not in_place(c)]
 
     def follow():
         for comp in taking:
@@ -357,6 +352,20 @@ def get_latest(component, undo=True):
     return changed
 
 
+def _found_path(component):
+    """The other design's file, or ValueError with the reason when it is not there."""
+    path = source_path(component)
+    if not path or not os.path.isfile(path):
+        raise ValueError(
+            "%s is not found (%s): put it back in the project folder, or Break Link."
+            % (
+                design_name(getattr(component, LINKED_FILE, "")),
+                getattr(component, LINKED_FILE, ""),
+            )
+        )
+    return path
+
+
 def _volume(body):
     try:
         return float(body.Shape.Volume)
@@ -376,7 +385,7 @@ def on_opened(doc):
                 if path and os.path.isfile(path):
                     _set_stamp(comp, stamp(path))  # from now on its changes are told
                 continue
-            if out_of_date(comp):
+            if out_of_date(comp) and not in_place(comp):
                 get_latest(comp, undo=False)  # (and the others that take the same file)
                 updated += [c.Label for c in same_source(comp) if c.Label not in updated]
         except ValueError as exc:
@@ -406,15 +415,362 @@ def linked_around(obj):
 
 def locked_reason(obj):
     """Why `obj` cannot be changed in place ("" when it can): it is in a component linked to
-    another design (Fusion: "you can't edit it in place": open that design, or Break Link)."""
+    another design (Fusion: "you can't edit it in place": Edit In Place, open that design, or
+    Break Link). While the component is edited in place its bodies can be changed (not the
+    hidden copies the design shows otherwise)."""
     comp = linked_around(obj)
     if comp is None:
         return ""
+    if in_place(comp):
+        body = obj if bodies.is_body(obj) else bodies.body_of(obj)
+        if body is None or not is_copy_body(body):
+            return ""
     return (
-        "%s is linked to the design %s: open that design to change it (then Get Latest "
-        "here), or right-click %s > Break Link to make it part of this design."
+        "%s is linked to the design %s: right-click %s > Edit In Place (or open that design) "
+        "to change it, or Break Link to make it part of this design."
         % (comp.Label, getattr(comp, LINKED_FILE, ""), comp.Label)
     )
+
+
+# -- Edit In Place (Fusion: the external component's own steps, changed inside this design;
+# saving writes them to its design) ---------------------------------------------------------
+IN_PLACE = "Fission180InPlace"  # on the component while it is edited in place (its bodies)
+IN_PLACE_OF = "Fission180InPlaceOf"  # on a body copied in to be edited: the other's body
+
+
+def in_place(component):
+    try:
+        return is_linked(component) and bool(getattr(component, IN_PLACE, ""))
+    except Exception:
+        return False
+
+
+def in_place_components(doc):
+    return [c for c in linked_components(doc) if in_place(c)]
+
+
+def is_copy_body(body):
+    """A linked component's body that repeats a body of the other design."""
+    try:
+        return is_copy_feature(body.BaseFeature)
+    except Exception:
+        return False
+
+
+def locked_body_names(doc):
+    """Names of the bodies of `doc` no step may change: those of components linked to another
+    design (the copies of one edited in place too)."""
+    names = set()
+    try:
+        for comp in linked_components(doc):
+            for body in components.bodies_in(doc, comp, recursive=True):
+                if not in_place(comp) or is_copy_body(body):
+                    names.add(body.Name)
+    except Exception:
+        pass
+    return names
+
+
+def in_place_bodies(component):
+    """The bodies being edited in place: every body of the component but its copies."""
+    return [b for b in components.bodies_in(component.Document, component) if not is_copy_body(b)]
+
+
+def _full_source(path):
+    """The other design, open as a whole and as its file has it (_open_source: refused while it
+    is open with changes not saved, or they would be saved with ours)."""
+    active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
+    try:
+        other = _open_source(path)
+        if getattr(other, "Partial", False):
+            other = App.openDocument(path, True)  # (FreeCAD opened only what the links need)
+        return other
+    finally:
+        keep_active(active)
+
+
+def why_not_in_place(sources):
+    """Why these bodies of the other design cannot be changed here ("" when they can). They are
+    copied in and put back in the place of the old ones, so nothing outside may hang on them, nor
+    they on anything outside (a parameter, another body, a joint, a drawing)."""
+    for body in sources:
+        inside = _inside(body)
+        outside = _outside_references(body)
+        for obj in [body] + list(body.Group):
+            for user in obj.InList:
+                if user.Document is not body.Document or user.Name in inside:
+                    continue
+                if components.is_component(user) or user.Label in outside:
+                    continue
+                if user.TypeId in ("App::DocumentObjectGroup", "Assembly::AssemblyObject"):
+                    continue
+                outside.append(user.Label)
+        if outside:
+            return "In %s, %s and %s belong together: right-click > Open to change it there." % (
+                design_name(body.Document.FileName),
+                body.Label,
+                ", ".join(outside[:3]) + (" and more" if len(outside) > 3 else ""),
+            )
+    return ""
+
+
+def _copy_body_in(doc, component, source, label):
+    """`source` (a body of another design) copied into `component` with every step, where it
+    stands in that design (Break Link's copy)."""
+    copied = doc.copyObject(source, True)
+    if isinstance(copied, (list, tuple)):
+        copied = [c for c in copied if bodies.is_body(c)][0]
+    try:
+        outer = source.getParentGeoFeatureGroup()
+        if outer is not None:
+            copied.Placement = outer.getGlobalPlacement().multiply(copied.Placement)
+    except Exception:
+        pass
+    current = components.container_of(copied)
+    if current is not None:
+        current.removeObject(copied)
+    component.addObject(copied)
+    copied.Label = label
+    try:
+        from . import appearance
+
+        appearance.copy_body_appearance(source, copied)
+    except Exception:
+        pass
+    return copied
+
+
+def _show(obj, shown):
+    try:
+        if obj.Visibility != shown:
+            obj.Visibility = shown
+    except Exception:
+        pass
+
+
+def start_in_place(component):
+    """Edit In Place: the other design's bodies with all their steps are copied into the
+    component to be changed here (its timeline shows them; the rest of this design stays as
+    it is, for reference); the copies the design shows otherwise are hidden meanwhile. An
+    out-of-date component is brought up to date first. No undo step of its own. Returns the
+    bodies to edit; ValueError with the reason when it cannot."""
+    if not is_linked(component):
+        raise ValueError("%s is not linked to another design." % component.Label)
+    if in_place(component):
+        return in_place_bodies(component)
+    path = _found_path(component)
+    if out_of_date(component):
+        get_latest(component, undo=False)
+    other = _full_source(path)
+    doc = component.Document
+    features = copy_features(component)
+    for feature in features:
+        source = feature.Source
+        if source is None or not bodies.alive(source) or source.Document is not other:
+            if not _relink(doc, component, feature):
+                raise ValueError(
+                    "%s of %s is not found: Get Latest first."
+                    % (getattr(feature, "SourceLabel", "A body"), design_name(path))
+                )
+    why = why_not_in_place([f.Source for f in features])
+    if why:
+        raise ValueError(why)
+    made, names = [], []
+    for feature in features:
+        source = feature.Source
+        old = copy_body(feature)
+        copied = _copy_body_in(doc, component, source, old.Label if old else source.Label)
+        bodies.add_prop(copied, "App::PropertyString", IN_PLACE_OF, "Fission180", "", False)
+        setattr(copied, IN_PLACE_OF, source.Name)
+        if old is not None:
+            _show(old, False)
+        made.append(copied)
+        names.append(source.Name)
+    bodies.add_prop(component, "App::PropertyString", IN_PLACE, "Fission180", "", False)
+    setattr(component, IN_PLACE, json.dumps({"sources": names}))
+    doc.recompute()
+    log("%s is edited in place (%d bodies of %s)" % (component.Label, len(made), path))
+    return made
+
+
+def _inside(body):
+    """Names of what belongs to `body`: its steps, its origin and their own helpers."""
+    names = {body.Name}
+    for obj in list(body.Group) + [getattr(body, "Origin", None)]:
+        if obj is None:
+            continue
+        names.add(obj.Name)
+        for sub in getattr(obj, "Group", []) or []:
+            names.add(sub.Name)
+        for sub in getattr(obj, "OriginFeatures", []) or []:
+            names.add(sub.Name)
+    return names
+
+
+def _outside_references(body):
+    """Labels of what `body`'s steps refer to outside it (another body or component of this
+    design): such a step cannot go into the other design as it is."""
+    inside = _inside(body)
+    found = []
+    for obj in [body] + list(body.Group):
+        for dep in getattr(obj, "OutList", []) or []:
+            if dep.Name in inside or dep.Document is not body.Document:
+                continue
+            if dep.TypeId in ("App::Origin",) or components.is_component(dep):
+                continue
+            if dep.Label not in found:
+                found.append(dep.Label)
+    return found
+
+
+def in_place_changed(component):
+    """True when the bodies edited in place differ from the other design's saved ones (a
+    body added or deleted, a different solid, other steps)."""
+    try:
+        state = json.loads(getattr(component, IN_PLACE, "") or "{}")
+    except Exception:
+        state = {}
+    edited = in_place_bodies(component)
+    other_doc = None
+    for feature in copy_features(component):
+        if feature.Source is not None:
+            other_doc = feature.Source.Document
+            break
+    names = [getattr(b, IN_PLACE_OF, "") for b in edited]
+    if sorted(names) != sorted(state.get("sources", [])) or "" in names:
+        return True
+    for body in edited:
+        source = other_doc.getObject(getattr(body, IN_PLACE_OF)) if other_doc else None
+        if source is None:
+            return True
+        if [o.TypeId for o in body.Group] != [o.TypeId for o in source.Group]:
+            return True
+        try:
+            mine = body.Shape.copy()
+            theirs = source.Shape.copy()
+            outer = source.getParentGeoFeatureGroup()
+            if outer is not None:
+                theirs.Placement = outer.getGlobalPlacement().multiply(theirs.Placement)
+            if not _same(mine, theirs) or abs(mine.Area - theirs.Area) > 1e-6 * max(
+                1.0, theirs.Area
+            ):
+                return True
+        except Exception:
+            return True
+    return False
+
+
+def write_back(component, save=None):
+    """Save the bodies edited in place into the other design (its file, through `save(doc)`:
+    a new version), in place of the ones they came from; bodies added here go in too, bodies
+    deleted here go from it. Then every component of this design taking that file follows.
+    The component stays in place. No undo step of its own (the other design's file is not
+    undone). Returns the other design; ValueError with the reason when it cannot."""
+    if not in_place(component):
+        raise ValueError("%s is not edited in place." % component.Label)
+    path = _found_path(component)
+    edited = in_place_bodies(component)
+    for body in edited:
+        outside = _outside_references(body)
+        if outside:
+            raise ValueError(
+                "%s refers to %s, outside %s: the design %s cannot hold that. Remove the "
+                "reference (or Break Link) first."
+                % (body.Label, ", ".join(outside), component.Label, design_name(path))
+            )
+    other = _full_source(path)
+    try:
+        state = json.loads(getattr(component, IN_PLACE, "") or "{}")
+    except Exception:
+        state = {}
+    # not part of this design's undo step: Ctrl+Z here would take the bodies back there too, out
+    # of step with its file
+    undo_mode, other.UndoMode = other.UndoMode, 0
+    try:
+        kept = _put_back(other, edited, state.get("sources", []))
+    finally:
+        other.UndoMode = undo_mode
+    setattr(component, IN_PLACE, json.dumps({"sources": sorted(kept)}))
+    other.recompute()
+    try:
+        (save or (lambda d: d.save()))(other)
+    except Exception:
+        other.restore()  # (as its file has it: nothing half changed is left open)
+        raise
+    print("PROBE after save", App.GuiUp and __import__("FreeCADGui").getDocument(other.Name).Modified)
+    _follow_written(component, other, path)
+    log("%s: %d bodies written to %s" % (component.Label, len(edited), path))
+    return other
+
+
+def _put_back(other, edited, sources):
+    """The bodies edited in place copied into their design, in place of those they came from
+    (`sources`: the names of all that were taken). Returns the new ones' names."""
+    kept = set()
+    for body in edited:
+        old = other.getObject(getattr(body, IN_PLACE_OF, "") or "")
+        outer = old.getParentGeoFeatureGroup() if old is not None else None
+        made = other.copyObject(body, True)
+        if isinstance(made, (list, tuple)):
+            made = [c for c in made if bodies.is_body(c)][0]
+        if outer is not None:
+            outer.addObject(made)
+            made.Placement = outer.getGlobalPlacement().inverse().multiply(body.Placement)
+        try:
+            from . import appearance
+
+            appearance.copy_body_appearance(body, made)
+        except Exception:
+            pass
+        label = body.Label
+        if old is not None:
+            label = old.Label
+            bodies.remove_body(old)
+        made.Label = label
+        bodies.add_prop(body, "App::PropertyString", IN_PLACE_OF, "Fission180", "", False)
+        setattr(body, IN_PLACE_OF, made.Name)
+        kept.add(made.Name)
+    for name in sources:
+        gone = other.getObject(name)
+        if gone is not None and name not in kept and bodies.is_body(gone):
+            bodies.remove_body(gone)  # deleted while edited in place
+    return kept
+
+
+def _follow_written(component, other, path):
+    """Every component here that takes the file just written follows it."""
+    doc = component.Document
+    taking = same_source(component)
+    for comp in taking:
+        for feature in copy_features(comp):
+            if feature.Source is None or not bodies.alive(feature.Source):
+                _relink(doc, comp, feature)
+            feature.touch()
+        sync_bodies(comp, other)
+        if in_place(comp):
+            for feature in copy_features(comp):
+                _show(copy_body(feature), False)
+    doc.recompute()
+    for comp in taking:
+        _set_stamp(comp, stamp(path))
+    print("PROBE after follow", App.GuiUp and __import__("FreeCADGui").getDocument(other.Name).Modified)
+
+
+def end_in_place(component):
+    """Leave Edit In Place: the bodies edited here go, the copies show again (as the other
+    design is saved: write_back first to keep the changes). No undo step of its own."""
+    if not in_place(component):
+        return
+    doc = component.Document
+    for body in in_place_bodies(component):
+        bodies.remove_body(body)
+    for feature in copy_features(component):
+        body = copy_body(feature)
+        if body is not None:
+            _show(body, True)
+    component.removeProperty(IN_PLACE)
+    doc.recompute()
+    log("%s: Edit In Place finished" % component.Label)
 
 
 def _relative(doc, path):
