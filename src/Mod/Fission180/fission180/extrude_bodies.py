@@ -1415,6 +1415,56 @@ def inside_others(profiles, options, lead=None, own=None, names=None):
         return []
 
 
+HEAVY_POLES = 100  # a curve with more is drawn lighter for start_state's slices
+LIGHT_MM = 0.01  # how far the lighter curve may lie beside it
+LIGHT_INSET = 0.05  # mm (at most 0.2 % of the profile's size): the slice's edges are pulled in
+
+
+def _light_edge(edge):
+    """The heavy curve through as few of its points as keep it within LIGHT_MM, or itself."""
+    import Part
+
+    checked = [Part.Vertex(p) for p in edge.discretize(Number=61)]
+    for number in (60, 150, 400):
+        curve = Part.BSplineCurve()
+        curve.interpolate(edge.discretize(Number=number))
+        light = curve.toShape()
+        if all(light.distToShape(v)[0] <= LIGHT_MM for v in checked):
+            return light
+    return edge
+
+
+def _light_face(face):
+    """The profile for start_state's slices: `face`, or, when it has heavy curves (a lofted
+    board's outline as Intersect draws it, a spline of 1000 points), one with lighter ones, a
+    hair smaller. start_state asks for 1 % of a slice; one cut with the outline took 13 s, at
+    every change in the dialog. A hair smaller: such a profile runs along the body's surface, and
+    a curve almost on that surface makes FreeCAD's boolean slow or wrong (it gave all of the
+    slice, and more, where they share nothing)."""
+    import Part
+
+    try:
+        if not any(getattr(e.Curve, "NbPoles", 0) > HEAVY_POLES for e in face.Edges):
+            return face
+        wires = []
+        for wire in face.Wires:
+            edges = []
+            for edge in wire.Edges:
+                if getattr(edge.Curve, "NbPoles", 0) > HEAVY_POLES and not edge.isClosed():
+                    edge = _light_edge(edge)
+                edges.append(edge)
+            wires.append(Part.Wire(Part.__sortEdges__(edges)))
+        light = Part.Face(wires)
+        inset = min(LIGHT_INSET, 0.002 * face.BoundBox.DiagonalLength)
+        light = light.makeOffset2D(-inset).Faces[0]
+        if light.isValid() and 0.9 * face.Area < light.Area < face.Area:
+            same_way = light.normalAt(0, 0).dot(face.normalAt(0, 0)) > 0
+            return light if same_way else light.reversed()
+    except Exception as exc:
+        log("extrude: the profile's curves stay as they are for the start test (%s)" % exc)
+    return face
+
+
 def start_state(profiles, options, lead=None, inside=None, on=None):
     """(starts inside, starts on) for the automatic operation (extrude_bodies_core):
 
@@ -1454,7 +1504,7 @@ def start_state(profiles, options, lead=None, inside=None, on=None):
         for sign in signs:
             pieces, points = [], []
             for face in _starts(profiles, options):
-                face = face.copy()
+                face = _light_face(face).copy()
                 if abs(offset) > TOL:
                     face.translate(normal * offset)
                 pieces.append(face.extrude(normal * (0.01 * sign)))

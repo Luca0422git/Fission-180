@@ -17,8 +17,8 @@ from .registry import define, example
 _CURVE_ITEM = obj(
     {
         "line": kit.lengths(4, "[x1, y1, x2, y2]"),
-        "arc": kit.numbers(5, "[cx, cy, r, a0, a1]: counter-clockwise from a0 to a1 degrees"),
-        "circle": kit.numbers(3, "[cx, cy, r]"),
+        "arc": kit.lengths(5, "[cx, cy, r, a0, a1]: counter-clockwise from a0 to a1 degrees"),
+        "circle": kit.lengths(3, "[cx, cy, r]"),
         "point": kit.lengths(2, "[x, y]: a sketch point"),
         "polyline": array(kit.lengths(2), "[[x, y], ...] an open chain of lines", 2),
     },
@@ -204,8 +204,7 @@ _POINT_REF = obj(
     {
         "curve": integer(
             "the curve's index (get_sketch); -1 the sketch's x axis, -2 its y "
-            "axis; the origin is curve -1 point start",
-            minimum=-2,
+            "axis; the origin is curve -1 point start; -3, -4... projected curves (their as_curve)"
         ),
         "point": enum(
             ["start", "end", "center", "whole"],

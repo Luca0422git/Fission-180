@@ -11,12 +11,14 @@ Fusion's Join by Bend: one bend joins two sheet metal bodies of the same thickne
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `first` (required) | object or array |  |  |  | the active body's sheet edge: an edge selector that picks exactly one edge, or a point [x, y, z] on it (mm, design coordinates) |
 | `other` (required) | string |  |  |  | the other sheet metal body (a step in it) |
 | `second` (required) | object or array |  |  |  | the other body's sheet edge: an edge selector that picks exactly one edge, or a point [x, y, z] on it (mm, design coordinates) |
-| `bend_radius` | number or string |  |  | >= 0 | instead of the rule's: the inside radius (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `bend_radius` | number or string |  |  | >= 0 | instead of the rule's: the inside radius (mm) |
 
 ## Answer
 

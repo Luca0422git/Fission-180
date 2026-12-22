@@ -85,7 +85,16 @@ def zero_quantity():
 
 def one():
     h.check("Quantity 1: one hole, in its place", centres() == ONE and in_place(), centres())
-    ps.type_quantity(ps.panel().quantity, "2")
+    ps.type_quantity(ps.panel().quantity, "60")
+
+
+def crowded():
+    """60 holes over 10 mm lie over each other: said at once, not built until OK."""
+    p = ps.panel()
+    h.check("60 copies on 10 mm: drawn light", p.light and p.ghosts.count == 59, p.info.text())
+    h.check("it says that they lie over each other", "over each other" in p.info.text(), p.info.text())
+    h.check("the part still has its one hole", centres() == ONE, centres())
+    ps.type_quantity(p.quantity, "2")
 
 
 def backwards():
@@ -157,6 +166,7 @@ h.run(
         zero_still_open,
         zero_quantity,
         one,
+        crowded,
         backwards,
         symmetric,
         after_ok,

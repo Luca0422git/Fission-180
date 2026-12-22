@@ -20,6 +20,32 @@ def _num(value):
     return "%.6g" % round(float(value), 4)
 
 
+def sizes(obj):
+    """{label: (size, "mm" / "deg" / "")} of a step, to say what an edit changed."""
+    from .. import parameters
+
+    try:
+        rows = parameters._object_rows(obj, parameters.expressions_of(obj))
+        return {r["label"]: (abs(r["value"]), r["unit"]) for r in rows}
+    except Exception:
+        return {}
+
+
+def changed_words(was, now):
+    """ " Changed: Distance 9.525 mm -> 12.7 mm." from sizes() before and after an edit ("Edit
+    Extrude1" alone did not say which value moved: blind round 3)."""
+    said = [
+        "%s %s -> %s" % (label, with_unit(*was[label]), with_unit(*now[label]))
+        for label in now
+        if label in was and abs(was[label][0] - now[label][0]) > 1e-6
+    ]
+    return " Changed: %s." % ", ".join(said[:8]) if said else ""
+
+
+def with_unit(value, unit):
+    return ("%s %s" % (_num(value), unit)).rstrip()
+
+
 def pattern_words(feature):
     """ " 6 copies along X, 1.1 mm apart (5.5 mm from the first to the last)." or "" for a
     step that is no rectangular pattern."""
@@ -256,6 +282,51 @@ def sketch_points(sketch):
     except Exception:
         return []
     return rows
+
+
+def tools_at(body):
+    """{step: the box of what it adds or takes away} of a body's steps, in its coordinates."""
+    from .. import bodies, pattern
+
+    out = {}
+    for step in bodies.solid_steps(body)[:MOST_TOOLS]:
+        try:
+            if not pattern.is_add_sub(step) or not bodies.is_active_step(step):
+                continue
+            if step.AddSubShape.countSubElements("Face") > MAX_TOOL_FACES:
+                continue
+            box = pattern.add_sub_shape(step).BoundBox
+            if box.isValid():
+                out[step.Name] = tuple(
+                    round(v, 4)
+                    for v in (box.XMin, box.YMin, box.ZMin, box.XMax, box.YMax, box.ZMax)
+                )
+        except Exception:
+            continue
+    return out
+
+
+MAX_TOOL_FACES = 200  # (a relief or a text: copying it to measure it takes long)
+MOST_TOOLS = 150  # (a body with more steps is told by its size and place only)
+
+
+def inside_words(doc, before, now):
+    """ " Inside it Hole1 moved [0, -10, 0] mm." for steps that went elsewhere in a body whose
+    size and place stayed: a hole moved 10 mm was answered "as before" (blind round 2)."""
+    said = []
+    for name, box in now.items():
+        was = before.get(name)
+        if was is None or was == box:
+            continue
+        by = [round(b - a, 3) for a, b in zip(was, box)]
+        label = getattr(doc.getObject(name), "Label", name)
+        if all(abs(by[i] - by[i + 3]) < 1e-3 for i in range(3)):
+            said.append("%s moved [%s] mm" % (label, ", ".join("%.6g" % (v + 0.0) for v in by[:3])))
+        else:
+            said.append("%s changed its size" % label)
+    if len(said) > 6:
+        said = said[:6] + ["%d more changed" % (len(said) - 6)]
+    return "; ".join(said)
 
 
 def places(doc):

@@ -11,12 +11,12 @@ Modify Geometry lets lines that are nearly level, ends that nearly meet... be pu
 to the Tolerance; what moves is drawn too. Enter is OK, Esc is Cancel.
 """
 
+from . import design_units, length_spin
 from . import log, sketch_draw as draw, sketch_panel_buttons, theme, transactions, warn
 from . import sketch_autoconstrain as engine
 from . import sketch_autoconstrain_core as core
 from . import sketch_infer_core as icore
 from .compat import QtCore, QtGui, QtWidgets
-from .number_box import NumberBox
 
 SIZE_COLOUR, SIGN_COLOUR, BACKING = "#9fd4ff", "#ffc04d", "#232830"
 MAX_SIGNS = 300  # beyond: the sizes alone (a drawing of hundreds of curves is no picture then)
@@ -125,7 +125,7 @@ class AutoConstrain(draw.DrawTool):
         super().__init__(session)
         self.datum = core.ORIGIN
         self.modify = False
-        self.tolerance = engine.DEFAULT_TOLERANCE
+        self.tolerance = design_units.start_length(engine.DEFAULT_TOLERANCE)
         self.fix_splines = False
         self.results = []
         self.chosen = 0
@@ -439,21 +439,20 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
         self.modify.setFocusPolicy(QtCore.Qt.NoFocus)
         self.modify.toggled.connect(lambda on: self._set("modify", bool(on)))
         layout.addRow(self.modify)
-        self.tolerance = NumberBox()
+        self.tolerance = length_spin.LengthSpin()
         self.tolerance.setObjectName("Fission180AutoConstrainTolerance")
-        self.tolerance.setDecimals(3)
         self.tolerance.setRange(0.001, engine.MAX_TOLERANCE)
-        self.tolerance.setSingleStep(0.05)
-        self.tolerance.setSuffix(" mm")
+        self.tolerance.setSingleStep(design_units.start_length(0.05))
         self.tolerance.setKeyboardTracking(False)  # (worked out when the number is typed whole)
         self.tolerance.setValue(tool.tolerance)
         self.tolerance.valueChanged.connect(lambda v: self._set("tolerance", float(v)))
         self.tolerance_caption = QtWidgets.QLabel("Tolerance")
         layout.addRow(self.tolerance_caption, self.tolerance)
-        self.splines = QtWidgets.QCheckBox("Fix splines in place")
+        self.splines = QtWidgets.QCheckBox("Fix splines and ellipses in place")
         self.splines.setObjectName("Fission180AutoConstrainFixSplines")
         self.splines.setToolTip(
-            "Sizes hold a spline's ends, not its middle. Ticked, the spline is fixed where it is; "
+            "Sizes hold a spline's ends, not its middle, and nothing of an imported ellipse without "
+            "axes. Ticked, such a curve is fixed where it is; "
             "Fix/Unfix frees it again"
         )
         self.splines.setFocusPolicy(QtCore.Qt.NoFocus)

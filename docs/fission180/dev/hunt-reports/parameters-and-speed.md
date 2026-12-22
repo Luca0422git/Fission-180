@@ -4,10 +4,8 @@ Branch `parity/timeline`.
 
 ## Next
 
-1. **Needs a full build: the C++ patch below.** It makes long timelines about 13 times quicker; nothing
-   else in this report comes near it.
-2. The boxes that still take only a number (list under "Not done").
-3. Text parameters: in an `if` (`Material = 'Steel'`), and the text of a sketch as a model parameter.
+1. **Needs a full build: the C++ patch below.** Compiled and compared since: `fast-timeline.md` has the patch
+   file and the results.
 
 ## Needs a full build: long timelines get slower with every step
 
@@ -16,7 +14,7 @@ nothing moves, but OpenCASCADE adds an entry for "no move" to a list on every fa
 never cancel: at step 80 every face carries well over 100, and every look at a face walks through them
 (seen in the stack of a running rebuild: `TopLoc_Location::Multiplied` over 100 deep).
 
-The patch, two functions of FreeCAD's Part module (**not made here: this round may not change C++**):
+The patch, two functions of FreeCAD's Part module (**the file to apply, slightly different, is in `fast-timeline.md`**):
 
 ```cpp
 // src/Mod/Part/App/PartFeature.cpp, Feature::getLocation(), after `pl` is read
@@ -103,14 +101,29 @@ model parameters, `Name = value`: worked, checked again (`docs/fission180/parity
 
 ## Not done, not confirmed
 
-- Boxes that still take only a number: the Pipe's Distance, the Start Point of a pattern on a path, a
-  sketch pattern's Quantity, the place of a radius point on a fillet, the isocurve's boxes, a text's
-  Character Spacing.
-- `random()` is refused (every recompute would give another part). `1 micron` and the constant `E` are
-  not known. `Width + N` reads N as millimetres.
-- A sketch text pasted into another design does not bring the parameters it names.
-- A parameter renamed in its source design is reported as gone by the Derive, which keeps its value.
-- Whether Fusion takes a text without quotes, and what it does with a text in an `if`: not found.
+Closed since (third round, 2026-12-22: `dialog-depth.md`): a text can choose (`if(Length < 20 mm; 'Short'; 'Long')`, Autodesk's API help);
+the Pipe's sizes and the text's Character Spacing are in Change Parameters; `250 micron`; a sketch text copied
+into another design brings its parameters; a Derive follows a parameter renamed in its design.
+
+What stays, and why:
+
+- A sketch pattern's Quantity takes only a number: its copies are plain sketch curves, so another quantity
+  means drawing and tying them again. Doing that during a rebuild would take the lines away from steps that
+  use them.
+- The isocurve's boxes take only a number: a display, no step of the design.
+- `random()` is refused: every rebuild would give another part.
+- The constant `E` is not known: no source was found that Fusion has it, and E is a likely name for a parameter.
+- `Width + N` reads N as millimetres.
+- A sketch's text is no row in Change Parameters: whether Fusion lists it was not found.
+
+## Added later the same day
+
+The Pipe's Distance, the Start Point of a Pattern on Path and a text's Character Spacing take a parameter or a
+formula (the fillet's radius point did already, from another branch). A Pipe Distance or Start Point that a
+parameter drives past its range fails the step with the reason; a Start Point below 0 used to mean "nearest the
+objects", a Distance over 1 the whole path, both without a word. New scenario: `params_share_boxes` (41 checks).
+Run with it: all golden models (725 pass, 2 expected failures, 1 error: `hardware_button_head_m4`, which plain
+`develop` 7c95e7df2f has too), 313 unit tests OK, 16 pipe, pattern, text and parameter scenarios passed.
 
 ## Tests run
 
@@ -140,3 +153,6 @@ After merging this branch run `tools/fission180/parity.py` and `make_ai_docs.py`
 - New functions in formulas: and, or, not, sign; log is now base 10 (ln is the natural one).
 - Parameter names may have accents.
 - Sketch texts follow a parameter that is renamed.
+- A parameter or formula works in the Pipe's Distance, Pattern on Path's Start Point and a text's Character Spacing.
+- A sketch whose face is gone goes on a newly picked face from any dialog.
+- Design Advice and the AI's design overview are much faster with many equal bodies or components.

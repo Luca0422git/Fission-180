@@ -3,7 +3,8 @@
 Tags: assembly, joint, as-built joint, rigid group, motion link, contact, motion study, position
 
 An arm that turns on a base, a slider tied to the arm's turn, a block locked to the arm, and a
-stop the arm must not pass. It shows how to choose between the ASSEMBLE tools. Every call
+stop the arm must not pass. (A lid on knuckles and a pin, modelled from nothing:
+[a real hinge](fission180://docs/recipes/hinge-with-pin.md).) It shows how to choose between the ASSEMBLE tools. Every call
 below was run by Fission 180's tests; the `expect` part of each call is what the answer must
 contain, not a tool argument.
 
@@ -77,6 +78,11 @@ the base: a rigid as-built joint needs no position.
    "expect": {"contains": ["as-built rigid joint"]}}
 ]
 ```
+
+Each answer says which way a positive angle or offset goes ("a positive angle turns Arm about
+Z: from here it goes towards +Y"). A lid that would open the wrong way: the same call with
+`"flip": true`, or edit_joint `flip` later. A hinge along an edge or a pin works the same: the
+position is the pin's round edge, `snap` circle.
 
 ## 3. Lock, link, and stop
 

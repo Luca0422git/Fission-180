@@ -29,7 +29,7 @@ import FreeCAD as App
 
 from . import bodies, components, log, parameters, warn
 from . import components_core as core
-from . import parameters_core
+from . import parameters_core, parameters_text, text_core
 
 _ORIGIN_TYPES = ("App::Origin", "App::Plane", "App::Line", "App::Point")
 _BASE_UNIT = {"length": "mm", "angle": "deg", "number": ""}
@@ -59,6 +59,8 @@ def _words(text):
 
 
 def _value_text(row):
+    if row["kind"] == parameters_text.UNIT:
+        return text_core.literal(row["value"])
     unit = _BASE_UNIT[row["kind"]]
     return ("%r %s" % (float(row["value"]), unit)).strip()
 
@@ -70,6 +72,23 @@ def _free_name(name, taken):
     return "%s_%d" % (name, n)
 
 
+def _same_value(a, b):
+    if isinstance(a, str) or isinstance(b, str):
+        return a == b
+    return abs(a - b) < 1e-9 * max(1.0, abs(b))
+
+
+def _renamed_text(text, names):
+    """A Text box form with the parameters called what they are here (all at once: A may be B
+    here while B is something else)."""
+    changed = {there: here for there, here in names.items() if there != here}
+    for n, there in enumerate(changed):
+        text = text_core.rename(text, there, "F180_swap_%d_" % n)
+    for n, there in enumerate(changed):
+        text = text_core.rename(text, "F180_swap_%d_" % n, changed[there])
+    return text
+
+
 def _bring(doc, name, rows, names, busy=()):
     """The user parameter `name` of the other design (`rows`: its parameters by name) in
     `doc`; the ones its formula uses first. `names`: {there: here}, filled in. Returns its
@@ -78,25 +97,29 @@ def _bring(doc, name, rows, names, busy=()):
         return names[name]
     row = rows[name]
     formula = row["expression"]
-    for word in sorted(_words(formula)):
+    is_words = row["kind"] == parameters_text.UNIT
+    for word in sorted(text_core.names_in(formula, set(rows)) if is_words else _words(formula)):
         if word in rows and word != name and word not in busy:
             _bring(doc, word, rows, names, tuple(busy) + (name,))
 
     def here(match):
         return names.get(match.group(0), match.group(0))
 
-    text = re.sub(r"\w+", here, formula) if formula else ""
+    if is_words:
+        text = _renamed_text(formula, names)
+    else:
+        text = re.sub(r"\w+", here, formula) if formula else ""
     present = {r["name"]: r for r in parameters.user_rows(doc) + parameters.derived_rows(doc)}
     old = present.get(name)
     if (
         old is not None
         and old["kind"] == row["kind"]
-        and abs(old["value"] - row["value"]) < 1e-9 * max(1.0, abs(row["value"]))
+        and _same_value(old["value"], row["value"])
         and (old["expression"] or "") == text
     ):
         names[name] = name
         return name
-    taken = set(parameters.user_names(doc))
+    taken = set(parameters.user_names(doc)) | set(parameters.own_names(doc))
     wanted = name
     for _try in range(50):
         if wanted in taken:
@@ -122,11 +145,22 @@ def _bring(doc, name, rows, names, busy=()):
 def merge_parameters(doc, other, new):
     """The user parameters the copied objects `new` use, taken into `doc`'s own set; the
     copied set goes. Returns {name in the other design: name here}."""
+    from . import text as sketch_text
+
     sets = [o for o in new if _is_set_copy(o)]
-    if not sets:
+    words = [o for o in new if sketch_text.is_text(o)]
+    if not sets and not words:
         return {}
     rows = {r["name"]: r for r in parameters.derived_rows(other) + parameters.user_rows(other)}
     names = {}
+    for obj in words:  # (what a sketch's Text names: FreeCAD knows of no link there)
+        used = [n for n in text_core.names_in(obj.Text, set(rows)) if n in rows]
+        for name in used:
+            _bring(doc, name, rows, names)
+        there = _renamed_text(obj.Text, {n: names[n] for n in used})
+        if there != obj.Text:
+            obj.Text = there
+        sketch_text._link_parameters(obj, there)
     for copied in sets:
         found = _reference(copied.Name)
         for obj in new:
@@ -323,19 +357,54 @@ def _worked_on(part):
 
 def _mirror_of(part):
     """(placement of the original's copy, a point of the mirror plane, its normal) that show
-    the mirrored component `part`; None for any other component."""
+    the mirrored component `part`, or `part` inside a mirrored component; None for any other
+    component."""
     from . import component_pattern, instances, mirrored_part
 
-    if not components.is_component(part) or not instances.is_mirrored(part):
+    around = instances.mirror_around(part) if components.is_component(part) else None
+    if around is None:
         return None
-    plane = component_pattern.mirror_plane(instances.pattern_of(part))
-    pairs = [b for _f, b in instances.copy_features(part) if b is not None]
+    plane = component_pattern.mirror_plane(instances.pattern_of(around))
+    pairs = [b for _f, b in instances.copy_features(around) if b is not None]
     carried = instances.carried(pairs[0]) if pairs else None
     if plane is None or carried is None:
         raise ValueError("The mirror plane of %s is gone: it cannot be copied." % part.Label)
     rigid = App.Placement(mirrored_part._reflection(*plane).multiply(carried))
-    place = rigid.multiply(instances.global_placement(instances.source_of(part)))
-    return place, plane[0], plane[1]
+    source = instances.source_of(part) if part is around else instances.nested_source(part)
+    # (moved since it was mirrored, by itself or with what holds it: the plane goes along)
+    moved = instances.global_placement(around)
+    place = moved.multiply(rigid).multiply(instances.global_placement(source))
+    return place, moved.multVec(plane[0]), moved.Rotation.multVec(plane[1])
+
+
+def _mirrored_from_outside(doc, real, copied):
+    """In a pasted component, the mirrored components whose original stayed behind (they came as
+    plain solids: _own_mirrored) get the original's steps, mirrored, as a mirrored component
+    pasted by itself does. One with a joint keeps what the joint is on."""
+    from . import instances, joints, joints_carry
+
+    for there, here in joints_carry.twins(real, copied):
+        if here is copied or not components.is_component(there) or instances.is_nested_holder(there):
+            continue
+        source = instances.source_of(there) if instances.is_mirrored(there) else None
+        if source is None or _belongs(source, [real]) or _worked_on(there):
+            continue
+        if any(here in (joints.part1(j), joints.part2(j)) for j in joints.joints(doc)):
+            continue
+        try:
+            doc.recompute()
+            holder, label = components.container_of(here), here.Label
+            stood = instances.global_placement(here)
+            made = paste(doc, [there], holder)[0]
+            # (`paste` puts it where it is in its own design; the whole may stand elsewhere here)
+            moved = stood.multiply(instances.global_placement(there).inverse())
+            outer = components._container_placement(holder)
+            shown = moved.multiply(instances.global_placement(made))
+            made.Placement = outer.inverse().multiply(shown)
+            components.remove(doc, here, _top=False)
+            made.Label = label
+        except Exception as exc:
+            warn("paste: %s stays a plain solid: %s" % (here.Label, exc))
 
 
 def paste(doc, sources, parent=None):
@@ -351,11 +420,6 @@ def paste(doc, sources, parent=None):
             raise ValueError("That is in this design already.")
         if components.is_component(source):
             if instances.is_nested_holder(source):
-                if instances.mirror_around(source) is not None:
-                    raise ValueError(
-                        "%s is part of a mirrored copy: copy the whole %s."
-                        % (source.Label, instances.mirror_around(source).Label)
-                    )
                 real = instances.definition(instances.nested_source(source) or source)
             elif instances.is_mirrored(source) and _worked_on(source):
                 real = source  # (its own steps come along, on the solid as it is)
@@ -398,6 +462,8 @@ def paste(doc, sources, parent=None):
             if turned is None and joints_carry.needs(real):  # (a Mirror has no joints either)
                 doc.recompute()
                 joints_carry.carry_inside(real, copied, names)
+            if turned is None:
+                _mirrored_from_outside(doc, real, copied)
         else:
             taken = [b.Label for b in components.bodies_in(doc, parent) if b is not copied]
             if copied.Label in taken:

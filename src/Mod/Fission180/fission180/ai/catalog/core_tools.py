@@ -87,7 +87,7 @@ _GEOMETRY_ITEM = {
             "required": ["center", "radius", "sides"],
             "additionalProperties": False,
         },
-        "slot": _lengths(5, "[x1, y1, x2, y2, width]"),
+        "slot": _lengths(5, "[x1, y1, x2, y2, width]: from middle to middle of its round ends"),
         "line": _lengths(4, "[x0, y0, x1, y1]"),
         "ellipse": _numbers(4, "[cx, cy, major, minor]: major radius along x"),
         "spline_loop": {
@@ -107,7 +107,10 @@ _GEOMETRY_ITEM = {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {"line": {"type": "array", "items": kit.lengths(1, "")["items"]}},
+                "properties": {
+                    "line": {"type": "array", "items": kit.lengths(1, "")["items"]},
+                    "arc": {"type": "array", "items": kit.lengths(1, "")["items"]},
+                },
             },
             "minItems": 2,
             "description": "a closed chain: {line: [x0, y0, x1, y1]} | {arc: [cx, cy, r, a0, a1]} "
@@ -623,8 +626,13 @@ def _extra_set_parameter(args, problems):
     if many is None:
         problems.extend("%s is missing" % key for key in ("name", "value") if key not in args)
     elif isinstance(many, dict):
-        if not many or any(k in args for k in ("name", "value", "unit", "comment")):
-            problems.append("give name and value for one, or parameters {name: value} for several")
+        alone = [k for k in ("name", "value", "comment") if k in args]
+        if alone or not many:
+            problems.append(
+                "%sgive name and value for one, or parameters {name: value} (with one unit for "
+                "all) for several"
+                % ("%s cannot go with parameters: " % " and ".join(alone) if alone else "")
+            )
         for name, value in many.items():
             if not kit.NAME.match(name):
                 problems.append(
@@ -788,6 +796,8 @@ def _steps_extrude(a, step_id):
             if key == "extent2" and value == "through_all":
                 value = "through_all"
             step[key] = value
+    if step.get("start_offset") and step.get("start", "profile") == "profile":
+        step["start"] = "offset"  # (alone it was dropped without a word: three knuckles in one)
     return [step]
 
 
@@ -973,9 +983,12 @@ def _steps_set_parameter(a, step_id):
     if "parameters" in a:
         names = _parameter_order(a["parameters"])
         steps = [{"op": "parameter", "name": n, "value": a["parameters"][n]} for n in names]
-        for step in steps[:-1]:
+        if "unit" in a:  # (one unit for all; a value typed with its own, "70 deg", keeps that)
+            for step in steps:
+                step["unit"] = a["unit"]
+        for step in steps:
             step["several"] = "more"  # (the design is computed once, after the last)
-        steps[-1]["several"] = "last"
+        steps[-1].update(several="last", names=names)
         return steps
     step = {"op": "parameter", "name": a["name"], "value": a["value"]}
     if "unit" in a:
@@ -1015,7 +1028,7 @@ def _title_parameter(a):
         return "AI: Parameter %s = %s" % (a["name"], a["value"])
     if isinstance(a.get("parameters"), dict):
         rows = ["%s = %s" % item for item in a["parameters"].items()]
-        return "AI: Parameters " + ", ".join(rows[:4]) + (", ..." if len(rows) > 4 else "")
+        return "AI: Parameters " + ", ".join(rows[:4]) + (" and %d more" % (len(rows) - 4) if len(rows) > 4 else "")
     return "AI: Parameter"
 
 
@@ -1125,8 +1138,7 @@ define(
     + " "
     + kit.DIMENSIONS_HELP
     + " "
-    "on: the id of a construction plane (construct_plane) to sketch on instead. auto_project "
-    "(with face): the face's edges are projected into the sketch, as Fusion does. " + UNITS,
+    + UNITS,
     schema(
         {
             "plane": {"type": "string", "enum": ["XY", "XZ", "YZ"]},
@@ -1139,9 +1151,13 @@ define(
                 "plane's axes, and follows the face when the part changes (a pocket or a hole "
                 "on a plate's top stays on top when the plate gets thicker)."
             ),
-            "on": string("Instead of plane: the id of a construction plane to sketch on"),
+            "on": string(
+                "Instead of plane: the id of a construction plane (construct_plane) to sketch on"
+            ),
             "dimensions": enum(["sizes", "origin", "none"], kit.DIMENSIONS_ARG, default="sizes"),
-            "auto_project": boolean("with face: project the face's edges into the sketch"),
+            "auto_project": boolean(
+                "with face: project the face's edges into the sketch, as Fusion does"
+            ),
             "geometry": {
                 "type": "array",
                 "items": _GEOMETRY_ITEM,
@@ -1184,17 +1200,13 @@ define(
     "leans away from the material, as Fusion's draft, so a hole in the profile narrows under "
     "a positive taper and widens under a negative one; a taper that closes a hole is "
     "refused). "
-    "More of Fusion's dialog: face (a flat face of the part as the profile, instead of a "
-    "sketch), more_profiles (more sketches extruded together), to (Extent To Object: a plane, "
-    "a face or a body to stop at), extent2 / to2 / taper2 (side two), measurement (symmetric: "
-    "whole or half length), start (profile, offset with start_offset, or object with "
-    "start_from), thin {location side1|center|side2, thickness, location2, thickness2} (a "
-    "Thin Extrude: a wall along the profile; with curves it extrudes open sketch curves), "
-    "bodies (Bodies to Cut / Join: auto or step ids; left out, a join, cut or intersect acts "
+    "More of Fusion's dialog, each told at its argument: face, more_profiles, curves, to (Extent "
+    "To Object), extent2 / to2 / taper2 (side two), measurement, start with start_offset or "
+    "start_from, thin {location side1|center|side2, thickness, location2, thickness2} (a wall "
+    "along the profile), extend, object_offset. bodies left out: a join, cut or intersect acts "
     "on the shown bodies it reaches, a join only on those of the component you work in, "
-    "whichever body is active; a join that reaches none makes a new body, the first solid "
-    "of an empty body goes into it; a cut that reaches none is refused), extend / "
-    "object_offset (To Object). " + UNITS,
+    "whichever body is active; a join that reaches none makes a new body, the first solid of an "
+    "empty body goes into it; a cut that reaches none is refused. " + UNITS,
     schema(
         {
             "profile": {"type": "string", "description": "id of a create_sketch step"},
@@ -1603,9 +1615,9 @@ define(
     "MODIFY > Change Parameters (User Parameters, +)",
     "Create or change a user parameter (Fission 180's Change Parameters). "
     'value is a number or an expression using other parameters, e.g. "width / 4". '
-    "unit: mm (default), deg, empty for a plain number or text ('Rev ' + version, for a sketch "
-    "text). Everything that uses the "
-    "parameter updates.",
+    "unit: mm (default for a number), in, deg..., empty for a plain number or text ('Rev ' + "
+    "version, for a sketch text): the value is in it and the person sees it in it. Everything "
+    "that uses the parameter updates.",
     schema(
         {
             "name": {"type": "string", "description": "letters, digits and _"},
@@ -1613,7 +1625,9 @@ define(
             "unit": {"type": "string", "default": "mm"},
             "comment": string("a note shown in Change Parameters"),
             "keep_through": boolean("holes and cuts that went through still do", default=False),
-            "parameters": kit.free_object('several at once: {"width": 80, "gap": "width / 4"}'),
+            "parameters": kit.free_object(
+                'several at once, all in unit: {"width": 80, "gap": "width / 4"}'
+            ),
         },
     ),
     ops=["parameter"],
@@ -1627,6 +1641,7 @@ define(
     examples=[
         example({"name": "width", "value": "depth * 2", "unit": "mm"}, "width follows depth"),
         example({"parameters": {"wall": 3, "gap": "wall / 4"}}, "several in one Undo step"),
+        example({"parameters": {"width": 4, "depth": 2.5}, "unit": "in"}, "several in inches"),
     ],
 )
 define(

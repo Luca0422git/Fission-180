@@ -3,11 +3,13 @@
 all sheets, the current one or a range; then each sheet at its real size, 1:1, from the same scene
 the screen shows. A paper smaller than the sheet is asked about: smaller to fit, or 1:1 cut off.
 
-Qt reaches the system's printers through a plug-in (printsupport), and the Windows build has none
-(looked for in the published 0.1.0-beta.4.5.2, 2026-12-22): its dialog would offer no printer. There
-all sheets open as a PDF in the person's PDF viewer, which prints them."""
+Qt reaches Linux' printers through a plug-in (printsupport); on Windows that code is inside its
+print library, and there has never been a plug-in to find (Qt 6.8.3's files, 2026-12-22: looking for
+one there sent every Windows computer to the PDF). Where Qt reaches no printer, all sheets open as
+a PDF in the person's PDF viewer, which prints them."""
 
 import os
+import sys
 import tempfile
 
 from . import commands, drawing, drawing_sheets, drawing_ui, log, warn
@@ -29,7 +31,13 @@ def _support():
 
 
 def printers_reachable():
-    """Qt has the plug-in that knows the system's printers."""
+    """Qt can ask the system for its printers."""
+    if sys.platform.startswith("win"):
+        try:  # (Windows has at least its own "Microsoft Print to PDF")
+            return bool(_support().QPrinterInfo.availablePrinterNames())
+        except Exception as exc:
+            warn("print: Qt cannot list the printers: %s" % exc)
+            return False
     for folder in QtCore.QCoreApplication.libraryPaths():
         try:
             if os.listdir(os.path.join(folder, "printsupport")):

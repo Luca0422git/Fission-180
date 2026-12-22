@@ -14,7 +14,7 @@ integration is exact: a 40 x 6 mm spline wall was 2.7e-4 off in one piece, 2e-11
 So a shape with free-form geometry (a surface other than plane, cylinder, cone, sphere and
 torus, or an edge other than a line or circle) is cut by planes across the longest side of its
 box into 4, then 8 (then 16) pieces, until a count agrees with the one before (the first with
-FreeCAD's own number: most shapes with a text, a thread's cone or a tapered wall were right
+FreeCAD's own number, else across the two longest sides at once: most shapes with a text, a thread's cone or a tapered wall were right
 already, and need one count, not two). A solid with only a few free-form faces has those cut,
 not the whole solid: a coil took 1.2 to 3 s, and its volume moved by 1e-7 with where the
 planes met it, because a solid's cut is closed only to the kernel's tolerance; now 0.4 s and
@@ -28,12 +28,16 @@ import time
 ANALYTIC_SURFACES = ("Plane", "Cylinder", "Cone", "Sphere", "Toroid")
 ANALYTIC_CURVES = ("Line", "LineSegment", "Circle", "ArcOfCircle")
 COUNTS = (4, 8, 16)  # pieces tried, until two counts agree
+WRONG_WAY = 1e-6  # relative: cuts in both directions say something else than in one
 AGREE = 1e-8  # relative (numbers are shown to 6 digits)
 MAX_FACES = 400  # (each count is a General Fuse of the whole shape)
 FEW_FACES = 8  # a solid with at most so many free-form faces has only those cut (a gear's
 # 82 took 1.2 s one by one, 0.25 s in one piece)
 SLOW_S = 2.0  # a count that took longer than this is the last one tried
 SANE = 0.01  # the pieces must add up to FreeCAD's own number within 1 %
+NEAR = 0.001  # ... and within 0.1 % when no two counts agreed (FreeCAD's own number is at most
+# 3e-4 off; the neck of a jar with a modeled thread read 0.8 % too much, 2026-12-22: a cut
+# lost a piece of a flank, it took longer than SLOW_S and nothing checked it)
 
 
 def free_form(shape):
@@ -65,15 +69,15 @@ def _worth_it(shape):
         return False
 
 
-def _planes(shape, count):
-    """count - 1 planes across the longest side of the shape's box, evenly spaced, each far
-    bigger than the shape."""
+def _planes(shape, count, turn=0):
+    """count - 1 planes across the longest side of the shape's box (turn 1: the second longest),
+    evenly spaced, each far bigger than the shape."""
     import FreeCAD as App
     import Part
 
     box = shape.BoundBox
     lengths = (box.XLength, box.YLength, box.ZLength)
-    axis = lengths.index(max(lengths))
+    axis = sorted(range(3), key=lambda k: -lengths[k])[turn]
     size = 2.0 * (1.0 + box.DiagonalLength)
     lo = (box.XMin, box.YMin, box.ZMin)[axis]
     hi = (box.XMax, box.YMax, box.ZMax)[axis]
@@ -88,10 +92,12 @@ def _planes(shape, count):
     return out
 
 
-def _split(shape, count):
+def _split(shape, count, both=False):
     """The shape's own pieces, cut by the planes in one General Fuse (a common per slab took
     ten times as long: 2.5 s on a forged lever of 409 faces, 0.25 s this way)."""
-    _result, pieces = shape.generalFuse(_planes(shape, count))
+    _result, pieces = shape.generalFuse(
+        _planes(shape, count) + (_planes(shape, count, 1) if both else [])
+    )
     return list(pieces[0])
 
 
@@ -99,26 +105,49 @@ def _converged(shape, measure, plain):
     """(value, pieces): measure(pieces) of the shape cut into pieces, cut finer until a count
     agrees with the one before (`plain`, FreeCAD's own number, before the first); (plain,
     None) when it cannot be done. shape: one solid, one face or a list of faces (the
-    General Fuse names the pieces of those, not of a compound's or a shell's)."""
+    General Fuse names the pieces of those, not of a compound's or a shell's).
+
+    Cut across the longest side. Where the first counts do not agree that way, once across the
+    two longest at once: when that says something else, the longest side was the wrong way (a
+    wave of 20 x 20 cut along its crests stayed 7e-5 off however fine, 2026-12-23) and the cuts
+    in both go on."""
     began = time.perf_counter()
-    last = plain
-    value, pieces = plain, None
+
+    def cut(count, both=False):
+        ways = (True,) if both else ()
+        if isinstance(shape, list):
+            pieces = [piece for face in shape for piece in _split(face, count, *ways)]
+        else:
+            pieces = _split(shape, count, *ways)
+        total = measure(pieces)
+        if abs(total - plain) > SANE * max(1.0, abs(plain)):
+            raise ValueError("a cut that lost or doubled material")
+        return total, pieces
+
+    def apart(a, b):
+        return abs(a - b) / max(1.0, abs(a))
+
     try:
-        for count in COUNTS:
-            if isinstance(shape, list):
-                cut = [piece for face in shape for piece in _split(face, count)]
-            else:
-                cut = _split(shape, count)
-            total = measure(cut)
-            if abs(total - plain) > SANE * max(1.0, abs(plain)):
-                return plain, None  # (a cut that lost or doubled material)
-            value, pieces = total, cut
-            if abs(total - last) <= AGREE * max(1.0, abs(total)):
+        last, agreed = plain, False
+        for k, count in enumerate(COUNTS):
+            value, pieces = cut(count)
+            if apart(value, last) <= AGREE:
+                agreed = True
                 break
-            last = total
             if time.perf_counter() - began > SLOW_S:
                 break
+            unsettled, last = apart(value, last), value
+            if k == 1 and unsettled > WRONG_WAY / 2.0:  # (less: a thread, 3e-7, is as it is)
+                try:
+                    other = cut(COUNTS[0], True)
+                    if apart(other[0], value) > WRONG_WAY:
+                        value, pieces = cut(COUNTS[1], True)
+                        break
+                except Exception:
+                    pass  # (these cuts failed: the ones in one direction stand)
     except Exception:
+        return plain, None
+    if not agreed and abs(value - plain) > NEAR * max(1.0, abs(plain)):
         return plain, None
     return value, pieces
 

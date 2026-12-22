@@ -1434,21 +1434,19 @@ def timeline_steps():
         h.check("Lip suppressed: the steps after it still computed", not bad, bad)
         lip = s["v_base_lip"] - s["v_base_snap"]
         groove = s["v_lid_snap"] - s["v_lid_lip"]
-        # The offset plane was made on the front face of the Base's last step then (the
-        # Lip), so Fission 180 counts it, its sketch and the Rest as depending on the Lip, and
-        # Suppress takes "what depends on it" too (parity timeline-browser.md): the Rest
-        # goes off with the Lip. (Fusion would see the face as the Shell's.)
-        rest_gain = s["v_base_rest"] - s["v_base_lip"]
+        # The offset plane was made on the front face of the Base's last step then (the Lip),
+        # but that face is the Shell's: the Rest on it stays, as in Fusion (step_makers.py;
+        # until 2026-12-22 it went off with the Lip).
         h.check(
-            "Lip suppressed: no lip on the Base (and the Rest on its face off too)",
-            near(vol(base()), s["v_base_end"] - lip - rest_gain),
-            (vol(base()), s["v_base_end"] - lip - rest_gain),
+            "Lip suppressed: no lip on the Base, the Rest on the wall stays",
+            near(vol(base()), s["v_base_end"] - lip),
+            (vol(base()), s["v_base_end"] - lip),
         )
         from fission180 import timeline_ops
 
         h.check(
-            "Lip suppressed: the Rest went off with it",
-            bool(rests()) and timeline_ops.is_suppressed(rests()[0]),
+            "Lip suppressed: the Rest is not",
+            bool(rests()) and not timeline_ops.is_suppressed(rests()[0]),
         )
         h.check(
             "Lip suppressed: no groove in the Lid (its follower too)",

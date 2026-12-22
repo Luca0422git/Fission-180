@@ -58,6 +58,7 @@ _SERVER_MODULES = (
 )
 _DOCS = ("docs", "ai")  # the documents for AI models (resources fission180://docs/...)
 _GOLDEN = ("Fission180Tests", "golden", "models")  # examples (fission180://examples/golden/...)
+_BESIDE = ("mesh_words.py",)
 _CATALOG = "catalog"  # a package: every .py file in it goes into the extension
 
 
@@ -288,6 +289,9 @@ def mcpb_files(mod_root):
     files["server/fission180/os_files.py"] = os.path.join(mod_root, "fission180", "os_files.py")
     for name in _SERVER_MODULES:
         files["server/fission180/ai/" + name] = os.path.join(mod_root, "fission180", "ai", name)
+    # what the catalogue takes from beside it (a module without imports of its own)
+    for name in _BESIDE:
+        files["server/fission180/" + name] = os.path.join(mod_root, "fission180", name)
     # the tool catalogue (tools_core and the server read it): the whole package
     folder = os.path.join(mod_root, "fission180", "ai", _CATALOG)
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:

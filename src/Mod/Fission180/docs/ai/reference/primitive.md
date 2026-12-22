@@ -11,21 +11,23 @@ Make a box, cylinder, sphere or torus (Fusion's primitives) on an origin plane, 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `kind` (required) | `box` \| `cylinder` \| `sphere` \| `torus` |  |  |  |  |
 | `plane` | string or object |  |  |  | "XY" \| "XZ" \| "YZ" (an origin plane of the current body), {"face": selector} (a flat face of the part, as clicked) or {"construct": id} (a construction plane) |
-| `x` | number or string |  | `0` |  | x in the plane (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `y` | number or string |  | `0` |  | y in the plane (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `offset` | number or string |  | `0` |  | starts this far above the plane, below it with a minus (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `x` | number or string |  | `0` |  | x in the plane (mm) |
+| `y` | number or string |  | `0` |  | y in the plane (mm) |
+| `offset` | number or string |  | `0` |  | starts this far above the plane, below it with a minus (mm) |
 | `sx` | integer |  | `1` |  | +1 / -1 |
 | `sy` | integer |  | `1` |  | +1 / -1 |
-| `length` | number or string |  |  |  | box length (x) (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `width` | number or string |  |  |  | box width (y) (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `height` | number or string |  |  |  | height along the plane's normal (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `diameter` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `inner_diameter` | number or string |  |  | > 0 | torus: inner diameter (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `torus_diameter` | number or string |  |  | > 0 | torus: the tube's diameter (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `length` | number or string |  |  |  | box length (x) (mm) |
+| `width` | number or string |  |  |  | box width (y) (mm) |
+| `height` | number or string |  |  |  | height along the plane's normal (mm) |
+| `diameter` | number or string |  |  | > 0 | mm |
+| `inner_diameter` | number or string |  |  | > 0 | torus: inner diameter (mm) |
+| `torus_diameter` | number or string |  |  | > 0 | torus: the tube's diameter (mm) |
 | `position` | `inside` \| `center` \| `outside` |  | `"inside"` |  | torus |
 | `operation` | `auto` \| `join` \| `cut` \| `intersect` \| `new_body` \| `new_component` |  | `"auto"` |  |  |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
@@ -76,6 +78,7 @@ Done: AI: Box. Its id is 'Primitive1'. Bodies now: Body1: 8000 mm3, 40 x 20 x 10
 ## See also
 
 - Recipe: [check a part before it is made (draft, inner rounds, reach, smoothness)](fission180://docs/recipes/check-before-making.md)
+- Recipe: [a jar with a screw lid (3D printed threads with clearance)](fission180://docs/recipes/jar-with-screw-lid.md)
 - Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
 - Recipe: [mill a pocketed plate on a CNC router (MANUFACTURE)](fission180://docs/recipes/mill-pocketed-plate.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `anim_auto_explode_one_level`, `anim_sequential_transform_reverse`, `cam_block_contour3d`, `cam_block_side_setup`, `cam_plate_face_contour_drill`, `direct_silhouette_body_sphere`, `direct_silhouette_edit_to_faces`, `direct_silhouette_faces_sphere`, `pattern_circ_after_primitive_off_origin`, `plastic2_lip_round_rim`, `plastic2_lip_tip_radius`, `sf_auto_cut_other_body` and 27 more

@@ -204,7 +204,7 @@ class Agent:
 
     def body(self):
         data = json_of(self.call("inspect_design"))
-        bodies = [b for b in (data or {}).get("bodies", []) if b.get("solid")]
+        bodies = [b for b in (data or {}).get("bodies", []) if b.get("solid", True)]
         return (bodies[0] if bodies else {}), data
 
     def volume_is(self, label, expected, rel=1e-6):
@@ -224,7 +224,7 @@ def script(agent, out_dir=None):
     # 1. nothing open yet (headless) or a fresh design (the app: new_design)
     a.call("new_design", {"name": "AgentPlate"})
     data = json_of(a.call("inspect_design"))
-    solids = [b for b in (data or {}).get("bodies", []) if b.get("solid")]
+    solids = [b for b in (data or {}).get("bodies", []) if b.get("solid", True)]
     a.check("the new design has no solid", data is not None and not solids, data)
     # 2. the plate
     r = a.call(
@@ -238,7 +238,9 @@ def script(agent, out_dir=None):
     snapshot = (data or {}).get("snapshot")
     a.check("inspect_design gives a snapshot id", snapshot, data and data.get("snapshot"))
     body, _ = a.body()
-    a.check("one valid solid", body.get("valid") and body.get("solids") == 1, body)
+    # (what is usual is not said: one valid, closed solid)
+    fine = body.get("valid", True) and body.get("solids", 1) == 1 and "volume_mm3" in body
+    a.check("one valid solid", fine, body)
     a.check(
         "its bounding box is 60 x 40 x 10",
         (body.get("bbox_mm") or {}).get("size") == [60.0, 40.0, 10.0],
@@ -448,7 +450,7 @@ def script(agent, out_dir=None):
             design = json.loads(contents[0].get("text", ""))
         except ValueError:
             design = None
-        bodies = [b for b in (design or {}).get("bodies", []) if b.get("solid")]
+        bodies = [b for b in (design or {}).get("bodies", []) if b.get("solid", True)]
         a.check(
             "the resource fission180://design has the same volume",
             bodies and abs(bodies[0]["volume_mm3"] - got) < 1e-6,
@@ -502,7 +504,7 @@ def hinge(agent):
     text = text_of(a.call("as_built_joint", joint))
     a.check("a joint is made with its limits", "Limits 0 to 180 degrees" in text, text)
     text = text_of(a.call("drive_joint", {"joint": "Revolute 1", "angle": 200}))
-    a.check("... and stops at them", "at angle 180 degrees." in text and "slide" not in text, text)
+    a.check("... and stops at them", "at angle 180 degrees (was 0)." in text and "slide" not in text, text)
     change = {"step": "Revolute 1", "set": {"limits": {"angle": {"max": "open"}}}}
     text = text_of(a.call("edit_step", change))
     a.check("edit_step changes them", "limits 0 to 120 degrees" in text and "Moved" in text, text)

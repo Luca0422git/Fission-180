@@ -48,13 +48,13 @@ The call:
 The answer:
 
 ```text
-Design check: OK, 0 problems, 0 warnings.
+Design check: OK, 0 problems, 0 warnings. Not saved yet: save (path /root/Documents/Example.FCStd, or the folder they name).
 {"ok":true,
 "problems":[],
 "warnings":[],
 "failed_steps":[],
 "interference":[],
-"bodies":[{"id":"Body","label":"Body1","solids":1,"faces":7,"edges":14,"solid":true,"volume_mm3":23497.3452,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]},"valid":true}],
+"bodies":[{"id":"Body","label":"Body1","faces":7,"edges":14,"volume_mm3":23497.3452,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]}}],
 "sketches":{"fully_constrained":2,"others":[]}}
 ```
 
@@ -72,7 +72,9 @@ Design check: OK, 0 problems, 0 warnings.
 - Recipe: [an exploded-view video of an assembly (ANIMATION)](fission180://docs/recipes/exploded-view-video.md)
 - Recipe: [flange with a bolt circle](fission180://docs/recipes/flange-bolt-pattern.md)
 - Recipe: [a pair of meshing spur gears](fission180://docs/recipes/gear-pair.md)
+- Recipe: [a real hinge (knuckles, pin, play), on a lid that swings open](fission180://docs/recipes/hinge-with-pin.md)
 - Recipe: [an assembly that moves (hinge, linked slider, stop)](fission180://docs/recipes/hinged-assembly.md)
+- Recipe: [a jar with a screw lid (3D printed threads with clearance)](fission180://docs/recipes/jar-with-screw-lid.md)
 - Recipe: [a laser-cut sheet metal bracket and its flat pattern (SHEET METAL)](fission180://docs/recipes/laser-cut-bracket.md)
 - Recipe: [lofted handle](fission180://docs/recipes/lofted-handle.md)
 - Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
@@ -86,6 +88,7 @@ Design check: OK, 0 problems, 0 warnings.
 - Recipe: [rebuild a part that has no timeline (reverse engineering)](fission180://docs/recipes/reverse-engineer.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md)
+- Recipe: [a sheet metal box with a lid, and the flat pieces of both (SHEET METAL)](fission180://docs/recipes/sheet-box-with-lid.md)
 - Recipe: [sheet-like U bracket (thin extrude with bends)](fission180://docs/recipes/sheet-like-part.md)
 - Recipe: [a sheet metal drawing with the flat pattern, a bend table and bend notes](fission180://docs/recipes/sheet-metal-drawing.md)
 - Recipe: [cantilever snap-fit hook](fission180://docs/recipes/snap-fit.md)

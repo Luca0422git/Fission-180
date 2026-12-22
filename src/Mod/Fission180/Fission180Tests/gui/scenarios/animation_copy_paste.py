@@ -7,6 +7,7 @@ A: the Lid's move (30 up in the first second) is copied with Ctrl+C and pasted w
    paste back.
 B: pasted onto the Knob from the name of its row.
 C: Edit Start/End: Duration 0.5 moves the end, Z Distance 10 changes the move.
+   With its Trail Line on, Longer Trail Line 12 (or its blue arrow) pulls the line's end 12 on.
 D: the storyboard copied from its tab; in the browser a double-click makes the other
    configuration active, whose storyboard is empty; Paste brings the copy there; back in the
    original its one storyboard shows."""
@@ -122,6 +123,53 @@ def typed():
 typed.done = a.panel_closed
 
 
+def trail():
+    act = a.actions("transform", "Knob")[1]["id"]
+
+    def on(b):
+        from fission180 import animation_core as core
+
+        core.set_trail_line(b, act, True)
+
+    s["act"] = act
+    a.ui_module().edit("Trail Line", on)
+    a.double_click_bar(act)
+
+
+trail.done = lambda: a.panel() is not None
+
+
+def trail_line():
+    from fission180 import animation
+
+    lines = animation.trail_lines(a.doc(), a.ui_module().board(a.doc()))
+    return round((lines[0][-1] - lines[0][0]).Length, 6) if lines else None
+
+
+def pull():
+    p = a.panel()
+    h.check("C: the line is as long as the move", trail_line() == 10.0, trail_line())
+    h.check("C: a blue arrow at its end", p.arrow is not None)
+    p._trail_dragged(7.0)
+    h.check("C: the arrow fills in the field", abs(p.trail.value() - 7.0) < 1e-9, p.trail.value())
+    a.type_number("trail", "12")
+    h.settle()
+    h.shot("C-trail")
+    a.ok()
+
+
+pull.done = a.panel_closed
+
+
+def pulled():
+    h.check("C: 12 longer", trail_line() == 22.0, trail_line())
+    a.undo()
+
+
+pulled.done = lambda: trail_line() == 10.0
+pulled.done_what = "Undo: as long as the move again"
+
+
 def stretch():
     c = a.canvas()
     w.key(c, QtCore.Qt.Key_A, QtCore.Qt.ControlModifier)
@@ -206,6 +254,9 @@ h.run(
         onto,
         edit,
         typed,
+        trail,
+        pull,
+        pulled,
         stretch,
         stretched,
         edited,

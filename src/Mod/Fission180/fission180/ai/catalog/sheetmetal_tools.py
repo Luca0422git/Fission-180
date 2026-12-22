@@ -101,7 +101,8 @@ def _with_options(args, step, keys, option_keys):
 # -- Sheet Metal Rules --------------------------------------------------------------------------
 _RULE_VALUE = {
     "type": ["number", "string"],
-    "description": "a number in the rule's units, or an expression in Thickness",
+    "description": "a number in the rule's units, an expression in Thickness, or a parameter's "
+    "name or formula (the rule then follows it)",
 }
 _RULE_FIELDS = obj(
     {
@@ -147,12 +148,12 @@ define(
     "bend radius, K factor, gaps and reliefs of every flange, bend and flat pattern of a body "
     "following it. rule: its name. from: start from another rule (library or design); "
     "without it the design's rule of that name changes (or one is made from Steel (mm)). set: "
-    "{field: value} (the fields of the set argument; lengths in the rule's units or text in "
-    'Thickness, "Thickness * 2"). active: the rule new flanges start with. bodies: sheet '
+    "{field: value} (the fields of the set argument; lengths in the rule's units, text in "
+    'Thickness, "Thickness * 2", or a parameter, which the rule then follows). active: the rule new flanges start with. bodies: sheet '
     "metal bodies that follow it from now on (they rebuild). delete: removes the design rule "
     "(refused while a body follows it, for the active rule and the last one). Bodies "
-    "following an edited rule rebuild. " + RULES_HELP + " Answers the rule's values and the "
-    "design's rules.",
+    "following an edited rule rebuild. " + RULES_HELP + " Answers what was set with the "
+    "thickness, radius and K factor (every field with rule alone) and the design's rules.",
     schema(
         {
             "rule": string("the rule's name"),
@@ -266,8 +267,9 @@ define(
     "SHEET METAL > CREATE > Flange",
     "Fusion's Flange, the sheet metal body maker, in the active sheet metal rule's thickness. "
     "kind base: the closed areas of a sketch (profile; at: [[x, y], ...] a point in each area "
-    "to use) become a flat plate; orientation side1 (up from the sketch, default) | side2 | "
-    "centered. kind contour: an open chain of sketch lines and arcs (profile; at: a point on "
+    "to use) become a flat plate; orientation side1 (the side a positive "
+    "extrude of the sketch goes, default) | side2 | centered. "
+    "kind contour: an open chain of sketch lines and arcs (profile; at: a point on "
     "each curve to use, default all) becomes a bent strip, every sharp corner bent with the "
     "rule's radius; distance (mm, default 10), direction one_side | symmetric | two_sides "
     "(distance2), flip. Base and contour: operation new_body (default) | new_component (a "
@@ -275,8 +277,10 @@ define(
     "rule; default the active one). kind edge (operation join, default, or new_body: one "
     "edge, a body of its own): a wall bent up from each sheet edge of the "
     "active sheet metal body (edges); height (mm, default 10), angle (degrees, default 90), "
-    "flip (bend the other way), datum inner | outer | tangent (what height measures to), "
-    "position inside | outside | adjacent | tangent (where the bend sits against the edge), "
+    "flip (bend the other way; without it the wall goes to the side of the sheet its edge is on: "
+    "the top face's edge bends up, the bottom face's down), datum (where height "
+    "is measured from), position (where the "
+    "wall stands against the edge), "
     "width_type full | symmetric (width) | two_sides (distance1 before the edge's middle, "
     "width2 after it) | two_offsets (distance1 in from the edge's start, width2 from its end, "
     "or between offset_refs: two planes); extent to_object with target (a plane the wall runs "
@@ -302,8 +306,21 @@ define(
             "flip": boolean(default=False),
             "extent": enum(["distance", "to_object"], default="distance"),
             "height": positive("edge: the wall's height (mm)", default=10),
-            "datum": enum(["inner", "outer", "tangent"], default="inner"),
-            "position": enum(["inside", "outside", "adjacent", "tangent"], default="inside"),
+            "datum": enum(
+                ["inner", "outer", "tangent"],
+                "edge, what height is: outer = over all, from the outside of the sheet; inner = "
+                "from the inside (over all it is one thickness more); tangent = the straight "
+                "wall above the bend",
+                default="inner",
+            ),
+            "position": enum(
+                ["inside", "outside", "adjacent", "tangent"],
+                "edge, where the wall stands: inside = its outside flush with the edge (the "
+                "sheet's outer size stays); outside = its inside there (one thickness bigger); "
+                "adjacent = the bend starts at the edge (bend radius + thickness bigger); "
+                "tangent = as inside, for angles above 90",
+                default="inside",
+            ),
             "angle": angle("edge: the bend angle", default=90),
             "width_type": enum(["full", "symmetric", "two_sides", "two_offsets"], default="full"),
             "width": positive("width_type symmetric: the wall's width (mm)"),
@@ -935,8 +952,9 @@ define(
     "SHEET METAL > CREATE > Create Flat Pattern",
     "Fusion's Create Flat Pattern: lay a sheet metal body (body; default the active one) "
     "flat from a stationary face, every bend developed with the rule's K factor; the flat "
-    "pattern follows later changes of the folded part (one per component). face: a top or "
-    "bottom face of a wall (it lies on XY facing up, the sheet below z = 0). Answers the "
+    "pattern follows later changes of the folded part (one per component). face: a flat face of "
+    "the sheet, on either side: the piece is the same, seen from that side (it lies on XY facing "
+    "up, the sheet below z = 0). Another face later: edit_step. Answers the "
     "flat size (mm), thickness, K factor and every bend (angle, inside radius, up / down, "
     "allowance, its centre line in the flat's XY). export_flat_pattern writes it as DXF.",
     schema(
@@ -971,7 +989,7 @@ define(
     "FLAT PATTERN > EXPORT > Export DXF",
     "Write a flat pattern as DXF for a laser or water-jet cutter (Fusion's Export DXF on the "
     "FLAT PATTERN tab): the outline and holes on their layers, the bend centre lines (up / "
-    "down) and extent lines on theirs, with notes. path: a full path (.dxf added); "
+    "down) and extent lines on theirs, with notes, in the design's units. path: a full path (.dxf added); "
     "flat_pattern: its id (default: the active body's, or the design's only one); "
     "center_lines / extent_lines (default true); splines_to_polylines with tolerance (mm, "
     "default 0.1). A file that exists is not replaced unless the person agrees.",

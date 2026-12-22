@@ -383,6 +383,19 @@ def section_5():
     _print(before == now and clean(sk) and sk.DoF == 0, "5 and the spline did not move", sk.DoF)
     App.closeDocument(doc.Name)
 
+    def ellipse(sk):  # (as a DXF brings it: no axis lines to measure)
+        sk.addGeometry(Part.Ellipse(V(22, 14, 0), V(10, 13, 0), V(10, 10, 0)))
+        sk.addGeometry(Part.LineSegment(V(0, 0, 0), V(20, 0, 0)))
+
+    doc, sk = new(draw=ellipse)
+    r = A.propose(sk)[0]
+    _print(A.free_spline(sk, r), "5 an ellipse without axes: the box is offered", r.loose)
+    r = A.propose(sk, fix_splines=True)[0]
+    _print(r.left == 0 and ("Block", 0) in r.accepted, "5 fixed in place too", r.text)
+    A.apply(sk, r)
+    _print(clean(sk) and sk.DoF == 0, "5 and fully constrained", sk.DoF)
+    App.closeDocument(doc.Name)
+
 
 def section_6():
     from fission180 import sketch_autoconstrain as A

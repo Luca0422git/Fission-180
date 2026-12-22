@@ -9,7 +9,7 @@ import os
 import FreeCAD as App
 
 from ... import warn
-from .. import bridge_core, executor
+from .. import bridge_core, executor, where_words
 from ..executor import UserError, json_result, summary
 from . import action
 
@@ -272,6 +272,25 @@ def new_design(ctx, args):
     )
 
 
+@action("design_units")
+def design_units_of(ctx, args):
+    """Document Settings > Units > Change Active Units (no Undo step, as in the browser)."""
+    from ... import design_units
+
+    doc = ctx.need_doc()
+    was, units = design_units.length_unit(doc), args["units"]
+    if units != was:
+        design_units.set_units(doc, _UNIT_SCHEMA[units])
+        mark_modified(doc)
+        ctx.host.after_change(doc)
+    return bridge_core.result(
+        "%s is %sin %s: the person reads and types that, and a length you give as a text without "
+        'a unit ("1 1/2") is read in it. A number stays mm. No size changed.'
+        % (doc.Label, "" if units != was else "already ", _UNIT_WORDS[units])
+    )
+
+
+_UNIT_WORDS = {"mm": "mm", "cm": "cm", "m": "metres", "in": "inches", "ft": "feet"}
 _UNIT_SCHEMA = {"mm": 0, "cm": 4, "m": 9, "in": 3, "ft": 7}  # (FreeCAD's unit schemas)
 
 
@@ -646,6 +665,7 @@ def import_file(ctx, args):
             doc.recompute()
             step_import.apply_looks(made)
             reports.append(lambda: _cad_notes(made, path, "Inserted"))
+            reports.append(lambda: where_words.imported_words(made.bodies))
             return "Inserted %s: %s." % (
                 os.path.basename(path),
                 exchange_core.describe(

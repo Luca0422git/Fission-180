@@ -211,6 +211,7 @@ def _menu_class():
 
             neon_qss_panels.style(self, STYLE, "marking")
             self.ensurePolished()
+            self.remember_spot(center)
             available = registry.available_commands()
             size = 2 * RADIUS + 200
             self.resize(size, size + 220)
@@ -251,10 +252,7 @@ def _menu_class():
                 if not action.isEnabled():
                     row.setFlags(QtCore.Qt.NoItemFlags)
                 self.list.addItem(row)
-            self.list.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-            row_height = max(self.list.sizeHintForRow(0), 24) if self.list.count() else 24
-            self.list.setFixedHeight(self.list.count() * row_height + 8)
-            self.list.move(mid.x() - 100, mid.y() + RADIUS + 34)
+            marking_menu.fit_list(self, mid)
             self.list.itemClicked.connect(self._list_clicked)
             self._listing = listing
             self._shape(mid)

@@ -18,6 +18,7 @@ import FreeCAD as App
 
 
 from . import bodies, curve_pick, curves, loft_dots_ui, preview, surface, taskui, ui_icon_path
+from . import design_units
 from . import value_limits
 from . import warn
 from . import surface_core as core
@@ -134,7 +135,8 @@ class SurfacePanel(BodyPanel):
         spec = core.spec(self.kind)
         self.title = spec["title"]
         self.icon = spec["icon"]
-        self.options = core.with_defaults(self.kind)
+        start = core.with_defaults(self.kind)
+        self.options = design_units.start_values(start, ("tolerance",), doc)
         self.picks = {b[0]: [] for b in self.boxes}
         self.formulas = {}
         self.rows = {}
@@ -798,7 +800,7 @@ class SurfacePanel(BodyPanel):
             if not _alive(obj):
                 return None
             if sub.startswith(("Edge", "Face", "Vertex")):
-                return surface.element_of(obj, sub)
+                return surface.element_to_draw(obj, sub)
             if curves.is_sketch(obj):
                 return curves.to_global(obj.Shape, obj)
             if obj.TypeId in surface.PLANE_TYPES + surface.LINE_TYPES:
@@ -2772,7 +2774,9 @@ class StitchPanel(SurfacePanel):
                 shapes.append(
                     bodies.global_shape(base) if base is not None else surface.whole_shape(body)
                 )
-            stitched, _open = g.stitch(shapes, float(self.options["tolerance"]))
+            stitched, _open = g.stitch(
+                shapes, float(self.options["tolerance"]), self.options.get("close_gaps", True)
+            )
         except Exception:
             return None
         if not stitched.Solids:
@@ -3379,7 +3383,8 @@ class BoundaryFillPanel(SurfacePanel):
         try:
             self.list.clear()
             for i, cell in enumerate(self.cell_data):
-                item = QtWidgets.QListWidgetItem(core.cell_name(i, cell["size"], True))
+                name = design_units.in_design_units(core.cell_name(i, cell["size"], True), self.doc)
+                item = QtWidgets.QListWidgetItem(name)
                 item.setFlags(item.flags() | QtCore.Qt.ItemIsUserCheckable)
                 item.setCheckState(QtCore.Qt.Checked if self._is_chosen(i) else QtCore.Qt.Unchecked)
                 self.list.addItem(item)

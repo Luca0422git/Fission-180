@@ -83,7 +83,11 @@ def read_tree(path, notes=None):
                     path, doc.Name, importHidden=False, merge=False, useLinkGroup=True, mode=0
                 )
         except Exception as exc:
-            raise core.ExchangeError("The file could not be read: %s" % exc)
+            log("%s could not be read: %s" % (path, exc))
+            raise core.ExchangeError(
+                "The file could not be read: it is damaged, cut off or no %s file."
+                % ("IGES" if core.file_kind(path) == "iges" else "STEP")
+            )
         doc.recompute()
         colours = {}
         for feature, values in found or []:

@@ -182,7 +182,7 @@ CONSTRUCT = group(
     "CONSTRUCT",
     ["Offset Plane"],
     [
-        item("User Coordinate System", "PartDesign_CoordinateSystem", "ucs"),
+        item("User Coordinate System", "Fission180_Construct_UCS", "ucs"),
         SEP,
         item(
             "Offset Plane",
@@ -789,6 +789,19 @@ SHEET_METAL_MODIFY = group(
 # ---------------------------------------------------------------- FLAT PATTERN tab (contextual)
 # Shown alone while a flat pattern is open (sm-flat, flatpattern_ui.py): Fusion's Export DXF
 # sits left of the green Finish Flat Pattern check.
+FLAT_PATTERN_MODIFY = group(
+    "fp_modify",
+    "MODIFY",
+    ["Edit Flat Pattern"],
+    [
+        item(
+            "Edit Flat Pattern",
+            "Fission180_EditFlatPattern",
+            "sm_flat_pattern",
+            note="Lay it from another top or bottom face of the part.",
+        ),
+    ],
+)
 FLAT_PATTERN_EXPORT = group(
     "fp_export",
     "EXPORT",
@@ -2128,7 +2141,13 @@ TABS = [
         "id": "flat_pattern",
         "title": "FLAT PATTERN",
         "contextual": True,
-        "groups": [INSPECT, SELECT, FLAT_PATTERN_EXPORT, FINISH_FLAT_PATTERN],
+        "groups": [
+            FLAT_PATTERN_MODIFY,
+            INSPECT,
+            SELECT,
+            FLAT_PATTERN_EXPORT,
+            FINISH_FLAT_PATTERN,
+        ],
     },
     {
         "id": "sim_setup",
@@ -2195,7 +2214,6 @@ CAM_2D = group(
         item("2D Chamfer", "Fission180_CamChamfer2D", "cam_chamfer2d"),
     ],
 )
-_CAM_NO_ENGINE = "Not in Fission 180: FreeCAD's CAM engine has no such strategy"
 CAM_3D = group(
     "cam_3d",
     "3D",
@@ -2205,11 +2223,10 @@ CAM_3D = group(
         item("Pocket Clearing", "Fission180_CamPocket3D", "cam_pocket3d"),
         item("Parallel", "Fission180_CamParallel", "cam_parallel"),
         item("Contour", "Fission180_CamContour3D", "cam_contour3d"),
-        SEP,
-        item("Scallop", None, "cam_parallel", note=_CAM_NO_ENGINE),
-        item("Pencil", None, "cam_contour3d", note=_CAM_NO_ENGINE),
-        item("Spiral", None, "cam_adaptive3d", note=_CAM_NO_ENGINE),
-        item("Radial", None, "cam_parallel", note=_CAM_NO_ENGINE),
+        item("Scallop", "Fission180_CamScallop", "cam_scallop"),
+        item("Pencil", "Fission180_CamPencil", "cam_pencil"),
+        item("Spiral", "Fission180_CamSpiral", "cam_spiral"),
+        item("Radial", "Fission180_CamRadial", "cam_radial"),
     ],
 )
 CAM_DRILLING = group(
@@ -2904,6 +2921,7 @@ MARKING_LIST = [
     SEP,
     item("Find in Browser", "Fission180_FindInBrowser", "folder"),
     item("Find in Window", "Fission180_FindInWindow", "nav_zoom"),
+    item("Select Other", "Fission180_SelectOther", "select_other"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),

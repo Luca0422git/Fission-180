@@ -182,17 +182,36 @@ def _refs(self, step, setup):
     return refs
 
 
+def _ways(kind, options):
+    """Conventional milling asked of an operation that only climb mills is refused, not dropped."""
+    from fission180 import manufacture_core as core
+
+    way = ((options or {}).get("passes") or {}).get("direction")
+    if kind in core.CLIMB_ONLY and way == "conventional":
+        raise BuildError(
+            "%s always climb mills: leave passes.direction out, or use 2D Pocket / 3D Pocket for "
+            "conventional milling" % core.OPERATIONS[kind]["title"]
+        )
+
+
 def op_cam_operation(self, step):
     cam = _cam()
     setup = self.objects.get(step["setup"])
     if setup is None or not cam.is_setup(setup):
         raise BuildError("cam_operation %r: 'setup' must name a cam_setup step" % step["id"])
     options = dict(step.get("options") or {})
+    _ways(step["kind"], options)
     tool = _tool(step)
     if tool is not None:
         options["tool"] = tool
     try:
-        op = cam.add_operation(setup, step["kind"], _refs(self, step, setup), options)
+        refs = _refs(self, step, setup)
+        if refs and step["kind"] in cam.core.BOUNDARY_KINDS:
+            # (what is picked for a 3D strategy is its Machining Boundary)
+            geometry = dict(options.get("geometry") or {})
+            geometry.setdefault("boundary", "selection")
+            options["geometry"] = geometry
+        op = cam.add_operation(setup, step["kind"], refs, options)
         if step.get("generate", True):
             errors = cam.generate([op])
             if errors:
@@ -215,6 +234,7 @@ def op_cam_edit(self, step):
             cam.update_setup(target, {k: step[k] for k in keys if k in step})
         elif target is not None and cam.is_op(target):
             data = cam.operation_data(target)
+            _ways(data["kind"], step.get("options"))
             options = core.merge(data["options"], step.get("options"))
             tool = _tool(step)
             if tool is not None:

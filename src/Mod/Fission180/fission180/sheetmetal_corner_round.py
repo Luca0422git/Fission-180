@@ -23,6 +23,12 @@ KIND_CHAMFER = "SheetMetalChamfer"
 META = "Fission180SmRound"
 
 
+GONE = (
+    "A corner it should %s is gone: an earlier step cut that corner off or changed it. Edit this "
+    "step and pick its corner edges again, or undo that change."
+)
+
+
 def thickness_edge(shape, edge_name, thickness):
     """'' when the edge runs straight through the sheet, else why it cannot be picked."""
     import Part
@@ -30,7 +36,7 @@ def thickness_edge(shape, edge_name, thickness):
     try:
         edge = shape.getElement(edge_name)
     except Exception:
-        return "%s is not an edge of the body any more." % edge_name
+        return GONE % "round or bevel"
     if not isinstance(edge.Curve, (Part.Line, Part.LineSegment)):
         return "Only the edges through the sheet's thickness can be rounded (this one is curved)."
     a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
@@ -147,8 +153,10 @@ def kind_of(obj):
 
 
 def sets_of(obj):
-    """[{"edges": [...], "value": mm}] of a step: the sets kept in META, their edges by name
-    in the Edges link (set i owns the names listed for it)."""
+    """[{"edges": [...], "value": mm}] of a step: the sets kept in META, their edges the next
+    ones of the Edges link, as many as each had (apply writes them in that order). Not by the
+    names written in META: an edit before this step numbers the edges anew, the link follows
+    (picks.py) and META does not. A corner relief made bigger left the step without an edge."""
     meta = bodies.load_meta(obj, META)
     link = obj.Edges
     names = list(link[1]) if link else []
@@ -156,8 +164,12 @@ def sets_of(obj):
     if not sets:
         return [{"edges": names, "value": float(obj.Size)}]
     out = []
+    in_order = len(names) == sum(len(entry.get("edges", [])) for entry in sets)
     for i, entry in enumerate(sets):
         edges = [n for n in entry.get("edges", []) if n in names]
+        if in_order:
+            start = sum(len(before.get("edges", [])) for before in sets[:i])
+            edges = names[start : start + len(entry.get("edges", []))]
         value = float(obj.Size) if i == 0 else float(entry.get("value", obj.Size))
         out.append({"edges": edges, "value": value})
     return out
@@ -171,7 +183,11 @@ def build(obj):
     thickness = sb.rule_values(body)[0]
     shape = base.Shape.copy()
     shape.Placement = App.Placement()
-    result = round_shape(shape, kind_of(obj), sets_of(obj), thickness)
+    sets = sets_of(obj)
+    kept = bodies.load_meta(obj, META).get("sets") or []
+    if any(s.get("edges") for s in kept) and not any(s["edges"] for s in sets):
+        raise sb.SheetMetalError(GONE % "round or bevel")
+    result = round_shape(shape, kind_of(obj), sets, thickness)
     if obj.Refine:
         try:
             result = merge_faces.refined(result)

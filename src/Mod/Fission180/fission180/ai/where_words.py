@@ -11,12 +11,14 @@ again (2026-12-22): what a step is and its sizes are step_words', the bodies' si
 summary's (executor.summary)."""
 
 import math
+import re
 
 import FreeCAD as App
 
-from . import step_words
+from . import person_units, step_words
 from .change_notes import _num
 
+CUT_SPLIT = 80  # faces up to which a list of steps works out what a cut really took
 SPLIT = 200  # faces beyond which a shape's quick box is used, not the exact one
 BIGGER = 1.01  # another face counts as bigger from here
 INCH_LONGEST = 24.0  # mm: a part no longer than this, no thicker than INCH_THIN, and with a
@@ -33,11 +35,23 @@ def direction(v):
 
 
 def point(p):
-    return "(%s, %s, %s)" % (_n(p.x), _n(p.y), _n(p.z))
+    return "(%s, %s, %s)%s" % (_n(p.x), _n(p.y), _n(p.z), _unit_after())
 
 
 def _n(value):
-    return _num(round(value, 3) + 0.0)
+    """A length (mm) in the design's unit: "12.7", or "1/2" in a design in inches."""
+    own = person_units.unit()
+    return _num(round(value, 3) + 0.0) if own[0] == "mm" else person_units.number(value, own)
+
+
+def _unit_after():
+    """ " in" after numbers that carry no unit in a design in mm; "" there."""
+    name = person_units.unit()[0]
+    return "" if name == "mm" else " " + name
+
+
+def _with_unit(value):
+    return "%s %s" % (_n(value), person_units.unit()[0])
 
 
 def _box(shape):
@@ -58,7 +72,7 @@ def ranges(box):
             said.append("%s %s" % (axis.lower(), _n(low)))
         else:
             said.append("%s %s to %s" % (axis.lower(), _n(low), _n(high)))
-    return ", ".join(said)
+    return ", ".join(said) + _unit_after()
 
 
 def _picked_face(sketch):
@@ -166,7 +180,8 @@ def size_words(sketch, said="", names=None):
             if abs(value) < 1e-9 and not formula:
                 zero.append(c.Name)
             else:
-                rows.append("%s %s%s" % (c.Name, _n(value), " (= %s)" % formula if formula else ""))
+                shown = _num(round(value, 3)) if c.Type == "Angle" else _n(value) + _unit_after()
+                rows.append("%s %s%s" % (c.Name, shown, " (= %s)" % formula if formula else ""))
         text = ""
         if rows:
             more = len(rows) - SIZES_SAID
@@ -213,6 +228,29 @@ def reach_words(feature):
         else:
             box = _box(tool)
         return " It %s %s." % ("takes away" if cut else "adds", ranges(box))
+    except Exception:
+        return ""
+
+
+def others_words(feature):
+    """ " It also cut Box body (bodies: the ones it may act on)." when an extrude, revolve, sweep
+    or loft went through more than its own body: a lid's bore cut the box too, and the answer
+    named only the lid (blind round 2)."""
+    try:
+        from .. import extrude_bodies
+
+        if not hasattr(feature, "Document") or not extrude_bodies.followers_of(feature):
+            return ""
+        from .. import bodies
+
+        own = bodies.body_of(feature)
+        names = [b.Label for b in extrude_bodies.acted_on(feature) if b is not own]
+        did = {"cut": "cut", "join": "joined", "intersect": "trimmed"}.get(
+            extrude_bodies.lead_operation(feature), "changed"
+        )
+        if not names:
+            return ""
+        return " It also %s %s (bodies names the ones it acts on)." % (did, ", ".join(names))
     except Exception:
         return ""
 
@@ -298,10 +336,96 @@ def inch_words(feature):
         if not looks_like_inches(size, numbers):
             return ""
         return (
-            " Look: the part is only %s x %s x %s mm. A plain number is millimetres: if inches "
+            " Look: the part is only %s x %s x %s %s. A plain number is millimetres: if inches "
             'were meant, give each size as a text with its unit ("3 in", "1/4 in"), or times '
-            "25.4." % tuple(_n(v) for v in size)
+            "25.4." % (*(_n(v) for v in size), person_units.unit()[0])
         )
+    except Exception:
+        return ""
+
+
+def _hollow(face):
+    """Whether a cylinder face is a hole's (its outside points to its axis; the face's own
+    "Reversed" says nothing alone: the hole of an extruded sketch is not)."""
+    u0, u1, v0, v1 = face.ParameterRange
+    u, v = (u0 + u1) / 2.0, (v0 + v1) / 2.0
+    axis = face.Surface.Axis
+    arm = face.valueAt(u, v) - face.Surface.Center
+    arm = arm - axis * arm.dot(axis)
+    return face.normalAt(u, v).dot(arm) < 0
+
+
+PARTS_SAID = 12  # parts of a file described in its answer
+
+
+def imported_words(made):
+    """ "\nParts: Leaf (id 'Component', body 'Body001'): 2 holes 4 mm across along Z, ..." of the
+    parts a file brought: what a joint and a change of its holes need, which took three calls
+    more (blind round 3)."""
+    from .. import components
+
+    rows = []
+    try:
+        for body in made[:PARTS_SAID]:
+            part = components.container_of(body)
+            name = "%s (id %r, body %r)" % (part.Label, part.Name, body.Name) if part else (
+                "%s (id %r)" % (body.Label, body.Name))  # fmt: skip
+            rounds = round_faces(body.Shape) if len(body.Shape.Faces) <= SPLIT else ""
+            rows.append(name + (": " + rounds if rounds else ""))
+    except Exception:
+        pass
+    if not rows:
+        return ""
+    more = " %d more: query_geometry." % (len(made) - len(rows)) if len(made) > len(rows) else ""
+    return "\nParts: %s.%s" % ("; ".join(rows), more)
+
+
+def round_faces(shape, most=6):
+    """ "4 holes 4 mm across along Z, 1 pin 8 mm across along Y": the whole round faces."""
+    found = {}
+    for face in shape.Faces:
+        if face.Surface.TypeId != "Part::GeomCylinder":
+            continue
+        u0, u1 = face.ParameterRange[:2]
+        axis, middle = face.Surface.Axis, face.Surface.Center
+        way = "along " + direction(axis if max(axis, key=abs) > 0 else axis * -1.0).lstrip("+")
+        key = ("hole" if _hollow(face) else "pin", round(face.Surface.Radius * 2, 4), way)
+        foot = middle - axis * middle.dot(axis)
+        line = tuple(round(c, 2) + 0.0 for c in foot)
+        lines = found.setdefault(key, {})
+        lines[line] = lines.get(line, 0.0) + abs(u1 - u0)
+    said = []
+    for (kind, across, way), lines in sorted(found.items(), key=lambda r: r[0][1]):
+        whole = sum(1 for turned in lines.values() if turned > 6.2)  # (a rounded corner is none)
+        if whole:
+            said.append("%d %s%s %s across %s" % (
+                whole, kind, "" if whole == 1 else "s", _with_unit(across), way))  # fmt: skip
+    return ", ".join(said[:most]) + (", and more" if len(said) > most else "")
+
+
+def pressed_words(step):
+    """ " The 2 holes are 5 mm across now (they were 4)." when round faces were pressed: a hole
+    grows with a negative distance, and no text said which way (blind round 2)."""
+    try:
+        source, names = step.Faces
+        by, rows = step.Distance.Value, {}
+        for name in names:
+            face = source.Shape.getElement(name)
+            if type(face.Surface).__name__ != "Cylinder":
+                return ""
+            hole = _hollow(face)
+            old = face.Surface.Radius
+            rows.setdefault((hole, round(2 * old, 4)), []).append(name)
+        said = []
+        for (hole, old), found in rows.items():
+            new = old - 2 * by if hole else old + 2 * by
+            what = ("round hole" if hole else "round side") + ("s" if len(found) > 1 else "")
+            said.append(
+                "The %s%s %s %s across now (before: %s)."
+                % ("%d " % len(found) if len(found) > 1 else "", what,
+                   "are" if len(found) > 1 else "is", _with_unit(new), _n(old))  # fmt: skip
+            )
+        return " " + " ".join(said[:3])
     except Exception:
         return ""
 
@@ -309,20 +433,49 @@ def inch_words(feature):
 def words(tool, made):
     """What the answer of a tool that made this step says about where it is."""
     if tool in ("create_sketch", "create_curve_sketch"):
-        return sketch_words(made)
+        return offset_words(made) + sketch_words(made)
     if tool in ("extrude", "hole"):
-        return reach_words(made) + inch_words(made)
+        return reach_words(made) + others_words(made) + inch_words(made)
     if tool == "construct_plane":
         return plane_words(made)
     if tool in ("fillet", "chamfer"):
         return bevel_words(made)  # (how many, how big and where is said with its id: facts)
     if tool == "revolve":
-        return inch_words(made)
+        return others_words(made) + inch_words(made)
+    if tool in ("sweep", "loft"):
+        return others_words(made)
     if tool == "gear":
         return mesh_words(made)
+    if tool == "press_pull":
+        return thread_words(made) or pressed_words(made)
     if tool == "thread" and not getattr(made, "Modeled", True):
         return " Drawn only, not cut (modeled true cuts it)."
+    if tool == "thread":
+        return thread_words(made)
     return ""
+
+
+def thread_words(made):
+    """ " Cut: 64.16 mm major, 59.97 mm minor diameter (inside thread)." of a modeled Thread
+    step: the class's tolerance and moved faces make them other than the thread's name says."""
+    try:
+        from .. import thread
+
+        if not (thread.is_thread(made) and made.Modeled):
+            return ""
+        said = []
+        for internal, large, small in thread.cut_diameters(made):
+            kind = "inside" if internal else "outside"
+            text = "%.2f mm major, %.2f mm minor diameter (%s thread)" % (large, small, kind)
+            if text not in said:
+                said.append(text)
+        if not said:
+            return ""
+        from . import thread_facts
+
+        return " Cut: %s.%s" % ("; ".join(said), thread_facts.play_words(made))
+    except Exception:
+        return ""
 
 
 def mesh_words(made):
@@ -389,14 +542,76 @@ def own_plane(sketch):
 
 def level(sketch):
     """ "fixed 10 mm off XY": a sketch that keeps its height when the part below it changes (halved
-    with everything else, a block stayed up in the air). "" for one on its plane or on a face."""
+    with everything else, a block stayed up in the air). "40.2 mm off XY = box_height + lid_lift"
+    for one that follows a formula: it said "fixed" too, and four of six readers of blind round 3
+    looked for what was wrong. "" for one on its plane or on a face."""
     try:
-        off = sketch.AttachmentOffset.Base.z
         plane = own_plane(sketch)
-        if abs(off) < 1e-6 or not plane:
+        at, formula = offset_of(sketch)
+        if not plane or (abs(at) < 1e-6 and not formula):
             return ""
-        up = -off if plane == "XZ" else off  # (create_sketch's offset: + goes along +X, +Y, +Z)
-        return "fixed %s mm off %s (edit_step offset moves it)" % (_num(up), plane)
+        if formula:
+            return "%s off %s = %s" % (_with_unit(at), plane, formula)
+        return "fixed %s off %s (edit_step offset moves it)" % (_with_unit(at), plane)
+    except Exception:
+        return ""
+
+
+def offset_of(sketch):
+    """(a sketch's distance from its plane in mm, + along +X, +Y, +Z as create_sketch's offset;
+    the formula it follows, or "")."""
+    from .. import parameters, parameters_core
+
+    off = sketch.AttachmentOffset.Base.z
+    held = {p.lstrip("."): e for p, e in sketch.ExpressionEngine}
+    formula = held.get(parameters.OFFSET_PATH.lstrip("."), "")
+    formula = parameters_core.from_freecad(formula, sketch.Name) if formula else ""
+    if own_plane(sketch) != "XZ":
+        return off + 0.0, formula
+    if formula:  # (FreeCAD's XZ looks to -Y: "-thick" there is thick towards +Y)
+        inner = formula[1:].strip() if formula.startswith("-") else None
+        if inner and re.match(r"^(\w+|-\w+|\((?:[^()]|\([^()]*\))*\))$", inner):
+            formula = inner[1:-1] if inner.startswith("(") else inner
+        else:
+            formula = "-(%s)" % formula
+    return 0.0 - off, formula
+
+
+def extrude_way(feature):
+    """ "+Z": the way an extrude goes from its profile; "" for one that goes both ways, one on
+    faces, or any other step."""
+    try:
+        from .. import extrude
+
+        if getattr(feature, "TypeId", "") not in ("PartDesign::Pad", "PartDesign::Pocket"):
+            return ""
+        profiles, options = extrude.read(feature)
+        sketch = profiles[0] if len(profiles) == 1 else None
+        sketch = sketch[0] if isinstance(sketch, (tuple, list)) else sketch
+        if options["direction"] != "one_side" or sketch.TypeId != "Sketcher::SketchObject":
+            return ""
+        side = extrude.fusion_side(sketch) * (-1.0 if options["distance"] < 0 else 1.0)
+        return direction(sketch.Placement.Rotation.multVec(App.Vector(0, 0, 1)) * side)
+    except Exception:
+        return ""
+
+
+def ways_from(sketch):
+    """ " Extrude2 goes -Z from it." for the extrudes of a sketch that was moved: a cut that
+    began on top of the plate leaves the part when its sketch goes to the bottom."""
+    try:
+        rows = [(o.Label, extrude_way(o)) for o in dict.fromkeys(sketch.InList)]
+        rows = [row for row in rows if row[1]]
+        return " %s." % ", ".join("%s goes %s from it" % r for r in rows[:4]) if rows else ""
+    except Exception:
+        return ""
+
+
+def offset_words(sketch):
+    """ " Offset 9.525 mm = plate_thickness." of a sketch just made off its plane by a formula."""
+    try:
+        at, formula = offset_of(sketch)
+        return " Offset %s = %s." % (_with_unit(at), formula) if formula else ""
     except Exception:
         return ""
 
@@ -428,6 +643,10 @@ def minus_words(sketch):
 
 
 def spot(obj):
+    return person_units.sentences(_spot(obj), person_units.unit())
+
+
+def _spot(obj):
     """Where a step is, for a list of steps: "6 across at x 13, y 13, z 0 to 7"; "4 edges, x 0 to
     86, y 0 to 64, z 7"; "x 33 to 57, y 26 to 39, z 4 to 7". A design somebody else made calls
     its steps Extrude 1 to Extrude 9: this tells which one is the front right hole. "" for a step
@@ -437,6 +656,10 @@ def spot(obj):
 
         if obj.TypeId == "Sketcher::SketchObject":
             return ". ".join(filter(None, (level(obj), minus_words(obj))))
+        if getattr(obj, "Fission180Type", "") == "Thread":
+            from . import thread_facts
+
+            return thread_facts.line(obj)
         if obj.isDerivedFrom("PartDesign::DressUp"):
             said = facts(obj)  # ("4 edges, radius 2 mm, at x 0 to 86, y 0 to 64, z 7")
             return said.replace(", at ", ", ") if step_words.picked_edges(obj)[1] else said
@@ -450,6 +673,11 @@ def spot(obj):
         if pattern.is_subtractive(obj) and base is not None and not base.Shape.isNull():
             cut = box.intersected(base.Shape.BoundBox)
             box = cut if cut.isValid() else box
+            if len(base.Shape.Faces) <= CUT_SPLIT and len(tool.Faces) <= CUT_SPLIT:
+                # (what it really takes, as its own answer said: a hole through a bracket's wall
+                # was "x 0 to 150" in the list and "0 to 2" there, blind round 3)
+                taken = tool.common(base.Shape)
+                box = _box(taken) if taken.Solids else box
         rounds, axis = _rounds(tool)
         if not rounds:
             return ranges(box)
@@ -459,13 +687,14 @@ def spot(obj):
             for k, name in enumerate("xyz"):
                 if k != axis:
                     said[name] = "%s %s" % (name, _n(middle[k]))
-            return "%s across at %s" % (_n(2 * radius), ", ".join(said[n] for n in "xyz"))
+            return "%s across at %s" % (
+                _n(2 * radius) + _unit_after(), ", ".join(said[n] for n in "xyz"))  # fmt: skip
         plane = [k for k in range(3) if k != axis]
         spots = ["(%s, %s)" % tuple(_n(m[k]) for k in plane) for _r, m in rounds[:4]]
         more = " and %d more" % (len(rounds) - 4) if len(rounds) > 4 else ""
         sizes = sorted({_n(2 * r) for r, _m in rounds})
         return "%d round, %s across at %s %s%s, %s" % (
-            len(rounds), " / ".join(sizes), "".join("xyz"[k] for k in plane),
+            len(rounds), " / ".join(sizes) + _unit_after(), "".join("xyz"[k] for k in plane),
             " ".join(spots), more, said["xyz"[axis]],
         )  # fmt: skip
     except Exception:

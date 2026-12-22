@@ -18,10 +18,6 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CLI = os.path.join(ROOT, "..", "..", "..", "tools", "fission180", "fission180-cli")
-sys.path.insert(0, ROOT)
-
-from Fission180Tests.headless import pretend_tools  # noqa: E402
-
 LONG = "pretend boolean 300"  # minutes in one call of OpenCASCADE
 
 
@@ -217,11 +213,10 @@ def headless(check):
     folder = tempfile.mkdtemp(prefix="fission180-hang-")
     sessions = os.path.join(folder, "sessions")
     os.makedirs(sessions)
-    pretend_tools.in_a_home(os.path.join(folder, "home"))
     env = dict(
         os.environ,
-        FISSION180_CLI_PROFILE=os.path.join(folder, "home"),
         FISSION180_AI_SESSIONS=sessions,
+        FISSION180_TEST_TOOLS="Fission180Tests.headless.pretend_tools",
         FISSION180_AI_NAMES="off",
         FISSION180_AI_EARLY="12",
     )
@@ -324,13 +319,13 @@ def in_a_window(check, program, qt):
     os.makedirs(os.path.join(home, "Mod"))
     os.makedirs(sessions)
     os.symlink(ROOT, os.path.join(home, "Mod", "Fission180"))
-    pretend_tools.in_a_home(home)
     with open(macro, "w", encoding="utf-8") as handle:
         handle.write(START.format(qt=qt, flag=flag))
     env = {k: v for k, v in os.environ.items() if not k.startswith("FISSION180_SCENARIO")}
     env.update(
         FREECAD_USER_HOME=home,
         FISSION180_AI_SESSIONS=sessions,
+        FISSION180_TEST_TOOLS="Fission180Tests.headless.pretend_tools",
         FISSION180_AI_NAMES="off",
         FISSION180_NO_INTERNET="1",
     )

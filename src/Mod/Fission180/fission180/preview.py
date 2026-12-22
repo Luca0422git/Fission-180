@@ -297,8 +297,11 @@ class EscapeCancels:
         self.shortcut.activated.connect(self._pressed)
 
     def _pressed(self):
+        from . import behind
         from .compat import QtCore
 
+        if behind.out_of_sight():  # (Esc on Home cancelled a dialog nobody saw)
+            return
         QtCore.QTimer.singleShot(0, self._cancel)
 
     def press(self):
@@ -912,4 +915,23 @@ def failure(obj):
         except Exception:
             text = ""
         return text or "This step cannot be built with these values."
-    return ""
+    return NOTHING_LEFT if _nothing_left(obj) else ""
+
+
+NOTHING_LEFT = "This cut would remove the whole body. Make it smaller, or delete the body instead."
+
+
+def _nothing_left(obj):
+    """True when FreeCAD's own cut took the whole body away. FreeCAD calls that step up to date:
+    OK left a body with nothing in it, and an empty window (Extrude -50 from the top of a plate
+    10 high). Fission 180's own steps refuse it themselves. Faces without a solid are something
+    left: Unstitch makes a surface body of a solid (its OK was refused with this)."""
+    try:
+        if not obj.isDerivedFrom("PartDesign::Feature"):
+            return False
+        base = getattr(obj, "BaseFeature", None)
+        if base is None or obj.Shape.Faces:  # (Unstitch leaves the solid's faces as surfaces)
+            return False
+        return bool(base.Shape.Solids) and "Touched" not in obj.State
+    except Exception:
+        return False

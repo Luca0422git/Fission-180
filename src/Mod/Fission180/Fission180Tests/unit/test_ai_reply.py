@@ -70,6 +70,76 @@ class Writing(unittest.TestCase):
         )
 
 
+class LongLists(unittest.TestCase):
+    """The largest answers of blind round 2 (50 faces, 70 sizes): the keys are said once."""
+
+    FACES = [
+        {"name": "Face%d" % i, "type": "plane" if i % 2 else "cylinder", "edges": 4}
+        | ({"normal": [0, 0, 1]} if i % 2 else {"radius_mm": 2.0})
+        | {"bbox_mm": [130.786705, 0, 0, 1, 1, 1]}
+        for i in range(1, 31)
+    ]
+
+    def test_a_table_and_its_rows(self):
+        table = reply.table(self.FACES, "type", digits={"bbox_mm": 3})
+        self.assertEqual(table["plane"][0], ["name", "edges", "normal", "bbox_mm"])
+        self.assertEqual(table["plane"][1], ["Face1", 4, [0, 0, 1], [130.787, 0, 0, 1, 1, 1]])
+        self.assertLess(len(reply.compact(table)), 0.67 * len(reply.compact(self.FACES)))
+        back = sorted(reply.rows_of(table, "type"), key=lambda r: int(r["name"][4:]))
+        self.assertEqual([r["name"] for r in back], [r["name"] for r in self.FACES])
+        self.assertEqual(back[1]["radius_mm"], 2.0)
+        self.assertNotIn("normal", back[1])
+
+    def test_few_rows_stay_rows(self):
+        self.assertIs(reply.table(self.FACES[:3], "type")[0], self.FACES[0])
+        with reply.everything():
+            self.assertEqual(reply.table(self.FACES, "type"), self.FACES)
+            self.assertEqual(reply.rows_of(self.FACES, "type"), self.FACES)
+
+    def test_sizes_by_step(self):
+        rows = [
+            {"step": "Extrude1", "label": "Distance", "name": "d1", "value": 35.4,
+             "expression": "box_height"},
+            {"step": "Extrude1", "label": "Taper", "name": "d2", "value": 0.0, "unit": "deg"},
+            {"step": "Sketch1", "label": "outline.y", "value": 28.9, "side": "minus"},
+        ]  # fmt: skip
+        self.assertEqual(reply.by_step(rows), rows)
+        self.assertEqual(
+            reply.by_step(rows, least=1),
+            {
+                "Extrude1": "Distance (d1) 35.4 = box_height; Taper (d2) 0 deg",
+                "Sketch1": "outline.y 28.9 on the minus side",
+            },
+        )
+
+    def test_values_and_parameters_in_a_line(self):
+        values = {"Distance": {"value": 8.0, "expression": "plate_t"}, "Taper": 0, "Radius": 15}
+        self.assertEqual(reply.values_line(values), "Distance 8 = plate_t; Radius 15")
+        rows = [
+            {"name": "wall", "value": 2.4},
+            {"name": "tilt", "value": 30.0, "unit": "deg"},
+            {"name": "box_l", "value": 66.8, "expression": "inner + 2 * wall", "comment": "out"},
+        ]
+        self.assertEqual(reply.parameters_table(rows), rows)
+        self.assertEqual(
+            reply.parameters_table(rows, least=1),
+            {"wall": 2.4, "tilt": "30 deg", "box_l": "66.8 = inner + 2 * wall (out)"},
+        )
+
+
+class HelpPages(unittest.TestCase):
+    def test_a_page_says_each_thing_once(self):
+        """(blind round 2) The units stood on every argument, the shapes twice, extrude's three
+        targets in full each."""
+        for name, most in (("create_sketch", 4700), ("extrude", 4500), ("hole", 4300)):
+            page = catalog.tool_help(name)
+            self.assertLess(len(page), most, name)
+            self.assertEqual(page.count("a text with its unit"), 1, name)
+        page = catalog.tool_help("extrude")
+        self.assertIn("  to2: object. as to\n", page)
+        self.assertEqual(catalog.tool_help("create_sketch").count("center_rect [cx, cy"), 1)
+
+
 class Asking(unittest.TestCase):
     def test_long_lists_can_be_read_on(self):
         for name in ("get_timeline", "list_parameters", "get_sketch"):

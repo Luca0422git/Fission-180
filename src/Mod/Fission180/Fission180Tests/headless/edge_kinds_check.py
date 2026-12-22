@@ -39,9 +39,9 @@ def _print(ok, what):
 
 class _Calls:
     def __init__(self):
-        from fission180.ai import headless
+        from fission180.ai import headless, reply
 
-        self.headless = headless
+        self.headless, self.reply = headless, reply
         self.host = headless.HeadlessHost()
 
     def call(self, tool, args):
@@ -52,6 +52,8 @@ class _Calls:
         if start >= 0 and not answer["is_error"]:
             try:
                 data = json.loads(text[start:])
+                if "elements" in data:  # (a long list says its keys once)
+                    data["elements"] = self.reply.rows_of(data["elements"], "type")
             except ValueError:
                 data = None
         return answer["is_error"], text, data
@@ -222,8 +224,9 @@ def poles(calls):
         _no_curve_error("B query_geometry %s of the sphere" % element, error, text)
         if element == "edges" and data is not None:
             _print(
-                data["count"] == 1 and [s["name"] for s in data.get("skipped", [])] == poles_,
-                "B one seam listed, the poles skipped: %d, %s"
+                # (its seam is a line nobody sees: seam_edges.py)
+                data["count"] == 0 and [s["name"] for s in data.get("skipped", [])] == poles_,
+                "B no edge anybody sees, the poles skipped: %d, %s"
                 % (data["count"], data.get("skipped")),
             )
         if element == "faces" and data is not None:

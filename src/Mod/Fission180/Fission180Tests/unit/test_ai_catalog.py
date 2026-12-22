@@ -61,7 +61,8 @@ def _builder_ops():
             if isinstance(node, ast.FunctionDef) and node.name.startswith("op_"):
                 names.add(node.name[3:])
             if isinstance(node, ast.Attribute) and node.attr.startswith("op_"):
-                names.add(node.attr[3:])
+                if getattr(node.value, "id", "") != "core":  # (manufacture_core.op_info)
+                    names.add(node.attr[3:])
     return names
 
 
@@ -237,7 +238,7 @@ class Reach(unittest.TestCase):
         from fission180.ai.catalog import more_tools
 
         specs = _literal(os.path.join(ROOT, "fission180", "construct.py"), "SPECS")
-        keys = {k.value for k in specs.keys}
+        keys = {k.value for k in specs.keys} - {"UCS"}  # (the tool coordinate_system makes it)
         ours = set(more_tools.PLANE_PRESETS + more_tools.AXIS_PRESETS + more_tools.POINT_PRESETS)
         self.assertEqual(ours, keys)
         self.assertEqual(set(more_tools.PRESET_REFS), keys)

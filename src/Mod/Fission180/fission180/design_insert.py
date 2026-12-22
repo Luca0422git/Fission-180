@@ -105,15 +105,67 @@ def linked_components(doc):
     return [c for c in components.list_components(doc) if is_linked(c)]
 
 
-def copy_features(component):
-    """The copy features of a linked component, those in the rows inside it too."""
+def copy_features(component, aside=False):
+    """The copy features of a linked component, those in the rows inside it too. aside: also those
+    of bodies the configuration shown now has not (_put_aside)."""
     found = []
     for obj in list(getattr(component, "Group", [])):
         if is_copy_feature(obj):
-            found.append(obj)
+            if aside or not getattr(obj, ASIDE, False):
+                found.append(obj)
         elif is_linked_row(obj):
-            found += copy_features(obj)
+            found += copy_features(obj, aside)
     return found
+
+
+ASIDE = "Fission180Aside"  # a copy kept empty for its joints: the configuration has not its body
+
+
+def _put_aside(feature, body):
+    """A body with joints that the configuration shown now has not: it stays, empty and unlisted,
+    and its joints rest, so that a configuration that has it finds them as they were. False when
+    it has no joints: it can go."""
+    from . import instances, joints
+
+    tied = joints.joints_of(body)
+    if not tied:
+        return False
+    bodies.add_prop(feature, "App::PropertyBool", ASIDE, "Linked", "", True)
+    setattr(feature, ASIDE, True)
+    for joint in tied:
+        if not joint.Suppressed:
+            bodies.add_prop(joint, "App::PropertyBool", ASIDE, "Fission180", "", True)
+            setattr(joint, ASIDE, True)
+            joint.Suppressed = True
+    instances._empty(feature, body)
+    return True
+
+
+def _take_back(feature, body):
+    from . import instances, joints
+
+    if not getattr(feature, ASIDE, False):
+        return
+    setattr(feature, ASIDE, False)
+    instances._set_emptied(feature, False)
+    for joint in joints.joints_of(body):
+        if getattr(joint, ASIDE, False) and not any(
+            getattr(f, ASIDE, False) and joint in joints.joints_of(copy_body(f))
+            for f in joint.Document.findObjects("Part::FeaturePython")
+            if is_copy_feature(f)
+        ):
+            setattr(joint, ASIDE, False)
+            joint.Suppressed = False
+
+
+def _drop_aside(component):
+    """No longer linked: no configuration can bring these bodies back."""
+    for feature in copy_features(component, aside=True):
+        if getattr(feature, ASIDE, False):
+            body = copy_body(feature)
+            if body is not None:
+                bodies.remove_body(body)
+            component.Document.removeObject(feature.Name)
 
 
 def is_linked_row(obj):
@@ -365,8 +417,8 @@ def _set_configuration(comp, row_id, name):
 
 
 def _take_parts(comp, other, parts):
-    """The component's copies hold `parts`: a body the configuration has not goes (its joints
-    with it), one it has more comes in."""
+    """The component's copies hold `parts`: a body the configuration has not goes (one with joints
+    is put aside with them), one it has more comes in."""
     doc = comp.Document
     wanted = {p["name"]: p for p in parts}
     for feature in copy_features(comp):
@@ -376,10 +428,12 @@ def _take_parts(comp, other, parts):
         if name not in wanted or moved:  # (moved: in another component of its design since)
             old = copy_body(feature)
             if old is not None:
+                if not moved and _put_aside(feature, old):
+                    continue
                 bodies.remove_body(old)
             doc.removeObject(feature.Name)
     have = {}
-    for feature in copy_features(comp):
+    for feature in copy_features(comp, aside=True):
         name = getattr(feature, "SourceName", "") or feature.Source.Name
         have[name] = feature
     from . import appearance, material
@@ -397,6 +451,7 @@ def _take_parts(comp, other, parts):
         body = copy_body(feature)
         if body is None:
             continue
+        _take_back(feature, body)
         if part["material"]:
             material.assign(body, part["material"])
         if appearance.PROP in body.PropertiesList or part["look"]:
@@ -438,7 +493,8 @@ def switch_configuration(component, row_id):
 
     from . import timeline_ops
 
-    with timeline_ops.joined(doc, "Switch Configuration"):
+    # (quiet: a joint that rests names a vertex of a body that is empty now, _put_aside)
+    with timeline_ops.joined(doc, "Switch Configuration"), timeline_ops.quiet():
         change()
     log("%s shows the configuration %s" % (component.Label, name))
 
@@ -988,10 +1044,11 @@ def _volume(body):
         return 0.0
 
 
-def on_opened(doc):
+def on_opened(doc, moved=None):
     """A design just opened: its linked components whose other design changed since are
     brought up to date (Fusion offers Get Latest; Fission 180 takes it at once and says so).
-    Returns the labels of those that changed."""
+    Returns the labels of those that changed; the ones whose design was found in another
+    folder go into `moved` as well."""
     updated = []
     for comp in linked_components(doc):
         try:
@@ -1005,6 +1062,8 @@ def on_opened(doc):
             path = source_path(comp)
             if not (path and os.path.isfile(path)):
                 if find_moved(comp):
+                    if moved is not None:
+                        moved += [c.Label for c in same_source(comp) if c.Label not in moved]
                     get_latest(comp, undo=False)
                     updated += [c.Label for c in same_source(comp) if c.Label not in updated]
                 continue
@@ -1738,6 +1797,7 @@ def _break_link(component, sources):
         raise ValueError(
             "The design %s is only partly open: open it, then Break Link." % other.Label
         )
+    _drop_aside(component)
     rows = linked_rows(component)
     tops = top_level(other)
     names = {}
@@ -1817,6 +1877,7 @@ def _keep_solids(component):
     copy in, so its solids stay in this design as they are, to be worked on like an imported
     part. Returns the bodies."""
     made = []
+    _drop_aside(component)
     for feature in copy_features(component):
         feature.Source = None
         body = copy_body(feature)
@@ -1883,22 +1944,35 @@ def _refresh_later(name):
         if not linked_components(doc):
             return
         was_modified = _modified(name)
-        updated = on_opened(doc)
+        moved = []
+        updated = on_opened(doc, moved)
         refreshed = refresh(doc)
         if refreshed:
             doc.recompute()
             log("linked designs brought up to date in %s" % doc.Label)
         if not updated and not refreshed and was_modified is False:
             _set_modified(name, False)  # (only an older insert got its stamp: no change)
-        if updated:
+        changed = [label for label in updated if label not in moved]
+        said = []
+        if changed:
+            said.append(
+                "Brought up to date with the saved design%s: %s (changed since this design "
+                "was saved)." % ("s" if len(changed) > 1 else "", ", ".join(changed))
+            )
+        if moved:
+            said.append("Found in another folder and connected again: %s." % ", ".join(moved))
+        if said:
             from . import commands
 
-            commands.tell(
-                "Brought up to date with the saved design%s: %s (changed since this design "
-                "was saved)." % ("s" if len(updated) > 1 else "", ", ".join(updated))
-            )
+            commands.tell(" ".join(said))
     except Exception as exc:
         warn("linked designs: %s" % exc)
+
+
+def settle(doc):
+    """What the watch does a moment after opening, now: for whoever asks what is missing (the
+    window Find Design offered a design that was connected again while it opened)."""
+    _refresh_later(doc.Name)
 
 
 def _modified(name):

@@ -335,20 +335,52 @@ def _press_again(widget, key, modifiers, field=None):
 MOST = 1e9  # the largest number a value box takes (a length: 1000 km)
 
 
+def _show_digits(box, finer=0):
+    """A length box of a design in inches shows three decimals, as Fission 180's sketch boxes
+    do (LENGTH_DIGITS): with FreeCAD's two, 3/8 in read "0.38 in" and 0.1 mm "0.00 in". The box
+    keeps the number format of the value it is given first. `finer`: so many decimals more, for
+    a box of small numbers (a tolerance of 0.0004 in read "0.000 in")."""
+    try:
+        from . import design_units
+
+        digits = design_units.box_digits()
+        if digits is None:
+            return
+        value = App.Units.Quantity(0.0, App.Units.Length)
+        value.Format = dict(value.Format, Precision=digits + finer)
+        box.setProperty("value", value)
+    except Exception as exc:
+        warn("value box: %s" % exc)
+
+
+_SMALL_LENGTH = re.compile(r"^-?\d+(?:([.,])\d+)?\s*(?:\u00b5m|\u03bcm|nm)$")
+
+
+def _text_in_mm(value):
+    """A length below 0.1 mm for a value box: "0.01 mm", "0.0125 mm"."""
+    whole, _point, part = ("%.6f" % value).partition(".")
+    return "%s.%s mm" % (whole, part.rstrip("0").ljust(2, "0"))
+
+
 class DistanceField:
     """A plain number typed in the box is in the design's units (mm, inches...; degrees for
     an angle), like Fusion (plain_value). FreeCAD's box reads it in the unit it *shows*:
     after a value below 0.1 mm it showed "50.00 µm", and the next "4" typed became 4 µm
-    (found by the fillet QA)."""
+    (found by the fillet QA). `in_mm`: such a small length is shown in mm, as in Fusion
+    ("0.01 mm", not "10.00 µm"); False leaves it as FreeCAD writes it."""
 
-    def __init__(self, value=0.0, unit="mm", on_change=None):
+    def __init__(self, value=0.0, unit="mm", on_change=None, finer=0, in_mm=True):
         self.unit = unit
+        self._in_mm = bool(in_mm) and unit == "mm"
+        self._told = float(value)  # the last value set, or given to the dialog
         self._again = False  # (_FractionEnter: an Enter it sends again)
         self._stepping = False  # (_FractionEnter: an arrow key or the wheel is being handled)
         self.widget = Gui.UiLoader().createWidget("Gui::QuantitySpinBox")
         self.widget.setProperty("unit", unit)
         self.widget.setProperty("minimum", -MOST)
         self.widget.setProperty("maximum", MOST)
+        if unit == "mm":
+            _show_digits(self.widget, finer)
         self._put(float(value))
         # autoNormalize stays on: switched off, the box re-read its own rounded text when
         # it lost the focus ("12.57 mm" for 4*pi), a silent loss of precision. The cost: the
@@ -379,6 +411,35 @@ class DistanceField:
         connect_box(self.widget, "valueChanged", "valueChanged(Base::Quantity)", self._changed)
         self._enter = _FractionEnter(self)
         self.widget.installEventFilter(self._enter)
+        if self._in_mm and edit is not None:
+            # (after _settle: by then what was typed is a value)
+            connect_box(self.widget, "editingFinished", "editingFinished()", self._show_mm)
+            edit.textChanged.connect(self._show_mm)
+            self._show_mm()
+
+    def _show_mm(self, *_):
+        """FreeCAD's box wrote a small length as "10.00 µm": the same value, in mm. The box
+        reads any text put in it, so it is told nothing of this one and keeps its value."""
+        try:
+            edit = self.widget.findChild(QtWidgets.QLineEdit)
+            shown = _SMALL_LENGTH.match(edit.text()) if edit is not None else None
+            if shown is None or self._typed is not None:
+                return
+            value = float(self.widget.property("rawValue"))
+            if abs(value - self._told) <= 1e-5:  # (read back from the rounded text)
+                value = self._told
+            quiet, self._quiet = self._quiet, True
+            blocked = edit.blockSignals(True)
+            try:
+                self.widget.setProperty("rawValue", value)
+                edit.setText(_text_in_mm(value).replace(".", shown.group(1) or "."))
+            finally:
+                edit.blockSignals(blocked)
+                self._quiet = quiet
+        except RuntimeError:
+            pass  # (the box went with its dialog)
+        except Exception as exc:
+            warn("value box: %s" % exc)
 
     def bind(self, obj, prop):
         """Bind to obj.prop so typed expressions (=Parameters.width) are stored on it."""
@@ -406,6 +467,7 @@ class DistanceField:
 
     def set_value(self, value):
         self._typed = None
+        self._told = float(value)
         self._quiet = True
         try:
             self._own_unit()
@@ -646,8 +708,14 @@ class DistanceField:
             stepped = getattr(self.formula_input, "stepped", None)
             if stepped is not None:
                 stepped()
-        if not self._quiet and self._on_change:
-            self._on_change(self.value())
+        if self._quiet:
+            return
+        value = self.value()
+        if self._in_mm and abs(value - self._told) <= 1e-5 and self._typed is None:
+            return  # (the box only wrote its value again: _show_mm)
+        self._told = value
+        if self._on_change:
+            self._on_change(value)
 
     def parse(self, text):
         """The value of a plain number typed for this field somewhere else (the box next to
@@ -714,13 +782,37 @@ def _with_refused_values(accept):
             return False
         if self._refused_ok():
             return False
+        held = _held_note(self) if not running else None
         running.append(accept)
         try:
-            return accept(self, *args, **kwargs)
+            done = accept(self, *args, **kwargs)
         finally:
             running.remove(accept)
+        if held is not None:
+            _tell_held(self, held)
+        return done
 
     return wrapped
+
+
+def _held_note(dialog):
+    """The dialog's note that a typed number was held at the largest that fits, or ""."""
+    note = getattr(getattr(dialog, "limits", None), "_note", "") or ""
+    return note if " does not fit: limited to " in note else ""
+
+
+def _tell_held(dialog, before):
+    """A number too big typed and Enter at once: the largest that fits was looked for while OK
+    ran, and the dialog closed with the note nobody had seen (80 mm typed, a 10 mm fillet made,
+    no word). It is said next to the pointer then."""
+    try:
+        note = _held_note(dialog)
+        if note and note != before and dialog._closed:
+            from . import commands
+
+            commands.tell(note + ".")
+    except Exception as exc:
+        warn("the size that was made: %s" % exc)
 
 
 def connect_box(widget, name, signature, slot):
@@ -972,6 +1064,9 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         self._placed = None  # what the last placement was worked out from (nothing new: skip)
         self._off_at = None  # where the mouse was last seen off the handle (handle_hovered)
         self._way = None  # the side it went to last time (arrow_box_core.spot_and_way keep)
+        self._later = QtCore.QTimer(self)
+        self._later.setSingleShot(True)
+        self._later.timeout.connect(self._preview)
         self.textEdited.connect(self._typed)
         self.returnPressed.connect(self._enter)
         self.hide()
@@ -1146,8 +1241,30 @@ class ArrowValueBox(QtWidgets.QLineEdit):
             return False
 
     # -- typing --------------------------------------------------------------------------
+    PREVIEW_MS = 400  # the typing rested this long: what is typed is shown
+
     def _typed(self, _text):
         self.edited = True
+        self._later.start(self.PREVIEW_MS)
+
+    def _preview(self):
+        """The typing rested on a plain number: the part shows it, as Fusion does and as the
+        dialog's own field does (only Enter did, which is OK already). The box keeps what is
+        typed; Enter takes it as always. A half-typed number, a 0 (0.5 begins with it), a name or
+        a formula waits for Enter."""
+        try:
+            if not self.edited or not self.hasFocus():
+                return
+            from . import parameters_core
+
+            text = self.text().strip()
+            if not parameters_core.is_plain(text) or not re.search(r"[1-9]", text):
+                return
+            if text[-1] in ".,-+/":
+                return
+            self._commit(text)
+        except Exception as exc:
+            warn("value box: %s" % exc)
 
     def _enter(self):
         self._take()
@@ -1156,6 +1273,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
         if not self.edited:
             return
         self.edited = False
+        self._later.stop()
         text = self.text()
         try:
             self._commit(text)
@@ -1216,6 +1334,7 @@ class ArrowValueBox(QtWidgets.QLineEdit):
 
     def discard(self):
         """Remove the box for good (the dialog closes)."""
+        self._later.stop()
         self._commit = lambda _text: None
         self._text = lambda: ""
         self._cancel = None
@@ -1570,6 +1689,12 @@ def sketch_open():
         return False
 
 
+def _out_of_sight():
+    from . import behind
+
+    return behind.out_of_sight()
+
+
 def _typing_somewhere():
     """True when a text field (a dialog field, a value box) has the keyboard: the keys are
     its, never ours."""
@@ -1641,6 +1766,8 @@ class TypeOverView:
             if panel is None or getattr(panel, "_closed", True):
                 return False
             if not isinstance(event, QtGui.QKeyEvent):
+                return False
+            if _out_of_sight():  # (a "7" typed on Home went into the dialog of the design behind)
                 return False
             if self.on_their_way:
                 return self._follow(event)
@@ -2274,9 +2401,10 @@ class Panel:
     # (a value of 0) says nothing of one during the drag (review finding DRAFT-2-F2: the
     # first move of a drag froze the handle for 0.5-1.3 s)
     HEAVY_FACES = 120
-    # The dialog's texts write lengths as "<number> mm" (the PLASTIC tools' messages): its
-    # labels show them in the design's units (design_units.follow_in_labels)
-    DESIGN_UNIT_TEXTS = False
+    # The dialogs' texts write lengths as "<number> mm": their labels show them in the design's
+    # units (design_units.follow_in_labels). Not where the text has units of its own (a drawing's
+    # sheet, MANUFACTURE).
+    DESIGN_UNIT_TEXTS = True
     # (field, words, time) of a typed value that was none (value_refused), until the field
     # takes a value again
     _refusal = None
@@ -2287,6 +2415,28 @@ class Panel:
         accept = cls.__dict__.get("accept")
         if accept is not None:
             cls.accept = _with_refused_values(accept)
+
+    def _say_first(self):
+        """In a design with nothing in it: what to make first, in the message line, beside the
+        dialog's own words (once it has said them)."""
+        try:
+            from . import commands
+
+            words = commands.first_words()
+            if not words:
+                return
+
+            def say():
+                try:
+                    if self._closed or words in self.message.text():
+                        return
+                    self.message.setText((self.message.text() + " " + words).strip())
+                except RuntimeError:
+                    pass  # (closed at once)
+
+            QtCore.QTimer.singleShot(0, say)
+        except Exception as exc:
+            warn("what to make first: %s" % exc)
 
     def _refused_ok(self):
         """True (and the dialog says why) when this OK or Enter ends the typing of something
@@ -2345,6 +2495,7 @@ class Panel:
         except Exception as exc:
             warn("parameters made in the dialog: %s" % exc)
         self._closed = False
+        self._say_first()
         set_current(self)
         try:  # an edit rolls the marker to its step (in this undo step); the steps after
             # the marker wait while the dialog is open

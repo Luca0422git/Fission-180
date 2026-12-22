@@ -42,7 +42,7 @@ The call:
 The answer:
 
 ```text
-3 of 160 examples, best first (docs_read with its path gives all its calls); more with limit:
+3 of 161 examples, best first (docs_read with its path gives all its calls); more with limit:
 - recipes/flange-bolt-pattern.md: flange with a bolt circle. A pipe flange: a 100 mm disc, 10 mm thick, with a 40 mm hub 30 mm tall, a 20 mm bore, a 3 mm fillet where the hub meets the disc, and six 9 mm bolt holes (for M8) on a. Tools: create_sketch, revolve, hole, undo, circular_pattern, query_geometry, fillet, chamfer, ...
 - recipes/threaded-fastener.md: threaded fastener (hex bolt M8 x 30). A hex head bolt M8 x 30: a 13 mm across-flats head 5.3 mm high (ISO 4017), a 30 mm shank of 8 mm with a 0.8 mm chamfer at its end, and a real (modeled) M8 x 1.25 thread. Tools: create_sketch, extrude, chamfer, thread, diff_design
 - golden/pattern_circ_faces_bolt_circle: Disc r40x10: the wall of a hole r4 patterned around Z, Full, 6 (Pattern Type Faces). The picked wall is closed with the top and bottom faces into the hole's cylinder, which is cut at 60 degree steps. Tools: create_sketch, extrude, circular_pattern

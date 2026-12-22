@@ -46,17 +46,12 @@ New modules and checks: `fission180/sketch_open_ends.py`, headless `sketch_profi
 10. Areas FreeCAD gets wrong are mended in sketches of up to 1000 curves (400 before; measured
     0.6 s at 1600).
 
-## Found, not fixed
+## Open list closed 2026-12-22
 
-- **A Sweep / Loft of a sketch's only area breaks when a line or shape is drawn in that sketch
-  later.** Fixed on 2026-12-21 (`sketch_profile_keep.py`): the step stays FreeCAD's own Pipe / Loft
-  under its own name and is linked to a hidden object with only the picked area's outline as soon
-  as its sketch has other curves. Checks: `sketch_profile_keep_check`, scenario
-  `sketch_sweep_follow`.
-- **An old design whose extrude took the wrong full disc of fix 6** becomes the crescent (what was
-  clicked) the next time its sketch is edited. Opening it changes nothing.
-- After E in a sketch that was opened in an empty design, the camera goes back to where it was
-  before the sketch, which can be very close (seen in the test's pictures only).
+- Gone already: a Sweep or Loft keeps its area when something is drawn in its sketch later; after E
+  the camera shows the whole profile (a square of 300 mm in an empty design).
+- Left on purpose: an old design whose extrude took the wrong full disc becomes the crescent that
+  was clicked, the next time its sketch is edited. Opening it changes nothing.
 
 ## Not reproduced
 

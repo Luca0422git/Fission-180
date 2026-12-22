@@ -148,6 +148,7 @@ three planes with the same keys).
 | Gear (Thickness) | as Cylinder (Fusion's gear sample extrudes a sketch on the plane) | Guess (same construction) | a new gear notes `"front_side": true` and turns only its thickness round (`gear.thickness_sign`, 2026-12-17): the gear lies where it was clicked, teeth as before |
 | Hole from a sketch point | drills into the part | Guess (what `hole.py` was built to in wave 3: "Fusion drills into the part"); checked in the scenario on the three planes | already so (`hole.py` turns the hole into the material); nothing changed |
 | Rib, Web (One Side) | plus is +Y | as Extrude | the sketch's mark (first builder) |
+| Flange, base and contour (Side 1, Distance) | plus is +Y | Guess (the profile's normal, as Extrude) | a new flange notes `Fission180FrontSide` (2026-12-22: it went to -Y while Extrude of the same sketch went to +Y); saved flanges and step rules 10 and before stay |
 | Revolve (angle), Sweep (distance along the path), Loft, Emboss (depth from the face), the Move triad (world axes) | do not count from a plane's normal | - | nothing to turn |
 
 Only NEW objects count Fusion's way: a primitive, coil or offset plane made in its dialog

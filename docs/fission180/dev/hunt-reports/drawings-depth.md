@@ -2,7 +2,7 @@
 
 ## Next
 
-1. Golden models and every drawing scenario once on the final code; report to the parent session.
+Nothing: what is still open for drawings stands in `drawing-workflows.md`.
 
 ## Sources
 
@@ -40,8 +40,7 @@ the second unit in square brackets behind the value (ASME Y14.5's way); drawing-
 units (Fusion has it per dimension, no excerpt says drawing-wide); a drawing made before this
 keeps its look (dimensions 5 mm) until its Document Settings are changed.
 
-Still different: the font; text height of view labels and section letters; hole notes keep their own
-decimals. What else stood here (text height in leaders, tables and the title block, ASME layout,
+Still different: the text height of view labels and section letters (needs a full build). What else stood here (text height in leaders, tables and the title block, ASME layout,
 fractions, the AI's title fields and logo, the DXF's logo) is done: `drawing-workflows.md`.
 
 ## A design that changes after its drawing was made
@@ -71,7 +70,7 @@ the files, laid over one another and measured:
 | PDF | right: page 420 x 297 and 1189 x 841 mm, an 80 mm edge measures 79.998 mm, line widths 0.7 / 0.5 / 0.35 / 0.25 / 0.18 mm as on the screen, fonts embedded, accents and the diameter sign kept and searchable | a one-part section's hatching 0.1 mm wide, now 0.13 as Fission 180's own |
 | DXF | dimension lines through the middle of their texts (3.6 mm off); the text of upright, slanted and round dimensions level across the part; balloons 4 mm instead of 6.5 and without their level bit; the cut line as long as it was clicked, not as drawn; captions and detail letters 3.5 mm instead of 5; a note's lines 5.3 apart instead of 7.9 | all where the sheet has them: `headless/drawing_out_check.py` (15) |
 | CSV | right: UTF-8 with the mark Excel needs | unchanged |
-| SVG, print | the app has no such command for a sheet (no excerpt of Fusion's drawing export names one either): a sheet is printed from its PDF, at "actual size" | open: say if a Print command is wanted |
+| SVG, print | the app has no such command for a sheet (no excerpt of Fusion's drawing export names one either): a sheet is printed from its PDF, at "actual size" | done: File > Print |
 
 Not the same in a DXF by its kind (R12): no logo, a tolerance on one line, the reader's own font.
 

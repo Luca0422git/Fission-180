@@ -67,13 +67,19 @@ define(
     "components: the two (a body or step in each works); position (every type but rigid): "
     "{component, face | edge | vertex, snap, point} on one of the two, the joint's origin and "
     "axis (a revolute turns about the axis of the round face or circle picked). Answers the "
-    "joint's id, axis and whether it holds; limits: how far it moves; drive_joint moves it.",
+    "joint's id, axis, which way a positive angle turns and whether it holds; limits: how far "
+    "it moves; drive_joint moves it.",
     schema(
         {
             "type": enum(JOINT_TYPES, default="rigid"),
             "components": array(step_id(), "the two components, as they stand", 2, 2),
             "position": _JOINT_SIDE,
             "limits": JOINT_LIMITS,
+            "flip": boolean(
+                "a positive angle turns by the right hand round the axis the answer gives; "
+                "true: the other way",
+                default=False,
+            ),
         },
         ["components"],
     ),

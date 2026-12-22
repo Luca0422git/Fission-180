@@ -49,7 +49,7 @@ class ConstructSpecsTest(unittest.TestCase):
             for item in spec["inputs"]:
                 self.assertTrue(item["kinds"] <= KINDS, (key, item))
                 self.assertTrue(item["hint"], key)
-            self.assertIn(spec["value"], (None, "distance", "angle", "path"), key)
+            self.assertIn(spec["value"], (None, "distance", "angle", "path", "frame"), key)
 
     def test_required_inputs(self):
         self.assertEqual(len(construct.required("AxisNormal")), 1)

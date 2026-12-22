@@ -7,9 +7,11 @@ It builds the design step(s) `thread` (the golden models' step language).
 
 ## What it does
 
-Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or a hole). The size comes from the face unless designation (e.g. M6x1, 1/4-20 UNC) or size is given; standard iso | ansi; thread_class; direction right | left. modeled: true cuts the real ISO 68-1 groove (false: cosmetic, nothing changes in the solid). full_length, or length (mm) with offset (mm from the start) and from_end.
+Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or a hole). The size comes from the face unless designation (e.g. M6x1, 1/4-20 UNC) or size is given; standard iso | ansi; direction right | left. modeled: true cuts the real ISO 68-1 groove (false: cosmetic, nothing changes in the solid). full_length, or length (mm) with offset (mm from the start) and from_end. PRINTED threads need a looser fit: clearance 0.1 on bolt and nut both, or 0.2 on one of them (0.4 mm nozzle; the classes leave only hundredths). The answer gives the diameters cut and the play on the flanks. The rim can be chamfered after the thread; interference of the two bodies says whether they screw together, and at which angle.
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
@@ -17,12 +19,13 @@ Put a thread on round faces (Fusion's Thread). faces: cylinder faces (a shaft or
 | `standard` | `iso` \| `ansi` |  | `"iso"` |  |  |
 | `size` | string |  |  |  | nominal size |
 | `designation` | string |  |  |  | e.g. M6x1 |
-| `thread_class` | string |  |  |  | e.g. 6g |
+| `thread_class` | string |  |  |  | metal fits: 6g / 6H, 2A / 2B usual; loosest 8g / 8G, 1A / 1B |
+| `clearance` | number or string |  |  | >= 0 | mm of room for 3D printing (play, looser fit): moves all the thread's faces away from the other part; modeled only |
 | `direction` | `right` \| `left` |  | `"right"` |  |  |
 | `modeled` | boolean |  | `false` |  | cut the real thread |
 | `full_length` | boolean |  | `true` |  |  |
-| `length` | number or string |  |  | > 0 | mm (full_length false) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `offset` | number or string |  |  | >= 0 | mm from the start A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `length` | number or string |  |  | > 0 | mm (full_length false) |
+| `offset` | number or string |  |  | >= 0 | mm from the start |
 | `from_end` | boolean |  | `false` |  | measure from the other end |
 
 ## Answer
@@ -56,16 +59,19 @@ The call:
 The answer:
 
 ```text
-Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.66 mm3, 10 x 10 x 30 mm from (-5, -5, 0).
+Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.66 mm3, 10 x 10 x 30 mm from (-5, -5, 0). Cut: 9.85 mm major, 8.28 mm minor diameter (outside thread). Play: 0.05 mm on each flank with a standard 6H nut on it.
 ```
 
 ## More argument examples
 
 - an 8 mm modeled thread on the 6 mm shaft:
   `{"faces": {"type": "cylinder", "radius": 3, "count": 1}, "modeled": true, "full_length": false, "length": 8}`
+- a thread for 3D printing: a looser fit, 0.2 mm of play on every face:
+  `{"faces": {"type": "cylinder", "radius": 3, "count": 1}, "modeled": true, "clearance": 0.2}`
 
 ## See also
 
+- Recipe: [a jar with a screw lid (3D printed threads with clearance)](fission180://docs/recipes/jar-with-screw-lid.md)
 - Recipe: [threaded fastener (hex bolt M8 x 30)](fission180://docs/recipes/threaded-fastener.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `book_chamfer_after_modeled_thread`, `book_thread_cosmetic_on_side_plane`, `book_thread_dragged_before_chamfer`, `book_thread_face_offset`, `book_thread_m6_in_6mm_hole`, `book_thread_pipe_g14`, `book_thread_quarter_inch_before_chamfer`, `book_thread_stops_at_chamfer`, `book_thread_survives_deleted_chamfer`, `thread_edit_length`, `thread_hole_modeled`, `thread_second_after_modeled` and 5 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

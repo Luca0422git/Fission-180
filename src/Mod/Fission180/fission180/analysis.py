@@ -21,7 +21,7 @@ try:
 except ImportError:
     App = V = None
 
-from . import labels, mass_exact  # noqa: E402
+from . import labels, log, mass_exact  # noqa: E402
 
 COM_KIND = "CenterOfMassAnalysis"
 INTERFERENCE_KIND = "InterferenceAnalysis"
@@ -113,13 +113,15 @@ def center_of_mass(shapes, densities=None):
 
 
 def _parts(shape):
-    """[(volume, centre)] of the solids of a shape that have a volume, in order."""
+    """[(volume, centre)] of the solids of a shape that have a volume, in order. Free-form ones
+    exactly, as Properties gives them (up to 2 s for a big one, once per change of that body:
+    measure_com keeps what it measured)."""
     parts = []
     for solid in shape.Solids:
-        volume = solid.Volume
-        if volume <= 0:
+        found = mass_exact.solid_properties(solid)
+        if found["volume"] <= 0:
             continue
-        parts.append((volume, solid.CenterOfMass))
+        parts.append((found["volume"], V(*found["center"])))
     return parts
 
 
@@ -498,9 +500,53 @@ def _common(a, b):
     return first
 
 
-def interference(named_shapes, include_coincident=False):
+def _threads_common(a, b):
+    """(volume, shape) that two bodies with threads share (a screw in its nut): counted along
+    rays, because OpenCASCADE's answer for flanks that nearly coincide is often wrong (it said
+    "nothing" for 490 mm3) and takes minutes to be checked and tried again. Its shape is taken
+    when it agrees."""
+    from . import overlap_rays
+
+    volume, columns = overlap_rays.overlap(a, b)
+    if columns is None:
+        return 0.0, None
+    try:
+        exact = a.common(b)
+        if abs(exact.Volume - volume) < 0.01 * volume + 0.5 and exact.isValid():
+            return exact.Volume, exact
+    except Exception:
+        pass
+    return volume, columns
+
+
+def _overlap(a, b, threads=None):
+    """(volume, shape) two solids share; (0.0, None) when nothing. `threads`: whether their threads
+    overlap where they stand, when that is known (thread_mate.py): the kernel's answer is taken
+    when it says the same, without the slower count along rays."""
+    from . import overlap_rays
+
+    if threads is not None:
+        try:
+            exact = a.common(b)
+            if (exact.Volume > VOLUME_EPS and exact.isValid()) or (
+                not threads and abs(exact.Volume) <= VOLUME_EPS
+            ):
+                return max(0.0, exact.Volume), exact
+        except Exception as exc:
+            log("interference: the kernel could not compare two threads (%s)" % exc)
+    try:
+        if overlap_rays.two_threads(a, b):
+            return _threads_common(a, b)
+    except Exception as exc:  # (an open mesh: the kernel's own answer, checked)
+        log("interference: the threads were not compared by rays (%s)" % exc)
+    common = _common(a, b)
+    return mass_exact.volume(common), common  # (exact, as Measure gives it)
+
+
+def interference(named_shapes, include_coincident=False, threads=None):
     """[(label 1, label 2, volume, shape)] for every pair of the shapes that overlap (and,
-    with include_coincident, that only touch: volume 0, shape = the shared faces)."""
+    with include_coincident, that only touch: volume 0, shape = the shared faces). `threads`:
+    {(i, j): whether the threads of these two shapes overlap where they stand}, when known."""
     found = []
     # Each shape's box once (FreeCAD works a box out again on every read): n boxes, not n^2
     boxes = [shape.BoundBox for _label, shape in named_shapes]
@@ -510,10 +556,9 @@ def interference(named_shapes, include_coincident=False):
             if not boxes[i].intersect(boxes[j]):
                 continue
             try:
-                common = _common(a, b)
+                volume, common = _overlap(a, b, (threads or {}).get((i, j)))
             except Exception as exc:
                 raise AnalysisError("Could not compare %s and %s: %s" % (la, lb, exc))
-            volume = mass_exact.volume(common)  # (exact, as Measure gives it)
             if volume > VOLUME_EPS:
                 found.append((la, lb, volume, common))
             elif include_coincident:

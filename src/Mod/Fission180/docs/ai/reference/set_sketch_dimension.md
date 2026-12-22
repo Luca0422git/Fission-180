@@ -11,11 +11,13 @@ Change a sketch dimension: by its name (rectangles made by create_sketch with a 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `constraint` | string |  |  |  | the dimension's name, e.g. base.width or d7 |
 | `index` | integer |  |  | >= 0 | the constraint's index (get_sketch) |
-| `value` | number or string |  |  |  | mm or degrees A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `value` | number or string |  |  |  | mm or degrees |
 | `expression` | string |  |  |  | a formula, e.g. width * 2 |
 | `sketch` (required) | string |  |  |  | the sketch |
 | `keep_through` | boolean |  | `false` |  | holes and cuts that went through still do |
@@ -54,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Done: base.width = 80.00 mm. Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm from (0, 0, 0).
+Done: base.width = 80.00 mm (was 60.00 mm). Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

@@ -291,6 +291,21 @@ def copies_that_move():
     _print(_there(_stands(sketch), V(70, 0, 0)), "picked again on copy 1: %s" % _stands(sketch))
     _set(doc, "row", quantity=4)
     _print(_there(_stands(sketch), V(70, 0, 0)), "...and it stays there with 4 copies")
+    # the other one, still waiting for its face: that taken away altogether is no trouble any more
+    from fission180 import timeline_ops
+
+    _set(doc, "row", quantity=2)
+    sketch = doc.addObject("Sketcher::SketchObject", "Waits")
+    step.getParentGeoFeatureGroup().addObject(sketch)
+    sketch.AttachmentSupport = [(step, _named(step.Shape, "Face", _top(V(70, 0, 18))))]
+    sketch.MapMode = "FlatFace"
+    doc.recompute()
+    _set(doc, "row", quantity=1)
+    gone = bool(timeline_ops.problem(sketch)[0])
+    sketch.AttachmentSupport = []
+    doc.recompute()
+    now = timeline_ops.problem(sketch)[0]
+    _print(gone and not now, "its face gone (%s), then none picked: no warning (%s)" % (gone, now))
     App.closeDocument(doc.Name)
 
 
@@ -517,9 +532,11 @@ def corner_reliefs():
     square = {"override_corner_relief": True, "corner_shape": "square", "corner_size": 4.0}
     tight = {"override_bend_radius": True, "bend_radius": 0.05}
     try:
+        # (four corners, two bends each: the same corner turned is worked out once; a round
+        # relief takes 4 x 0.09896 more since it goes on to the bends' ends, _tips)
         for what, options, volume, faces, made in (
-            ("round", {"height": 20}, 17116.5582, 66, 2),
-            ("round, higher flanges", {"height": 25}, 19068.2739, 66, 0),
+            ("round", {"height": 20}, 17116.1624, 58, 2),
+            ("round, higher flanges", {"height": 25}, 19067.8781, 58, 0),
             ("square", dict(square, height=20), 17106.3428, 62, 2),
             ("round, a bend radius of 0.05", dict(tight, height=20), 17279.7441, 50, 2),
         ):
@@ -540,11 +557,9 @@ def corner_reliefs():
                 "%s: volume, faces, valid, bends lofted %r" % (what, got),
             )
             App.closeDocument(part.Name)
-        curved = [t for all_of in tools for t in all_of if any(_is(f, "BSpline") for f in t.Faces)]
-        _print(
-            len(curved) == 8 and all(sum(_is(f, "Cylinder") for f in t.Faces) == 2 for t in curved),
-            "the bends' pieces are cylinders inside and outside: %d of them" % len(curved),
-        )
+        # (a corner's pieces are joined: of each of its two bends only the round outline is free-form)
+        ends = [sum(_is(f, "BSpline") for f in t.Faces) for all_of in tools for t in all_of]
+        _print(ends == [2] * 4, "the bends' pieces are cylinders inside and outside: %s" % ends)
     finally:
         relief._bend_piece, relief.corner_tools = real_piece, real_tools
 

@@ -23,6 +23,7 @@ TEXT_HEIGHTS = (1.8, 2.5, 3.5, 5.0, 7.0)  # mm (ISO 3098; Fusion offers 1.8 to 7
 LINE_WIDTHS = (0.25, 0.35, 0.5, 0.7, 1.0)  # mm of a visible edge; thin lines are half (ISO 128)
 PROJECTIONS = ("First angle", "Third angle")
 BALLOON = 10.0 / 7.0  # an item number is written bigger than a dimension (ISO 6433): 5 to 3.5
+LEVEL_ARROW = 5.0  # mm an arrow and its air take beside a number in its line (ASME)
 DIGIT = 0.56  # a digit's width by its height in osifont
 LOWEST, HIGHEST = 1.0, 25.0  # mm, a text height
 LAYOUTS = ("", "Aligned", "Level")  # how dimensions are laid out ("": as the standard does)

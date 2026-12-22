@@ -49,19 +49,15 @@ repeatable one).
 
 ## Found, not fixed
 
-- **Dark and Light: number boxes have no arrows**, and they and the drop-downs have old-fashioned
-  bevelled corners (Neon has rules for them, `theme._QSS` has none). Not touched: Luca said on
-  2026-11-20 that Dark and Light must not change, and `look_unchanged` holds them to that. **Worth
-  asking him**; the change is three style rules and new baseline pictures.
-- **User Coordinate System is FreeCAD's own dialog** ("Attachment mode", "Reference2"...), and OK with
-  nothing picked asks FreeCAD's question. OK with picks that do not go together keeps a coordinate
-  system that prints "AttachEngine::getInertialPropsOfShape: provided shapes are incompatible" at every
-  later rebuild (`monkey_solid`, seed 11). A Fission dialog for it is new work.
-- **Tessellate, Move/Copy, Combine and Split Body take the body of a selected sketch.** Their dialogs
-  show what they took and wait for OK, so nothing is lost; left as it is.
-- **Lead 2 (Create Sketch and Text with a face selected make the sketch at once, Esc leaves it)**: kept.
-  From what I know of Fusion it does the same: a planar face selected first starts the sketch at once,
-  and Esc ends a tool, never the sketch. I had no Fusion and looked up no page for this.
+Closed since (third round, 2026-12-22: `dialog-depth.md`): User Coordinate System has its own dialog.
+
+What stays, and why:
+
+- Dark and Light have no arrows in number boxes: Luca's decision (they must not change).
+- Tessellate, Move/Copy, Combine and Split Body take the body of a selected sketch: a click on a sketch line
+  that lies on a body must still pick the body. The dialog shows what it took and waits for OK.
+- Create Sketch and Text with a face selected make the sketch at once, Esc leaves it: on purpose. No source
+  was found for Fusion's way.
 
 ## Not reproduced
 

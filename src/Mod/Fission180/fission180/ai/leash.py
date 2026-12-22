@@ -15,8 +15,18 @@ ENVIRONMENT = "FISSION180_AI_LEASH"
 _F_SETSIG = 10  # (Linux; Python's fcntl has no name for it before 3.12)
 
 
+def test_tools():
+    """The tools that only pretend, for the tests of calls that hang: FISSION180_TEST_TOOLS
+    names their module, one of Fission 180's own tests. Nothing without it."""
+    name = os.environ.get("FISSION180_TEST_TOOLS", "")
+    if name.startswith("Fission180Tests."):
+        import importlib
+
+        importlib.import_module(name).install()
+
+
 def start(command, env, **options):
-    """Popen for `command` on a leash: keep the answer's `leash` as long as it may live."""
+    """The program `command`, started on a leash: keep the answer's `leash` as long as it may live."""
     if sys.platform.startswith("linux"):
         read, write = os.pipe()
         try:

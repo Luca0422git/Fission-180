@@ -1086,6 +1086,12 @@ EXAMPLES = [
     },
     {"tool": "list_designs", "setup": "two_designs", "args": {}, "note": "the open designs"},
     {
+        "tool": "design_units",
+        "setup": "plate",
+        "args": {"units": "in"},
+        "note": "the open design in inches; no size changes",
+    },
+    {
         "tool": "switch_design",
         "setup": "two_designs",
         "args": {"design": "Example"},
@@ -1150,7 +1156,7 @@ EXAMPLES = [
         "tool": "export_drawing",
         "setup": "drawing",
         "args": {"format": "dxf", "path": "{tmp}/plate.dxf"},
-        "note": "the drawing as DXF (PDF needs the window)",
+        "note": "the drawing as DXF",
     },
     # -- view -----------------------------------------------------------------------------------
     {

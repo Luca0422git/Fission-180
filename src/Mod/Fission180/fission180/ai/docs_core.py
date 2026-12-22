@@ -41,7 +41,8 @@ ENV_DOCS = "FISSION180_AI_DOCS"
 ENV_GOLDEN = "FISSION180_GOLDEN_MODELS"
 DOC_TYPES = {".md": "text/markdown", ".txt": "text/plain", ".json": "application/json"}
 MAX_DOC_BYTES = 2 * 1024 * 1024
-PAGE_CHARS = 12000  # one page of docs_read: about 3000 tokens
+PAGE_CHARS = 7000  # one page of docs_read; the first has the list of sections after it
+USER_PAGE = 5500  # of a document written for people (user/): long tables, read for one row
 DOCS_URI = "fission180://docs/"
 GOLDEN_URI = "fission180://examples/golden/"
 TOOLS_URI = "fission180://tools/"  # the tools' MCP resources (mcp_resources.py)
@@ -671,7 +672,7 @@ def library(root=None, golden=None):
 
 
 # -- answers --------------------------------------------------------------------------------------
-def snippet(body, query_words, width=40):
+def snippet(body, query_words, width=30):
     """About `width` words of body around the most query words (Markdown marks kept)."""
     tokens = body.split()
     if not tokens:
@@ -721,6 +722,8 @@ def search(query, limit=8, scope="all", per_doc=3, lib=None):
         body = unit.body
         if unit.level:
             body = body.split("\n", 1)[1] if "\n" in body else ""
+        body = _COMMENT.sub("", body)
+        body = _FENCED.sub("", body) if _FENCED.sub("", body).strip() else body
         results.append(
             {
                 "uri": doc.uri + anchor,
@@ -804,6 +807,79 @@ class NotFound(Exception):
     """docs_read was given something that is not there; the message says what is."""
 
 
+_FOR_US = ("proof", "tests", "test")  # (table columns with the names of our checks)
+
+
+_ABOUT_EXPECT = re.compile(r"(?:(?<=[.:)])\s+|(?<=\n))[^.`]*`expect`[^.]*\.")  # (its sentence)
+
+
+_TOOL_LINK = re.compile(r"\[`?(\w+)`?\]\(fission180://docs/reference/\1\.md\)")
+_DOC_LINK = re.compile(r"\[([^\]\n]+)\]\(fission180://docs/([^)\s]+)\)")
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_FENCED = re.compile(r"^```.*?^```[^\n]*$", re.S | re.M)
+
+
+def _calls_only(text):
+    """The text with its blocks of calls written as the calls alone, one per line: "expect" is
+    for our tests (a third of a recipe)."""
+    lines, out, block = text.split("\n"), [], None
+    for line in lines:
+        fence = _FENCE.match(line)
+        if block is None:
+            out.append(line)
+            if fence and CALLS_TAG in fence.group(2).split():
+                block = []
+            continue
+        if not (fence and not fence.group(2).strip()):
+            block.append(line)
+            continue
+        try:
+            calls = json.loads("\n".join(block))
+            rows = [_call_text({k: v for k, v in c.items() if k != "expect"}) for c in calls]
+            out += ["[%s]" % ",\n".join(rows)]
+        except (ValueError, AttributeError):
+            out += block  # (as it is written: a test names the broken block)
+        out.append(line)
+        block = None
+    return "\n".join(out + (block or []))
+
+
+def _call_text(call):
+    args = call.get("args") or {}
+    if call.get("tool") != "run_steps" or not isinstance(args.get("steps"), list):
+        return _compact(call)
+    steps = ",\n  ".join(_compact(step) for step in args["steps"])
+    rest = {k: v for k, v in args.items() if k != "steps"}
+    head = _compact({"tool": "run_steps", "args": rest})[:-2] + ("," if rest else "")
+    return '%s"steps":[\n  %s]}}' % (head, steps)
+
+
+def served(text):
+    """A document as an AI reads it: its calls without what our tests expect of them, without
+    the comment that says how the page is made, and without the column of the checks that
+    prove a row (blind round 2: a table of 8,700 characters, a third of it names of tests)."""
+    text = _ABOUT_EXPECT.sub("", _calls_only(text))
+    text = _TOOL_LINK.sub(r"\1", text)
+    text = _DOC_LINK.sub(r"\1 (\2)", text)
+    lines, cut, fenced = [], None, False
+    for line in text.split("\n"):
+        if _FENCE.match(line):
+            fenced = not fenced
+        if not fenced and line.startswith("<!--") and line.rstrip().endswith("-->"):
+            continue
+        if fenced or not line.startswith("|"):
+            cut = None
+            lines.append(line)
+            continue
+        cells = re.split(r"(?<!\\)\|", line.strip().strip("|"))
+        if cut is None:  # (the table's head)
+            cut = [i for i, cell in enumerate(cells) if cell.strip().lower() in _FOR_US]
+        if cut:
+            line = "|%s|" % "|".join(c for i, c in enumerate(cells) if i not in cut)
+        lines.append(line)
+    return "\n".join(lines).strip("\n")
+
+
 def _pages(text, size):
     """The text cut into pages of at most `size` characters, at line ends."""
     if len(text) <= size:
@@ -832,7 +908,7 @@ def _close_names(name, choices, n=5):
     return difflib.get_close_matches(name, list(choices), n=n, cutoff=0.4)
 
 
-def read(target, page=1, page_chars=PAGE_CHARS, toc=None, lib=None):
+def read(target, page=1, page_chars=None, toc=None, lib=None):
     """docs_read: {uri, title, section, page, pages, text, sections?}. A section (an anchor
     after #) is that heading and everything under it. Raises NotFound with a sentence that
     names what exists."""
@@ -845,6 +921,7 @@ def read(target, page=1, page_chars=PAGE_CHARS, toc=None, lib=None):
             "fission180://examples/golden/<id>." % (target,)
         )
     kind, rel, anchor = parsed
+    page_chars = page_chars or (USER_PAGE if str(rel).startswith("user/") else PAGE_CHARS)
     if kind == "doc" and rel in ("index", "index.md") and lib.doc(rel) is None:
         text = index_text(lib)
         pages = _pages(text, page_chars)
@@ -914,7 +991,7 @@ def read(target, page=1, page_chars=PAGE_CHARS, toc=None, lib=None):
         lines = text.split("\n")
         text = "\n".join(lines[sec["start"] : sec["end"]]).strip("\n")
         section_title = sec["title"]
-    pages = _pages(text, page_chars)
+    pages = _pages(served(text), page_chars)
     page = min(max(1, int(page)), len(pages))
     out = {
         "uri": doc.uri + ("#" + anchor if anchor else ""),
@@ -1185,7 +1262,19 @@ def tool_answer(tool, args, lib=None):
                 len(found["results"]),
                 found["total"],
             )
-            return head + "\n" + _compact(found), False
+            rows = [
+                "%s%s  %s\n  %s"
+                % (
+                    r["path"],
+                    "" if r["anchor"] == "top" else "#" + r["anchor"],
+                    r["section"]
+                    if r["section"] == r["document"]
+                    else "%s: %s" % (r["document"], r["section"]),
+                    r["snippet"],
+                )
+                for r in found["results"]
+            ]
+            return head + "\n" + "\n".join(rows), False
         if tool == "docs_read":
             target = args.get("path", "")
             if args.get("section") and "#" not in target:

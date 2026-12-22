@@ -83,6 +83,8 @@ class ExtraPanel(pickpanel.PickPanel):
                 self.picks.setdefault(role, []).extend((obj, n) for n in names)
         self.study_names = {b.Name for b in sim.chosen_bodies(study)}
         self.units = panels.doc_units(doc)
+        if item is None and "mass" in self.opts:  # (1 kg, or 1 lb in a design in inches)
+            self.opts["mass"] = score.unit_factor("mass", self.units.get("mass"))
         self.form.setObjectName("Fission180SimExtraPanel")
         self.fields, self.rows, self.selects = {}, {}, {}
         self.active = self.boxes[0][0]
@@ -195,7 +197,8 @@ class ExtraPanel(pickpanel.PickPanel):
 
     def _build_point_mass(self):
         self._box("to")
-        self._number("mass", "Mass", self.opts["mass"], "mass", "kg, g, t, lb or oz")
+        self._number("mass", "Mass", self.opts["mass"], "mass", 
+                     "Another unit can be typed with the number: 500 g, 2 lb, 8 oz")
         self.follow_point = not self.editing  # (the faces' middle until a point is typed)
         self._point_rows()
 
@@ -544,7 +547,8 @@ class ExtraPanel(pickpanel.PickPanel):
         try:
             if self.kind == "point_mass_auto":
                 mass, _at = extras.bodies_mass(self.study, [b for b, _s in self.picks["body"]])
-                return "They weigh %s kg." % core.fmt(mass)
+                shown = score.format_quantity(mass, "mass", 4, self.units.get("mass"))
+                return "They weigh %s." % shown
             if self.kind == "bolt_connector":
                 frame = extras.frame_of(opts, self.picks["head"], self.picks["nut"])
                 text = "Bolt %s mm, %s mm long" % (

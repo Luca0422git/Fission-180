@@ -37,6 +37,11 @@ def _owners(piece, shape):
     return sorted(share, key=lambda name: -share[name])
 
 
+def has_thread_faces(shape):
+    """Whether the solid has faces that wind (a modeled thread, a spring): slow to measure."""
+    return any(f.Surface.TypeId == "Part::GeomBSplineSurface" for f in shape.Faces)
+
+
 def _on(face):
     import Part
 
@@ -52,12 +57,17 @@ def _on(face):
 def rows(pair_shapes, common, bodies):
     """[{"box_mm", "depth_mm", "faces": {label: [...]}}] of one overlapping pair. pair_shapes:
     the two bodies' solids in design coordinates; bodies: the two bodies."""
+    from .. import kernel_limit
+
     out = []
     pieces = places_of(common)
     named = [{}, {}]
     kept = []
     for piece in pieces[:MOST_PLACES]:
         owners = [_owners(piece, shape)[:MOST_FACES] for shape in pair_shapes]
+        for i in (0, 1):  # (a thread's faces wind round: nothing is picked or moved by one, and
+            # measuring them all to name one took most of the answer's time)
+            owners[i] = [n for n in owners[i] if not kernel_limit.winds(pair_shapes[i].getElement(n))]
         for i in (0, 1):
             named[i].update(dict.fromkeys(owners[i]))
         kept.append((piece, owners))
@@ -72,14 +82,7 @@ def rows(pair_shapes, common, bodies):
                 found = {}
         refs.append(found)
     for piece, owners in kept:
-        low, high = _box(piece)
-        size = [h - l for l, h in zip(low, high)]
-        row = {
-            "volume_mm3": _r(piece.Volume),
-            "box_mm": {"min": [_r(v) for v in low], "max": [_r(v) for v in high]},
-            "thinnest_mm": _r(min(size)),
-            "thinnest_along": "xyz"[size.index(min(size))],
-        }
+        row = _place(piece, piece.Volume)
         row["faces"] = {}
         for i in (0, 1):
             faces = []
@@ -103,6 +106,17 @@ def rows(pair_shapes, common, bodies):
     return out
 
 
+def _place(piece, volume):
+    low, high = _box(piece)
+    size = [h - l for l, h in zip(low, high)]
+    return {
+        "volume_mm3": _r(volume),
+        "box_mm": {"min": [_r(v) for v in low], "max": [_r(v) for v in high]},
+        "thinnest_mm": _r(min(size)),
+        "thinnest_along": "xyz"[size.index(min(size))],
+    }
+
+
 def _box(piece):
     box = gf.tight_box(piece)
     return (box.XMin, box.YMin, box.ZMin), (box.XMax, box.YMax, box.ZMax)
@@ -118,7 +132,7 @@ def add(pairs, chosen, shapes, fine=()):
     places. chosen: the bodies compared, shapes: their solids, both in the order given. fine:
     pairs of labels that overlap as they should (a screw's thread): there is nothing to move, so
     their places are not worked out."""
-    from .. import log
+    from .. import log, overlap_rays
 
     found = []
     for a, b, volume, common in pairs:
@@ -132,8 +146,15 @@ def add(pairs, chosen, shapes, fine=()):
             if len(ones) == 1 and len(others) == 1:
                 try:
                     i, j = ones[0], others[0]
-                    row["count"] = len(common.Solids)
-                    row["places"] = rows((shapes[i], shapes[j]), common, (chosen[i], chosen[j]))
+                    # (two threads: one place; their faces took as long as the check itself, and
+                    # a fit was looked for twelve times in 7 minutes: blind round 3)
+                    winds = has_thread_faces(shapes[i]) and has_thread_faces(shapes[j])
+                    if winds or overlap_rays.is_columns(common):
+                        row["count"], row["places"] = 1, [_place(common, volume)]
+                    else:
+                        both = (shapes[i], shapes[j])
+                        row["count"] = len(common.Solids)
+                        row["places"] = rows(both, common, (chosen[i], chosen[j]))
                 except Exception as exc:
                     log("AI: where %s and %s overlap was not found (%s)" % (a, b, exc))
             else:

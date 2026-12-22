@@ -10,6 +10,8 @@ Dimension a drawing view. Without type, as Fusion's Dimension command infers it 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `view` | string |  |  |  | the view |
@@ -18,10 +20,10 @@ Dimension a drawing view. Without type, as Fusion's Dimension command infers it 
 | `origin` | object |  |  |  | ordinate: the point the values count from |
 | `origin.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `origin.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
-| `origin.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `origin.radius` | number or string |  |  | > 0 | circles / arcs: the radius (model mm) |
 | `axis` | `x` \| `y` \| `both` |  | `"both"` |  | ordinate: which values |
 | `from` | string |  |  |  | baseline / chain: the dimension to go on from |
-| `at` | array of 2 numbers | mm |  |  | text position (ordinate: the values' lines) [x, y] on the sheet (mm from its bottom left corner) |
+| `at` | array of 2 numbers | mm |  |  | the number's middle (its line runs 3.5 mm below it, right of an upright one; ASME: through it; ordinate: the values' lines) [x, y] on the sheet (mm from its bottom left corner) |
 
 ## Answer
 
@@ -58,7 +60,7 @@ The call:
 The answer:
 
 ```text
-Done: dimension on Base View: DistanceX 'Dimension': 60 (written '60'); it measures line (-30, 5)-(30, 5).
+Done: dimension on Base View: DistanceX 'Dimension': 60 (written '60', at [265, 234.5]); it measures line (-30, 5)-(30, 5).
 ```
 
 ## More argument examples

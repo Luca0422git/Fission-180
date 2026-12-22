@@ -141,6 +141,35 @@ def round_part():
     return b
 
 
+def raised_part():
+    """A plate with a raised block on it: an inner corner all round the block's foot. Returns
+    the builder."""
+    tp.new_design("Raised")
+    b = ws.builder()
+    ws.build(
+        b,
+        {"op": "sketch", "id": "s1", "plane": "XY", "geometry": [{"rect": [0, 0, 60, 44]}]},
+        {"op": "extrude", "id": "e1", "profile": "s1", "distance": 8},
+        {
+            "op": "sketch",
+            "id": "s2",
+            "plane": "XY",
+            "offset": 8,
+            "geometry": [{"rect": [15, 13, 45, 31]}],
+        },
+        {"op": "extrude", "id": "e2", "profile": "s2", "distance": 6, "operation": "join"},
+        {
+            "op": "fillet",
+            "id": "f1",
+            "radius": 6,
+            "edges": {"type": "line", "parallel": [0, 0, 1], "at": {"axis": "z", "value": 11},
+                      "count": 4},
+        },
+        {"op": "cam_setup", "id": "setup", "stock": STOCK},
+    )
+    return b
+
+
 def operation(b, kind, tool, **pick):
     """Add and generate the operation (as OK in its dialog does)."""
     from fission180 import manufacture, manufacture_ui
@@ -407,6 +436,34 @@ def contour3d():
         except Exception:
             pass
         leave()
+
+
+BALL6 = {"type": "ball", "diameter": 6}
+
+
+@tp.picture("cam_scallop.png")
+def scallop():
+    b = round_part()
+    return toolpath_picture(b, operation(b, "scallop", BALL6, options={"passes": {"stepover": 2}}))
+
+
+@tp.picture("cam_pencil.png")
+def pencil():
+    b = raised_part()
+    return toolpath_picture(b, operation(b, "pencil", BALL6))
+
+
+@tp.picture("cam_spiral.png")
+def spiral():
+    b = round_part()
+    return toolpath_picture(b, operation(b, "spiral", BALL6, options={"passes": {"stepover": 2}}))
+
+
+@tp.picture("cam_radial.png")
+def radial():
+    b = round_part()
+    options = {"passes": {"angular_step": 10, "inner_limit": 3}}
+    return toolpath_picture(b, operation(b, "radial", BALL6, options=options))
 
 
 # -- DRILLING ----------------------------------------------------------------------------------

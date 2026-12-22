@@ -10,13 +10,15 @@ Put a joint at an angle (degrees) and / or slide distance (mm), within its limit
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `joint` (required) | string |  |  |  | the joint |
 | `angle` | number | deg |  |  | (degrees) |
-| `slide` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `slide` | number or string |  |  |  | (mm) |
 | `lock` | boolean |  |  |  |  |
-| `interference` | boolean |  | `false` |  | also answer which parts overlap there |
+| `interference` | boolean |  | `false` |  | also answer which parts overlap there, and at three places on the way |
 
 ## Answer
 
@@ -55,7 +57,7 @@ The call:
 The answer:
 
 ```text
-Done: Revolute 1 at angle 45 degrees. Moved: Wheel turned 45 degrees about [0, 0, 1]. Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).
+Done: Revolute 1 at angle 45 degrees (was 0). Moved: Wheel turned 45 degrees about [0, 0, 1]. Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).
 ```
 
 ## More argument examples
@@ -65,5 +67,6 @@ Done: Revolute 1 at angle 45 degrees. Moved: Wheel turned 45 degrees about [0, 0
 
 ## See also
 
+- Recipe: [a real hinge (knuckles, pin, play), on a lid that swings open](fission180://docs/recipes/hinge-with-pin.md)
 - Recipe: [an assembly that moves (hinge, linked slider, stop)](fission180://docs/recipes/hinged-assembly.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

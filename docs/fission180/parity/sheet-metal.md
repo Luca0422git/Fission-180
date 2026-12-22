@@ -126,8 +126,10 @@ a radius of 0 gives a sharp inside corner (the inner cylinder collapses to a lin
   (`sheetmetal_weld.py`): Arc Weld is the mitred corner itself; Linear and Laser Weld are now
   cut directly in the folded part (smooth lofts around each bend, no unfold / refold): a
   four-corner tray takes 0.84 s instead of 5 s (0.3 s without reliefs). The goldens
-  `sheetmetal_edge_flange_miter` (2222.67736 -> 2216.15779), `_miter_outside` (-> 2315.87018)
-  and `_tray` (-> 2867.64005) changed because their corners now carry the rule's Round 4 mm
+  `sheetmetal_edge_flange_miter` (2222.67736 -> 2216.05883), `_miter_outside` (-> 2315.77122)
+  and `_tray` (-> 2867.24421; 0.09896 less a corner than first, since the relief also takes the
+  plate's two small teeth between the bends' ends, 2026-12-22; a Corner Closure's own Round
+  relief leaves them) changed because their corners now carry the rule's Round 4 mm
   relief; `sheetmetal_weld_linear_folded` (2220.66596 -> 2220.36688) because the direct cut is
   exact where the refolded one was off by a sliver. The 3-bend corner relief is kept on the
   step for the flat pattern only (gap below).
@@ -255,15 +257,54 @@ Checked by `Fission180Tests/headless/sheet_metal_tab_check.py`:
 
 - **Bend relief beside sheet that stays.** A flange that runs to an end of its edge where the
   sheet goes on beside it (an L's inside corner, a notch) gets the rule's bend relief there
-  (`sheetmetal_form._side_reliefs`), along the whole bend; edge flanges and contour flanges on
-  an edge, not hems. Not where two flanges meet (mitred), nor where the relief would cut a
-  narrow tab off. A saved design gets them at its next recompute. How Fusion shapes this one
-  relief is not confirmed.
+  (`sheetmetal_form._side_reliefs`), along the whole bend; edge flanges, contour flanges on an
+  edge and hems. Not where two flanges meet (mitred), nor where the relief would cut a narrow
+  tab off. How Fusion shapes this one relief is not confirmed.
+- **Saved designs keep their shape.** A flange or hem carries the rules it was made by
+  (`sheetmetal_since.py`, a hidden number). One from a file without it goes on without that
+  relief, Fission 180 says so once, and editing the step (dialog or AI) adds the relief. That
+  Fusion's own steps keep the version that made them is from general knowledge: three searches
+  did not confirm it. **A later change of what a saved flange or hem builds goes the same way.**
 - **Steps keep their edges.** Deleting a step (a hole, say) between a flange and a later sheet
   metal step turned the later one red, suppressing it suppressed the later one too, and the
   later one could not be moved before it, though its edges are the first flange's. The timeline
-  now finds the step that really made a picked edge or face (`timeline_ops._makers`) for the
-  sheet metal steps, and picks are found again by their place.
+  now finds the step that really made a picked edge or face (`step_makers.py`, for every
+  tool's picks), and picks are found again by their place.
 - **Copies are sheet metal.** Create Copy, a mirrored or patterned body and a piece of Split
   Body follow the first body's rule (`sheetmetal.follow_copied`): they take flanges and a flat
-  pattern. Before they were plain solids.
+  pattern. Before they were plain solids. A mirrored component too (its flat is the other hand).
+- **Something standing on the sheet is always told.** A boss under 0.2 % of the part's volume (6 mm
+  wide on 300 x 200 mm) was left out of the flat pattern without a word.
+- **STEP parts of free-form faces.** Some programs write every wall and bend as a B-spline
+  surface. Convert to Sheet Metal builds such a part again from planes and cylinders (within
+  1e-4 mm, `true_faces.py`) when it cannot be converted as it is; the DXF gets real circles.
+  Walls that are only nearly flat are still refused. The AI's type "plane", normal and parallel
+  take a flat free-form face.
+- **A flat pattern folds back into its part.** At a mitred corner the part's flanges end at a
+  slant; the piece is cut square. Made from the side outside the bends it kept the longer side's
+  outline, and bent up the flanges ran into each other (2 mm steel, the rule's own gap: 10 mm3, at
+  half that gap 49 mm3). Such an end is now cut where both sides of the sheet have material
+  (`sheetmetal_foldback.py`), so either side gives the same piece. Other slanted edges (a chamfer,
+  a weld preparation) keep the larger outline. When an end cannot be cut back or checked, the flat
+  pattern says so: when it opens, in its tooltip, at export, in `check_design`. How Fusion cuts
+  such an end is not confirmed.
+- **No teeth in a corner.** A miter gap wider than the corner relief reaches left the plate's
+  corner standing between the two bends. An edge flange's relief now goes on to both bends' ends
+  (`sheetmetal_relief._tips`); Corner Closure's is as it was. Saved flanges keep theirs (above).
+- **Later steps follow a changed corner relief.** It gives the sheet's faces other numbers;
+  FreeCAD then points a sketch on a flange or a corner fillet, even one behind a hole, at another
+  face or edge. `picks.py` now looks at every pick behind a step whose numbers are new.
+- **A step in red.** The flat pattern is laid flat as the body is without that step (FreeCAD left
+  it as it was before the change) and says which step is missing.
+- **A rule follows a parameter.** A rule's length takes one of the design's parameters or a
+  formula with them ("sheet", "gap * 2"), in the dialog and through the AI; the bodies follow it,
+  and Change Parameters knows the parameter is used (`sheetmetal_formulas.py`, a hidden property
+  of the rule store). Plastic rules too. Thickness and a parameter in one formula are refused; a
+  library rule keeps the number. An addition: people say Fusion's rules take no user parameters
+  (a forum post, not checked in today's Fusion).
+- **Another face for a flat pattern.** `edit_step` with `face` lays it from another face, and
+  `get_step` tells which it lies on. In the window: Edit Flat Pattern (the FLAT PATTERN tab, or a
+  right-click in the browser), the face as a pick box, the part shown laid flat from it, one undo
+  step. Fusion's help only knows deleting it and making it again (that drops its drawing views).
+- **Many flanges at once.** The tools of a corner relief are worked out once and moved to the
+  corners like it; only flanges whose boxes meet are intersected.

@@ -566,6 +566,8 @@ def implementation(kind, options):
     kind_type = options["pattern_type"]
     if kind_type == "faces":
         return "engine"
+    if options.get("crowded"):
+        return "engine"  # (the dialog: only Fission 180's can wait for OK, pattern_light.crowded)
     used = {"rectangular": ("direction", "direction2"), "circular": ("axis",), "mirror": ("plane",)}
     if any(not option_frame(options, key).isIdentity() for key in used.get(kind, ())):
         return "engine"  # FreeCAD's own read another body's reference as if it were this one's
@@ -674,6 +676,10 @@ def check(kind, options):
         from . import component_pattern
 
         component_pattern.check(kind, options)
+    elif ptype == "construction":  # construct_pattern.py
+        from . import construct_pattern
+
+        construct_pattern.check(kind, options)
     else:
         raise PatternError("Unknown pattern type %r." % ptype)
     core.check_total(total_instances(kind, options))
@@ -706,11 +712,7 @@ def check(kind, options):
         if int(options["quantity"]) < 1:
             raise PatternError("The quantity must be at least 1.")
         core.check_distance(options["quantity"], options["distance"])
-        start = options.get("start_point")
-        if start is not None and not (-1e-9 <= float(start) <= 1.0 + 1e-9):
-            raise PatternError(
-                "The start point is a share of the path: 0 (its start) to 1 (its end)."
-            )
+        _check_start(options.get("start_point"))
     else:
         raise PatternError("Unknown pattern %r." % kind)
     if options.get("compute", "optimized") not in ("optimized", "identical", "adjust"):
@@ -735,6 +737,13 @@ def build(kind, options, feature=None, name=None):
         from . import component_pattern
 
         return component_pattern.build(kind, options, feature, name)
+    if options["pattern_type"] == "construction":
+        from . import construct_pattern
+
+        return construct_pattern.build(kind, options, feature, name)
+    if feature is not None and _is_construction_pattern(feature):
+        remove(feature)  # the copies were planes, axes or points
+        feature = None
     if feature is not None and _is_component_pattern(feature):
         remove(feature)  # the copies were instances of a component
         feature = None
@@ -1198,6 +1207,11 @@ def remove(feature):
         from . import component_pattern
 
         component_pattern.remove(feature)
+        return
+    if _is_construction_pattern(feature):
+        from . import construct_pattern
+
+        construct_pattern.remove(feature)
         return
     from . import modify_bodies
 
@@ -1707,7 +1721,12 @@ def _update_engine(obj, kind, options):
     _enum_set(obj, "Orientation", options["orientation"])
     _enum_set(obj, "ComputeOption", options.get("compute", "optimized"))
     start = options.get("start_point")
+    formula = _formula(options, "start_point", obj.Document) if kind == "path" else ""
+    if not formula:
+        _expr(obj, "StartPoint", "")  # (first: a bound one puts its old value back)
     _set(obj, "StartPoint", -1.0 if start is None else float(start))
+    if formula:
+        _expr(obj, "StartPoint", formula)
     tolerance = float(options.get("stitch_tolerance", 1.0) or 1.0)
     if (
         "StitchTolerance" in obj.PropertiesList
@@ -1765,7 +1784,9 @@ def read_engine(obj):
     options["orientation"] = _enum_get(obj, "Orientation")
     options["compute"] = _enum_get(obj, "ComputeOption")
     start = float(getattr(obj, "StartPoint", -1.0))
-    options["start_point"] = start if start >= 0.0 else None
+    # (a formula that gives less than 0 is refused in words, not "nearest the objects")
+    bound = "StartPoint" in dict(obj.ExpressionEngine)
+    options["start_point"] = start if start >= 0.0 or bound else None
     for prop, key in (
         ("Direction", "direction"),
         ("Direction2", "direction2"),
@@ -2391,8 +2412,14 @@ def _length_between(edge, a, b):
         return abs(b - a)
 
 
+def _check_start(start):
+    if start is not None and not (-1e-9 <= float(start) <= 1.0 + 1e-9):
+        raise PatternError("The start point is a share of the path: 0 (its start) to 1 (its end).")
+
+
 def path_placements(options, tools, center=None):
     path = _Path(option_path(options))
+    _check_start(options.get("start_point"))  # (a parameter may drive it)
     if options.get("start_point") is not None:
         start = float(options["start_point"]) * path.total
     else:
@@ -2465,6 +2492,10 @@ def read(feature):
         from . import component_pattern
 
         options = component_pattern.read(feature)
+    elif _is_construction_pattern(feature):
+        from . import construct_pattern
+
+        options = construct_pattern.read(feature)
     elif is_body_pattern(feature):
         options = read_body_pattern(feature)
     elif feature.TypeId == ENGINE:
@@ -2572,6 +2603,12 @@ def objects_center(options, base=None):
     box = None
     for obj, sub in options.get("objects") or []:
         try:
+            if options.get("pattern_type") == "construction":  # (no size: its place counts)
+                import FreeCAD
+
+                found = FreeCAD.BoundBox(obj.getGlobalPlacement().Base, 1.0)
+                box = found if box is None else box.united(found)
+                continue
             if obj.TypeId == "PartDesign::Body":
                 step = base if base is not None and owner_body(base) is obj else obj.Tip
                 shape = step.Shape.copy()  # a step's shape is in body coordinates
@@ -2768,9 +2805,18 @@ def base_of(feature):
     before the pattern in the timeline)."""
     if is_body_pattern(feature):
         return source_step(feature)
-    if _is_component_pattern(feature):
+    if _is_component_pattern(feature) or _is_construction_pattern(feature):
         return None
     return getattr(feature, "BaseFeature", None)
+
+
+def _is_construction_pattern(obj):
+    try:
+        from . import construct_pattern
+
+        return construct_pattern.is_construction_pattern(obj)
+    except Exception:
+        return False
 
 
 def _is_component_pattern(obj):
@@ -3414,6 +3460,9 @@ def _follow_components(doc):
         from . import component_pattern
 
         changed = component_pattern.follow_counts(doc) or changed
+        from . import construct_pattern
+
+        changed = construct_pattern.follow_counts(doc) or changed
     except Exception as exc:
         App.Console.PrintLog("[Fission 180] patterns of components not matched: %s\n" % exc)
     try:

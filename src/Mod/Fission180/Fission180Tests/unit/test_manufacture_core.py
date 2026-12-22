@@ -243,8 +243,8 @@ class Operations(unittest.TestCase):
         self.assertTrue(core.op_options("adaptive2d")["passes"]["stock_to_leave"])
         self.assertEqual(core.op_options("drill")["heights"]["bottom"]["from"], "hole_bottom")
         with self.assertRaises(core.CamError) as caught:
-            core.op_options("pencil")
-        self.assertIn("pencil", str(caught.exception))
+            core.op_options("steep_shallow")
+        self.assertIn("Steep and Shallow", str(caught.exception))
 
     def test_refusals(self):
         said = core.op_problems("contour2d", core.op_options("contour2d"), {})
@@ -1160,6 +1160,94 @@ class Simulation(unittest.TestCase):
         self.assertEqual(play.position, (10.0, 10.0, -2.0))
         play.step_moves(5)
         self.assertTrue(play.done())
+
+
+class InInches(unittest.TestCase):
+    """A design in inches starts with round numbers of inches, not with 0.394 in and
+    23.62 in/min (10 mm and 600 mm/min)."""
+
+    def round(self, mm, what):
+        size = mm / 25.4
+        near = min(abs(size * n - round(size * n)) / n for n in (1000.0, 64.0, 10000.0))
+        self.assertLess(near, 1e-6, "%s: %.5f in" % (what, size))
+
+    def test_heights_and_passes(self):
+        for kind in core.OPERATIONS:
+            made = core.op_options(kind, None, "in")
+            offsets = {key: made["heights"][key]["offset"] / 25.4 for key in core.HEIGHT_KEYS}
+            self.assertAlmostEqual(offsets["clearance"], 0.5)
+            self.assertAlmostEqual(offsets["retract"], 0.25)
+            self.assertAlmostEqual(offsets["feed"], 0.25)
+            self.assertAlmostEqual(
+                made["passes"]["tolerance"] / 25.4, 0.004 if "adaptive" in kind else 0.0004
+            )
+            for key, value in made["passes"].items():
+                if key in core.START_LENGTHS["passes"] + ("tolerance", "pitch_diameter_offset"):
+                    self.round(value, (kind, key))
+            for height in made["heights"].values():
+                self.round(height["offset"], kind)
+            for key in core.START_LENGTHS["tabs"]:
+                self.round(made["geometry"]["tabs"][key], (kind, key))
+            self.assertEqual(core.op_options(kind, made), made)  # (kept as they are, read again)
+
+    def test_what_is_given_wins_and_millimetres_stay(self):
+        given = {"heights": {"retract": {"from": "stock_top", "offset": 3.0}}, "geometry": {"tabs": True}}
+        made = core.op_options("contour2d", given, "in")
+        self.assertEqual(made["heights"]["retract"]["offset"], 3.0)
+        self.assertAlmostEqual(made["heights"]["clearance"]["offset"], 12.7)
+        self.assertEqual((made["geometry"]["tabs"]["on"], made["geometry"]["tabs"]["width"]), (True, 6.35))
+        self.assertEqual(core.op_options("contour2d")["heights"]["clearance"]["offset"], 10.0)
+        self.assertEqual(core.op_options("contour2d", None, "cm"), core.op_options("contour2d"))
+        self.assertEqual(core.setup_options()["stock"]["side"], 1.0)
+
+    def test_the_stock_of_a_setup(self):
+        stock = core.setup_options(None, "in")["stock"]
+        for key in core.START_STOCK:
+            self.round(stock[key], key)
+        self.assertAlmostEqual(stock["side"] / 25.4, 0.04)
+        self.assertAlmostEqual(stock["all"]["xn"] / 25.4, 0.04)
+        self.assertAlmostEqual(stock["width"] / 25.4, 4.0)
+
+    def test_feeds(self):
+        cutting = core.no_tool("in")["cutting"]
+        self.assertEqual([round(cutting[k] / 25.4, 6) for k in core.FEED_KEYS], [24, 24, 8, 12])
+        self.assertEqual(core.no_tool()["cutting"]["cutting_feed"], 600.0)
+        tools = core.sample_library("in")
+        self.assertGreater(len(tools), 30)
+        for t in tools:
+            if t["type"] == "tap":  # (a tap's feed is its pitch a turn, exactly)
+                self.assertAlmostEqual(
+                    t["cutting"]["cutting_feed"], t["cutting"]["spindle_speed"] * t["pitch"], 2
+                )
+                continue
+            for key in (None,) + tuple(core.STOCK_MATERIALS):
+                data = core.preset_data(t, key) if key else t["cutting"]
+                for feed in core.FEED_KEYS:
+                    size = data[feed] / 25.4
+                    self.assertAlmostEqual(size, round(size), 6, "%s %s %s" % (t["name"], key, feed))
+                    self.assertGreaterEqual(size, 1.0)
+                for step in ("stepdown", "stepover"):
+                    self.round(data[step], (t["name"], key, step))
+
+
+class HeightsInsideTheStock(unittest.TestCase):
+    """The tool goes to these heights at rapid speed: below the stock's top it can break."""
+
+    HEIGHTS = {"clearance": 5.0, "retract": 2.0, "feed": -3.0, "top": -4.0, "bottom": -9.0}
+
+    def test_only_what_is_reached_fast(self):
+        self.assertEqual(core.heights_inside("pocket2d", self.HEIGHTS, 0.0), ["feed"])
+        self.assertEqual(core.heights_inside("parallel", self.HEIGHTS, 0.0), [])
+        self.assertEqual(core.heights_inside("parallel", self.HEIGHTS, 3.0), ["retract"])
+        self.assertEqual(core.heights_inside("pocket2d", self.HEIGHTS, -3.0), [])  # (on it)
+
+    def test_said_in_plain_words(self):
+        text = core.heights_inside_text(["feed"], self.HEIGHTS, 0.0)
+        self.assertTrue(text.startswith("The Feed Height (-3 mm) is inside the stock"), text)
+        self.assertIn("Raise it over the stock", text)
+        text = core.heights_inside_text(["retract", "feed"], self.HEIGHTS, 4.0)
+        self.assertIn("The Retract Height (2 mm) and Feed Height (-3 mm) are inside", text)
+        self.assertEqual(core.heights_inside_text([], self.HEIGHTS, 0.0), "")
 
 
 if __name__ == "__main__":

@@ -360,8 +360,21 @@ def _home_panel():
     return vr_home_steps.home_panel()
 
 
-ai_home.done = lambda: a.hands().done() and _home_panel() is not None and _home_panel().visible
-ai_home.done_what = "the Home tab in front: VR shows the Home screen, the AI panel too"
+def _as_on_desktop():
+    """The AI panel has the dock's size of now and stands where that size puts it. (The dock
+    gets another size as Home comes to the front; the panel follows with its next picture, which
+    comes later the slower a picture is: a laser aimed before that missed the transcript.)"""
+    from fission180 import vr_ai, vr_ai_core, vr_panels
+
+    panel = _panel()
+    if panel is None or panel._region() != panel._rect:
+        return False
+    where = vr_ai_core.panel_pose(vr_ai.dialog_sizes(a.ctx()), (panel.width_m, panel.height_m), vr_panels.hand_frame())
+    return all(abs(p - q) < 1e-6 for p, q in zip(where[0], panel.pose[0]))
+
+
+ai_home.done = lambda: a.hands().done() and _home_panel() is not None and _home_panel().visible and _as_on_desktop()
+ai_home.done_what = "the Home tab in front: VR shows the Home screen, the AI panel too, in the dock's new size"
 
 
 def _menu_spot():
@@ -441,7 +454,8 @@ def _design_back():
 
     import FreeCAD as App
 
-    return _home_panel() is None and vr_home_steps.shows(App.getDocument(S["design_doc"]))
+    return _home_panel() is None and vr_home_steps.shows(App.getDocument(S["design_doc"])) \
+        and _as_on_desktop()
 
 
 ai_design_back.done = _design_back

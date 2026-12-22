@@ -526,7 +526,12 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         result = split
     steps = step_faces(base, faces, slabs, result)
     smooth = _tangent_neighbours(base, faces)
-    if steps:
+    from . import kernel_limit
+
+    # The end of a thread, pulled: the thread's helicoids cannot be carried on (OpenCASCADE
+    # tried for minutes, 2026-12-22): the end grows straight on, with the outline it has.
+    wound = kernel_limit.winding_neighbours(base, faces) if steps else []
+    if steps and not wound:
         healed = extend_neighbours(result, steps, refine)
         if healed is not None and not _near_steps(result, healed, steps, distance):
             healed = None
@@ -546,7 +551,8 @@ def _move(base, faces, distance, refine=True, report=None, pieces=None):
         result = _keep_inside_neighbours(base, result, faces, smooth, refine)
         if steps:  # the neighbour going on along its surface may have closed the step
             steps = step_faces(base, faces, slabs, result)
-    if steps and not _clean(result) and _clean(base):
+    exact = wound and all(flat_faces.flat(face) for face in faces)  # (prisms: nothing to doubt)
+    if steps and not exact and not _clean(result) and _clean(base):
         # the step's side runs through its neighbour (a wavy wall pulled out next to flat
         # ones): isValid() does not see it, but later steps go wrong on such a part
         raise PressPullError(

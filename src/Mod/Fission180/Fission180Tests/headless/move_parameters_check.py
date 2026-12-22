@@ -64,7 +64,7 @@ def run():
 
     call("move_copy", {"bodies": ["Primitive1"], "move_type": "free", "dx": 5})
     step = [o for o in doc.Objects if move.is_move(o)][0].Name
-    answer = call("list_parameters", {})
+    answer = call("list_parameters", {"step": step})  # (one step: rows, not a line)
     data = json.loads(answer["text"][answer["text"].index("{") :])
     labels = [r["label"] for r in data.get("model", []) if r["step"] == step]
     want = ["X Distance", "Y Distance", "Z Distance", "X Angle", "Y Angle", "Z Angle"]

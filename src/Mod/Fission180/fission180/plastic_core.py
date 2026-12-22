@@ -93,6 +93,7 @@ LIBRARY = (
     _mm("FDM PETG 2 mm", "PETG", "2.0", "0.8", "6.0", "0.0", "0.0", "0.3"),
 )
 DEFAULT_RULE = LIBRARY[0]["name"]
+DEFAULT_RULE_INCH = LIBRARY[1]["name"]  # in a design in inches
 
 # Allowable strain (%) for the snap fit check, typical published values (G).
 ALLOWABLE_STRAIN = {

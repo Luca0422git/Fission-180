@@ -557,7 +557,13 @@ def cam_edit(ctx, args):
             from ..ops import manufacture_ops
 
             refs = manufacture_ops._refs(builder, dict(picks, id=target.Name), setup)
-            cam.update_operation(target, refs=refs)
+            options = None
+            given = (args.get("options") or {}).get("geometry") or {}
+            if cam.op_data(target)["kind"] in core.BOUNDARY_KINDS and "boundary" not in given:
+                # (what is picked for a 3D strategy is its Machining Boundary)
+                now = cam.op_data(target)["options"]
+                options = core.merge(now, {"geometry": {"boundary": "selection"}})
+            cam.update_operation(target, refs=refs, options=options)
         if "suppressed" in args:
             cam.set_suppressed(target, bool(args["suppressed"]))
         if "move" in args and not cam.move_operation(target, -1 if args["move"] == "up" else 1):
@@ -977,7 +983,11 @@ def cam_post(ctx, args):
     for seen in (against or {}).values():
         check["problems"] = list(check["problems"]) + seen["wrong"]
         check["notes"] = list(check["notes"]) + seen["said"]
-    if against is None:
+    if against is None:  # (too long to be played)
+        from ... import manufacture_check
+
+        unplayed = manufacture_check.not_played(chosen)
+        check["problems"] = list(check["problems"]) + unplayed
         check["notes"] = list(check["notes"]) + [
             "Not compared with the part: cam_simulate does that."
         ]
@@ -1006,6 +1016,7 @@ def cam_post(ctx, args):
         else "the checker found no problem"
     )
     said = [s for seen in (against or {}).values() for s in seen["wrong"] + seen["said"]]
+    said += unplayed if against is None else []
     if said:
         if not check["problems"]:
             verdict = "the checker found no problem in the program itself, but read this first"

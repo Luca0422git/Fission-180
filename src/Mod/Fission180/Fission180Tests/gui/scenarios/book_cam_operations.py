@@ -173,8 +173,8 @@ def adaptive_picked():
     )
     h.check(
         "the bottom is the pocket's floor",
-        (cam.view_counts().get("heights") or {}).get("bottom") == -6.0,
-        cam.view_counts(),
+        cam.field("z_bottom", QtWidgets.QLabel).text() == "Z -6 mm",
+        cam.field("z_bottom", QtWidgets.QLabel).text(),
     )
     h.check("ready", cam.message() == "", cam.message())
 

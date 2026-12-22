@@ -434,6 +434,47 @@ def says_where_open():
            "sides a hair too long are one closed area, open nowhere (%s)" % points)
 
 
+def outline_of_a_loft():
+    """A lofted board's outline as Intersect draws it (replay_03_surfboard): two splines of 1000
+    poles, their ends a millionth apart. Its loose ends took 9 s to look at, at every click."""
+    import os
+    import time
+
+    import Part
+    from fission180 import sketch_regions
+
+    shape = Part.Shape()
+    here = os.path.dirname(os.path.abspath(__file__))
+    shape.importBrep(os.path.join(os.path.dirname(here), "fixtures", "board_outline.brep"))
+    started = time.monotonic()
+    made = sketch_regions.bridges(shape.Edges)
+    took = time.monotonic() - started
+    _print(len(made) == 1 and took < 4.0,
+           "a lofted board's outline: its gap is closed, and quickly (%d, %.1f s)" % (len(made), took))
+    # the lighter copy Extrude's start test cuts the parts with (one cut took 13 s)
+    from fission180 import extrude_bodies
+
+    edge = shape.Edges[0]
+    chord = Part.LineSegment(edge.Vertexes[-1].Point, edge.Vertexes[0].Point).toShape()
+    face = Part.Face(Part.Wire([edge, chord]))
+    light = extrude_bodies._light_face(face)
+    poles = max(getattr(e.Curve, "NbPoles", 0) for e in light.Edges)
+    out = [p for p in light.OuterWire.discretize(97) if not face.isInside(p, 1e-6, True)]
+    _print(poles < 400 and 0.95 * face.Area < light.Area < face.Area and not out,
+           "Extrude's start test draws it lighter, just inside (%d poles, %.4f of the area)"
+           % (poles, light.Area / face.Area))
+    # (a half space that shares nothing with it, its side along the outline, and one with a half)
+    box = face.BoundBox
+    slab = light.extrude(V(0, 0, 0.01))
+    for start, share in ((box.XMin - 50, 0.0), (box.Center.x - 50, None)):
+        block = Part.makeBox(50, box.YLength + 20, 2, V(start, box.YMin - 10, -1))
+        got = block.common(slab).Volume / slab.Volume
+        want = block.common(face).Area / face.Area if share is None else share
+        _print(abs(got - want) < 0.01, "...and its share in a body is right (%.3f, %.3f)" % (got, want))
+    plain = Part.Face(Part.makePolygon([V(0, 0, 0), V(9, 0, 0), V(9, 9, 0), V(0, 0, 0)]))
+    _print(extrude_bodies._light_face(plain) is plain, "a plain profile is taken as it is")
+
+
 def main():
     from fission180 import sketch_area_fill
 
@@ -451,4 +492,5 @@ def main():
     curves_added_later()
     whole_on_the_front_plane()
     says_where_open()
+    outline_of_a_loft()
     print("profiles check done %d" % _count[0], flush=True)

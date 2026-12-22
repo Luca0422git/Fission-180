@@ -7,18 +7,20 @@ It builds the design step(s) `sketch` (the golden models' step language).
 
 ## What it does
 
-Create a sketch with closed shapes (and lines) in it, ready for extrude, revolve or hole. It becomes one timeline step; its id is the profile for the next tools. (rules: [sketches](fission180://docs/tools.md#help-sketches)) (rules: [geometry](fission180://docs/tools.md#help-geometry)) Every shape comes fully locked (rect, circle, slot; outlines: polyline, segments, line, polygon, ellipse), as a Fusion user leaves a sketch: level, square, tangent, equal and symmetric (about the sketch's axes) where drawn so, with named dimensions the answer lists: <name>.width, .height, .w1, .h1 (walls and steps, the thinnest first), .r, .x, .y; change one with set_sketch_dimension. A circle in the middle of a slot's end or of another circle sits on it: one pair of dimensions places both. A corner's coordinate may be a parameter too (["box_l", 0]): that corner then follows it. on: the id of a construction plane (construct_plane) to sketch on instead. auto_project (with face): the face's edges are projected into the sketch, as Fusion does. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
+Create a sketch with closed shapes (and lines) in it, ready for extrude, revolve or hole. It becomes one timeline step; its id is the profile for the next tools. (rules: [sketches](fission180://docs/tools.md#help-sketches)) (rules: [geometry](fission180://docs/tools.md#help-geometry)) Every shape comes fully locked (rect, circle, slot; outlines: polyline, segments, line, polygon, ellipse), as a Fusion user leaves a sketch: level, square, tangent, equal and symmetric (about the sketch's axes) where drawn so, with named dimensions the answer lists: <name>.width, .height, .w1, .h1 (walls and steps, the thinnest first), .r, .x, .y; change one with set_sketch_dimension. A circle in the middle of a slot's end or of another circle sits on it: one pair of dimensions places both. A corner's coordinate may be a parameter too (["box_l", 0]): that corner then follows it. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `plane` | `XY` \| `XZ` \| `YZ` |  |  |  |  |
-| `offset` | number or string |  | `0` |  | mm along the plane's normal (XZ: +Y, as in Fusion) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `offset` | number or string |  | `0` |  | mm along the plane's normal (XZ: +Y, as in Fusion) |
 | `face` | object |  |  |  | Instead of plane: the flat face to sketch on (one face). With plane and offset too: the sketch lies on that face (the face at that offset) in the plane's axes, and follows the face when the part changes (a pocket or a hole on a plate's top stays on top when the plate gets thicker). A selector picks faces or edges by their geometry, never by names like "Edge7": type, normal [x, y, z], parallel [x, y, z], along [x, y, z], radius, on_faces / not_on_faces (a face selector), at {"axis": "x"\|"y"\|"z", "value": "max"\|"min"\|mm} (or a list), loop outer \| inner (with on_faces), near [x, y, z] (the nearest one), all, any_of [selectors], count (always give it: the tool refuses a different number). Example: the 4 top edges of a box {"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}. The full rules: the server's instructions (Selectors) or get_help topic selectors. |
-| `on` | string |  |  |  | Instead of plane: the id of a construction plane to sketch on |
+| `on` | string |  |  |  | Instead of plane: the id of a construction plane (construct_plane) to sketch on |
 | `dimensions` | `sizes` \| `origin` \| `none` |  | `"sizes"` |  | how outlines are dimensioned: sizes = lengths of their sides; origin = every corner from the sketch's axes (a profile to revolve: radii and heights); none = only joined, still loose (rect, circle and slot always have theirs) |
-| `auto_project` | boolean |  |  |  | with face: project the face's edges into the sketch |
+| `auto_project` | boolean |  |  |  | with face: project the face's edges into the sketch, as Fusion does |
 | `geometry` (required) | array of objects |  |  |  | (rules: [geometry](fission180://docs/tools.md#help-geometry)) []: an empty sketch, for sketch_text next. |
 | `name` | string |  |  |  | a descriptive name for the new sketch: an unnamed body or sketch must be renamed before the next change |
 
@@ -93,6 +95,7 @@ Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. The body's size an
 - Recipe: [enclosure with a lid](fission180://docs/recipes/enclosure-with-lid.md)
 - Recipe: [an exploded-view video of an assembly (ANIMATION)](fission180://docs/recipes/exploded-view-video.md)
 - Recipe: [flange with a bolt circle](fission180://docs/recipes/flange-bolt-pattern.md)
+- Recipe: [a real hinge (knuckles, pin, play), on a lid that swings open](fission180://docs/recipes/hinge-with-pin.md)
 - Recipe: [an assembly that moves (hinge, linked slider, stop)](fission180://docs/recipes/hinged-assembly.md)
 - Recipe: [a laser-cut sheet metal bracket and its flat pattern (SHEET METAL)](fission180://docs/recipes/laser-cut-bracket.md)
 - Recipe: [lofted handle](fission180://docs/recipes/lofted-handle.md)
@@ -107,6 +110,7 @@ Done: AI: Sketch on face. Its id is 'Sketch2': 1 closed area. The body's size an
 - Recipe: [rebuild a part that has no timeline (reverse engineering)](fission180://docs/recipes/reverse-engineer.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md)
+- Recipe: [a sheet metal box with a lid, and the flat pieces of both (SHEET METAL)](fission180://docs/recipes/sheet-box-with-lid.md)
 - Recipe: [sheet-like U bracket (thin extrude with bends)](fission180://docs/recipes/sheet-like-part.md)
 - Recipe: [a sheet metal drawing with the flat pattern, a bend table and bend notes](fission180://docs/recipes/sheet-metal-drawing.md)
 - Recipe: [cantilever snap-fit hook](fission180://docs/recipes/snap-fit.md)

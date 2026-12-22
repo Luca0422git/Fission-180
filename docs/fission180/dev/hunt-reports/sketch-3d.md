@@ -2,7 +2,7 @@
 
 ## Next
 
-Both lists are built. Open: "Not done, not confirmed" below. After merging, run
+Both lists are built, nothing is open. After merging, run
 `tools/fission180/make_ai_docs.py`: until then the checks of the AI's generated pages say they are out of
 date (`sketch_project` has a new kind, `sketch_in_space` two new constraints, extrude's `to` takes a point).
 
@@ -132,7 +132,10 @@ under a constraint, a moved component, save and open, an old design left as it w
 
 - Autodesk's help cannot be opened from here: the exact look of Fusion's 3D value boxes, and whether Fusion
   adds constraints to a typed 3D line, are guesses (marked in `parity/sketch.md`).
-- The manipulator has no turning handles: a slanted plane is reached by typing the angle and the rise.
+- The manipulator's planes turn now (closed 2026-12-22, scenario `sketch3d_turned_plane`): drag one of
+  its three balls, 5 degrees a step; a click on a ball straightens them. The steps, the click and that
+  each command begins straight are **guesses**. A typed angle there places the line but is no
+  dimension, because the turned plane is no part of the sketch; its length is one.
 - Nothing here needs a full build.
 
 ## Tests run (2026-12-22, `origin/develop` had nothing new to merge)
@@ -150,6 +153,41 @@ under a constraint, a moved component, save and open, an old design left as it w
 
 One older check was changed because the behaviour changed on purpose: `sketch3d_follow` looked for the first
 tied 3D point, which is now the one on the origin; it skips that one.
+
+## Tests run, second list (2026-12-22)
+
+After the merge at `fea390687c`, everything once:
+
+- Unit suite in three parts: `Ran 2458 tests`, `Ran 2662 tests`, `Ran 2400 tests`; 8 failures.
+- Window: 219 scenarios, 4 failed twice: `ribbon_customize`, `look_unchanged`, `ribbon_sweep`, `sketch_spun_profile`.
+- Headless: `headless summary: 1143 calls, 3 failed, 230 tools called, 3 missing`; `docs summary: 271 items, 28 failed`;
+  `agent summary: 212 checks, 5 failed`; rebuild, rebuild-mcp and recognize 0 failed.
+- `xr_check: passed` (`fake: 515 checks, 0 failed`; `leave-exit: 25`, `leave-again: 16`, flat mode `85`, 0 failed).
+  Step 8, the characters on Android, was skipped: a piece is missing here.
+
+Then `develop` at `7c95e7df2f` (it holds this branch too): not everything again, only what had failed, this area's
+suites and the whole headless run.
+
+- Unit, what failed plus all sketch, theme and laser tests: `Ran 1024 tests`, 2 failures, both the same generated page
+  (`docs/ai/user/dev/lessons.md is out of date`): run `make_ai_docs.py`. The other earlier failures pass.
+- Window: `ribbon_customize`, `look_unchanged`, `ribbon_sweep`, `sketch2_project`, `sketch_intersection_curve` and all
+  13 `sketch3d_*` pass.
+- `sketch_spun_profile` failed again, by the scenario's own aim: its two clicks in Extrude fell on the arrow and on the
+  taper ring. It clicks beside them now and also checks that the circle was dropped: 3 of 3 on a slowed machine.
+- Headless: `headless summary: 1204 calls, 2 failed, 238 tools called, 0 missing`; `docs summary: 278 items, 0 failed`;
+  `agent summary: 212 checks, 0 failed`; `rebuild summary: 6 parts, 178 checks, 1 failed`; `rebuild-mcp summary: 15
+  checks, 0 failed`; `recognize summary: 71 parts, 0 failed`.
+- `check_waits.py`: fixed waits 0, timer paced 0. The VR checks were not run again on this `develop`.
+
+The fixture `theme_identity.json` got one new key, the new icon `sk_spun.svg`; nothing in it was changed.
+
+**Three failures left on `develop`, not from this branch and not touched here:**
+
+1. `inspect_design` calls 005 and 010: the check itself is wrong. `Fission180Tests/headless/speed_checks.py` line 59
+   calls `ancestorsOfShape`, which FreeCAD 1.1.4 does not have (it has `ancestorsOfType`). From `b3fd9575c7`.
+2. `rebuild`, "free form: the forged lever": with an empty body being rebuilt, Hole answers "Done" where it used to say
+   the body has no solid yet. It fails every time (2 of 2) and passed at `fea390687c`. Perhaps from `a165d9c597` (steps
+   work in the body that has the solid): then the hole goes into another body than the one meant. Not proven.
 
 ## Change list
 

@@ -6,7 +6,7 @@ Fusion: INSPECT > Interference. Category: Inspect and measure. Read-only. Needs 
 
 ## What it does
 
-Find where bodies overlap (Fusion's Interference): every pair that overlaps with the overlapping volume (mm3) and where: places, the biggest first, each with its box (design coordinates), its thinnest side (about how far to move) and the faces of either body that bound it. bodies: step ids (default every body); include_coincident: count bodies that only touch.
+Find where bodies overlap (Fusion's Interference): every pair that overlaps with the overlapping volume (mm3) and where: places, the biggest first, each with its box (design coordinates), its thinnest side (about how far to move) and the faces of either body that bound it. Two bodies with modeled threads (a jar and its lid): also whether they screw together, the play on each flank and the turn at which they mesh, in one call. bodies: step ids (default every body); include_coincident: count bodies that only touch.
 
 ## Arguments
 
@@ -61,4 +61,6 @@ The answer:
 
 - Recipe: [enclosure with a lid](fission180://docs/recipes/enclosure-with-lid.md)
 - Recipe: [a pair of meshing spur gears](fission180://docs/recipes/gear-pair.md)
+- Recipe: [a jar with a screw lid (3D printed threads with clearance)](fission180://docs/recipes/jar-with-screw-lid.md)
+- Recipe: [a sheet metal box with a lid, and the flat pieces of both (SHEET METAL)](fission180://docs/recipes/sheet-box-with-lid.md)
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

@@ -571,6 +571,13 @@ def _local_tool(_name, args):
     return bridge_core.result(catalog.help_text(topic))
 
 
+def _reads_only(message):
+    """A message that is answered from the documents, without Fission 180."""
+    if message.get("method") == "resources/read":
+        return True
+    return (message.get("params") or {}).get("name") in LOCAL
+
+
 def _call_key(message):
     """(tool, what tells a call from another one: its tool and arguments)."""
     params = message.get("params") if isinstance(message.get("params"), dict) else {}
@@ -693,6 +700,7 @@ class Server:
         self.active = None
         self.kept = None  # the result of a call answered early: {key, name, seconds, reply}
         self.session = secrets.token_hex(4)  # (call ids unique across servers on one bridge)
+        self.beside = []  # threads that answer from the documents while a call runs
         self.worker = threading.Thread(target=self._work, name="fission180-mcp-calls", daemon=True)
 
     def send(self, message):
@@ -736,7 +744,8 @@ class Server:
                 self._aside(self._same_again, ident, active)
                 return
             if name in LOCAL:
-                self._aside(self.answer_here, message)
+                beside = [t for t in self.beside if t.is_alive()]
+                self.beside = beside + [self._aside(self.answer_here, message)]
                 return
         self.jobs.put(message)
         if active is not None:
@@ -749,7 +758,9 @@ class Server:
             except Exception as exc:
                 log("[Fission 180] MCP: %s" % exc)
 
-        threading.Thread(target=run, name="fission180-mcp-aside", daemon=True).start()
+        thread = threading.Thread(target=run, name="fission180-mcp-aside", daemon=True)
+        thread.start()
+        return thread
 
     def answer_here(self, message):
         self.send(mcp_core.handle(message, _local_tool, self.version, log))
@@ -850,6 +861,7 @@ class Server:
             "call_id": "%s-%s" % (self.session, ident),
             "name": name if isinstance(name, str) else "the call",
             "key": key,
+            "reads": _reads_only(message),
             "token": progress_token(message),
             "cancelled": False,
             "began": time.monotonic(),
@@ -994,18 +1006,20 @@ class Server:
             except queue.Empty:
                 break
         for message in waiting:
-            if message.get("method") != "tools/call" or _call_key(message)[0] in LOCAL:
+            if message.get("method") != "tools/call" or _reads_only(message):
                 self.jobs.put(message)
         self.jobs.put(None)
         end, stopped = time.monotonic() + TIMEOUT + 5, None
         while self.worker.is_alive() and time.monotonic() < end:
             active = self.active
-            if active is None or active is stopped or active["name"] in LOCAL or not self.stop:
+            if active is None or active is stopped or active["reads"] or not self.stop:
                 self.worker.join(0.05)
             elif not active["over"].wait(CLOSE_WAIT):
                 stopped = active
                 self.stop(active["call_id"], "the AI app closed the connection")
                 end = time.monotonic() + STOP_WAIT
+        for thread in self.beside:  # (questions about the documents, asked while a call ran)
+            thread.join(TIMEOUT)
         if self.close is not None:
             self.close()
 

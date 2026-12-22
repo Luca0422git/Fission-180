@@ -11,6 +11,11 @@ The first list is done and merged by the parent (in `next/integration`). Second 
    lamp (top-down), drawer unit (patterns, hardware), machine frame (60 parts, nested)
 3. [x] Speed at 60, 200, 500 components: activate, move, open, save (not the drawing of the view)
 
+4. [x] Two old commits of `fix/ki-component-timeline` (ad94a00d7c, 6f8afa1ada), against today's code. There already:
+   joints on parts inside pasted copies, a mirrored component edited on its own, an old file's joint that moves the
+   whole copy (it had no check; it has one now, with the old file). Missing, now built: deleting a component takes
+   the steps it made on other components' bodies (`components._owned_steps_go`); a copy that takes over gets them.
+
 **For the merge: run `tools/fission180/make_ai_docs.py`** (generated files are not committed here). Edit In Place,
 Cut, Lock and Save Copy As are another helper's: only reported.
 
@@ -75,14 +80,14 @@ Cut, Lock and Save Copy As are another helper's: only reported.
 Autodesk's pages could not be opened from here: search excerpts only (sources in `parity/components.md`
 Part 6 and `parity/shell-draft-scale.md` S2b).
 
-## Not done, not confirmed
+## What is left, and why
 
-- A mirrored part has no joints when pasted (a Mirror has none either). A single part out of a mirrored
-  sub-assembly is refused: copy the whole mirrored one.
-- A scaled component's own origin stays where it is.
+- A mirrored part has no joints when pasted: a Mirror has none either, as in Fusion (joints are not mirrored).
+- A scaled component's own origin stays where it is: Scale changes its bodies (Fusion's works on bodies too).
 - Whether Fusion itself keeps body names over STEP: its forum contradicts itself.
-- `dev/remaining-gaps.md`, `core-workflows.md` and the generated `docs/ai` still say these gaps are open: for
-  the merge.
+
+Closed in the closing round (2026-12-22): **a single part out of a mirrored sub-assembly** can be pasted, with its
+steps, where it stands (`check_part_of_mirrored`). `remaining-gaps.md` no longer lists these gaps.
 
 ## Tests run
 

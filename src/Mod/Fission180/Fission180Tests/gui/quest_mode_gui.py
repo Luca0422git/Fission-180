@@ -91,7 +91,7 @@ M  the parts of the main window VR never shows have their updates off (efficienc
    time it opens, after the ribbon went quiet) is a window of its own that still paints: VR
    shows it and its picture is not blank.
 N  VR's message line (fission180/vr_messages.py) on the right controller: a tool picked in VR that
-   cannot start here (Line with no sketch open, run as the Y palette runs it) says why there, in
+   cannot start here (Trim with no sketch open, run as the Y palette runs it) says why there, in
    the warning colour, with a short buzz on the right controller; a step that fails in a recompute
    (the Pad 0 mm long) says so there; a sketch tool's prompt (Midpoint Line in the design's sketch)
    is the line's text while the tool runs; with the sketch closed and a face selected, the
@@ -1152,8 +1152,13 @@ def j_tooltip():
 
 
 def _tooltip_looked_at():
-    """Looked at while it is up: Qt may hide it before the next step (a busy machine)."""
+    """Looked at while it is up: Qt may hide it before the next step (a busy machine). A focus
+    event hides every tooltip, and the dialog just closed still sends one (Quest mode lets its
+    focus go): shown again then, as commands.tell does with its own."""
     tip = _tooltip()
+    if tip is None and _drawn("A Quest tooltip") is None:
+        j_tooltip()
+        return False
     if tip is not None and "tip" not in S:
         S["tip"] = (_off(tip), _mirrored(tip))
     return "tip" in S and _drawn("A Quest tooltip") is not None
@@ -1632,7 +1637,7 @@ def _tab_texts():
     from fission180 import doc_tabs
 
     bar = doc_tabs.mdi_tabs()
-    return [doc_tabs._clean(bar.tabText(i)) for i in range(bar.count())] if bar is not None else []
+    return doc_tabs.shown_names([bar.tabText(i) for i in range(bar.count())]) if bar is not None else []
 
 
 def n_menu_open():
@@ -2350,17 +2355,17 @@ def s_flat():
 
 # -- N --------------------------------------------------------------------------------------------
 def n_refused():
-    """A tool picked in VR that cannot start here: Line with no sketch open, run as the Y palette
+    """A tool picked in VR that cannot start here: Trim with no sketch open, run as the Y palette
     runs a tool (ribbon_ui.run, what the ribbon's button runs)."""
     from fission180 import ribbon_ui
 
     ctx = vv().context()
     S["buzzes_before"] = len(ctx.buzzes)
-    ribbon_ui.run(("Sketcher_CreateLine", None), "Line")
+    ribbon_ui.run(("Sketcher_Trimming", None), "Trim")
 
 
 def _refusal_drawn():
-    return next((t for t, kind in reversed(vm().drawn()) if "cannot start here" in t), None)
+    return next((t for t, kind in reversed(vm().drawn()) if "works inside a sketch" in t), None)
 
 
 n_refused.done = lambda: _refusal_drawn() is not None

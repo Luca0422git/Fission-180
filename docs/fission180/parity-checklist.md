@@ -9,9 +9,9 @@ file is out of date.
 
 ## Headline
 
-**Fusion commands present: 644 / 715 (90.1%)**
+**Fusion commands present: 648 / 715 (90.6%)**
 
-In the areas Fission 180 builds (without the 71 entries left out on purpose, see the end): **643 / 644 (99.8%)**.
+In the areas Fission 180 builds (without the 67 entries left out on purpose, see the end): **647 / 648 (99.8%)**.
 
 What the number means:
 
@@ -154,10 +154,10 @@ What the number means:
 | | Display Settings | 34 | 34 | 100.0% |
 | | Grid and Snaps | 6 | 6 | 100.0% |
 | | Viewports | 2 | 2 | 100.0% |
-| **MANUFACTURE MILLING** | all | **26** | **22** | **84.6%** |
+| **MANUFACTURE MILLING** | all | **26** | **26** | **100.0%** |
 | | SETUP | 1 | 1 | 100.0% |
 | | 2D | 11 | 11 | 100.0% |
-| | 3D | 8 | 4 | 50.0% |
+| | 3D | 8 | 8 | 100.0% |
 | | DRILLING | 1 | 1 | 100.0% |
 | | ACTIONS | 4 | 4 | 100.0% |
 | | MANAGE | 1 | 1 | 100.0% |
@@ -215,7 +215,6 @@ Each of these Fusion entries counts as present through the same Fission 180 entr
 - Luca 2026-10-09: no MANAGE tab for now (3 entries, 0 present): MANAGE > New Change Order, MANAGE > Item, MANAGE > Release
 - an online store of Autodesk's (1 entries, 0 present): UTILITIES > ADD-INS > Fusion App Store
 - outline 7.18 and 8: contact types other than bonded need nonlinear analysis; touching bodies are bonded automatically (1 entries, 1 present): SIMULATION SETUP > CONTACTS > Manual Contacts
-- FreeCAD's CAM engine has no such strategy (4 entries, 0 present): MANUFACTURE MILLING > 3D > Scallop, MANUFACTURE MILLING > 3D > Pencil, MANUFACTURE MILLING > 3D > Spiral, MANUFACTURE MILLING > 3D > Radial
 
 ## Fission 180 entries with no Fusion counterpart in the list
 
@@ -231,14 +230,14 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:sketch`: Spun Profile, Isoparametric Curve, Fit Curves to Mesh Section, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
 - `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table, Print
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
-- `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
+- `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
-- `marking`: Set Orbit Center, Reset Orbit Center
+- `marking`: Select Other, Set Orbit Center, Reset Orbit Center
 - `sketch-marking`: Toggle Driven, Break Link, Edit Pattern, Aligned, Horizontal, Vertical
 - `browser:selection_set`: Update Selection Set, Rename, Delete
 - `browser:document`: Create Drawing
@@ -263,7 +262,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:analysis`: Rename
 - `browser:decal`: Find in Window, Rename
 - `browser:drawing`: Open Drawing, Document Settings, Rename, Delete
-- `browser:flat_pattern`: Edit Flat Pattern, Export DXF, Show/Hide Bend Lines, Show/Hide Bend Extents, Rename, Delete
+- `browser:flat_pattern`: Open Flat Pattern, Edit Flat Pattern, Export DXF, Show/Hide Bend Lines, Show/Hide Bend Extents, Rename, Delete
 - `timeline:step`: Activate, Unsuppress Features, Configure, Update Derive, Find Design, Break Link
 - `timeline:group`: Collapse Group, Unsuppress Features
 - `timeline:settings`: Roll History Marker to End

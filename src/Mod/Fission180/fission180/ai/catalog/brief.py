@@ -32,17 +32,19 @@ BRIEF = {
     "screenshot": "A picture of the Fission 180 window's 3D view (needs the window). render "
     "also works without it.",
     "measure": "Distance and angle between two picks a and b (X / Y / Z distances, nearest "
-    "points), or the size of a alone (length, radius, area).",
+    "points), or the size of a alone (length, radius, area). Each picks one element; a alone may "
+    "pick two: from one to the other.",
     "create_sketch": "Draw closed shapes in a new sketch, for extrude, revolve, hole, "
     "emboss... Shapes inside each other: the inner one is a hole. Sketch on a plane (+ offset), "
     "or on a flat face when it must follow the part. Repeated features: draw them all in one "
     "sketch. A number may be a parameter's name or a formula. Each geometry item has exactly "
-    "one shape.",
+    "one shape; every shape comes fully locked.",
     "extrude": "Extrude a sketch's areas (or a flat face) into a solid, or cut with it. "
     "distance goes along the plane's plus side (XY +Z, XZ +Y, YZ +X); flip goes the other way: "
     "a cut from a sketch on top of the part needs flip: true. Without regions the outer areas "
     "are used and shapes inside them are holes. A join or cut acts on the shown bodies it "
-    "reaches; a cut that reaches none is refused.",
+    "reaches, in the active component and in others: bodies names which; a cut that reaches none "
+    "is refused.",
     "revolve": "Revolve a sketch's areas (or a flat face) round an axis: X, Y, Z, sketch_h / "
     'sketch_v (the sketch\'s own axes), {"sketch": id, "at": [x, y]} (its line there), '
     '{"sketch": id, "construction": [[x1, y1], [x2, y2]]} or {"edge": selector}.',
@@ -51,8 +53,8 @@ BRIEF = {
     "that does not fit is refused with the largest that does.",
     "chamfer": "Bevel edges: distance (equal), distance + distance2, or distance + angle. Pick "
     "edges as for fillet.",
-    "hole": "Drill holes into the part: from a sketch with a small circle at each centre "
-    "(create_sketch on the face where they start), or one hole with face + at. depth or "
+    "hole": "Drill holes into the part: from a sketch with a circle at each centre (of any "
+    "size: diameter or size counts; the posts' own sketch will do), or one hole with face + at. depth or "
     "through_all. Counterbore, countersink, tapped, clearance and pipe-thread holes: hole_type, "
     "tap_type, size (M6x1, 1/4-20 UNC) and fastener.",
     "pattern": "Repeat steps (features) in rows (rectangular: direction, spacing) or around an "
@@ -136,7 +138,8 @@ BRIEF = {
     "emboss": "Raise (emboss) or sink (deboss) a sketch's areas or text on faces, wrapped "
     "round curved ones.",
     "thread": "Thread on cylinder faces (a shaft or a hole). The size comes from the face "
-    "unless given. modeled: true cuts the real groove, false is cosmetic.",
+    "unless given. modeled: true cuts the real groove, false is cosmetic. To print it: "
+    "clearance 0.1 on both parts, or 0.2 on one (a looser fit, mm).",
     "primitive": "Box, cylinder, sphere or torus in one call, on an origin plane, a flat face "
     "or a construction plane; offset starts it above that plane. box: x, y (first corner), length, width, height; cylinder / sphere: x, y (centre), "
     "diameter. A negative height goes below the plane.",
@@ -163,7 +166,8 @@ BRIEF = {
     'insert. size "3" = M3, "1/4", "6202". All: get_help.',
     # -- modify -------------------------------------------------------------------------------
     "press_pull": "Press Pull / Offset Face: push or pull faces by distance (negative pushes "
-    "in), or round edges, or change a fillet through its face.",
+    "in, and makes a hole wider: -0.5 on its round face is 1 mm more across), or round edges, "
+    "or change a fillet through its face.",
     "fillet_sets": "Fillet or chamfer several edge groups with their own sizes in one step; "
     "also chord length, variable radius (start, end, points) and asymmetric fillets.",
     "rule_fillet": "Rule Fillet: round every edge a rule finds, found again when the part "
@@ -223,10 +227,11 @@ BRIEF = {
     "measure from or attach to; on: a pick it follows.",
     # -- assemble -----------------------------------------------------------------------------
     "new_component": "Make a new empty component with its own body and make it active: the "
-    "next sketches and features go into it.",
+    "next sketches and features go into it (the first solid fills that body; new_body too).",
     "components_from_bodies": "Put each body into a component of its own, so joints can move "
     "it.",
-    "copy_component": "Copy a component: a linked copy, or new: true for an independent one.",
+    "copy_component": "Copy a component: a linked copy, or new: true for an independent one. dx, dy, "
+    "dz with a parameter follow it.",
     "activate": "Make a body or component the one you work in. Not an undo step.",
     "new_body": "Make a new empty body in the active component and make it active.",
     "joint": "Joint: the first component moves so its snap point meets the second's. Parts "
@@ -270,7 +275,8 @@ BRIEF = {
     # -- inspect ------------------------------------------------------------------------------
     "physical_properties": "Volume, area, mass, density, centre of mass, box of bodies.",
     "center_of_mass": "The centre of mass of bodies together.",
-    "interference": "Which bodies overlap, and by how much (mm3).",
+    "interference": "Which bodies overlap, and by how much (mm3); the smallest gap of those that "
+    "do not. Two threads: whether they screw together, the play, the angle.",
     "section_analysis": "Cut the design with a plane and answer the cut's area and the volume "
     "kept; nothing stays.",
     "inspect_design": "Read the whole design as numbers: every body (valid, volume, box, "
@@ -320,7 +326,8 @@ BRIEF = {
     "set_model_parameter": "Change one value of a step or a sketch dimension, to a number or a "
     "formula with user parameters.",
     # -- designs and files --------------------------------------------------------------------
-    "new_design": "Start a new, empty design.",
+    "new_design": "Start a new, empty design in units (in for inches: what the person sees).",
+    "design_units": "Change the open design's units (mm, cm, m, in, ft): no size changes.",
     "open_design": "Open a .FCStd, STEP or IGES file as a design.",
     "save_as": "Save the design under a new name (full path, .FCStd).",
     "close_design": "Close a design. Unsaved changes are refused unless discard_changes.",
@@ -370,7 +377,8 @@ BRIEF = {
     "modify_drawing": "move, rotate or delete items of a drawing (ids from get_drawing). A "
     "view takes its dimensions and marks along; a drawing's id deletes it all.",
     "edit_title_block": "Type into the title block: Title, PartNumber, Description, Material, "
-    "DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision.",
+    "DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision. Or a general "
+    "tolerance and surface finish as a note over it.",
     "drawing_sheet": "Add, rename, move or delete a drawing's sheets. A part's workshop sheet: "
     "add, bodies, dimensions: true.",
     "add_drawing_dimension": "Dimension a view; without type it follows from the picks: a "
@@ -389,7 +397,7 @@ BRIEF = {
     "get_drawing": "Read drawings: sheets, views, dimensions, annotations, tables. edges: "
     "true (with view) lists a view's lines and circles for picks; picture: true a PNG of the "
     "sheet.",
-    "export_drawing": "Export a drawing: pdf (needs the window), dxf, dwg or csv (a table).",
+    "export_drawing": "Export a drawing: pdf, dxf, dwg or csv (a table).",
     # -- simulate -----------------------------------------------------------------------------
     "create_study": "Make a Static Stress study: then add_constraint (where it is held), "
     "add_load, solve_study, study_results. Linear elastic only.",
@@ -482,7 +490,7 @@ BRIEF = {
     "mm larger, origin at its top centre, Z up. Then cam_operation, cam_simulate, cam_post.",
     "cam_operation": "Add a milling or drilling operation to a setup and make its toolpath. "
     "face needs no pick; pockets: the floor face; contour2d: a face or edges with chain; "
-    "drill, bore, circular: the hole's wall. parallel / contour3d need OpenCAMLib.",
+    "drill, bore, circular: the hole's wall. 3D finish: scallop, then pencil for the corners.",
     "cam_edit": "Change a setup or an operation: only what changes (tool, options, picks, "
     "stock, wcs, order, suppressed). Its arguments are those of cam_setup and "
     "cam_operation.",
@@ -548,7 +556,15 @@ ARGS = {
     "stays; a number or a parameter",
     "edit_joint.offset": "",
     "components_from_bodies.parent": 'or "top"',
-    "drive_joint.interference": "say what overlaps there",
+    "print_part.path": "the file or its folder (full path; default: beside the design, else "
+    "the person's Documents)",
+    "drive_joint.interference": "say what overlaps there and at three places on the way",
+    "mesh_modify.op": "",
+    "mesh_modify.thickness": "shell",
+    "mesh_modify.keep_tools": "combine",
+    "mesh_modify.flip": "plane_cut: keep the other side",
+    "mesh_modify.direction": "move: along the normal or an axis",
+    "mesh_modify.angle": "move: turned about the direction",
     "motion_study.interference": "",
     "create_drawing.parts_list": "with balloons",
     "create_drawing.dimensions": "sizes on every view (one part)",
@@ -700,9 +716,11 @@ ARGS = {
     '"point"',
     "reference": "the rebuild (default: the active body's)",
     "flange.edges": "edge: an edge selector, or points [x, y, z], one on each edge",
+    "flange.datum": "height is: outer over all, inner from the inside, tangent above the bend",
+    "flange.position": "inside: outer size stays; outside: a thickness bigger; adjacent: bend on",
     "sheet_edges": "an edge selector, or points [x, y, z], one on each edge",
     "sheet_edge": "an edge selector (one edge) or a point [x, y, z] on it",
-    "plastic_value": "or text in Thickness",
+    "plastic_value": "or text: Thickness, a parameter",
     "boss.side1": "head side, only what differs: shape, diameter, wall, draft, hole (simple | "
     "counterbore | countersink), hole_diameter, hole_depth, extent, step, clearance, ribs, "
     "rib_count, rib_thickness... (all: get_help topic boss)",

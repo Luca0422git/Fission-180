@@ -7,30 +7,34 @@ It builds the design step(s) `sf_gear` (the golden models' step language).
 
 ## What it does
 
-Make an involute gear (Fission 180's Gear tool): type spur | internal (a ring with teeth inside: rim) | rack (rack_size teeth or length with rack_length, rack_height); standard metric (module, mm) | english (diametral_pitch, teeth per inch); teeth, pressure_angle (14.5, 20 or 25 degrees), backlash, fillet (root fillet, mm), thickness, symmetric (both sides of the plane), hole (bore diameter, 0 none), plane, x / y. operation join | cut | new_body (default) | new_component. (rules: [expressions](fission180://docs/tools.md#help-expressions)) All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
+Make an involute gear (Fission 180's Gear tool): type spur | internal (a ring with teeth inside: rim) | rack (rack_size teeth or length with rack_length, rack_height); standard metric (module, mm) | english (diametral_pitch, teeth per inch); teeth, pressure_angle (14.5, 20 or 25 degrees), backlash, fillet (root fillet, mm), thickness, symmetric (both sides of the plane), hole (bore diameter, 0 none), plane, x / y (its centre), offset (mm along its axis), rotation (degrees about it; 0: a tooth points along its plane's +X, 180 / teeth: a gap does; meshing gears need a tooth facing a gap). operation join | cut | new_body (default) | new_component. (rules: [expressions](fission180://docs/tools.md#help-expressions)) All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units).
 
 ## Arguments
+
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `plane` | string or object |  |  |  | "XY" \| "XZ" \| "YZ" (an origin plane of the current body), {"face": selector} (a flat face of the part, as clicked) or {"construct": id} (a construction plane) |
-| `x` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `y` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `x` | number or string |  | `0` |  | (mm) |
+| `y` | number or string |  | `0` |  | (mm) |
 | `type` | `spur` \| `internal` \| `rack` |  | `"spur"` |  |  |
 | `standard` | `metric` \| `english` |  | `"metric"` |  |  |
-| `module` | number or string |  | `2` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `module` | number or string |  | `2` | > 0 | mm |
 | `diametral_pitch` | number |  | `12` | > 0 | teeth per inch |
 | `teeth` | integer | count | `24` | >= 1, <= 400 |  |
 | `pressure_angle` | number | deg | `20` |  | degrees: 14.5, 20 or 25 |
-| `backlash` | number or string |  | `0` | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `fillet` | number or string |  | `0.5` | >= 0 | root fillet (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `thickness` | number or string |  | `10` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `backlash` | number or string |  | `0` | >= 0 | mm |
+| `fillet` | number or string |  | `0.5` | >= 0 | root fillet (mm) |
+| `thickness` | number or string |  | `10` | > 0 | mm |
 | `symmetric` | boolean |  | `false` |  |  |
-| `hole` | number or string |  | `10` | >= 0 | bore diameter (mm, 0: none) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `rim` | number or string |  | `5` | > 0 | internal gear: rim (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `hole` | number or string |  | `10` | >= 0 | bore diameter (mm, 0: none) |
+| `rim` | number or string |  | `5` | > 0 | internal gear: rim (mm) |
 | `rack_size` | `teeth` \| `length` |  | `"teeth"` |  |  |
-| `rack_length` | number or string |  | `100` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `rack_height` | number or string |  | `5` | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `rack_length` | number or string |  | `100` | > 0 | mm |
+| `rack_height` | number or string |  | `5` | > 0 | mm |
+| `offset` | number or string |  | `0` |  | mm from the plane along the axis (mm) |
+| `rotation` | number | deg | `0` |  | degrees about its axis |
 | `operation` | `join` \| `cut` \| `new_body` \| `new_component` |  | `"new_body"` |  |  |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
 | `name` | string |  |  |  | a descriptive name for the new body (several: numbered; no new body: the step): an unnamed body or sketch must be renamed before the next change |
@@ -75,5 +79,5 @@ Done: AI: Gear. Its id is 'Gear1'. Bodies now: Body1: 5131.56 mm3, 33 x 33 x 8 m
 ## See also
 
 - Recipe: [a pair of meshing spur gears](fission180://docs/recipes/gear-pair.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `sf_gear_cut_block`, `sf_gear_edit_teeth`, `sf_gear_english`, `sf_gear_internal`, `sf_gear_join_block`, `sf_gear_rack`, `sf_gear_spur_basic`
+- Golden models built with its steps (read one with docs_read golden/<id>): `sf_gear_cut_block`, `sf_gear_edit_teeth`, `sf_gear_english`, `sf_gear_internal`, `sf_gear_join_block`, `sf_gear_offset_turned`, `sf_gear_rack`, `sf_gear_spur_basic`
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

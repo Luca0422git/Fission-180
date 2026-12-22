@@ -24,6 +24,7 @@ imports it).
 """
 
 import copy
+import re
 
 from .. import approach_core
 from . import kit, registry, spellings  # noqa: F401  (spellings: arguments as they are meant)
@@ -535,6 +536,23 @@ WORKFLOW = (
     "and roll_timeline / suppress_step / move_step / delete_step change it. 5. undo takes "
     "back the last change. 6. save / save_as / export / export_drawing write files."
 )
+ASSEMBLY_HELP = (
+    "Assemblies. All numbers are design coordinates (mm, degrees), also inside a component that "
+    "stands elsewhere. 1. Every part that moves is a component of its own: new_component, then "
+    "its sketch and steps (it is the active one), or operation new_component; "
+    "components_from_bodies for bodies that are there. 2. ground the part that stays still. 3. "
+    "as_built_joint where the parts stand in place already, joint to bring two together (faces "
+    "against each other; flip turns the first over); limits as {angle: {min, max, rest}, slide: "
+    "{...}}, a number or a parameter's name. edit_joint changes limits, offset, angle or flip "
+    "later. A joint that cannot hold says which joints it fights with. 4. motion_link ties two "
+    "joints (gears: the teeth the other way round, reversed; a rack: pi x module x teeth a turn; a "
+    "screw: its pitch). 5. drive_joint moves it and answers what else moved; with interference, "
+    "or motion_study with interference, what touches on the way. get_design lists each joint "
+    "with its limits and where it stands. Gears: centres half the sum of the teeth x module apart; "
+    "rotation turns one so that a tooth faces a gap (180 / teeth when both have a tooth on the "
+    "line between them), offset puts it along its axis. A drawing: drawing_sheet with bodies (one "
+    "part to a sheet) and dimensions, and one of the whole with a parts list."
+)
 CHECKING_HELP = (
     "Check your work with numbers before trusting a picture. inspect_design: every body "
     "(valid?, volume, area, bounding box, centre of mass, faces / edges / corners), every "
@@ -571,6 +589,7 @@ HELP = {
     "geometry": GEOMETRY_HELP + " " + MORE_GEOMETRY_HELP,
     "curves": CURVES_HELP,
     "steps": STEP_HELP,
+    "assemblies": ASSEMBLY_HELP,
     "expressions": EXPRESSION_HELP
     + " User parameters are made with set_parameter; formulas use their names with + - * / "
     "( ) and mm / deg units.",
@@ -627,11 +646,19 @@ def tool_help(name):
     args = entry["input_schema"].get("properties") or {}
     needed = entry["input_schema"].get("required") or []
     lines = ["%s (%s): %s" % (name, entry["ribbon"], entry["description"]), "", "Arguments:"]
+    lengths = any(kit.LENGTH_TEXT in str(s.get("description")) for s in args.values())
+    if lengths and kit.UNITS not in entry["description"]:
+        lines[0] += " " + kit.UNITS
+    told = {}
     for key, spec in args.items():
         kind = spec.get("type", "")
         kind = " or ".join(kind) if isinstance(kind, list) else kind
+        kind = "length" if kind == "number or string" else kind
         if "enum" in spec:
             kind = " | ".join(str(v) for v in spec["enum"])
+        words = kit.without_unit_text(spec.get("description"))
+        if len(words) > 60:  # (extrude's to, to2 and start_from took 430 characters each)
+            words = "as %s" % told[words] if words in told else told.setdefault(words, key) and words
         lines.append(
             "  %s%s: %s%s%s"
             % (
@@ -639,12 +666,55 @@ def tool_help(name):
                 " (required)" if key in needed else "",
                 kind,
                 ", default %s" % json.dumps(spec["default"]) if "default" in spec else "",
-                ". " + spec["description"] if spec.get("description") else "",
+                ". " + words if words else "",
             )
         )
     if entry["examples"]:
         lines += ["", "Examples:"]
         lines += ["  %s  (%s)" % (json.dumps(e["arguments"]), e["note"]) for e in entry["examples"]]
+    page = "\n".join(lines).replace(kit.LENGTH_TEXT, "")
+    for block in (kit.GEOMETRY_HELP, kit.MORE_GEOMETRY_HELP):  # (its pieces are no sentences)
+        first, found, rest = page.partition(block)
+        page = first + found + rest.replace(block, "The shapes are described above.")
+    for long, short in _PAGE_SHORT:
+        page = page.replace(long, short)
+    return _said_once(page)
+
+
+# what a tool's page says shorter than its documentation: the topics have the full rules
+_PAGE_SHORT = (
+    (kit.UNITS, kit.UNITS_SHORT),
+    (kit.FULL_SELECTOR_SUMMARY, kit.SELECTOR_SHORT),
+    (
+        kit.CURVES_HELP,
+        'Curves: "<sketch id>" (all of it), {"sketch": id, "at": [x, y]} (that curve and the ones '
+        'joined smoothly to it) or {"edge": edge selector} (more: get_help curves)',
+    ),
+    (
+        ": an unnamed body or sketch must be renamed before the next change",
+        " (needed before the next change)",
+    ),
+)
+_SENTENCE = re.compile(r"(?<=[.])[ ]+(?=[A-Z\[])")
+
+
+def _said_once(page):
+    """The page without the sentences it has said before: the units on every argument, the
+    shapes of a sketch in its description and again at geometry (blind round 2)."""
+    seen, lines = set(), []
+    for line in page.split("\n"):
+        kept, dropped = [], 0
+        for sentence in _SENTENCE.split(line):
+            known = sentence.strip()
+            if len(known) >= 12 and known in seen:
+                dropped += len(known)
+                if not kept or kept[-1] != "(as above)":
+                    kept.append("(as above)")
+                continue
+            seen.add(known)
+            kept.append(sentence)
+        # (an example stays whole; so does a short text, "[x, y, z] in design coordinates (mm)")
+        lines.append(" ".join(kept) if dropped >= 60 and not line.startswith("  {") else line)
     return "\n".join(lines)
 
 
@@ -662,8 +732,8 @@ SHARED_HELP = (
     "the name you gave them; a body also by any step in it. A face or edge selector picks by geometry, never by names "
     'like "Edge7": {"type", "normal", "parallel", "along", "radius", "on_faces", '
     '"at": {"axis": "z", "value": "max"}, "near": [x, y, z], "count"}, always with count; query_geometry gives '
-    "one (ref) for each face or edge. Origin planes: XY (Top, plus is +Z), XZ (Front, plus is "
-    "+Y), YZ (Right, plus is +X). Left out: the body is the active one, bodies are all shown "
+    "one (ref) for each face or edge. Origin planes: XY (Top, plus is +Z), XZ (Front, sketch "
+    "x / y are X / Z, plus is +Y), YZ (Right, Y / Z, plus is +X). Left out: the body is the active one, bodies are all shown "
     "ones, a study, setup, storyboard or drawing is the newest; operation auto is what the "
     "dialog would pick. Files take a full path: the folder the person named, else beside "
     "the design or their Documents; an existing one is refused unless overwrite is true."

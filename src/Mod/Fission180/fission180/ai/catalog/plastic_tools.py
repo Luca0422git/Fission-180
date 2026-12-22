@@ -49,8 +49,8 @@ def _copy(args, keys, into):
 # -- Assign Plastic Rule ---------------------------------------------------------------------------
 _RULE_VALUE = {
     "type": ["number", "string"],
-    "description": "a number (mm or degrees, a percentage for thickness_variation), or an "
-    "expression in Thickness for a length",
+    "description": "a number (mm or degrees, a percentage for thickness_variation); a "
+    "length also takes an expression in Thickness or a parameter (the rule then follows it)",
 }
 _PLASTIC_FIELDS = obj(
     {

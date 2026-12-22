@@ -627,7 +627,7 @@ class SaveDialog(QtWidgets.QDialog):
 
     def accept(self):
         try:
-            name = core.clean_name(self.name.text())
+            name = core.typed_name(self.name.text())
             folder = self.location.text().strip()
             if not name:
                 self.message.setText("Give the design a name.")
@@ -1423,12 +1423,16 @@ def _check_links(doc_name):
         doc = _document(doc_name)
         if doc is None:
             return
+        if doc.Restoring or doc.Transacting:  # (a big design is still being read)
+            QtCore.QTimer.singleShot(300, lambda: _check_links(doc_name))
+            return
+        from . import design_insert
+
+        design_insert.settle(doc)  # (one that only moved to another folder is found by itself)
         broken = []
         for obj in doc.Objects:
             if obj.TypeId == "App::Link" and getattr(obj, "LinkedObject", None) is None:
                 broken.append(obj.Label)
-        from . import design_insert
-
         broken += design_insert.broken(doc)  # linked components (Insert Design)
         from . import find_design_ui
 
@@ -1899,7 +1903,7 @@ class CompareDialog(QtWidgets.QDialog):
                 volume = volume_of_file(file)
                 if volume is not None:
                     summary["volume"] = volume
-            rows = core.compare(summaries[0], summaries[1])
+            rows = _compared(*summaries)
             for file in files:
                 try:
                     os.remove(file)
@@ -1953,10 +1957,18 @@ class CompareFilesDialog(CompareDialog):
                 if volume is not None:
                     summary["volume"] = volume
                 summaries.append(summary)
-            return core.compare(summaries[0], summaries[1])
+            return _compared(*summaries)
         except Exception as exc:
             warn("compare: %s" % exc)
             return [("Could not compare", str(exc), "", False)]
+
+
+def _compared(first, second):
+    """core.compare with the volume in the design's units."""
+    from . import design_units, design_units_core
+
+    unit = design_units.length_unit()
+    return core.compare(first, second, unit, design_units_core.per_unit(unit))
 
 
 # -- recovery copies ----
@@ -2184,7 +2196,11 @@ class Recovery:
         found = core.list_recovery(self.folder, other_than_session=self.session)
         for entry in found:
             pid = entry["session"].split("-")[0]
-            entry["live"] = pid.isdigit() and crashlog_core.pid_alive(pid)
+            entry["live"] = (
+                pid.isdigit()
+                and crashlog_core.pid_alive(pid)
+                and not crashlog_core.started_after(pid, _written(entry["copy"]))
+            )
             entry["newer"] = _saved_since(entry)
         return found
 
@@ -2341,6 +2357,13 @@ def _copy_to_open(copy, original):
     if folder:
         shutil.rmtree(folder, ignore_errors=True)
     return copy, False
+
+
+def _written(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0.0
 
 
 def recover_entry(entry):
@@ -3119,21 +3142,11 @@ def open_design(path):
         existing = doc_for_file(path)
         # (one read only in part for a design that has it inserted is read whole below)
         if existing is not None and not getattr(existing, "Partial", False):
-            _to_front(existing.Name)
-            try:  # once more after the menu that asked has closed and given the keyboard
-                # back to the tab it came from (which would take the active design back)
-                from .compat import QtCore
-
-                QtCore.QTimer.singleShot(0, lambda name=existing.Name: _to_front(name))
-            except Exception:
-                pass
-            gd = gui_doc(existing)
-            if gd is not None and gd.ActiveView is not None:
-                try:
-                    gd.ActiveView.setFocus()
-                except Exception:
-                    pass
+            _to_front(existing.Name)  # (its view gets the keyboard: drawing_ui.show_design)
             return existing
+        if not os.path.isfile(path):
+            commands.tell("%s is not there any more." % os.path.basename(path or "The design"))
+            return None
         from . import save_progress
 
         try:
@@ -3461,6 +3474,72 @@ def insert_design(path=None, configuration=None):
         warn("insert design failed: %s" % exc)
         commands.tell("The design could not be inserted: %s" % exc)
         return None
+
+
+def insert_designs(paths):
+    """Insert into Current Design with several cards selected: each design comes in as a component
+    linked to its file, side by side, in one undo step; then the Move dialog places them all (as
+    exchange_ui.insert_cad_files does with STEP files). A configured design shows its active
+    configuration. One design: insert_design. Returns the components."""
+    paths = [p for k, p in enumerate(paths) if p and p not in paths[:k]]
+    if len(paths) < 2:
+        return insert_design(*paths) if paths else None
+    doc = _active_doc() or App.newDocument("Design")
+    if version_of(doc):
+        commands.tell("This is an older version opened read-only: nothing can be inserted here.")
+        return None
+    if not doc.FileName:
+        commands.tell("Save the design first: a linked design is stored relative to this file.")
+        save_design(doc, after=lambda: insert_designs(paths))
+        return None
+    if not commands.finish_open_dialog():
+        return None
+    from . import components, design_insert, exchange_ui, transactions
+
+    others, refused = [], []
+    for path in paths:  # (all read before the undo step: opening a design would cut it short)
+        name = core.design_name(path)
+        try:
+            if core.same_path(path, doc.FileName):
+                raise ValueError("a design cannot be inserted into itself")
+            if not os.path.isfile(path):
+                raise ValueError("its file was not found")
+            other = next(
+                (d for d in App.listDocuments().values() if core.same_path(d.FileName, path)), None
+            )
+            if other is None or getattr(other, "Partial", False):
+                other = App.openDocument(path, True)
+                _restore_active(doc.Name)
+            others.append((name, other.Name))
+        except Exception as exc:
+            refused.append("%s: %s" % (name, exc))
+    made = []
+    try:
+        doc.openTransaction("Insert Designs")
+        parent = components.active_component(doc)
+        for name, other in others:
+            try:
+                made.append(design_insert.insert_linked(doc, App.getDocument(other), parent))
+            except ValueError as exc:
+                refused.append("%s: %s" % (name, exc))
+        doc.recompute()
+        exchange_ui.lay_side_by_side(made)
+        transactions.close(doc, abort=not made)
+        doc.recompute()
+    except Exception as exc:
+        try:
+            transactions.close(doc, abort=True)
+        except Exception:
+            pass
+        warn("insert designs failed: %s" % exc)
+        commands.tell("The designs could not be inserted: %s" % exc)
+        return None
+    log("inserted %d linked designs, %d refused" % (len(made), len(refused)))
+    text = "Inserted %d designs, each linked to its file: place them, then OK." % len(made)
+    commands.tell(" ".join(([text] if made else []) + ["Not inserted: %s." % r for r in refused]))
+    if made:
+        exchange_ui.place_after(doc.Name, [c.Name for c in made])
+    return made
 
 
 # -- a copy of another design (a card dragged from the Data Panel) ----

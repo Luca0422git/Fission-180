@@ -67,6 +67,13 @@ def not_a_sketch(name, known, where):
     return exc
 
 
+def step_words(step):
+    """A step in a refusal: "step 'Extrude1' (extrude)"; an edit has no id of its own, but
+    the step it changes ("step None (sf_flange_edit) failed" named nothing)."""
+    name = step.get("id") or step.get("target")
+    return "step %r (%s)" % (name, step["op"]) if name else "%s" % step["op"]
+
+
 class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
 
@@ -290,6 +297,12 @@ class Builder:
             )
         found = bodies.solid_bodies(self.doc, visible_only=True) or bodies.solid_bodies(self.doc)
         found = [b for b in found if b.Tip is not None and not b.Tip.Shape.isNull()]
+        # (never the original of a rebuild that is going on: a hole asked for before the rebuilt
+        # body had its base was drilled into the part being copied, 2026-12-22)
+        from fission180 import rebuild
+
+        originals = {getattr(ref, "SourceName", "") for ref in rebuild.active_references(self.doc)}
+        found = [b for b in found if b.Name not in originals]
         if not found:
             raise BuildError("there is no solid yet to %s" % what)
         if len(found) > 1:
@@ -318,10 +331,8 @@ class Builder:
             except Exception:
                 pass
             if why and why not in ("Touched", "Valid", "Invalid", "Error"):
-                raise BuildError("step %r (%s) failed: %s" % (step.get("id"), step["op"], why))
-            raise BuildError(
-                "step %r (%s) failed to compute: %s" % (step.get("id"), step["op"], state)
-            )
+                raise BuildError("%s failed: %s" % (step_words(step), why))
+            raise BuildError("%s failed to compute: %s" % (step_words(step), state))
 
     def _add(self, step, type_id, name=None):
         obj = self.body.newObject(type_id, name or step.get("id", step["op"]))
@@ -508,11 +519,7 @@ class Builder:
         stays +Y, as on the plane itself (its own normal, -Y, points into the part)."""
         from fission180 import extrude
 
-        if extrude.FRONT not in sketch.PropertiesList:
-            sketch.addProperty("App::PropertyBool", extrude.FRONT, "Fission180",
-                               "Plus is away from the front, as in Fusion", 0)  # fmt: skip
-            sketch.setEditorMode(extrude.FRONT, 2)
-        setattr(sketch, extrude.FRONT, True)
+        extrude.mark_front(sketch)
 
     def op_extrude(self, step):
         """Fission 180's Fusion-style Extrude (fission180/extrude.py), as the E command builds it."""
@@ -807,6 +814,30 @@ class Builder:
             )
         return feature
 
+    def _pull_thread(self, step, base, names):
+        """The faces of a modeled thread: its Thread step moves them (thread_pull.py)."""
+        from fission180 import thread_pull
+        from fission180.thread import ThreadError
+
+        try:
+            found = thread_pull.find(base, [base.Shape.getElement(name) for name in names])
+        except ThreadError as exc:
+            raise BuildError("press_pull %r: %s" % (step["id"], exc))
+        if found is None:
+            return None
+        feature = thread_pull.pull(found, step["distance"])
+        self.objects[step["id"]] = feature
+        self.ops[step["id"]] = "thread"
+        self._recompute(step, feature)
+        notes = getattr(self, "notes", None)
+        if isinstance(notes, list):
+            notes.append(
+                "%s makes its thread with %s moved %g mm (no step of its own)."
+                % (feature.Label, found.words(), feature.FaceOffset.Value)
+                + (" Its %d threads all moved." % found.threads if found.threads > 1 else "")
+            )
+        return feature
+
     def op_press_pull(self, step):
         """Fission 180's Press/Pull, exactly as the Q command builds it."""
         from fission180 import presspull, presspull_core
@@ -814,6 +845,9 @@ class Builder:
         base = self._tip()
         if "faces" in step:
             names = selectors.select(base.Shape, step["faces"], "faces")
+            pulled = self._pull_thread(step, base, names)
+            if pulled is not None:
+                return pulled
             # (wave 8) offset_face: Offset Face's step (the same code, its own name)
             kind = "OffsetFace" if step.get("offset_face") else "PressPull"
             obj = presspull.make(self.body, base, names, step["distance"], step["id"], kind)
@@ -954,6 +988,12 @@ class Builder:
         # {"name": "angle", "value": 70, "unit": "deg"} left a 70 mm "angle" and "70 deg"
         # was refused as "an angle, not a length".
         unit = step.get("unit")
+        if unit is not None and step.get("several"):
+            unit = _unit_typed(text) or unit  # (one unit for all of them, but "70 deg")
+        texts = parameters.parameters_text.names(self.doc)
+        if unit == "text" or (unit is None and name in texts):
+            self._text_parameter(name, text, step.get("comment", ""))
+            return
         if unit is None:
             unit = _unit_typed(text)
             if name in parameters.user_names(self.doc):
@@ -962,9 +1002,9 @@ class Builder:
                 lengths = parameters.core.LENGTH_UNITS
                 if unit in lengths and now in lengths:
                     unit = None
-        if unit == "text" or (unit is None and name in parameters.parameters_text.names(self.doc)):
-            self._text_parameter(name, text, step.get("comment", ""))
-            return
+            elif unit is None and isinstance(step["value"], str):
+                # (a text without a unit is in the design's units, as in every other tool)
+                unit = parameters.design_unit(self.doc)
         if unit is not None and unit not in core_units():
             raise BuildError(
                 "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad, "
@@ -972,9 +1012,13 @@ class Builder:
             )
         old = name in parameters.user_names(self.doc)
         if old:
+            was = self.__dict__.setdefault("_values_were", {})
+            was.setdefault(name, _parameter_said(self.doc, name))
             if unit is not None and unit != parameters.unit_of_parameter(self.doc, name):
                 parameters.set_unit(self.doc, name, unit)
             parameters.set_user(self.doc, name, text)
+            if "comment" in step:  # (it was dropped without a word)
+                parameters.set_comment(self.doc, name, step["comment"])
         else:
             parameters.add_user(
                 self.doc, name, "mm" if unit is None else unit, text, step.get("comment", "")
@@ -983,17 +1027,21 @@ class Builder:
         if step.get("several") == "more":  # (one call: the design is computed once, at the end)
             return
         self.doc.recompute()
+        were = self.__dict__.pop("_values_were", {})
+        said = [(n, _parameter_said(self.doc, n), was) for n, was in were.items()]
+        said = ["%s = %s (was %s)" % row for row in said if row[1] != row[2]]
+        if said:  # (what the change was: blind round 3)
+            self.notes.append(", ".join(said[:12]) + ".")
         if old and not parameters.users_of(self.doc, name):
-            self.notes.append(
-                'Nothing uses %s yet, so no size changed: give its name as a value ("distance": '
-                '"%s"), or tie a size to it with set_model_parameter or set_sketch_dimension '
-                "(expression)." % (name, name)
-            )
+            self.notes.append(unused_text([name]))
         now = parameters.unit_of_parameter(self.doc, name)
         words = {"deg": "in degrees", "rad": "in radians", "": "a plain number (no unit)"}
         words.update({"in": "in inches", "ft": "in feet", "m": "in metres"})
-        if now == "mm" and step.get("several"):
-            pass
+        if step.get("several"):
+            if step.get("unit") is not None:
+                self.notes.append(self._read_as(step["names"]))
+        elif now not in ("mm", "deg", "rad", ""):  # (in inches: the value read, both ways)
+            self.notes.append("%s is %s: %s" % (name, words[now], self._read_as([name])))
         elif not old or now != "mm" or step.get("unit") is not None:
             self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
         if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
@@ -1001,6 +1049,28 @@ class Builder:
                 'Its name says an angle but it is %s: give unit "deg" for an angle.'
                 % words.get(now, "in " + now)
             )
+
+    def _read_as(self, names):
+        """'width = 2 in (50.8 mm), n = 4.': what the parameters came to."""
+        from fission180.ai import person_units
+        from fission180 import parameters
+
+        rows = {row["name"]: row for row in parameters.user_parameters(self.doc)}
+        said = []
+        for name in names[:20]:
+            row = rows[name]
+            text = "%s = %s" % (
+                name,
+                person_units.shown(row.get("shown"))
+                or parameters.value_text(row["value"], row["unit"]),
+            )
+            said.append(
+                text
+                + (" (%.6g mm)" % row["value"] if row.get("shown") and row["unit"] == "mm" else "")
+            )
+        return (
+            ", ".join(said) + (" and %d more" % (len(names) - 20) if len(names) > 20 else "") + "."
+        )
 
     def _edit_shell(self, step, target):
         """A shell's thickness, changed the way the Shell dialog does it (shelling.update): the
@@ -1804,7 +1874,37 @@ def _rescue_shells(builder):
 
 
 _ANGLE_NAME = re.compile(r"(?i)(angle|tilt|taper|draft|slope|lean|incline|deg)")
-_UNIT_TYPED = re.compile(r"^\s*[-+]?[\d.]+(?:\s*[-+*/]\s*[\d.]+)*\s*(mm|cm|m|in|ft|deg|rad|°)\s*$")
+_UNIT_TYPED = re.compile(  # (also "1 1/2 in", 3/4")
+    r"^\s*[-+]?[\d.]+(?:\s+\d+/\d+)?(?:\s*[-+*/]\s*[\d.]+)*\s*(mm|cm|m|in|ft|deg|rad|°|\"|')\s*$"
+)
+
+
+UNUSED = (
+    'Nothing uses %s yet, so no size changed: give its name as a value ("distance": "%s"), '
+    "or tie a size to it with set_model_parameter or set_sketch_dimension (expression)."
+)
+_UNUSED_SAID = re.compile(
+    r" *" + re.escape(UNUSED).replace("%s", r"([^:\"]+?)", 1).replace("%s", r"[^\"]+?")
+)
+
+
+def unused_text(names):
+    """The note for parameters that were changed while nothing uses them."""
+    return UNUSED % (", ".join(names), names[0])
+
+
+def unused_once(rows, still=lambda name: True):
+    """The answers of a run of steps with that note said once, for all the parameters nothing
+    uses at the end of it (`still`): (rows, the note or "")."""
+    names = []
+
+    def take(found):
+        names.extend(n for n in found.group(1).split(", ") if n not in names)
+        return ""
+
+    rows = [_UNUSED_SAID.sub(take, row) for row in rows]
+    names = [n for n in names if still(n)]
+    return rows, unused_text(names) if names else ""
 
 
 def core_units():
@@ -1813,10 +1913,21 @@ def core_units():
     return parameters_core.PARAMETER_UNITS
 
 
+def _parameter_said(doc, name):
+    """ "34 mm", "3/8 in": the value a user parameter has now."""
+    from fission180 import parameters
+    from fission180.ai import person_units
+
+    row = next((r for r in parameters.user_parameters(doc) if r["name"] == name), None)
+    if row is None:
+        return ""
+    return person_units.shown(row.get("shown") or parameters.value_text(row["value"], row["unit"]))
+
+
 def _unit_typed(text):
     """The unit a plain value is typed in ("70 deg" -> "deg", "10 mm" -> "mm"), else None (a
     bare number or a formula of other parameters)."""
     found = _UNIT_TYPED.match(str(text))
     if not found:
         return None
-    return "deg" if found.group(1) == "°" else found.group(1)
+    return {"°": "deg", '"': "in", "'": "ft"}.get(found.group(1), found.group(1))

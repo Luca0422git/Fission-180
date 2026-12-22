@@ -259,10 +259,12 @@ def bodies_in(doc, component, recursive=False):
     return sorted(found, key=lambda o: o.ID)
 
 
-def present_bodies_in(doc, component, recursive=False):
+def present_bodies_in(doc, component, recursive=False, gone=None):
     """bodies_in without the bodies a step used up (a Combine's tools, Keep Tools off) and
     those that are no body to a person (bodies.is_placeholder): what the component has now,
-    as the browser lists it (bodies.present_bodies)."""
+    as the browser lists it (bodies.present_bodies). `gone`: bodies.unlisted(doc), for a caller
+    that asks for every component of the design (each time a look at all its objects: half a
+    second for 100 components)."""
     from . import bodies
 
     off = bodies.suppressed_components(doc)
@@ -273,7 +275,8 @@ def present_bodies_in(doc, component, recursive=False):
     ]
     if not found:
         return found
-    gone = bodies.unlisted(doc)
+    if gone is None:
+        gone = bodies.unlisted(doc)
     return [b for b in found if b.Name not in gone] if gone else found
 
 
@@ -972,6 +975,8 @@ def remove(doc, component, _top=True, _leaving=None):
     leaving = component if _top else _leaving
     try:
         handed = _hand_over(component, leaving) if leaving is not None else None
+        if leaving is not None:
+            _owned_steps_go(doc, component, handed)
         for child in components_in(doc, component):
             remove(doc, child, _top=False, _leaving=leaving)
         try:  # its captured moves (timeline Move steps) go with it
@@ -1003,6 +1008,36 @@ def remove(doc, component, _top=True, _leaving=None):
         ops.recompute(doc)
         ops.end_transaction(doc)
     return True
+
+
+def owned_elsewhere(doc, component):
+    """The steps `component` made on other components' bodies (claim_steps)."""
+    return [
+        o
+        for o in doc.Objects
+        if getattr(o, OWNER, "") == component.Name
+        and not is_component(o)
+        and not is_inside(o, component)
+    ]
+
+
+def _owned_steps_go(doc, component, handed):
+    """Deleting a component takes its features with it, also those it made on other
+    components' bodies (they are listed in its timeline). When an occurrence takes the
+    component over (instances.hand_over) they are that occurrence's from now on."""
+    owned = owned_elsewhere(doc, component)
+    if not owned:
+        return
+    if handed is not None:
+        for obj in owned:
+            claim(obj, handed[0])
+        return
+    from . import timeline_ops as ops
+
+    labels = ", ".join(o.Label for o in owned)
+    with ops.inside(doc):
+        ops.delete(doc, [o.Name for o in owned])
+    log("the steps of %s on other components' bodies went with it: %s" % (component.Label, labels))
 
 
 def _hand_over(component, leaving):

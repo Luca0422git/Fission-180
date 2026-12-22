@@ -296,7 +296,11 @@ def emptied(body):
     (follow_suppressed), and no list, export, measure or drawing takes it."""
     try:
         base = getattr(body, "BaseFeature", None)
-        if base is None or bodies.kind(base) != COPY_TYPE:
+        if base is None:
+            return False
+        if getattr(base, "Fission180Aside", False):  # design_insert._put_aside
+            return True
+        if bodies.kind(base) != COPY_TYPE:
             return False
         return suppressed_away(_link(base, "Source"))
     except Exception:
@@ -701,6 +705,11 @@ class InstanceCopy:
                 plane = component_pattern.mirror_plane(pattern)
                 if plane is not None:
                     shape = shape.mirror(plane[0], plane[1])
+                    # (the other hand of a sheet metal part is sheet metal: it has a flat
+                    # pattern of its own, bent the other way)
+                    from . import sheetmetal
+
+                    sheetmetal.follow_copied(copy_body(obj), source)
             except Exception as exc:
                 warn("mirrored copy %s: %s" % (obj.Label, exc))
             body = copy_body(obj)

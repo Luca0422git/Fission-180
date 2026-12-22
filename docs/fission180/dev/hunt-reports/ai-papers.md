@@ -9,7 +9,7 @@ PDF) and measured (the DXF, the CSV, the 3MF), not believed.
 - [x] First run of the ten jobs
 - [x] Causes fixed, a check for each, second run
 - [x] Scenarios, headless tools, golden models, unit suite; `develop` merged (f314a62a)
-- [ ] Open: the first two points of "Not done"
+- [x] What stood under "Not done": see there
 
 ## The ten jobs
 
@@ -60,17 +60,17 @@ and B2 on each other · "Steel" on the paper although nobody chose a material.
 
 - The check says and does not refuse: an exported drawing with a fault is still the person's.
 - A plate alone "for the laser cutter" keeps the sheet metal route an existing check asks for; the one-call way is a note.
-- `parts_list` and `hole_table` still need `view`, as an existing check asks.
+- `hole_table` needs `view` on a sheet with several; `parts_list` no longer does.
 - Each part's print file keeps the way up the design has; turning it for printing is the slicer's.
 
 ## Not done, not confirmed
 
-- A section on a sheet that is already full lands on another view: told, not solved (smaller scale, bigger sheet).
+- ~~A section on a sheet that is already full lands on another view: told, not solved.~~ Done: the answer names the move
+  that makes room (`drawing-workflows.md`).
 - A cut line's arrow can run through a dimension that was there before it: told, not moved.
 - The parts list has no mass column. I did not confirm what Fusion offers there.
-- In the DXF the title block's small captions touch the values under them (not in the PDF): a DXF's text height is
-  the height of a capital, the template's is a font size. Also there before.
-- `sizes_not_given` does not look at positions of holes, depths or angles: an empty list does not mean fully dimensioned.
+- ~~In the DXF the title block's small captions touch the values under them.~~ Done: capitals as high as set, everywhere.
+- ~~`sizes_not_given` does not look at positions of holes or depths.~~ Done (`drawing_sizes.py`); angles are still not looked at.
 - A base view alone on A4 starts at 1:2 where 1:1 fits: the rule keeps room for projected views.
 
 ## Tests run

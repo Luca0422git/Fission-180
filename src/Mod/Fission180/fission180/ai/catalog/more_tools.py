@@ -627,7 +627,7 @@ define(
             ),
             "first": _JOINT_SIDE,
             "second": _JOINT_SIDE,
-            "offset": kit.numbers(3, "[x, y, z] offset of the joint origin (mm)"),
+            "offset": kit.lengths(3, "[x, y, z] offset of the joint origin (mm)"),
             "angle": angle(default=0),
             "flip": boolean(default=False),
             "rotate": enum(["x", "y", "z"], "the rotation axis"),
@@ -672,13 +672,14 @@ define(
     "BROWSER > a joint > Edit Joint Limits / Edit Joint",
     "Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slides; "
     "drive_joint and drags stop there, a joint outside goes to the nearest one, and a motion "
-    "link's other joint stops with it), or a joint's offset, angle and flip (not an as-built "
-    "joint's). Answers the limits, where it stands and what moved.",
+    "link's other joint stops with it), or a joint's offset, angle and flip (an as-built joint "
+    "has no offset; its flip makes a positive angle or slide go the other way, its parts stay). "
+    "Answers the limits, where it stands and what moved.",
     schema(
         {
             "joint": step_id("the joint"),
             "limits": _EDIT_LIMITS,
-            "offset": kit.numbers(3, "[x, y, z] offset of the joint origin (mm)"),
+            "offset": kit.lengths(3, "[x, y, z] offset of the joint origin (mm)"),
             "angle": angle(),
             "flip": boolean(),
         },
@@ -721,7 +722,7 @@ define(
             "angle": angle(),
             "slide": length(),
             "lock": boolean(),
-            "interference": boolean("also answer which parts overlap there", default=False),
+            "interference": boolean("also answer which parts overlap there, and at three places on the way", default=False),
         },
         ["joint"],
     ),
@@ -786,8 +787,9 @@ define(
     "Find where bodies overlap (Fusion's Interference): every pair that overlaps with the "
     "overlapping volume (mm3) and where: places, the biggest first, each with its box (design "
     "coordinates), its thinnest side (about how far to move) and the faces of either body that "
-    "bound it. bodies: step ids (default every body); include_coincident: count bodies that "
-    "only touch.",
+    "bound it. Two bodies with modeled threads (a jar and its lid): also whether they screw "
+    "together, the play on each flank and the turn at which they mesh, in one call. bodies: "
+    "step ids (default every body); include_coincident: count bodies that only touch.",
     schema(
         {
             "bodies": step_ids("the bodies (default: all)"),

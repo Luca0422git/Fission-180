@@ -10,10 +10,12 @@ Read a study's whole setup (Fusion's Load Case Attributes, Contact Manager and D
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `study` | string |  |  |  | the study's id or name (default: the newest study) |
-| `contact_tolerance` | number or string |  |  | >= 0, <= 10 | try another contact tolerance (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `contact_tolerance` | number or string |  |  | >= 0, <= 10 | try another contact tolerance (mm) |
 
 ## Answer
 

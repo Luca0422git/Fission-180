@@ -669,6 +669,11 @@ gp_Trsf TopoShape::convert(const Base::Matrix4D& mtrx)
 
 void TopoShape::setTransform(const Base::Matrix4D& rclTrf)
 {
+    // FISSION180: an identity is no location (Feature::getLocation() has the reason)
+    if (rclTrf == Base::Matrix4D()) {
+        _Shape.Location(TopLoc_Location());
+        return;
+    }
     gp_Trsf mov;
     convertTogpTrsf(rclTrf, mov);
     TopLoc_Location loc(mov);

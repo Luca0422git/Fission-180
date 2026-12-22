@@ -32,6 +32,7 @@ import os
 import FreeCAD as App
 
 from . import drawing_core as core
+from . import drawing_dims_core as dims_core
 from . import log, warn
 
 V = App.Vector
@@ -458,7 +459,8 @@ def _material_text(sources):
             label = material.effective(body)[0]
         except Exception:
             label = ""
-        label = label.replace(" (default)", "")
+        if label.endswith("(default)"):
+            return ""  # (nobody chose it: "Steel" on a printed part's sheet is wrong)
         if label and label not in names:
             names.append(label)
     return names[0] if len(names) == 1 else ""
@@ -871,6 +873,25 @@ def is_added(view, name, edge):
     return _line_key((ends[0].x, ends[0].y), (ends[-1].x, ends[-1].y)) in known
 
 
+def edge_counts(view):
+    """(visible, hidden) edges of the parts in a view, in TechDraw's order: "Edge0"... are the
+    visible ones, then the hidden ones, then what was added (centre marks, centre lines).
+    getVisibleEdges has the added ones in it too: with five centre lines on a view five hidden
+    edges were taken for visible ones, and an automatic size went to one."""
+    visible, hidden = len(view.getVisibleEdges()), len(view.getHiddenEdges())
+    last = visible + hidden - 1
+    while visible > 0:
+        name = "Edge%d" % last
+        try:
+            edge = view_edge(view, name)
+            if edge is None or not is_added(view, name, edge):
+                break
+        except Exception:
+            break
+        visible, last = visible - 1, last - 1
+    return visible, hidden
+
+
 def cosmetic_line(view, start, end, style, weight):
     """A cosmetic line on a view (unscaled view coordinates): its tag."""
     return cosmetic(style, view.makeCosmeticLine, start, end, style, weight)
@@ -986,6 +1007,9 @@ def automatic_plan(page, sources, orientation="Front", turn=None):
     width, height, depth = model_extent(sources, axes)
     iso_axes = core.view_axes(*core.projected_axes(axes, "FrontTopRight"))
     iso_w, iso_h, _iso_d = model_extent(sources, iso_axes)
+    standard, sheet, layout = standard_of(page), sheet_of(page), layout_of(page)
+    x0, y0, x1, y1 = core.frame_rect(standard, sheet)
+    titled = _get(page, "Fission180TitleBlock", True)
     return core.automatic_layout(
         (width, height),
         (width, depth),
@@ -993,6 +1017,8 @@ def automatic_plan(page, sources, orientation="Front", turn=None):
         (iso_w, iso_h),
         core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page)),
         _get(page, "ProjectionType", "") or core.projection_of(standard_of(page)),
+        whole=(x0 + 8.0, y0 + 8.0, x1 - 8.0, y1 - 8.0),
+        title=core.title_block_rect(standard, sheet, layout) if titled else None,
     )
 
 
@@ -1020,8 +1046,20 @@ def add_automatic_views(page, sources, storyboard="", configuration="", part=Non
     for kind_name in core.AUTO_KINDS:
         x, y = plan["views"][kind_name]
         views.append(add_projected(base, kind_name, x, y))
+    plain_isometric(views[-1])
+    if len(sources) == 1:
+        # Fusion's automatic drawing marks the holes. (Of one part: an assembly's views would be
+        # full of its screws' lines, and TechDraw draws each view once more for them.)
+        for view in views[:-1]:
+            set_auto_marks(view, {"holes": True, "cuts": True})
     _add(page, "App::PropertyBool", "Fission180AutoFits", bool(plan["fits"]))
     return views
+
+
+def plain_isometric(view):
+    """A new isometric view shows visible edges only: with the hidden ones nobody can read it."""
+    if is_isometric(view) and style_of(view) == "Visible and Hidden Edges":
+        set_view_style(view, "Visible Edges")
 
 
 def set_place(view, x, y):
@@ -1168,6 +1206,15 @@ def _turn_children(view):
         child.Direction = V(*direction)
         child.XDirection = V(*xdir)
         _turn_children(child)
+
+
+def seen_from(view):
+    """What a view looks at, in a word: a projected view's own side ("Top"), a base view's
+    orientation, "" for a section or detail (every projected view said "Front")."""
+    side = _get(view, "Fission180Kind", "")
+    if side:
+        return "Isometric" if core.is_iso_kind(side) else side
+    return orientation_of(view) if kind(view) == "BaseView" else ""
 
 
 def orientation_of(view):
@@ -2077,6 +2124,9 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     from . import drawing_spots
 
     drawing_spots.record(detail)  # (it stays on the hole or corner it was put on)
+    from . import drawing_letters
+
+    drawing_letters.settle(parent)
     return detail
 
 
@@ -3554,9 +3604,34 @@ def _follow_balloon(balloon, middles, edges):
             data["body"], data["at"] = near[1].Name, [round(c, 9) for c in near[2]]
         # (else no edge of the part near: the arrow goes where the part's point is)
     moved = _set_origin(balloon, view, spot)
+    moved |= _out_with_view(balloon, view, data)
     data["origin"] = _origin_of(balloon)
     _save_attachment(balloon, data)
     return moved
+
+
+def _out_with_view(balloon, view, data):
+    """A balloon beside its view stays as far from it when the view grows or shrinks (it stood on
+    the part then). Its row keeps its line; it never goes over the sheet's frame."""
+    s = scale_of(view) or 1.0
+    now = [round(v, 6) for v in view_extent(view)]
+    was, data["half"] = data.get("half"), now
+    if not was or was == now or abs(data.get("scale", s) - s) > 1e-9:
+        data["scale"] = s
+        return False
+    from . import drawing_dim_place
+
+    data["scale"] = s
+    text = (_value(balloon.X) * s, _value(balloon.Y) * s)
+    free = list(text)
+    for k in (0, 1):
+        if abs(text[k]) > was[k]:
+            free[k] += math.copysign(now[k] - was[k], text[k])
+    spot = drawing_dim_place.on_sheet(view, text, free, inside=core.BALLOON_ROUND + 1.0)
+    if max(abs(spot[0] - text[0]), abs(spot[1] - text[1])) < 1e-6:
+        return False
+    balloon.X, balloon.Y = spot[0] / s, spot[1] / s
+    return True
 
 
 def parts_list_of(page):
@@ -3578,9 +3653,10 @@ def parts_rows_for(view):
     return rows
 
 
-def add_parts_list(page, view, top_left, balloons=True):
+def add_parts_list(page, view, top_left, balloons=True, on=None, found=None):
     """Fusion's Table (parts list) for the components a view shows, its top left corner
-    at `top_left`; balloons on the view for every row (Fusion adds them too)."""
+    at `top_left`; balloons on the view for every row (Fusion adds them too). on: another view
+    of the same parts for the balloons, found: balloon_anchors of it."""
     if parts_list_of(page) is not None:
         raise DrawingError("This drawing already has a parts list.")
     doc = page.Document
@@ -3596,7 +3672,7 @@ def add_parts_list(page, view, top_left, balloons=True):
     _draw_table(table, rows, top_left)
     made = []
     if balloons:
-        made = add_row_balloons(view, rows)
+        made = add_row_balloons(on or view, rows, found)
     return table, made
 
 
@@ -3685,20 +3761,25 @@ def numbered_rows(table, rows):
     return sorted(out, key=lambda r: r["Item"])
 
 
-def add_row_balloons(view, rows):
+def balloon_anchors(view, rows):
+    """[(row, the page point its balloon's arrow points at)] of the rows whose parts a view shows."""
+    middle = centre_of(view)  # (once: it measures every part the view shows)
+    found = [(row, component_anchor(view, row.get("bodies", []), middle)) for row in rows]
+    return [(row, anchor) for row, anchor in found if anchor is not None]
+
+
+def add_row_balloons(view, rows, found=None):
     """A balloon per parts-list row on `view`, none on another and none on a neighbouring
     view (core.balloon_layout: they stood on a ray from the view's middle through each
     component, so the balloons of parts on one axle lay on one another)."""
-    middle = centre_of(view)  # (once: it measures every part the view shows)
-    found = []
-    for row in rows:
-        anchor = component_anchor(view, row.get("bodies", []), middle)
-        if anchor is not None:
-            found.append((row, anchor))
+    found = balloon_anchors(view, rows) if found is None else found
     if not found:
         return []
+    middle = centre_of(view)
     page = page_of(view)
-    blocked = [view_rect(v) for v in all_views(page) if not same(v, view)]
+    blocked = [
+        balloon_box(v) for v in all_views(page) if not same(v, view) and _get(v, "Visibility", True)
+    ]
     try:
         blocked += [view_rect_of_symbol(o) for o in annotations(page) if kind(o) == "PartsList"]
         from . import drawing_revisions
@@ -4436,6 +4517,12 @@ def refresh(page):
         changed |= drawing_annot.follow(page, geometry=True)
     except Exception as exc:
         warn("annotations: %s" % exc)
+    try:
+        from . import drawing_letters
+
+        changed |= drawing_letters.refresh(page)
+    except Exception as exc:
+        warn("letters of details: %s" % exc)
     if not App.GuiUp:
         drawing_track.tell_hidden(page.Document.Name)
     return changed
@@ -4627,10 +4714,11 @@ def print_pdf(page, path):
     return path
 
 
-def export_dxf(page, path):
+def export_dxf(page, path, unit=None):
     """The sheet as a DXF (R12): frame and title block, every view (visible, hidden,
-    centre lines on their own layers), dimensions, text, balloons and the parts list."""
-    dxf = core.DxfWriter()
+    centre lines on their own layers), dimensions, text, balloons and the parts list. Its
+    numbers are in the drawing's units (Fusion: an inch drawing's DXF is in inches), or `unit`."""
+    dxf = core.DxfWriter(unit=unit or units_of(page))
     dxf.layer("SHEET", 7)
     dxf.layer("VISIBLE", 7)
     dxf.layer("HIDDEN", 8, "HIDDEN")
@@ -4645,6 +4733,20 @@ def export_dxf(page, path):
         dxf.limits = core.sheet_size(standard, sheet)  # (the paper: $LIMMIN / $LIMMAX)
     except Exception:
         pass
+    write_sheet(dxf, page)
+    from . import export
+
+    with export.whole(path, DrawingError) as part:
+        with open(part, "w", encoding="utf-8", newline="\r\n") as handle:
+            handle.write(dxf.to_text())
+    return path
+
+
+def write_sheet(dxf, page):
+    """Everything a sheet shows, given to a writer as lines, circles, arcs, texts and filled
+    arrow heads in page mm on named layers: core.DxfWriter, or drawing_pdf_plain.SheetInk, which
+    also takes the frame's line widths (`pen`) and pictures (`image`)."""
+    standard, sheet = standard_of(page), sheet_of(page)
     values = title(page)
     for prim in core.template_primitives(
         standard,
@@ -4654,15 +4756,18 @@ def export_dxf(page, path):
         layout_of(page),
         page.ProjectionType,
     ):
+        dxf.pen = prim[-1] if prim[0] in ("line", "circle") else None
         if prim[0] == "line":
             dxf.line(prim[1], prim[2], prim[3], prim[4], "SHEET")
         elif prim[0] == "circle":
             dxf.circle(prim[1], prim[2], prim[3], "SHEET")
         elif prim[0] == "image":
-            continue  # (a DXF of this kind, R12, holds no pictures)
+            if hasattr(dxf, "image"):  # (a DXF of this kind, R12, holds no pictures)
+                dxf.image(*prim[1:6])
         elif prim[4]:
             align = {"middle": "center", "end": "right"}.get(prim[6], "left")
             dxf.text(prim[1], prim[2], prim[3], prim[4], "SHEET", align)
+    dxf.pen = None
     for view in all_views(page):
         if not _get(view, "Visibility", True):
             continue
@@ -4673,13 +4778,7 @@ def export_dxf(page, path):
         try:
             dxf_object(dxf, obj)
         except Exception as exc:
-            warn("DXF: %s: %s" % (getattr(obj, "Label", "?"), exc))
-    from . import export
-
-    with export.whole(path, DrawingError) as part:
-        with open(part, "w", encoding="utf-8", newline="\r\n") as handle:
-            handle.write(dxf.to_text())
-    return path
+            warn("sheet: %s: %s" % (getattr(obj, "Label", "?"), exc))
 
 
 def _dxf_edge(dxf, edge, ox, oy, layer):
@@ -4942,11 +5041,15 @@ def dxf_object(dxf, obj):
         lines = list(obj.Text)
         size = _value(obj.TextSize)
         x, y = _value(obj.X), _value(obj.Y)
+        room = _value(_get(obj, "MaxWidth", 0.0))
+        if room > 0.0:  # (a note in a box: wrapped in it, from its left edge)
+            lines = [part for line in lines for part in _wrapped(line, size, room)]
         top = y - 0.7 * size + (len(lines) - 1) * size * NOTE_LINE / 2.0
         # (several lines start under one another, as on the sheet)
-        many = len(lines) > 1
+        many = len(lines) > 1 or room > 0.0
         align = "left" if many else "center"
-        left = x - NOTE_CHAR * size * max(map(len, lines)) / 2.0 if many else x
+        wide = room if room > 0.0 else max(text_width(line, size) for line in lines)
+        left = x - wide / 2.0 if many else x
         for i, line in enumerate(lines):
             dxf.text(left, top - i * size * NOTE_LINE, size, line, "TEXT", align)
     elif obj.TypeId == BALLOON:
@@ -5119,7 +5222,9 @@ def dxf_view_notes(dxf, view):
             px, py = local_to_page(parent, (view.AnchorPoint.x, view.AnchorPoint.y))
             r = _value(view.Radius) * scale_of(parent)
             dxf.circle(px, py, r, "CENTER")
-            spot = (px + r * 0.966 + 1.0, py + r * 0.259 + 0.3)
+            from . import drawing_letters
+
+            spot = drawing_letters.spot(view, _label_size())
             dxf.text(spot[0], spot[1], _label_size(), view.Reference, "TEXT", "left")
 
 
@@ -5265,11 +5370,120 @@ def _label_size():
     return group.GetFloat("LabelSize", 5.0)
 
 
+_LETTERS = {}  # osifont, read once: {"font": it or None}
+
+
+def text_width(text, high):
+    """How wide a text with capitals `high` mm high is on the sheet (osifont's own letters: a
+    note in capitals started 12 mm too far right in the DXF)."""
+    if "font" not in _LETTERS:
+        try:
+            from . import drawing_pdf_export, drawing_pdf_font
+
+            font, why = drawing_pdf_font.load(drawing_pdf_export.font_path())
+            _LETTERS["font"] = None if why else font
+        except Exception as exc:
+            log("letters of the sheet: %s" % exc)
+            _LETTERS["font"] = None
+    font = _LETTERS["font"]
+    if font is None:
+        return NOTE_CHAR * high * len(text)
+    return font.width(text) / 1000.0 * high * core.FONT_SIZE
+
+
+def _wrapped(line, high, room):
+    """A line of a note cut at its spaces into lines no wider than `room` mm."""
+    out = [""]
+    for word in line.split(" "):
+        longer = word if not out[-1] else out[-1] + " " + word
+        if out[-1] and text_width(longer, high) > room:
+            out.append(word)
+        else:
+            out[-1] = longer
+    return out
+
+
+# A dimension with its two tolerances over one another, measured on the window's PDF (x the
+# number's height h): their height, how far behind the number, their feet above the number's middle,
+# how much lower the dimension's line runs.
+TOLERANCE, TOL_GAP, TOL_OVER, TOL_UNDER, TOL_DROP = 0.65, 0.42, 0.22, -0.83, 0.31
+
+
+def _stack_of(dxf, dim):
+    """{"main", "over", "under"} for a writer that sets tolerances over one another (SheetInk; a
+    DXF has them in one line), or None."""
+    if not getattr(dxf, "stacks", False):
+        return None
+    from . import drawing_annot
+
+    texts = drawing_annot.dimension_texts(dim)
+    if not texts or not (texts["over"] or texts["under"]):
+        return None
+    return None if texts["framed"] or len(texts["lines"]) > 1 else texts
+
+
+def _stacked(dxf, texts, middle, angle, high, layer):
+    small = TOLERANCE * high
+    first = text_width(texts["main"], high)
+    behind = max(text_width(texts[k] or "0", small) for k in ("over", "under"))
+    start = -(first + TOL_GAP * high + behind) / 2.0
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+
+    def put(along, up, size, text):
+        x = middle[0] + along * c - up * s
+        y = middle[1] + along * s + up * c
+        dxf.text(x, y, size, text, layer, "left", angle)
+
+    put(start, -high / 2.0, high, texts["main"])
+    start += first + TOL_GAP * high
+    put(start, TOL_OVER * high, small, texts["over"] or "0")
+    put(start, TOL_UNDER * high, small, texts["under"] or "0")
+
+
 def _dxf_centred(dxf, middle, angle, high, text, layer):
     """A text whose middle is at `middle`, written at an angle (degrees)."""
     a = math.radians(angle)
     foot = (middle[0] + math.sin(a) * high / 2.0, middle[1] - math.cos(a) * high / 2.0)
     dxf.text(foot[0], foot[1], high, text, layer, "center", angle)
+
+
+LEVEL_KINK = 4.0  # mm of level line from an upright ASME dimension to its number beside it
+
+
+def _level_aside(a, b, middle, along, wide, high):
+    """How far beside its line the level number of an upright dimension stands that has no room in
+    it (0: it has, or the dimension is no upright one). Measured on the window's sheet."""
+    if abs(along[1]) < 0.7:
+        return 0.0
+    ends = [(p[0] - middle[0]) * along[0] + (p[1] - middle[1]) * along[1] for p in (a, b)]
+    low, top = min(ends), max(ends)
+    if dims_core.text_fits_line(top - low, (low + top) / 2.0, along, wide, high, 3.0):
+        return 0.0
+    aside = wide / 2.0 + LEVEL_KINK + 1.0
+    off = min(abs((middle[0] - p[0]) * along[1] - (middle[1] - p[1]) * along[0]) for p in (a, b))
+    return aside if off > aside else 0.0
+
+
+def _dxf_line_of(dxf, a, b, way, reach, middle, layer):
+    """A dimension's line from a to b, on to a text that stands beside it (`reach` mm past the
+    text's middle `middle`; less than 0: up to it), its arrows from outside when they have no
+    room between."""
+    along = [(p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1] for p in (a, b, middle)]
+    low, top = min(along[:2]), max(along[:2])
+    outside = top - low < dims_core.SHORT
+    start, end = (low - 7.0, top + 7.0) if outside else (low, top)
+    if along[2] > top:
+        end = max(end, along[2] + reach)
+    elif along[2] < low:
+        start = min(start, along[2] - reach)
+
+    def at(t):
+        return a[0] + way[0] * t, a[1] + way[1] * t
+
+    dxf.line(*at(start), *at(end), layer)
+    sign = -1.0 if outside else 1.0
+    _arrow(dxf, at(low), (-way[0] * sign, -way[1] * sign), layer)
+    _arrow(dxf, at(top), (way[0] * sign, way[1] * sign), layer)
 
 
 def _dxf_level(dxf, dim, origin, middle, high, text):
@@ -5288,9 +5502,11 @@ def _dxf_level(dxf, dim, origin, middle, high, text):
             n = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
             along = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
         up = (-along[1], along[0])
+        aside = _level_aside(a, b, (lx, ly), along, text_width(text, high), high)
         spots = []
         for end in (a, b):
             off = (lx - end[0]) * up[0] + (ly - end[1]) * up[1]
+            off -= math.copysign(aside, off)  # (the line stands nearer to the part than its number)
             if abs(off) > 1e-6:
                 past = off + math.copysign(DIM_PAST, off)
                 tip = (end[0] + up[0] * past, end[1] + up[1] * past)
@@ -5302,17 +5518,36 @@ def _dxf_level(dxf, dim, origin, middle, high, text):
             tall / 2.0 / abs(along[1]) if abs(along[1]) > 1e-9 else 1e9,
         )
         low, top = sorted(spots)
+        if aside:
+            side = math.copysign(1.0, (lx - a[0]) * up[0] + (ly - a[1]) * up[1])
+            on = (lx - up[0] * side * aside, ly - up[1] * side * aside)
+            a2, b2 = [(on[0] + along[0] * t, on[1] + along[1] * t) for t in (low, top)]
+            _dxf_line_of(dxf, a2, b2, along, 0.0, on, layer)
+            near = (on[0] + up[0] * side * LEVEL_KINK, on[1] + up[1] * side * LEVEL_KINK)
+            dxf.line(on[0], on[1], near[0], near[1], layer)
+            _dxf_centred(dxf, middle, 0.0, high, text, layer)
+            return True
 
         def stroke(s, e):
             if e - s > 1e-6:
                 ends = [(lx + along[0] * t, ly + along[1] * t) for t in (s, e)]
                 dxf.line(ends[0][0], ends[0][1], ends[1][0], ends[1][1], layer)
 
-        stroke(low, min(top, -half))
-        stroke(max(low, half), top)
-        for t, way in ((low, -1.0), (top, 1.0)):
-            at = (lx + along[0] * t, ly + along[1] * t)
-            _arrow(dxf, at, (along[0] * way, along[1] * way), layer)
+        within = low < half and top > -half
+        if not within or not dims_core.text_fits_line(
+            top - low, (low + top) / 2.0, along, wide, high, 3.0
+        ):
+            if within:  # (no room in the line: beside it, as on the sheet)
+                shift = top + half + 2.0 + (7.0 if top - low < dims_core.SHORT else 0.0)
+                middle = (lx + along[0] * shift, ly + along[1] * shift)
+            a2, b2 = [(lx + along[0] * t, ly + along[1] * t) for t in (low, top)]
+            _dxf_line_of(dxf, a2, b2, along, -half, middle, layer)
+        else:
+            stroke(low, min(top, -half))
+            stroke(max(low, half), top)
+            for t, way in ((low, -1.0), (top, 1.0)):
+                at = (lx + along[0] * t, ly + along[1] * t)
+                _arrow(dxf, at, (along[0] * way, along[1] * way), layer)
     elif dim.Type in ("Radius", "Diameter"):
         name = dim.References2D[0][1]
         info = edge_info(view, name if isinstance(name, str) else name[0])
@@ -5349,7 +5584,8 @@ def _dxf_dimension(dxf, dim):
     text = dimension_text(dim)
     lx, ly = ox + _value(dim.X), oy + _value(dim.Y)
     layer = "DIMENSIONS"
-    drop = DIM_DROP * high
+    stack = _stack_of(dxf, dim) if dim.Type in core.LINEAR_TYPES else None
+    drop = (DIM_DROP + (TOL_DROP if stack else 0.0)) * high
     if drawing_settings.level(page_of(dim)) and _dxf_level(dxf, dim, (ox, oy), (lx, ly), high, text):
         return
     if dim.Type in core.LINEAR_TYPES:
@@ -5377,10 +5613,13 @@ def _dxf_dimension(dxf, dim):
                 tip = (end[0] + up[0] * past, end[1] + up[1] * past)
                 dxf.line(end[0], end[1], tip[0], tip[1], layer)
         a2, b2 = ends
-        dxf.line(a2[0], a2[1], b2[0], b2[1], layer)
-        _arrow(dxf, a2, (a2[0] - b2[0], a2[1] - b2[1]), layer)
-        _arrow(dxf, b2, (b2[0] - a2[0], b2[1] - a2[1]), layer)
-        _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
+        way = (math.cos(turn), math.sin(turn))
+        wide = text_width(text, high)
+        _dxf_line_of(dxf, a2, b2, way, wide / 2.0, (lx, ly), layer)
+        if stack:
+            _stacked(dxf, stack, (lx, ly), angle, high, layer)
+        else:
+            _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
     elif dim.Type in ("Radius", "Diameter"):
         name = dim.References2D[0][1]
         info = edge_info(view, name if isinstance(name, str) else name[0])

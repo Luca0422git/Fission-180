@@ -57,6 +57,14 @@ def a_tabs():
     names = texts()
     h.check("a tab for Alpha", index_of("Alpha") >= 0, names)
     h.check("a tab for Beta", index_of("Beta") >= 0, names)
+    h.check("the names without FreeCAD's window number", names[-2:] == ["Alpha", "Beta"], names)
+    from fission180 import doc_tabs
+
+    h.check(
+        "a design with two windows keeps the numbers",
+        doc_tabs.shown_names(["Home", "A : 1[*]", "A : 2[*]", "B : 1*", "C : 1x : 1"])
+        == ["Home", "A : 1", "A : 2", "B*", "C : 1x"],
+    )
     h.check("Beta's tab is current", top().currentIndex() == index_of("Beta"), names)
     h.check(
         "the tabs are in the top bar",

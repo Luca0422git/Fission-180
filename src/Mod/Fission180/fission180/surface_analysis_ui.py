@@ -24,6 +24,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import analysis_core as core
+from . import design_units
 from . import bodies, bodypick, commands, construct, hole_common, log, pickpanel, preview, warn
 from . import surface_analysis as sa
 from . import ui_icon_path
@@ -1279,7 +1280,8 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
         self.what = sa.picks(kind)
         self.entries = []  # [(owner, [names])]
         self.direction = None  # (obj, sub) or None: +Z
-        self.values = dict(DEFAULTS[kind])
+        lengths = [name for name, how, _what in FIELDS[kind] if how == "length"]
+        self.values = design_units.start_values(DEFAULTS[kind], lengths, doc)
         self.active = "targets"
         self.widgets = {}
         if analysis is not None:
@@ -1734,8 +1736,8 @@ def start(kind):
             commands.tell(sa.mesh_refusal(kind))
             return None
         picks = [p for p in picks if not sa.is_mesh_owner(p[0])]
-    if not owners:
-        commands.tell("There is no body to analyse yet: make one first.")
+    if not owners or commands.nothing_there():  # (a new design's empty body is nothing to click)
+        commands.tell("There is no body to analyse yet: make one first (Create Sketch, then Extrude).")
         return None
     panel = AnalysisPanel(App.ActiveDocument, kind, initial=picks)
     Gui.Control.showDialog(panel)

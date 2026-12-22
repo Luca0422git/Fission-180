@@ -97,6 +97,7 @@ LIBRARY = (
     make_rule("Copper (in)", units="in", thickness="0.04"),
 )
 DEFAULT_RULE = LIBRARY[0]["name"]
+DEFAULT_RULE_INCH = LIBRARY[1]["name"]  # in a design in inches
 
 
 def library_rule(name):
@@ -134,6 +135,9 @@ def display_value(rule, key):
     """A rule field as the dialog shows it: the expression text, with the rule's units for a
     plain-number length ("1.0 mm", "Thickness * 2")."""
     text = str(rule.get(key, FIELDS[key][1]))
+    entry = (rule.get("formulas") or {}).get(key)
+    if entry and entry["value"] == text:
+        return entry["text"]  # (a parameter of the design: sheetmetal_formulas)
     if FIELDS[key][0] == "length":
         try:
             float(text)

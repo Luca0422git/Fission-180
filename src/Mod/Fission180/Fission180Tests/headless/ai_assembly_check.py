@@ -221,7 +221,8 @@ def case_joint_values_that_do_nothing():
     rows = s.data("get_step", step=joint)
     _print("values" not in rows and rows["kind"] == "joint", "get_step lists none that are off")
     rows = s.data("list_parameters")["model"]
-    _print(not [r for r in rows if r["step"] == joint], "nor does list_parameters")
+    steps = list(rows) if isinstance(rows, dict) else [r["step"] for r in rows]
+    _print(joint not in steps, "nor does list_parameters")
     answer = s.raw("edit_step", step=joint, set={"max": 1})
     _print(not answer["is_error"] and "limits up to 1 mm" in answer["text"], "edit_step sets them too: %s" % answer["text"])
 
@@ -365,7 +366,7 @@ def case_part_sheet():
     page = next(p for p in drawing.all_pages(doc) if p.Name == "Drawing001")
     dims = [d for d in drawing.annotations(page) if d.TypeId == drawing.DIMENSION]
     shown = sorted(drawing.dimension_text(d) for d in dims)
-    wanted = sorted(["10", "50", "90", "100", "10", "30", "40", "2x \u23006", "\u230010", "8"])
+    wanted = sorted(["10", "50", "90", "100", "10", "30", "40", "2x \u23006 THRU", "\u230010 THRU", "8"])
     _print(shown == wanted, "every size once: %s" % shown)
     views = {drawing._get(v, "Fission180Kind", ""): v for v in drawing.all_views(page)}
     x0, y0, x1, y1 = drawing.view_rect(views[""])

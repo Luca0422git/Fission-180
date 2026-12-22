@@ -35,9 +35,8 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 61 | G-61 | ui-shell | No COMMENTS panel (Fusion's comments are a cloud feature: probably out of scope, ask Luca) | Low | M |
 | 70 | G-65 | insert-export | SAT only for bodies with flat faces (how ACIS writes curves is not published); no SMT, SAB, SketchUp, Inventor (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
 | 72 | G-67 | misc | No adsk add-in API (Fusion's scripts do not run) | Low | L |
-| 73 | G-68 | ui-shell | Dialogs are docked, not floating | Low | L |
+| 73 | G-68 | ui-shell | A dialog can be dragged anywhere over the 3D view, but not out of the program's window (onto a second screen): FreeCAD's task panel would have to live in a window of its own, which the headset's panels, Neon Lights' frames and the mouse pass-through would all have to know | Low | L |
 | 74 | G-69 | sweep-loft-rib | Loft Tangent Edges Merge is off by default (OpenCASCADE's volume of a merged side is 5.6 % off) | Low | K |
-| 75 | G-70 | sweep-loft-rib | Turning rail lofts are about 1 % off | Low | K |
 
 ## Needs FreeCAD C++ or the kernel (K)
 
@@ -145,6 +144,12 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   does, folder cards dragged; Move / Copy of folders was there since wave 7), G-32 (DWG in and out through a
   free converter, with help to get one), G-33 (value box on the decal's scale arrow), G-60 (decals listed in
   every copy, kept when a face moves and changes shape at once), G-65 but for curved SAT (FBX, USD, flat SAT).
+- **the application around the modelling** (2026-12-22, `next/shell`): G-90 closed (Select Other in the
+  right-click list, on what lies under the spot that was right-clicked; Find in Browser, Find in Window
+  and the sketch menu's Fix/Unfix were there). In the code already, now checked against it: G-11, G-23,
+  G-35 (File > Upload, New Design from File, Save As Latest, New Drawing Template, View; the ViewCube's
+  Front), G-88, G-92 (full screen; the swatches in the timeline's settings). G-91 narrowed.
+  G-68 narrowed: a dialog is dragged by its title (`dialog_place.py`), out of the window it does not go.
 - **sketch** (2026-12-22, `parity/sketch`): G-87 AutoConstrain, Finish with AutoConstrain and
   Intersection Curve; G-44 a sketch stays on when its face is there without the suppressed step;
   G-02 the last piece, a driven size between two parallel projected edges (Break Link, sizes to
@@ -196,3 +201,9 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   found that says either, so they still refuse a mesh body.
 - **primitives, parameters** (2026-12-22, next/menus; never had a row): the sizes of a Box, Cylinder,
   Sphere and Torus are model parameters (`primitive_sizes.py`); their dialogs show an Offset.
+- **lofts, reports closed 2026-12-23**: G-70, lofts along one or two rails between profiles that turn are exact
+  (`loft.py` `fine_rails`); rails may run into a point; Stitch closes a gap one can see; a body's look is on every
+  copy of its component; a mesh body has a Physical Material; a trail line can be pulled longer.
+- **manufacture** (2026-12-22, next/parity-sim; was on the left-out list): the 3D strategies FreeCAD's
+  engine has not: Scallop, Pencil, Spiral, Radial (`manufacture_drop`, `manufacture_surface`). Of
+  Fusion's MILLING tab nothing in the list is missing now; Steep and Shallow (an extension) is.

@@ -28,7 +28,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import handle_look, log, warn
+from . import design_units, handle_look, log, warn
 from . import transactions
 from . import sketch3d
 from . import sketch3d_core as core
@@ -184,6 +184,7 @@ class Layer(QtCore.QObject):
         self.session = session
         self.on = False
         self.plane = "XY"
+        self.turn = None  # the drawing plane turned with the manipulator (core.turn_frame)
         self.triad = None  # Triad while a 3D point is picked
         self.picked = None  # ("line" | "spline", its number) while a 3D curve is picked
         self._picked_poly = None  # where it was when picked (an undo since: not deleted)
@@ -699,7 +700,7 @@ class Triad:
         moved = core.dot(core.sub(self.point(), self.start), core.AXIS_DIRECTIONS[self.axis])
         text = "%s %s" % (
             self.axis,
-            self.typing if self.typing is not None else "%s mm" % _num(moved),
+            self.typing if self.typing is not None else draw._length_text(moved),
         )
         if self.box.text() != text:
             self.box.setText(text)
@@ -979,6 +980,20 @@ class Manipulator:
         hints.vertexOrdering = coin.SoShapeHints.UNKNOWN_ORDERING
         self.root.addChild(hints)
         self.parts = {}
+        self.balls = {}
+        for name in "XYZ":  # (the handles that turn the planes)
+            sep = coin.SoSeparator()
+            colour = coin.SoBaseColor()
+            colour.rgb.setValue(*AXIS_COLOURS[name])
+            style = coin.SoDrawStyle()
+            style.lineWidth = 2.0
+            style.pointSize = 11.0
+            nodes = [coin.SoCoordinate3(), coin.SoLineSet(), coin.SoCoordinate3(), coin.SoPointSet()]
+            for node in [colour, style] + nodes:
+                sep.addChild(node)
+            self.root.addChild(sep)
+            self.balls[name] = nodes
+        self.handles = {}  # {axis: the ball's place} of the handles shown
         for plane in core.PLANES:
             sep = coin.SoSeparator()
             material = coin.SoMaterial()
@@ -1004,14 +1019,17 @@ class Manipulator:
         self.corners = {}
         self.shown = None  # what the fields were last written for (show)
 
-    def show(self, anchor, active):
+    def show(self, anchor, active, turn=None, handles=False):
         v = View3D(self.session)
         size = MANIPULATOR_PX * v.mm_per_px(anchor)
+        self.turn = turn
         key = (tuple(v.place.Base), tuple(v.place.Rotation.Q), tuple(anchor), size, active)
+        key += (turn, handles)
         if key != self.shown:
             # written only when something changed: every mouse move wrote all its fields
             # again (about 20 Coin notifications, each asking for a redraw; S12-16)
             self._write(v, anchor, size, active)
+            self._write_handles(anchor, size, handles)
             self.shown = key
         if not self.attached:
             self.session.view.getSceneGraph().addChild(self.root)
@@ -1020,7 +1038,12 @@ class Manipulator:
     def _write(self, v, anchor, size, active):
         self.transform.translation.setValue(*v.place.Base)
         self.transform.rotation.setValue(*v.place.Rotation.Q)
-        self.corners = core.squares(anchor, size)
+        self.corners = {
+            plane: [
+                core.add(anchor, core.out_of_frame(core.sub(p, anchor), self.turn)) for p in pts
+            ]
+            for plane, pts in core.squares(anchor, size).items()
+        }
         for plane, pts in self.corners.items():
             coords, lines, faces = self.parts[plane]
             coords.point.setNum(0)
@@ -1031,6 +1054,32 @@ class Manipulator:
             if plane == active:
                 faces.numVertices.setValues(0, 1, [4])
 
+    def _write_handles(self, anchor, size, shown):
+        self.handles = {}
+        for name, (arc, line, ball, dot) in self.balls.items():
+            points = core.turn_handle(anchor, size, name, self.turn) if shown else []
+            line.numVertices.setNum(0)
+            ball.point.setNum(0)
+            arc.point.setNum(0)
+            dot.numPoints.setValue(0)
+            if points:
+                self.handles[name] = points[len(points) // 2]
+                arc.point.setValues(0, len(points), points)
+                line.numVertices.setValues(0, 1, [len(points)])
+                ball.point.setValues(0, 1, [self.handles[name]])
+                dot.numPoints.setValue(1)
+
+    def handle_at(self, pos):
+        """The axis whose handle's ball is under widget pixel `pos`, or None."""
+        v = View3D(self.session)
+        best = None
+        for name, place in self.handles.items():
+            x, y = v.screen(place)
+            d = math.hypot(x - pos.x(), y - pos.y())
+            if d <= ARROW_PICK_PX and (best is None or d < best[0]):
+                best = (d, name)
+        return best[1] if best else None
+
     def plane_at(self, pos):
         """The manipulator plane under widget pixel `pos`, or None. Seen from some sides the
         squares overlap on the screen: the one whose middle is nearest is meant (always
@@ -1040,6 +1089,7 @@ class Manipulator:
         v = View3D(self.session)
         best = None
         _origin, direction = v.ray(pos)
+        direction = core.into_frame(direction, self.turn)
         for plane in core.PLANES:
             if core.edge_on(direction, plane):
                 continue  # (a line on the screen, and nothing could be drawn on it from here)
@@ -1096,11 +1146,18 @@ class Line3D(draw.DrawTool):
         self.flat = []  # geometry numbers of the sketch lines made on its plane (tests)
         self._included = None  # [(point, tie)] of the included geometry, read once
         self._curves = None  # (the Geometry they were read with, snap_curves())
+        self._pointer = None  # where the last event of the tool was (widget pixels)
+        self._turning = None  # {axis, start angle, frame before, moved} while a handle is held
 
     # -- life cycle ---------------------------------------------------------------------
     def start(self):
+        layer(self.session).turn = None  # (each command begins with straight planes)
         super().start()
         self._show_manipulator()
+
+    def _plane_name(self):
+        name = LABELS[layer(self.session).plane]
+        return "turned " + name if layer(self.session).turn is not None else name
 
     def stop(self):
         try:
@@ -1110,11 +1167,11 @@ class Line3D(draw.DrawTool):
         super().stop()
 
     def prompt(self):
-        plane = LABELS[layer(self.session).plane]
+        plane = self._plane_name()
         if not self.chain:
             return (
                 "click the start point (on the %s, or a point or curve); the manipulator's planes "
-                "change the plane." % plane
+                "change the plane, its balls turn it." % plane
             )
         return "click the next point (on the %s); Enter or Esc ends." % plane
 
@@ -1143,11 +1200,11 @@ class Line3D(draw.DrawTool):
         d = core.sub(point, last)
         size = core.length(d) if got["length"] is None else got["length"]
         if got["angle"] is not None or got["rise"] is not None:
-            plane = layer(self.session).plane
-            angle, rise = solver.angles(plane, d)
+            plane, turn = layer(self.session).plane, layer(self.session).turn
+            angle, rise = solver.angles(plane, core.into_frame(d, turn))
             angle = angle if got["angle"] is None else got["angle"]
             rise = rise if got["rise"] is None else got["rise"]
-            d = solver.direction(plane, angle, rise)
+            d = core.out_of_frame(solver.direction(plane, angle, rise), turn)
         if core.length(d) <= 1e-12:
             return point
         return core.add(last, core.mul(core.unit(d), size))
@@ -1160,7 +1217,8 @@ class Line3D(draw.DrawTool):
             return
         last = self.chain[-1][0]
         d = core.sub(point, last)
-        angle, rise = solver.angles(layer(self.session).plane, d)
+        inner = core.into_frame(d, layer(self.session).turn)
+        angle, rise = solver.angles(layer(self.session).plane, inner)
         middle = core.mul(core.add(last, point), 0.5)
         for name, value in (("length", core.length(d)), ("angle", angle), ("rise", rise)):
             field = self.boxes.field(name)
@@ -1185,6 +1243,8 @@ class Line3D(draw.DrawTool):
         plane = layer(self.session).plane
         if axis:
             tools.hold(obj, solver.PARALLEL, [ref, axis[0]])
+        elif layer(self.session).turn is not None:
+            pass  # (the turned plane is no part of the sketch: only the length can be a size)
         elif "rise" in got and abs(got["rise"].typed) > 1e-9:
             sign = "+" if got["rise"].typed > 0 else "-"
             tools.hold(obj, solver.ANGLE, [ref, plane, sign], got["rise"].formula)
@@ -1226,7 +1286,8 @@ class Line3D(draw.DrawTool):
 
     def _show_manipulator(self):
         try:
-            self.manipulator.show(self.anchor(), layer(self.session).plane)
+            now = layer(self.session)
+            self.manipulator.show(self.anchor(), now.plane, now.turn, handles=True)
         except Exception as exc:
             warn("3D Sketch: %s" % exc)
 
@@ -1236,13 +1297,19 @@ class Line3D(draw.DrawTool):
 
     def snap_for(self, view, event):
         ctrl = bool(event.modifiers() & QtCore.Qt.ControlModifier)
+        self._pointer = event.position()
         return self.snap3d(view, event.position(), ctrl)
 
     def snap3d(self, v, pos, ctrl=False):
-        plane = layer(self.session).plane
+        plane, turn = layer(self.session).plane, layer(self.session).turn
         anchor = self.anchor()
         origin, direction = v.ray(pos)
-        hit = core.ray_plane(origin, direction, anchor, plane)
+        if turn is None:
+            hit = core.ray_plane(origin, direction, anchor, plane)
+        else:  # (worked out about the anchor in the straight plane, then turned)
+            inner = core.into_frame(core.sub(origin, anchor), turn)
+            inner = core.ray_plane(inner, core.into_frame(direction, turn), (0.0, 0.0, 0.0), plane)
+            hit = None if inner is None else core.add(anchor, core.out_of_frame(inner, turn))
         if ctrl:
             return Snap3D(hit if hit is not None else anchor, free=True)
         # Fusion: whatever plane the line draws on, what is under the pointer takes the point
@@ -1260,7 +1327,12 @@ class Line3D(draw.DrawTool):
         if hit is not None:
             from .sketch_infer import _grid_size
 
-            grid = core.grid_snap(hit, anchor, plane, _grid_size(self.session))
+            size = _grid_size(self.session)
+            if turn is None:
+                grid = core.grid_snap(hit, anchor, plane, size)
+            else:  # (a turned plane has no grid lines of the sketch: steps from the last point)
+                inner = core.grid_snap(inner, (0.0, 0.0, 0.0), plane, size)
+                grid = core.add(anchor, core.out_of_frame(inner, turn))
         found = self._on_curve(v, pos, grid)
         if found is not None:
             return found
@@ -1455,7 +1527,56 @@ class Line3D(draw.DrawTool):
         return Snap3D(_tuple(v.inverse.multVec(world)), "", on)
 
     # -- the mouse ----------------------------------------------------------------------------
+    def dragged(self, snap, view):
+        if self._turning is None:
+            super().dragged(snap, view)
+            return
+        self._turn_to(self._pointer)
+
+    def _turn_to(self, pos):
+        """The held handle follows the pointer, in steps of 5 degrees."""
+        held, now = self._turning, layer(self.session)
+        angle = core.angle_about(*View3D(self.session).ray(pos), self.anchor(), held["axis"],
+                                 held["frame"])  # fmt: skip
+        if angle is None:
+            return
+        by = math.remainder(angle - held["start"], 2.0 * math.pi)
+        by = round(by / core.TURN_STEP) * core.TURN_STEP
+        if by:
+            held["moved"] = True
+        now.turn = core.turn_frame(held["frame"], held["axis"], by)
+        self._show_manipulator()
+
+    def _grab_handle(self):
+        """The press is on one of the balls that turn the planes: True, and it is held."""
+        self._turning = None
+        axis = self.manipulator.handle_at(self.press_pos) if self.press_pos is not None else None
+        if axis is None:
+            return False
+        frame = layer(self.session).turn
+        start = core.angle_about(*View3D(self.session).ray(self.press_pos), self.anchor(), axis, frame)
+        if start is None:
+            return False
+        self._turning = {"axis": axis, "start": start, "frame": frame, "moved": False}
+        return True
+
+    def _let_go_handle(self):
+        """The ball let go. False when that was a plain click with the planes straight: it is the
+        click of a point like any other (a triangle's last corner lay under a ball)."""
+        held, self._turning = self._turning, None
+        if not held["moved"]:
+            if held["frame"] is None:
+                return False
+            layer(self.session).turn = None  # (a click: the planes are straight again)
+        log("3D Sketch: drawing on the %s" % self._plane_name())
+        self._show_manipulator()
+        self._tell()
+        return True
+
     def pressed(self, snap, view):
+        self._plane_press = self._turning = None
+        if (snap is None or snap.on != "point") and self._grab_handle():
+            return
         plane = self.manipulator.plane_at(self.press_pos) if self.press_pos is not None else None
         last = self.chain[-1][0] if self.chain else None
         if snap is not None and snap.on == "point" and (
@@ -1467,10 +1588,12 @@ class Line3D(draw.DrawTool):
         self._plane_press = plane
 
     def released(self, press_snap, snap, moved):
+        if self._turning is not None and self._let_go_handle():
+            return
         plane = getattr(self, "_plane_press", None)
         if plane is not None:
             layer(self.session).plane = plane
-            log("3D Sketch: drawing on the %s" % LABELS[plane])
+            log("3D Sketch: drawing on the %s" % self._plane_name())
             self._show_manipulator()
             self._tell()
             return
@@ -1606,7 +1729,7 @@ class Spline3D(Line3D):  # (its boxes: how far the next point is, as the 3D Line
     command = "Fission180_SketchFitSpline"
 
     def prompt(self):
-        plane = LABELS[layer(self.session).plane]
+        plane = self._plane_name()
         if len(self.chain) < 2:
             return "click the spline's points (on the %s, or corners); Enter makes it." % plane
         return "click more points, Enter to make the spline, Esc to drop it."

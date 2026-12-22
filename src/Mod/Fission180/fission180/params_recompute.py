@@ -87,6 +87,10 @@ def _settle(container):
     container.purgeTouched()
     for user in wrong:
         user.touch()
+        if "RulesJson" in user.PropertiesList:  # (a sheet as thick as a parameter says)
+            from . import sheetmetal_formulas
+
+            sheetmetal_formulas.parameter_changed(user)
     stats["computed"] += len(wrong)
     stats["left alone"] += len(users) - len(wrong)
 

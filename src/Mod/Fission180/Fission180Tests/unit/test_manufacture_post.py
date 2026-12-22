@@ -29,6 +29,16 @@ class OneOperation(unittest.TestCase):
         self.assertLess(lines.index("G98"), lines.index("G0 X1.000000 Y2.000000"))
         self.assertEqual(lines[-4:], ["G0 Z5.000000", "G0 Z4", "G83 X1 Y2 Z-9 R4 Q2 F5", "G80"])
 
+    def test_no_dive_before_it_is_over_its_beginning(self):
+        # FreeCAD's 3D Contour: down to the Feed Height (in the stock here) and up again first
+        path = "(Op)\nG0 Z5\nG0 Z-4\nG0 Z5\nG0 X10 Y20\nG1 Z-9 F5"
+        self.assertEqual(
+            post.start_high(path).splitlines(),
+            ["(Op)", "G0 Z5", "G0 X10 Y20", "G1 Z-9 F5"],
+        )
+        path = "G0 Z-4\nG0 Z5\nG0 X10 Y20 Z5\nG1 Z-9 F5"
+        self.assertEqual(post.start_high(path).splitlines()[0], "G0 Z5")
+
     def test_a_path_that_begins_with_a_cut_is_left_alone(self):
         for path in ("G1 X1 Y1 Z-1 F5\nG0 Z5", "G0 Z5\nG0 X1 Y1", ""):
             self.assertEqual(post.start_high(path), path)

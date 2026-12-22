@@ -261,6 +261,9 @@ def aspects(doc):
         found.append(_aspect(part.Label, "%s: Visibility" % part.Label, "visible", part))
         if timeline_ops.can_suppress(part):
             found.append(_aspect(part.Label, "%s: Suppress" % part.Label, "suppress", part))
+        if _made_of(part):
+            label = "%s: Physical Material" % part.Label
+            found.append(_aspect(part.Label, label, "material", part))
     for body in bodies.present_bodies(doc):
         if not bodies.has_solid(body):
             continue
@@ -272,6 +275,14 @@ def aspects(doc):
         ):
             found.append(_aspect(name, "%s: %s" % (name, word), kind, body))
     return found + _rule_aspects(doc)
+
+
+def _made_of(obj):
+    """The bodies a Physical Material column is for: the body, or every one in the component."""
+    if not components.is_component(obj):
+        return [obj]
+    inside = components.present_bodies_in(obj.Document, obj, recursive=True)
+    return [body for body in inside if bodies.has_solid(body)]
 
 
 def _shown_row(component):
@@ -415,7 +426,10 @@ def read_live(doc, column, kept=None, along=()):
             return None  # (hidden by the history marker, a step or a dialog, not by its eye)
         return body_visibility.drawn(obj)
     if kind == "material":
-        return material.key_of(obj) or material.default_key()
+        now = [material.key_of(body) or material.default_key() for body in _made_of(obj)]
+        if not now or kept in now:  # (a component: one body in it may have its own column)
+            return kept if kept else material.default_key()
+        return now[0]
     look = appearance.get(obj)["body"]
     return look["key"] if look else ""
 
@@ -692,15 +706,36 @@ def _apply(doc, table, values):
     again = [n for n, v in wanted.items() if v and not timeline_ops.is_suppressed(doc.getObject(n))]
     if again:
         timeline_ops.suppress(doc, again)
-    for column, value in by_kind.get("material", []):
+    # (a component's first: a body in it with a column of its own keeps that one)
+    whole = lambda item: not components.is_component(doc.getObject(item[0]["object"]))
+    for column, value in sorted(_with_bodies_inside(doc, table, by_kind.get("material", [])), key=whole):
         try:
-            material.assign(doc.getObject(column["object"]), value)
+            for body in _made_of(doc.getObject(column["object"])):
+                material.assign(body, value)
         except material.MaterialError as exc:
             raise Error(str(exc))
     for column, value in by_kind.get("appearance", []):
         _set_look(doc, doc.getObject(column["object"]), value)
     for column, value in by_kind.get("visible", []):
         set_shown(doc.getObject(column["object"]), value)
+
+
+def _with_bodies_inside(doc, table, wanted):
+    """`wanted` ([(material column, value)]) and, for a component in it, the columns of the bodies
+    in it too: their value may be the same in both rows, and the component's just went over it."""
+    ids = {column["id"] for column, _value in wanted}
+    parts = [doc.getObject(column["object"]) for column, _value in wanted]
+    inside = {b.Name for p in parts if components.is_component(p) for b in _made_of(p)}
+    row = core.resolve(table, table["active"]) if inside else {}
+    more = [
+        (column, row[column["id"]])
+        for _theme, column in core.places(table)
+        if column["kind"] == "material"
+        and column["object"] in inside
+        and column["id"] not in ids
+        and column["id"] in row
+    ]
+    return wanted + more
 
 
 def _set_rules(doc, by_kind):
@@ -885,12 +920,13 @@ def configure(doc, wanted, unwanted):
             core.remove_column(table, column_id)
         for aspect in wanted:
             if aspect["kind"] in ("material", "appearance"):
-                body = doc.getObject(aspect["object"])
-                if aspect["kind"] == "material" and not _known_material(body):
-                    raise Error(
-                        "%s has the material %s, which is not in Fission 180's libraries: give "
-                        "it another one first." % (body.Label, bodies.material_name(body))
-                    )
+                made_of = _made_of(doc.getObject(aspect["object"]))
+                for body in made_of if aspect["kind"] == "material" else ():
+                    if not _known_material(body):
+                        raise Error(
+                            "%s has the material %s, which is not in Fission 180's libraries: give "
+                            "it another one first." % (body.Label, bodies.material_name(body))
+                        )
             made.append(core.add_column(table, aspect, read_live(doc, aspect)))
         return made
 

@@ -421,6 +421,21 @@ def validate(data, value=None, kind="Distance"):
     return ""
 
 
+SHORT = 9.0  # mm: in a shorter line the arrows come from outside (TechDraw's two of 3.5 touch)
+
+
+def beside(ends, at, wide, air=2.0):
+    """A number `wide` mm long over a dimension line from ends[0] to ends[1] (along the line),
+    its middle at `at`: None when it has room between the extension lines or is past them
+    already, else the two places beside the line, the nearer first (ISO 129-1)."""
+    low, high = min(ends), max(ends)
+    if wide <= high - low or at - wide / 2.0 >= high or at + wide / 2.0 <= low:
+        return None
+    reach = wide / 2.0 + air + (7.0 if high - low < SHORT else 0.0)  # (past an outer arrow)
+    spots = [high + reach, low - reach]
+    return spots if at >= (low + high) / 2.0 - 1e-9 else spots[::-1]
+
+
 def text_fits_line(length, off, along, wide, high, arrow):
     """Whether a level text (`wide` by `high`) has room in its dimension line, between the two
     arrows (ASME Y14.5 breaks the line for it). length: the line, off: the text's distance from

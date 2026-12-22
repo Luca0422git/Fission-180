@@ -68,12 +68,15 @@ define(
     "Press pull",
     "modify",
     "SOLID > MODIFY > Press Pull (Q) / Offset Face",
-    "Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in), or give "
+    "Fusion's Press Pull: push or pull faces by a distance (mm, negative pushes in: it takes "
+    "material away, so a hole's round face with -0.5 makes the hole 1 mm wider), or give "
     "edges (they get a fillet of that radius), or fillet_face (a face a fillet made: that "
     "fillet's radius becomes distance). offset_type (faces): automatic (default), new (a new "
     "Press Pull step), modify (change the extrude that made the faces, no new step). "
     "offset_face: true makes it an Offset Face step (SOLID > MODIFY > Offset Face: the "
-    "same move of faces, named so in the timeline).",
+    "same move of faces, named so in the timeline). The faces of a modeled thread (all, or its "
+    "flanks alone) are moved by its Thread step itself, no new step: the clearance of a printed "
+    "thread.",
     schema(
         {
             "faces": kit.selector("the faces to move"),
@@ -95,7 +98,13 @@ define(
         if kit.is_type(a.get("distance"), "number")
         else "AI: Press Pull"
     ),
-    examples=[example({"faces": TOP_FACE, "distance": 5}, "pull the top face up 5 mm")],
+    examples=[
+        example({"faces": TOP_FACE, "distance": 5}, "pull the top face up 5 mm"),
+        example(
+            {"faces": {"type": "cylinder", "radius": 2, "count": 4}, "distance": -0.5},
+            "four 4 mm holes become 5 mm",
+        ),
+    ],
 )
 
 
@@ -327,6 +336,8 @@ def _extra_draft(args, problems):
     kit.check_plane_or_face(args.get("plane"), "plane", problems)
     if args.get("draft_type") == "parting" and "parting" not in args:
         problems.append("draft_type parting needs parting (the parting line)")
+    if "angle_mode" in args and args.get("draft_type") == "parting":
+        problems.append("angle_mode is only used with draft_type fixed")
     if "angle2" in args and args.get("sides") != "two":
         problems.append("angle2 is only used with sides two")
 
@@ -335,6 +346,8 @@ def _steps_draft(a, sid):
     new = any(k in a for k in _DRAFT2) or isinstance(a.get("faces"), list)
     step = {"op": "sf_draft2" if new else "sf_draft", "id": sid}
     step.update(copy.deepcopy(a))
+    if a.get("draft_type", "fixed") == "fixed":
+        step.setdefault("angle_mode", "relative")  # (Fusion's default)
     return [step]
 
 
@@ -348,7 +361,8 @@ define(
     "faces to tilt (or [{body, faces}, ...] for several bodies in one step); angle (degrees, "
     "positive narrows the part toward the pull direction); flip. draft_type fixed (default) | "
     'parting (with parting: XY / {"face": sel} / {"edges": sel} / {"sketch": id}, the '
-    "parting line); sides one | two (with angle2) | symmetric.",
+    "parting line); sides one | two (with angle2) | symmetric; angle_mode relative (added to "
+    "how a face leans now) | absolute (from the pull direction).",
     schema(
         {
             "plane": either('XY, XZ, YZ or {"face": selector}'),
@@ -362,6 +376,7 @@ define(
             "parting": either("parting line: a plane name, face, edges or sketch"),
             "sides": enum(["one", "two", "symmetric"], default="one"),
             "angle2": angle("side two"),
+            "angle_mode": enum(["relative", "absolute"], default="relative"),
         },
         ["plane", "faces"],
     ),

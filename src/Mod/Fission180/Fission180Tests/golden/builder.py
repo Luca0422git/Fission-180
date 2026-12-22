@@ -22,7 +22,13 @@ class Builder(core.Builder):
         import os
         import tempfile
 
-        names = {key: obj.Name for key, obj in self.objects.items()}
+        def name_of(obj):
+            try:
+                return obj.Name
+            except ReferenceError:  # (a step another one took the place of)
+                return ""
+
+        names = {key: name_of(obj) for key, obj in self.objects.items()}
         body = self.body.Name
         folder = tempfile.mkdtemp(prefix="fission180_golden_")
         path = os.path.join(folder, self.doc.Name + ".FCStd")
@@ -31,7 +37,9 @@ class Builder(core.Builder):
         self.doc = App.openDocument(path)
         self.doc.recompute()
         self.body = self.doc.getObject(body)
-        self.objects = {key: self.doc.getObject(name) for key, name in names.items()}
+        self.objects = {
+            key: self.doc.getObject(name) if name else None for key, name in names.items()
+        }
         from fission180 import upgrade
 
         # What the GUI does once a file is open: steps of an older Fission 180 are rebuilt.

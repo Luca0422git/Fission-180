@@ -201,6 +201,32 @@ class BalloonLayoutTests(unittest.TestCase):
         self.assertEqual(aside, [(217.0, 118.0)])
         self.assertEqual(core.balloon_layout(box, anchors, (), area, runs=["upright"]), plain)
 
+    def test_twelve_balloons_of_a_small_view_stay_on_an_a4(self):
+        # (a row of twelve parts 120 x 22 mm at the left of an A4, the parts list at its right:
+        # all twelve went to one side, two of them off the sheet)
+        box, area = (45.0, 90.0, 165.0, 112.0), (20.0, 10.0, 287.0, 200.0)
+        anchors = [(50.0 + 10.0 * i, 92.0) for i in range(12)]
+        blocked = [(107.0, 10.0, 287.0, 46.0)]  # the title block
+        spots = core.balloon_layout(box, anchors, blocked, area)
+        self.apart(spots, core.BALLOON_SIZE - 1.1)
+        self.outside(spots, box)
+        half = core.BALLOON_SIZE / 2.0 - 2.0  # (a balloon is 13.4 mm across)
+        for x, y in spots:
+            self.assertTrue(area[0] + half <= x <= area[2] - half, (x, y))
+            self.assertTrue(area[1] + half <= y <= area[3] - half, (x, y))
+            inside = blocked[0][0] - half < x < blocked[0][2] and y < blocked[0][3] + half
+            self.assertFalse(inside, (x, y))
+
+    def test_the_rows_keep_off_each_other_at_the_corners(self):
+        # (a view 23 x 6 mm with twelve parts: the balloons at its right reach past its corners,
+        # and one above the view lay on them)
+        box, area = (53.0, 116.0, 83.0, 121.0), (20.0, 10.0, 105.0, 200.0)
+        anchors = [(54.0 + 2.5 * i, 118.0 + 0.2 * i) for i in range(12)]
+        spots = core.balloon_layout(box, anchors, (), area)
+        self.apart(spots, 14.0)  # (a balloon with two figures is 15.5 mm across, one 13.4)
+        for x, y in spots:
+            self.assertTrue(26.0 < x < 99.0 and 16.0 < y < 194.0, (x, y))
+
     def test_no_two_leaders_cross(self):
         # (a welded frame: the parts of its left side sent their balloons to three sides, and
         # the leaders of 1 and 4 and of 2 and 5 crossed: drawing workflows 2026-12-22)

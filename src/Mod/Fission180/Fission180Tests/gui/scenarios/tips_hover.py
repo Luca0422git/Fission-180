@@ -12,7 +12,8 @@ T4 Escape closes it, and it stays closed while the pointer stays; a click on the
 T5 MODIFY's drop-down: Fillet's entry has its tooltip beside the menu (the menu uncovered),
    then the expanded one; Esc closes the menu and the tooltip.
 T6 The short tooltips that were there stay: Extrude's button says its note (in Qt's tooltip
-   text and on the card); a greyed entry of MANUFACTURE's 3D menu (Scallop) says why.
+   text and on the card); a greyed entry of a drop-down says why (one of the scenario's own in
+   MANUFACTURE's 3D menu: every entry there has its command since 2026-12-22).
 T7 A command pinned to the toolbar (Thicken) has its tooltip on its new button.
 T8 Preferences > General: Show expanded tooltips off (OK): the pointer kept still on Fillet
    longer than the delay shows only the small one; on again with a delay of 300 ms: the
@@ -388,10 +389,15 @@ def t6_notes():
     wait_mode("", "the tooltip to close")
 
 
+GREYED = ("Not made yet", "Nothing makes this one: it is here for the scenario.")
+
+
 def t6_manufacture():
+    from fission180 import ribbon_config as cfg
     from fission180 import ribbon_ui
 
-    ribbon_ui.switch_workspace("manufacture")  # (its 3D menu has entries nothing makes yet)
+    cfg.CAM_3D["items"].append(cfg.item(GREYED[0], None, note=GREYED[1]))
+    ribbon_ui.switch_workspace("manufacture")
 
 
 t6_manufacture.done = lambda: group_label("cam_3d") is not None
@@ -401,8 +407,7 @@ t6_manufacture.done_what = "MANUFACTURE's 3D group is on the ribbon"
 def t6_greyed():
     from fission180 import ribbon_config as cfg
 
-    entry = next(e for e in cfg.CAM_3D["items"] if e and e.get("label") and not e.get("command"))
-    name, note = entry["label"], entry["note"]
+    name, note = GREYED
     seen = {}
 
     def read(menu):
@@ -417,7 +422,10 @@ def t6_greyed():
         c = card()
         seen["card"] = (c.title.text(), c.note.text(), c.note.isVisible())
 
-    h.choose_from(group_label("cam_3d").click, [], "3D's drop-down", read=read)
+    try:
+        h.choose_from(group_label("cam_3d").click, [], "3D's drop-down", read=read)
+    finally:
+        cfg.CAM_3D["items"] = [e for e in cfg.CAM_3D["items"] if not e or e.get("label") != name]
     h.check("T6 %s is greyed" % name, seen.get("greyed"), seen)
     h.check("T6 its Qt tooltip text says why", seen.get("qt_tip") == note, seen.get("qt_tip"))
     h.check("T6 its card says why", seen.get("card") == (name, note, True), seen.get("card"))

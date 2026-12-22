@@ -32,6 +32,7 @@ from . import (
     formulas,
     geometry_facts,
     out_of_date,
+    person_units,
     plain_errors,
     progress,
     value_fit,
@@ -308,8 +309,12 @@ def run(tool, args, host, call_id=None):
         progress.end(token)
     if outer:
         _told(answer)
+    if (catalog.tool(tool) or {}).get("category") in person_units.CATEGORIES:
+        if not answer.get("is_error") and not catalog.is_read_only(tool):
+            own = person_units.unit()
+            answer = dict(answer, text=person_units.sentences(answer.get("text"), own))
     if tool in out_of_date.LOOKS_AT_SHAPES and isinstance(answer.get("text"), str):
-        old = out_of_date.line(App.ActiveDocument) if App.ActiveDocument is not None else ""
+        old = out_of_date.line(App.ActiveDocument, args) if App.ActiveDocument is not None else ""
         if old:
             answer = dict(answer, text=old + "\n" + answer["text"])
     if read_as and isinstance(answer.get("text"), str):
@@ -562,6 +567,9 @@ def _run(tool, args, host, found=None, step_name=None):
         finally:
             if entry["changes_design"]:
                 _close_left_transaction(ctx.title, failed)
+        if ctx.formulas and entry["changes_design"] and not answer.get("is_error"):
+            tied = formulas.tied_text(tool, ctx.formulas, ctx.untied)
+            answer = dict(answer, text=answer["text"].rstrip() + tied) if tied else answer
         if ctx.untied and entry["changes_design"] and not answer.get("is_error"):
             answer = dict(answer, text=answer["text"].rstrip() + formulas.left_text(ctx.untied))
         if before is not None and not answer.get("is_error"):
@@ -581,6 +589,8 @@ def _run(tool, args, host, found=None, step_name=None):
                 known = ctx.named_step or naming.body_called(now, args.get("name"))
                 unused = "" if known else naming.unused_note(tool, args.get("name"), made)
                 unused += _name_twice(App.ActiveDocument, args.get("name"), made_before)
+                if isinstance(answer.get("text"), str):  # (the name given, beside the id)
+                    answer = dict(answer, text=naming.with_names(answer["text"], made))
                 if unused and not told and isinstance(answer.get("text"), str):
                     answer = dict(answer, text=answer["text"].rstrip() + unused)
                 if told and isinstance(answer.get("text"), str):  # ("Body2" has its name now)
@@ -679,7 +689,7 @@ class Context:
         self.tool = tool
         self.args = args
         self.entry = catalog.tool(tool)
-        self.title = catalog.step_title(tool, args)
+        self.title = person_units.sentences(catalog.step_title(tool, args), person_units.unit())
 
     # -- the design -------------------------------------------------------------------------
     @property
@@ -811,6 +821,7 @@ class Context:
         steps = [_prepared(doc, builder, s) for s in steps]
         before = _broken(doc)
         shapes_before = shape_signature(doc) if self.tool not in KEEPS_SHAPES else None
+        corners_before = corners(doc) if self.tool == "move_copy" else None
         through = change_notes.through(doc) if self.tool in LOOKS_AT_CUTS else None
         pieces = change_notes.pieces(doc) if self.tool in LOOKS_AT_CUTS else None
         places = change_notes.places(doc) if self.tool in LOOKS_AT_PLACES else None
@@ -878,6 +889,7 @@ class Context:
             and not broke
             and _marker_at_end(doc, tl)
             and shape_signature(doc) == shapes_before
+            and (corners_before is None or corners(doc) == corners_before)
         ):
             unchanged = NOTHING_CHANGED
             log("%s changed no solid" % self.title)
@@ -897,7 +909,7 @@ class Context:
             warn("AI tool %s: the notes of its answer: %s" % (self.tool, exc))
         told = summary(doc, tl)
         if unchanged and told.endswith(AS_BEFORE):  # (said once, with what it may come from)
-            told = ""
+            told, unchanged = (told, "") if told.startswith("Changed: ") else ("", unchanged)
         text = (told + broke + unchanged + said).strip()
         return bridge_core.result(("Done: %s.%s %s" % (self.title, named, text)).rstrip())
 
@@ -918,6 +930,7 @@ class Context:
         """Build the steps as one Undo step. None when done; else (the reason in words,
         True when the steps built but changed no solid: only checked when `limited`, a
         call with a size value that may not fit). A failure takes everything back."""
+        from .. import parameters
         from .ops.core import BuildError
 
         self._missing = None
@@ -925,6 +938,7 @@ class Context:
         names_before = {o.Name for o in doc.Objects} if self.formulas else None
         solids_before = _bodies_with_solid(doc)
         builder.given, builder.tied = dict(self.formulas or {}), {}
+        shots = parameters._sketch_shots(doc) if self.tool == "set_parameter" else {}
         doc.openTransaction(self.title)
         try:
             for n, step in enumerate(steps):
@@ -938,6 +952,11 @@ class Context:
             if limited and self._changed_nothing(doc, before, shapes_before):
                 raise _NoChange(self.title)  # (a shell thicker than the part)
             settled_recompute(doc)  # (in this undo step: it can point later steps elsewhere)
+            if shots:
+                # (as Change Parameters: a fixed curve that a size pulled along was "Done")
+                held = parameters.keep_sketches(doc, shots)
+                if held:
+                    raise BuildError(held)
             lost = _lost_solids(doc, before, solids_before)
             if lost:
                 raise BuildError(LOST_SOLID % ", ".join(lost))
@@ -953,6 +972,7 @@ class Context:
             doc.abortTransaction()
             _close_left_transaction(self.title, True)
             try:
+                parameters._put_back_sketches(doc, shots)
                 doc.recompute()
             except Exception:
                 pass
@@ -1605,6 +1625,7 @@ def summary(doc, tl=None):
     if _TELLING.get("quiet"):
         return ""
     parts, same = [], 0  # (what is told, how many bodies are as they were told last)
+    inside = []  # (what moved in a body whose size and place stayed)
     seen = _TELLING["seen"].get(doc.Name) or {}
     now = {}
     try:
@@ -1612,30 +1633,28 @@ def summary(doc, tl=None):
         found = timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc), tl)
     except Exception:
         found = []
-    unit, per = _design_unit(doc)
+    own = person_units.unit(doc)
+    unit, per = own
     names = _names(found)
     for body in found:
         shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
         box = geometry_facts.placed_box(shape, _place_of(body))  # (in the design: a hinge's leaf)
         volume = geometry_facts.volume(shape)
-        text = "%.6g mm3, %.4g x %.4g x %.4g mm" % (
-            volume,
-            box.XLength,
-            box.YLength,
-            box.ZLength,
-        )
-        if unit != "mm":  # (units hunt) the design's own units too, what the person reads
-            text += " (%.6g %s3, %.4g x %.4g x %.4g %s)" % (
-                volume / per**3,
-                unit,
-                box.XLength / per,
-                box.YLength / per,
-                box.ZLength / per,
-                unit,
-            )
-        text += " from (%s)" % _corner(box)  # (where it stands: its lowest corner)
-        now[body.Name] = text
-        known = seen.get(body.Name) == text
+        size = (box.XLength, box.YLength, box.ZLength)
+        corner = _corner(box)  # (where it stands: its lowest corner)
+        if unit == "mm":
+            text = "%.6g mm3, %.4g x %.4g x %.4g mm from (%s)" % (volume, *size, corner)
+        else:  # (the design's own units, what the person reads and types)
+            low = ", ".join(person_units.number(v, own) for v in (box.XMin, box.YMin, box.ZMin))
+            size = " x ".join(person_units.number(v, own) for v in size)
+            text = "%.6g %s3, %s %s from (%s) %s" % (volume / per**3, unit, size, unit, low, unit)
+        tools = change_notes.tools_at(body)
+        now[body.Name] = (text, tools)
+        was, stood = seen.get(body.Name) or ("", {})
+        known = was == text
+        if known and tools != stood:
+            changed = change_notes.inside_words(doc, stood, tools)
+            inside += ["in %s, %s" % (names[body.Name], changed)] if changed else []
         same += known
         if not known or len(found) <= LISTED:
             parts.append("%s: %s" % (names[body.Name], text))
@@ -1643,24 +1662,16 @@ def summary(doc, tl=None):
     if same and same == len(found) == len(seen):  # (a sketch, a plane: the sizes told last still hold)
         # (size and place: a pin turned about its own axis did move, and is told so elsewhere)
         whose = "The body's size and place" if same == 1 else "The %d bodies' sizes and places" % same
+        if inside:
+            return "Changed: %s. %s%s" % ("; ".join(inside), whose, AS_BEFORE)
         return whose + AS_BEFORE
+    if inside:
+        parts.append("; ".join(inside))
     if same and len(found) > LISTED:
         parts.append("%d other%s as before" % (same, "" if same == 1 else "s"))
     return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."
 
 
-_MM_PER = {"mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4, "ft": 304.8}
-
-
-def _design_unit(doc):
-    """The design's length unit and its size in mm ("in", 25.4); ("mm", 1.0) when unknown."""
-    try:
-        from .. import design_units
-
-        unit = design_units.length_unit(doc)
-        return unit, _MM_PER[unit]
-    except Exception:
-        return "mm", 1.0
 
 
 # Step tools that never change a solid's shape by themselves (sketches, parameters,
@@ -1749,15 +1760,42 @@ def shape_signature(doc):
     return out
 
 
+def corners(doc):
+    """Per body its corner points: a round part turned about its axis (a lid screwed on by half
+    a turn) keeps its volume and its box, and has moved all the same."""
+    from .. import bodies
+
+    try:
+        return {
+            body.Name: {tuple(round(c, 4) for c in v.Point) for v in body.Shape.Vertexes}
+            for body in bodies.solid_bodies(doc)
+        }
+    except Exception:
+        return None
+
+
 def _broken(doc, tl=None):
     try:
         from .. import timeline_ops
 
         if tl is None:
             tl = timeline_ops.timeline(doc)
-        return {i.name: i.message for i in tl.items if i.status == "error"}
+        # (and a joint that lost its face: a new size left the part where it was, and only
+        # check_design said so)
+        return {
+            i.name: i.message
+            for i in tl.items
+            if i.status == "error" or (i.status == "warning" and _lost_joint(doc, i.name))
+        }
     except Exception:
         return {}
+
+
+def _lost_joint(doc, name):
+    from .. import joints
+
+    obj = doc.getObject(name)
+    return joints.is_joint(obj) and joints.lost_reference(obj)
 
 
 def broke_text(doc, before, tl=None):

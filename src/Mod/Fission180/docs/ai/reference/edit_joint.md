@@ -6,7 +6,7 @@ Fusion: BROWSER > a joint > Edit Joint Limits / Edit Joint. Category: Assemble. 
 
 ## What it does
 
-Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slides; drive_joint and drags stop there, a joint outside goes to the nearest one, and a motion link's other joint stops with it), or a joint's offset, angle and flip (not an as-built joint's). Answers the limits, where it stands and what moved.
+Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slides; drive_joint and drags stop there, a joint outside goes to the nearest one, and a motion link's other joint stops with it), or a joint's offset, angle and flip (an as-built joint has no offset; its flip makes a positive angle or slide go the other way, its parts stay). Answers the limits, where it stands and what moved.
 
 ## Arguments
 
@@ -16,7 +16,7 @@ Change a joint: its limits (Fusion's Edit Joint Limits: how far it turns or slid
 | `limits` | object |  |  |  | {angle: {min, max, rest}}, slide in mm: null switches one off, {} all, one left out stays. Counted from where it was joined (0); a number or a parameter |
 | `limits.angle` | object |  |  |  |  |
 | `limits.slide` | object |  |  |  |  |
-| `offset` | array of 3 numbers | mm |  |  | [x, y, z] offset of the joint origin (mm) |
+| `offset` | array of 3 number or strings |  |  |  | [x, y, z] offset of the joint origin (mm) |
 | `angle` | number | deg |  |  | (degrees) |
 | `flip` | boolean |  |  |  |  |
 
@@ -61,7 +61,7 @@ The call:
 The answer:
 
 ```text
-Done: Revolute 1 (revolute joint, Arm - Base): limits -90 to 30 degrees. It stands at angle 0 degrees. No component moved. The 3 bodies' sizes and places are as before.
+Done: Revolute 1 (revolute joint, Arm - Base): limits -90 to 30 degrees. It stands at angle 0 degrees. A positive angle turns Arm about [0, 0, 1]: from here it goes towards +Y. No component moved. The 3 bodies' sizes and places are as before.
 ```
 
 ## More argument examples

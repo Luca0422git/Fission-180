@@ -29,6 +29,10 @@ KINDS = (
     "pocket3d",
     "parallel",
     "contour3d",
+    "scallop",
+    "pencil",
+    "spiral",
+    "radial",
 )
 POSTS = (
     "grbl",
@@ -87,8 +91,12 @@ TOOL_HELP = (
 OPTIONS_HELP = (
     "options: the dialog's tabs as nested objects, only what differs from the defaults: "
     "feeds {spindle_speed, cutting_feed, leadin_feed, plunge_feed, ramp_feed} over the "
-    "tool's own; geometry {flip_side, rest with rest_diameter (pocket2d: only what a bigger "
-    "tool of that diameter left), same_diameter (drill: every hole of the picked "
+    "tool's own; geometry {flip_side, rest with rest_diameter (only what a bigger tool of that "
+    "diameter left; 3D kinds: rest_corner its corner radius, or rest_source operations: what "
+    "those before left, thinner than rest_ignore mm not), 3D kinds but pocket3d: "
+    "boundary none | box | silhouette | selection (the picks; sketch curves too), containment "
+    "inside | center | outside, boundary_offset; center [x, y, z] (spiral, radial; default the "
+    "part's middle); same_diameter (drill: every hole of the picked "
     "diameter), tabs {on, shape rectangular | triangular, width, height, positioning "
     "distance | count | points, distance, count, points [[x, y, z], ...]}}; heights "
     '{clearance | retract | feed | top | bottom: {"from": model_top | model_bottom | '
@@ -98,8 +106,11 @@ OPTIONS_HELP = (
     "inverse_wear: 2D Contour, G41 / G42 for LinuxCNC, Mach3 / Mach4 or Fanuc), stepover, optimal_load, multiple_depths, stepdown, "
     "even_stepdowns, finishing_passes, finishing_stepover, finish_final (steps first, the wall "
     "once at full depth), roughing_passes with roughing_count, roughing_stepover (contour2d: "
-    "a wider slot), stock_to_leave, radial_stock, axial_stock, "
-    "pass_angle, pass_extension, both_ways, v_carve, chamfer_width, chamfer_tip_offset, cycle "
+    "a wider slot), sideways center | left | right (trace), stock_to_leave, radial_stock, axial_stock, "
+    "pass_angle, pass_extension, both_ways, order outside_in | inside_out, cusp_height (scallop: "
+    "the ridges' height, sets the stepover), angular_step (radial, degrees), inner_limit, "
+    "outer_limit (spiral, radial), bitangency (pencil: least corner angle), overthickness, "
+    "pencil_stepovers, v_carve, chamfer_width, chamfer_tip_offset, cycle "
     "drilling | counterboring | chip_breaking | deep_drilling | reaming | tapping, peck_depth, "
     "dwell, tip_through, break_through (mm beyond the hole's bottom), pitch; "
     ' thread: thread auto | custom | "M10x1.5" | '
@@ -231,17 +242,18 @@ define(
     "Add a milling or drilling operation to a setup and make its toolpath. kind: face (the "
     "stock's top down to the model's top; no pick needed), adaptive2d / pocket2d (clear a "
     "pocket: pick its floor face), contour2d (cut along an outline: pick a face, its outer "
-    "edge is followed outside the material, or edges with chain), slot, trace (the tool's "
-    "centre along picked edges), engrave (V-carve of the areas inside closed outlines with a "
+    "edge is followed outside the material, or edges with chain; an open sketch line: on its "
+    "left), slot, trace (the tool's centre along picked edges), engrave (V-carve of the areas inside closed outlines with a "
     "chamfer mill; passes.v_carve false: along the lines), chamfer2d (chamfer mill along edges), "
     "bore / "
     "circular (helix a round hole: pick its wall), thread (thread mill in a hole or on a boss: "
     "pick its wall), drill (pick hole walls; "
     "options.geometry.same_diameter takes every hole of that size), adaptive3d / pocket3d "
-    "(3D roughing), parallel / contour3d (3D finishing; they need OpenCAMLib, the answer "
-    "says when FreeCAD has none). faces / edges: selectors on the body `of` (default: the "
+    "(3D roughing), parallel / contour3d (3D finishing; they need OpenCAMLib), scallop (3D "
+    "finishing, even everywhere: the best one for a whole free-form part), pencil (along its "
+    "inner corners, last), spiral / radial (round shapes). faces / edges: selectors on the body `of` (default: the "
     "active body); chain: each picked edge stands for the closed loop it is in; sketch: its "
-    "curves and texts instead (adaptive2d, pocket2d, contour2d, slot, trace, engrave). "
+    "curves and texts instead (2D kinds; a 3D kind's boundary). "
     + TOOL_HELP
     + " "
     + OPTIONS_HELP

@@ -97,6 +97,7 @@ def main():
     leash.take()
     stdin = sys.stdin.buffer
     stdout = headless.take_stdout()
+    leash.test_tools()
     host = headless.HeadlessHost(os.environ.get("FISSION180_AI_OVERWRITE") == "1")
     worker.Worker(
         stdin, stdout, host, folder, int(os.environ.get("FISSION180_AI_FRONT") or 0)

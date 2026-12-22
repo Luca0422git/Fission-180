@@ -25,7 +25,7 @@ import os
 import re
 import time
 
-from . import versions
+from . import crashlog_core, versions
 
 VERSION = 1
 LOCAL = "local"  # This computer: the project folder (not stored: from the preference)
@@ -378,7 +378,7 @@ def same_computer_window(note, my_pid, alive):
     if pid <= 0 or my_pid is None or alive is None or pid == int(my_pid):
         return False
     try:
-        return bool(alive(pid))
+        return bool(alive(pid)) and not crashlog_core.started_after(pid, note.get("since") or 0)
     except Exception:
         return False
 

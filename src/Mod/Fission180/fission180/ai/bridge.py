@@ -43,7 +43,7 @@ import FreeCADGui as Gui
 
 from .. import commands, crashlog, log, warn
 from ..compat import QtCore, QtWidgets
-from . import bridge_core, progress
+from . import bridge_core, leash, progress
 
 # The tool catalogue and the executor (and GuiHost, made on them) are imported when the bridge
 # starts or the first call comes (_load), not with this module: ai_ui imports this module at
@@ -63,6 +63,7 @@ def _load():
         from . import window_safe as _window_safe
 
         catalog, executor, recorder, window_safe = _catalog, _executor, _recorder, _window_safe
+        leash.test_tools()
 
 
 def __getattr__(name):

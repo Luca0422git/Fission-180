@@ -6,7 +6,10 @@ vague requests, 2026-12-22). Needs FreeCAD; reads shapes, changes nothing.
 
 An overhang is a face that looks down and lies flatter than `angle` degrees from upright; what
 lies on the bed is none. A small round hole on its side, a flat ceiling held on two sides close
-together (a bridge) and a narrow ledge print by themselves."""
+together (a bridge) and a narrow ledge print by themselves. So do the flanks of a thread standing
+upright: 60 degrees from upright (the usual limit is 45), but the ridge comes out only a
+millimetre or two (every printed jar lid; check_print said to print one on its edge for its own
+thread, 2026-12-22)."""
 
 import math
 
@@ -27,6 +30,8 @@ FIRST_LAYERS = 1.0  # mm above the bed: a rounding down here is pressed onto it
 SPOTS = 40.0  # mm2 hanging free in all: small spots a printer manages
 BRIDGE = 15.0  # mm: a flat ceiling held on two sides prints in the air to here
 RAYS = 4000  # places a wall is measured at, over the whole body
+FLANK = 60.0  # degrees from upright: the flanks of a thread print to here
+FLANK_WIDE = 6.0  # mm across: a wider face that winds round is no thread's flank
 THIN_AREA = 2.0  # mm2 of wall thinner than asked before it is told
 
 
@@ -34,7 +39,7 @@ class Skin:
     """A body's skin as triangles: [(face number, a, b, c, normal, area)]."""
 
     def __init__(self, shape):
-        self.shape, self.faces = shape, shape.Faces
+        self.shape, self.faces, self._flanks = shape, shape.Faces, {}
         size = shape.BoundBox.DiagonalLength
         self.rows = []
         for i, face in enumerate(self.faces, start=1):
@@ -46,6 +51,22 @@ class Skin:
                     self.rows.append((i, a, b, c, normal / normal.Length, normal.Length / 2))
         if sum(a.dot(b.cross(c)) for _i, a, b, c, _n, _r in self.rows) < 0:
             self.rows = [(i, a, c, b, n * -1, r) for i, a, b, c, n, r in self.rows]
+
+    def _flank(self, i):
+        """Is this face the side of a thread's ridge: winding round, and narrow?"""
+        if i not in self._flanks:
+            from .. import kernel_limit
+
+            face = self.faces[i - 1]
+            self._flanks[i] = False
+            try:
+                if kernel_limit.winds(face):
+                    around = max(e.Length for e in face.Edges)
+                    whole = max(around, _middle_length(face))
+                    self._flanks[i] = face.Area / whole <= FLANK_WIDE
+            except Exception:
+                pass
+        return self._flanks[i]
 
     def _hole_roof(self, i):
         """A round hole narrow enough to print on its side (a rod is no hole)."""
@@ -94,7 +115,9 @@ class Skin:
         """(mm2 on the bed, {face number: [mm2 over nothing, a point of it]})."""
         up = App.Vector(*up).normalize()
         self.bridges = {}  # face number -> mm it spans, of the last way up asked for
+        self.flanks = set()  # threads' flanks that print although they are flatter than angle
         limit = -math.sin(math.radians(angle + 1.0))  # (a slope made at that angle passes)
+        steep = min(limit, -math.sin(math.radians(FLANK + 2.0)))  # (triangles round a helix)
         low = min(p.dot(up) for row in self.rows for p in row[1:4])
         bed, under = 0.0, {}
         for i, a, b, c, normal, area in self.rows:
@@ -108,6 +131,9 @@ class Skin:
             elif high < FIRST_LAYERS and (down > -0.97 or high < 0.1):
                 continue  # (the rounded edge it stands on)
             elif down < limit:
+                if down > steep and self._flank(i):
+                    self.flanks.add(i)
+                    continue
                 row = under.setdefault(i, [0.0, middle])
                 row[0] += area
         for i in list(under):
@@ -127,6 +153,7 @@ class Skin:
         mesh = Mesh.Mesh([[a, b, c] for _i, a, b, c, _n, _r in self.rows])
         if mesh.CountFacets != len(self.rows):
             return None  # (triangles it threw away: the numbers no longer fit)
+        self.looked = True
         total = sum(row[5] for row in self.rows) or 1.0
         found = {}
         rays = max(300, min(RAYS, int(2e7 / len(self.rows))))  # (each ray looks at all of them)
@@ -153,6 +180,20 @@ class Skin:
             if area >= THIN_AREA:
                 return wide, point, area
         return None
+
+
+def _middle_length(face):
+    """The length of the line that winds round in the middle of a face (a thread's edges are cut
+    into turns)."""
+    u0, u1, v0, v1 = face.ParameterRange
+    lines = []
+    for at in (
+        lambda t: face.valueAt(u0 + (u1 - u0) * t, (v0 + v1) / 2),
+        lambda t: face.valueAt((u0 + u1) / 2, v0 + (v1 - v0) * t),
+    ):
+        points = [at(k / 240) for k in range(241)]
+        lines.append(sum((b - a).Length for a, b in zip(points, points[1:])))
+    return max(lines)
 
 
 def _spread(a, b, c, count):

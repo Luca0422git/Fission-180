@@ -10,6 +10,8 @@ Change dimensions' text as the Dimension dialog does: override (text instead of 
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `dimensions` (required) | array of strings |  |  | at least 1 item(s) | the dimensions |
@@ -18,7 +20,7 @@ Change dimensions' text as the Dimension dialog does: override (text instead of 
 | `suffix` | string |  |  |  | text after the value |
 | `precision` | `Default` \| `0` \| `0.1` \| `0.12` \| `0.123` \| `0.1234` \| `0.12345` \| `0.123456` \| `0.1234567` \| `0.12345678` |  |  |  |  |
 | `tolerance` | `none` \| `symmetric` \| `deviation` \| `limits` \| `fit` |  |  |  |  |
-| `upper` | number or string |  |  |  | upper tolerance (mm, or degrees on an angle) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `upper` | number or string |  |  |  | upper tolerance (mm, or degrees on an angle) |
 | `lower` | number |  |  |  | lower tolerance |
 | `fit` | string |  |  |  | an ISO 286 fit "H7/g6" or one class "H7" / "g6" |
 | `fit_member` | `hole` \| `shaft` |  |  |  | this dimension is the hole or the shaft |
@@ -33,7 +35,7 @@ Change dimensions' text as the Dimension dialog does: override (text instead of 
 | `alternate_precision` | `Default` \| `0` \| `0.1` \| `0.12` \| `0.123` \| `0.1234` \| `0.12345` \| `0.123456` \| `0.1234567` \| `0.12345678` |  |  |  | the other unit's decimals |
 | `at` | array of 2 numbers | mm |  |  | the text's place [x, y] on the sheet (mm from its bottom left corner) |
 | `arrange` | `stack` \| `align` |  |  |  | Arrange Dimensions; the first one stays |
-| `spacing` | number or string |  |  | >= 1, <= 100 | stack: mm between lines (default 8) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `spacing` | number or string |  |  | >= 1, <= 100 | stack: mm between lines (default 8) |
 
 ## Answer
 
@@ -71,7 +73,7 @@ The call:
 The answer:
 
 ```text
-Done: Diameter 'Dimension': 8 (written '⌀8 H7').
+Done: Diameter 'Dimension': 8 (written '⌀8 H7 THRU', at [280.8, 162.3]).
 ```
 
 ## More argument examples

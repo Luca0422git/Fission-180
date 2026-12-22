@@ -14,6 +14,10 @@ from . import action
 _NOT_DONE = re.compile(r"^Not done(?: \([^)]*\))?: ")
 _MADE = re.compile(r"^Done: AI: (.*?)\. Its id is '([^']+)'(?: \(shown as '([^']+)'\))?")
 
+# (a joint, a new component, a rigid group ... say their id in words of their own: "$4" for a
+# joint "made nothing to use", blind round 3)
+_MADE_SO = re.compile(r"\b[Ii]ts id is '([^']+)'|\(id '([^']+)'[,):]")
+
 
 def _filled_in(value, made):
     """The arguments with "$2" replaced by the id of what step 2 made."""
@@ -36,10 +40,43 @@ def _row(text):
     found = _MADE.match(text)
     if found is None:
         text = text[len("Done: ") :] if text.startswith("Done: ") else text
-        return (text[len("AI: ") :] if text.startswith("AI: ") else text), None
+        ident = _MADE_SO.search(text)
+        return (
+            text[len("AI: ") :] if text.startswith("AI: ") else text,
+            (ident.group(1) or ident.group(2)) if ident else None,
+        )
     title, ident, shown = found.groups()
     name = "%s (%s)" % (ident, shown) if shown else ident
     return "%s = %s%s" % (name, title, text[found.end() :].rstrip()), ident
+
+
+_LOCKED = " Fully locked: nothing can be dragged."
+_PLANE = re.compile(r" Its x goes [^.;]*; an extrude goes [^.;]*\.")
+
+
+def _said_once(rows):
+    """The rows without what each sketch's row says again: that it is locked (said once, at the
+    end) and which way its plane's x and y go (a third of a hinge's answer: blind round 2)."""
+    sketches = [r for r in rows if " = Sketch on " in r]
+    locked = [r for r in sketches if r.endswith(_LOCKED)]
+    seen, out = set(), []
+    for row in rows:
+        if len(locked) > 1 and row.endswith(_LOCKED):
+            row = row[: -len(_LOCKED)]
+        found = _PLANE.search(row)
+        plane = re.search(r" = Sketch on (XY|XZ|YZ)\b", row)
+        if found and plane:
+            key = (plane.group(1), found.group(0))
+            row = row.replace(found.group(0), "") if key in seen else row
+            seen.add(key)
+        out.append(row)
+    if len(locked) > 1:
+        out.append(
+            "%s fully locked: nothing in %s can be dragged."
+            % (("Every sketch is", "them") if len(locked) == len(sketches)
+               else ("%d of the %d sketches are" % (len(locked), len(sketches)), "those"))
+        )  # fmt: skip
+    return out
 
 
 def _take_back(done, count):
@@ -151,10 +188,30 @@ def run_steps(ctx, args):
     )
 
 
+def _unused(doc, rows):
+    """The rows with "Nothing uses X yet" said once, for what nothing uses in the end (ten
+    parameters set again said it ten times)."""
+    from ... import parameters
+    from ..ops import core
+
+    def still(name):
+        return doc is None or not parameters.users_of(doc, name)
+
+    try:
+        return core.unused_once(rows, still)
+    except Exception as exc:
+        warn("AI: the parameters of a run of steps: %s" % exc)
+        return rows, ""
+
+
 def _answer(args, rows, pictures, failed, total, hint, lost):
     picture, earlier = (pictures[-1], pictures[:-1]) if pictures else (None, None)
+    rows = _said_once(rows)
     doc = App.ActiveDocument
     now = executor.summary(doc) + executor.looks(doc) if doc is not None else ""
+    rows, unused = _unused(doc, rows)
+    if unused:
+        rows.append(unused)
     if failed is None:
         text = "Done: all %d steps. %s%s\n%s%s" % (total, now, lost, "\n".join(rows), hint)
         return bridge_core.result(text, picture, earlier_images=earlier)

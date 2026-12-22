@@ -99,10 +99,22 @@ class Checked:
         if problems:
             return " Checked: " + " ".join(problems), True
         notes = list(check["notes"]) + list(self.told)
-        return " Checked: nothing found." + "".join(" " + n for n in notes), False
+        return " Checked: nothing found." + "".join("\n" + n for n in notes), False
 
 
 STEP = "NC Program"  # the NC Program dialog's undo step
+
+
+def _tell(dialog, label, text, error):
+    """The result under the fields, the dialog as much higher as it needs (Qt kept its height
+    and squeezed the fields to half of theirs)."""
+    label.setStyleSheet("color: #ff8a80;" if error else "color: #7bd88f;")
+    label.setText(text)
+    label.setMinimumHeight(label.heightForWidth(label.width()) if text else 0)
+    dialog.layout().activate()
+    need = max(dialog.minimumSizeHint().height(), dialog.heightForWidth(dialog.width()))
+    if need > dialog.height():
+        dialog.resize(dialog.width(), need)
 
 
 def _choice(name, choices, value, tip):
@@ -192,7 +204,7 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
         browse = QtWidgets.QPushButton("...")
         browse.setObjectName("Fission180CamPost_browse")
         browse.setToolTip("Choose the folder")
-        browse.setFixedWidth(34)
+        browse.setFixedWidth(46)  # (the theme's room beside the text left one of the dots)
         browse.clicked.connect(self._browse)
         line = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(line)
@@ -277,8 +289,7 @@ class PostDialog(Checked, FocusBack, QtWidgets.QDialog):
         _fit_retract(self.retract, self.post.currentData())
 
     def _say(self, text, error=False):
-        self.result.setStyleSheet("color: #ff8a80;" if error else "color: #7bd88f;")
-        self.result.setText(text)
+        _tell(self, self.result, text, error)
 
     def run(self):
         """Post (or make the sheet); the dialog stays open and says what happened."""
@@ -461,7 +472,7 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
         browse = QtWidgets.QPushButton("...")
         browse.setObjectName("Fission180CamNCProgram_browse")
         browse.setToolTip("Choose the folder")
-        browse.setFixedWidth(34)
+        browse.setFixedWidth(46)
         browse.clicked.connect(self._browse)
         line = QtWidgets.QWidget()
         row = QtWidgets.QHBoxLayout(line)
@@ -586,8 +597,7 @@ class NCProgramDialog(Checked, FocusBack, QtWidgets.QDialog):
         self.file.setPlaceholderText(name)
 
     def _say(self, text, error=False):
-        self.result.setStyleSheet("color: #ff8a80;" if error else "color: #7bd88f;")
-        self.result.setText(text)
+        _tell(self, self.result, text, error)
 
     def keep(self):
         """Keep the settings (a new NC Program is made now). Returns it, or None (said why)."""

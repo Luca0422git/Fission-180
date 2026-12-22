@@ -727,6 +727,10 @@ def apply_view_looks(page):
     hatching is drawn in the edges' colour."""
     try:
         drawing_settings.apply_looks(page)  # (the drawing's text height and line widths)
+        from . import drawing_letters
+
+        for view in drawing.all_views(page):
+            drawing_letters.apply_look(view)
     except Exception as exc:
         log("looks of %s: %s" % (getattr(page, "Label", "?"), exc))
     for view in drawing.all_views(page):
@@ -1405,6 +1409,7 @@ class DrawingPanel(taskui.Panel):
 
     title = "Drawing"
     icon = "dw_base_view"
+    DESIGN_UNIT_TEXTS = False  # (a sheet has units of its own)
     last = None
 
     def __init__(self, page, transaction):
@@ -1658,6 +1663,7 @@ class CreateDrawingPanel(taskui.Panel):
 
     title = "Create Drawing"
     icon = "dw_new"
+    DESIGN_UNIT_TEXTS = False  # (sheet sizes)
     last = None
 
     def __init__(self, doc, preselect=None, storyboard=None):
@@ -1729,6 +1735,8 @@ class CreateDrawingPanel(taskui.Panel):
         self.standard.currentTextChanged.connect(self._standard_changed)
         self.finish_layout()
         self.page = None
+        # (New Drawing while a flat pattern is open: its first view shows that)
+        self.open_flat = _open_flat_pattern(doc)
         if wanted:
             self.contents.setCurrentText("Select")
 
@@ -1806,7 +1814,7 @@ class CreateDrawingPanel(taskui.Panel):
             if automatic:
                 _later(automatic_views, page, ms=300)
             else:
-                _later(start_base_view, page, ms=300)
+                _later(start_base_view, page, self.open_flat, ms=300)
         return ok
 
 
@@ -1848,6 +1856,16 @@ def _flat_patterns(doc):
         return []
 
 
+def _open_flat_pattern(doc):
+    try:
+        from . import flatpattern_ui
+
+        flat = flatpattern_ui.active()
+        return flat if flat is not None and flat.Document is doc else None
+    except Exception:
+        return None
+
+
 def _body_caption(body):
     from . import components
 
@@ -1855,13 +1873,16 @@ def _body_caption(body):
     return "%s / %s" % (comp.Label, body.Label) if comp is not None else body.Label
 
 
-def start_base_view(page):
+def start_base_view(page, flat=None):
+    """The Base View dialog; `flat`: the flat pattern it starts with (it was open)."""
     if not drawing.same(active_page(), page):
         open_drawing(page)
     if not commands.finish_open_dialog():
         return None
-    storyboard = drawing._get(page, "Fission180Storyboard", "") or None
-    return _open_panel(lambda: BaseViewPanel(page, None, storyboard), "base view")
+    shown = drawing._get(page, "Fission180Storyboard", "") or None
+    if shown is None and drawing.alive(flat):
+        shown = flat.Label
+    return _open_panel(lambda: BaseViewPanel(page, None, shown), "base view")
 
 
 def automatic_views(page):
@@ -1986,7 +2007,7 @@ class BaseViewPanel(DrawingPanel):
             else "Move the view where you want it and click to place it."
         )
         if representation and not self.editing:
-            if representation in boards:
+            if representation in boards or representation in self.flats:
                 self.representation.setCurrentText(representation)  # (-> _representation)
             else:
                 self.message.setText(
@@ -2779,15 +2800,17 @@ def _auto_mark_rows(panel, view):
     view get them."""
     settings = drawing.auto_mark_settings(view) if view is not None else {}
     row = QtWidgets.QWidget()
-    layout = QtWidgets.QHBoxLayout(row)
+    # (two rows: three boxes side by side made the dialog wider than the room beside the sheet,
+    # and its right side lay outside the window)
+    layout = QtWidgets.QGridLayout(row)
     layout.setContentsMargins(0, 0, 0, 0)
     boxes = {}
-    for key, text in (("holes", "Holes"), ("extrudes", "Round Extrudes"), ("cuts", "Round Cuts")):
+    for key, text in (("holes", "Holes"), ("cuts", "Round Cuts"), ("extrudes", "Round Extrudes")):
         box = QtWidgets.QCheckBox(text)
         box.setObjectName("Fission180AutoMarks_" + key)
         box.setChecked(bool(settings.get(key)))
         box.toggled.connect(lambda _on, p=panel: _apply_auto_marks(p))
-        layout.addWidget(box)
+        layout.addWidget(box, *divmod(len(boxes), 2))
         boxes[key] = box
     panel.layout.addRow("Center marks", row)
     panel.thread_edges = None
@@ -3332,6 +3355,13 @@ class DimensionPanel(DrawingPanel):
     def _place(self, point):
         drawing.place_dimension(self.dim, point)
         self.doc.recompute()
+        try:
+            from . import drawing_dim_place
+
+            if drawing_dim_place.set_beside(self.dim):  # (a short one's number has no room)
+                self.doc.recompute()
+        except Exception as exc:
+            warn("place of a short dimension: %s" % exc)
         self.made.append(self.dim.Name)
         self.dim = None
         self.picks = []

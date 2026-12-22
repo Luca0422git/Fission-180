@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180's golden models are 728 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet. A model without "rules" builds with the step language's first rules, as it was written: on XZ its plus goes to -Y, its automatic operation looks at the current body only. Your tool calls follow the newest rules (plus is +Y on XZ, as on Fusion's Front plane; every shown body counts for the automatic operation).
+Fission 180's golden models are 729 small designs, each a list of design steps with the measurements the finished part must have (volume, area, faces, bounding box), worked out by hand where possible (`expect.source: analytic`, the formula in `expect.note`). The tests rebuild every one in real FreeCAD. They prove what each feature does and show which options exist. Their steps are Fission 180's design-step language (what the AI tools build), not tool calls: the table at the end gives the tools that build each op. Read one with docs_read `golden/<id>` (or the resource fission180://examples/golden/<id>); examples_search finds them by words, op, tool or tag. Models marked (known gap) document something Fission 180 does not do yet. A model without "rules" builds with the step language's first rules, as it was written: on XZ its plus goes to -Y, its automatic operation looks at the current body only. Your tool calls follow the newest rules (plus is +Y on XZ, as on Fusion's Front plane; every shown body counts for the automatic operation).
 
 ## By feature
 
@@ -726,6 +726,17 @@ Each model is listed under its first tag; its other tags follow it.
 - `mirror_hole_and_its_pattern`: A hole and its Rectangular Pattern mirrored together across YZ [pattern, features, fusion-dialog]
 - `modify2_mirror_adjust_to_slope`: Wedge, a hole cut from below up to the sloped top, mirrored about YZ with Compute Option Adjust [compute-option, adjust, fusion-dialog]
 
+### gear (8)
+
+- `sf_gear_cut_block`: Gear cut 4 mm deep into the top of a 60 x 60 x 10 block (module 1.5, 16 teeth, no bore) [cut]
+- `sf_gear_edit_teeth`: Spur gear edited in the timeline: 28 teeth instead of 24, thickness symmetric on the plane [spur, edit]
+- `sf_gear_english`: Spur gear, English standard: diametral pitch 10, 20 teeth, 0.5 in thick, 0.5 in bore [spur, english]
+- `sf_gear_internal`: Internal (ring) gear on XY: module 2, 40 teeth, rim 5, 8 thick [internal]
+- `sf_gear_join_block`: Gear joined onto the top of a 60 x 60 x 10 block, 5 mm up (module 1.5, 16 teeth, 6 mm bore) [join]
+- `sf_gear_offset_turned`: Spur gear 3 mm off its plane, turned by one tooth: 24 teeth look the same [spur]
+- `sf_gear_rack`: Rack on XY: module 2, 10 teeth, 20 degrees, root fillet 0.5, 5 mm under the root, 6 thick [rack]
+- `sf_gear_spur_basic`: Spur gear on XY: module 2, 24 teeth, 20 degrees, root fillet 0.5, 10 thick, 10 mm bore [spur]
+
 ### scale (8)
 
 - `modify2_scale_sketch`: A sketch scaled x1.5 after it was extruded, the scale then edited to x2 [sketch, fusion-dialog]
@@ -736,16 +747,6 @@ Each model is listed under its first tag; its other tags follow it.
 - `sf_scale_non_uniform`: Box scaled non uniformly X 2, Y 1, Z 0.5 about the origin [fission180-scale]
 - `sf_scale_non_uniform_keeps_faces`: Scale 2, Press Pull the top 5, the scale edited to Non Uniform 2 / 1 / 1: the Press Pull keeps the top [edit, press-pull, reference-stability]
 - `sf_scale_uniform`: Box 40x30x10 scaled 2 about the origin [fission180-scale]
-
-### gear (7)
-
-- `sf_gear_cut_block`: Gear cut 4 mm deep into the top of a 60 x 60 x 10 block (module 1.5, 16 teeth, no bore) [cut]
-- `sf_gear_edit_teeth`: Spur gear edited in the timeline: 28 teeth instead of 24, thickness symmetric on the plane [spur, edit]
-- `sf_gear_english`: Spur gear, English standard: diametral pitch 10, 20 teeth, 0.5 in thick, 0.5 in bore [spur, english]
-- `sf_gear_internal`: Internal (ring) gear on XY: module 2, 40 teeth, rim 5, 8 thick [internal]
-- `sf_gear_join_block`: Gear joined onto the top of a 60 x 60 x 10 block, 5 mm up (module 1.5, 16 teeth, 6 mm bore) [join]
-- `sf_gear_rack`: Rack on XY: module 2, 10 teeth, 20 degrees, root fillet 0.5, 5 mm under the root, 6 thick [rack]
-- `sf_gear_spur_basic`: Spur gear on XY: module 2, 24 teeth, 20 degrees, root fillet 0.5, 10 thick, 10 mm bore [spur]
 
 ### reference-stability (7)
 
@@ -978,7 +979,7 @@ Each model is listed under its first tag; its other tags follow it.
 | `sf_flange` | `flange` | 84 | `sheetmetal_base_flange_join`, `sheetmetal_base_flange_new_component`, `sheetmetal_base_flange_rect`, `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_l` |
 | `sf_flange_edit` | `edit_step` | 6 | `sheetmetal_base_flange_side2_rule`, `sheetmetal_contour_flange_two_sides`, `sheetmetal_edge_flange_angle_edit`, `sheetmetal_edge_flange_bend_positions`, `sheetmetal_extrude_cut_then_edit` |
 | `sf_flat_pattern` | `flat_pattern` | 30 | `sm_flat_bend_box`, `sm_flat_bend_roundtrip`, `sm_flat_contour_flange`, `sm_flat_corner_closure`, `sm_flat_corner_closure_linear_weld` |
-| `sf_gear` | `gear` | 7 | `sf_gear_cut_block`, `sf_gear_edit_teeth`, `sf_gear_english`, `sf_gear_internal`, `sf_gear_join_block` |
+| `sf_gear` | `gear` | 8 | `sf_gear_cut_block`, `sf_gear_edit_teeth`, `sf_gear_english`, `sf_gear_internal`, `sf_gear_join_block` |
 | `sf_gear_edit` | `edit_step` | 1 | `sf_gear_edit_teeth` |
 | `sf_hardware` | `insert_hardware` | 22 | `hardware_auto_wall_similar`, `hardware_bearing_608_bore`, `hardware_button_head_m4`, `hardware_countersunk_m4_on_rim`, `hardware_dowel_3x10` |
 | `sf_hardware_edit` | `edit_step` | 1 | `hardware_edit_length` |

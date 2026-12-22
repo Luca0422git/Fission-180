@@ -29,7 +29,7 @@ Fusion's Joint: the first component moves so that its snap point meets the secon
 | `second.snap` | `centre` \| `vertex` \| `midpoint` \| `circle` \| `point` \| `origin` |  |  |  | which snap point of the element (default: the nearest to point, else its centre) |
 | `second.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
 | `second.joint_origin` | string |  |  |  | a joint origin (joint_origin) instead of an element |
-| `offset` | array of 3 numbers | mm |  |  | [x, y, z] offset of the joint origin (mm) |
+| `offset` | array of 3 number or strings |  |  |  | [x, y, z] offset of the joint origin (mm) |
 | `angle` | number | deg | `0` |  | (degrees) |
 | `flip` | boolean |  | `false` |  |  |
 | `rotate` | `x` \| `y` \| `z` |  |  |  | the rotation axis |
@@ -74,7 +74,7 @@ The call:
 The answer:
 
 ```text
-Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). It holds.
+Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). It holds. A positive angle turns Wheel about [0, 0, 1]. Offset x, y, z move Wheel towards +X; +Y; +Z. The person can drag Wheel in the view.
 ```
 
 ## More argument examples
