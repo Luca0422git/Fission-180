@@ -2445,6 +2445,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                     "canvas",
                     "decal",
                     "flat_pattern",
+                    "sketch_curves",  # (its sketch opens, Intersection Curves with their panel)
                 )
                 and obj is not None
             ):

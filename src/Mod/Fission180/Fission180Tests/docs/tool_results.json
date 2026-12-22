@@ -1130,6 +1130,93 @@
    "is_error": false
   }
  },
+ "sketch_autoconstrain#1": {
+  "setup": "sketch_lines",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "XY",
+     "curves": [
+      {
+       "line": [
+        0,
+        0,
+        40,
+        2
+       ]
+      },
+      {
+       "line": [
+        40,
+        2,
+        40,
+        30
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "sketch": "Sketch1",
+   "preview": true
+  },
+  "note": "what it would add (nothing is changed yet)",
+  "answer": {
+   "text": "AutoConstrain could add to Sketch1 (nothing is changed): sizes: 0 constraints, 3 dimensions. Fully constrained. datum: 0 constraints, 3 dimensions. Fully constrained. No solid body yet.",
+   "is_error": false
+  }
+ },
+ "sketch_autoconstrain#2": {
+  "setup": "sketch_lines",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "XY",
+     "curves": [
+      {
+       "line": [
+        0,
+        0,
+        40,
+        2
+       ]
+      },
+      {
+       "line": [
+        40,
+        2,
+        40,
+        30
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "sketch": "Sketch1"
+  },
+  "note": "the constraints and dimensions the lines still miss, in one step",
+  "answer": {
+   "text": "Done: AutoConstrain (sizes): 0 constraints, 3 dimensions. Fully constrained. No solid body yet.",
+   "is_error": false
+  }
+ },
  "sketch_dimension#1": {
   "setup": "sketch_lines",
   "setup_calls": [
@@ -15654,6 +15741,80 @@
   "note": "the plate's top outline into the sketch above it",
   "answer": {
    "text": "Done: AI: Project: 4 curves into Sketch2. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).",
+   "is_error": false
+  }
+ },
+ "sketch_project#2": {
+  "setup": "two_views",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "XZ",
+     "curves": [
+      {
+       "line": [
+        0,
+        0,
+        20,
+        10
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "XY",
+     "curves": [
+      {
+       "line": [
+        0,
+        0,
+        20,
+        20
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "YZ",
+     "curves": [
+      {
+       "point": [
+        0,
+        0
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "sketch": "Sketch3",
+   "kind": "intersection_curve",
+   "from_sketch": "Sketch1",
+   "curves": [
+    0
+   ],
+   "with_sketch": "Sketch2",
+   "with_curves": [
+    0
+   ]
+  },
+  "note": "the bent wire whose side view and top view are drawn",
+  "answer": {
+   "text": "Done: AI: Intersection Curve: 1 3D curve where they meet into Sketch3 (id 'IntersectionCurves'). No solid body yet.",
    "is_error": false
   }
  },

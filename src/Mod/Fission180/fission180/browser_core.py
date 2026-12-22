@@ -862,7 +862,7 @@ MENUS = {
         "Rename",
         "Delete",
     ],
-    "sketch_curves": ["Show/Hide", "Find in Window", "-", "Delete"],
+    "sketch_curves": ["Edit Feature", "-", "Show/Hide", "Find in Window", "-", "Delete"],
     "construction": [
         "Edit Feature",
         "-",
