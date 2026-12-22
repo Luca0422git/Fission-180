@@ -156,6 +156,17 @@ def is_limit(text):
     return value_limits.is_limit_error(text) or any(w in low for w in COMPUTE_FAILED)
 
 
+def other_choice(tool, args, why):
+    """(the arguments with another option that may take the value as it is, the sentence that
+    says so) or None. A shell whose sharp corners cannot be built is refused at any thickness:
+    looking for a smaller one took 44 s for the handle of 2026-12-22, and rounded ones fit."""
+    if tool == "shell" and "Sharp corners" in str(why) and args.get("shell_type") != "rounded":
+        return dict(args, shell_type="rounded"), (
+            ' With shell_type "rounded" this thickness fits here: give the call again with it.'
+        )
+    return None
+
+
 def largest(tool, args, trial, budget=BUDGET, per_try=0.0, clock=None, found=None):
     """The sentence to add to the refusal of a call whose value does not fit: "Largest radius
     that fits here: 3.47 mm ...", or "" when no smaller value of its limited values works

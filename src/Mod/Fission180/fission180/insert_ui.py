@@ -28,11 +28,13 @@ FILE_PICKER = None
 PREFS = "User parameter:BaseApp/Preferences/Mod/Fission180"
 
 FILTERS = {
-    "mesh": "Mesh files (*.stl *.obj *.3mf *.STL *.OBJ *.3MF);;All files (*)",
-    "step": "STEP and IGES files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS);;"
+    "mesh": "Mesh files (*.stl *.obj *.3mf *.fbx *.usdz *.usda *.usdc *.usd *.STL *.OBJ *.3MF "
+    "*.FBX *.USDZ *.USDA *.USDC *.USD);;All files (*)",
+    "step": "STEP, IGES and SAT files (*.step *.stp *.STEP *.STP *.iges *.igs *.IGES *.IGS *.sat "
+    "*.SAT);;"
     "All files (*)",
     "svg": "SVG files (*.svg *.SVG);;All files (*)",
-    "dxf": "DXF files (*.dxf *.DXF);;All files (*)",
+    "dxf": "DXF and DWG files (*.dxf *.DXF *.dwg *.DWG);;All files (*)",
     "image": "Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff);;All files (*)",
 }
 TITLES = {
@@ -1996,6 +1998,18 @@ def insert_step_files(paths):
         raise insert.InsertError(str(exc))
 
 
+def insert_curves_file(kind, path, sketch=None):
+    """The Insert SVG / DXF dialog of a file. A DWG with no program to read it: what it needs, and
+    the dialog once that is there."""
+    if path.lower().endswith(".dwg"):
+        from . import dwg, dwg_ui
+
+        if dwg.converter("dxf") is None:
+            dwg_ui.ask(lambda: insert_curves_file(kind, path, sketch))
+            return None
+    return _open(InsertCurvesPanel, kind, path, sketch)
+
+
 class InsertSVGCommand(_Command):
     text = "Insert SVG"
     tip = "The curves of an SVG file into a sketch"
@@ -2010,12 +2024,12 @@ class InsertSVGCommand(_Command):
             return
         path = pick_file(self.kind)
         if path:
-            _open(InsertCurvesPanel, self.kind, path, sketch)
+            insert_curves_file(self.kind, path, sketch)
 
 
 class InsertDXFCommand(InsertSVGCommand):
     text = "Insert DXF"
-    tip = "The curves of a DXF file into a sketch (layers kept apart if you like)"
+    tip = "The curves of a DXF or DWG file into a sketch (layers kept apart if you like)"
     icon = "insert_dxf"
     kind = "dxf"
 

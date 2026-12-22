@@ -59,6 +59,7 @@ import FreeCAD as App
 
 from . import extrude
 from . import merge_faces
+from .bodies import has_result
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 TYPES = ("angle", "to", "full")
@@ -584,9 +585,13 @@ def target_directions(target, point, direction):
 
 def stop_angle(faces, axis, target):
     """Signed degrees from the profile to the object, the shorter way round."""
+    return stop_angle_about(faces, *axis_line(axis), target)
+
+
+def stop_angle_about(faces, point, direction, target):
+    """stop_angle() about the line through `point` along `direction` (global)."""
     import math
 
-    point, direction = axis_line(axis)
     if not faces:
         raise RevolveError("Select a profile to revolve.")
     start = _radial(extrude.interior_point(faces[0]), point, direction, "The profile")
@@ -1033,8 +1038,7 @@ def _binder(body, feature, sources, existing=None, role="RevolveProfile", label=
         if sub:
             grouped[obj.Name][1].append(sub)
     support = [(grouped[n][0], tuple(grouped[n][1])) for n in order]
-    if list(binder.Support) != support:
-        binder.Support = support
+    extrude.copy_support(binder, body, support)
     _hide(binder)
     return binder
 
@@ -1067,13 +1071,16 @@ class AxisLink:
         if obj.Source is None:
             raise RevolveError("The axis this revolve turns about is gone. Pick it again.")
         ref = (obj.Source, obj.SourceSub)
-        point, direction = axis_line(ref)
+        kept = extrude.FRAME in obj.PropertiesList
+        point, direction = axis_line(ref, local=kept)
         length = 100.0
         if is_sketch(obj.Source) and obj.SourceSub.startswith("Axis"):
             start, end = _sketch_axis_points(obj.Source, obj.SourceSub)
             length = max((end - start).Length, 1e-3)
         body = owner_body(obj)
         inverse = body.getGlobalPlacement().inverse() if body is not None else App.Placement()
+        if kept:  # (as the profile's copy: a part moved later does not bend this one)
+            inverse = getattr(obj, extrude.FRAME)
         a = inverse.multVec(point)
         d = inverse.Rotation.multVec(direction)
         obj.Shape = Part.LineSegment(a, a + d * length).toShape()
@@ -1277,6 +1284,13 @@ def _face_link(body, feature, picks, existing=None):
     return link
 
 
+def _axis_home(obj):
+    """(what holds the axis, where it stands): what axis_line(local=True) is seen from."""
+    if is_sketch(obj):
+        return obj, obj.getGlobalPlacement().multiply(obj.Placement.inverse())
+    return owner_body(obj), _body_placement(obj)
+
+
 def _axis_link(body, feature, axis, existing=None):
     """A hidden AxisLink in `body`, just before `feature`, following `axis`."""
     link = existing
@@ -1290,6 +1304,7 @@ def _axis_link(body, feature, axis, existing=None):
         link.Source = axis[0]
     if link.SourceSub != axis[1]:
         link.SourceSub = axis[1]
+    extrude._freeze_frame(link, body, *_axis_home(axis[0]))
     _hide(link)
     return link
 
@@ -1358,9 +1373,9 @@ def _structure(feature, profiles, options, participants=None):
             target = created
         elif options["operation"] == "new_component":
             target = None  # always a new component with a new body in it
-        elif feature is not None and owner_body(feature) is src and not _has_solid(src, feature):
+        elif feature is not None and owner_body(feature) is src and not has_result(src, feature):
             target = src  # the first solid of a body already is a new body
-        elif feature is None and not _has_solid(src):
+        elif feature is None and not has_result(src):
             target = src
         else:
             target = None

@@ -132,6 +132,26 @@ TIPS = {
         "tips": [_NO_SETUP],
         "picture": "cam_trace.png",
     },
+    "Fission180_CamThread": {
+        "summary": "Mill a thread into a hole or onto a boss.",
+        "what": (
+            "A small thread mill goes round in a spiral that rises one pitch a turn. One thread "
+            "mill cuts many sizes, it works for large threads and for bosses, and a broken one "
+            "does not stay stuck in the hole as a tap does."
+        ),
+        "steps": [
+            "Click Thread.",
+            "Tool tab: click Select and pick a thread mill narrower than the hole.",
+            "Geometry tab: click the round wall of the hole or boss.",
+            "Passes tab: the thread is found from its size; choose another one if you like.",
+            _OP_OK,
+        ],
+        "tips": [
+            "The hole must be there first: drill it with the thread's tap drill.",
+            _NO_SETUP,
+        ],
+        "picture": "cam_thread.png",
+    },
     "Fission180_CamBore": {
         "summary": "Mill a hole to its exact size with a helix.",
         "what": (

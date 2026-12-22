@@ -18,6 +18,7 @@ import FreeCAD as App
 from . import simulation, warn
 from . import simulation_core as sim
 from . import simulation_results_core as core
+from . import simulation_simplify as simplify
 
 SimulationError = sim.SimulationError
 _CACHE = {}  # (document, study) -> ResultData of its last solve
@@ -411,6 +412,13 @@ def reactions(study, case=None):
     return core.clean_reactions(out) if out else None
 
 
+def bolts(study, case=None):
+    """[(bolt connector's label, {"axial", "shear", "moment", "torsion" (N, N mm), "stress"
+    (MPa), "preload" (N), "diameter" (mm)})] of the last solve, by name."""
+    found = simulation.summary(study, case).get("bolts") or {}
+    return sorted(found.items())
+
+
 def reaction_places(study):
     """{constraint label: (x, y, z)} the middle of the faces each constraint holds, in design
     coordinates (where Reaction Force puts its tags)."""
@@ -419,7 +427,7 @@ def reaction_places(study):
     out = {}
     for item in simulation.items(study, case="active"):
         try:
-            if simulation.item_data(item).get("category") != "constraint" or item.Suppressed:
+            if item.Suppressed or not simulation.is_holding(item):
                 continue
             points = []
             for obj, subs in item.References or []:
@@ -500,6 +508,9 @@ def report_data(
             ),
         ),
     ]
+    simplified = simplify.describe(study)
+    if simplified:
+        rows.append(("Simplify", simplified))
     materials = []
     for body in simulation.study_bodies(study):
         try:
@@ -531,7 +542,12 @@ def report_data(
             title_kind, detail = info.get("kind", "?"), ""
         if item.Suppressed:
             detail += " (suppressed)"
-        row = (item.Label, title_kind, _picks_text(item), detail)
+        where = _picks_text(item)
+        if info["category"] == "load" and sim.kind_info("load", info["kind"]).get("family") == (
+            "global"
+        ):
+            where = "Every body"
+        row = (item.Label, title_kind, where, detail)
         (constraints if info["category"] == "constraint" else loads).append(row)
     mesh_done = done.get("mesh") or {}
     mesh_rows = [
@@ -613,6 +629,11 @@ def report_data(
         "bodies": bodies_rows,
         "body_units": (stress, length),
         "reactions": reaction_rows,
+        "bolts": [
+            (label, core.fmt(b["diameter"]))
+            + tuple(core.fmt(b[k]) for k in ("preload", "axial", "shear", "moment", "stress"))
+            for label, b in bolts(study, case)
+        ],
         "verdict": core.verdict(
             min_safety(study, case), lower, upper, weakest_body(study, case=case)
         ),

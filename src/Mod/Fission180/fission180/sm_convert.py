@@ -100,6 +100,23 @@ def _format(value):
     return text or "0"
 
 
+def _own_rule(doc, rule):
+    """The design's rule of that name when it is still the same rule (thickness, bend radius),
+    else `rule` under a free name. A second part converted, as thick but bent tighter, took the
+    first one's rule over: the first part's next flanges had the other's radius."""
+    name, taken = rule["name"], [r["name"] for r in sheetmetal.design_rules(doc)]
+    want = core.evaluated(rule)
+    for i in range(1, len(taken) + 2):
+        found = sheetmetal.find_rule(doc, name) if name in taken else None
+        if found is None:
+            break
+        have = core.evaluated(found)
+        if all(abs(have[key] - want[key]) < 1e-4 for key in ("thickness", "bend_radius")):
+            return dict(found)
+        name = "%s (%d)" % (rule["name"], i + 1)
+    return dict(rule, name=name)
+
+
 def rule_for_conversion(doc, choice, thickness, radius=None):
     """The rule the converted body follows (a dict, not saved yet)."""
     if not choice or choice == TEMPLATE:
@@ -111,7 +128,7 @@ def rule_for_conversion(doc, choice, thickness, radius=None):
         rule = core.make_rule(name, **values)
         for key in ("k_factor", "miter_gap", "bend_relief_shape"):
             rule[key] = base[key]
-        return rule
+        return _own_rule(doc, rule)
     source, _sep, name = choice.partition("|")
     rule = sheetmetal.find_rule(doc, name) if source == "In This Design" else None
     rule = rule or core.library_rule(name)
@@ -123,7 +140,7 @@ def rule_for_conversion(doc, choice, thickness, radius=None):
     scale = core.MM_PER_UNIT[rule["units"]]
     copy["thickness"] = _format(thickness / scale)
     copy["name"] = "%s %s mm" % (name, _format(thickness))
-    return copy
+    return _own_rule(doc, copy)
 
 
 def _is_sheet_metal_component(component):

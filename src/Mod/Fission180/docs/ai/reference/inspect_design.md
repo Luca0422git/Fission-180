@@ -6,7 +6,7 @@ Fusion: BROWSER + TIMELINE + Properties (everything at once). Category: Inspect 
 
 ## What it does
 
-Read the whole design as numbers, to check work before trusting a picture: every body (valid solid or not, volume mm3, area mm2, bounding box and size mm, centre of mass, number of solids, faces, edges and corners, material and mass, shown or hidden); every timeline step in order (id, name, kind, body, done or rolled back, suppressed, status and the error message when it failed, its main values; detail full adds every option as get_step shows them); user parameters; components and joints; construction geometry; sketches (closed areas, fully constrained); drawings; and what is selected in Fission 180 (window only). The answer has a snapshot id: diff_design since it shows what changed later. bodies: only these (step ids).
+Read the whole design as numbers, to check work before trusting a picture: every body (valid solid or not, volume mm3, area mm2, bounding box and size mm, centre of mass, number of solids, faces, edges and corners, material and mass, shown or hidden); every timeline step in order (id, name, kind, body, done or rolled back, suppressed, status and the error message when it failed, its main values; detail full adds every option as get_step shows them); user parameters; components and joints; construction geometry; sketches (closed areas, fully constrained); drawings; and what is selected in Fission 180 (window only). The answer has a snapshot id: diff_design since it shows what changed later. bodies: only these (step ids). The summary leaves out what is as usual (a body that is shown and closed, a step that is done and ok); a big design answers its first 30 bodies and 60 steps, and says how to get the others.
 
 ## Arguments
 
@@ -49,76 +49,25 @@ The answer:
 
 ```text
 Example: 1 body, 4 steps. Snapshot S1.
-{
- "design": "Example",
- "id": "Example",
- "file": null,
- "units": "mm, mm2, mm3, g, degrees",
- "active_body": "Body",
- "bodies": [
-  {
-   "id": "Body",
-   "label": "Body1",
-   "shown": true,
-   "solids": 1,
-   "shells": 1,
-   "faces": 7,
-   "edges": 15,
-   "vertices": 10,
-   "solid": true,
-   "volume_mm3": 23497.345175,
-   "area_mm2": 6950.796447,
-   "bbox_mm": {"min": [0.0, 0.0, 0.0], "max": [60.0, 40.0, 10.0], "size": [60.0, 40.0, 10.0]},
-   "valid": true,
-   "center_of_mass_mm": [30.0, 20.0, 5.0],
-   "closed": true,
-   "tip": "Hole1",
-   "material": "Steel (default)",
-   "mass_g": 185.629027
-  }
- ],
- "timeline": [
-  {
-   "index": 0,
-   "id": "Sketch1",
-   "name": "Sketch 1",
-   "kind": "sketch",
-   "type": "Sketcher::SketchObject",
-   "body": "Body",
-   "state": "done",
-   "status": "ok",
-   "values": {"base.width": 60.0, "base.height": 40.0, "base.x": 0.0, "base.y": 0.0}
-  },
-  {
-   "index": 1,
-   "id": "Extrude1",
-   "name": "Extrude 1",
-   "kind": "extrude",
-   "type": "PartDesign::Pad",
-   "body": "Body",
-   "state": "done",
-   "status": "ok",
-   "values": {"Distance": 10.0, "Taper": 0.0}
-  },
-  {
-   "index": 2,
-   "id": "Sketch2",
-   "name": "Sketch 2",
-   "kind": "sketch",
-   "type": "Sketcher::SketchObject",
-   "body": "Body",
-   "state": "done",
-   "status": "ok",
-   "values": {"g0.diameter": 8.0, "g0.x": 30.0, "g0.y": 20.0}
-  },
-  {
-   "index": 3,
-   "id": "Hole1",
-   "name": "Hole 1",
-   "kind": "hole",
-   "type": "PartDesign::Hole",
-   "body": "Body",
-... (37 more lines)
+{"design":"Example",
+"id":"Example",
+"file":null,
+"units":"mm, mm2, mm3, g, degrees",
+"active_body":"Body",
+"bodies":[
+{"id":"Body","label":"Body1","solids":1,"faces":7,"edges":15,"solid":true,"volume_mm3":23497.3452,"area_mm2":6950.7964,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]},"valid":true,"center_of_mass_mm":[30,20,5],"tip":"Hole1","material":"Steel (default)","mass_g":185.629}],
+"timeline":[
+{"id":"Sketch1","name":"Sketch 1","kind":"sketch","body":"Body","values":{"base.width":60,"base.height":40,"base.x":0,"base.y":0}},
+{"id":"Extrude1","name":"Extrude 1","kind":"extrude","body":"Body","values":{"Distance":10,"Taper":0}},
+{"id":"Sketch2","name":"Sketch 2","kind":"sketch","body":"Body","values":{"g0.diameter":8,"g0.x":30,"g0.y":20}},
+{"id":"Hole1","name":"Hole 1","kind":"hole","body":"Body","values":{"Diameter":8}}],
+"history_marker":{"after_step":"Hole1","slot":4,"at_end":true},
+"parameters":[],
+"sketches":[{"id":"Sketch1","label":"Sketch1","curves":4,"closed_areas":1,"fully_constrained":true},{"id":"Sketch2","label":"Sketch2","curves":1,"closed_areas":1,"fully_constrained":true}],
+"workspace":null,
+"selection":[],
+"summary":{"bodies":1,"solid_bodies":1,"steps":4,"failed_steps":[],"invalid_bodies":[],"total_volume_mm3":23497.3452},
+"snapshot":"S1"}
 ```
 
 ## More argument examples

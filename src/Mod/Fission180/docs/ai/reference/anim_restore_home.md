@@ -56,24 +56,10 @@ The answer:
 
 ```text
 Done: Wheel sent home on 'Explode', 1 action ending at 5 s. The storyboard is 5 s long.
-{
- "storyboard": "Explode",
- "at": 5.0,
- "actions": [
-  {
-   "id": 2,
-   "kind": "transform",
-   "what": "Move",
-   "component": "Wheel",
-   "component_id": "Component001",
-   "start": 3.0,
-   "end": 5.0,
-   "move": [0.0, 0.0, -15.0],
-   "frame": "the component's parent"
-  }
- ],
- "components_at": []
-}
+{"storyboard":"Explode",
+"at":5,
+"actions":[{"id":2,"kind":"transform","what":"Move","component":"Wheel","component_id":"Component001","start":3,"end":5,"move":[0,0,-15],"frame":"the component's parent"}],
+"components_at":[]}
 ```
 
 ## More argument examples

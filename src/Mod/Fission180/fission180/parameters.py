@@ -502,6 +502,12 @@ def remove_user(doc, name):
             "'%s' comes from another design (Derive): untick it in the Derive to remove it." % name
         )
     users = _users_of(doc, name)
+    try:
+        from . import configurations
+
+        users = users + configurations.parameter_users(doc, name)
+    except Exception as exc:
+        App.Console.PrintWarning("[Fission 180] parameters: configurations: %s\n" % exc)
     if users:
         raise core.ParameterError(
             "'%s' is used by: %s. Change those first." % (name, ", ".join(users))
@@ -529,6 +535,14 @@ def rename_user(doc, name, new):
     from . import sketch_named_dimensions
 
     sketch_named_dimensions.renamed(doc, name, new)
+    _renamed_in_configurations(doc, name, new)
+
+
+def _renamed_in_configurations(doc, name, new):
+    """The formulas in the cells of a configured design's table follow a rename too."""
+    from . import configurations
+
+    configurations.parameter_renamed(doc, name, new)
 
 
 def set_unit(doc, name, unit):
@@ -583,11 +597,8 @@ def set_unit(doc, name, unit):
         set_favorite(doc, name, favorite)
 
 
-def _users_of(doc, name):
-    import re
-
-    prop = core.prop_name(name)
-    needle = "%s.%s" % (core.CONTAINER, prop)
+def _named_in_formulas(prop):
+    """(the parameter as other objects' formulas name it, as the container's own do)."""
     whole = re.compile(
         r"(?:<<%s>>|%s)\.%s(?![A-Za-z0-9_])" % (core.CONTAINER, core.CONTAINER, prop)
     )
@@ -595,6 +606,29 @@ def _users_of(doc, name):
     # FreeCAD writes the reference without the container's name ("w / 2"): look for the bare
     # name there (before, deleting w left half with a broken formula).
     bare = re.compile(r"(?<![A-Za-z0-9_.])%s(?![A-Za-z0-9_])" % re.escape(prop))
+    return whole, bare
+
+
+def keep_values_without(doc, name):
+    """The parameter `name` is about to go (a derived one unticked, its Derive deleted): what a
+    formula with it drove keeps the value it has, as a plain number, like a deleted step's sizes
+    (keep_values_of). It went on naming a parameter that was gone (2026-12-22). How many."""
+    prop = core.prop_name(name)
+    whole, bare = _named_in_formulas(prop)
+    holder = container(doc)
+    count = 0
+    for obj in doc.Objects:
+        for path, expr in obj.ExpressionEngine:
+            if whole.search(expr) or (obj is holder and path != prop and bare.search(expr)):
+                set_expression(obj, path, None)
+                count += 1
+    return count
+
+
+def _users_of(doc, name):
+    prop = core.prop_name(name)
+    needle = "%s.%s" % (core.CONTAINER, prop)
+    whole, bare = _named_in_formulas(prop)
     holder = container(doc)
     labels = _step_names(doc)
     found = []
@@ -2295,7 +2329,12 @@ def _set(obj, path, text, names=None, unit="mm"):
         _set_whole(obj, path, text, got.value)
         _count_copies(obj, path)
         return
-    setattr(obj, path, got.value)
+    value = got.value
+    if kind == "angle" and _is_frame(obj):
+        from . import construct
+
+        value = construct.within_a_turn(value)  # (400 became 360: the plane stood at 0)
+    setattr(obj, path, value)
     held = getattr(obj, path)
     held = held.Value if hasattr(held, "Value") else float(held)
     if abs(held - got.value) > 1e-9 and obj is holder:
@@ -2303,6 +2342,16 @@ def _set(obj, path, text, names=None, unit="mm"):
         # older design at 0 or more, an angle within one turn): a formula is not held back
         suffix = {"length": " mm", "angle": " deg"}.get(kind, "")
         set_expression(obj, path, "%r%s" % (got.value, suffix))
+
+
+def _is_frame(obj):
+    """`obj` is the hidden helper of a construction plane, axis or point."""
+    try:
+        from . import construct
+
+        return construct.is_helper(obj)
+    except Exception:
+        return False
 
 
 def _set_whole(obj, path, text, value):
@@ -2799,4 +2848,7 @@ def rename_model(doc, row, new):
     name (they hold where the value is, not its name). Raises ParameterError."""
     from . import model_names
 
+    old = row.get("name")
     model_names.rename(doc, row, new)
+    if old:
+        _renamed_in_configurations(doc, old, new)

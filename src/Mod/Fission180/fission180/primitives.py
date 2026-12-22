@@ -46,6 +46,7 @@ import FreeCAD as App
 from . import extrude
 from . import primitives_core as core
 from . import merge_faces
+from .bodies import has_result
 
 KINDS = core.KINDS
 OPERATIONS = core.OPERATIONS
@@ -678,9 +679,9 @@ def structure(feature, src, operation, prop=META):
             return created, created
         if operation == "new_component":
             return None, None  # always a new component with a new body in it
-        if feature is not None and owner_body(feature) is src and not has_solid(src, feature):
+        if feature is not None and owner_body(feature) is src and not has_result(src, feature):
             return src, None  # the first solid of a body already is a new body
-        if feature is None and not has_solid(src):
+        if feature is None and not has_result(src):
             return src, None
         return None, None
     return src, None
@@ -827,8 +828,7 @@ def local_support(body, feature, ref, helpers, old_helpers):
         )
     binder.Label = "%s plane" % feature.Label
     support = [(obj, (sub,) if sub else ())]
-    if list(binder.Support) != support:
-        binder.Support = support
+    extrude.copy_support(binder, body, support, again=True)
     hide(binder)
     binder.recompute()
     helpers.append(binder)

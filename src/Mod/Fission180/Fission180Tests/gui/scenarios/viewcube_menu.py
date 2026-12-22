@@ -26,6 +26,9 @@ ENTRIES = [
     "Perspective with Ortho Faces",
     "Set Current View as Home",
     "Reset Home",
+    "Set Current View as Front",
+    "Set Current View as Top",
+    "Reset Front",
 ]
 
 

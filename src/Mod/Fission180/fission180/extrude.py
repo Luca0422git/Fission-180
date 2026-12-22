@@ -86,6 +86,7 @@ import json
 
 import FreeCAD as App
 from . import merge_faces
+from .bodies import has_result
 
 OPERATIONS = ("join", "cut", "intersect", "new_body", "new_component")
 DIRECTIONS = ("one_side", "two_sides", "symmetric")
@@ -1188,6 +1189,8 @@ def own_feature_needed(options):
     tapers every extent)."""
     if options["operation"] == "intersect" or options.get("thin"):
         return True
+    if options.get("own_join") and options["operation"] == "join":
+        return True  # FreeCAD's Pad lost the body when it joined this one (_lost_body)
     if options.get("merge_profiles"):
         return True  # touching profiles tapered as one outline (tapers_as_one)
     if options.get("split_profiles"):
@@ -2106,6 +2109,32 @@ def keep_copy_in_place(binder, old_support):
         return False
 
 
+def copy_support(binder, body, support, offset=None, again=False):
+    """Make `binder` (in `body`) copy `support` [(object, subs)] so that the copy stands where
+    the original stands in the design, moved by `offset`. FreeCAD's own way (Relative) reads an
+    object linked without its component as if that component stood at the design's origin: an
+    Extrude To Object a face of a component that had been moved ended where the part once was,
+    a Revolve's New Body in one landed beside its sketch (2026-12-22). again: another pick
+    takes the frame anew (something to extrude to, unlike a profile, is where it is now)."""
+    shift = App.Vector(offset) if offset is not None else App.Vector()
+    container, container_placement = _container(support[0][0])
+    cross = container is not body
+    if cross:
+        if again and FRAME_OF in binder.PropertiesList and list(binder.Support) != support:
+            setattr(binder, FRAME_OF, "?")
+        _freeze_frame(binder, body, container, container_placement)
+    if "Relative" in binder.PropertiesList and binder.Relative == cross:
+        binder.Relative = not cross  # before Support: setting Support copies at once
+    binder.Support = support
+    if cross:
+        place = _frozen_placement(binder, support, container_placement, shift)
+    else:
+        rot = body.getGlobalPlacement().Rotation
+        place = App.Placement(rot.inverted().multVec(shift), App.Rotation())
+    if not binder.Placement.isSame(place, 1e-12):
+        binder.Placement = place
+
+
 def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"):
     """A hidden SubShapeBinder in `body`, just before `feature`, copying `sources`."""
     doc = body.Document
@@ -2133,12 +2162,6 @@ def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"
         if sub:
             grouped[obj.Name][1].append(sub)
     support = [(grouped[n][0], tuple(grouped[n][1])) for n in order]
-    container, container_placement = _container(support[0][0])
-    cross = role == "ExtrudeProfile" and container is not body
-    if cross:
-        _freeze_frame(binder, body, container, container_placement)
-    if "Relative" in binder.PropertiesList and binder.Relative == cross:
-        binder.Relative = not cross  # before Support: setting Support copies at once
     # Several whole sketches: the binder keeps each sketch's own lines, and the Pad / Pocket
     # (or local_faces) makes a face of every loop. With MakeFace on, FreeCAD chains the lines
     # of all the sketches into wires first, so two sketches that share a side became one face
@@ -2149,13 +2172,7 @@ def _binder(body, feature, sources, offset, existing=None, role="ExtrudeProfile"
     if role == "ExtrudeProfile" and "MakeFace" in binder.PropertiesList:
         if binder.MakeFace != (whole < 2):
             binder.MakeFace = whole < 2
-    binder.Support = support
-    shift = App.Vector(offset)
-    if cross:
-        binder.Placement = _frozen_placement(binder, support, container_placement, shift)
-    else:
-        rot = body.getGlobalPlacement().Rotation
-        binder.Placement = App.Placement(rot.inverted().multVec(shift), App.Rotation())
+    copy_support(binder, body, support, offset, again=role != "ExtrudeProfile")
     try:
         binder.Visibility = False
     except Exception:
@@ -2549,9 +2566,9 @@ def _structure(feature, profiles, options, participants=None):
             target = created
         elif op == "new_component":
             target = None  # always a new component with a new body in it
-        elif feature is not None and owner_body(feature) is src and not _has_solid(src, feature):
+        elif feature is not None and owner_body(feature) is src and not has_result(src, feature):
             target = src  # the first solid of a body is already a new body
-        elif not _has_solid(src) and (feature is None or owner_body(feature) is not src):
+        elif not has_result(src) and (feature is None or owner_body(feature) is not src):
             # an empty sketch body (a sketch in a new component) holds the new solid; also
             # when the dialog's automatic Join had put the preview in a touched body of
             # another component first (else that empty body stayed beside a second one)
@@ -2584,6 +2601,8 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     options = options_with_defaults(options)
     profiles = check_profiles(profiles, thin=options["thin"])
     check_options(options)
+    if feature is not None and load_meta(feature).get("own_join"):
+        options["own_join"] = True
     options["merge_profiles"] = tapers_as_one(profiles, options)
     options["split_profiles"] = split_profiles(profiles)
     options["taper_holes"] = tapers_holes(profiles, options)
@@ -2609,6 +2628,8 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
         )
         if owner_body(feature) is target and same_type:
             _update(feature, target, profiles, options, hide)
+            if hide and _lost_body(feature):
+                return build(profiles, dict(options, own_join=True), name, feature, hide)
             sync_followers(feature, participants, options)
             if hide:
                 _sync_pieces(feature, options)
@@ -2658,6 +2679,9 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
         # Nothing half-made stays behind; the old feature is still there, untouched.
         _remove(new, keep_body=created is None or (feature is not None and before is not None))
         raise
+    if hide and feature is None and created is None and _lost_body(new):
+        _remove(new)
+        return build(profiles, dict(options, own_join=True), name, None, hide)
     # The other bodies' steps follow the new lead (before the old one goes, with its links).
     sync_followers(new, participants, options, old=feature)
     if before is not None:
@@ -2682,6 +2706,25 @@ def build(profiles, options, name="Extrude", feature=None, hide=True):
     if hide:
         _sync_pieces(new, options)
     return new
+
+
+def _lost_body(feature):
+    """True when FreeCAD's Pad "joined" the body away: OpenCASCADE's fuse gave nothing back
+    (a boss whose round wall lies 4e-6 mm off the round end under it), and FreeCAD calls that
+    empty step valid: the whole part was gone, reported as done (2026-12-22). Fission 180's own
+    extrude feature then does it, with a boolean that is checked."""
+    if feature.TypeId != "PartDesign::Pad":
+        return False
+    base = getattr(feature, "BaseFeature", None)
+    try:
+        if base is None or base.Shape.isNull() or not base.Shape.Solids:
+            return False
+        # (the document's own way for one step: what it built counts, it is not built twice)
+        feature.Document.recompute([feature])
+        shape = feature.Shape
+        return bool(feature.isValid()) and (shape.isNull() or not shape.Solids)
+    except Exception:
+        return False
 
 
 def _move_users(old, new):
@@ -2752,7 +2795,11 @@ def _joins_nothing(profiles, options, feature):
 def _keep_timeline_place(new, old):
     """A step rebuilt as a new object (another operation, another body) keeps the place of
     the one it replaces in the timeline, and its timeline group: the timeline orders steps
-    by when they were made, and the new object is younger than every later step."""
+    by when they were made, and the new object is younger than every later step. Its columns
+    in the configuration table go to the new one too."""
+    from . import configurations
+
+    configurations.step_replaced(old, new)  # (its columns in the configuration table)
     try:
         from . import timeline_ops
 
@@ -2865,6 +2912,8 @@ def _update(feature, body, profiles, options, hide=True):
             "negative": float(options["distance"]) < 0,
         }
     )
+    if options.get("own_join"):
+        meta["own_join"] = True
     from . import sketch_area_id
 
     # (picked again: what it took as a whole sketch no longer says what it is)

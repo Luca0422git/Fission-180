@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""The headless calls of the CONFIGURE panel's AI tools (gap G-66; runner.py runs SESSION after
+its own, so every tool of the catalogue is called). The part: a 60 x 40 x 10 plate (24000 mm3),
+its configuration Thick 15 mm (36000 mm3). The finer checks: configurations_check.py.
+
+    freecadcmd -c "from Fission180Tests.headless import configuration_tools as c; c.main()"
+
+runs these calls alone."""
+
+import json
+
+
+def _names(expected, active):
+    def check(answer, run):
+        data = json.loads(answer["text"])
+        got = [c["name"] for c in data["configurations"]]
+        now = [c["name"] for c in data["configurations"] if c["active"]]
+        ok = got == expected and now == [active]
+        return None if ok else "configurations %s, active %s" % (got, now)
+
+    return check
+
+
+def _two_files(answer, run):
+    data = json.loads(answer["text"])
+    ok = len(data["files"]) == 2 and not data["not_done"]
+    return None if ok else "files %s, not done %s" % (data["files"], data["not_done"])
+
+
+def _edit(action, **args):
+    return {"tool": "edit_configurations", "args": dict(args, action=action)}
+
+
+SESSION = [
+    {"tool": "new_design", "args": {"name": "Variants"}},
+    {"tool": "list_configurations", "contains": ['"configured": false']},
+    {
+        "tool": "create_sketch",
+        "args": {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]},
+        "save": "conf_sketch",
+    },
+    {
+        "tool": "extrude",
+        "args": {"profile": "$conf_sketch", "distance": 10},
+        "save": "conf_extrude",
+    },
+    dict(_edit("add", name="Early"), expect="error", contains=["no configurations yet"]),
+    _edit("create"),
+    _edit(
+        "add_columns",
+        columns=[{"kind": "size", "target": "$conf_extrude", "size": "Distance"}],
+    ),
+    dict(_edit("add", name="Thick", values={"d1": 15}), contains=["24000 mm3"]),
+    dict(_edit("activate", configuration="Thick"), contains=["36000 mm3"]),
+    {"tool": "list_configurations", "check": _names(["Variants", "Thick"], "Thick")},
+    dict(_edit("delete", configuration="Variants"), expect="error", contains=["original"]),
+    {
+        "tool": "export_configurations",
+        "args": {"folder": "{tmp}/variants"},
+        "check": _two_files,
+    },
+]
+
+
+def main():
+    import tempfile
+
+    from Fission180Tests.headless import runner
+
+    run = runner.Run(tempfile.mkdtemp(prefix="fission180-headless-"))
+    runner.run_session(run, SESSION, "")
+    for r in run.results:
+        print("[Fission 180] configuration tools", r["status"].upper(), r["label"], r["problems"])

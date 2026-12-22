@@ -46,7 +46,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Full round fillet. Its id is 'Fillet1'. Bodies now: Body1: 3131.33 mm3, 40 x 4 x 20 mm.
+Done: AI: Full round fillet. Its id is 'Fillet1'. Bodies now: Body1: 3131.33 mm3, 40 x 4 x 20 mm from (0, 0, 0).
 ```
 
 ## More argument examples
