@@ -948,3 +948,14 @@ The full port is in `docs/superpowers/plans/2026-12-14-quest-native.md` and
   from the Android build's qtbase source into a small Linux platform) on a copy of Android 14's
   /system/fonts. A new symbol in Fission needs a glyph in fission180/fonts
   (test_android_fonts_core fails otherwise).
+- **A step that hands on a shape without element names (`shape.ElementMapSize == 0`) makes FreeCAD keep
+  every later pick on it by number alone.** (2026-12-22) Nothing is marked lost ("?Edge12"), so nothing that
+  looks for lost picks sees it. Which steps do: open the designs and count
+  (threads, coils, lofts, sweeps, some fillets, Delete Face, some extrudes). A shape without names whose next
+  rebuild has them (a fillet that took another way) also gives every step after it new names.
+- **FreeCAD solves every sketch a cancelled command changed again at the end of the next Undo or Redo,
+  whatever that one undoes, and leaves it touched** (`PendingTransactionUpdate` is set by an abort too and
+  only cleared there). (2026-12-22) To see what an Undo really changes: a document observer that writes each
+  `slotChangedObject` with `doc.Transacting` to a file (FreeCAD's own prints cut long lines).
+- **A test that watches something play watches it frame by frame on a clock of its own**
+  (`Fission180Tests/gui/film.py`), not for a number of seconds: a loaded machine draws three frames in them.

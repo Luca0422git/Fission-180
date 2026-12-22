@@ -57,6 +57,16 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
 - [x] **CI 50931370689 (4684317a0e, the merged hunt)**: base failed on the big part's seams check (the test
   was outdated) and rebuild e2e (MCP) (`rebuild_e2e.py --mcp` runs on its own: put the module's folder on
   sys.path before importing from Fission180Tests); Windows golden on test_kernel_outside_folder. All fixed.
+- [x] **Later picks behind a step without element names (2026-12-22), found from replay 13's flaky check**:
+  a thread, coil, loft, sweep or a fillet built another way hands on a shape without FreeCAD's element names;
+  an edit of an earlier sketch numbered its edges anew and a later chamfer, sketch, projected edge or face
+  extrude went to another one without a word. `picks._renumbered` puts them right as soon as such a step was
+  computed (also for steps switched off); the hidden copies (SubShapeBinder, components.ReferenceCopy) are
+  watched too (FreeCAD empties a binder's lost pick to ""). And Undo of anything after a cancelled sketch
+  command left that sketch out of date, so everything on it was rebuilt (`undo_fast.Ledger.marked`). Tests:
+  `headless/picks_renumbered_check.py`, `headless/undo_sketch_check.py`.
+- [ ] **Not explained yet:** replay 13 [slider_made] "the wall is back where it was made" failed once on GitHub
+  (run 50948652430, passed on the second try); not seen again in 160 rounds here. It now prints how far off it was.
 - [ ] **Release 4.5.3**: CI green on the final commit, then the patch release; then check the release page
   and that `Release` moved.
 - [ ] **Small leftovers of the hunt (known, not urgent):** a two-direction pattern keeps its left-out copies by
