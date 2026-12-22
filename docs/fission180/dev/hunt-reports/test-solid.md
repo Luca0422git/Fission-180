@@ -141,6 +141,13 @@ After the merge of `develop` 199be0cfec (what this branch touches, not everythin
 [Fission 180] check_waits: fixed waits 0 (allowed 0)
 ```
 
+- Cancels beside "keys wait for the end of a recompute" (Fixed 15): the progress windows of the mesh steps and of a
+  thread's Press Pull, and the AI's stop, work as before (`mesh_big_steps`, `mesh_combine_big`, `mesh_convert_stop`,
+  `thread_fit_clicks`, `live_past_limit`, `ai_call_hangs`, `hang_check`, `progress_windows` D). Esc in a long recompute with
+  a dialog or sketch open did not work any more: a design where one of the last five recomputes took 5 s or more has
+  FreeCAD's progress bar, Esc and question back (`recompute_keys.is_long`; `progress_windows` E and F fail without it).
+  Left: the first long recompute of a design cannot be stopped while a dialog is open, and in such a design keys pressed
+  during a recompute are lost, as before Fixed 15. FreeCAD throws them away itself; both at once needs its C++.
 - Merged by hand: the live value box is `develop`'s version (the one of this branch is gone); exact measuring has both the
   second direction of the loft work and the oval solids of this branch (`loft_surface_parity_check` and
   `solid_open_lists_check` both pass).
