@@ -80,6 +80,19 @@ READ = [
         {"length": 1, "width": 2, "height": 3, "x": 4, "y": 5},
     ),
     ("combine", {"target": "A", "tool": "B", "operation": "subtract"}, {"operation": "cut"}),
+    # (the twenty vague requests of 2026-12-22)
+    (
+        "set_parameter",
+        {"parameters": [{"name": "wall", "value": 2}, {"name": "gap", "expression": "wall / 2"}]},
+        {"parameters": {"wall": 2, "gap": "wall / 2"}},
+    ),
+    ("extrude", {"profile": "O", "distance": 9, "through_all": True}, {"through_all": True}),
+    ("docs_read", {"uri": "golden/bracket"}, {"path": "golden/bracket"}),
+    (
+        "add_constraint",
+        {"kind": "fixed", "on": [{"type": "cylinder", "radius": 2.5, "count": 2}]},
+        {"on": [{"face": {"type": "cylinder", "radius": 2.5, "count": 2}}]},
+    ),
 ]
 
 

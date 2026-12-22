@@ -759,6 +759,7 @@ class Context:
         title = title or self.title
         if self.tool in LOOKS_AT_CUTS:
             self.through = change_notes.through(doc)
+            self.pieces = change_notes.pieces(doc)
         if self.tool in LOOKS_AT_PLACES:
             self.places = change_notes.places(doc)
         looked = self.tool in LOOKS_AT_CUTS
@@ -798,6 +799,7 @@ class Context:
         before = _broken(doc)
         shapes_before = shape_signature(doc) if self.tool not in KEEPS_SHAPES else None
         through = change_notes.through(doc) if self.tool in LOOKS_AT_CUTS else None
+        pieces = change_notes.pieces(doc) if self.tool in LOOKS_AT_CUTS else None
         places = change_notes.places(doc) if self.tool in LOOKS_AT_PLACES else None
         limited = bool(value_fit.candidates(self.tool, self.args))
         began = time.perf_counter()
@@ -876,8 +878,7 @@ class Context:
             if made is not None and _alive(made):
                 said += change_notes.pattern_words(made) + change_notes.plane_words(made)
                 said += where_words.words(self.tool, made)
-            said += change_notes.blind_words(doc, through)
-            said += change_notes.left_behind_words(doc, places)
+            said += _look(doc, through, places, pieces)
         except Exception as exc:  # (the step is made: never "Not done" for want of a sentence)
             warn("AI tool %s: the notes of its answer: %s" % (self.tool, exc))
         return bridge_core.result(
@@ -1082,8 +1083,7 @@ class Context:
         tail = ""
         if doc is not None:
             tail = " " + summary(doc) + (broke_text(doc, before) if before is not None else "")
-            tail += change_notes.blind_words(doc, getattr(self, "through", None))
-            tail += change_notes.left_behind_words(doc, getattr(self, "places", None))
+            tail += _look(doc, *(getattr(self, n, None) for n in ("through", "places", "pieces")))
         return bridge_core.result(text.rstrip() + tail)
 
 
@@ -1515,12 +1515,38 @@ def _told(answer):
 
 @contextlib.contextmanager
 def told_at_the_end():
-    """No summary() of the bodies until the run of steps is over (run_steps gives one)."""
+    """No summary() of the bodies until the run of steps is over (run_steps gives one), and no
+    word on what a change did to other steps: looks() has it, of the whole run."""
     was, _TELLING["quiet"] = _TELLING.get("quiet", False), True
+    if not was:
+        _TELLING["first"] = {}
     try:
         yield
     finally:
         _TELLING["quiet"] = was
+
+
+def _look(doc, through, places, pieces):
+    """What a change did to other steps, in words; in a run of steps kept for its end (half way,
+    a pocket whose block is not yet moved seems to go through)."""
+    if _TELLING.get("quiet"):
+        first = _TELLING["first"].setdefault(doc.Name, ({}, {}, {}))
+        for kept, found in zip(first, (through, places, pieces)):
+            for key, value in (found or {}).items():
+                kept.setdefault(key, value)
+        return ""
+    return (
+        change_notes.blind_words(doc, through)
+        + change_notes.beside_words(doc, through)
+        + change_notes.loose_words(doc, pieces)
+        + change_notes.left_behind_words(doc, places)
+    )
+
+
+def looks(doc):
+    """The words _look() kept back during a run of steps, as things stand after it."""
+    first = _TELLING.get("first", {}).pop(doc.Name, None)
+    return _look(doc, *first) if first else ""
 
 
 def _place_of(body):

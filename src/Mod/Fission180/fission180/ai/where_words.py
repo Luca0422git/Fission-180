@@ -212,9 +212,48 @@ def words(tool, made):
         return " At" + said.split(", at", 1)[1] if ", at" in said else ""
     if tool == "revolve":
         return inch_words(made)
+    if tool == "gear":
+        return mesh_words(made)
     if tool == "thread" and not getattr(made, "Modeled", True):
         return " Drawn only, not cut (modeled true cuts it)."
     return ""
+
+
+def mesh_words(made):
+    """ " To mesh with Gear1 (20 teeth): centres 45 mm apart; ..." for a gear made beside another
+    one: no tool says how far apart and how far turned."""
+    from .. import gear
+
+    try:
+        own = gear.read(made)[1]
+        others = [
+            (o, gear.read(o)[1])
+            for o in made.Document.Objects
+            if o.Name != made.Name and gear.is_gear(o)
+        ]
+        others = [(o, r) for o, r in others if r["type"] == own["type"] == "spur"]
+        if not others:
+            return ""
+        other, its = others[-1]
+        name = "%s (%d teeth)" % (other.Label, its["teeth"])
+
+        def module(o):
+            return 25.4 / o["diametral_pitch"] if o["standard"] == "english" else o["module"]
+
+        if abs(module(own) - module(its)) > 1e-6 or own["pressure_angle"] != its["pressure_angle"]:
+            return (
+                " It cannot mesh with %s: that one has module %s and a pressure angle of %s."
+                % (name, _num(module(its)), _num(its["pressure_angle"]))
+            )
+        apart = module(own) * (own["teeth"] + its["teeth"]) / 2
+        turn = ""
+        if own["teeth"] % 2 == 0:
+            turn = ", and beside it along X turned %s degrees, else tooth meets tooth" % _num(
+                180.0 / own["teeth"]
+            )
+        return " To mesh with %s: centres %s mm apart%s." % (name, _num(apart), turn)
+    except Exception:
+        return ""
 
 
 def several_faces(shape, names):
@@ -232,14 +271,57 @@ def several_faces(shape, names):
     return "%s%s" % ("; ".join(said), more)
 
 
+def level(sketch):
+    """ "fixed 10 mm off XY": a sketch that keeps its height when the part below it changes (halved
+    with everything else, a block stayed up in the air). "" for one on its plane or on a face."""
+    try:
+        off = sketch.AttachmentOffset.Base.z
+        on = [o for o, _subs in sketch.AttachmentSupport]
+        plane = str(getattr(on[0], "Role", "")) if len(on) == 1 else ""
+        if abs(off) < 1e-6 or not plane.endswith("_Plane"):
+            return ""
+        z = sketch.Placement.Base.dot(sketch.Placement.Rotation.multVec(App.Vector(0, 0, 1)))
+        return "fixed %s mm off %s (edit_step plane moves it)" % (_num(abs(z)), plane[:2])
+    except Exception:
+        return ""
+
+
+def minus_side(sketch):
+    """The names of a sketch's distances from its (0, 0) that go to the minus side: a dimension
+    has no sign (g1.x 4 is a hole at -4), and a new value keeps the side."""
+    names = []
+    try:
+        for c in sketch.Constraints:
+            k = {"DistanceX": 0, "DistanceY": 1}.get(c.Type)
+            ends = ((c.First, c.FirstPos), (c.Second, c.SecondPos))
+            if k is None or not c.Name or (-1, 1) not in ends:
+                continue
+            other = ends[1] if ends[0] == (-1, 1) else ends[0]
+            if other[0] >= 0 and other[1] and sketch.getPoint(*other)[k] < -1e-6:
+                names.append(c.Name)
+    except Exception:
+        return []
+    return names
+
+
+def minus_words(sketch):
+    names = minus_side(sketch)
+    if not names:
+        return ""
+    more = " and %d more" % (len(names) - 8) if len(names) > 8 else ""
+    return "minus side of (0, 0): %s%s" % (", ".join(names[:8]), more)
+
+
 def spot(obj):
     """Where a step is, for a list of steps: "6 across at x 13, y 13, z 0 to 7"; "4 edges, x 0 to
     86, y 0 to 64, z 7"; "x 33 to 57, y 26 to 39, z 4 to 7". A design somebody else made calls
     its steps Extrude 1 to Extrude 9: this tells which one is the front right hole. "" for a step
-    that has no place of its own (a sketch, a pattern)."""
+    that has no place of its own (a pattern)."""
     try:
         from .. import pattern
 
+        if obj.TypeId == "Sketcher::SketchObject":
+            return ". ".join(filter(None, (level(obj), minus_words(obj))))
         if obj.isDerivedFrom("PartDesign::DressUp"):
             return edge_words(obj).strip().rstrip(".").replace(", at ", ", ")
         if not pattern.is_add_sub(obj) or obj.AddSubShape.isNull():

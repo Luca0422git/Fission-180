@@ -85,9 +85,12 @@ def _overlap_words(feature, o):
     )
 
 
+BESIDE = -1
+
+
 def through(doc):
     """{name of a cut or hole: how many points of its ends lie inside the material there is
-    before it (0: it goes all the way through)}."""
+    before it (0: it goes all the way through; BESIDE: it cuts nothing)}."""
     from .. import pattern
 
     out = {}
@@ -113,7 +116,8 @@ def through(doc):
                         if abs(abs(normal.dot(axis)) - 1) > 1e-6:
                             break
                         inside += bool(solid.isInside(point + normal * STEP, 1e-6, False))
-                out[cut.Name] = inside
+                gone = solid.Volume - cut.Shape.Volume
+                out[cut.Name] = BESIDE if gone <= 1e-6 * tool.Volume else inside
             except Exception:
                 continue
     except Exception:
@@ -143,7 +147,55 @@ def now_blind(doc, before):
     if not before:
         return []
     now = through(doc)
-    return [name for name, was in before.items() if now.get(name, 0) > was]
+    return [name for name, was in before.items() if was != BESIDE and now.get(name, 0) > was]
+
+
+def beside_words(doc, before):
+    """ " Look: Extrude 3 cuts nothing now: all of it lies beside the material." """
+    if not before:
+        return ""
+    now = through(doc)
+    names = [
+        doc.getObject(name).Label
+        for name, was in before.items()
+        if was != BESIDE and now.get(name) == BESIDE
+    ]
+    if not names:
+        return ""
+    return " Look: %s cut%s nothing now: no material is left where %s." % (
+        ", ".join(names),
+        "s" * (len(names) == 1),
+        "it is" if len(names) == 1 else "they are",
+    )
+
+
+def pieces(doc):
+    """{body name: how many separate solids it is}."""
+    try:
+        return {
+            o.Name: len(o.Shape.Solids)
+            for o in doc.Objects
+            if o.TypeId == "PartDesign::Body" and not o.Shape.isNull()
+        }
+    except Exception:
+        return {}
+
+
+def loose_words(doc, before):
+    """ " Look: Foot fell into 2 pieces: x 0 to 60...; x 17.5 to 42.5..." (a base made thinner
+    leaves the block that stood on it in the air: the answer said "Done")"""
+    try:
+        said = []
+        for name, count in pieces(doc).items():
+            if count > max(1, (before or {}).get(name, count)):
+                from . import where_words
+
+                body = doc.getObject(name)
+                spots = [where_words.ranges(s.BoundBox) for s in body.Shape.Solids[:3]]
+                said.append("%s fell into %d pieces: %s" % (body.Label, count, "; ".join(spots)))
+        return " Look: %s." % ". ".join(said) if said else ""
+    except Exception:
+        return ""
 
 
 def blind_words(doc, before):

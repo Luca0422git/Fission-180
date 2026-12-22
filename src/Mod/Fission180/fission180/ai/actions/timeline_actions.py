@@ -319,6 +319,8 @@ def get_step(ctx, args):
     values = _values_of(doc).get(obj.Name)
     if values:
         info["values"] = values
+    if kind == "sketch" and where_words.spot(obj):
+        info["where"] = where_words.spot(obj)
     formulas = {p: e for p, e in obj.ExpressionEngine}
     if formulas:
         from ... import parameters_core
@@ -669,8 +671,8 @@ def _edit_plan(ctx, args, obj):
         raise UserError("Fission 180 cannot edit a %s step here." % obj.TypeId.split("::")[-1])
     if kind == "sketch":
         raise UserError(
-            "A sketch is changed with add_to_sketch, set_sketch_dimension, "
-            "sketch_constraint and sketch_delete; edit_step takes only its plane "
+            "A sketch is changed with set_sketch_dimension (sizes; keep_through is there too), "
+            "add_to_sketch, sketch_constraint and sketch_delete; edit_step takes only its plane "
             '({"plane": "XZ"}, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
         )
     if kind == "fillet_sets":
@@ -1240,12 +1242,16 @@ def list_parameters(ctx, args):
         rows = []
         start = int(args.get("start", 0))
         shown, _left = reply.page(found, args.get("limit", reply.PARAMETERS), start)
-        labels = {}
+        labels, minus = {}, {}
         for row in shown:
             line = {"step": row["object"], "label": row["label"]}
             if row.get("name") and row["name"] != row["label"]:
                 line["name"] = row["name"]
             line["value"] = _round(row["size"])
+            if row["object"] not in minus:
+                minus[row["object"]] = where_words.minus_side(doc.getObject(row["object"]))
+            if row["label"] in minus[row["object"]]:
+                line["side"] = "minus"  # (it is at -value)
             if row["unit"] != "mm":
                 line["unit"] = row["unit"]
             if row["typed"]:
@@ -1335,4 +1341,6 @@ def set_model_parameter(ctx, args):
         if r["object"] == obj.Name and r["label"] == row["label"]
     ]
     shown = _round(now[0]["size"]) if now else text
+    if row["label"] in where_words.minus_side(obj):
+        shown = "%s (on the minus side: at -%s)" % (shown, shown)
     return ctx.done("Done: %s %s = %s." % (obj.Name, row["label"], shown), doc, before)

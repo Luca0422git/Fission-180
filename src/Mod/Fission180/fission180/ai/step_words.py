@@ -58,6 +58,22 @@ def _hole(obj):
     return text
 
 
+def _faces_rounded(obj):
+    """ "every edge of 2 faces, 10 in all, also round the 2 holes in them": a fillet by faces."""
+    base, names = obj.Base
+    faces = [base.Shape.getElement(n) for n in names if n.startswith("Face")]
+    if not faces:
+        return ""
+    edges = {edge.hashCode() for face in faces for edge in face.Edges}
+    holes = sum(len(face.Wires) - 1 for face in faces)
+    text = "every edge of %d face%s, %d in all" % (
+        len(faces), "" if len(faces) == 1 else "s", len(edges))  # fmt: skip
+    if holes:
+        text += ", also round the %s in %s (only outside: edges with on_faces, loop outer)" % (
+            "hole" if holes == 1 else "%d holes" % holes, "it" if len(faces) == 1 else "them")  # fmt: skip
+    return text
+
+
 # the one size that says most of a step, for the timeline's rows (a new step's answer has it in
 # its title): type -> (property, what it is)
 _SIZE = {
@@ -94,7 +110,9 @@ def words(obj):
             return _hole(obj)
         if type_id in ("PartDesign::Fillet", "PartDesign::Chamfer"):
             count = len([s for s in obj.Base[1] if s.startswith("Edge")])
-            return "%d edge%s" % (count, "" if count == 1 else "s") if count else ""
+            if not count:
+                return _faces_rounded(obj)
+            return "%d edge%s" % (count, "" if count == 1 else "s")
     except Exception as exc:
         warn("AI: the words for %s: %s" % (getattr(obj, "Name", "a step"), exc))
     return ""

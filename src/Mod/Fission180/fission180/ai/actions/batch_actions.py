@@ -134,7 +134,7 @@ def run_steps(ctx, args):
 
 def _answer(args, rows, picture, failed, total, hint, lost):
     doc = App.ActiveDocument
-    now = executor.summary(doc) if doc is not None else ""
+    now = executor.summary(doc) + executor.looks(doc) if doc is not None else ""
     if failed is None:
         text = "Done: all %d steps. %s%s\n%s%s" % (total, now, lost, "\n".join(rows), hint)
         return bridge_core.result(text, picture)
