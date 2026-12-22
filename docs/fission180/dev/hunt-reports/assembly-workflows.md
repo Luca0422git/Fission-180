@@ -5,7 +5,7 @@ save / close / open after each. Then the speed of assemblies of 60, 200 and 500 
 
 ## Next
 
-Done, except what is under "Not done". For the merge: run `tools/fission180/make_ai_docs.py`.
+Nothing half done; what is open is under "Not done". For the merge: run `tools/fission180/make_ai_docs.py`.
 
 ## What was built
 
@@ -20,7 +20,7 @@ Clicks for the gripper's first three parts with the mouse: 3 for each part (righ
 Current Design, OK) and 3 for each joint, 15 in all, 14 s with the test's own waiting. Several designs cannot be
 inserted in one go (several STEP files can); Fusion inserts one at a time too.
 
-The three assemblies marked "headless" were built through the same functions the dialogs call, not with
+The lamp, the drawer unit and the frame were built through the same functions the dialogs call, not with
 the mouse: their clicks were not counted.
 
 ## Fixed
@@ -44,9 +44,29 @@ the mouse: their clicks were not counted.
 7. **A plain 4.4 mm hole got an M2 screw** from Hardware (4.4 is also an M2's counterbore); now M4.
    `hardware_core.size_for_hole(head=)`.
 
+8. **The history marker could be taken out of the hand** (the timeline redrawn while it was dragged), and a drop
+   that also ended an open command could land beside the spot aimed at. `timeline_ui`. Found when
+   `timeline_hunt_fixes` failed twice in the big run; the exact cause of that failure was not caught in the act (it
+   passed 6 times slowed down afterwards, old code and new). The first half has its own check now.
+
 ## Speed
 
-SPEED_TABLE
+Seconds from the input until the program has settled, before (`develop`, deb9993d) and after, on 4 cores
+without a graphics card:
+
+| | 200 before | 200 after | 500 before | 500 after |
+|---|---:|---:|---:|---:|
+| Open | 11.3 | 10.0 | 42.7 | 21.3 |
+| Undo | 1.3 | 0.8 | 6.2 | 2.2 |
+| Activate the design again | 1.6 | 0.8 | 7.5 | 1.8 |
+| Activate a component | 0.7 | 0.6 | 2.2 | 1.3 |
+| Move: open / OK | 1.1 / 1.3 | 0.9 / 1.3 | 2.6 / 3.4 | 2.0 / 2.7 |
+| A step changed | 0.8 | 0.9 | 2.4 | 1.8 |
+| Save | 1.3 | 1.0 | 3.4 | 2.1 |
+
+One run each, so differences under a quarter say little. Before and after ran side by side, except "500 after":
+that one ran alone, which flatters it. An earlier "500 after", side by side and before the timeline fix, gave 26.2
+for Open and 2.7 for Undo. 60 components were quick before (Open 3.7, now 2.9; the rest under a second).
 
 What was slow, and is not any more:
 
