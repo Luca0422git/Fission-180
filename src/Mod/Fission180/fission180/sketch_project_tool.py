@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Fusion's Project to Surface in an open sketch: pick faces, then the curves, pick the
-projection type, OK (the result: sketch_project.ProjectedCurves).
+projection type, OK (the result: sketch_project.ProjectedCurves). The curves show as soon as
+both are picked. Along Vector goes along the sketch's normal, or along what is picked with the
+panel's Direction button: an edge, a line of a sketch, an axis, a flat face or a plane.
+
+Intersection Curve and Spun Profile (sketch_cross_tools.py) are the same two steps with
+other picks: they build on this class and its panel.
 
 The picking runs on Fission 180's sketch handler (sketch_draw.DrawTool): a click on a face
 of a body adds it (again: removes it); after Next (or Enter) a click on a curve of the
@@ -24,18 +29,28 @@ class ProjectToSurface(draw.DrawTool):
     command = "Fission180_SketchProjectToSurface"
     repeat = False
     snap_dot = False  # it picks faces and curves of the part
+    box_name = "Fission180ProjectToSurface"
+    captions = ("Faces", "Curves")
+    PURPLE = (0.75, 0.52, 0.99)
 
     def __init__(self, session):
         super().__init__(session)
         self.faces = []  # (object, "FaceN")
         self.curves = []  # (object, "EdgeN")
         self.kind = sketch_project.TYPES[0]
+        self.along = None  # (object, sub-element) that gives Along Vector's direction
+        self.asking = False  # the next click picks that
         self.box = None
+        self.overlay = None
+        self.problem = ""
+        self.preview_count = 0
 
     def steps(self):
         return 2
 
     def prompt(self):
+        if self.asking:
+            return "click a straight edge, an axis, a sketch line, a flat face or a plane."
         if self.step == 0:
             return "click the faces to project onto, then Next (or Enter)."
         return "click the sketch curves or edges to project, then OK (or Enter)."
@@ -43,15 +58,27 @@ class ProjectToSurface(draw.DrawTool):
     def start(self):
         super().start()
         try:
-            self.box = ProjectBox(self)
+            from .surface_pick import ShapeOverlay
+
+            self.overlay = ShapeOverlay(self.session.view, on_top=True)
         except Exception as exc:
-            warn("Project to Surface: %s" % exc)
+            warn("%s: preview unavailable: %s" % (self.title, exc))
+        try:
+            self.box = self.make_box()
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
             self.box = None
+
+    def make_box(self):
+        return ProjectBox(self)
 
     def stop(self):
         box, self.box = self.box, None
         if box is not None:
             box.close_box()
+        overlay, self.overlay = self.overlay, None
+        if overlay is not None:
+            overlay.remove()
         try:
             Gui.Selection.clearSelection()
         except Exception:
@@ -86,6 +113,34 @@ class ProjectToSurface(draw.DrawTool):
         spot = (pos.x() * ratio, (gl.height() - pos.y()) * ratio)
         return first_through_glyphs(_infos(view, spot), self.sketch)
 
+    def _glyph_at(self, pos):
+        """An origin or construction plane or axis under the widget pixel, nothing of the part
+        before it, or None."""
+        from . import profile_pick
+
+        gl = self.session.gl
+        ratio = gl.devicePixelRatioF() or 1.0
+        spot = (pos.x() * ratio, (gl.height() - pos.y()) * ratio)
+        for info in _infos(self.session.view, spot)[:1]:
+            obj = self.sketch.Document.getObject(str((info or {}).get("Object", "")))
+            if obj is not None and profile_pick.is_glyph(obj):
+                return obj, ""
+        return None
+
+    def _pick_direction(self, pos, press_snap):
+        found = (self._glyph_at(pos) or self._object_at(pos)) if pos is not None else None
+        geo = self._sketch_curve(press_snap)
+        if geo is not None and not self.sketch.getConstruction(geo):
+            found = (self.sketch, sketch_project.sketch_edge_name(self.sketch, geo) or "")
+        if found is None or sketch_project.direction_of(*found) is None:
+            self.say(
+                "Project to Surface: that gives no direction: click a straight edge, an axis, a "
+                "sketch line, a flat face or a plane."
+            )
+            return
+        self.along, self.asking = found, False
+        self._show()
+
     def _sketch_curve(self, snap):
         geo = self.geometry()
         tol = draw.pick_pixels() * self._px()
@@ -100,6 +155,9 @@ class ProjectToSurface(draw.DrawTool):
 
     def released(self, press_snap, snap, moved):
         pos = self.press_pos
+        if self.asking:
+            self._pick_direction(pos, press_snap)
+            return
         if self.step == 0:
             found = self._object_at(pos) if pos is not None else None
             if found is None or not found[1].startswith("Face"):
@@ -139,9 +197,48 @@ class ProjectToSurface(draw.DrawTool):
             for obj, sub in self.faces + self.curves:
                 Gui.Selection.addSelection(obj.Document.Name, obj.Name, sub)
         except Exception as exc:
-            warn("Project to Surface: %s" % exc)
+            warn("%s: %s" % (self.title, exc))
+        self.redraw()
         if self.box is not None:
             self.box.refresh()
+
+    def edges_now(self):
+        """The shape the picks give now (raises ValueError with the reason), or None."""
+        if not self.faces or not self.curves:
+            return None
+        import Part
+
+        faces, curves = _grouped(self.faces), _grouped(self._shape_names(self.curves))
+        found = sketch_project.preview(faces, curves, self.kind, self._way(faces), self._along())
+        return Part.makeCompound(found)
+
+    def _along(self):
+        return self.along if self.kind == sketch_project.TYPES[1] else None
+
+    def _way(self, faces):
+        if self.kind != sketch_project.TYPES[1] or self.along is not None:
+            return None
+        return sketch_project.sketch_normal_towards(self.sketch, faces)
+
+    def redraw(self):
+        """The curves the picks give, drawn before OK; why not, in the panel."""
+        self.problem, self.preview_count, shape = "", 0, None
+        try:
+            shape = self.edges_now()
+        except ValueError as exc:
+            self.problem = str(exc)
+        except Exception as exc:
+            self.problem = "this cannot be worked out"
+            log("%s: %s" % (self.title, exc))
+        if self.overlay is None:
+            return
+        try:
+            self.overlay.clear("made")
+            if shape is not None and shape.Edges:
+                self.preview_count = len(shape.Edges)
+                self.overlay.show("made", list(shape.Edges), self.PURPLE, 0.0, 3.0)
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
 
     def moved(self, snap):
         pass
@@ -180,19 +277,18 @@ class ProjectToSurface(draw.DrawTool):
             if "Touched" in self.sketch.State:
                 self.sketch.recompute()  # its shape names the curves (sketch_edge_name)
         except Exception as exc:
-            warn("Project to Surface: %s" % exc)
+            warn("%s: %s" % (self.title, exc))
         faces = _grouped(self.faces)
         curves = _grouped(self._shape_names(self.curves))
         if not curves:
             self.say("Project to Surface: the picked curves are not in the sketch's shape.")
             return
-        direction = None
-        if self.kind == sketch_project.TYPES[1]:
-            direction = sketch_project.sketch_normal_towards(self.sketch, faces)
         doc = self.doc
         doc.openTransaction("Project to Surface")
         try:
-            obj = sketch_project.make(self.sketch, faces, curves, self.kind, direction)
+            obj = sketch_project.make(
+                self.sketch, faces, curves, self.kind, self._way(faces), self._along()
+            )
         except Exception as exc:
             transactions.close(doc, abort=True)
             self.say("Project to Surface: %s." % exc)
@@ -275,21 +371,17 @@ class ProjectBox(theme.OwnBackground, QtWidgets.QFrame):
         panel = sketch_palette.sketch_panel()
         super().__init__(panel)
         self.tool = tool
-        self.setObjectName("Fission180ProjectToSurface")
+        self.setObjectName(tool.box_name)
         self.setStyleSheet(sketch_palette.STYLE.replace("Fission180SketchPalette", self.objectName()))
         layout = QtWidgets.QFormLayout(self)
-        title = QtWidgets.QLabel("PROJECT TO SURFACE")
+        title = QtWidgets.QLabel(tool.title.upper())
         title.setProperty("role", "title")
         layout.addRow(title)
         self.faces = QtWidgets.QLabel("")
         self.curves = QtWidgets.QLabel("")
-        layout.addRow("Faces", self.faces)
-        layout.addRow("Curves", self.curves)
-        self.kind = QtWidgets.QComboBox()
-        self.kind.setObjectName("Fission180ProjectType")
-        self.kind.addItems(list(sketch_project.TYPES))
-        self.kind.currentTextChanged.connect(self._kind)
-        layout.addRow("Projection Type", self.kind)
+        layout.addRow(tool.captions[0], self.faces)
+        layout.addRow(tool.captions[1], self.curves)
+        self.options(layout)
         self.hint = QtWidgets.QLabel("")
         self.hint.setWordWrap(True)
         layout.addRow(self.hint)
@@ -313,34 +405,72 @@ class ProjectBox(theme.OwnBackground, QtWidgets.QFrame):
         sketch_panel_buttons.float_buttons(self, row)
         self.refresh()
 
+    def options(self, layout):
+        self.kind = QtWidgets.QComboBox()
+        self.kind.setObjectName("Fission180ProjectType")
+        self.kind.addItems(list(sketch_project.TYPES))
+        self.kind.currentTextChanged.connect(self._kind)
+        layout.addRow("Projection Type", self.kind)
+        self.way = QtWidgets.QPushButton("")
+        self.way.setObjectName("Fission180ProjectDirection")
+        self.way.setCheckable(True)
+        self.way.setFocusPolicy(QtCore.Qt.NoFocus)
+        self.way.clicked.connect(self._ask)
+        self.way_caption = QtWidgets.QLabel("Direction")
+        layout.addRow(self.way_caption, self.way)
+
+    def refresh_options(self):
+        tool = self.tool
+        for widget in (self.way, self.way_caption):
+            widget.setVisible(tool.kind == sketch_project.TYPES[1])
+        self.way.setChecked(tool.asking)
+        self.way.setText(
+            "Click it in the view" if tool.asking
+            else "Square to the sketch" if tool.along is None
+            else ("%s %s" % (tool.along[0].Label, tool.along[1])).strip()
+        )
+
+    def _ask(self, on):
+        """Direction: the next click picks it; pressed again: the sketch's normal."""
+        try:
+            self.tool.asking = bool(on)
+            if not on:
+                self.tool.along = None
+            self.tool._tell()
+            self.tool._show()
+        except Exception as exc:
+            warn("%s: %s" % (self.tool.title, exc))
+
     def refresh(self):
         tool = self.tool
+        self.refresh_options()
         self.faces.setText("%d selected" % len(tool.faces))
         self.curves.setText("%d selected" % len(tool.curves))
         self.next.setEnabled(tool.step == 0)
         self.ok.setEnabled(tool.step == 1 and bool(tool.curves))
-        self.hint.setText(tool.prompt())
+        self.hint.setText("⚠ %s." % tool.problem.rstrip(".") if tool.problem else tool.prompt())
 
     def _kind(self, text):
         self.tool.kind = text
+        self.tool._show()
 
     def _next(self):
         try:
             self.tool.go_on()
         except Exception as exc:
-            warn("Project to Surface: %s" % exc)
+            warn("%s: %s" % (self.tool.title, exc))
 
     def _ok(self):
         try:
             self.tool.accept_box()
         except Exception as exc:
-            warn("Project to Surface: %s" % exc)
+            warn("%s: %s" % (self.tool.title, exc))
 
     def _cancel(self):
         try:
             self.tool.stop()
         except Exception as exc:
-            warn("Project to Surface: %s" % exc)
+            warn("%s: %s" % (self.tool.title, exc))
 
     def close_box(self):
         try:

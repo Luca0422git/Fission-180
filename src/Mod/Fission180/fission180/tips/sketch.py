@@ -520,9 +520,44 @@ TIPS = {
             "Pick the Projection Type, then OK (or Enter).",
         ],
         "tips": [
-            "The 3D curves cannot be dimensioned in the sketch: sketches are flat.",
+            "Along Vector goes square to the sketch; press Direction and click an edge, an axis, a "
+            "sketch line, a flat face or a plane to go another way.",
+            "The curves are drawn as soon as both are picked, before OK.",
         ],
         "picture": "sketch_project_surface.png",
+    },
+    "Fission180_SketchIntersectionCurve": {
+        "summary": "Make the one curve in space that two flat sketch curves describe, or that a "
+        "sketch curve cuts into faces.",
+        "what": "A sketch curve stands for the wall it makes square to its sketch. Where that wall "
+        "meets the faces, the plane or the wall of a curve in another sketch, the curve is made. "
+        "Draw a handle from the front and from above and get its path in space.",
+        "steps": [
+            "Click a curve of this sketch or another one, then Next (or Enter).",
+            "Click the faces, a plane, or a curve of a sketch that stands across the first.",
+            "OK (or Enter).",
+        ],
+        "tips": [
+            "Two curves of the same sketch, or of sketches that lie parallel, give no curve.",
+            "It follows when a curve or a face changes. Use it as the path of a Pipe or a Sweep.",
+        ],
+        "picture": "sketch_intersection_curve.png",
+    },
+    "Fission180_SketchSpunProfile": {
+        "summary": "Draw the outline a body sweeps when it is spun about an axis.",
+        "what": "Works out how far the body reaches from the axis at every height and brings that "
+        "outline into the sketch as purple curves with a closed profile. Use it for turning, or to "
+        "cut the room a turning part needs out of the part around it.",
+        "steps": [
+            "In a sketch that holds the axis, click the bodies, then Next (or Enter).",
+            "Click the axis: one of the sketch's two axes, a straight edge or a round face.",
+            "Tick Flip for the other side of the axis; OK (or Enter).",
+        ],
+        "tips": [
+            "Tolerance is how far the outline may lie from the body where it is no line or arc.",
+            "The outline follows when the body changes.",
+        ],
+        "picture": "sketch_spun_profile.png",
     },
     "Fission180_SketchIsoparametricCurve": {
         "summary": "Draw a face's U or V curve through the place you click.",

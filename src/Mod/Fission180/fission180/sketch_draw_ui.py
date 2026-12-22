@@ -11,6 +11,7 @@ import FreeCAD as App
 from . import sketch_constrain_tools as constrain
 from . import sketch_draw_tools as tools
 from . import sketch_modify_tools as modify
+from . import sketch_cross_tools as cross
 from . import sketch_project_tool as project
 from . import ui_icon_path, warn
 
@@ -114,6 +115,16 @@ COMMANDS = {
         project.ProjectToSurface,
         "sk_project",
         "Project sketch curves or edges onto faces of the part (as 3D curves)",
+    ),
+    "Fission180_SketchIntersectionCurve": _command(
+        cross.IntersectionCurve,
+        "sk_intersection_curve",
+        "The curve in space where a sketch curve meets faces, a plane or a curve of another sketch",
+    ),
+    "Fission180_SketchSpunProfile": _command(
+        cross.SpunProfile,
+        "sk_spun",
+        "The outline a body sweeps when it is spun about an axis, as curves of the sketch",
     ),
     "Fission180_SketchTrim": _command(
         modify.Trim,

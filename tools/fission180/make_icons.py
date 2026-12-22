@@ -1442,6 +1442,27 @@ def _():
     )
 
 
+@icon("sk_intersection_curve")
+def _():
+    # two walls standing across each other, the curve where they meet
+    return (
+        poly([(5, 14), (30, 6), (30, 32), (5, 40)], GREY[1], 'fill-opacity="0.8"')
+        + poly([(18, 8), (43, 16), (43, 42), (18, 34)], GREY[2], 'fill-opacity="0.8"')
+        + path("M18 33 Q22 18 30 9", POINT, 2.6)
+    )
+
+
+@icon("sk_spun")
+def _():
+    # a part on its axis, the turn arrow, the outline it sweeps on one side
+    return (
+        poly([(16, 16), (26, 12), (30, 34), (16, 38)], GREY[1])
+        + line(20, 4, 20, 44, ORANGE, 1.6, 'stroke-dasharray="5 3"')
+        + path("M20 10 L38 10 L38 38 L20 38", POINT, 2.4)
+        + path("M10 8 Q20 1 30 6", STROKE, 1.8)
+    )
+
+
 # constraints (red-orange glyphs, like constraint markers in the canvas)
 @icon("c_coincident")
 def _():

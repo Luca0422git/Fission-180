@@ -249,7 +249,7 @@ class ViewIntersectionCurves:
     def getIcon(self):
         from . import ui_icon_path
 
-        return ui_icon_path("sk_intersect")
+        return ui_icon_path("sk_intersection_curve")
 
     def dumps(self):
         return None

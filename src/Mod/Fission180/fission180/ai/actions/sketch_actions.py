@@ -263,14 +263,24 @@ def _kept_sources(sketch):
     """{curves object: kind} of the curve objects the sketch keeps beside it that are taken
     one curve at a time: Included Curves ("included"), Project to Surface's
     ("project_to_surface"), Isoparametric ("isoparametric")."""
-    from ... import sketch_companions, sketch_include3d, sketch_surface_curves, surface_iso
+    from ... import (
+        sketch_companions,
+        sketch_cross,
+        sketch_include3d,
+        sketch_surface_curves,
+        surface_iso,
+    )
 
     found = {}
     for obj in sketch_companions.companions(sketch, "ProjectedCurves"):
         if sketch_include3d.is_included(obj):
             found[obj] = "included"
         elif sketch_surface_curves.is_surface_curves(obj):
-            found[obj] = "isoparametric" if surface_iso.is_iso(obj) else "project_to_surface"
+            found[obj] = "project_to_surface"
+            if surface_iso.is_iso(obj):
+                found[obj] = "isoparametric"
+            elif sketch_cross.is_intersection(obj):
+                found[obj] = "intersection_curve"
     return found
 
 
@@ -2376,6 +2386,64 @@ def _not_projected(sketch, obj, sub):
     return "it cannot be laid flat onto the sketch's plane"
 
 
+def _curve_names(sketch, indexes, kind):
+    from ... import sketch_project
+
+    out = []
+    for g in indexes:
+        name = sketch_project.sketch_edge_name(sketch, int(g))
+        if name is None:
+            raise UserError("%s: curve %d is construction or a point." % (kind, g))
+        out.append((sketch, name))
+    return out
+
+
+def _crossed(ctx, sketch, args, picks):
+    """intersection_curve: (words, the object)."""
+    from ... import sketch_cross
+
+    if picks is None:
+        other = _sketch(ctx, args["with_sketch"])
+        _check_items(other, [{"curve": g} for g in args["with_curves"]])
+        picks = _curve_names(other, args["with_curves"], "intersection_curve")
+    try:
+        made = sketch_cross.make(
+            sketch, _curve_names(sketch, args["curves"], "intersection_curve"), picks
+        )
+    except ValueError as exc:
+        raise UserError("intersection_curve: %s." % str(exc).rstrip("."))
+    count = len(made.Shape.Edges)
+    return "%d 3D curve%s where they meet" % (count, "" if count == 1 else "s"), made
+
+
+def _spun(ctx, sketch, args):
+    """spun_profile: words."""
+    from ... import sketch_external, sketch_spun
+
+    body = ctx.body_of(args["of"])
+    if body is None:
+        raise UserError("spun_profile: %r is no body." % args["of"])
+    at_body, at_step = sketch_external.design_step(sketch, body)
+    part = at_step if at_body is not None else (getattr(body, "Tip", None) or body)
+    if part is None:
+        raise UserError(
+            "spun_profile: nothing solid of %s exists yet where %s is in the timeline. Use a sketch "
+            "made after it." % (body.Label, sketch.Name)
+        )
+    if args["axis"] in ("H", "V"):
+        axis = (sketch, args["axis"] + "_Axis")
+    else:
+        axis = (ctx.resolve(args["axis"], "axis"), "")
+    try:
+        count = sketch_spun.make(
+            sketch, [part], axis, args.get("tolerance", sketch_spun.TOLERANCE), args.get("flip", False)
+        )
+    except ValueError as exc:
+        raise UserError("spun_profile: %s." % str(exc).rstrip("."))
+    sketch.Document.recompute()
+    return "%d curves of the outline %s sweeps" % (count, body.Label)
+
+
 @action("sketch_project")
 def sketch_project(ctx, args):
     from ... import sketch_external
@@ -2489,9 +2557,15 @@ def sketch_project(ctx, args):
                     sketch_include3d.LABEL,
                 )
             return words, sketch_include3d.curves_of(sketch) if in_space else None
+        if kind == "spun_profile":
+            return _spun(ctx, sketch, args), None
+        if kind == "intersection_curve" and "with_sketch" in args:
+            return _crossed(ctx, sketch, args, None)
         picks, _body = _model_picks(
             ctx, sketch, {k: args[k] for k in ("faces", "of") if k in args}, ("faces",)
         )
+        if kind == "intersection_curve":
+            return _crossed(ctx, sketch, args, picks)
         if kind == "project_to_surface":
             from ... import sketch_project
 

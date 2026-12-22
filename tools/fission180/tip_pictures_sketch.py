@@ -770,6 +770,30 @@ def _project_surface():
     return face + line, after
 
 
+def _intersection_curve():
+    # an arc seen from above, a slanted line seen from the front, the curve in space they give
+    before = [("A", (-9, -4), 9, 20, 160, "o"), ("T", (-9, -9), "above", "g")]
+    before += [("L", (3, -4), (19, 5), "s"), ("T", (11, -9), "front", "g")]
+    return before, [("S", [(-15, -9), (-7, 5), (3, 9), (15, 6)], "n")]
+
+
+def _spun_profile():
+    part = [
+        ("L", (0, -13), (0, 13), "k"),
+        ("L", (-8, -10), (8, -10), "x"),
+        ("L", (8, -10), (8, 0), "x"),
+        ("L", (8, 0), (3, 10), "x"),
+        ("L", (3, 10), (-8, 10), "x"),
+        ("L", (-8, 10), (-8, -10), "x"),
+    ]
+    clicks = [("K", (-4, -4), "1"), ("K", (0, 12), "2")]
+    return part + clicks, part + [
+        ("L", (0, -10), (13, -10), "n"),
+        ("L", (13, -10), (13, 10), "n"),
+        ("L", (13, 10), (0, 10), "n"),
+    ]
+
+
 def _isocurve():
     face = rect(-18, -12, 18, 12, "x")
     after = list(face)
@@ -1046,6 +1070,8 @@ SPECS = {
     "Fission180_SketchIntersect": _intersect,
     "Fission180_SketchInclude3D": _include3d,
     "Fission180_SketchProjectToSurface": _project_surface,
+    "Fission180_SketchIntersectionCurve": _intersection_curve,
+    "Fission180_SketchSpunProfile": _spun_profile,
     "Fission180_SketchIsoparametricCurve": _isocurve,
     "Fission180_SketchDimension": _dimension,
     "Fission180_SketchFillet": _fillet,

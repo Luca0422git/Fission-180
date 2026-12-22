@@ -1169,6 +1169,8 @@ SKETCH_CREATE = group(
                 ),
                 item("Include 3D Geometry", "Fission180_SketchInclude3D", "sk_project"),
                 item("Project to Surface", "Fission180_SketchProjectToSurface", "sk_project"),
+                item("Intersection Curve", "Fission180_SketchIntersectionCurve", "sk_intersection_curve"),
+                item("Spun Profile", "Fission180_SketchSpunProfile", "sk_spun"),
                 item(
                     "Isoparametric Curve", "Fission180_SketchIsoparametricCurve", "isocurve"
                 ),  # owner: surface-3
