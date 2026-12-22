@@ -1487,6 +1487,8 @@ class OpPanel(panels.CamPanel):
             warn("%s: %s" % (self.title, exc))
         for key, label in self.z_labels.items():
             label.setText(("Z %s mm" % core.fmt(heights[key], 3)) if heights else "")
+            inside = key in (planned or {}).get("inside", ())
+            label.setStyleSheet("color: #ff8a80;" if inside else "")  # (inside the stock)
         # (as in Fusion the planes show with their tab: they lie over what is to be picked)
         if frame is not None and heights and self.tabs.currentIndex() == HEIGHTS_TAB:
             manufacture_view.show_heights(self.doc, frame, heights)

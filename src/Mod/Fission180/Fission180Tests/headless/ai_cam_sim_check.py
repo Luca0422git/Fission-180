@@ -34,6 +34,7 @@ def main():
     for case in (
         case_face_comes_from_outside,
         case_cut_into_the_part_is_said,
+        case_heights_in_the_stock,
         case_tap_in_its_hole,
         case_drill_through_the_stock,
         case_tool_numbers,
@@ -194,6 +195,52 @@ def case_cut_into_the_part_is_said():
     call("cam_edit", {"target": name, "options": deep, "generate": False})
     text = call("cam_generate", {})
     _print("cuts into the part" in text, "said by cam_generate: %s" % text[:400])
+
+
+def case_heights_in_the_stock():
+    """4 mm of stock over the block, the pocket's Feed Height 1 mm over the part: 3 mm inside the
+    stock, where the tool goes down at rapid speed. Said by the operation and by the program,
+    also by one too long to be played; not after a Face that took those 4 mm."""
+    from fission180 import manufacture_check
+
+    block()
+    cut([{"rect": [20, 12, 60, 38]}], 15, 8, "Pocket")
+    setup(top=4)
+    top = {"from": "model_top", "offset": 0}
+    low = {"heights": {"top": top, "feed": {"from": "top", "offset": 1}}}
+    pocket = {"kind": "pocket2d", "faces": floor_at(7), "tool": {"type": "flat", "diameter": 6}}
+    good = call("cam_operation", dict(pocket, options={"heights": {"top": top}}))
+    _print("inside the stock" not in good, "heights over the stock: no word: %s" % good[:300])
+    call("cam_delete", {"target": data(good)["id"]})
+    text = call("cam_operation", dict(pocket, options=low))
+    said = " ".join(data(text).get("warnings") or [])
+    _print("The Feed Height (-3 mm) is inside the stock" in said, "Feed Height said: %s" % said)
+    folder = tempfile.mkdtemp()
+    posted = call("cam_post", {"path": os.path.join(folder, "low.nc")})
+    problems = " ".join(data(posted)["check"]["problems"])
+    _print("at rapid speed (3 mm deep" in problems, "cam_post says it: %s" % problems)
+    most, manufacture_check.MOST_MOVES = manufacture_check.MOST_MOVES, 0
+    try:
+        posted = call("cam_post", {"path": os.path.join(folder, "long.nc")})
+    finally:
+        manufacture_check.MOST_MOVES = most
+    problems = " ".join(data(posted)["check"]["problems"])
+    _print(
+        "Feed Height (-3 mm) is inside the stock" in problems and "do not run it" in posted,
+        "cam_post says it of a program too long to play: %s" % posted[:400],
+    )
+    name = data(text)["id"]
+    low["heights"].update(retract={"from": "stock_top", "offset": -1})
+    text = call("cam_edit", {"target": name, "options": low})
+    said = " ".join(data(text).get("warnings") or [])
+    _print(
+        "The Retract Height (-1 mm) and Feed Height (-3 mm) are inside the stock" in said,
+        "Retract Height said: %s" % said,
+    )
+    call("cam_delete", {"target": name})
+    call("cam_operation", {"kind": "face", "tool": {"type": "face", "diameter": 40}})
+    text = call("cam_operation", dict(pocket, options=low))
+    _print("inside the stock" not in text, "that stock is faced off before: %s" % text[:400])
 
 
 def case_tap_in_its_hole():
