@@ -364,9 +364,13 @@ def _set_mode(on):
             ribbon.set_drawing_mode(on)
         except Exception as exc:
             warn("drawing ribbon: %s" % exc)
-    if on == STATE["mode"]:
+    changed, STATE["mode"] = on != STATE["mode"], on
+    from . import workspace_switch
+
+    if on or changed:  # (E on a sheet opened Extrude on the part behind it)
+        workspace_switch.hold_design_keys("drawing", on)
+    if not changed:
         return
-    STATE["mode"] = on
     try:
         from . import navbar_ui, timeline_ui
 

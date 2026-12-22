@@ -18,6 +18,8 @@ keys on). Now:
 
 No Qt widgets of its own; needs the program's window only for the shortcuts."""
 
+import functools
+
 from . import warn
 
 # (and Fission 180's own VIEW workspace, view_ui: nothing but the visible bodies on black)
@@ -112,6 +114,7 @@ def hold_timeline(reason, on):
         warn("workspace timeline (%s): %s" % (reason, exc))
 
 
+@functools.lru_cache(maxsize=None)
 def _own_commands(workspace):
     """The commands the ribbon tabs of a workspace list."""
     from . import ribbon_config as cfg, search_core
@@ -180,8 +183,16 @@ def hold_design_keys(reason, on):
 
 
 # -- Undo stays in the workspace ----------------------------------------------------------------
+def _in_front(doc):
+    """The workspace the window shows: "drawing" when a drawing's sheet is in front (whatever
+    the design behind it is in)."""
+    from . import drawing_ui
+
+    return "drawing" if drawing_ui.is_on() else current(doc)
+
+
 _ENTERED = {}  # document name -> (workspace, the undo steps there were when it was entered)
-_MADE = set()  # names of the undo steps made in a workspace in this session
+_MADE = {"New Drawing"}  # names of the undo steps made in a workspace in this session
 
 
 def _follow_steps(workspace, on):
@@ -198,7 +209,7 @@ def _follow_steps(workspace, on):
 
 def _follow_steps_of(doc, workspace, on):
     known = _ENTERED.get(doc.Name)
-    here = current(doc) if on or known is not None else "design"
+    here = _in_front(doc) if on or known is not None else "design"
     if known is not None and known[0] != here:
         steps = list(doc.UndoNames)
         _MADE.update(steps[: own_steps(known[1], steps)])
@@ -222,14 +233,14 @@ def own_steps(before, now):
 
 
 def undo_is_the_designs():
-    """Ctrl+Z in Simulation, Manufacture or View with only steps of the design left: it says so
+    """Ctrl+Z in Simulation, Manufacture, View or on a drawing's sheet with only steps of the design left: it says so
     and nothing is undone (a part jumped back in the design behind the person's back; Animation
     has its own rule: animation_ui)."""
     try:
         import FreeCAD as App
 
         doc = App.ActiveDocument
-        where = current(doc) if doc is not None else "design"
+        where = _in_front(doc) if doc is not None else "design"
         if where in ("design", "animation") or doc.Name not in _ENTERED:
             return False
         steps = list(doc.UndoNames)
@@ -238,8 +249,13 @@ def undo_is_the_designs():
         from . import commands
 
         commands.tell(
-            'Nothing more of this workspace to undo. The next step back is the design\'s ("%s"): '
-            "go to the Design workspace to undo it." % steps[0]
+            'Nothing more %s to undo. The next step back is the design\'s ("%s"): go to %s to '
+            "undo it."
+            % (
+                ("of the drawing", steps[0], "the design's tab")
+                if where == "drawing"
+                else ("of this workspace", steps[0], "the Design workspace")
+            )
         )
         return True
     except Exception as exc:

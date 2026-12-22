@@ -6,7 +6,8 @@ Extrude on Ctrl+E and Animation's Transform Components on M.
 In each workspace: a part dragged in the 3D view, a click on it and then Del, Backspace, M, Q, E,
 F, H, J, Ctrl+E, Ctrl+C with Ctrl+V, Ctrl+B, and Ctrl+Z: every part is where it was, no undo
 step came or went, no dialog of the design opened (M opens Transform Components in Animation).
-Back in Design Ctrl+Z takes the step back, and Ctrl+E opens Extrude."""
+On a drawing's sheet the same keys do not reach the design behind it: Ctrl+Z takes the drawing's
+own steps back, then stops. Back in Design Ctrl+Z takes the step back, and Ctrl+E opens Extrude."""
 
 import json
 import os
@@ -17,6 +18,7 @@ from PySide import QtCore, QtWidgets
 from PySide6 import QtTest
 
 from Fission180Tests.gui import animation_steps as a
+from Fission180Tests.gui import drawing_input as d
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import simsetup_steps as st
 
@@ -116,6 +118,63 @@ def look(name):
     return step
 
 
+def new_drawing():
+    st.workspace("Design")
+    h.settle()
+    d.file_menu("New Drawing")
+
+
+new_drawing.done = lambda: d.panel_of("CreateDrawingPanel") is not None
+
+
+def base_view():
+    d.ok()
+
+
+base_view.done = lambda: d.panel_of("BaseViewPanel") is not None
+
+
+def placed():
+    d.click_at(150, 120)
+    d.ok()
+
+
+placed.done = lambda: d.panel() is None
+
+
+def on_the_sheet():
+    from fission180 import drawing_ui
+
+    places = a.design_placements()
+    for key in KEYS[2:9]:  # (Del deletes the view picked: the drawing's own)
+        d.click_at(40, 270)
+        d.key(
+            getattr(QtCore.Qt, "Key_" + key.split("+")[-1]),
+            QtCore.Qt.ControlModifier if "+" in key else QtCore.Qt.NoModifier,
+        )
+        h.settle()
+        h.check("Drawing: %s opens nothing" % key, dialog() is False, dialog())
+        if dialog():
+            Gui.Control.closeDialog()
+            h.settle()
+    h.check("Drawing: still on the sheet", drawing_ui.is_on())
+    count = len(a.doc().UndoNames)
+    for _ in range(count + 1):
+        if drawing_ui.is_on():
+            d.key(QtCore.Qt.Key_Z, QtCore.Qt.ControlModifier)
+            h.settle()
+    h.check(
+        "Drawing: Ctrl+Z takes its own steps back",
+        len(a.doc().UndoNames) < count,
+        a.doc().UndoNames,
+    )
+    h.check(
+        "Drawing: and none of the design",
+        a.design_placements() == places and "Lower the Foot" in a.doc().UndoNames,
+        a.doc().UndoNames,
+    )
+
+
 def design():
     st.workspace("Design")
 
@@ -150,4 +209,9 @@ def end():
 STEPS = [a.new_assembly(), setup]
 for each in ("Animation", "Simulation", "Manufacture", "View"):
     STEPS += [enter(each), look(each)]
-h.run("workspaces_look_only", STEPS + [design, design_undo, design_extrude, end], paced_by="state")
+h.run(
+    "workspaces_look_only",
+    STEPS
+    + [new_drawing, base_view, placed, on_the_sheet, design, design_undo, design_extrude, end],
+    paced_by="state",
+)
