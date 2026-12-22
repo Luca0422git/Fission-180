@@ -720,7 +720,7 @@
   "args": {},
   "note": "is the design sound",
   "answer": {
-   "text": "Design check: OK, 0 problems, 0 warnings.\n{\"ok\":true,\n\"problems\":[],\n\"warnings\":[],\n\"failed_steps\":[],\n\"interference\":[],\n\"bodies\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":7,\"edges\":14,\"volume_mm3\":23497.3452,\"bbox_mm\":{\"min\":[0,0,0],\"max\":[60,40,10],\"size\":[60,40,10]}}],\n\"sketches\":{\"fully_constrained\":2,\"others\":[]}}",
+   "text": "Design check: OK, 0 problems, 0 warnings. Not saved yet: save (path /root/Documents/Example.FCStd, or the folder they name).\n{\"ok\":true,\n\"problems\":[],\n\"warnings\":[],\n\"failed_steps\":[],\n\"interference\":[],\n\"bodies\":[{\"id\":\"Body\",\"label\":\"Body1\",\"faces\":7,\"edges\":14,\"volume_mm3\":23497.3452,\"bbox_mm\":{\"min\":[0,0,0],\"max\":[60,40,10],\"size\":[60,40,10]}}],\n\"sketches\":{\"fully_constrained\":2,\"others\":[]}}",
    "is_error": false
   }
  },
@@ -791,7 +791,7 @@
   },
   "note": "printed on its side: what needs support",
   "answer": {
-   "text": "Body1: prints as it stands without support.\n{\"bodies\":[{\"id\":\"Body\",\"label\":\"Body1\",\"supports_mm2\":0,\"stands_on_mm2\":400}]}",
+   "text": "Body1: prints as it stands without support; no wall under 0.8 mm.\n{\"bodies\":[{\"id\":\"Body\",\"label\":\"Body1\",\"supports_mm2\":0,\"stands_on_mm2\":400}]}",
    "is_error": false
   }
  },
@@ -1384,7 +1384,7 @@
   },
   "note": "make the plate 80 mm wide (the extrude follows)",
   "answer": {
-   "text": "Done: base.width = 80.00 mm. Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm from (0, 0, 0).",
+   "text": "Done: base.width = 80.00 mm (was 60.00 mm). Bodies now: Body1: 32000 mm3, 80 x 40 x 10 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -4471,7 +4471,7 @@
   },
   "note": "the wheel sits on the base and turns about the joint's axis",
   "answer": {
-   "text": "Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). It holds. A positive angle turns Wheel about [0, 0, 1]. Offset x, y, z move Wheel towards +X; +Y; +Z.",
+   "text": "Done: revolute joint between Wheel and Base. Its id is 'Joint'. Moved: Wheel (now at [0, 0, -10]). It holds. A positive angle turns Wheel about [0, 0, 1]. Offset x, y, z move Wheel towards +X; +Y; +Z. The person can drag Wheel in the view.",
    "is_error": false
   }
  },
@@ -4583,7 +4583,7 @@
   },
   "note": "turn the joint 45 degrees (the joint is made first)",
   "answer": {
-   "text": "Done: Revolute 1 at angle 45 degrees. Moved: Wheel turned 45 degrees about [0, 0, 1]. Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).",
+   "text": "Done: Revolute 1 at angle 45 degrees (was 0). Moved: Wheel turned 45 degrees about [0, 0, 1]. Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).",
    "is_error": false
   }
  },
@@ -5127,7 +5127,7 @@
   },
   "note": "every option of the extrude",
   "answer": {
-   "text": "{\"id\":\"Extrude1\",\n\"label\":\"Extrude1\",\n\"type\":\"PartDesign::Pad\",\n\"kind\":\"extrude\",\n\"name\":\"Extrude 1\",\n\"state\":\"done\",\n\"status\":\"ok\",\n\"suppressed\":false,\n\"uses\":[\"Sketch1\"],\n\"definition\":{\"profiles\":[\"Sketch1\"],\n\"options\":{\"operation\":\"join\",\n\"start\":\"profile\",\n\"start_offset\":0,\n\"start_object\":null,\n\"direction\":\"one_side\",\n\"extent\":\"distance\",\n\"distance\":10,\n\"extent_object\":null,\n\"extend\":\"\",\n\"object_offset\":0,\n\"taper\":0,\n\"extent2\":\"distance\",\n\"distance2\":10,\n\"signed_sides\":false,\n\"extent_object2\":null,\n\"extend2\":\"\",\n\"object_offset2\":0,\n\"taper2\":0,\n\"measurement\":\"whole\",\n\"flip\":false,\n\"bodies\":null,\n\"thin\":false,\n\"wall_location\":\"side1\",\n\"wall_thickness\":1,\n\"wall_location2\":\"side1\",\n\"wall_thickness2\":1,\n\"hole_taper\":\"fusion\",\n\"expressions\":{}}},\n\"edit_step_sets\":[\"bodies\",\"direction\",\"distance\",\"distance2\",\"flip\",\"measurement\",\"object_offset\",\"object_offset2\",\"operation\",\"start_offset\",\"taper\",\"taper2\",\"through_all\"],\n\"values\":{\"Distance\":10,\"Taper\":0}}",
+   "text": "{\"id\":\"Extrude1\",\n\"label\":\"Extrude1\",\n\"type\":\"PartDesign::Pad\",\n\"kind\":\"extrude\",\n\"name\":\"Extrude 1\",\n\"state\":\"done\",\n\"status\":\"ok\",\n\"suppressed\":false,\n\"uses\":[\"Sketch1\"],\n\"definition\":{\"profiles\":[\"Sketch1\"],\n\"options\":{\"operation\":\"join\",\n\"start\":\"profile\",\n\"start_offset\":0,\n\"start_object\":null,\n\"direction\":\"one_side\",\n\"extent\":\"distance\",\n\"distance\":10,\n\"extent_object\":null,\n\"extend\":\"\",\n\"object_offset\":0,\n\"taper\":0,\n\"extent2\":\"distance\",\n\"distance2\":10,\n\"signed_sides\":false,\n\"extent_object2\":null,\n\"extend2\":\"\",\n\"object_offset2\":0,\n\"taper2\":0,\n\"measurement\":\"whole\",\n\"flip\":false,\n\"bodies\":null,\n\"thin\":false,\n\"wall_location\":\"side1\",\n\"wall_thickness\":1,\n\"wall_location2\":\"side1\",\n\"wall_thickness2\":1,\n\"hole_taper\":\"fusion\",\n\"expressions\":{}},\n\"goes\":\"+Z\"},\n\"edit_step_sets\":[\"bodies\",\"direction\",\"distance\",\"distance2\",\"flip\",\"measurement\",\"object_offset\",\"object_offset2\",\"operation\",\"start_offset\",\"taper\",\"taper2\",\"through_all\"],\n\"values\":{\"Distance\":10,\"Taper\":0}}",
    "is_error": false
   }
  },
@@ -5197,7 +5197,7 @@
   },
   "note": "make the plate 15 mm thick (the hole follows)",
   "answer": {
-   "text": "Done: AI: Edit Extrude1. It is now: 15 mm. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm from (0, 0, 0). Look: Hole1 went through the part and now stops inside it. To keep it through: edit_step with through_all true (a hole: extent all).",
+   "text": "Done: AI: Edit Extrude1. Changed: Distance 10 mm -> 15 mm. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm from (0, 0, 0). Look: Hole1 went through the part and now stops inside it. To keep it through: edit_step with through_all true (a hole: extent all).",
    "is_error": false
   }
  },
@@ -5840,7 +5840,7 @@
   },
   "note": "drive the plate's thickness from the parameter gap",
   "answer": {
-   "text": "Done: Extrude1 Distance = 12.0. Bodies now: Body1: 28800 mm3, 60 x 40 x 12 mm from (0, 0, 0).",
+   "text": "Done: Extrude1 Distance = 12 mm (was 10 mm). Bodies now: Body1: 28800 mm3, 60 x 40 x 12 mm from (0, 0, 0).",
    "is_error": false
   }
  },
@@ -6521,7 +6521,7 @@
   },
   "note": "insert a STEP file (written first by the setup)",
   "answer": {
-   "text": "Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: part: 1000 mm3, 10 x 10 x 10 mm from (0, 0, 0).",
+   "text": "Inserted part.step: part.step: 1 component, 1 body. Its id is 'Component'. Bodies now: part: 1000 mm3, 10 x 10 x 10 mm from (0, 0, 0).\nParts: part (id 'Component', body 'Body001').",
    "is_error": false
   }
  },
@@ -7246,7 +7246,7 @@
   },
   "note": "find how to hollow a part",
   "answer": {
-   "text": "3 of 1235 matching sections (read one with docs_read and its path):\nexamples/golden-models.md#shell-22  Golden models by feature: shell (22)\n  ... outside [fission180-shell, hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] ...\nuser/parity/shell-draft-scale.md#shell-modify--shell  Parity spec: Shell, Draft and Scale (outline 7.6): Shell (MODIFY > Shell)\n  ... (Inside to Both, faces to body): the later steps keep their faces (`follow.py`, golden `sf_shell_swap_presspull_follows`, `sf_shell_both_edit_presspull`) | | Change Parameters lists the shell's thicknesses | Same (also for Fission 180's ...\nreference/shell.md#example-1-hollow-the-plate-open-at-the-top-2-mm-walls  `shell`: Shell: Example 1: hollow the plate, open at the top, 2 mm walls\n  Starting from this design (made by these calls): The call: The answer:",
+   "text": "3 of 1245 matching sections (read one with docs_read and its path):\nexamples/golden-models.md#shell-22  Golden models by feature: shell (22)\n  ... outside [fission180-shell, hollow] - `sf_shell_open_box`: Box 40x30x10, Shell: top face taken away, 2 mm inside [fission180-shell] - `sf_shell_outside_rounded`: Box, Shell Outside 1 mm (top taken away), Shell Type Rounded [fission180-shell] ...\nuser/parity/shell-draft-scale.md#shell-modify--shell  Parity spec: Shell, Draft and Scale (outline 7.6): Shell (MODIFY > Shell)\n  ... (Inside to Both, faces to body): the later steps keep their faces (`follow.py`, golden `sf_shell_swap_presspull_follows`, `sf_shell_both_edit_presspull`) | | Change Parameters lists the shell's thicknesses | Same (also for Fission 180's ...\nreference/shell.md#example-1-hollow-the-plate-open-at-the-top-2-mm-walls  `shell`: Shell: Example 1: hollow the plate, open at the top, 2 mm walls\n  Starting from this design (made by these calls): The call: The answer:",
    "is_error": false
   }
  },
@@ -7995,7 +7995,7 @@
   },
   "note": "three results and the verdict",
   "answer": {
-   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"basis\":\"yield\",\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"strength\":207,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"middle\":[0,20,5],\n\"moment\":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],\n\"origin\":[39999.99714665814,-120000.00030278492,0.0024676238681422547],\n\"total\":1999.9997520000024,\n\"x\":-2.3900000201138027e-05,\n\"y\":0.00010369999988313339,\n\"z\":1999.9997519999997}},\n\"loads_total\":[0,0,-2000],\n\"loads_arrived\":true,\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.6,\n\"worth\":{\"peak_at_support\":null,\"peak_in_sharp_corner\":false,\"supports_carry\":{\"total_n\":1999.9997520000024,\"xyz_n\":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}",
+   "text": "Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.\n{\"study\":\"Study 1 - Static Stress\",\n\"id\":\"SimStudy\",\n\"solved\":true,\n\"out_of_date\":false,\n\"verdict\":\"Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.\",\n\"safety\":{\"lowest\":1.2682905880492759,\"at\":[6.121,26.1309,10],\"body\":\"Body1\",\"target\":2},\n\"results\":{\"safety\":{\"title\":\"Safety Factor\",\"unit\":\"\",\"min\":1.2682905880492759,\"min_at\":[6.121,26.1309,10],\"max\":15,\"max_at\":[60,0,0]},\n\"von_mises\":{\"title\":\"Stress: Von Mises\",\"unit\":\"MPa\",\"min\":0.8704580045044562,\"min_at\":[0,26.5958,5.0118],\"max\":163.21180804343996,\"max_at\":[6.121,26.1309,10]},\n\"displacement\":{\"title\":\"Displacement: Total\",\"unit\":\"mm\",\"min\":0,\"min_at\":[0,0,0],\"max\":0.21201575620458465,\"max_at\":[60,20,0]}},\n\"bodies\":{\"Body1\":{\"basis\":\"yield\",\"displacement_max\":0.21201575620458465,\"material\":\"Steel-Generic\",\"name\":\"Body\",\"safety_min\":1.2682905880492759,\"strength\":207,\"von_mises_max\":163.21180804343996}},\n\"reactions\":{\"Fixed 1\":{\"middle\":[0,20,5],\n\"moment\":[0.0026251580844700584,-120000.00018328488,0.0019896238682122203],\n\"origin\":[39999.99714665814,-120000.00030278492,0.0024676238681422547],\n\"total\":1999.9997520000024,\n\"x\":-2.3900000201138027e-05,\n\"y\":0.00010369999988313339,\n\"z\":1999.9997519999997}},\n\"loads_total\":[0,0,-2000],\n\"loads_arrived\":true,\n\"mesh\":{\"elements\":528,\"largest\":13.167346157534286,\"mesher\":\"gmsh\",\"nodes\":1137,\"order\":\"parabolic\",\"over_limit\":0,\"size\":7.280109889280518,\"smallest\":4.296612122541806,\"worst_aspect\":5.295692544936329},\n\"safety_basis\":\"yield\",\n\"notes\":[],\n\"units\":\"mm, N, MPa\",\n\"solver\":{\"Mesh\":{\"Nodes\":\"1,137\",\n\"Degrees of freedom\":\"3,411\",\n\"Elements\":\"528\",\n\"Element order\":\"Parabolic (10-node tetrahedra)\",\n\"Element size\":\"7.28 mm\",\n\"Smallest element edge\":\"4.297 mm\",\n\"Largest element edge\":\"13.17 mm\",\n\"Worst aspect ratio\":\"5.3\",\n\"Elements over the aspect ratio limit\":\"0\",\n\"Mesher\":\"Gmsh\"}},\n\"solve_seconds\":0.5,\n\"worth\":{\"peak_at_support\":null,\"peak_in_sharp_corner\":false,\"supports_carry\":{\"total_n\":1999.9997520000024,\"xyz_n\":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}",
    "is_error": false
   }
  },
@@ -10898,7 +10898,7 @@
   "args": {},
   "note": "play the facing and the contour against the stock",
   "answer": {
-   "text": "Simulated Setup1: no rapid move into the stock, 2:13, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; no stock is left on the part.\n{\"setup\":\"Setup1\",\n\"time_s\":132.58,\n\"time\":\"2:13\",\n\"cut_length_mm\":2199.85,\n\"rapid_length_mm\":49,\n\"stock_volume_mm3\":73715.09,\n\"removed_mm3\":13811.09,\n\"left_mm3\":59904,\n\"grid_cell_mm\":0.3331,\n\"operations\":[{\"name\":\"Face1\",\"id\":\"CamOp\",\"removed_mm3\":6701.4},{\"name\":\"2D Contour1\",\"id\":\"CamOp001\",\"removed_mm3\":7109.7}],\n\"collisions\":[],\n\"holder_collisions\":[],\n\"gouges\":{\"cells\":0,\"area_mm2\":0,\"deepest_mm\":0,\"volume_mm3\":0},\n\"stock_left_on_model\":{\"max_mm\":0,\"mean_mm\":0,\"volume_mm3\":0,\"at\":null},\n\"gouge_tolerance_mm\":0.083267,\n\"seconds\":0.3}",
+   "text": "Simulated Setup1: no rapid move into the stock, 2:13, 13811.1 mm3 of 73715.1 mm3 removed. No gouge; no stock is left on the part.\n{\"setup\":\"Setup1\",\n\"time_s\":132.58,\n\"time\":\"2:13\",\n\"cut_length_mm\":2199.85,\n\"rapid_length_mm\":49,\n\"stock_volume_mm3\":73715.09,\n\"removed_mm3\":13811.09,\n\"left_mm3\":59904,\n\"grid_cell_mm\":0.3331,\n\"operations\":[{\"name\":\"Face1\",\"id\":\"CamOp\",\"removed_mm3\":6701.4},{\"name\":\"2D Contour1\",\"id\":\"CamOp001\",\"removed_mm3\":7109.7}],\n\"collisions\":[],\n\"holder_collisions\":[],\n\"gouges\":{\"cells\":0,\"area_mm2\":0,\"deepest_mm\":0,\"volume_mm3\":0},\n\"stock_left_on_model\":{\"max_mm\":0,\"mean_mm\":0,\"volume_mm3\":0,\"at\":null},\n\"gouge_tolerance_mm\":0.083267,\n\"seconds\":0.2}",
    "is_error": false
   }
  },
@@ -12766,7 +12766,7 @@
   },
   "note": "a 1/8 in single-flute end mill in the Local library, tool 12",
   "answer": {
-   "text": "Done: #12 - 3.175 mm flat end mill added to local:Local.\n{\"library\":\"local:Local\",\n\"tool\":{\"id\":\"5b57d04a-dc47-40e4-b4c0-fb11693f1955\",\n\"name\":\"3.175 mm flat end mill\",\n\"number\":12,\n\"type\":\"flat\",\n\"title\":\"Flat end mill\",\n\"diameter\":3.175,\n\"flutes\":1,\n\"flute_length\":9.525,\n\"overall_length\":38,\n\"unit\":\"mm\",\n\"cutting\":{\"spindle_speed\":20050,\"cutting_feed\":510,\"leadin_feed\":510,\"plunge_feed\":170,\"ramp_feed\":260,\"stepdown\":1.587,\"stepover\":1.27,\"coolant\":\"disabled\"}}}",
+   "text": "Done: #12 - 3.175 mm flat end mill added to local:Local.\n{\"library\":\"local:Local\",\n\"tool\":{\"id\":\"acadd503-941a-4e77-8e75-97887a6e44f4\",\n\"name\":\"3.175 mm flat end mill\",\n\"number\":12,\n\"type\":\"flat\",\n\"title\":\"Flat end mill\",\n\"diameter\":3.175,\n\"flutes\":1,\n\"flute_length\":9.525,\n\"overall_length\":38,\n\"unit\":\"mm\",\n\"cutting\":{\"spindle_speed\":20050,\"cutting_feed\":510,\"leadin_feed\":510,\"plunge_feed\":170,\"ramp_feed\":260,\"stepdown\":1.587,\"stepover\":1.27,\"coolant\":\"disabled\"}}}",
    "is_error": false
   }
  },
@@ -13036,7 +13036,7 @@
   },
   "note": "STEP, STL, 3MF, OBJ and a README in one folder",
   "answer": {
-   "text": "Exported 5 files to /home/me/fission180/plate-export (3mf, obj, readme, step, stl); no picture (needs the window).\n{\"folder\":\"/home/me/fission180/plate-export\",\n\"files\":{\"step\":{\"file\":\"/home/me/fission180/plate-export/Example.step\",\"bytes\":6805},\n\"stl\":{\"file\":\"/home/me/fission180/plate-export/Example.stl\",\"bytes\":684},\n\"3mf\":{\"file\":\"/home/me/fission180/plate-export/Example.3mf\",\"bytes\":1117},\n\"obj\":{\"file\":\"/home/me/fission180/plate-export/Example.obj\",\"bytes\":873},\n\"readme\":{\"file\":\"/home/me/fission180/plate-export/README.txt\",\"bytes\":601}},\n\"bodies\":[\"Body1\"],\n\"leaves_out\":{\"step\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"stl\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"3mf\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"obj\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"]},\n\"seconds\":0.1}",
+   "text": "Exported 5 files to /home/me/fission180/plate-export (3mf, obj, readme, step, stl); no picture (needs the window).\n{\"folder\":\"/home/me/fission180/plate-export\",\n\"files\":{\"step\":{\"file\":\"/home/me/fission180/plate-export/Example.step\",\"bytes\":6805},\n\"stl\":{\"file\":\"/home/me/fission180/plate-export/Example.stl\",\"bytes\":684},\n\"3mf\":{\"file\":\"/home/me/fission180/plate-export/Example.3mf\",\"bytes\":1117},\n\"obj\":{\"file\":\"/home/me/fission180/plate-export/Example.obj\",\"bytes\":873},\n\"readme\":{\"file\":\"/home/me/fission180/plate-export/README.txt\",\"bytes\":601}},\n\"bodies\":[\"Body1\"],\n\"leaves_out\":{\"step\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"stl\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"3mf\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"],\n\"obj\":[\"the timeline (2 steps): the file holds the finished shapes only\",\"1 sketch\"]},\n\"seconds\":0}",
    "is_error": false
   }
  },
@@ -14305,7 +14305,7 @@
   },
   "note": "the arm turns on the base about its round hole, where it stands",
   "answer": {
-   "text": "Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. Its axis is along [0, 0, 1]. It holds. A positive angle turns Arm about [0, 0, 1]: from here it goes towards +Y. The other way: edit_joint flip. Next: drive_joint Joint to move it.",
+   "text": "Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. Its axis is along [0, 0, 1]. It holds. A positive angle turns Arm about [0, 0, 1]: from here it goes towards +Y. The other way: edit_joint flip. Next: drive_joint Joint to move it. The person can drag Arm in the view.",
    "is_error": false
   }
  },
@@ -16252,7 +16252,7 @@
   },
   "note": "the faces without draft for a mould opening along Z",
   "answer": {
-   "text": "Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 degrees. Next: draft with those faces (refs) and the pull direction.\n{\"pull\":[0,0,1],\n\"draft_min_deg\":1,\n\"draft_ok_deg\":3,\n\"classes\":{\"along\":\"draft >= draft_ok along the pull (green)\",\n\"against\":\"draft >= draft_ok against the pull: the other mould half (blue)\",\n\"under_min\":\"|draft| < draft_min: no draft, will not release (red)\",\n\"between\":\"draft_min <= |draft| < draft_ok (yellow)\"},\n\"bodies\":[\n{\"body\":\"Body\",\n\"label\":\"Body1\",\n\"faces_by_worst_class\":{\"along\":1,\"against\":1,\"under_min\":5,\"between\":0},\n\"area_mm2_by_class\":{\"along\":2349.735,\"against\":2349.735,\"under_min\":2251.327,\"between\":0},\n\"flagged_faces\":[\n{\"face\":\"Face1\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,-1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face6\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face2\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[-1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face3\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face7\",\"type\":\"cylinder\",\"area_mm2\":251.327,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"cylinder\",\"radius\":4,\"count\":1,\"body\":\"Body\"}}],\n\"more\":0}],\n\"kind\":\"draft\",\n\"seconds\":0.014}",
+   "text": "Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 degrees. Next: draft with those faces (refs) and the pull direction.\n{\"pull\":[0,0,1],\n\"draft_min_deg\":1,\n\"draft_ok_deg\":3,\n\"classes\":{\"along\":\"draft >= draft_ok along the pull (green)\",\n\"against\":\"draft >= draft_ok against the pull: the other mould half (blue)\",\n\"under_min\":\"|draft| < draft_min: no draft, will not release (red)\",\n\"between\":\"draft_min <= |draft| < draft_ok (yellow)\"},\n\"bodies\":[\n{\"body\":\"Body\",\n\"label\":\"Body1\",\n\"faces_by_worst_class\":{\"along\":1,\"against\":1,\"under_min\":5,\"between\":0},\n\"area_mm2_by_class\":{\"along\":2349.735,\"against\":2349.735,\"under_min\":2251.327,\"between\":0},\n\"flagged_faces\":[\n{\"face\":\"Face1\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,-1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face6\",\"type\":\"plane\",\"area_mm2\":600,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[0,1,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face2\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[-1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face3\",\"type\":\"plane\",\"area_mm2\":400,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"plane\",\"normal\":[1,0,0],\"count\":1,\"body\":\"Body\"}},\n{\"face\":\"Face7\",\"type\":\"cylinder\",\"area_mm2\":251.327,\"draft_deg\":[0,0],\"flag\":\"under_min\",\"share_under_min\":1,\"ref\":{\"type\":\"cylinder\",\"radius\":4,\"count\":1,\"body\":\"Body\"}}],\n\"more\":0}],\n\"kind\":\"draft\",\n\"seconds\":0.023}",
    "is_error": false
   }
  },

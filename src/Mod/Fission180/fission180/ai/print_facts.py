@@ -153,6 +153,7 @@ class Skin:
         mesh = Mesh.Mesh([[a, b, c] for _i, a, b, c, _n, _r in self.rows])
         if mesh.CountFacets != len(self.rows):
             return None  # (triangles it threw away: the numbers no longer fit)
+        self.looked = True
         total = sum(row[5] for row in self.rows) or 1.0
         found = {}
         rays = max(300, min(RAYS, int(2e7 / len(self.rows))))  # (each ray looks at all of them)

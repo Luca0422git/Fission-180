@@ -12,10 +12,11 @@ the design with either, or with the solid as it was after a step."""
 
 import base64
 import copy
+import os
 import time
 
 from .. import bridge_core, geometry_facts, out_of_date, overlap_facts, progress, reply
-from .. import where_words
+from .. import person_units, where_words
 from ..executor import UserError, json_result
 from . import action
 
@@ -235,7 +236,7 @@ def _parameters(doc):
                 }
             )
             if row.get("shown"):  # (in inches: what the person reads)
-                rows[-1]["shown"] = row["shown"]
+                rows[-1]["shown"] = person_units.shown(row["shown"])
     except Exception:
         pass
     return rows
@@ -388,9 +389,12 @@ def _named_by_id(row):
     return row
 
 
-def short_steps(info, steps):
+def short_steps(info, steps, doc):
     """info["timeline"]: the first steps, their first values, their state when it is not the
     usual one."""
+    from ... import joints
+    from .. import assembly_facts
+
     shown, left = reply.page(steps, reply.STEPS)
     out = []
     for row in shown:
@@ -399,7 +403,9 @@ def short_steps(info, steps):
         if row.get("body"):
             row.pop("component", None)  # (its body's: "bodies" says it)
         row = _named_by_id(row)
-        if row.get("values"):
+        if row.get("kind") == "joint" or joints.is_joint(doc.getObject(row["id"])):
+            row["values"] = assembly_facts.step_line(doc.getObject(row["id"]))
+        elif row.get("values"):
             row["values"], cut = reply.few(row["values"])
             row["values"] = reply.values_line(row["values"])
             if cut:
@@ -604,7 +610,7 @@ def inspect_design(ctx, args):
         info["bodies"], info["timeline"] = rows, steps
     else:
         short_bodies(info, rows, named=bool(args.get("bodies")))
-        short_steps(info, steps)
+        short_steps(info, steps, doc)
     if marker is not None:
         info["history_marker"] = marker
     info["parameters"] = _parameters(doc)
@@ -765,7 +771,8 @@ def query_geometry(ctx, args):
         pass
     try:
         place = body.getGlobalPlacement() if body is not None else None
-        if place is not None and not place.isIdentity():
+        # (a hinge driven back to 0 stood within a rounding error: "The body is moved")
+        if place is not None and not place.isSame(App.Placement(), 1e-6):
             out["body_placement"] = {
                 "base_mm": [_r(v) for v in place.Base],
                 "axis": [_r(v) for v in place.Rotation.Axis],
@@ -784,6 +791,9 @@ def query_geometry(ctx, args):
     )
     if element == "edges":
         text += _odd_edges(out, shape, rows)
+    elif "along" in spec and "normal" not in spec and any(r.get("type") == "plane" for r in rows):
+        # (the ten faces that contain X came for those that look along it: blind round 3)
+        text += " They run along %s; those that face it: normal." % (spec["along"],)
     out.update(reply.person_unit(ctx.doc))
     return json_result(out, text, compact=True)
 
@@ -1045,7 +1055,7 @@ def check_design(ctx, args):
                     "Sketch %s has %s constraints (numbers %s)."
                     % (sk["id"], key, ", ".join(str(n) for n in sk[key + "_constraints"]))
                 )
-    overlap, notes, mating = [], [], {}
+    overlap, notes, mating, nearest = [], [], {}, ""
     if args.get("interference", True):
         solid = [b for b in chosen if bodies.has_solid(b)]
         # (beta 3 QA) the original of a rebuild going on lies under its rebuild on purpose
@@ -1064,10 +1074,10 @@ def check_design(ctx, args):
             biting = []
             try:
                 shapes = [bodies.global_shape(b) for b in solid]
-                pairs = analysis.interference(list(zip([b.Label for b in solid], shapes)))
                 from .. import assembly_facts
 
-                pairs, _touching = assembly_facts.split_pairs(pairs)
+                pairs, _touch, near = assembly_facts.clashes(solid, shapes)
+                nearest = assembly_facts.gaps_text(near)
                 try:
                     biting = _threads_biting(doc, solid, pairs)
                 except Exception as exc:  # (then every overlap is told as a clash)
@@ -1153,7 +1163,24 @@ def check_design(ctx, args):
         len(warnings),
         "" if len(warnings) == 1 else "s",
     )
-    return json_result(out, text, compact=True)
+    return json_result(out, text + nearest + _not_saved(ctx, doc), compact=True)
+
+
+def _not_saved(ctx, doc):
+    """ " Not saved yet: save (path /home/ann/Documents/Hinge.FCStd, or the folder they name)." at
+    the end of the last check: designs were left unsaved without a word (blind round 3)."""
+    from . import document_actions as documents
+
+    try:
+        if not documents.is_modified(ctx, doc):
+            return ""
+        path = doc.FileName or os.path.join(
+            documents.usual_folder(doc), "%s.FCStd" % (documents._file_name(doc.Label) or "Design")
+        )
+        how = "" if doc.FileName else " (path %s, or the folder they name)" % path
+        return " Not saved yet: save%s." % how
+    except Exception:
+        return ""
 
 
 def _joint_problems(doc, problems, warnings):
@@ -1188,9 +1215,7 @@ def _joint_problems(doc, problems, warnings):
                 )
         left = facts.loose(doc)
         if left:
-            warnings.append(
-                "No joint, rigid group or ground holds %s." % ", ".join(left)
-            )
+            warnings.append("No joint, rigid group or ground holds %s." % ", ".join(left))
     except Exception as exc:
         warnings.append("The joints could not be checked: %s" % exc)
 
@@ -1272,8 +1297,7 @@ def _print_row(print_facts, body, shape, up, angle, least):
     else:
         words.append("prints as it stands without support")
     if flanks:
-        row["thread_flanks"] = {"faces": flanks, "from_upright_deg": print_facts.FLANK}
-        words.append("the flanks of its thread (60 degrees, but short) print without support")
+        words.append("the flanks of its upright thread need none (60 degrees, but narrow)")
     if bridges:
         wide = max(bridges.values())
         row["bridges"] = {"count": len(bridges), "widest_mm": _r(wide, 1)}
@@ -1288,6 +1312,8 @@ def _print_row(print_facts, body, shape, up, angle, least):
     if thin:
         row["thin_wall"] = {"mm": _r(thin[0], 2), "at": [_r(v, 2) for v in thin[1]]}
         words.append("a wall is only %.2g mm thick at (%.4g, %.4g, %.4g)" % (thin[0], *thin[1]))
+    elif getattr(skin, "looked", False):
+        words.append("no wall under %.3g mm" % least)
     if len(shape.Solids) > 1:
         words.append("it is %d separate pieces" % len(shape.Solids))
     if _inside_shells(shape):

@@ -627,7 +627,7 @@ define(
             ),
             "first": _JOINT_SIDE,
             "second": _JOINT_SIDE,
-            "offset": kit.numbers(3, "[x, y, z] offset of the joint origin (mm)"),
+            "offset": kit.lengths(3, "[x, y, z] offset of the joint origin (mm)"),
             "angle": angle(default=0),
             "flip": boolean(default=False),
             "rotate": enum(["x", "y", "z"], "the rotation axis"),
@@ -679,7 +679,7 @@ define(
         {
             "joint": step_id("the joint"),
             "limits": _EDIT_LIMITS,
-            "offset": kit.numbers(3, "[x, y, z] offset of the joint origin (mm)"),
+            "offset": kit.lengths(3, "[x, y, z] offset of the joint origin (mm)"),
             "angle": angle(),
             "flip": boolean(),
         },

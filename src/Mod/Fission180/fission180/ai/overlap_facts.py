@@ -37,6 +37,11 @@ def _owners(piece, shape):
     return sorted(share, key=lambda name: -share[name])
 
 
+def has_thread_faces(shape):
+    """Whether the solid has faces that wind (a modeled thread, a spring): slow to measure."""
+    return any(f.Surface.TypeId == "Part::GeomBSplineSurface" for f in shape.Faces)
+
+
 def _on(face):
     import Part
 
@@ -141,7 +146,10 @@ def add(pairs, chosen, shapes, fine=()):
             if len(ones) == 1 and len(others) == 1:
                 try:
                     i, j = ones[0], others[0]
-                    if overlap_rays.is_columns(common):  # (two threads: one place)
+                    # (two threads: one place; their faces took as long as the check itself, and
+                    # a fit was looked for twelve times in 7 minutes: blind round 3)
+                    winds = has_thread_faces(shapes[i]) and has_thread_faces(shapes[j])
+                    if winds or overlap_rays.is_columns(common):
                         row["count"], row["places"] = 1, [_place(common, volume)]
                     else:
                         both = (shapes[i], shapes[j])

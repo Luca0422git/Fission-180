@@ -1080,11 +1080,21 @@ _FILLER = frozenset(
 )
 
 
+_KNOWN = re.compile(
+    r"^(?:%s|holes?|slots?|threads?|threaded|screws?|bolts?|chamfers?|fillets?|bends?|bent|sheet|"
+    r"shaft|keyway|walls?|ribs?|grooves?|pattern|corners?|hinged?|snap|flange|spring|pocket)s?$"
+    % everyday.NOUNS
+)
+
+
 def _query_words(text):
     """The request's words for examples_search (numbers and filler dropped: "would like
     something desk put pens about ten" found nothing, blind round 2)."""
     words = [w for w in re.findall(r"[a-z]+", text) if len(w) > 2]
     words = [w for w in dict.fromkeys(words) if w not in _STOP and w not in _FILLER]
+    # ("measured old plate drew paper" found nothing: what is made and what is on it, first)
+    known = [w for w in words if _KNOWN.match(w)]
+    words = known if len(known) > 1 else words
     return " ".join(words[:5]) or "part"
 
 
@@ -1109,9 +1119,16 @@ def _route_wish(text, facts, target):
     }
 
 
+_CHAMFER = re.compile(r"\b(?:chamfer\w*|bevel\w*)\b|\bcorners? (?:is |are )?cut off\b|\b45 deg")
+_LID_FOR = re.compile(r"\bmy (?:\w+ )?(?:jar|bottle|can|pot|tube|box|cup)\b.*\b(?:lid|cap|cover) for\b|"
+                      r"\b(?:lid|cap|cover) for (?:my|a|an|the|this) \w+")  # fmt: skip
+_RIBS = re.compile(r"\b(?:ribs?|grooves?|flutes?|knurl\w*|ridges?)\b.{0,30}\b(?:around|round)\b|\bknurled\b")
+
+
 def _route_new_part(text, facts, target):
     thing = everyday.thing(text)
     sized = main_sizes_given(text)
+    lid_for = _LID_FOR.search(text)  # (a lid for a jar they have: the jar is not made)
     if thing and thing[2]:
         steps = [_step("docs_read", "a tested recipe of one like it", {"path": thing[2]})]
     else:
@@ -1169,6 +1186,18 @@ def _route_new_part(text, facts, target):
     for tool, why in sorted(hints, key=lambda h: h[0] == "shell"):  # (hollow it when it is whole)
         if tool in ("shell", "loft", "thread") and tool not in [s["tool"] for s in steps]:
             steps.append(_step(tool, why))
+    if has(text, "slot", "slots", "slotted", "long hole*", "elongated"):
+        steps.append(
+            _step("extrude", "the slot, through all; in its sketch it is one shape: slot [x0, y0, "
+                  "x1, y1, width], from middle to middle of its round ends (its length less its "
+                  "width)", {"operation": "cut"})
+        )  # fmt: skip
+    around = _RIBS.search(text)
+    if around:
+        steps.append(
+            _step("circular_pattern", "one rib or groove (a small sketch and an extrude, joined or "
+                  "cut), then that one all around the axis")
+        )  # fmt: skip
     holes = has(text, *_HOLES)
     steps.append(
         _step(
@@ -1197,13 +1226,17 @@ def _route_new_part(text, facts, target):
             when=None if repeats else "when features repeat",
         )
     )
-    rounds = has(text, "round*", "fillet*", "chamfer*", "bevel*", "smooth edges")
+    if around and not repeats:
+        steps.pop()
+    rounds = has(text, "round*", "fillet*", "smooth edges")
     steps.append(
-        _step(
-            "fillet", "rounds and chamfers last", when=None if rounds else "when edges are rounded"
-        )
+        _step("fillet", "rounds, last", when=None if rounds else "when edges are rounded")
     )
-    if everyday.has_two_parts(text):
+    if _CHAMFER.search(text):
+        steps.append(_step("chamfer", "a corner or edge cut off at an angle, last"))
+    if material_given(text):
+        steps.append(_step("physical_material", "the material the person said"))
+    if everyday.has_two_parts(text) and not lid_for:
         steps.append(_step("new_body", "the lid or tray is a body of its own"))
     steps.append(_step("check_design", "valid solids, no failed step"))
     if thing and everyday.printed(text):
@@ -1580,6 +1613,7 @@ def _route_sheet(text, facts, target):
         existing = None
     steps = []
     notes = []
+    thing = everyday.thing(text)
     plate = thin or existing
     if sheet is not None:
         goal = "the flat pattern of the sheet metal part for the cutter"
@@ -1615,6 +1649,7 @@ def _route_sheet(text, facts, target):
         goal = "a sheet metal part and its flat pattern for the cutter"
         steps += _new_design_step(facts) if fresh or not solids else []
         said = sheet_thickness(text)
+        steps.append(_step("set_parameter", "the sizes, all in one call (a corner can name them)"))
         steps += [
             _step(
                 "sheet_metal_rule",
@@ -1624,19 +1659,23 @@ def _route_sheet(text, facts, target):
             _step(
                 "flange",
                 "the base plate from the sketch, then flanges on its edges, all in one call "
-                "(kind edge); an open profile of a channel in one go: kind contour",
+                "(kind edge%s); an open profile of a channel in one go: kind contour"
+                % (", datum outer: heights to the outside" if has(text, "outside", "outer") else ""),
             ),
         ]
         steps += _sheet_details(text)
         lid = _second_sheet(text)
         steps += lid
     each = "each part" if lid else "the part"
+    seen = has(text, "see", "show", "picture*", "look at")
+    seen = [_step("render", "the flat piece, to show the person (of: the flat pattern's id)")] if seen else []
     steps += [
         _step(
             "flat_pattern",
             "%s unfolded, with its bend lines%s"
             % (each, " (the lid too: activate goes back to the first)" if lid else ""),
         ),
+        *seen,
         _step(
             "export_flat_pattern",
             "the DXF the laser / waterjet cutter reads" + (", a file for each part" if lid else ""),
@@ -1647,7 +1686,11 @@ def _route_sheet(text, facts, target):
         "workspace": "design",
         "tab": "sheet_metal",
         "steps": steps,
-        "questions": ["sheet", "cutter_file"] + ([] if sheet or plate else ["main_sizes"]),
+        "questions": ["sheet", "cutter_file"]
+        + ([] if sheet or plate or (thing and thing[1]) else ["main_sizes"]),
+        "asks": (
+            list(thing[1]) if thing and not sheet and not plate and not main_sizes_given(text) else []
+        ),
         "defaults": {"material": "1.5 mm steel"},
         "avoid": [],
         "notes": notes,
@@ -1861,7 +1904,11 @@ def _route_drawing(text, facts, target):
     if drawings and target and target.get("kind") == "drawing":
         steps.append(_step("get_drawing", "what the drawing has now", {"drawing": target["id"]}))
     else:
-        steps.append(_step("create_drawing", "a drawing of the design (sheet size, standard)"))
+        listed = has(text, "parts list", "list of (?:all )?(?:the |its )?parts", "bill of materials", "bom")
+        steps.append(
+            _step("create_drawing", "a drawing of the design (sheet size, standard)",
+                  {"contents": "full_assembly", "parts_list": True} if listed else None)
+        )  # fmt: skip
     steps += [
         _step(
             "add_drawing_view",
@@ -2031,21 +2078,47 @@ _TURNS_ALONG = re.compile(
 )
 
 
+_HINGED = re.compile(r"\bhinge[sd]?\b|\bswings? (?:open|shut|up)\b|\bflips? (?:open|up)\b")
+_EQUAL = re.compile(
+    r"\b(?:identical|equal parts?|same parts?|pair of|both|two|three|four|six|[2-9]) (?!parts\b|"
+    r"pieces\b|bodies\b|holes\b|screws?\b|bolts?\b|sides\b|corners\b|ends\b|mm\b|degrees\b)\w+s\b"
+)
+
+
 def _route_assembly(text, facts, target):
     fresh = _starts_new(text)
     components = 0 if fresh else (facts or {}).get("components") or 0
     solids = [] if fresh else (facts or {}).get("solids") or []
-    steps = _new_design_step(facts) if fresh or not solids else []
+    theirs = _their_file(text, facts)
+    hinged = _HINGED.search(text) and not theirs and not solids
+    steps = []
+    if hinged:
+        steps.append(_step("docs_read", "a box and lid on a real hinge: knuckles, pin, play, which "
+                           "way it opens", {"path": "recipes/hinge-with-pin.md"}))  # fmt: skip
+    steps += _new_design_step(facts) if fresh or not solids else []
     if components < 2 and len(solids) > 1:
         steps.append(
             _step("components_from_bodies", "each body becomes a component that " "joints can move")
         )
     elif not components and not solids:  # nothing to join yet: the parts first
+        if not theirs:
+            steps.append(_step("set_parameter", "the sizes several parts share, all in one call"))
         steps += [
-            _step("new_component", "one for each part, then its shape in it"),
+            _step("new_component", "one for each part, then its shape in it (activate goes back to "
+                  "one)"),
             _step("create_sketch", "the part's outline"),
             _step("extrude", "the part's body (or revolve, gear, primitive...)"),
-        ]
+        ]  # fmt: skip
+        if has(text, "box", "boxes", "case", "housing", "enclosure", "container"):
+            steps.append(_step("shell", "a box is a solid block, then hollow"))
+        equal = _EQUAL.search(text)
+        if not theirs:
+            steps.append(
+                _step("copy_component", "the second of two equal parts: it changes with the first "
+                      "(dx may name a parameter)", when=None if equal else "when two are equal")
+            )  # fmt: skip
+        if material_given(text):
+            steps.append(_step("physical_material", "the material the person said"))
     if has(text, *_HOLES):
         there = solids or _their_file(text, facts)
         bigger = there and has(text, "bigger", "larger", "wider", "small", "enlarge", "instead of")
@@ -2065,17 +2138,21 @@ def _route_assembly(text, facts, target):
         _step("ground", "the part that stays still"),
         _step(
             "as_built_joint" if in_place else "joint",
-            "how each other part moves (rigid, revolute, slider, cylindrical...) and how far "
-            "(limits)"
+            "how each other part moves (rigid: it stays with the first, as a hinge's pin; revolute, "
+            "slider, cylindrical...) and how far (limits)"
             + (": the parts are where they belong; joint brings two together" if in_place else ""),
         ),
         _step("drive_joint", "move it to check the motion (interference: also on the way)"),
         _step("interference", "parts that collide"),
     ]
+    which = re.search(r"\bone (\w+) (?:stays|stands|is (?:fixed|held)).*\bthe other\b", text)
     return {
         "goal": "an assembly whose parts move together",
         "workspace": "design",
         "steps": steps,
+        # ("one leaf stays ... the other turns": of two in a file, which?)
+        "asks": [("which", "Which %s stays still, and which one moves?" % which.group(1),
+                  "the first one in the file stays")] if which and theirs else [],
         "questions": ["motion"] if components or solids else ["main_sizes", "motion"],
         "avoid": [],
         "size": {"items": components},
@@ -2665,10 +2742,11 @@ INCH_NOTE = (
 
 
 def in_inches(request):
-    """Whether the request gives sizes in inches: 3 in, 1/4", 2 x 3 inches."""
+    """Whether the request gives sizes in inches: 3 in, 1/4", 2 x 3 inches, "everything in
+    inches: 4 long"."""
     return bool(
         re.search(
-            r"\d *-? *(?:inch(?:es)?\b|\"|in\b(?=\.? *(?:$|[,;.)x]|by\b|and\b|with\b|thick|wide|long|"
+            r"\binches\b|\d *-? *(?:inch(?:es)?\b|\"|in\b(?=\.? *(?:$|[,;.)x]|by\b|and\b|with\b|thick|wide|long|"
             r"tall|high|deep|across|diameter|dia\b|radius|round|square|hole|bore|plate)))",
             str(request or "").lower(),
         )
@@ -2796,6 +2874,8 @@ def plan(request, facts=None, target=None, tools=None):
             workspaces.append(ws)
     if "run_steps" in (tools or {}) and any(p["id"] in _BUILDS for p in parts):
         notes.insert(0, TOGETHER)
+        if "save" in (tools or {}):
+            notes.append(AT_THE_END)
     single = len(parts) == 1 and parts[0].get("single")
     if facts.get("design") is False and parts[0]["id"] in _NEEDS_A_DESIGN and "open_design" in (tools or {}):
         notes.insert(0, NOT_OPEN)
@@ -2838,6 +2918,34 @@ TOGETHER = (
     "Send the steps you already know together: run_steps takes several tool calls in one call "
     "(one answer, one Undo; it says which step failed)."
 )
+
+AT_THE_END = (
+    "At the end: check_design, render to see it as the person does, then save (a full path: ask "
+    "where) or say that it is not saved yet."
+)
+# what a route's steps need beside the tools it names, by what it does
+_ALSO_LOAD = ("run_steps", "query_geometry", "check_design", "render", "save")
+_ONE_WORD = ("activate", "render", "save", "chamfer", "fillet", "shell")
+
+
+def tools_to_load(result, known):
+    """The tools an app has to load for a plan (its route, those its sentences name and those
+    every such route needs): four readers of blind round 3 searched again for run_steps, activate,
+    set_parameter or check_design. known: every tool's name."""
+    route = [r["tool"] for r in result.get("route") or []]
+    if len(route) < 2:
+        return route
+    said = " ".join(
+        [str(r.get(k) or "") for r in result["route"] for k in ("why", "when")]
+        + [str(n) for n in result.get("notes") or []]
+    )
+    names = [w for w in re.findall(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", said)
+             if "_" in w or w in _ONE_WORD]  # fmt: skip
+    beside = _ALSO_LOAD if any(t in _MODELS for t in route) else ()
+    return [n for n in dict.fromkeys(route + names + list(beside)) if n in known]
+
+
+_MODELS = ("create_sketch", "extrude", "revolve", "flange", "new_component", "import_file", "primitive")
 
 
 def brief(result):

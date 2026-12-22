@@ -126,9 +126,9 @@ def classes():
     bolt, _text = threaded("Bolt", False, "M12x1.75", 12, pitch=1.75)
     step, volume = bolt.Tip, bolt.Shape.Volume
     for change, words in (
-        ({"thread_class": "loosest"}, "for a shaft: 4g, 4h"),
-        ({"direction": "sideways"}, "right or left"),
-        ({"standard": "metric"}, "ansi or iso"),
+        ({"thread_class": "loosest"}, "on a shaft: 4g, 4h"),
+        ({"direction": "sideways"}, "right, left"),
+        ({"standard": "metric"}, "ansi"),
     ):
         text = do("edit_step", step=step.Name, set=change)
         check("Nothing was changed" in text and words in text, "%s: %s" % (change, text))
@@ -268,10 +268,21 @@ def timeline():
     faces = {"type": "cylinder", "count": 1}
     do("thread", faces=faces, direction="left", full_length=False, length=5)
     rows = [r for r in data(do("get_timeline"))["steps"] if r["kind"] == "thread"]
-    want = {"Size": "M12x1.75 6g", "Modeled": True, "Clearance": 0.1}
-    check(rows[0].get("values") == want, "modeled: %s" % rows[0])
-    want = {"Size": "M6x1 6g", "Modeled": False, "Direction": "left", "Length": 5, "Offset": 0}
-    check(rows[1].get("values") == want, "drawn: %s" % rows[1])
+    want = "M12x1.75 6g, cut, its faces moved -0.1 mm (clearance 0.1)"
+    check(rows[0].get("where") == want and "values" not in rows[0], "modeled: %s" % rows[0])
+    check(rows[1].get("where") == "M6x1 6g, drawn only, left-hand", "drawn: %s" % rows[1])
+    check(rows[1].get("values") == {"Length": 5, "Offset": 0}, "part length: %s" % rows[1])
+    do("set_parameter", name="thread_play", value="0.2 mm")
+    do("edit_step", step=rows[0]["id"], set={"clearance": "thread_play"})
+    row = [r for r in data(do("get_timeline"))["steps"] if r["kind"] == "thread"][0]
+    told = row.get("values", {}).get("Faces Moved", {})
+    check(told.get("value") == -0.2 and "thread_play" in told.get("expression", ""), row)
+    one = {"type": "bspline", "near": [5.9, 0, 3], "count": 1}
+    do("activate", target=bolt.Name)
+    text = do("press_pull", faces=one, distance=-0.05, offset_face=True)
+    check(text.startswith("Done"), text)
+    row = [r for r in data(do("inspect_design"))["timeline"] if r["id"] == rows[0]["id"]][0]
+    check("some of its faces moved" in row.get("where", ""), "one side more: %s" % row)
 
 
 def prints():
@@ -281,7 +292,7 @@ def prints():
     text = do("check_print", bodies=[lid.Name])
     row = data(text)["bodies"][0]
     check(row["supports_mm2"] == 0 and "better" not in row, "the lid: %s" % text)
-    check("the flanks of its thread" in text and row["thread_flanks"]["faces"] == 1, text)
+    check("the flanks of its upright thread need none" in text, text)
     text = do("check_print", bodies=[lid.Name], up=[0, 0, -1])
     row = data(text)["bodies"][0]
     near(row["supports_mm2"], 2960.0, 150.0, "upside down: its ceiling: %s" % text)

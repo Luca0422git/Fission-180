@@ -23,6 +23,7 @@ call). [Before you build](fission180://docs/handbook.md#before-you-build) has th
 | [Flange with a bolt circle](fission180://docs/recipes/flange-bolt-pattern.md) | revolved turned part, one hole then a circular pattern, fillet and chamfer on circles |
 | [Threaded fastener (hex bolt M8 x 30)](fission180://docs/recipes/threaded-fastener.md) | polygon, extrude down with flip, modeled thread, diff_design to prove a change |
 | [A jar with a screw lid](fission180://docs/recipes/jar-with-screw-lid.md) | modeled threads on both parts, their play for 3D printing (thread's clearance, a looser fit), lead-in chamfers, grip ribs, a lid turned on and checked with interference |
+| [A real hinge, on a lid that swings open](fission180://docs/recipes/hinge-with-pin.md) | knuckles, pin and play from one sketch each, start_offset, which way a lid opens and where it stops, the hinge follows the box's size |
 | [Cantilever snap-fit hook](fission180://docs/recipes/snap-fit.md) | a side profile extruded symmetric, root fillet picked by coordinates |
 | [Sheet-like U bracket](fission180://docs/recipes/sheet-like-part.md) | open profile, thin extrude, bends as fillet sets, hole through sheet |
 | [Revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md) | revolve, a cut then a circular pattern of it, bore from below, hole vs cut direction |

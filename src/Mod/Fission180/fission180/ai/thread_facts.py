@@ -25,24 +25,40 @@ def play_words(step):
     return " Play: %s." % "; ".join(said) if said else ""
 
 
-def values(step, sizes):
-    """{"Size": "M64x4 6H", "Modeled": True, "Clearance": 0.2, ...} for get_timeline, with the
-    step's own `sizes` (Change Parameters'): a thread's line showed only "Offset": 0."""
+def line(step):
+    """ "M64x4 6g, cut, left-hand, its faces moved -0.2 mm (clearance 0.2)" for a list of steps."""
     from .. import thread
+    from .where_words import _n, _with_unit
 
     size = thread.computed(step).get("designation", "") or step.Designation
-    out = {"Size": ("%s %s" % (size, step.ThreadClass)).strip(), "Modeled": bool(step.Modeled)}
+    text = ("%s %s" % (size, step.ThreadClass)).strip()
+    text += ", cut" if step.Modeled else ", drawn only"
     if step.LeftHanded:
-        out["Direction"] = "left"
-    if step.Modeled:
-        clearance = thread.clearance(step)
-        moved = thread.offsets(step)
-        if clearance is not None:
-            out["Clearance"] = _r(clearance, 4)
-        elif any(moved):
-            out["Moved Faces"] = dict(zip(("crest", "root", "flank", "flank 2"), moved))
-    # (the clearance is the face offset the other way round: that is told when it has a formula)
-    return dict(out, **{k: v for k, v in sizes.items() if k != "Face Offset" or type(v) is dict})
+        text += ", left-hand"
+    moved = thread.face_offset(step) if step.Modeled else 0.0
+    if not moved:
+        return text
+    clearance = thread.clearance(step)
+    if clearance is None and len(set(thread.offsets(step))) > 1:
+        return text + ", some of its faces moved"  # (values(): which, and how far)
+    text += ", its faces moved %s" % _with_unit(moved)
+    return text + (" (clearance %s)" % _n(clearance) if clearance else "")
+
+
+def values(step, sizes):
+    """The numbers of a Thread step in a list of steps that line() does not say: the step's own
+    `sizes` (Change Parameters') without a face offset that follows nothing, and which faces
+    were moved when it was not all of them."""
+    from .. import thread
+
+    out = dict(sizes)
+    moved = out.pop("Face Offset", None)
+    if type(moved) is dict:
+        out["Faces Moved"] = moved
+    each = thread.offsets(step) if step.Modeled else ()
+    if len(set(each)) > 1:
+        out["Faces Moved Each"] = dict(zip(("crest", "root", "flank", "flank 2"), each))
+    return out
 
 
 # -- two bodies -------------------------------------------------------------------------------------
@@ -168,7 +184,7 @@ def checked(options, standard, modeled):
         ]
         if not found:
             raise NotOffered(
-                "there is no thread class %r. For a hole: %s; for a shaft: %s. For room in a "
+                "there is no thread class %r. In a hole: %s; on a shaft: %s. For room in a "
                 "printed thread give clearance (mm) instead."
                 % (given, ", ".join(inside), ", ".join(outside))
             )
