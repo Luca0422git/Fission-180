@@ -2,7 +2,7 @@
 
 ## Next
 
-Order of the list: G-19, G-18, G-49, G-45 done; next: G-25, G-26, G-46, G-48, G-64, then Delete Face on
+Order of the list: G-19, G-18, G-49, G-45, G-25, G-26 done; next: G-46, G-48, G-64, then Delete Face on
 one wall of a pocket.
 
 ## Built
@@ -20,6 +20,12 @@ one wall of a pocket.
    Fillet, click the top of a curved rib, of a drafted wall, or the rim of a disc. Checks:
    `modify_parity_check.py` cases round, round_holes, round_refused, round_old (54, volumes by hand),
    scenario `fillet_full_round_curved` (22).
+4. **Formulas in a Variable fillet (G-25)**: Start and End Radius, each point's radius and position.
+   Listed in Change Parameters ("Set 1 Point 1 Radius"), so the AI can set them too. Checks: scenario
+   `fillet_variable_formulas` (23), `modify_parity_check.py` case variable (13).
+5. **All screw types in the clearance tables (G-26)**: button, low, pan, slotted pan, cheese, hex flange
+   and countersunk machine screws, ISO and ASME. Checks: `test_hole_tables` (heads by hand),
+   scenario `modeling2_holes`.
 
 ## Decisions
 
@@ -33,9 +39,15 @@ one wall of a pocket.
 
 ## Fixed
 
+- A formula typed for the Start or End Radius of a Variable fillet was lost without a word at OK (the
+  number stayed). It is kept now.
+
 ## Closed already
 
 ## Not done, not confirmed
+
+- Which fastener types Fusion's Hole dialog lists: not found on a page; ours are the common ISO and
+  ASME ones. No types with a washer.
 
 - Full Round: no way to pick the side faces by hand (Fusion has one for when its own guess fails); an
   L-shaped rib's top and a curved rib whose width changes are refused with the reason.
@@ -52,3 +64,6 @@ one wall of a pocket.
   centres above or below the plane.
 - Full Round Fillet works on curved, drafted and tapering ribs, rings, discs and slotted links; one click
   takes the whole smooth rim.
+- Variable fillets take parameters and formulas for every radius and position.
+- Hole, Clearance: button, low, pan, cheese, hex flange and countersunk machine screws can be chosen, and
+  their counterbore or countersink is filled in.

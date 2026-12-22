@@ -65,6 +65,16 @@ FISSION180_PROPS = {
 }
 # Fission 180's own Fillet / Chamfer step (fillet_sets.py): one size per selection set (row)
 FISSION180_PROPS["FilletSets"] = [("Size%d" % i, "Set %d Size" % i) for i in range(1, 13)]
+for _i in range(1, 13):  # a Variable set's own sizes
+    FISSION180_PROPS["FilletSets"] += [
+        ("StartRadius%d" % _i, "Set %d Start Radius" % _i),
+        ("EndRadius%d" % _i, "Set %d End Radius" % _i),
+    ]
+    for _k in range(1, 13):
+        FISSION180_PROPS["FilletSets"] += [
+            ("PointRadius%d_%d" % (_i, _k), "Set %d Point %d Radius" % (_i, _k)),
+            ("PointPosition%d_%d" % (_i, _k), "Set %d Point %d Position" % (_i, _k)),
+        ]
 FISSION180_PROPS["ChamferSets"] = [
     item
     for i in range(1, 13)

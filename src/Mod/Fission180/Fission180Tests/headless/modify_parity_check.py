@@ -7,6 +7,7 @@ FISSION180_CASES=snap,round runs only the cases with those names."""
 
 import math
 import os
+import tempfile
 import traceback
 
 import FreeCAD as App
@@ -322,7 +323,69 @@ def case_round_old():
     check("a new step: its smooth neighbours too", new["chain"] is True)
 
 
-CASES = [case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
+# -- a Variable round's sizes from parameters (fillet_sets) -----------------------------------------
+def _radius_across(shape, x):
+    """The radius of the round on the box's top front edge at x: how far down it starts there."""
+    cut = shape.slice(V(1, 0, 0), x)
+    low = max(v.Point.z for w in cut for v in w.Vertexes if abs(v.Point.y) < 1e-6)
+    return 20 - low
+
+
+def case_variable():
+    from fission180 import fillet_core as core, fillet_sets, parameters, preview
+
+    doc = App.newDocument("Variable")
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 40, 30, 20
+    doc.recompute()
+    parameters.add_user(doc, "r", "mm", "3", "")
+    parameters.add_user(doc, "place", "", "0.5", "")
+    edge = [
+        "Edge%d" % i
+        for i, e in enumerate(box.Shape.Edges, 1)
+        if (e.CenterOfMass - V(20, 0, 20)).Length < 1e-6
+    ]
+    spec = core.default_spec("fillet")
+    row = spec["sets"][0]
+    row.update(radius_type="variable", start=1.0, end=2.0, points=[[0.5, 3.0]], count=1)
+    step = fillet_sets.make(body, box, spec, edge)
+    doc.recompute()
+    for prop in ("StartRadius1", "EndRadius1", "PointRadius1_1", "PointPosition1_1"):
+        check("a size of the step: %s" % prop, prop in step.PropertiesList)
+    check("the middle is 3", near(_radius_across(step.Shape, 20), 3.0, 1e-3), None)
+    # the edge may start at either end of the box
+    first = 0.01 if near(_radius_across(step.Shape, 0.01), 1.0, 1e-2) else 39.99
+    preview.set_formula(step, "PointRadius1_1", "r + 1")
+    preview.set_formula(step, "StartRadius1", "r / 2")
+    preview.set_formula(step, "PointPosition1_1", "place")
+    doc.recompute()
+    check("a point's radius from a formula: 4", near(_radius_across(step.Shape, 20), 4.0, 1e-3))
+    got = _radius_across(step.Shape, first)
+    check("the start radius from a formula: 1.5", near(got, 1.5, 1e-2), got)
+    names = dict(parameters._props_of(step))
+    check("Change Parameters lists it", names.get("PointRadius1_1") == "Set 1 Point 1 Radius", names)
+    read = fillet_sets.read_spec(step)["sets"][0]
+    check("the settings read the values", near(read["start"], 1.5) and near(read["points"][0][1], 4.0), read)
+    doc.saveAs(os.path.join(tempfile.mkdtemp(), "v.FCStd"))
+    name, path = doc.Name, doc.FileName
+    App.closeDocument(name)
+    doc = App.openDocument(path)
+    step = [o for o in doc.Objects if getattr(o, "Fission180Type", "") == "FilletSets"][0]
+    text = preview.formula_of(step, "PointRadius1_1")
+    parameters.set_user(doc, "r", "2")
+    doc.recompute()
+    got = _radius_across(step.Shape, 20)
+    check("the parameter changed: 3", near(got, 3.0, 1e-3), got)
+    check("a formula is there after opening", text.startswith("r + 1"), text)
+
+    moved = core.moved_formulas({(0, "pt0"): "a", (0, "at1"): "b", (1, "pt0"): "c"}, 0, [None, 0, 1])
+    check("formulas move with their points", moved == {(0, "pt1"): "a", (0, "at2"): "b", (1, "pt0"): "c"}, moved)
+    gone = core.moved_formulas({(0, "pt0"): "a", (0, "pt1"): "b"}, 0, [1])
+    check("a point taken away takes its formula", gone == {(0, "pt0"): "b"}, gone)
+
+
+CASES = [case_variable, case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
 
 
 def main():

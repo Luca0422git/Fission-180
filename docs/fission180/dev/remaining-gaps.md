@@ -49,8 +49,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
 | 20 | G-07 | timeline | An edit opened by a double-click in the 3D view does not roll the design back to the step (the view providers' `doubleClicked` opens the dialog directly, not through `taskui.edit_object`); it nearly always opens the last step, where nothing is rolled away. Edits from the timeline and the browser roll back, patterns included (narrowed 2026-10-22, `gaps_edit_rollback.py`) | Low | S |
 | 21 | G-24 | drawings | One sheet size per drawing (no per-sheet size) | Low | S |
-| 22 | G-25 | fillet | Radius points (variable fillet) take plain numbers, no formulas | Low | S |
-| 23 | G-26 | hole-thread | Three screw types in the fastener clearance tables | Low | S |
 | 24 | G-27 | patterns | Delete on one copy deletes only that copy (Fusion deletes the whole pattern) | Low | S |
 | 25 | G-28 | patterns | Undo of a marker roll before a step outside the bodies leaves the marker after it | Low | S |
 | 26 | G-29 | components | No "position pending" question | Low | S |
@@ -193,3 +191,7 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   the plane (their foot on it).
 - **fillet** (2026-12-22, parity/modify): G-45: Full Round on drafted, tapering and curved ribs, rings
   and rims, with the centre face's smooth neighbours (`full_round.py`).
+- **fillet** (2026-12-22, parity/modify): G-25: formulas in a Variable fillet's start and end radius, and
+  in the radius and position of its points.
+- **hole-thread** (2026-12-22, parity/modify): G-26: ten ISO and eight ASME screw types in the clearance
+  tables.

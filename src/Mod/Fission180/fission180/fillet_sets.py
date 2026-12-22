@@ -38,6 +38,7 @@ How it is built (OpenCASCADE through FreeCAD's Python API):
 
 import contextlib
 import math
+import re
 
 import FreeCAD as App
 
@@ -1376,7 +1377,43 @@ def size_props(spec):
         else:
             key = "chord" if row.get("radius_type") == "chord" else "radius"
             out["Size%d" % i] = ("App::PropertyLength", float(row.get(key, 1.0)))
+            if row.get("radius_type") == "variable":
+                for name, option in (("StartRadius", "start"), ("EndRadius", "end")):
+                    out["%s%d" % (name, i)] = ("App::PropertyLength", float(row.get(option, 1.0)))
+                for k, point in enumerate(row.get("points", []), start=1):
+                    out["PointRadius%d_%d" % (i, k)] = ("App::PropertyLength", float(point[1]))
+                    out["PointPosition%d_%d" % (i, k)] = ("App::PropertyFloat", float(point[0]))
     return out
+
+
+SIZE_NAMES = ("Size", "Angle", "StartRadius", "EndRadius", "PointRadius", "PointPosition")
+_POINT_PROP = re.compile(r"^Point(Radius|Position)(\d+)_(\d+)$")
+
+
+def is_size_prop(prop):
+    """True for a property that holds one of the step's sizes (or could)."""
+    return prop.startswith(SIZE_NAMES) and prop[-1:].isdigit()
+
+
+def _variable_key(spec, prop):
+    """prop_key for a Variable row's own sizes, None for another property."""
+    if prop.startswith("Point"):
+        found = _POINT_PROP.match(prop)
+        if not found:
+            return None
+        i, k = int(found.group(2)) - 1, int(found.group(3)) - 1
+        option = ("pt%d" if found.group(1) == "Radius" else "at%d") % k
+    else:
+        name = "StartRadius" if prop.startswith("StartRadius") else "EndRadius"
+        if not (prop.startswith(name) and prop[len(name) :].isdigit()):
+            return None
+        i, k, option = int(prop[len(name) :]) - 1, -1, name[:-6].lower()
+    rows = spec.get("sets", [])
+    if spec.get("kind") != "fillet" or spec.get("mode", "fillet") != "fillet":
+        return (None, None)
+    if i >= len(rows) or rows[i].get("radius_type") != "variable":
+        return (None, None)
+    return (i, option) if k < len(rows[i].get("points", [])) else (None, None)
 
 
 def prop_key(spec, prop):
@@ -1384,6 +1421,9 @@ def prop_key(spec, prop):
     kind = spec.get("kind")
     if kind == "fillet" and spec.get("mode") == "rule":
         return (None, "radius") if prop == "Size1" else (None, None)
+    own = _variable_key(spec, prop)
+    if own is not None:
+        return own
     for prefix, option in (("SizeB", "distance2"), ("Angle", "angle"), ("Size", None)):
         if prop.startswith(prefix) and prop[len(prefix) :].isdigit():
             i = int(prop[len(prefix) :]) - 1
@@ -1407,7 +1447,7 @@ def read_spec(obj):
     drive them)."""
     spec = core.loads(getattr(obj, SPEC, ""), kind_of(obj) or "fillet")
     for prop in obj.PropertiesList:
-        if not (prop.startswith("Size") or prop.startswith("Angle")):
+        if not is_size_prop(prop):
             continue
         row, option = prop_key(spec, prop)
         if option is None:
@@ -1417,7 +1457,7 @@ def read_spec(obj):
         if row is None:
             spec[option] = value
         else:
-            spec["sets"][row][option] = value
+            core.set_option(spec["sets"][row], option, value)
     return spec
 
 
@@ -1436,7 +1476,7 @@ def write_spec(obj, spec):
             setattr(obj, prop, value)
     used = _used_sizes(spec)
     for prop in obj.PropertiesList:
-        if prop.startswith("Size") or prop.startswith("Angle"):
+        if is_size_prop(prop):
             mode = [] if prop in used else ["Hidden"]
             try:
                 if list(obj.getEditorMode(prop)) != mode:
@@ -1464,6 +1504,10 @@ def _used_sizes(spec):
             used.update(("Size%d" % i, "SizeB%d" % i))
         elif row.get("radius_type", "constant") != "variable":
             used.add("Size%d" % i)
+        else:
+            used.update(("StartRadius%d" % i, "EndRadius%d" % i))
+            for k in range(1, len(row.get("points", [])) + 1):
+                used.update(("PointRadius%d_%d" % (i, k), "PointPosition%d_%d" % (i, k)))
     return used
 
 

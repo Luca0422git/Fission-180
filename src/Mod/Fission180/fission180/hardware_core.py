@@ -812,6 +812,15 @@ def thread_length(options):
 
 
 # -- the hole ------------------------------------------------------------------------------------
+HOLE_FASTENERS = {  # a screw's head -> the Hole dialog's Fastener Type (hole_tables)
+    "hex": "hex_head",
+    "button": "button_head",
+    "low": "low_head",
+    "pan_ph": "pan_head",
+    "pan_sl": "slotted_pan_head",
+}
+
+
 def head_cut(options):
     """The counterbore or countersink a sunk screw head sits in: {"hole_type", "diameter",
     "depth" | "angle"}, or None (not a screw, or the head sits on the face)."""
@@ -986,7 +995,7 @@ def hole_options(options):
         if cut["hole_type"] == "counterbore":
             head = dims(o["standard"], o["size"])["head"]
             out.update(
-                fastener="hex_head" if head == "hex" else "socket_head",
+                fastener=HOLE_FASTENERS.get(head, "socket_head"),
                 cbore_diameter=cut["diameter"],
             )
             out["cbore_depth"] = cut["depth"]

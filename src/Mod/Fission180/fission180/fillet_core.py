@@ -566,6 +566,38 @@ def new_set(kind="fillet", mode="fillet", like=None):
     return row
 
 
+def point_option(option):
+    """("pt" or "at", k) of a radius point's radius ("pt0") or position ("at0"), else None."""
+    if option[:2] in ("pt", "at") and option[2:].isdigit():
+        return option[:2], int(option[2:])
+    return None
+
+
+def set_option(row, option, value):
+    """Put a value a parameter drives into a row: "radius", "start", "pt0"..."""
+    point = point_option(option)
+    if point is None:
+        row[option] = value
+        return
+    kind, k = point
+    points = row.get("points", [])
+    if k < len(points):
+        points[k][1 if kind == "pt" else 0] = value
+
+
+def moved_formulas(formulas, row, came_from):
+    """`formulas` ({(row, option): text}) after the radius points of `row` were sorted, added to
+    or taken away: point k was point came_from[k] (None: new)."""
+    out = {}
+    for (r, option), text in formulas.items():
+        point = point_option(option) if r == row else None
+        if point is None:
+            out[(r, option)] = text
+        elif point[1] in came_from:
+            out[(r, "%s%d" % (point[0], came_from.index(point[1])))] = text
+    return out
+
+
 def default_spec(kind="fillet"):
     return {
         "kind": kind,

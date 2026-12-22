@@ -174,8 +174,10 @@ How it is built:
   scenario `fillet_full_round_curved`.
 - **Formulas**: each set's size is a property of the step (`Size1`, `SizeB1`, `Angle1`...),
   so a parameter or formula typed in a box drives it like FreeCAD's own fillet's radius; the
-  parameters table lists them (`Set 1 Size`...). The positions and radii of variable points
-  are plain numbers.
+  parameters table lists them (`Set 1 Size`...). A Variable set's Start and End Radius and each
+  radius point's radius and position take formulas too (G-25, 2026-12-22: `StartRadius1`,
+  `PointRadius1_1`, `PointPosition1_1`...; a formula moves with its point when points are added,
+  sorted or taken away; before, one typed for the start or end radius was lost at OK).
 - **Element names**: the throw-away document's names are kept in plain text (its string
   table goes away with it) and the throw-away input's tag in them is replaced by the part's
   own, the way FreeCAD's own makeFillet names a result: stable through recomputes and

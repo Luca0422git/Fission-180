@@ -101,7 +101,7 @@ save / reopen, BSPT, Esc); goldens `hole_taper_npt`, `hole_taper_bspt_through`,
 | Fusion option | Why not yet |
 |---|---|
 | A **modeled** taper pipe thread | Taper Tapped holes get a cosmetic thread only (a modeled tapered thread would need a conical helix sweep; not built) |
-| Fastener types beyond socket head, hex head and countersunk screws (button heads, washers) | Not in the tables yet |
+| Fastener types beyond socket head, hex head and countersunk screws | Built (G-26, 2026-12-22): button, low, pan (cross and slotted), cheese heads, hex flange bolts, countersunk machine screws; ASME's button, low, pan and flat machine heads. Which types Fusion lists could not be confirmed (its API's `allFastenerTypes` lists them only in the running program). Counterbores for these are 1 mm (1/32 in) wider than the head, as the hardware library cuts them (Guess). A head with a washer under it: not in the tables |
 | Cosmetic thread texture | Drawn as dashed lines (helix, and a circle at a tapped hole's mouth) |
 | Depth to the tip instead of the shoulder | FreeCAD measures to the shoulder; Fusion's default to be confirmed with Luca |
 | A hole that follows a **freeform** face (a loft, sweep, patch: Luca's square-to-hexagon loft) | Placed square to the face where clicked, once; it does not follow the face when earlier steps change it (cylinders, cones, spheres and tori do, through `HoleOnFace`). Luca, 2026-10-16: "call it a limitation and continue". The dialog says so when the face is freeform (`hole.on_freeform_face`, scenario `limits_notes` B) |

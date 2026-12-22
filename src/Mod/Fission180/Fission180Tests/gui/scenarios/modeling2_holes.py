@@ -211,7 +211,15 @@ def counterbore():
     if p is None:
         return
     keys = [p.fastener.itemData(i) for i in range(p.fastener.count())]
-    h.check("2 a counterbore holds socket and hex heads", keys == ["socket_head", "hex_head"], keys)
+    # every screw whose head stands up since G-26 (2026-12-22), the socket head first
+    h.check(
+        "2 a counterbore holds the heads that stand up",
+        keys[:2] == ["socket_head", "hex_head"]
+        and "button_head" in keys
+        and "pan_head" in keys
+        and "countersunk" not in keys,
+        keys,
+    )
     h.check(
         "2 the socket head's counterbore: 11 x 6.4",
         abs(p.cbore_diameter.value() - 11.0) < 1e-9 and abs(p.cbore_depth.value() - 6.4) < 1e-9,
