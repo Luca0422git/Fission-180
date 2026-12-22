@@ -89,7 +89,9 @@ beside it.
 | 9 | Parts list on the view, 12 rows on an A4 | The view gives way (smaller, beside the list), balloons spread over all sides and stay inside the frame. Asked for later with no room, the list is refused with the scale and place that make room |
 
 The plain PDF differs from the window's in this: shaded views are drawn by their lines (the answer
-says so), the arrows of a very short dimension stay inside, zone letters stand 0.5 mm aside.
+says so), the arrows of a short dimension stay inside, zone letters, section letters and view labels
+stand up to 1 mm aside. A note in a text box started at the wrong place in the DXF as well and was not
+wrapped in it: both follow the box now.
 
 ## Print, and what was left open before
 
