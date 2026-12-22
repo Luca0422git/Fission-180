@@ -4,6 +4,8 @@ Prints "open lists check BAD ..." for each failure and "... done N" at the end.
 """
 
 import math
+import os
+import tempfile
 
 import FreeCAD as App
 import Part
@@ -172,7 +174,117 @@ def coordinate_system():
     )
 
 
-PARTS = [coordinate_system, text_choices, names_and_order, pipe_sizes, empty_intersection]
+def construction_patterns():
+    """Pattern Type Construction Geometry: planes, axes and points repeated and mirrored."""
+    from fission180 import construct, construct_pattern, pattern, timeline_ops
+
+    doc = App.newDocument("Rows")
+    doc.UndoMode = 1
+    body = bodies.new_body(doc)
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 100, 30, 10
+    doc.recompute()
+    axis = {o.Role: o for o in body.Origin.OriginFeatures}
+    right = ["Face%d" % i for i, f in enumerate(box.Shape.Faces, 1) if f.CenterOfMass.x > 99.9][0]
+    corner = ["Vertex%d" % i for i, v in enumerate(box.Shape.Vertexes, 1) if v.Point.Length < 1e-6][0]
+    plane = construct.make(body, "OffsetPlane", [(axis["YZ_Plane"], "")], {"distance": 10.0})
+    point = construct.make(body, "PointVertex", [(box, corner)])
+    doc.recompute()
+    doc.clearUndos()
+
+    def places(step):
+        found = [d.getGlobalPlacement().Base for d in construct_pattern.copies(step)]
+        return [tuple(round(c, 6) + 0.0 for c in p) for p in found]
+
+    parameters.add_user(doc, "Many", "", "3")
+    options = {
+        "pattern_type": "construction",
+        "objects": [(plane, ""), (point, "")],
+        "direction": (axis["X_Axis"], ""),
+        "quantity": 3,
+        "distance": 20.0,
+        "distribution": "spacing",
+        "expressions": {"quantity": "Many"},
+    }
+    doc.openTransaction("Pattern")
+    step = pattern.build("rectangular", options)
+    doc.recompute()
+    doc.commitTransaction()
+    want = [(30, 0, 0), (20, 0, 0), (50, 0, 0), (40, 0, 0)]
+    check(sorted(places(step)) == sorted(want), "a plane and a point, twice each", places(step))
+    kinds = sorted(d.TypeId for d in construct_pattern.copies(step))
+    check(kinds == ["PartDesign::Plane"] * 2 + ["PartDesign::Point"] * 2, "of their kind", kinds)
+    normal = construct_pattern.copies(step)[0].getGlobalPlacement().Rotation.multVec(V(0, 0, 1))
+    check(abs(abs(normal.x) - 1) < 1e-9, "a copied plane looks the same way", normal)
+    names = [i.name for i in timeline_ops.timeline(doc).items]
+    check(step.Name in names and len(names) == 4, "one step in the timeline", names)
+    construct.update(plane, "OffsetPlane", [(axis["YZ_Plane"], "")], {"distance": 12.0})
+    doc.recompute()
+    check((32, 0, 0) in places(step), "the copies follow the original", places(step))
+    parameters.set_user(doc, "Many", "5")
+    doc.recompute()
+    pattern._follow_components(doc)
+    doc.recompute()
+    check(len(places(step)) == 8, "and a quantity from a parameter", places(step))
+    kind, read = pattern.read(step)
+    check(kind == "rectangular" and read["pattern_type"] == "construction", "read back", read)
+    check([o.Name for o, _s in read["objects"]] == [plane.Name, point.Name], "with its objects")
+    changed = dict(read, expressions={}, quantity=2, suppressed=[])
+    step = pattern.build("rectangular", changed, feature=step)
+    doc.recompute()
+    check(len(places(step)) == 2, "edited to two", places(step))
+    # a sketch on a copy keeps standing when the pattern goes
+    copy = [d for d in construct_pattern.copies(step) if d.TypeId == "PartDesign::Plane"][0]
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    sketch.AttachmentSupport, sketch.MapMode = [(copy, "")], "FlatFace"
+    doc.recompute()
+    check(abs(sketch.getGlobalPlacement().Base.x - 32) < 1e-6, "a sketch on a copy", sketch.Placement)
+    count = len(doc.Objects)
+    timeline_ops.delete(doc, [step.Name])
+    check(len(doc.Objects) == count - 5, "Delete takes the copies along", count - len(doc.Objects))
+    check(not [o for o in doc.Objects if "Invalid" in o.State], "and breaks nothing")
+    doc.undo()
+    doc.recompute()
+    step = [o for o in doc.Objects if construct_pattern.is_construction_pattern(o)][0]
+    check(len(places(step)) == 2, "Undo brings them back", places(step))
+
+    slanted = construct.make(body, "PlaneAtAngle", [(axis["Z_Axis"], "")], {"angle": 30.0})
+    doc.recompute()
+    mirror = pattern.build(
+        "mirror",
+        {"pattern_type": "construction", "objects": [(slanted, ""), (point, "")], "plane": (box, right)},
+    )
+    doc.recompute()
+    check((200, 0, 0) in places(mirror), "a mirrored point", places(mirror))
+    before = slanted.getGlobalPlacement().Rotation.multVec(V(0, 0, 1))
+    copy = [d for d in construct_pattern.copies(mirror) if d.TypeId == "PartDesign::Plane"][0]
+    after = copy.getGlobalPlacement().Rotation.multVec(V(0, 0, 1))
+    check((after - V(-before.x, before.y, before.z)).Length < 1e-9, "a mirrored plane", (before, after))
+    box.Length = 80
+    doc.recompute()
+    check((160, 0, 0) in places(mirror), "it follows the mirror plane", places(mirror))
+    ring = pattern.build(
+        "circular",
+        {
+            "pattern_type": "construction",
+            "objects": [(plane, "")],
+            "axis": (axis["Z_Axis"], ""),
+            "quantity": 4,
+        },
+    )
+    doc.recompute()
+    check((0, 12, 0) in places(ring) and len(places(ring)) == 3, "round an axis", places(ring))
+    path = os.path.join(tempfile.mkdtemp(), "Rows.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    doc.getObject("Box").Length = 60
+    doc.recompute()
+    mirror = doc.getObject("Mirror")
+    check((120, 0, 0) in places(mirror), "saved, opened and changed", places(mirror))
+
+
+PARTS = [construction_patterns, coordinate_system, text_choices, names_and_order, pipe_sizes, empty_intersection]
 
 
 def main():

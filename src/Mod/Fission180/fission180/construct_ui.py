@@ -1327,6 +1327,13 @@ def start(key, picks=None):
 def edit(datum):
     """Timeline / browser double-click on a construction: its own dialog again. A datum
     Fission 180's CONSTRUCT did not make opens FreeCAD's attachment panel."""
+    from . import construct_pattern
+
+    step = construct_pattern.step_of(datum)
+    if step is not None:  # a pattern's copy: the pattern is what can be changed
+        from . import pattern_ui
+
+        return pattern_ui.edit(step)
     info = construct.read(datum)
     if info is None:
         Gui.ActiveDocument.setEdit(datum.Name)
