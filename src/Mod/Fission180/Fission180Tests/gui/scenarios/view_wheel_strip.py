@@ -9,7 +9,9 @@ went to the empty panel. Now (shell.empty_panel_lets_mouse_through):
 1. no command open: the strip is the 3D view's, for the wheel and the clicks;
 2. a command's dialog open (Extrude): the dialog takes the mouse where it is (its OK button);
    a wheel turn on the panel's empty part below it zooms the 3D view (passed on to it);
-3. the dialog closed: the whole strip is the 3D view's again.
+3. the dialog closed: the whole strip is the 3D view's again;
+4. a dialog takes the mouse from its first moment, also when the computer is busy and the
+   panel's own look every 150 ms is late (a click on OK went through to the view).
 What gets the wheel is the widget under the mouse (QApplication.widgetAt), as Qt sends it.
 """
 
@@ -157,8 +159,39 @@ def closed():
     h.check("after the dialog: the whole strip is the 3D view's", strip_is_view())
 
 
-h.run(
-    "view_wheel_strip",
-    [setup, no_command, open_extrude, dialog_open, wheel_below_dialog, zoomed, close_dialog, closed],
-    paced_by="state",
-)
+def late_look():
+    """The panel's look does not come: the dialog must not need it."""
+    from fission180 import shell
+
+    shell._state["empty_panel_timer"].stop()
+    open_extrude()
+
+
+late_look.done = lambda: bool(Gui.Control.activeDialog()) and _ok_button() is not None
+late_look.done_what = "the Extrude dialog to open"
+
+
+def solid_at_once():
+    from fission180 import shell
+
+    try:
+        overlay = shell._right_overlay()
+        h.check(
+            "a dialog takes the mouse without waiting for the panel's look",
+            overlay is not None
+            and not overlay.testAttribute(QtCore.Qt.WA_TransparentForMouseEvents),
+        )
+        h.settle("the dialog to be laid out")
+        dialog_open()
+    finally:
+        shell._state["empty_panel_timer"].start()
+    close_dialog()
+
+
+solid_at_once.done = close_dialog.done
+solid_at_once.done_what = close_dialog.done_what
+
+
+steps = [setup, no_command, open_extrude, dialog_open, wheel_below_dialog, zoomed]
+steps += [close_dialog, closed, late_look, solid_at_once]
+h.run("view_wheel_strip", steps, paced_by="state")

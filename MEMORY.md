@@ -74,6 +74,10 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   same (`locked_pick`), 5 mm off. Test: `scenarios/joints_lit_dot.py` (fails without the fix in
   As-built Joint, Joint Origin and Align). Also fixed: a limit ticked in mid-preview took the
   swing's value (`_Limits._toggled`), Esc of a limit drag begun in mid-preview left the part there.
+- [x] **dialogs_small_solid "OK is not in sight (over it: QOpenGLWidget)"** (GitHub run 50980333106, another
+  dialog each try): the empty Tasks panel passes the mouse on to the view, and only a 150 ms timer ended
+  that when a dialog opened. Now the dialog's arrival in the panel ends it (`shell._panel_filled`).
+  Test: `view_wheel_strip` with the timer stopped.
 - [ ] **Release 4.5.3**: CI green on the final commit, then the patch release; then check the release page
   and that `Release` moved.
 - [ ] **Small leftovers of the hunt (known, not urgent):** a two-direction pattern keeps its left-out copies by

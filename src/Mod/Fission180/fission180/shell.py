@@ -791,7 +791,11 @@ class _PanelForward(QtCore.QObject):
 
     def eventFilter(self, obj, event):
         try:
+            if not isinstance(event, QtCore.QEvent):
+                return False  # (see _OverlayTitleWatcher.eventFilter)
             kind = event.type()
+            if kind == QtCore.QEvent.ChildAdded:
+                _panel_filled()
             if kind not in _FORWARDED:
                 return False
             point = event.globalPosition().toPoint()
@@ -838,6 +842,15 @@ class _PanelForward(QtCore.QObject):
             self.pressed = None
             warn("interface: the Tasks panel: %s" % exc)
             return False
+
+
+def _panel_filled():
+    """A command's dialog is being put into the Tasks panel: it takes the mouse from its first
+    moment. With the timer alone a click on it in the first 150 ms (longer on a busy computer)
+    went through to the 3D view and picked what was behind OK."""
+    overlay = _right_overlay()
+    if overlay is not None and overlay.testAttribute(QtCore.Qt.WA_TransparentForMouseEvents):
+        overlay.setAttribute(QtCore.Qt.WA_TransparentForMouseEvents, False)
 
 
 def empty_panel_lets_mouse_through():

@@ -138,6 +138,8 @@ itself when a newer one is out.
   land on the edge next to it, and the part then moved a few mm when a limit was set.
 - A joint limit ticked while Preview Motion plays starts where the part stands, not where the preview
   has it.
+- **A quick click on OK right after a dialog opens is the dialog's**; on a busy computer it went
+  through to the 3D view behind it.
 - Ctrl+Z of a joint or a step no longer rebuilds parts it has nothing to do with.
 - Rolled back, a new sketch or feature goes in at the marker. Deleting several things is one Undo
   step. Undo after an edit that broke later steps brings them all back.
