@@ -1150,7 +1150,7 @@ EXAMPLES = [
         "tool": "export_drawing",
         "setup": "drawing",
         "args": {"format": "dxf", "path": "{tmp}/plate.dxf"},
-        "note": "the drawing as DXF (PDF needs the window)",
+        "note": "the drawing as DXF",
     },
     # -- view -----------------------------------------------------------------------------------
     {

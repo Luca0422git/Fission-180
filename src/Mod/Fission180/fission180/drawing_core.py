@@ -286,7 +286,7 @@ AUTO_GAP = 25.0  # mm of paper between automatic views (room for dimensions and 
 AUTO_KINDS = ("Top", "Right", "FrontTopRight")  # the views Automatic adds to the base view
 
 
-def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP):
+def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP, whole=None, title=None):
     """Fusion's Automatic views: where the base view, the view from above, the view from
     the right and an isometric view go, and at which scale, so that none overlaps another
     and all stay inside `area` (x0, y0, x1, y1 in page mm). base / top / right / iso are
@@ -295,6 +295,9 @@ def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP):
     Third angle: base bottom left, Top above it, Right beside it, the isometric view in the
     top right corner; first angle mirrors both ways. The scale is the largest standard one
     at which the block of four fits (the smallest one when even that does not fit).
+    whole, title: the free paper down to the frame and the title block's rectangle. With them a
+    bigger scale is taken when the three views fit beside the title block and the isometric one
+    in any free place (a part stood at 1:4 on a sheet that was mostly empty).
     Returns {"scale", "views": {"Base" | "Top" | "Right" | "FrontTopRight": (x, y)},
     "rects": {the same: (x0, y0, x1, y1)}, "fits"}."""
     x0, y0, x1, y1 = area
@@ -326,11 +329,75 @@ def automatic_layout(base, top, right, iso, area, projection, gap=AUTO_GAP):
         "FrontTopRight": (xs[1], ys[1]),
     }
     sizes = {"Base": base, "Top": top, "Right": right, "FrontTopRight": iso}
+    if whole is not None:
+        for value in values:
+            if fits and value <= scale:
+                break
+            found = _roomier(sizes, value, gap, projection, whole, title)
+            if found:
+                scale, fits, views = value, True, found
+                break
     rects = {}
     for name, (x, y) in views.items():
         w, h = sizes[name][0] * scale, sizes[name][1] * scale
         rects[name] = (x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0)
     return {"scale": scale, "views": views, "rects": rects, "fits": fits}
+
+
+def _round_spot(x, y, size):
+    return x - size[0] / 2.0, y - size[1] / 2.0, x + size[0] / 2.0, y + size[1] / 2.0
+
+
+def _steps(low, high, count):
+    """Places from low to high, the middle first and then outwards."""
+    if high < low:
+        return []
+    middle, reach = (low + high) / 2.0, (high - low) / 2.0
+    out = [middle]
+    for i in range(1, count + 1):
+        out += [middle - reach * i / count, middle + reach * i / count]
+    return out
+
+
+def _roomier(sizes, scale, gap, projection, whole, title):
+    """The places of automatic_layout's four views at `scale` on the paper `whole` beside the
+    title block (rectangle or None), or None: the base, top and right views in line with each
+    other, the isometric one where there is room, as near its corner as can be."""
+    s = {k: (w * scale, h * scale) for k, (w, h) in sizes.items()}
+    base, top, right, iso = (s[k] for k in ("Base", "Top", "Right", "FrontTopRight"))
+    x0, y0, x1, y1 = whole
+    flip = -1.0 if projection == "First angle" else 1.0
+    dx = flip * (base[0] / 2.0 + gap + right[0] / 2.0)
+    dy = flip * (base[1] / 2.0 + gap + top[1] / 2.0)
+    three = [(0.0, 0.0, base), (0.0, dy, top), (dx, 0.0, right)]
+    left = min(x - z[0] / 2.0 for x, _y, z in three)
+    low = min(y - z[1] / 2.0 for _x, y, z in three)
+    far = max(x + z[0] / 2.0 for x, _y, z in three)
+    high = max(y + z[1] / 2.0 for _x, y, z in three)
+    keep_off = [title] if title else []
+    for by in _steps(y0 - low, y1 - high, 6):
+        for bx in _steps(x0 - left, x1 - far, 6):
+            rects = [_round_spot(bx + x, by + y, z) for x, y, z in three]
+            if any(rects_overlap(r, k, gap / 2.0) for r in rects for k in keep_off):
+                continue
+            want = (bx + dx, by + dy)
+            best = None
+            for iy in _steps(y0 + iso[1] / 2.0, y1 - iso[1] / 2.0, 12):
+                for ix in _steps(x0 + iso[0] / 2.0, x1 - iso[0] / 2.0, 12):
+                    spot = _round_spot(ix, iy, iso)
+                    if any(rects_overlap(spot, r, gap / 2.0) for r in rects + keep_off):
+                        continue
+                    away = math.hypot(ix - want[0], iy - want[1])
+                    if best is None or away < best[0]:
+                        best = (away, (ix, iy))
+            if best:
+                return {
+                    "Base": (bx, by),
+                    "Top": (bx, by + dy),
+                    "Right": (bx + dx, by),
+                    "FrontTopRight": best[1],
+                }
+    return None
 
 
 def rects_overlap(a, b, margin=0.0):
@@ -1582,7 +1649,9 @@ def balloon_layout(
 
     Each balloon goes out of the view's `box` (x0, y0, x1, y1) on the side nearest its
     anchor that has room: a side is passed over when another view (`blocked`, rectangles)
-    or the edge of `area` is nearer than a balloon needs. Along a side the balloons keep
+    or the edge of `area` is nearer than a balloon needs, or when it is full (twelve balloons of
+    a small view ran off the sheet on one side): a side reaches past the view's ends as far as
+    nothing is in the way. Along a side the balloons keep
     the order of their anchors (so the leaders do not cross) and at least `size` between
     their middles. With no free side at all the nearest side is used all the same. Two leaders
     that would still cross (of different sides) change places. `runs`: for each anchor "level"
@@ -1606,12 +1675,46 @@ def balloon_layout(
         return not any(rects_overlap(strip, other) for other in blocked)
 
     usable = [side for side in order if free(side)] or list(order)
-    chosen = []
-    for ax, ay in anchors:
+
+    def reach(side):
+        """From where to where balloons can stand along a side: its own length and on to the
+        first thing in the way, or the area's edge."""
+        upright = side in ("left", "right")
+        k = 1 if upright else 0
+        lo, hi = box[k], box[k + 2]
+        if area is None:
+            return lo, hi
+        lane = strips[side]
+        low, high = min(area[k] + size / 2.0, lo), max(area[k + 2] - size / 2.0, hi)
+        for other in blocked:
+            across = 1 - k
+            if other[across] < lane[across + 2] and other[across + 2] > lane[across]:
+                if other[k] >= hi - 1e-9:
+                    high = max(hi, min(high, other[k] - size / 2.0))
+                elif other[k + 2] <= lo + 1e-9:
+                    low = min(lo, max(low, other[k + 2] + size / 2.0))
+        if not upright:  # (not into the corners the balloons at the left and right may take)
+            low = x0 - gap + size if "left" in usable else low
+            high = x1 + gap - size if "right" in usable else high
+        return low, high
+
+    ways = {side: reach(side) for side in order}
+    pitch = {s: size if s in ("left", "right") else size + 2.0 * BALLOON_ELBOW for s in order}
+    room = {s: int(max(0.0, ways[s][1] - ways[s][0]) / pitch[s] + 1e-6) + 1 for s in order}
+    wishes = []
+    for i, (ax, ay) in enumerate(anchors):
         distance = {"left": ax - x0, "right": x1 - ax, "bottom": ay - y0, "top": y1 - ay}
-        chosen.append(min(usable, key=lambda side: (round(distance[side], 3), order.index(side))))
+        near = sorted(usable, key=lambda side: (round(distance[side], 3), order.index(side)))
+        wishes.append((round(distance[near[0]], 3), i, near))
+    if area is None:
+        room = dict.fromkeys(order, len(anchors))  # (no paper to run off)
+    chosen = [None] * len(anchors)
+    for _near, i, near in sorted(wishes):  # (the nearest of all have the first choice)
+        side = next((s for s in near if room[s] > 0), near[0])
+        chosen[i] = side
+        room[side] -= 1
     spots = [None] * len(anchors)
-    for side in order:
+    for side in sorted(order, key=lambda s: s not in ("left", "right")):
         members = [i for i in range(len(anchors)) if chosen[i] == side]
         if not members:
             continue
@@ -1626,18 +1729,17 @@ def balloon_layout(
                 aside = size if upright else size + 2.0 * BALLOON_ELBOW
                 wanted[i] += aside if wanted[i] < (lo + hi) / 2.0 else -aside
         members.sort(key=lambda i: (wanted[i], i))
-        places = spread([wanted[i] for i in members], lo, hi, step)
         line = {"left": x0 - gap, "right": x1 + gap, "bottom": y0 - gap, "top": y1 + gap}[side]
+        if (len(members) - 1) * step > hi - lo:
+            lo, hi = ways[side]
+        if not upright:  # (an upright row that reaches past the corner stands in the way there)
+            beside = [s[0] for s in spots if s and abs(s[1] - line) < size]
+            lo = max([lo] + [x + size for x in beside if x < x0])
+            hi = min([hi] + [x - size for x in beside if x > x1])
+        places = spread([wanted[i] for i in members], lo, hi, step)
         places = _off_the_rest(places, line, upright, step, blocked, area)
         for i, value in zip(members, places):
-            if side == "left":
-                spots[i] = (x0 - gap, value)
-            elif side == "right":
-                spots[i] = (x1 + gap, value)
-            elif side == "bottom":
-                spots[i] = (value, y0 - gap)
-            else:
-                spots[i] = (value, y1 + gap)
+            spots[i] = (line, value) if upright else (value, line)
     return _uncrossed(anchors, spots)
 
 
