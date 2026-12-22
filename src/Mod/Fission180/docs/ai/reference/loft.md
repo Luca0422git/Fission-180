@@ -73,5 +73,6 @@ Done: AI: Loft. Its id is 'Loft1'. Bodies now: Body1: 14619.6 mm3, 30 x 30 x 25 
 ## See also
 
 - Recipe: [lofted handle](fission180://docs/recipes/lofted-handle.md)
+- Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
 - Golden models built with its steps (read one with docs_read golden/<id>): `sf_loft_centerline_ends`, `sf_loft_centerline_torus`, `sf_loft_closed_direction`, `sf_loft_cone_point`, `sf_loft_cut_cone`, `sf_loft_cut_two_bodies`, `sf_loft_edit_intersect`, `sf_loft_ends_direction`, `sf_loft_ends_direction_weight`, `sf_loft_ends_dome`, `sf_loft_ends_face_curvature`, `sf_loft_ends_face_tangent` and 10 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

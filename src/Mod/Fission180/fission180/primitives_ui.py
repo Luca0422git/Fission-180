@@ -977,6 +977,8 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         self.info.setStyleSheet("color: #8cc4ff;")
         form.addRow(self.info)
         self._build_fields(form)
+        if self.HAS_OFFSET:
+            self._build_offset(form)
         self.operation = combo(OPERATION_LABELS, self.options["operation"], "Fission180Operation")
         form.addRow("Operation", self.operation)
         # Bodies to Cut: every body in the way (Fusion's Objects To Cut)
@@ -999,6 +1001,24 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         except Exception:
             pass
         self.operation.activated.connect(self._operation_picked)
+
+    # Box, Cylinder, Sphere, Torus: how far above (below 0: under) its plane the shape starts.
+    # Its row shows once the shape is placed: the clicks are on the plane itself.
+    HAS_OFFSET = False
+
+    def _build_offset(self, form):
+        self.offset, self.offset_label = self.distance_field(
+            form, "Offset", "offset", name="Fission180%s_offset" % self.title
+        )
+        tip = "How far above its plane the %s starts. Below 0: under the plane." % self.title.lower()
+        self.offset.widget.setToolTip(tip)
+        self._show_offset()
+
+    def _show_offset(self):
+        self.offset.set_value(float(self.options.get("offset") or 0.0))
+        shown = self.state == "ready" or self.editing
+        self.offset.widget.setVisible(shown)
+        self.offset_label.setVisible(shown)
 
     def distance_field(self, form, label, key, unit="mm", name=""):
         field = DistanceField(
@@ -1023,7 +1043,9 @@ class PlacedPanel(extrude_finish.SaysWhy, Panel, value_limits.LimitedValues):
         return field, caption
 
     FORMULA_KEYS = ()  # fields where a typed parameter / formula keeps driving the value
-    NO_LIMIT_KEYS = ()  # fields never held at a limit (whole numbers: a bisection needs any value)
+    # Fields never held at a limit: refused with the reason (Offset; whole numbers: a bisection
+    # needs any value).
+    NO_LIMIT_KEYS = ("offset",)
     # Where numbers typed over the 3D view go: while placing, the first of these not typed
     # yet; afterwards the field of the arrow dragged last, else READY_KEY.
     TYPE_ORDER = ()
@@ -2214,7 +2236,8 @@ def _plain(text):
 # -- Box ---------------------------------------------------------------------------------------------------------
 class BoxPanel(PlacedPanel):
     COUNTS_FRONT = True
-    FORMULA_KEYS = ("length", "width", "height")
+    HAS_OFFSET = True
+    FORMULA_KEYS = ("length", "width", "height", "offset")
     TYPE_ORDER = ("length", "width", "height")
     READY_KEY = "height"
     title = "Box"
@@ -2238,6 +2261,7 @@ class BoxPanel(PlacedPanel):
             self.length.set_value(self.options["length"])
             self.width.set_value(self.options["width"])
             self.height.set_value(self.options["height"])
+            self._show_offset()
             set_combo(self.operation, self.options["operation"])
         finally:
             self._quiet = False
@@ -2247,6 +2271,7 @@ class BoxPanel(PlacedPanel):
         self.options["length"] = abs(self.length.value())
         self.options["width"] = abs(self.width.value())
         self.options["height"] = self.height.value()
+        self.options["offset"] = self.offset.value()
 
     def _corner(self, first, mouse):
         """The opposite corner for the mouse at `mouse`: a typed Length / Width wins (the
@@ -2351,7 +2376,8 @@ class BoxPanel(PlacedPanel):
 # -- Cylinder ----------------------------------------------------------------------------------------------------
 class CylinderPanel(PlacedPanel):
     COUNTS_FRONT = True
-    FORMULA_KEYS = ("diameter", "height")
+    HAS_OFFSET = True
+    FORMULA_KEYS = ("diameter", "height", "offset")
     TYPE_ORDER = ("diameter", "height")
     READY_KEY = "height"
     CIRCLE_KEY = "diameter"
@@ -2378,6 +2404,7 @@ class CylinderPanel(PlacedPanel):
         try:
             self.diameter.set_value(self.options["diameter"])
             self.height.set_value(self.options["height"])
+            self._show_offset()
             set_combo(self.operation, self.options["operation"])
         finally:
             self._quiet = False
@@ -2386,6 +2413,7 @@ class CylinderPanel(PlacedPanel):
     def _collect(self):
         self.options["diameter"] = abs(self.diameter.value())
         self.options["height"] = self.height.value()
+        self.options["offset"] = self.offset.value()
 
     def _outline(self, points, mouse):
         return self._circle_outline(points, mouse)
@@ -2421,7 +2449,8 @@ class CylinderPanel(PlacedPanel):
 # -- Sphere --------------------------------------------------------------------------------------------------------
 class SpherePanel(PlacedPanel):
     COUNTS_FRONT = True
-    FORMULA_KEYS = ("diameter",)
+    HAS_OFFSET = True
+    FORMULA_KEYS = ("diameter", "offset")
     TYPE_ORDER = ("diameter",)
     READY_KEY = "diameter"
     title = "Sphere"
@@ -2440,6 +2469,7 @@ class SpherePanel(PlacedPanel):
         self._quiet = True
         try:
             self.diameter.set_value(self.options["diameter"])
+            self._show_offset()
             set_combo(self.operation, self.options["operation"])
         finally:
             self._quiet = False
@@ -2447,6 +2477,7 @@ class SpherePanel(PlacedPanel):
 
     def _collect(self):
         self.options["diameter"] = abs(self.diameter.value())
+        self.options["offset"] = self.offset.value()
 
     def _outline(self, points, mouse):
         return cross_points(mouse[0], mouse[1], self._mark())
@@ -2483,7 +2514,8 @@ class SpherePanel(PlacedPanel):
 # -- Torus ----------------------------------------------------------------------------------------------------------
 class TorusPanel(PlacedPanel):
     COUNTS_FRONT = True
-    FORMULA_KEYS = ("inner_diameter", "torus_diameter")
+    HAS_OFFSET = True
+    FORMULA_KEYS = ("inner_diameter", "torus_diameter", "offset")
     TYPE_ORDER = ("inner_diameter", "torus_diameter")
     READY_KEY = "torus_diameter"
     CIRCLE_KEY = "inner_diameter"
@@ -2514,6 +2546,7 @@ class TorusPanel(PlacedPanel):
             self.inner.set_value(self.options["inner_diameter"])
             self.tube.set_value(self.options["torus_diameter"])
             set_combo(self.position, self.options["position"])
+            self._show_offset()
             set_combo(self.operation, self.options["operation"])
         finally:
             self._quiet = False
@@ -2523,6 +2556,7 @@ class TorusPanel(PlacedPanel):
         self.options["inner_diameter"] = abs(self.inner.value())
         self.options["torus_diameter"] = abs(self.tube.value())
         self.options["position"] = self.position.currentData()
+        self.options["offset"] = self.offset.value()
 
     def _outline(self, points, mouse):
         return self._circle_outline(points, mouse)

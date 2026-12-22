@@ -56,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Done: rigid group 'Rigid Group 1' (id 'RigidGroup') locks Arm, Stop together where they stand; they now move as one. The 3 bodies' sizes and places are as before.
+Done: rigid group 'Rigid Group 1' (id 'RigidGroup') locks Arm, Stop together where they stand; they now move as one.
 ```
 
 ## More argument examples
