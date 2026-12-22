@@ -161,4 +161,5 @@ used in an empty design say in plain words what is missing.
   workshop needs, and pictures cut open.
 - A hole that is not on the face it was asked on is refused; answers say which face, from where to where.
 - "Make the holes fit M5" makes them fit M5.
+- When Claude rebuilds a part beside the original, a hole made too early is refused; it was drilled into the original.
 - STL files with round parts come back as true cylinders and holes, equal domes as one dome and a pattern.
