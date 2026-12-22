@@ -1,0 +1,526 @@
+{
+  "id": "deep_edit_motor_bracket",
+  "title": "A motor bracket: its width changed 20 steps later",
+  "tags": [
+    "reference-stability",
+    "edit",
+    "bracket"
+  ],
+  "steps": [
+    {
+      "op": "sketch",
+      "id": "s1",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              0,
+              0
+            ],
+            [
+              70,
+              0
+            ],
+            [
+              70,
+              6
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              6,
+              60
+            ],
+            [
+              0,
+              60
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e1",
+      "profile": "s1",
+      "distance": 50,
+      "operation": "new_body",
+      "flip": true
+    },
+    {
+      "op": "blend_fillet",
+      "id": "f1",
+      "edges": {
+        "type": "line",
+        "parallel": [
+          0,
+          1,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "x",
+            "value": 6
+          },
+          {
+            "axis": "z",
+            "value": 6
+          }
+        ]
+      },
+      "radius": 5
+    },
+    {
+      "op": "blend_fillet",
+      "id": "f2",
+      "edges": {
+        "type": "line",
+        "parallel": [
+          0,
+          0,
+          1
+        ],
+        "count": 2,
+        "at": [
+          {
+            "axis": "x",
+            "value": 70
+          }
+        ]
+      },
+      "radius": 8
+    },
+    {
+      "op": "blend_fillet",
+      "id": "f3",
+      "edges": {
+        "type": "line",
+        "parallel": [
+          1,
+          0,
+          0
+        ],
+        "count": 2,
+        "at": [
+          {
+            "axis": "z",
+            "value": 60
+          }
+        ]
+      },
+      "radius": 8
+    },
+    {
+      "op": "sketch",
+      "id": "s2",
+      "plane": "XY",
+      "geometry": [
+        {
+          "slot": [
+            48,
+            25,
+            60,
+            25,
+            6
+          ]
+        }
+      ],
+      "offset": 6,
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 6
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e2",
+      "profile": "s2",
+      "distance": 6,
+      "operation": "cut",
+      "flip": true
+    },
+    {
+      "op": "sketch",
+      "id": "s3",
+      "plane": "YZ",
+      "geometry": [
+        {
+          "circle": [
+            25,
+            40,
+            11
+          ]
+        }
+      ],
+      "offset": 6,
+      "face": {
+        "type": "plane",
+        "normal": [
+          1,
+          0,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "x",
+            "value": 6
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e3",
+      "profile": "s3",
+      "distance": 6,
+      "operation": "cut",
+      "flip": true
+    },
+    {
+      "op": "blend_chamfer",
+      "id": "c1",
+      "edges": {
+        "type": "circle",
+        "radius": 11,
+        "count": 1,
+        "at": [
+          {
+            "axis": "x",
+            "value": 6
+          }
+        ]
+      },
+      "distance": 1
+    },
+    {
+      "op": "sketch",
+      "id": "s4",
+      "plane": "YZ",
+      "geometry": [
+        {
+          "circle": [
+            15,
+            30,
+            1.6
+          ]
+        },
+        {
+          "circle": [
+            15,
+            50,
+            1.6
+          ]
+        },
+        {
+          "circle": [
+            35,
+            30,
+            1.6
+          ]
+        },
+        {
+          "circle": [
+            35,
+            50,
+            1.6
+          ]
+        }
+      ],
+      "offset": 6,
+      "face": {
+        "type": "plane",
+        "normal": [
+          1,
+          0,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "x",
+            "value": 6
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e4",
+      "profile": "s4",
+      "distance": 6,
+      "operation": "cut",
+      "flip": true
+    },
+    {
+      "op": "sketch",
+      "id": "s5",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              6,
+              6
+            ],
+            [
+              26,
+              6
+            ],
+            [
+              6,
+              26
+            ]
+          ]
+        }
+      ],
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          -1,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "y",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e5",
+      "profile": "s5",
+      "distance": 4,
+      "operation": "join",
+      "flip": true
+    },
+    {
+      "op": "sketch",
+      "id": "s6",
+      "plane": "XZ",
+      "geometry": [
+        {
+          "polyline": [
+            [
+              6,
+              6
+            ],
+            [
+              26,
+              6
+            ],
+            [
+              6,
+              26
+            ]
+          ]
+        }
+      ],
+      "offset": -50,
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          1,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "y",
+            "value": 50
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e6",
+      "profile": "s6",
+      "distance": 4,
+      "operation": "join"
+    },
+    {
+      "op": "sketch",
+      "id": "s7",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            36,
+            15,
+            2
+          ]
+        },
+        {
+          "circle": [
+            36,
+            35,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "op": "extrude",
+      "id": "e7",
+      "profile": "s7",
+      "distance": 6,
+      "operation": "cut"
+    },
+    {
+      "op": "sketch",
+      "id": "s8",
+      "plane": "XY",
+      "geometry": [
+        {
+          "circle": [
+            36,
+            15,
+            4
+          ]
+        },
+        {
+          "circle": [
+            36,
+            35,
+            4
+          ]
+        }
+      ],
+      "offset": 6,
+      "face": {
+        "type": "plane",
+        "normal": [
+          0,
+          0,
+          1
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "z",
+            "value": 6
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e8",
+      "profile": "s8",
+      "distance": 3,
+      "operation": "cut",
+      "flip": true
+    },
+    {
+      "op": "blend_chamfer",
+      "id": "c2",
+      "edges": {
+        "type": "line",
+        "parallel": [
+          0,
+          1,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "x",
+            "value": 0
+          },
+          {
+            "axis": "z",
+            "value": 0
+          }
+        ]
+      },
+      "distance": 1
+    },
+    {
+      "op": "sketch",
+      "id": "s9",
+      "plane": "YZ",
+      "geometry": [
+        {
+          "rect": [
+            15,
+            10,
+            35,
+            20
+          ]
+        }
+      ],
+      "face": {
+        "type": "plane",
+        "normal": [
+          -1,
+          0,
+          0
+        ],
+        "count": 1,
+        "at": [
+          {
+            "axis": "x",
+            "value": 0
+          }
+        ]
+      }
+    },
+    {
+      "op": "extrude",
+      "id": "e9",
+      "profile": "s9",
+      "distance": 1,
+      "operation": "cut"
+    },
+    {
+      "op": "check",
+      "expect": {
+        "volume": 34982.6459498031,
+        "solids": 1,
+        "source": "analytic"
+      }
+    },
+    {
+      "op": "edit",
+      "target": "e1",
+      "set": {
+        "distance": 95
+      }
+    }
+  ],
+  "expect": {
+    "volume": 68681.57301598099,
+    "bbox": [
+      0,
+      0,
+      0,
+      70,
+      95,
+      60
+    ],
+    "solids": 1,
+    "source": "analytic",
+    "note": "Outline 2.3: a part edited at step 2 after 21 more steps (G-01). Hand: the L (744 mm2) times its width, plus the 5 mm round in the corner, less four 8 mm outside corners, a slot 12 x 6, the motor's bore (radius 11, 1 mm bevel) and four screws, plus two 4 mm gussets (200 mm2 less the round's section), less two counterbored holes, the back edge's 1 mm bevel and a label 20 x 10 x 1. Width 50, then 95: the second gusset sits on the far side and goes with it."
+  }
+}
