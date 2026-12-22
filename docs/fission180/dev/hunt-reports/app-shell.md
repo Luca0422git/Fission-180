@@ -1,0 +1,30 @@
+# Hunt: the application around the modelling (2026-12-22)
+
+A stranger who knows Fusion, in the first hour: Home, tabs, saving, keys, menus, preferences,
+messages. Driven with the X server's own mouse and keyboard in the real window (1366x768,
+1920x1080), in Neon, Dark and Light. Base: `next/merge2`; branch: `next/shell`.
+
+"Autodesk" in the table: Autodesk's "Fusion keyboard shortcuts reference" and its blog on keyboard
+shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be opened here).
+
+## What was tried
+
+| What | Expected | What happened | State |
+|---|---|---|---|
+| First start: Home, New design, Create Sketch, R, E, 10, Enter, Ctrl+S, a name | works | works; the Save dialog names the folder, the version is v1 | ok |
+| A second design with a name that is taken | says so | "There is already a design called Bracket in this folder. Choose another name." | ok |
+| Ctrl+Tab | next open tab, in order (Autodesk) | went to and fro between the last two designs | fixed (`keys_fusion_list` G) |
+| E, M, I, Q, Ctrl+Z, F6... with Home in front, a design open behind | nothing, or a word | Extrude's dialog opened over Home; Ctrl+Z took back a step of the design nobody saw | fixed: "Extrude works in a design: open one, or click New design." (A) |
+| Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Tab right after Home was shown | work | nothing: Home's search box had the keyboard, and FreeCAD drops every shortcut while a one-line text box has it | fixed: Home's page has the keyboard, and the keys with Ctrl a text box has no use for run (A) |
+| L, C, R... in a design with no sketch open | a new sketch, then the tool (Autodesk's blog) | "cannot start here (it needs something selected or another kind of design)" | fixed: Create Sketch asks for the plane (a flat face that is selected is taken), then the tool draws (C) |
+| V, Shift+J, Ctrl+[, Ctrl+], Ctrl++, Ctrl+- | Toggle Visibility, As-built Joint, workspace up / down, zoom (Autodesk) | nothing | fixed (D, E, F) |
+| T, O, P outside a sketch; J with one body | says what is missing | "it needs something selected or another kind of design" | fixed: "Trim works inside a sketch: ...", "Joint cannot start now. Needs two bodies or components in the design." (C, F) |
+| Delete right after New design | "select what to delete" | FreeCAD had left the new, empty body selected: Delete took it away | fixed (B) |
+| Shift+H (Autodesk Assistant), Ctrl+Alt+A (comments) | need Autodesk's cloud | nothing | left out |
+| Ctrl+W | not in Autodesk's list | nothing | left as it is |
+| `drawing_deleted_hole`: "said in one plain sentence []" (GitHub, run 51024792666) | - | the test: the sentence comes with the sheet's later look (up to 1.5 s after the hole went), the check did not wait for it | fixed: the step waits for the sentence |
+
+## Next
+
+(kept up to date, for whoever goes on)
+

@@ -30,7 +30,8 @@ def normalise(key):
     text = (key or "").replace(" ", "").upper()
     if not text:
         return ""
-    parts = [ALIASES.get(p, p) for p in text.split("+") if p]
+    plus = ["+"] if text == "+" or text.endswith("++") else []  # (Ctrl++: the key itself)
+    parts = [ALIASES.get(p, p) for p in text.split("+") if p] + plus
     mods = [m for m in MODIFIERS if m in parts]
     rest = [p for p in parts if p not in MODIFIERS]
     return "+".join(mods + rest)
@@ -41,6 +42,8 @@ def is_single_key(key):
     text = normalise(key)
     if not text or "," in (key or ""):
         return False
+    if text == "+" or text.endswith("++"):
+        text = text[:-1] + "PLUS"
     return len([p for p in text.split("+") if p not in MODIFIERS]) == 1
 
 

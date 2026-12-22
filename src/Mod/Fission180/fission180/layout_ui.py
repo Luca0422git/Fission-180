@@ -174,6 +174,26 @@ def upload():
     versions_ui.panel().upload_file()
 
 
+def step_tab(by):
+    from . import doc_tabs
+
+    doc_tabs.step(by)
+
+
+def step_workspace(by):
+    """Ctrl+[ (-1) and Ctrl+] (1): the workspace above / below in the workspace menu's list (it
+    ends there: no way round)."""
+    from . import ribbon_ui, workspace_switch
+
+    if App.ActiveDocument is None or _home() is not None:
+        commands.tell("Open a design first: a workspace shows a design.")
+        return
+    names = [name for name, _label in ribbon_ui.WORKSPACES]
+    at = names.index(workspace_switch.current()) + by
+    if 0 <= at < len(names):
+        ribbon_ui.switch_workspace(names[at])
+
+
 def _toggle(shown, show):
     return lambda: show(not shown())
 
@@ -226,6 +246,30 @@ COMMANDS = {
         "Fission 180 over the whole screen, or back to a window (Ctrl+Shift+F)",
         "nav_fit",
         toggle_full_screen,
+    ),
+    "Fission180_NextTab": _command(
+        "Next Tab",
+        "Bring the next open design to the front (Ctrl+Tab)",
+        "nav_display",
+        lambda: step_tab(1),
+    ),
+    "Fission180_PreviousTab": _command(
+        "Previous Tab",
+        "Bring the open design before this one to the front (Ctrl+Shift+Tab)",
+        "nav_display",
+        lambda: step_tab(-1),
+    ),
+    "Fission180_NextWorkspace": _command(
+        "Next Workspace",
+        "Go to the next workspace of the workspace menu (Ctrl+])",
+        "nav_display",
+        lambda: step_workspace(1),
+    ),
+    "Fission180_PreviousWorkspace": _command(
+        "Previous Workspace",
+        "Go to the workspace above this one in the workspace menu (Ctrl+[)",
+        "nav_display",
+        lambda: step_workspace(-1),
     ),
     "Fission180_Upload": _command(
         "Upload",
