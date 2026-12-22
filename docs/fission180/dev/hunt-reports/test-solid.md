@@ -82,6 +82,11 @@ early step, undo and redo, save, close, open and an STL export:
     (`Gui/ProgressBar.cpp`). They wait now, also those pressed right after Finish Sketch (`preview.keys_wait`; with
     a mouse button down nothing changes). Esc pressed during a preview now cancels the dialog after it, FreeCAD's
     question to stop the recompute no longer comes there. Check: `typing_while_preview` (fails without it).
+16. **Finish Sketch moved away from under the mouse.** With a polygon, rectangle or circle tool the palette's button
+    is 114 px further down; after Esc it went back up to 0.3 s later. A click in between hit nothing, the sketch
+    stayed open. It moves at once now (`sketch_palette._CursorChanges`). Check: `sketch_finish_stays`.
+17. **A double-click in the VIEW workspace (or two trigger pulls in VR) opened a step for editing.** View only looks
+    (`view_edit_ui._free`). Check: `view_workspace_clicks` F and G.
 
 ## Closed already
 
@@ -105,6 +110,9 @@ None: nothing was found that somebody else had fixed meanwhile.
 - Shell works out a vase twice per value (10 to 15 s).
 - A circle held on an axis only moved 0.026 mm when a tangent line snapped to it; dimensioned it stays.
 - The browser says "Plane 1", dialogs say "Plane1".
+
+- `replay_solid_wrench` on one core with 5 busy loops still loses the double-click on a size (`d_smaller`); with the
+  usual stress (2 loops) it passes. Not looked into.
 
 ## Tests run
 
@@ -141,6 +149,8 @@ Ran 7042 tests in 2232.914s: FAILED (failures=2, skipped=24)   (both test_ai_doc
 - Hole: X and Y are the design's own on parts drawn on the front or side plane.
 - Extrude: rings drawn over a round face's edge, and openings in a face, can be picked.
 - Split Body: the origin plane you click is the one that is taken.
+- Finish Sketch no longer jumps away when a drawing tool ends.
+- A double-click in the View workspace no longer opens a feature.
 - A quick typist loses no digits any more while a slow preview is computed.
 - A parameter's name can be typed right over the 3D view while a dialog is open.
 - Sizes of circles round one centre no longer cover each other.
