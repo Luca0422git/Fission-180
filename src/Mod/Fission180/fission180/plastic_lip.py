@@ -59,6 +59,10 @@ class LipError(ValueError):
     """A lip cannot be built; the message says why and what to try."""
 
 
+class NotFlatError(LipError):
+    """The picked edges are on no flat rim (they may be on a curved or stepped one)."""
+
+
 def _not_one_chain(edges):
     """Why the picked edges are no rim: how many chains they make (the whole top of a shelled
     box: its outer and its inner outline)."""
@@ -82,7 +86,9 @@ def _not_one_chain(edges):
 class Rim:
     """The picked edges as one wire on the flat rim face (design coordinates): wire, closed,
     face (the rim), normal (out of the material), side (+1/-1: the offset sign towards the
-    rim face), wall (about the rim's width)."""
+    rim face), wall (about the rim's width). A rim that is not flat: plastic_lip_curved."""
+
+    curved = False
 
     def __init__(self, shape, edges):
         import Part
@@ -151,6 +157,7 @@ class Rim:
             m = face.normalAt(0.5 * (u0 + u1), 0.5 * (v0 + v1))
             return V(m.x, m.y, m.z)
 
+        rims = []
         for first in planar_faces(edges[0]):
             n0 = normal(first)
             origin = first.Vertexes[0].Point
@@ -167,12 +174,32 @@ class Rim:
                 if not any(found.isSame(f) for f in chosen):
                     chosen.append(found)
             else:
-                self.faces = chosen
-                return first
-        raise LipError(
+                rims.append((first, chosen))
+        if rims:
+            # a straight edge lies on the wall beside it as well: the rim is the narrow one
+            # (the lip stood out of the wall when the part listed the wall first)
+            areas = [sum(f.Area for f in chosen) for _first, chosen in rims]
+            pick = 0 if areas[0] <= 1.5 * min(areas) else areas.index(min(areas))
+            first, self.faces = rims[pick]
+            return first
+        raise NotFlatError(
             "The edges must all lie on the flat rim of the body (where the two halves meet), "
             "in one plane. Pick the inside edges of the rim."
         )
+
+    def slab(self, a, b, move):
+        """The band (a, b) swept by the vector `move`."""
+        return self.band(a, b).extrude(move)
+
+    def height(self, point):
+        """How far `point` is out of the rim's plane."""
+        return (point - self.wire.Vertexes[0].Point).dot(self.normal)
+
+    def far(self, point):
+        """How far `point` is from the picked edges."""
+        import Part
+
+        return self.wire.distToShape(Part.Vertex(point))[0]
 
     def offset(self, d):
         """The chain offset by d in the rim's plane (d > 0: away from ... see band())."""
@@ -276,6 +303,8 @@ def section_solid(rim, bottom, top, height, vector):
     `vector` (unit; height measured along it)."""
     import Part
 
+    if rim.curved:
+        return rim.section(bottom, top, height, vector)
     move = vector * height
     if abs(bottom[0] - top[0]) < 1e-9 and abs(bottom[1] - top[1]) < 1e-9:
         return rim.band(*bottom).extrude(move)
@@ -316,12 +345,18 @@ def round_tip(solid, rim, height, up, radius):
     if radius <= 1e-9:
         return solid, ""
     top = []
-    base = rim.wire.Vertexes[0].Point
+    sign = 1.0 if up.dot(rim.normal) > 0 else -1.0
+
+    def at_the_top(point):
+        found = rim.height(point)
+        return found is not None and abs(found * sign - height) < 1e-5 * (100 if rim.curved else 1)
+
     for edge in solid.Edges:
-        if all(abs((v.Point - base).dot(up) - height) < 1e-5 for v in edge.Vertexes):
-            mid = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
-            if abs((mid - base).dot(up) - height) < 1e-5:
+        if all(at_the_top(v.Point) for v in edge.Vertexes):
+            if at_the_top(edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))):
                 top.append(edge)
+    if rim.curved:  # (not the lines across the top where one rim face runs into the next)
+        top = [e for e in top if _is_corner(solid, e)]
     try:
         out = solid.makeFillet(radius, top)
         if out.isValid():
@@ -329,6 +364,21 @@ def round_tip(solid, rim, height, up, radius):
     except Exception:
         pass
     return solid, "the tip radius could not be made: try a smaller one"
+
+
+def _is_corner(solid, edge):
+    """The two faces at `edge` meet at an angle there."""
+    import Part
+
+    try:
+        mid = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
+        normals = []
+        for face in solid.ancestorsOfType(edge, Part.Face):
+            u, v = face.Surface.parameter(mid)
+            normals.append(V(face.normalAt(u, v)))
+        return len(normals) == 2 and normals[0].dot(normals[1]) < 0.99
+    except Exception:
+        return True
 
 
 def direction_of(rim, picked=None):
@@ -413,8 +463,9 @@ def groove_trouble(shape, rim, options, groove, sign):
     try:
         if groove.common(shape).Volume < 1e-9:
             return ""  # (they do not touch any more: nothing is cut)
-        beside = rim.band(*(core.groove_section(options)[0][1] + d for d in (0.0, 0.05)))
-        left = beside.extrude(into).common(shape).Volume
+        edge = core.groove_section(options)[0][1]
+        beside = rim.slab(edge, edge + 0.05, into)
+        left = beside.common(shape).Volume
         ahead = groove.copy()
         ahead.translate(into)
         under = ahead.cut(groove).common(shape).Volume
@@ -601,17 +652,62 @@ def picked_edges(obj):
     return shape, edges
 
 
-def rim_of(obj):
+def make_rim(shape, edges, options=None, body=None):
+    """The rim the edges lie on: flat (Rim), or curved or stepped (plastic_lip_curved)."""
+    from .plastic_lip_curved import CurvedRim
+
+    direction = (options or {}).get("direction") if (options or {}).get("guide") != "face" else None
+    turns = []
+    if body is not None:
+        place = body.getGlobalPlacement()
+        if not place.Rotation.isIdentity():
+            turns.append(place.Rotation)
+    try:
+        rim = Rim(shape, edges)
+    except NotFlatError:
+        return CurvedRim(shape, edges, direction, turns)
+    if not rim.closed and _on_a_wall(rim, edges):
+        # edges that run up and down along a flat wall lie in the wall's plane too: the lip
+        # stands on the curved rim, the narrow one of the two
+        try:
+            other = CurvedRim(shape, edges, direction, turns)
+        except Exception:
+            return rim
+        if other.wall and rim.wall and rim.wall > 1.5 * other.wall:
+            return other
+    return rim
+
+
+def _on_a_wall(rim, edges):
+    """The rim found may be a wall the edges run along: beside it they have other faces,
+    and one of those is curved."""
+    import Part
+
+    curved = False
+    for edge in edges:
+        others = [
+            f
+            for f in rim.shape.ancestorsOfType(edge, Part.Face)
+            if not any(f.isSame(own) for own in rim.faces)
+        ]
+        if not others:
+            return False
+        curved = curved or any(type(f.Surface).__name__ != "Plane" for f in others)
+    return curved
+
+
+def rim_of(obj, options=None):
     shape, edges = picked_edges(obj)
-    return Rim(shape, edges)
+    return make_rim(shape, edges, options or options_of(obj), bodies.body_of(obj))
 
 
-def rim_of_names(feature, names=None):
+def rim_of_names(feature, names=None, options=None):
     """The rim of the feature's edges, or of other edge names on the same step."""
     if names is None:
-        return rim_of(feature)
+        return rim_of(feature, options)
     shape = bodies.global_shape(feature.BaseFeature)
-    return Rim(shape, [shape.getElement(n) for n in names])
+    edges = [shape.getElement(n) for n in names]
+    return make_rim(shape, edges, options or options_of(feature), bodies.body_of(feature))
 
 
 def pull_of(rim, options):
@@ -795,19 +891,24 @@ def _round_at(shape, rim, offset, radius, what):
     (the lip's root, a groove's mouth); (shape, note)."""
     import Part
 
-    base = rim.wire.Vertexes[0].Point
-    n = rim.normal
+    level = 1e-3 if rim.curved else 1e-5
+    even = 1e-2 if rim.curved else 1e-4
+
+    def on_the_rim(point):
+        found = rim.height(point)
+        return found is not None and abs(found) < level
+
     edges = []
     for edge in shape.Edges:
         try:
             mid = edge.valueAt(0.5 * (edge.FirstParameter + edge.LastParameter))
             points = [v.Point for v in edge.Vertexes] + [mid]
-            if any(abs((q - base).dot(n)) > 1e-5 for q in points):
+            if not all(on_the_rim(q) for q in points):
                 continue
             # the middle at that offset; the ends at least that far (a sharp corner of the
             # offset loop lies offset / sin(half its angle) from the chain's corner)
-            far = [rim.wire.distToShape(Part.Vertex(q))[0] for q in points]
-            if abs(far[-1] - offset) < 1e-4 and all(f > offset - 1e-4 for f in far[:-1]):
+            far = [rim.far(q) for q in points]
+            if abs(far[-1] - offset) < even and all(f > offset - even for f in far[:-1]):
                 edges.append(edge)
         except Exception:
             continue
@@ -859,7 +960,7 @@ def find_mate(doc, own_body, rim, options, lead=None):
     on the far side cuts most, or None. A body that already has `lead`'s groove (or lip) is
     looked at as it was before it."""
     a, b = core.lip_section(options)[0]
-    probe = rim.band(a, b).extrude(rim.normal * 0.05)
+    probe = rim.slab(a, b, rim.normal * 0.05)
     best, best_value = None, 1e-9
     for body in bodies.solid_bodies(doc):
         if body is own_body:
@@ -926,7 +1027,7 @@ def preflight(source, names, options, mate=None):
         raise LipError(problems[0])
     shape = bodies.global_shape(source)
     edges = [shape.getElement(n) for n in names]
-    rim = Rim(shape, edges)
+    rim = make_rim(shape, edges, opts, body)
     refusal = check_fit(rim, opts)
     if refusal:
         raise LipError(refusal)
@@ -997,7 +1098,7 @@ def update(feature, names=None, options=None, mate=False):
     problems = core.validate(merged)
     if problems:
         raise LipError(problems[0])
-    rim = rim_of_names(feature, names)
+    rim = rim_of_names(feature, names, merged)
     refusal = check_fit(rim, merged)
     if refusal:
         raise LipError(refusal)
@@ -1012,7 +1113,7 @@ def update(feature, names=None, options=None, mate=False):
     if mate is None and merged["type"] == "lip_and_groove":
         try:
             mate = find_mate(
-                feature.Document, bodies.body_of(feature), rim_of(feature), merged, feature
+                feature.Document, bodies.body_of(feature), rim, merged, feature
             )
         except Exception:
             mate = None
