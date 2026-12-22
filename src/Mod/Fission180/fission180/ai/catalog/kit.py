@@ -151,7 +151,8 @@ CURVES_HELP = (
     'Curves (paths, rails, rib curves) are given as "<sketch id>" (every curve of that sketch), '
     '{"sketch": id, "at": [x, y]} (the curve through that sketch point and the curves joined '
     'smoothly to it, like Fusion\'s chain selection; "chain": false for that curve alone; "at" '
-    'may also be a list of points) or {"edge": edge selector} (edges of the part as it is now).'
+    'may also be a list of points; [x, y, z] picks one of the sketch\'s 3D curves, sketch_in_space) '
+    'or {"edge": edge selector} (edges of the part as it is now).'
 )
 
 STEP_HELP = (
@@ -697,9 +698,13 @@ def check_curves(spec, path, problems):
     points = at if (isinstance(at, list) and at and isinstance(at[0], list)) else [at]
     for point in points:
         if not (
-            isinstance(point, list) and len(point) == 2 and all(is_type(v, "number") for v in point)
+            isinstance(point, list)
+            and len(point) in (2, 3)
+            and all(is_type(v, "number") for v in point)
         ):
-            problems.append("%s.at must be [x, y] or a list of [x, y] points" % path)
+            problems.append(
+                "%s.at must be [x, y] or a list of [x, y] points ([x, y, z]: a 3D curve)" % path
+            )
             break
     if "chain" in spec and not isinstance(spec["chain"], bool):
         problems.append("%s.chain must be true or false" % path)

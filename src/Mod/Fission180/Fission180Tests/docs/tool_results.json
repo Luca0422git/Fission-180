@@ -15737,6 +15737,96 @@
    "is_error": false
   }
  },
+ "sketch_in_space#1": {
+  "setup": "sketch_lines",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "XY",
+     "curves": [
+      {
+       "line": [
+        0,
+        0,
+        40,
+        2
+       ]
+      },
+      {
+       "line": [
+        40,
+        2,
+        40,
+        30
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "sketch": "Sketch1",
+   "curves": [
+    {
+     "line": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       30
+      ],
+      [
+       20,
+       0,
+       30
+      ]
+     ]
+    }
+   ],
+   "fillets": [
+    {
+     "at": [
+      0,
+      0,
+      30
+     ],
+     "radius": 5
+    }
+   ],
+   "constraints": [
+    {
+     "kind": "parallel",
+     "items": [
+      "l0",
+      "Z"
+     ]
+    },
+    {
+     "kind": "parallel",
+     "items": [
+      "l1",
+      "X"
+     ]
+    }
+   ]
+  },
+  "note": "a pipe path that goes up and turns, its corner rounded",
+  "answer": {
+   "text": "Done: 3D Sketch in Sketch1: 2 curve(s) drawn, corner rounded, parallel, parallel. 2 way(s) left to move. Curves (edges of Curves3D): l0: Edge1. l1: Edge2. a0: Edge3. No solid body yet.",
+   "is_error": false
+  }
+ },
  "inspect_mesh#1": {
   "setup": "mesh_plate",
   "setup_calls": [

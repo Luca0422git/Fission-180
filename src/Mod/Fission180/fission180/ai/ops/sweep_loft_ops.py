@@ -133,10 +133,14 @@ def _sketch(builder, name, where):
 def curves_of(builder, spec, where, corners=False):
     """Curve references for a path / rail / rib spec (see the module text). corners: a chain
     goes round a sketch's sharp corners too (step rules 8: a sweep's path and rail)."""
-    from fission180 import curves
+    from fission180 import curves, sketch3d
 
     if isinstance(spec, str):
-        return curves.normalize([(_sketch(builder, spec, where), "")])
+        sketch = _sketch(builder, spec, where)
+        in_space = sketch3d.curves_of(sketch)
+        if in_space is not None and not sketch.Shape.Edges:
+            sketch = in_space  # (a sketch of 3D curves only: sketch_in_space)
+        return curves.normalize([(sketch, "")])
     if "edge" in spec:
         tip = builder._tip()
         names = selectors.select(tip.Shape, spec["edge"], "edges")
@@ -146,19 +150,24 @@ def curves_of(builder, spec, where, corners=False):
     sketch = _sketch(builder, spec["sketch"], where)
     found = []
     for at in spec["at"] if isinstance(spec["at"][0], list) else [spec["at"]]:
-        point = sketch.getGlobalPlacement().multVec(App.Vector(at[0], at[1], 0))
+        point = sketch.getGlobalPlacement().multVec(App.Vector(at[0], at[1], *(at[2:] or [0])))
         probe = Part.Vertex(point)
         hit = None
-        for i, edge in enumerate(sketch.Shape.Edges, start=1):
-            if edge.distToShape(probe)[0] < 1e-6:
+        owner = sketch
+        if len(at) == 3:  # one of the sketch's 3D curves (sketch_in_space)
+            owner = sketch3d.curves_of(sketch)
+            if owner is None:
+                raise BuildError("%s: %s has no 3D curves" % (where, spec["sketch"]))
+        for i in range(1, len(owner.Shape.Edges) + 1):
+            if curves.edge_of(owner, "Edge%d" % i).distToShape(probe)[0] < 1e-6:
                 hit = "Edge%d" % i
                 break
         if hit is None:
             raise BuildError("%s: no curve of %s through %s" % (where, spec["sketch"], at))
         names = [hit]
         if spec.get("chain", True):
-            names = curves.path_chain(sketch, hit) if corners else curves.chain(sketch, hit)
-        found += [(sketch, n) for n in names]
+            names = curves.path_chain(owner, hit) if corners else curves.chain(owner, hit)
+        found += [(owner, n) for n in names]
     return curves.normalize(found)
 
 

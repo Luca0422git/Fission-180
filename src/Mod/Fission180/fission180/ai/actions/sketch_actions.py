@@ -224,6 +224,11 @@ def get_sketch(ctx, args):
     kept = _kept_rows(sketch)
     if kept:
         info["kept_curves"] = kept
+    from . import sketch3d_actions
+
+    in_space = sketch3d_actions.listing(sketch)
+    if in_space:
+        info["curves_3d"] = in_space
     _page_sketch(info, int(args.get("start", 0)), args.get("limit", reply.CURVES))
     return json_result(info)
 

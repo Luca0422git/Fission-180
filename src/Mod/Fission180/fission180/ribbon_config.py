@@ -1213,7 +1213,11 @@ SKETCH_CREATE = group(
         sub(
             "Arc",
             [
-                item("3-Point Arc", "Sketcher_Create3PointArc", "sk_arc_3pt"),
+                item(
+                    "3-Point Arc",
+                    ("Fission180_SketchArc3Point", "Sketcher_Create3PointArc"),
+                    "sk_arc_3pt",
+                ),
                 item("Center Point Arc", "Sketcher_CreateArc", "sk_arc_center"),
                 item("Tangent Arc", "Fission180_SketchTangentArc", "sk_arc_tangent"),
             ],

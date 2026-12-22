@@ -456,6 +456,126 @@ define(
     ],
 )
 
+
+_XYZ = kit.lengths(3, "[x, y, z] in the sketch's coordinates: x, y on its plane, z off it")
+CURVES_3D = ("line", "arc", "circle", "spline")
+KINDS_3D = (
+    "coincident", "midpoint", "fix", "parallel", "perpendicular", "collinear", "tangent",
+    "equal", "concentric",
+)
+SKETCH_3D_KEYS = ("curves", "fillets", "handles", "constraints", "dimensions", "values", "move",
+                  "delete")
+
+
+def _extra_in_space(args, problems):
+    if not any(args.get(k) for k in SKETCH_3D_KEYS):
+        problems.append("give at least one of %s" % ", ".join(SKETCH_3D_KEYS))
+    for i, item in enumerate(args.get("curves") or []):
+        found = [k for k in CURVES_3D if isinstance(item, dict) and k in item]
+        if len(found) != 1:
+            problems.append("curves[%d] must have exactly one of %s" % (i, ", ".join(CURVES_3D)))
+            continue
+        n = len(item[found[0]]) if isinstance(item[found[0]], list) else 0
+        if found[0] in ("arc", "circle") and n != 3:
+            problems.append("curves[%d].%s takes three points" % (i, found[0]))
+
+
+define(
+    "sketch_in_space",
+    "3D Sketch",
+    "sketch",
+    "SKETCH PALETTE > 3D Sketch, then Line, 3-Point Arc, Spline, Fillet, the constraints and "
+    "Sketch Dimension",
+    "Draw and hold curves of a sketch that leave its plane: paths for sweep and pipe, rails for "
+    "loft (a new sketch for them: create_curve_sketch with one point). Everything given is done in this order as one undo step: curves (a line is joined "
+    "end to end through all its points), fillets (round the corner two lines make at a point), "
+    "handles (a spline's tangent handle at a fit point), constraints, dimensions (value: mm, "
+    "degrees, a parameter or a formula), values (change a dimension by its name), move "
+    "(points; what is constrained follows), delete. Things are named as the answer and "
+    "get_sketch (curves_3d) list them: p0 a point, l0 a line, a0 an arc, c0 its centre, h0 a "
+    "handle, s0 a spline; also O the origin, X Y Z the sketch's axes, XY YZ ZX its planes, and "
+    "{\"face\" / \"edge\": selector, \"of\": body} of the model. New things get the next numbers. A dimension of "
+    "two points is their distance (along: one axis only), of a line its length, of a point and "
+    "a line, plane or face the distance, of two lines or a line and a plane the angle, of an "
+    "arc its radius. What cannot be met is refused, naming what is in the way. Use the "
+    "result as a path with the sketch's id, or {\"sketch\": id, \"at\": [x, y, z]}.",
+    schema(
+        {
+            "sketch": kit.step_id("the sketch"),
+            "curves": array(
+                obj(
+                    {
+                        "line": array(_XYZ, "the points, joined end to end", 2),
+                        "arc": array(_XYZ, "start, a point on it, end", 3, 3),
+                        "circle": array(_XYZ, "three points on it", 3, 3),
+                        "spline": array(_XYZ, "the points it goes through", 2),
+                        "closed": boolean("spline: it closes on itself", default=False),
+                    }
+                ),
+                "curves to draw",
+            ),
+            "fillets": array(
+                obj(
+                    {"at": _XYZ, "radius": {"type": ["number", "string"], "description": "mm"}},
+                    ["at", "radius"],
+                ),
+                "corners to round",
+            ),
+            "handles": array(
+                obj({"point": string("the fit point, p3"), "end": _XYZ}, ["point"]),
+                "tangent handles; end: where the handle ends (its direction and length)",
+            ),
+            "constraints": array(
+                obj(
+                    {
+                        "kind": enum(KINDS_3D),
+                        "items": array({"type": ["string", "object"]}, "what it is on", 1, 2),
+                    },
+                    ["kind", "items"],
+                ),
+                "parallel / perpendicular also take a plane or flat face; coincident a face",
+            ),
+            "dimensions": array(
+                obj(
+                    {
+                        "items": array({"type": ["string", "object"]}, "what is measured", 1, 2),
+                        "value": {
+                            "type": ["number", "string"],
+                            "description": "default: the size it has",
+                        },
+                        "along": enum(["X", "Y", "Z"], "two points: measured along this axis"),
+                    },
+                    ["items"],
+                )
+            ),
+            "values": kit.free_object("{dimension name: new value}, for example {\"Length1\": 30}"),
+            "move": array(obj({"point": string(), "to": _XYZ}, ["point", "to"]), "points to move"),
+            "delete": array(
+                {"type": ["string", "integer"]},
+                "curves (l0, a0, s0), handles (h0) or constraints by their index",
+            ),
+        },
+        ["sketch"],
+    ),
+    extra=_extra_in_space,
+    own_id=False,
+    examples=[
+        example(
+            {
+                "sketch": "Sketch1",
+                "curves": [{"line": [[0, 0, 0], [0, 0, 30], [20, 0, 30]]}],
+                "constraints": [
+                    {"kind": "parallel", "items": ["l0", "Z"]},
+                    {"kind": "parallel", "items": ["l1", "X"]},
+                ],
+                "dimensions": [{"items": ["l0"]}, {"items": ["l1"], "value": 25}],
+            },
+            "a pipe path: 30 up, 25 across, held by its two lengths",
+        )
+    ],
+)
+
+
 def _extra_polygon(args, problems):
     center, point = args.get("center"), args.get("point")
     if kit.are_numbers(center, 2) and kit.are_numbers(point, 2) and not kit.apart(center, point):

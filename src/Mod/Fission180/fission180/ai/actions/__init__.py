@@ -22,6 +22,7 @@ def action(name):
 from . import document_actions  # noqa: E402,F401
 from . import inspect_actions  # noqa: E402,F401
 from . import sketch_actions  # noqa: E402,F401
+from . import sketch3d_actions  # noqa: E402,F401
 from . import timeline_actions  # noqa: E402,F401
 from . import assemble_actions  # noqa: E402,F401
 from . import drawing_actions  # noqa: E402,F401
