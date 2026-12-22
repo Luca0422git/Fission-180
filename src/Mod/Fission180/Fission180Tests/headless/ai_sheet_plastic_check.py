@@ -418,6 +418,8 @@ def case_snap_fit():
     _print(
         "2 hooks on Lid" in said and "2 grooves in Box" in said, "who got what: %s" % said[-330:]
     )
+    low = body("Lid").Shape.BoundBox.ZMin  # the beam: 10 long under z = 19
+    _near(low, 9, 1e-6, "the hooks end where the beam does, and so does the lid's box")
     # and the lid is all there: the fillet is still on the hooks' other sides
     call("edit_step", {"step": "SnapFit1", "set": {"fillet": 0}})
     plain = volume("Lid")

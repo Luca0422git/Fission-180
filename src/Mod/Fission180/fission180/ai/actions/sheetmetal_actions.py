@@ -190,7 +190,7 @@ def flat_facts(fp):
 def _bends_words(facts):
     """ "2 bends", or "5 bends on 2 fold lines" where cut-outs interrupt them."""
     count, lines = len(facts["bends"]), facts["fold_lines"]
-    text = "%d bend%s" % (count, "" if count == 1 else "s")
+    text = "%d bends" % count
     if lines < count:
         text += " on %d fold line%s" % (lines, "" if lines == 1 else "s")
     return text
