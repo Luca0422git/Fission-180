@@ -152,7 +152,7 @@ class Net:
         order, then one for each edge, then one for each face."""
         sides = np.arange(len(self.start))
         start, next_, before, twin = self.start, self.next, self.before, self.twin
-        k, (one, two) = self.knot, self.beyond()
+        k, one = self.knot, self.beyond()[0]
         row, col, val = [], [], []
 
         def add(r, c, v):

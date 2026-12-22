@@ -24,7 +24,7 @@ from .form_subdiv import _blend
 
 SAME = 1e-7  # of a side: two places nearer than this are one
 TOO_NEAR = ("Other lines end or stand too near for Exact to keep the surface there. Use Simple.")
-MOST = 8  # a cage grows to this many times its faces at most before the lines are made even
+MOST = 10  # a cage grows to this many times its faces (and 200) at most: see plain()
 
 
 class _Wait(Exception):
@@ -44,7 +44,7 @@ class _Star(Exception):
 
 
 class _TooMany(Exception):
-    pass
+    """The lines do not fit together: plain() takes the T points as corners, insert() says no."""
 
 
 class Plain:
@@ -60,8 +60,10 @@ class Plain:
 
 # -------------------------------------------------------------------- how much each edge covers
 def stretches(cage):
-    """{edge: its stretch of knots}, the same for edges across a face from each other."""
+    """{edge: its stretch of knots}, the same for edges across a face from each other. Also for the gap
+    between two T points that faces on both banks of a side have there, which is nobody's edge."""
     names = list(cage.edges())
+    names += _gaps(cage)
     number = {e: i for i, e in enumerate(names)}
     parent = list(range(len(names)))
 
@@ -105,6 +107,17 @@ def stretches(cage):
         open_ = sorted(classes - set(value))
         value[next((c for c in open_ if c not in inner), open_[0])] = 1.0
     return {e: value[root(i)] for e, i in number.items()}
+
+
+def _gaps(cage):
+    """The pieces between neighbours on sides with T points that no face has as a side."""
+    edges, out = cage.edges(), {}
+    for (a, b), points in cage.split_sides().items():
+        chain = [a, *points, b]
+        for p, q in zip(chain, chain[1:]):
+            if fc.edge(p, q) not in edges:
+                out[fc.edge(p, q)] = True
+    return list(out)
 
 
 # -------------------------------------------------------------------- a cage being cut
@@ -165,8 +178,8 @@ class _Mesh:
             else:
                 self.even[v], self.beside[v] = rows, there[2]
         self.exact = True  # did every row have what the rule needs
-        self.halved = 0
-        self.limit = MOST * len(self.faces) + 100
+        self.limit = MOST * len(self.faces) + 200
+        self.done = 0
 
     def _enter(self, n, face):
         for a, b in zip(face, face[1:] + face[:1]):
@@ -285,7 +298,10 @@ class _Mesh:
         return ring[(i + 2) % 4]
 
     def knot(self, a, b):
-        return self.knots[fc.edge(a, b)]
+        k = self.knots.get(fc.edge(a, b))
+        if k is None:  # (T points of both banks so mixed up that nobody knows this gap)
+            raise _TooMany()
+        return k
 
     def _clear(self, v, first):
         """Raises _Star when v is a star point and a line stands nearer to it than its ring is wide."""
@@ -420,6 +436,8 @@ class _Mesh:
             i = min(line.index(x), line.index(y))
             self.sides[longer].insert(i, new)
             self.tees[new] = longer
+            if len(chain) > 2:
+                self.sides[side].insert(min(chain.index(x), chain.index(y)), new)
         elif len(chain) == 2:
             self.sides[side], self.tees[new] = [new], side
         else:  # (between two T points, or a T point and an end: the other bank has that piece)
@@ -435,12 +453,11 @@ class _Mesh:
         the cut ends in are T points of the faces beyond, unless those have them already."""
         face = self.faces[n]
         a, b, c, d = (face[(i + j) % 4] for j in range(4))
-        if len(self.faces) > self.limit:
-            raise _TooMany()
+        self._work()
         ends = self.find(a, b, part), self.find(d, c, part)  # (both before anything changes)
         q, r = self.at(a, b, ends[0]), self.at(d, c, ends[1])
         self._replace(n, [[a, q, r, d], [q, b, c, r]])
-        self.knots[fc.edge(q, r)] = self.knot(b, c)
+        self.knots[fc.edge(q, r)] = self._whole(b, c)
         for x, m, y in ((a, q, b), (d, r, c)):
             self._part(x, m, y)
 
@@ -540,6 +557,12 @@ class _Mesh:
         self._replace(n, [new])
         for p in points:
             del self.tees[p]
+
+    def _work(self):
+        """Raises _TooMany when this goes on for longer than it can be worth."""
+        self.done += 1
+        if len(self.faces) > self.limit or self.done > 3 * self.limit:
+            raise _TooMany()
 
     # ---------------------------------------------------------------- star points
     def _width(self, v, x, left):
@@ -688,13 +711,11 @@ class _Mesh:
     def halve(self, v):
         """The lines round star point v at half their distance, v and the points next to it by Catmull and
         Clark's rule: the surface stays what it is. Lines that are not there yet are put in."""
-        self.halved += 1
-        if self.halved > 4 * len(self.cage.faces) + 60:  # (a line that finds no way past star points)
-            raise _TooMany()
+        self._work()
         wide, rows, even, ring = self.wide[v], self.rows, self.even[v], self.beside[v]
         if any(len(self.faces[n]) != 4 for n in self.go[v].values()):
             self.exact = False
-            self.wide[v] = max(self.knot(v, x) for x in ring)
+            self.busy.add(v)  # (no rule for it: it stays as it is, for good)
             return
         sharp = [self.is_sharp(v, x) for x in ring]
         n = len(ring)
@@ -772,7 +793,7 @@ class _Mesh:
         while True:
             wanted = None
             for v, wide in self.wide.items():
-                if min(self.knot(v, x) for x in self.ring(v)[0]) < wide * (1.0 - 1e-6):
+                if v not in self.busy and min(self.knot(v, x) for x in self.ring(v)[0]) < wide * (1.0 - 1e-6):
                     wanted = v
                     break
             if wanted is None:
@@ -781,8 +802,12 @@ class _Mesh:
 
     # ---------------------------------------------------------------- what comes out
     def result(self, symmetry=()):
-        edges = {fc.edge(a, b) for a, onward in enumerate(self.go) for b in onward}
-        return fc.Cage(np.zeros((len(self.rows), 3)), self.faces, self.sharp & edges, self.corners,
+        there = {fc.edge(a, b) for a, onward in enumerate(self.go) for b in onward}
+        edges = set(there)
+        for side, on in self.sides.items():
+            line = [side[0], *on, side[1]]
+            edges.update(fc.edge(a, b) for a, b in zip(line, line[1:]) if on)
+        return fc.Cage(np.zeros((len(self.rows), 3)), self.faces, self.sharp & there, self.corners,
                        self.tees, self.cage.frozen, symmetry,
                        {e: k for e, k in self.knots.items() if e in edges})  # fmt: skip
 
@@ -806,30 +831,27 @@ def _sum(parts):
 
 # -------------------------------------------------------------------- for the surface
 def plain(cage):
-    """The Plain cage whose surface is the cage's. Beside a face that has not four corners the T points
-    count as corners of the faces they end at (_beside_others). Where the lines that end in T points run
-    round the form too often, or cross in a way that cannot be followed, all of them do: a smooth
-    surface too, only not quite the T-spline's (`nearly`). So a form can always be drawn, finished and
-    mended."""
+    """The Plain cage whose surface is the cage's. Lines that never fit together (thirds beside halves
+    round star points, a line that comes round beside itself again and again) would cut it into crumbs:
+    then its T points count as corners of the faces they stand on, and all lines alike (`nearly`). Beside
+    a face that has not four corners they always do, there alone (_beside_others)."""
     if not cage.tees and not cage.knots:
-        return _plain(cage)
+        return Plain(cage, [], np.arange(len(cage.faces)), {e: list(e) for e in cage.edges()})
     if any(side not in cage.edges() for side in cage.tees.values()):
         raise fc.FormError("A T point lies on an edge that is not there.")
     from .form_modify_base import without_tees
 
     now = cage
-    for _ in range(len(cage.tees)):
+    for _ in range(len(cage.tees)):  # (beside a face that has not four corners: only there)
         faces = _beside_others(now)
         if not faces:
             break
         now = without_tees(now, faces)
+    knots = stretches(now)
     try:
-        made = _plain(now)
-    except (fc.FormError, LookupError, ValueError, ArithmeticError, RecursionError):
-        now = without_tees(cage)
-        now = now.copy() if now is cage else now
-        now.knots = {}
-        made = _plain(now)
+        made = _plain(now, knots, False)
+    except (_TooMany, RecursionError, LookupError):
+        made = _plain(now, knots, True)
         made.nearly = True
     if now is not cage:
         sides, lines = cage.split_sides(), {}
@@ -872,24 +894,19 @@ def _beside_others(cage):
     return out
 
 
-def _plain(cage):
-    if not cage.tees and not cage.knots:
-        return Plain(cage, [], np.arange(len(cage.faces)), {e: list(e) for e in cage.edges()})
-    wrong = [p for p, side in cage.tees.items() if side not in cage.edges()]
-    if wrong:
-        raise fc.FormError("A T point lies on an edge that is not there.")
+def _plain(cage, knots, corners):
     from .form_subdiv import refine
 
-    mesh = _Mesh(cage, stretches(cage))
-    try:
-        mesh.run_on()
-    except _TooMany:
-        raise fc.FormError("The lines that end in T points run round the form too often: let some of "
-                           "them end on an edge (Insert Edge, Weld Vertices).") from None  # fmt: skip
+    mesh = _Mesh(cage, knots)
+    if corners:
+        while mesh.tees:
+            t = next(iter(mesh.tees))
+            mesh._take_in(mesh._coarse(t), mesh.tees[t])
+    mesh.run_on()
     weights, source, lines = [mesh.weights()], np.array(mesh.source), mesh.lines
     now = mesh.result()
     now.points = weights[0](cage.points)
-    now.knots = stretches(now)
+    now.knots = {} if corners else stretches(now)
     if any(len(f) != 4 for f in now.faces):
         number = {e: len(now.points) + i for i, e in enumerate(now.edges())}
         now, more, below = refine(now)
@@ -898,13 +915,11 @@ def _plain(cage):
         for line in lines.values():
             pairs = list(zip(line, line[1:]))
             line[1:] = [p for a, b in pairs for p in (number[fc.edge(a, b)], b)]
-        now.knots = stretches(now)
-    even = _Mesh(now, now.knots, {e: list(line) for e, line in lines.items()})
-    try:
+        now.knots = {} if corners else stretches(now)
+    if not corners:
+        even = _Mesh(now, now.knots, {e: list(line) for e, line in lines.items()})
+        even.limit = max(mesh.limit, 2 * len(now.faces))
         even.make_even()
-    except _TooMany:  # (stretches with no common measure: all lines count alike)
-        now.knots = {}
-    else:
         if len(even.rows) > len(now.points):
             places = now.points
             now = even.result()
@@ -918,22 +933,29 @@ def _plain(cage):
 
 # -------------------------------------------------------------------- Insert Edge, Exact
 def insert(cage, edges, at=0.5):
-    """A new line beside the picked edges, `at` of the way to the edges across the faces on their left (a
+    """Insert Edge, Exact: a new line beside the picked edges, `at` of the way to the edges across the faces on their left (a
     line runs from the smaller point of its first edge; below 0: on their right; two numbers: both), the surface as it was: the points near the line
     move. A line that ends inside the body ends in T points, where that keeps the surface; else (two
-    lines that meet near their ends) it goes on as far as it must. -> (Cage, {"edges": the new edges}).
+    lines that meet near their ends) it goes on as far as it must. -> (Cage, {"points": [], "edges": the new edges, "faces": []}).
     Raises FormError where the lines near by do not allow it."""
     return beside(cage, _one_way(cage, edges), at)
 
 
 def beside(cage, ways, at=0.5):
-    """insert's work, for sides (a, b) whose lines lie in the face that runs from a to b. Several
-    places: the furthest first, since each is cut off the near side."""
+    """insert's work, for sides (a, b) whose lines lie in the face that runs from a to b (Subdivide and
+    Insert Point). Several places: the furthest first, since each is cut off the near side."""
+    try:
+        return _beside(cage, ways, at)
+    except (_TooMany, RecursionError, LookupError):
+        raise fc.FormError(TOO_NEAR) from None
+
+
+def _beside(cage, ways, at):
+    from .form_modify_base import unsound
+
     wanted = [float(t) for t in (at if isinstance(at, (tuple, list)) else (at,))]
     if any(not 0.001 <= abs(t) <= 0.999 for t in wanted):
         raise fc.FormError("The new edge must lie between the picked edge and the next one.")
-    from .form_modify_base import unsound
-
     knots = stretches(cage)
     size = float(np.ptp(cage.points, axis=0).max()) or 1.0
     whole, _new = _with_lines(cage, knots, ways, wanted, None)  # (every line all the way round: exact)
@@ -948,8 +970,8 @@ def beside(cage, ways, at=0.5):
         if unsound(out):  # (lines near each other whose T points do not fit together)
             continue
         if out.tees and _same_places(_places(out), true, 1e-9 * size):
-            return out, {"edges": new}
-    return whole, {"edges": _new}
+            return out, {"points": [], "edges": new, "faces": []}
+    return whole, {"points": [], "edges": _new, "faces": []}
 
 
 def _places(cage):
