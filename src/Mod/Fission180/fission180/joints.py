@@ -3093,8 +3093,36 @@ def _nested_solver_parts(doc):
     return sorted(found.values(), key=_depth)
 
 
+def _riding_groups(doc):
+    """[(component, where it stands, [parts])] of the free groups held for this solve (see
+    _hold_free_groups) by a part that sits inside a component: a nut on a screw, both in a
+    clamp's arm. Such a group hangs on nothing but its component, so it goes where that goes."""
+    anchors = [g.ObjectToGround for g in auto_grounds(doc) if g.ObjectToGround is not None]
+    homes = {a.Name: container_of(a) for a in anchors}
+    if not any(homes.values()):
+        return []
+    found = []
+    for members, _links in clusters(doc):
+        home = next((homes[m.Name] for m in members if homes.get(m.Name) is not None), None)
+        if home is None or any(m is home or part_within(home, m) for m in members):
+            continue
+        found.append((home, global_placement(home), members))
+    return sorted(found, key=lambda ride: _depth(ride[0]))
+
+
+def _ride_along(rides, solved):
+    """Put each riding group where its component went (`solved`: {name: place} the solver gave,
+    in design coordinates)."""
+    for home, stood, members in rides:
+        way = global_placement(home) * stood.inverse()
+        for p in sorted(members, key=_depth):
+            set_global_placement(p, way * solved[p.Name])
+
+
 def _run_solver(asm, doc):
     nested = _nested_solver_parts(doc)
+    rides = _riding_groups(doc) if nested else []
+    riding = {p.Name for _home, _stood, members in rides for p in members}
     saved = {p.Name: App.Placement(p.Placement) for p in nested}
     places = {p.Name: global_placement(p) for p in nested}  # before any of them changes
     for p in nested:
@@ -3112,10 +3140,16 @@ def _run_solver(asm, doc):
             return int(asm.solve())
     finally:
         solved = {p.Name: App.Placement(p.Placement) for p in nested}
+        for _home, _stood, members in rides:
+            for p in members:  # (those at the top of the design too)
+                solved.setdefault(p.Name, App.Placement(p.Placement))
         for p in nested:
             p.Placement = saved[p.Name]
-        for p in nested:  # parents first: their own place is final when a child is set
-            set_global_placement(p, solved[p.Name])
+        for _round in range(2 if rides else 1):
+            for p in nested:  # parents first: their own place is final when a child is set
+                if p.Name not in riding:
+                    set_global_placement(p, solved[p.Name])
+            _ride_along(rides, solved)
 
 
 # -- a joint held at its value while the solver closes a loop --------------------------------------
