@@ -442,6 +442,33 @@ def rigid_group_that_fights():
     check("group: one that cannot hold is named in the message", group.Label in text, text)
 
 
+def limits_as_parameters():
+    """Change Parameters lists the limits a joint has, by name; not the numbers of FreeCAD's joint
+    that do nothing (seven rows of 0 for a hinge)."""
+    from fission180 import joints, model_names, parameters
+
+    doc, (a, b) = boxes(2)
+    joints.ground(a)
+    joint = joined(doc, "revolute", b, a)
+    joints.solve(doc)
+    doc.recompute()
+
+    def rows():
+        found = [r for r in parameters.model_parameters(doc) if r["object"] == joint.Name]
+        return [(r["name"], r["label"], r["value"]) for r in found]
+
+    check("parameters: a joint without limits has none", rows() == [], rows())
+    joints.set_limits(joint, angle={"min": -10.0, "max": 50.0, "rest": None})
+    want = [("d1", "Minimum Angle", -10.0), ("d2", "Maximum Angle", 50.0)]
+    check("parameters: its two limits", rows() == want, rows())
+    model_names.keep_all(doc)
+    joints.set_limits(joint, angle={"min": None, "max": 50.0, "rest": None})
+    check("parameters: one switched off is gone, the other keeps d2", rows() == want[1:], rows())
+    joints.set_limits(joint, angle={"min": -20.0, "max": 50.0, "rest": None})
+    want[0] = ("d1", "Minimum Angle", -20.0)
+    check("parameters: switched on again it is d1 as before", rows() == want, rows())
+
+
 def refused_links():
     from fission180 import joints
 
@@ -827,6 +854,7 @@ CASES = (
     component_on_its_own_part,
     both_grounded,
     rigid_group_that_fights,
+    limits_as_parameters,
     refused_links,
     loose_bars_linkage,
     loose_solids_land_right,

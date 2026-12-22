@@ -23,7 +23,7 @@ from . import simulation_simplify as simplify
 
 SimulationError = sim.SimulationError
 _CACHE = {}  # (document, study) -> ResultData of its last solve
-_STRAIN = ("strain_1", "strain_3", "exx", "eyy", "ezz")
+_STRAIN = ("strain_1", "strain_3", "exx", "eyy", "ezz", "exy", "eyz", "ezx")
 
 
 class ResultData:
@@ -107,7 +107,8 @@ class ResultData:
 
     def _strain(self, key):
         """Strain components and principal strains from the solve's strain tensor (CalculiX's
-        E, as FreeCAD reads it): normal strains as they are, principal ones its eigenvalues."""
+        E, as FreeCAD reads it): normal strains as they are, principal ones its eigenvalues, shear
+        ones as the angle a right corner changes by (twice the tensor's: shear stress / G)."""
         import numpy as np
 
         r = self.result
@@ -121,6 +122,8 @@ class ResultData:
             return comps[1].tolist()
         if key == "ezz":
             return comps[2].tolist()
+        if key in ("exy", "eyz", "ezx"):
+            return (2.0 * comps[3 + ("exy", "eyz", "ezx").index(key)]).tolist()
         largest, smallest = core.principal(*comps)
         return (largest if key == "strain_1" else smallest).tolist()
 

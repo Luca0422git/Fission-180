@@ -5318,6 +5318,8 @@ def _arrow(dxf, tip, direction, layer, length=3.0, width=1.0):
 # sheet, 2026-12-22: the DXF had its dimension lines through the middle of their texts, the text of
 # an upright dimension level across the part, balloons two thirds as big, and small captions)
 DIM_DROP = 1.02  # x h, from the middle of a dimension's text down to its line
+SHORT_SIZE = 7.0  # mm on the sheet: two arrows do not fit in a line shorter than this
+OUT_TAIL = 5.0  # mm of line behind an arrow that stands outside
 DIM_PAST = 2.8  # mm an extension line goes past the dimension line
 CAPTION_DROP = 11.6  # mm from a view's lower edge to the foot of its caption
 NOTE_LINE = 2.25  # x h, from one line of a note to the next
@@ -5476,6 +5478,28 @@ def _dxf_level(dxf, dim, origin, middle, high, text):
     return True
 
 
+def _dxf_size_line(dxf, a, b, under, half, layer):
+    """The line of a length between its extension lines at `a` and `b`, with its arrows; `under`:
+    the middle of its text on that line, `half`: half as wide as the text. The arrows of a short
+    one point at it from outside, and the line reaches under a text that stands beside it."""
+    long = math.hypot(b[0] - a[0], b[1] - a[1])
+    if long < 1e-9:
+        return
+    ux, uy = (b[0] - a[0]) / long, (b[1] - a[1]) / long
+    at = (under[0] - a[0]) * ux + (under[1] - a[1]) * uy
+    low, top = 0.0, long
+    outside = long < SHORT_SIZE
+    if outside:
+        low, top = -OUT_TAIL, long + OUT_TAIL
+    if at < 0.0 or at > long:
+        low, top = min(low, at - half), max(top, at + half)
+    ends = [(a[0] + ux * t, a[1] + uy * t) for t in (low, top)]
+    dxf.line(ends[0][0], ends[0][1], ends[1][0], ends[1][1], layer)
+    way = -1.0 if outside else 1.0
+    _arrow(dxf, a, (-ux * way, -uy * way), layer)
+    _arrow(dxf, b, (ux * way, uy * way), layer)
+
+
 def _dxf_dimension(dxf, dim):
     if not dim.References2D:
         return
@@ -5516,9 +5540,7 @@ def _dxf_dimension(dxf, dim):
                 tip = (end[0] + up[0] * past, end[1] + up[1] * past)
                 dxf.line(end[0], end[1], tip[0], tip[1], layer)
         a2, b2 = ends
-        dxf.line(a2[0], a2[1], b2[0], b2[1], layer)
-        _arrow(dxf, a2, (a2[0] - b2[0], a2[1] - b2[1]), layer)
-        _arrow(dxf, b2, (b2[0] - a2[0], b2[1] - a2[1]), layer)
+        _dxf_size_line(dxf, a2, b2, on, high * NOTE_CHAR * len(text) / 2.0, layer)
         if stack:
             _stacked(dxf, stack, (lx, ly), angle, high, layer)
         else:

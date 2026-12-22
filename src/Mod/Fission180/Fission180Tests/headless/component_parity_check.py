@@ -637,6 +637,79 @@ def check_mirrored():
     App.closeDocument(into.Name)
 
 
+def check_part_of_mirrored():
+    """One part out of a mirrored sub-assembly, and a sub-assembly that holds a mirrored part of
+    something outside it: both come in with their steps, standing as they stood."""
+    from fission180 import component_pattern, components, design_paste, instances
+
+    doc, bracket = _bracket_design("PartOfMirrored")
+    screw = [c for c in components.list_components(doc) if c.Label == "Screw"][0]
+    components.place(screw, bracket)
+    screw.Placement = App.Placement(V(3, 7, 11), App.Rotation(V(0, 0, 1), 30))
+    doc.recompute()
+    origin = {f.Role: f for f in components.list_components(doc)[1].Origin.OriginFeatures}
+
+    def mirrored(what):
+        options = {"pattern_type": "components", "objects": [(what, "")]}
+        step = component_pattern.build("mirror", dict(options, plane=(origin["YZ_Plane"], "")))
+        doc.recompute()
+        return component_pattern.copies(step)[0]
+
+    mirror = mirrored(bracket)
+    inside = [c for c in components.components_in(doc, mirror) if c.Label.startswith("Screw")][0]
+    there = _tree(doc, inside)
+    into = App.newDocument("PartOfMirroredInto")
+    made = design_paste.paste(into, [inside])[0]
+    into.recompute()
+    _say(_tree(into, made) == there, "part of mirrored: the same %s %s" % (_tree(into, made), there))
+    steps = [o.TypeId for b in components.bodies_in(into, made) for o in b.Group]
+    _say(
+        not instances.is_instance(made)
+        and any("Additive" in t for t in steps)
+        and [c.Label for c in components.components_in(into, None)] == [made.Label]
+        and not _errors(into),
+        "part of mirrored: with its own steps, nothing beside it %s %s" % (steps, _errors(into)),
+    )
+
+    # moved after it was mirrored: where it stands now, not where the mirror put it
+    mirror.Placement = App.Placement(V(5, 6, 7), App.Rotation(V(0, 0, 1), 90))
+    doc.recompute()
+    there = _tree(doc, mirror)
+    whole = design_paste.paste(into, [mirror])[0]
+    into.recompute()
+    found = {k.replace(whole.Label, mirror.Label, 1): v for k, v in _tree(into, whole).items()}
+    _say(found == there, "mirrored, then moved: %s %s" % (found, there))
+    components.remove(into, whole)
+
+    # a frame that holds the mirror of a screw which stands beside the frame
+    loose = components.new_component(doc, "Bolt")
+    _body, _step = _box(doc, loose, (4, 6, 8), "Shank", (50, 2, 0))
+    frame = components.new_component(doc, "Frame")
+    _box(doc, frame, (10, 10, 10), "Bar")
+    doc.recompute()
+    other = mirrored(loose)
+    components.place(other, frame)
+    frame.Placement = App.Placement(V(0, 0, 40), App.Rotation(V(0, 0, 1), 90))
+    doc.recompute()
+    there = _tree(doc, frame)
+    again = design_paste.paste(into, [frame])[0]
+    into.recompute()
+    _say(_tree(into, again) == there, "mirror of a part outside: %s %s" % (_tree(into, again), there))
+    held = components.components_in(into, again)
+    steps = [o.TypeId for c in held for b in components.bodies_in(into, c) for o in b.Group]
+    _say(
+        len(held) == 1 and any("Additive" in t for t in steps) and not _errors(into),
+        "mirror of a part outside: with its steps %s %s" % (steps, _errors(into)),
+    )
+    _say(
+        sorted(c.Label for c in components.components_in(into, None))
+        == sorted([made.Label, again.Label]),
+        "mirror of a part outside: nothing beside it",
+    )
+    App.closeDocument(doc.Name)
+    App.closeDocument(into.Name)
+
+
 def check_flat():
     """A design inserted before its tree was shown: Get Latest grows it, with a joint, a move and
     a sketch reference of this design on a nested body."""
@@ -703,6 +776,7 @@ CHECKS = (
     ("ai", check_ai),
     ("joints", check_joints),
     ("mirrored", check_mirrored),
+    ("part_of_mirrored", check_part_of_mirrored),
     ("flat", check_flat),
 )
 

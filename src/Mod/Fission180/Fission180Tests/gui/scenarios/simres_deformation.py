@@ -216,6 +216,23 @@ def b_save_gif_check():
     s.click_widget(sess.bar.findChild(QtWidgets.QToolButton, "Fission180SimAnimationSave"))
 
 
+def b_save_mp4():
+    state["mp4"] = _save_as("simres-beam-animation.mp4")
+
+
+def b_save_mp4_check():
+    import os
+
+    path = state.get("mp4")
+    data = open(path, "rb").read() if path and os.path.isfile(path) else b""
+    h.check("the MP4 written", data[4:8] == b"ftyp" and b"moov" in data, len(data))
+    want = 3 * len(s.results_core().animation_cycle(20, "mirror"))
+    at = data.find(b"stsz")
+    count = int.from_bytes(data[at + 12 : at + 16], "big") if at > 0 else 0
+    h.check("its pictures, the loop three times", count == want, (count, want))
+    s.click_widget(s.session().bar.findChild(QtWidgets.QToolButton, "Fission180SimAnimationSave"))
+
+
 def b_save_webp():
     state["webp"] = _save_as("simres-beam-animation.webp")
 
@@ -425,6 +442,8 @@ h.run(
         b_save,
         b_save_gif,
         b_save_gif_check,
+    b_save_mp4,
+    b_save_mp4_check,
         b_save_webp,
         b_save_webp_check,
         b_close,
