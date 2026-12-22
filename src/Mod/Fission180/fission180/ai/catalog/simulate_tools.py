@@ -72,7 +72,7 @@ def _extra_family(args, problems, category, needed=()):
             if role not in roles:
                 problems.append("on[%d]: as is one of %s" % (i, ", ".join(roles)))
     if not args.get("on") and not info.get("optional"):
-        problems.append("a %s needs on: what it is on" % kind)
+        problems.append("on is missing: what the %s is on" % kind)
 
 
 def _extra_picks(args, problems, bodies_too=False):
@@ -97,7 +97,7 @@ def _extra_constraint(args, problems):
     if kind in CONNECTORS:
         return _extra_family(args, problems, "constraint")
     if not args.get("on"):
-        problems.append("a constraint needs on: what it holds")
+        problems.append("on is missing: what the constraint holds")
     for axis in ("x", "y", "z"):
         if axis not in args:
             continue
@@ -124,8 +124,9 @@ def _extra_load(args, problems):
     _extra_picks(args, problems, bodies_too=kind == "point_mass_auto")
     if kind in MASS_LOADS:
         return _extra_family(args, problems, "load")
-    if not args.get("on") or "magnitude" not in args:
-        problems.append("a %s needs on and magnitude" % str(kind).replace("_", " "))
+    for key in ("on", "magnitude"):  # (0 is a magnitude)
+        if args.get(key) in (None, [], ""):
+            problems.append("%s is missing" % key)
     if kind == "remote_force" and "point" not in args:
         problems.append("a remote force needs point: where it acts from [x, y, z] (mm)")
     if kind != "remote_force" and "point" in args:
