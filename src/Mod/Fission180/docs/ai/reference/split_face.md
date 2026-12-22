@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Split face. Its id is 'SplitFace'. The body's size and place are as before.
+Done: AI: Split face. Its id is 'SplitFace'. Bodies now: Body1: 6283.19 mm3, 20 x 20 x 20 mm from (-10, -10, 0).
 ```
 
 ## More argument examples

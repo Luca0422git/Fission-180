@@ -13,19 +13,21 @@ Create a sketch of open curves and points: the paths, rails, guide curves and ri
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
-| `plane` (required) | `XY` \| `XZ` \| `YZ` |  |  |  |  |
+| `plane` | `XY` \| `XZ` \| `YZ` |  |  |  |  |
 | `offset` | number or string |  | `0` |  | mm along the plane's normal (XZ: +Y, as in Fusion) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `face` | object |  |  |  | Instead of plane: the flat face to sketch on (one face). With plane and offset too: on that face, in the plane's axes (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `on` | string |  |  |  | Instead of plane: the id of a construction plane to sketch on |
 | `curves` (required) | array of objects |  |  | at least 1 item(s) | the curves and points |
 | `dimensions` | `sizes` \| `origin` \| `none` |  | `"sizes"` |  |  |
 | `name` | string |  |  |  | a descriptive name for the new sketch, e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
-- Called without arguments, the arguments are refused before anything runs: `Not done: plane is missing; curves is missing.`
+- Called without arguments, the arguments are refused before anything runs: `Not done: curves is missing.`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When Fission 180 cannot build the step (a selector that picks another number of elements than `count`, a size that does not fit, an id that does not exist), the answer is `Not done (<undo title>): <reason>` and nothing changes; [troubleshooting](fission180://docs/troubleshooting.md) lists the usual causes.
 

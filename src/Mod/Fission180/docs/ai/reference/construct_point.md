@@ -55,7 +55,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Construction point. Its id is 'Point'. The body's size and place are as before.
+Done: AI: Construction point. Its id is 'Point'. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

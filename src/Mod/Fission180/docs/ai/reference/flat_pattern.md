@@ -49,7 +49,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. The body's size and place are as before.
+Done: AI: Create flat pattern. Its id is 'FlatPattern1': flat 78.5239 x 58.5239 mm, 4 bends. Bodies now: Body1: 3619.36 mm3, 50 x 30 x 16 mm from (0, 0, 0).
 {"id":"FlatPattern1",
 "label":"Flat Pattern",
 "body":"Body",
