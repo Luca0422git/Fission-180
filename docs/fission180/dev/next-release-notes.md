@@ -56,9 +56,11 @@ component, pin a component, mirrored and nested copies that follow, Save Copy As
 **Drawings:** Arrange Dimensions, Create Sketch on a sheet, configuration tables, threads seen from the side and
 in sections, hole notes and tables that count patterns, balloons that keep off the parts list, templates.
 
-**Manufacture:** Thread mills threads into holes and onto bosses. Pockets take about half the time. Rest
-Machining, also for 2D and 3D Adaptive. A machining boundary for 3D paths. Letters carved with a V tool. Your own
-operation templates and presets. Coolant and safer starts in the programs.
+**Manufacture:** four new finishing strategies: Scallop (even passes all over a surface), Pencil (inside corners),
+Spiral and Radial (round shapes). Every command of Fusion's MILLING list is there now. Thread mills threads into
+holes and onto bosses. Pockets take about half the time. Rest Machining, also for 2D and 3D Adaptive. A machining
+boundary for 3D paths. Trace beside a line, 2D Contour on an open sketch line, 2D Chamfer on sketch lines. Letters
+carved with a V tool. Your own operation templates and tool presets. Coolant and safer starts in the programs.
 
 **Animation:** copy and paste of actions and storyboards, a timeline that zooms, animations for each configuration.
 
@@ -97,6 +99,10 @@ used in an empty design say in plain words what is missing.
 - A box, cylinder or other primitive moved to another plane in its dialog stays there; it went back to its old face,
   while the dialog showed the new plane.
 - The first tapped hole in an inch design is 1/4-20 UNC.
+- 3D Contour touches the wall within its Tolerance, and Climb means climb. Parallel obeys the Top Height and stays
+  down between rows. Adaptive's Keep Tool Down no longer rushes through material.
+- A mirrored part pasted into another design comes in at the right place.
+- Unstitch is no longer refused with "This cut would remove the whole body", and opens fast on big parts.
 
 ### For AI apps
 
