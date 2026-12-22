@@ -15,7 +15,11 @@ opened again; the picked faces of each edit are kept by their centres (as Erase 
 does), so they are found again after an earlier change where they still exist.
 
 A mesh here is the plain lists of mesh_core: points [(x, y, z)], facets [(a, b, c)]
-counter-clockwise seen from outside, and one face group number per facet."""
+counter-clockwise seen from outside, and one face group number per facet. A big one
+(mesh_core.MANY_FACETS) is kept in numpy arrays instead, which every edit replaces and never
+writes into: a copy of the state then costs nothing, and an edit of a few faces of a million
+does not go through all of them in Python. Which faces are picked is worked out in
+mesh_near_core."""
 
 import json
 import math
@@ -49,6 +53,9 @@ OP_NAMES = {
     "move": "Move",
     "smooth": "Smooth",
 }
+NOTHING_LEFT = "That is every face of the body: there is nothing left to fill from."
+NO_FILL = "The erased area could not be filled: pick a smaller area."
+NO_INNER = "The picked area has no inner corners to smooth: pick a bigger area (Grow)."
 LAPLACE = (0.5,)  # one move half-way to the neighbours' middle per round (the rim is fixed)
 
 
@@ -57,21 +64,37 @@ class EditState:
     """The mesh a Direct Edit works on: points, facets and one face group per facet."""
 
     def __init__(self, points, facets, groups=None):
+        self._quantum = None
+        if hasattr(facets, "dtype") or len(facets) >= core.MANY_FACETS:
+            import numpy as np
+
+            self.points = np.asarray(points, dtype=float).reshape(-1, 3)
+            self.facets = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+            if groups is None or len(groups) != len(self.facets):
+                groups = np.zeros(len(self.facets), dtype=np.int64)
+            self.groups = np.asarray(groups, dtype=np.int64)
+            return
         self.points = [tuple(p) for p in points]
         self.facets = [tuple(f) for f in facets]
         groups = list(groups) if groups else []
         if len(groups) != len(self.facets):
             groups = [0] * len(self.facets)
         self.groups = groups
-        self._quantum = None
+
+    def many(self):
+        """Kept in numpy arrays (never written into, only replaced)."""
+        return hasattr(self.facets, "dtype")
 
     def copy(self):
-        twin = EditState(self.points, self.facets, self.groups)
+        twin = EditState.__new__(EditState)
+        same = (lambda some: some) if self.many() else list
+        twin.points, twin.facets = same(self.points), same(self.facets)
+        twin.groups = same(self.groups)
         twin._quantum = self._quantum
         return twin
 
     def size(self):
-        return core.diagonal(self.points) if self.points else 0.0
+        return core.diagonal(self.points) if len(self.points) else 0.0
 
     def quantum(self):
         """How close a kept face centre must be to count as the same face (worked out once,
@@ -82,14 +105,19 @@ class EditState:
 
     def result_groups(self):
         """The face groups to keep on the body: none when every face is in one group."""
+        if self.many():
+            one = not len(self.groups) or (self.groups == self.groups[0]).all()
+            return [] if one else self.groups.tolist()
         return list(self.groups) if core.group_count(self.groups) > 1 else []
 
     def centres(self, indices):
+        if self.many():
+            return self.points[self.facets[indices]].mean(axis=1)
         return [core.centroid(self.points, self.facets[i]) for i in indices]
 
     def find(self, picks):
         """(facet indices, picks lost) of kept face centres."""
-        if not picks or not self.facets:
+        if not picks or not len(self.facets):
             return [], len(picks or [])
         return core.find_facets(self.points, self.facets, [tuple(p) for p in picks], self.quantum())
 
@@ -99,6 +127,13 @@ class EditState:
 
 
 # ----------------------------------------------------------------------------- edits as text
+def _picks(centres):
+    """The centres of picked faces as an edit keeps them."""
+    if hasattr(centres, "dtype"):
+        return (centres.round(9) + 0.0).tolist()
+    return [_rounded(p) for p in centres]
+
+
 def _rounded(values, digits=9):
     return [round(float(v), digits) for v in values]
 
@@ -107,7 +142,7 @@ def make_edit(op, picks, **params):
     """One edit as a dict: the operation, the picked faces' centres and its values."""
     if op not in OPS:
         raise MeshError("Unknown edit: %s" % op)
-    edit = {"op": op, "picks": [_rounded(p) for p in picks]}
+    edit = {"op": op, "picks": _picks(picks)}
     if op == "move":
         edit["vector"] = _rounded(params.get("vector", (0.0, 0.0, 0.0)))
         turn = params.get("turn") or (0.0, 0.0, 0.0)
@@ -210,7 +245,7 @@ def apply(state, edit):
     not found (the body changed before the step). Raises MeshError when the edit cannot be
     done on what was found (the dialog says why and leaves the edit out)."""
     which, lost = state.find(edit.get("picks") or [])
-    if not which:
+    if not len(which):
         return lost
     op = edit["op"]
     if op == "delete":
@@ -250,12 +285,28 @@ def replay(state, edits):
 # ----------------------------------------------------------------------------- the operations
 def delete_facets(state, which):
     """Delete: the faces go, the hole they leave stays open."""
+    if state.many():
+        kept = _others(state, which)
+        if not kept.any():
+            raise MeshError("That is every face of the body: delete the body instead.")
+        state.facets, state.groups = state.facets[kept], state.groups[kept]
+        state.compact()
+        return
     gone = set(which)
     if len(gone) >= len(state.facets):
         raise MeshError("That is every face of the body: delete the body instead.")
     state.facets = [f for i, f in enumerate(state.facets) if i not in gone]
     state.groups = [g for i, g in enumerate(state.groups) if i not in gone]
     state.compact()
+
+
+def _others(state, which):
+    """A yes or no for each facet: not one of `which` (numpy)."""
+    import numpy as np
+
+    kept = np.ones(len(state.facets), dtype=bool)
+    kept[which] = False
+    return kept
 
 
 def reverse_facets(state, which):
@@ -266,6 +317,12 @@ def reverse_facets(state, which):
 def new_group(state, which):
     """Create Face Group: the picked faces (joined or not) become one new face group.
     Returns its number."""
+    if state.many():
+        number = int(state.groups.max()) + 1 if len(state.groups) else 0
+        groups = state.groups.copy()
+        groups[which] = number
+        state.groups = groups
+        return number
     number = (max(state.groups) + 1) if state.groups else 0
     chosen = set(which)
     state.groups = [number if i in chosen else g for i, g in enumerate(state.groups)]
@@ -286,6 +343,9 @@ def move_facets(state, which, vector, turn=None, centre=None):
     degrees = core.length(turn) if turn else 0.0
     if core.length(vector) < 1e-12 and degrees < 1e-9:
         return
+    if state.many():
+        _move_many(state, which, vector, turn if degrees >= 1e-9 and centre else None, centre)
+        return
     moved = points_of(state.facets, which)
     points = state.points
     if degrees >= 1e-9 and centre:
@@ -294,6 +354,24 @@ def move_facets(state, which, vector, turn=None, centre=None):
             points[i] = core.add(centre, core.rotate(core.sub(points[i], centre), axis, degrees))
     for i in moved:
         points[i] = core.add(points[i], vector)
+
+
+def _move_many(state, which, vector, turn, centre):
+    """move_facets of a big mesh: the same sums as mesh_core.rotate and add."""
+    import numpy as np
+
+    moved = np.unique(state.facets[which])
+    at = state.points[moved]
+    if turn is not None:
+        angle = math.radians(core.length(turn))
+        c, s = math.cos(angle), math.sin(angle)
+        k, middle = np.array(core.unit(turn)), np.array(centre, dtype=float)
+        at = at - middle
+        along = (k[0] * at[:, 0] + k[1] * at[:, 1] + k[2] * at[:, 2]) * (1.0 - c)
+        at = middle + (at * c + np.cross(k, at) * s + k * along[:, None])
+    points = state.points.copy()
+    points[moved] = at + np.array(vector, dtype=float)
+    state.points = points
 
 
 def boundary_points(facets, which):
@@ -319,11 +397,11 @@ def smooth_facets(state, which, smoothness):
     whole-body Smooth uses Taubin's non-shrinking smoothing instead, which keeps bumps the
     size of a picked region). Returns how many corners moved."""
     rounds = core.smooth_iterations(smoothness)
+    if state.many():
+        return _smooth_many(state, which, rounds)
     inner = sorted(points_of(state.facets, which) - boundary_points(state.facets, which))
     if not inner:
-        raise MeshError(
-            "The picked area has no inner corners to smooth: pick a bigger area (Grow)."
-        )
+        raise MeshError(NO_INNER)
     if rounds <= 0:
         return 0
     neighbours = {i: set() for i in inner}
@@ -361,6 +439,39 @@ def smooth_facets(state, which, smoothness):
     return len(inner)
 
 
+def _smooth_many(state, which, rounds):
+    """smooth_facets of a big mesh: the same rounds, all inner corners at once."""
+    import numpy as np
+
+    picked = state.facets[which]
+    a, b = picked.reshape(-1), picked[:, (1, 2, 0)].reshape(-1)
+    fixed = np.zeros(len(state.points), dtype=bool)
+    outside = _others(state, which)
+    fixed[state.facets[outside].reshape(-1)] = True
+    # an edge of the pick on one picked face only: on the rim of the pick or of a hole
+    alone = core.open_places(picked)
+    fixed[a[alone]] = fixed[b[alone]] = True
+    inner = np.unique(a)
+    inner = inner[~fixed[inner]]
+    if not len(inner):
+        raise MeshError(NO_INNER)
+    if rounds <= 0:
+        return 0
+    one, other = np.concatenate([a, b]), np.concatenate([b, a])
+    ours = ~fixed[one]
+    pair = np.unique(one[ours] * len(state.points) + other[ours])  # (each neighbour once)
+    one, other = pair // len(state.points), pair % len(state.points)
+    begin = np.searchsorted(one, inner)
+    count = np.diff(np.append(begin, len(one)))[:, None].astype(float)
+    points = state.points.copy()
+    for _round in range(rounds):
+        for factor in LAPLACE:
+            middle = np.add.reduceat(points[other], begin, axis=0) / count
+            points[inner] += factor * (middle - points[inner])
+    state.points = points
+    return len(inner)
+
+
 def _drop_degenerate_tagged(facets, tags):
     seen = set()
     out, out_tags = [], []
@@ -377,12 +488,14 @@ def _drop_degenerate_tagged(facets, tags):
     return out, out_tags
 
 
-def rim_loops(facets):
+def rim_loops(facets, edges=None):
     """The holes of `facets` as point loops running the way the faces around them do (as
     mesh_core.boundary_loops gives them), also where those faces do not agree on their
     winding (some were turned over with Reverse Normal): the open edges are chained
-    without their direction, and each loop then runs the way most of its faces wind it."""
-    edges = core.boundary_edges(facets)
+    without their direction, and each loop then runs the way most of its faces wind it.
+    `edges`: boundary_edges(facets) when the caller has them."""
+    if edges is None:
+        edges = core.boundary_edges(facets)
     if not edges:
         return []
     directed = set(edges)
@@ -430,13 +543,51 @@ def rim_loops(facets):
     return loops
 
 
+def gap_loops(facets, kept):
+    """The loops round what is erased from a big mesh: `kept` says yes or no for each facet
+    (numpy). They are rim_loops of the facets kept without those the whole body had already,
+    found by looking at the facets round the gap only."""
+    import numpy as np
+
+    n = int(facets.max()) + 1
+    whole = core.open_places(facets)
+    gone = facets[~kept]
+    touched = np.zeros(n, dtype=bool)
+    touched[gone.reshape(-1)] = True
+    beside = np.flatnonzero((touched[facets].sum(axis=1) > 1) & kept)
+
+    def keys(some):
+        u, v = some.reshape(-1), some[:, (1, 2, 0)].reshape(-1)
+        return np.minimum(u, v) * n + np.maximum(u, v)
+
+    # the edges of the facets gone that one facet kept still has
+    key = keys(facets[beside])
+    cut = np.flatnonzero(np.isin(key, keys(gone)))
+    _keys, first, uses = np.unique(key[cut], return_index=True, return_counts=True)
+    cut = cut[first[uses == 1]]
+    places = np.union1d(whole[kept[whole // 3]], 3 * beside[cut // 3] + cut % 3)
+
+    def loops(at):
+        at = np.asarray(at)
+        row, corner = facets[at // 3], at % 3
+        line = np.arange(len(at))
+        ends = (row[line, corner].tolist(), row[line, (corner + 1) % 3].tolist())
+        return rim_loops(None, list(zip(*ends)))
+
+    before = {tuple(sorted(loop)) for loop in loops(whole)}
+    return [loop for loop in loops(places) if tuple(sorted(loop)) not in before]
+
+
 def erase_and_fill(state, which, fill="Uniform", density=core.ERASE_DENSITY):
     """Erase and Fill: the picked faces go and the gap is closed (Minimal: no new points;
     Uniform: even triangles, finer with a higher Density). Holes the body had stay. The patch
     joins the face group most of the erased faces were in."""
+    if state.many():
+        _erase_many(state, which, fill, density)
+        return
     gone = set(which)
     if len(gone) >= len(state.facets):
-        raise MeshError("That is every face of the body: there is nothing left to fill from.")
+        raise MeshError(NOTHING_LEFT)
     facets = state.facets
     before = {tuple(sorted(loop)) for loop in rim_loops(facets)}
     kept = [f for i, f in enumerate(facets) if i not in gone]
@@ -453,11 +604,8 @@ def erase_and_fill(state, which, fill="Uniform", density=core.ERASE_DENSITY):
         except MeshError:
             continue
     if not patch:
-        raise MeshError("The erased area could not be filled: pick a smaller area.")
+        raise MeshError(NO_FILL)
     start = len(kept)
-    if len(facets) >= core.MANY_FACETS:
-        _joined_many(state, kept, patch, kept_groups + [patch_group] * len(patch), fill, density)
-        return
     joined = kept + patch
     tags = kept_groups + [patch_group] * len(patch)
     points = state.points
@@ -473,139 +621,49 @@ def erase_and_fill(state, which, fill="Uniform", density=core.ERASE_DENSITY):
     state.compact()
 
 
-def _joined_many(state, kept, patch, tags, fill, density):
-    """erase_and_fill's end on a big mesh (numpy: 11 s one by one for a million faces)."""
+def patched(points, facets, kept, fill, density, mean=None):
+    """(points, facets, for each the facet it was or a number from len(facets) on, a new one) of
+    a mesh (numpy) with the facets that are not `kept` erased and the gap closed. `mean`: the
+    mean area of the others when the caller has it."""
     import numpy as np
 
-    points = np.array(state.points, dtype=float)
-    joined = np.array(kept + patch, dtype=np.int64)
-    tags = np.array(tags, dtype=np.int64)
+    patch, corners = [], core.PointList(points)
+    for loop in gap_loops(facets, kept):
+        try:
+            patch += core.fill_loop(corners, loop)
+        except MeshError:
+            continue
+    if not patch:
+        raise MeshError(NO_FILL)
+    left = facets[kept]
+    joined = np.vstack([left, np.array(patch, dtype=np.int64)])
+    origin = np.append(np.flatnonzero(kept), len(facets) + np.arange(len(patch)))
     if fill == "Uniform":
-        a, b, c = (points[joined[: len(kept), k]] for k in range(3))
-        mean = 0.5 * float(np.linalg.norm(np.cross(b - a, c - a), axis=1).mean())
+        if mean is None:
+            a, b, c = (points[left[:, k]] for k in range(3))
+            mean = 0.5 * float(np.linalg.norm(np.cross(b - a, c - a), axis=1).mean())
         edge = math.sqrt(core.erase_fill_area(mean, density) / 0.4330127018922193)
-        points, joined, origin = core.split_patch(points, joined, len(kept), edge)
-        tags = tags[origin]
+        points, joined, part = core.split_patch(points, joined, len(left), edge)
+        origin = origin[part]
     good = np.sort(core._good_facets(joined))
-    points, joined = core.compact(points, joined[good])
-    state.points = list(map(tuple, points.tolist()))
-    state.facets = list(map(tuple, joined.tolist()))
-    state.groups = tags[good].tolist()
+    return core.compact(points, joined[good]) + (origin[good],)
 
 
-# ----------------------------------------------------------------------------- selection
-def point_facets(facets, count=None):
-    """[[facets using point i]]."""
-    if count is None:
-        count = 1 + max((max(f) for f in facets), default=-1)
-    found = [[] for _ in range(count)]
-    for index, facet in enumerate(facets):
-        for p in facet:
-            found[p].append(index)
-    return found
+def _erase_many(state, which, fill, density):
+    """erase_and_fill of a big mesh."""
+    import numpy as np
+
+    kept = _others(state, which)
+    if not kept.any():
+        raise MeshError(NOTHING_LEFT)
+    numbers, uses = np.unique(state.groups[~kept], return_counts=True)
+    group = numbers[np.argmax(uses)]
+    points, facets, origin = patched(state.points, state.facets, kept, fill, density)
+    groups = np.append(state.groups, group)[np.minimum(origin, len(state.groups))]
+    state.points, state.facets, state.groups = points, facets, groups
 
 
-def grow(facets, selected, by_point=None):
-    """Grow: the faces touching the picked ones (by an edge or a corner) join them."""
-    if by_point is None:
-        by_point = point_facets(facets)
-    out = set(selected)
-    for p in points_of(facets, selected):
-        out.update(by_point[p])
-    return sorted(out)
-
-
-def shrink(facets, selected, by_point=None):
-    """Shrink: the picked faces on the rim of the pick (touching a face not picked) drop
-    out."""
-    if by_point is None:
-        by_point = point_facets(facets)
-    chosen = set(selected)
-    rim = set()
-    for p in points_of(facets, selected):
-        if any(f not in chosen for f in by_point[p]):
-            rim.update(f for f in by_point[p] if f in chosen)
-    return sorted(chosen - rim)
-
-
-def invert(count, selected):
-    """Invert: every face that is not picked, and none that is."""
-    chosen = set(selected)
-    return [i for i in range(count) if i not in chosen]
-
-
-def expand_to_groups(groups, selected):
-    """Expand To Face Group: every face of the face groups the picked faces are in."""
-    if not groups:
-        return sorted(set(selected))
-    wanted = {groups[i] for i in selected if 0 <= i < len(groups)}
-    return [i for i, g in enumerate(groups) if g in wanted]
-
-
-def expand_connected(facets, selected, neighbours=None):
-    """Expand To Connected: every face joined to the picked ones through shared edges (the
-    whole shell they lie on)."""
-    if neighbours is None:
-        neighbours = core.facet_neighbours(facets)
-    found = set(selected)
-    todo = list(found)
-    while todo:
-        f = todo.pop()
-        for g in neighbours[f]:
-            if g not in found:
-                found.add(g)
-                todo.append(g)
-    return sorted(found)
-
-
-def facing(points, facets, indices, look, eye=None):
-    """The faces of `indices` turned towards the viewer (Select Back Faces off). `look`:
-    the view direction (into the screen); `eye`: the camera's position for a perspective
-    view (then each face is judged from the eye)."""
-    out = []
-    for i in indices:
-        n = core.facet_normal(points, facets[i])
-        if eye is not None:
-            d = core.sub(core.centroid(points, facets[i]), eye)
-        else:
-            d = look
-        if core.dot(n, d) < 0.0:
-            out.append(i)
-    return out
-
-
-def in_polygon(screen, facets, polygon, crossing=False, indices=None):
-    """The faces inside a screen polygon (a Window box or a Free Form lasso). `screen`: the
-    screen position of each point (None: behind the camera). Window takes faces wholly
-    inside, crossing (a box drawn right to left) faces with a corner inside."""
-    if len(polygon) < 3:
-        return []
-    xs = [p[0] for p in polygon]
-    ys = [p[1] for p in polygon]
-    lo_x, hi_x, lo_y, hi_y = min(xs), max(xs), min(ys), max(ys)
-    inside_cache = {}
-
-    def inside(p):
-        hit = inside_cache.get(p)
-        if hit is None:
-            s = screen[p]
-            hit = (
-                s is not None
-                and lo_x <= s[0] <= hi_x
-                and lo_y <= s[1] <= hi_y
-                and core.point_in_polygon_2d(s, polygon)
-            )
-            inside_cache[p] = hit
-        return hit
-
-    out = []
-    for i in range(len(facets)) if indices is None else indices:
-        corners = [inside(p) for p in facets[i]]
-        if any(corners) if crossing else all(corners):
-            out.append(i)
-    return out
-
-
+# ----------------------------------------------------------------------------- where a move goes
 def mean_normal(points, facets, which):
     """The area-weighted normal of the picked faces (unit), or None."""
     total = (0.0, 0.0, 0.0)
@@ -646,7 +704,7 @@ def move_vector(direction, distance, normal=None):
 # ----------------------------------------------------------------------------- face groups
 def group_adjacency(facets, groups):
     """{group: {groups sharing an edge with it}}."""
-    near = {g: set() for g in set(groups)}
+    near = {g: set() for g in core.group_numbers(groups)}
     if len(facets) >= core.MANY_FACETS:
         import numpy as np
 
@@ -654,7 +712,7 @@ def group_adjacency(facets, groups):
         g = np.asarray(groups, dtype=np.int64)
         u, v = f.reshape(-1), f[:, (1, 2, 0)].reshape(-1)
         key = np.minimum(u, v) * (int(f.max()) + 1) + np.maximum(u, v)
-        order = np.argsort(key, kind="stable")
+        order = core.fast.order_of(key)
         key, owner = key[order], np.repeat(g, 3)[order]
         # (of the facets on an edge, each and the next: with more than two, every pair)
         for step in range(1, len(key)):
@@ -677,10 +735,11 @@ def group_adjacency(facets, groups):
 def combine_groups(facets, groups, chosen):
     """Combine Face Groups: the chosen groups (two or more, each sharing an edge with
     another one of them, all joined) become one, numbered as the first of them."""
-    chosen = list(dict.fromkeys(chosen))
+    chosen = list(dict.fromkeys(int(g) for g in chosen))
     if len(chosen) < 2:
         raise MeshError("Pick two or more face groups that touch (click them on the body).")
-    present = set(groups)
+    many = hasattr(groups, "dtype")
+    present = set(core.group_numbers(groups))
     missing = [g for g in chosen if g not in present]
     if missing:
         raise MeshError("Some picked face groups are no longer on the body: pick them again.")
@@ -700,12 +759,23 @@ def combine_groups(facets, groups, chosen):
             "share an edge. Pick groups next to each other."
         )
     into = chosen[0]
+    if many:
+        import numpy as np
+
+        return np.where(np.isin(groups, chosen), into, groups)
     return [into if g in wanted else g for g in groups]
 
 
 def renumber(groups):
     """Face group numbers 0, 1, 2 ... in the order they first appear (keeps the look stable
     after groups were joined)."""
+    if hasattr(groups, "dtype"):
+        import numpy as np
+
+        _numbers, first, back = np.unique(groups, return_index=True, return_inverse=True)
+        rank = np.empty(len(first), dtype=np.int64)
+        rank[np.argsort(first)] = np.arange(len(first))
+        return rank[back.reshape(-1)]
     number = {}
     out = []
     for g in groups:

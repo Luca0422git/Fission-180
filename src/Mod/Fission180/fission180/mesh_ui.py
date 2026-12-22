@@ -15,7 +15,7 @@ dialog and keeps it open."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, hole_common, insert_ui, log, mesh, mesh_progress, warn
+from . import bodies, commands, hole_common, insert_ui, log, mesh, mesh_near, mesh_progress, warn
 from . import mesh_core as core
 from .compat import QtCore, QtWidgets
 
@@ -255,10 +255,20 @@ class MeshPanel(insert_ui._InsertPanel):
         try:
             if self.solid_source:
                 return ""
-            return mesh.describe(mesh.global_mesh(self.body))
+            return mesh.describe_body(self.body, self._source_checked)
         except Exception as exc:
             log("%s: %s" % (self.title, exc))
             return ""
+
+    def _source_checked(self):
+        """What was looked for beside the window on a big body is found."""
+        if not getattr(self, "_closed", False) and self.body is not None:
+            self._before_text = self.describe_source()
+            self.report()
+
+    def _result_checked(self):
+        if not getattr(self, "_closed", False):
+            self.report()
 
     # -- the preview --------------------------------------------------------------------
     def _remember(self, obj):
@@ -369,9 +379,11 @@ class MeshPanel(insert_ui._InsertPanel):
         if kept is not None and kept[0] is self.step:
             return kept[1]
         try:
-            info = mesh.analyze(self.step.Mesh)
+            info = mesh.analysis(self.step, self._result_checked)
         except Exception:
             return ""
+        if info is None:
+            return mesh.BEING_CHECKED
         problems = core.analysis_lines(info)
         if problems:
             text = "; " + ", ".join(problems)
@@ -473,6 +485,7 @@ class MeshPanel(insert_ui._InsertPanel):
                 mesh.hold(self.step, False)
             except Exception:
                 pass
+        mesh_near.drop()
         super().cleanup()
 
 
@@ -885,13 +898,9 @@ def facet_group_at(body, point):
     """The face group of `body`'s face under a picked point (None without face groups)."""
     if body is None or point is None:
         return None
-    groups = list(getattr(body, "FaceGroups", []) or [])
-    if not groups:
-        return None
-    index = facet_at(body, point)
-    if index is None or index >= len(groups):
-        return None
-    return groups[index]
+    groups = mesh_near.groups_of(body)
+    index = facet_at(body, point) if len(groups) else None
+    return None if index is None else int(groups[index])
 
 
 def facet_at(body, point):
@@ -899,11 +908,14 @@ def facet_at(body, point):
     try:
         view = Gui.ActiveDocument.ActiveView
         direction = view.getViewDirection()
-        local = mesh.global_mesh(body)
-        start = App.Vector(point) - direction * (local.BoundBox.DiagonalLength + 1.0)
-        hit = local.nearestFacetOnRay(tuple(start), tuple(direction))
-        if hit:
-            return int(list(hit.keys())[0])
+        near = mesh_near.of(body)
+        start = App.Vector(point) - direction * (near.size() + 1.0)
+        if view.getCameraType() == "Perspective":  # (there the lines of sight spread)
+            start = App.Vector(*view.getCameraNode().position.getValue().getValue())
+            direction = App.Vector(point) - start
+        hit = near.hit(tuple(start), tuple(direction))
+        if hit is not None:
+            return hit[0]
     except Exception as exc:
         log("face pick: %s" % exc)
     return None
