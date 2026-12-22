@@ -372,6 +372,8 @@ class Bumpers:
         self.then = np.zeros(len(self.bumps))
         self.had = np.full(len(self.bumps), -np.inf)
         self.last = [None] * len(self.skins)
+        self.boxes = np.zeros((2, len(self.skins), 3))  # the corners of their boxes then
+        self.packed = None
         self.busy = []
         self.room = 0.0  # how far things may go before any two that were far apart come near
         self.looks = 0
@@ -402,42 +404,65 @@ class Bumpers:
         return balls, self.first, self.second
 
     def rows(self, poses):
-        out = []
-        busy = self.busy
-        if not busy:
-            return out
+        """What the points found at the last look say now (mechanism_core.Mechanism)."""
+        import numpy as np
+
+        if self.packed is None or self.packed[0] != self.turn:
+            self.packed = (self.turn, self._pack())
+        if self.packed[1] is None:
+            return [], [], [], [], [], [], [], []
+        ones, others, on1, on2, way, room, keep, which, pairs = self.packed[1]
         places = self.places(poses)
-        for bump in busy:
-            pa, pb = places[bump.pair[0].Name], places[bump.pair[1].Name]
-            one, other = self.body_of(bump.pair[0].Name), self.body_of(bump.pair[1].Name)
-            for on1, on2, way, room, keep, reach in bump.points:
-                p, q = pa.multVec(on1), pb.multVec(on2)
-                n = pa.Rotation.multVec(way)
-                # (reach: how far apart the two points were along the way when looked at)
-                left = room + (q - p).dot(n) - reach
-                out.append((left, one, other, _array(p), _array(n), bump.pair, keep))
-        return out
+        used = {name: _matrix(places[name]) for name in {*ones, *others}}
+        a, b = np.array([used[n] for n in ones]), np.array([used[n] for n in others])
+        p = np.einsum("kij,kj->ki", a[:, :3, :3], on1) + a[:, :3, 3]
+        q = np.einsum("kij,kj->ki", b[:, :3, :3], on2) + b[:, :3, 3]
+        n = np.einsum("kij,kj->ki", a[:, :3, :3], way)
+        left = room + np.einsum("ki,ki->k", q - p, n)
+        bodies_ = [[self.body_of(name) for name in names] for names in (ones, others)]
+        return left, *bodies_, p, n, keep, which, pairs
+
+    def _pack(self):
+        """The points of all busy pairs as arrays, or None."""
+        import numpy as np
+
+        found = [(k, bump, p) for k, bump in enumerate(self.busy) for p in bump.points]
+        if not found:
+            return None
+        return (
+            [bump.pair[0].Name for _k, bump, _p in found],
+            [bump.pair[1].Name for _k, bump, _p in found],
+            *(np.array([tuple(p[i]) for _k, _b, p in found]) for i in range(3)),
+            # (p[5]: how far apart the two points were along the way when looked at)
+            np.array([p[3] - p[5] for _k, _b, p in found]),
+            np.array([p[4] for _k, _b, p in found]),
+            np.array([k for k, _b, _p in found], dtype=int),
+            [bump.pair for bump in self.busy],
+        )
 
     def look(self, poses):
         import numpy as np
 
         self.turn += 1
         places = self.places(poses)
+        moved = np.zeros(len(self.skins), dtype=bool)
         for k, skin in enumerate(self.skins):
             now, was = places[skin.part.Name], self.last[k]
-            if was is not None and not joints.same_place(was, now):
+            if was is not None and joints.same_place(was, now):
+                continue
+            moved[k] = True
+            if was is not None:
                 turned = was.Rotation.inverted().multiply(now.Rotation).Angle
                 turned = min(turned, 2.0 * math.pi - turned)
                 way = (now.multVec(skin.middle) - was.multVec(skin.middle)).Length
                 self.gone[k] += way + turned * skin.radius
             self.last[k] = App.Placement(now)
+            m = _matrix(now)
+            corners = skin.box @ m[:3, :3].T + m[:3, 3]
+            self.boxes[0, k], self.boxes[1, k] = corners.min(axis=0), corners.max(axis=0)
         gone = self.gone[self.first] + self.gone[self.second]
         # (at least as far apart as their boxes are now)
-        low, high = np.empty((len(self.skins), 3)), np.empty((len(self.skins), 3))
-        for k, skin in enumerate(self.skins):
-            m = _matrix(self.last[k])
-            corners = skin.box @ m[:3, :3].T + m[:3, 3]
-            low[k], high[k] = corners.min(axis=0), corners.max(axis=0)
+        low, high = self.boxes
         one, other = self.first, self.second
         apart = np.maximum(low[one] - high[other], low[other] - high[one]).max(axis=1, initial=0.0)
         left = np.maximum(self.had - (gone - self.then), apart)
@@ -447,9 +472,10 @@ class Bumpers:
         for k in near:
             bump = self.bumps[k]
             pa, pb = places[bump.pair[0].Name], places[bump.pair[1].Name]
-            rel = pa.inverse() * pb
-            if bump.seen is None or not joints.same_place(bump.seen[0], rel, 1e-9):
-                bump.seen = (rel, *self._look_at(bump, rel))
+            if bump.seen is None or moved[one[k]] or moved[other[k]]:
+                rel = pa.inverse() * pb
+                if bump.seen is None or not joints.same_place(bump.seen[0], rel, 1e-9):
+                    bump.seen = (rel, *self._look_at(bump, rel))
             _rel, fine, room = bump.seen
             good = good and fine
             self.room = min(self.room, room)
@@ -662,9 +688,9 @@ def _array(v):
 
 
 def _matrix(plc):
-    from . import mechanism
+    import numpy as np
 
-    return mechanism.to_matrix(plc)
+    return np.array(plc.toMatrix().A).reshape(4, 4)
 
 
 def pairs_between(doc, body_of):
