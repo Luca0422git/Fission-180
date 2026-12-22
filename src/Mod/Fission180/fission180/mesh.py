@@ -228,11 +228,20 @@ def _volume_and_area(p, f):
 
 
 def from_topology(points, facets):
+    """A FreeCAD mesh of points and facets (lists, or numpy arrays)."""
     import FreeCAD as App
     import Mesh
 
-    if not facets:
+    if not len(facets):
         return Mesh.Mesh()
+    if len(facets) > FAST_READ:
+        found = _mesh_by_file(points, facets)
+        if found is not None:
+            return found
+    if hasattr(points, "tolist"):
+        points = points.tolist()
+    if hasattr(facets, "tolist"):
+        facets = facets.tolist()
     return Mesh.Mesh(([App.Vector(*p) for p in points], [tuple(f) for f in facets]))
 
 
@@ -975,6 +984,67 @@ def _arrays_by_file(mesh):
                 pass
 
 
+def _mesh_by_file(points, facets):
+    """from_topology through the same format, the other way: a second for two million faces, where
+    Mesh.Mesh((points, facets)) takes a Python object for every point and face (9 s). FreeCAD
+    takes what the file says about which faces are neighbours as it is, so only a mesh with
+    nothing odd about it goes this way (each edge on one or two faces, no face with a corner
+    twice, no number that is none); None for the others."""
+    import os
+    import tempfile
+
+    import Mesh
+    import numpy as np
+
+    path = None
+    try:
+        p = np.asarray(points, dtype=float).reshape(-1, 3).astype("<f4")
+        f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+        if f.min() < 0 or f.max() >= len(p) or not np.isfinite(p).all():
+            return None
+        u, v = f.reshape(-1), f[:, (1, 2, 0)].reshape(-1)
+        if (u == v).any():
+            return None
+        key = np.minimum(u, v) * len(p) + np.maximum(u, v)
+        order = np.argsort(key, kind="stable")
+        key = key[order]
+        same = key[1:] == key[:-1]
+        if (same[1:] & same[:-1]).any():
+            return None  # (an edge on three faces)
+        near = np.full(len(key), 0xFFFFFFFF, dtype="<u4")
+        first, second = order[:-1][same], order[1:][same]
+        near[first], near[second] = second // 3, first // 3
+        near = near.reshape(-1, 3)
+        # (two faces on the same three points: neighbours along more than one side)
+        there = near != 0xFFFFFFFF
+        if ((near == near[:, (1, 2, 0)]) & there).any():
+            return None
+        low, high = p.min(axis=0), p.max(axis=0)
+        handle, path = tempfile.mkstemp(prefix="fission180-", suffix=".bms")
+        with os.fdopen(handle, "wb") as file:
+            file.write(np.array([0xA0B0C0D0, 0x010000], dtype="<u4").tobytes())
+            file.write(b"MESH-" * 51 + b"\n")
+            file.write(np.array([len(p), len(f)], dtype="<u4").tobytes())
+            file.write(p.tobytes())
+            file.write(np.hstack([f.astype("<u4"), near]).tobytes())
+            box = (low[0], high[0], low[1], high[1], low[2], high[2])
+            file.write(np.array(box, dtype="<f4").tobytes())
+        result = Mesh.Mesh()
+        result.read(path)
+        if result.CountPoints != len(p) or result.CountFacets != len(f):
+            return None
+        return result
+    except Exception as exc:
+        log("mesh: made the slow way (%s)" % exc)
+        return None
+    finally:
+        if path is not None:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+
 def _uniform_surface(mesh, edge, sharp=False):
     """A new closed surface of even triangles about `edge` long, on the old one."""
     points, facets = topology(mesh)
@@ -1073,12 +1143,9 @@ def _onto_surface(original, work, edge, closed):
         return work
     mine, faces = _arrays(work)
     moved = distance.nearest(mine, points[facets], max(0.5 * edge, 1e-6))
-    faces_list = [tuple(f) for f in faces.tolist()]
     if closed:
-        moved = core.keep_volume(moved.tolist(), faces_list, signed_volume(original))
-    else:
-        moved = [tuple(p) for p in moved.tolist()]
-    result = from_topology(moved, faces_list)
+        moved = core.keep_volume(moved, faces, signed_volume(original), as_array=True)
+    result = from_topology(moved, faces)
     if closed and not result.isSolid():
         return work  # (never a broken body: as FreeCAD made it)
     return result
@@ -1199,7 +1266,7 @@ def remesh_groups(
 
 def _region_mesh(before, points, facets, tags):
     """(FreeCAD mesh, face groups as a list) of a region changed; a closed body stays closed."""
-    result = from_topology(points.tolist(), list(map(tuple, facets.tolist())))
+    result = from_topology(points, facets)
     if result.CountFacets != len(facets) or (before.isSolid() and not result.isSolid()):
         raise MeshError(
             "The picked face groups could not be changed without opening the body: Repair it "
@@ -1224,9 +1291,8 @@ def smooth_mesh(mesh, smoothness=core.DEFAULT_SMOOTHNESS, version=SMOOTH_VERSION
     if version < 2:
         work.smooth(Method="Taubin", Iteration=rounds)
         return work
-    points, facets = topology(work)
-    smoothed = core.taubin_keep_volume(points, facets, rounds)
-    return from_topology(smoothed, facets)
+    points, facets = _arrays(work)
+    return from_topology(core.taubin_keep_volume(points, facets, rounds, as_array=True), facets)
 
 
 def scale_mesh(mesh, factors, about=core.SCALE_ABOUT[0], component=None):
@@ -1263,10 +1329,12 @@ def reverse_mesh(mesh, groups=None, selected=None):
         work = mesh.copy()
         work.flipNormals()
         return work
-    chosen = set(selected)
-    which = [i for i, g in enumerate(groups) if g in chosen]
-    points, facets = topology(mesh)
-    return from_topology(points, core.flip(facets, which))
+    import numpy as np
+
+    points, facets = _arrays(mesh)
+    which = np.isin(np.asarray(groups), list(selected))
+    facets[which] = facets[which][:, ::-1]
+    return from_topology(points, facets)
 
 
 def shell_mesh(mesh, thickness):
@@ -1285,7 +1353,7 @@ def shell_mesh(mesh, thickness):
         )
     work = mesh.copy()
     _orient_outward(work)
-    points, facets = topology(work)
+    points, facets = _arrays(work)
     inner_points = core.offset_points(points, facets, -thickness)
     inner_facets = facets
     inner = from_topology(inner_points, facets)
@@ -1300,7 +1368,7 @@ def shell_mesh(mesh, thickness):
                 "itself. Try a thinner wall." % thickness
             )
         inner = _without_empty_parts(from_topology(*untangled))
-        inner_points, inner_facets = topology(inner)
+        inner_points, inner_facets = _arrays(inner)
         if not inner.isSolid() or not inner.CountFacets:
             raise MeshError("A %.2f mm wall is too thick for this body." % thickness)
     inside = core.signed_volume(inner_points, inner_facets)
@@ -2230,7 +2298,7 @@ def face_groups_of(
     (from 2026-12-21) finds them as Convert Mesh does (mesh_fit_core); version 1, FreeCAD's
     search (a hole in several strips, no balls, minutes for a fine one), is kept for steps
     saved before: later steps know their groups by number."""
-    points, facets = topology(mesh)
+    points, facets = _arrays(mesh) if method != "Accurate" else topology(mesh)
     if method == "Accurate":
         deviation = max(float(tolerance), 1e-6) * size_of(mesh)
         found = _fitted_groups(points, facets, deviation) if version >= 2 else None

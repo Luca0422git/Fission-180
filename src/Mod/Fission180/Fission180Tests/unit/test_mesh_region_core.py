@@ -138,11 +138,27 @@ class RemeshTest(RegionCase):
         q, g, tags = region.remesh_region(p, f, top, side, edge=0.5, uniform=True)
         # triangles of 0.5 mm sides on 100 mm2: 100 / (0.433 x 0.25) = 924
         made = int((tags == 5).sum())
-        self.assertTrue(600 < made < 1400, made)
+        self.assertTrue(800 < made < 1100, made)
         self.assertClosed(q, g)
         self.assertAlmostEqual(volume(q, g), 1000.0, places=6)
-        self.assertOutsideKept((p, f), (q, g), top)
+        # outside, the 40 faces on the rim are cut in two (their 1 mm edges into 0.5 mm), no other
+        self.assertEqual(int((tags != 5).sum()), 1000 + 40)
         self.assertAlmostEqual(float(q[g[tags == 5]][:, :, 2].min()), 10.0, places=9)
+
+    def test_a_side_of_two_triangles(self):
+        # a plain cube: the side's four 10 mm edges are its rim (it came out as 20,000 faces of
+        # no area); 100 mm2 of 1 mm triangles: 100 / 0.433 = 231
+        p, f, side = grid_box(n=1)
+        for uniform in (True, False):
+            q, g, tags = region.remesh_region(p, f, side == 5, side, edge=1.0, uniform=uniform)
+            self.assertClosed(q, g)
+            self.assertAlmostEqual(volume(q, g), 1000.0, places=6)
+            corners = q[g]
+            area = 0.5 * np.linalg.norm(np.cross(corners[:, 1] - corners[:, 0],
+                                                 corners[:, 2] - corners[:, 0]), axis=1)
+            self.assertGreater(area.min(), 1e-3)
+            made = int((tags == 5).sum())
+            self.assertTrue(200 < made < 280 if uniform else 2 <= made < 280, made)
 
     def test_a_ball_keeps_its_volume(self):
         p, f = ball(5)

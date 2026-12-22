@@ -197,17 +197,17 @@ TAUBIN_LAMBDA = 0.5
 TAUBIN_MU = -0.53
 
 
-def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
+def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU, as_array=False):
     """Taubin smoothing (each round: every point moved `lam` of the way to the middle of its
     neighbours, then `mu` back), then the volume it took put back: every point moved along its
     normal by (volume lost) / (area), twice. Points on an open edge stay where they are. Returns
-    the new points (numpy, as lists of tuples)."""
+    the new points (as tuples, or the numpy array)."""
     import numpy as np
 
     p = np.array(points, dtype=float).reshape(-1, 3)
     f = np.array(facets, dtype=np.int64).reshape(-1, 3)
     if not len(f) or rounds <= 0:
-        return [tuple(q) for q in p.tolist()]
+        return p if as_array else [tuple(q) for q in p.tolist()]
     centre = 0.5 * (p.min(axis=0) + p.max(axis=0))
     p = p - centre
     u = f.reshape(-1)
@@ -249,6 +249,8 @@ def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU):
         # a body of few, big faces shrinks to a crumb, which moving its faces out along their
         # normals blew up (a 10 mm cube at 0.5: 750,000,000,000 mm3): made bigger as it is
         p = _scaled_to_volume(smoothed, f, before, measure, start)
+    if as_array:
+        return p + centre
     return [tuple(q) for q in (p + centre).tolist()]
 
 
@@ -270,7 +272,7 @@ def _scaled_to_volume(p, f, before, measure, size):
     )
 
 
-def keep_volume(points, facets, volume, rounds=2):
+def keep_volume(points, facets, volume, rounds=2, as_array=False):
     """The points moved along their normals so the closed mesh encloses `volume` again
     (Smooth, Remesh). Points on an open edge stay."""
     import numpy as np
@@ -278,7 +280,7 @@ def keep_volume(points, facets, volume, rounds=2):
     p = np.array(points, dtype=float).reshape(-1, 3)
     f = np.array(facets, dtype=np.int64).reshape(-1, 3)
     if not len(f):
-        return [tuple(q) for q in p.tolist()]
+        return p if as_array else [tuple(q) for q in p.tolist()]
     centre = 0.5 * (p.min(axis=0) + p.max(axis=0))
     u = f.reshape(-1)
     v = np.roll(f, -1, axis=1).reshape(-1)
@@ -289,6 +291,8 @@ def keep_volume(points, facets, volume, rounds=2):
     fixed[open_keys // len(p)] = True
     fixed[open_keys % len(p)] = True
     moved = _put_volume_back(p - centre, f, float(volume), fixed, rounds)
+    if as_array:
+        return moved + centre
     return [tuple(q) for q in (moved + centre).tolist()]
 
 
@@ -1361,11 +1365,36 @@ def centroid_key(point, quantum):
     )
 
 
+def _facets_by_centre(points, facets, picks, quantum):
+    """The facets that can be the picked ones (centre within a few quanta of a pick's x, y and z
+    each), in order; None: all of them, on a small mesh. (find_facets looked at the centre of
+    each of a million faces: 5 s.)"""
+    if len(facets) < MANY_FACETS or not len(picks):
+        return None
+    import numpy as np
+
+    f = np.asarray(facets, dtype=np.int64)
+    p = np.asarray(points, dtype=float)
+    reach = 3.0 * quantum
+    close = np.ones(len(f), dtype=bool)
+    for axis in range(3):
+        x = p[:, axis]
+        centre = (x[f[:, 0]] + x[f[:, 1]] + x[f[:, 2]]) / 3.0
+        wanted = np.unique([float(pick[axis]) for pick in picks])
+        after = np.minimum(np.searchsorted(wanted, centre), len(wanted) - 1)
+        before = np.maximum(after - 1, 0)
+        close &= (np.abs(wanted[after] - centre) <= reach) | (
+            np.abs(wanted[before] - centre) <= reach)
+    return np.flatnonzero(close).tolist()
+
+
 def find_facets(points, facets, picks, quantum):
     """The facets whose centres are the picked ones (each pick is a facet's centre, kept so
     the pick survives a change elsewhere in the mesh). Returns (indices, how many were lost)."""
     table = {}
-    for index, facet in enumerate(facets):
+    near = _facets_by_centre(points, facets, picks, quantum)
+    for index in range(len(facets)) if near is None else near:
+        facet = facets[index]
         table.setdefault(centroid_key(centroid(points, facet), quantum), index)
     found = []
     lost = 0
@@ -1591,6 +1620,8 @@ def face_groups(points, facets, angle=ANGLE_THRESHOLD, min_size=MIN_GROUP_SIZE):
     count = len(facets)
     if count == 0:
         return []
+    if count >= MANY_FACETS:
+        return _face_groups_many(points, facets, angle, min_size)
     normals, areas = facet_normals_areas(points, facets)
     limit = math.cos(math.radians(clamp(float(angle), 0.0, 90.0)))
     owners = edge_facets(facets)
@@ -1644,6 +1675,106 @@ def face_groups(points, facets, angle=ANGLE_THRESHOLD, min_size=MIN_GROUP_SIZE):
     order = sorted(size, key=lambda g: (-size[g], g))
     number = {g: n for n, g in enumerate(order)}
     return [number[g] for g in groups]
+
+
+def _first_of_component(count, a, b):
+    """For each of `count` things the lowest number of those it is joined to by the pairs (a, b),
+    itself included (numpy)."""
+    import numpy as np
+
+    label = np.arange(count)
+    while len(a):
+        la, lb = label[a], label[b]
+        apart = la != lb
+        if not apart.any():
+            break
+        a, b, la, lb = a[apart], b[apart], la[apart], lb[apart]
+        low, high = np.minimum(la, lb), np.maximum(la, lb)
+        np.minimum.at(label, high, low)
+        while True:  # (each points at its component's first)
+            onward = label[label]
+            if np.array_equal(onward, label):
+                break
+            label = onward
+    return label
+
+
+def _face_groups_many(points, facets, angle, min_size):
+    """face_groups with numpy (a million faces: 11 s one by one). The same groups to the last
+    number, equal sizes and lengths included (later steps know their groups by number), so every
+    sum here runs in the order the one-by-one way takes."""
+    import numpy as np
+
+    def along(x, y):
+        return x[:, 0] * y[:, 0] + x[:, 1] * y[:, 1] + x[:, 2] * y[:, 2]
+
+    p = np.asarray(points, dtype=float).reshape(-1, 3)
+    f = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+    count = len(f)
+    normal = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    size = np.sqrt(along(normal, normal))
+    areas = 0.5 * size
+    normal = np.where(size[:, None] > 1e-300, normal / np.maximum(size, 1e-300)[:, None], 0.0)
+    limit = math.cos(math.radians(clamp(float(angle), 0.0, 90.0)))
+    u, v = f.reshape(-1), f[:, (1, 2, 0)].reshape(-1)
+    key = np.minimum(u, v) * len(p) + np.maximum(u, v)
+    order = np.argsort(key, kind="stable")
+    key = key[order]
+    begins = np.flatnonzero(np.concatenate([[True], key[1:] != key[:-1]]))
+    many = np.diff(np.concatenate([begins, [len(key)]]))
+    pair = begins[many == 2]
+    a, b = order[pair] // 3, order[pair + 1] // 3
+    side = p[u[order[pair]]] - p[v[order[pair]]]
+    length_ = np.sqrt(along(side, side))
+    # (the edges as they are met first, as the one-by-one way sums them)
+    turn = np.argsort(order[pair], kind="stable")
+    a, b, length_ = a[turn], b[turn], length_[turn]
+    joined = along(normal[a], normal[b]) >= limit
+    groups = _first_of_component(count, a[joined], b[joined])
+    a, b, length_ = a[~joined], b[~joined], length_[~joined]
+    floor_area = clamp(float(min_size), 0.0, 1.0) * (sum(areas.tolist()) or 1.0)
+    for _round in range(64):
+        area = np.bincount(groups, areas, count)
+        there = np.bincount(groups, minlength=count) > 0
+        small = there & (area < floor_area)
+        if not small.any() or int(there.sum()) == 1:
+            break
+        ga, gb = groups[a], groups[b]
+        apart = ga != gb
+        ga, gb, shared = ga[apart], gb[apart], length_[apart]
+        one = np.column_stack([ga, gb]).reshape(-1)
+        other = np.column_stack([gb, ga]).reshape(-1)
+        shared = np.repeat(shared, 2)
+        on = small[one]
+        if not on.any():
+            break
+        both = one[on] * count + other[on]
+        pairs, met, back = np.unique(both, return_index=True, return_inverse=True)
+        lengths = np.bincount(back, shared[on], len(pairs))
+        one, other = pairs // count, pairs % count
+        # each small group's neighbour with the longest shared edge (then the bigger one, then
+        # the one met first)
+        best = np.lexsort((met, -area[other], -lengths, one))
+        first = np.concatenate([[True], one[best][1:] != one[best][:-1]])
+        begin = np.minimum.reduceat(met[best], np.flatnonzero(first))
+        one, other = one[best][first], other[best][first]
+        by_size = np.lexsort((begin, area[one]))
+        target, taken = {}, set()
+        for g, t in zip(one[by_size].tolist(), other[by_size].tolist()):
+            if g in target or g in taken:
+                continue
+            target[g] = t
+            taken.add(t)
+        if not target:
+            break
+        onto = np.arange(count)
+        onto[list(target)] = list(target.values())
+        groups = onto[groups]
+    numbers, back = np.unique(groups, return_inverse=True)
+    area = np.bincount(back, areas)
+    rank = np.empty(len(numbers), dtype=np.int64)
+    rank[np.lexsort((numbers, -area))] = np.arange(len(numbers))
+    return rank[back].tolist()
 
 
 def group_count(groups):

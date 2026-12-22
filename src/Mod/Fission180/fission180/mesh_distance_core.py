@@ -43,15 +43,40 @@ class Nearest:
         near = max(near, 1e-3 * reach)
         while len(left):
             near = reach if near >= 0.5 * reach else near
-            if near not in self.grids:
-                self.grids[near] = Surface(tris, near)
-            found, ok = self.grids[near]._closest_of(points[left])
+            found, ok = self._grid(points[left], near)._closest_of(points[left])
             out[left[ok]] = found[ok]
             left = left[~ok]
             if near >= reach:
                 break
             near *= 4.0
         return out
+
+    def _grid(self, points, near):
+        """The grid for these points: of all the triangles (kept), or only of those near them when
+        they are few (a grid of a million triangles takes gigabytes, for the last few points)."""
+        if near in self.grids:
+            return self.grids[near]
+        lo, hi = self.tris.min(axis=1), self.tris.max(axis=1)
+        extent = (hi - lo).max(axis=1)
+        usual = float(np.median(extent))
+        cell = max(near + usual, 1e-12)
+        origin = np.minimum(points.min(axis=0), lo.min(axis=0)) - 2.0 * cell
+        dims = np.floor((np.maximum(points.max(axis=0), hi.max(axis=0)) - origin) / cell).astype(
+            np.int64) + 3
+        if float(dims[0]) * float(dims[1]) * float(dims[2]) < 4e18:
+            step = np.array([1, dims[0], dims[0] * dims[1]])
+            here = np.unique(np.floor((points - origin) / cell).astype(np.int64) @ step)
+            around = np.array([(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1)
+                               for z in (-1, 0, 1)]) @ step
+            wanted = np.unique((here[:, None] + around[None, :]).reshape(-1))
+            keys = np.floor((0.5 * (lo + hi) - origin) / cell).astype(np.int64) @ step
+            at = np.minimum(np.searchsorted(wanted, keys), len(wanted) - 1)
+            # (a triangle's middle is in a cell beside the point's, unless it is a big one)
+            close = (wanted[at] == keys) | (extent > 2.0 * usual)
+            if 2 * int(close.sum()) < len(close):
+                return Surface(self.tris[close], near)
+        self.grids[near] = Surface(self.tris, near)
+        return self.grids[near]
 
 
 class Surface:

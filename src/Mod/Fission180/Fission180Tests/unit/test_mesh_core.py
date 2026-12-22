@@ -498,5 +498,28 @@ class RebuildTests(unittest.TestCase):
             mc.solid_cells(pts, facets, grid)
 
 
+class FaceGroupsAtSize(unittest.TestCase):
+    """Generate Face Groups counts with numpy on big meshes: the very same group numbers."""
+
+    def test_the_same_numbers(self):
+        import numpy as np
+
+        from Fission180Tests.unit.test_mesh_region_core import ball, grid_box
+
+        rng = np.random.default_rng(0)
+        p, f, _side = grid_box(n=6)
+        q, g = ball(4)
+        rough = q + rng.normal(0, 0.05, q.shape)
+        some = g[rng.random(len(g)) > 0.1]
+        cases = [(p, f, 25, 0.02), (p, f, 90, 0.3), (q, g, 4, 0.02), (q, g, 2, 0.001),
+                 (rough, g, 10, 0.002), (rough, g, 15, 0.0), (rough, some, 20, 0.01)]
+        for points, facets, angle, least in cases:
+            lists = list(map(tuple, points.tolist())), list(map(tuple, facets.tolist()))
+            self.assertLess(len(facets), mc.MANY_FACETS)
+            one_by_one = mc.face_groups(*lists, angle, least)
+            self.assertEqual(mc._face_groups_many(points, facets, angle, least), one_by_one,
+                             (len(facets), angle, least))
+
+
 if __name__ == "__main__":
     unittest.main()

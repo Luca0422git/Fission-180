@@ -410,6 +410,19 @@ def split_edges(region, length, most=6000000, passes=20, progress=None):
         # (an edge of the rim has a face outside: both ends locked and one face inside)
         long_ &= ~((count == 1) & (region.kind[a] == LOCKED) & (region.kind[b] == LOCKED))
         long_ &= count <= 2
+        # beside a long edge that must stay whole each split halves the face on it, and never
+        # makes its other sides short (20,000 faces of no area on a side of two triangles)
+        size = np.sqrt(_dot(p[a] - p[b], p[a] - p[b]))[side]
+        rows = np.arange(len(f))
+        longest = np.argmax(size, axis=1)
+        height = np.linalg.norm(_normals(p, f), axis=1) / np.maximum(size[rows, longest], 1e-300)
+        low = height < length
+        while True:  # (an edge kept for its neighbour is one that stays whole itself)
+            held = low & ~long_[side[rows, longest]]
+            now = long_ & (np.bincount(side[held].reshape(-1), minlength=len(keys)) == 0)
+            if np.array_equal(now, long_):
+                break
+            long_ = now
         if not long_.any() or len(f) >= most:
             return region
         seams = region.seam_keys()
@@ -432,6 +445,50 @@ def split_edges(region, length, most=6000000, passes=20, progress=None):
         if progress is not None:
             progress(None)
     return region
+
+
+def split_rim(points, facets, inside, tags, length):
+    """The edges between the faces `inside` and the others split into pieces of `length` when
+    they are longer: also the face outside is cut there (into a fan: its shape stays), or the
+    region's faces could never get small beside a long edge. Returns the four again."""
+    from . import mesh_core as core
+
+    n = len(points)
+    keys, a, b, count, side = edges_of(facets, n)
+    taken = np.bincount(side[inside].reshape(-1), minlength=len(keys))
+    size = np.linalg.norm(points[a] - points[b], axis=1)
+    cut = np.flatnonzero((count == 2) & (taken == 1) & (size > length * 4.0 / 3.0))
+    if not len(cut):
+        return points, facets, inside, tags
+    extra, new = {}, []
+    for k in cut.tolist():
+        pieces = int(math.ceil(size[k] / length))
+        at = np.arange(1, pieces)[:, None] / pieces
+        extra[k] = list(range(n + len(new), n + len(new) + pieces - 1))
+        new += (points[a[k]] + at * (points[b[k]] - points[a[k]])).tolist()
+    touched = np.flatnonzero(np.isin(side, cut).any(axis=1))
+    fans, owner = [], []
+    for i in touched.tolist():
+        parts = [tuple(facets[i].tolist())]
+        for k in side[i].tolist():
+            if k not in extra:
+                continue
+            ends = {int(a[k]), int(b[k])}
+            for j, part in enumerate(parts):
+                if ends <= set(part):
+                    turn = next(t for t in range(3) if {part[t], part[(t + 1) % 3]} == ends)
+                    edge = (part[turn], part[(turn + 1) % 3])
+                    along = extra[k] if edge[0] == int(a[k]) else extra[k][::-1]
+                    parts[j : j + 1] = core.fan_split(part, edge, along)
+                    break
+        fans += parts
+        owner += [i] * len(parts)
+    keep = np.ones(len(facets), dtype=bool)
+    keep[touched] = False
+    row = np.concatenate([np.flatnonzero(keep), np.array(owner, dtype=np.int64)])
+    return (np.vstack([points, new]),
+            np.vstack([facets[keep], np.array(fans, dtype=np.int64)]),
+            inside[row], tags[row])
 
 
 def _split_faces(p, f, tags, mid):
@@ -632,7 +689,8 @@ def reduce_region(points, facets, inside, tags=None, target=None, tolerance=None
 def remesh_region(points, facets, inside, tags=None, edge=1.0, uniform=False, smooth_rounds=0,
                   sharp=False, keep_open=False, progress=None):
     """Remesh of the faces `inside` with edges about `edge` long: Uniform, or Adaptive (made even
-    and finer first, then merged where the surface is flat). Returns (points, facets, tags)."""
+    and finer first, then merged where the surface is flat). The faces outside stay as they are,
+    but for those Uniform cuts at the rim (split_rim). Returns (points, facets, tags)."""
 
     def part(low, high):
         if progress is None:
@@ -641,6 +699,10 @@ def remesh_region(points, facets, inside, tags=None, edge=1.0, uniform=False, sm
 
     from . import mesh_distance_core as distance
 
+    if uniform:
+        points, facets = np.asarray(points, float), np.asarray(facets, np.int64)
+        tags = np.zeros(len(facets), np.int64) if tags is None else np.asarray(tags, np.int64)
+        points, facets, inside, tags = split_rim(points, facets, np.asarray(inside, bool), tags, edge)
     region = Region(points, facets, inside, tags, sharp=sharp, keep_open=keep_open)
     surface = distance.Nearest(region.triangles())
     before = _volume_under(region.p, region.f)

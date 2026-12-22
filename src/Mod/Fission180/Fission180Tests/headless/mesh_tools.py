@@ -172,6 +172,12 @@ def shorter_than(characters):
     return check
 
 
+def no_empty_faces(answer, run):
+    """Remesh of a side of two triangles left 20,333 faces of no area (2026-12-22)."""
+    text = json.dumps(answer)
+    return "" if "no area" not in text else "faces of no area: " + text[:300]
+
+
 def mesh_bodies(count):
     def check(answer, run):
         from fission180 import mesh
@@ -409,12 +415,14 @@ SESSION = [
     {
         "tool": "mesh_modify",
         "args": {"kind": "remesh", "remesh_type": "uniform", "density": 0.3, "groups": [0]},
-        "contains": ["in the picked face groups", "closed (watertight)", "1000 mm3"],
+        "contains": ["in the picked face groups", "closed (watertight)", "1200 mm3"],
+        "check": no_empty_faces,
     },
     {
         "tool": "mesh_modify",
         "args": {"kind": "reduce", "tolerance": 0.05, "groups": [0]},
-        "contains": ["in the picked face groups", "closed (watertight)", "1000 mm3"],
+        "contains": ["in the picked face groups", "closed (watertight)", "1200 mm3"],
+        "check": no_empty_faces,
     },
     {
         "tool": "mesh_modify",
@@ -430,7 +438,7 @@ SESSION = [
         "tool": "mesh_modify",
         "args": {
             "kind": "direct_edit",
-            "edits": [{"op": "move", "faces": {"points": [[10, 5, 5]]}, "direction": "x",
+            "edits": [{"op": "move", "faces": {"points": [[10, 5, 6]]}, "direction": "x",
                        "angle": 5}],
         },
         "contains": ["Mesh Base Feature"],
