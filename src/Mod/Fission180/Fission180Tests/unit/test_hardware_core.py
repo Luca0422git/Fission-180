@@ -805,6 +805,30 @@ class SizeForHoleTests(unittest.TestCase):
         self.assertEqual(core.size_for_hole("asme_ss_cup", 3.8), "#10")  # a #25 tap drill
         self.assertEqual(core.size_for_hole("iso4029", 2.5), "3")
 
+    def test_a_plain_hole_is_no_counterbore(self):
+        """ISO 273's middle row: the clearance hole of each size, clicked with nothing at its
+        mouth. 11 mm (M10) gave M6, 20 and 26 the sizes whose heads are that wide."""
+
+        def place(hole, mouth=None, depth=None, cone=None):
+            return {
+                "is_hole": True,
+                "hole_diameter": hole,
+                "diameter": mouth or hole,
+                "cbore_depth": depth,
+                "cone": cone,
+            }
+
+        for hole, size in (
+            (3.4, "3"), (4.5, "4"), (5.5, "5"), (6.6, "6"), (9.0, "8"), (11.0, "10"),
+            (13.5, "12"), (17.5, "16"), (22.0, "20"), (26.0, "24"),
+        ):  # fmt: skip
+            self.assertEqual(core.size_for_place("iso4762", place(hole)), size, hole)
+            self.assertEqual(core.size_for_place("iso4017", place(hole)), size, hole)
+        # a hole no screw goes in, at the bottom of an M6 head's counterbore: the counterbore says
+        self.assertEqual(core.size_for_place("iso4762", place(1.0, 11.0, 6.0)), "6")
+        # an M6 hole in a counterbore 13.5 wide (M12's clearance): the hole says
+        self.assertEqual(core.size_for_place("iso4762", place(6.6, 13.5, 6.0)), "6")
+
     def test_counterbore_rim(self):
         self.assertEqual(core.size_for_hole("iso4762", 6.5), "3")
         self.assertTrue(core.head_fits_rim("iso4762", "3", 6.5))

@@ -880,12 +880,8 @@ class HardwarePanel(Panel):
         if threaded is not None and threaded[0] == core.thread_standard(o["standard"]):
             if threaded[1] in core.sizes(o["standard"]):
                 size = threaded[1]  # the hole's thread: what goes in it (Thread step)
-        for diameter in (place["hole_diameter"], place["diameter"]):
-            if diameter is None or size is not None:
-                continue
-            size = core.size_for_hole(
-                o["standard"], diameter, current=o["size"], is_hole=place["is_hole"]
-            )
+        if size is None:
+            size = core.size_for_place(o["standard"], place, o["size"])
         self.note = ""
         if size is None and o["kind"] != "key":
             self.note = "No %s size fits this %g mm %s: the size stays %s. Pick the size." % (

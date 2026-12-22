@@ -6,10 +6,14 @@ UTILITIES. Checks: `Fission180Tests/headless/test_panels_hunt_check.py` (run by
 
 ## Next
 
-Nothing is half done. Not looked at in this round, in the order I would take them: Version History and
-Recover through the window (the files hunt covered saving, not the lists), catalogue parts in holes of odd
-sizes, Isocurve and Environmental Map, Insert Mesh with many bodies, Canvas > Calibrate in a turned
-component through the window.
+Second round (list from the parent session, 2026-12-22 08:00 UTC). In this order:
+
+1. Open items of round one: Version History and Recover through the window, also after a real crash (killed
+   in the middle of an edit and of a save); catalogue parts in odd hole sizes; Isocurve and Environmental Map
+   through the window; the whole unit suite once with `run_tests.sh`'s set-up. (begun)
+2. A stranger's test of Configurations: `origin/parity/configurations` merged in, tried as a careless beginner.
+3. New area, own report `dialog-depth.md`: SOLID > CREATE and MODIFY, dialog by dialog, against what Fusion
+   documents. Loft, sweep, surface, fillet, hole, press pull and move: note differences only.
 
 ## Built
 
