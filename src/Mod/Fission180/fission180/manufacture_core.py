@@ -697,6 +697,46 @@ def resolve_heights(heights, refs):
     return out
 
 
+# The operations whose tool goes down to the Feed Height at rapid speed (measured in Simulate:
+# hunt check, _low_heights). The others feed from the Retract Height, or come from over the stock.
+RAPID_TO_FEED = (
+    "face",
+    "pocket2d",
+    "adaptive2d",
+    "contour2d",
+    "pocket3d",
+    "adaptive3d",
+    "trace",
+    "engrave",
+    "chamfer2d",
+)
+
+
+def heights_inside(kind, heights, stock_top):
+    """The heights the tool goes to at rapid speed that are lower than the stock's top."""
+    keys = ["clearance", "retract"] + (["feed"] if kind in RAPID_TO_FEED else [])
+    return [k for k in keys if heights[k] < stock_top - EPS]
+
+
+def heights_inside_text(inside, heights, stock_top):
+    """What heights_inside found, for people ("" for nothing)."""
+    if not inside:
+        return ""
+    names = ["%s (%s mm)" % (HEIGHT_TITLES[k], fmt(heights[k])) for k in inside]
+    one = len(names) == 1
+    return (
+        "The %s %s inside the stock (its top is at %s mm): the tool goes there at rapid speed and "
+        "can break, unless an operation before took that material away. Raise %s over the stock "
+        "(Heights tab)."
+        % (
+            names[0] if one else ", ".join(names[:-1]) + " and " + names[-1],
+            "is" if one else "are",
+            fmt(stock_top),
+            "it" if one else "them",
+        )
+    )
+
+
 # -- tools -----------------------------------------------------------------------------------
 # type -> (title, FreeCAD tool-bit shape file, FreeCAD shape type)
 TOOL_TYPES = {
