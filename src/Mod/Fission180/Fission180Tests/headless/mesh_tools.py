@@ -7,8 +7,7 @@ round dots; his own file stays his):
   relic.stl   an 80 x 60 x 5 mm plate with a 10 x 8 grid of 3 mm holes 2 mm deep, about
               9,000 triangles: describe_reference reads it (holes and a pattern)
   domes.stl   the same plate with a 10 x 8 grid of 3 mm half-spheres on top, about 8,800
-              triangles: describe_reference cannot fit the domes and says so, with the two
-              honest routes (convert_mesh, or the main shapes by hand)
+              triangles: describe_reference reads the plate, one dome and its pattern
 
 Every tool once (inspect_mesh, convert_mesh, mesh_prepare and mesh_modify with every kind,
 tessellate, mesh_section_sketch), the repair route (a box mesh with a hole and a flipped
@@ -293,7 +292,8 @@ SESSION = [
         "check": shorter_than(60000),
     },
     {"tool": "undo", "args": {}, "contains": ["Start rebuild"]},
-    # -- the dome plate: no plan, said plainly, with the two honest routes ------------------------
+    # -- the dome plate: the plate, one dome revolved, one pattern (since the domes are fitted as
+    # true spheres, 2026-12-22; before, no plan and two routes by hand) -----------------------------
     {"tool": "new_design", "args": {"name": "Domes"}},
     {"tool": "import_file", "args": {"path": "{tmp}/domes.stl", "label": "Domes"}},
     {
@@ -306,13 +306,13 @@ SESSION = [
         "tool": "describe_reference",
         "args": {},
         "contains": [
-            "No plan could be read from this mesh",
-            "Two honest routes",
-            "convert_mesh",
-            "rectangular_pattern of 10 x 8",
-            "Never one feature per facet",
+            "2 features, a plan of 5 steps",
+            "rectangular_pattern",
+            "a 10 x 8 grid, 8 x 7.5 mm apart",
         ],
-        "check": all_of(shorter_than(20000), json_is(**{"base.kind": "none"})),
+        "check": all_of(
+            shorter_than(20000), json_is(**{"base.kind": "extrude", "base.distance": 5})
+        ),
     },
     {
         "tool": "create_sketch",
