@@ -515,12 +515,12 @@ itself). A holder is a browser row and nothing more.
 | Fusion | Fission 180 before | Fission 180 now |
 |---|---|---|
 | Move/Copy (Components), a click on a part inside one copy: that part moves, the original and the other copies stay | refused: "... is part of the copy Stator:2: move Bolt in the original" | the same as Fusion for a pasted copy (Copy / Paste, Move's Create Copy): the part's holder takes the move in its own Placement inside the copy (`instances.moves_on_its_own`); `InstanceCopy` builds the copy in the source component's frame, so the holder's Placement is an offset on top of where the original's part stands, and a later move of the original's part still shows in the copy (Guess, 41). Undo, save and reopen keep it. Parts inside a pattern's or a Mirror's copy are still refused (their step places them) |
-| A joint on a part inside one copy | the copy is one part for joints | the same (a gap): making the parts inside a copy parts of their own would change what the joints already made on copies move |
+| A joint on a part inside one copy | the copy is one part for joints | the same as Fusion for a pasted copy (`joints.is_part`, `instances.moves_on_its_own`). A joint made in an older file, when the copy was one part, keeps moving the whole copy: it stores what it moves (`copy_joint_v1.FCStd`, headless `copy_joint_check.py`) |
 
 Tests: scenarios `component_timeline_owner` (49 checks), `component_copy_part_move` (20),
 `book_components2_cross` (each command's step is in A's timeline, B's would not show it),
 `book_components2_structure` (a pattern copy's part is still refused); unit test
-`test_step_owner_freecad.py` (headless `step_owner_check.py`, 28 checks).
+`test_step_owner_freecad.py` (headless `step_owner_check.py`, 46 checks).
 
 ## Part 6: paste between designs (G-16, 2026-12-22)
 
@@ -546,6 +546,11 @@ Break Link and a design dragged from the Data Panel use the same copy: they no l
 a second, hidden set of parameters behind.
 Checks: `Fission180Tests/headless/component_parity_check.py`, scenario `components_between_designs`.
 
+A mirrored component (2026-12-22): pasted where it stands now, also when it, or what holds it, was moved
+after it was mirrored. One part out of a mirrored sub-assembly can be pasted by itself, with its steps. A
+mirrored part inside a pasted component whose original stayed behind gets the original's steps too, mirrored;
+only one that a joint holds keeps the plain solid the joint is on.
+
 ## Known gaps (honest list)
 
 - Wave 7: snapping and inference to another component's geometry while drawing, and a
@@ -562,9 +567,10 @@ Checks: `Fission180Tests/headless/component_parity_check.py`, scenario `componen
 - Fixed in 0.1.0-beta.4.5.1 (was a wave 7 gap): a step made on a body outside the active
   component is now listed in the active component's timeline (Part 5). Left: a step made
   before 0.1.0-beta.4.5.1 stays in its body's component's timeline (which component was
-  active then was not saved); deleting the component whose timeline lists such a step
-  keeps the step (it goes back to its body's component's timeline), where Fusion would
-  delete it with the component's features.
+  active then was not saved). Deleting the component whose timeline lists such a step
+  deletes the step too, in the same undo step (`components.owned_elsewhere`); when an
+  occurrence takes the component over, the step is listed under that one (guess: no source
+  names a step on another component's body, only that a component's features go with it).
 - Wave 7 (components-2): one Fillet / Chamfer step rounds edges of one body (Fusion's takes
   edges of several bodies); a click on a second body says so.
 - Wave 7 (components-2): "First component Ground to Parent" grounds the first component

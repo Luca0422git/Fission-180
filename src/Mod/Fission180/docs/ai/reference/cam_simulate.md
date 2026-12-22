@@ -66,7 +66,7 @@ Simulated Setup1: no rapid move into the stock, 2:13, 13811.1 mm3 of 73715.1 mm3
 "gouges":{"cells":0,"area_mm2":0,"deepest_mm":0,"volume_mm3":0},
 "stock_left_on_model":{"max_mm":0,"mean_mm":0,"volume_mm3":0,"at":null},
 "gouge_tolerance_mm":0.083267,
-"seconds":0.3}
+"seconds":0.2}
 ```
 
 ## More argument examples
