@@ -47,10 +47,11 @@ def choose(combo, text):
     try:
         combo.setFocus()
         under = QtWidgets.QApplication.widgetAt(QtGui.QCursor.pos())
-        if under is not None and under.isAncestorOf(combo):
-            # The pointer rests on a blank part of the panel (a menu was over it): FreeCAD's
-            # overlay asks where the pointer is, not where the press is, and gives a press
-            # there to the 3D view (OverlayManager.cpp). A person's pointer is on the list.
+        if under is not None and under is not combo and _same_panel(under, combo):
+            # The pointer rests elsewhere on the panel (a menu was over it), maybe on a blank
+            # part of it or of its OK strip: FreeCAD's overlay asks where the pointer is, not
+            # where the press is, and gives a press there to the 3D view (OverlayManager.cpp).
+            # A person's pointer is on the list.
             h.pointer_to(combo, combo.rect().center())
         QtTest.QTest.mouseClick(combo, QtCore.Qt.LeftButton)  # opens the list
         view = combo.view()
@@ -67,6 +68,18 @@ def choose(combo, text):
     finally:
         _disconnect(combo.activated, took)
     return target in picked or _text(combo) == text
+
+
+def _same_panel(one, two):
+    """Both stand in the same dock (the Tasks panel)."""
+
+    def dock(widget):
+        while widget is not None and not isinstance(widget, QtWidgets.QDockWidget):
+            widget = widget.parentWidget()
+        return widget
+
+    found = dock(one)
+    return found is not None and (found is dock(two) or found.isAncestorOf(two))
 
 
 def _disconnect(signal, slot):

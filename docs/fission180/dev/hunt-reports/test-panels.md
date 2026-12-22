@@ -43,7 +43,28 @@ Both rounds are done. Left for others: see "Not done" here and in `dialog-depth.
 
 **Tests run (second round)**
 
-RESULTS
+On this branch with `origin/develop` deb9993d and `origin/parity/configurations` 2e226157 merged in (the
+Configurations branch has moved on since, with simulation and animation work: not merged here).
+
+```
+unit, whole suite with run_tests.sh's set-up, before that merge: Ran 7044 tests in 2013.501s  OK (skipped=24)
+unit, after it, in four parts:  Ran 1164 (failures=5, errors=1)  Ran 2090 OK  Ran 2310 (failures=1)  Ran 1524 OK
+golden summary: {'pass': 720, 'xfail': 2}
+headless summary: 1114 calls, 0 failed, 227 tools called, 0 missing
+docs summary: 263 items, 0 failed, 1999 calls
+agent summary: 81 checks, 0 failed
+rebuild summary: 6 parts, 178 checks, 0 failed;  rebuild-mcp summary: 15 checks, 0 failed
+configurations check done 255;  draft angle mode check done 64;  draft point check done 109
+38 window scenarios: 35 PASS at once; the three hardware ones failed (the test helper above), PASS after it
+  was corrected: book_hardware_countersunk (72), hardware_insert (84), hardware_stack (76)
+check_waits: timer paced scenarios 0
+```
+
+**The 7 failures are generated files that are out of date** (this branch may not commit them): six in
+`test_ai_docs_contract` (three new Configurations tools have no page yet) and one in `test_parity`. Whoever
+merges runs `python3 tools/fission180/parity.py` and the AI docs generator.
+
+The hardware size choice (Fixed 1) is checked by its unit tests, not with a click on an 11 mm hole in the window.
 
 **Change list (second round)**
 
