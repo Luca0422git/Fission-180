@@ -26,6 +26,6 @@ Pages (under `https://help.autodesk.com/cloudhelp/ENU/Fusion-Sculpt/files/`):
 | Coordinate Space | World, View, Selection, Local Per Entity | Help | World first: Guess |
 | Alt+drag | Pulls new faces out; Alt+Ctrl keeps creases | Help | |
 | Soft Modification | Takes the points round about along | Help | The names and order of its rows: Guess |
-| Object Snap | A row of the Edit Form dialog | Help | **Not built** |
+| Object Snap | After a move the vertices go to the closest place on solid, surface and mesh bodies; Offset (0 at first); Snap Direction World Space or View Space | Help: Snap vertices to objects, Edit Form reference | `form_snap.py`. It snaps when the mouse button is let go. Smooth: the surface at the vertex goes there; Box and Control Frame: the control point (Guess). Any body in sight counts, sketches and planes do not (forum). Fusion also has it in Face, Subdivide, Insert Edge and Insert Point: **not built** there |
 | Symmetry | The other side moves along and is marked | Help | Marked in green: Guess |
 | A finished body's lines | Every form face becomes a surface of its own (a training video, by a search's summary) | Help | Which lines Fusion draws on it is not known. Guess: none of the smooth inner ones, only creases and open edges (`form_lines.py`) |

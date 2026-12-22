@@ -5,7 +5,7 @@ Pick faces, edges, points or whole bodies (Selection Filter); the manipulator st
 move, squares move in a plane, discs turn, cubes scale along an axis, the ball in the middle scales
 evenly (Transform Mode shows only some of them; Coordinate Space says which way they point). Alt held
 as a handle is taken pulls new faces out of picked faces or rim edges, Alt + Ctrl keeps creases.
-Soft Modification takes the points round about along. The dialog stays open for as many moves as one
+Soft Modification takes the points round about along; Object Snap sets the picked points onto the other bodies in sight. The dialog stays open for as many moves as one
 likes: Ctrl+Z takes back the last, OK keeps them all as one undo step, Cancel none.
 
 The sums are form_edit's (no Qt, unit tested). Spec: docs/fission180/parity/form-window.md."""
@@ -13,7 +13,7 @@ The sums are form_edit's (no Qt, unit tested). Spec: docs/fission180/parity/form
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, form_edit as core, hole_common, log, taskui, warn
+from . import commands, form_edit as core, form_pick, form_snap, hole_common, log, taskui, warn
 from . import form_cage as fc
 from .compat import QtCore, QtWidgets
 from .number_box import WholeBox
@@ -78,6 +78,13 @@ class EditFormPanel(taskui.Panel):
         self.count.valueChanged.connect(lambda *_: self._safely(self._soft_changed))
         self.layout.addRow("Face Count", self.count)
         self.transition = self._combo("transition", "Transition", core.TRANSITIONS, "Smooth", self._soft_changed)
+        self.snap = self._check("snap", "Object Snap", self._show_rows)
+        self.snap.setToolTip("After each move the picked points go onto the other bodies in sight")
+        self.snap_way = self._combo("snap_way", "Snap Direction", form_snap.WAYS, form_snap.WORLD, self._show_rows)
+        self.snap_off = taskui.DistanceField(0.0, "mm", lambda _v: None)
+        self.snap_off.widget.setObjectName("Fission180EditForm_snap_off")
+        self.layout.addRow("Offset", self.snap_off.widget)
+        self.targets = None  # (the bodies in sight, read when the first move snaps)
         self.numbers = self._check("numbers", "Numerical Inputs", self._show_rows)
         self.boxes = {}
         for kind, what, unit in (("move", "Distance", "mm"), ("turn", "Angle", "deg"), ("scale", "Scale", "")):
@@ -117,7 +124,8 @@ class EditFormPanel(taskui.Panel):
     def _show_rows(self):
         soft, by_count = self.soft.isChecked(), self.extent.currentText() == "Face Count"
         rows = [(self.extent, soft), (self.reach.widget, soft and not by_count),
-                (self.count, soft and by_count), (self.transition, soft)]  # fmt: skip
+                (self.count, soft and by_count), (self.transition, soft),
+                (self.snap_way, self.snap.isChecked()), (self.snap_off.widget, self.snap.isChecked())]  # fmt: skip
         shown = {"All": ("move", "turn", "scale"), "Translation": ("move",), "Rotation": ("turn",),
                  "Scale": ("scale",)}[self.mode.currentText()]  # fmt: skip
         rows += [(box.widget, self.numbers.isChecked() and key[0] in shown) for key, box in self.boxes.items()]
@@ -312,12 +320,41 @@ class EditFormPanel(taskui.Panel):
 
     def _commit(self):
         """A move is over: one step of the dialog's own Undo."""
-        cage = self.mover.cage(self.values)
+        cage, said, snapped = self.mover.cage(self.values), "", 0
+        if self.snap.isChecked() and any(self.values[k] != core.NONE[k] for k in self.values):
+            try:
+                cage, snapped = self._snapped(cage)
+                said = "" if snapped else "Nothing to snap to in this direction: the points stay."
+            except fc.FormError as exc:
+                said = "⚠ %s" % exc
         self._remember(self.before)
         self.before = None
         self._take(cage)
-        self.message.setText("")
-        self._place_triad()
+        self.message.setText(said)
+        if snapped:  # (the points are not where the numbers say: they count from here again)
+            self._begin()
+        else:
+            self._place_triad()
+
+    def _snapped(self, cage):
+        """Object Snap: (the cage with the picked points on the bodies in sight, how many went)."""
+        from . import form_modify
+
+        session = self.session
+        if self.targets is None:
+            self.targets = []
+            for one in form_modify.bodies_in_sight(session.context()):
+                try:
+                    self.targets.append(form_modify.BodyTarget(one.shape))
+                except fc.FormError:  # (a body with nothing in it)
+                    continue
+        way = None
+        if self.snap_way.currentText() == form_snap.VIEW:
+            turn = session.placement.Rotation.inverted().multiply(session.view3d.getCameraOrientation())
+            way = tuple(turn.multVec(V(0, 0, -1)))
+        kind = "surface" if session.view.look.mode == "Smooth" else "control"  # (the points as drawn)
+        return form_snap.snap(cage, form_pick.points_of(cage, self.held), self.targets, kind,
+                              self.snap_off.value(), way)  # fmt: skip
 
     def _remember(self, before=None):
         self.done.append(before or self._state())
