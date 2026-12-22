@@ -734,6 +734,8 @@ def target_shape(ctx, ident=None):
 
 @action("query_geometry")
 def query_geometry(ctx, args):
+    import FreeCAD as App
+
     from .. import geometry_facts as gf
     from ..ops import selectors
 
