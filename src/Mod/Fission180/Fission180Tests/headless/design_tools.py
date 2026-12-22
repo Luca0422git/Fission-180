@@ -530,6 +530,17 @@ ASSEMBLY = (
         },
         # -- a motion study ------------------------------------------------------------------------
         {
+            "tool": "edit_joint",
+            "args": {"joint": "$j_arm", "limits": {"angle": {"min": 0, "max": 90}}},
+            "contains": ["angle min 0 max 90 degrees", "at angle 20 degrees"],
+        },
+        {
+            "tool": "edit_joint",
+            "args": {"joint": "$j_arm", "limits": {"slide": {"max": 5}}},
+            "expect": "error",
+            "contains": ["no slide limits"],
+        },
+        {
             "tool": "motion_study",
             "args": {
                 "joints": ["$j_arm"],

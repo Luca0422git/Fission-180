@@ -782,22 +782,25 @@ def _style(view, style, tangent="Full Length"):
     _quick_lines(view)
 
 
-QUICK_EDGES = 1000  # edges of the parts from which an isometric view is drawn the quick way
+QUICK_EDGES = 1000  # edges of the parts from which an isometric view is drawn the quick way ...
+QUICK_FLAT_EDGES = 2500  # ... and any other new view
 
 
 def _quick_lines(view):
     """TechDraw compares every drawn line with every other one to merge those that lie on each
     other (ScrubCount). Seen from a slant the teeth of a gear are ellipses and splines, slow to
     compare: the isometric view of a two-stage gearbox was not drawn after five minutes, and is
-    in 4 seconds without. Dimensions sit on merged lines, but an isometric view takes none."""
+    in 4 seconds without; its other views took twice as long with it. Dimensions sit on merged
+    lines: a view that takes them keeps it but for a big assembly, where it is made."""
     try:
-        if not is_isometric(view):
-            return
+        slanted = is_isometric(view)
+        if not slanted and page_of(view) is not None:
+            return  # (a style change: its dimensions know its lines by number)
         count = 0
         for source in view.Source:
             count += source.Shape.countElement("Edge")
-        wanted = 0 if count >= QUICK_EDGES else 1
-        if view.ScrubCount > wanted or (wanted and view.ScrubCount == 0):
+        wanted = 0 if count >= (QUICK_EDGES if slanted else QUICK_FLAT_EDGES) else 1
+        if (view.ScrubCount == 0) != (wanted == 0):
             view.ScrubCount = wanted
     except Exception as exc:
         warn("view %s: %s" % (getattr(view, "Label", "?"), exc))

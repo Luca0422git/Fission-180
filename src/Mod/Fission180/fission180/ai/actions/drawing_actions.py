@@ -741,7 +741,7 @@ def _parts_list(ctx, page, view, args, change=_change):
 
     if drawing.parts_list_of(page) is not None:
         raise UserError(
-            "%s has a parts list already (id %r): modify_drawing moves or deletes it."
+            "%s already has a parts list (id %r): modify_drawing moves or deletes it."
             % (page.Label, drawing.parts_list_of(page).Name)
         )
     layout = drawing_core.table_layout(drawing.parts_rows_for(view))

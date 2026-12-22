@@ -894,7 +894,6 @@ COVERAGE = {
         "Rigid Group": "rigid_group",
         "Duplicate With Joints": "duplicate_with_joints",
         "Drive Joints": "drive_joint",
-        "Edit Joint Limits": "edit_joint",
         "Motion Link": "motion_link",
         "Enable Contact Sets": "contact (mode sets)",
         "Enable All Contact": "contact (mode all)",

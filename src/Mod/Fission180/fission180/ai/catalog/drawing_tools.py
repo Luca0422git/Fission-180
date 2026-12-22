@@ -143,17 +143,16 @@ define(
     "drawing",
     "File > New Drawing > From Design / From Animation",
     "Make a 2D drawing of the design, kept in the design and updated with it. What it shows: "
-    "bodies (step ids; default every visible body), contents full_assembly (every body, also "
-    "ones made later), flat_pattern (a sheet metal body or its flat pattern: drawn from the "
-    "top, for bend_table / bend_note) or storyboard (From Animation: the views show that "
-    "storyboard's end, exploded). standard ISO | ASME, sheet (A4..A0 ISO, A..E ASME), units "
-    "mm | in, title_block. automatic true: base Front, Top, Right and an isometric laid out at "
-    "the largest standard scale that fits. Else a base view (base_view orientation, at [x, y] "
+    "bodies (default every visible body), contents full_assembly (every body, also ones made "
+    "later), flat_pattern (a sheet metal body, from the top, for bend_table / bend_note) or "
+    "storyboard (that storyboard's end, exploded). standard ISO | ASME, sheet (A4..A0 ISO, "
+    "A..E ASME), units mm | in, title_block. automatic true: base Front, Top, Right and an "
+    "isometric at the largest standard scale that fits. Else a base view (base_view, at [x, y] "
     "sheet mm, scale, style) and projected views (Top, Right, FrontTopRight...). parts_list "
-    "true: the parts list with balloons where there is room; dimensions true: the sizes a "
-    "workshop needs on every view (as add_drawing_dimension type auto; for one part, not an "
-    "assembly). Answers the ids and the scale. Slow on big designs: TechDraw works out each view's hidden lines, "
-    "about 15 s a view of a 1,000-face assembly (draw only the bodies needed).",
+    "true: the parts list with balloons; dimensions true: the sizes a workshop needs (as "
+    "add_drawing_dimension type auto; for one part, not an assembly). Answers the ids and the "
+    "scale. Slow on big designs: about 15 s a view of a 1,000-face assembly (draw only the "
+    "bodies needed).",
     schema(
         {
             "bodies": kit.step_ids("the bodies to draw (default: every visible body)"),
@@ -545,17 +544,16 @@ define(
     "DRAWING > DIMENSIONS > Dimension, Linear, Aligned, Angular, Radius, Diameter, Arc "
     "Length, Ordinate, Baseline, Chain",
     "Dimension a drawing view. Without type, as Fusion's Dimension command infers it from "
-    "picks: one line (its length), one circle (diameter) or arc (radius), two lines / points "
+    "picks: one line (length), one circle (diameter) or arc (radius), two lines / points "
     "(distance or angle). type forces linear, aligned, radius, diameter, angular, or: "
-    "arc_length (picks: one arc); ordinate (origin: the 0 point, picks: the points, axis x | "
-    "y | both, at: [x, y] sheet mm the values' lines go through); baseline / chain (from: a "
-    "horizontal or vertical dimension's id, picks: more points; baseline measures each from "
-    "that dimension's start, stacked 8 mm apart, chain each from the one before); auto (no "
-    "picks): every step and hole position from the view's corner, each hole and round once with "
-    "its count (4x ⌀6): the sizes a workshop needs in one call. A pick is "
-    "{kind: line | circle | arc | vertex, near: [x, y] in the view's own mm (get_drawing "
-    "edges), radius}; a circle given as a point is its centre. at: the text on the sheet. "
-    "Isometric views cannot be dimensioned. Answers each value.",
+    "arc_length (one arc); ordinate (origin: the 0 point, picks: the points, axis x | y | "
+    "both, at: [x, y] sheet mm the values' lines go through); baseline / chain (from: a "
+    "horizontal or vertical dimension's id, picks: more points; baseline: each from its "
+    "start, stacked 8 mm apart, chain: each from the one before); auto (no picks): every step "
+    "and hole position from the view's corner, each hole and round once with its count "
+    "(4x ⌀6): all a workshop needs. A pick is {kind: line | circle | arc | vertex, near: "
+    "[x, y] in the view's own mm (get_drawing edges), radius}; a circle given as a point is "
+    "its centre. at: the text on the sheet. Not on isometric views. Answers each value.",
     schema(
         {
             "view": step_id("the view"),
