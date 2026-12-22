@@ -91,8 +91,7 @@ def after():
         if recorder.folder() is None:
             return
         for name in ("running.json", "stop.json"):
-            if os.path.exists(_file(name)):
-                os.remove(_file(name))
+            os_files.remove_file(_file(name))
         _state["mark"] = _looks()
     except Exception as exc:
         warn("AI: after a call: %s" % exc)

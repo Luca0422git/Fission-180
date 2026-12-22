@@ -2,13 +2,14 @@
 """AI calls that hang, are stopped, or break the program, through the real MCP server without a
 window (tools/fission180/fission180-cli mcp --headless): python3 hang_check.py [--out DIR]. Not
 in FreeCAD: this is the AI app. The pretend tools (pretend_tools.py) sleep in Python or sit in one
-long OpenCASCADE cut. Each answer is timed: 2 s is what an AI may wait for the end of a call."""
+long OpenCASCADE cut. Each answer is timed: 2 s is what an AI may wait for the end of a call.
+On Windows: tools/fission180/windows_hang.sh (--program and --window name FreeCAD's programs)."""
 
 import argparse
 import json
 import os
 import re
-import signal
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,16 +19,20 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 CLI = os.path.join(ROOT, "..", "..", "..", "tools", "fission180", "fission180-cli")
+WINDOWS = os.name == "nt"
+KILL = 9  # (Windows has no name for it: any number ends the program there)
 LONG = "pretend boolean 300"  # minutes in one call of OpenCASCADE
 
 
 class App:
     """The AI app's side: requests that may stay open while others are sent."""
 
+    said = None  # a file for what the server says beside its answers
+
     def __init__(self, command, env):
         self.proc = subprocess.Popen(
-            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            env=env,
+            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=self.said or subprocess.DEVNULL, env=env,
         )  # fmt: skip
         self.answers, self.notes, self.last = {}, [], 0
         self.changed = threading.Condition()
@@ -98,6 +103,8 @@ def running(pid):
 
 def programs(sessions, key):
     """The programs whose environment names `sessions` and has `key` (the worker's, a window's)."""
+    if WINDOWS:
+        return _written_down(sessions, key)
     found = []
     for name in os.listdir("/proc"):
         if not name.isdigit():
@@ -112,6 +119,19 @@ def programs(sessions, key):
         if sessions.encode() in env and key(env, line) and running(int(name)):
             found.append(int(name))
     return found
+
+
+def _written_down(sessions, key):
+    """The same where a program's environment cannot be read: from the journals."""
+    sys.path.insert(0, ROOT) if ROOT not in sys.path else None
+    from fission180.ai import journal
+
+    found = set()
+    for name in os.listdir(sessions):
+        for row in journal.rows(os.path.join(sessions, name)):
+            if row.get("k") == "start":
+                found.add(row["front" if key is is_front else "pid"])
+    return [pid for pid in found if pid and journal.running(pid)]
 
 
 def is_worker(_env, line):
@@ -209,7 +229,7 @@ def kept_file(check, app, folder):
     return path, was
 
 
-def headless(check):
+def headless(check, program=None):
     folder = tempfile.mkdtemp(prefix="fission180-hang-")
     sessions = os.path.join(folder, "sessions")
     os.makedirs(sessions)
@@ -221,6 +241,12 @@ def headless(check):
         FISSION180_AI_EARLY="12",
     )
     command = [CLI, "mcp", "--headless"]
+    if program:  # (what fission180-cli does)
+        given = os.path.join(folder, "arguments")
+        with open(given, "wb") as handle:
+            handle.write(b"mcp\0--headless\0")
+        env["FISSION180_CLI_ARGFILE"] = given
+        command = [program, os.path.join(ROOT, "fission180", "ai", "cli.py")]
     app = App(command, env)
 
     def bodies():
@@ -244,7 +270,7 @@ def headless(check):
     app.pretend(LONG)
     time.sleep(1.5)  # on purpose: in the middle of the cut
     for pid in programs(sessions, is_worker):
-        os.kill(pid, signal.SIGKILL)
+        os.kill(pid, KILL)
     text = app.text(app.last)
     check("broke down while it ran rename" in text, "a killed program is told: %s" % text)
     check(volume() == holed, "... the opened design has both holes, once each: %s" % volume())
@@ -272,7 +298,7 @@ def headless(check):
     time.sleep(1.5)  # on purpose: in the middle of the cut
     end = gone()
     for pid in programs(sessions, is_front):
-        os.kill(pid, signal.SIGKILL)
+        os.kill(pid, KILL)
     took = until(end)
     check(took < 2.0, "the server killed: what calculates ends with it (%.2f s)" % took)
     app = App(command, dict(env, FISSION180_AI_EARLY=""))
@@ -318,7 +344,10 @@ def in_a_window(check, program, qt):
     flag, macro = os.path.join(folder, "by-hand"), os.path.join(folder, "start.py")
     os.makedirs(os.path.join(home, "Mod"))
     os.makedirs(sessions)
-    os.symlink(ROOT, os.path.join(home, "Mod", "Fission180"))
+    if WINDOWS:
+        shutil.copytree(ROOT, os.path.join(home, "Mod", "Fission180"))
+    else:
+        os.symlink(ROOT, os.path.join(home, "Mod", "Fission180"))
     with open(macro, "w", encoding="utf-8") as handle:
         handle.write(START.format(qt=qt, flag=flag))
     env = {k: v for k, v in os.environ.items() if not k.startswith("FISSION180_SCENARIO")}
@@ -344,7 +373,7 @@ def in_a_window(check, program, qt):
                 return os.path.join(here, "bridge.json")
         return None
 
-    until(bridge, 90)
+    until(bridge, 240 if WINDOWS else 90)
     check(bridge(), "the second window is up, with AI control")
     server = os.path.join(ROOT, "fission180", "ai", "fission180_mcp.py")
     app = App([sys.executable, server, "--bridge-file", bridge()], env)
@@ -367,7 +396,7 @@ def in_a_window(check, program, qt):
     ident = app.pretend(LONG)
     time.sleep(2)  # on purpose: in the middle of the cut
     for pid in windows():
-        os.kill(pid, signal.SIGKILL)
+        os.kill(pid, KILL)
     text = app.text(ident)
     check("ended by itself while an AI did rename" in text, "a killed window is told: %s" % text)
     text = app.call("get_timeline")[0]
@@ -377,9 +406,19 @@ def in_a_window(check, program, qt):
     app.proc.stdin.close()
     app.proc.wait(20)
     for pid in windows():
-        os.kill(pid, signal.SIGKILL)
+        os.kill(pid, KILL)
     until(lambda: not os.listdir(sessions))
     check(os.listdir(sessions) == [], "nothing is left behind: %s" % os.listdir(sessions))
+
+
+def _picture(path):
+    """What the screen shows (a question nobody answers, a window that did not come)."""
+    try:
+        from PIL import ImageGrab
+
+        ImageGrab.grab().save(path)
+    except Exception as exc:
+        print("no picture of the screen: %s" % exc)
 
 
 def main():
@@ -387,15 +426,22 @@ def main():
     parser.add_argument("--out")
     parser.add_argument("--window", help="Fission 180's program: check with its window")
     parser.add_argument("--qt", default="PySide6")
+    parser.add_argument("--program", help="FreeCAD's command-line program, without --window")
     options = parser.parse_args()
     check = Check()
+    if options.out:
+        os.makedirs(options.out, exist_ok=True)
+        name = "hang-window.log" if options.window else "hang-headless.log"
+        App.said = open(os.path.join(options.out, name), "wb")
     try:
         if options.window:
             in_a_window(check, options.window, options.qt)
         else:
-            headless(check)
+            headless(check, options.program)
     except Exception as exc:
         check(False, "the check itself stopped: %r" % exc)
+    if check.failed and options.out and WINDOWS:
+        _picture(os.path.join(options.out, "hang-screen.png"))
     print("[Fission 180] hang summary: %d checks, %d failed" % (check.done, check.failed))
     return 1 if check.failed else 0
 

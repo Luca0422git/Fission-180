@@ -6,8 +6,11 @@ Area ai-solid, branch `parity/ai-solid`.
 
 ## Next
 
-1. Windows: the leash (a job object: the worker dies with its starter) and the helper that ends the
-   window's program (`nurse.py`) follow the same path as on Linux but were never run on Windows.
+1. **Not proven on Windows.** The check runs there (`tools/fission180/windows_hang.sh --stock DIR OUT`:
+   without a window and in the window), but it was never started: its job, "tests (Windows AI
+   calls)", is not in `fission180-tests.yml` yet. Read again for Windows: how a program is found and
+   ended, the job object, and files another program is just reading, which Windows refuses to
+   delete or open (tried again now).
 2. A window that was ended and started again has the design and the AI's steps back, but not the
    camera, and Undo does not reach what the person did before that moment.
 3. In the window: a changed design over 40 MB, or one whose copy takes over 3 s, is not copied before
