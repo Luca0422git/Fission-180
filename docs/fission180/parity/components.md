@@ -544,6 +544,11 @@ Break Link and a design dragged from the Data Panel use the same copy: they no l
 a second, hidden set of parameters behind.
 Checks: `Fission180Tests/headless/component_parity_check.py`, scenario `components_between_designs`.
 
+A mirrored component (2026-12-22): pasted where it stands now, also when it, or what holds it, was moved
+after it was mirrored. One part out of a mirrored sub-assembly can be pasted by itself, with its steps. A
+mirrored part inside a pasted component whose original stayed behind gets the original's steps too, mirrored;
+only one that a joint holds keeps the plain solid the joint is on.
+
 ## Known gaps (honest list)
 
 - Wave 7: snapping and inference to another component's geometry while drawing, and a

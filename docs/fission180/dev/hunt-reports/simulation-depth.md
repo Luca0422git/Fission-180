@@ -11,16 +11,19 @@ lists stay greyed, on purpose.
 
 ## Next
 
-Everything in the two tables below is done, and the branch holds the merged work of the other helpers
-(up to fddbf981). What could come after it, in this order:
+Nothing open. What is left on purpose, and why:
 
-1. A pressure on a face that a glued body partly covers acts on the uncovered part only. It is told
-   now; Fusion probably loads the whole face (not confirmed).
-2. Manual Contacts between two single faces: ours joins two whole bodies wherever they meet.
-3. Compare: a legend per study; the animation as .webm; shear strains.
+- A pressure on a face that a glued body partly covers acts on the part that is free: a pressure cannot reach what is
+  covered. The results say so. (What Fusion does was not found.)
+- Manual Contacts are between two bodies, wherever they meet, not between two faces: no source says Fusion's are;
+  Split Body gives each part of a body a contact of its own.
+- Compare has one legend for all studies: the same colour is the same value everywhere, and each study's tag has its
+  own least and largest value.
+- Thermal stress, buckling and modal frequencies: the outline allows Static Stress only.
 
-Thermal stress, buckling and modal frequencies were asked for in the comparison below: Fission 180 has no
-such studies (the outline allows Static Stress only), so there is nothing to compare.
+Closed in the closing round (2026-12-22): **shear strains** (Strain > Shear XY, YZ, ZX: shear stress / G at every
+node, `sim_depth.shear_strain`); **the animation as a video** (MP4 beside GIF and WebP; Fusion's .webm would need
+another encoder).
 
 ## Faults: a result that looked fine and was not
 

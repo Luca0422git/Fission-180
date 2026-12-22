@@ -322,7 +322,7 @@ and 3rd principal stress; where the plot opens was not found).
 | Fusion | Fission 180 | Src |
 |---|---|---|
 | Legend: result drop-down, a second drop-down for the component, a unit drop-down, legend options | Same, at the top left of the 3D view: Safety Factor / Stress / Displacement / Strain, then the component; units MPa, kPa, Pa, psi, ksi or mm, cm, m, in (none for the safety factor and strain), first in **the design's units** (Document Settings > Units: an inch or foot design shows inches and psi, a cm design cm; it follows a change at once), then the one chosen | A[77] A[49] A[67], Autodesk legend help; place G |
-| Result types | Safety Factor; Stress: Von Mises, 1st / 3rd Principal, Normal XX / YY / ZZ, Shear XY / YZ / ZX; Displacement: Total, X, Y, Z; Strain: Equivalent, 1st / 3rd Principal, Normal XX / YY / ZZ (worked out from the solve's strain tensor); **(0.1.0-beta.4.5.1)** Contact Pressure, offered when the study has a Separation or Rough contact (scenarios `sim_contacts`, `sim_load_cases`) | A[48], components G (A[82] Inventor) |
+| Result types | Safety Factor; Stress: Von Mises, 1st / 3rd Principal, Normal XX / YY / ZZ, Shear XY / YZ / ZX; Displacement: Total, X, Y, Z; Strain: Equivalent, 1st / 3rd Principal, Normal XX / YY / ZZ, Shear XY / YZ / ZX (worked out from the solve's strain tensor; a shear strain is the angle a right corner changes by, shear stress / G: twice the tensor's; **Guess** that Fusion's is the same); **(0.1.0-beta.4.5.1)** Contact Pressure, offered when the study has a Separation or Rough contact (scenarios `sim_contacts`, `sim_load_cases`) | A[48], components G (A[82] Inventor) |
 | A vertical colour bar with min and max | Max above, Min below the bar, 9 values (the safety factor every 1.5); colours blue - cyan - green - yellow - red drawn with a colour map texture, so the colours between two nodes follow the map; a 10-node element's face is drawn with its quadratic shape functions (16 small triangles), so a coarse mesh shows its field smoothly | G (mem) |
 | Safety factor capped at 15; no legend min / max for it | Scale 0 .. 15, red low, blue high | F[89] F[90] T[107] |
 | Legend options: colour transitions (bands) | "..." > Smooth Colours / Colour Bands (9 bands) | Autodesk legend help |
@@ -333,7 +333,7 @@ and 3rd principal stress; where the plot opens was not found).
 
 | Group: Fusion | Fission 180 | Src |
 |---|---|---|
-| RESULT TOOLS: Animate (legacy dialog with steps; online viewer: bar at the bottom of the canvas, speed 0.25x - 2x, up to 100 frames, play once / loop / mirror loop, save .webm) | Animate: a bar at the bottom left of the 3D view: Play / Stop, 0.25x - 2x, 10 - 100 steps, Play Once / Loop / Mirror Loop, **Save...** (an animated GIF or WebP: one picture of the 3D view per step, at the speed chosen, looping as chosen, the legend drawn in; Pillow, which FreeCAD bundles), Close; undeformed to the chosen scale (Adjusted when Undeformed is chosen) | A[52]; GIF / WebP instead of .webm: G |
+| RESULT TOOLS: Animate (legacy dialog with steps; online viewer: bar at the bottom of the canvas, speed 0.25x - 2x, up to 100 frames, play once / loop / mirror loop, save .webm) | Animate: a bar at the bottom left of the 3D view: Play / Stop, 0.25x - 2x, 10 - 100 steps, Play Once / Loop / Mirror Loop, **Save...** (an animated GIF, an MP4 video or a WebP: one picture of the 3D view per step, at the speed chosen, looping as chosen, the legend drawn in; Pillow, which FreeCAD bundles), Close; undeformed to the chosen scale (Adjusted when Undeformed is chosen) | A[52]; GIF / MP4 / WebP instead of .webm: G |
 | RESULT TOOLS: Results Details | The lowest safety factor against the Lower / Upper targets (3 / 6) in a sentence with advice (Fission 180's words; it names the body it is in when the study has several), the targets editable, **Show the target bands on the model** (the newer viewer's guided bands: below / meets / above), per body: material, strength (yield or ultimate), max von Mises, min safety factor (in its band's colour: below / meets / above), max displacement, in the legend's units (an inch design: psi / ksi and inches); every result's min / max; the mesh; the limits of the study; the deformation scale at the bottom | Autodesk help (Results details), Learn video, A[54] A[71] A[51] |
 | RESULT TOOLS: Report (General, Properties, Studies; Preview / Save; HTML) | Report: General (title, author, logo, cover picture, summary), Properties (project, approved by, revision), Studies (this design's studies with results, the one shown ticked: one report can cover several), pictures or not, file; **Preview** (the report in the web browser, nothing saved; the dialog stays open), Save / Save and Open (the web browser). One HTML page: the cover, then per study the sentence, the limits, settings, materials with strengths, constraints and loads with their faces, contacts, mesh (and the adaptive refinement's solves), every result's min / max, per body (in the legend's units), the reaction force at each constraint, a picture of the loads and constraints and three of the results with their legend drawn in (and the convergence chart of a study solved with adaptive refinement) | A[62] T[107] |
 | Convergence plots after a solve with adaptive mesh refinement (2D, of the result judged: von Mises, displacement, 1st or 3rd principal) | RESULT TOOLS > **Convergence Plot** (greyed for a study solved without adaptive refinement): the judged result's highest value (the 3rd principal's lowest) at each solve on a chart, over a band showing the tolerance around the last solve; a table with each solve's nodes, elements, value and the change from the solve before (the engine's own rule: % of the larger of the two); a sentence: converged within the tolerance, or not and what to do (allow more refinements); the report's mesh section has the same table. Its place in the ribbon is Fission 180's | A[71] A[76], web excerpt (Autodesk blog: "2D convergence plots"); place G |
@@ -359,17 +359,14 @@ and 3rd principal stress; where the plot opens was not found).
   studies the fourth pane stays empty (Fusion's layout for three was not found). Fusion's legacy
   Compare locks the deformation scale to Adjusted (F[86]); Fission 180's DEFORMATION changes it for
   every study at once.
-- **Saving the animation as a video (.webm)**: Fission 180 saves an animated GIF or WebP instead
-  (FreeCAD's bundle has Pillow but no video encoder); browsers and chat apps play both.
+- **Saving the animation as .webm**: Fission 180 saves an MP4 (its own writer; a loop is played
+  three times), an animated GIF or a WebP.
 - **The Vectors slice style** shows the displacement's arrows (what Fusion draws for a stress
   result there was not found: principal stress directions are not drawn).
 - **The online viewer's threshold sliders**: the legend's handles narrow the range and Grey
   Outside the Range greys what is beyond; Fusion hides it (a grey part keeps the shape readable).
 - **Contact pressure / force results**: not shown (CalculiX's contact output is not
   requested); Bonded contacts have none.
-- **Shear strain components**: CalculiX's shear strains are tensor values (half the engineering
-  shear strain); left out rather than shown with an uncertain meaning. Normal and principal
-  strains are shown.
 - **Load case selector**: the legend's drop-down (shown with several load cases) switches the
   results and the active load case.
 - **Report**: no result steps (Static Stress has one); the pictures use the camera as it is

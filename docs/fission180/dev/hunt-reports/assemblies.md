@@ -50,14 +50,16 @@ d542c2da, a1d59d5e and c0739b23 (follow-ups; 19 is in the last).
     the other way round. Found by `rebuild_qa_joints` once the solver stopped hiding it (10).
 20. **A joint's Type changed after it was put in a Motion Study**: its 60 degrees became 60 mm.
 
-## Found, not fixed
+## Found then, closed since
 
-- **Driving a linkage past its reach can flip it over** (a rocker that reaches 57 degrees, asked for 90,
-  ended at 233, a place that also closes the loop). Stopping at the last place it reaches needs several
-  solves for each step of a drag; not tried on a large assembly.
-- **A limit on a linked joint does not stop the joint that leads it**: the leader turns on while the
-  follower stands at its limit. What Fusion does there is not proven.
-- The message for several joints reads "Rigid 1, Rigid 2 fights the others" (grammar only).
+- **Driving a linkage past its reach could flip it over**: it stops at the last place it reaches, on its own side
+  (`joints_reach.py`, then `mechanism.py`; `joints_reach_check`).
+- **A limit on a linked joint did not stop the joint that leads it**: it does, through any number of links
+  (`joints.reach_limits`; `mechanisms_check`, the gear train with its rack).
+- The message for several joints ("Rigid 1, Rigid 2 fights the others"): right now, and it names the joints they
+  fight with (`fighting_check`).
+- (2026-12-22) Change Parameters listed seven numbers of FreeCAD's joint, most of them 0 and without effect; now the
+  limits that are switched on (`limits_as_parameters`).
 
 ## Not reproduced
 

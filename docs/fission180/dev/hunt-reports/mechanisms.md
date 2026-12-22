@@ -6,8 +6,7 @@ lie; every place compared with one worked out by hand).
 
 ## Next
 
-Nothing open from the list. Ideas: a Pin-Slot scissor and a gripper built with clicks as well; chains and
-belts as real parts (Fusion has none either).
+Nothing open (closing round, 2026-12-22).
 
 ## Built
 
@@ -65,14 +64,15 @@ Milliseconds, before and after (a robot: six arms, everything else screwed on; `
 A design whose joints already hold no longer runs FreeCAD's solver at all (it took 2 s for 150 parts, to move
 nothing).
 
-## Not done, not confirmed
+## What is left, and why
 
-- With 150 parts and contact on for everything, a drag takes about 2 s to begin and is not smooth (3 to 4 moves
-  a second). Contact sets of the parts that matter are fast.
-- An impossible joint in a chain of 150 hinges in a row takes about 6 s to be explained.
+- Enable All Contact with 150 parts: 2 to 8 moves a second (fewer while something is in the way), 1.5 s to begin. 5,000 pairs of parts are watched;
+  what was slow in our own code is gone, the rest is comparing outlines. Contact sets of the parts that matter are fast.
 - Every place was compared with a formula, none with Fusion itself (it cannot be run here).
-- Belts and chains are motion links: the belt itself is not a part.
-- Nothing here needs a full build.
+- Belts and chains are motion links: the belt itself is not a part (Fusion has none either).
+
+Closed in the closing round: an impossible joint in a row of 150 hinges is explained in about 1 s (it was 6 s): only
+the joints that hold its two parts to each other are looked at.
 
 ## Tests run
 
