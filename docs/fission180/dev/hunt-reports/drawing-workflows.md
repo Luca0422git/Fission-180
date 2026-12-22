@@ -93,6 +93,10 @@ says so), the arrows of a short dimension stay inside, zone letters, section let
 stand up to 1 mm aside. A note in a text box started at the wrong place in the DXF as well and was not
 wrapped in it: both follow the box now.
 
+Runs: 603 unit files, 593 pass; the ten others fail on 1a6d130bd8 as well (two of them only need the
+generated files). Headless tools, examples and agent: nothing fails that does not there. 58 window
+scenarios pass, `drawing_new` only when the user is not called "root" (Drawn By leaves that name out).
+
 ## Print, and what was left open before
 
 - **Print** (Ctrl+P in a drawing, File > Print): the system's print dialog; every sheet on paper of its
