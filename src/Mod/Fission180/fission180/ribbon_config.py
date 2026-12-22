@@ -1544,13 +1544,7 @@ SIM_SIMPLIFY = group(
     "SIMPLIFY",
     ["Simplify"],
     [
-        item(
-            "Simplify",
-            None,
-            "sim_simplify",
-            note=_SIM_LATER + ": a study uses the design as it is (leave a body out in Study "
-            "Materials)",
-        ),
+        item("Simplify", "Fission180_SimSimplify", "sim_simplify"),
     ],
 )
 SIM_MATERIALS = group(

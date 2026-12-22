@@ -370,6 +370,16 @@ def point_mass_manual():
     )
 
 
+@tp.picture("sim_simplify.png")
+def simplify():
+    def add(study, body):
+        from fission180 import simulation_simplify
+
+        simulation_simplify.set_picks(study, [(body, n) for n in hole_face(body)])
+
+    return _extra_picture(add)
+
+
 @tp.picture("sim_rigid_connector.png")
 def rigid_connector():
     def add(study, body):

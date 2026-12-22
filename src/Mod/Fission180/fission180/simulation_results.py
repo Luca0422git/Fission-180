@@ -18,6 +18,7 @@ import FreeCAD as App
 from . import simulation, warn
 from . import simulation_core as sim
 from . import simulation_results_core as core
+from . import simulation_simplify as simplify
 
 SimulationError = sim.SimulationError
 _CACHE = {}  # (document, study) -> ResultData of its last solve
@@ -507,6 +508,9 @@ def report_data(
             ),
         ),
     ]
+    simplified = simplify.describe(study)
+    if simplified:
+        rows.append(("Simplify", simplified))
     materials = []
     for body in simulation.study_bodies(study):
         try:

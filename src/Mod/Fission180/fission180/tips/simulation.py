@@ -92,6 +92,24 @@ TIPS = {
         ],
         "picture": "sim_loads.png",
     },
+    "Fission180_SimSimplify": {
+        "summary": "Leave small features, faces or bodies out of a study.",
+        "what": (
+            "Small rounds and holes far from where the part is loaded cost thousands of "
+            "elements and change nothing. The study does without them; the design keeps them, "
+            "and later design changes still reach the study."
+        ),
+        "steps": [
+            "Click Simplify (under SIMPLIFY). Untick the bodies the study can do without.",
+            "Tick the steps to leave out, or click faces. Find adds every small hole and round.",
+            "What goes is red. Click OK.",
+        ],
+        "tips": [
+            "Keep a round in an inside corner that is loaded: the stress is highest there.",
+            "Suppress the Simplify row in the browser to solve with everything again.",
+        ],
+        "picture": "sim_simplify.png",
+    },
     "Fission180_SimLinearLoad": {
         "summary": "The whole model speeds up in a straight line, and its own mass pushes on it.",
         "what": (

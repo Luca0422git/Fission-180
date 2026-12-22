@@ -772,6 +772,19 @@ class LoadsCommand(_SetupCommand):
             simulation_panels.open_item(study, "load")
 
 
+class SimplifyCommand(_SetupCommand):
+    TEXT = "Simplify"
+    TIP = "Leave small features, faces or bodies out of this study: the design keeps them"
+    ICON = "sim_simplify"
+
+    def run(self):
+        from . import simulation_simplify_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_simplify_ui.open_simplify(study)
+
+
 class _ExtraCommand(_SetupCommand):
     """A command with a dialog of its own (simulation_extras_ui)."""
 
@@ -1005,6 +1018,7 @@ COMMANDS = {
     "Fission180_SimConstraints": ConstraintsCommand,
     "Fission180_SimLoads": LoadsCommand,
     "Fission180_SimGravity": GravityCommand,
+    "Fission180_SimSimplify": SimplifyCommand,
     "Fission180_SimLinearLoad": LinearLoadCommand,
     "Fission180_SimAngularLoad": AngularLoadCommand,
     "Fission180_SimPointMassAuto": PointMassAutoCommand,

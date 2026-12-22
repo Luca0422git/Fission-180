@@ -454,6 +454,12 @@ define(
             "mesh_size_mm": number("average element size in mm (0: use mesh_size)", minimum=0),
             "element_order": enum(("parabolic", "linear"), "element order"),
             "curved_elements": boolean("parabolic elements follow curved faces"),
+            "simplify": {
+                "type": "array",
+                "items": {"type": "object"},
+                "description": "SIMPLIFY: what this study does without (the design keeps it): "
+                '[{"step": id}, {"face": selector, "of": body}]; [] = nothing',
+            },
             "gravity": boolean("switch gravity on or off"),
             "gravity_direction": dict(kit.vector3("which way gravity pulls [x, y, z]")),
             "remove_rigid_body_modes": boolean("hold free pieces whose loads balance"),

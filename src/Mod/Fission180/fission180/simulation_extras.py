@@ -84,7 +84,9 @@ def map_roles(item, model, owners, index):
     for word, (obj, names, _moved) in zip(roles_of(item), sim.resolve_picks(item)):
         if names and names != [""]:
             out.setdefault(word, []).extend(
-                sim._map_onto([(obj, n) for n in names], model, owners, index)
+                sim._map_onto(
+                    [(obj, n) for n in names], model, owners, index, sim.study_of(item)
+                )
             )
     return out
 
