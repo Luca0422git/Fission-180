@@ -62,7 +62,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Project: 4 curves into Sketch2. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Done: AI: Project: 4 curves into Sketch2. The body's size and place are as before.
 ```
 
 ## Example 2: the bent wire whose side view and top view are drawn
