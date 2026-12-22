@@ -5,8 +5,9 @@ keyboard and a new install's settings, then changed the way the exercise goes on
 
 ## Next
 
-1. The checks round the changes are running (see Tests run); then merge `origin/develop` and run them again.
-2. `replay_solid_wrench` once lost its view after Finish Sketch + F6 (see "Not done").
+1. Nothing half done. **Whoever merges: regenerate the AI tool pages** (`src/Mod/Fission180/docs/ai/`): Hole has a new
+   input `concentric`, so `test_ai_docs_contract` fails until then (generated files are not committed on this branch).
+2. First of the open points below: let the AI's Hole cut several bodies too.
 
 ## Built
 
@@ -107,7 +108,27 @@ None: nothing was found that somebody else had fixed meanwhile.
 
 ## Tests run
 
-(being filled in)
+On this branch's last code, `origin/develop` had nothing new to merge.
+
+```
+[Fission 180] golden summary: {'pass': 720, 'xfail': 2}
+[Fission 180] headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing
+[Fission 180] docs summary: 259 items, 0 failed, 1971 calls
+[Fission 180] agent summary: 81 checks, 0 failed
+[Fission 180] rebuild summary: 6 parts, 178 checks, 0 failed
+[Fission 180] rebuild-mcp summary: 15 checks, 0 failed
+[Fission 180] recognize summary: 71 parts, 0 failed
+[Fission 180] check_waits: fixed waits 0 (allowed 0)
+Ran 7042 tests in 2232.914s: FAILED (failures=2, skipped=24)   (both test_ai_docs_contract, see Next)
+```
+
+- The ten `replay_solid_*`: PASS (31 to 46 checks each); `replay_solid_wrench: 5 of 5`, `replay_solid_fan_duct: 4 of 4`.
+  Before fix 15 both had failed now and then.
+- New: `hole_through_bodies: PASS (48 checks)`, `typing_while_preview: PASS (9 checks)`.
+- Neighbours, all PASS: 20 hole scenarios, 9 shell and draft, 18 extrude, press pull and dragging, 8 patterns, 5 split,
+  8 sketch, 2 fillet, 2 construct, 5 `first_hours_*`, 3 others. The hole, shell and draft ones ran before fix 15
+  (`hole_qa_more` and `hole_through_bodies` again after it).
+- Not run: the smoke test and journey, the other scenarios (over a thousand), anything on Windows.
 
 ## Change list
 
