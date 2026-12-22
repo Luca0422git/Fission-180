@@ -182,6 +182,8 @@ def _of_item(item, kind, opts, shapes):
             force -= area * size
             moment -= turn * size
         return force, moment, own
+    if kind == "hydrostatic":
+        return _under_water(everything, size, opts) + (own,)
     if kind == "force":
         for elements in entities:
             total, middle = _middle(elements)
@@ -192,6 +194,8 @@ def _of_item(item, kind, opts, shapes):
                     moment += face.CenterOfMass.cross(part)
             else:
                 part = V(*core.unit_vector(opts.get("vector") or [0, 0, -1])) * size
+                if float(opts.get("limit") or 0) > 0:
+                    middle = _circle_middle(elements[0], V(*opts["point"]), float(opts["limit"]))
                 force += part
                 moment += middle.cross(part)
         return force, moment, own
@@ -205,6 +209,8 @@ def _of_item(item, kind, opts, shapes):
             own += abs(size)
         return force, moment, own
     force = V(*core.unit_vector(opts.get("vector") or [0, 0, -1])) * size
+    if kind == "remote_moment":
+        return V(), force, abs(size)
     if kind == "remote_force":
         at = V(*[float(c) for c in opts["point"]])
     else:  # (a bearing load acts through the middle of its hole)
@@ -213,6 +219,65 @@ def _of_item(item, kind, opts, shapes):
         axis = V(surface.Axis)
         at = surface.Center + axis * (at - surface.Center).dot(axis)
     return force, at.cross(force), own
+
+
+def _under_water(faces, density, opts):
+    """(force, moment about the origin) of a fluid on faces: the triangles of each, cut off at
+    the surface; the depth is even along a triangle, so the middles of its sides give the
+    moment exactly."""
+    import FreeCAD as App
+
+    down, top = App.Vector(*core.unit_vector(opts["vector"])), App.Vector(*opts["point"])
+    force, moment = App.Vector(), App.Vector()
+    for face in faces:
+        points, triangles = face.tessellate(max(face.BoundBox.DiagonalLength, 1e-3) * 2e-4)
+        for corners in triangles:
+            for a, b, c in _wet([points[i] for i in corners], top, down):
+                n = (b - a).cross(c - a) * 0.5
+                for p in ((a + b) * 0.5, (b + c) * 0.5, (c + a) * 0.5):
+                    part = n * (-core.hydrostatic_mpa(density, (p - top).dot(down)) / 3.0)
+                    force += part
+                    moment += p.cross(part)
+    return force, moment
+
+
+def _wet(corners, top, down):
+    """The part of a triangle below the surface, as triangles."""
+    depth = [(p - top).dot(down) for p in corners]
+    ring = []
+    for i in range(3):
+        j = (i + 1) % 3
+        if depth[i] >= 0:
+            ring.append(corners[i])
+        if (depth[i] < 0) != (depth[j] < 0):
+            ring.append(corners[i] + (corners[j] - corners[i]) * (depth[i] / (depth[i] - depth[j])))
+    return [(ring[0], ring[i], ring[i + 1]) for i in range(1, len(ring) - 1)]
+
+
+def _circle_middle(face, middle, radius):
+    """The middle of the part of a circle (Limit Target) that lies on the face."""
+    import math
+
+    import FreeCAD as App
+
+    import Part
+
+    normal = _outward(face)
+    across = normal.cross(App.Vector(1, 0, 0))
+    if across.Length < 0.1:
+        across = normal.cross(App.Vector(0, 1, 0))
+    across.normalize()
+    other, inside = normal.cross(across), []
+    for ring in range(12):  # (rings of even area)
+        r = radius * math.sqrt((ring + 0.5) / 12)
+        for k in range(24):
+            turn = 2 * math.pi * (k + 0.5 * (ring % 2)) / 24
+            p = middle + across * (r * math.cos(turn)) + other * (r * math.sin(turn))
+            if face.distToShape(Part.Vertex(p))[0] < 1e-4 * radius:
+                inside.append(p)
+    if not inside:
+        return middle
+    return sum(inside, App.Vector()) * (1.0 / len(inside))
 
 
 def _gravity(study, gravity, shapes):

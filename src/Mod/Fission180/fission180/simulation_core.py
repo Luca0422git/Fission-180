@@ -255,6 +255,10 @@ LOADS = {
             "vector": [0.0, 0.0, -1.0],
             "per_entity": False,
             "flip": False,
+            # Fusion's Limit Target: only the circle of this radius (mm; 0: the whole face)
+            # about `point` on the picked face; for a force with a direction (vector)
+            "limit": 0.0,
+            "point": [0.0, 0.0, 0.0],
         },
         "built": True,
     },
@@ -303,7 +307,32 @@ LOADS = {
         },
         "built": True,
     },
+    "remote_moment": {
+        "title": "Remote Moment",
+        "targets": ("faces",),
+        # N mm about an axis through a point away from the model, carried to the faces: a pure
+        # moment turns the same wherever its axis stands, so no point is asked for
+        "options": {"magnitude": 1000.0, "vector": [0.0, 0.0, 1.0], "flip": False},
+        "built": True,
+    },
+    "hydrostatic": {
+        "title": "Hydrostatic Pressure",
+        "targets": ("faces",),
+        # the size is the fluid's density (kg/m3, water); it pulls along `vector` (down) and
+        # `point` is any point of its surface: density x 9.80665 m/s2 x depth, pushing into the
+        # faces, nothing above the surface
+        "options": {"magnitude": 1000.0, "vector": [0.0, 0.0, -1.0], "point": [0.0, 0.0, 0.0]},
+        "built": True,
+    },
 }
+
+
+def hydrostatic_mpa(density, depth):
+    """The pressure (MPa) `depth` mm under the surface of a fluid of `density` kg/m3."""
+    return max(0.0, depth) * density * 1e-12 * GRAVITY
+
+
+GRAVITY = 9806.65  # mm/s2
 
 # Fusion's Local Mesh Control (SETUP > MANAGE): smaller (or larger) elements on picked faces,
 # edges or whole bodies, blending into the global size.
@@ -325,6 +354,8 @@ UNITS = {
     "magnitude:moment": "N mm",
     "magnitude:bearing": "N",
     "magnitude:remote_force": "N",
+    "magnitude:remote_moment": "N mm",
+    "magnitude:hydrostatic": "kg/m^3",
     "size:local": "mm",
     "displacement": "mm",
     "stress": "MPa",
@@ -346,6 +377,17 @@ NORMAL_NEEDS_FLAT = (
     "normal at the middle of the face's parameters, a direction that has nothing to do with "
     "the part). Give it a direction (vector); to push across a curved face everywhere use a "
     "Pressure, on a hole or shaft a Bearing Load."
+)
+LIMIT_NEEDS_DIRECTION = (
+    "Limit Target needs a direction: choose Direction Type Angle or Vector (as in Fusion)."
+)
+LIMIT_MISSES = (
+    "%s: the circle of its Limit Target does not touch the picked face. Give it a middle on the "
+    "face, or a bigger radius."
+)
+NOTHING_UNDER_WATER = (
+    "%s: the picked faces are all above the fluid's surface, so it pushes on nothing. Move the "
+    "surface point up, or check which way is down."
 )
 FORCE_ONE_KIND = (
     "a force shared by its picks needs picks of one kind: faces (shared by area), edges (by "
@@ -429,14 +471,33 @@ def check(category, kind, opts, picks):
                 surfaces = surfaces[:1]
             if any(surface not in (None, "plane") for surface in surfaces):
                 problems.append("%s %s" % (title, NORMAL_NEEDS_FLAT))
-        if kind == "remote_force":
+        if kind == "hydrostatic" and _number_ok(magnitude) and magnitude < 0:
+            problems.append("Hydrostatic Pressure needs the fluid's density: more than 0.")
+        limit = opts.get("limit") if kind == "force" else None
+        if limit:
+            if not _number_ok(limit) or limit < 0:
+                problems.append("Limit Target needs a radius above 0 mm.")
+            if opts.get("direction") == "normal":
+                problems.append(LIMIT_NEEDS_DIRECTION)
+            if opts.get("per_entity") or len(picks) > 1 or any(e != "faces" for e, _s in picks):
+                problems.append("Limit Target works on one face: make a force for each place.")
+        if kind in ("remote_force", "hydrostatic") or limit:
             point = opts.get("point")
             if not (
                 isinstance(point, (list, tuple))
                 and len(point) == 3
                 and all(_number_ok(c) for c in point)
             ):
-                problems.append("%s needs the point it acts from: three numbers (mm)." % title)
+                problems.append(
+                    "%s needs %s: three numbers (mm)."
+                    % (
+                        title,
+                        {
+                            "hydrostatic": "a point of the fluid's surface",
+                            "force": "the middle of its circle",
+                        }.get(kind, "the point it acts from"),
+                    )
+                )
     if category == "constraint" and kind == "fixed":
         if not any(opts.get(axis) for axis in ("x", "y", "z")):
             problems.append("Fixed holds nothing with X, Y and Z all off: switch one on.")

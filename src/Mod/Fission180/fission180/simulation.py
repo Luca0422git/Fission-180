@@ -2806,6 +2806,25 @@ class _MeshData:
             return {}
         return mt.get_ref_shape_node_sum_geom_table(mt.get_ref_facenodes_areas(self.nodes, table))
 
+    def element_faces(self, model, subs):
+        """[(volume id, CalculiX face number)] on model faces."""
+        plain, found, picked = self.plain, set(), []
+        for sub in subs:
+            group = self._group(sub)
+            if group is not None and group[0]:
+                picked += list(group[0])
+            else:
+                found.update(sio.faces_on_nodes(plain, self.nodes_of(model, sub)))
+        found.update(sio.element_faces(plain, picked))
+        return sorted(found)
+
+    def longest_edge(self, faces):
+        plain, longest = self.plain, 0.0
+        for volume, number in faces:
+            a, b, c = [plain.nodes[plain.volumes[volume][k]] for k in sio.CCX_TET_FACES[number - 1]]
+            longest = max(longest, sio.distance(a, b), sio.distance(b, c), sio.distance(c, a))
+        return longest
+
     def edge_weights(self, model, sub):
         mt = self._meshtools
         group = self._group(sub)
@@ -2993,6 +3012,8 @@ def _load_forces(item, model, mesh, subs):
         for i in range(3):
             acc[i] += f[i]
 
+    if kind == "hydrostatic" or (kind == "force" and float(opts.get("limit") or 0) > 0):
+        return _load_over_faces(item, kind, opts, magnitude, model, mesh, subs)
     if kind == "force":
         faces = [s for s in subs if s.startswith("Face")]
         edges = [s for s in subs if s.startswith("Edge")]
@@ -3080,7 +3101,9 @@ def _load_forces(item, model, mesh, subs):
     points = [mesh.point(n) for n in nodes]
     w = [weights[n] for n in nodes]
     direction = core.unit_vector(opts.get("vector") or [0, 0, -1])
-    if kind == "remote_force":
+    if kind == "remote_moment":
+        forces = core.distribute(points, w, (0, 0, 0), [magnitude * c for c in direction])
+    elif kind == "remote_force":
         force = [magnitude * c for c in direction]
         moment = core.remote_moment(points, w, force, [float(c) for c in opts["point"]])
         forces = core.distribute(points, w, force, moment)
@@ -3100,6 +3123,36 @@ def _load_forces(item, model, mesh, subs):
     for node, f in zip(nodes, forces):
         add(node, f)
     return out
+
+
+def _load_over_faces(item, kind, opts, magnitude, model, mesh, subs):
+    """{node: [fx, fy, fz]} of a load that is not the same over its faces: a fluid's pressure
+    (Hydrostatic Pressure), a force on a circle of a face (Limit Target)."""
+    import numpy as np
+
+    faces = mesh.element_faces(model, [s for s in subs if s.startswith("Face")])
+    point = np.array([float(c) for c in opts["point"]])
+    direction = core.unit_vector(opts.get("vector") or [0, 0, -1])
+    if kind == "hydrostatic":
+        down = np.array(direction)
+        slope = core.hydrostatic_mpa(magnitude, 1.0)  # MPa per mm of depth
+        _s, pushes, total, _f = sio.face_loads(
+            mesh.plain, faces, lambda p: slope * np.maximum((p - point) @ down, 0.0), 2
+        )
+        if total <= 0.0:
+            raise SimulationError(core.NOTHING_UNDER_WATER % item.Label)
+        return {n: [-c for c in f] for n, f in pushes.items()}
+    radius = float(opts["limit"])
+    # (the edge of the circle cuts through elements: small enough pieces to follow it)
+    longest = mesh.longest_edge(faces)
+    cuts = int(max(4, min(24, round(6.0 * longest / radius))))
+    shares, _p, total, _f = sio.face_loads(
+        mesh.plain, faces, lambda p: np.linalg.norm(p - point, axis=1) <= radius, cuts
+    )
+    if total <= 0.0:
+        raise SimulationError(core.LIMIT_MISSES % item.Label)
+    scale = magnitude / total
+    return {n: [scale * s * c for c in direction] for n, s in shares.items() if s}
 
 
 def _rigid_rows(study, model, mesh, held_nodes):

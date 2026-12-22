@@ -143,6 +143,105 @@ def out_of_balance():
     assert block is not None
 
 
+def refused(fn, words, what):
+    try:
+        fn()
+    except Exception as exc:
+        check(words in str(exc), what, "said: %s" % exc)
+        return
+    check(False, what, "not refused")
+
+
+def took_by(study):
+    """(force, moment about the middle of the held face) the one constraint takes."""
+    found = sim.solve(study)
+    row = list(found["reactions"].values())[0]
+    check(bool(found["balance"] and found["balance"]["ok"]), "F: it balances", found["balance"])
+    return (row["x"], row["y"], row["z"]), row["moment"]
+
+
+def new_loads():
+    """Water against a wall 20 x 100 x 100 mm standing on a held foot: density x g x h^2 / 2 x
+    width = 1e-9 x 9806.65 x 100^2 / 2 x 100 = 4.9033 N, a third of the height up (33.33 mm):
+    163.4 N mm about the foot. Half full: a quarter of it, 16.67 mm up, 20.4 N mm. A force on a
+    circle, and a remote moment."""
+    doc = App.newDocument("SimLoads")
+    wall = make_body(doc, Part.makeBox(20, 100, 100), "Wall")
+    wet = face(wall, "x", 20)
+    for level, force, arm in ((100, 4.90333, 33.333), (50, 1.22583, 16.667)):
+        study = study_of(doc, wall, ("z", 0.0))
+        load(study, "hydrostatic", [wet], magnitude=1000, point=[0, 0, level])
+        got, turn = took_by(study)
+        close(got, (force, 0, 0), "F: water to %d mm, its push" % level, 1.0)
+        close(turn[1], force * arm, "F: water to %d mm, where it pushes" % level, 1.5)
+        sim.delete_study(study)
+    study = study_of(doc, wall, ("z", 0.0))
+    load(study, "hydrostatic", [wet], magnitude=1000, point=[0, 0, -5])
+    refused(lambda: sim.solve(study), "above the fluid's surface", "F: dry faces are refused")
+    App.closeDocument(doc.Name)
+
+    doc = App.newDocument("SimSpot")
+    bar = make_body(doc, Part.makeBox(100, 20, 10), "Bar")
+    top = face(bar, "z", 10)
+    down = {"magnitude": 50, "direction": "vector", "vector": [0, 0, -1], "limit": 4}
+    study = study_of(doc, bar)
+    load(study, "force", [top], point=[80, 10, 10], **down)
+    got, turn = took_by(study)
+    close(got, (0, 0, 50), "F: 50 N on a spot", 0.5)
+    close(turn, (0, -50 * 80, 0), "F: at x 80", 1.0)
+    sim.delete_study(study)
+    # half over the edge y 0: a half circle's middle is 4 r / (3 pi) = 1.698 mm in from it
+    study = study_of(doc, bar)
+    load(study, "force", [top], point=[80, 0, 10], **down)
+    got, turn = took_by(study)
+    close(got, (0, 0, 50), "F: half over the edge it is still 50 N", 0.5)
+    close(turn[0], 50 * (1.698 - 10), "F: in the middle of the half circle", 3.0)
+    sim.delete_study(study)
+    study = study_of(doc, bar)
+    load(study, "force", [top], point=[80, 60, 10], **down)
+    refused(lambda: sim.solve(study), "does not touch", "F: a circle off the face is refused")
+    refused(
+        lambda: load(study, "force", [top], magnitude=5, direction="normal", limit=4),
+        "needs a direction",
+        "F: Limit Target along the normal is refused",
+    )
+    sim.delete_study(study)
+    study = study_of(doc, bar)
+    load(study, "remote_moment", [face(bar, "x", 100)], magnitude=800, vector=[0, 0, 1])
+    got, turn = took_by(study)
+    close(turn, (0, 0, -800), "F: a remote moment", 1.0)
+    App.closeDocument(doc.Name)
+
+
+def basis_per_body():
+    """Two bars of steel, 100 N pulling each (area 200 mm2, 0.5 MPa... at the held end more): the
+    first is judged by its yield strength, the second by its ultimate strength."""
+    doc = App.newDocument("SimBasis")
+    one = make_body(doc, Part.makeBox(100, 20, 10), "One")
+    two = make_body(doc, Part.makeBox(100, 20, 10, V(0, 50, 0)), "Two")
+    study = sim.create_study(doc)
+    for body in (one, two):
+        sim.add_item(study, "constraint", "fixed", [face(body, "x", 0)])
+        load(study, "force", [face(body, "x", 100)], magnitude=-2e4, direction="normal")
+    sim.set_body_basis(study, two, "ultimate")
+    found = sim.solve(study)
+    props = sim.study_material(study, one)[1]
+    rows = {r["body"]: r for r in results.body_rows(study)}
+    check([rows[b]["basis"] for b in ("One", "Two")] == ["yield", "ultimate"], "G: a basis each", rows)
+    wanted = props["yield_mpa"] / found["bodies"]["One"]["von_mises_max"]
+    close(found["bodies"]["One"]["safety_min"], wanted, "G: yield / von Mises", 0.1)
+    tension = found["stats"]["principal_1"]["max"]
+    close(found["bodies"]["Two"]["safety_min"], props["ultimate_mpa"] / tension,
+          "G: ultimate / 1st principal", 3.0)
+    check(not sim.out_of_date(study), "G: solved, up to date")
+    sim.set_body_basis(study, two, "yield")
+    check(sim.out_of_date(study), "G: another basis: out of date")
+    again = sim.clone_study(study)
+    sim.set_body_basis(study, two, "ultimate")
+    check(sim.body_basis(again, two) == "yield", "G: a clone has its own")
+    App.closeDocument(doc.Name)
+
+
 def moves_far():
     """A 300 x 20 x 1 mm steel strip, 4 N at its tip: F L^3 / (3 E I) with E 210000 and I 20 / 12
     is 103 mm, a third of its length: no result to call fine."""
@@ -195,7 +294,7 @@ def of_a_configuration():
 
 
 def main():
-    for step in (balance, out_of_balance, moves_far, of_a_configuration, glued_across_a_gap):
+    for step in (balance, out_of_balance, new_loads, basis_per_body, moves_far, of_a_configuration, glued_across_a_gap):
         try:
             step()
         except Exception as exc:

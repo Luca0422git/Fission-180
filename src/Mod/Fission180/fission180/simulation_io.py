@@ -251,6 +251,63 @@ def faces_on_nodes(mesh, nodes):
 _TET10_MIDS = ((4, 5, 6), (7, 8, 4), (5, 8, 9), (6, 9, 7))
 
 
+def face_loads(mesh, faces, value, cuts=1):
+    """A load that differs over a face, spread over the nodes as the elements feel it (N_i x
+    value, integrated). faces: [(volume id, CalculiX face number)]; value(points) -> an array of
+    numbers for an array of points (n x 3); cuts: each triangle in cuts x cuts pieces, for a
+    value with an edge in it. Returns ({node: the share value x area}, {node: [x, y, z] of value
+    x area x outward normal}, the sum of the shares, their first moment [x, y, z])."""
+    import numpy as np
+
+    shares, pushes = {}, {}
+    total, first = 0.0, np.zeros(3)
+    # Strang and Fix's 6 points (exact to degree 4), in every piece of the triangle
+    a1, a2, w1, w2 = 0.445948490915965, 0.091576213509771, 0.223381589678011, 0.109951743655322
+    rule = [(a1, a1, w1), (1 - 2 * a1, a1, w1), (a1, 1 - 2 * a1, w1)]
+    rule += [(a2, a2, w2), (1 - 2 * a2, a2, w2), (a2, 1 - 2 * a2, w2)]
+    points = []
+    step = 1.0 / cuts
+    for i in range(cuts):
+        for j in range(cuts - i):
+            points += [((i + u) * step, (j + v) * step, w * step**2 / 2) for u, v, w in rule]
+            if j < cuts - i - 1:
+                points += [
+                    ((i + 1 - u) * step, (j + 1 - v) * step, w * step**2 / 2) for u, v, w in rule
+                ]
+    u, v, w = [np.array(c) for c in zip(*points)]
+    t = 1.0 - u - v
+    zero, one = np.zeros_like(u), np.ones_like(u)
+    for volume, number in faces:
+        vn = mesh.volumes[volume]
+        ids = [vn[k] for k in CCX_TET_FACES[number - 1]]
+        if len(vn) == 10:
+            ids += [vn[k] for k in _TET10_MIDS[number - 1]]
+            shape = [t * (2 * t - 1), u * (2 * u - 1), v * (2 * v - 1), 4 * t * u, 4 * u * v]
+            shape.append(4 * v * t)
+            du = [1 - 4 * t, 4 * u - 1, zero, 4 * (t - u), 4 * v, -4 * v]
+            dv = [1 - 4 * t, zero, 4 * v - 1, -4 * u, 4 * u, 4 * (t - v)]
+        else:
+            shape, du, dv = [t, u, v], [-one, one, zero], [-one, zero, one]
+        xyz = np.array([mesh.nodes[n] for n in ids], dtype=float)
+        shape, du, dv = np.array(shape), np.array(du), np.array(dv)
+        at = shape.T @ xyz
+        normal = np.cross(du.T @ xyz, dv.T @ xyz)
+        inside = np.array(mesh.nodes[next(vn[k] for k in range(4) if vn[k] not in ids[:3])])
+        if np.dot(normal.sum(axis=0), xyz[:3].mean(axis=0) - inside) < 0:
+            normal = -normal
+        size = np.asarray(value(at), dtype=float) * w
+        area = size * np.linalg.norm(normal, axis=1)
+        total += float(area.sum())
+        first += area @ at
+        for k, node in enumerate(ids):
+            shares[node] = shares.get(node, 0.0) + float((shape[k] * area).sum())
+            push = (shape[k] * size) @ normal
+            old = pushes.setdefault(node, [0.0, 0.0, 0.0])
+            for c in range(3):
+                old[c] += float(push[c])
+    return shares, pushes, total, [float(c) for c in first]
+
+
 # -- CalculiX's input ------------------------------------------------------------------------
 def _write_ids(handle, ids, per_line=10):
     ids = list(ids)

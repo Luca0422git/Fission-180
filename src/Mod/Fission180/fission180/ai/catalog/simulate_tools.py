@@ -11,7 +11,15 @@ from .kit import array, boolean, enum, free_object, number, positive, schema, st
 from .registry import define, example
 
 CONSTRAINT_KINDS = ("fixed", "pin", "frictionless", "displacement")
-LOAD_KINDS = ("force", "pressure", "moment", "bearing", "remote_force")
+LOAD_KINDS = (
+    "force",
+    "pressure",
+    "moment",
+    "bearing",
+    "remote_force",
+    "remote_moment",
+    "hydrostatic",
+)
 RESULT_KEYS = (
     "safety",
     "von_mises",
@@ -94,9 +102,15 @@ def _extra_load(args, problems):
     kind = args.get("kind")
     if kind == "remote_force" and "point" not in args:
         problems.append("a remote force needs point: where it acts from [x, y, z] (mm)")
-    if kind != "remote_force" and "point" in args:
-        problems.append("point only applies to a remote force")
-    if kind in ("bearing", "remote_force"):
+    if kind == "hydrostatic" and "point" not in args:
+        problems.append("a hydrostatic load needs point: any point of the fluid's surface (mm)")
+    if "limit" in args and (kind != "force" or "point" not in args):
+        problems.append("limit goes with a force and point, the middle of its circle on the face")
+    if kind not in ("remote_force", "hydrostatic") and "point" in args and "limit" not in args:
+        problems.append("point only applies to a remote force, a hydrostatic load or a limit")
+    if kind == "hydrostatic" and args.get("direction") == "normal":
+        problems.append("a hydrostatic load takes vector, the way down (default [0, 0, -1])")
+    if kind in ("bearing", "remote_force", "remote_moment"):
         if args.get("direction") == "normal":
             problems.append("a %s takes a vector direction, not normal" % kind.replace("_", " "))
         if "vector" not in args:
@@ -237,7 +251,11 @@ define(
     "keeps them deformable; per_entity: each face gets the whole moment), bearing (N, round "
     "faces: a pin or shaft pressing along vector, most in the middle of the loaded half and "
     "never pulling), remote_force (N along vector acting from point [x, y, z] mm, carried to "
-    "the faces with its lever arm). flip reverses it. "
+    "the faces with its lever arm), remote_moment (N mm about vector, carried to the faces), "
+    "hydrostatic (a fluid against the faces: magnitude is its density in kg/m3, water 1000; "
+    "point is any point of its surface, vector the way down; the pressure grows with depth and "
+    "is nothing above the surface). limit (mm): a force along vector only on the circle of that "
+    "radius about point on one face (Fusion's Limit Target: a foot, a washer). flip reverses it. "
     + PICKS_HELP
     + " "
     + STUDY_HELP
@@ -249,7 +267,8 @@ define(
             "kind": enum(LOAD_KINDS, "the kind of load"),
             "on": _picks("where it pushes"),
             "magnitude": number(
-                "N (force, bearing, remote_force), MPa (pressure) or N mm (moment)"
+                "N (force, bearing, remote_force), MPa (pressure), N mm (moment, remote_moment) "
+                "or kg/m3 (hydrostatic)"
             ),
             "direction": enum(
                 ("normal", "vector"),
@@ -257,7 +276,13 @@ define(
                 default="normal",
             ),
             "vector": dict(kit.vector3("the direction [x, y, z] (design axes)")),
-            "point": dict(kit.point3("remote_force: where the force acts from (mm)")),
+            "point": dict(
+                kit.point3(
+                    "remote_force: where it acts from; hydrostatic: a point of the fluid's "
+                    "surface; with limit: the middle of the circle (mm)"
+                )
+            ),
+            "limit": kit.positive("force: only on a circle of this radius about point (mm)"),
             "per_entity": boolean("force / moment: every pick gets the whole value", default=False),
             "flip": boolean("reverse the direction", default=False),
             "label": string("its name (default: Force 1, Pressure 1...)"),
@@ -312,6 +337,17 @@ define(
                 "point": [150, 5, 5],
             },
             "100 N hanging 50 mm beyond the end face",
+        ),
+        example(
+            {
+                "kind": "force",
+                "on": [{"face": {"normal": [0, 0, 1], "count": 1}}],
+                "magnitude": 50,
+                "vector": [0, 0, -1],
+                "limit": 4,
+                "point": [20, 10, 10],
+            },
+            "50 N on an 8 mm wide spot of the top face",
         ),
     ],
 )

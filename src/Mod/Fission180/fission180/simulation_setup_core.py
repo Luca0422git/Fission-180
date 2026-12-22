@@ -277,6 +277,8 @@ ITEM_ICONS = {
     ("load", "moment"): "sim_moment",
     ("load", "bearing"): "sim_bearing",
     ("load", "remote_force"): "sim_remote_force",
+    ("load", "remote_moment"): "sim_moment",
+    ("load", "hydrostatic"): "sim_pressure",
 }
 
 
@@ -724,6 +726,10 @@ QUANTITIES = {
         "mm/s^2",
         {"mm/s2": 1.0, "m/s2": 1000.0, "g": 9806.65, "in/s2": 25.4, "ft/s2": 304.8},
     ),
+    "density": (
+        "kg/m^3",
+        {"kg/m3": 1.0, "g/cm3": 1000.0, "kg/l": 1000.0, "lb/ft3": 16.01846337, "lb/in3": 27679.90471},
+    ),
     "angle": ("deg", {"deg": 1.0, "°": 1.0, "rad": 180.0 / math.pi}),
     "percent": ("%", {"%": 1.0}),
     "number": ("", {}),
@@ -806,6 +812,7 @@ UNIT_SETS = {
         "moment": "N mm",
         "length": "mm",
         "acceleration": "m/s^2",
+        "density": "kg/m^3"
     },
     "cm": {
         "force": "N",
@@ -813,14 +820,23 @@ UNIT_SETS = {
         "moment": "N mm",
         "length": "cm",
         "acceleration": "m/s^2",
+        "density": "kg/m^3"
     },
-    "m": {"force": "N", "pressure": "MPa", "moment": "N m", "length": "m", "acceleration": "m/s^2"},
+    "m": {
+        "force": "N",
+        "pressure": "MPa",
+        "moment": "N m",
+        "length": "m",
+        "acceleration": "m/s^2",
+        "density": "kg/m^3"
+    },
     "in": {
         "force": "lbf",
         "pressure": "psi",
         "moment": "lbf in",
         "length": "in",
         "acceleration": "in/s^2",
+        "density": "lb/ft^3"
     },
     "ft": {
         "force": "lbf",
@@ -828,9 +844,15 @@ UNIT_SETS = {
         "moment": "lbf ft",
         "length": "ft",
         "acceleration": "ft/s^2",
-    },
+        "density": "lb/ft^3"
+    }
 }
-MAGNITUDE_FAMILY = {"pressure": "pressure", "moment": "moment"}  # (the other loads: force)
+MAGNITUDE_FAMILY = {  # (the other loads: force)
+    "pressure": "pressure",
+    "moment": "moment",
+    "remote_moment": "moment",
+    "hydrostatic": "density",
+}
 
 
 def unit_set(doc_unit):

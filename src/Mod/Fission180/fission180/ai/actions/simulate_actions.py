@@ -201,8 +201,10 @@ def add_load(ctx, args):
         opts["per_entity"] = bool(args.get("per_entity", False))
     if "vector" in args:
         opts["vector"] = [float(c) for c in args["vector"]]
-    if kind == "remote_force":
+    if "point" in args:
         opts["point"] = [float(c) for c in args["point"]]
+    if "limit" in args:
+        opts["limit"] = float(args["limit"])
     item, study, text, where = _add(ctx, args, "load", kind, opts)
     return bridge_core.result(
         "Done: %s %r (id %r) in %s, on %s." % (text, item.Label, item.Name, study.Label, where)
