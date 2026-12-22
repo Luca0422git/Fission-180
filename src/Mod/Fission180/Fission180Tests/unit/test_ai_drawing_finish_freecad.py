@@ -38,5 +38,21 @@ class Finish(unittest.TestCase):
         self.assertEqual(re.findall(r"finish check BAD (.*)", self.output), [])
 
 
+@unittest.skipUnless(_command(), "FreeCAD not given (FISSION180_FC_CMD)")
+class Assembly(unittest.TestCase):
+    def test_the_drawing_of_a_winch(self):
+        """Fission180Tests/headless/ai_drawing_assembly_check.py"""
+        code = (
+            "import sys; sys.path.insert(0, %r); "
+            "from Fission180Tests.headless import ai_drawing_assembly_check as c; c.main()" % MODULE
+        )
+        run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=900)
+        output = (run.stdout + run.stderr).replace("\r", "\n")
+        done = re.search(r"winch check done (\d+)", output)
+        self.assertIsNotNone(done, output[-3000:])
+        self.assertGreaterEqual(int(done.group(1)), 17, output[-2000:])
+        self.assertEqual(re.findall(r"winch check BAD (.*)", output), [])
+
+
 if __name__ == "__main__":
     unittest.main()

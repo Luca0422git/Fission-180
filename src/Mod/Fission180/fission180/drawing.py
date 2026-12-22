@@ -3624,9 +3624,10 @@ def parts_rows_for(view):
     return rows
 
 
-def add_parts_list(page, view, top_left, balloons=True):
+def add_parts_list(page, view, top_left, balloons=True, on=None, found=None):
     """Fusion's Table (parts list) for the components a view shows, its top left corner
-    at `top_left`; balloons on the view for every row (Fusion adds them too)."""
+    at `top_left`; balloons on the view for every row (Fusion adds them too). on: another view
+    of the same parts for the balloons, found: balloon_anchors of it."""
     if parts_list_of(page) is not None:
         raise DrawingError("This drawing already has a parts list.")
     doc = page.Document
@@ -3642,7 +3643,7 @@ def add_parts_list(page, view, top_left, balloons=True):
     _draw_table(table, rows, top_left)
     made = []
     if balloons:
-        made = add_row_balloons(view, rows)
+        made = add_row_balloons(on or view, rows, found)
     return table, made
 
 
@@ -3731,20 +3732,25 @@ def numbered_rows(table, rows):
     return sorted(out, key=lambda r: r["Item"])
 
 
-def add_row_balloons(view, rows):
+def balloon_anchors(view, rows):
+    """[(row, the page point its balloon's arrow points at)] of the rows whose parts a view shows."""
+    middle = centre_of(view)  # (once: it measures every part the view shows)
+    found = [(row, component_anchor(view, row.get("bodies", []), middle)) for row in rows]
+    return [(row, anchor) for row, anchor in found if anchor is not None]
+
+
+def add_row_balloons(view, rows, found=None):
     """A balloon per parts-list row on `view`, none on another and none on a neighbouring
     view (core.balloon_layout: they stood on a ray from the view's middle through each
     component, so the balloons of parts on one axle lay on one another)."""
-    middle = centre_of(view)  # (once: it measures every part the view shows)
-    found = []
-    for row in rows:
-        anchor = component_anchor(view, row.get("bodies", []), middle)
-        if anchor is not None:
-            found.append((row, anchor))
+    found = balloon_anchors(view, rows) if found is None else found
     if not found:
         return []
+    middle = centre_of(view)
     page = page_of(view)
-    blocked = [view_rect(v) for v in all_views(page) if not same(v, view)]
+    blocked = [
+        balloon_box(v) for v in all_views(page) if not same(v, view) and _get(v, "Visibility", True)
+    ]
     try:
         blocked += [view_rect_of_symbol(o) for o in annotations(page) if kind(o) == "PartsList"]
         from . import drawing_revisions

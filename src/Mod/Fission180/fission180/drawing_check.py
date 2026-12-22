@@ -215,7 +215,15 @@ def _pair(a, b):
         for x2, y2, r2 in b["ink"].circles:
             if a["kind"] == b["kind"] == "note" and math.hypot(x - x2, y - y2) < r + r2 - TOUCH:
                 return "%s and %s lie on each other" % (a["says"], b["says"])
+    if a["obj"].TypeId == b["obj"].TypeId == drawing.BALLOON and _leaders_cross(a, b):
+        return "the leaders of %s and %s cross" % (a["says"], b["says"])
     return None
+
+
+def _leaders_cross(a, b):
+    from .drawing_core import _cross
+
+    return any(_cross(*p, *q) for p in a["ink"].lines for q in b["ink"].lines)
 
 
 def problems(page, only=None, known=None):
@@ -269,7 +277,13 @@ def problems(page, only=None, known=None):
                 # (a section's letters stand at its parent; its caption does not)
                 caption = str(drawing._get(one["view"], "Caption", "") or "").strip()
                 texts = [t for t in texts if t[0] == caption]
-            if any(depth(box, rect_box(rect)) > TOUCH for _text, box in texts):
+            boxes = [box for _text, box in texts]
+            if one["obj"].TypeId == drawing.BALLOON:
+                # (its circle too: two stood half on the list and on the title block)
+                boxes += [
+                    rect_box((x - r, y - r, x + r, y + r)) for x, y, r in one["ink"].circles
+                ]
+            if any(depth(box, rect_box(rect)) > TOUCH for box in boxes):
                 add("%s is written over %s" % (one["says"], words), name, one["name"])
     return found
 

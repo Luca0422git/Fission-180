@@ -1631,6 +1631,7 @@ def moved_by_hand(written, now, tol=1e-6):
 # TechDraw's leader leaves a balloon at its left or right with an elbow of 5 mm: two balloons side
 # by side need room for both, or their leaders cross there (a welded frame, 2026-12-22)
 BALLOON_ELBOW = 5.0
+BALLOON_ROUND = 6.7  # mm, a balloon's radius
 BALLOON_SIDES = ("left", "right", "bottom", "top")  # of two sides as near, the first
 
 
@@ -1754,17 +1755,42 @@ def _cross(a, b, c, d):
 
 def _uncrossed(anchors, spots):
     """The same spots, given out so that no two leaders cross. Two crossing lines that swap
-    their ends get shorter together, so this comes to an end."""
+    their ends get shorter together, so this comes to an end. Then the bends TechDraw draws beside
+    the balloons: a swap that leaves fewer real crossings, and none of the straight lines."""
     spots = list(spots)
     count = len(spots)
+    pairs = [(i, j) for i in range(count) for j in range(i + 1, count)]
     for _ in range(count * count + 1):
         moved = False
-        for i in range(count):
-            for j in range(i + 1, count):
-                if _cross(anchors[i], spots[i], anchors[j], spots[j]):
-                    spots[i], spots[j] = spots[j], spots[i]
-                    moved = True
+        for i, j in pairs:
+            if _cross(anchors[i], spots[i], anchors[j], spots[j]):
+                spots[i], spots[j] = spots[j], spots[i]
+                moved = True
         if not moved:
+            break
+
+    def lines(i, given):
+        side = 1.0 if anchors[i][0] >= given[i][0] else -1.0
+        bend = (given[i][0] + side * (BALLOON_ROUND + BALLOON_ELBOW), given[i][1])
+        return (anchors[i], bend), (bend, given[i])
+
+    def crossings(given):
+        bent = straight = 0
+        for i, j in pairs:
+            straight += _cross(anchors[i], given[i], anchors[j], given[j])
+            bent += any(_cross(*p, *q) for p in lines(i, given) for q in lines(j, given))
+        return bent, straight
+
+    bent, straight = crossings(spots) if count < 60 else (0, 0)  # (a big list: long enough)
+    while bent:
+        for i, j in pairs:
+            other = list(spots)
+            other[i], other[j] = other[j], other[i]
+            now = crossings(other)
+            if now[0] < bent and now[1] <= straight:
+                spots, bent, straight = other, now[0], now[1]
+                break
+        else:
             break
     return spots
 

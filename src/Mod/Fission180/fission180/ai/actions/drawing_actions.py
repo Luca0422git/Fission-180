@@ -578,11 +578,13 @@ def create_drawing(ctx, args):
 
     def whole():
         page, views = work()
-        if args.get("parts_list") and not args.get("dimensions"):
+        room = None
+        fits = drawing._get(page, "Fission180AutoFits", True)
+        if (args.get("parts_list") or not fits) and not args.get("dimensions"):
             # (before TechDraw draws anything: a gearbox's views take 40 s, once is enough)
-            _make_room(page, views, args, drawn=False)
+            room = _make_room(page, views, args, drawn=False)
         _settle(doc)
-        return page, views, _finish_sheet(ctx, page, views, args)
+        return page, views, _finish_sheet(ctx, page, views, args, room)
 
     page, views, note = _change(ctx, whole, doc)
     return bridge_core.result(
@@ -628,20 +630,21 @@ def _general_note(page):
     )
 
 
-def _finish_sheet(ctx, page, views, args):
+def _finish_sheet(ctx, page, views, args, room=None):
     """What goes on a sheet once its views are drawn (inside the call's undo step): places,
     `dimensions`, `parts_list`. The sentences for the answer."""
     from ... import drawing
 
     if args.get("dimensions"):  # (how many there are is known once the views are drawn)
-        _make_room(page, views, args)
+        room = _make_room(page, views, args)
+    room = room or {}
     laid = _layout_notes(page, views)
-    notes = list(laid)
+    notes = [room.get("note")] + list(laid)
     if args.get("dimensions"):
         notes.append(_dimension_views(ctx, page, views, _inside))
     if args.get("parts_list"):
         try:
-            text = _parts_list(ctx, page, views[0], {}, _inside)
+            text = _parts_list(ctx, page, views[0], {}, _inside, room.get("table"))
             notes.append(text[0].upper() + text[1:])
         except UserError as exc:  # (the drawing is made; the list needs a decision)
             notes.append("No parts list: %s" % exc)
@@ -651,16 +654,48 @@ def _finish_sheet(ctx, page, views, args):
     return text + (_general_note(page) if args.get("dimensions") else "")
 
 
-def _make_room(page, views, args, drawn=True):
-    """Lay the views out again so that the dimension lines of the first view and the parts list
-    have paper of their own: the block of views moves over, or takes the next smaller scale."""
+def _paper(page):
+    """(the paper inside the frame, the title block's rectangle or None) for drawing_pack."""
     from ... import drawing, drawing_core
 
-    if args.get("at") or args.get("scale") or (len(views) < 2 and not args.get("parts_list")):
-        return  # (the caller's own place or scale stays)
-    base, children = views[0], views[1:]
-    x0, y0, x1, y1 = _area(page)
-    before = drawing.scale_of(base)
+    x0, y0, x1, y1 = drawing_core_frame(page)
+    title = None
+    if drawing._get(page, "Fission180TitleBlock", False):
+        title = drawing_core.title_block_rect(
+            drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
+        )
+    return (x0 + 5.0, y0 + 5.0, x1 - 5.0, y1 - 5.0), title
+
+
+def _list_size(page, view):
+    """((w, h) of the view's parts list on the sheet, how many rows)."""
+    from ... import drawing, drawing_core, drawing_settings
+
+    rows = drawing.parts_rows_for(view)
+    layout = drawing_core.table_layout(rows, text=drawing_settings.table_text(page))
+    return (layout["width"], layout["height"]), len(rows)
+
+
+def _balloons_index(views):
+    """Which of the views gets the balloons: the isometric one shows most parts."""
+    from ... import drawing
+
+    return next((i for i, v in enumerate(views) if drawing.is_isometric(v)), 0)
+
+
+def _make_room(page, views, args, drawn=True):
+    """Lay the views out again so that the dimension lines of the first view, the balloons and the
+    parts list have paper of their own: another arrangement first, then a smaller scale. {"table":
+    the parts list's corner or None, "note": what the answer says of the scale}."""
+    from ... import drawing, drawing_core, drawing_pack
+
+    said = {"table": None, "note": ""}
+    if args.get("at"):
+        return said  # (the caller's own place stays)
+    base, before = views[0], drawing.scale_of(views[0])
+    kinds = [""] + [drawing._get(v, "Fission180Kind", "") or "Right" for v in views[1:]]
+    sizes = [_size_model(v) for v in views]
+    margins, first = {}, page.ProjectionType == "First angle"
     if args.get("dimensions"):
         from .. import drawing_auto
 
@@ -669,48 +704,64 @@ def _make_room(page, views, args, drawn=True):
             drawing_auto.room(sum(1 for d in planned if d["type"] == kind))
             for kind in ("DistanceX", "DistanceY")
         )
-        if page.ProjectionType == "First angle":
-            y1, x1 = y1 - up, x1 - side
-        else:  # (they stand below and to the left)
-            y0, x0 = y0 + up, x0 + side
-    areas = [(x0, y0, x1, y1)]
-    if args.get("parts_list"):
-        from ... import drawing_settings
+        # (ISO: above and to the right; else below and to the left)
+        margins[0] = (0.0, 0.0, side, up) if first else (side, up, 0.0, 0.0)
+    every = [a / float(b) for a, b in drawing_core.SCALES]
+    smaller = [s for s in every if s <= before + 1e-9] or [before]
+    whole, title = _paper(page)
 
-        high = drawing_settings.table_text(page)
-        layout = drawing_core.table_layout(drawing.parts_rows_for(base), text=high)
-        w, h = layout["width"] + 8.0, layout["height"] + 8.0
-        areas = [(x0, y0, x1, y1 - h), (x0, y0, x1 - w, y1)]
-        # (the narrow paper beside the title block of an A4 counts too)
-        frame = drawing_core_frame(page)
-        block = drawing_core.title_block_rect(
-            drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
+    def pack(scales, **more):
+        return drawing_pack.pack(sizes, kinds, scales, page.ProjectionType, whole, title, **more)
+
+    table = balloons = plan = None
+    if args.get("parts_list"):
+        table, count = _list_size(page, base)
+        balloons = (_balloons_index(views), count)
+    if args.get("scale"):
+        plan = (
+            pack([before], table=table, margins=margins, balloons=balloons)
+            or pack([before], margins=margins)
+            or pack([before])
         )
-        if block[0] - frame[0] > 60.0:
-            areas.append((frame[0] + 3.0, frame[1] + 3.0, min(block[0], x1 - w), y1))
-        if len(views) == 1:  # (and the balloons round the view)
-            ring = drawing_core.BALLOON_GAP + drawing_core.BALLOON_SIZE / 2.0
-            areas = [(a + ring, b + ring, c - ring, d - ring) for a, b, c, d in areas]
-        areas = [a for a in areas if a[2] - a[0] > 10.0 and a[3] - a[1] > 10.0]
-    kids = [(drawing._get(v, "Fission180Kind", "") or "Right", _size_model(v)) for v in children]
-    scales = [a / float(b) for a, b in drawing_core.SCALES if a / float(b) <= before + 1e-9]
-    best = None
-    for area in areas:
-        plan = aicore.layout_views(
-            _size_model(base), kids, page.ProjectionType, area, scales or [before]
-        )
-        if plan["fits"] and (best is None or plan["scale"] > best["scale"] + 1e-9):
-            best = plan
-    if best is None:
-        return
-    changed = abs(best["scale"] - before) > 1e-12
+        if plan is None:
+            plan = pack(smaller, table=table, margins=margins, balloons=balloons)
+            if plan is not None:
+                said["note"] = "%s is too big for these views on this %s sheet: drawn at %s." % (
+                    _scale_text(before),
+                    drawing.sheet_of(page),
+                    _scale_text(plan["scale"]),
+                )
+    elif table:
+        scales = smaller if margins else every
+        plan = pack(scales, table=table, margins=margins, balloons=balloons)
+    else:
+        plan = _side_by_side(page, sizes, kinds, margins.get(0, drawing_pack.NONE), smaller)
+        larger = [s for s in smaller if plan is None or s > plan["scale"] + 1e-9]
+        plan = pack(larger, margins=margins, gaps=drawing_pack.GAPS[:1]) or plan
+    if plan is None:
+        return said
+    changed = abs(plan["scale"] - before) > 1e-12
     if changed:
-        drawing.set_scale(base, best["scale"])
-    drawing.set_place(base, *best["base"])
-    for view, (cx, cy) in zip(children, best["children"]):
+        drawing.set_scale(base, plan["scale"])
+    drawing.set_place(base, *plan["places"][0])
+    for view, (cx, cy) in zip(views[1:], plan["places"][1:]):
         _set_place(view, cx, cy)
+    drawing._add(page, "App::PropertyBool", "Fission180AutoFits", True)
     if changed and drawn:
         _settle(page.Document)
+    said["table"] = plan.get("table")
+    return said
+
+
+def _side_by_side(page, sizes, kinds, margin, scales):
+    """The block of views in the middle of the free paper, beside the first view's dimensions."""
+    x0, y0, x1, y1 = _area(page)
+    area = (x0 + margin[0], y0 + margin[1], x1 - margin[2], y1 - margin[3])
+    kids = list(zip(kinds[1:], sizes[1:]))
+    plan = aicore.layout_views(sizes[0], kids, page.ProjectionType, area, scales)
+    if not plan["fits"]:
+        return None
+    return {"scale": plan["scale"], "places": [plan["base"]] + plan["children"]}
 
 
 def _first_look(view, args):
@@ -1062,7 +1113,10 @@ def _no_place(page, view, size):
                 place = (x0 + wide / 2.0, y1 - high / 2.0 if beside else y0 + high / 2.0)
                 break
     ways = ["a bigger sheet (drawing_sheet)", "a sheet of its own for the list"]
-    if scale:
+    moves = _moves_for_list(page, size)
+    if moves:
+        ways.insert(0, moves)
+    elif scale:
         ways.insert(
             0,
             "%s at scale %s (edit_drawing_view) and moved to [%g, %g] (modify_drawing kind move)"
@@ -1075,7 +1129,80 @@ def _no_place(page, view, size):
     )
 
 
-def _parts_list(ctx, page, view, args, change=_change):
+def _balloon_view(page, view, rows):
+    """(the view the balloons go on, [(row, anchor)]): the isometric one, or the one that shows
+    more of the parts; `view` when no other view shows the same parts."""
+    from ... import drawing
+
+    shown = sorted(b.Name for b in drawing._view_sources(view))
+    others = [
+        v
+        for v in drawing.all_views(page)
+        if drawing.is_isometric(v)
+        and getattr(v, "Visibility", True)
+        and not drawing.same(v, view)
+        and sorted(b.Name for b in drawing._view_sources(v)) == shown
+    ]
+    best = None
+    for one in others[:1] + [view]:
+        found = drawing.balloon_anchors(one, rows)
+        if best is None or len(found) > len(best[1]):
+            best = (one, found)
+        if len(found) == len(rows):
+            break  # (measuring every part of another view takes long on a big assembly)
+    return best
+
+
+def _moves_for_list(page, size):
+    """The moves (and the scale) that make room for a parts list of `size` on a sheet with a base
+    view and the views projected from it, in words; "" when there are none."""
+    from ... import drawing, drawing_core, drawing_pack
+
+    bases = drawing.base_views(page)
+    views = [v for v in drawing.all_views(page) if getattr(v, "Visibility", True)]
+    kids = [v for v in views if drawing.same(drawing._get(v, "Fission180Parent", None), bases[0])]
+    if len(bases) != 1 or len(kids) + 1 != len(views) or not kids:
+        return ""
+    views = bases + kids
+    now = drawing.scale_of(views[0])
+    if any(abs(drawing.scale_of(v) - now) > 1e-9 for v in views):
+        return ""
+    margins = {}
+    for i, view in enumerate(views):
+        rect, box = drawing.view_rect(view), drawing.balloon_box(view)
+        margins[i] = (rect[0] - box[0], rect[1] - box[1], box[2] - rect[2], box[3] - rect[3])
+    whole, title = _paper(page)
+    plan = drawing_pack.pack(
+        [_size1(v) for v in views],
+        [""] + [drawing._get(v, "Fission180Kind", "") or "Right" for v in kids],
+        [now] + [a / float(b) for a, b in drawing_core.SCALES if a / float(b) < now - 1e-9],
+        page.ProjectionType,
+        whole,
+        title,
+        table=size,
+        margins=margins,
+        balloons=(_balloons_index(views), len(drawing.parts_rows_for(views[0]))),
+    )
+    if plan is None:
+        return ""
+    text = ""
+    if plan["scale"] < now - 1e-9:
+        text = "%s at scale %s (edit_drawing_view), then " % (
+            views[0].Name,
+            _scale_text(plan["scale"]),
+        )
+    return "%smove %s (modify_drawing kind move, to, in this order), the list at [%g, %g]" % (
+        text,
+        ", ".join(
+            "%s to [%g, %g]" % (v.Name, aicore.r(x, 1), aicore.r(y, 1))
+            for v, (x, y) in zip(views, plan["places"])
+        ),
+        aicore.r(plan["table"][0], 1),
+        aicore.r(plan["table"][1], 1),
+    )
+
+
+def _parts_list(ctx, page, view, args, change=_change, place=None):
     """The parts list of a view (add_drawing_annotation parts_list, create_drawing parts_list):
     where nothing stands yet unless a place was given; the sentence for the answer."""
     from ... import drawing, drawing_core, drawing_settings, drawing_tools
@@ -1085,18 +1212,20 @@ def _parts_list(ctx, page, view, args, change=_change):
             "%s already has a parts list (id %r): modify_drawing moves or deletes it."
             % (page.Label, drawing.parts_list_of(page).Name)
         )
-    layout = drawing_core.table_layout(
-        drawing.parts_rows_for(view), text=drawing_settings.table_text(page)
-    )
+    rows = drawing.parts_rows_for(view)
+    layout = drawing_core.table_layout(rows, text=drawing_settings.table_text(page))
     size = (layout["width"], layout["height"])
-    free = _table_corner(page, layout, "right", None)
+    free = place or _table_corner(page, layout, "right", None)
     if free is None and "at" not in args:
         raise UserError(_no_place(page, view, size))
     at = args.get("at") or free
     want = args.get("balloons", True)
 
     def work():
-        made = drawing.add_parts_list(page, view, tuple(at), want)
+        on = found = None
+        if want:
+            on, found = (view, None) if args.get("view") else _balloon_view(page, view, rows)
+        made = drawing.add_parts_list(page, view, tuple(at), want, on, found)
         over = drawing_tools.table_rect(made[0])[2] - (drawing_core_frame(page)[2] - 4.0)
         if "at" not in args and over > 0:  # (a wide table ran through an A3's frame)
             drawing_tools.move_to(page.Document, drawing_tools.places_of([made[0]]), -over, 0.0)
@@ -1111,7 +1240,7 @@ def _parts_list(ctx, page, view, args, change=_change):
         len(rows),
         ", ".join("%s %s x%s" % (r.get("Item"), r.get("PartNumber"), r.get("Qty")) for r in rows),
         len(balloons),
-        view.Label,
+        (balloons[0].SourceView if balloons else view).Label,
         aicore.r(at[0], 1),
         aicore.r(at[1], 1),
         aicore.r(size[0], 1),
@@ -2656,7 +2785,8 @@ def add_drawing_annotation(ctx, args):
     _idle(doc)
     if view is not None and not drawing.same(drawing.page_of(view), page):
         raise UserError("%s is on another sheet than %s." % (view.Label, page.Label))
-    if view is None and kind not in ("text", "sketch", "revision_table", "configuration_table"):
+    alone = ("text", "sketch", "revision_table", "configuration_table", "parts_list")
+    if view is None and kind not in alone:
         view = _only_view(page, kind)
 
     if kind == "text":
@@ -2863,7 +2993,7 @@ def add_drawing_annotation(ctx, args):
             bases = [v for v in drawing.all_views(page) if drawing.kind(v) == "BaseView"]
             if not bases:
                 raise UserError("%s has no base view to list the parts of." % page.Label)
-            view = bases[0]
+            view = bases[0] if len(bases) == 1 else _only_view(page, kind)
         return bridge_core.result(
             "Done: " + _parts_list(ctx, page, view, args) + _material_note(drawing._view_sources(view))
         )
