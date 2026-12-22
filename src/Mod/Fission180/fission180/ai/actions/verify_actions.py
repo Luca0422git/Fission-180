@@ -589,7 +589,7 @@ def flat_lines(doc):
     out = []
     for fp in flatpattern.all_of(doc):
         try:
-            text = "%s of %s: %s x %s mm, %s" % (
+            text = "%s of %s: %.9g x %.9g mm, %s" % (
                 fp.Name,
                 fp.Body.Label if fp.Body is not None else "a part that is gone",
                 _r(fp.FlatLength.Value, 4),
