@@ -31,7 +31,21 @@ from .kit import (
     string,
 )
 from .registry import define, example, mm
-from fission180.hole_tables import FASTENER_KEYS
+
+# fission180/hole_tables.FASTENER_KEYS, typed again: the catalogue ships without the tables in the
+# Claude extension (a unit test keeps the two alike)
+FASTENER_KEYS = (
+    "socket_head",
+    "hex_head",
+    "button_head",
+    "low_head",
+    "pan_head",
+    "slotted_pan_head",
+    "cheese_head",
+    "hex_flange",
+    "countersunk",
+    "countersunk_machine",
+)
 
 _NUMBER = {"type": "number"}
 _POINT2 = numbers(2)

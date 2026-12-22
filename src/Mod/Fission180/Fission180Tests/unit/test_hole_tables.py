@@ -226,5 +226,12 @@ class ClassTests(unittest.TestCase):
         self.assertGreater(bored, core.removed_area(3.0, 1.0, True, 2.5, limit=2.5))
 
 
+class CatalogueCopy(unittest.TestCase):
+    def test_the_ai_catalogue_names_the_same_fasteners(self):
+        from fission180.ai.catalog import core_tools
+
+        self.assertEqual(core_tools.FASTENER_KEYS, holes.FASTENER_KEYS)
+
+
 if __name__ == "__main__":
     unittest.main()
