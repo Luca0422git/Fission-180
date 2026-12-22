@@ -5,6 +5,8 @@ tested on any system: Fission180Tests/unit/test_windows_files.py).
   * replace_file(): Windows refuses to rename over, or rename, a file another program holds.
     An antivirus, OneDrive or Google Drive holds a new file for a moment; some folders refuse
     every rename (Luca's Documents, 2026-10-19) while new files can be written there.
+  * remove_file(), read_json(): nor to delete, or open, a file another program of ours is just
+    reading, replacing or deleting.
   * drop_folder(): nor to delete a folder a program just ended in.
   * reserved(): names Windows keeps for devices (CON, AUX, NUL, COM1...), also as "aux.stl".
   * no_window(): a console program (FreeCADCmd.exe, ccx.exe) started from the window opens a
@@ -13,6 +15,7 @@ tested on any system: Fission180Tests/unit/test_windows_files.py).
 """
 
 import errno
+import json
 import os
 import re
 import shutil
@@ -72,6 +75,36 @@ def replace_file(src, dst):
         os.remove(src)
     except OSError:
         pass
+
+
+def remove_file(path):
+    """Delete a file another program of ours may be reading right now (Windows refuses for that
+    moment). True when it is gone; never raises."""
+    for wait in (WAITS if WINDOWS else ()) + (None,):
+        try:
+            os.remove(path)
+            return True
+        except FileNotFoundError:
+            return True
+        except OSError:
+            if wait is not None:
+                time.sleep(wait)
+    return False
+
+
+def read_json(path):
+    """What a small file two of our programs share says, or None when it is not there (or is no
+    JSON). Windows refuses to open one that is being replaced or deleted: tried again."""
+    for wait in (WAITS if WINDOWS else ()) + (None,):
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                return json.load(handle)
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError):
+            if wait is None:
+                return None
+            time.sleep(wait)
 
 
 def drop_folder(path):

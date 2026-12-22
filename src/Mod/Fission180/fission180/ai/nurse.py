@@ -35,11 +35,7 @@ AGAIN = 1.0  # refuse it (it quit in 0.3 s); seconds between two tries
 
 
 def read(folder, name):
-    try:
-        with open(os.path.join(folder, name), "r", encoding="utf-8") as handle:
-            return json.load(handle)
-    except (OSError, ValueError):
-        return None
+    return os_files.read_json(os.path.join(folder, name))
 
 
 def write(folder, name, data):
@@ -50,10 +46,7 @@ def write(folder, name, data):
 
 
 def forget(folder, name):
-    try:
-        os.remove(os.path.join(folder, name))
-    except OSError:
-        pass
+    os_files.remove_file(os.path.join(folder, name))
 
 
 class Nurse:

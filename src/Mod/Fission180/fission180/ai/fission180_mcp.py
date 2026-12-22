@@ -230,11 +230,7 @@ class BridgeClient:
 
     def _session_file(self, name):
         """What the window or its nurse wrote (running.json, again.json...), or None."""
-        try:
-            with open(os.path.join(self.session, name), "r", encoding="utf-8") as handle:
-                return json.load(handle)
-        except (OSError, ValueError):
-            return None
+        return os_files.read_json(os.path.join(self.session, name))
 
     def _runs_there(self, call_id):
         """Whether the window works on this very call: its file says so also while it cannot."""
