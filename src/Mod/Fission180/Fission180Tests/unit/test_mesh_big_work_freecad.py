@@ -33,7 +33,7 @@ class MeshBigWork(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"mesh work done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-3000:])
-        self.assertGreaterEqual(int(done.group(1)), 39, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 43, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"mesh work BAD (.*)", self.output), [])

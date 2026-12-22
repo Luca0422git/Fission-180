@@ -285,6 +285,57 @@ def check_scan():
             undo()
 
 
+def check_hardly_round():
+    """Thousands of faces are not sewn for a few round ones (here: any part with over 40 faces
+    and under 60 % round)."""
+    from Fission180Tests.headless import mesh_fit_check
+
+    knob = mesh_fit_check._stl(mesh_fit_check.knob(), linear=0.05, angular=0.3)
+    kept = mesh_fit.MANY_FACES, mesh_fit.HARDLY_ROUND
+    _print(kept[0] >= 5000 and kept[1] <= 0.005, "a hole in a free form is still fitted", kept)
+    try:
+        with Counted(mesh_fit, "_assemble") as built:
+            mesh_fit.MANY_FACES, mesh_fit.HARDLY_ROUND = 40, 0.6
+            solid, stats = mesh_fit.solid(knob)
+            _print(solid is None and not built.calls and "round" in stats["why"],
+                   "many faces and hardly a round one: not sewn", (built.calls, stats.get("why")))
+            mesh_fit.MANY_FACES, mesh_fit.HARDLY_ROUND = 40, 0.3
+            solid, stats = mesh_fit.solid(knob)
+            _print(solid is not None and built.calls, "round enough: sewn", stats.get("why"))
+    finally:
+        mesh_fit.MANY_FACES, mesh_fit.HARDLY_ROUND = kept
+
+
+def check_flaps():
+    """Reduce takes off the faces that lie back to back when FreeCAD's decimation leaves some,
+    so that a closed body stays one."""
+
+    class Leaves:
+        """A mesh whose decimation leaves a flap (as a ring of 4 million triangles did)."""
+
+        def __init__(self, whole):
+            self.whole = whole
+
+        def decimate(self, *how):
+            self.whole.decimate(*how)
+            points, facets = mesh.topology(self.whole)
+            a, b = (App.Vector(*points[k]) for k in facets[0][:2])
+            tip = a * 1.2
+            for corners in ((a, b, tip), (b, a, tip)):  # (Mesh.Mesh(facets) itself would drop them)
+                self.whole.addFacet(*corners)
+
+    real, held = mesh._arrays, Leaves(Mesh.createSphere(10.0, 60))
+    mesh._arrays = lambda m: real(getattr(m, "whole", m))
+    try:
+        work = mesh._decimated(held, 2000)
+    finally:
+        mesh._arrays = real
+    work = getattr(work, "whole", work)
+    _print(not mesh.is_closed(held.whole) and mesh.is_closed(work)
+           and work.CountFacets == held.whole.CountFacets - 2,
+           "Reduce: no faces back to back left", (held.whole.CountFacets, work.CountFacets))
+
+
 def check_cancel():
     doc = App.newDocument("Beside")
     body = doc.addObject("Mesh::Feature", "Ball")
@@ -350,7 +401,7 @@ def check_ai():
 def main():
     from fission180 import memory_back
 
-    for check in (check_redo, check_combine, check_convert, check_scan, check_cancel, check_ai):
+    for check in (check_redo, check_combine, check_convert, check_scan, check_hardly_round, check_flaps, check_cancel, check_ai):
         try:
             check()
         except Exception as exc:

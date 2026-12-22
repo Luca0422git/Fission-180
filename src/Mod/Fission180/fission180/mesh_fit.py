@@ -27,6 +27,8 @@ PROGRESS_FROM = 8000  # triangles: a mesh this big shows the progress window wit
 STATE = {"last": None, "windows": 0, "cancelled": False}  # what the tests look at
 MAX_REBUILDS = 10  # times a solid is built again with the regions that spoiled it as triangles
 BIG_SHARE = 0.1  # of the part's area: a region this big is not given back to its triangles
+MANY_FACES = 5000  # to build: so many only for more round area than HARDLY_ROUND of the part
+HARDLY_ROUND = 0.005
 AREA_SLACK = 0.06  # a fitted face's area may be this share off its triangles' (and the noise's)
 # the face fixer's repairs that would take loops out of a round face (a small inner loop, a
 # loop it reads as the wrong way round): the loops are given as the mesh has them
@@ -656,6 +658,10 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
         if progress is not None and progress(0.9) is False:
             raise fc.Cancelled("Convert Mesh was cancelled")
         found = beside(lambda _progress: fc.outline(m, region, models, tol), progress)
+        if _hardly_round(m, found):
+            stats["why"] = "next to nothing of it is round"
+            log("Convert Mesh: %d faces and next to nothing round: flat faces instead" % len(found["faces"]))
+            return None, stats
         out, bad, why = _assemble(found, points, m, tol, mesh, progress)
         if out is not None:
             break
@@ -694,6 +700,20 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
         )
     )
     return out, stats
+
+
+def _hardly_round(m, found):
+    """Whether thousands of faces would be sewn for a few round ones that are only chance (a free
+    form reduced to 21,742 triangles: 16,443 faces, 13 round ones with 0.0 % of its area; over
+    4 minutes for each try, the flat faces take 20 s)."""
+    if len(found["faces"]) <= MANY_FACES:
+        return False
+    from . import mesh_fit_core as fc
+
+    areas = fc.region_areas(m, found)
+    whole = sum(areas.values())
+    round_ = sum(areas.get(r, 0.0) for r, f in found["faces"].items() if f["model"].kind != "plane")
+    return round_ < HARDLY_ROUND * whole
 
 
 def _scan(points, facets, progress, stats):

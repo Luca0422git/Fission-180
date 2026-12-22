@@ -2538,3 +2538,38 @@ def split_shared_edges(points, facets, nudge):
             for i in members:
                 facets[i] = tuple(copy if w == v else w for w in facets[i])
     return points, facets
+
+
+def without_flaps(facets):
+    """Which facets (an n x 3 array) stay once the flaps are off, as a mask; None when there are
+    none. A flap is two facets on the same three corners, one each way round, with an edge that
+    only the two of them have: it encloses nothing and hangs on the body. (Two facets back to
+    back in the wall between two bodies that touch have no such edge, and stay.)"""
+    import numpy as np
+
+    facets = np.asarray(facets, dtype=np.int64).reshape(-1, 3)
+    if not len(facets):
+        return None
+    big = int(facets.max()) + 1
+    low = np.sort(facets, axis=1)
+    keep = np.ones(len(facets), dtype=bool)
+    while True:
+        at = np.flatnonzero(keep)
+        order = at[np.lexsort((low[at, 2], low[at, 1], low[at, 0]))]
+        same = np.flatnonzero((low[order[1:]] == low[order[:-1]]).all(axis=1))
+        one, two = order[same], order[same + 1]
+        # the way round: of two facets on the same corners, one has a's successor before a
+        turned = facets[two, (np.argmax(facets[two] == facets[one, :1], axis=1) + 1) % 3]
+        opposite = turned != facets[one, 1]
+        one, two = one[opposite], two[opposite]
+        if not len(one):
+            break
+        ends = facets[at][:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+        code, uses = np.unique(ends.min(axis=1) * big + ends.max(axis=1), return_counts=True)
+        own = facets[one][:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2)
+        own = uses[np.searchsorted(code, own.min(axis=1) * big + own.max(axis=1))].reshape(-1, 3)
+        flap = (own == 2).any(axis=1)
+        if not flap.any():
+            break
+        keep[one[flap]] = keep[two[flap]] = False
+    return None if keep.all() or not keep.any() else keep
