@@ -7,13 +7,15 @@ It builds the design step(s) `edit`, `sf_revolve_edit`, `pattern_edit`, `sf_shel
 
 ## What it does
 
-Change an existing step's options, as double-clicking it in the timeline: set {option: value} with the names get_step shows (extrude: distance, distance2, taper, direction, operation, through_all...; revolve: angle, type, direction, operation; fillet / chamfer: radius, distance...; hole: diameter, depth, extent, hole_type...; patterns: quantity, distance, angle...; shell, draft, scale, sweep, loft, rib, primitives, coil, pipe, gear, hardware, emboss, thread, surface, combine, split, move, align, construction planes...; sheet metal flange: height, angle, distance, position, datum, width_type...; bend, hem, corner closure, lofted flange, snap fit, lip, surface modify: the options get_step lists; joint: limits {angle: {min, max, rest}, slide: {...}}, offset, angle, flip). A fillet or chamfer also takes add_edges / add_faces (more edges); a sketch takes plane (XY, XZ, YZ, a construction plane's id or "Extrude1.Face6"). The steps after it update and keep their faces and edges; steps that break are named in the answer. An option name the step does not have is refused with the names it has (get_step's values spellings, like Radius, are taken too; a shell takes thickness); an edit that changes nothing says so and adds no Undo step. An extrude's distance keeps the side it goes to: flip: true reverses it.
+Change an existing step's options, as double-clicking it in the timeline: set {option: value} with the names get_step shows (extrude: distance, distance2, taper, direction, operation, through_all...; revolve: angle, type, direction, operation; fillet / chamfer: radius, distance...; hole: diameter, depth, extent, hole_type...; patterns: quantity, distance, angle...; shell, draft, scale, sweep, loft, rib, primitives, coil, pipe, gear, hardware, emboss, thread, surface, combine, split, move, align, construction planes...; sheet metal flange: height, angle, distance, position, datum, width_type...; bend, hem, corner closure, lofted flange, snap fit, lip, surface modify: the options get_step lists; joint: limits {angle: {min, max, rest}, slide: {...}}, offset, angle, flip). A fillet or chamfer also takes add_edges / add_faces (more edges); a sketch takes plane (XY, XZ, YZ, a construction plane's id or "Extrude1.Face6"), offset (mm off it). The steps after it update and keep their faces and edges; steps that break are named in the answer. An option name the step does not have is refused with the names it has (get_step's values spellings, like Radius, are taken too; a shell takes thickness); an edit that changes nothing says so and adds no Undo step. An extrude's distance keeps the side it goes to: flip: true reverses it.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `step` (required) | string |  |  |  | the step to change |
+| `keep_through` | boolean |  | `false` |  | holes and cuts that went through still do |
+| `also` | array of strings |  |  |  | more steps of its kind that get the same set |
 | `set` | object |  |  |  | {option: value} |
 | `add_edges` | object |  |  |  | fillet / chamfer: more edges (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `add_faces` | object |  |  |  | fillet / chamfer: every edge around more faces (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -53,7 +55,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Edit Extrude1. It is now: 15 mm. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm from (0, 0, 0). Look: Hole1 came out of the part before this change and now stops inside it. If it should still go through, edit_step it (an extrude: through_all true; a hole: extent all).
+Done: AI: Edit Extrude1. It is now: 15 mm. Bodies now: Body1: 35497.3 mm3, 60 x 40 x 15 mm from (0, 0, 0). Look: Hole1 went through the part and now stops inside it. To keep it through: edit_step with through_all true (a hole: extent all).
 ```
 
 ## More argument examples

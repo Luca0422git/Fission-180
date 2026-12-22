@@ -25,14 +25,14 @@ Extrude a sketch's areas into a solid (Fission 180's Extrude). distance goes alo
 | `face` | object |  |  |  | instead of profile: a flat face of the part as the profile (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `more_profiles` | array of strings |  |  | at least 1 item(s) | more sketch steps extruded with profile |
 | `curves` | string or object |  |  |  | open sketch curves for a thin extrude. (rules: [curves](fission180://docs/tools.md#help-curves)) |
-| `to` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of that step's body) |
+| `to` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body), {"construct": id} (a construction plane), {"point": [x, y, z], "of": id} (a corner of that step, or a point of that sketch or its 3D curves; extents only, it follows the point) or {"step": id} (the solid of that step's body) |
 | `extent2` | `distance` \| `through_all` \| `to_object` |  |  |  | side two's extent |
-| `to2` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of that step's body) |
+| `to2` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body), {"construct": id} (a construction plane), {"point": [x, y, z], "of": id} (a corner of that step, or a point of that sketch or its 3D curves; extents only, it follows the point) or {"step": id} (the solid of that step's body) |
 | `taper2` | number | deg |  | >= -89, <= 89 | side two's taper (degrees) |
 | `measurement` | `whole` \| `half` |  | `"whole"` |  | symmetric: distance is the whole length or each half |
 | `start` | `profile` \| `offset` \| `object` |  | `"profile"` |  | where the extrude starts |
 | `start_offset` | number or string |  |  |  | start offset along the normal (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `start_from` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of that step's body) |
+| `start_from` | object |  |  |  | what an extent goes to or a start is measured from: {"plane": "XY"\|"XZ"\|"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face of another body), {"construct": id} (a construction plane), {"point": [x, y, z], "of": id} (a corner of that step, or a point of that sketch or its 3D curves; extents only, it follows the point) or {"step": id} (the solid of that step's body) |
 | `thin` | object |  |  |  | Thin Extrude: a wall along the profile instead of a solid |
 | `thin.location` | `side1` \| `center` \| `side2` |  | `"side1"` |  |  |
 | `thin.thickness` | number or string |  |  | > 0 | wall thickness (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
@@ -77,7 +77,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Extrude 10 mm. Its id is 'Extrude1'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0). It adds x 0 to 60, y 0 to 40, z 0 to 10.
+Done: AI: Extrude 10 mm. Its id is 'Extrude1'. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## Example 2: pull the top face up 5 mm with a 10 degree taper

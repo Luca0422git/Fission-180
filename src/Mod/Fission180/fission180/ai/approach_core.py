@@ -1030,7 +1030,7 @@ _SHAPE_HINTS = (
     (("pipe", "tube", "hose", "wire"), "pipe", "a tube along a path"),
     (("knob", "shaft", "wheel", "pulley", "round", "cylindrical", "turned", "bottle", "cup",
       "spindle", "axle", "bushing", "sleeve", "lathe", "turn this", "turn a",
-      "vase", "bowl", "ring", "disc", "disk", "flange", "nozzle", "funnel", "spacer"), "revolve",
+      "vase", "bowl", "plant pot", "flower pot", "ring", "disc", "disk", "flange", "nozzle", "funnel", "spacer"), "revolve",
      "a round part: revolve one half-profile around an axis"),
     (("enclosure", "housing", "case", "hollow", "container", "tray", "open box", "\\d ?mm walls?",
       "walls (?:are|of) \\d*", "walls and (?:a|the) (?:floor|top|bottom|base)", "dust cover",
@@ -1203,7 +1203,9 @@ def _route_new_part(text, facts, target):
         "tab": "solid",
         "steps": steps,
         "questions": ["purpose"] if thing else ["main_sizes", "purpose", "units", "material"],
-        "asks": thing[1] if thing else [],
+        # (a size the request says is not asked again)
+        "asks": [a for a in (thing[1] if thing else [])
+                 if a[0] not in ("inside", "size", "across") or not main_sizes_given(text)],
         "defaults": {"material": "PLA (3D printed) or aluminium 6061 (machined)"},
         "avoid": [AVOID_REPEATS, AVOID_NUMBERS],
         "size": {},

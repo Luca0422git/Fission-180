@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 234 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 238 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -43,7 +43,7 @@ Fission 180 offers 234 tools to AI apps (through MCP, the built-in chat panel an
 | [`sketch_draw`](fission180://docs/reference/sketch_draw.md) | Sketch tools | Sketch | SKETCH > CREATE (Midpoint Line, 3-Point Rectangle, 2-Point / 3-Point / 2-Tangent / 3-Tangent Circle, 3-Point / Tangent Arc, Edge Polygon, Slots, Ellipse, Conic Curve, Control / Fit Point Spline) | changes the design (one undo step) | an open design |
 | [`sketch_modify`](fission180://docs/reference/sketch_modify.md) | Sketch modify | Sketch | SKETCH > MODIFY (Fillet, Chamfer, Offset, Extend, Break) and FINISH SKETCH > Toggle Construction (X) | changes the design (one undo step) | an open design |
 | [`sketch_pattern`](fission180://docs/reference/sketch_pattern.md) | Sketch mirror / pattern / move | Sketch | SKETCH > CREATE > Mirror / Circular Pattern / Rectangular Pattern, MODIFY > Move/Copy | changes the design (one undo step) | an open design |
-| [`sketch_project`](fission180://docs/reference/sketch_project.md) | Project / Include | Sketch | SKETCH > CREATE > Project / Include (Project, Intersect, Include 3D Geometry, Project to Surface, Isoparametric Curve, Intersection Curve) | changes the design (one undo step) | an open design |
+| [`sketch_project`](fission180://docs/reference/sketch_project.md) | Project / Include | Sketch | SKETCH > CREATE > Project / Include (Project, Intersect, Include 3D Geometry, Project to Surface, Isoparametric Curve, Intersection Curve, Spun Profile) | changes the design (one undo step) | an open design |
 | [`sweep`](fission180://docs/reference/sweep.md) | Sweep | Create (SOLID) | SOLID > CREATE > Sweep | changes the design (one undo step) | an open design |
 | [`loft`](fission180://docs/reference/loft.md) | Loft | Create (SOLID) | SOLID > CREATE > Loft | changes the design (one undo step) | an open design |
 | [`rib`](fission180://docs/reference/rib.md) | Rib | Create (SOLID) | SOLID > CREATE > Rib | changes the design (one undo step) | a solid body |
@@ -118,8 +118,10 @@ Fission 180 offers 234 tools to AI apps (through MCP, the built-in chat panel an
 | [`close_design`](fission180://docs/reference/close_design.md) | Close design | Designs and files | File > Close | changes the open designs (not an undo step), destructive | nothing |
 | [`list_designs`](fission180://docs/reference/list_designs.md) | List designs | Designs and files | the design tabs | read-only | nothing |
 | [`switch_design`](fission180://docs/reference/switch_design.md) | Switch design | Designs and files | click a design tab | changes which design is open or active, changes no design | nothing |
+| [`find_design`](fission180://docs/reference/find_design.md) | Find design | Designs and files | UTILITIES > Find Design (or right-click the component or the Derive) | changes the design (one undo step) | an open design |
 | [`import_file`](fission180://docs/reference/import_file.md) | Insert file | Import and export | INSERT > Insert Mesh / Insert DXF / Insert STEP, and Insert into Current Design | changes the design (one undo step) | nothing |
 | [`set_view`](fission180://docs/reference/set_view.md) | Set view | View | NAVIGATION BAR and VIEWCUBE (Home, Fit, Orbit, Look At) | read-only | an open design, the Fission 180 window |
+| [`display_settings`](fission180://docs/reference/display_settings.md) | Display settings | View | NAVIGATION BAR > Display Settings (Visual Style, Environment, Effects) | read-only | an open design, the Fission 180 window |
 | [`get_view`](fission180://docs/reference/get_view.md) | Get view | View | (the 3D view's camera) | read-only | an open design, the Fission 180 window |
 | [`named_view`](fission180://docs/reference/named_view.md) | Named view | View | BROWSER > Named Views (New Named View, go to, delete) | changes the design (one undo step) | an open design |
 | [`show_hide`](fission180://docs/reference/show_hide.md) | Show / hide | View | BROWSER > the eye icon (Show / Hide) | not an undo step: `undo` after it takes back the step before it; call it again to reverse it | an open design |
@@ -236,9 +238,10 @@ Fission 180 offers 234 tools to AI apps (through MCP, the built-in chat panel an
 | [`inspect_mesh`](fission180://docs/reference/inspect_mesh.md) | Inspect mesh | Mesh | MESH > PREPARE > Repair (its analysis), Properties of a mesh body | read-only | an open design |
 | [`convert_mesh`](fission180://docs/reference/convert_mesh.md) | Convert mesh | Mesh | MESH > CONVERT > Convert Mesh | changes the design (one undo step) | an open design |
 | [`mesh_prepare`](fission180://docs/reference/mesh_prepare.md) | Prepare mesh | Mesh | MESH > PREPARE > Repair, Generate Face Groups, Create Face Group, Combine Face Groups; MESH > MODIFY > Make Closed Mesh | changes the design (one undo step) | an open design |
-| [`mesh_modify`](fission180://docs/reference/mesh_modify.md) | Modify mesh | Mesh | MESH > MODIFY > Remesh, Reduce, Plane Cut, Shell, Smooth, Combine, Separate, Reverse Normal, Direct Edit, Erase and Fill, Delete Faces | changes the design (one undo step) | an open design |
+| [`mesh_modify`](fission180://docs/reference/mesh_modify.md) | Modify mesh | Mesh | MESH > MODIFY > Remesh, Reduce, Plane Cut, Shell, Smooth, Move/Copy, Combine, Separate, Reverse Normal, Direct Edit, Erase and Fill, Delete Faces | changes the design (one undo step) | an open design |
 | [`tessellate`](fission180://docs/reference/tessellate.md) | Tessellate | Mesh | MESH > CREATE > Tessellate | changes the design (one undo step) | an open design |
 | [`mesh_section_sketch`](fission180://docs/reference/mesh_section_sketch.md) | Mesh section sketch | Mesh | MESH > CREATE > Create Mesh Section Sketch | changes the design (one undo step) | an open design |
+| [`fit_mesh_section`](fission180://docs/reference/fit_mesh_section.md) | Fit curves to mesh section | Mesh | SKETCH > CREATE > Fit Curves to Mesh Section | changes the design (one undo step) | an open design |
 | [`list_configurations`](fission180://docs/reference/list_configurations.md) | List configurations | Parameters | SOLID > CONFIGURE > Configuration Table | read-only | an open design |
 | [`edit_configurations`](fission180://docs/reference/edit_configurations.md) | Edit configurations | Parameters | SOLID > CONFIGURE > Create Configured Design, Configuration Table; browser > Switch Configuration | changes the design (one undo step) | an open design |
 | [`export_configurations`](fission180://docs/reference/export_configurations.md) | Export configurations | Import and export | SOLID > CONFIGURE > Export Configurations | writes files | an open design |
@@ -265,6 +268,7 @@ Fission 180 offers 234 tools to AI apps (through MCP, the built-in chat panel an
 - [`close_design`](fission180://docs/reference/close_design.md): Close a design (default: the active one).
 - [`list_designs`](fission180://docs/reference/list_designs.md): List the open designs: name, label, file, whether it has unsaved changes and which one is active.
 - [`switch_design`](fission180://docs/reference/switch_design.md): Make another open design the active one (the tools then work on it).
+- [`find_design`](fission180://docs/reference/find_design.md): Designs the active one inserts or derives from whose file is not where it was (moved or renamed outside Fission 180; list_designs shows them as designs_not_found).
 
 ## Inspect and measure
 
@@ -388,9 +392,10 @@ Fission 180 offers 234 tools to AI apps (through MCP, the built-in chat panel an
 - [`inspect_mesh`](fission180://docs/reference/inspect_mesh.md): Read a mesh body before changing it (an STL / OBJ / 3MF from import_file, a tessellated body or a MESH step).
 - [`convert_mesh`](fission180://docs/reference/convert_mesh.md): Make a solid body from a closed mesh body (MESH > Convert Mesh).
 - [`mesh_prepare`](fission180://docs/reference/mesh_prepare.md): Get a mesh body ready, as the PREPARE dialogs do (one undo step, a step in the timeline).
-- [`mesh_modify`](fission180://docs/reference/mesh_modify.md): Change a mesh body as a MODIFY dialog does (one undo and timeline step; the body keeps its name).
+- [`mesh_modify`](fission180://docs/reference/mesh_modify.md): Change a mesh body as a MODIFY dialog does (one undo and timeline step).
 - [`tessellate`](fission180://docs/reference/tessellate.md): Make a mesh body from a solid body (MESH > Tessellate).
 - [`mesh_section_sketch`](fission180://docs/reference/mesh_section_sketch.md): Make a sketch of where a plane cuts a mesh body (Create Mesh Section Sketch).
+- [`fit_mesh_section`](fission180://docs/reference/fit_mesh_section.md): Put real curves on the section lines of a sketch made by mesh_section_sketch (Fit Curves to Mesh Section): the fewest lines, arcs and circles within tolerance, joined end to end, or one circle, ellipse or closed spline for each line.
 
 ## Construct
 
@@ -451,7 +456,7 @@ Fission 180 offers 234 tools to AI apps (through MCP, the built-in chat panel an
 ## Import and export
 
 - [`export`](fission180://docs/reference/export.md): Export the design's bodies to a file: format step (.step / .stp), stl or 3mf (for 3D printing).
-- [`import_file`](fission180://docs/reference/import_file.md): Bring a file into the active design: STEP / IGES (one component with the file's structure, its bodies and colours), SAT (flat-faced bodies), STL / OBJ / 3MF / FBX / USD (a mesh body; unit: the file's unit; a 3MF, FBX or USD comes in at the unit it names), DXF or DWG (DWG with a free converter installed; its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else in the design's unit), FCStd (another design's bodies as a component; configuration: which of its variants).
+- [`import_file`](fission180://docs/reference/import_file.md): Bring a file into the active design: STEP / IGES (one component with the file's structure, its bodies and colours), SAT (flat-faced bodies), STL / OBJ / 3MF / PLY / FBX / USD (a mesh body; unit: the file's unit; a 3MF, FBX or USD comes in at the unit it names), DXF or DWG (DWG with a free converter installed; its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else in the design's unit), FCStd (another design's bodies as a component; configuration: which of its variants).
 - [`print_part`](fission180://docs/reference/print_part.md): Fusion's 3D Print: the bodies as one mesh file for 3D printing.
 - [`export_everything`](fission180://docs/reference/export_everything.md): Write the whole design in every open format at once (Fission 180's Export Everything): STEP (solids; a mesh body has none), STL, 3MF and OBJ of every shown body, a picture of the view (with the window) and a README saying what each file is, in folder (a full path; default: "<design>-export" beside the saved design file).
 - [`decal`](fission180://docs/reference/decal.md): Stick a picture on a face (Fusion's Decal): a label, a logo.
@@ -482,6 +487,7 @@ Fission 180 offers 234 tools to AI apps (through MCP, the built-in chat panel an
 - [`screenshot`](fission180://docs/reference/screenshot.md): Take a picture (PNG) of the design as Fission 180 shows it, to see what you built.
 - [`show_workspace`](fission180://docs/reference/show_workspace.md): Show a workspace in the Fission 180 window so the person sees what you do: design (tab solid, surface, mesh, sheet_metal, plastic or utilities), simulation (tab setup or results; a study must exist: create_study), manufacture, animation, drawing (the newest drawing, or drawing), view (only the visible bodies, full screen on black, for see-through XR glasses; it hides everything else, this chat too: only when the person asks) or flat_pattern (the open sheet metal body's flat pattern: flat_pattern makes one).
 - [`set_view`](fission180://docs/reference/set_view.md): Turn the 3D view: orientation iso | home | front | back | top | bottom | left | right, fit (zoom so everything shows, default true), projection perspective | orthographic, or camera (a camera string get_view returned), or look_at: a face selector (the view looks straight at that face, Fusion's Look At).
+- [`display_settings`](fission180://docs/reference/display_settings.md): How the 3D views look, remembered.
 - [`get_view`](fission180://docs/reference/get_view.md): The 3D view's camera now (a string set_view takes back), its projection, and the saved named views of the design.
 - [`named_view`](fission180://docs/reference/named_view.md): Named views kept in the design (Fusion's Named Views): action save (the current camera under name), go (turn the view to it), delete, list.
 - [`show_hide`](fission180://docs/reference/show_hide.md): Show or hide bodies, components, sketches, construction geometry or drawings in the 3D view (they stay in the design).

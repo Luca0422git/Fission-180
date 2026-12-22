@@ -6,6 +6,7 @@ Cancel."""
 
 from . import log, sketch_draw as draw, sketch_spun, transactions, warn
 from .compat import QtWidgets
+from .number_box import NumberBox
 from .sketch_project_tool import ProjectBox, ProjectToSurface
 
 
@@ -125,7 +126,7 @@ class SpunBox(ProjectBox):
         self.flip.setToolTip("Draw the profile on the other side of the axis")
         self.flip.toggled.connect(lambda on: self._set("flip", bool(on)))
         layout.addRow("", self.flip)
-        self.tolerance = QtWidgets.QDoubleSpinBox()
+        self.tolerance = NumberBox()
         self.tolerance.setObjectName("Fission180SpunTolerance")
         self.tolerance.setDecimals(3)
         self.tolerance.setRange(0.001, 10.0)
