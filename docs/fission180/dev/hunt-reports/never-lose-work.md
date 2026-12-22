@@ -175,6 +175,22 @@ Golden models: `{'pass': 720, 'xfail': 2}`. Headless: `1106 calls, 0 failed, 225
 `docs summary: 260 items, 0 failed`, `agent summary: 81 checks, 0 failed`, `rebuild summary: 6 parts, 178 checks, 0
 failed`, `recognize summary: 71 parts, 0 failed`. `check_waits`: 0 fixed waits.
 
+### Once more after merging develop (f314a62a)
+
+GUI scenarios: 46 on the merged code, all of the area and develop's `configurations_insert`, `configurations_out`,
+`external_edit_in_place`, `external_in_place_inside`: all PASS. (`export_formats` failed its first try on files an
+earlier run had left in the same output folder.)
+
+Whole unit suite in two parts, with the settings of run_tests.sh: `Ran 3745 tests ... FAILED (failures=4,
+skipped=11)`, `Ran 3772 tests ... FAILED (failures=6, errors=1, skipped=14)`:
+- **Insert SAT was broken on develop** (its importer wants a fourth value for each piece, the SAT reader gave
+  three): fixed here, `test_exchange_formats_freecad` OK. Release 4.5.3 has no SAT import.
+- **Two fail on develop f314a62a without this branch, not looked into:** `test_left_geometry_freecad` (corner
+  reliefs, "bends lofted": 2) and `test_advice_readings_freecad` (32 checks ran, the test wants 26).
+- the generated AI documents and the parity checklist: `OK` once made.
+
+Golden models on the merged code: `{'pass': 726, 'xfail': 2}`.
+
 ## Change list
 
 - When Fission 180 goes down in the middle of a save, the design as it was being saved is offered again.
