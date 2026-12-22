@@ -311,7 +311,7 @@ def _data_key(doc, with_design=True):
     text = getattr(obj, animation.PROP, "") if obj is not None else ""
     parts = animation.movables(doc)
     whose = animation.owner(doc)
-    board = (doc.Name, hash((text, whose)), tuple(p.Name for p in parts))
+    board = (doc.Name, hash((text, whose)), tuple((p.Name, p.ID) for p in parts))
     if not with_design:
         return board
     # (what the storyboards say, which components there are, and where and whether the

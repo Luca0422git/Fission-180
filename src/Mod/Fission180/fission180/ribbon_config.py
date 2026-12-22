@@ -356,6 +356,12 @@ ASSEMBLE = group(
         item("As-built Joint", "Fission180_AsBuiltJoint", "joint_asbuilt"),
         item("Joint Origin", "Fission180_JointOrigin", "joint_origin"),
         item("Rigid Group", "Fission180_RigidGroup", "rigid_group"),
+        item(
+            "Tangent Relationship",
+            "Fission180_TangentRelationship",
+            "tangent_relationship",
+            note="Keep a face of one component touching a face of another (a cam's follower).",
+        ),
         # owner: vex (beta 3): Fusion's Duplicate With Joints (a jointed screw into more holes)
         item(
             "Duplicate With Joints",

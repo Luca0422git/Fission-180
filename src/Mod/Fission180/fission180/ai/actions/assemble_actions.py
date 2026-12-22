@@ -9,7 +9,7 @@ import re
 import FreeCAD as App
 
 from .. import bridge_core
-from ..executor import UserError
+from ..executor import UserError, json_result
 from . import action
 
 
@@ -403,25 +403,28 @@ def joint(ctx, args):
 
 @action("drive_joint")
 def drive_joint(ctx, args):
-    from ... import joint_lock, joints
+    from ... import joints
 
     doc = ctx.need_doc()
     obj = ctx.resolve(args["joint"], "joint")
     if not joints.is_joint(obj):
         raise UserError("%r is not a joint." % args["joint"])
+    moves = args.get("angle") is not None or args.get("slide") is not None
+    if moves and joints.is_locked(obj) and args.get("lock") is not False:
+        raise UserError("%s is locked: give lock: false to move it." % obj.Label)
 
     def work():
         try:
             if args.get("lock") is False:
-                joint_lock.unlock(obj)
-            if args.get("angle") is None and args.get("slide") is None:
+                joints.set_locked(obj, False)
+            if not moves:
                 got = tuple(joints.value(obj)) + (None,)
             else:
                 # (wave 8) the Drive Joints dialog's code: with contact sets on, the parts stop
                 # where they touch (joints.drive_until_contact; plain drive() went through them)
                 got = joints.drive_until_contact(obj, args.get("angle"), args.get("slide"))
             if args.get("lock"):
-                joint_lock.lock(obj)
+                joints.set_locked(obj)
             return got
         except joints.JointError as exc:
             raise UserError(str(exc))
@@ -443,7 +446,7 @@ def drive_joint(ctx, args):
             hit[1].Label,
         )
     if "lock" in args:
-        text += " It is %s." % ("locked there" if joint_lock.is_locked(obj) else "free to move")
+        text += " It is %s." % ("locked there" if joints.is_locked(obj) else "free to move")
     return ctx.done(text, doc)
 
 
@@ -457,6 +460,11 @@ def ground(ctx, args):
     if part is None:
         raise UserError("%r is not a component or body." % args["component"])
     on = args.get("ground", True)
+    if args.get("pin") is not None:
+        ctx.change(lambda: _joint_error(lambda: joints.pin(part, bool(args["pin"]))))
+        return bridge_core.result(
+            "%s is %s." % (part.Label, "pinned" if joints.is_pinned(part) else "not pinned")
+        )
 
     def work():
         try:
@@ -466,6 +474,94 @@ def ground(ctx, args):
 
     ctx.change(work)
     return bridge_core.result("%s is %s." % (part.Label, "grounded" if on else "not grounded"))
+
+
+@action("move_to_component")
+def move_to_component(ctx, args):
+    from ... import components, joints, timeline_ops
+
+    doc = ctx.need_doc()
+    moving = []
+    for ident in args["targets"]:
+        obj = ctx.resolve(ident, "body or component")
+        if not components.is_component(obj):
+            obj = _body_of(obj) or obj
+        if not (components.is_component(obj) or components.is_body(obj)):
+            raise UserError("%s is not a body or component." % ident)
+        moving.append(obj)
+    target = None
+    if args.get("component"):
+        target = ctx.resolve(args["component"], "component")
+        if not components.is_component(target):
+            raise UserError("%s is not a component." % args["component"])
+    why = components.why_not_into(target, moving)
+    if why:
+        raise UserError(why)
+
+    def holding():
+        return {j.Name for j in joints.joints(doc) if not getattr(j, "Suppressed", False)}
+
+    before = holding()
+
+    def work():
+        moved = [o.Label for o in moving if components.place(o, target)]
+        if moved:
+            components.keep_root_origin(doc)
+        timeline_ops.recompute(doc)
+        return moved
+
+    moved = ctx.change(work)
+    where = target.Label if target is not None else "the design's top level"
+    if not moved:
+        return bridge_core.result("They are in %s already." % where)
+    text = "%s moved into %s." % (", ".join(moved), where)
+    off = [doc.getObject(n).Label for n in sorted(before - holding()) if doc.getObject(n)]
+    if off:
+        text += " Switched off, as both sides are in one component now: %s." % ", ".join(off)
+    return bridge_core.result(text)
+
+
+def _body_of(obj):
+    from ... import bodies
+
+    try:
+        return bodies.body_of(obj)
+    except Exception:
+        return None
+
+
+@action("find_bodies")
+def find_bodies(ctx, args):
+    import FreeCAD as App
+
+    from ... import components, selection_tools
+
+    doc = ctx.need_doc()
+    found = sorted(selection_tools.sizes(doc), key=lambda row: row[1])
+    if "min_size" in args or "max_size" in args:
+        high = args["max_size"] if "max_size" in args else float("inf")
+        low = args.get("min_size", 0.0)
+        if low > high:
+            raise UserError("min_size is above max_size.")
+        kept = {b.Name for b in selection_tools.between(found, low, high)}
+        found = [row for row in found if row[0].Name in kept]
+    if args.get("inside"):
+        a, b = App.Vector(*args["inside"][:3]), App.Vector(*args["inside"][3:])
+        size = [abs(v) for v in (b - a)]
+        box = selection_tools.Boundary("box", (a + b) / 2.0, size=size)
+        if box.is_empty():
+            raise UserError("inside is a box with no room in it: give two opposite corners.")
+        shapes = [(body, selection_tools.shape_of(body)) for body, _size in found]
+        kept = {b.Name for b in selection_tools.by_boundary(shapes, box)}
+        found = [row for row in found if row[0].Name in kept]
+    rows = []
+    for body, size in found:
+        home = components.container_of(body)
+        row = {"id": body.Name, "label": body.Label, "size_mm": round(size, 3)}
+        if home is not None:
+            row["component"] = home.Label
+        rows.append(row)
+    return json_result({"count": len(rows), "bodies": rows})
 
 
 # -- wave 8 (ai-design): the rest of ASSEMBLE --------------------------------------------------
@@ -655,6 +751,34 @@ def _joint(ctx, ident, what):
     return obj
 
 
+@action("tangent_relationship")
+def tangent_relationship(ctx, args):
+    from ... import joints, tangent
+
+    doc = ctx.need_doc()
+    one, _snap = _part_and_pick(ctx, args["first"], "first")
+    other, _snap = _part_and_pick(ctx, args["second"], "second")
+
+    def work():
+        # (the Tangent Relationship dialog's apply and OK: tangent_ui.TangentPanel)
+        def make():
+            made = tangent.create(doc, one, other, bool(args.get("flip", False)))
+            code = tangent.bring_together(made)
+            if code != 0:
+                raise joints.JointError(joints.solve_message(code))
+            joints.save_baseline(doc)
+            return made
+
+        return _joint_error(make)
+
+    made = ctx.change(work)
+    return ctx.done(
+        "Done: %r (id %r): %s and %s touch and stay touching. %s."
+        % (made.Label, made.Name, one.part.Label, other.part.Label, _where([one.part, other.part])),
+        doc,
+    )
+
+
 @action("motion_link")
 def motion_link(ctx, args):
     from ... import joints, motion_core
@@ -825,7 +949,7 @@ def duplicate_with_joints(ctx, args):
 
 @action("motion_study")
 def motion_study(ctx, args):
-    from ... import joints
+    from ... import contact, joints
     from ..executor import json_result
 
     doc = ctx.need_doc()
@@ -852,9 +976,9 @@ def motion_study(ctx, args):
         rows = []
         start = joints.placements(doc)
         try:
+            run = contact.StudyRun(doc, joints.study_data(study), start)
             for step in report:  # (its playback: MotionStudyPanel._pose)
-                joints.apply_placements(doc, start)
-                code = joints.study_pose(doc, joints.study_data(study), step)
+                code = run.pose(step)
                 rows.append(
                     {
                         "step": step,
@@ -866,6 +990,8 @@ def motion_study(ctx, args):
                         "solved": code == 0,
                     }
                 )
+                if run.hit is not None:  # (contact is on: the parts stopped where they touch)
+                    rows[-1]["touching"] = [p.Label for p in run.hit]
         finally:  # (its OK: the assembly as it was)
             joints.apply_placements(doc, start)
             joints.solve(doc)

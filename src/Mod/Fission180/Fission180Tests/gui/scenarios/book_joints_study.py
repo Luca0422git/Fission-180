@@ -13,7 +13,8 @@ subassembly Sub holding two components, Inner A and Inner B.
      the value box takes the typing; 180, Enter: a third point. Play: the Arm goes to 180.
      OK: "Motion Study 1"; the Arm stands where it was; no undo step left open.
   B  Edit Motion Study: the graph shows the three points. Enter in the Step box sets a
-     point too (it does not press OK). Cancel leaves the study as it was.
+     point too (it does not press OK). A point dragged to another step and value; right-click
+     > Delete Point. Cancel leaves the study as it was.
   C  As-built Joint: the browser rows of Inner A (inside Sub) and of Base: Inner A itself is
      taken, not its parent. OK: the joint is on Inner A. Rigid Group with the rows of Inner
      B and Base. Ctrl+Z twice.
@@ -57,7 +58,9 @@ def enter(widget):
 
 
 def setup():
-    from fission180 import components, joints_ui
+    from fission180 import components, joints_ui, motion_core
+
+    S["motion_core"] = motion_core
 
     bj.new_design("BookJointsStudy")
     d = bj.doc()
@@ -192,10 +195,33 @@ def b_enter_in_step():
     enter(p.step)
 
 
-def b_cancel():
+def b_drag_point():
     p = j.panel()
     h.check("Enter in the Step box did not close the dialog", p is not None and not p._closed)
     h.check("it set the point (25, 45)", [25.0, 45.0] in keys(p), keys(p))
+    # (180 degrees over the graph's height: the point (50, 90) taken down to 30 at step 70)
+    graph, core = p.graph, S["motion_core"]
+    x = int(round(core.graph_x(70, graph.width(), graph.MARGIN)))
+    y = int(round(core.graph_y(30, 0, 180, graph.height(), graph.MARGIN)))
+    w.drag(graph, graph.point_of(joint().Name, 50), graph.mapToGlobal(QtCore.QPoint(x, y)))
+
+
+def b_dragged_point():
+    p = j.panel()
+    got = keys(p)
+    h.check("still four points", len(got) == 4, got)
+    at = [k for k in got if k[0] == 70.0]
+    h.check("the point is at step 70 now, near 30", at and abs(at[0][1] - 30) < 2.1, got)
+    h.check("no point left at 50", not [k for k in got if k[0] == 50.0], got)
+    h.check("the model shows it", at and abs(angle() - at[0][1]) < 1e-6, angle())
+    h.check("the boxes too", p.step.value() == 70 and p.slider.value() == 70, p.step.value())
+    S["entry"] = w.right_click(p.graph, p.graph.point_of(joint().Name, 70), "Delete Point")
+
+
+def b_cancel():
+    p = j.panel()
+    h.check("a right-click on it offers Delete Point", S["entry"])
+    h.check("deleted: three points", [k[0] for k in keys(p)] == [0.0, 25.0, 100.0], keys(p))
     j.cancel()
 
 
@@ -293,7 +319,8 @@ def c_undone():
 
 
 steps = [setup, a_command, a_pick, a_step_50, a_point_set, a_graph_clicked, a_third_point]
-steps += [a_played, a_done, b_edit, b_enter_in_step, b_cancel, b_cancelled]
+steps += [a_played, a_done, b_edit, b_enter_in_step, b_drag_point, b_dragged_point]
+steps += [b_cancel, b_cancelled]
 steps += [c_command, c_inner_row, c_base_row, c_ok, c_made, c_group_rows, c_group_base]
 steps += [c_group_ok, c_group_made, c_undo, c_undo, c_undone]
 

@@ -628,6 +628,7 @@ def _window_camera(doc):
 
 @action("anim_view")
 def anim_view(ctx, args):
+    from ... import front
     from .. import workspaces_core as wc
 
     animation = _animation()
@@ -643,12 +644,15 @@ def anim_view(ctx, args):
     def run(data):
         board = animation._board(data, name)  # (the recording functions' own rule)
         box = _boxes_at(doc, board, at, chosen)
+        looks_from, up = front.eye(doc, args.get("view", "iso"))
+        if args.get("direction"):
+            looks_from, up = args["direction"], None
         try:
             camera = wc.camera_for(
                 box,
-                args.get("view", "iso"),
-                args.get("direction"),
-                args.get("up"),
+                "iso",
+                looks_from,
+                args.get("up") or up,
                 float(args.get("zoom", 1.0)),
                 bool(args.get("perspective", False)),
             )
@@ -657,7 +661,10 @@ def anim_view(ctx, args):
         before = None
         if board["start"].get("camera") is None and not core.in_scratch(at):
             before = _window_camera(doc) or wc.camera_for(
-                _boxes_at(doc, board, 0.0), "iso", perspective=bool(args.get("perspective"))
+                _boxes_at(doc, board, 0.0),
+                "iso",
+                *front.eye(doc, "iso"),
+                perspective=bool(args.get("perspective")),
             )
         found["box"] = box
         found["camera"] = camera

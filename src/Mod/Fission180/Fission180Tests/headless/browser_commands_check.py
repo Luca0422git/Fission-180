@@ -7,6 +7,7 @@ window: what each does to the design, its undo step and what its message says.
 Prints "browser commands OK|BAD <check> <detail>" and "browser commands done <count>".
 Fission180Tests/unit/test_browser_commands_freecad.py runs it."""
 
+import math
 import os
 import sys
 import traceback
@@ -419,7 +420,7 @@ def save_copy():
     sketch_plane.redefine(block_sketch(lid), (wall.Tip, face_towards(wall.Tip, (0, 0, 1))))
     z = lid.Shape.BoundBox.ZMin
     before = (len(doc.Objects), doc.UndoCount)
-    new, hidden = save_copy_ui.copy_to_design(arm)
+    new, hidden, _left = save_copy_ui.copy_to_design(arm)
     check("copy: nothing had to come along", hidden == [], hidden)
     check("copy: the design is as it was", (len(doc.Objects), doc.UndoCount) == before)
     check("copy: it is still the active one", App.ActiveDocument is doc, App.ActiveDocument.Name)
@@ -453,7 +454,7 @@ def save_copy():
 
 # -- Lock a joint, what a sketch shows -------------------------------------------------------------
 def lock_joint():
-    from fission180 import joint_lock, joints
+    from fission180 import joints, joints_ui
 
     doc = new_doc("Lock")
     doc.openTransaction("setup")
@@ -474,7 +475,7 @@ def lock_joint():
     joints.drive(joint, angle=30)
     stands = b.Placement.copy()
     steps = doc.UndoCount
-    check("lock: done", joint_lock.toggle(joint) and joint_lock.is_locked(joint), said())
+    check("lock: done", joints_ui.toggle_lock(joint) and joints.is_locked(joint), said())
     check("lock: one undo step", doc.UndoCount == steps + 1, doc.UndoNames[:2])
     got = joints.drive(joint, angle=80)
     check("lock: a drive does not turn it", abs(got[0] - 30) < 1e-4, got)
@@ -482,25 +483,69 @@ def lock_joint():
     joints.solve(doc)
     check("lock: ...nor does the solver", b.Placement.isSame(stands, 1e-4), b.Placement)
     check("lock: Drive Joints says why", "Unlock" in joints.past_limits(joint, 80), joints.past_limits(joint, 80))
-    joint_lock.toggle(joint)
+    joints_ui.toggle_lock(joint)
     lim = joints.limits(joint)["angle"]
     check("unlock: the limits it had are back", (lim["min"], lim["max"]) == (-90, 120), lim)
     got = joints.drive(joint, angle=80)
     check("unlock: it turns again", abs(got[0] - 80) < 1e-4, got)
-    joint_lock.toggle(joint)
+    joints_ui.toggle_lock(joint)
     joints.set_limits(joint, angle={"min": 0.0, "max": 100.0, "rest": None})
-    joint_lock.toggle(joint)
+    joints_ui.toggle_lock(joint)
     lim = joints.limits(joint)["angle"]
     check("unlock: limits changed meanwhile stay", (lim["min"], lim["max"]) == (0, 100), lim)
     call = ai_caller()
     text, error = call("drive_joint", {"joint": joint.Name, "angle": 20, "lock": True})
-    check("ai: drive_joint locks", not error and joint_lock.is_locked(joint), text)
+    check("ai: drive_joint locks", not error and joints.is_locked(joint), text)
     text, error = call("drive_joint", {"joint": joint.Name, "angle": 50})
     check("ai: ...then says it is locked", "locked" in text and abs(joints.value(joint)[0] - 20) < 1e-3, text)
     text, error = call("drive_joint", {"joint": joint.Name, "lock": False, "angle": 50})
     check("ai: ...and unlocks", not error and abs(joints.value(joint)[0] - 50) < 1e-3, text)
     joints.set_type(joint, "rigid")
-    check("a rigid joint: why not", "nothing to lock" in joint_lock.why_not(joint), joint_lock.why_not(joint))
+    done = joints_ui.toggle_lock(joint)
+    check("a rigid joint: why not", not done and "no motion to lock" in said(), said())
+    App.closeDocument(doc.Name)
+
+
+def pin_component():
+    """Pin holds a component in the design itself (the one it is in does not move either);
+    Ground to Parent lets it go along with its parent."""
+    from fission180 import component_move, components, joints, joints_ui
+
+    doc = new_doc("Pin")
+    doc.openTransaction("setup")
+    outer, other = part(doc, "Outer"), part(doc, "Other")
+    a, b = part(doc, "A", outer), part(doc, "B", outer)
+    for i, comp in enumerate((a, b, other)):
+        block(doc, "S%d" % i, comp, at=(30 * i, 0, 0), size=(10, 10), height=5)
+    doc.recompute()
+    doc.commitTransaction()
+    kind = lambda comp: joints.drag_plan(comp)["kind"]
+    joints_ui.toggle_ground(a)
+    check("ground: held in its parent, which moves", (kind(a), kind(outer)) == ("held", "free"))
+    steps = doc.UndoCount
+    check("pin: done", joints_ui.toggle_pin(a) and joints.is_pinned(a), said())
+    check("pin: one undo step", doc.UndoCount == steps + 1, doc.UndoNames[:2])
+    check("pin: the component around it is held too", (kind(a), kind(outer), kind(b)) == ("held", "held", "free"))
+    why = joints.drag_plan(outer)["why"]
+    check("pin: ...and says which one is pinned", "A is pinned" in why and "Outer" in why, why)
+    check("pin: Move says why", "pinned" in component_move.refusal(a), component_move.refusal(a))
+    joints_ui.toggle_pin(a)
+    check("unpin: still grounded to its parent", (kind(a), kind(outer)) == ("held", "free"))
+    joints_ui.toggle_ground(a)
+    check("unground: free", kind(a) == "free")
+    joints_ui.toggle_pin(b)
+    doc.undo()
+    check("pin: undone", (kind(b), kind(outer)) == ("free", "free"))
+    doc.redo()
+    check("pin: redone", (kind(b), kind(outer)) == ("held", "held"))
+    components.place(b, None)
+    joints.solve(doc)
+    check("pin: moved out, the other component is free", (kind(b), kind(outer)) == ("held", "free"))
+    call = ai_caller()
+    text, error = call("ground", {"component": b.Name, "pin": False})
+    check("ai: ground unpins", not error and kind(b) == "free", text)
+    text, error = call("ground", {"component": b.Name, "pin": True})
+    check("ai: ...and pins", not error and joints.is_pinned(b) and "pinned" in text, text)
     App.closeDocument(doc.Name)
 
 
@@ -557,6 +602,226 @@ def redefine_by_ai():
     App.closeDocument(doc.Name)
 
 
+def save_copy_joints():
+    """Save Copy As keeps the joints between the copied parts; one to the outside is named."""
+    import tempfile
+
+    from fission180 import joints, save_copy_ui
+
+    doc = new_doc("SaveCopyJoints")
+    doc.openTransaction("setup")
+    arm = part(doc, "Arm")
+    arm.Placement.Base = V(100, 0, 0)
+    block(doc, "Base", arm, size=(20, 10), height=5)
+    made = {"Arm": arm}
+    for i, name in enumerate(("Hand", "Thumb", "Nail", "Ring")):
+        made[name] = part(doc, name, arm)
+        block(doc, name + "Body", made[name], size=(6, 6), height=4)
+        made[name].Placement.Base = V(0, 0, 10 * (i + 1))
+    made["Wall"] = part(doc, "Wall")
+    block(doc, "WallBody", made["Wall"], size=(10, 10), height=40)
+    doc.recompute()
+
+    def pick(name, way):
+        body = [o for o in made[name].Group if o.TypeId == "PartDesign::Body"][0]
+        found = joints.Pick(made[name], body.Tip, face_towards(body.Tip, way))
+        return found, joints.snap_candidates(found)[0]
+
+    up, down = (0, 0, 1), (0, 0, -1)
+    turn = joints.create_joint(doc, "revolute", *pick("Hand", down), *pick("Arm", up))
+    joints.set_limits(turn, angle={"min": -30, "max": 60, "rest": None})
+    slide = joints.create_joint(doc, "slider", *pick("Thumb", down), *pick("Hand", up))
+    ball = joints.create_joint(doc, "ball", *pick("Nail", down), *pick("Thumb", up))
+    joints.create_motion_link(doc, turn, slide, 90, 10)
+    group = joints.create_rigid_group(doc, [made["Nail"], made["Ring"]])
+    out = joints.create_joint(doc, "rigid", *pick("Arm", down), *pick("Wall", up))
+    doc.recompute()
+    joints.drive(turn, angle=20)
+    joints.set_locked(ball, True)
+    doc.recompute()
+    doc.commitTransaction()
+    stood = {n: made[n].Placement.toMatrix() for n in ("Hand", "Thumb", "Nail", "Ring")}
+    before, group_label = (len(doc.Objects), doc.UndoCount), group.Label
+    new, hidden, left = save_copy_ui.copy_to_design(arm)
+    check("copy joints: only the one to Wall is left out, by name", left == [out.Label], left)
+    check("copy joints: Wall did not come along", hidden == [] and not new.getObject("Wall"))
+    check("copy joints: the design is as it was", (len(doc.Objects), doc.UndoCount) == before)
+    path = tempfile.mkdtemp() + "/Arm.FCStd"
+    new.saveAs(path)
+    App.closeDocument(new.Name)
+    App.closeDocument(doc.Name)
+
+    new = App.openDocument(path)
+    new.recompute()
+    found = {j.Label: j for j in joints.joints(new)}
+    kinds = sorted(joints.fusion_type(j) for j in found.values())
+    check("copy joints: three joints there", kinds == ["ball", "revolute", "slider"], kinds)
+    check("copy joints: none is lost", not joints.lost_joints(new) and joints.solve(new) == 0)
+    parts = {c.Label: c for c in new.Objects if c.TypeId == "App::Part"}
+    now = {n: parts[n].Placement.toMatrix() for n in stood}
+    moved = [n for n in stood if any(abs(a - b) > 1e-6 for a, b in zip(stood[n].A, now[n].A))]
+    check("copy joints: every part stands where it stood", not moved, moved)
+    turn = next(j for j in found.values() if joints.fusion_type(j) == "revolute")
+    limits = joints.limits(turn)["angle"]
+    check("copy joints: the limits", (limits["min"], limits["max"]) == (-30, 60), limits)
+    ball = next(j for j in found.values() if joints.fusion_type(j) == "ball")
+    check("copy joints: the lock", joints.is_locked(ball) and not joints.is_locked(turn))
+    check("copy joints: the motion link", len(joints.motion_links(new)) == 1)
+    groups = joints.rigid_groups(new)
+    check("copy joints: the rigid group", len(groups) == 1 and groups[0].Label == group_label)
+    joints.drive(turn, angle=50)
+    base = next(o for o in new.Objects if o.Label == "Base")
+    turned = math.degrees(parts["Hand"].Placement.Rotation.Angle)
+    still = close(base.Placement.Base, V(0, 0, 0)) and base.Placement.Rotation.Angle < 1e-9
+    check("copy joints: it drives, Base stays", abs(turned - 50) < 1e-3 and still, turned)
+    App.closeDocument(new.Name)
+
+
+def front_everywhere():
+    """Set Current View as Front from the right: a drawing's views and the AI's pictures follow;
+    what was drawn before stays."""
+    from fission180 import drawing, front, viewcube
+    from fission180.ai import render_core
+    from fission180.ai.actions import verify_actions
+
+    doc = new_doc("Front")
+    body = block(doc, "Block", None, size=(40, 20), height=10)
+    doc.recompute()
+    page = drawing.create_drawing(doc, [body])
+    old = drawing.add_base_view(page, [body], 50, 50, scale=1.0)
+    plain = {v: verify_actions._axes(doc, {"view": v}) for v in render_core.VIEW_NAMES}
+    same = all(plain[v] == render_core.camera(v) for v in plain)
+    check("front: untouched, every view is as it was", same, plain)
+    front.set_front(doc, viewcube.target_orientation("right"))
+
+    def near(a, b):
+        return all(abs(x - y) < 1e-6 for p, q in zip(a, b) for x, y in zip(p, q))
+
+    for name, was in (("front", "right"), ("right", "back"), ("back", "left"), ("left", "front")):
+        now = verify_actions._axes(doc, {"view": name})
+        check("front: the AI's %s is the old %s" % (name, was), near(now, plain[was]), now)
+    aimed = verify_actions._axes(doc, {"view": "front", "direction": [0, 0, 1]})
+    check("front: a direction in numbers is the design's", near(aimed, plain["top"]), aimed)
+    new = drawing.add_base_view(page, [body], 150, 50, scale=1.0)
+    check("front: the drawing's base view", close(new.Direction, V(1, 0, 0)), new.Direction)
+    check("front: ...lying straight", close(new.XDirection, V(0, 1, 0)), new.XDirection)
+    drawing.set_base_orientation(new, "Top")
+    turned = close(new.Direction, V(0, 0, 1)) and close(new.XDirection, V(0, 1, 0))
+    check("front: ...its Top, turned with it", turned, (new.Direction, new.XDirection))
+    check("front: the older view stays", close(old.Direction, V(0, -1, 0)), old.Direction)
+    check("front: reset", front.reset(doc) and not front.reset(doc))
+    check("front: ...as before", verify_actions._axes(doc, {"view": "front"}) == plain["front"])
+    App.closeDocument(doc.Name)
+
+
+def into_what_it_is_made_of():
+    """A copied subassembly's part, copied again; a component into one it has a copy of."""
+    from fission180 import clipboard_ui, components, instances
+
+    doc = new_doc("MadeOf")
+    arm = part(doc, "Arm")
+    arm.Placement.Base = V(100, 0, 0)
+    hand = part(doc, "Hand", arm)
+    hand.Placement.Base = V(0, 0, 20)
+    block(doc, "Finger", hand, size=(5, 5), height=20)
+    gear = part(doc, "Gear")
+    block(doc, "Cog", gear)
+    doc.recompute()
+    doc.UndoMode = 1
+
+    def whole():
+        """Nothing in the design depends on itself, and all of it can be worked out."""
+        return doc.recompute(None, True) >= 0 and all(
+            o not in o.OutListRecursive and o.isValid() for o in doc.Objects
+        )
+
+    second = instances.make_instance(arm, None, App.Placement(V(0, 80, 0), App.Rotation()))
+    doc.recompute()
+    inner = [o for o in second.Group if instances.is_nested_holder(o)][0]
+    at = inner.getGlobalPlacement().Base
+    clipboard_ui.copy([inner])
+    made = clipboard_ui.paste(into=hand)
+    check("copy of a copy's part: one more of the original", len(made) == 1, said())
+    check("copy of a copy's part: ...its source is Hand", instances.source_of(made[0]) is hand)
+    check("copy of a copy's part: ...it stands on the one copied",
+          close(made[0].getGlobalPlacement().Base, at), (made[0].getGlobalPlacement(), at))
+    check("copy of a copy's part: ...never inside Hand", not components.is_inside(made[0], hand))
+    check("copy of a copy's part: the design is whole", whole())
+    doc.undo()
+    doc.recompute()
+
+    held = instances.make_instance(hand, gear)
+    doc.recompute()
+    said()
+    steps = doc.UndoCount
+    clipboard_ui.cut([gear])
+    clipboard_ui.paste(into=hand)
+    text = said()
+    check("made of: Gear has a copy of Hand, so it does not go into Hand",
+          components.container_of(gear) is None and "copy of Hand" in text, text)
+    clipboard_ui.forget()
+    clipboard_ui.copy([gear])
+    clipboard_ui.paste(into=hand)
+    text = said()
+    check("made of: ...nor does a copy of Gear", "copy of Hand" in text, text)
+    clipboard_ui.paste(into=hand, new=True)
+    text = said()
+    check("made of: ...nor a Paste New of it", "copy of Hand" in text, text)
+    check("made of: ...no undo step, no leftover",
+          doc.UndoCount == steps and instances.instances_of(hand) == [held]
+          and not instances.instances_of(gear), doc.UndoNames[:3])
+    check("made of: the design is whole", whole())
+    clipboard_ui.forget()
+    App.closeDocument(doc.Name)
+
+
+def ai_find_and_move():
+    """The AI finds the small bodies of a design and puts them into a component."""
+    import json
+
+    from fission180 import components, joints
+
+    call = ai_caller()
+    doc = new_doc("AiMove")
+    box = part(doc, "Box")
+    box.Placement.Base = V(50, 0, 0)
+    block(doc, "Lid", box, size=(30, 30), height=5)
+    other = part(doc, "Pin")
+    pin = block(doc, "PinBody", other, size=(4, 4), height=8)
+    small = block(doc, "Screw", None, size=(3, 4), height=12)
+    block(doc, "Plate", None, at=(0, 60, 0), size=(80, 60), height=4)
+    doc.recompute()
+    doc.UndoMode = 1
+
+    def found(**args):
+        text, error = call("find_bodies", args)
+        return text if error else [r["label"] for r in json.loads(text[text.index("{") :])["bodies"]]
+
+    everything = found()
+    check("ai find: every body, smallest first", everything == ["PinBody", "Screw", "Lid", "Plate"], everything)
+    some = found(max_size=20)
+    check("ai find: the small ones", some == ["PinBody", "Screw"], some)
+    some = found(min_size=13, max_size=13)
+    check("ai find: of one size", some == ["Screw"], some)
+    some = found(inside=[45, -1, -1, 85, 35, 10])
+    check("ai find: inside a box, where it stands in the design", some == ["Lid"], some)
+    text, error = call("find_bodies", {"min_size": 5, "max_size": 2})
+    check("ai find: sizes the wrong way round are refused", error and "min_size" in text, text)
+
+    at = small.getGlobalPlacement().Base
+    undo = doc.UndoCount
+    text, error = call("move_to_component", {"targets": [small.Tip.Name, "Pin"], "component": "Box"})
+    inside = components.container_of(small) is box and components.container_of(other) is box
+    check("ai move: a body (by its step) and a component", not error and inside, text)
+    check("ai move: they stand where they stood", close(small.getGlobalPlacement().Base, at))
+    check("ai move: one undo step", doc.UndoCount == undo + 1, doc.UndoNames[:3])
+    text, error = call("move_to_component", {"targets": ["Box"], "component": "Pin"})
+    check("ai move: not into itself", error and "itself" in text, text)
+    text, error = call("move_to_component", {"targets": ["Pin"]})
+    check("ai move: to the top level", not error and components.container_of(other) is None, text)
+    App.closeDocument(doc.Name)
+
+
 def ai_caller():
     from fission180.ai import headless
 
@@ -569,7 +834,7 @@ def ai_caller():
     return call
 
 
-CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, lock_joint, sketch_labels]
+CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, save_copy_joints, lock_joint, pin_component, sketch_labels, front_everywhere, ai_find_and_move, into_what_it_is_made_of]
 
 
 def main(only=None):

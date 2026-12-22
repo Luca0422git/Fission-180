@@ -141,20 +141,18 @@ def _save_component(ctx, args):
         raise UserError("The path must end in .FCStd.")
     _check_overwrite(ctx, path, None)
     try:
-        new, hidden = save_copy_ui.copy_to_design(comp)
+        new, hidden, left = save_copy_ui.copy_to_design(comp)
     except ValueError as exc:
         raise UserError(str(exc))
     try:
+        save_copy_ui.aim_links(new, path)
         ctx.host.save(new, path)
     finally:
-        if new.Name in App.listDocuments():
-            App.closeDocument(new.Name)
+        save_copy_ui.drop(new)
     if not os.path.isfile(path):
         raise UserError("The copy could not be saved to %s." % path)
     text = "Saved %s as the design %s; the open design is unchanged." % (comp.Label, path)
-    if hidden:
-        text += " It uses %s: that came along, hidden." % ", ".join(hidden)
-    return bridge_core.result(text)
+    return bridge_core.result(text + save_copy_ui.notes(hidden, left))
 
 
 @action("save_as")

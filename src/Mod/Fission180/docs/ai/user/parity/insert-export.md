@@ -133,9 +133,20 @@ Edit In Place (2026-12-22, `design_insert.start_in_place` / `write_back`, `edit_
 right-click an inserted component > Edit In Place: its design's bodies come in with every step,
 the component is active, a bar over the view has Finish Edit In Place (the changes go to that
 design's file as a new version, every copy here follows) and Discard Changes; Ctrl+S saves both.
-The changed bodies take the place of the old ones in the other design, so it is refused, with the
-names, when a parameter, another body, a joint or a drawing there hangs together with them: Open
-is the way then. Tests: `external_components_check.py`, scenario `external_edit_in_place`.
+Everything the other design is made of comes in (components, bodies, sketches, planes,
+parameters: `design_sync.copy_in`); what each property said is remembered, and only what differs
+is written into the objects it came from (`put_back`), so parameters, other bodies, joints and
+drawings there stay tied. New steps go over in their order, deleted ones go. Change Parameters
+shows the other design's own parameters meanwhile (`parameters.container`). A step that uses
+something of the design around (an edge of the neighbour) takes a fixed, hidden copy of it along.
+Changed there meanwhile: both changes are kept; the same value on both sides: the one made here,
+and it says so. Refused at the start only for a file that is missing, read-only or open with
+changes not saved. Meanwhile no body or component of the design around goes into it or out of it,
+and it is not copied, unlinked or saved as a copy half changed (each says why); with every body
+in it deleted there is nothing to save, and Finish says so. The file is written beside itself, read again, then replaced; put back when
+the save goes wrong. Joints and drawings of the other design are not shown while editing in
+place; what is joined to a part that grew follows at Finish. Tests:
+`external_components_check.py`, scenario `external_edit_in_place`.
 
 ## Part 3 (export-report, 2026-10-21): what an export leaves out, what an import skipped
 
