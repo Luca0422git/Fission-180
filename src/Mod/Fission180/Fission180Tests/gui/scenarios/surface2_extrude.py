@@ -16,8 +16,8 @@ Path X4 (Esc): edit again, Extent Distance, Esc: still z 20 .. 35.
 Path X5 (To Object, a body): the line shown again; Extrude, click the line, Extent To Object,
         click the box's row in the browser: the band rises to the box's underside (z 0 ..
         20, area 600). OK.
-Path X6 (an empty design): a new design, SURFACE > Extrude: no dialog, it says to
-        draw a sketch first; nothing is built.
+Path X6 (an empty design): a new design, SURFACE > Extrude: the dialog waits, nothing built,
+        Start offers From Object and Extent All; Esc.
 """
 
 import FreeCAD as App
@@ -387,15 +387,30 @@ def x6_extrude():
     st.menu("CREATE", "Extrude")
 
 
-def x6_says():
-    from fission180 import commands
-
-    h.check("no dialog where there is nothing to extrude", st.panel() is None)
-    h.check("it says what to do first", "Create Sketch first" in commands._TOLD["msg"], commands._TOLD)
+def x6_waits():
+    p = st.panel()
+    h.check("the dialog opens in an empty design", p is not None and p.kind == "extrude")
+    if p is None:
+        return
+    h.check("nothing built", p.step is None and not st.bodies(), st.bodies())
     h.check("no pop-up", not h.popups(), h.popups())
+    st.choose("start", "From Object")
+    st.choose("extent", "All")
+
+
+def x6_still_waits():
+    st.settle()
+    p = st.panel()
+    h.check("still nothing built", p is not None and p.step is None)
+    h.check("it asks for the profile", "profile" in st.message().lower(), st.message())
+
+
+def x6_esc():
+    st.esc()
 
 
 def x6_done():
+    h.check("Esc closed it", st.panel() is None)
     h.check("the empty design stays empty", not st.bodies(), st.bodies())
 
 
@@ -452,7 +467,9 @@ h.run(
         x5_done,
         x6_new,
         x6_extrude,
-        x6_says,
+        x6_waits,
+        x6_still_waits,
+        x6_esc,
         x6_done,
     ],
     paced_by="state",
