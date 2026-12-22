@@ -385,7 +385,113 @@ def case_variable():
     check("a point taken away takes its formula", gone == {(0, "pt0"): "b"}, gone)
 
 
-CASES = [case_variable, case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
+# -- pipe threads cut for real (hole.apply, Taper Tapped + Modeled) -----------------------------------
+def _crests(shape, x, y, top, deep):
+    """[(depth, radius)] of points of the thread on the section through the axis, +x side."""
+    found = []
+    for wire in shape.slice(V(0, 1, 0), y):
+        for p in [p for edge in wire.Edges for p in edge.discretize(9)]:
+            if 0 < p.x - x < x * 0.98 and top - deep + 0.05 < p.z < top - 0.05:
+                found.append((top - p.z, p.x - x))
+    return found
+
+
+def _pipe_hole(kind, size, **more):
+    from fission180 import hole, hole_tables
+
+    taper = hole_tables.taper_thread(kind, size)
+    doc = App.newDocument("Pipe")
+    body = doc.addObject("PartDesign::Body", "Body")
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    side = 2.4 * taper.major
+    box.Length = box.Width = side
+    box.Height = 30
+    doc.recompute()
+    options = dict(tap_type="taper", taper_kind=kind, taper_size=size, modeled=True, drill_point="flat")
+    options.update(more)
+    top = _top(box.Shape)
+    made = hole.make_single(body, box, top, V(side / 2, side / 2, 30), options)
+    doc.recompute()
+    return doc, made, taper, side / 2
+
+
+def case_pipe():
+    from fission180 import fillet_sets, hole, hole_heads, hole_tables
+
+    hole_heads.install()  # (Init.py does in the app: watches the holes of opened designs)
+    # ASME B1.20.1, 1/8-27: E1 = 0.37360 in. The groove's bottom sits 3 sqrt(3)/16 P past the
+    # pitch line: 0.37360 x 25.4 + 2 x 0.32476 x 0.94074 = 10.1005 mm across
+    npt = hole_tables.taper_thread("npt", "1/8")
+    check("1/8 NPT: the groove 10.1005 wide at the opening", near(npt.crest, 10.1005, 1e-5), npt.crest)
+    # ISO 7-1, Rc 1/2: the gauge diameter 20.955
+    check("Rc 1/2: 20.955", hole_tables.taper_thread("bspt", "1/2").crest == 20.955)
+
+    for kind, size in (("npt", "1/8"), ("bspt", "1/2")):
+        name = "%s %s" % (kind, size)
+        doc, made, taper, c = _pipe_hole(kind, size, extent="distance", depth=12.0)
+        shape = made.Shape
+        check("%s: one valid solid" % name, shape.isValid() and len(shape.Solids) == 1)
+        points = _crests(shape, c, c, 30.0, 12.0)
+        walls = [abs(r - (taper.minor / 2 - z / 32)) < 1e-3 for z, r in points]
+        check("%s: the ridges lie on the drilled cone" % name, sum(walls) >= 8, points)
+        # how far past the cone the grooves go, all the way down (1 in 16)
+        deepest = max(r + z / 32 for z, r in points)
+        limit = taper.crest / 2
+        check("%s: the grooves reach the standard's diameter" % name, limit - 0.06 < deepest < limit + 0.01, (deepest, limit))
+        down = [r + z / 32 for z, r in points if z > 8]
+        check("%s: and still do near the bottom" % name, limit - 0.06 < max(down) < limit + 0.01, max(down))
+        check("%s: read back Modeled" % name, hole.read(made)["modeled"] is True)
+        check("%s: no drawn thread besides" % name, hole.cosmetic_threads(made) == [])
+        before = shape.Volume
+        path = os.path.join(tempfile.mkdtemp(), "p.FCStd")
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        made = [o for o in doc.Objects if o.TypeId == "PartDesign::Hole"][0]
+        made.touch()
+        doc.recompute()
+        check("%s: the same after opening" % name, near(made.Shape.Volume, before), (made.Shape.Volume, before))
+        if kind == "npt":
+            rim = [
+                "Edge%d" % i
+                for i, e in enumerate(made.Shape.Edges, 1)
+                if all(near(p.z, 30.0) for p in e.discretize(5))
+                and all((p - V(c, c, 30)).Length < taper.major for p in e.discretize(5))
+            ]
+            check("the rim of a pipe thread: some edges", bool(rim), len(rim))
+            from fission180 import fillet_core as core
+
+            spec = core.default_spec("chamfer")
+            spec["sets"][0].update(distance=0.5, count=1)
+            try:
+                bevelled = fillet_sets.make(hole.owner_body(made), made, spec, rim[:1])
+                before = made.Shape.Volume
+                doc.recompute()
+                # 0.5 x 0.5 / 2 round a circle of about the drill's radius, less the grooves (a straight M10: 0.43 of it)
+                most = 0.125 * 2 * math.pi * (taper.minor / 2 + 0.5 / 3) + 0.1
+                gone = before - bevelled.Shape.Volume
+                ok = bevelled.Shape.isValid() and 0.2 * most < gone < most
+                check("the rim of a pipe thread takes a chamfer", ok, (gone, most, bevelled.State))
+            except Exception as exc:
+                check("the rim of a pipe thread takes a chamfer", False, exc)
+        options = hole.read(made)
+        options["modeled"] = False
+        hole.apply(made, options)
+        doc.recompute()
+        r0, r1 = taper.minor / 2, taper.minor / 2 - 12 / 32.0
+        cone = math.pi * 12 / 3 * (r0 * r0 + r0 * r1 + r1 * r1)
+        left = made.BaseFeature.Shape.Volume - made.Shape.Volume if kind == "npt" else None
+        if left is not None and made == hole.owner_body(made).Tip:
+            check("Modeled off again: the plain cone", near(left, cone, 1e-5), (left, cone))
+        else:
+            check("Modeled off again", not made.Threaded and near(made.Diameter.Value, taper.minor))
+        App.closeDocument(doc.Name)
+    _doc, made, taper, c = _pipe_hole("npt", "1/4", extent="all")
+    low = [r for z, r in _crests(made.Shape, c, c, 30.0, 30.0) if z > 28]
+    check("through: the thread goes on to the far side", low and max(low) > taper.crest / 2 - 30 / 32.0 - 0.06, low)
+
+
+CASES = [case_pipe, case_variable, case_snap, case_placing, case_round, case_round_holes, case_round_refused, case_round_old]
 
 
 def main():

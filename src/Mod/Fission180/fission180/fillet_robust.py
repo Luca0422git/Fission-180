@@ -1113,12 +1113,12 @@ def _history(shape):
 
 
 def _hole_threaded(step):
-    return bool(step.Threaded and step.ModelThread and not step.Tapered)
+    return bool(step.Threaded and step.ModelThread)
 
 
 def _drilled(step):
     """What a modeled tapped Hole step drills without its thread (body coordinates): the
-    tap drill's cylinder and the countersink or counterbore at each centre. The drill's
+    tap drill's cylinder (a pipe thread's cone) and the countersink or counterbore at each centre. The drill's
     point is left out: the step's whole tool is cut again after the blend."""
     import Part
 
@@ -1130,7 +1130,11 @@ def _drilled(step):
     for centre, direction in hole.centres(step):
         start = hole.to_local(body, centre)
         along = _unit_vector(hole.to_local(body, centre + direction) - start)
-        drill = Part.makeCylinder(radius, depth, start, along)
+        if step.Tapered:  # (a modeled pipe thread)
+            lean = math.tan(math.radians(step.TaperedAngle.Value))
+            drill = Part.makeCone(radius, max(radius - depth / lean, 0.0), depth, start, along)
+        else:
+            drill = Part.makeCylinder(radius, depth, start, along)
         cut, wide = str(step.HoleCutType), step.HoleCutDiameter.Value / 2.0
         if cut == "Counterbore" and wide > radius:
             head = Part.makeCylinder(wide, step.HoleCutDepth.Value, start, along)

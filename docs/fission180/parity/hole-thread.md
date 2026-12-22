@@ -184,3 +184,16 @@ a Hole's modeled thread is one face per turn and flank (FreeCAD's own Hole); see
 | The hole's dot dragged | G | A drag lands on clean values: the smallest clean step of the design's unit that is at least two pixels on the screen (0.5 mm in a fitted view of a small part); typed values are taken as typed. FreeCAD's value box still shows a length below 0.1 mm in micrometres (the box is `taskui.DistanceField`: params / shell) |
 
 Scenarios: `book_modifyc_hole_sketch` (58 checks), `book_modifyc_hole_drag` (27).
+
+## Pipe threads cut for real (G-46, branch `parity/modify`, 2026-12-22)
+
+**Forum** ("Hole tool NPT thread missing modeled option", "Modeled NPT tapped threads", "NPT threads to
+.stl"): Fusion's Taper Tapped hole has no Modeled box, its pipe threads are a picture only, and people
+ask for real ones. Fission 180 has the box: ticked, FreeCAD's Hole cuts the thread along a helix that
+tapers 1 in 16 with the hole (`hole._model_taper`), one step, read back and edited like the rest.
+NPT: the groove's 60 degree form has a flat of P/8 where the standard has less, so it is laid by its
+pitch diameter (`TaperThread.crest`): 1/8 NPT 10.10 mm across at the opening, 0.07 mm on each side
+short of the basic form's 10.24. BSPT: the Whitworth form at the gauge diameter. FreeCAD sets a drill of its own
+whenever the hole's properties are read back (opening, Undo, Cancel): `hole_heads` puts the standard's
+back before anything is computed. The rim takes a chamfer or fillet as a straight tapped hole's does.
+Checks: `modify_parity_check.py` case pipe, scenario `hole_pipe_modeled`.

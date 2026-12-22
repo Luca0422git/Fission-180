@@ -28,7 +28,7 @@ clearance hole starts with (the dialog fills them in; they can still be typed ov
                            theoretical diameter, so the head sits flush
 
 Taper pipe threads (Fusion: Hole Tap Type "Taper Tapped", a tapered hole tapped with a pipe
-thread; the thread itself is cosmetic, as in Fusion):
+thread; cosmetic, as in Fusion, or cut for real with Modeled ticked, which Fusion has not):
 
   NPT   ASME B1.20.1, 60 degree thread, h = 0.8 P. At the opening of an internal thread
         (the hand-tight gauge plane) the pitch diameter is E1 = E0 + L1 / 16 with
@@ -593,6 +593,22 @@ class TaperThread:
         """The hole's (minor) diameter `depth` mm below the opening (1 in 16 on the
         diameter)."""
         return self.minor - float(depth) / 16.0
+
+    @property
+    def crest(self):
+        """The major diameter FreeCAD's Hole cuts a modeled thread to at the opening. BSPT: the
+        thread's own. NPT: FreeCAD's 60 degree groove has a flat of P / 8 at its bottom, where
+        NPT has less, so it is laid with its pitch diameter right (the groove as wide as the
+        ridge, 3 sqrt(3) / 16 P below its bottom); 0.075 P shallower on each side than the
+        standard's basic form (0.07 mm for 1/8), about the most its truncation allows."""
+        if self.kind == "bspt":
+            return self.major
+        return (self.major + self.minor) / 2.0 + 2.0 * 3.0 * math.sqrt(3.0) / 16.0 * self.pitch
+
+    @property
+    def freecad(self):
+        """(ThreadType, ThreadSize) of FreeCAD's Hole."""
+        return ("NPT" if self.kind == "npt" else "BSP", self.size)
 
     def __repr__(self):
         return "<TaperThread %s>" % self.label

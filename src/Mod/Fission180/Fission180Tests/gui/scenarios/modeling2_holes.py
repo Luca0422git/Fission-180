@@ -184,7 +184,7 @@ def clearance_fields():
     if p is None:
         return
     h.check("2 Fastener Type shown", p.fastener.isVisible())
-    h.check("2 a simple hole offers every fastener", p.fastener.count() == 3, p.fastener.count())
+    h.check("2 a simple hole offers every fastener", p.fastener.count() == 10, p.fastener.count())
     b.choose(p.standard, "ISO Metric profile")
     b.choose(p.size, "6")
     b.choose(p.fit, "Normal")

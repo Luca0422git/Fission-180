@@ -70,7 +70,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 42 | G-42 | drawings | No Export DWG (greyed) | Low | M |
 | 43 | G-43 | drawings | Section depth only on straight cut lines | Low | M |
 | 44 | G-44 | sketch | Suppressing a Move also suppresses a sketch on its face | Low | M |
-| 46 | G-46 | hole-thread | Taper threads (NPT / BSPT) are cosmetic only | Low | M |
 | 47 | G-47 | patterns | Compute Option Adjust only re-runs extrudes | Low | M |
 | 48 | G-48 | bodies | Move Object Faces: faces of one body per Move | Low | M |
 | 50 | G-50 | shell-draft-scale | Components are not scaled | Low | M |
@@ -195,3 +194,5 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   in the radius and position of its points.
 - **hole-thread** (2026-12-22, parity/modify): G-26: ten ISO and eight ASME screw types in the clearance
   tables.
+- **hole-thread** (2026-12-22, parity/modify): G-46: Taper Tapped holes cut real NPT / BSPT threads with
+  Modeled ticked (Fusion only draws them).

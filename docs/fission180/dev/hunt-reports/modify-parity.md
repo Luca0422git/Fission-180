@@ -2,7 +2,7 @@
 
 ## Next
 
-Order of the list: G-19, G-18, G-49, G-45, G-25, G-26 done; next: G-46, G-48, G-64, then Delete Face on
+Order of the list: G-19, G-18, G-49, G-45, G-25, G-26, G-46 done; next: G-48, G-64, then Delete Face on
 one wall of a pocket.
 
 ## Built
@@ -26,6 +26,9 @@ one wall of a pocket.
 5. **All screw types in the clearance tables (G-26)**: button, low, pan, slotted pan, cheese, hex flange
    and countersunk machine screws, ISO and ASME. Checks: `test_hole_tables` (heads by hand),
    scenario `modeling2_holes`.
+6. **Real taper threads (G-46)**: Hole, Taper Tapped, tick Modeled. NPT and BSPT, 1/16 to 3. Checks:
+   `modify_parity_check.py` case pipe (21, radii by hand from ASME B1.20.1 / ISO 7-1), scenario
+   `hole_pipe_modeled` (24).
 
 ## Decisions
 
@@ -36,6 +39,8 @@ one wall of a pocket.
   list asks for it.
 - Full Round rounds the faces that carry on smoothly from the clicked one too (Fusion's API,
   FullRoundFilletFaceSet). Steps saved before keep their one face.
+- Fusion has no modeled pipe threads (Autodesk Community, "Hole tool NPT thread missing modeled option"):
+  the Modeled box goes further than Fusion, as the list asks.
 
 ## Fixed
 
@@ -67,3 +72,4 @@ one wall of a pocket.
 - Variable fillets take parameters and formulas for every radius and position.
 - Hole, Clearance: button, low, pan, cheese, hex flange and countersunk machine screws can be chosen, and
   their counterbore or countersink is filled in.
+- Hole, Taper Tapped: tick Modeled to cut the real NPT or BSPT pipe thread, for printing.
