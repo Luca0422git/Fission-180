@@ -6,6 +6,7 @@ from . import kit
 from .kit import (
     boolean,
     enum,
+    integer,
     number,
     schema,
     step_id,
@@ -25,8 +26,15 @@ define(
     '("Extrude 2"), its kind, the body / component it belongs to, whether it is before the '
     "history marker (done) or after it (rolled_back), suppressed, its status (ok, warning, "
     "error, with the reason in plain words) and its main values (distance, radius, "
-    "quantity...); plus where the history marker stands.",
-    schema({}),
+    "quantity...); plus where the history marker stands. A long timeline answers its first "
+    "steps, and each step its first values (get_step has them all).",
+    schema(
+        {
+            "start": integer("begin at this index", default=0, minimum=0),
+            "limit": integer("at most this many steps", default=60, minimum=1),
+            "values": integer("at most this many values of each step", default=8, minimum=0),
+        }
+    ),
     changes=False,
     examples=[example({}, "the steps, their state and the marker")],
 )
@@ -67,7 +75,8 @@ define(
     "sheet metal flange: height, angle, distance, position, datum, width_type...; bend, hem, "
     "corner closure, lofted flange, snap fit, lip, surface modify: the options get_step "
     "lists). "
-    "A fillet or chamfer also takes add_edges / add_faces (more edges). The steps after it "
+    "A fillet or chamfer also takes add_edges / add_faces (more edges); a sketch takes plane "
+    "(XY, XZ, YZ, a construction plane's id or \"Extrude1.Face6\"). The steps after it "
     "update and keep their faces and edges; steps that break are named in the answer. An "
     "option name the step does not have is refused with the names it has (get_step's values "
     "spellings, like Radius, are taken too; a shell takes thickness); an edit that changes "
@@ -250,9 +259,17 @@ define(
     "List the design's parameters, as Change Parameters shows them: user parameters (name, "
     "unit, formula, value, comment), parameters brought in by a Derive (read-only), and "
     "model parameters: every dimension in the design (each step's values and each sketch "
-    "dimension: the step id, its label, its name (d7: a formula can use it), value, unit and "
-    "formula).",
-    schema({"model": boolean("include the model parameters", default=True)}),
+    "dimension: the step id, its label, its name when it is another (d7: a formula can use it), "
+    "value, unit when it is not mm, and formula). A design with many answers the first ones; step gives one "
+    "step's.",
+    schema(
+        {
+            "model": boolean("include the model parameters", default=True),
+            "step": kit.step_id("only the model parameters of this step or sketch"),
+            "start": integer("begin at this model parameter", default=0, minimum=0),
+            "limit": integer("at most this many model parameters", default=80, minimum=1),
+        }
+    ),
     changes=False,
     examples=[example({}, "every parameter and dimension")],
 )
@@ -329,9 +346,9 @@ define(
 def _extra_open(args, problems):
     path = args.get("path")
     if isinstance(path, str) and not path.lower().endswith(
-        (".fcstd", ".step", ".stp", ".igs", ".iges")
+        (".fcstd", ".step", ".stp", ".igs", ".iges", ".sat")
     ):
-        problems.append("path must be a design (.FCStd) or a STEP / IGES file")
+        problems.append("path must be a design (.FCStd) or a STEP / IGES / SAT file")
 
 
 define(
@@ -339,7 +356,7 @@ define(
     "Open design",
     "document",
     "File > Open",
-    "Open a design (.FCStd) or a STEP / IGES file as a new design (its components and bodies "
+    "Open a design (.FCStd) or a STEP / IGES / SAT file as a new design (its components and bodies "
     "kept). A design that is already open comes to the front. It becomes the active design. "
     "For a STEP / IGES file the answer also lists what the file had that did not come in or "
     'came in changed ("Not brought in, or changed:" and one line each: loose faces, '
@@ -356,8 +373,15 @@ define(
     "document",
     "File > Save As",
     "Save the design under a new name (a full path ending in .FCStd); the design then lives "
-    "there. Replacing another existing file must be confirmed by the person in Fission 180.",
-    schema({"path": string("full path ending in .FCStd")}, ["path"]),
+    "there. With component: a copy of that component as a design of its own (Save Copy As); the "
+    "open design stays. Replacing an existing file must be confirmed by the person.",
+    schema(
+        {
+            "path": string("full path ending in .FCStd"),
+            "component": string("only this component, by its id"),
+        },
+        ["path"],
+    ),
     changes=False,
     writes_files=True,
     confirm_overwrite=True,
@@ -427,11 +451,12 @@ define(
 def _extra_import(args, problems):
     path = args.get("path")
     if isinstance(path, str) and not path.lower().endswith(
-        (".step", ".stp", ".igs", ".iges", ".stl", ".obj", ".3mf", ".ply", ".dxf", ".fcstd")
+        (".step", ".stp", ".igs", ".iges", ".sat", ".stl", ".obj", ".3mf", ".ply", ".fbx", ".usdz")
+        + (".usda", ".usdc", ".usd", ".dxf", ".dwg", ".fcstd")
     ):
-        problems.append("path must be STEP, IGES, STL, OBJ, 3MF, PLY, DXF or FCStd")
-    if "sketch_plane" in args and not str(path).lower().endswith(".dxf"):
-        problems.append("sketch_plane is only used for DXF files")
+        problems.append("path must be STEP, IGES, SAT, STL, OBJ, 3MF, PLY, FBX, USD, DXF, DWG or FCStd")
+    if "sketch_plane" in args and not str(path).lower().endswith((".dxf", ".dwg")):
+        problems.append("sketch_plane is only used for DXF and DWG files")
 
 
 define(
@@ -440,10 +465,11 @@ define(
     "import_export",
     "INSERT > Insert Mesh / Insert DXF / Insert STEP, and Insert into Current Design",
     "Bring a file into the active design: STEP / IGES (one component with the file's "
-    "structure, its bodies and colours), STL / OBJ / 3MF / PLY (a mesh body; unit: the file's "
-    "unit; a 3MF comes in at the unit it names), DXF (its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to "
+    "structure, its bodies and colours), SAT (flat-faced bodies), STL / OBJ / 3MF / PLY / FBX / USD "
+    "(a mesh body; unit: the file's "
+    "unit; a 3MF, FBX or USD comes in at the unit it names), DXF or DWG (DWG with a free converter installed; its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to "
     "extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else "
-    "in the design's unit), FCStd (another design's bodies as a component). label names what is made. "
+    "in the design's unit), FCStd (another design's bodies as a component; configuration: which of its variants). label names what is made. "
     "The answer also lists what the file had that did not come in or came in changed "
     '("Not brought in, or changed:" and one line each, as INSERT\'s message says: an '
     "open mesh, a 3MF's unit or colours, DXF texts, hatches and points, loose faces of a "
@@ -456,6 +482,7 @@ define(
             ),
             "sketch_plane": enum(["XY", "XZ", "YZ"], "DXF: the plane", default="XY"),
             "label": string("the name of what is made"),
+            "configuration": string("FCStd with configurations: the one to insert (its name; default: the active one)"),
         },
         ["path"],
     ),
@@ -519,7 +546,8 @@ define(
     "view",
     "BROWSER > Named Views (New Named View, go to, delete)",
     "Named views kept in the design (Fusion's Named Views): action save (the current camera "
-    "under name), go (turn the view to it), delete, list.",
+    "under name), go (turn the view to it), delete, list. save as front, top or home: this view "
+    "is the design's from now (pictures, drawings and the ViewCube follow); delete: as before.",
     schema(
         {
             "action": enum(["save", "go", "delete", "list"]),
@@ -530,7 +558,10 @@ define(
     extra=_extra_named_view,
     own_id=False,
     title_fn=lambda a: "AI: Named view %s" % a.get("name", ""),
-    examples=[example({"action": "save", "name": "Assembly view"}, "remember this camera")],
+    examples=[
+        example({"action": "save", "name": "Assembly view"}, "remember this camera"),
+        example({"action": "save", "name": "front"}, "what is seen now is the front"),
+    ],
 )
 define(
     "show_hide",

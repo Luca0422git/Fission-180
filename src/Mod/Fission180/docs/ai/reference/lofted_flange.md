@@ -55,7 +55,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Lofted flange. Its id is 'LoftedFlange1'. Bodies now: Body2: 3867.85 mm3, 41.81 x 41.86 x 30 mm.
+Done: AI: Lofted flange. Its id is 'LoftedFlange1'. Bodies now: Body2: 3867.85 mm3, 41.81 x 41.86 x 30 mm from (-20.93, -20.96, 0).
 ```
 
 ## More argument examples

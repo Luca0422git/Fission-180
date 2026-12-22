@@ -1829,7 +1829,7 @@ def _follow_active(*_args):
     """The navigation bar (orbit, pan, zoom...) floats over the 3D view: not over Home. The
     ribbon's commands neither (Luca: "on the home screen, lets hide the toolbar")."""
     try:
-        from . import navbar_ui, shell
+        from . import drawing_ui, navbar_ui, shell
 
         ribbon = shell.ribbon()
         if ribbon is not None:
@@ -1846,7 +1846,8 @@ def _follow_active(*_args):
             return
         if is_active():
             nav.hide()
-        elif shell.is_on() and nav.isHidden():
+        elif shell.is_on() and nav.isHidden() and not drawing_ui.STATE["mode"]:
+            # (a drawing has no such bar: it came back over the sheet of a drawing just made)
             nav.show()
             nav.place()
     except RuntimeError:

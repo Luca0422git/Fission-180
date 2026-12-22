@@ -13,7 +13,7 @@ profile, curves as the path), and the single area of the newest sketch is taken 
 
 The fields follow Fusion's Sweep: Type, Profile, Path, Chain Selection, Guide Rail,
 Distance (Distance One / Two when the profile sits inside the path), Taper Angle, Twist
-Angle, Profile Scaling (with a guide rail), Orientation, Operation. The blue ball at the
+Angle, Extent and Profile Scaling (with a guide rail), Orientation, Operation. The blue ball at the
 end of the sweep slides along the path: drag it to set the distance. Sweeping into
 material switches to Cut, unless you picked the operation yourself. Problems are shown in
 the dialog, which then stays open.
@@ -38,6 +38,7 @@ TYPE_LABELS = [
 ]
 ORIENTATION_LABELS = [("Perpendicular", "perpendicular"), ("Parallel", "parallel")]
 SCALING_LABELS = [("Scale", "scale"), ("Stretch", "stretch"), ("None", "none")]
+EXTENT_LABELS = [(sweep.RAIL_EXTENT_NAMES[key], key) for key in sweep.RAIL_EXTENTS]
 OPERATION_LABELS = [
     ("Join", "join"),
     ("Cut", "cut"),
@@ -233,6 +234,14 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         )
         self.hint.setWordWrap(True)
         form.addRow(self.hint)
+        self.extent = curve_pick.combo(EXTENT_LABELS, self.options["rail_extent"])
+        self.extent.setObjectName("Fission180Sweep_extent")
+        self.extent.setToolTip(
+            "Perpendicular to Path: the sweep ends where the shorter of path and rail ends. "
+            "Full Extents: both run to their ends"
+        )
+        self.extent_label = QtWidgets.QLabel("Extent")
+        form.addRow(self.extent_label, self.extent)
         self.distance_label = QtWidgets.QLabel("Distance")
         self.distance = curve_pick.RatioBox(self.options["distance"], formulas=True)
         self.distance.setObjectName("Fission180Sweep_distance")
@@ -293,6 +302,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self.type.currentIndexChanged.connect(self._kind_changed)
         self.orientation.currentIndexChanged.connect(self._kind_changed)
         self.scaling.currentIndexChanged.connect(self._kind_changed)
+        self.extent.currentIndexChanged.connect(self._kind_changed)
         self.operation.activated.connect(self._operation_picked)
         self.distance.valueChanged.connect(self._value_typed)
         self.distance2.valueChanged.connect(self._value_typed)
@@ -304,6 +314,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
             curve_pick.set_combo(self.type, self.options["type"])
             curve_pick.set_combo(self.orientation, self.options["orientation"])
             curve_pick.set_combo(self.scaling, self.options["scaling"])
+            curve_pick.set_combo(self.extent, self.options["rail_extent"])
             curve_pick.set_combo(self.operation, self.options["operation"])
             self.distance.setValue(self.options["distance"])
             self.distance2.setValue(self.options["distance2"])
@@ -334,6 +345,8 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
             (self.taper.widget, single),
             (self.twist_label, single),
             (self.twist.widget, single),
+            (self.extent_label, rail),
+            (self.extent, rail),
             (self.scaling_label, rail),
             (self.scaling, rail),
             (self.orientation_label, single),
@@ -349,6 +362,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         self.options["type"] = self.type.currentData()
         self.options["orientation"] = self.orientation.currentData()
         self.options["scaling"] = self.scaling.currentData()
+        self.options["rail_extent"] = self.extent.currentData()
         self.options["operation"] = self.operation.currentData()
         self.options["distance"] = float(self.distance.value())
         self.options["distance2"] = float(self.distance2.value())
@@ -774,7 +788,7 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
         if self.profiles and self.path:
             try:
                 self._collect()
-                self.layout_info = sweep.plan(self.profiles, self.path, self.options)
+                self.layout_info = sweep.plan(self.profiles, self.path, self.options, self.rail)
             except Exception:
                 self.layout_info = None
         self._update_visibility()

@@ -307,6 +307,14 @@ def bore():
     return toolpath_picture(b, operation(b, "bore", {"type": "flat", "diameter": 5}, **HOLES))
 
 
+@tp.picture("cam_thread.png")
+def thread():
+    b = plate()
+    tool = {"type": "thread", "diameter": 5}
+    options = {"passes": {"thread": "custom", "thread_pitch": 1.5, "pitch_diameter_offset": 1.6}}
+    return toolpath_picture(b, operation(b, "thread", tool, options=options, **HOLES))
+
+
 @tp.picture("cam_circular.png")
 def circular():
     b = plate()

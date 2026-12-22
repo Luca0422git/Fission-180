@@ -322,6 +322,24 @@ INSERT = group(
     ],
 )
 
+# Fusion's CONFIGURE panel, between ASSEMBLE and CONSTRUCT (gap G-66, configurations_ui.py)
+CONFIGURE = group(
+    "configure",
+    "CONFIGURE",
+    ["Create Configured Design"],
+    [
+        item(
+            "Create Configured Design",
+            "Fission180_CreateConfiguredDesign",
+            "configure",
+            note="One design in several variants, kept in a table.",
+        ),
+        item("Configuration Table", "Fission180_ConfigurationTable", "configuration_table"),
+        # (Fission 180's own: Fusion exports the active configuration only)
+        item("Export Configurations", "Fission180_ExportConfigurations", "export"),
+    ],
+)
+
 ASSEMBLE = group(
     "assemble",
     "ASSEMBLE",
@@ -338,6 +356,12 @@ ASSEMBLE = group(
         item("As-built Joint", "Fission180_AsBuiltJoint", "joint_asbuilt"),
         item("Joint Origin", "Fission180_JointOrigin", "joint_origin"),
         item("Rigid Group", "Fission180_RigidGroup", "rigid_group"),
+        item(
+            "Tangent Relationship",
+            "Fission180_TangentRelationship",
+            "tangent_relationship",
+            note="Keep a face of one component touching a face of another (a cam's follower).",
+        ),
         # owner: vex (beta 3): Fusion's Duplicate With Joints (a jointed screw into more holes)
         item(
             "Duplicate With Joints",
@@ -484,7 +508,28 @@ SELECT = group(
                     toggle="selection_ui:work_geometry_on",
                 ),
                 item(
-                    "Components", None, "new_component", note="Components are not in Fission 180 yet"
+                    "Components",
+                    "Fission180_SelectFilterComponents",
+                    "new_component",
+                    toggle="selection_ui:components_on",
+                ),
+                item(
+                    "Joint Origins",
+                    "Fission180_SelectFilterJointOrigins",
+                    "joint_origin",
+                    toggle="selection_ui:joint_origins_on",
+                ),
+                item(
+                    "Canvases",
+                    "Fission180_SelectFilterCanvases",
+                    "canvas",
+                    toggle="selection_ui:canvases_on",
+                ),
+                item(
+                    "Decals",
+                    "Fission180_SelectFilterDecals",
+                    "decal",
+                    toggle="selection_ui:decals_on",
                 ),
             ],
             "select_filter",
@@ -515,12 +560,37 @@ SELECT = group(
                 ),
                 item(
                     "Select Component Priority",
-                    None,
+                    "Fission180_SelectPriorityComponent",
                     "new_component",
-                    note="Components are not in Fission 180 yet",
+                    note="Only whole components: a click on a body selects its component",
+                    toggle="selection_ui:is_component_priority",
                 ),
             ],
             "select_priority",
+        ),
+        sub(
+            "Selection Tools",
+            [
+                item(
+                    "Invert Selection",
+                    "Fission180_InvertSelection",
+                    "select",
+                    note="Everything of the same kind that is not selected, instead of what is",
+                ),
+                item(
+                    "Select By Size",
+                    "Fission180_SelectBySize",
+                    "measure",
+                    note="The bodies between a smallest and a largest size",
+                ),
+                item(
+                    "Select By Boundary",
+                    "Fission180_SelectByBoundary",
+                    "select_window",
+                    note="The bodies inside or outside a box, a cylinder or a sphere",
+                ),
+            ],
+            "select_filter",
         ),
         SEP,
         item(
@@ -1150,7 +1220,11 @@ SKETCH_CREATE = group(
         sub(
             "Arc",
             [
-                item("3-Point Arc", "Sketcher_Create3PointArc", "sk_arc_3pt"),
+                item(
+                    "3-Point Arc",
+                    ("Fission180_SketchArc3Point", "Sketcher_Create3PointArc"),
+                    "sk_arc_3pt",
+                ),
                 item("Center Point Arc", "Sketcher_CreateArc", "sk_arc_center"),
                 item("Tangent Arc", "Fission180_SketchTangentArc", "sk_arc_tangent"),
             ],
@@ -1215,6 +1289,7 @@ SKETCH_CREATE = group(
                 item(
                     "Isoparametric Curve", "Fission180_SketchIsoparametricCurve", "isocurve"
                 ),  # owner: surface-3
+                item("Intersection Curve", "Fission180_SketchIntersectionCurve", "sk_intersect"),
             ],
         ),
         item("Fit Curves to Mesh Section", "Fission180_SketchFitSection", "mesh_section"),
@@ -1261,6 +1336,8 @@ SKETCH_CONSTRAINTS = group(
         item("Curvature", "Fission180_SketchCurvature", "c_smooth"),
         item("Equal", "Fission180_SketchEqual", "c_equal"),
         item("Symmetry", "Fission180_SketchSymmetry", "c_symmetric"),
+        SEP,
+        item("AutoConstrain", "Fission180_SketchAutoConstrain", "c_auto"),
     ],
 )
 FINISH_SKETCH = group(
@@ -1269,6 +1346,7 @@ FINISH_SKETCH = group(
     ["Finish Sketch"],
     [
         item("Finish Sketch", "Fission180_FinishSketch", "finish_sketch"),
+        item("Finish with AutoConstrain", "Fission180_FinishAutoConstrain", "finish_sketch"),
         item("Toggle Construction", "Sketcher_ToggleConstruction", "sk_line", "X"),
     ],
 )
@@ -1317,6 +1395,12 @@ DRAWING_CREATE = group(
             "dw_break_view",
             note="Click a long view, then the two ends of the part to leave out.",
         ),
+        item(
+            "Create Sketch",
+            "Fission180_DrawingSketch",
+            "sketch_create",
+            note="Lines, rectangles, circles and texts of your own on the sheet or on a view.",
+        ),
         SEP,
         item(
             "Breakout Section View",
@@ -1351,6 +1435,12 @@ DRAWING_MODIFY = group(
             "Fission180_DrawingTitleBlockLayout",
             "dw_title_block",
             note="The title block's fields: where they are, how big; save it as a template.",
+        ),
+        item(
+            "Document Settings",
+            "Fission180_DrawingDocumentSettings",
+            "dw_title_block",
+            note="Or right-click a sheet's tab, or the drawing in the browser",
         ),
         SEP,
         item(
@@ -1428,6 +1518,12 @@ DRAWING_DIMENSIONS = group(
             note="Click a dimension, then more points: each one from the point before.",
         ),
         SEP,
+        item(
+            "Arrange Dimensions",
+            "Fission180_DrawingArrangeDimensions",
+            "dw_dimension",
+            note="Click the dimension that stays, then the ones to space evenly from it.",
+        ),
         item(
             "Edit Dimension",
             "Fission180_DrawingEditDimension",
@@ -1525,6 +1621,12 @@ DRAWING_TABLES = group(
             note="Click a view, the origin, then the place: every hole with a tag, X, Y, size.",
         ),
         item(
+            "Configuration Table",
+            "Fission180_DrawingConfigurationTable",
+            "dw_table",
+            note="A row for each configuration, with the columns you pick (a tabulated drawing).",
+        ),
+        item(
             "Revision Table",
             "Fission180_DrawingRevisionTable",
             "dw_table",
@@ -1592,13 +1694,7 @@ SIM_SIMPLIFY = group(
     "SIMPLIFY",
     ["Simplify"],
     [
-        item(
-            "Simplify",
-            None,
-            "sim_simplify",
-            note=_SIM_LATER + ": a study uses the design as it is (leave a body out in Study "
-            "Materials)",
-        ),
+        item("Simplify", "Fission180_SimSimplify", "sim_simplify"),
     ],
 )
 SIM_MATERIALS = group(
@@ -1618,6 +1714,9 @@ SIM_CONSTRAINTS = group(
     ["Structural Constraints"],
     [
         item("Structural Constraints", "Fission180_SimConstraints", "sim_constraints"),  # sim-ui
+        SEP,
+        item("Bolt Connector", "Fission180_SimBoltConnector", "sim_bolt"),
+        item("Rigid Body Connector", "Fission180_SimRigidConnector", "sim_rigid_connector"),
     ],
 )
 SIM_LOADS = group(
@@ -1633,34 +1732,11 @@ SIM_LOADS = group(
             toggle="simulation_ui:gravity_on",
         ),  # owner: sim-ui
         SEP,
-        item(
-            "Linear Global Load",
-            None,
-            "sim_global_linear",
-            note=_SIM_LATER + ": Edit Gravity does the same for a part that speeds up in a "
-            "straight line (any direction and size)",
-        ),
-        item(
-            "Angular Global Load",
-            None,
-            "sim_global_angular",
-            note=_SIM_LATER + ": work out a spinning part's outward pull by hand (mass x "
-            "radius x turning speed squared) and add it as a Force",
-        ),
-        item(
-            "Point Mass (Auto)",
-            None,
-            "sim_point_mass_auto",
-            note=_SIM_LATER + ": add the weight of a part you did not model as a Force "
-            "(9.81 N per kg), or model it as a body and switch Gravity on",
-        ),
-        item(
-            "Point Mass (Manual)",
-            None,
-            "sim_point_mass_manual",
-            note=_SIM_LATER + ": add the weight of a part you did not model as a Force "
-            "(9.81 N per kg), or model it as a body and switch Gravity on",
-        ),
+        item("Linear Global Load", "Fission180_SimLinearLoad", "sim_global_linear"),
+        item("Angular Global Load", "Fission180_SimAngularLoad", "sim_global_angular"),
+        SEP,
+        item("Point Mass (Auto)", "Fission180_SimPointMassAuto", "sim_point_mass_auto"),
+        item("Point Mass (Manual)", "Fission180_SimPointMassManual", "sim_point_mass_manual"),
     ],
 )
 SIM_CONTACTS = group(
@@ -1679,21 +1755,6 @@ SIM_CONTACTS = group(
         item(
             "Contact Manager", "Fission180_SimContactManager", "sim_contact_manager"
         ),  # owner: sim-ui
-        SEP,
-        item(
-            "Bolt Connector",
-            None,
-            "sim_bolt",
-            note=_SIM_LATER + ": hold the bolt holes with Fixed or Pin, or model the bolt as a "
-            "body (bodies that touch are bonded)",
-        ),
-        item(
-            "Rigid Body Connector",
-            None,
-            "sim_rigid_connector",
-            note=_SIM_LATER + ": a Remote Force carries a load from a point to the faces you "
-            "pick",
-        ),
     ],
 )
 SIM_DISPLAY = group(
@@ -1887,6 +1948,12 @@ SIMR_DISPLAY = group(
             toggle="simulation_results_ui:mesh_on",
         ),  # owner: sim-results
         item(
+            "Wireframe",
+            "Fission180_SimResultsWire",
+            "simr_wireframe",
+            toggle="simulation_results_ui:wire_on",
+        ),
+        item(
             "Undeformed Model",
             "Fission180_SimResultsGhost",
             "simr_ghost",
@@ -1945,14 +2012,32 @@ TABS = [
     {
         "id": "solid",
         "title": "SOLID",
-        # Fusion's order: CREATE, (AUTOMATE), MODIFY, ASSEMBLE, (CONFIGURE), CONSTRUCT,
+        # Fusion's order: CREATE, (AUTOMATE), MODIFY, ASSEMBLE, CONFIGURE, CONSTRUCT,
         # INSPECT, INSERT, SELECT (wave 7: ASSEMBLE stood after INSERT)
-        "groups": [SOLID_CREATE, SOLID_MODIFY, ASSEMBLE, CONSTRUCT, INSPECT, INSERT, SELECT],
+        "groups": [
+            SOLID_CREATE,
+            SOLID_MODIFY,
+            ASSEMBLE,
+            CONFIGURE,
+            CONSTRUCT,
+            INSPECT,
+            INSERT,
+            SELECT,
+        ],
     },
     {
         "id": "surface",
         "title": "SURFACE",
-        "groups": [SURFACE_CREATE, SURFACE_MODIFY, ASSEMBLE, CONSTRUCT, INSPECT, INSERT, SELECT],
+        "groups": [
+            SURFACE_CREATE,
+            SURFACE_MODIFY,
+            ASSEMBLE,
+            CONFIGURE,
+            CONSTRUCT,
+            INSPECT,
+            INSERT,
+            SELECT,
+        ],
     },
     {
         "id": "mesh",
@@ -1974,6 +2059,7 @@ TABS = [
             SHEET_METAL_CREATE,
             SHEET_METAL_MODIFY,
             ASSEMBLE,
+            CONFIGURE,
             CONSTRUCT,
             INSPECT,
             INSERT,
@@ -1988,6 +2074,7 @@ TABS = [
             PLASTIC_CREATE,
             PLASTIC_MODIFY,
             ASSEMBLE,
+            CONFIGURE,
             CONSTRUCT,
             PLASTIC_INSPECT,
             INSERT,
@@ -2098,12 +2185,7 @@ CAM_2D = group(
         item("2D Contour", "Fission180_CamContour2D", "cam_contour2d"),
         item("Slot", "Fission180_CamSlot", "cam_slot"),
         item("Trace", "Fission180_CamTrace", "cam_trace"),
-        item(
-            "Thread",
-            None,
-            "cam_thread",
-            note="Thread milling is not in Fission 180 yet: cut threads with a tap",
-        ),
+        item("Thread", "Fission180_CamThread", "cam_thread"),
         item("Bore", "Fission180_CamBore", "cam_bore"),
         item("Circular", "Fission180_CamCircular", "cam_circular"),
         item("Engrave", "Fission180_CamEngrave", "cam_engrave"),
@@ -2315,11 +2397,29 @@ FILE_MENU = [
         "dw_new",
         note="An exploded drawing of one of the design's animation storyboards",
     ),
+    item(
+        "New Drawing Template",
+        "Fission180_NewDrawingTemplate",
+        "dw_title_block",
+        note="A title block of your own, offered to every new drawing",
+    ),
     item("Open", ("Fission180_Open", "Std_Open"), "qa_open", "Ctrl+O"),
+    item(
+        "Upload",
+        "Fission180_Upload",
+        "folder",
+        note="Copy designs or STEP / IGES files into the folder the Data Panel shows",
+    ),
     item("Recover Documents", "Fission180_RecoverDocuments", "document"),
     SEP,
     item("Save", ("Fission180_Save", "Std_Save"), "qa_save", "Ctrl+S"),
     item("Save As", ("Fission180_SaveAs", "Std_SaveAs"), "qa_save"),
+    item(
+        "Save As Latest",
+        "Fission180_SaveAsLatest",
+        "qa_save",
+        note="An older version, opened from Version History, becomes the newest",
+    ),
     item("Version History", "Fission180_VersionHistory", "document"),
     SEP,
     item("Export", ("Fission180_Export", "Std_Export"), "export"),
@@ -2349,6 +2449,29 @@ FILE_MENU = [
     SEP,
     item("FreeCAD Tools", "Fission180_FreeCADTools", "freecad_tools", note="FreeCAD's workbenches"),
 ]
+
+# Its View submenu (ribbon_ui adds it at the end; kept apart: VR and the Quest have no such panels).
+FILE_VIEW_MENU = sub(
+    "View",
+    [
+        item(label, command, None, key, toggle="layout_ui:" + shown)
+        for label, command, key, shown in (
+            ("Show Data Panel", "Fission180_DataPanel", "Ctrl+Alt+P", "data_panel_shown"),
+            ("Show Browser", "Fission180_ToggleBrowser", "Ctrl+Alt+B", "browser_shown"),
+            ("Show Text Commands", "Fission180_TextCommands", "Ctrl+Alt+C", "text_commands_shown"),
+            (
+                "Show Navigation Bar",
+                "Fission180_ToggleNavigationBar",
+                "Ctrl+Alt+N",
+                "navigation_bar_shown",
+            ),
+            ("Show ViewCube", "Fission180_ToggleViewCube", "Ctrl+Alt+V", "viewcube_shown"),
+            ("Show Timeline", "Fission180_ToggleTimeline", None, "timeline_shown"),
+        )
+    ]
+    + [SEP, item("Reset to Default Layout", "Fission180_ResetLayout", None, "Ctrl+Alt+R")],
+    "nav_display",
+)
 
 # Quick-access buttons at the top left, like Fusion's application bar.
 QUICK_ACCESS = [
@@ -2470,10 +2593,10 @@ NAV_BAR = [
                         checked="display_ui:is_env_photo_booth",
                     ),
                     item(
-                        "Grey Room",
-                        "Fission180_EnvGreyRoom",
+                        "River Rubicon",
+                        "Fission180_EnvRiverRubicon",
                         None,
-                        checked="display_ui:is_env_grey_room",
+                        checked="display_ui:is_env_river_rubicon",
                     ),
                     item(
                         "Dark Sky",
@@ -2488,10 +2611,40 @@ NAV_BAR = [
                         checked="display_ui:is_env_infinity_pool",
                     ),
                     item(
+                        "Grey Room",
+                        "Fission180_EnvGreyRoom",
+                        None,
+                        checked="display_ui:is_env_grey_room",
+                    ),
+                    item(
                         "Tranquility Blue",
                         "Fission180_EnvTranquilityBlue",
                         None,
                         checked="display_ui:is_env_tranquility_blue",
+                    ),
+                    item(
+                        "Cool Light",
+                        "Fission180_EnvCoolLight",
+                        None,
+                        checked="display_ui:is_env_cool_light",
+                    ),
+                    item(
+                        "Rim Highlights",
+                        "Fission180_EnvRimHighlights",
+                        None,
+                        checked="display_ui:is_env_rim_highlights",
+                    ),
+                    item(
+                        "Soft Light",
+                        "Fission180_EnvSoftLight",
+                        None,
+                        checked="display_ui:is_env_soft_light",
+                    ),
+                    item(
+                        "Sharp Highlights",
+                        "Fission180_EnvSharpHighlights",
+                        None,
+                        checked="display_ui:is_env_sharp_highlights",
                     ),
                     item(
                         "Warm Light",
@@ -2506,28 +2659,40 @@ NAV_BAR = [
                 "Effects",
                 [
                     item(
-                        "Ground Shadow",
-                        "Fission180_GroundShadow",
-                        None,
-                        toggle="display_ui:ground_shadow_on",
-                    ),
-                    item(
                         "Ground Plane",
                         "Fission180_GroundPlane",
                         None,
                         toggle="display_ui:ground_plane_on",
                     ),
                     item(
-                        "Ambient Occlusion",
+                        "Ground Shadow",
+                        "Fission180_GroundShadow",
                         None,
-                        None,
-                        note="Not available: FreeCAD's 3D view has no ambient occlusion",
+                        toggle="display_ui:ground_shadow_on",
                     ),
                     item(
-                        "Reflections",
+                        "Ground Reflection",
+                        "Fission180_GroundReflection",
                         None,
+                        toggle="display_ui:ground_reflection_on",
+                    ),
+                    item(
+                        "Object Shadow",
+                        "Fission180_ObjectShadow",
                         None,
-                        note="Not available: FreeCAD's 3D view draws no reflections",
+                        toggle="display_ui:object_shadow_on",
+                    ),
+                    item(
+                        "Ambient Occlusion",
+                        "Fission180_AmbientOcclusion",
+                        None,
+                        toggle="display_ui:ambient_occlusion_on",
+                    ),
+                    item(
+                        "Anti-Aliasing",
+                        "Fission180_AntiAliasing",
+                        None,
+                        toggle="display_ui:anti_aliasing_on",
                     ),
                 ],
                 "nav_display",
@@ -2619,6 +2784,14 @@ NAV_BAR = [
                 "nav_display",
             ),
             item("Ground Plane Offset", "Fission180_GroundPlaneOffset", "nav_display"),
+            SEP,
+            item(
+                "Enter Full Screen",
+                "Fission180_FullScreen",
+                "nav_fit",
+                "Ctrl+Shift+F",
+                toggle="layout_ui:full_screen",
+            ),
         ],
         "nav_display",
     ),
@@ -2703,6 +2876,9 @@ MARKING_LIST = [
     item("Show All", ("Fission180_ShowAll", "Std_ShowObjects"), "nav_display"),
     item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
     item("Look At", ("Fission180_LookAt", "Std_AlignToSelection"), "nav_lookat"),
+    SEP,
+    item("Find in Browser", "Fission180_FindInBrowser", "folder"),
+    item("Find in Window", "Fission180_FindInWindow", "nav_zoom"),
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),

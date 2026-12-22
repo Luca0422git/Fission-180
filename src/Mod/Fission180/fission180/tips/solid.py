@@ -855,6 +855,51 @@ TIPS = {
         ],
         "picture": "solid_change_parameters.png",
     },
+    "Fission180_CreateConfiguredDesign": {
+        "summary": "Turns the design into one with several variants (configurations), kept in a "
+        "table.",
+        "what": "One design can be a short and a long bracket, with or without holes, in PLA or "
+        "in steel. Each variant is a row of the table; the design shows the active row.",
+        "steps": [
+            "Click Create Configured Design: the Configuration Table opens.",
+            "Click Configure... and tick what differs: a parameter, a feature, a material.",
+            "Click Add Configurations and change the values in the new row.",
+            "Click in front of a row to make it the active one.",
+        ],
+        "tips": [
+            "What you change outside the table belongs to the active configuration only.",
+        ],
+        "picture": "solid_create_configured_design.png",
+    },
+    "Fission180_ConfigurationTable": {
+        "summary": "The variants of this design: a row for each, a column for what differs.",
+        "what": "Add, name, copy, reorder and delete configurations, change their values and "
+        "switch between them. Materials and appearances have a theme table of their own below.",
+        "steps": [
+            "Click Configuration Table.",
+            "Click in front of a row: the design becomes that configuration.",
+            "Double-click a cell to change its value.",
+            "Right-click a row or a column's title for more.",
+        ],
+        "tips": [
+            "Create Configured Design makes the table first.",
+        ],
+        "picture": "solid_configuration_table.png",
+    },
+    "Fission180_ExportConfigurations": {
+        "summary": "Writes the configurations you tick, or all of them, to a file each.",
+        "what": "Each file is named after the design and its configuration (Bracket-Long.step). "
+        "The design stays on the configuration it shows.",
+        "steps": [
+            "Click Export Configurations.",
+            "Untick the ones you do not need.",
+            "Choose the Type and the Location, then OK.",
+        ],
+        "tips": [
+            "FILE > Export writes the active configuration.",
+        ],
+        "picture": "solid_export_configurations.png",
+    },
     "Fission180_ComputeAll": {
         "summary": "Computes every parameter and step of the design again and lists the ones that "
         "fail.",
@@ -958,6 +1003,20 @@ TIPS = {
         ],
         "tips": [],
         "picture": "solid_drive_joints.png",
+    },
+    "Fission180_TangentRelationship": {
+        "summary": "Keeps a face of one component touching a face of another while they move.",
+        "what": "Pick a face on each of two components: the first comes to touch the second, and "
+        "from then on they stay together: turn a cam and its follower goes up and down. Faces "
+        "that run on smoothly from the picked one count too, so one click takes a whole cam.",
+        "steps": [
+            "Click Tangent Relationship.",
+            "Click a face of the component that should move.",
+            "Click the face it should touch.",
+            "Tick Flip to put it on the other side, then click OK.",
+        ],
+        "tips": ["Give the cam a Revolute joint and the follower a Slider joint first."],
+        "picture": "solid_tangent.png",
     },
     "Fission180_MotionLink": {
         "summary": "Ties two joints together: when one moves, the other follows by a ratio (gear "
@@ -1577,7 +1636,7 @@ TIPS = {
         "picture": "solid_insert_dxf.png",
     },
     "Fission180_InsertMesh": {
-        "summary": "Brings an STL, OBJ, 3MF or PLY file in as a mesh body.",
+        "summary": "Brings an STL, OBJ, 3MF, PLY, FBX or USD file in as a mesh body.",
         "what": "Set the Unit Type the file was made in, place it (Center, Move to Ground, the "
         "arrows), then OK. A mesh is triangles: use Convert Mesh (MESH tab) to make it a solid "
         "you can model on.",
@@ -1790,6 +1849,89 @@ TIPS = {
         ],
         "tips": [],
         "picture": "solid_filter_work.png",
+    },
+    "Fission180_SelectFilterComponents": {
+        "summary": "Whole components can be selected in the 3D view.",
+        "what": "A selection filter: with Bodies, Body Faces, Body Edges and Body Vertices off, a click takes the whole component.",
+        "steps": [
+            "Open SELECT > Selection Filters.",
+            "Click Components to tick or untick it.",
+        ],
+        "tips": ["Select Component Priority sets this in one click."],
+        "picture": "solid_new_component.png",
+    },
+    "Fission180_SelectFilterJointOrigins": {
+        "summary": "Joint origins can be selected (untick to leave them out).",
+        "what": "A selection filter: with it off, a click does not take a joint origin that is in the way.",
+        "steps": [
+            "Open SELECT > Selection Filters.",
+            "Click Joint Origins to tick or untick it.",
+        ],
+        "tips": [],
+        "picture": "solid_joint_origin.png",
+    },
+    "Fission180_SelectFilterCanvases": {
+        "summary": "Canvases can be selected (untick to leave them out).",
+        "what": "A selection filter: with it off, the picture you draw over does not get picked.",
+        "steps": [
+            "Open SELECT > Selection Filters.",
+            "Click Canvases to tick or untick it.",
+        ],
+        "tips": [],
+        "picture": "solid_canvas.png",
+    },
+    "Fission180_SelectFilterDecals": {
+        "summary": "Decals can be selected (untick to leave them out).",
+        "what": "A selection filter: with it off, a click on a decal does not take it.",
+        "steps": [
+            "Open SELECT > Selection Filters.",
+            "Click Decals to tick or untick it.",
+        ],
+        "tips": [],
+        "picture": "solid_decal.png",
+    },
+    "Fission180_SelectPriorityComponent": {
+        "summary": "Only whole components: a click on a body selects its component (again: every "
+        "filter on).",
+        "what": "Use it before Move, Joint or Appearance on whole components.",
+        "steps": [
+            "Open SELECT > Selection Priority.",
+            "Click Select Component Priority; click it again to go back.",
+        ],
+        "tips": ["A body that is in no component is not taken: its row in the browser is."],
+        "picture": "solid_new_component.png",
+    },
+    "Fission180_InvertSelection": {
+        "summary": "Everything of the same kind that is not selected, instead of what is.",
+        "what": "Faster than picking nearly everything: select the few you do not want.",
+        "steps": [
+            "Select one or more bodies, components, faces, edges or sketch curves.",
+            "Open SELECT > Selection Tools > Invert Selection.",
+        ],
+        "tips": ["Hidden bodies are left alone."],
+        "picture": "solid_priority_body.png",
+    },
+    "Fission180_SelectBySize": {
+        "summary": "The bodies between a smallest and a largest size.",
+        "what": "Finds the screws and washers of a big design to hide or remove them at once.",
+        "steps": [
+            "Open SELECT > Selection Tools > Select By Size.",
+            "Set Minimum Size and Maximum Size: the bodies found light up.",
+            "OK keeps them selected.",
+        ],
+        "tips": ["The size is from one corner of a body's bounding box to the opposite one."],
+        "picture": "solid_filter_bodies.png",
+    },
+    "Fission180_SelectByBoundary": {
+        "summary": "The bodies inside or outside a box, a cylinder or a sphere.",
+        "what": "Takes one area of a big design without picking its parts one by one.",
+        "steps": [
+            "Open SELECT > Selection Tools > Select By Boundary.",
+            "Choose the shape, its center and its size.",
+            "Choose Inside or Outside; OK keeps the selection.",
+        ],
+        "tips": ["Tick Intersected for bodies that lie partly in the shape too."],
+        "picture": "solid_select_window.png",
     },
     "Fission180_SelectPriorityBody": {
         "summary": "Only whole bodies: a click on a face selects its body (again: every filter "

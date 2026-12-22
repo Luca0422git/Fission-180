@@ -164,7 +164,7 @@ TIPS = {
         "picture": "sketch_circle_3tan.png",
     },
     # ------------------------------------------------------------------ CREATE: arcs
-    "Sketcher_Create3PointArc": {
+    "Fission180_SketchArc3Point": {
         "summary": "Draw an arc through its start, its end and a point on it.",
         "what": "Draws an arc from a start point to an end point; the third click sets how far "
         "it bulges. Use it to join two points with a curve.",
@@ -539,6 +539,23 @@ TIPS = {
         ],
         "picture": "sketch_isocurve.png",
     },
+    "Fission180_SketchIntersectionCurve": {
+        "summary": "Make the 3D curve where two sketch curves, or a sketch curve and a face, meet.",
+        "what": "Stretches a sketch curve straight out of its sketch and keeps the curve where it meets "
+        "a curve of another sketch, stretched the same way, or a face. A side view and a top view "
+        "of a bent wire give the wire: a path for Sweep or Pipe.",
+        "steps": [
+            "Draw the two views in two sketches on planes at an angle, then open a third sketch.",
+            "Click the curves of the first sketch, then Next (or Enter).",
+            "Click the curves of the other sketch, or faces.",
+            "Click OK or press Enter.",
+        ],
+        "tips": [
+            "The curve follows both sketches when they change.",
+            "Double-click Intersection Curves in the browser to change what was picked.",
+        ],
+        "picture": "sketch_intersection_curve.png",
+    },
     "Fission180_SketchDimension": {
         "summary": "Set a size: click a line, circle or two things, place it, type the value.",
         "what": "Adds a dimension that drives the sketch: the curves move to match the value. A "
@@ -832,7 +849,37 @@ TIPS = {
         "tips": [],
         "picture": "sketch_symmetry.png",
     },
+    "Fission180_SketchAutoConstrain": {
+        "summary": "Find the constraints and dimensions a sketch still misses, and add them in one go.",
+        "what": "Looks at what you drew (corners, level lines, smooth joints, rows of holes) and offers "
+        "one or more results that pin the sketch down. Each says how many constraints and "
+        "dimensions it adds; the lit one is drawn, and nothing changes until OK.",
+        "steps": [
+            "Draw the shape, then click AutoConstrain in the CONSTRAINTS menu.",
+            "Click a result to see its sizes on the sketch.",
+            "Click a point of the sketch to measure from it (the datum), or keep the origin.",
+            "Click OK or press Enter; then change any size you like.",
+        ],
+        "tips": [
+            "Lines not quite level? Tick Modify Geometry and set how far they may move.",
+            "A spline stays free: give it a size, or use Fix.",
+        ],
+        "picture": "sketch_autoconstrain.png",
+    },
     # ------------------------------------------------------------------ FINISH SKETCH
+    "Fission180_FinishAutoConstrain": {
+        "summary": "Give the sketch what it still misses, then close it.",
+        "what": "Runs AutoConstrain, and closes the sketch with its OK. Use it when a drawing is ready "
+        "and you want its sizes to stay put before you extrude it.",
+        "steps": [
+            "Click the result you want.",
+            "Click OK or press Enter: it is added and the sketch closes.",
+        ],
+        "tips": [
+            "When nothing is missing it is the same as Finish Sketch.",
+        ],
+        "picture": "sketch_autoconstrain.png",
+    },
     "Fission180_FinishSketch": {
         "summary": "Close the sketch and go back to the 3D model.",
         "what": "Ends the sketch, also with a tool still running, and turns the view back. "

@@ -54,7 +54,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Combine (cut). Its id is 'Combine'. Bodies now: Body1: 20000 mm3, 60 x 40 x 10 mm.
+Done: AI: Combine (cut). Its id is 'Combine'. Bodies now: Body1: 20000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

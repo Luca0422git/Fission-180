@@ -475,6 +475,8 @@ def browser_note(obj):
         cached = _HEALTH.get(key)
         if cached is not None and cached[0] == stamp:
             return cached[1]
+        if mesh.CountFacets >= NOTE_BIG:
+            return _big_note(obj, key, stamp)
         note = None
         solid = is_closed(mesh)
         if not solid or mesh.hasNonManifolds() or mesh.countNonUniformOrientedFacets():
@@ -513,6 +515,127 @@ def browser_note(obj):
         return note
     except Exception:
         return None
+
+
+NOTE_BIG = 50000  # triangles: FreeCAD's checks took 5 s for a million, before the first picture
+_CHECKING = {}  # (document, object) -> the running background check
+
+
+class _Check:
+    """What is wrong with one big mesh, worked out in a thread from copies of its numbers
+    (mesh_fast_core.check); the browser and the dialogs show it when it is there."""
+
+    def __init__(self, key, stamp, state, points, faces):
+        import threading
+
+        self.key, self.stamp, self.state = key, stamp, state
+        self.points, self.faces = points, faces
+        self.then = []  # called when the answer is there
+        self.found = self.error = None
+        self.thread = threading.Thread(target=self.run, name="Fission180MeshCheck", daemon=True)
+
+    def run(self):
+        try:
+            from . import mesh_fast_core as fast
+
+            self.found = fast.check(self.points, self.faces)
+        except Exception as exc:
+            self.error = exc
+        self.points = self.faces = None
+
+
+def _big_note(obj, key, stamp):
+    """The note of a mesh of NOTE_BIG triangles or more: None until its check is done (with
+    a window; without one the check runs at once)."""
+    import FreeCAD as App
+
+    from . import mesh_fast
+
+    state = _mesh_state(obj)
+    if key in _CHECKING:
+        return None  # (if it is of the mesh before, checks_done has the browser ask again)
+    numbers = mesh_fast.arrays(obj)
+    if numbers is None:
+        _HEALTH[key] = (stamp, None)
+        return None
+    check = _Check(key, stamp, state, *numbers)
+    if not App.GuiUp:
+        check.run()
+        return _keep_note(check)
+    _CHECKING[key] = check
+    check.thread.start()
+    _look_for_checks()
+    return None
+
+
+def _keep_note(check):
+    if check.error is not None:
+        log("mesh: %s could not be checked (%s)" % (check.key[1], check.error))
+    from . import mesh_fast_core as fast
+
+    text = fast.note(check.found) if check.found else None
+    note = ("warning", text) if text else None
+    if len(_HEALTH) > 500:
+        _HEALTH.clear()
+    _HEALTH[check.key] = (check.stamp, note, check.found)
+    return note
+
+
+def checked(obj, then=None):
+    """mesh_fast_core.check's answer for a big mesh body, or None while it is being worked out
+    (`then` is called when it is there). FreeCAD's own check took 16 s for 4 million
+    triangles, with the window frozen."""
+    browser_note(obj)
+    key = (obj.Document.Name, obj.Name)
+    known = _HEALTH.get(key)
+    if known is not None and len(known) > 2:
+        return known[2]
+    if then is not None and key in _CHECKING:
+        _CHECKING[key].then.append(then)
+    return None
+
+
+def checking(obj):
+    return (obj.Document.Name, obj.Name) in _CHECKING
+
+
+def watertight(obj, then=None):
+    """Whether a big mesh body has no open edges: True, False, or None (see checked)."""
+    found = checked(obj, then)
+    return None if found is None else not found["open_edges"]
+
+
+def _look_for_checks():
+    from .compat import QtCore
+
+    QtCore.QTimer.singleShot(100, checks_done)
+
+
+def checks_done():
+    """Takes in the background checks that are finished; the browser then reads the design
+    again. True when none is left running."""
+    try:
+        import FreeCAD as App
+
+        from . import doc_epoch
+
+        for key, check in list(_CHECKING.items()):
+            if check.thread.is_alive():
+                continue
+            _CHECKING.pop(key, None)
+            doc = App.getDocument(key[0]) if key[0] in App.listDocuments() else None
+            obj = doc.getObject(key[1]) if doc is not None else None
+            if obj is not None:
+                if _mesh_state(obj) == check.state:
+                    _keep_note(check)
+                doc_epoch.bump()
+                for call in check.then:
+                    call()
+        if _CHECKING:
+            _look_for_checks()
+    except Exception as exc:
+        log("mesh: %s" % exc)
+    return not _CHECKING
 
 
 # ----------------------------------------------------------------------------- the operations

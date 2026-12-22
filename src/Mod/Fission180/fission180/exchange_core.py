@@ -36,22 +36,21 @@ PART = "part"
 OPEN = "open"
 INSERT = "insert"
 
-# File > Open and Insert take these (FreeCAD reads both; SAT / ACIS needs a commercial kernel).
+# File > Open and Insert take these (FreeCAD reads STEP and IGES; SAT: sat_core, flat faces only).
 STEP_EXTENSIONS = (".step", ".stp")
 IGES_EXTENSIONS = (".iges", ".igs")
-CAD_EXTENSIONS = STEP_EXTENSIONS + IGES_EXTENSIONS
+SAT_EXTENSIONS = (".sat",)
+CAD_EXTENSIONS = STEP_EXTENSIONS + IGES_EXTENSIONS + SAT_EXTENSIONS
 # File > Open (and Home's Open) of a mesh file: a new design holding it as a mesh body (Fusion
 # opens an uploaded STL or OBJ as a design; insert / export hunt, 2026-12-18: they were refused)
-MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".ply")
+MESH_EXTENSIONS = (".stl", ".obj", ".3mf", ".ply", ".fbx", ".usdz", ".usda", ".usdc", ".usd")
 DESIGN_EXTENSION = ".fcstd"
 NOT_READ = {
-    ".sat": "SAT (ACIS) files need Autodesk's or Spatial's kernel; FreeCAD cannot read them. "
-    "Save the part as STEP in the other program.",
-    ".sab": "SAT (ACIS) files need Autodesk's or Spatial's kernel; FreeCAD cannot read them. "
-    "Save the part as STEP in the other program.",
+    ".sab": "SAB is the binary form of SAT (ACIS), which is not published. Save the part as STEP "
+    "in the other program.",
     ".smt": "SMT is Autodesk's own format; save the part as STEP in the other program.",
     ".f3d": "F3D is Fusion's own archive; export the design from Fusion as STEP.",
-    ".dwg": "DWG is a drawing format: use Insert DXF (save the DWG as DXF first).",
+    ".dwg": "DWG is a drawing: use INSERT > Insert DXF, which takes DWG files too, in a new design.",
 }
 
 
@@ -73,13 +72,15 @@ def node(name, kind, key=None, link=None, pieces=None, children=None, place=None
 
 
 def file_kind(path):
-    """'step', 'iges', 'mesh', 'design' or the reason the file cannot be opened
+    """'step', 'iges', 'sat', 'mesh', 'design' or the reason the file cannot be opened
     (ExchangeError)."""
     ext = _ext(path)
     if ext in STEP_EXTENSIONS:
         return "step"
     if ext in IGES_EXTENSIONS:
         return "iges"
+    if ext in SAT_EXTENSIONS:
+        return "sat"
     if ext in MESH_EXTENSIONS:
         return "mesh"
     if ext == DESIGN_EXTENSION:
@@ -87,8 +88,8 @@ def file_kind(path):
     if ext in NOT_READ:
         raise ExchangeError(NOT_READ[ext])
     raise ExchangeError(
-        "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs) and mesh "
-        "(.stl, .obj, .3mf, .ply) files%s." % ((", not %s" % ext) if ext else "")
+        "Fission 180 opens designs (.FCStd), STEP (.step, .stp), IGES (.iges, .igs), SAT (.sat) and "
+        "mesh (.stl, .obj, .3mf, .ply, .fbx, .usdz, .usda) files%s." % ((", not %s" % ext) if ext else "")
     )
 
 
@@ -146,15 +147,28 @@ def plan(tops, mode, file_label):
     return level
 
 
-def body_labels(count, at_root=False, part_name=None):
-    """Names of the bodies a part's solids become: Body1, Body2 ... in a component (Fusion
-    numbers bodies per component); a single solid opened at the design's root keeps the
-    part's name (else the file's names would be gone)."""
+def body_labels(count, at_root=False, part_name=None, names=()):
+    """Names of the bodies a part's solids become: the ones the file gives them (`names`, "" for
+    a solid without; step_names.py), else Body1, Body2 ... in a component (Fusion numbers
+    bodies per component); a single solid opened at the design's root keeps the part's name
+    (else the file's names would be gone). A name used twice in a part counts once."""
     if count <= 0:
         return []
     if at_root and count == 1 and part_name:
         return [part_name]
-    return ["Body%d" % (i + 1) for i in range(count)]
+    names = [str(n or "").strip() for n in list(names)[:count]]
+    names += [""] * (count - len(names))
+    names = [n if n not in names[:i] else "" for i, n in enumerate(names)]
+    taken = set(names)
+    out = []
+    for i, name in enumerate(names):
+        n = i + 1
+        while not name and "Body%d" % n in taken:
+            n += 1
+        name = name or "Body%d" % n
+        taken.add(name)
+        out.append(name)
+    return out
 
 
 def describe(comps, instances, solids, name):
@@ -173,25 +187,28 @@ def describe(comps, instances, solids, name):
 EXPORT_TYPES = [
     ("STEP", ".step", "step"),
     ("IGES", ".igs", "iges"),
+    ("SAT", ".sat", "sat"),  # (bodies with flat faces only: sat_core)
     ("STL (Binary)", ".stl", "stl"),
     ("STL (ASCII)", ".stl", "stl_ascii"),
     ("3MF", ".3mf", "3mf"),
     ("OBJ", ".obj", "obj"),
+    ("FBX", ".fbx", "fbx"),
     ("USDZ", ".usdz", "usdz"),  # (wave 7) Fusion's File > Export > USDZ, for AR
+    ("USDA", ".usda", "usda"),  # (the same scene as a text file, for Blender and the like)
     ("DXF", ".dxf", "dxf"),
     ("DWG", ".dwg", "dwg"),
     # Fusion's first type, its archive (.f3d): the whole design with its timeline, sketches,
     # parameters and hidden bodies, in one file to send. Fission 180's is its design file.
     ("Fission 180 Design", ".FCStd", "design"),
 ]
-CAD_KINDS = ("step", "iges")
+CAD_KINDS = ("step", "iges", "sat")
 FLAT_KINDS = ("dxf", "dwg")
 DESIGN_KINDS = ("design",)
 
 DWG_NONE = (
-    "DWG needs a free converter that is not installed: LibreDWG (dxf2dwg), the ODA File "
-    "Converter or QCAD. Install one (FreeCAD's Import-Export preferences name it), or "
-    "export DXF: AutoCAD and every other CAD program open DXF too."
+    "DWG is AutoCAD's own format: a free program has to write it, and none is installed (the ODA "
+    "File Converter, LibreDWG or QCAD). Get a DWG Converter helps you to one, or export DXF: "
+    "AutoCAD and every other CAD program open DXF too."
 )
 
 

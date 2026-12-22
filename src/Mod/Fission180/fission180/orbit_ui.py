@@ -353,9 +353,16 @@ def turn_about_pivot(view, centre, dx, dy, width, height, settings=None):
     cam, position, rotation = _camera(view)
     deg_x, deg_y = orbit.degrees_per_pixel(width, height, sensitivity)
     new_position, new_rotation = orbit.orbit_camera(
-        position, rotation, (centre.x, centre.y, centre.z), dx, dy, how, deg_x, deg_y
+        position, rotation, (centre.x, centre.y, centre.z), dx, dy, how, deg_x, deg_y, _frame()
     )
     _place(view, cam, new_position, new_rotation)
+
+
+def _frame():
+    """How the design's ViewCube is turned (Set Current View as Front)."""
+    from . import viewcube_ui
+
+    return viewcube_ui.frame_of(App.ActiveDocument)
 
 
 def drag_camera(view, dx, dy, deg_per_pixel=viewcube.ORBIT_DEG_PER_PIXEL, deg_y=None):
@@ -367,7 +374,7 @@ def drag_camera(view, dx, dy, deg_per_pixel=viewcube.ORBIT_DEG_PER_PIXEL, deg_y=
     if centre is None:
         centre = App.Vector(*orbit.focal_point(position, rotation, cam.focalDistance.getValue()))
     new_position, new_rotation = orbit.orbit_camera(
-        position, rotation, (centre.x, centre.y, centre.z), dx, dy, mode(), deg_per_pixel, deg_y
+        position, rotation, (centre.x, centre.y, centre.z), dx, dy, mode(), deg_per_pixel, deg_y, _frame()
     )
     _place(view, cam, new_position, new_rotation)
 
@@ -577,6 +584,12 @@ class _ViewFilter(QtCore.QObject):
         if button == LEFT and _state["arming"] and not double:
             self.left = QtCore.QPointF(event.position())
             return True  # the click is for the orbit centre, not a selection
+        if button == LEFT and double:
+            from . import view_edit_ui  # (the step that made what is under the mouse)
+
+            return obj.metaObject().className() == "QOpenGLWidget" and view_edit_ui.pressed(
+                obj, event
+            )
         return False
 
     def _moved(self, obj, event):
@@ -684,6 +697,10 @@ class _ViewFilter(QtCore.QObject):
 
                     commands.tell("Nothing under the mouse: the orbit centre was not changed")
             return True
+        if button == LEFT:
+            from . import view_edit_ui
+
+            return view_edit_ui.released()
         return False
 
     def _pivot_at(self, obj, pos):

@@ -164,6 +164,11 @@ SHORTCUTS = {
     "Std_ViewFitAll": "F6",
     "Fission180_ToggleViewCube": "Ctrl+Alt+V",  # Fusion: show/hide the ViewCube
     "Fission180_DataPanel": "Ctrl+Alt+P",  # Fusion: show/hide the Data Panel
+    "Fission180_ToggleBrowser": "Ctrl+Alt+B",  # Fusion's File > View
+    "Fission180_ToggleNavigationBar": "Ctrl+Alt+N",
+    "Fission180_TextCommands": "Ctrl+Alt+C",
+    "Fission180_ResetLayout": "Ctrl+Alt+R",
+    "Fission180_FullScreen": "Ctrl+Shift+F",
     "Fission180_RecoverySaveNow": "Ctrl+Shift+S",  # Fusion: write a recovery copy now
     "Fission180_ComputeAll": "Ctrl+B",  # Fusion: Compute All
     "Fission180_ScriptsAddIns": "Shift+S",  # Fusion: Scripts and Add-Ins
@@ -178,6 +183,7 @@ SHORTCUTS = {
     # Fusion: Ctrl+C / Ctrl+V copy and paste components and bodies (sketch curves in a
     # sketch: sketch_mode takes the keys there)
     "Fission180_Copy": "Ctrl+C",
+    "Fission180_Cut": "Ctrl+X",
     "Fission180_Paste": "Ctrl+V",
     "Fission180_ComponentColors": "Shift+N",  # Fusion: Display Component Colors
     "Fission180_MeshShowFaceGroups": "Shift+F",  # Fusion: Display Mesh Face Groups
@@ -209,4 +215,6 @@ PREFERRED = {
     "Std_ViewFitAll": "Fission180_Fit",
     # Fusion's new design: its Origin in the browser, the Home view (home_ui.new_design)
     "Std_New": "Fission180_NewDesign",
+    # Close All asks like closing one tab does, never FreeCAD's question (versions_ui.close_all)
+    "Std_CloseAllWindows": "Fission180_CloseAll",
 }
