@@ -352,6 +352,7 @@ def ai_home():
     S["design_doc"] = App.ActiveDocument.Name
     _away()
     home_ui.show()
+    _panel()._grab_every = 2.0  # TEMPORARY
 
 
 def _home_panel():
