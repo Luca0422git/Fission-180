@@ -73,7 +73,7 @@ def a_size():
     p = pipe_panel()
     h.check("A the whole chain is the path", p is not None and len(p.path) == 3, p and p.path)
     if p is not None:
-        si.type_into(p.size, "4", enter=False)
+        si.type_into(p.size.widget, "4", enter=False)
 
 
 def a_ok():

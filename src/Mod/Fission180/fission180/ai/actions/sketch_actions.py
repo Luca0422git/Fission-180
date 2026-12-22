@@ -223,6 +223,11 @@ def get_sketch(ctx, args):
     kept = _kept_rows(sketch)
     if kept:
         info["kept_curves"] = kept
+    from . import sketch3d_actions
+
+    in_space = sketch3d_actions.listing(sketch)
+    if in_space:
+        info["curves_3d"] = in_space
     return json_result(info)
 
 

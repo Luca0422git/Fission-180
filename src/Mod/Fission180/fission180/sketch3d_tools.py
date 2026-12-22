@@ -464,7 +464,7 @@ class Dimension3D(Pick3D):
             return solver.Constraint(
                 solver.DISTANCE, ["p%d" % m.points_in(refs[0])[0], refs[1]]
             )
-        return solver.Constraint(solver.ANGLE, refs + _rays(m, refs, d1, d2))
+        return solver.Constraint(solver.ANGLE, refs + solver.rays(m, refs))
 
     def _model(self, refs):
         obj = self.curves()
@@ -571,18 +571,6 @@ def _design_shape(sketch, obj, sub):
 
 def _same_spot(a, b):
     return bool(a.point and b.point) and core.length(core.sub(a.point, b.point)) <= 1e-7
-
-
-def _rays(m, refs, d1, d2):
-    """The signs that make an angle the one at the corner two lines share; lines that share
-    none: the smaller one."""
-    ids = [m.points_in(r) for r in refs]
-    if all(len(i) == 2 for i in ids):
-        for s1, i in (("+", ids[0][0]), ("-", ids[0][1])):
-            for s2, j in (("+", ids[1][0]), ("-", ids[1][1])):
-                if i == j or core.length(core.sub(m.points[i], m.points[j])) <= 1e-6:
-                    return [s1, s2]
-    return ["+", "+" if core.dot(d1, d2) >= 0 else "-"]
 
 
 # -- the constraints ---------------------------------------------------------------------------------------------

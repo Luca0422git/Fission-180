@@ -21,6 +21,9 @@ without a window. Run by Fission180Tests/unit/test_sketch3d_constrain_freecad.py
 10 Saved and opened: everything there and still driven.
 11 In a component that is moved and turned.
 12 A design without 3D constraints gets no new property.
+13 The AI tool sketch_3d: a path drawn, held, rounded and dimensioned in one call and one undo
+  step, swept (path by the sketch's id and by a point in space), a value changed, a
+  constraint on a face of the part, refusals that change nothing, and get_sketch's listing.
 """
 
 import math
@@ -370,13 +373,85 @@ def twelve():
     App.closeDocument(doc.Name)
 
 
+def thirteen():
+    from fission180 import sketch3d, sketch3d_constrain as con
+    from fission180.ai import headless
+
+    def rename_last(name):
+        made = [o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"][-1]
+        headless.call("rename", {"target": made.Name, "name": name})
+
+    headless.call("new_design", {"name": "AI3D"})
+    doc = App.ActiveDocument
+    doc.UndoMode = 1
+    headless.call("create_sketch", {"plane": "XY", "geometry": [{"rect": [30, 0, 60, 20]}]})
+    rename_last("Block outline")
+    headless.call("extrude", {"profile": "Sketch1", "distance": 10})
+    body = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][-1]
+    headless.call("rename", {"target": body.Name, "name": "Block"})
+    headless.call("create_curve_sketch", {"plane": "XY", "curves": [{"point": [0, 0]}]})
+    rename_last("Pipe path")
+    sketch = [o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"][-1]
+    steps = len(doc.UndoNames)
+    answer = str(headless.call("sketch_3d", {
+        "sketch": sketch.Name,
+        "curves": [{"line": [[0, 0, 0], [0, 0, 28], [21, 0, 28]]}],
+        "constraints": [{"kind": "parallel", "items": ["l0", "Z"]},
+                        {"kind": "parallel", "items": ["l1", "X"]}],
+        "dimensions": [{"items": ["l0"], "value": 30}, {"items": ["l1"], "value": "10 * 2"}],
+    }))
+    obj = sketch3d.curves_of(sketch)
+    check("13 drawn and held", obj is not None and near(pts(sketch)[2], (20, 0, 30)), answer)
+    check("13 the answer names the edges", "l0: Edge1" in answer and "0 way(s)" in answer, answer)
+    check("13 one undo step", len(doc.UndoNames) == steps + 1, doc.UndoNames[:3])
+    answer = str(headless.call("sketch_3d", {
+        "sketch": sketch.Name, "fillets": [{"at": [0, 0, 30], "radius": 6}]}))
+    length = 38 + 3 * math.pi
+    check("13 rounded", abs(obj.Shape.Length - length) < 1e-6, answer)
+    headless.call("create_sketch", {"plane": "XY", "geometry": [{"circle": [0, 0, 2]}]})
+    rename_last("Pipe section")
+    circle = [o for o in doc.Objects if o.TypeId == "Sketcher::SketchObject"][-1]
+    for path in (sketch.Name, {"sketch": sketch.Name, "at": [0, 0, 10]}):
+        answer = str(headless.call(
+            "sweep", {"profile": circle.Name, "path": path, "operation": "new_body"}))
+        volume = [o for o in doc.Objects if o.TypeId == "PartDesign::Body"][-1].Shape.Volume
+        check("13 swept along %s" % (path,), abs(volume - math.pi * 4 * length) < 0.05, (volume, answer))
+        headless.call("undo", {})
+    headless.call("sketch_3d", {"sketch": sketch.Name, "values": {"Length1": 40}})
+    check("13 a value changed", abs(obj.Shape.Length - length - 10) < 1e-6, obj.Shape.Length)
+    answer = str(headless.call("sketch_3d", {
+        "sketch": sketch.Name,
+        "curves": [{"line": [[32, 3, 20], [44, 9, 25]]}],
+        "constraints": [{"kind": "coincident", "items": ["p%d" % len(obj.Points), {
+            "face": {"normal": [0, 0, 1], "count": 1}, "of": body.Name}]}],
+    }))
+    check("13 a point on the part's face", any(near(p, (32, 3, 10)) for p in pts(sketch)), answer)
+    before = (con.texts(obj), pts(sketch), len(doc.UndoNames))
+    for args, word in (
+        ({"dimensions": [{"items": ["l0"], "value": 12}]}, "Length1"),
+        ({"constraints": [{"kind": "parallel", "items": ["l0", "l1"]}]}, "Parallel"),
+        ({"values": {"Nope": 3}}, "Nope"),
+        ({"move": [{"point": "p0", "to": [1, 1, 1]}], "delete": ["l9"]}, "l9"),
+    ):
+        try:
+            answer = str(headless.call("sketch_3d", dict(args, sketch=sketch.Name)))
+        except Exception as exc:
+            answer = str(exc)
+        check("13 refused: %s" % word, word in answer and "Done" not in answer, answer)
+    check("13 the refusals changed nothing", before == (
+        con.texts(obj), pts(sketch), len(doc.UndoNames)), con.texts(obj))
+    answer = str(headless.call("get_sketch", {"sketch": sketch.Name}))
+    check("13 get_sketch lists them", "curves_3d" in answer and "Length1" in answer, answer[:600])
+    App.closeDocument(doc.Name)
+
+
 def main():
     import traceback
 
     doc = App.newDocument("Three")
     doc.UndoMode = 1
     steps = [lambda f=f: f(doc) for f in (one_to_five, six, seven, eight, nine, ten)]
-    for step in steps + [eleven, twelve]:
+    for step in steps + [eleven, twelve, thirteen]:
         try:
             step()
         except Exception:

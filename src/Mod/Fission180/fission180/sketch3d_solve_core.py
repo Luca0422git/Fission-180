@@ -587,6 +587,20 @@ def side(model, refs):
     return "-" if measure(model, Constraint(kind, list(refs) + ["+"])) < 0 else "+"
 
 
+def rays(model, refs):
+    """The signs that make an angle between two lines the one at the corner they share; for lines
+    that share none, the smaller one."""
+    lines = [model.line_of(r) for r in refs]
+    ids = [line[0] for line in lines]
+    if all(len(i) == 2 for i in ids):
+        for s1, i in (("+", ids[0][0]), ("-", ids[0][1])):
+            for s2, j in (("+", ids[1][0]), ("-", ids[1][1])):
+                if i == j or length(sub(model.points[i], model.points[j])) <= 1e-6:
+                    return [s1, s2]
+    d1, d2 = (f([model.points[i] for i in own])[1] for own, f in lines)
+    return ["+", "+" if dot(d1, d2) >= 0 else "-"]
+
+
 # -- solving --------------------------------------------------------------------------------------
 class _System:
     def __init__(self, model, eqs, free, scale):
