@@ -11,7 +11,7 @@ copied: the components stay where they stand."""
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, components, design_insert, log, ui_icon_path, warn
+from . import bodies, commands, components, design_insert, design_paste, log, ui_icon_path, warn
 
 TITLE = "Save Copy As"
 TEMP = "Fission180ExportCopy"  # (a design of ours: not listed to the AI, no tab)
@@ -47,7 +47,7 @@ def copy_to_design(component):
                 holder.removeObject(copied)
             if components.is_component(copied):
                 components.mark(copied)
-            design_insert._same_labels(source, copied)
+            design_paste._same_labels(source, copied)
         hidden = _leave_outside(new, copies)
         new.recompute()
         return new, hidden
