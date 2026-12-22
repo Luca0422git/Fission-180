@@ -18,7 +18,8 @@ A sketch on the XY plane; SKETCH PALETTE > 3D Sketch.
   E  Finish Sketch: the browser lists "3D Curves" under the sketch; the timeline has no
      step for it; the sketch's eye hides and shows it; the triangle is a closed profile
   F  a circle (radius 2) sketched on XY at the origin, CREATE > Sweep: the circle, then a
-     click on the 3D line: a tube 20 high (pi 2^2 20)
+     click on the 3D line: a tube up the line and round the corner along the second one,
+     which starts at its end (mitred: pi 2^2 times the path's length)
   G  save, close, reopen: the curves, their sketch and the tube are there
   H  3D Sketch off: L draws on the sketch plane again
 """
@@ -489,17 +490,19 @@ def f_path():
 def f_ok():
     p = sw.panel("sweep")
     h.check(
-        "F the path is the 3D line",
-        p is not None and len(p.path) == 1 and p.path[0][0] is curves(),
+        "F the path is the 3D line and the one that goes on from its end",
+        p is not None and [(o is curves(), e) for o, e in p.path] == [(True, "Edge1"), (True, "Edge2")],
         p and p.path,
     )
     h.task_button("OK")
 
 
 def f_check():
-    want = math.pi * 4.0 * s["top"][2]
+    path = [curves().Shape.getElement(e).Length for e in ("Edge1", "Edge2")]
+    h.check("F the first of them is the line up", abs(path[0] - s["top"][2]) < 1e-6, (path, s["top"]))
+    want = math.pi * 4.0 * sum(path)
     v = h.solid_volume()
-    h.check("F a tube of radius 2 up the 3D line", abs(v - want) < 1e-3 * want, (v, want))
+    h.check("F a tube of radius 2 up the 3D line and round the corner", abs(v - want) < 1e-3 * want, (v, want))
     s["volume"] = v
 
 
