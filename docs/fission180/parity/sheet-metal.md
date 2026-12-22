@@ -294,5 +294,13 @@ Checked by `Fission180Tests/headless/sheet_metal_tab_check.py`:
   face or edge. `picks.py` now looks at every pick behind a step whose numbers are new.
 - **A step in red.** The flat pattern is laid flat as the body is without that step (FreeCAD left
   it as it was before the change) and says which step is missing.
+- **A rule follows a parameter.** A rule's length takes one of the design's parameters or a
+  formula with them ("sheet", "gap * 2"), in the dialog and through the AI; the bodies follow it,
+  and Change Parameters knows the parameter is used (`sheetmetal_formulas.py`, a hidden property
+  of the rule store). Plastic rules too. Thickness and a parameter in one formula are refused; a
+  library rule keeps the number. An addition: people say Fusion's rules take no user parameters
+  (a forum post, not checked in today's Fusion).
+- **Another face for a flat pattern.** `edit_step` with `face` lays it from another face, and
+  `get_step` tells which it lies on. In the window it is still deleted and made again.
 - **Many flanges at once.** The tools of a corner relief are worked out once and moved to the
   corners like it; only flanges whose boxes meet are intersected.
