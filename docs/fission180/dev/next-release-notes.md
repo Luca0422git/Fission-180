@@ -22,6 +22,8 @@ number, move it to the top of `CHANGELOG.md`, check each line against the build,
   connectors, Simplify, and after every solve a check that the supports take what the loads give.
 - **Long designs answer much faster.** Changing an early step of a 90-step design took 5 seconds and takes 1.2; with
   150 steps, 21 seconds became 3.
+- Drawings of gears come up much faster (a view of four gears: 24 seconds became 4), and a design of 300 components
+  opens in 12 seconds instead of 17.
 - **Big meshes and big assemblies** draw, turn and open faster; long mesh steps can be stopped.
 - **Threads you can print and screw together:** pick a looser fit for a modelled thread, and make a nut and bolt,
   or a jar and its lid, that turn on each other. Offset Face on a modelled thread changes its fit; it no longer
