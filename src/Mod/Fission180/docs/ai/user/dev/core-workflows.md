@@ -121,10 +121,9 @@ Evidence:
 - Golden models: the 6 `comp_*` (moves, pivot, paste instance / new, component patterns),
   `pattern_bodies_in_moved_component`.
 
-Why only partly:
-- The Components selection filter and Component priority are still greyed (G-11); the
-  browser's component menu lacks Physical Material, Appearance, Properties, Opacity
-  Control (G-23).
+Why only partly: the two reasons given here (the Components filter and priority, the browser's
+component menu) are gone since 2026-12-22 (`selection_filters`, `selection_tools`, `browser_more`,
+`menus_by_clicks`). The verdict stays until the whole workflow has been walked again.
 
 ## 4. A drawing with dimensions, to PDF: yes
 

@@ -3068,6 +3068,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 if self._opacity_menu(menu, node, obj, selected_nodes):
                     added = True
                 continue
+            if entry == "Display Detail Control":
+                if self._detail_menu(menu, obj, selected_nodes):
+                    added = True
+                continue
             action = (
                 menu.addAction(ui_icon("delete"), text)
                 if entry == "Delete"
@@ -3171,12 +3175,23 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return False
         from . import opacity_ui
 
-        kinds = ("body", "mesh_body", "component")
+        targets = self._look_targets(obj, selected_nodes, ("body", "mesh_body", "component"))
+        return opacity_ui.add_menu(menu, targets, self._handlers) is not None
+
+    def _look_targets(self, obj, selected_nodes, kinds):
+        """The selected rows' objects of these kinds when `obj` is one of them, else `obj`."""
         targets = [self._object(n) for n in selected_nodes if n["kind"] in kinds]
         targets = [t for t in targets if t is not None]
-        if obj not in targets:
-            targets = [obj]
-        return opacity_ui.add_menu(menu, targets, self._handlers) is not None
+        return targets if obj in targets else [obj]
+
+    def _detail_menu(self, menu, obj, selected_nodes):
+        """Fusion's Display Detail Control, for the same rows (display_detail_ui)."""
+        if obj is None:
+            return False
+        from . import display_detail_ui
+
+        targets = self._look_targets(obj, selected_nodes, ("body", "component"))
+        return display_detail_ui.add_menu(menu, targets, self._handlers) is not None
 
     def _selected_draggable(self):
         return [

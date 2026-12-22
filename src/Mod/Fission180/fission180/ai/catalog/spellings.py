@@ -877,6 +877,16 @@ def _sim_pick(one):
     return dict(out, of=one["of"]) if "of" in one else out
 
 
+def _set_model_parameter(args, notes):
+    """{"value": "width / 2"} or "30 mm": it goes in `expression` (in set_parameter and
+    set_sketch_dimension a formula is the value)."""
+    value = args.get("value")
+    if not isinstance(value, str) or not re.search(r"[A-Za-z_]", value) or "expression" in args:
+        return args
+    notes.append(("value", "expression"))
+    return dict({k: v for k, v in args.items() if k != "value"}, expression=value)
+
+
 _SLIDES = ("slider",)
 _LIMIT_WORDS = {"minimum": "min", "maximum": "max", "low": "min", "high": "max", "lower": "min"}
 _LIMIT_WORDS.update(upper="max", start="min", end="max", minimum_angle="min", maximum_angle="max")
@@ -1039,6 +1049,7 @@ BEFORE = {
     "docs_read": _docs_read,
     "add_constraint": _held_or_loaded,
     "add_load": _held_or_loaded,
+    "set_model_parameter": _set_model_parameter,
     "run_steps": _run_steps,
     "query_geometry": _query,
     "render": _picture,

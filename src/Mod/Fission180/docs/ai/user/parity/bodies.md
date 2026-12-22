@@ -155,6 +155,20 @@ assumed); the multiplication of body and component values (Fusion is said to let
 component win; for a body at 100 % that is the same). Not built: Fusion's Active Component
 Visibility preference (inactive components shown see-through automatically).
 
+### Display Detail Control (browser right-click, 2026-12-22)
+
+Source: search excerpts only (autodesk.com cannot be read here): Fusion offers Adaptive and three
+fixed levels, low, medium and high, for a body. How it treats a component is not confirmed.
+
+| Fusion | Fission 180 |
+|---|---|
+| Right-click a body > Display Detail Control > Adaptive, or a fixed level | Bodies and components: **Adaptive**, **Fixed: Low**, **Fixed: Medium**, **Fixed: High**, the current one ticked; one undo step; saved with the design. Greyed, with the reason, where there is no body to draw |
+| A component's detail (not confirmed) | goes to the bodies in it; a body given its own afterwards keeps it |
+
+It changes only how finely the 3D view draws a body, never its shape, its mass or an export. A decal
+is drawn as finely as the body it lies on. The three levels are Fission 180's own numbers
+(`display_detail.FIXED`). Scenario `menus_by_clicks` D1-D4.
+
 ## Known gaps (never faked: listed here)
 
 | Fusion behaviour | Why not (yet) |
