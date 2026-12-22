@@ -164,6 +164,13 @@ define(
 )
 
 
+_TANGENT_SIDE = obj(
+    {k: _JOINT_SIDE["properties"][k] for k in ("component", "face", "point")},
+    ["component", "face"],
+    "the component (or body) and its face",
+)
+
+
 def _extra_tangent(args, problems):
     for key in ("first", "second"):
         side = args.get(key)
@@ -185,8 +192,8 @@ define(
     "cam and check where the follower stands.",
     schema(
         {
-            "first": _JOINT_SIDE,
-            "second": _JOINT_SIDE,
+            "first": _TANGENT_SIDE,
+            "second": _TANGENT_SIDE,
             "flip": boolean("the other side of the face", default=False),
         },
         ["first", "second"],
