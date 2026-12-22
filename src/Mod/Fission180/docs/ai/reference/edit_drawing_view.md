@@ -71,7 +71,7 @@ The call:
 The answer:
 
 ```text
-Done: BaseView 'Base View' (id 'BaseView') at [265, 216.5], 60 x 10 mm on the sheet, scale 1:1.
+Done: BaseView 'Base View' (id 'BaseView') at [265, 216.5], 60 x 10 mm on the sheet, scale 1:1. The views projected from it changed with it: ProjectedView (Top View), ProjectedView001 (Right View). Edit one of them by itself to give it a style or scale of its own.
 ```
 
 ## More argument examples

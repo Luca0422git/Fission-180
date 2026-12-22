@@ -53,7 +53,7 @@ The answer:
 
 ```text
 Saved /home/me/fission180/Body1.3mf (3MF, 12 triangles, in mm). Every body is watertight.
-{"file":"/home/me/fission180/Body1.3mf","format":"3MF","unit":"Millimeter","triangles":12,"bodies":["Body1"],"watertight":{"Body1":true},"bytes":1117,"leaves_out":[],"seconds":0.1}
+{"file":"/home/me/fission180/Body1.3mf","format":"3MF","unit":"Millimeter","triangles":12,"bodies":["Body1"],"watertight":{"Body1":true},"bytes":1117,"leaves_out":[],"seconds":0}
 ```
 
 ## More argument examples

@@ -30,7 +30,7 @@ A plain sentence. The example below shows a real one.
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 
-## Example 1: the drawing as DXF (PDF needs the window)
+## Example 1: the drawing as DXF
 
 Starting from this design (made by these calls):
 
@@ -54,7 +54,7 @@ The call:
 The answer:
 
 ```text
-Exported Example Drawing to /home/me/fission180/plate.dxf. No dimension or note gives 60 along X, 40 along Y, 10 along Z, ⌀8.
+Exported Example Drawing to /home/me/fission180/plate.dxf. No dimension or note gives 60 along X, 40 along Y, 10 along Z, 30 along X to a ⌀8 hole, 20 along Y to a ⌀8 hole, ⌀8.
 Not kept in this file:
 - the font of the text (the DXF names none: other programs use their own)
 ```

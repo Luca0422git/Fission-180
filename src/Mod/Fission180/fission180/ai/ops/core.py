@@ -283,6 +283,12 @@ class Builder:
             return
         found = bodies.solid_bodies(self.doc, visible_only=True) or bodies.solid_bodies(self.doc)
         found = [b for b in found if b.Tip is not None and not b.Tip.Shape.isNull()]
+        # (never the original of a rebuild that is going on: a hole asked for before the rebuilt
+        # body had its base was drilled into the part being copied, 2026-12-22)
+        from fission180 import rebuild
+
+        originals = {getattr(ref, "SourceName", "") for ref in rebuild.active_references(self.doc)}
+        found = [b for b in found if b.Name not in originals]
         if not found:
             raise BuildError("there is no solid yet to %s" % what)
         if len(found) > 1:

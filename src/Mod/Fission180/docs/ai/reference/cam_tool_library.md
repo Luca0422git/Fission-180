@@ -45,7 +45,7 @@ The answer:
 ```text
 Done: #12 - 3.175 mm flat end mill added to local:Local.
 {"library":"local:Local",
-"tool":{"id":"7e3b497d-5a38-4de4-a3c2-65ddd3bf8d3f",
+"tool":{"id":"805644bb-5465-4139-8a72-0b6ae6336827",
 "name":"3.175 mm flat end mill",
 "number":12,
 "type":"flat",
