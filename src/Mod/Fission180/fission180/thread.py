@@ -48,6 +48,9 @@ DEFAULTS = {
     "full_length": True,
     "length": 10.0,
     "offset": 0.0,
+    # room for printing, mm: every face of a modeled thread this far away from the other part
+    # (FaceOffset, the other way round); None = leave it as it is
+    "clearance": None,
 }
 
 
@@ -1461,11 +1464,38 @@ def apply(obj, faces, options):
     for prop, value in (("Length", o["length"]), ("Offset", o["offset"])):
         if abs(getattr(obj, prop).Value - float(value)) > 1e-12:
             setattr(obj, prop, float(value))
+    if o.get("clearance") is not None:
+        _set_clearance(obj, float(o["clearance"]))
     _apply_formulas(obj, o)
     if not o["full_length"] and float(o["length"]) <= 0:
         raise ThreadError("The thread length must be more than 0.")
     if float(o["offset"]) < 0:
         raise ThreadError("The offset cannot be negative.")
+
+
+def clearance(obj):
+    """The room a modeled thread was given (all its faces moved away from the other part by this
+    much), mm; None when its sides are moved by different amounts, or towards the other part."""
+    moved = offsets(obj)
+    if not obj.Modeled or max(moved) - min(moved) > 1e-9 or moved[0] > 0:
+        return None
+    return -moved[0] + 0.0
+
+
+def _set_clearance(obj, value):
+    if value < 0:
+        raise ThreadError("The clearance cannot be negative: it is room between the two parts.")
+    if clearance(obj) == value and obj.Modeled:
+        return  # (a formula it follows stays)
+    if not obj.Modeled and value == 0:
+        return
+    from . import thread_pull
+
+    thread_pull.aim(obj, core.SIDES)
+    if any(path == "FaceOffset" for path, _text in obj.ExpressionEngine):
+        obj.setExpression("FaceOffset", None)
+    obj.SideOffsets = ""
+    obj.FaceOffset = -value
 
 
 # Value fields that take a parameter or a formula, and the property each one drives.
@@ -1517,6 +1547,7 @@ def read(obj):
         "length": obj.Length.Value,
         "offset": obj.Offset.Value,
         "from_end": bool(obj.FromEnd),
+        "clearance": clearance(obj),
         "expressions": formulas_of(obj),
     }
 

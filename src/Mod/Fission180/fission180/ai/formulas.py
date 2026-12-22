@@ -43,6 +43,7 @@ LABELS = {
     "count": ("quantity",),
     "h": ("horizontaldistance",),
     "v": ("verticaldistance",),
+    "clearance": ("faceoffset",),
 }  # fmt: skip
 
 
@@ -179,6 +180,8 @@ def bind_steps(doc, objects, left):
     from .. import parameters
 
     _bind_moves(objects, left)
+    if "distance" in left:
+        _bind_thread(objects, left)
     if "start_offset" in left:
         _bind_start(objects, left)
     if left:
@@ -247,6 +250,19 @@ def _bind_start(objects, left):
         if extrude.read(obj)[1]["expressions"].get("start_offset"):
             left.pop("start_offset")
             return
+
+
+def _bind_thread(objects, left):
+    """Press Pull on a thread's faces is a change of the Thread step: its distance follows there
+    (it was "NOT following its parameter", 2026-12-22)."""
+    from .. import parameters, thread, thread_pull
+
+    for obj in objects:
+        if thread.is_thread(obj) and thread_pull.LAST.get("step") == obj.Name:
+            got = parameters.read(obj.Document, left["distance"][0], "length")
+            if thread_pull.follow(obj, got.freecad):
+                left.pop("distance")
+                return
 
 
 def _bind_moves(objects, left):

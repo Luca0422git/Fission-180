@@ -1045,7 +1045,7 @@ def check_design(ctx, args):
                     "Sketch %s has %s constraints (numbers %s)."
                     % (sk["id"], key, ", ".join(str(n) for n in sk[key + "_constraints"]))
                 )
-    overlap, notes = [], []
+    overlap, notes, mating = [], [], {}
     if args.get("interference", True):
         solid = [b for b in chosen if bodies.has_solid(b)]
         # (beta 3 QA) the original of a rebuild going on lies under its rebuild on purpose
@@ -1073,6 +1073,7 @@ def check_design(ctx, args):
                 except Exception as exc:  # (then every overlap is told as a clash)
                     warnings.append("Screws in their holes could not be told apart: %s" % exc)
                 overlap = overlap_facts.add(pairs, solid, shapes, biting)
+                mating = _only_the_angle(solid, overlap) if overlap else {}
             except Exception as exc:
                 warnings.append("Interference could not be checked: %s" % exc)
             if biting:  # (as it should be: the screw cuts its thread in the hole's wall)
@@ -1091,12 +1092,13 @@ def check_design(ctx, args):
                     pair.pop("places", None)  # (as it should be: nothing to look for there)
                     continue
                 problems.append(
-                    "Bodies %s and %s overlap by %.6g mm3%s."
+                    "Bodies %s and %s overlap by %.6g mm3%s.%s"
                     % (
                         pair["body1"],
                         pair["body2"],
                         pair["volume_mm3"],
                         overlap_facts.words(pair),
+                        mating.get(tuple(pair.get("ids") or ()), ""),
                     )
                 )
     if not args.get("bodies"):
@@ -1193,6 +1195,20 @@ def _joint_problems(doc, problems, warnings):
         warnings.append("The joints could not be checked: %s" % exc)
 
 
+def _only_the_angle(solid, overlap):
+    """{(id, id): words} of the overlapping pairs whose threads are made for each other: a lid on
+    its jar drawn at another angle is no mistake in the threads."""
+    from .. import thread_facts
+
+    ids = {name for pair in overlap for name in pair.get("ids") or ()}
+    chosen = [body for body in solid if body.Name in ids]
+    said = {}
+    for i, j, mate in thread_facts.pairs(chosen, False):
+        text = thread_facts.words(chosen[i], chosen[j], mate)
+        said[(chosen[i].Name, chosen[j].Name)] = said[(chosen[j].Name, chosen[i].Name)] = text
+    return said
+
+
 # -- check_print ---------------------------------------------------------------------------------
 @action("check_print")
 def check_print(ctx, args):
@@ -1220,7 +1236,7 @@ def check_print(ctx, args):
 def _print_row(print_facts, body, shape, up, angle, least):
     skin = print_facts.Skin(shape)
     bed, under = skin.supports(up, angle)
-    bridges = dict(skin.bridges)
+    bridges, flanks = dict(skin.bridges), len(skin.flanks)
     need = sum(area for area, _p in under.values())
     row = {"id": body.Name, "label": body.Label, "supports_mm2": _r(need, 0)}
     words = []
@@ -1255,6 +1271,9 @@ def _print_row(print_facts, body, shape, up, angle, least):
             words.append("no way up needs less: a slope of %g degrees under it does" % angle)
     else:
         words.append("prints as it stands without support")
+    if flanks:
+        row["thread_flanks"] = {"faces": flanks, "from_upright_deg": print_facts.FLANK}
+        words.append("the flanks of its thread (60 degrees, but short) print without support")
     if bridges:
         wide = max(bridges.values())
         row["bridges"] = {"count": len(bridges), "widest_mm": _r(wide, 1)}
