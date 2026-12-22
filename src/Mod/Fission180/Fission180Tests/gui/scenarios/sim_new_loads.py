@@ -10,7 +10,8 @@ B  Force on the post's top, Direction Type Normal: no Limit Target. Vector: it i
    its circle starts in the middle of the face; radius 4 typed, Fz -100; OK.
 C  Remote Moment on the post's top, about X, "1 N m" typed; OK.
 D  Study Materials: Ultimate Tensile Strength in the Post's row only: the box for every row goes
-   blank; OK. Undo and Redo.
+   blank; OK. The Wall's eye is off meanwhile: a body added later is in the study all the same.
+   Undo and Redo.
 E  Solve; Results; INSPECT > Reaction Force. The wall's support takes density x g x h / 2 x area =
    0.4707 N, and h / 3 times that about the base; the post's 100 N and 1000 N mm; the window says
    the loads arrived. Results Details names each body's own strength.
@@ -172,6 +173,7 @@ def bases():
 
 
 def d_open():
+    s.body("Wall").ViewObject.Visibility = False  # (its eye off: it is in the study all the same)
     h.ribbon("Study Materials")
 
 
@@ -193,6 +195,9 @@ def d_ok():
 
 def d_check():
     h.check("the Post's own basis", bases() == ["yield", "ultimate"], bases())
+    kept = [b.Label for b in s.active_study().SimBodies]
+    h.check("every body ticked: the study still takes the design's bodies", kept == [], kept)
+    s.body("Wall").ViewObject.Visibility = True
     s.undo()
 
 

@@ -43,8 +43,8 @@ real clicks and keys, U = `unit/test_animation_core.py`.
 | 8 | A callout moved to another point | not confirmed | delete it and start again | built: click the new point while Edit Start/End is open | G `animation_zoom_callout` B |
 | 9 | Timeline zoom | not confirmed | the ruler always fitted everything | built: Ctrl+wheel, Shift+wheel, a scroll bar | U, G `animation_zoom_callout` A |
 | 10 | Stretch several bars | not confirmed | only the one dragged | built: with several selected, dragging the end of one makes all longer or shorter | U, G `animation_copy_paste` C |
-| 12 | The parts of an inserted design | animated one by one | the design moved as one piece | built on the component tree of `parity/components`: animate, explode, hide its own parts; they keep their animation after Get Latest, Switch Configuration and Break Link | H `inserted`, `the_same_part`; `configurations_check` |
 | 11 | AI | - | times and Delete only | `anim_action`: duration, move, angle, text, copy_to, reversed, onto; `anim_storyboard`: copy, paste | H C |
+| 12 | The parts of an inserted design | animated one by one | the design moved as one piece | built on the component tree of `parity/components`: animate, explode, hide its own parts; they keep their animation after Get Latest, Switch Configuration and Break Link | H `inserted`, `the_same_part`; `configurations_check` |
 
 Already as deep as Fusion, looked at again and left alone: New Storyboard (Clean, From end of
 previous), Rename, Duplicate, Reverse, Delete, order of the tabs; the scratch zone; moving and
@@ -64,7 +64,7 @@ hidden); Show/Hide with a fade; View on and off; Publish Video (this storyboard 
   them later or they are picked (H D, failed before).
 - **A new part got a deleted part's animation.** FreeCAD gives the internal name of a deleted part to
   the next one. Storyboards now remember which part they mean (H, failed before).
-- **Ctrl+Z in Simulation, Manufacture, Animation or on a drawing took back steps of the design**, out of
+- **Ctrl+Z in Simulation, Manufacture or on a drawing took back steps of the design**, out of
   sight. It now takes back only what was done in that workspace (G `workspaces_look_only`).
 - **Keys that changed the design from a workspace that only looks at it**: M, Q, E, H, J and A on a
   drawing sheet opened design commands, and a key a person had assigned was not held back anywhere. Each
@@ -119,6 +119,6 @@ hidden); Show/Hide with a fade; View on and off; Publish Video (this storyboard 
 - Fixed: Auto Explode no longer reckons with hidden parts.
 - New: the parts of an inserted design can be animated, exploded and hidden one by one, and keep their
   animation when the design is updated or its configuration is switched.
-- Fixed: Undo and shortcut keys in Animation, Simulation, Manufacture and drawings no longer change the
+- Fixed: Undo and shortcut keys in Simulation, Manufacture and drawings no longer change the
   design behind your back.
 - Fixed: a new part no longer takes over the animation of a deleted one.

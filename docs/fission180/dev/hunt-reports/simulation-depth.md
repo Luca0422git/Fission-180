@@ -36,7 +36,7 @@ scenario `sim_new_loads` (real clicks), U = unit tests without FreeCAD.
 | 3 | A part that moved a third of its own length got no word (a linear study is wrong there) | A note above 10 % of the size, a doubt above 20 % | H, U |
 | 4 | Bodies the active configuration hides were still in the study and made it stiffer | Left out | H |
 | 5 | A load given as an **Angle from a face** kept its old direction when its component was turned: the results balanced and were wrong | It turns with the face, in the solve, the arrows, Load Case Attributes and the AI | H H (failed before) |
-| 6 | Study Materials' OK, with a body hidden by its eye, fixed the list of bodies: one added later was silently not in the study | The list stays open as long as every body is ticked | in `MaterialsPanel.apply`; no check of its own |
+| 6 | Study Materials' OK, with a body hidden by its eye, fixed the list of bodies: one added later was silently not in the study | The list stays open as long as every body is ticked | G D |
 | 7 | Offset Bonded touching a support: the reaction could be thousands of N off (CalculiX adds its glue forces) | The stresses are right; a note says the reaction is not | H |
 
 Found in my own new code before it was finished: two of the four sides of an element listed their
