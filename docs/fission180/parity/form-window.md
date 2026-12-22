@@ -28,4 +28,4 @@ Pages (under `https://help.autodesk.com/cloudhelp/ENU/Fusion-Sculpt/files/`):
 | Soft Modification | Takes the points round about along | Help | The names and order of its rows: Guess |
 | Object Snap | A row of the Edit Form dialog | Help | **Not built** |
 | Symmetry | The other side moves along and is marked | Help | Marked in green: Guess |
-| A finished body's lines | Every form face becomes a surface of its own (a training video, by a search's summary) | Help | Which lines Fusion draws on it is not known. Fission hides joins that bend alike on both sides, as on lofts (`seam_edges.py`) |
+| A finished body's lines | Every form face becomes a surface of its own (a training video, by a search's summary) | Help | Which lines Fusion draws on it is not known. Guess: none of the smooth inner ones, only creases and open edges (`form_lines.py`) |
