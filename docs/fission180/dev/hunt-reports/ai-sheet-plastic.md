@@ -1,8 +1,133 @@
 # Report: ai-sheet-plastic (branch parity/ai-sheet-plastic)
 
+I was the AI app: six parts built through `fission180-cli mcp --headless` (a real MCP session over stdin /
+stdout) with nothing but the connector's own words (instructions, tools/list, docs tools). Then the causes
+were fixed in the sheet metal and plastic tools and in the features, and the six were built again.
+
 ## Next
 
-- Done: the first run of the six parts (numbers below); web / rib reaching drafted walls; flat pattern and DXF of
-  countersinks; replies and edits of flange, hem, unfold, lip, snap fit, boss, plastic_rule, design_advice.
-- Half done: checks for all of it (`Fission180Tests/headless/ai_sheet_plastic_check.py`), flat pattern speed.
-- Then: second run of the six, the table, suites, merge of develop.
+@@NEXT@@
+
+## The six parts, before and after
+
+"Failed" are refused calls. "Wrong, said fine" are results that were not what was asked while the answer said
+Done and check_design said OK. "Open" are things I had to find out with extra calls or by hand because the
+answer did not say them. Seconds are the server's own time, headless, on the sandbox.
+
+| Part | Calls | Failed | Wrong, said fine | Open | Seconds |
+|---|---|---|---|---|---|
+@@TABLE@@
+
+How to read it honestly: the second run was made by someone who had made the parts before. Of the 11 failed calls
+of the first run, 9 were argument names I guessed wrong (query_geometry, render, undo, a pattern, "extent" of
+extrude, "name" for a sketch dimension, one deliberate probe); knowing the names removes those, not my fixes. Two
+were real: a rim that needed five selectors (`lip`), and a web that landed in the wrong body. In the chassis,
+the first lid overlaps the box in both runs (the lid's bend is rounder than the box's corner; my geometry): the
+check found it both times. The columns that measure the fixes are "Wrong, said fine", "Open" and the seconds.
+
+What went wrong in the first run, part by part:
+
+- **Bracket**: an M4 hole "for a countersunk screw, head pocket sized for it" came out as a plain 4.5 mm hole; a
+  7 mm countersink over a 4.5 mm hole was cut 7 mm wide in the DXF; get_step said bend radius 1 mm for a 1.5 mm
+  bend. Open: which side a hem curls to, what 60 mm of height is measured to, that the countersink was deeper
+  than the sheet, what the DXF really cuts.
+- **U-channel**: "5 bends" for two bends interrupted by cut-outs. Open: where the bends lie after Unfold (what a
+  cut across them is drawn from); how many strokes "5 bends" are.
+- **Chassis and lid**: nothing wrong; a flat pattern took 6.3 s. Open: where the overlap is (still open: shared).
+- **Battery box**: the snap hooks overlapped the box by 2.6 mm3 (their base fillet ran into the wall); the lid
+  stayed Steel, with default sizes, though the design had the ABS rule; Design Advice checked the box only. Open:
+  which body got hooks and which grooves, in what size, and why the bodies overlap.
+- **Raspberry Pi case**: after `lip` on the base, the base was the active body, so the lid's rib sketch and ribs
+  went into the base, through the lid; made in the lid, the ribs stopped 6 mm short of both walls in spite of
+  "extend"; the lid had no rule here either. Open: which half got which side of the bosses and their sizes, which
+  outline a lip runs along, which body is worked on.
+- **Knob**: the three spokes stopped short of the drafted skirt, up to 0.13 mm at their lower end: a hairline gap in
+  the part. Only Design Advice's "Knife edge: 2 deg" and "Too thin: -0.09 mm" gave it away.
+
+## Fixed
+
+Features (also for a person in the window):
+
+1. **A Web or Rib now reaches a drafted or sloping wall over its whole depth** (`rib.py`). It stopped where the wall is
+   nearest, and probed at 2 % of three times the part's size, so in a lid 2 mm deep Extend did nothing. A rib on
+   a round hub had the same hairline gap at its two sides. Older designs get the missing sliver when rebuilt.
+2. **Flat pattern: countersinks, counterbores and pockets stay what they are** (`sheetmetal_unfold.py`). Every hole was
+   made as wide as it is on the stationary side. A pocket in the underside was refused, or its thickness taken
+   for the sheet's.
+3. **DXF: only what goes through the sheet is on the cutting layers**; mouths and pockets are on
+   FEATURE_PROFILES_UP / FEATURE_PROFILES_DOWN, written only when needed.
+4. **Flat pattern three times faster**: making one unfolded the part three times.
+5. **A Flange shows the rule's values while an override is off** (Bend Radius, reliefs), also after the rule changes.
+6. **A Snap Fit's base fillet no longer runs into the wall** the catch goes into, nor into a panel's slot.
+
+AI tools:
+
+7. **edit_step bend_radius on a flange** said Done and changed nothing. A value given for an override now ticks its box. On
+   a Bend and a rope Hem the same name works; on other hems it is refused with what that type takes, as are values
+   the type does not use when the hem is made.
+8. **lip: `rim` inner or outer** picks the whole outline in one word, `face` says which rim when it is not the one where the
+   halves meet. (With round corners it took five selectors.)
+9. **lip and snap_fit leave the active body active.**
+10. **plastic_rule: `component`** (a component, "design" or "all"); by default the active component, as in Fusion's dialog.
+    Before, always the root. It says who still has no rule; Boss, Snap Fit, Lip and design_advice say it too.
+11. **hole with fastener and fastener_head** and no hole_type takes the type of that screw's head. In sheet metal
+    it says when a countersink is deeper than the sheet, and the largest that is not.
+12. **Answers say what was made**: a flange its rule, bend radius and wall height inside and outside; a hem its side; Unfold
+    where each bend's strip lies; a flat pattern its fold lines ("5 bends on 2 fold lines") and openings;
+    a DXF what is not cut; boss, snap fit and lip which body got what, in what size, and the step's own warnings.
+13. get_step on a flange or hem lists only what its choices use.
+
+Checks: `Fission180Tests/headless/ai_sheet_plastic_check.py` (52, numbers by hand; run by
+`unit/test_ai_sheet_plastic_freecad.py`). On develop, 46 of its checks are BAD.
+
+## Decided (Fusion not confirmed)
+
+- What Fusion writes into a flat pattern's DXF for a countersink: I found only an Inventor thread
+  (forums.autodesk.com/t5/inventor-forum/wrong-countersink-hole-diameter-in-dxf-export/td-p/6370233), where people want the small
+  diameter. The layer names follow Inventor's feature profiles. A shop wants the small hole, so that is on the cutting layer.
+- Where Fusion puts a snap fit's base fillet beside a wall: not found. Two bodies that overlap are wrong either way.
+- Whether a component inside a design takes over its plastic rule in Fusion: not documented; Fission keeps saying no.
+
+## Wishes for the shared parts (not touched)
+
+- **plan_approach**: "a U-channel ... with cut-outs that run across the bends" answers "one change: bend"; a chassis whose
+  request ends in "flat patterns as DXF" answers only flat_pattern -> export, when another sheet metal design is open; the
+  sheet metal route never names hem, hole, unfold / refold or a lid; the plastic route has no first body, no second half
+  and no plastic_rule for the lid.
+- **check_design / interference** give the overlap's volume but not where it is (its box would do).
+- **set_sketch_dimension**: four dimensions of one rectangle are four calls, each rebuilding (3 s each here): take several.
+- "is not a known argument" could name the nearest one more often: `name` -> constraint, `faces` / `kind` -> select / element,
+  `axis1` -> direction; `undo {"steps": 4}`.
+- **Recipe plastic-enclosure** (docs/ai, generated, so left alone): `{"rim": "inner"}` instead of its four selectors, and
+  `plastic_rule` with `"component": "all"`.
+- The tools' lengths each repeat "A text with its unit is taken too...": tools/list is 470 KB.
+
+## Not done, not confirmed
+
+- Corner reliefs still take 1.9 s of the 2.4 s of a four-wall flange (`sheetmetal_relief.cut_corners`); a plain Lip 2 to 3 s.
+- A hole countersunk from both sides so that its narrowest place is inside the sheet goes to the cutting layer at the size of
+  one of its mouths.
+- A worked hole that runs into the edge of its wall is laid flat as before (its size on the stationary side).
+
+## For the parent
+
+- `docs/ai` must be generated again (tools design_advice, hem, lip, plastic_rule and two parity pages changed, and the
+  recorded answers of the sheet metal and plastic tools).
+
+## Tests run
+
+@@TESTS@@
+
+## Change list
+
+- Webs and ribs reach drafted walls and round hubs without a hairline gap, and Extend works in shallow parts.
+- Flat patterns keep countersinks, counterbores and pockets; before, such a hole was as wide as its mouth.
+- The DXF for the laser cuts a countersunk hole at its narrow size; the mouth is on a layer of its own.
+- Creating a flat pattern is up to three times faster.
+- A flange shows the bend radius and reliefs it is really made with.
+- A snap fit's hooks no longer run into the wall beside them.
+- AI: changing a flange's or hem's bend radius works, instead of saying Done and doing nothing.
+- AI: a lip needs one word (inner or outer) instead of a list of edges, and the part you work on stays the active one.
+- AI: plastic rules can be given to the lid too, or to every component at once; Design Advice names what it left out.
+- AI: a hole for a countersunk screw is countersunk, and it says when the sheet is too thin for it.
+- AI: answers say what was made: wall heights, where the bends lie, which half got which part of a boss, snap fit or lip.

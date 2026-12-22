@@ -49,10 +49,13 @@ LIP_NUMBERS = {
 
 schema.STEP_KEYS["sf_snap_fit"] = (
     {"id", "points"},
-    {"plane", "offset", "options", "hook", "other", "comment"},
+    {"plane", "offset", "options", "hook", "other", "stay", "comment"},
 )
 schema.STEP_KEYS["sf_snap_fit_edit"] = ({"target", "set"}, {"comment"})
-schema.STEP_KEYS["sf_lip"] = ({"id", "edges"}, {"of", "options", "mate", "comment"})
+schema.STEP_KEYS["sf_lip"] = (  # edges, or rim (inner / outer: the whole outline; face: which rim)
+    {"id"},
+    {"edges", "rim", "face", "of", "options", "mate", "stay", "comment"},
+)
 schema.STEP_KEYS["sf_lip_edit"] = ({"target", "set"}, {"comment"})
 
 
@@ -112,8 +115,13 @@ def check_steps(model):
                 schema._fail(here, "'set' is a non-empty object of options")
             _check_options(here, step["set"], SNAP_CHOICES, SNAP_BOOLS, SNAP_NUMBERS)
         elif op == "sf_lip":
-            if not isinstance(step["edges"], dict):
-                schema._fail(here, "'edges' is a selector")
+            if ("edges" in step) == ("rim" in step):
+                schema._fail(here, "give 'edges' or 'rim', one of them")
+            if step.get("rim", "inner") not in ("inner", "outer"):
+                schema._fail(here, "'rim' is inner or outer")
+            for key in ("edges", "face"):
+                if not isinstance(step.get(key, {}), dict):
+                    schema._fail(here, "'%s' is a selector" % key)
             _check_options(here, step.get("options", {}), LIP_CHOICES, LIP_BOOLS, LIP_NUMBERS)
             for key in ("of", "mate"):
                 if key in step and step[key] not in seen:

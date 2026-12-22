@@ -260,6 +260,11 @@ def case_bend_radius_edits():
     call("sheet_metal_rule", {"rule": "Sheet", "set": {"bend_radius": 2}})
     shown = data(call("get_step", {"step": "Flange2"}))
     _near(shown["definition"]["bend_radius"], 2, 1e-9, "an edited rule shows in the step")
+    _near(volume("Bracket"), 80 * section(2), 1e-3, "and is what it is bent with")
+    call("undo")
+    shown = data(call("get_step", {"step": "Flange2"}))
+    _near(shown["definition"]["bend_radius"], 1.5, 1e-9, "undo of the rule's edit: 1.5 again")
+    _near(volume("Bracket"), 80 * section(1.5), 1e-3, "and bent so")
 
 
 def case_hem_values():
