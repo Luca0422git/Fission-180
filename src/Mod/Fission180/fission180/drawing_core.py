@@ -1781,7 +1781,7 @@ def _uncrossed(anchors, spots):
             bent += any(_cross(*p, *q) for p in lines(i, given) for q in lines(j, given))
         return bent, straight
 
-    bent, straight = crossings(spots) if count < 60 else (0, 0)  # (a big list: long enough)
+    bent, straight = crossings(spots) if count <= 20 else (0, 0)  # (more would take long)
     while bent:
         for i, j in pairs:
             other = list(spots)

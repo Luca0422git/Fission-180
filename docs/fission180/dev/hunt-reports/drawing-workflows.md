@@ -18,6 +18,10 @@ general_tolerance / surface_finish`).
 | Where is the drawing kept? | create, export and `get_drawing` say: with the design, and whether that has unsaved changes |
 | General tolerance, surface finish | `edit_title_block general_tolerance / surface_finish`: a text note over the title block of every sheet (`drawing_general.py`); asked for once with a workshop drawing, never filled in by itself |
 
+| A winch of six parts on an A4 at 1:4 in a corner, the rest of the sheet empty | `drawing_pack.py`: the arrangement of views, parts list and balloons is tried before a smaller scale; a like winch comes out at 1:2 |
+| At 1:2 a view outside the frame and one over the title block | Views are moved first; a scale that fits no arrangement is lowered and said (with `at` the place stays the caller's). No room for the list: the answer names the moves that make it, and the check carries them out |
+| Balloons on the front view, their leaders crossing | On the isometric view (or the view that shows more of the parts); a balloon on a table or the title block and crossing leaders are named. A view named by the caller keeps them |
+
 ## Runs on the final code
 
 57 of 58 window scenarios (all drawing ones, flat patterns, sheet metal journeys, old designs, the
