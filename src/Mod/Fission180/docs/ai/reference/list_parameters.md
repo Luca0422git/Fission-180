@@ -49,7 +49,7 @@ The call:
 The answer:
 
 ```text
-{"user":[{"name":"gap","unit":"mm","expression":"","value":2,"comment":""}],
+{"user":[{"name":"gap","value":2}],
 "model":[
 {"step":"Sketch1","label":"base.width","value":60},
 {"step":"Sketch1","label":"base.height","value":40},

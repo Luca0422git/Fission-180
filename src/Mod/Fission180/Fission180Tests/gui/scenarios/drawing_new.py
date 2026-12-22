@@ -26,6 +26,7 @@ from Fission180Tests.gui import drawing_input as d
 from Fission180Tests.gui import harness as h
 
 state = {}
+AUTHOR = "Sam Maker"
 
 
 def new_design():
@@ -56,6 +57,8 @@ def b_block():
 
 
 def b_new_drawing():
+    prefs = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+    prefs.SetString("prefAuthor", AUTHOR)
     d.file_menu("New Drawing")
 
 
@@ -107,7 +110,8 @@ def b_opened():
     h.check("title: units", title.get("Units") == "mm", title)
     # (nobody chose a material: "Steel", the default, stood there until 2026-12-22)
     h.check("title: no material nobody chose", title.get("Material") == "", title)
-    h.check("title: drawn by", bool(title.get("DrawnBy")), title)
+    # (the preference's author; without one an account like "runner" is nobody: left empty)
+    h.check("title: drawn by", title.get("DrawnBy") == AUTHOR, title)
     h.check("title: sheet", title.get("Sheet") == "1 / 1", title)
     h.check("Base View dialog opened", d.panel_of("BaseViewPanel") is not None, d.panel())
     h.shot("b-drawing")

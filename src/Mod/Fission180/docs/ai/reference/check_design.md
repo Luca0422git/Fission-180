@@ -54,7 +54,7 @@ Design check: OK, 0 problems, 0 warnings.
 "warnings":[],
 "failed_steps":[],
 "interference":[],
-"bodies":[{"id":"Body","label":"Body1","solids":1,"faces":7,"edges":14,"solid":true,"volume_mm3":23497.3452,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]},"valid":true}],
+"bodies":[{"id":"Body","label":"Body1","faces":7,"edges":14,"volume_mm3":23497.3452,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]}}],
 "sketches":{"fully_constrained":2,"others":[]}}
 ```
 

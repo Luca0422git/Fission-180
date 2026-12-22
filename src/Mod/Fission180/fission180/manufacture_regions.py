@@ -209,7 +209,7 @@ def _one_area(faces):
         return faces[0]
     joined = faces[0].multiFuse(faces[1:])
     try:
-        return joined.removeSplitter()
+        return merge_faces.splitter(joined)
     except Exception:
         return joined
 

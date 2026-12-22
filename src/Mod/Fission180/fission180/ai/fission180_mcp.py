@@ -533,6 +533,13 @@ def _local_tool(_name, args):
     return bridge_core.result(catalog.help_text(topic))
 
 
+def _reads_only(message):
+    """A message that is answered from the documents, without Fission 180."""
+    if message.get("method") == "resources/read":
+        return True
+    return (message.get("params") or {}).get("name") in LOCAL
+
+
 def _call_key(message):
     """(tool, what tells a call from another one: its tool and arguments)."""
     params = message.get("params") if isinstance(message.get("params"), dict) else {}
@@ -812,6 +819,7 @@ class Server:
             "call_id": "%s-%s" % (self.session, ident),
             "name": name if isinstance(name, str) else "the call",
             "key": key,
+            "reads": _reads_only(message),
             "token": progress_token(message),
             "cancelled": False,
             "began": time.monotonic(),
@@ -951,6 +959,10 @@ class Server:
             active = self.active
             waiting = [m for m in list(self.jobs.queue) if m is not None]
         self.jobs.put(None)
+        if (active is None or active["reads"]) and all(_reads_only(m) for m in waiting):
+            # (questions about the documents, sent in one go by a program that then only
+            # listens: they are answered, however busy the computer is)
+            self.worker.join(TIMEOUT)
         if active is not None and self.stop is not None and not waiting:
             if not active["over"].wait(CLOSE_WAIT):
                 self.stop(active["call_id"], "the AI app closed the connection")
