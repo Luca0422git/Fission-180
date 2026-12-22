@@ -12,6 +12,7 @@ block 10 x 10 x 5 mm beside it. Volumes by hand:
     height 8 (20 x 10)        20 x 10 x 8  = 1600 - 128 = 1472
 """
 
+import math
 import os
 import tempfile
 
@@ -701,8 +702,65 @@ def by_ai():
     check(not wrong and _volumes(comp[0]) == [500, 2250], "AI: switched to Long", text)
 
 
+def edited_into_another_kind():
+    """A step whose edit makes a new object of it (a taper on an extrude with a hole in its
+    profile, a FreeCAD fillet made a set) keeps its columns and every configuration's values."""
+    from fission180 import extrude, fillet_sets
+
+    doc = App.newDocument("Kinds")
+    doc.UndoMode = 1
+    body = components.new_body_in(doc, None, label="Plate")
+    sketch, _a, _u = rectangle(body, "Outer", 0, 0, 30, 20)
+    pts = [V(10, 5, 0), V(20, 5, 0), V(20, 15, 0), V(10, 15, 0)]
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(pts[i], pts[(i + 1) % 4]))
+    doc.recompute()
+    pad = extrude.build([(sketch, "")], {"operation": "new_body", "distance": 10})
+    doc.recompute()
+    edge = [
+        "Edge%d" % i
+        for i, e in enumerate(pad.Shape.Edges, 1)
+        if all(abs(v.X) < 1e-6 and abs(v.Y) < 1e-6 for v in e.Vertexes)
+    ]
+    fillet = body.newObject("PartDesign::Fillet", "Fillet")
+    fillet.Base, fillet.Radius = (pad, edge), 2
+    body.Tip = fillet
+    doc.recompute()
+    near(body.Shape.Volume, (600 - 100 - (4 - math.pi)) * 10, "a plate with a hole and a round")
+    conf.create(doc)
+    conf.add_columns(
+        doc,
+        [
+            conf.aspect_for(doc, "model", pad, "Length"),
+            conf.aspect_for(doc, "suppress", fillet),
+        ],
+    )
+    (thin,) = conf.add_rows(doc)
+    distance, off = [c["id"] for c in conf.load(doc)["columns"]]
+    conf.set_cells(doc, [(thin, distance, "4 mm"), (thin, off, True)])
+
+    doc.openTransaction("Edit Extrude")
+    old = pad.Name
+    new = extrude.build([(sketch, "")], {"operation": "new_body", "distance": 10, "taper": 2}, feature=pad)
+    doc.recompute()
+    doc.commitTransaction()
+    check(doc.getObject(old) is None and new.Name != old, "the taper made a new extrude")
+    values = core.resolve(conf.load(doc), thin)
+    check(values.get(distance) == "4 mm", "its Distance column kept its values", values)
+    doc.openTransaction("Edit Fillet")
+    made, _expr = fillet_sets.replace(
+        doc.getObject("Fillet"), lambda b: b.newObject("PartDesign::Fillet", "FilletNew")
+    )
+    doc.commitTransaction()
+    values = core.resolve(conf.load(doc), thin)
+    check(values.get(off) is True, "the fillet's column too", (made.Name, values))
+    doc.undo()
+    doc.undo()
+    check(len(conf.load(doc)["columns"]) == 2, "and Undo leaves both columns")
+
+
 def main():
-    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai):
+    for part in (table_and_sizes, suppression, looks, themes, inserted, linked_material, exported, drawn, by_ai, edited_into_another_kind):
         try:
             part()
         except Exception as exc:

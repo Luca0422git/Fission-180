@@ -92,6 +92,9 @@ def load(doc):
     if table is None:
         return None
     core.drop_gone(table, lambda column: exists(doc, column))
+    for _theme, column in core.places(table):
+        if column["kind"] == "model":
+            column["path"] = _place(doc, column)[1]  # (renumbered, or the step's new kind)
     core.take_live(table, live(doc, table))
     return table
 
@@ -184,7 +187,13 @@ def _place(doc, column):
         return obj, path
     if path.startswith(parameters.COIL_PATH):
         return obj, path
-    return None
+    # another kind of the step (step_replaced) keeps the same size under another name
+    same = [
+        r["path"]
+        for r in parameters._object_rows(obj, parameters.expressions_of(obj))
+        if r["label"] == column.get("size")
+    ]
+    return (obj, same[0]) if len(same) == 1 else None
 
 
 def aspects(doc):
@@ -209,7 +218,7 @@ def aspects(doc):
         owner = names.get(item["object"])
         if owner is None:
             continue
-        aspect = {"object": item["object"], "path": item["path"]}
+        aspect = {"object": item["object"], "path": item["path"], "size": item["label"]}
         key = parameters._constraint_key(parameters.model_key(item))
         if key is not None:
             aspect["print"] = parameters._constraint_print(doc.getObject(key[0]), key[1])
@@ -935,12 +944,27 @@ def parameter_users(doc, name):
 def write_live(doc):
     """What the design has now goes into the active configuration's cells (before a save: the
     file is read by designs that insert a configuration of this one)."""
-    table = stored(doc)
-    if table is None:
-        return
-    core.drop_gone(table, lambda column: exists(doc, column))
-    core.take_live(table, live(doc, table))
-    _write(doc, table)
+    table = load(doc)
+    if table is not None:
+        _write(doc, table)
+
+
+def step_replaced(old, new):
+    """An edit made `new` in the place of the step `old` (another kind of extrude, a fillet
+    made a set...), before `old` goes and inside the edit's undo step: the columns of `old` are
+    `new`'s, with every configuration's values. Never raises."""
+    try:
+        doc = new.Document
+        table = stored(doc)
+        if table is None:
+            return
+        mine = [c for _theme, c in core.places(table) if c.get("object") == old.Name]
+        for column in mine:
+            column["object"] = new.Name
+        if mine:
+            _write(doc, table)
+    except Exception as exc:
+        warn("configurations: the columns of %s were not kept: %s" % (old.Label, exc))
 
 
 class _Watch:

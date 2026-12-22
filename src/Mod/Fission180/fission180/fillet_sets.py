@@ -1575,6 +1575,9 @@ def replace(old, build):
     was_tip = tip is old
     body.Tip = old  # the new step goes in right after it
     new = build(body)
+    from . import configurations
+
+    configurations.step_replaced(old, new)  # (its columns in the configuration table)
     expressions = []
     try:
         expressions = list(old.ExpressionEngine)
