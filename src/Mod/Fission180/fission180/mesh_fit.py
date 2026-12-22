@@ -570,7 +570,14 @@ def _solid(mesh, tolerance, progress, organic=False):
     if not convert.closed_two_manifold(facets):
         stats["why"] = "not a closed mesh"
         return None, stats
-    region, models, tol, m = fc.segment(points, facets, tolerance, progress, organic=organic)
+    cleaned = None if organic else _cleaned(points, facets, progress, stats)
+    if cleaned is None:
+        region, models, tol, m = fc.segment(points, facets, tolerance, progress, organic=organic)
+    else:
+        points, off = cleaned  # (off: how far the scan's points lie off the part, typically)
+        region, models, tol, m = fc.segment(
+            fc.Mesh(points, facets, None, 0.2 * off), None, 1.4 * off, progress
+        )
     stats["free_form"] = m.free_form  # the share of the area where nothing flat or round fits
     if organic:  # the free-form areas left: smooth B-spline patches
         from . import mesh_organic_core
@@ -632,6 +639,37 @@ def _solid(mesh, tolerance, progress, organic=False):
         )
     )
     return out, stats
+
+
+NOISY_TILT = 6.0  # degrees: noise tilting the triangles this much hides the surfaces
+NOISY_FROM = 5000  # triangles
+
+
+def _cleaned(points, facets, progress, stats):
+    """(points, noise) of a dense noisy scan with its noise taken out (mesh_denoise_core), or
+    None for a mesh that needs none: 0.05 mm on triangles of 1.2 mm tilts them by 4 degrees and
+    the fitting copes; on 0.3 mm by 15, and fillets broke into pieces."""
+    import numpy as np
+
+    from . import mesh_denoise_core, mesh_fit_core as fc
+
+    if len(facets) < NOISY_FROM:
+        return None
+    P, F = np.asarray(points, float), np.asarray(facets, int)
+    off = fc.noise(fc.Mesh(P, F, np.arange(len(F))))
+    edge = float(np.median(np.linalg.norm(P[F[:, 1]] - P[F[:, 0]], axis=1)))
+    tilt = math.degrees(math.atan(1.7 * off / max(edge, 1e-9)))
+    if tilt < NOISY_TILT:
+        return None
+
+    def tick(fraction):
+        if progress is not None and progress(0.0) is False:
+            raise fc.Cancelled("Convert Mesh was cancelled")
+
+    P = mesh_denoise_core.denoised(P, F, tick)
+    stats["noise"] = off
+    log("Convert Mesh: a noisy scan (%.3g mm on triangles of %.3g mm): cleaned first" % (off, edge))
+    return [tuple(p) for p in P.tolist()], off
 
 
 def _assemble(found, points, m, tol, mesh):
