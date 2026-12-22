@@ -202,7 +202,10 @@ def _unselect_whole(obj):
         warn("could not clear the selection: %s" % exc)
 
 
-_BARE_NUMBER = re.compile(r"^\s*[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?\s*$")
+# (not "1,000", which can mean two things: parameters_core._refuse_thousands says so)
+_BARE_NUMBER = re.compile(
+    r"^\s*[+-]?(?![1-9]\d{0,2},\d{3}\s*$)(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?\s*$"
+)
 
 
 def plain_value(number, unit="mm"):

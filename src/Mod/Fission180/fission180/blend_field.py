@@ -23,7 +23,10 @@ from . import warn
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField, connect_box, plain_value
 
-_NUMBER = re.compile(r"^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$")
+# (not "1,000", which can mean two things: parameters_core._refuse_thousands says so)
+_NUMBER = re.compile(
+    r"^[+-]?(?![1-9]\d{0,2},\d{3}$)(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$"
+)
 UNITS = {"mm": ("a length", "mm"), "deg": ("an angle", "deg")}
 
 
