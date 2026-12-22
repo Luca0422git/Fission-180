@@ -19,7 +19,7 @@ The results of a study's last solve as numbers: the minimum and maximum of every
 
 ## Answer
 
-A plain sentence, then JSON with: `study`, `id`, `solved`, `out_of_date`, `verdict`, `safety`, `results`, `bodies`, `reactions`, `loads_total`, `loads_arrived`, `mesh`, `safety_basis`, `notes`, `units`, `solver`, `solve_seconds`. The example below shows a real one.
+A plain sentence, then JSON with: `study`, `id`, `solved`, `out_of_date`, `verdict`, `safety`, `results`, `bodies`, `reactions`, `loads_total`, `loads_arrived`, `mesh`, `safety_basis`, `notes`, `units`, `solver`, `solve_seconds`, `worth`. The example below shows a real one.
 
 ## Errors
 
@@ -52,7 +52,7 @@ The call:
 The answer:
 
 ```text
-Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.
+Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2. The supports carry 2000 N in all (0, 0, 2000): that must be the load you meant.
 {"study":"Study 1 - Static Stress",
 "id":"SimStudy",
 "solved":true,
@@ -86,7 +86,8 @@ Lowest safety factor 1.27 at (6.121, 26.13, 10) mm on Body1: below 2.
 "Worst aspect ratio":"5.3",
 "Elements over the aspect ratio limit":"0",
 "Mesher":"Gmsh"}},
-"solve_seconds":0.6}
+"solve_seconds":0.4,
+"worth":{"peak_at_support":null,"peak_in_sharp_corner":false,"supports_carry":{"total_n":1999.9997520000024,"xyz_n":[-2.3900000201138027e-05,0.00010369999988313339,1999.9997519999997]}}}
 ```
 
 ## More argument examples

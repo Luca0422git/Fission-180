@@ -284,7 +284,9 @@ def copies_that_move():
     # picked again on the copy that is left (the dialog's OK)
     step = _pattern(doc)
     sketch = made[0]
-    sketch.AttachmentSupport = [(step, _named(step.Shape, "Face", _top(V(70, 0, 18))))]
+    from fission180 import sketch_plane
+
+    sketch_plane.place(sketch, (step, _named(step.Shape, "Face", _top(V(70, 0, 18)))))
     doc.recompute()
     _print(_there(_stands(sketch), V(70, 0, 0)), "picked again on copy 1: %s" % _stands(sketch))
     _set(doc, "row", quantity=4)

@@ -714,7 +714,9 @@ def _extra_annotation(args, problems):
         problems.append("%s needs text" % kind)
     if (kind == "sketch") != ("shapes" in args):
         problems.append("sketch needs shapes (and only sketch takes them)")
+    # (bends are of one view most often: the only one is taken, drawing_actions._only_view)
     on_the_sheet = ("text", "sketch", "revision_table", "configuration_table", None)
+    on_the_sheet += ("bend_table", "bend_note", "center_marks")
     if kind not in on_the_sheet and "view" not in args:
         problems.append("%s needs view" % kind)
     if kind == "leader" and "pick" not in args:

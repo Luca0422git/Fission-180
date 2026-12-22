@@ -92,9 +92,31 @@ def _check_bbox(step, feature):
         )
 
 
+def _name_body(feature):
+    """The body of a part the AI put in is called after its component ("Body1" said nothing, and
+    the AI's next change was refused until it had given it a name of its own)."""
+    from fission180 import hardware
+
+    body, component = hardware.body_of(feature), hardware.component_of(feature)
+    if body is not None and component is not None and body.Label.startswith("Body"):
+        body.Label = "%s body" % component.Label
+
+
+def _name_body(feature):
+    """The body of a part the AI put in is called after its component ("Body1" said nothing, and
+    the AI's next change was refused until it had given it a name of its own)."""
+    from fission180 import hardware
+
+    body, component = hardware.body_of(feature), hardware.component_of(feature)
+    if body is not None and component is not None and body.Label.startswith("Body"):
+        body.Label = "%s body" % component.Label
+
+
 def _settle(self, step, feature):
     from fission180 import hardware
 
+    if step["op"] == "sf_hardware":
+        _name_body(feature)
     self.doc.recompute()
     for obj in (feature, hardware.hole_of(feature)):
         if obj is None:
