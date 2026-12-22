@@ -124,26 +124,50 @@ def fill_colours(packed, faces, order, out, by_corner=False):
 # -- a selection box on the screen ----------------------------------------------------------------
 def on_screen(points, matrix, width, height):
     """(n, 2) pixels of points: `matrix` is the camera's (Coin's order: the point times the
-    matrix), its square from -1 to 1 the view of width by height pixels."""
+    matrix), its square from -1 to 1 the view of width by height pixels. A point behind the
+    eye is nowhere: not a number, which is inside no box."""
     np = _np()
     p, m = np.asarray(points, dtype=np.float64), np.asarray(matrix, dtype=np.float64)
-    out = p @ m[:3, :3] + m[3, :3]
+    out = p @ m[:3, :2] + m[3, :2]
     depth = p @ m[:3, 3] + m[3, 3]
-    out = out[:, :2] / np.where(np.abs(depth) > 1e-12, depth, 1e-12)[:, None]
+    depth[depth < 1e-12] = np.nan
+    out /= depth[:, None]
     return (out + 1.0) * 0.5 * np.array([width, height], dtype=np.float64)
+
+
+def corners(points):
+    """The eight corners of the box round some points."""
+    np = _np()
+    ends = (points.min(axis=0), points.max(axis=0))
+    return np.array([[ends[i][0], ends[j][1], ends[k][2]]
+                     for i in (0, 1) for j in (0, 1) for k in (0, 1)], dtype=np.float64)
+
+
+def _outer(p, ways=16):
+    """The points that can be corners of the shape around all of them: those outside the
+    polygon of the farthest points in `ways` directions (nearly all lie inside it)."""
+    np = _np()
+    x, y = p[:, 0], p[:, 1]
+    far = []
+    for turn in np.arange(ways) * (2 * np.pi / ways):
+        far.append(int(np.argmax(x * np.cos(turn) + y * np.sin(turn))))
+    ring = p[far]
+    out = np.zeros(len(p), dtype=bool)
+    out[far] = True
+    for (x0, y0), (x1, y1) in zip(ring, np.roll(ring, -1, axis=0)):
+        if x0 != x1 or y0 != y1:
+            out |= (x1 - x0) * (y - y0) - (y1 - y0) * (x - x0) < 0
+    return p[out]
 
 
 def rim(screen):
     """The corners of the smallest polygon without dents around screen points, in order."""
     np = _np()
     p = np.asarray(screen, dtype=np.float64)
-    if len(p) > 1000:  # only the outermost points of 720 directions can be corners that count
-        turn = np.linspace(0, 2 * np.pi, 720, endpoint=False)
-        far = set()
-        for first in range(0, 720, 8):
-            ways = np.stack((np.cos(turn[first:first + 8]), np.sin(turn[first:first + 8])))
-            far.update(np.argmax(p @ ways, axis=0).tolist())
-        p = p[sorted(far)]
+    if len(p) > 1000:
+        p = _outer(p)
+    if len(p) > 5000:
+        p = _outer(p, 128)
     points = sorted(set(map(tuple, p.tolist())))
     if len(points) < 3:
         return points
@@ -173,6 +197,29 @@ def _inside(screen, poly):
     return inside
 
 
+def _upright(poly):
+    """A plain box (a lasso is not one)."""
+    return len(poly) == 4 and len({p[0] for p in poly}) == 2 == len({p[1] for p in poly})
+
+
+def boxed_early(screen, poly):
+    """What the corners of the box round a body tell about a selection box: True (it holds
+    the whole body), False (it is nowhere near), None (look at the body itself)."""
+    from . import selection_core
+
+    np = _np()
+    if not np.isfinite(screen).all():
+        return None
+    square = np.asarray(poly, dtype=np.float64)
+    low, high = square.min(axis=0), square.max(axis=0)
+    least, most = screen.min(axis=0), screen.max(axis=0)
+    if (least > high).any() or (most < low).any():
+        return False
+    if selection_core.element_selected(rim(screen), [], poly, "window"):
+        return True
+    return None
+
+
 def boxed(screen, faces, poly, crossing):
     """Whether a selection box (a polygon of screen points) takes a mesh: it holds all of it,
     or, `crossing`, touches any triangle."""
@@ -181,12 +228,18 @@ def boxed(screen, faces, poly, crossing):
     np = _np()
     if not len(faces):
         return False
-    if not crossing:
-        return selection_core.element_selected(rim(screen), [], poly, "window")
     square = np.asarray(poly, dtype=np.float64)
     low, high = square.min(axis=0), square.max(axis=0)
+    if not crossing:
+        if not ((screen.min(axis=0) >= low).all() and (screen.max(axis=0) <= high).all()):
+            return False
+        if _upright(poly):
+            return True
+        return selection_core.element_selected(rim(screen), [], poly, "window")
     near = screen[((screen >= low) & (screen <= high)).all(axis=1)]
-    if _inside(near, poly).any():
+    if len(near) and _upright(poly):
+        return True
+    if _inside(near[:: max(1, len(near) // 5000)], poly).any() or _inside(near, poly).any():
         return True
     # no corner in the box: a triangle's side through it, or the box inside one triangle
     f = np.asarray(faces)

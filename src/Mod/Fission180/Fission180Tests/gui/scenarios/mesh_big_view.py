@@ -253,10 +253,21 @@ def corners(size):
     return [V(x, y, z) for x in (-size, size) for y in (-size, size) for z in (-size, size)]
 
 
-def c_box(points, crossing):
+def c_box(points, crossing, most=None):
+    """A selection box round 3D points; it may look at `most` of the body's points."""
+
     def step():
+        from fission180 import mesh_fast_core as core
+
+        looked, was = [], core.on_screen
+        core.on_screen = lambda spots, *rest: looked.append(len(spots)) or was(spots, *rest)
         Gui.Selection.clearSelection()
-        p.box_around(points, margin=4, crossing=crossing)
+        try:
+            p.box_around(points, margin=4, crossing=crossing)
+        finally:
+            core.on_screen = was
+        if most is not None:
+            h.check("a box round a big body looks at few points", 0 < sum(looked) <= most, looked)
 
     step.__name__ = "c_box_%s" % ("crossing" if crossing else "window")
     return step
@@ -502,7 +513,7 @@ def i_off():
 h.run(
     "mesh_big_view",
     [i.new_design("MeshBig"), a_make, a_check, b_plain, b_modes, b_section, b_groups, b_clear,
-     c_pick, c_click, c_check, c_box(corners(R), False), c_boxed("a window round it", True),
+     c_pick, c_click, c_check, c_box(corners(R), False, most=20), c_boxed("a window round it", True),
      c_box([V(0, 0, 0), V(0, 0, 3 * R)], False), c_boxed("a window over half of it", False),
      c_box([V(0, 0, 0.8 * R), V(0, 0, 3 * R)], True), c_boxed("a crossing over its top", True),
      c_all_off, c_box(corners(R), False), c_boxed("all mesh bodies hidden", False), c_all_on,

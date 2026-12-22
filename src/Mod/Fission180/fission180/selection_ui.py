@@ -1295,21 +1295,31 @@ def _mesh_elements(doc, view, to_screen, poly, crossing):
             if numbers is None or not len(numbers[1]):
                 continue
             points, faces = numbers
-            place = mesh.global_placement(obj).toMatrix().A
-            turn = [[place[4 * i + k] for i in range(3)] for k in range(3)]
-            points = points.astype(float) @ turn + [place[3], place[7], place[11]]
+            place = mesh.global_placement(obj)
             if camera is None:
                 camera = _camera_matrix(view)
-            screen = fast.on_screen(points, *camera)
-            there = to_screen(App.Vector(*points[0]))
-            if abs(there[0] - screen[0][0]) > 1.5 or abs(there[1] - screen[0][1]) > 1.5:
+            a = place.toMatrix().A
+            matrix = [  # the body's placement, then the camera
+                [sum(a[4 * k + i] * camera[0][k][j] for k in range(4)) for j in range(4)]
+                for i in range(4)
+            ]
+            some = points[faces[:: max(1, len(faces) // 60)]].mean(axis=1).tolist()
+            samples = [place.multVec(App.Vector(*p)) for p in some]
+            there, here = to_screen(samples[0]), fast.on_screen(some[:1], matrix, *camera[1:])[0]
+            if max(abs(there[0] - here[0]), abs(there[1] - here[1])) > 1.5:
                 warn("selection box: %s is not where it was expected" % obj.Label)
                 continue
-            if not fast.boxed(screen, faces, poly, crossing):
+            # most often the box round the body tells; millions of points need no look then
+            taken = fast.boxed_early(
+                fast.on_screen(fast.corners(points), matrix, *camera[1:]), poly
+            )
+            if taken is None:
+                screen = fast.on_screen(points, matrix, *camera[1:])
+                taken = fast.boxed(screen, faces, poly, crossing)
+            if not taken:
                 continue
             el = _Element(doc.Name, obj.Name, "", obj, "", "bodies")
-            some = faces[:: max(1, len(faces) // 60)]  # (seen if any of these shows)
-            el.samples = [App.Vector(*p) for p in points[some].mean(axis=1)]
+            el.samples = samples  # (seen if any of these shows)
             found.append(el)
         except Exception as exc:
             warn("selection box: %s: %s" % (obj.Label, exc))

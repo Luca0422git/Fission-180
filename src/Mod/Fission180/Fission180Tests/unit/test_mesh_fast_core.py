@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """mesh_fast_core: the order, the pieces and the check of a big mesh, without FreeCAD."""
 
+import math
 import unittest
 
 import numpy as np
@@ -163,13 +164,51 @@ class Box(unittest.TestCase):
         self.assertTrue(self.takes(square(49, 49, 51, 57), True, ring))
 
     def test_the_rim_of_many_points(self):
-        spots = np.random.default_rng(3).normal(size=(5000, 2))
+        spots = np.random.default_rng(3).normal(size=(50000, 2))
         spots /= np.maximum(1.0, np.linalg.norm(spots, axis=1))[:, None]
+        spots *= np.random.default_rng(4).random((50000, 1)) ** 0.5
+        self.assertLess(len(core._outer(spots)), 5000)  # (the slow part looks at these only)
         rim = np.array(core.rim(spots))
-        self.assertLess(len(rim), 721)
-        for k in range(2):
-            self.assertEqual(rim[:, k].max(), spots[:, k].max())
-            self.assertEqual(rim[:, k].min(), spots[:, k].min())
+        along = np.roll(rim, -1, axis=0) - rim
+        for corner, side in zip(rim, along):  # no point lies outside any side
+            off = spots - corner
+            self.assertGreater((side[0] * off[:, 1] - side[1] * off[:, 0]).min(), -1e-9)
+
+    def test_a_plain_box_does_no_rim_and_no_triangle(self):
+        """(Written first with a rim for every box: 54 s round 4 million triangles.)"""
+        slow = []
+        was, core.rim = core.rim, lambda p: slow.append(len(p)) or was(p)
+        try:
+            self.assertTrue(self.takes(square(39, 39, 61, 61), False))
+            self.assertFalse(self.takes(square(39, 39, 59, 61), False))
+            self.assertTrue(self.takes(square(58, 49, 80, 51), True))
+        finally:
+            core.rim = was
+        self.assertEqual(slow, [])
+
+    def test_a_lasso(self):
+        ring = [(50 + 12 * math.cos(t / 10), 50 + 12 * math.sin(t / 10)) for t in range(63)]
+        self.assertTrue(self.takes(ring, False))
+        self.assertTrue(self.takes(ring, True))
+        self.assertFalse(self.takes([(x - 5, y) for x, y in ring], False))
+        self.assertTrue(self.takes([(x - 5, y) for x, y in ring], True))
+        self.assertFalse(self.takes([(x - 40, y) for x, y in ring], True))
+
+    def test_the_box_round_the_body_tells_first(self):
+        points = np.concatenate((self.screen, self.screen[:, :1]), axis=1)
+        eight = core.corners(points)[:, :2]
+        self.assertIs(core.boxed_early(eight, square(39, 39, 61, 61)), True)
+        self.assertIs(core.boxed_early(eight, square(70, 70, 90, 90)), False)
+        self.assertIsNone(core.boxed_early(eight, square(39, 39, 59, 61)))
+        self.assertIsNone(core.boxed_early(eight * np.nan, square(39, 39, 61, 61)))
+
+    def test_behind_the_eye(self):
+        eye = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 1], [0, 0, 0, 0]]  # (depth: z itself)
+        spots = core.on_screen([(0, 0, 5), (0, 0, -5)], eye, 100, 100)
+        self.assertEqual(spots[0].tolist(), [50, 50])
+        self.assertTrue(np.isnan(spots[1]).all())
+        faces = np.array([[0, 1, 1]])
+        self.assertFalse(core.boxed(spots, faces, square(0, 0, 100, 100), False))
 
     def test_a_camera(self):
         shift = [[0.1, 0, 0, 0], [0, 0.2, 0, 0], [0, 0, 1, 0], [0.5, 0, 0, 1]]
