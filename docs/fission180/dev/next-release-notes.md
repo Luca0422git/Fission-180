@@ -39,11 +39,11 @@ number, move it to the top of `CHANGELOG.md`, check each line against the build,
 Project to Surface with a preview. A finished sketch can show its dimensions. In a 3D sketch, drag the balls of the
 manipulator to draw on a slanted plane.
 
-**Solid and surface:** Loft follows any number of rails and can close smoothly; drag the balls on its profiles to
-take out a twist. Patch takes inner curves and a Tangency Weight. Surface Extrude with a taper from a slanted
-face. Sizes of boxes, cylinders, spheres and tori in Change Parameters. Double-click a face to edit the step
-that made it. Fillets and chamfers keep both pieces of an edge cut in two. Display Detail Control. The part follows
-while you type in the box beside an arrow.
+**Solid and surface:** Loft follows any number of rails and can close smoothly; drag the balls on its profiles to take
+out a twist; rails may run into one point. Patch takes inner curves and a Tangency Weight. Surface Extrude with a
+taper from a slanted face. Sizes of boxes, cylinders, spheres and tori in Change Parameters. Double-click a face to
+edit the step that made it. Fillets and chamfers keep both pieces of an edge cut in two. Display Detail Control. The
+part follows while you type in the box beside an arrow.
 
 **Construct and parameters:** patterns and mirrors of construction planes, axes and points. User Coordinate System has
 its own dialog. A text parameter can choose: `if(Length < 20 mm; 'Short'; 'Long')`. Change Parameters sorts, and lists
@@ -59,7 +59,8 @@ and its face can be changed in Edit Flat Pattern. Bend tables and bend notes giv
 **Mesh:** Reduce and Remesh on the face groups you click; Shift+F shows the groups; Direct Edit has its own tab;
 Move/Copy, copy and paste, Curvature Map; Insert Mesh opens PLY. Direct Edit, Erase and Fill and face groups answer
 quickly on meshes with millions of triangles, and Undo no longer works a mesh step out again. A mesh that is too big for
-Convert Mesh is refused with what to do about it; a scan of 4 million triangles, reduced first, now becomes a solid.
+Convert Mesh is refused with what to do about it; a scan of 4 million triangles, reduced first, now becomes a solid. A
+mesh body can have a Physical Material.
 
 **Assemble:** cut and paste into another component, copy a component into another open design, scale a whole
 component, pin a component, mirrored and nested copies that follow, Save Copy As with its joints.
@@ -126,6 +127,9 @@ used in an empty design say in plain words what is missing.
 - Thickness refuses the walls that crashed or froze the program, and says what to change.
 - Sketch: mirrors, patterns and circles inside each other keep their shape when you drag or change a size. Drawing a
   shape twice on the same spot leaves no hidden second one. A selection box takes 3D curves too.
+- Lofts along rails no longer ripple when their profiles are straight. Lofts in saved designs keep their shape.
+- Center of Mass and mass of free-form bodies are exact.
+- A look given to a body or face shows on every copy of its component.
 - Extrude reacts much faster on outlines of lofted parts (23 seconds became 1 on a hard one).
 - Joints come back when a configuration brings their body back.
 - A Derive follows a parameter you rename in its design (renamed from this version on), and a sketch text copied into
