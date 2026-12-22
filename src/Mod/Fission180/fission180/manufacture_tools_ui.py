@@ -230,6 +230,28 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         form = self._page("Cutting Data")
         cutting = self.tool["cutting"]
         scale = self._scale()
+        # Fusion's presets: the tool's own data, and a set of it for each material one cuts
+        self._shown_preset = core.CUSTOM_PRESET
+        self._combo(form, "preset", "Preset", [(core.CUSTOM_PRESET, "The tool's own")], "")
+        self.fields["preset"].setToolTip(
+            "The values below belong to this one. Operations pick it on their Tool tab"
+        )
+        row = QtWidgets.QHBoxLayout()
+        self.preset_buttons = {}
+        for key, label, tip, run in (
+            ("new", "New...", "Keep the values below as a preset of its own", self.new_preset),
+            ("rename", "Rename...", "Give this preset another name", self.rename_preset),
+            ("delete", "Delete", "Take this preset away", self.delete_preset),
+        ):
+            button = QtWidgets.QPushButton(label)
+            button.setObjectName("Fission180CamPreset_" + key)
+            button.setToolTip(tip)
+            button.clicked.connect(lambda _on=False, run=run: run())
+            row.addWidget(button)
+            self.preset_buttons[key] = button
+        form.addRow(row)
+        self._fill_presets()
+        self.fields["preset"].currentIndexChanged.connect(self._preset_changed)
         for key, label, suffix, length in self.CUTTING:
             value = cutting[key] / scale if length else cutting[key]
             self._spin(form, "cut_" + key, label, value, 0.0, 1000000.0, 4 if length else 0, suffix)
@@ -252,6 +274,106 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         )
         suggest.clicked.connect(self._suggest)
         form.addRow(suggest)
+
+    # -- presets of one's own ------------------------------------------------------------------
+    def _fill_presets(self, key=None):
+        box = self.fields["preset"]
+        box.blockSignals(True)
+        try:
+            box.clear()
+            box.addItem("The tool's own", core.CUSTOM_PRESET)
+            for row in self.tool["presets"]:
+                box.addItem(row["name"], core.OWN_PRESET + row["name"])
+            box.setCurrentIndex(max(0, box.findData(key if key else core.CUSTOM_PRESET)))
+        finally:
+            box.blockSignals(False)
+        self._shown_preset = box.currentData()
+        for name in ("rename", "delete"):
+            self.preset_buttons[name].setEnabled(bool(self._shown_preset))
+
+    def _shown_cutting(self):
+        """The values in the fields, in mm."""
+        scale = core.MM_PER_IN if self.fields["unit"].currentData() == "in" else 1.0
+        out = {}
+        for key, _label, _suffix, length in self.CUTTING:
+            value = self.fields["cut_" + key].value()
+            out[key] = value * scale if length else value
+        out["coolant"] = self.fields["cut_coolant"].currentData()
+        return out
+
+    def _keep_shown(self):
+        """The values in the fields go to the preset they belong to."""
+        shown = self._shown_cutting()
+        made = core.own_preset(self.tool, self._shown_preset)
+        if made is not None:
+            made["cutting"] = shown
+        elif not self._shown_preset:
+            self.tool["cutting"] = shown
+
+    def _show_cutting(self, cutting):
+        scale = core.MM_PER_IN if self.fields["unit"].currentData() == "in" else 1.0
+        for key, _label, _suffix, length in self.CUTTING:
+            self.fields["cut_" + key].setValue(cutting[key] / scale if length else cutting[key])
+        box = self.fields["cut_coolant"]
+        box.setCurrentIndex(max(0, box.findData(cutting.get("coolant", "disabled"))))
+
+    def _preset_changed(self, *_a):
+        try:
+            self._keep_shown()
+            key = self.fields["preset"].currentData()
+            self._fill_presets(key)
+            made = core.own_preset(self.tool, key)
+            self._show_cutting(made["cutting"] if made else self.tool["cutting"])
+        except Exception as exc:
+            warn("tool editor: %s" % exc)
+
+    def _ask(self, title, label, text=""):
+        name, ok = QtWidgets.QInputDialog.getText(self, title, label, text=text)
+        return name if ok else None
+
+    def new_preset(self, name=None):
+        """The values shown, kept as a new preset (`name`: tests; else it is asked)."""
+        try:
+            if name is None:
+                name = self._ask("New Preset", "Name of the preset (for example the material)")
+            if name is None:
+                return
+            if core.own_preset(self.tool, core.OWN_PRESET + str(name).strip()):
+                raise core.CamError("This tool has a preset called %s already." % name.strip())
+            shown = self._shown_cutting()
+            self.tool = core.add_preset(self.tool, name, shown)
+            self._fill_presets(core.OWN_PRESET + name.strip())
+            self.message.setText("")
+        except core.CamError as exc:
+            self.message.setText(str(exc))
+        except Exception as exc:
+            warn("tool editor: %s" % exc)
+
+    def rename_preset(self, name=None):
+        try:
+            key = self._shown_preset
+            if name is None:
+                name = self._ask("Rename Preset", "New name", str(key)[len(core.OWN_PRESET) :])
+            if name is None:
+                return
+            self._keep_shown()
+            self.tool = core.rename_preset(self.tool, key, name)
+            self._fill_presets(core.OWN_PRESET + name.strip())
+            self.message.setText("")
+        except core.CamError as exc:
+            self.message.setText(str(exc))
+        except Exception as exc:
+            warn("tool editor: %s" % exc)
+
+    def delete_preset(self):
+        try:
+            self.tool = core.delete_preset(self.tool, self._shown_preset)
+            self._fill_presets()
+            self._show_cutting(self.tool["cutting"])
+        except core.CamError as exc:
+            self.message.setText(str(exc))
+        except Exception as exc:
+            warn("tool editor: %s" % exc)
 
     def _post(self):
         form = self._page("Post Processor")
@@ -298,11 +420,12 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
             keys += ["cut_" + k for k, _l, _s, length in self.CUTTING if length]
             for key in keys:
                 self.fields[key].setValue(self.fields[key].value() * factor)
-            self.tool["unit"] = new
+            self.tool["unit"] = new  # (what is kept is in mm)
         except Exception as exc:
             warn("tool editor: %s" % exc)
 
     def read(self):
+        self._keep_shown()  # (the values belong to the preset that is shown)
         tool = core.merge(self.tool, None)
         scale = core.MM_PER_IN if self.fields["unit"].currentData() == "in" else 1.0
         for key in ("name", "vendor", "product_id", "comment"):
@@ -323,10 +446,6 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
             "diameter": self.fields["holder_diameter"].value() * scale,
             "length": self.fields["holder_length"].value() * scale,
         }
-        for key, _label, _suffix, length in self.CUTTING:
-            value = self.fields["cut_" + key].value()
-            tool["cutting"][key] = value * scale if length else value
-        tool["cutting"]["coolant"] = self.fields["cut_coolant"].currentData()
         if tool["type"] == "ball":
             tool["corner_radius"] = tool["diameter"] / 2.0
         for key in ("preset", "own_cutting"):  # (of the operation it came from)
