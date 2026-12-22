@@ -2,13 +2,9 @@
 
 ## Next
 
-1. Document Settings of a drawing (text height, precision, zeros, units, dual units, line widths,
-   projection) with its dialog, defaults for new drawings, AI tool.
-2. Dimension dialog: Zeros, units shown, Alternate Units and their precision.
-3. Title block: a person's own fields can be typed; a logo.
-4. A design that changes after its drawing was made: 20 cases by script, before and after.
-5. What comes out: PDF, DXF, SVG, CSV, print against the sheet.
-6. Golden models and every drawing scenario once on the final code; report to the parent session.
+1. A design that changes after its drawing was made: 20 cases by script, before and after.
+2. What comes out: PDF, DXF, SVG, CSV, print against the sheet.
+3. Golden models and every drawing scenario once on the final code; report to the parent session.
 
 ## Sources
 
@@ -23,13 +19,29 @@ What no excerpt says is marked "unconfirmed".
 
 | # | What | Fusion | Fission 180 before | State |
 | --- | --- | --- | --- | --- |
-| 1 | Text height of the whole drawing | Document Settings > text height group small / medium / large or custom, 1.8 to 7 mm | none; dimensions 5 mm and notes 3.5 mm | open |
-| 2 | Linear and angular precision of the whole drawing | 0 to 8 decimals | only one dimension at a time, 0 to 4 | open |
-| 3 | Leading zeros, trailing zeros, units shown | drawing-wide, and per dimension (Zeros/Units) | none | open |
-| 4 | Alternate units | Dimension dialog > Alternate Units with its own precision | none | open |
-| 5 | A title block field a person added | typed like the others | could be laid out, never typed (the Title Block dialog lists only the standard fields) | open |
-| 6 | A logo in the title block | Insert > Image while editing the title block | none | open |
-| 7 | Projection angle apart from the standard | a preference and a document setting | fixed by the standard | open |
-| 8 | Line width group | Document Settings, with thin / medium / thick | fixed | open |
-| 9 | Defaults for new drawings | Preferences > Drawing | ISO / ASME by the design's units, nothing kept | open |
+| 1 | Text height of the whole drawing | Document Settings > text height group small / medium / large or custom, 1.8 to 7 mm | none; dimensions 5 mm and notes 3.5 mm | built |
+| 2 | Linear and angular precision of the whole drawing | 0 to 8 decimals | only one dimension at a time, 0 to 4 | built |
+| 3 | Leading zeros, trailing zeros, units shown | drawing-wide, and per dimension (Zeros/Units) | none | built |
+| 4 | Alternate units | Dimension dialog > Alternate Units with its own precision | none | built |
+| 5 | A title block field a person added | typed like the others | could be laid out, never typed (the Title Block dialog lists only the standard fields) | built |
+| 6 | A logo in the title block | Insert > Image while editing the title block | none | built |
+| 7 | Projection angle apart from the standard | a preference and a document setting | fixed by the standard | built |
+| 8 | Line width group | Document Settings, with thin / medium / thick | fixed | built |
+| 9 | Defaults for new drawings | Preferences > Drawing | ISO / ASME by the design's units, nothing kept | built |
 | 10 | Arrange Dimensions, Create Sketch on a sheet | yes | built on another branch | left alone |
+
+Built (2026-12-22): MODIFY > Document Settings (also a sheet tab's and the browser drawing's
+right-click menu, Command Search, the AI's `drawing_sheet` action `document_settings`):
+`fission180/drawing_settings.py`, `drawing_settings_ui.py`. The Dimension dialog's Leading zeros,
+Trailing zeros, Units, Alternate units and Alternate precision. Create Drawing's Projection. The
+Title Block dialog's own fields and Logo. Checks: `headless/drawing_settings_check.py` (31),
+`gui/scenarios/drawing_document_settings.py`, `unit/test_drawing_dims_core.py`.
+
+Chosen here, unconfirmed against Fusion: the names' heights (small 2.5, medium 3.5, large 5 mm);
+the second unit in square brackets behind the value (ASME Y14.5's way); drawing-wide Alternate
+units (Fusion has it per dimension, no excerpt says drawing-wide); a drawing made before this
+keeps its look (dimensions 5 mm) until its Document Settings are changed.
+
+Still different: Fusion's dimension format Fractional / Architectural for inches; the font; text
+height of tables, of view labels and section letters; hole notes keep their own decimals; the AI
+cannot fill a title block field a person added, nor choose a logo; a DXF (R12) has no logo.

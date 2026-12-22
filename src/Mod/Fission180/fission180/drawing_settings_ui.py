@@ -71,7 +71,7 @@ class DocumentSettingsPanel(DrawingPanel):
             "Units after the value (12 %s)" % units, "Fission180SettingsUnits", now["units_shown"]
         )
         self.alternate = _box(
-            "Alternate units: %s too, in brackets" % other,
+            "Alternate units in brackets (%s)" % other,
             "Fission180SettingsAlternate",
             now["alternate"],
         )
