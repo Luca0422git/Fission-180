@@ -490,6 +490,7 @@ def _doubted(summary, verdict):
     from ... import simulation_balance
 
     doubt = simulation_balance.sentence(summary.get("balance")) or summary.get("moves_far")
+    doubt = doubt or _core().linear_doubt(summary.get("mesh"))
     return "NOT TO BE TRUSTED YET: %s As it was solved: %s" % (doubt, verdict) if doubt else verdict
 
 

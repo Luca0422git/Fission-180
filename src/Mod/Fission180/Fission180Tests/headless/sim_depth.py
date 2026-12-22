@@ -284,6 +284,21 @@ def angle_follows():
     App.closeDocument(doc.Name)
 
 
+def linear_elements():
+    """A bar bent by 100 N, solved with 4-node elements: its stress is a quarter of M c / I, and
+    the result says it is not to be trusted; with 10-node elements it does not."""
+    doc = App.newDocument("SimLinear")
+    bar = make_body(doc, Part.makeBox(200, 10, 10), "Bar")
+    study = study_of(doc, bar)
+    load(study, "force", [face(bar, "x", 200)], magnitude=100, direction="vector", vector=[0, 0, -1])
+    for order, doubted in (("linear", True), ("parabolic", False)):
+        sim.set_settings(study, {"mesh": {"order": order}})
+        sim.solve(study)
+        said = results.doubt(study)
+        check(("Parabolic" in said) == doubted, "I: %s elements: the result says so" % order, said)
+    App.closeDocument(doc.Name)
+
+
 def moves_far():
     """A 300 x 20 x 1 mm steel strip, 4 N at its tip: F L^3 / (3 E I) with E 210000 and I 20 / 12
     is 103 mm, a third of its length: no result to call fine."""
@@ -336,7 +351,7 @@ def of_a_configuration():
 
 
 def main():
-    for step in (balance, out_of_balance, new_loads, basis_per_body, angle_follows, moves_far, of_a_configuration, glued_across_a_gap):
+    for step in (balance, out_of_balance, new_loads, basis_per_body, angle_follows, linear_elements, moves_far, of_a_configuration, glued_across_a_gap):
         try:
             step()
         except Exception as exc:

@@ -1914,6 +1914,20 @@ def bends_that_far(moved, strain, size):
 MOVES_SOME, MOVES_FAR = 0.1, 0.2  # of the model's size (a cantilever's tip: 1 % and 4 % off)
 
 
+LINEAR_DOUBT = (
+    "Linear elements bend far too little: where a part bends, the real stress can be four times "
+    "what is shown here, and the safety factor a quarter. Solve again with Parabolic elements "
+    "(Study Settings > Mesh) before you trust it."
+)
+
+
+def linear_doubt(mesh):
+    """What to say about results solved with 4-node elements ("" for the others). The pre-check
+    says it too, but the result went on to call a safety factor fine (sim_formulas: a bending
+    stress 75 % too low with the mesh a new study has)."""
+    return LINEAR_DOUBT if (mesh or {}).get("order") == "linear" else ""
+
+
 def moves_far(moved, size):
     """(why these results are not to be trusted, a remark), either "": a linear study works out
     every force and arm on the shape before it bends. The tip of a long strip "went" 107 mm
@@ -2564,8 +2578,8 @@ def precheck(summary):
         out.append(
             (
                 "warning",
-                "Linear elements are much too stiff where a part bends: a beam bends about half "
-                "as much as it should at the default mesh size. Use Parabolic (the default) "
+                "Linear elements are much too stiff where a part bends: with the default mesh a "
+                "beam bends less than half as much as it should. Use Parabolic (the default) "
                 "unless the mesh is very fine.",
             )
         )
