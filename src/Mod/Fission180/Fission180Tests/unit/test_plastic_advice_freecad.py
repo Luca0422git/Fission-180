@@ -33,7 +33,7 @@ class DesignAdviceOnBigParts(unittest.TestCase):
     def test_every_check_ran(self):
         done = re.search(r"advice check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertEqual(int(done.group(1)), 8, self.output[-2000:])
+        self.assertEqual(int(done.group(1)), 12, self.output[-2000:])
 
     def test_every_check_passed(self):
         bad = re.findall(r"advice check BAD (.*)", self.output)

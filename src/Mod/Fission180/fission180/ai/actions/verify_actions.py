@@ -304,11 +304,12 @@ def _components_and_joints(doc, info):
     from .. import assembly_facts as facts
 
     try:
-        from ... import components
+        from ... import bodies, components
 
         comps = components.list_components(doc)
         if comps:
-            info["components"] = [facts.component_row(doc, c) for c in comps]
+            gone = bodies.unlisted(doc)
+            info["components"] = [facts.component_row(doc, c, gone) for c in comps]
     except Exception:
         pass
     try:
