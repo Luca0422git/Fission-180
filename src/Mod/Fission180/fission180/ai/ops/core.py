@@ -283,6 +283,12 @@ class Builder:
             return
         found = bodies.solid_bodies(self.doc, visible_only=True) or bodies.solid_bodies(self.doc)
         found = [b for b in found if b.Tip is not None and not b.Tip.Shape.isNull()]
+        # (never the original of a rebuild that is going on: a hole asked for before the rebuilt
+        # body had its base was drilled into the part being copied, 2026-12-22)
+        from fission180 import rebuild
+
+        originals = {getattr(ref, "SourceName", "") for ref in rebuild.active_references(self.doc)}
+        found = [b for b in found if b.Name not in originals]
         if not found:
             raise BuildError("there is no solid yet to %s" % what)
         if len(found) > 1:
@@ -501,11 +507,7 @@ class Builder:
         stays +Y, as on the plane itself (its own normal, -Y, points into the part)."""
         from fission180 import extrude
 
-        if extrude.FRONT not in sketch.PropertiesList:
-            sketch.addProperty("App::PropertyBool", extrude.FRONT, "Fission180",
-                               "Plus is away from the front, as in Fusion", 0)  # fmt: skip
-            sketch.setEditorMode(extrude.FRONT, 2)
-        setattr(sketch, extrude.FRONT, True)
+        extrude.mark_front(sketch)
 
     def op_extrude(self, step):
         """Fission 180's Fusion-style Extrude (fission180/extrude.py), as the E command builds it."""
@@ -800,6 +802,30 @@ class Builder:
             )
         return feature
 
+    def _pull_thread(self, step, base, names):
+        """The faces of a modeled thread: its Thread step moves them (thread_pull.py)."""
+        from fission180 import thread_pull
+        from fission180.thread import ThreadError
+
+        try:
+            found = thread_pull.find(base, [base.Shape.getElement(name) for name in names])
+        except ThreadError as exc:
+            raise BuildError("press_pull %r: %s" % (step["id"], exc))
+        if found is None:
+            return None
+        feature = thread_pull.pull(found, step["distance"])
+        self.objects[step["id"]] = feature
+        self.ops[step["id"]] = "thread"
+        self._recompute(step, feature)
+        notes = getattr(self, "notes", None)
+        if isinstance(notes, list):
+            notes.append(
+                "%s makes its thread with %s moved %g mm (no step of its own)."
+                % (feature.Label, found.words(), feature.FaceOffset.Value)
+                + (" Its %d threads all moved." % found.threads if found.threads > 1 else "")
+            )
+        return feature
+
     def op_press_pull(self, step):
         """Fission 180's Press/Pull, exactly as the Q command builds it."""
         from fission180 import presspull, presspull_core
@@ -807,6 +833,9 @@ class Builder:
         base = self._tip()
         if "faces" in step:
             names = selectors.select(base.Shape, step["faces"], "faces")
+            pulled = self._pull_thread(step, base, names)
+            if pulled is not None:
+                return pulled
             # (wave 8) offset_face: Offset Face's step (the same code, its own name)
             kind = "OffsetFace" if step.get("offset_face") else "PressPull"
             obj = presspull.make(self.body, base, names, step["distance"], step["id"], kind)
@@ -947,6 +976,12 @@ class Builder:
         # {"name": "angle", "value": 70, "unit": "deg"} left a 70 mm "angle" and "70 deg"
         # was refused as "an angle, not a length".
         unit = step.get("unit")
+        if unit is not None and step.get("several"):
+            unit = _unit_typed(text) or unit  # (one unit for all of them, but "70 deg")
+        texts = parameters.parameters_text.names(self.doc)
+        if unit == "text" or (unit is None and name in texts):
+            self._text_parameter(name, text, step.get("comment", ""))
+            return
         if unit is None:
             unit = _unit_typed(text)
             if name in parameters.user_names(self.doc):
@@ -955,9 +990,9 @@ class Builder:
                 lengths = parameters.core.LENGTH_UNITS
                 if unit in lengths and now in lengths:
                     unit = None
-        if unit == "text" or (unit is None and name in parameters.parameters_text.names(self.doc)):
-            self._text_parameter(name, text, step.get("comment", ""))
-            return
+            elif unit is None and isinstance(step["value"], str):
+                # (a text without a unit is in the design's units, as in every other tool)
+                unit = parameters.design_unit(self.doc)
         if unit is not None and unit not in core_units():
             raise BuildError(
                 "unit %r is not one Fission 180 knows: use mm, cm, m, in, ft, deg, rad, "
@@ -968,6 +1003,8 @@ class Builder:
             if unit is not None and unit != parameters.unit_of_parameter(self.doc, name):
                 parameters.set_unit(self.doc, name, unit)
             parameters.set_user(self.doc, name, text)
+            if "comment" in step:  # (it was dropped without a word)
+                parameters.set_comment(self.doc, name, step["comment"])
         else:
             parameters.add_user(
                 self.doc, name, "mm" if unit is None else unit, text, step.get("comment", "")
@@ -977,16 +1014,15 @@ class Builder:
             return
         self.doc.recompute()
         if old and not parameters.users_of(self.doc, name):
-            self.notes.append(
-                'Nothing uses %s yet, so no size changed: give its name as a value ("distance": '
-                '"%s"), or tie a size to it with set_model_parameter or set_sketch_dimension '
-                "(expression)." % (name, name)
-            )
+            self.notes.append(unused_text([name]))
         now = parameters.unit_of_parameter(self.doc, name)
         words = {"deg": "in degrees", "rad": "in radians", "": "a plain number (no unit)"}
         words.update({"in": "in inches", "ft": "in feet", "m": "in metres"})
-        if now == "mm" and step.get("several"):
-            pass
+        if step.get("several"):
+            if step.get("unit") is not None:
+                self.notes.append(self._read_as(step["names"]))
+        elif now not in ("mm", "deg", "rad", ""):  # (in inches: the value read, both ways)
+            self.notes.append("%s is %s: %s" % (name, words[now], self._read_as([name])))
         elif not old or now != "mm" or step.get("unit") is not None:
             self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
         if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
@@ -994,6 +1030,26 @@ class Builder:
                 'Its name says an angle but it is %s: give unit "deg" for an angle.'
                 % words.get(now, "in " + now)
             )
+
+    def _read_as(self, names):
+        """'width = 2 in (50.8 mm), n = 4.': what the parameters came to."""
+        from fission180 import parameters
+
+        rows = {row["name"]: row for row in parameters.user_parameters(self.doc)}
+        said = []
+        for name in names[:20]:
+            row = rows[name]
+            text = "%s = %s" % (
+                name,
+                row.get("shown") or parameters.value_text(row["value"], row["unit"]),
+            )
+            said.append(
+                text
+                + (" (%.6g mm)" % row["value"] if row.get("shown") and row["unit"] == "mm" else "")
+            )
+        return (
+            ", ".join(said) + (" and %d more" % (len(names) - 20) if len(names) > 20 else "") + "."
+        )
 
     def _edit_shell(self, step, target):
         """A shell's thickness, changed the way the Shell dialog does it (shelling.update): the
@@ -1203,14 +1259,17 @@ def draw(sketch, geometry, first_index=0, notes=None, full=None):
             made = _circle_constraints(sketch, name, *item["circle"])
             pending += shared.circle(sketch, i, name, item["circle"], made)
             continue
-        _add_named(sketch, pending)
         if "rect" in item:
             x0, y0, x1, y1 = item["rect"]
-            _rect(sketch, name, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
-        elif "center_rect" in item:
-            cx, cy, w, h = item["center_rect"]
-            _center_rect(sketch, name, cx, cy, w, h)
-        elif "circle" in item:
+            pending += _rect_constraints(
+                sketch, name, min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)
+            )
+            continue
+        if "center_rect" in item:
+            pending += _center_rect_constraints(sketch, name, *item["center_rect"])
+            continue
+        _add_named(sketch, pending)
+        if "circle" in item:
             _circle(sketch, name, *item["circle"])
         elif "polyline" in item:
             if full is None:
@@ -1358,42 +1417,43 @@ def _named(sketch, constraint, name):
     return index
 
 
-def _rect(sketch, name, x0, y0, x1, y1):
+def _rect_constraints(sketch, name, x0, y0, x1, y1):
     """Rectangle dimensioned like Fusion: <name>.width, <name>.height, and its
-    corner located from the origin by <name>.x / <name>.y."""
-    g = _lines_closed(sketch, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-    sketch.addConstraint(
-        [
-            Sketcher.Constraint("Horizontal", g),
-            Sketcher.Constraint("Horizontal", g + 2),
-            Sketcher.Constraint("Vertical", g + 1),
-            Sketcher.Constraint("Vertical", g + 3),
-        ]
-    )
-    _named(sketch, Sketcher.Constraint("DistanceX", g, 1, g, 2, x1 - x0), name + ".width")
-    _named(sketch, Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, y1 - y0), name + ".height")
-    _named(sketch, Sketcher.Constraint("DistanceX", -1, 1, g, 1, x0), name + ".x")
-    _named(sketch, Sketcher.Constraint("DistanceY", -1, 1, g, 1, y0), name + ".y")
+    corner located from the origin by <name>.x / <name>.y. Drawn; what holds it is not added
+    yet: FreeCAD solves the whole sketch each time something is (49 rectangles: 25 s)."""
+    g, out = _box_drawn(sketch, x0, y0, x1, y1)
+    return out + [
+        (Sketcher.Constraint("DistanceX", g, 1, g, 2, x1 - x0), name + ".width"),
+        (Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, y1 - y0), name + ".height"),
+        (Sketcher.Constraint("DistanceX", -1, 1, g, 1, x0), name + ".x"),
+        (Sketcher.Constraint("DistanceY", -1, 1, g, 1, y0), name + ".y"),
+    ]
 
 
-def _center_rect(sketch, name, cx, cy, w, h):
+def _box_drawn(sketch, x0, y0, x1, y1):
+    """(its first line, [(constraint, None)] that keep it a box)"""
+    pts = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    g = sketch.GeometryCount
+    for i in range(4):
+        sketch.addGeometry(Part.LineSegment(_v(*pts[i]), _v(*pts[(i + 1) % 4])))
+    held = [Sketcher.Constraint("Coincident", g + i, 2, g + (i + 1) % 4, 1) for i in range(4)]
+    held += [Sketcher.Constraint("Horizontal", g), Sketcher.Constraint("Horizontal", g + 2)]
+    held += [Sketcher.Constraint("Vertical", g + 1), Sketcher.Constraint("Vertical", g + 3)]
+    return g, [(c, None) for c in held]
+
+
+def _center_rect_constraints(sketch, name, cx, cy, w, h):
     """Center rectangle: editing width/height keeps the centre fixed, as in Fusion."""
     x0, y0, x1, y1 = cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0
-    g = _lines_closed(sketch, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
-    sketch.addConstraint(
-        [
-            Sketcher.Constraint("Horizontal", g),
-            Sketcher.Constraint("Horizontal", g + 2),
-            Sketcher.Constraint("Vertical", g + 1),
-            Sketcher.Constraint("Vertical", g + 3),
-        ]
-    )
+    g, out = _box_drawn(sketch, x0, y0, x1, y1)
     center = sketch.addGeometry(Part.Point(_v(cx, cy)), True)
-    sketch.addConstraint(Sketcher.Constraint("Symmetric", g, 1, g + 1, 2, center, 1))
-    _named(sketch, Sketcher.Constraint("DistanceX", g, 1, g, 2, w), name + ".width")
-    _named(sketch, Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, h), name + ".height")
-    _named(sketch, Sketcher.Constraint("DistanceX", -1, 1, center, 1, cx), name + ".x")
-    _named(sketch, Sketcher.Constraint("DistanceY", -1, 1, center, 1, cy), name + ".y")
+    return out + [
+        (Sketcher.Constraint("Symmetric", g, 1, g + 1, 2, center, 1), None),
+        (Sketcher.Constraint("DistanceX", g, 1, g, 2, w), name + ".width"),
+        (Sketcher.Constraint("DistanceY", g + 1, 1, g + 1, 2, h), name + ".height"),
+        (Sketcher.Constraint("DistanceX", -1, 1, center, 1, cx), name + ".x"),
+        (Sketcher.Constraint("DistanceY", -1, 1, center, 1, cy), name + ".y"),
+    ]
 
 
 def _circle(sketch, name, cx, cy, r):
@@ -1793,7 +1853,37 @@ def _rescue_shells(builder):
 
 
 _ANGLE_NAME = re.compile(r"(?i)(angle|tilt|taper|draft|slope|lean|incline|deg)")
-_UNIT_TYPED = re.compile(r"^\s*[-+]?[\d.]+(?:\s*[-+*/]\s*[\d.]+)*\s*(mm|cm|m|in|ft|deg|rad|°)\s*$")
+_UNIT_TYPED = re.compile(  # (also "1 1/2 in", 3/4")
+    r"^\s*[-+]?[\d.]+(?:\s+\d+/\d+)?(?:\s*[-+*/]\s*[\d.]+)*\s*(mm|cm|m|in|ft|deg|rad|°|\"|')\s*$"
+)
+
+
+UNUSED = (
+    'Nothing uses %s yet, so no size changed: give its name as a value ("distance": "%s"), '
+    "or tie a size to it with set_model_parameter or set_sketch_dimension (expression)."
+)
+_UNUSED_SAID = re.compile(
+    r" *" + re.escape(UNUSED).replace("%s", r"([^:\"]+?)", 1).replace("%s", r"[^\"]+?")
+)
+
+
+def unused_text(names):
+    """The note for parameters that were changed while nothing uses them."""
+    return UNUSED % (", ".join(names), names[0])
+
+
+def unused_once(rows, still=lambda name: True):
+    """The answers of a run of steps with that note said once, for all the parameters nothing
+    uses at the end of it (`still`): (rows, the note or "")."""
+    names = []
+
+    def take(found):
+        names.extend(n for n in found.group(1).split(", ") if n not in names)
+        return ""
+
+    rows = [_UNUSED_SAID.sub(take, row) for row in rows]
+    names = [n for n in names if still(n)]
+    return rows, unused_text(names) if names else ""
 
 
 def core_units():
@@ -1808,4 +1898,4 @@ def _unit_typed(text):
     found = _UNIT_TYPED.match(str(text))
     if not found:
         return None
-    return "deg" if found.group(1) == "°" else found.group(1)
+    return {"°": "deg", '"': "in", "'": "ft"}.get(found.group(1), found.group(1))

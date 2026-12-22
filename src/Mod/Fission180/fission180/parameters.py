@@ -437,6 +437,8 @@ def _legacy(row):
     `unit` saying which of the two ("mm", "deg" or ""), whatever unit the person sees it in."""
     out = {key: row[key] for key in _LEGACY_KEYS}
     out["unit"] = {"length": "mm", "angle": "deg"}.get(row["kind"], "")
+    if row["unit"] != out["unit"]:  # what the person reads in Change Parameters ("1.5 in")
+        out["shown"] = value_text(row["value"], row["unit"])
     return out
 
 
@@ -467,7 +469,8 @@ def user_rows(doc):
 def user_parameters(doc):
     """[{name, unit, expression, value, comment}] in creation order: the value in mm /
     degrees and `unit` "mm", "deg" or "" (scripts and the AI tools: the same answer as
-    before a parameter could be shown in inches). Texts are not in it (text_parameters)."""
+    before a parameter could be shown in inches), with `shown` ("1.5 in") for one the person
+    sees in another unit. Texts are not in it (text_parameters)."""
     return [_legacy(row) for row in user_rows(doc) if row["unit"] != parameters_text.UNIT]
 
 

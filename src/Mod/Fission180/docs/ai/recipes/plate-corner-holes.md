@@ -17,10 +17,10 @@ drawing are the plate's corners, so a hole's place is the margin, or the size le
       "name": "Hole centres", "geometry": [
         {"circle": [12, 12, 3.3], "name": "a"}, {"circle": [128, 12, 3.3], "name": "b"},
         {"circle": [128, 78, 3.3], "name": "c"}, {"circle": [12, 78, 3.3], "name": "d"}]}},
-    {"tool": "hole", "args": {"sketch": "Hole centres", "diameter": 6.6, "through_all": true,
-      "name": "Corner holes"}},
+    {"tool": "hole", "args": {"sketch": "Hole centres", "diameter": 6.6,
+      "through_all": true}},
     {"tool": "fillet", "args": {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4},
-      "radius": 6, "name": "Rounded corners"}}]}},
+      "radius": 6}}]}},
   {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}},
   {"tool": "query_geometry", "args": {"select": {"type": "cylinder", "radius": 3.3}},
    "expect": {"json": {"count": 4}}}

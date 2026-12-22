@@ -51,7 +51,15 @@ box still took 1.
 
 ## Tests run
 
-TESTS
+- `typed numbers done 26`, none BAD. Unit tests without FreeCAD: 7096 run, all pass.
+- 121 scenarios that type into boxes (refusals, units, formulas, fillets, sweeps, pipes, patterns, sheet
+  metal, plastic, drawings, Manufacture, configurations, canvases, every ribbon command opened and closed):
+  PASS. Four failed at first and were put right: the iso-surface's value above the highest (its box now takes
+  it and says it is nowhere), "-nan" in a sketch box (says "Not a number" again), and two sweeps that did
+  not know Create Configured Design does its work at once. They ran over several commits of this branch,
+  not all on the last one.
+- Not run: the rest of the scenario list, Windows, an Italian or German computer (its language was set in the
+  test).
 
 ## Change list
 

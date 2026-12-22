@@ -82,6 +82,51 @@ def busy_text(tool, current, seconds, doing=""):
     )
 
 
+def _runs(facts):
+    """ "press_pull has been calculating for 3 min 20 s on 'Bottle' (comparing faces 3 of 9)"."""
+    text = "%s has been calculating for %s" % (facts["tool"], duration_words(facts["seconds"]))
+    if facts.get("design"):
+        text += " on '%s'" % facts["design"]
+    return text + (" (%s)" % facts["doing"] if facts.get("doing") else "")
+
+
+def person_text(facts, stops):
+    """The nurse's small window: what runs, for a person."""
+    text = "An AI's step is still being calculated: %s." % _runs(facts)
+    if stops:
+        return text + (
+            " Fission 180's window cannot answer until it is done. Stop it: Fission 180 starts "
+            "again with your designs as before this step."
+        )
+    return text + " Fission 180's window answers again when it is done."
+
+
+def calculating_text(tool, facts):
+    """(The MCP server) A call that came while another one runs: what runs, and what can be
+    done."""
+    return (
+        "%s was not done: %s, and Fission 180 does one thing at a time. Ask again later, or call "
+        "undo: it stops %s and leaves the design as it was before it."
+        % (tool, _runs(facts), facts["tool"])
+    )
+
+
+def still_text(facts):
+    """(The MCP server) The answer of a call that is not finished, before the AI app gives up."""
+    return (
+        "Not finished yet: %s, and it goes on. Call it again with the same arguments to wait for "
+        "its result (it is not done twice), or call undo to stop it: the design is then as it "
+        "was before it. Tell the person when it takes minutes." % _runs(facts)
+    )
+
+
+def not_stopped_text(facts):
+    return (
+        "%s was asked to stop but sits in one long geometry calculation inside the window: it "
+        "stops when that is over. The person can also end Fission 180 there." % facts["tool"]
+    )
+
+
 def dropped_text(tool, current, seconds):
     """A call that waited its whole time in the queue (behind `current`) and was then dropped,
     not run later when nobody waits for its answer."""
@@ -261,8 +306,9 @@ def make_key():
     return secrets.token_urlsafe(32)
 
 
-def bridge_info(port, key, pid=None):
+def bridge_info(port, key, pid=None, session=""):
     return {
+        "session": session,  # (the journal's folder: fission180/ai/window_safe.py)
         "format": FORMAT,
         "port": int(port),
         "key": key,
@@ -300,7 +346,7 @@ def write_bridge_file(path, info):
 
 
 def read_bridge_file(path):
-    """{"port", "key", "pid"} from the file, or None when it is missing or not usable.
+    """{"port", "key", "pid", "session"} from the file, or None when it is missing or not usable.
     Never raises."""
     try:
         with open(path, encoding="utf-8-sig") as stream:
@@ -316,7 +362,13 @@ def read_bridge_file(path):
         return None
     if pid is not None and (isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0):
         pid = None
-    return {"port": port, "key": key, "pid": pid}
+    session = info.get("session")
+    return {
+        "port": port,
+        "key": key,
+        "pid": pid,
+        "session": session if isinstance(session, str) else "",
+    }
 
 
 def remove_bridge_file(path, pid=None):

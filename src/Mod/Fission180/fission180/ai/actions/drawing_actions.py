@@ -275,7 +275,7 @@ def _place_free(view, page, prefer=None):
     return True
 
 
-def _overlap_note(view):
+def _overlap_note(view, how=True):
     """What a view lies on (other views, tables, the title block) or reaches past (the
     sheet's frame), said so the AI moves it: a person sees it."""
     from ... import drawing
@@ -300,6 +300,8 @@ def _overlap_note(view):
         notes.append("it reaches off the sheet")
     if not notes:
         return ""
+    if not how:
+        return "; ".join(notes)
     return (
         " Note: %s: move it (modify_drawing kind move), give it a smaller scale "
         "(edit_drawing_view) or a bigger sheet." % "; ".join(notes)
@@ -367,9 +369,13 @@ def _material_note(bodies):
             names.append((body.Label, said.replace(" (default)", "")))
     if not names:
         return ""
-    return " %s is only the default material, nobody chose it for %s (physical_material)." % (
-        names[0][1],
-        ", ".join(n for n, _m in names[:5]) + (" and others" if len(names) > 5 else ""),
+    return (
+        " %s is only the default material, nobody chose it for %s (physical_material): the title "
+        "block's MATERIAL stays empty."
+        % (
+            names[0][1],
+            ", ".join(n for n, _m in names[:5]) + (" and others" if len(names) > 5 else ""),
+        )
     )
 
 
@@ -466,7 +472,7 @@ def _page_sources(page):
 # -- CREATE: the drawing --------------------------------------------------------------------------
 @action("create_drawing")
 def create_drawing(ctx, args):
-    from ... import drawing, drawing_exploded
+    from ... import design_units, drawing, drawing_core, drawing_exploded
 
     doc = ctx.need_doc()
     contents = ""
@@ -503,12 +509,21 @@ def create_drawing(ctx, args):
 
         chosen = _row(doc, args["configuration"])
 
+    # as the Create Drawing dialog: an inch design is drawn in inches, to ASME (an AI's drawing
+    # of one came out in millimetres on an ISO sheet, 2026-12-22)
+    units = args.get("units") or ("in" if design_units.design_is_inch(doc) else "mm")
+    standard = args.get("standard")
+    if standard is None:
+        sheet = str(args.get("sheet") or "").upper()
+        of_sheet = [s for s in ("ISO", "ASME") if sheet in drawing_core.sheet_names(s)]
+        standard = of_sheet[0] if of_sheet else drawing_core.default_standard(units)
+
     def work():
         page = drawing.create_drawing(
             doc,
             sources,
-            standard=args.get("standard", "ISO"),
-            units=args.get("units", "mm"),
+            standard=standard,
+            units=units,
             sheet=args.get("sheet"),
             title_block=args.get("title_block", True),
             label=args.get("label"),
@@ -520,6 +535,8 @@ def create_drawing(ctx, args):
             drawing._add(page, "App::PropertyString", "Fission180Configuration", chosen)
         if args.get("automatic"):
             views = drawing.add_automatic_views(page, sources, board, chosen)
+            for view in views:
+                _first_look(view, args)
             return page, views
         area = _area(page)
         x, y = args.get("at", ((area[0] + area[2]) / 2.0, (area[1] + area[3]) / 2.0))
@@ -549,6 +566,10 @@ def create_drawing(ctx, args):
         views = [base]
         for kind in args.get("projected") or []:
             views.append(drawing.add_projected(base, kind, x, y))  # (laid out below)
+            if "style" not in args:
+                drawing.plain_isometric(views[-1])
+        for view in views:
+            _first_look(view, args)
         # (laid out by the parts' own sizes before TechDraw draws anything: it draws each
         # view once, at its scale and place)
         fits = _lay_out(page, base, views[1:], "scale" not in args, args.get("at"), _size_model)
@@ -587,8 +608,11 @@ def _finish_sheet(ctx, page, views, args):
     if args.get("dimensions"):
         notes.append(_dimension_views(ctx, page, views, _inside))
     if args.get("parts_list"):
-        text = _parts_list(ctx, page, views[0], {}, _inside)
-        notes.append(text[0].upper() + text[1:])
+        try:
+            text = _parts_list(ctx, page, views[0], {}, _inside)
+            notes.append(text[0].upper() + text[1:])
+        except UserError as exc:  # (the drawing is made; the list needs a decision)
+            notes.append("No parts list: %s" % exc)
     return "".join(" " + n for n in notes if n)
 
 
@@ -597,7 +621,7 @@ def _make_room(page, views, args, drawn=True):
     have paper of their own: the block of views moves over, or takes the next smaller scale."""
     from ... import drawing, drawing_core
 
-    if args.get("at") or args.get("scale") or len(views) < 2:
+    if args.get("at") or args.get("scale") or (len(views) < 2 and not args.get("parts_list")):
         return  # (the caller's own place or scale stays)
     base, children = views[0], views[1:]
     x0, y0, x1, y1 = _area(page)
@@ -616,9 +640,23 @@ def _make_room(page, views, args, drawn=True):
             y0, x0 = y0 + up, x0 + side
     areas = [(x0, y0, x1, y1)]
     if args.get("parts_list"):
-        layout = drawing_core.table_layout(drawing.parts_rows_for(base))
+        from ... import drawing_settings
+
+        high = drawing_settings.table_text(page)
+        layout = drawing_core.table_layout(drawing.parts_rows_for(base), text=high)
         w, h = layout["width"] + 8.0, layout["height"] + 8.0
         areas = [(x0, y0, x1, y1 - h), (x0, y0, x1 - w, y1)]
+        # (the narrow paper beside the title block of an A4 counts too)
+        frame = drawing_core_frame(page)
+        block = drawing_core.title_block_rect(
+            drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
+        )
+        if block[0] - frame[0] > 60.0:
+            areas.append((frame[0] + 3.0, frame[1] + 3.0, min(block[0], x1 - w), y1))
+        if len(views) == 1:  # (and the balloons round the view)
+            ring = drawing_core.BALLOON_GAP + drawing_core.BALLOON_SIZE / 2.0
+            areas = [(a + ring, b + ring, c - ring, d - ring) for a, b, c, d in areas]
+        areas = [a for a in areas if a[2] - a[0] > 10.0 and a[3] - a[1] > 10.0]
     kids = [(drawing._get(v, "Fission180Kind", "") or "Right", _size_model(v)) for v in children]
     scales = [a / float(b) for a, b in drawing_core.SCALES if a / float(b) <= before + 1e-9]
     best = None
@@ -638,6 +676,19 @@ def _make_room(page, views, args, drawn=True):
         _set_place(view, cx, cy)
     if changed and drawn:
         _settle(page.Document)
+
+
+def _first_look(view, args):
+    """A view an AI makes without saying how: no lines where a round only runs into a flat
+    (drawn in full they read as edges, a rounded corner as a shaft), and an isometric one
+    without hidden edges."""
+    from ... import drawing
+
+    if "tangent_edges" not in args and drawing.tangent_of(view) != "Off":
+        if not drawing.is_isometric(view):
+            drawing._style(view, drawing.style_of(view), "Off")
+    if "style" not in args:
+        drawing.plain_isometric(view)
 
 
 def _only_component(sources):
@@ -674,25 +725,45 @@ def _part_note(page, sources):
 def _layout_notes(page, views):
     """What a new drawing's views lie on or reach past, as they stand on the sheet (it said "too
     big even at 1:200" of a base view placed by hand whose isometric view left the sheet)."""
+    from ... import drawing
+
     if getattr(page, "Fission180AutoFits", True) is not False:
         return []
     notes = []
     for view in views:
-        if _overlap_note(view):
-            _place_free(view, page)  # (an isometric view stands anywhere; the others are
-            _keep_on_line(view)  # put back on their parent's line)
-        said = _overlap_note(view)
+        if _overlap_note(view) and drawing.is_isometric(view):
+            _place_free(view, page)  # (it stands anywhere; the others stay on their line)
+        said = _overlap_note(view, how=False)
         if said:
-            notes.append("%s:%s" % (view.Name, said.replace(" Note:", "", 1)))
+            notes.append("%s (%s): %s." % (view.Name, view.Label, said))
+    if notes:
+        notes.append(_where_it_fits(page, views))
     return notes
 
 
-def _keep_on_line(view):
+def _where_it_fits(page, views):
+    """Where the base view has to stand, or how small it has to be drawn, for all of the views
+    to fit the sheet."""
     from ... import drawing, drawing_core
 
-    kind = drawing._get(view, "Fission180Kind", "")
-    if kind and not drawing_core.is_iso_kind(kind):
-        drawing.keep_aligned(drawing.page_of(view))
+    base, children = views[0], views[1:]
+    kids = [(drawing._get(v, "Fission180Kind", "") or "Right", _size_model(v)) for v in children]
+    now = drawing.scale_of(base)
+    scales = [a / float(b) for a, b in drawing_core.SCALES if a / float(b) < now - 1e-9]
+    plan = aicore.layout_views(
+        _size_model(base), kids, page.ProjectionType, _area(page), [now] + scales
+    )
+    if not plan["fits"]:
+        return "They do not fit this sheet at any scale: take a bigger one."
+    if plan["scale"] >= now - 1e-9:
+        return "All of them fit at %s with at [%g, %g], or without at." % (
+            _scale_text(now),
+            aicore.r(plan["base"][0], 1),
+            aicore.r(plan["base"][1], 1),
+        )
+    return "All of them fit this sheet at scale %s (without at), or on a bigger sheet." % (
+        _scale_text(plan["scale"])
+    )
 
 
 # -- the sizes a workshop needs, in one call -------------------------------------------------------
@@ -719,7 +790,7 @@ def _shown_elements(view):
     return found
 
 
-def _auto_plan(view, known=((), ()), rounds=((), ()), kind=""):
+def _auto_plan(view, placed=((), ()), rounds=((), ()), kind=""):
     from ... import drawing
     from .. import drawing_auto
 
@@ -737,8 +808,8 @@ def _auto_plan(view, known=((), ()), rounds=((), ()), kind=""):
         drawing._all_vertexes(view),
         drawing.scale_of(view),
         (up, right),
-        known,
-        rounds,
+        rounds=rounds,
+        placed=placed,
     )
 
 
@@ -779,7 +850,17 @@ def _dimension_views(ctx, page, views, change=_change):
 
     doc = page.Document
     _idle(doc)
-    along = {"width": [], "height": [], "depth": []}
+    located = {"width": [], "height": [], "depth": []}  # (places in the design, along each)
+    base_axes = drawing.axes_of(views[0])
+    lines = dict(zip(("width", "height", "depth"), base_axes))
+
+    def in_design(view, way, axis):
+        """(where the view's middle lies along the design's direction, which way its axis runs)"""
+        axes, middle = drawing.axes_of(view), drawing.centre_of(view)
+        run, line = axes[axis], lines[way]
+        sign = 1.0 if drawing_core.v_dot(run, line) > 0 else -1.0
+        return drawing_core.v_dot(middle, line), sign
+
     # what a view's x and y are, seen from the base view
     ways = {
         "": ("width", "height"),
@@ -796,7 +877,12 @@ def _dimension_views(ctx, page, views, change=_change):
             continue
         across, up = ways[kind]
         lined = (tuple(sides[across]), tuple(sides[up]))
-        found = _auto_plan(view, (along[across], along[up]), lined, kind)
+        frame = [in_design(view, way, i) for i, way in enumerate((across, up))]
+        placed = [
+            [(place - middle) * sign for place in located[way]]
+            for way, (middle, sign) in zip((across, up), frame)
+        ]
+        found = _auto_plan(view, placed, lined, kind)
         shown = _shown_elements(view)  # (seen from the side in the views after it)
         for way, axis in ((across, 0), (up, 1)):
             for value in drawing_auto.round_sides(shown, axis):
@@ -809,9 +895,14 @@ def _dimension_views(ctx, page, views, change=_change):
                     continue
                 rounds.add(key)
             planned.append(one)
+        points = drawing._all_vertexes(view)
         for one in planned:
             if one["type"] in ("DistanceX", "DistanceY"):
-                along[across if one["type"] == "DistanceX" else up].append(one["value"])
+                axis = 0 if one["type"] == "DistanceX" else 1
+                middle, sign = frame[axis]
+                located[(across, up)[axis]] += [
+                    middle + sign * points[i][axis] for i in one["vertexes"]
+                ]
         plans.append((view, planned))
         left += ["%s: %s" % (view.Name, text) for text in found["left"]]
 
@@ -859,6 +950,40 @@ def _dimension_room(page, dims):
     return text
 
 
+def _no_place(page, view, size):
+    """Why the parts list is not made: it lay on the view, its balloons on it and off the sheet.
+    With the scale at which there is room, when there is one."""
+    from ... import drawing, drawing_core
+
+    ring = drawing_core.BALLOON_GAP + drawing_core.BALLOON_SIZE / 2.0
+    x0, y0, x1, y1 = _area(page)
+    w, h = _size1(view)
+    now = drawing.scale_of(view)
+    scale = place = None
+    if len(drawing.all_views(page)) == 1:
+        for a, b in drawing_core.SCALES:
+            s = a / float(b)
+            wide, high = w * s + 2 * ring, h * s + 2 * ring
+            beside = wide + size[0] + 8.0 <= x1 - x0 and max(high, size[1]) <= y1 - y0
+            under = high + size[1] + 8.0 <= y1 - y0 and max(wide, size[0]) <= x1 - x0
+            if s < now + 1e-9 and (beside or under):  # (the list at the right, or on top)
+                scale = _scale_text(s)
+                place = (x0 + wide / 2.0, y1 - high / 2.0 if beside else y0 + high / 2.0)
+                break
+    ways = ["a bigger sheet (drawing_sheet)", "a sheet of its own for the list"]
+    if scale:
+        ways.insert(
+            0,
+            "%s at scale %s (edit_drawing_view) and moved to [%g, %g] (modify_drawing kind move)"
+            % (view.Label, scale, aicore.r(place[0], 1), aicore.r(place[1], 1)),
+        )
+    return (
+        "There is no free place for the parts list (%g x %g mm) and its balloons on this %s sheet. "
+        "What helps: %s. Or give at, its top left corner, to put it there all the same."
+        % (aicore.r(size[0], 1), aicore.r(size[1], 1), drawing.sheet_of(page), "; or ".join(ways))
+    )
+
+
 def _parts_list(ctx, page, view, args, change=_change):
     """The parts list of a view (add_drawing_annotation parts_list, create_drawing parts_list):
     where nothing stands yet unless a place was given; the sentence for the answer."""
@@ -874,7 +999,9 @@ def _parts_list(ctx, page, view, args, change=_change):
     )
     size = (layout["width"], layout["height"])
     free = _table_corner(page, layout, "right", None)
-    at = args.get("at") or free or _table_corner(page, layout, "right")
+    if free is None and "at" not in args:
+        raise UserError(_no_place(page, view, size))
+    at = args.get("at") or free
     want = args.get("balloons", True)
 
     def work():
@@ -1194,6 +1321,7 @@ def add_drawing_view(ctx, args):
                 args.get("style"),
                 args.get("scale"),
             )
+            _first_look(view, args)
             if kind == "exploded":
                 drawing_exploded.add_exploded(view, board)
                 if "scale" not in args:
@@ -1208,6 +1336,8 @@ def add_drawing_view(ctx, args):
             dx, dy = _offset(page, args["direction"])
             x, y = args.get("at", (px + dx, py + dy))
             view = drawing.add_projected(parent, args["direction"], x, y)
+            if "style" not in args:
+                drawing.plain_isometric(view)
         elif kind == "auxiliary":
             line = [tuple(p) for p in args["line"]]
             if len(line) != 2:
@@ -1394,8 +1524,34 @@ def edit_drawing_view(ctx, args):
             drawing_breakout.set_depth(view, None if args.get("through_all") else args["depth"])
         return view
 
+    before = {v.Name: _look_of(v) for v in drawing.all_views(drawing.page_of(view))}
     _change(ctx, work, doc)
-    return bridge_core.result("Done: %s." % _view_info(view))
+    return bridge_core.result("Done: %s.%s" % (_view_info(view), _followers(view, before)))
+
+
+def _look_of(view):
+    from ... import drawing
+
+    return drawing.style_of(view), drawing.tangent_of(view), round(drawing.scale_of(view), 9)
+
+
+def _followers(view, before):
+    """The other views an edit changed too, named (a reader changed the front view's style and
+    did not know that the top and right views had changed with it)."""
+    from ... import drawing
+
+    after = {v.Name: v for v in drawing.all_views(drawing.page_of(view))}
+    names = [
+        "%s (%s)" % (n, after[n].Label)
+        for n, was in before.items()
+        if n != view.Name and n in after and _look_of(after[n]) != was
+    ]
+    if not names:
+        return ""
+    return (
+        " The views projected from it changed with it: %s. Edit one of them by itself to give "
+        "it a style or scale of its own." % ", ".join(names)
+    )
 
 
 # -- MODIFY > Move, Rotate, Delete -----------------------------------------------------------------
@@ -2962,7 +3118,37 @@ def _rounded_info(info):
     return info
 
 
-def _view_row(view, edges=False):
+def _once(view, infos):
+    """The elements without the hidden lines that lie right under a visible one (a through
+    hole's far rim, the back edge of a flat side): on the sheet they cannot be seen, and a
+    reader took them for a second hole."""
+    from ... import drawing
+
+    shown = [i for i in infos if not i.get("hidden")]
+
+    def on(p, line):
+        return _distance(line, p) < 1e-3
+
+    def same_arc(a, b):
+        keys = [drawing._edge_key(drawing.view_edge(view, i["name"]), 3) for i in (a, b)]
+        return keys[0] is not None and keys[0] == keys[1]
+
+    def covered(info):
+        for other in shown:
+            if info["kind"] == "line" == other["kind"]:
+                if on(info["p1"], other) and on(info["p2"], other):
+                    return True
+            elif "center" in info and "center" in other:
+                gap = math.dist(info["center"], other["center"])
+                if gap < 1e-3 and abs(info["radius"] - other["radius"]) < 1e-3:
+                    if other["kind"] == "circle" or same_arc(info, other):
+                        return True
+        return False
+
+    return [i for i in infos if not (i.get("hidden") and covered(i))]
+
+
+def _view_row(view, edges=False, named=False):
     from ... import drawing, drawing_breakout, drawing_cut, drawing_exploded, flatpattern_drawing
 
     x, y = drawing.view_position(view)
@@ -2971,7 +3157,7 @@ def _view_row(view, edges=False):
         "id": view.Name,
         "label": view.Label,
         "kind": drawing.kind(view) or view.TypeId.split("::")[-1],
-        "orientation": drawing.orientation_of(view),
+        "orientation": drawing.seen_from(view),
         "scale": drawing.scale_of(view),
         "scale_text": _scale_text(drawing.scale_of(view)),
         "at": [aicore.r(x, 3), aicore.r(y, 3)],
@@ -3059,9 +3245,18 @@ def _view_row(view, edges=False):
             ]
     except Exception:
         pass
-    if edges:
-        item["elements"] = [_rounded_info(i) for i in view_elements(view)]
-        item["points"] = [_rounded_info(i)["point"] for i in view_vertexes(view)][:400]
+    if edges and named is not True and drawing.is_isometric(view):
+        # (no size goes on it, and it was a third of the answer: blind round 2)
+        item["elements_note"] = (
+            "an isometric view takes no dimensions: its lines are left out (view names it: listed)"
+        )
+    elif edges:
+        elements = [_rounded_info(i) for i in _once(view, view_elements(view))]
+        item["elements"] = aicore.short_elements(elements)
+        points = [tuple(_rounded_info(i)["point"]) for i in view_vertexes(view)]
+        item["points"] = aicore.other_points(points, elements)[:400]
+        if not item["points"]:
+            item.pop("points")
     return item
 
 
@@ -3092,6 +3287,16 @@ def _dimension_row(dim):
 
 
 def _annotation_row(obj):
+    """What stands on the sheet, without what its kind and id say already."""
+    row = _annotation_facts(obj)
+    if row.get("kind") not in (None, "other"):
+        row.pop("type", None)
+    if row.get("label") == row["id"]:
+        row.pop("label")
+    return row
+
+
+def _annotation_facts(obj):
     from ... import drawing, drawing_annot, drawing_tools, flatpattern_drawing
 
     entry = {"id": obj.Name, "label": obj.Label, "type": obj.TypeId.split("::")[-1]}
@@ -3147,6 +3352,13 @@ def _annotation_row(obj):
 def _sheet_row(page, edges, only=None):
     from ... import drawing, drawing_sheets
 
+    views = [
+        _view_row(v, edges and (only is None or v.Name == only), named=v.Name == only)
+        for v in drawing.all_views(page)
+    ]
+    for view in views[1:]:
+        if view["shows"] == views[0]["shows"] and len(view["shows"]) > 1:
+            view["shows"] = "as %s" % views[0]["id"]
     row = {
         "id": page.Name,
         "label": page.Label,
@@ -3156,10 +3368,7 @@ def _sheet_row(page, edges, only=None):
         "units": drawing.units_of(page),
         "sheet_size_mm": list(_sheet(page)),
         "title_block": drawing.title(page),
-        "views": [
-            _view_row(v, edges and (only is None or v.Name == only))
-            for v in drawing.all_views(page)
-        ],
+        "views": views,
         "annotations": [_annotation_row(o) for o in drawing.annotations(page)],
     }
     return row
@@ -3173,7 +3382,7 @@ def sheet_picture(page, width=1200):
     folder = tempfile.mkdtemp(prefix="fission180-picture-")
     path = os.path.join(folder, "sheet.dxf")
     try:
-        drawing.export_dxf(page, path)
+        drawing.export_dxf(page, path, "mm")
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
     finally:
@@ -3183,7 +3392,10 @@ def sheet_picture(page, width=1200):
         except OSError:
             pass
     entities = drawing_core.read_dxf_entities(text)
-    return drawing_picture.render(entities, _sheet(page), width)
+    from ... import drawing_pdf_export, drawing_pdf_font
+
+    font, _why = drawing_pdf_font.load(drawing_pdf_export.font_path())
+    return drawing_picture.render(entities, _sheet(page), width, font)
 
 
 def _faults(sheets):
@@ -3281,11 +3493,6 @@ def export_drawing(ctx, args):
     _fresh(page.Document)
     try:
         if fmt == "pdf":
-            if not ctx.host.gui:
-                raise UserError(
-                    "PDF export needs the Fission 180 window (TechDraw prints the "
-                    "sheet itself); export DXF instead, or run Fission 180."
-                )
             written = drawing_sheets.export_pdf(page, path, which)
             written = [written] if isinstance(written, str) else written
         elif fmt == "dxf":
@@ -3312,6 +3519,11 @@ def export_drawing(ctx, args):
     written = [w for w in (written or []) if w] or [path]
     from .document_actions import export_losses
 
+    plain = ""
+    if fmt == "pdf" and not ctx.host.gui:
+        from ... import drawing_pdf_plain
+
+        plain = drawing_pdf_plain.notes(drawing_sheets.sheets(page) if which == "all" else [page])
     names = os.path.basename(str(written[0])) if len(written) == 1 else "%d files" % len(written)
     lost = export_losses(
         page.Document,
@@ -3321,8 +3533,8 @@ def export_drawing(ctx, args):
         which="current" if (fmt != "pdf" and sheets == "current") else "all",
     )
     return bridge_core.result(
-        "Exported %s to %s.%s%s"
-        % (page.Label, ", ".join(map(str, written)), _before_sending(page, which), lost)
+        "Exported %s to %s.%s%s%s"
+        % (page.Label, ", ".join(map(str, written)), plain, _before_sending(page, which), lost)
     )
 
 
@@ -3336,7 +3548,9 @@ def _before_sending(page, which):
     if row.get("to_correct"):
         text += " Before you send it: %s." % "; ".join(row["to_correct"][:6])
     if row.get("sizes_not_given"):
-        text += " No dimension or note gives %s." % ", ".join(row["sizes_not_given"][:8])
+        names = row["sizes_not_given"]
+        more = " and %d more" % (len(names) - 10) if len(names) > 10 else ""
+        text += " No dimension or note gives %s%s." % (", ".join(names[:10]), more)
     return text
 
 

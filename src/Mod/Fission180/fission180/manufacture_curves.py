@@ -5,10 +5,14 @@ it takes an edge: a sign's lettering, the outline of an inlay, a line to trace).
 A pick is (sketch, "EdgeN") or (text, ""): a click on one curve takes the chain it belongs to, a
 click on a letter the whole text. Everything here is in a setup's coordinates."""
 
+import math
+
 import FreeCAD as App
 
 from . import manufacture_core as core
+from . import manufacture_leads as leads
 from . import manufacture_regions as regions
+from . import manufacture_side as side
 
 V = App.Vector
 LEVEL = 1e-4  # mm: a curve lies level when it rises less than this
@@ -192,9 +196,9 @@ def collect(chosen, placement, title):
     return out, lost
 
 
-def parts_of(kind, chosen, placement, title):
+def parts_of(kind, chosen, placement, title, beside=False):
     """The engine's parts (manufacture_core.engine_plan) for the picked curves, and how many
-    picks are gone: ([part], lost)."""
+    picks are gone: ([part], lost). `beside`: Trace with Sideways Compensation."""
     import Part
 
     found, lost = collect(chosen, placement, title)
@@ -202,6 +206,10 @@ def parts_of(kind, chosen, placement, title):
     for z in sorted(found, reverse=True):
         picked = found[z]
         base = {"base": [], "bottom": z, "curves": True}
+        if kind == "trace" and beside:
+            every = list(picked.outline().Edges)
+            parts += [dict(base, curve=c) for c, _z in ways(every, title)]
+            continue
         if kind in ("trace", "engrave"):
             parts.append(dict(base, areas=[picked.outline()], letters=picked.areas()))
             continue
@@ -210,6 +218,15 @@ def parts_of(kind, chosen, placement, title):
                 parts.append(dict(base, areas=[Part.makeCompound([edge])]))
             continue
         closed, opened = picked.loops()
+        if kind == "chamfer2d":
+            wires = closed + [w for f in picked.letters for w in f.Wires]
+            for wire, inside in _nested(wires):
+                parts.append(dict(base, curve=way(wire), side="inside" if inside else "outside"))
+            parts += [dict(base, curve=way(wire), open=True) for wire in opened]
+            continue
+        if opened and kind == "contour2d":
+            parts += [dict(base, curve=way(wire), open=True) for wire in opened]
+            opened = []
         if opened:
             raise core.CamError(
                 "%s of the picked curves %s no closed loop, and %s needs the area inside one: "
@@ -225,14 +242,103 @@ def parts_of(kind, chosen, placement, title):
             continue
         # each loop its own contour: the tool stays outside a loop, inside a loop in a loop
         wires = closed + [w for f in picked.letters for w in f.Wires]
-        faces = [Part.Face(w) for w in wires]
-        for i, face in enumerate(faces):
-            inside = 0
-            point = face.Vertexes[0].Point
-            for j, other in enumerate(faces):
-                if j != i and other.isInside(point, 1e-6, False):
-                    inside += 1
+        for wire, inside in _nested(wires):
             parts.append(
-                dict(base, areas=[face], side="inside" if inside % 2 else "outside", closed=True)
+                dict(
+                    base,
+                    areas=[Part.Face(wire)],
+                    side="inside" if inside else "outside",
+                    closed=True,
+                )
             )
     return parts, lost
+
+
+def _nested(wires):
+    """[(closed wire, does it lie inside an uneven number of the others)]."""
+    import Part
+
+    faces = [Part.Face(w) for w in wires]
+    out = []
+    for i, wire in enumerate(wires):
+        point = wire.Vertexes[0].Point
+        within = [j for j, f in enumerate(faces) if j != i and f.isInside(point, 1e-6, False)]
+        out.append((wire, bool(len(within) % 2)))
+    return out
+
+
+def way(wire):
+    """A level wire as G-code at height 0 (manufacture_side): straight pieces and arcs, in the
+    order and direction it was drawn; a closed one runs anticlockwise."""
+    import Part
+
+    if not isinstance(wire, Part.Wire):
+        wire = Part.Wire([wire])
+    moves, at = [], None
+    edges = wire.OrderedEdges
+    for i, edge in enumerate(edges):
+        points = _points(edge)
+        if at is None and len(edges) > 1:
+            after = [p for e in (edges[1],) for p in _ends(e)]
+            if min((points[-1][0] - p).Length for p in after) > min(
+                (points[0][0] - p).Length for p in after
+            ):
+                points = _back(points)
+        elif at is not None and (points[-1][0] - at).Length < (points[0][0] - at).Length:
+            points = _back(points)
+        elif at is None and edge.Orientation == "Reversed" and not edge.isClosed():
+            points = _back(points)
+        for (a, _c, _turn), (b, centre, turn) in zip(points, points[1:]):
+            start, end = (round(a.x, 6), round(a.y, 6), 0.0), (round(b.x, 6), round(b.y, 6), 0.0)
+            if moves:
+                start = moves[-1].end
+            moves.append(
+                leads.Move(turn or "G1", start, end, None if centre is None else centre[:2])
+            )
+        at = points[-1][0]
+    if side.is_closed(moves):
+        moves[-1].end = moves[0].start
+        if side.area(moves) < 0:
+            moves = side.turned_back(moves)
+    first = "G0 X%.6f Y%.6f Z0.000000" % moves[0].start[:2]
+    return leads.write([first] + moves)
+
+
+def _points(edge):
+    """[(point, the arc's centre or None, "G2" / "G3" / None)]: how each place is reached from the
+    one before it."""
+    kind = edge.Curve.TypeId
+    a, b = edge.FirstParameter, edge.LastParameter
+    if kind == "Part::GeomLine":
+        return [(edge.valueAt(a), None, None), (edge.valueAt(b), None, None)]
+    if kind == "Part::GeomCircle":
+        centre = edge.Curve.Center
+        turn = "G3" if edge.Curve.Axis.z > 0 else "G2"
+        count = max(1, int(math.ceil((b - a) / math.pi - 1e-6)))  # (no arc of more than a half)
+        places = [edge.valueAt(a + (b - a) * i / count) for i in range(count + 1)]
+        return [(places[0], None, None)] + [(p, centre, turn) for p in places[1:]]
+    return [(p, None, None) for p in edge.discretize(QuasiDeflection=0.004)]
+
+
+def _back(points):
+    other = {"G2": "G3", "G3": "G2", None: None}
+    out = [(points[-1][0], None, None)]
+    for i in range(len(points) - 1, 0, -1):
+        out.append((points[i - 1][0], points[i][1], other[points[i][2]]))
+    return out
+
+
+def ways(edges, title):
+    """The picked edges of a part or sketch, joined end to end: [(curve, height)]."""
+    import Part
+
+    out = []
+    for group in Part.sortEdges(edges, JOIN) if edges else []:
+        wire = Part.Wire(group)
+        if wire.BoundBox.ZLength > LEVEL:
+            raise core.CamError(
+                "%s goes up or down along the picked edges, and Sideways Compensation is for level "
+                "ones: set it to Center (Passes tab), or pick edges at one height." % title
+            )
+        out.append((way(wire), round(wire.BoundBox.ZMin, 4)))
+    return out

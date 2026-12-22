@@ -18,6 +18,8 @@ Fingers are simulated touch points (QTest touch sequences from a touchscreen dev
 7. in a sketch, a tap selects the curve under the finger, not what the mouse last hovered.
 """
 
+import time
+
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
@@ -40,8 +42,36 @@ def device():
     return s["device"]
 
 
-def touch(steps):
-    """steps: [{finger: (x, y) or None}] one touch event each; None lifts that finger."""
+def finger_time(stands):
+    """The time the fingers are judged by stands still (where it stands already, if it does), or
+    goes on by itself."""
+    from fission180 import touch_ui
+
+    fingers = touch_ui._state["filter"]
+    if fingers is None:  # (touch_ui is off: FreeCAD's own touch handling)
+        return
+    if not stands:
+        fingers.__dict__.pop("now", None)
+    elif "now" not in fingers.__dict__:
+        at = time.monotonic()
+        fingers.now = lambda: at
+
+
+def touch(steps, more=False):
+    """steps: [{finger: (x, y) or None}] one touch event each; None lifts that finger.
+
+    All in one moment for whoever times the fingers, whatever the machine takes: with half a
+    second of real time between two events a tap or a drag was a long press, and two fingers no
+    tap at all. more: the next touch is still in that moment."""
+    finger_time(True)
+    try:
+        _touch(steps)
+    finally:
+        if not more:
+            finger_time(False)
+
+
+def _touch(steps):
     widget = gl()
     down = set()
     for step in steps:
@@ -294,7 +324,7 @@ def double_tap():
     widget = gl()
     x, y = 40, widget.height() - 40  # (the bottom-left corner: nothing there)
     watch()
-    touch([{1: (x, y)}, {1: None}])
+    touch([{1: (x, y)}, {1: None}], more=True)
     touch([{1: (x + 2, y + 1)}, {1: None}])
 
 
@@ -395,6 +425,10 @@ def switched_off():
     touch([{1: (x + 200, y + 200)}] + [{1: (x + 200 + 12 * i, y + 200)} for i in range(1, 11)] + [{1: None}])
 
 
+switched_off.done = lambda: "release" in buttons()
+switched_off.done_what = "Qt's own mouse events of the drag"
+
+
 def off_checked():
     h.check("Touchscreen Off: a one-finger drag does not turn the view", not turned())
     h.check("Touchscreen Off: Qt's mouse emulation reaches the view", "press" in buttons(), buttons())
@@ -458,7 +492,7 @@ def sketch_hover():
 
 
 def sketch_finger_down():
-    touch([{1: _at(0, 15)}])  # (the middle of the top edge, far from that corner)
+    touch([{1: _at(0, 15)}], more=True)  # (the middle of the top edge, far from that corner)
     h.view_drawn("the 3D view to draw what is under the finger")
 
 

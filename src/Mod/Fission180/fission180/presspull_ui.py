@@ -23,8 +23,9 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, cut_preview, drag_snap, live_shapes, log, offset_type, preview, presspull
+from . import design_units
 from . import presspull_blends, presspull_core as core, presspull_local, protractor, taskui
-from . import ui_icon_path, value_limits, warn
+from . import thread_core, thread_pull, ui_icon_path, value_limits, warn
 from .compat import QtCore, QtWidgets
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
 
@@ -203,6 +204,17 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             self.offset_type.setVisible(False)
             self.offset_type_label.setVisible(False)
         self.offset_type.currentIndexChanged.connect(self._offset_type_changed)
+        # a modeled thread's faces (thread_pull.py): which of them move
+        self.prop = ""
+        self.thread_faces = QtWidgets.QComboBox()
+        for sides in thread_pull.CHOICES:
+            self.thread_faces.addItem(thread_pull.title(sides), ",".join(sides))
+        self.thread_faces.setToolTip("Which faces of the thread move by the distance")
+        self.thread_faces_label = QtWidgets.QLabel("Thread Faces")
+        self.layout.addRow(self.thread_faces_label, self.thread_faces)
+        self.thread_faces.setVisible(False)
+        self.thread_faces_label.setVisible(False)
+        self.thread_faces.currentIndexChanged.connect(self._thread_faces_changed)
         self.field_label = QtWidgets.QLabel("Distance")
         self.field = DistanceField(0.0, on_change=self._typed)
         self.layout.addRow(self.field_label, self.field.widget)
@@ -386,6 +398,8 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
                 # Fusion: Press Pull on sketch profiles is an Extrude of all of them.
                 QtCore.QTimer.singleShot(0, lambda: self._to_extrude(areas))
                 return
+        if self._take_thread(picks):
+            return
         for obj, short, point in picks:
             if self._snap_click(obj, short):
                 continue  # the pulled face now ends level with what was clicked
@@ -462,6 +476,11 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
 
     def _face_picked(self, obj, short, point):
         if self.mode == "edit_blend":
+            if self.prop == "FaceOffset":
+                self.message.setText(
+                    "The faces of %s move together: choose which of them under Thread Faces."
+                    % self.target.Label
+                )
             return
         self._follow_body(obj)
         if self.mode == "fillet":
@@ -485,7 +504,19 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
             blend = core.owning_fillet(self.body, face, fission180=True)
             if blend is not None and self._start_blend_edit(blend, face):
                 return
-        if self.mode is None and self._start_thread_edit(face):
+        try:
+            found = thread_pull.find(base, [face])
+        except thread_pull.ThreadError as exc:  # (a tapped hole's own thread)
+            self.message.setText(str(exc))
+            return
+        if found is not None:
+            if self.mode is None:
+                self._start_thread_edit(found.step)
+            else:
+                self.message.setText(
+                    "That face is the thread of %s. The faces of a thread are moved on their "
+                    "own: press OK, then use %s on them." % (found.step.Label, self.title)
+                )
             return
         distance = self.field.value() if self.mode == "faces" else 0.0
         name = core.match_pick(base.Shape, face, _local(obj, point), self.names, distance)
@@ -569,12 +600,12 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         else:
             if self.target is None:
                 fillet = self.body.newObject("PartDesign::Fillet", "Fillet")
-                fillet.Radius = 1.0
+                fillet.Radius = start = design_units.start_length(1.0, self.doc)
                 fillet.Refine = True
                 self.body.Tip = fillet
                 self.target = fillet
                 self.field_label.setText("Fillet radius")
-                self.field.set_value(1.0)
+                self.field.set_value(start)
                 self._show_formula("")
             self.target.Base = (self.base, list(self.names))
             self.what.setText("%d edge(s): fillet" % len(self.names))
@@ -603,37 +634,79 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         self.field_label.setText("Distance")
         self.schedule()
 
-    def _start_thread_edit(self, face):
-        """A face of a modeled thread was clicked (the book's Offset Face -0.25 mm on the
-        Geocache's thread, so the printed parts turn freely): the Thread step itself moves
-        its faces by the distance, all of them together, as Fusion's four thread faces move
-        (the kernel cannot offset the swept faces of a thread one by one). True when it
-        was one. Wave 7, builder modify-b; the rest of this dialog is not the thread's."""
-        from . import thread
-
-        step = None
-        try:
-            steps = [self.tip] + list(reversed(self.body.Group if self.body else []))
-            for one in steps:
-                if one is not None and thread.is_thread(one) and thread.own_face(one, face):
-                    step = one
-                    break
-        except Exception:
-            step = None
-        if step is None:
+    def _take_thread(self, picks):
+        """Several faces picked before the dialog opened, a modeled thread's among them: those
+        sides of the thread move (all of them, or only the flanks). True when it was dealt with."""
+        faces = [(obj, short) for obj, short, _point in picks if short.startswith("Face")]
+        if self.mode is not None or self.editing or len(faces) < 2:
             return False
+        self._follow_body(faces[0][0])
+        try:
+            shapes = [obj.Shape.getElement(short) for obj, short in faces]
+        except Exception:
+            return False
+        try:
+            found = thread_pull.find(self.tip, shapes) if self.tip is not None else None
+        except thread_pull.ThreadError as exc:  # thread faces with others; a tapped hole's
+            self.message.setText(str(exc))
+            return True
+        if found is None:
+            return False
+        self._start_thread_edit(found.step, found.sides)
+        return True
+
+    def _start_thread_edit(self, step, sides=thread_core.SIDES):
+        """A face of a modeled thread was clicked (the book's Offset Face -0.25 mm on the
+        Geocache's thread, so the printed parts turn freely): the Thread step itself moves its
+        faces by the distance, all of them together or the sides chosen under Thread Faces
+        (thread_pull.py). Wave 7, builder modify-b; the rest of this dialog is not the
+        thread's."""
         self.target = step
         self.mode = "edit_blend"
         self.prop = "FaceOffset"
+        self._thread_was = thread_pull.state(step)
+        self.thread_faces.blockSignals(True)
+        key = ",".join(sides)
+        if self.thread_faces.findData(key) < 0:  # (one flank: only offered when picked so)
+            self.thread_faces.addItem(thread_pull.title(sides), key)
+        self.thread_faces.setCurrentIndex(self.thread_faces.findData(key))
+        self.thread_faces.blockSignals(False)
+        self.thread_faces.setVisible(True)
+        self.thread_faces_label.setVisible(True)
         self.field_label.setText("Distance")
-        self.field.set_value(thread.face_offset(step))
+        self._thread_from = thread_pull.aim(step, sides)
+        self.field.set_value(self._thread_from)
         self._show_formula(preview.formula_of(step, "FaceOffset"))
-        self.what.setText(
-            "Moving the faces of %s: all of the thread's faces move together, and it stays "
-            "one step in the timeline. A negative distance makes the thread looser." % step.Label
-        )
+        self._describe_thread(sides)
         self.selection_field.set_text(step.Label)
-        return True
+
+    def _describe_thread(self, sides):
+        which = "all of the thread's faces"
+        if sides != thread_core.SIDES:
+            which = thread_pull.words(sides)
+        self.what.setText(
+            "Moving the faces of %s: %s move together, and it stays one step in the "
+            "timeline. A negative distance makes the thread looser." % (self.target.Label, which)
+        )
+
+    def _thread_faces_changed(self, *_):
+        """Another choice of the thread's faces: those before go back, the new ones move by
+        the distance typed so far."""
+        try:
+            sides = tuple((self.thread_faces.currentData() or "").split(","))
+            if self._closed or self.prop != "FaceOffset" or self.target is None:
+                return
+            typed = self.field.value() - self._thread_from
+            thread_pull.put_back(self.target, self._thread_was)
+            self._thread_from = thread_pull.aim(self.target, sides)
+            self._show_formula(preview.formula_of(self.target, "FaceOffset"))
+            self.field.set_value(self._thread_from + typed)
+            if abs(typed) > 1e-9:
+                self.target.FaceOffset = self._thread_from + typed
+            self._describe_thread(sides)
+            self.schedule()
+        except Exception as exc:
+            warn("press pull thread faces: %s" % exc)
 
     def _start_blend_edit(self, blend, face=None):
         """Edit the size of the fillet / chamfer that made the clicked face; False when it
@@ -863,7 +936,9 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         try:
             last = getattr(self, "_drag_last", None)
             on = self.snap.at(self.dragger, value, released=True) if self.snap else None
-            if on is not None or (last is not None and abs(round(value, 2) - last) < 1e-12):
+            if on is not None or (
+                last is not None and abs(design_units.dragged(value, self.doc) - last) < 1e-12
+            ):
                 if not self._timer.isActive():
                     self.show_status()
                 return
@@ -880,7 +955,7 @@ class PressPullPanel(Panel, value_limits.LimitedValues, live_shapes.LivePanel):
         found = exact
         if found is None and self.snap is not None and self.mode == "faces":
             found = self.snap.at(self.dragger, value)
-        value = found[0] if found is not None else round(value, 2)
+        value = found[0] if found is not None else design_units.dragged(value, self.doc)
         self._arrow_moved = True
         self._drag_last = value
         held = self.limit_edit("value", value, "dragged")

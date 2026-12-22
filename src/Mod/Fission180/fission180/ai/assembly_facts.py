@@ -121,6 +121,89 @@ def value_text(joint):
     return ", ".join(words) or "holds everything"
 
 
+# -- which way a joint's numbers go ----------------------------------------------------------------
+def _towards(v):
+    """ "+Z", or "+Y and -Z": the design's axes a direction mostly follows."""
+    size = v.Length
+    if size < 1e-9:
+        return ""
+    parts = sorted(((c / size, name) for c, name in zip(v, "XYZ")), key=lambda p: -abs(p[0]))
+    return " and ".join("%s%s" % ("+" if c > 0 else "-", n) for c, n in parts if abs(c) > 0.35)
+
+
+def _middle(part):
+    from .. import joints
+
+    box = joints.part_shape(part).BoundBox
+    return box.Center if box.isValid() else None
+
+
+def way_text(joint):
+    """ " A positive angle turns Lid about [-1, 0, 0]: from here it goes towards +Z." Three rounds
+    of readers built a hinge up to three times to find that out (blind round 2)."""
+    from .. import joints, joints_core
+
+    try:
+        if not (joints.has_angle(joint) or joints.has_slide(joint)):
+            return ""
+        part, side = joints.driven_part(joint)
+        ends = [joints.to_frame(joints.jcs_global(joint, i)) for i in (0, 1)]
+        angle, slide = joints_core.joint_value(ends[0], ends[1], joints.slide_axis(joint))
+        middle, said = _middle(part), ""
+
+        def step(by_angle, by_slide):
+            got = joints_core.drive_transform(
+                ends[0], ends[1], angle + by_angle, slide + by_slide, joints.slide_axis(joint)
+            )
+            return joints.from_frame(joints_core.inverse(got) if side == 1 else got)
+
+        if joints.has_angle(joint):
+            turn = step(1.0, 0.0)
+            _angle, axis = turn_of(turn.Rotation)
+            said += " A positive angle turns %s about [%s]" % (
+                part.Label, ", ".join("%.3g" % c for c in xyz(axis, 3)))  # fmt: skip
+            far = turn.multVec(middle) - middle if middle is not None else App.Vector()
+            if far.Length > 0.01:
+                said += ": from here it goes towards %s" % _towards(far)
+            said += "."
+        if joints.has_slide(joint):
+            move = step(0.0, 1.0).Base
+            said += " A positive slide moves %s towards %s." % (part.Label, _towards(move))
+        return said
+    except Exception:
+        return ""
+
+
+def offset_text(joint):
+    """ " Offset x, y, z move Lid towards +X, +Y, -Z." (a joint made with Joint)"""
+    from .. import joints, joints_core
+
+    try:
+        if getattr(joint, "Fission180Type", "") == "AsBuiltJoint":
+            return ""
+        part, side = joints.driven_part(joint)
+        end = joints.to_frame(joints.jcs_global(joint, 1))
+        own = joints.to_frame(joints.own_jcs1(joint))
+        data = joints.offsets(joint)
+        ways = []
+        for n in range(3):
+            at = [data["x"], data["y"], data["z"]]
+            places = []
+            for by in (0.0, 1.0):
+                stored = joints_core.stored_offset(
+                    [c + (by if i == n else 0.0) for i, c in enumerate(at)],
+                    data["angle"],
+                    joints.mates(joint),
+                )
+                got = joints_core.mate_transform(joints_core.compose(own, stored), end)
+                got = joints_core.inverse(got) if side == 1 else got
+                places.append(joints.from_frame(got).multVec(joints.from_frame(own).Base))
+            ways.append(_towards(places[1] - places[0]) or "nowhere")
+        return " Offset x, y, z move %s towards %s." % (part.Label, "; ".join(ways))
+    except Exception:
+        return ""
+
+
 def limits_of(joint):
     """{"angle": {"min", "max", "rest"}, "slide": {...}}: only the limits that are on."""
     from .. import joints
@@ -191,6 +274,15 @@ def joint_row(joint):
             follow = limits_follow(joint)
             if follow:
                 row["limits_follow"] = follow
+        if getattr(joint, "Fission180Type", "") == "AsBuiltJoint":
+            row["as_built"] = True
+            if joints.axis_turned_over(joint):
+                row["flip"] = True
+        else:
+            own = joints.offsets(joint)
+            if any(own[k] for k in ("x", "y", "z")):
+                row["offset"] = [number(own[k]) for k in ("x", "y", "z")]
+            row.update({k: v for k, v in (("offset_angle", own["angle"]), ("flip", own["flip"])) if v})
         if getattr(joint, "Suppressed", False):
             row["suppressed"] = True
         elif joints.lost_reference(joint):

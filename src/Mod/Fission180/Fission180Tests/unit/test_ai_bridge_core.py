@@ -33,7 +33,8 @@ class BridgeFile(unittest.TestCase):
         info = bridge_core.bridge_info(50123, key, 4242)
         bridge_core.write_bridge_file(self.path, info)
         self.assertEqual(
-            bridge_core.read_bridge_file(self.path), {"port": 50123, "key": key, "pid": 4242}
+            bridge_core.read_bridge_file(self.path),
+            {"port": 50123, "key": key, "pid": 4242, "session": ""},
         )
         bridge_core.write_bridge_file(self.path, bridge_core.bridge_info(50124, key, 4242))
         self.assertEqual(bridge_core.read_bridge_file(self.path)["port"], 50124)
@@ -68,7 +69,8 @@ class BridgeFile(unittest.TestCase):
         with open(self.path, "w", encoding="utf-8-sig") as handle:  # a BOM, a bad pid
             handle.write(json.dumps({"port": 80, "key": "k", "pid": "x"}))
         self.assertEqual(
-            bridge_core.read_bridge_file(self.path), {"port": 80, "key": "k", "pid": None}
+            bridge_core.read_bridge_file(self.path),
+            {"port": 80, "key": "k", "pid": None, "session": ""},
         )
         self.assertIsNone(bridge_core.read_bridge_file(self.tmp.name))  # a folder
 

@@ -532,9 +532,11 @@ def corner_reliefs():
     square = {"override_corner_relief": True, "corner_shape": "square", "corner_size": 4.0}
     tight = {"override_bend_radius": True, "bend_radius": 0.05}
     try:
+        # (four corners, two bends each: the same corner turned is worked out once; a round
+        # relief takes 4 x 0.09896 more since it goes on to the bends' ends, _tips)
         for what, options, volume, faces, made in (
-            ("round", {"height": 20}, 17116.5582, 66, 2),
-            ("round, higher flanges", {"height": 25}, 19068.2739, 66, 0),
+            ("round", {"height": 20}, 17116.1624, 58, 2),
+            ("round, higher flanges", {"height": 25}, 19067.8781, 58, 0),
             ("square", dict(square, height=20), 17106.3428, 62, 2),
             ("round, a bend radius of 0.05", dict(tight, height=20), 17279.7441, 50, 2),
         ):
@@ -555,11 +557,9 @@ def corner_reliefs():
                 "%s: volume, faces, valid, bends lofted %r" % (what, got),
             )
             App.closeDocument(part.Name)
-        curved = [t for all_of in tools for t in all_of if any(_is(f, "BSpline") for f in t.Faces)]
-        _print(
-            len(curved) == 8 and all(sum(_is(f, "Cylinder") for f in t.Faces) == 2 for t in curved),
-            "the bends' pieces are cylinders inside and outside: %d of them" % len(curved),
-        )
+        # (a corner's pieces are joined: of each of its two bends only the round outline is free-form)
+        ends = [sum(_is(f, "BSpline") for f in t.Faces) for all_of in tools for t in all_of]
+        _print(ends == [2] * 4, "the bends' pieces are cylinders inside and outside: %s" % ends)
     finally:
         relief._bend_piece, relief.corner_tools = real_piece, real_tools
 

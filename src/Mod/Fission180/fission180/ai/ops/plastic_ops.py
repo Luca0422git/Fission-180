@@ -47,13 +47,16 @@ def _sketch(builder, step, name):
 def _rule_value(doc, rule, key, value):
     """A field of the rule as it stores it. A length given as a number is in mm (the tool says
     so), a text with its unit in that unit, an expression in Thickness as written."""
-    from fission180 import parameters, plastic_core, sheetmetal_core
+    from fission180 import parameters, plastic_core, sheetmetal_core, sheetmetal_formulas
 
     if key not in plastic_core.LENGTH_FIELDS:
         return str(value)
     units = rule["units"]
     if not isinstance(value, str):
         return repr(round(float(value) / sheetmetal_core.MM_PER_UNIT[units], 9))
+    sheetmetal_formulas.forget(rule, key)
+    if sheetmetal_formulas.put(doc, rule, key, value):
+        return rule[key]  # (a parameter of the design: the rule follows it)
     return sheetmetal_core.rule_text(
         value, units, lambda text: parameters.read(doc, text, "length").value
     )

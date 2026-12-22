@@ -10,6 +10,8 @@ INSPECT's analyses as numbers (nothing is left in the design). draft: each face'
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `kind` (required) | `draft` \| `minimum_radius` \| `curvature_map` \| `accessibility` \| `zebra` \| `environment_map` \| `curvature_comb` \| `isocurve` |  |  |  |  |
@@ -20,8 +22,8 @@ INSPECT's analyses as numbers (nothing is left in the design). draft: each face'
 | `flip` | boolean |  | `false` |  | the direction the other way |
 | `draft_min` | number | deg | `1` | >= 0 | below this draft a face is flagged (degrees) |
 | `draft_ok` | number | deg | `3` | >= 0 | from this draft on a face is fine (degrees) |
-| `min_radius` | number or string |  | `1` | > 0 | minimum_radius: rounds tighter are flagged (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `tool_radius` | number or string |  | `5` | > 0 | minimum_radius: a cutter of this radius fits (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `min_radius` | number or string |  | `1` | > 0 | minimum_radius: rounds tighter are flagged (mm) |
+| `tool_radius` | number or string |  | `5` | > 0 | minimum_radius: a cutter of this radius fits (mm) |
 | `include_sharp` | boolean |  | `false` |  | minimum_radius: sharp inner edges count |
 | `access` | `direction` \| `opposite` \| `both` |  | `"direction"` |  |  |
 | `iso_count` | integer |  | `5` | >= 1, <= 50 | isocurve: lines per direction |
@@ -83,7 +85,7 @@ Draft along [0, 0, 1]: 5 faces under 1 degree(s) (no draft), 0 between 1 and 3 d
 {"face":"Face7","type":"cylinder","area_mm2":251.327,"draft_deg":[0,0],"flag":"under_min","share_under_min":1,"ref":{"type":"cylinder","radius":4,"count":1,"body":"Body"}}],
 "more":0}],
 "kind":"draft",
-"seconds":0.029}
+"seconds":0.014}
 ```
 
 ## More argument examples

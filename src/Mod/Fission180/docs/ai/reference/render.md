@@ -10,6 +10,8 @@ Take a picture of the design and get the image itself (PNG), to look at what was
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `view` | `iso` \| `front` \| `back` \| `top` \| `bottom` \| `left` \| `right` |  | `"iso"` |  |  |
@@ -24,7 +26,7 @@ Take a picture of the design and get the image itself (PNG), to look at what was
 | `edges` | boolean |  | `true` |  | draw the edges (software renderer) |
 | `section` | object |  |  |  | cut open by this plane: the half toward the camera is left out |
 | `section.plane` (required) | `XY` \| `XZ` \| `YZ` |  |  |  |  |
-| `section.offset` | number or string |  |  |  | where along z / y / x (mm); default 0 A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `section.offset` | number or string |  |  |  | where along z / y / x (mm); default 0 |
 | `of` | string |  |  |  | draw only this body, step or rebuild reference, hidden or not |
 | `renderer` | `auto` \| `window` \| `software` |  | `"auto"` |  |  |
 | `look` | object |  |  |  | as display_settings, this picture only |

@@ -150,11 +150,39 @@ def _limit_words(doc, ident):
     return " %s's %s: %g mm fits the part as it is now." % (step.Label, word, limit)
 
 
-def line(doc):
-    """ "OUT OF DATE: ..." for the head of an answer, or "" when every body is as it should be."""
+def _looked_at(doc, args):
+    """The bodies and steps an answer is about (of, bodies), or None: the whole design."""
+    wanted = [args.get("of")] + list(args.get("bodies") or [])
+    wanted = [w for w in wanted if isinstance(w, str)]
+    out = []
+    for name in wanted:
+        found = doc.getObject(name)
+        found = [found] if found is not None else doc.getObjectsByLabel(name)
+        if len(found) != 1:
+            return None
+        out.append(found[0])
+    return out or None
+
+
+def _uses(obj, idents):
+    """Whether what `obj` shows was made with one of these steps."""
+    tip = getattr(obj, "Tip", None) if obj.TypeId == "PartDesign::Body" else obj
+    return tip is None or tip.Name in idents or any(o.Name in idents for o in tip.OutListRecursive)
+
+
+def line(doc, args=None):
+    """ "OUT OF DATE: ..." for the head of an answer, or "" when what it is about is as it should
+    be. args: the call's (a query of the step before the failed one is current: blind round 2)."""
     old = bodies(doc)
     if not old:
         return ""
+    try:
+        about = _looked_at(doc, args or {})
+        since = {row["since"] for row in old}
+        if about is not None and not any(_uses(obj, since) for obj in about):
+            return ""
+    except Exception as exc:
+        warn("AI: what the answer is about could not be read: %s" % exc)
     by_step = {}
     without = all(_shown_without(doc, ident) for ident in {row["since"] for row in old})
     for row in old:

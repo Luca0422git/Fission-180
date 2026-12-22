@@ -12,7 +12,8 @@ thickness, or whose walls meet at sharp corners, is refused in the dialog with t
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, sm_convert, ui_icon_path, warn
+from . import commands, design_units, log, sm_convert, ui_icon_path, warn
+from . import sheetmetal_unfold as unfolder
 from .compat import QtWidgets
 from .unfold_panel import SheetPanel, planar_face
 
@@ -88,9 +89,9 @@ class ConvertPanel(SheetPanel):
             self._fill_rules()
             return
         data = self.info_data
-        self.thickness.setText("%.3f mm" % data["thickness"])
+        self.thickness.setText(design_units.in_design_units("%.3f mm" % data["thickness"]))
         self._fill_rules()
-        self.say("%d bend(s) found." % data["bends"])
+        self.say(unfolder.bends_text(data["bends"]) + " found.")
 
     def ready(self):
         face = self.pick("face")

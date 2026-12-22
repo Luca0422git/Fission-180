@@ -221,20 +221,23 @@ def vs2_lands():
     App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnapFull", False)
     snap = S["snap"] = App.ParamGet(sketch_infer.PARAMS).GetBool("GridSnap", True)
     App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnap", False)
-    off = []
+    off, story = [], []
     for x, y in ((63, 47), (34, 52), (12, 41), (-17, 33), (-33, 12), (-24, -13)):
         click(on_plane(x - 21, y + 13))  # (the middle; its end is what is measured)
         aim(on_plane(x, y))
         watch()
         qh.rest(2)
         end = [d for _e, d in seen() if d is not None][-1][:2]
+        watch()
         pull()
         got = lines()[-1]
         off.append(min(math.dist((p.x, p.y), end) for p in (got.StartPoint, got.EndPoint)))
+        if off[-1] >= 0.3:  # (what the laser and the dot did as the trigger was pulled)
+            story.append(((x, y), end, [tuple(got.StartPoint)[:2], tuple(got.EndPoint)[:2]], seen()[:24]))
     App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnap", snap)
     App.ParamGet(sketch_infer.PARAMS).SetBool("GridSnapFull", True)
     say("off the grid", landed_off_mm_mean=round(statistics.mean(off), 3), worst=round(max(off), 3))
-    h.check("VS2 off the grid: it lands within 0.3 mm of where it was seen", max(off) < 0.3, off)
+    h.check("VS2 off the grid: it lands within 0.3 mm of where it was seen", max(off) < 0.3, (off, story))
     qh.tap_b()
     qh.tap_b()
 
@@ -316,9 +319,22 @@ def draw(label, points, base=()):
     return shape()
 
 
+def _alike(one, other, loose):
+    """The same curves, whatever their order (the lists are sorted by length, and a hair's
+    difference swaps two)."""
+    left = list(other)
+    for a in one:
+        match = next((b for b in left if a[0] == b[0]
+                      and all(abs(p - q) <= loose for p, q in zip(a[1:], b[1:]))), None)
+        if match is None:
+            return False
+        left.remove(match)
+    return not left
+
+
 def drawer(label, points, base=()):
     # (how full a conic is comes from the pointer itself, on no grid)
-    loose = 1.5 if label == "Conic Curve" else 1e-6
+    loose = 1.5 if label == "Conic Curve" else 2e-3  # (rounded to 0.001: a hair decides which way)
 
     def step():
         shake(False)
@@ -327,9 +343,7 @@ def drawer(label, points, base=()):
         shaky = draw(label, points, base)
         shake(False)
         h.check("VS3 %s: a shape" % label, len(steady) > len(base), steady)
-        same = len(shaky) == len(steady) and all(
-            a[0] == b[0] and all(abs(p - q) <= loose for p, q in zip(a[1:], b[1:]))
-            for a, b in zip(steady, shaky))
+        same = _alike(steady, shaky, loose)
         h.check("VS3 %s: the shaking hand draws the same" % label, same, (steady, shaky))
 
     step.__name__ = "vs3_" + label.lower().replace(" ", "_").replace("-", "_")

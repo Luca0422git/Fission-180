@@ -251,10 +251,7 @@ def _menu_class():
                 if not action.isEnabled():
                     row.setFlags(QtCore.Qt.NoItemFlags)
                 self.list.addItem(row)
-            self.list.setVerticalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
-            row_height = max(self.list.sizeHintForRow(0), 24) if self.list.count() else 24
-            self.list.setFixedHeight(self.list.count() * row_height + 8)
-            self.list.move(mid.x() - 100, mid.y() + RADIUS + 34)
+            marking_menu.fit_list(self, mid)
             self.list.itemClicked.connect(self._list_clicked)
             self._listing = listing
             self._shape(mid)

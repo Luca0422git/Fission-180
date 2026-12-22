@@ -11,17 +11,19 @@ Fusion's Corner Closure: close the open corner where two flanges of the active s
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `dominant` (required) | object or array |  |  |  | an edge of the first flange's end: an edge selector that picks exactly one edge, or a point [x, y, z] on it (mm, design coordinates) |
 | `submissive` (required) | object or array |  |  |  | an edge of the second flange's end: an edge selector that picks exactly one edge, or a point [x, y, z] on it (mm, design coordinates) |
 | `alignment` | `symmetric` \| `overlap` |  | `"symmetric"` |  |  |
-| `gap` | number or string |  |  | >= 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `gap` | number or string |  |  | >= 0 | mm |
 | `overlap` | number | 0..1 |  | >= 0, <= 1 | 0..1 of the thickness |
 | `flip_overlap` | boolean |  | `false` |  |  |
 | `extend_aligned` | boolean |  | `true` |  |  |
 | `relief` | `round` \| `square` \| `tear` \| `trim_to_bend` \| `linear_weld` \| `arc_weld` \| `laser_weld` |  | `"trim_to_bend"` |  |  |
-| `relief_size` | number or string |  |  | > 0 | mm A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `relief_size` | number or string |  |  | > 0 | mm |
 | `placement` | `intersection` \| `tangent` \| `vertex` |  | `"intersection"` |  |  |
 | `rule_defaults` | boolean |  | `false` |  |  |
 

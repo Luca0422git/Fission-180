@@ -45,7 +45,8 @@ if sys.path and os.path.abspath(sys.path[0] or os.curdir) == _HERE:
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
-from fission180.ai import bridge_core, catalog, mcp_core, progress, tools_core  # noqa: E402,F401
+from fission180 import os_files  # noqa: E402
+from fission180.ai import bridge_core, catalog, journal, mcp_core, progress, tools_core  # noqa: E402,F401
 from fission180.ai.catalog import core_set  # noqa: E402
 
 TIMEOUT = 120.0  # seconds; one design step can take a while to compute
@@ -57,6 +58,8 @@ TIMEOUT = 120.0  # seconds; one design step can take a while to compute
 # the answer. What AI apps do with them differs (docs/fission180/parity/ai.md, wave 8).
 PROGRESS_FIRST = 1.0
 PROGRESS_EVERY = 2.0
+LOOK_TIMEOUT = 0.7  # the same, when somebody waits for what it says
+BACK_WAIT = 90.0  # seconds a window that was ended has to be back with its designs
 STATUS_TIMEOUT = 3.0  # seconds for /status and /stop (answered on the bridge's own thread)
 # (Luca, 2026-11-23: an AI screenshot froze Fission 180 for good and the AI app gave up only
 # after 15 minutes) While a window tool (bridge_core.WINDOW_TOOLS: well under a second of work)
@@ -73,6 +76,13 @@ SILENT_AFTER = 10.0
 # answer is waited for, up to PATIENCE seconds in all, looking every STILL_EVERY seconds.
 PATIENCE = 1800.0
 STILL_EVERY = 10.0
+BUSY_WAIT = 5.0  # seconds a call may run before those that come after it are told
+UNDO_STOPS = 1.0  # from here undo stops the call that runs; before, it waits its turn as ever
+# a call without progress notifications is answered by then (AI apps give up at 60)
+EARLY = float(os.environ.get("FISSION180_AI_EARLY") or 50.0)  # (tests: shorter)
+TOLD_EARLY = 600.0  # and one with them (the one of 2026-12-22 was given up after 900)
+STOP_WAIT = 10.0  # seconds for a stopped call to be over (it takes about one)
+CLOSE_WAIT = 0.5  # seconds a running call gets once the connection is closed
 ENV_BRIDGE_FILE = "FISSION180_BRIDGE_FILE"
 RETRIES = 2  # a read-only tool whose reply was lost is asked again this many times
 RETRY_WAIT = 0.5  # seconds before asking again
@@ -180,13 +190,20 @@ class BridgeClient:
         self.status_timeout = STATUS_TIMEOUT
         self.patience = PATIENCE
         self.still_every = STILL_EVERY
+        self.session = ""  # the folder of the window's journal (bridge.json; window_safe.py)
+        self.note = ""  # what the next answer has to say about a window that was started again
+        self.stopping = {}  # call_id -> why, of the calls that were asked to stop
         self.silent_since = None  # time.monotonic() since when Fission 180 answers nothing
         # 127.0.0.1 must never go through a proxy set in the environment (HTTP_PROXY ...)
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def call_tool(self, name, args, call_id=None):
         try:
-            return self._call_honestly(name, args, call_id)
+            answer = self._call_honestly(name, args, call_id)
+            if self.note and self.session and self._session_file("running.json") is None:
+                note, self.note = self.note, ""
+                answer = dict(answer, text=note + "\n" + str(answer.get("text") or ""))
+            return answer
         except Exception as exc:
             log("[Fission 180] MCP: call %s failed: %s" % (name, exc))
             return bridge_core.error_result("Fission 180 could not run %s: %s" % (name, exc))
@@ -194,9 +211,49 @@ class BridgeClient:
     def _bridge(self):
         path = find_bridge_file(self.bridge_file)
         info = bridge_core.read_bridge_file(path) if path else None
-        if info is None or not bridge_core.pid_alive(info["pid"]):
+        if info is None or not journal.running(info["pid"]):
             return None
+        self.session = info.get("session") or self.session
         return info
+
+    def _session_file(self, name):
+        """What the window or its nurse wrote (running.json, again.json...), or None."""
+        try:
+            with open(os.path.join(self.session, name), "r", encoding="utf-8") as handle:
+                return json.load(handle)
+        except (OSError, ValueError):
+            return None
+
+    def _runs_there(self, call_id):
+        """Whether the window works on this very call: its file says so also while it cannot."""
+        call = self._session_file("running.json") if self.session else None
+        return bool(call and call.get("id") == call_id and journal.running(call.get("pid")))
+
+    def _come_back(self):
+        """The window was ended with a call in it: wait for the new one. A sentence for the
+        answer, or "" when there is none coming."""
+        end = time.monotonic() + BACK_WAIT
+        while self.session and time.monotonic() < end:
+            again = self._session_file("again.json")
+            if again is None and self._session_file("running.json") is None:
+                return ""
+            if again is not None and again.get("failed"):
+                return ""
+            ready = self._session_file("ready.json")
+            if ready is not None and self._bridge() is not None:
+                if not ready.get("all", True):
+                    self.note = (
+                        "(Fission 180's window was started again: Undo goes back only to your "
+                        "steps since the person's last change.)"
+                    )
+                if ready.get("stopped_at"):
+                    return "Not everything came back: it stopped at %s." % ready["stopped_at"]
+                return (
+                    "%s, so Fission 180 was started again: the designs are as before that step."
+                    % (again or {}).get("words", "It ended")
+                )
+            time.sleep(0.1)
+        return ""
 
     def _post(self, info, path, payload, timeout):
         request = urllib.request.Request(
@@ -215,21 +272,38 @@ class BridgeClient:
             info = self._bridge()
             if info is None:
                 return None
-            return bridge_core.decode_status(
-                self._post(info, bridge_core.STATUS_PATH, {}, STATUS_TIMEOUT)
-            )
+            call = self._session_file("running.json") if self.session else None
+            design = {"design": call["design"]} if call and call.get("design") else {}
+            try:
+                body = self._post(info, bridge_core.STATUS_PATH, {}, LOOK_TIMEOUT)
+            except Exception:
+                if not call:
+                    return None
+                # (it calculates and cannot say anything itself)
+                seconds = time.time() - call.get("at", time.time())
+                return dict(
+                    design, working=True, tool=call["tool"], call_id=call["id"], seconds=seconds
+                )
+            return dict(bridge_core.decode_status(body), **design)
         except Exception:
             return None
 
     def stop(self, call_id, reason="the AI app cancelled it"):
-        """Ask Fission 180 to stop the call `call_id` (bridge._stop says when it does). The
-        answer ({"stopped", "running"}) or None. Never raises."""
+        """Ask Fission 180 to stop the call `call_id` (bridge._stop), and its nurse to end the
+        program when it does not (nurse.py). The answer ({"stopped", "running"}) or None. Never
+        raises."""
         try:
             info = self._bridge()
             if info is None:
                 return None
+            self.stopping[call_id] = reason
+            if self._runs_there(call_id):
+                part = os.path.join(self.session, "stop.%d.part" % os.getpid())
+                with open(part, "w", encoding="utf-8") as handle:
+                    json.dump({"id": call_id, "why": reason, "at": time.time()}, handle)
+                os_files.replace_file(part, os.path.join(self.session, "stop.json"))
             body = self._post(
-                info, bridge_core.STOP_PATH, {"call_id": call_id, "reason": reason}, STATUS_TIMEOUT
+                info, bridge_core.STOP_PATH, {"call_id": call_id, "reason": reason}, LOOK_TIMEOUT
             )
             return json.loads(body.decode("utf-8"))
         except Exception:
@@ -239,10 +313,23 @@ class BridgeClient:
         """A lost reply: read-only tools are asked again, changing tools never are."""
         read_only = catalog.is_read_only(name)
         attempt = 0
+        began = time.monotonic()
         while True:
             try:
                 return self._call(name, args, call_id)
             except _LostReply as lost:
+                why = self.stopping.pop(call_id, None)
+                if why is not None and not lost.timed_out:  # (its program was ended for it)
+                    return bridge_core.error_result(
+                        progress.stopped_text(name, why, time.monotonic() - began)
+                    )
+                if self.session and not lost.timed_out:
+                    said = self._come_back()
+                    if said:
+                        return bridge_core.error_result(
+                            "%s was not done. %s The same call may break it again: do it in "
+                            "another way or in smaller steps." % (name, said)
+                        )
                 # (not after a time-out: Fission 180 is busy, and asking again only queued
                 # more work behind the long call: Luca's Relic design, 2026-11-13)
                 if read_only and attempt < self.retries and not lost.timed_out:
@@ -283,6 +370,9 @@ class BridgeClient:
 
     def _call(self, name, args, call_id=None):
         info = self._bridge()
+        if info is None and self.session:
+            self._come_back()
+            info = self._bridge()
         if info is None:
             return bridge_core.error_result(bridge_core.NOT_RUNNING)
         if self.silent_since is not None:  # (it answered nothing last time: look first)
@@ -359,6 +449,7 @@ class BridgeClient:
             waited = time.monotonic() - began
             status = self.status()
             still = bool(status and status.get("working") and status.get("call_id") == call_id)
+            still = still or self._runs_there(call_id)
             if still and waited < self.patience:
                 if wait == self.timeout:
                     log(
@@ -429,6 +520,31 @@ class BridgeClient:
         if answer["text"] == bridge_core.UNREADABLE and not body:
             raise _LostReply("an empty answer")
         return answer
+
+
+# help that needs no design and no FreeCAD: answered here while a call calculates
+LOCAL = ("get_help", core_set.FIND) + tuple(mcp_core.docs_core.TOOLS)
+
+
+def _local_tool(_name, args):
+    topic = args.get("tool") or args.get("topic") or "overview"
+    if topic != "tools" and topic not in catalog.HELP and catalog.tool(topic) is None:
+        return bridge_core.error_result("There is no help topic or tool called %r." % topic)
+    return bridge_core.result(catalog.help_text(topic))
+
+
+def _reads_only(message):
+    """A message that is answered from the documents, without Fission 180."""
+    if message.get("method") == "resources/read":
+        return True
+    return (message.get("params") or {}).get("name") in LOCAL
+
+
+def _call_key(message):
+    """(tool, what tells a call from another one: its tool and arguments)."""
+    params = message.get("params") if isinstance(message.get("params"), dict) else {}
+    name, args = mcp_core.called(params)
+    return name, json.dumps([name, args], sort_keys=True, default=str)
 
 
 def progress_token(message):
@@ -509,30 +625,44 @@ class _Progress(threading.Thread):
 
 
 class Server:
-    """Reads MCP messages from stdin and writes answers to stdout. Tool calls run one at a
-    time on a worker thread (Fission 180 does one step at a time anyway) so pings and
-    tools/list are answered while a step computes.
+    """Reads MCP messages from stdin and writes answers to stdout. This thread only reads, so an
+    AI app always gets an answer; tool calls run one at a time on a worker thread (Fission 180
+    does one step at a time anyway).
 
-    status() -> what Fission 180 is doing (BridgeClient.status) and stop(call_id, reason)
-    (BridgeClient.stop), when given: a tools/call that asked for progress gets notifications
-    while it runs, and one the AI app cancels while Fission 180 works on it is stopped there
-    when it changes nothing (bridge._stop). call_ids: call_tool takes call_id= (each call's
-    own id, which a stop names)."""
+    status() -> what Fission 180 is doing and stop(call_id, reason) (BridgeClient's, or
+    keeper.Keeper's), close() at the end. call_ids: call_tool takes call_id= (each call's own
+    id, which a stop names).
 
-    def __init__(self, call_tool, stdin, stdout, version, status=None, stop=None, call_ids=False):
+    While a call calculates (2026-12-22, one of 40 minutes had left Claude with a dead program):
+      * another call waits until the first has run for BUSY_WAIT, then hears what runs, on which
+        design, for how long, and what can be done; the documentation is answered at once;
+      * undo stops it: "as before that call" is what undo gives in any case. (No tool or argument
+        of its own: nothing more for every AI to read in every session);
+      * a call still running after EARLY seconds is answered with that, before AI apps give up
+        (TOLD_EARLY for one that gets progress notifications: it is not blind). It goes on. The
+        same call again waits for its result, and any other later answer carries it."""
+
+    def __init__(
+        self, call_tool, stdin, stdout, version, status=None, stop=None, call_ids=False, close=None
+    ):
         self.call_tool = call_tool
         self.stdin = stdin
         self.stdout = stdout
         self.version = version
         self.status = status
         self.stop = stop
+        self.close = close
         self.call_ids = call_ids
         self.lock = threading.Lock()
         self.jobs = queue.Queue()
         self.cancelled = set()  # ids of tool calls the AI app cancelled (notifications/cancelled)
-        self.active = None  # the tools/call being worked on: {id, call_id, name, token, cancelled}
+        self.answered = set()  # ids of waiting calls that were told Fission 180 is busy
+        # the tools/call being worked on: {id, call_id, name, key, token, cancelled, began, told,
+        # over}
+        self.active = None
+        self.kept = None  # the result of a call answered early: {key, name, seconds, reply}
         self.session = secrets.token_hex(4)  # (call ids unique across servers on one bridge)
-        self.inline_sent = 0.0  # headless: when the last progress notification went
+        self.beside = []  # threads that answer from the documents while a call runs
         self.worker = threading.Thread(target=self._work, name="fission180-mcp-calls", daemon=True)
 
     def send(self, message):
@@ -549,6 +679,121 @@ class Server:
     def answer(self, message):
         self.send(mcp_core.handle(message, self.call_tool, self.version, log))
 
+    def _say(self, ident, text, is_error=True):
+        result = mcp_core.tool_result(text, is_error=is_error)
+        self.send({"jsonrpc": "2.0", "id": ident, "result": result})
+
+    # -- a call comes in (the reading thread) ----------------------------------------------------
+    def arrived(self, message):
+        """A tools/call: queued, or answered beside the one that runs."""
+        name, key = _call_key(message)
+        ident = message.get("id")
+        with self.lock:
+            active, kept = self.active, self.kept
+            if kept is not None and active is None and kept["key"] == key:
+                self.kept = None
+            else:
+                kept = None
+        if kept is not None:  # (asked again for the result it was told would come)
+            self.send(dict(kept["reply"], id=ident))
+            return
+        if active is not None and active["name"] != "ask_person":
+            ran = time.monotonic() - active["began"]
+            if name == "undo" and self.stop is not None and ran > UNDO_STOPS:
+                self._aside(self._undo_stops, ident, active)
+                return
+            if active["told"] and active["key"] == key:
+                self._aside(self._same_again, ident, active)
+                return
+            if name in LOCAL:
+                beside = [t for t in self.beside if t.is_alive()]
+                self.beside = beside + [self._aside(self.answer_here, message)]
+                return
+        self.jobs.put(message)
+        if active is not None:
+            self._aside(self._busy, ident, name)
+
+    def _aside(self, work, *args):
+        def run():
+            try:
+                work(*args)
+            except Exception as exc:
+                log("[Fission 180] MCP: %s" % exc)
+
+        thread = threading.Thread(target=run, name="fission180-mcp-aside", daemon=True)
+        thread.start()
+        return thread
+
+    def answer_here(self, message):
+        self.send(mcp_core.handle(message, _local_tool, self.version, log))
+
+    def _busy(self, ident, name):
+        """A call waits in the queue: told so once the one before it runs for BUSY_WAIT."""
+        while True:
+            with self.lock:
+                active = self.active
+                waits = any(m is not None and m.get("id") == ident for m in self.jobs.queue)
+                if not waits or ident in self.cancelled:
+                    return
+                ran = time.monotonic() - active["began"] if active is not None else 0.0
+                late = active is not None and active["name"] != "ask_person" and ran >= BUSY_WAIT
+                if late:
+                    self.answered.add(ident)
+            if late:
+                break
+            time.sleep(0.05)
+        text = bridge_core.calculating_text(name, self._facts(active))
+        self._say(ident, text)
+
+    def _facts(self, active):
+        """{tool, seconds, design, doing} of the call that runs."""
+        try:
+            status = (self.status() if self.status is not None else None) or {}
+        except Exception:
+            status = {}
+        mine = status.get("call_id") in (None, active["call_id"])
+        if status.get("design"):
+            self.design = status["design"]
+        doing = progress.doing_words(status.get("what"), status.get("done"), status.get("total"))
+        if status.get("restoring"):
+            doing = "first the designs are brought back: step " + doing
+        return {
+            "tool": active["name"],
+            "seconds": time.monotonic() - active["began"],
+            "design": getattr(self, "design", ""),
+            "doing": doing if mine else "",
+        }
+
+    def _undo_stops(self, ident, active):
+        name = active["name"]
+        seconds = time.monotonic() - active["began"]
+        self.stop(active["call_id"], "undo was called")
+        if active["over"].wait(STOP_WAIT):
+            with self.lock:
+                self.kept = None
+            if active["cut"]:
+                text = "Stopped %s after %s: the design is as it was before it." % (
+                    name,
+                    progress.seconds_words(seconds),
+                )
+                self._say(ident, text, is_error=False)
+            else:  # (it finished in that very moment: undo has something to undo)
+                self.jobs.put({"jsonrpc": "2.0", "id": ident, "method": "tools/call",
+                               "params": {"name": "undo", "arguments": {}}})  # fmt: skip
+            return
+        self._say(ident, bridge_core.not_stopped_text(self._facts(active)))
+
+    def _same_again(self, ident, active):
+        """The call that was answered early is asked for again: its result, when it comes."""
+        if active["over"].wait(EARLY):
+            with self.lock:
+                kept, self.kept = self.kept, None
+            if kept is not None:
+                self.send(dict(kept["reply"], id=ident))
+                return
+        self._say(ident, bridge_core.still_text(self._facts(active)), is_error=False)
+
+    # -- the calls, one by one (the worker thread) -----------------------------------------------
     def _work(self):
         while True:
             message = self.jobs.get()
@@ -556,8 +801,12 @@ class Server:
                 return
             with self.lock:
                 ident = message.get("id")
+                told = ident in self.answered
+                self.answered.discard(ident)
                 skip = ident in self.cancelled
                 self.cancelled.discard(ident)
+            if told:
+                continue
             if skip:  # (the AI app gave up on it: not sent to Fission 180, and not answered)
                 log("[Fission 180] MCP: call %s cancelled by the AI app, not run" % (ident,))
                 continue
@@ -567,15 +816,20 @@ class Server:
         """One tools/call: answered (with progress notifications while it runs when it asked
         for them), or not answered when the AI app cancelled it meanwhile (MCP: a cancelled
         request gets no answer)."""
-        params = message.get("params") if isinstance(message.get("params"), dict) else {}
-        name = mcp_core.called(params)[0]
+        name, key = _call_key(message)
         ident = message.get("id")
         active = {
             "id": ident,
             "call_id": "%s-%s" % (self.session, ident),
             "name": name if isinstance(name, str) else "the call",
+            "key": key,
+            "reads": _reads_only(message),
             "token": progress_token(message),
             "cancelled": False,
+            "began": time.monotonic(),
+            "told": False,  # answered early: what comes now is kept
+            "cut": False,  # stopped, its change taken back
+            "over": threading.Event(),
         }
         with self.lock:
             self.active = active
@@ -583,32 +837,74 @@ class Server:
         if active["token"] is not None and self.status is not None:
             ticker = _Progress(self, active)
             ticker.start()
+        early = threading.Timer(
+            EARLY if active["token"] is None else TOLD_EARLY, self._tell_early, (active,)
+        )
+        early.daemon = True
+        early.start()
         call_id = active["call_id"]
 
         def call(name, args):
-            if self.call_ids:
-                return self.call_tool(name, args, call_id=call_id)
-            return self.call_tool(name, args)
+            answer = (
+                self.call_tool(name, args, call_id=call_id)
+                if self.call_ids
+                else self.call_tool(name, args)
+            )
+            text = answer.get("text") if isinstance(answer, dict) else ""
+            active["cut"] = str(text).startswith("Stopped after")
+            return self._with_kept(answer)
 
+        reply = None
         try:
             reply = mcp_core.handle(message, call, self.version, log)
         finally:
+            early.cancel()
             if ticker is not None:
                 ticker.finish()
             with self.lock:
                 self.active = None
                 cancelled = active["cancelled"]
                 self.cancelled.discard(ident)
+                told = active["told"]
+                if told and not cancelled and reply is not None:
+                    self.kept = {
+                        "key": key,
+                        "name": active["name"],
+                        "seconds": time.monotonic() - active["began"],
+                        "reply": reply,
+                    }
+            active["over"].set()
         if cancelled:
             log("[Fission 180] MCP: call %s was cancelled by the AI app: no answer" % (ident,))
+        elif not told:
+            self.send(reply)
+
+    def _tell_early(self, active):
+        if self.status is None or active["name"] == "ask_person":
             return
-        self.send(reply)
+        text = bridge_core.still_text(self._facts(active))
+        with self.lock:
+            if self.active is not active or active["cancelled"]:
+                return
+            active["told"] = True
+        self._say(active["id"], text, is_error=False)
+
+    def _with_kept(self, answer):
+        """The answer with the result of a call that was answered before it was finished."""
+        with self.lock:
+            kept, self.kept = self.kept, None
+        if kept is None or not isinstance(answer, dict):
+            return answer
+        content = (kept["reply"].get("result") or {}).get("content") or []
+        text = " ".join(c["text"] for c in content if c.get("type") == "text")
+        lead = "%s finished after %s: %s" % (
+            kept["name"], progress.seconds_words(kept["seconds"]), text)  # fmt: skip
+        return dict(answer, text=lead.rstrip() + "\n\n" + str(answer.get("text") or ""))
 
     def cancel(self, message):
         """notifications/cancelled: a tool call still waiting here is not run (MCP: no answer
-        is sent for it). One Fission 180 is working on is asked to stop there (bridge._stop:
-        a call that changes nothing stops at its next safe point; a change is left to
-        finish, so its result is there when the AI looks) and gets no answer either."""
+        is sent for it). The one Fission 180 is working on is stopped, its change taken back,
+        and gets no answer either."""
         params = message.get("params") if isinstance(message.get("params"), dict) else {}
         ident = params.get("requestId")
         if ident is None:
@@ -625,63 +921,11 @@ class Server:
             why = "the AI app cancelled it" + (
                 " (%s)" % reason if isinstance(reason, str) and reason else ""
             )
-            threading.Thread(
-                target=self._stop_there, args=(active["call_id"], why), daemon=True
-            ).start()
+            self._aside(self._stop_there, active["call_id"], why)
 
     def _stop_there(self, call_id, why):
-        try:
-            answer = self.stop(call_id, why)
-            log("[Fission 180] MCP: asked Fission 180 to stop %s: %s" % (call_id, answer))
-        except Exception as exc:
-            log("[Fission 180] MCP: could not ask Fission 180 to stop %s: %s" % (call_id, exc))
-
-    def inline_progress(self, call):
-        """Headless (the tools run on this thread): progress's pump sends the progress
-        notification the call in work asked for, at most every PROGRESS_EVERY seconds."""
-        active = self.active
-        if active is None or active["token"] is None:
-            return
-        now = time.monotonic()
-        seconds = now - call["started"]
-        if seconds < PROGRESS_FIRST or now - self.inline_sent < PROGRESS_EVERY:
-            return
-        self.inline_sent = now
-        status = bridge_core.status_answer(progress.current())
-        status["call_id"] = active["call_id"]
-        self.send(
-            {
-                "jsonrpc": "2.0",
-                "method": "notifications/progress",
-                "params": {
-                    "progressToken": active["token"],
-                    "progress": round(seconds, 3),
-                    "message": progress_message(active["name"], seconds, status, active["call_id"]),
-                },
-            }
-        )
-
-    def run_in_line(self):
-        """Every message in turn on this thread (headless: FreeCAD runs the tools here, and
-        FreeCAD wants its own thread)."""
-        while True:
-            try:
-                line = self.stdin.readline()
-            except Exception as exc:
-                log("[Fission 180] MCP: reading stdin failed: %s" % exc)
-                break
-            if not line:
-                break
-            try:
-                message, error = mcp_core.parse_line(line)
-                if error is not None:
-                    self.send(error)
-                elif isinstance(message, dict) and message.get("method") == "tools/call":
-                    self.tool_call(message)
-                elif message is not None:
-                    self.answer(message)
-            except Exception as exc:
-                log("[Fission 180] MCP: could not handle a message: %s" % exc)
+        answer = self.stop(call_id, why)
+        log("[Fission 180] MCP: asked Fission 180 to stop %s: %s" % (call_id, answer))
 
     def run(self):
         # wave 8, ai-behaviour: a call on the worker may ask the AI app (ask_person's form)
@@ -697,20 +941,40 @@ class Server:
                 break  # EOF: the AI app closed the connection
             try:
                 message, error = mcp_core.parse_line(line)
+                method = message.get("method") if isinstance(message, dict) else None
                 if error is not None:
                     self.send(error)
-                elif isinstance(message, dict) and message.get("method") == "tools/call":
+                elif method == "tools/call":
+                    self.arrived(message)
+                elif method == "resources/read":  # (it reads the design: in its turn)
                     self.jobs.put(message)
-                elif (
-                    isinstance(message, dict) and message.get("method") == "notifications/cancelled"
-                ):
+                    self._aside(self._busy, message.get("id"), "resources/read")
+                elif method == "notifications/cancelled":
                     self.cancel(message)
                 elif message is not None:
                     self.answer(message)
             except Exception as exc:
                 log("[Fission 180] MCP: could not handle a message: %s" % exc)
+        self._closed()
+
+    def _closed(self):
+        """The AI app is gone: what waits is not run, what runs is given a moment, then ended."""
+        with self.lock:
+            active = self.active
+            waiting = [m for m in list(self.jobs.queue) if m is not None]
         self.jobs.put(None)
-        self.worker.join(TIMEOUT + 5)
+        if (active is None or active["reads"]) and all(_reads_only(m) for m in waiting):
+            # (questions about the documents, sent in one go by a program that then only
+            # listens: they are answered, however busy the computer is)
+            self.worker.join(TIMEOUT)
+        for thread in self.beside:  # (the same questions, asked while another call ran)
+            thread.join(TIMEOUT)
+        if active is not None and self.stop is not None and not waiting:
+            if not active["over"].wait(CLOSE_WAIT):
+                self.stop(active["call_id"], "the AI app closed the connection")
+        self.worker.join(CLOSE_WAIT if waiting and self.stop is not None else TIMEOUT + 5)
+        if self.close is not None:
+            self.close()
 
 
 def _arguments(argv):
@@ -789,21 +1053,36 @@ def _main_headless(options, stdin=None, stdout=None):
             "mcp --headless (or freecadcmd fission180_mcp.py --pass --headless)"
         )
         return 2
-    from fission180.ai import headless
+    from fission180 import pattern_progress
+    from fission180.ai import headless, keeper
 
     stdin = stdin if stdin is not None else sys.stdin.buffer
     stdout = stdout if stdout is not None else headless.take_stdout()
-    client = headless.InProcessClient(headless.HeadlessHost(options.allow_overwrite))
-    log("[Fission 180] MCP server %s started (headless: the tools run here)" % _version())
+    program = pattern_progress._freecad_cmd()
+    if program is None:
+        log("[Fission 180] MCP: FreeCAD's command-line program was not found")
+        return 2
+    command = [program, os.path.join(_HERE, "worker.py")]
+    client = keeper.Keeper(command, options.allow_overwrite, log)
+    log("[Fission 180] MCP server %s started (headless: the tools run beside it)" % _version())
     try:
-        server = Server(client.call_tool, stdin, stdout, _version())
-        progress.set_pump(server.inline_progress)  # (no window: only the notifications)
-        server.run_in_line()
+        Server(
+            client.call_tool,
+            stdin,
+            stdout,
+            _version(),
+            status=client.status,
+            stop=client.stop,
+            call_ids=True,
+            close=client.close,
+        ).run()
     except KeyboardInterrupt:
         pass
     except Exception as exc:
         log("[Fission 180] MCP server stopped: %s" % exc)
         return 1
+    finally:
+        client.close()
     log("[Fission 180] MCP server stopped")
     return 0
 

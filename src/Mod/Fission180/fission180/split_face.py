@@ -590,6 +590,27 @@ def _crossing_edges(face, surface, drawn=None):
     return [_smooth_line(e, face, surface) if _broken_line(e) else e for e in edges]
 
 
+def _around(surface, edge):
+    """The piece of a B-spline surface next to an edge on it, the same surface and the same
+    parameters: a point is looked for on it many times (_smooth_line), and on the three turns
+    of a jar lid's thread each search went through every turn."""
+    try:
+        if surface.TypeId != "Part::GeomBSplineSurface":
+            return surface
+        if surface.isUPeriodic() or surface.isVPeriodic():
+            return surface
+        spots = [surface.parameter(p) for p in edge.discretize(12)]
+        ends = []
+        for values, (low, high) in zip(zip(*spots), (surface.bounds()[:2], surface.bounds()[2:])):
+            room = 0.05 * (high - low) + 0.25 * (max(values) - min(values))
+            ends += [max(low, min(values) - room), min(high, max(values) + room)]
+        piece = surface.copy()
+        piece.segment(*ends)
+        return piece
+    except Exception:
+        return surface
+
+
 def _smooth_line(edge, face, tool):
     """The smooth curve along a section made of straight bits: points evenly along it, each put
     on both surfaces (they were up to 0.015 mm off), more of them until the curve between them
@@ -597,8 +618,8 @@ def _smooth_line(edge, face, tool):
     import Part
 
     middle = Part.Vertex(_mid(edge))
-    a = face.Surface
-    b = min(tool.Faces, key=lambda f: f.distToShape(middle)[0]).Surface
+    a = _around(face.Surface, edge)
+    b = _around(min(tool.Faces, key=lambda f: f.distToShape(middle)[0]).Surface, edge)
     best = None
     try:
         for count in (60, 200, 600):

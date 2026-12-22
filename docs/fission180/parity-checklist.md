@@ -231,14 +231,14 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `tab:sketch`: Spun Profile, Isoparametric Curve, Fit Curves to Mesh Section, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Insert Component, Insert STEP, Insert Catalogue Part..., Toggle Construction
 - `tab:drawing`: Title Block Layout, Document Settings, Bend Note, Revision Marker, Revision Cloud, Bend Table, Revision Table, Print
 - `tab:mesh_direct`: Grow, Shrink, Invert, Expand To Face Group, Expand To Connected, Clear Selection, Finish Direct Editing
-- `tab:flat_pattern`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
+- `tab:flat_pattern`: Edit Flat Pattern, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties, Export STEP
 - `tab:sim_setup`: Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `tab:sim_results`: Legend Min/Max, Undeformed Model, Loads and Constraints
 - `tab:cam_milling`: NC Program, Environmental Map Analysis, Component Color Swatch, Display Mesh Face Groups, Properties
 - `file`: Home, Version History, Export Everything, Print, Insert Mesh, Insert STEP, Insert SVG, Insert DXF, Canvas, Insert Design, Project and Recovery Settings, Connect a Cloud or NAS, AI Panel, Add an AI App, AI Activity, AI Chat, FreeCAD Tools
 - `quick`: Menu, New, Open
 - `nav`: Theme, River Rubicon, Cool Light, Rim Highlights, Ground Plane, Show All, Two Views Horizontal, Two Views Vertical
-- `marking`: Set Orbit Center, Reset Orbit Center
+- `marking`: Select Other, Set Orbit Center, Reset Orbit Center
 - `sketch-marking`: Toggle Driven, Break Link, Edit Pattern, Aligned, Horizontal, Vertical
 - `browser:selection_set`: Update Selection Set, Rename, Delete
 - `browser:document`: Create Drawing
@@ -263,7 +263,7 @@ not cover, or a name the alias file should map. Greyed entries are left out.
 - `browser:analysis`: Rename
 - `browser:decal`: Find in Window, Rename
 - `browser:drawing`: Open Drawing, Document Settings, Rename, Delete
-- `browser:flat_pattern`: Edit Flat Pattern, Export DXF, Show/Hide Bend Lines, Show/Hide Bend Extents, Rename, Delete
+- `browser:flat_pattern`: Open Flat Pattern, Edit Flat Pattern, Export DXF, Show/Hide Bend Lines, Show/Hide Bend Extents, Rename, Delete
 - `timeline:step`: Activate, Unsuppress Features, Configure, Update Derive, Find Design, Break Link
 - `timeline:group`: Collapse Group, Unsuppress Features
 - `timeline:settings`: Roll History Marker to End

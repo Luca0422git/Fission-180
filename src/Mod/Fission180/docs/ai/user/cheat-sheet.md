@@ -23,6 +23,11 @@ pick **Fission180** in the workbench list first).
 | `Ctrl+Alt+V` | Show / hide the ViewCube | |
 | `Ctrl+Z`, `Ctrl+Y` | Undo, Redo | One step per Fusion step where possible |
 | `Ctrl+S`, `Ctrl+N`, `Ctrl+O` | Save, New design, Open | |
+| `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next / previous tab | In the order of the tabs |
+| `Ctrl+]`, `Ctrl+[` | Next / previous workspace | |
+| `Ctrl++`, `Ctrl+-` | Zoom in / out | |
+| `V` | Show / hide what is selected | A face hides its body; press again and it is back |
+| `Shift+J` | As-built Joint | |
 | `Esc` | Stop the tool; a second Esc clears the selection | Never leaves a sketch |
 
 Sketch keys (the SKETCH tab is open):

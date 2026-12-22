@@ -510,6 +510,9 @@ class HomeView(QtWidgets.QWidget):
         super().__init__()
         self.setObjectName("Fission180Home")
         self.setAttribute(QtCore.Qt.WA_StyledBackground, True)
+        # The page itself takes the keyboard when Home is shown: Qt gave it to the search box,
+        # where Ctrl+Tab and the other keys with Ctrl go nowhere (shortcuts.run_from_text_box).
+        self.setFocusPolicy(QtCore.Qt.StrongFocus)
         neon_qss_panels.style(self, QSS.format(**_colours()), "home")
         self.generation = 0  # tiles of an older listing ignore late answers
         self.tiles = {}  # tile id -> QListWidgetItem waiting for its picture
@@ -771,6 +774,7 @@ class HomeView(QtWidgets.QWidget):
         super().hideEvent(event)
         try:
             self.banner_timer.stop()
+            self.setFocus()  # (Home shown again: the keyboard is Home's, not the search box's)
         except Exception:
             pass
 
@@ -1100,14 +1104,10 @@ class HomeView(QtWidgets.QWidget):
                 self.banner_timer.start()  # (not watched: looked at every 3 s, as before)
             entries = _leftovers()
             if entries:
+                from . import crashlog, notices_core
+
                 self.banner_text.setText(
-                    "Fission 180 did not close properly last time: %d design%s ha%s unsaved work "
-                    "that can be recovered."
-                    % (
-                        len(entries),
-                        "" if len(entries) == 1 else "s",
-                        "s" if len(entries) == 1 else "ve",
-                    )
+                    notices_core.recover_text(len(entries), bool(crashlog.pending()))
                 )
             self.banner.setVisible(bool(entries))
         except RuntimeError:
@@ -1829,12 +1829,13 @@ def _follow_active(*_args):
     """The navigation bar (orbit, pan, zoom...) floats over the 3D view: not over Home. The
     ribbon's commands neither (Luca: "on the home screen, lets hide the toolbar")."""
     try:
-        from . import drawing_ui, navbar_ui, shell
+        from . import behind, drawing_ui, navbar_ui, shell
 
         ribbon = shell.ribbon()
         if ribbon is not None:
             ribbon.set_home(is_active())
         _follow_browser()
+        behind.follow()
         if shell.is_on():
             # nor the timeline (Luca, 2026-11-10: "going from the document to home keeps the
             # browser and timeline open")

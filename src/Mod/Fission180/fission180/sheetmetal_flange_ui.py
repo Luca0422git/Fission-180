@@ -15,6 +15,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, curve_pick, curves, extrude, log, preview, profile_pick, sheetmetal
+from . import design_units
 from . import sheetmetal_core as core
 from . import sheetmetal_flange as flange
 from . import sheetmetal_form as form
@@ -62,7 +63,11 @@ class FlangePanel(Panel):
         self.component = self._component()
         self.rule_name = flange.default_rule_name(doc, self.component)
         self.operation = "new_body"
-        self.options = flange.defaults("base", self._rule(self.rule_name))
+        self.options = design_units.start_values(
+            flange.defaults("base", self._rule(self.rule_name)),
+            ("height", "distance", "distance2", "width", "distance1", "width2"),
+            doc,
+        )
         self.error = ""
         self.dirty = False
         self.arrows = {}
@@ -1043,7 +1048,7 @@ class FlangePanel(Panel):
         self._dragged("distance", distance)
 
     def _dragged(self, key, distance):
-        value = max(0.1, abs(round(distance, 2)))
+        value = max(0.1, abs(design_units.dragged(distance, self.doc)))
         if self.formulas.get(key):
             self.formulas[key] = ""  # dragging gives a plain value: the formula goes
         self._quiet = True

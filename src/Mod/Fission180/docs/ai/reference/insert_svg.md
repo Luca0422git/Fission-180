@@ -10,13 +10,15 @@ Bring the curves of an SVG (or DXF) file into a sketch (Fusion's Insert SVG / In
 
 ## Arguments
 
+A length also takes a text with its unit ("1 1/2 in", "38 mm"; no unit: the design's units) or a parameter's name or formula.
+
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `path` (required) | string |  |  |  | full path of the .svg or .dxf file |
 | `plane` | string or object |  |  |  | where it goes: "XY" \| "XZ" \| "YZ" (an origin plane), {"face": selector} (a flat face of the active body; "of": a step id for another body) or {"construct": id} (a construction plane) |
 | `sketch` | string |  |  |  | an existing sketch to add the curves to |
-| `dx` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
-| `dy` | number or string |  | `0` |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `dx` | number or string |  | `0` |  | (mm) |
+| `dy` | number or string |  | `0` |  | (mm) |
 | `angle` | number | deg | `0` |  | (degrees) |
 | `scale` | number |  | `1` | > 0 | size factor |
 | `flip_h` | boolean |  | `false` |  |  |

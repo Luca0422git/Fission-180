@@ -23,6 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies, commands, log, pickpanel, preview, surfmod, ui_icon_path, warn
+from . import design_units
 from . import surfmod_core as core
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
@@ -130,7 +131,8 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
         self.target = feature
         self.editing = feature is not None
         self.picked = []  # element names on self.base
-        self.options = core.with_defaults(kind, {})
+        lengths = ("radius", "radius2", "distance", "distance2")
+        self.options = design_units.start_values(core.with_defaults(kind, {}), lengths, doc)
         self.arrows = []
         self.value_boxes = ValueBoxes(self, default="value")
         self.message_text = ""
@@ -483,7 +485,7 @@ class SurfaceModifyPanel(pickpanel.PickPanel):
         key = self.main_key()
         if self.kind != "surface_press_pull":
             value = max(0.01, value)
-        value = round(value, 2)
+        value = design_units.dragged(value, self.doc)
         self.fields[key][0].set_value(value)
         self.options[key] = value
         if self.formulas.pop(key, None):  # a drag gives a plain number (Fusion)

@@ -6,7 +6,7 @@ Fusion: MODIFY > Change Parameters. Category: Parameters. Read-only. Needs an op
 
 ## What it does
 
-List the design's parameters, as Change Parameters shows them: user parameters (name, unit, formula, value, comment), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name when it is another (d7: a formula can use it), value, unit when it is not mm, and formula). A design with many answers the first ones; step gives one step's.
+List the design's parameters, as Change Parameters shows them: user parameters (name, formula, comment, value in mm or degrees; shown: what the person reads, for one in inches), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name when it is another (d7: a formula can use it), value, unit when it is not mm, and formula). A design with many answers the first ones; step gives one step's.
 
 ## Arguments
 
@@ -49,7 +49,7 @@ The call:
 The answer:
 
 ```text
-{"user":[{"name":"gap","unit":"mm","expression":"","value":2,"comment":""}],
+{"user":[{"name":"gap","value":2}],
 "model":[
 {"step":"Sketch1","label":"base.width","value":60},
 {"step":"Sketch1","label":"base.height","value":40},

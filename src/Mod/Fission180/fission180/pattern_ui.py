@@ -31,6 +31,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import commands, log, origin_look, pattern, pattern_core, pattern_light, pattern_progress
+from . import design_units
 from . import shape_id, transactions
 from . import preview, ui_icon_path, warn
 from . import hole_common as common
@@ -713,8 +714,12 @@ class PatternPanel(Panel):
         # A new pattern (or mirror) starts with Pattern Type Bodies, as every body tool does
         # (Move/Copy, Align, Combine, Scale, Split take bodies); pattern.DEFAULTS stays
         # Features for the document side (scripts and old files that name no type).
-        self.options = pattern.with_defaults(
-            {"quantity": 3 if self.kind == "circular" else 2, "pattern_type": DEFAULT_TYPE}
+        self.options = design_units.start_values(
+            pattern.with_defaults(
+                {"quantity": 3 if self.kind == "circular" else 2, "pattern_type": DEFAULT_TYPE}
+            ),
+            ("distance", "distance2", "stitch_tolerance"),
+            doc,
         )
         if feature is not None:
             self.body = pattern.feature_body(feature)
@@ -2127,7 +2132,7 @@ class PatternPanel(Panel):
         if self._closed:
             return
         self._handle_press = False  # the handle took the press: no selection follows
-        value = round(value, 2)
+        value = design_units.dragged(value, self.doc)
         field = self._value_fields().get(key)
         if field is not None and abs(value - round(field.value(), 2)) < 1e-9:
             return  # a click on the arrow without moving it: the value (and its formula) stays

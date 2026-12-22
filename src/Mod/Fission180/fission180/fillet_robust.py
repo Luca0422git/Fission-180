@@ -1435,6 +1435,7 @@ def _blend_then_groove(kind, shape, blank, grooves, carried, tag, once, routes=F
         result = _cut_grooves(result, grooves)
         if result.ShapeType != "Solid" and len(result.Solids) == 1:
             result = result.Solids[0]
+        result = _crests_whole(result, shape)
     except Exception:
         return None
     pick, _STATE["pick"] = _STATE["pick"], None
@@ -1442,6 +1443,27 @@ def _blend_then_groove(kind, shape, blank, grooves, carried, tag, once, routes=F
         return result if sound(result, shape) else None
     finally:
         _STATE["pick"] = pick
+
+
+def _crests_whole(result, shape):
+    """`result` with each thread's crest one sound face again (thread.tidied). `shape`: the
+    solid the blend was asked of; its step and those before it are looked through."""
+    from . import thread
+
+    steps, seen = [], set()
+    step = _STATE["source"] or _step_of(shape) or _thread_source(shape)
+    while step is not None and step.Name not in seen:
+        seen.add(step.Name)
+        if thread.is_thread(step) and step.Modeled and not getattr(step, "Suppressed", False):
+            steps.append(step)
+        step = getattr(step, "BaseFeature", None)
+    try:
+        return thread.tidied(result, steps) if steps else result
+    except Exception as exc:
+        from . import log
+
+        log("the crest of the thread stays in pieces (%s)" % exc)
+        return result
 
 
 def _blank_with_blends(feature, shape, blank, grooves):

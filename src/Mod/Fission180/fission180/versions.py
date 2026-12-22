@@ -208,6 +208,18 @@ def clean_name(text):
     return os_files.usable(text)
 
 
+def typed_name(text):
+    """The name a person typed for a design: without the file ending ("Bracket.FCStd" was saved as
+    Bracket.FCStd.FCStd), "" when nothing is left. A character no file name can hold is refused
+    in words: left out silently, "1/2 plate" became "12 plate"."""
+    text = str(text or "").strip()
+    while text.lower().endswith(DESIGN_SUFFIX.lower()):
+        text = text[: -len(DESIGN_SUFFIX)].rstrip()
+    if _BAD_CHARS.search(text):
+        raise StoreError('A name cannot hold < > : " / \\ | ? *. Leave them out.')
+    return clean_name(text)
+
+
 def design_path(folder, name):
     """The file of a design called `name` in `folder`."""
     return os.path.join(folder, clean_name(name) + DESIGN_SUFFIX)
@@ -1214,15 +1226,16 @@ COMPARE_ROWS = [
     ("sketches", "Sketches"),
     ("features", "Features"),
     ("objects", "Objects in the file"),
-    ("volume", "Total volume (mm^3)"),
+    ("volume", "Total volume (%s^3)"),
     ("size", "File size"),
     ("lastModifiedDate", "Last saved"),
 ]
 
 
-def compare(a, b):
+def compare(a, b, unit="mm", per=1.0):
     """Rows (title, value of a, value of b, changed) for two summaries (volume only when
-    both have it: versions_ui adds it after loading the files in FreeCAD)."""
+    both have it: versions_ui adds it after loading the files in FreeCAD), the volume in
+    `unit`s (`per` mm each)."""
     rows = []
     for key, title in COMPARE_ROWS:
         if key not in a and key not in b:
@@ -1231,8 +1244,12 @@ def compare(a, b):
         if key == "size":
             text_a, text_b = human_size(va), human_size(vb)
         elif key == "volume":
-            text_a = "%.2f" % va if isinstance(va, (int, float)) else "?"
-            text_b = "%.2f" % vb if isinstance(vb, (int, float)) else "?"
+            title = title % unit
+            digits = 2 if unit == "mm" else 4
+            text_a, text_b = (
+                "%.*f" % (digits, v / per**3) if isinstance(v, (int, float)) else "?"
+                for v in (va, vb)
+            )
         elif key == "lastModifiedDate":
             text_a, text_b = pretty_time(va or ""), pretty_time(vb or "")
         else:
@@ -1317,7 +1334,7 @@ def rename_design(
     """Rename a design and its plain version folder together; the new path. Refuses a name
     that is taken. In a git project folder the rename is recorded as a move (git mv), so
     the versions follow the new name."""
-    new_name = clean_name(new_name)
+    new_name = typed_name(new_name)
     if not new_name:
         raise StoreError("Give the design a name.")
     folder = os.path.dirname(path)

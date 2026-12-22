@@ -332,6 +332,25 @@ class Design(unittest.TestCase):
                 self.assertIn("new_design", route(r), request)
                 self.assertNotIn("new_design", route(plan(request, EMPTY)), request)
 
+    def test_the_sheet_a_request_names_is_not_asked_for(self):
+        for words, thickness in (
+            ("a box with a lid from sheet steel of 1 mm, 120 mm long", "1 mm"),
+            ("a tray, 100 x 60 x 20 mm, from 1.5 mm galvanised steel", "1.5 mm"),
+            ("a bracket of folded sheet, thickness 2 mm, 60 mm wide", "2 mm"),
+            ("a sheet metal bracket from 1/16 in steel", "0.0625 in"),
+            ("a sheet metal box 120 mm long with 5 mm holes", ""),
+            ("a steel sheet with 3 mm hems", ""),
+        ):
+            self.assertEqual(A.sheet_thickness(words), thickness, words)
+        r = plan("I want to fold a box with a lid from sheet steel of 1 mm, 120 x 80 x 40 mm, at "
+                 "most half a millimetre of room between them, laser cut", NONE)
+        self.assertNotIn("sheet", [q["id"] for q in r["ask_first"]])
+        rule = [row for row in r["route"] if row["tool"] == "sheet_metal_rule"][0]
+        self.assertIn("1 mm", rule["why"])
+        # (the lid as wide as the sheet and the play ask for: the bend's room goes into its height)
+        lid = [row["why"] for row in r["route"] if "lid's plate" in row["why"]][0]
+        self.assertIn("lift the lid", lid)
+
     def test_changes_of_the_open_design_edit_its_steps(self):
         r = plan(
             "In this case move the mounting hole 2 mm to the left, make the walls 3 mm thick and "
@@ -678,10 +697,102 @@ class Rules(unittest.TestCase):
             self.assertIn(catalog.workspace_of(tool["name"]), A.WORKSPACE_KEYS + ("any",))
 
 
+class BlindRoundTwo(unittest.TestCase):
+    """What fifteen blind readers found in plan_approach's routes and questions."""
+
+    def tools_of(self, request, facts=None):
+        return [r["tool"] for r in plan(request, facts)["route"]]
+
+    def questions(self, request):
+        return " ".join(q["question"] for q in plan(request).get("ask_first") or [])
+
+    def test_no_question_when_every_size_is_given(self):
+        text = (
+            "Make me an open box for my screws: on the outside 100 mm long, 60 mm wide and 30 mm "
+            "high, with walls and a floor of 2 mm."
+        )
+        self.assertFalse(plan(text).get("ask_first"))
+
+    def test_posts_and_plastic_are_open_until_said(self):
+        text = (
+            "I need a plastic cover for a small circuit board, made in a mould: 90 x 60 mm, 25 mm "
+            "high, open underneath, walls 2 mm thick, with four posts for screws."
+        )
+        asked = self.questions(text)
+        self.assertIn("posts", asked)
+        self.assertIn("plastic", asked)
+
+    def test_parts_that_turn_together(self):
+        route = self.tools_of(
+            "a base plate with two uprights, a shaft through both, a drum and a crank; the crank, "
+            "the shaft and the drum turn together"
+        )
+        self.assertIn("rigid_group", route)
+        self.assertLess(route.index("rigid_group"), route.index("as_built_joint"))
+
+    def test_a_hinge_from_a_file_with_bigger_holes(self):
+        route = self.tools_of(
+            "I got this hinge from a shop as a STEP file: two leaves and a pin. Put it in a new "
+            "design and let me open and close it there. The screw holes are too small: make "
+            "them 5 mm instead of 4 mm."
+        )
+        self.assertEqual(route[:2], ["new_design", "import_file"])
+        self.assertIn("as_built_joint", route)
+        self.assertIn("press_pull", route)
+        self.assertNotIn("hole", route)
+
+    def test_a_check_comes_once_between_changes(self):
+        route = self.tools_of("a stand for my phone, I will print it on my 3D printer")
+        for tool in ("check_design", "check_print"):
+            self.assertEqual(route.count(tool), 1, (tool, route))
+        self.assertEqual([r["step"] for r in plan("a phone stand, 3D printed")["route"]][:3], [1, 2, 3])
+        fixed = self.tools_of("this part shows an error, repair it", PLATE_FACTS)
+        self.assertEqual(fixed.count("check_design"), 2, fixed)  # (before and after)
+
+    def test_the_search_words_are_the_things(self):
+        for row in plan(
+            "I would like something for my desk to put my pens in, about ten normal pens."
+        )["route"]:
+            query = (row.get("args") or {}).get("query", "")
+            for word in ("would", "like", "something", "about"):
+                self.assertNotIn(word, query.split(), query)
+
+
 def registry_keys():
     from fission180.ai.catalog import registry
 
     return registry.CATEGORY_KEYS
+
+
+class Inches(unittest.TestCase):
+    """A request in inches: a design in inches, so the person reads and types inches in it
+    (what a fresh reader ran into, 2026-12-22: new_design came without units)."""
+
+    REQUEST = "Make a bracket 3 in wide and 2 in deep with two 1/4 in holes"
+
+    def _new_design(self, request, facts):
+        steps = A.plan(request, facts, tools=_catalogue())["route"]
+        return [s for s in steps if s["tool"] == "new_design"]
+
+    def test_nothing_open_or_an_empty_design_in_mm(self):
+        for facts in ({}, {"design": False}, {"design": True, "units": "mm"}):
+            found = self._new_design(self.REQUEST, facts)
+            self.assertEqual([s.get("args") for s in found], [{"units": "in"}], facts)
+
+    def test_a_design_in_inches_is_open(self):
+        self.assertEqual(self._new_design(self.REQUEST, {"design": True, "units": "in"}), [])
+
+    def test_a_request_in_mm(self):
+        request = "Make a bracket 80 mm wide with two holes"
+        found = self._new_design(request, {})
+        self.assertEqual([s.get("args") for s in found], [None])
+        self.assertEqual(self._new_design(request, {"design": True, "units": "mm"}), [])
+
+    def test_the_units_of_a_design_are_found(self):
+        for goal in ("change the design units", "work in inches", "metric or imperial"):
+            names = [name for name, _score in A.find_tools(goal, _catalogue())]
+            self.assertIn("design_units", names[:2], goal)
+            self.assertIn("new_design", names, goal)
 
 
 class FindTools(unittest.TestCase):
@@ -711,6 +822,9 @@ class FindTools(unittest.TestCase):
         ("engrave my name on the front face", "sketch_text"),
         ("posts for screws in a one part cover", "extrude"),
         ("3D print the bracket", "print_part"),
+        ("make the holes bigger", "press_pull"),
+        ("crank, shaft and drum turn together", "rigid_group"),
+        ("open the lid 90 degrees", "drive_joint"),
     )
 
     def test_goals_find_their_tool_first_or_close(self):

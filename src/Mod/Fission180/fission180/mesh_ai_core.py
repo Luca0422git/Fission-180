@@ -24,16 +24,33 @@ SECONDS_PER_1000 = {"prismatic": 0.25, "faceted": 0.75, "organic": 1.5}
 # again as triangles: 23,000 triangles of a turned part with 0.01 mm noise about 40 s). Added
 # per 1,000 triangles at full roughness (mesh_fit_core.roughness):
 ROUGH_PER_1000 = {"prismatic": 1.5, "organic": 2.0, "faceted": 0.0}
+# A dense noisy scan is cleaned first (mesh_denoise_core) and then takes no longer than a CAD
+# export: 170,000 triangles of a bracket with 0.05 mm noise 41 s. (Its noise tilts the triangles
+# by 8 degrees or more: 0.05 mm on triangles of 0.6 mm. On coarser ones the fitting copes with
+# the noise as it is.)
+SCAN_ROUGH = 4.2
+SCAN_FROM = 5000  # triangles
 SLOW = 60.0  # seconds: a conversion estimated longer than this is refused unless allowed
 BIG = 200000  # triangles: inspect_mesh leaves out the slow counts above this
 
 
+def is_scan(triangles, rough):
+    """Whether a mesh is a dense noisy scan, which Convert Mesh cleans first."""
+    return triangles >= SCAN_FROM and float(rough or 0.0) >= SCAN_ROUGH
+
+
+def _rate(method, rough, triangles):
+    """Seconds per 1,000 triangles."""
+    rate = SECONDS_PER_1000.get(method, SECONDS_PER_1000["faceted"])
+    if method == "prismatic" and is_scan(triangles, rough):
+        return rate
+    return rate + ROUGH_PER_1000.get(method, 0.0) * max(0.0, min(1.0, float(rough or 0.0)))
+
+
 def estimate_seconds(triangles, method="prismatic", rough=0.0):
     """About how long Convert Mesh takes on this many triangles (at least 0.2 s); rough: the
-    mesh's roughness, 0 (a CAD export) to 1 (a noisy scan)."""
-    rate = SECONDS_PER_1000.get(method, SECONDS_PER_1000["faceted"])
-    rate += ROUGH_PER_1000.get(method, 0.0) * max(0.0, min(1.0, float(rough or 0.0)))
-    return max(0.2, rate * triangles / 1000.0)
+    mesh's roughness (mesh_fit_core.roughness), 0 (a CAD export), 1 (a noisy scan), more."""
+    return max(0.2, _rate(method, rough, triangles) * triangles / 1000.0)
 
 
 def seconds_words(seconds):
@@ -47,9 +64,9 @@ def seconds_words(seconds):
 def triangles_for(seconds, method="prismatic", rough=0.0):
     """About how many triangles Convert Mesh turns into a solid in `seconds` (a round
     number, at least 1,000): the face_count to reduce a big mesh to first."""
-    rate = SECONDS_PER_1000.get(method, SECONDS_PER_1000["faceted"])
-    rate += ROUGH_PER_1000.get(method, 0.0) * max(0.0, min(1.0, float(rough or 0.0)))
-    return max(1000, int(seconds / rate) * 1000)
+    if is_scan(SCAN_FROM, rough) and int(seconds / _rate(method, rough, SCAN_FROM)) * 1000 >= SCAN_FROM:
+        return int(seconds / _rate(method, rough, SCAN_FROM)) * 1000
+    return max(1000, int(seconds / _rate(method, rough, 0)) * 1000)
 
 
 # -- what to do with a mesh ---------------------------------------------------------------------
@@ -98,8 +115,19 @@ def advice(info, triangles, label="The mesh body", rough=0.0):
     return text + "."
 
 
+def scan_words(size, rough, edge):
+    """What the overview says of a dense noisy scan, whose noise hides its faces from it."""
+    return (
+        "A part %s mm: a scan with about %.2g mm of noise, which hides its flat and round faces "
+        "from this quick look. convert_mesh cleans the noise and finds them: its solid says "
+        "what the part is made of."
+        % (" x ".join("%.4g" % float(s) for s in size), 0.02 * rough * edge)
+    )
+
+
 # -- the shapes a mesh is made of ------------------------------------------------------------
 DETAIL = 0.005  # a flat region smaller than this share of the area belongs to a detail
+STRIP = 32.0  # degrees: flat strips turning less than this from each other make a round wall
 EQUAL = 0.03  # details whose sizes differ by less than this share are equal
 AXES = ("x", "y", "z")
 
@@ -123,16 +151,27 @@ def overview(points, facets, tolerance=None, limit=8):
     total = sum(areas) or 1.0
     region_area = {r: sum(areas[i] for i in ms) for r, ms in members.items()}
     big = {r for r, a in region_area.items() if a >= DETAIL * total}
+    big -= _strips(facets, region, big, region_area, normals)
     flat_share = sum(region_area[r] for r in big) / total
     pieces = _connected(facets, [i for i, r in enumerate(region) if r not in big])
     hosts = _hosts(facets, region, big, pieces)
+    sides = _sides(points, facets, normals, areas, region, big, pieces)
     planes = {r: _plane(points, facets, normals, areas, members[r]) for r in set(hosts.values())}
     rows = []
     for n, piece in enumerate(pieces):
         host = hosts.get(n)
         plane = planes.get(host) if host is not None else None
         rows.append(
-            _detail(points, facets, areas, piece, plane, max(tolerance * 10, 1e-6 * size), extent)
+            _detail(
+                points,
+                facets,
+                areas,
+                piece,
+                plane,
+                max(tolerance * 10, 1e-6 * size),
+                extent,
+                sides.get(n),
+            )
         )
     groups = equal_groups(rows, size)
     out = {
@@ -147,6 +186,43 @@ def overview(points, facets, tolerance=None, limit=8):
     if len(groups) > limit:
         out["more_detail_groups"] = len(groups) - limit
     out["words"] = overview_words(out)
+    return out
+
+
+def _strips(facets, region, big, region_area, normals):
+    """The big flat regions that are strips of a round wall (a coarse export's cylinder of 24
+    strips, each a flat face by its size): two or more neighbours about as big turn away from
+    it by less than STRIP degrees; of a lone triangle (a coarse cone is cut into uneven ones)
+    one such neighbour is enough. An octagon's sides (45 degrees) are flat faces."""
+    one, count = {}, {}
+    for i, r in enumerate(region):
+        one.setdefault(r, i)
+        count[r] = count.get(r, 0) + 1
+    beside = {}
+    for owners in core.edge_facets(facets).values():
+        if len(owners) == 2:
+            a, b = region[owners[0]], region[owners[1]]
+            if a != b:
+                if a in big:
+                    beside.setdefault(a, set()).add(b)
+                if b in big:
+                    beside.setdefault(b, set()).add(a)
+    least = math.cos(math.radians(STRIP))
+    out, softly = set(), {}
+    for r, others in beside.items():
+        soft = softly[r] = [
+            o
+            for o in others
+            if core.dot(normals[one[r]], normals[one[o]]) > least
+            and region_area[o] >= (0.25 if count[r] > 1 else 0.05) * region_area[r]
+        ]
+        if len(soft) >= (2 if count[r] > 1 else 1):
+            out.add(r)
+    grown = True
+    while grown:  # (a facet of two triangles that runs softly on into such a strip)
+        more = {r for r, s in softly.items() if r not in out and count[r] <= 2 and out & set(s)}
+        out |= more
+        grown = bool(more)
     return out
 
 
@@ -192,6 +268,96 @@ def _hosts(facets, region, big, pieces):
     return {n: r for n, (r, _k) in best.items()}
 
 
+OUTER, OPENING, FLOOR, BOSS, EDGE = "outer", "opening", "floor", "boss", "edge"
+
+
+def _sides(points, facets, normals, areas, region, big, pieces):
+    """{piece number: {how it meets the big flat faces beside it: (depth, footprint), and
+    "convex": whether it bulges out}}. Told by the way round the triangles of the flat face run
+    along the edges they share with the piece:
+
+      OUTER    the face lies inside the loop and the piece leaves it on the material's side: the
+               body's own outside (a post's end)
+      FLOOR    the face lies inside the loop, the piece rises from it: a pocket's walls
+      OPENING  the face lies round the loop, the piece goes into the material: a hole's mouth
+      BOSS     the face lies round the loop, the piece rises from it
+      EDGE     no whole loop: a rounded edge, an inside fillet"""
+    piece_of = {i: n for n, piece in enumerate(pieces) for i in piece}
+    owners = {}
+    for i, (a, b, c) in enumerate(facets):
+        if i in piece_of or region[i] in big:
+            for u, v in ((a, b), (b, c), (c, a)):
+                owners[(u, v)] = i
+    shared, bend = {}, {}
+    for (u, v), i in owners.items():
+        j = owners.get((v, u))
+        if j is None:
+            continue
+        if i in piece_of and piece_of.get(j) == piece_of[i] and u < v:
+            across = core.sub(_middle(points, facets[j]), _middle(points, facets[i]))
+            n = piece_of[i]  # (a bulge: the neighbour lies below the plane of this one)
+            length = core.length(core.sub(points[u], points[v]))
+            bend[n] = bend.get(n, 0.0) - length * core.dot(normals[i], across)
+        elif region[i] in big and j in piece_of and i not in piece_of:
+            shared.setdefault((piece_of[j], region[i]), []).append((u, v, j))
+    members = {}
+    wanted = {r for _n, r in shared}
+    for i, r in enumerate(region):
+        if r in wanted:
+            members.setdefault(r, []).append(i)
+    planes = {r: _plane(points, facets, normals, areas, ms) for r, ms in members.items()}
+    out = {n: {"convex": bend.get(n, 0.0) > 0.0} for n in range(len(pieces))}
+    for (n, r), edges in shared.items():
+        normal, level = planes[r]
+        rise = 0.0  # which side of the flat face the piece starts out to
+        for u, v, j in edges:
+            third = next(p for p in facets[j] if p != u and p != v)
+            rise += core.dot(normal, points[third]) - level
+        for loop, closed in _loops([(u, v) for u, v, _j in edges]):
+            if closed:
+                turn = (0.0, 0.0, 0.0)
+                base = points[loop[0]]
+                for a, b in zip(loop[1:], loop[2:]):
+                    turn = core.add(
+                        turn, core.cross(core.sub(points[a], base), core.sub(points[b], base))
+                    )
+                inside = core.dot(turn, normal) > 0
+                kind = (FLOOR if rise > 0 else OUTER) if inside else (BOSS if rise > 0 else OPENING)
+            else:
+                kind = EDGE
+            lo, hi = core.bounds([points[p] for p in loop])
+            out[n].setdefault(kind, []).append(
+                {"normal": normal, "level": level, "size": core.sub(hi, lo)}
+            )
+    return out
+
+
+def _middle(points, facet):
+    a, b, c = (points[p] for p in facet)
+    return core.scale(core.add(core.add(a, b), c), 1.0 / 3.0)
+
+
+def _loops(edges):
+    """The directed edges joined end to end: [([points], whether it closes)]."""
+    after, starts = {}, set()
+    for u, v in edges:
+        after.setdefault(u, []).append(v)
+    ends = {v for _u, v in edges}
+    starts = [u for u in after if u not in ends] + list(after)
+    out = []
+    for start in starts:
+        while after.get(start):
+            line, here = [start], start
+            while after.get(here):
+                here = after[here].pop()
+                line.append(here)
+                if here == start:
+                    break
+            closed = line[0] == line[-1] and len(line) > 3
+            out.append((line[:-1] if closed else line, closed))
+    return out
+
+
 def _plane(points, facets, normals, areas, which):
     """(unit normal, level): the plane of a flat region, normal pointing out of the part."""
     normal = (0.0, 0.0, 0.0)
@@ -202,11 +368,12 @@ def _plane(points, facets, normals, areas, which):
     return normal, core.dot(normal, p)
 
 
-def _detail(points, facets, areas, piece, plane, tolerance, extent=None):
+def _detail(points, facets, areas, piece, plane, tolerance, extent=None, sides=None):
     """A detail's row: triangles, size, centre, area; with the flat face it sits on, its side
     (bump out of the material, recess into it, a hole through the whole part when a recess is
     as deep as the part, `extent`, is thick there), its footprint on that face, its height,
-    and whether it is round (a footprint about as wide as it is long)."""
+    and whether it is round (a footprint about as wide as it is long). `sides` (_sides) tells
+    the body's own outer side and a rounded edge from these."""
     used = sorted({p for i in piece for p in facets[i]})
     lo, hi = core.bounds([points[p] for p in used])
     row = {
@@ -236,6 +403,29 @@ def _detail(points, facets, areas, piece, plane, tolerance, extent=None):
     else:
         foot = sorted(row["size"], reverse=True)[:2]
     foot = sorted(foot, reverse=True)
+    sides = sides or {}
+    if sides.get(OUTER):
+        # (its depth says nothing: a knob's outside goes as deep below its foot as any hole)
+        row.update(
+            kind="%s outer side" % ("round" if foot[1] > 0 and foot[0] <= foot[1] * 1.1 else "long"),
+            footprint=[round(v, 3) for v in foot],
+            height=round(above - below, 3),
+        )
+        inside = sides.get(FLOOR)
+        if inside:
+            high = max(core.dot(inside[0]["normal"], points[p]) for p in used)
+            row["pocket"] = round(high - inside[0]["level"], 3)
+        elif sides.get(OPENING):
+            row["openings"] = len(sides[OPENING])
+        return row
+    if sides.get(FLOOR) and side == "bump":
+        side = "recess"  # (a pocket's walls, seen from its floor)
+    if sides.get(EDGE) and not any(sides.get(k) for k in (OPENING, FLOOR, BOSS)):
+        kind = "rounded edge" if sides["convex"] else "inside round"
+        row.update(
+            kind=kind, footprint=[round(v, 3) for v in foot], height=round(height, 3)
+        )
+        return row
     shape = "round" if foot[1] > 0 and foot[0] <= foot[1] * 1.1 else "long"
     row.update(
         kind="%s %s" % (shape, side),
@@ -289,6 +479,7 @@ def equal_groups(rows, size=1.0):
             if (
                 first["kind"] == row["kind"]
                 and first.get("face") == row.get("face")
+                and first.get("pocket") == row.get("pocket")
                 and all(_same(x, y, size) for x, y in zip(dims, other))
             ):
                 group["_rows"].append(row)
@@ -300,8 +491,12 @@ def equal_groups(rows, size=1.0):
         found = group["_rows"]
         first = found[0]
         entry = {"count": len(found), "kind": first["kind"]}
-        if "face" in first:
-            entry["face"] = first["face"]
+        for key in ("pocket", "openings"):
+            if key in first:
+                entry[key] = first[key]
+        if "footprint" in first:
+            if "face" in first:
+                entry["face"] = first["face"]
             entry["footprint"] = [
                 round(sum(r["footprint"][j] for r in found) / len(found), 3) for j in range(2)
             ]
@@ -442,7 +637,11 @@ def _group_words(group):
     kind = group["kind"]
     if "footprint" in group:
         a, b = group["footprint"]
-        if kind.endswith("through hole"):
+        if kind.endswith("outer side"):
+            depth = "%s high" % _num(group["height"])
+        elif kind in ("rounded edge", "inside round"):
+            depth = "%s long" % _num(group["height"])
+        elif kind.endswith("through hole"):
             depth = "through the %s mm" % _num(group["height"])
         else:
             depth = "%s %s" % (_num(group["height"]), "deep" if kind.endswith("recess") else "high")
@@ -451,7 +650,13 @@ def _group_words(group):
             what = "1 " + what
         else:
             what = "%d equal %s" % (count, what)
-        what += ", on its %s face" % group["face"] if isinstance(group["face"], str) else ""
+        what += ", on its %s face" % group["face"] if isinstance(group.get("face"), str) else ""
+        if kind.endswith("outer side"):
+            what += " (the body's own outside%s)" % (
+                ", with a pocket %s deep in it" % _num(group["pocket"])
+                if group.get("pocket")
+                else (", with an opening through it" if group.get("openings") else "")
+            )
     else:
         x, y, z = group["size"]
         what = "%d %s about %s x %s x %s mm" % (

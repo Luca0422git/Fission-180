@@ -9,7 +9,7 @@ texts it puts on paper, by the same code that writes the DXF, and these are comp
   problems(page)          [{"items": [names], "text": sentence}]
   about(page, objects)    those the given objects have a part in
   clear(page, obj, spots, put)  a thing moved to the first spot where nothing is wrong
-  missing_sizes(page)     overall sizes and round edges no dimension, note or table gives
+  missing_sizes(page)     sizes no dimension, note or table gives
 """
 
 import math
@@ -321,77 +321,8 @@ def words(found, limit=6):
 
 
 # ------------------------------------------------------------------ sizes nobody gave
-def _numbers(text):
-    """The numbers a text says ("4x \u23006.60 THRU" -> 4, 6.6)."""
-    import re
-
-    # (words on a sheet, most of them the program's own, no box: 6,605 there is 6.605)
-    said = text.replace(",", ".")
-    return [float(n) for n in re.findall(r"\d+(?:\.\d+)?", said)]
-
-
-def _given(page):
-    """Every size (mm) the sheet gives: dimensions as measured, notes and tables as read."""
-    from . import drawing_annot
-
-    unit = 25.4 if drawing.units_of(page) == "in" else 1.0
-    out = []
-    for obj in drawing.annotations(page):
-        if not drawing._get(obj, "Visibility", True):
-            continue
-        if obj.TypeId == drawing.DIMENSION:
-            value = drawing.dimension_value(obj)
-            if value is not None and not obj.Type.startswith("Angle"):
-                out.append((obj.Type, abs(value)))
-        elif drawing.kind(obj) == "HoleTable":
-            for row in drawing.table_rows(obj):
-                out += [("text", n * unit) for n in _numbers(str(row.get("Size", "")))]
-        elif drawing_annot.is_annotation(obj):
-            data = drawing_annot.annotation_data(obj)
-            if data.get("kind") == "ordinate":
-                out.append(("DistanceX", abs(drawing_annot.ordinate_value(obj) or 0.0)))
-            elif data.get("kind") in ("holenote", "leader"):
-                out += [("text", n * unit) for n in _numbers(drawing_annot.describe(obj))]
-        elif obj.TypeId == drawing.ANNOTATION:
-            out += [("text", n * unit) for n in _numbers(" ".join(obj.Text))]
-    return out
-
-
 def missing_sizes(pages):
-    """["80 mm along X", "\u230012"]: the overall sizes and round edges of the one part the
-    sheets draw that nothing on them gives. [] for an assembly (its parts have drawings)."""
-    pages = list(pages)
-    views = [v for page in pages for v in drawing.all_views(page)]
-    bodies = {b.Name: b for v in views for b in drawing._view_sources(v) if drawing.alive(b)}
-    if len(bodies) != 1:
-        return []
-    body = next(iter(bodies.values()))
-    given = [g for page in pages for g in _given(page)]
-    flat = [value for _type, value in given]
+    """What the part needs to be made that the sheets do not give (drawing_sizes.py)."""
+    from . import drawing_sizes
 
-    def said(size, doubled=True):
-        near = 0.006 + 1e-4 * size  # (a note is rounded to 0.01)
-        return any(abs(v - size) < near or (doubled and abs(2 * v - size) < near) for v in flat)
-
-    units = drawing.units_of(pages[0])
-    out = []
-    box = body.Shape.optimalBoundingBox(False)
-    for axis, size in (("X", box.XLength), ("Y", box.YLength), ("Z", box.ZLength)):
-        if not said(size, doubled=False):
-            out.append("%s along %s" % (core.format_value(size, units), axis))
-    round_ones = set()
-    for face in body.Shape.Faces:
-        surface = face.Surface
-        if surface.TypeId == "Part::GeomCylinder":
-            round_ones.add((round(2 * surface.Radius, 4), _whole(face)))
-    wholes = {d for d, whole in round_ones if whole}
-    for size, whole in sorted(round_ones):
-        if (whole or size not in wholes) and not said(size):
-            sign = core.DIAMETER_SIGN if whole else "R"
-            out.append(sign + core.format_value(size if whole else size / 2.0, units))
-    return out
-
-
-def _whole(face):
-    u0, u1, _v0, _v1 = face.ParameterRange
-    return abs(u1 - u0) > math.pi + 1e-3  # (a hole cut in two halves counts as an arc's R)
+    return drawing_sizes.missing(pages)

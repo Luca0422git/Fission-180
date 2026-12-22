@@ -6,7 +6,7 @@ Fusion: DRAWING > EXPORT > Export PDF / DXF / DWG / CSV. Category: Drawings. Wri
 
 ## What it does
 
-Export a drawing: pdf (sheets all: every sheet in one PDF, or current: the given sheet; needs the Fission 180 window), dxf (the sheet: frame, views on their own layers, dimensions, text; sheets all: one file per sheet, "name - Sheet 2.dxf"), dwg (each sheet's DXF turned into DWG by a converter on this computer: LibreDWG, the ODA File Converter or QCAD; without one it is refused: export dxf) or csv (a table as a spreadsheet file: table its id, default the parts list, else the bend table). Replacing a file must be confirmed by the person. The answer lists what the file does not keep ("Not kept in this file:"), as the drawing's Export message does.
+Export a drawing: pdf (sheets all: every sheet in one PDF, or current: the given sheet; with or without the window), dxf (the sheet: frame, views on their own layers, dimensions, text; sheets all: one file per sheet, "name - Sheet 2.dxf"), dwg (each sheet's DXF turned into DWG by a converter on this computer: LibreDWG, the ODA File Converter or QCAD; without one it is refused: export dxf) or csv (a table as a spreadsheet file: table its id, default the parts list, else the bend table). Replacing a file must be confirmed by the person. The answer lists what the file does not keep ("Not kept in this file:"), as the drawing's Export message does.
 
 ## Arguments
 
@@ -30,7 +30,7 @@ A plain sentence. The example below shows a real one.
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 
-## Example 1: the drawing as DXF (PDF needs the window)
+## Example 1: the drawing as DXF
 
 Starting from this design (made by these calls):
 
@@ -54,7 +54,7 @@ The call:
 The answer:
 
 ```text
-Exported Example Drawing to /home/me/fission180/plate.dxf. No dimension or note gives 60 along X, 40 along Y, 10 along Z, ⌀8.
+Exported Example Drawing to /home/me/fission180/plate.dxf. No dimension or note gives 60 along X, 40 along Y, 10 along Z, 30 along X to a ⌀8 hole, 20 along Y to a ⌀8 hole, ⌀8.
 Not kept in this file:
 - the font of the text (the DXF names none: other programs use their own)
 ```

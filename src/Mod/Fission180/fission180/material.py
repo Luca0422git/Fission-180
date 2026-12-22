@@ -439,13 +439,34 @@ def _set_values(mat, typed):
         mat.setPhysicalValue(prop, ("%r %s" % (number, unit)).strip())
 
 
-def shown_value(key, prop):
+def box_value(key, prop):
     """A value of a material as the copy's box shows it (COPY_VALUES' scale), or None."""
     for name, unit, _label, _low, _high, _model, scale in COPY_VALUES:
         if name == prop:
             value = value_of(key, prop, unit)
             return None if value is None else value * scale
     return None
+
+
+# What a design in inches shows of a material (as Properties does): unit -> (its unit, factor)
+INCH_VALUES = {
+    "g/cm^3": ("lb/in^3", 0.0361272920),
+    "GPa": ("ksi", 145.0377377),
+    "MPa": ("ksi", 0.1450377377),
+}
+
+
+def shown_value(number, unit, doc=None, digits=4):
+    """A material's value (in `unit`) as a design shows it: "7.9 g/cm³", in inches
+    "0.285 lb/in³"."""
+    from . import design_units
+
+    if unit in INCH_VALUES and design_units.design_is_inch(doc):
+        unit, factor = INCH_VALUES[unit]
+        number = number * factor
+        if number >= 1000.0:
+            return "{:,.0f} {}".format(float("%.*g" % (digits, number)), unit)
+    return ("%.*g %s" % (digits, number, unit)).strip().replace("^3", "³")
 
 
 MAX_DENSITY = 1000.0  # g/cm^3 (osmium, the densest metal, is 22.6)
@@ -536,7 +557,7 @@ def card_values(key):
     """{property: value as typed (COPY_VALUES' units)} of the values a material's card has."""
     out = {}
     for prop, *_rest in COPY_VALUES:
-        value = shown_value(key, prop)
+        value = box_value(key, prop)
         if value is not None:
             out[prop] = round(value, 9)
     return out

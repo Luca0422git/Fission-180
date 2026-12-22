@@ -194,9 +194,9 @@ define(
             "flat_pattern": step_id("a sheet metal body (or its flat pattern) to draw flat"),
             "storyboard": string("an animation storyboard: every view shows its end, exploded"),
             "configuration": string("a configuration's name: every view shows it, active or not"),
-            "standard": enum(["ISO", "ASME"], default="ISO"),
+            "standard": enum(["ISO", "ASME"], "default: ISO, in an inch design ASME"),
             "sheet": string("A4, A3, A2, A1, A0 (ISO) or A, B, C, D, E (ASME)"),
-            "units": enum(["mm", "in"], default="mm"),
+            "units": enum(["mm", "in"], "default: the design's"),
             "title_block": boolean(default=True),
             "label": string("the drawing's name"),
             "automatic": boolean("base, two projected and an isometric view, laid out to fit"),
@@ -638,7 +638,11 @@ define(
             "origin": _element("ordinate: the point the values count from"),
             "axis": enum(["x", "y", "both"], "ordinate: which values", default="both"),
             "from": step_id("baseline / chain: the dimension to go on from"),
-            "at": kit.numbers(2, "text position (ordinate: the values' lines) %s" % SHEET_MM),
+            "at": kit.numbers(
+                2,
+                "the number's middle (its line runs 3.5 mm below it, right of an upright one; "
+                "ASME: through it; ordinate: the values' lines) %s" % SHEET_MM,
+            ),
         }
     ),
     extra=_extra_dimension,
@@ -1112,7 +1116,7 @@ define(
     "drawing",
     "DRAWING > EXPORT > Export PDF / DXF / DWG / CSV",
     "Export a drawing: pdf (sheets all: every sheet in one PDF, or current: the given sheet; "
-    "needs the Fission 180 window), dxf (the sheet: frame, views on their own layers, "
+    "with or without the window), dxf (the sheet: frame, views on their own layers, "
     'dimensions, text; sheets all: one file per sheet, "name - Sheet 2.dxf"), dwg (each '
     "sheet's DXF turned into DWG by a converter on this computer: LibreDWG, the ODA File "
     "Converter or QCAD; without one it is refused: export dxf) or csv (a table as a "

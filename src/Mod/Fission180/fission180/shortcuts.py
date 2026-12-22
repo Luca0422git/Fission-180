@@ -7,7 +7,8 @@ hidden, so the keys are bound here with Qt shortcuts on the main window:
   * every FreeCAD command bound to one of these keys is "parked" (shortcut
     cleared) so no key is bound twice, which would make Qt ignore both;
   * the key runs the command through Gui.runCommand;
-  * typing in a text field still types: Qt gives the field the key first.
+  * typing in a text field still types: Qt gives the field the key first. The keys with Ctrl
+    it has no use for (Ctrl+N in Home's search box) run too (run_from_text_box).
 
 restore() deletes the shortcuts and gives the parked keys back.
 Per-machine overrides: <user data>/Fission180/shortcuts.json, {"Command_Name": "Key"}.
@@ -21,7 +22,8 @@ import stat
 from . import config, log, warn
 
 _bound = {}  # normalised key -> (command name, QShortcut)
-REPEATING = ("Std_Undo", "Std_Redo")  # the only keys that go on while held
+# the only keys that go on while held
+REPEATING = ("Std_Undo", "Std_Redo", "Fission180_ZoomIn", "Fission180_ZoomOut")
 _parked = {}  # FreeCAD command -> the shortcut it had before
 # QActions of FreeCAD's that hold one of Fission 180's keys without being a command with a
 # shortcut of its own (Freeze View's Shift+F is an entry of the Std_FreezeViews group): two
@@ -161,6 +163,7 @@ def apply():
         return
     mapping = current_map()
     keys = {normalise(k) for k in mapping.values() if k}
+    keys |= {normalise(also) for key, also in config.ALSO_KEYS.items() if normalise(key) in keys}
     # Park every FreeCAD shortcut on one of our keys (including on our target commands
     # themselves, e.g. the Sketcher's own "D"), so each key has exactly one owner.
     try:
@@ -199,6 +202,9 @@ def apply():
             skipped.append(name)
             continue
         shortcut = QtGui.QShortcut(QtGui.QKeySequence(key), main)
+        also = config.ALSO_KEYS.get(key)
+        if also:
+            shortcut.setKeys([QtGui.QKeySequence(key), QtGui.QKeySequence(also)])
         shortcut.setContext(QtCore.Qt.WindowShortcut)
         # A key held a moment too long repeats (the keyboard's auto-repeat): E held opened
         # Extrude again and again, each time dropping the dialog before and with it the face
@@ -208,9 +214,73 @@ def apply():
         shortcut.setAutoRepeat(name in REPEATING)
         shortcut.activated.connect(lambda n=name: _run(n))
         _bound[normalise(key)] = (name, shortcut)
+    _text_boxes["filter"] = _text_box_filter(main)
+    main.installEventFilter(_text_boxes["filter"])
     log("shortcuts bound: %d, FreeCAD keys parked: %d" % (len(_bound), len(_parked)))
     if skipped:
         warn("no shortcut for (command not found): %s" % ", ".join(skipped))
+
+
+# -- keys with Ctrl while a text box has the keyboard -------------------------------------------
+# FreeCAD (Gui::ShortcutManager) drops every shortcut while a one-line text box has the keyboard.
+# That is right for letters, but Home's search box has it whenever Home is shown: Ctrl+N, Ctrl+O
+# and Ctrl+Tab did nothing there. The keys a text box has no use for come up to the main window
+# as plain key presses (its own, Ctrl+Z / C / V / A..., it takes): they run from here.
+_text_boxes = {}  # {"filter": ...} while the keys are bound
+
+
+def command_for(event):
+    """The command bound to this key press, when it has Ctrl or Alt or is a function key."""
+    from .compat import QtCore, QtGui
+
+    key = event.key()
+    held = event.modifiers()
+    ctrl, shift = QtCore.Qt.ControlModifier, QtCore.Qt.ShiftModifier
+    if not held & (ctrl | QtCore.Qt.AltModifier) and not (
+        QtCore.Qt.Key_F1 <= key <= QtCore.Qt.Key_F12
+    ):
+        return None
+    if key == QtCore.Qt.Key_Backtab:  # (what Shift makes of Tab)
+        key = QtCore.Qt.Key_Tab
+    names = [name for flag, name in ((ctrl, "Ctrl"), (QtCore.Qt.AltModifier, "Alt")) if held & flag]
+    letter = QtGui.QKeySequence(key).toString(QtGui.QKeySequence.PortableText)
+    with_shift = names + ["Shift", letter] if held & shift else names + [letter]
+    # ("+" and "=" need Shift on some keyboards)
+    for parts in (with_shift, names + [letter] if letter in "+=-" else with_shift):
+        found = _bound.get(normalise("+".join(parts)))
+        if found:
+            return found[0]
+    return None
+
+
+def run_from_text_box(event):
+    """A key press in a one-line text box that the box has no use for. True when it ran."""
+    from .compat import QtWidgets
+
+    if not isinstance(QtWidgets.QApplication.focusWidget(), QtWidgets.QLineEdit):
+        return False
+    name = command_for(event)
+    if name is None:
+        return False
+    if not event.isAutoRepeat() or name in REPEATING:
+        _run(name)
+    return True
+
+
+def _text_box_filter(main):
+    from .compat import QtCore
+
+    class Filter(QtCore.QObject):
+        def eventFilter(self, obj, event):
+            try:
+                if event.type() == QtCore.QEvent.KeyPress and run_from_text_box(event):
+                    event.accept()
+                    return True
+            except Exception as exc:
+                warn("shortcuts: a key in a text box: %s" % exc)
+            return False
+
+    return Filter(main)
 
 
 def _park_actions(main, keys):
@@ -246,6 +316,13 @@ def _give_back_actions():
 
 def restore():
     _give_back_actions()
+    watching = _text_boxes.pop("filter", None)
+    if watching is not None:
+        try:
+            watching.parent().removeEventFilter(watching)
+            watching.deleteLater()
+        except Exception:
+            pass
     for _, shortcut in _bound.values():
         try:
             shortcut.setEnabled(False)
