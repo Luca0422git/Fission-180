@@ -84,6 +84,20 @@ edit, Cancel; the first one save and open too).
 - Fission 180's own rules, where Autodesk's documentation gives none: how much a weight does, the taper from a
   slanted start, that a closed loft's rails and centerline are closed curves, All and later changes.
 
+## Tests run, open lists round (2026-12-23)
+
+For all six reports, with `develop` merged in:
+
+- golden "{'pass': 727, 'xfail': 2}"; headless: every summary "0 failed".
+- 88 scenarios of looks, surfaces, lofts, animation, display and INSPECT, before the last merge: 84 passed. Of the
+  other four, two were faults and are fixed (a loft with straight rails; Unstitch of a whole solid); two were about
+  dialogs in an empty design, settled on `develop`. After the merge 11 of them were run again: "all passed".
+- unit, before the last merge: "Ran 7951 tests in 2023 s", 11 failures and 1 error. One was from this round (a gear
+  measured with too many cuts, fixed) and one a test that names the newest rules (now 12). Five are generated files,
+  made by the parent. `test_edge_kinds` and `test_thread_faces` fail on `develop` of that day as well; `test_fighting`,
+  `test_fillet_asymmetric_corners` and `test_windows_files` pass alone. After the merge only the tests of the files
+  touched here were run again.
+
 ## Tests run
 
 With `origin/develop` deb9993d (nothing newer to merge at the end):

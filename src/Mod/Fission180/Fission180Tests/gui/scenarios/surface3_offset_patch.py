@@ -2,8 +2,8 @@
 """SURFACE > Offset Type (Sharp / Rounded) and Patch's Group Edges, per-edge Continuity and
 Reverse Normal + Flip (surface part 3), only real input in the dialogs.
 
-Path E (empty design): SURFACE > Offset with nothing in the design: no dialog, it says to
-        make a body first; nothing is built.
+Path E (empty design): SURFACE > Offset with nothing in the design: the Faces box waits, the
+        dialog says what to pick, nothing is built; Esc: nothing made.
 A 40 x 30 x 10 box (built for the scenario).
 Path O1 (Offset, Sharp): SURFACE > Offset, click the top face: Offset Type reads Sharp
         Offset; type 3: a 40 x 30 face at z 13 (1200). Click the front face too: the two
@@ -50,13 +50,18 @@ def new_design():
 
 
 def empty_waits():
-    from fission180 import commands
-
-    h.check("no dialog where there is nothing to offset", st.panel() is None)
-    h.check("it says what to make first", "make a body first" in commands._TOLD["msg"], commands._TOLD)
+    p = st.panel()
+    h.check("Offset dialog open", p is not None and p.kind == "offset")
+    if p is None:
+        return
+    h.check("the Faces box waits", p.active == "faces", p.active)
+    h.check("nothing built", p.step is None)
+    h.check("the dialog says what to pick", "face" in st.message().lower(), st.message())
+    st.esc()
 
 
 def empty_closed():
+    h.check("Esc closed it", st.panel() is None)
     h.check("no body made", not st.bodies(), st.bodies())
 
 
