@@ -115,7 +115,7 @@ class Nurse:
         last = [r for r in rows if r.get("k") == "begin"][-1:]
         if stopped and last and last[0]["tool"] == call["tool"] and not journal.unfinished(rows):
             journal.Journal(self.folder).void(last[0]["n"])
-        for name in ("running.json", "stop.json", "ready.json", "window.json.part"):
+        for name in ("stop.json", "ready.json", "window.json.part"):
             forget(self.folder, name)
         words = words % call["tool"]
         write(
@@ -124,6 +124,7 @@ class Nurse:
             {"words": words, "tool": call["tool"], "stopped": stopped, "at": time.time(),
              "nurse": os.getpid()},  # fmt: skip
         )
+        forget(self.folder, "running.json")  # (last: one of the two is always there to read)
         env = os_files.program_environment(os.environ)
         env["FISSION180_AI_RESTORE"] = self.folder
         try:

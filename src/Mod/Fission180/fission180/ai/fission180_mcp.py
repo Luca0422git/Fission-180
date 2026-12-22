@@ -229,18 +229,21 @@ class BridgeClient:
         call = self._session_file("running.json") if self.session else None
         return bool(call and call.get("id") == call_id and journal.running(call.get("pid")))
 
-    def _come_back(self):
+    def _come_back(self, since=0.0):
         """The window was ended with a call in it: wait for the new one. A sentence for the
-        answer, or "" when there is none coming."""
+        answer, or "" when there is none coming. since: when that call was sent; what the nurse
+        wrote before is about an earlier end (on a busy computer the next one was told that)."""
         end = time.monotonic() + BACK_WAIT
         while self.session and time.monotonic() < end:
             again = self._session_file("again.json")
+            if again is not None and again.get("at", 0) < since:
+                again = None
             if again is None and self._session_file("running.json") is None:
                 return ""
             if again is not None and again.get("failed"):
                 return ""
             ready = self._session_file("ready.json")
-            if ready is not None and self._bridge() is not None:
+            if ready is not None and (again or not since) and self._bridge() is not None:
                 if not ready.get("all", True):
                     self.note = (
                         "(Fission 180's window was started again: Undo goes back only to your "
@@ -314,6 +317,7 @@ class BridgeClient:
         read_only = catalog.is_read_only(name)
         attempt = 0
         began = time.monotonic()
+        sent = time.time()
         while True:
             try:
                 return self._call(name, args, call_id)
@@ -324,7 +328,7 @@ class BridgeClient:
                         progress.stopped_text(name, why, time.monotonic() - began)
                     )
                 if self.session and not lost.timed_out:
-                    said = self._come_back()
+                    said = self._come_back(sent)
                     if said:
                         return bridge_core.error_result(
                             "%s was not done. %s The same call may break it again: do it in "

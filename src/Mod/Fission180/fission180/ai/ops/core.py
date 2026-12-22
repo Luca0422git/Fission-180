@@ -277,10 +277,17 @@ class Builder:
         body may be one with only a sketch in it (a Boundary Fill's, a path's), and a Shell of
         the part beside it was refused: "there is no solid yet" (2026-12-22). Several of them:
         the AI says which."""
-        from fission180 import bodies
+        from fission180 import bodies, rebuild
 
         if bodies.has_solid(self.body):
             return
+        ref = rebuild.reference_for(self.body)
+        if ref is not None and ref.TargetName == self.body.Name:
+            # (a rebuild whose base is not built yet: the hole was drilled into the original)
+            raise BuildError(
+                "there is no solid in %s to %s: build its base shape first (an extrude or a "
+                "revolve)" % (self.body.Label, what)
+            )
         found = bodies.solid_bodies(self.doc, visible_only=True) or bodies.solid_bodies(self.doc)
         found = [b for b in found if b.Tip is not None and not b.Tip.Shape.isNull()]
         if not found:

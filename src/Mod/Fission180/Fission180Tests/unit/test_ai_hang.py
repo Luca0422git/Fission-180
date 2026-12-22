@@ -301,6 +301,26 @@ class Nurse(unittest.TestCase):
         self.assertTrue(self.look(self.started_again))
         self.assertIn("ended by itself", nurse.read(self.folder, "again.json")["words"])
 
+    def test_the_app_is_not_told_of_an_earlier_end(self):
+        """The window broke, and its nurse has not looked yet: what it wrote the last time is
+        still there (the window's own pid too, on a busy computer)."""
+        client = fission180_mcp.BridgeClient()
+        client.session = self.folder
+        client._bridge = lambda: {"pid": 1}
+        old = {"words": "rename was stopped", "at": time.time() - 60}
+        nurse.write(self.folder, "again.json", old)
+        nurse.write(self.folder, "ready.json", {"pid": self.window.pid})
+        self.runs()
+        said = []
+        waiting = threading.Thread(target=lambda: said.append(client._come_back(time.time() - 1)))
+        waiting.start()
+        waiting.join(0.5)
+        self.assertEqual(said, [])
+        self.window.kill()
+        self.assertTrue(self.look(self.started_again))
+        waiting.join(10)
+        self.assertIn("ended by itself", said[0])
+
     def test_one_that_was_closed_is_not(self):
         self.window.kill()
         self.window.wait()
