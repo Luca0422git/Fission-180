@@ -83,13 +83,18 @@ def make_robot(path):
 
 
 def make_bad_files():
-    """A STEP file that is not one, and a SAT file (FreeCAD cannot read ACIS)."""
+    """A STEP file that is not one, and a SAT file with a cylinder (what is published of ACIS has
+    flat faces only)."""
     broken = out("broken.step")
     with open(broken, "w") as handle:
         handle.write("ISO-10303-21;\nthis is not a STEP file\n")
     sat = out("bracket.sat")
     with open(sat, "w") as handle:
-        handle.write("700 0 1 0\n")
+        handle.write(
+            "700 0 1 0 \n@5 other @12 ACIS 32.0 NT @3 now \n1 9.9999999999999995e-007 1e-010 \n"
+            "body $-1 -1 $-1 $1 $-1 $-1 #\ncone-surface $-1 -1 $-1 0 0 0 0 0 1 5 0 0 1 I I 0 1 5 "
+            "forward I I I I #\nEnd-of-ACIS-data \n"
+        )
     return broken, sat
 
 

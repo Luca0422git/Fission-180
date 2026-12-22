@@ -51,11 +51,12 @@ class FileKinds(unittest.TestCase):
         self.assertEqual(core.file_kind("scan.obj"), "mesh")
         self.assertEqual(core.file_kind("C:\\x\\print.3mf"), "mesh")
 
-    def test_sat_is_refused_with_the_reason(self):
+    def test_sat_is_taken_its_binary_form_refused_with_the_reason(self):
+        self.assertEqual(core.file_kind("bracket.SAT"), "sat")  # (flat faces only: sat_core)
         with self.assertRaises(core.ExchangeError) as ctx:
-            core.file_kind("bracket.sat")
+            core.file_kind("bracket.sab")
         self.assertIn("STEP", str(ctx.exception))
-        self.assertIn("kernel", str(ctx.exception))
+        self.assertIn("not published", str(ctx.exception))
 
     def test_unknown_files_say_what_is_taken(self):
         with self.assertRaises(core.ExchangeError) as ctx:

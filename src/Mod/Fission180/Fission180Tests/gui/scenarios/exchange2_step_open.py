@@ -18,7 +18,7 @@ P4  File > Open (the application menu) of two_parts.step (two free parts): compo
     and Peg, one body each, blue and red.
 P5  An IGES file (written by Fission 180's IGES export of two boxes): the solids as two bodies
     at the root (IGES keeps no assemblies).
-P6  A SAT file: refused, the message says FreeCAD cannot read ACIS and to save STEP; no
+P6  A SAT file: refused, (it has a cylinder) the message says why and to save STEP; no
     design is made.
 P7  A broken STEP file: refused with the reason; no design is left behind.
 P8  The Data Panel: Upload robot.step (it is copied into the project folder and listed as
