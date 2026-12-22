@@ -2483,6 +2483,9 @@ def _with_feeds(found, planned_parts):
             spec = dict(planned["link"])
             spec["ramp"] = dict(spec["ramp"], feed=float(spec["ramp"]["feed"]) / 60.0)
             text = manufacture_pocket.link(text, spec)
+        if planned.get("ramped"):
+            spec = dict(planned["ramped"])
+            text = manufacture_pocket.ramped(text, dict(spec, feed=float(spec["feed"]) / 60.0))
         program = None
         leads = planned.get("leads")
         if leads is not None:

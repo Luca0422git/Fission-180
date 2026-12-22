@@ -99,8 +99,8 @@ fingerprint of the model, the setup and the options.
 |---|---|---|
 | Face | `Path.Op.MillFace` (BoundaryShape Stock, ZigZag or Line) on the model's top faces | The tool's middle runs out to the stock's edge, as Fusion's passes do: ExtraOffset = the tool's radius + Pass Extension (FreeCAD keeps the whole tool inside the outline; with the edge only reaching the stock's edge its corners stayed uncut over the part, and a face mill as wide as the stock gave no toolpath: found by the beginner's run through, 2026-12-18). Saved Face toolpaths need regenerating |
 | 2D Adaptive Clearing | `Path.Op.Adaptive` (Clearing, Inside) | Optimal Load = StepOver %; Keep Tool Down off = KeepToolDownRatio 0 (every link retracts) |
-| 2D Pocket | `Path.Op.PocketShape` (Offset pattern) + RampEntry dress-up | |
-| 2D Contour | `Path.Op.Profile` + `Dressup.Tags` (tabs) + RampEntry + LeadInOut | One Profile per loop, each with its side |
+| 2D Pocket | `Path.Op.PocketShape` (Offset pattern) for the rounds, Fission 180's own ways between them (`manufacture_pocket.link`) | Down once a depth on a helix that fits (else along the round), sideways to the next round out; with Keep Tool Down off it lifts between rounds and goes down again where the depth is cut already. FreeCAD's ramp went down along every round: a 50 x 40 mm tray took 184 s, now 86 s |
+| 2D Contour | `Path.Op.Profile` + `Dressup.Tags` (tabs) + Fission 180's leads and ramps | One Profile per loop, each with its side |
 | Slot | `Path.Op.Slot` | FreeCAD's Slot reads only its first two picks (one: along it; two: from the middle of one to the other) and drops the rest: each pick is made its own Slot part, along it (before: four edges of a loop gave one diagonal cut; 2026-12-21 hunt) |
 | Trace; Engrave with V-Carve off | `Path.Op.Engrave` | The tool's centre follows the picked curves at the Bottom Height |
 | Engrave | Fission 180's own (`manufacture_vcarve`, on FreeCAD's Voronoi diagram) | Fusion's Engrave: the areas inside closed outlines carved with a chamfer mill (any angle, a flat tip too), the V's sides ending on the outline (within 0.015 mm, checked point by point), up to the surface in sharp corners, Multiple Depths in steps. A stroke wider than the tool cuts at the Bottom Height is followed at that depth inside its outline and its middle left, with a warning. FreeCAD's own Vcarve cuts only the middle line of such a stroke, and reads the depth only at the ends of each piece |
@@ -127,7 +127,7 @@ fingerprint of the model, the setup and the options.
 | Tabs | Tags dress-up: Width, Height, Angle 90 (rectangular) or 45 (triangular), `generateTags(count)` |
 | Lead-In / Lead-Out | 2D Contour with Ramp Type Plunge: Fission 180's own, on the finished path (`manufacture_leads`, tabs or not); with a ramp: the LeadInOut dress-up (Arc, RadiusIn / RadiusOut) |
 | Compensation In control / Wear / Inverse wear | Profile with UseComp (the tool's centre, kept as the toolpath); `manufacture_leads` writes the program for the machine beside it: In control the part's own contour (the centre path moved back by the tool's radius, corners sharp again, checked against the centre path), Wear the centre path; G41 / G42 D<tool number> on the linear lead-in, G40 on the linear lead-out |
-| Ramp Type | RampEntry dress-up: Helix, RampMethod1 (profile), RampMethod3 (zig-zag); Adaptive: HelixAngle, HelixDiameterLimit |
+| Ramp Type | Fission 180's own (`manufacture_pocket`: along the path, there and back at the Ramping Angle; 2D Contour with leads: `manufacture_leads.ramp_moves`; also for Slot and Trace). FreeCAD's RampEntry went down a circle at 45 degrees whatever the angle, and never ended on a round Trace. Adaptive: HelixAngle, HelixDiameterLimit |
 | Spindle speed, feedrates | a tool controller per operation: SpindleSpeed, HorizFeed, VertFeed |
 | Tool | a FreeCAD tool bit made from the tool's `.fctb` content (endmill, ballend, bullnose, chamfer, drill shapes) |
 
@@ -194,8 +194,8 @@ not followed.
   diameter along the straight lead (Profile and Zig-zag alike: G, there is no contour there
   to follow), from the Top Height (or just above the cut before) at the Ramping Angle and
   the Ramp Feedrate; made smaller to fit, or straight down with a warning. With tabs too.
-  Only a contour with no lead and no compensation in the control keeps FreeCAD's ramp
-  dress-up along the contour. Saved 2D Contour toolpaths need regenerating (`KIND_VERSIONS`).
+  A contour with no lead and no compensation in the control ramps along the contour
+  (`manufacture_pocket.ramped`). Saved 2D Contour toolpaths need regenerating (`KIND_VERSIONS`).
 - **Compensation In control / Wear / Inverse wear** (G41 / G42, same patch): Fusion's
   meanings (A, Compensation type: "In control" outputs the part's contour and the controller
   offsets by the tool's radius; "Wear" outputs the compensated path and the controller
@@ -238,8 +238,8 @@ not followed.
   Lead-In Feedrate onto them. A lead-out keeps the cutting feed (Fusion has a Lead-Out
   Feedrate field of its own, which defaults to the cutting feed: A; not built). The field is
   greyed when the operation has no lead-in (not a 2D Contour, Lead-In off, or tabs on).
-- **Ramp Feedrate** (workspaces-2): the ramp dress-up (2D Pocket, Pocket Clearing, 2D Contour
-  with Ramp Type Helix / Profile / Zig-zag) takes it as its own "Custom" feed rate; FreeCAD's
+- **Ramp Feedrate** (workspaces-2): Fission 180's ramps (2D Pocket, Pocket Clearing, 2D Contour,
+  Slot, Trace with Ramp Type Helix / Profile / Zig-zag) go down at it; FreeCAD's
   Adaptive goes down its helix at the plunge feed and has no property for it, so
   `with_feeds` writes the Ramp Feedrate onto every cutting move that goes down while it moves
   sideways. Greyed where there is no ramp (Ramp Type Plunge, or an operation without one).

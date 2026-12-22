@@ -145,7 +145,7 @@ def pocket_refused():
 def pocket_heights():
     h.check(
         "the x cleared the selection",
-        cam.box_text("geometry") == "Select faces",
+        cam.box_text("geometry") == "Select faces or sketch curves",
         cam.box_text("geometry"),
     )
     h.check("the pocket's floor", cam.click_face(cam.body(), cam.pocket_floor()))

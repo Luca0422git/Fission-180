@@ -701,9 +701,79 @@ def check_narrow(cam, core):
             )
 
 
+# -- ramps along the path ---------------------------------------------------------------------------
+def steepest(cam, op):
+    """The steepest way down that cuts, as height over length (1.0: straight down)."""
+    return max(
+        [
+            abs(s["points"][0][2] - s["points"][-1][2]) / s["length"]
+            for s in cam.segments(op)
+            if s["kind"] in ("lead", "plunge")
+            and s["length"] > 1e-3
+            and s["points"][-1][2] < s["points"][0][2] - 1e-6
+            and s["points"][0][2] < 1e-3
+        ]
+        or [0.0]
+    )
+
+
+def check_ramps():
+    """Before: FreeCAD's ramp round a cylinder went down at 45 degrees with 3 asked, Slot and
+    Trace had no ramp (a flat end mill straight down into the material)."""
+    import math
+
+    import Part
+
+    from fission180 import manufacture as cam
+    from fission180 import manufacture_core as core
+
+    slope = math.tan(math.radians(3.0)) * 1.02
+    doc, body = make_doc(Part.makeCylinder(20, 10, V(30, 30, 0)), "DepthRamps")
+    setup = cam.create_setup(doc, {"stock": {"side": 8, "top": 1, "bottom": 0}})
+    refs = [(body, f) for f in flat_at(body.Shape, 0)]
+    for ramp in ("helix", "profile", "zigzag"):
+        linking = {"ramp": ramp, "ramp_angle": 3.0, "lead_in": False, "lead_out": False}
+        options = {
+            "tool": core.make_tool("flat", 6),
+            "linking": linking,
+            "passes": {"multiple_depths": True, "stepdown": 4.0},
+        }
+        found = cut(cam, setup, "contour2d", refs, options, "a round contour, " + ramp)
+        if found:
+            _print(steepest(cam, found[0]) < slope, "down at 3 degrees", steepest(cam, found[0]))
+    App.closeDocument(doc.Name)
+
+    doc, _body, sketch, _letters = sign()
+    setup = cam.create_setup(doc, {"stock": {"side": 3, "top": 1, "bottom": 0}})
+    mill = core.make_tool("flat", 3)
+    heights = {"bottom": {"from": "selection", "offset": -4.0}}
+    steps = {"multiple_depths": True, "stepdown": 2.0}
+    line, ring = [(sketch, "Edge9")], [(sketch, "Edge7")]
+    for kind, picks, linking, what in (
+        ("slot", line, None, "Slot, as it comes"),
+        ("slot", line, "profile", "Slot, profile"),
+        ("trace", line, "zigzag", "Trace, a line, zig-zag"),
+        ("trace", ring, "zigzag", "Trace, a ring, zig-zag"),
+        ("trace", ring, "profile", "Trace, a ring, profile"),
+    ):
+        options = {"tool": mill, "heights": heights, "passes": steps}
+        options["linking"] = dict({"ramp_angle": 3.0}, **({"ramp": linking} if linking else {}))
+        op = cam.add_operation(setup, kind, picks, options)
+        errors = cam.generate([op])
+        _print(not errors, what + ": made", errors)
+        if errors:
+            continue
+        stats, _play, compared = simulate(cam, setup, [op])
+        _print(stats["collisions"] == 0, what + ": no rapid move in material")
+        deep = compared["gouges"].get("deepest_mm") or 0.0
+        _print(abs(deep - 4.0) < 0.05, what + ": as deep as asked", deep)
+        _print(steepest(cam, op) < slope, what + ": down at 3 degrees", steepest(cam, op))
+
+
 GROUPS = (
     ("open", check_open),
     ("sketch", check_sketch),
     ("speeds", check_speeds),
     ("passes", check_passes),
+    ("ramps", check_ramps),
 )

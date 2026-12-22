@@ -17,6 +17,7 @@ from .manufacture_leads import (
     EPS,
     RAPID_GAP,
     Move,
+    _is_plunge,
     _len,
     _nearest,
     _start_at,
@@ -111,7 +112,8 @@ def along(moves, z_from, z_to, angle, reach, feed):
     `reach` mm of it; ends where the round starts, at z_to."""
     drop = float(z_from) - float(z_to)
     slope = math.tan(math.radians(max(0.5, min(89.0, float(angle)))))
-    way, left = [], float(reach)
+    # (no longer than one time there and back takes at the angle)
+    way, left = [], min(float(reach), max(drop / (2.0 * slope), 0.05))
     for m in moves:
         length = m.length()
         if length <= EPS:
@@ -124,7 +126,7 @@ def along(moves, z_from, z_to, angle, reach, feed):
     size = sum(m.length() for m in way)
     if drop <= EPS or size <= EPS:
         return []
-    turns = max(1, int(math.ceil(drop / (2.0 * size * slope))))
+    turns = min(400, max(1, int(math.ceil(drop / (2.0 * size * slope)))))
     back = [
         Move({"G2": "G3", "G3": "G2"}.get(m.cmd, m.cmd), m.end, m.start, m.centre)
         for m in reversed(way)
@@ -350,4 +352,47 @@ def link(gcode, spec):
     if here[2] < lift - EPS:
         out.append(Move("G0", here, here[:2] + (lift,)))
     out += [m for m in items[found[-1][1] + 1 :] if not isinstance(m, Move) or m.cmd == "G0"]
+    return write(out)
+
+
+def ramped(gcode, spec):
+    """A toolpath whose ways straight down go along the path instead: "profile" and "helix" over
+    all of it, "zigzag" over its first two tool diameters, there and back at the Ramping Angle.
+    `spec`: {"kind", "angle", "feed" (mm/s), "diameter", "top": the Top Height}."""
+    items = read(gcode)
+    out, cut = [], []
+    for i, item in enumerate(items):
+        if not _is_plunge(item):
+            out.append(item)
+            continue
+        z = item.end[2]
+        path = []
+        for m in items[i + 1 :]:
+            if not isinstance(m, Move) or m.cmd == "G0" or not m.xy_moves():
+                break
+            if abs(m.start[2] - z) > 1e-4 or abs(m.end[2] - z) > 1e-4:
+                break
+            path.append(m)
+        whole = sum(m.length() for m in path)
+        if whole <= CLOSE:
+            out.append(item)
+            continue
+        spot, height = item.start[:2], item.start[2]
+        # (what an earlier pass took away at this very place)
+        before = [
+            level
+            for level, moves in cut
+            if level > z + EPS and any(_nearest(m, spot)[0] < CLOSE for m in moves)
+        ]
+        begin = min(height, max(float(spec["top"]), z))
+        if before and min(before) + RAPID_GAP < height - EPS:
+            begin = max(min(before) + RAPID_GAP, z)
+            out.append(Move("G0", item.start, spot + (begin,)))
+        elif begin < height - EPS:
+            out.append(Move("G1", item.start, spot + (begin,), None, item.feed))
+        reach = whole if spec["kind"] != "zigzag" else 2.0 * float(spec["diameter"])
+        closed = _len(_sub(path[0].start, path[-1].end)) < CLOSE
+        reach = min(reach, whole / 2.0 if closed else whole)
+        out += along(path, begin, z, spec.get("angle") or 2.0, reach, spec.get("feed"))
+        cut.append((z, path))
     return write(out)
