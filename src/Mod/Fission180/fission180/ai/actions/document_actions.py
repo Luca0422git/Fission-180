@@ -71,11 +71,12 @@ def _settle_after_undo(doc):
     """What the timeline does after Ctrl+Z / Ctrl+Y (timeline_ui.after_undo): no rebuild
     when FreeCAD already put back every shape built from the values it restored (undo_fast,
     whose ledger the window keeps), else the design is rebuilt the Fusion way."""
-    from ... import timeline_ops, undo_fast
+    from ... import picks, timeline_ops, undo_fast
 
     try:
         stale = bool(undo_fast.touched(doc))  # (the objects timeline_ui.after_undo looks at)
-        if not stale or undo_fast.settle_without_rebuild(doc):
+        settled = not stale or undo_fast.settle_without_rebuild(doc)
+        if settled and not picks.waiting(doc):
             return
         timeline_ops.recompute_kept(doc)
     except Exception as exc:

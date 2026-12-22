@@ -576,6 +576,17 @@ def how_many(doc, base, more):
             some_picks.take_pieces(user, _in_order(user, "Base"))
 
 
+def waiting(doc):
+    """A step goes on without a face or edge it lost: after an Undo / Redo that is looked for again
+    even when nothing is left to compute (put_back)."""
+    try:
+        return any(
+            sketch_plane.kept(obj) or getattr(obj, some_picks.MISSING, "") for obj in doc.Objects
+        )
+    except Exception:
+        return False
+
+
 def go_on_without(doc):
     """After a timeline operation: steps that lost some of their picks go on with the others."""
     changed = False
@@ -890,10 +901,20 @@ class Keeper:
             target = doc.getObject(item[1])
             if target is not None and target is not just_computed:
                 refind(target, [item[2]])
+                if just_computed is not None and _to_come(target, item[2], just_computed):
+                    self._pending.add(item)  # (its face may be there once that is computed)
+                    continue
                 if item[2] == "AttachmentSupport" and _PAUSED[0] == 0 and watched(target):
                     sketch_plane.keep(target)
                 if item[2] == "Base" and _PAUSED[0] == 0 and watched(target):
                     some_picks.go_on_without(target, _records(target, each=True).get("Base"))
+
+
+def _to_come(target, prop, just_computed):
+    """A step the picks of `target` are on is still to be computed in this recompute (after an
+    Undo the steps come back one by one: a face looked for too early was taken for gone)."""
+    steps = {linked for linked, _subs in curves._items(getattr(target, prop, None))}
+    return any(o is not just_computed and "Touched" in o.State for o in steps if o is not None)
 
 
 _keeper = {"observer": None}
