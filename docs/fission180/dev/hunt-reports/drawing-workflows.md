@@ -133,7 +133,7 @@ scenarios pass, `drawing_new` only when the user is not called "root" (Drawn By 
 
 ## Still open
 
-- **Needs a full build**: the Windows build has Qt's print module but not its `printsupport` plug-in, so
+- **Fixed later the same day, no full build needed** (`core-patches-round.md`). It said here: the Windows build has Qt's print module but not its `printsupport` plug-in, so
   Print there makes a PDF of all sheets and opens it in the PDF viewer. With the plug-in in the
   package the same command shows the print dialog.
 - ISO, a level or upright length shorter than its number (6 mm saying "12.700"): the number still lies

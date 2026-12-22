@@ -265,13 +265,9 @@ def curvature():
 
 def curvature_said():
     st.settle()
-    from fission180 import surface_geom
-
+    # (the walls' lines go on into a cone, the patch does not: its bend is measured and refused)
     text = st.message()
-    if surface_geom.g2_available():
-        h.check("curvature dome (patched build)", st.area(st.step_body()) > PI * 25, text)
-    else:
-        h.check("Curvature on stock FreeCAD is explained", "full build" in text, text)
+    h.check("Curvature that cannot be reached is explained", "cannot be reached" in text, text)
     st.choose("continuity", "Tangent")
 
 
