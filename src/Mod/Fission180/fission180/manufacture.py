@@ -35,7 +35,7 @@ import time
 
 import FreeCAD as App
 
-from . import bodies, edge_faces, log, os_files, warn
+from . import bodies, design_units, edge_faces, log, os_files, warn
 from . import manufacture_core as core
 from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
 from . import manufacture_post, manufacture_regions, manufacture_side
@@ -235,7 +235,7 @@ def create_setup(
     orientation and the origin; `stock`: the body used as stock ("From solid")."""
     if doc is None:
         raise CamError("Open a design first.")
-    opts = core.setup_options(options)
+    opts = core.setup_options(options, design_units.length_unit(doc))
     obj = doc.addObject("App::FeaturePython", "CamSetup")
     SetupProxy(obj)
     bodies.mark(obj, SETUP)
@@ -735,10 +735,10 @@ def add_operation(setup, kind, refs=None, options=None, label=None):
             "%s is not available. %s"
             % (core.op_title(kind) if kind in core.OPERATIONS else kind, why)
         )
-    opts = core.op_options(kind, options)
+    doc = setup.Document
+    opts = core.op_options(kind, options, design_units.length_unit(doc))
     if opts.get("tool"):
         opts["tool"] = core.fit_tool(opts["tool"], setup_options(setup)["machine"])
-    doc = setup.Document
     obj = doc.addObject("App::FeaturePython", "CamOp")
     OpProxy(obj)
     bodies.mark(obj, OP)

@@ -365,9 +365,15 @@ def _swatch(color):
 
 
 def _round_center(obj, short):
-    """The middle of a clicked circle or round face, or None."""
+    """The middle of a clicked circle, round face or flat round face, or None."""
     try:
         element = obj.Shape.getElement(short)
+        if short.startswith("Face") and element.Surface.TypeId == "Part::GeomPlane":
+            rim = element.OuterWire.Edges
+            element = rim[0]
+            short = "Edge" if len(rim) == 1 else ""  # (a disc: the middle of its rim)
+            if not short:
+                return None
         round_ = element.Surface if short.startswith("Face") else element.Curve
         middle = getattr(round_, "Center", None)
         return tuple(middle) if middle is not None else None
@@ -477,12 +483,12 @@ class OpPanel(panels.CamPanel):
         row.addWidget(preset, 1)
         row.addWidget(save)
         form.addRow("Preset", row)
-        feeds = core.feeds(self.options) if self.tool else core.TOOL_DEFAULTS["cutting"]
+        feeds = core.feeds(self.options) if self.tool else self._some_tool()["cutting"]
         for key, label, suffix, low, high in FEED_FIELDS:
             form.addRow(
                 label,
                 self.plain_number(
-                    "feed_" + key, int(round(feeds[key])), low, high, suffix=suffix, step=10
+                    "feed_" + key, self._feed(key, feeds), low, high, suffix=suffix, step=10
                 ),
             )
         self.derived = QtWidgets.QLabel("")
@@ -515,7 +521,8 @@ class OpPanel(panels.CamPanel):
             if info.get("bosses"):
                 empty = "Select holes or bosses"
             if info.get("curves"):
-                empty += " or sketch curves"
+                # ("Select faces or sketch curves" was cut off: the box has room for about 25)
+                empty = "%s or sketch curves" % empty.split(" ", 1)[1].capitalize()
             box = self.selection_box(GEOMETRY, "geometry", empty, kinds=kinds)
             form.addRow(info["what"], box.widget)
         if self.kind == "face":
@@ -617,7 +624,7 @@ class OpPanel(panels.CamPanel):
             ),
         )
         box = self.selection_box(
-            GEOMETRY, "geometry", "Select faces, edges or sketch curves", kinds=("faces", "edges")
+            GEOMETRY, "geometry", "Faces, edges or sketches", kinds=("faces", "edges")
         )
         self._row(form, "geometry", "Boundary Selection", box.widget)
         self._row(
@@ -705,7 +712,7 @@ class OpPanel(panels.CamPanel):
     def _tool_before(self):
         """(diameter, corner radius) of the tool that cleared last in this setup (Rest
         Machining's start)."""
-        found = 6.0, 0.0
+        found = float(self.options["geometry"]["rest_diameter"]), 0.0
         try:
             cam = _cam()
             for op in cam.operations(self.setup):
@@ -761,7 +768,8 @@ class OpPanel(panels.CamPanel):
             self.rows[key] = (None, widget)
             return
         if how == "mm":
-            widget = self.number(key, value, tip).widget
+            finer = int(key in ("tolerance", "cusp_height"))  # (0.0004 in)
+            widget = self.number(key, value, tip, finer=finer).widget
         elif how == "deg":
             widget = self.plain_number(key, float(value), -360.0, 360.0, 2, 1.0, " deg", tip)
         elif how == "s":
@@ -822,7 +830,7 @@ class OpPanel(panels.CamPanel):
 
     def _tool_default(self, key):
         """What a field left to the tool shows: the tool's own value."""
-        tool = self.tool or core.tool()
+        tool = self._some_tool()
         d = tool["diameter"]
         cutting = tool["cutting"]
         return {
@@ -836,10 +844,20 @@ class OpPanel(panels.CamPanel):
             "lead_radius": d if self._comp() == "control" else d / 2.0,
             "lead_linear": d if self._comp() in core.MACHINE_COMP else 0.0,
             "lead_sweep": 90.0,
-            "helix_diameter": round(0.95 * d, 3),
+            "helix_diameter": core.tidy(0.95 * d, design_units.length_unit(self.doc)),
         }.get(key, 0.0)
 
     # -- the tool ----------------------------------------------------------------------------
+    def _some_tool(self):
+        """The picked tool, or the one whose numbers are shown until there is one."""
+        return self.tool or core.no_tool(design_units.length_unit(self.doc))
+
+    def _feed(self, key, values):
+        """A speed or feed for its box: whole rpm and mm/min; 24 in/min is 609.6 mm/min."""
+        if key != "spindle_speed" and design_units.design_is_inch(self.doc):
+            return float(values[key])
+        return int(round(values[key]))
+
     def _tool_shown(self):
         tool = self.tool
         if not tool:
@@ -938,7 +956,7 @@ class OpPanel(panels.CamPanel):
             LAST_TOOL[self.tool["type"]] = self.tool
             cutting = self.tool["cutting"]
             for key, _label, _suffix, _low, _high in FEED_FIELDS:
-                self.put("feed_" + key, int(round(cutting[key])))
+                self.put("feed_" + key, self._feed(key, cutting))
             self.put("coolant", cutting.get("coolant", "disabled"))
             for key in (
                 "stepover",
@@ -955,6 +973,7 @@ class OpPanel(panels.CamPanel):
                     self.put(key, self._tool_default(key))
             if "v_carve" in self.inputs and not self.editing:
                 self.put("v_carve", self.tool["type"] == "chamfer")
+            self._show_rows()  # (Cusp Height: for a round tool only)
             self._tool_shown()
             self.schedule()
         except Exception as exc:
@@ -987,7 +1006,7 @@ class OpPanel(panels.CamPanel):
                     label.setVisible(on)
                 widget.setVisible(on)
         for key, on in (
-            ("cusp_height", self.kind == "scallop" and core.corner_of(self.tool or core.tool())),
+            ("cusp_height", self.kind == "scallop" and core.corner_of(self._some_tool())),
             ("stepover", self.kind != "pencil" or bool(self.value("pencil_stepovers"))),
             ("direction", self.kind != "radial" or not self.value("both_ways")),
         ):
@@ -1130,7 +1149,7 @@ class OpPanel(panels.CamPanel):
         """Scallop's Stepover and Cusp Height: change one and the other follows."""
         if "cusp_height" not in self.inputs or key not in ("stepover", "cusp_height"):
             return
-        tool = self.tool or core.tool()
+        tool = self._some_tool()
         if core.corner_of(tool) <= 0:
             return
         if key == "stepover":
@@ -1138,9 +1157,8 @@ class OpPanel(panels.CamPanel):
             return
         try:
             self.put("stepover", core.stepover_of_cusp(tool, self.value("cusp_height")))
-        except core.CamError as exc:
-            self.put("cusp_height", core.cusp_of(tool, self.value("stepover")))
-            self.say(str(exc), error=True)
+        except core.CamError:
+            pass  # (the "0" of a "0.05" being typed; apply() says it if it stays)
 
     def _comp(self):
         if "compensation" in getattr(self, "inputs", {}):
@@ -1163,7 +1181,7 @@ class OpPanel(panels.CamPanel):
             comp = self.value("compensation")
             if comp not in core.MACHINE_COMP:
                 return
-            d = float((self.tool or core.tool())["diameter"])
+            d = float(self._some_tool()["diameter"])
             for key in ("lead_in", "lead_out"):
                 if key in self.inputs and not self.value(key):
                     self.put(key, True)
@@ -1252,7 +1270,8 @@ class OpPanel(panels.CamPanel):
         if box is not None:
             count = len(self._points(index))
             if count and index == CENTER:  # (where it is in the design)
-                texts = (design_units.length_text(c) for c in self.center_points[0])
+                texts = [design_units.length_text(c) for c in self.center_points[0]]
+                texts[:-1] = [text.split(" ")[0] for text in texts[:-1]]  # ("22, 20, 16 mm")
                 box.set_text(", ".join(texts))
                 return
             box.set_text("%d point%s" % (count, "" if count == 1 else "s") if count else None)
@@ -1295,7 +1314,7 @@ class OpPanel(panels.CamPanel):
         if self.active_box == TABS:
             size = float(self.value("tabs_width"))
         else:
-            size = float((self.tool or core.tool())["diameter"])
+            size = float(self._some_tool()["diameter"])
         changed = False
         for obj, short, point in added:
             if point is None or not short or not self.allow(obj, short):
@@ -1341,7 +1360,7 @@ class OpPanel(panels.CamPanel):
                 marks.append([(c.x, c.y, c.z - size), (c.x, c.y, c.z + size)])
         if self.kind == "contour2d" and getattr(self, "entry_points", None):
             inverse = frame.placement.inverse()
-            size = max(1.0, float((self.tool or core.tool())["diameter"]) / 2.0)
+            size = max(1.0, float(self._some_tool()["diameter"]) / 2.0)
             for point in self.entry_points:  # (an entry: a cross with a short upright)
                 c = inverse.multVec(App.Vector(*point))
                 marks.append([(c.x - size, c.y - size, c.z), (c.x + size, c.y + size, c.z)])
@@ -1349,7 +1368,7 @@ class OpPanel(panels.CamPanel):
                 marks.append([(c.x, c.y, c.z), (c.x, c.y, c.z + 2.0 * size)])
         for point in getattr(self, "center_points", ()):
             c = frame.placement.inverse().multVec(App.Vector(*point))
-            size = max(1.0, float((self.tool or core.tool())["diameter"]))
+            size = max(1.0, float(self._some_tool()["diameter"]))
             marks.append([(c.x - size, c.y, c.z), (c.x + size, c.y, c.z)])
             marks.append([(c.x, c.y - size, c.z), (c.x, c.y + size, c.z)])
             marks.append([(c.x, c.y, c.z), (c.x, c.y, c.z + 2.0 * size)])
@@ -1439,6 +1458,8 @@ class OpPanel(panels.CamPanel):
         """Put the fields and picks into the operation; returns (problem or None, plan)."""
         cam = _cam()
         try:
+            if self.kind == "scallop" and core.corner_of(self._some_tool()) > 0:
+                core.stepover_of_cusp(self._some_tool(), self.value("cusp_height"))  # (says why)
             options = core.op_options(self.kind, self.read())
             cam.update_operation(
                 self.op, refs=list(self.box_picks.get(GEOMETRY) or []), options=options

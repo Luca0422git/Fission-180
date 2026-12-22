@@ -76,8 +76,10 @@ class CamPanel(pickpanel.PickPanel):
         self.box_rules[index] = {"single": single, "whole": whole, "kinds": tuple(kinds)}
         return box
 
-    def number(self, key, value, tip="", unit="mm"):
-        field = taskui.DistanceField(float(value), unit, on_change=lambda *_a: self.changed(key))
+    def number(self, key, value, tip="", unit="mm", finer=0):
+        field = taskui.DistanceField(
+            float(value), unit, on_change=lambda *_a: self.changed(key), finer=finer
+        )
         field.widget.setObjectName(PREFIX + key)
         if tip:
             field.widget.setToolTip(tip)
