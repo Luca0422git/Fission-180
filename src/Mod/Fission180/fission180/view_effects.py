@@ -438,18 +438,19 @@ class Bodies:
 
 
 def moves_of(owner):
-    """The transform nodes of the body and the components round it, outermost first."""
-    kind = _coin().SoTransform.getClassTypeId()
+    """What the body's display is under, outermost first: the transform of the body and of
+    each component round it, and the see-through look of one outside the active component."""
+    coin = _coin()
+    kind, look = coin.SoTransform.getClassTypeId(), coin.SoMaterial.getClassTypeId()
     found = []
     step = owner if owner.TypeId == "PartDesign::Body" else owner.getParentGeoFeatureGroup()
     for _depth in range(50):
         if step is None:
             break
         root = step.ViewObject.RootNode
-        for i in range(root.getNumChildren()):
-            if root.getChild(i).isOfType(kind):
-                found.insert(0, root.getChild(i))
-                break
+        here = [root.getChild(i) for i in range(root.getNumChildren())]
+        here = [n for n in here if n.isOfType(kind) or (n.isOfType(look) and n.isOverride())]
+        found = here + found
         step = step.getParentGeoFeatureGroup()
     return found
 

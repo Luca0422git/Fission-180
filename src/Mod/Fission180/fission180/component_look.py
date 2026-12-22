@@ -74,6 +74,10 @@ def update(doc):
         warn("component look: %s" % exc)
         return
     have = _STATE.setdefault(doc.Name, {})
+    if set(have) != wanted_names:
+        from . import display_ui
+
+        display_ui.schedule(doc)  # (its reflection is dimmed, and it casts no shadow)
     for name in list(have):
         obj = doc.getObject(name)
         if name not in wanted_names or obj is None:

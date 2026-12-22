@@ -443,7 +443,10 @@ def _drawn(coin, owner):
             if points is None:
                 continue
             group = coin.SoSeparator()
-            for node in around + places + [points]:
+            root = shown.ViewObject.RootNode
+            cuts = [root.getChild(i) for i in range(root.getNumChildren())]  # (Section Analysis)
+            cuts = [n for n in cuts if n.isOfType(coin.SoClipPlane.getClassTypeId())]
+            for node in around + cuts + places + [points]:
                 group.addChild(node)
             found.append((group, faces, edges))
     except Exception as exc:
