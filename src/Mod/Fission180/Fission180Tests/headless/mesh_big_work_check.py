@@ -16,7 +16,7 @@ import FreeCAD as App
 import Mesh
 import numpy as np
 
-from fission180 import insert, mesh, timeline_ops, undo_fast
+from fission180 import insert, mesh, mesh_fit, mesh_fit_core, timeline_ops, undo_fast
 from fission180 import mesh_core as core
 from fission180.mesh_boolean_core import Cancelled
 
@@ -160,19 +160,65 @@ def check_convert():
                "too many faces are refused with what to do", (str(exc), sewn.calls))
     finally:
         insert.MOST_FLAT = most
-    mesh.PROGRESS = Window
+    said = []
+
+    def go_on(fraction):
+        said.append(fraction)
+        return fraction < stop
+
+    mesh_fit.PROGRESS = go_on
     try:
-        for part in ("cross", "finding", "building"):
-            Window.stop, Window.titles = part, []
+        parts = ((0.0, "looking for faces that cross"), (0.2, "finding the flat faces"),
+                 (0.5, "making them"))
+        for stop, part in parts:
+            del said[:]
             try:
                 insert.solid_from_mesh(rough, "Faceted")
                 _print(False, "Cancel while %s" % part)
-            except insert.InsertError as exc:
-                _print(str(exc) == "Cancelled: the mesh was not converted."
-                       and part in Window.titles[-1], "Cancel while %s stops it all" % part,
-                       (str(exc), Window.titles))
+            except insert.ConvertStopped as exc:
+                _print("nothing was converted" in str(exc) and said[-1] >= stop
+                       and (len(said) < 2 or said[-2] < stop) and insert._RUN == [None],
+                       "Cancel while %s stops it all" % part, (str(exc), said))
+        stop = 2.0
+        del said[:]
+        insert.solid_from_mesh(rough, "Faceted")
+        _print(said[0] == 0.0 and said[-1] == 1.0 and len(said) > 10, "it says how far it is", said)
     finally:
-        mesh.PROGRESS, Window.stop = None, None
+        mesh_fit.PROGRESS = None
+    check_beside()
+
+
+def check_beside():
+    """The numbers of a conversion with a window: on a thread; Cancel does not wait for it."""
+    import threading
+
+    let_go, ended = threading.Event(), threading.Event()
+
+    class Whole:
+        window, asked = object(), 0
+
+        def __call__(self, _fraction):
+            self.asked += 1
+            return self.asked < 3
+
+    def work(report):
+        on = threading.current_thread()
+        let_go.wait(60)
+        report(0.5)
+        ended.set()
+        return on
+
+    whole = Whole()
+    try:
+        mesh_fit.beside(work, mesh_fit.Share(whole, 0.0, 1.0))
+        _print(False, "Cancel does not wait for the numbers")
+    except mesh_fit_core.Cancelled:
+        _print(not ended.is_set() and whole.asked == 3, "Cancel does not wait for the numbers")
+    let_go.set()
+    _print(ended.wait(60), "the thread left behind ends")
+    whole.asked = -1000000
+    _print(mesh_fit.beside(work, mesh_fit.Share(whole, 0.0, 1.0)) is not threading.main_thread(),
+           "the numbers are worked out beside the window")
 
 
 def check_cancel():
@@ -180,9 +226,12 @@ def check_cancel():
     body = doc.addObject("Mesh::Feature", "Ball")
     body.Mesh = _rough()
     whole = body.Mesh.CountFacets
+    points, facets = mesh._arrays(body.Mesh)
+    middles = points[facets].mean(axis=1)
     kinds = {
         "MeshReduce": {"Tolerance": 0.05}, "MeshRemesh": {}, "MeshSmooth": {"Smoothness": 0.5},
         "MeshShell": {"Thickness": 0.5}, "MeshFaceGroups": {},
+        "MeshEraseFill": {"Picks": [App.Vector(*map(float, middles[k])) for k in (10, 11, 12)]},
     }
     slow = dict(mesh.SECONDS_A_MILLION)
     mesh.SECONDS_A_MILLION.update({kind: 1e9 for kind in kinds})
