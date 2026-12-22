@@ -37,7 +37,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 72 | G-67 | misc | No adsk add-in API (Fusion's scripts do not run) | Low | L |
 | 73 | G-68 | ui-shell | A dialog can be dragged anywhere over the 3D view, but not out of the program's window (onto a second screen): FreeCAD's task panel would have to live in a window of its own, which the headset's panels, Neon Lights' frames and the mouse pass-through would all have to know | Low | L |
 | 74 | G-69 | sweep-loft-rib | Loft Tangent Edges Merge is off by default (OpenCASCADE's volume of a merged side is 5.6 % off) | Low | K |
-| 75 | G-70 | sweep-loft-rib | Turning rail lofts are about 1 % off | Low | K |
 
 ## Needs FreeCAD C++ or the kernel (K)
 

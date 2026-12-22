@@ -6,9 +6,10 @@ by option, that ours has not, or has thinner? What was already there is in
 
 ## Next
 
-Everything marked "built" below is done. What could come after it, in this order:
-
-1. A trail line made longer by dragging its end (seen in one forum post about Fusion).
+Nothing is open. Closed on 2026-12-23: a move's trail line can be pulled longer (Edit Start/End: its blue arrow, or
+Longer Trail Line), never shorter, as in Fusion (Autodesk forum, "Trail lines: misaligned, incorrect position after
+update, resizing"). In Fusion the line itself is clicked; here its action is opened. Checks: scenario
+`animation_copy_paste` C, `open_lists_check` `trail_pulled`.
 
 ## How Fusion does it (looked up 2026-12-22)
 

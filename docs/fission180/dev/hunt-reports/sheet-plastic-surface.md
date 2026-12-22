@@ -67,20 +67,21 @@ Undo, save and open again, each result measured (volume, area, box, valid).
 18. **AI edits: "Largest distance that fits here: 0.99 mm"** named a value that was refused as well, when a
     later step broke. Such an edit now gives only the reason. (Outside my area.)
 
-## Found, not fixed
+## Closed on 2026-12-23
 
-- **A sweep or pipe whose path is made tighter afterwards**, by editing its sketch, is still rebuilt inside
-  out without a word: number 13 checks when the step is made or edited. Most sweeps are FreeCAD's own
-  Pipe step, whose rebuild is C++ (needs a full build), and refusing older designs' steps seemed worse.
-- Corner Closure and trays with a Tear relief and a gap much smaller than the sheet still overlap
-  themselves on the flat; the answer says so.
+- **A sweep made too tight by a later edit** of its path: already gone, the timeline shows the step in yellow
+  with the reason (`sweep.folded`).
+- **Stitch over a gap one can see**: the gap gets a narrow face, so the solid is really closed (6300 mm3 for a
+  lid 0.5 above its box; it was 6100). Older Stitch steps keep their shape. Check: `open_lists_check`
+  `stitch_over_a_gap`.
+- **"step None (sf_flange_edit) failed"**: the refusal names the step that was edited.
 
-- **Offset and Thicken of an extruded closed outline: a positive distance goes inwards** (a circle of
-  radius 10 offset by 5 gives radius 5), because the extruded faces look inwards. I believe Fusion's look
-  outwards, but could not check it. Turning them round would flip every offset in saved designs.
-- **Stitch with a wide tolerance** (a 0.5 mm gap, tolerance 1) makes a solid whose volume (6100 mm3) fits
-  neither the closed nor the open size: OpenCASCADE joins the edges without moving the faces.
-- The AI tool Bend / Flange "edit" refusals say "step None (sf_flange_edit) failed": only words.
+## Left, and why
+
+- Corner Closure and Tear relief that overlap on the flat: sheet metal is with another helper (next/sheet-metal).
+- Offset and Thicken of an extruded closed outline go inwards for a positive distance: left on purpose. Fusion
+  users report that the side a surface faces depends on how its sketch was drawn (Autodesk forum), and its
+  answer is the Reverse Normal command, which is here too. Turning ours round would flip saved designs.
 
 ## Not reproduced
 

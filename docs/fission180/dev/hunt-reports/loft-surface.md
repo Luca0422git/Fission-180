@@ -4,14 +4,7 @@ Branch `parity/loft-surface`. Gaps G-51 to G-56 and G-31.
 
 ## Next
 
-1. [x] G-51 three or more rails, closed lofts with rails or a centerline (solid and surface Loft)
-2. [x] G-52 start points of closed profiles
-3. [x] G-55 Patch: Tangency Weight (the continuity per edge was there already)
-4. [x] G-56 Extend, Align Edges: closed already, checked
-5. [x] G-53 Surface Sweep with path and guide rail, extents: closed already, checked
-6. [x] G-54 taper from a slanted or curved start
-7. [x] G-31 Surface Extrude All follows the timeline
-8. [ ] The parent: generate the AI's copy of the docs and `parity-checklist.md` again (not committed here)
+Nothing is open that can be done without a new FreeCAD build. The open list was closed on 2026-12-23.
 
 ## Built
 
@@ -67,19 +60,26 @@ edit, Cancel; the first one save and open too).
   `surface3_sweep_extrude`. Read and its scenario run again, nothing changed.
 - **G-55, first half**: Continuity per edge (Group Edges off).
 
-## Not done, not confirmed
+## Closed on 2026-12-23
 
-- Autodesk's help and forum pages could not be opened from here (blocked by the network settings); I had
-  search excerpts only. **Fission 180's own rules, not confirmed in Fusion:** how much a Tangency Weight
-  does; the taper from a slanted start; that a closed loft's rails and centerline must be closed curves;
-  All and later changes (from Fusion working the timeline out left to right).
-- Fusion seems to show several points on a profile; Fission 180 has one.
-- Tangency Weight together with Interior Rails / Points is refused with the reason, except 0.5.
-- Curvature patches still need the next full build (core patch 14), so the weight with Curvature is not tested.
-- A rail loft to a point is still refused.
-- G-70 (one or two rails between turning profiles about 1 % off) could now use the new skin too; it would
-  change existing designs, so I left it.
-- OpenCASCADE measures the volume of a patch with weight 0.1 about 0.3 % wrong (its shape is right).
+- **Rails to a point**: a Loft with rails can begin or end in a point, in both tabs. Two rails joined over the
+  top, or one arc drawn over it, count as two. A dome is half a ball within 0.02 %.
+- **G-70, one or two rails between profiles that turn**: exact now (3926.990 against 3926.991 mm3; it was
+  3889), and every surface loft along rails. Lofts made before keep their shape. AI rules 11.
+- **Tangency Weight with Interior Rails / Points** works: the patch goes through them and the weight shapes
+  the rest.
+- **The volume of a patch with weight 0.1** is right in Measure and Properties (it was 0.3 % off).
+- Checks: `loft_surface_parity_check` `rails_to_a_point`, `one_and_two_rails_that_turn`,
+  `patch_weight_with_interior`, `patch_weight`.
+
+## Left, and why
+
+- Curvature patches need FreeCAD compiled anew (core patch 14). The check for them starts by itself then.
+- With Curvature and a weight under 0.25 the bend is less exact. A finer surface took 7 s per change, and the
+  command cannot be used before that build.
+- One start point per profile: no source says how Fusion's several points work.
+- Fission 180's own rules, where Autodesk's documentation gives none: how much a weight does, the taper from a
+  slanted start, that a closed loft's rails and centerline are closed curves, All and later changes.
 
 ## Tests run
 

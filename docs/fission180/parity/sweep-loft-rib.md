@@ -28,6 +28,7 @@ Closed works with more than two profiles.
 
 | Fusion (source) | Fission 180 |
 |---|---|
+| Rails to a point (a dome, a horn) | Same: the first or the last profile can be a point the rails run into |
 | Any number of rails (Autodesk) | Same: one and two rails as before; three and more with Fission 180's own skin (`loft_skin.py`): each section is stretched so that it touches every rail. Rails that cross between the profiles, or one that misses a profile, are refused with the reason |
 | Closed joins the last profile to the first smoothly (Autodesk) | Same (before, OpenCASCADE's loft turned a corner there: 28 degrees on a ring of four circles). A closed loft of an older design keeps its corner until Closed is ticked again |
 | Closed with rails or a centerline (**G**: closed curves through every profile) | Same: a ring of circles along a circle is a torus within 0.001 %. An open rail or centerline is refused with the reason |
@@ -135,7 +136,7 @@ parameter or a formula. **Guess** where marked.
 | End conditions on a closed loft (Guess: the loop has no last end) | The Last Profile row goes away; Direction on the first profile sets how the loop passes through it (both sides the same, so the loop is smooth there). Tangent or Curvature on a closed loft's first profile (an edge of a body) is refused with the reason: the loop runs through it, it cannot end on faces there |
 | Rails that are edges of bodies (Autodesk: "rails are 2D or 3D curves", edges included) | Same: a click on an edge of another body in the Rails box takes it as a rail (it used to be read as a body for Objects To Cut); Chain Selection takes the edges joined smoothly to it |
 | A click on a face right beside an edge, in the Rails or Centerline box | **Guess** (a rail is always a curve): the edge of that face within 6 px of the click is taken. An edge lying on another body's face (a prism's edge touching a slot's round end) is drawn at the same depth as that face, and the face took clicks on the edge itself |
-| Rails between profiles in planes that are not parallel (a turn) (Autodesk) | Same (it was refused): the sections are fitted to the rails as they turn, stretched toward the rails at 8 places between each pair of profiles. Within 1 % of the true shape (see the gaps) |
+| Rails between profiles in planes that are not parallel (a turn) (Autodesk) | Same (it was refused): the sections are fitted to the rails as they turn, stretched toward the rails at 8 places between each pair of profiles. Exact since 2026-12-23 (Fission 180's own skin); lofts made before keep theirs, within 1 % |
 | A centerline that runs on past the profiles (Guess: the loft ends at the profiles) | The loft runs between the first and the last profile; the rest of the line is not used |
 | Takeoff Weight, Takeoff Angle and Tangency Weight take a parameter or formula (Autodesk) | Same: a parameter or a formula with parameters ("w", "w * 2") goes on the loft as an expression and is read back when the loft is edited; a plain number or sum ("0.5 * 2") is a value, as in every Fission 180 dialog |
 
@@ -272,7 +273,7 @@ formula is in the model's note.
   1 % wrong (a cylinder lofted between two spline circles: +0.9 %; its mesh is right). A
   plain loft between circles stays exact (OpenCASCADE makes a cone); with end conditions the
   sides are splines, so Inspect's volume of such a loft can be off by that much.
-- **Loft rails.** No holes or points among the profiles. A rail loft is close to Fusion's but
+- **Loft rails.** No holes in the profiles. A rail loft is close to Fusion's but
   not exact: the sections are fitted to the rails at 8 places between each pair of profiles
   (golden tolerance 2e-3 between parallel profiles; a quarter turn round two arc rails comes
   within 1 %: 3889 against 3927 mm³, `sf_loft_rails_turning`). Between parallel profiles two

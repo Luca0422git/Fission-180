@@ -238,7 +238,17 @@ def older_decal():
     App.closeDocument(doc.Name)
 
 
+def refusals_name_the_step():
+    from fission180.ai.ops import core
+
+    words = core.step_words({"op": "sf_flange_edit", "id": None, "target": "Flange1"})
+    check("an edit's refusal names the step it changes", words == "step 'Flange1' (sf_flange_edit)", words)
+    words = core.step_words({"op": "sf_thing"})
+    check("or no step at all", words == "sf_thing", words)
+
+
 CASES = (
+    refusals_name_the_step,
     looks_of_copies,
     centre_of_a_wavy_block,
     stitch_over_a_gap,
