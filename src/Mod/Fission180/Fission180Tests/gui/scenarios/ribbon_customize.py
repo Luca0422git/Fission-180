@@ -9,9 +9,9 @@ A  SOLID > CREATE menu, the pointer on Coil: a three-dot button appears at the r
 B  A right-click on the pinned Coil icon: Unpin from Toolbar: the icon goes.
 C  Coil pinned again (right-click on Coil in the menu); a right-click on the ribbon's empty
    space: Reset All Toolbar Customization asks first (No keeps it), Yes takes it off.
-D  MODIFY menu, three dots on Fillet, Change Keyboard Shortcut...: the dialog shows F; Shift+F
-   pressed, OK. Shift+F over the 3D view opens Fillet; F alone no longer does; the menu shows
-   Shift+F. The dialog's Reset gives F back.
+D  MODIFY menu, three dots on Fillet, Change Keyboard Shortcut...: the dialog shows F; Shift+K
+   pressed, OK. Shift+K over the 3D view opens Fillet; F alone no longer does; the menu shows
+   Shift+K. The dialog's Reset gives F back.
 E  CREATE menu, Extrude's dialog: F pressed: it names Fillet, OK reads Override; Override:
    F opens Extrude, Fillet has no key (its menu row shows none), E does nothing.
 F  Preferences > Keyboard Shortcuts lists Extrude with F, every command's name whole (the name
@@ -354,7 +354,7 @@ def d_dialog():
     h.check("it shows the current key F", "F" in d.now.text(), d.now.text())
     d.edit.setFocus()
     d.edit.clear()
-    QtTest.QTest.keyClick(d.edit, QtCore.Qt.Key_F, QtCore.Qt.ShiftModifier)
+    QtTest.QTest.keyClick(d.edit, QtCore.Qt.Key_K, QtCore.Qt.ShiftModifier)
     QtWidgets.QApplication.processEvents()
 
 
@@ -362,19 +362,19 @@ def d_ok():
     d = key_dialog()
     if d is None:
         return
-    h.check("the new key is Shift+F", d.key() == "Shift+F", d.key())
+    h.check("the new key is Shift+K", d.key() == "Shift+K", d.key())
     h.check("no conflict: OK", d.ok_button.text() == "OK", d.ok_button.text())
     d.ok_button.click()
 
 
-def d_shift_f():
+def d_shift_k():
     h.check("the dialog closed", key_dialog() is None)
-    h.check("the menu shows Shift+F", (row_text("MODIFY", "Fillet") or "").endswith("Shift+F"))
-    press_view(QtCore.Qt.Key_F, QtCore.Qt.ShiftModifier)
+    h.check("the menu shows Shift+K", (row_text("MODIFY", "Fillet") or "").endswith("Shift+K"))
+    press_view(QtCore.Qt.Key_K, QtCore.Qt.ShiftModifier)
 
 
 def d_fillet_opened():
-    h.check("Shift+F opens Fillet", b.blend_panel() is not None, Gui.Control.activeDialog())
+    h.check("Shift+K opens Fillet", b.blend_panel() is not None, Gui.Control.activeDialog())
     close_dialog()
 
 
@@ -391,7 +391,7 @@ def d_plain_f_nothing():
 def d_reset():
     d = key_dialog()
     if h.check("the dialog again", d is not None):
-        h.check("it shows Shift+F", "Shift+F" in d.now.text(), d.now.text())
+        h.check("it shows Shift+K", "Shift+K" in d.now.text(), d.now.text())
         d.reset_button.click()
 
 
@@ -549,7 +549,7 @@ h.run(
         d_open_dialog,
         d_dialog,
         d_ok,
-        d_shift_f,
+        d_shift_k,
         d_fillet_opened,
         d_plain_f,
         d_plain_f_nothing,
