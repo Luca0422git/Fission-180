@@ -6,28 +6,31 @@ nothing but the connector's own words. Then the causes were fixed and the jobs r
 ## Next
 
 - [x] First run, fixes, checks, second run
-- [ ] Wide suites on the final code (see Tests run)
+- [x] Wide suites (see Tests run)
+
+Nothing is open on this branch.
 
 ## The six jobs, before and after
 
 "Wrong, said fine": a result that was not right while the answer said Done or "no problem". "False alarm": a right result
-reported as wrong. Seconds are the server's own time on the sandbox.
+reported as wrong. Seconds: the second run's calls on the old code and on the new, on a quiet machine.
 
 | Job | Calls | Failed | Wrong, said fine | False alarms | Seconds |
 |---|---|---|---|---|---|
-| Bracket milled from two sides, NC programs | 40 -> 28 | 6 -> 0 | 2 -> 0 | 1 -> 0 | 18.9 -> 28.3 |
+| Bracket milled from two sides, NC programs | 40 -> 28 | 6 -> 0 | 2 -> 0 | 1 -> 0 | 13.1 -> 10.5 |
 | Turned shaft (Fission 180 has no turning) | 3 -> 1 | 0 -> 0 | 0 -> 0 | 0 -> 0 | 0.1 -> 0.1 |
-| Name plate, engraved, cut out with tabs | 27 -> 17 | 3 -> 0 | 2 -> 0 | 1 -> 0 | 9.5 -> 30.7 |
-| Shelf bracket, 300 N, one improvement round | 15 -> 19 | 1 -> 0 | 1 -> 0 | 0 -> 0 | 1.4 -> 4.8 |
-| Clip with contact | 15 -> 15 | 0 -> 0 | 0 -> 0 | 1 -> 0 | 1.4 -> 3.6 |
-| Heat sink | 13 -> 12 | 0 -> 0 | 2 -> 0 | 0 -> 0 | 5.3 -> 14.6 |
+| Name plate, engraved, cut out with tabs | 27 -> 17 | 3 -> 0 | 2 -> 0 | 1 -> 0 | (note) -> 9.7 |
+| Shelf bracket, 300 N, one improvement round | 15 -> 19 | 1 -> 0 | 1 -> 0 | 0 -> 0 | 2.7 -> 3.0 |
+| Clip with contact | 15 -> 15 | 0 -> 0 | 0 -> 0 | 1 -> 0 | 1.2 -> 1.2 |
+| Heat sink | 13 -> 12 | 0 -> 0 | 2 -> 0 | 0 -> 0 | 5.6 -> 10.5 |
 
 How to read it honestly:
 
 - The second run repeats calls I knew would work, so fewer calls and failures are partly my knowing better. Of the 10 failed
-  calls, 5 had a cause that is fixed (four times the tool numbers or a changed tool size, once the text's id).
-- **The seconds went up.** Two reasons: every toolpath is now played against the part before the answer (measured alone: 0.3 to 0.9 s
-  an operation for the bracket), and the second run shared the computer with test suites, so those numbers are too high.
+  calls, 5 had a cause that is fixed (tool numbers twice, a changed tool size, a tap's break-through, a text's id).
+- Seconds: the old code refused one of the bracket's programs and a tool change, so it did a little less. On the name plate it left
+  the letters out, so there is nothing to compare. The heat sink's extra time is FreeCAD's engine, on nine gaps that now reach the
+  ends, and the search for those ends.
 - The first run of the shelf bracket stopped before the improvement round; the second has it (4 calls more).
 
 ### By hand against the answers
@@ -64,6 +67,8 @@ How to read it honestly:
     calculation; the force the supports carry (a load in the wrong unit shows there).
 11. **"Nothing pushes on the model"** is not said any more when a constraint moves a face.
 12. **plan_approach** says first what Fission 180 does not have (turning, thermal), and knows "will it stay under 70 degrees".
+13. **The connector without a window worked the design's signature out again at every step** (42 times for one plate). It now keeps it until
+    the design changes, as the window does.
 
 ## Decided (Fusion not confirmed)
 
@@ -91,7 +96,22 @@ How to read it honestly:
 
 ## Tests run
 
-(filled in below when the suites end)
+- This list's own check, `Fission180Tests/headless/ai_cam_sim_check.py`: "ai cam sim check done 62", none BAD. On the code this
+  branch started from: 35 lines BAD, 52 checks reached.
+- golden, whole: "{'pass': 718, 'error': 2, 'xfail': 2}"; the two pinned the face mill's old way down (62 -> 69 and 104 -> 111 = 5 + 2 mm
+  beside the stock). Corrected, then "cam_": "{'pass': 3}". After the last change to flat patterns: "sm" 79 pass, "flat" 37 pass.
+- "headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing" (2 failed before their two numbers got the same + 7 mm);
+  run again after the last code change, the same line
+- "agent summary: 81 checks, 0 failed"; "rebuild summary: 6 parts, 178 checks, 0 failed"; "rebuild-mcp summary: 15 checks, 0 failed"
+- "docs summary: 259 items, 18 failed": 17 are recorded answers that now say more (the parent records them again), 1 was a
+  recipe looking for "the checker found no problem": the words are back in the answer, the docs run was not repeated.
+- "leads check done 220", none BAD; the Manufacture hunt check, moves and Simulate view tests OK
+- whole unit suite without FreeCAD, 7053 tests: 5 failed. 4 are docs/ai out of date (the parent generates it); 1 was a raw
+  removeSplitter in two of my own lines of the first list, fixed and OK since.
+- A mistake of mine, found in time: I first timed "old" against "new" with a profile that loaded the new code both times.
+- windows: 39 simulation scenarios, 12 Manufacture scenarios and 5 flat pattern scenarios PASS. Three of the Manufacture ones
+  (book_cam_operations, _orientation, _program) had the face mill's old place in them and were given the new one.
+- Not run: the simulation benchmarks (`--only sim`; no solver code changed), the smoke test and the journeys.
 
 ## Change list
 
