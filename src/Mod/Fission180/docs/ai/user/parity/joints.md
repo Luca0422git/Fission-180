@@ -263,7 +263,7 @@ Align back (VEX journey, beta 3: G, as Fusion's Align is a timeline step).
 | Press on a component in the canvas and drag: it moves within the freedom its joints leave it | Autodesk (blog 11), Forum (11) | Same (`joints_drag.py`): the drag holds the point that was pressed; a Revolute turns by the angle the pointer goes round its axis (seen edge-on: to the point of the circle under the pointer), a Slider slides to the point of its line nearest the pointer, Cylindrical / Pin-Slot do both, Planar slides in its plane, Ball turns about its centre, all live |
 | A component held by nothing moves freely | Forum (11) | It moves in the plane facing you through the pressed point (**Guess**: the plane) |
 | Grounded parts stay; parts rigidly held to them stay | Noble (12) | Same; a note says why ("grounded: it does not move"); the drag makes no undo step and draws no box |
-| A part chained to the ground through several joints | **Guess** | The first joint with a motion on the way from the pressed part to the ground moves (with everything beyond it); the solver brings the rest of a closed loop along, and the drag stops where the joints cannot follow |
+| A part chained to the ground through several joints | **Guess** | The first joint with a motion on the way from the pressed part to the ground moves (with everything beyond it); the solver brings the rest of a closed loop along, and the drag stops where the joints cannot follow ("Closed loops") |
 | A group of jointed parts with nothing grounded | **Guess** | Dragging the part the group hangs on (component 2 of its oldest joint) moves the whole group in the view plane; dragging any other part moves it on its joint |
 | Joint limits stop a drag | Autodesk (7) | Same (the joint is clamped to its limits) |
 | Contact sets stop a drag where parts touch | Autodesk (17) | Same while Enable Contact Sets (or All Contact) is on: the move is cut back to where the parts only touch (bounding boxes, then the solids' distance and common volume, halving the move twelve times) |
@@ -302,6 +302,7 @@ Align back (VEX journey, beta 3: G, as Fusion's Align is a timeline step).
 | Reverse (shown once the second joint is picked) | Forum (16), API (16) | Same |
 | Animate | Autodesk (16) | Plays joint 1 through its range; joint 2 follows |
 | When either joint moves (drag, Drive Joints, Animate, a motion study) the other follows | Autodesk (16) | Same, both ways; the joints keep where they stand when the link is made (value 2 = ratio x value 1 + what it was) |
+| A linked joint at its Minimum or Maximum | **Guess** | It stops the joint that leads it too, through any number of links and from either end (`joints.reach_limits`, 2026-12-21); Drive Joints names the joint whose limit it is |
 | A step in the timeline and in the Joints folder | Autodesk (16) | Same ("Motion Link 1"); double-click edits it; deleting one of its joints deletes it (same undo step) |
 | A pinion turned once moves its rack one circumference | Autodesk (16) | Same; a turning joint counts whole turns (`Fission180Angle`: a joint driven to 360 reads 360, not 0) |
 | The values take a parameter ("0.394 in" from a lead, a ratio from a gear's teeth) | Forum (a gear ratio worked out in a parameter); **Guess** that Fusion's link follows it | The values take a parameter or formula and follow it (2026-12-18, `joints.LINK_FORMULAS`; the dialog lists them); after a change the link is redefined with both joints where they stand, so the new ratio counts from there (**Guess**) |
@@ -364,7 +365,8 @@ FreeCAD's solver can report success on an arrangement that breaks a joint (its e
 also accept a half turn, so it may flip a part rather than fail). After every solve Fission 180
 checks each active joint itself (origins on top of each other, axes the same way, as the
 type demands) and treats a broken one as a failure: the dialog says **"The joints cannot all
-be satisfied together: <joint> fights the others"**, OK is refused, Cancel puts everything
+be satisfied together: <joint> fights the others"** (several: "Rigid 1 and Rigid 2 fight the
+others"), OK is refused, Cancel puts everything
 back. (Fusion shows a similar warning and leaves the joint red.)
 
 ## Wave 7: the book parity report (0.1.0-beta.4.0.0, branch `sf/book-joints`)
@@ -506,7 +508,17 @@ The repair also runs while another dialog is open (its own joint is left to it).
 A joint driven or dragged in a closed loop (a four-bar linkage) is held at its value for that
 solve (it counts as rigid there: `joints._holding`), so the rest of the loop follows. Before,
 FreeCAD's solver was free to turn the driven joint back, and did (the report: "the rocker
-stayed put"). When the loop cannot follow that far the drag stops where it last could.
+stayed put").
+
+A loop asked for more than its other joints let it (2026-12-21, `joints_reach.py`) stops at the
+last place it reaches, on its own side: before, the solver closed it wherever it could, often in
+the mirrored place. Drive Joints, a drag, the limits handle, the animations and a motion study all
+go there in steps small enough that no component turns more than 15 degrees in one; Drive Joints
+then says "The other joints let Revolute 3 go no further than 33.1 degrees". The limit of another
+joint of the loop, and with contact sets on two parts that touch, end the way too. A drag past the
+end and back goes back the way it came; the arms of a parallelogram stay parallel when they pass
+the place where they lie in line (0 and 180 degrees). Checks: `joints_reach_check.py`,
+`book_joints_motion` (D2).
 
 ### Motion Study (wave 7)
 

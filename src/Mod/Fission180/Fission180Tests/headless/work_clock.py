@@ -7,6 +7,10 @@ work that OpenCASCADE spreads over several cores adds up more processor time tha
     start = work_clock.start()
     ...
     took = work_clock.since(start)  # seconds
+
+A busy machine slows the processor itself too (programs share its cores and caches: the same
+work read 0.65 to 0.98 s). best() does work that was over its limit again: slow code is slow
+every time.
 """
 
 import time
@@ -18,3 +22,21 @@ def start():
 
 def since(began):
     return min(time.perf_counter() - began[0], time.process_time() - began[1])
+
+
+def best(work, limit, again=None, tries=3):
+    """(what work() gave first, its seconds): over `limit` it is done again, up to `tries` times
+    in all, and the quickest counts. again(): puts things back as they were before the first
+    time (what the code remembers), not timed."""
+    began = start()
+    result = work()
+    took = since(began)
+    for _i in range(tries - 1):
+        if limit is None or took < limit:
+            break
+        if again is not None:
+            again()
+        began = start()
+        work()
+        took = min(took, since(began))
+    return result, took

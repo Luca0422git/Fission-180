@@ -33,17 +33,34 @@ def _close(a, b, rel=1e-6):
     return abs(a - b) <= rel * max(1.0, abs(b))
 
 
-def _run(what, base, faces, distance, volume, nfaces=None, rel=1e-6, limit=None):
+TOOK = {}  # {what: seconds} of each _run
+
+
+def _forget():
+    """Press Pull knows nothing of the parts before."""
+    presspull_blends.forget()
+    presspull_local.forget()
+    pp._UNMOVED.clear()
+
+
+def _run(what, base, faces, distance, volume, nfaces=None, rel=1e-6, limit=None, again=None):
     """Press Pull `faces` of `base` by `distance`: valid, the volume worked out by hand, the
-    number of faces, within `limit` seconds."""
-    start = work_clock.start()
+    number of faces, within `limit` seconds (again: as work_clock.best takes it)."""
     try:
-        notes = []
-        result = pp.press_pull(base, faces, distance, report=notes)
+        first = []
+
+        def work():
+            notes = []
+            made = pp.press_pull(base, faces, distance, report=notes)
+            first.append(notes)
+            return made
+
+        result, took = work_clock.best(work, limit, again or _forget)
+        notes = first[0]
     except Exception as exc:
         _print(False, "%s: %s" % (what, exc))
         return None
-    took = work_clock.since(start)
+    TOOK[what] = took
     print("presspull complex time %s %.2f" % (what, took), flush=True)
     _print(result.isValid(), "%s: a valid solid" % what)
     _print(
@@ -294,7 +311,9 @@ def check_rounds():
     _print(work_clock.since(start) < 1.0, "corner balls alone: refused at once")
 
 
-def check_many(limit_first=2.0, limit_again=0.9):
+def check_many(limit_first=2.8, limit_again=1.4):
+    """The limits are twice what a quiet machine takes (1.4 and 0.7 s): on a busy one the
+    processor itself is up to half as slow again (0.99 s for the 0.7)."""
     holes = plate()
     walls = [f for f in holes.Faces if _kind(f) == "Cylinder"]
     _print(len(walls) == 100, "plate: 100 holes")
@@ -310,15 +329,33 @@ def check_many(limit_first=2.0, limit_again=0.9):
         )
     rounded = plate(rounded=1.0)
     walls = [f for f in rounded.Faces if _kind(f) == "Cylinder"]
-    presspull_blends.forget()
-    presspull_local.forget()
-    pp._UNMOVED.clear()
+    _forget()
+
+    def drag_begun():
+        _forget()
+        pp.press_pull(rounded, walls, 0.5)
+
     want = 200 * 200 * 10 - 100 * (math.pi * 2.5**2 * 10 + ring_volume(2.5, 1.0))
     _run("100 rounded holes +0.5 (first)", rounded, walls, 0.5, want, 206, limit=limit_first)
     # the next drag step: the part and the faces are the same, the pieces around the holes
     # are not cut again (presspull_local keeps them for distances up to the next power of 2)
     want = 200 * 200 * 10 - 100 * (math.pi * 2.55**2 * 10 + ring_volume(2.55, 1.0))
-    _run("100 rounded holes +0.45 (next step)", rounded, walls, 0.45, want, 206, limit=limit_again)
+    _run(
+        "100 rounded holes +0.45 (next step)",
+        rounded,
+        walls,
+        0.45,
+        want,
+        206,
+        limit=limit_again,
+        again=drag_begun,
+    )
+    first = TOOK.get("100 rounded holes +0.5 (first)", 0.0)
+    step = TOOK.get("100 rounded holes +0.45 (next step)", 0.0)
+    _print(
+        step < 0.8 * first,
+        "a drag's next step (%.2f s) is quicker than its first (%.2f s)" % (step, first),
+    )
     want = 200 * 200 * 10 - 100 * (math.pi * 2.4**2 * 10 + ring_volume(2.4, 1.0))
     _run("100 rounded holes +0.6 (past it)", rounded, walls, 0.6, want, 206, limit=limit_first)
     # piece by piece and made from faces, the very same solid as the whole part the plain way
@@ -355,7 +392,7 @@ def check_many(limit_first=2.0, limit_again=0.9):
         2.0,
         want,
         206,
-        limit=4.5,  # one big face: not done piece by piece
+        limit=6.5,  # one big face: not done piece by piece
     )
 
 

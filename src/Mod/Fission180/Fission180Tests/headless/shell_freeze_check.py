@@ -41,6 +41,8 @@ import time
 
 import FreeCAD as App
 
+from Fission180Tests.headless import work_clock
+
 _checks = {"n": 0, "bad": 0}
 WORDS = "exactly as thick"
 QUICK = 20.0  # seconds a refusal may take here (it takes milliseconds; the kernel never ended)
@@ -145,14 +147,14 @@ def check_kernel():
         what = "%s%s %s %r mm" % (name, " open" if opened else " hollow", direction, wall)
         options = {"direction": direction, "inside": wall, "outside": wall, "shell_type": "sharp"}
         _start(what)
-        t0 = time.perf_counter()
+        t0 = work_clock.start()
         answer = "built"
         try:
             made = shelling.build(shape, names, options)
             answer = "built (%.3f mm3)" % made.Volume
         except shelling.ShellError as exc:
             answer = str(exc)
-        seconds = time.perf_counter() - t0
+        seconds = work_clock.since(t0)
         said = WORDS in answer
         _print(
             said == refused and seconds < QUICK,
@@ -206,9 +208,9 @@ def check_ai():
                 return
         before = _state()
         _start("AI " + label)
-        t0 = time.perf_counter()
+        t0 = work_clock.start()
         answer = headless.call("shell", args, host)
-        seconds = time.perf_counter() - t0
+        seconds = work_clock.since(t0)
         text = answer["text"]
         _print(
             answer["is_error"] == refused and (WORDS in text) == refused and seconds < 120,

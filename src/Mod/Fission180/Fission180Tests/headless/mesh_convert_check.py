@@ -12,6 +12,8 @@ import os
 import tempfile
 import time
 
+from Fission180Tests.headless import work_clock
+
 CASES = []
 
 
@@ -98,9 +100,9 @@ def a_plane_cut_through_many_holes():
     mesh = _plate_mesh(grid=(10, 8))
     expected = 80 * 60 * 4 - 80 * math.pi * 1.5**2 * 1  # the round holes' part, 4 mm high
     for fill in ("Minimal", "Uniform"):
-        began = time.time()
+        began = work_clock.start()
         kept, _other, _groups = mesh_mod.plane_cut_mesh(mesh, (0, 0, 4), (0, 0, 1), "Trim", fill)
-        took = time.time() - began
+        took = work_clock.since(began)
         info = mesh_mod.analyze(kept)
         if not info["closed"]:
             _bad("%s: the cut is not closed: %s" % (fill, info))

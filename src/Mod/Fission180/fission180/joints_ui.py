@@ -702,6 +702,7 @@ class Animator:
         self.start_places = joints.placements(self.doc)
         self.angle0, self.slide0 = joints.value(joint)
         self.span = core.default_span(joints.part_size(joints.part1(joint)))
+        self.path = None
         self.started = time.perf_counter()
         self.timer = QtCore.QTimer()
         self.timer.setInterval(ANIMATION_MS)
@@ -738,7 +739,7 @@ class Animator:
                 return
             joints.apply_placements(self.doc, self.start_places)
             kind = joints.fusion_type(self.joint)
-            lim = joints.limits(self.joint)
+            lim = joints.limits(self.joint) if self.alone else joints.reach_limits(self.joint)
             if kind in ("ball", "planar"):
                 joints.wobble(self.joint, phase, self.span, alone=self.alone)
                 if not self.alone:
@@ -755,12 +756,17 @@ class Animator:
                 if self.alone:
                     joints.drive_alone(self.joint, angle=angle, slide=slide)
                 elif joints.contact_mode(self.doc) != "off":
-                    joints.drive_until_contact(self.joint, angle=angle, slide=slide)
+                    self._drive(joints.drive_until_contact, angle, slide)
                 else:
-                    joints.drive(self.joint, angle=angle, slide=slide)
+                    self._drive(joints.drive, angle, slide)
         except Exception as exc:
             warn("joint animation: %s" % exc)
             self.stop()
+
+    def _drive(self, how, angle, slide):
+        if self.path is None:  # a closed loop keeps to one way through all the frames
+            self.path = joints.loop_path(self.joint) or False
+        how(self.joint, angle=angle, slide=slide, path=self.path or None)
 
     def stop(self):
         was = self.running
@@ -2685,6 +2691,7 @@ class DrivePanel(_JointsPanel):
     def __init__(self, doc, joint=None):
         self.joint = None
         self._start = {}
+        self.path = None  # joints_reach.LoopPath: the joint is in a closed loop
         self._in_slider = False
         self.contact = None
         super().__init__(doc, "Drive Joints", False)
@@ -2770,10 +2777,11 @@ class DrivePanel(_JointsPanel):
             self.refuse("%s is rigid: it has no motion to drive." % joint.Label)
             return
         self.joint = joint
+        self.path = None
         self.fields["joint"].set_text(joint.Label)
         self._start = joints.placements(self.doc)
         angle, slide = joints.value(joint)
-        lim = joints.limits(joint)
+        lim = joints.reach_limits(joint)
         self._quiet = True
         try:
             self.angle.set_value(angle)
@@ -2856,7 +2864,11 @@ class DrivePanel(_JointsPanel):
         angle = self.angle.value() if kind in core.HAS_ANGLE else None
         slide = self.slide.value() if kind in core.HAS_DISTANCE else None
         # with contact sets on, the parts stop where they touch (Fusion)
-        got_angle, got_slide, hit = joints.drive_until_contact(self.joint, angle=angle, slide=slide)
+        if self.path is None:
+            self.path = joints.loop_path(self.joint)  # (a closed loop: one way there and back)
+        got_angle, got_slide, hit = joints.drive_until_contact(
+            self.joint, angle=angle, slide=slide, path=self.path
+        )
         self.contact = hit
         self._quiet = True
         try:
@@ -2879,7 +2891,8 @@ class DrivePanel(_JointsPanel):
             )
         else:
             # (a value past a limit stops at it: the box shows the limit, this says why)
-            self.note.setText(joints.past_limits(self.joint, angle, slide))
+            got = (got_angle, got_slide)
+            self.note.setText(joints.past_limits(self.joint, angle, slide, got))
 
     def _fit_slider(self, slider, value, scale):
         """The slider shows `value`, its range widened when the value goes past it (a joint

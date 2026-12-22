@@ -14,6 +14,8 @@ FreeCAD's own "fit all" frames everything that is drawn, and that went wrong thr
     grid: each Fit doubled the view (24 m after a few). The grid is inside FreeCAD's
     SoSkipBoundingGroup now, which every fit leaves out.
 
+after_sketch(sketch) frames the first sketches of a design when they would be out of the picture.
+
 fit_objects(objs) frames some objects without selecting them (the browser's Find in Window
 while a command waits for picks).
 """
@@ -27,6 +29,7 @@ ENDLESS = 1e9  # mm: a box larger than this is a shape without an end
 EMPTY = 60.0  # mm each way from the origin: what an empty design or sketch shows
 ORIGIN_TYPES = ("App::Origin", "App::Line", "App::Plane", "App::Point")
 SLACK = 1.15  # room round what is framed
+SPECK = 0.05  # a sketch smaller than this share of the view, both ways, is hardly seen
 
 
 def skip_fit(coin, node):
@@ -133,8 +136,14 @@ def _outer_placement(obj):
 
 
 def _content_boxes(doc):
-    """The box of each thing the design shows (bodies, sketches, meshes, pictures... without
-    the origin planes and axes), one object at a time, in the design's order."""
+    """_contents' boxes, one object at a time."""
+    for _obj, box in _contents(doc):
+        yield box
+
+
+def _contents(doc):
+    """(object, its box) of each thing the design shows (bodies, sketches, meshes, pictures...
+    without the origin planes and axes), one object at a time, in the design's order."""
     if doc is None:
         return
     for obj in doc.Objects:
@@ -152,7 +161,7 @@ def _content_boxes(doc):
             box = object_box(obj)
         except Exception:
             continue
-        yield box
+        yield obj, box
 
 
 def content_box(doc):
@@ -308,6 +317,38 @@ def fit(view=None):
         view.fitAll()  # FreeCAD's own: what is drawn (the layout grid is left out)
         return True
     return fit_box(_empty_box(), view, slack=1.0)
+
+
+def _seen(box, view):
+    """Whether a box is wholly in the view's picture and not a speck there."""
+    width, height = view.getSize()
+    spots = [view.getPointOnViewport(corner) for corner in _corners(box)]
+    across = [x / float(max(width, 1)) for x, _y in spots]
+    up = [y / float(max(height, 1)) for _x, y in spots]
+    if min(across) < 0.0 or max(across) > 1.0 or min(up) < 0.0 or max(up) > 1.0:
+        return False
+    return max(max(across) - min(across), max(up) - min(up)) >= SPECK
+
+
+def after_sketch(sketch, view=None):
+    """The sketch was closed. FreeCAD puts the camera back where it was before the sketch: in a
+    design that shows nothing else yet that is a look at nothing, far too close to an area drawn
+    large (or too far from a small one). What was drawn is framed then, the camera's direction
+    kept; with a body in the design the camera is the person's own. Never raises."""
+    try:
+        view = _view(view)
+        if view is None or sketch is None or not sketch.Geometry:
+            return False
+        for obj, box in _contents(sketch.Document):
+            if not obj.TypeId.startswith("Sketcher::") and box is not None and box.isValid():
+                return False
+        box = sketch_box(sketch)
+        if _seen(box, view):
+            return False
+        return fit_box(box, view)
+    except Exception as exc:
+        warn("the view after a sketch: %s" % exc)
+        return False
 
 
 def show_new_design(doc=None, view=None):

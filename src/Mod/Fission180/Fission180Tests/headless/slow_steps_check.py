@@ -23,6 +23,8 @@ import zlib
 
 import FreeCAD as App
 
+from Fission180Tests.headless import work_clock
+
 V = App.Vector
 COUNT = [0]
 HOLES = 20  # 20 x 20 holes
@@ -193,12 +195,12 @@ def knurl_case():
         check("a Coil is not a pattern step", not pattern._only_cuts(builder.objects["c1"]))
 
         del pattern._DIFFERENCES[:]
-        start = time.time()
+        start = work_clock.start()
         first = pattern.feature_tools(mirror)
-        once = time.time() - start
-        start = time.time()
+        once = work_clock.since(start)
+        start = work_clock.start()
         again = pattern.feature_tools(mirror)
-        twice = time.time() - start
+        twice = work_clock.since(start)
         note("what the Mirror removed: %.2f s, again %.3f s" % (once, twice))
         check("the Mirror removes one solid", [h for _t, h in first] == ["cut"], first)
         check("kept", len(pattern._DIFFERENCES) == 1, len(pattern._DIFFERENCES))
@@ -404,12 +406,12 @@ def kernel_case():
     # the split of a compare is kept for an unchanged pair
     del rebuild._PIECES[:]
     volumes = (plate.Volume, other.Volume)
-    start = time.time()
+    start = work_clock.start()
     first = rebuild._kept_pieces(plate, other, None, volumes)
-    once = time.time() - start
-    start = time.time()
+    once = work_clock.since(start)
+    start = work_clock.start()
     again = rebuild._kept_pieces(plate.copy(), other.copy(), None, volumes)
-    twice = time.time() - start
+    twice = work_clock.since(start)
     note("a compare's split: %.2f s, again %.3f s" % (once, twice))
     check("the split kept", len(rebuild._PIECES) == 1, len(rebuild._PIECES))
     check("the same answer again", first[:3] == again[:3] and first[5] == again[5], (first, again))

@@ -30,6 +30,8 @@ No FreeCAD, no Coin: unit tested in Fission180Tests/unit/test_vr_scene_core.py.
 
 import math
 
+from . import vr_math as m
+
 DEG_PER_PX = 0.08  # (call) one handle pixel in the headset (a desktop pixel is ~0.025 degrees)
 DEFAULT_FOV_TAN = 2.4  # an eye's view before it is measured: ~100 degrees wide (tan 50 x 2)
 DEFAULT_EYE_PX = 2000
@@ -94,6 +96,17 @@ def flat_side(depth_m, world_scale, pixels, lo_m, hi_m):
     per_px = mm_per_px(depth_m, world_scale)
     room_mm = 1000.0 / max(float(world_scale), 1e-9)  # (the design's mm in a metre of the room)
     return min(max(per_px * float(pixels), lo_m * room_mm), hi_m * room_mm)
+
+
+def seen_axes(point_room, head_position):
+    """(right, up) as unit vectors of the room for something beside `point_room`, seen from the
+    head: level and upright however the head leans (away from it for a point straight below)."""
+    away = m.sub(point_room, head_position)
+    right = m.cross(away, (0.0, 1.0, 0.0))
+    if m.length(right) < 1e-3 * max(m.length(away), 1e-9):
+        return (1.0, 0.0, 0.0), (0.0, 0.0, -1.0 if away[1] <= 0.0 else 1.0)
+    right = m.normalized(right)
+    return right, m.normalized(m.cross(right, away))
 
 
 def depth_ahead(point_room, head_position, head_forward):

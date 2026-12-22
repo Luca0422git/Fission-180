@@ -237,6 +237,23 @@ def callout_made():
         "Callouts" in [a.canvas().labels.get(r) for r in a.canvas().rows],
     )
     h.shot("book_animation_storyboards_callout")
+
+
+def leader_length():
+    _id, pin, end = a.view_module().drawn_leaders(a.doc())[0]
+    return (end - pin).Length
+
+
+def callout_zoomed():
+    """The view zoomed in twice: the leader keeps its length on the screen."""
+    s["leader"] = leader_length()
+    s["zoom"] = float(h.view().getCameraNode().height.getValue())
+    h.view().getCameraNode().height.setValue(s["zoom"] / 2.0)
+    h.wait_for(
+        lambda: abs(leader_length() - s["leader"] / 2.0) < 0.02 * s["leader"],
+        "the leader drawn again at its size on the screen",
+    )
+    h.view().getCameraNode().height.setValue(s["zoom"])
     a.click_time(2.0)
 
 
@@ -633,6 +650,7 @@ h.run(
         callout_no_text,
         callout_ok,
         callout_made,
+        callout_zoomed,
         callout_follows,
         callout_not_yet,
         callout_edit,

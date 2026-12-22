@@ -156,13 +156,13 @@ class ManyDots(unittest.TestCase):
         self.assertEqual(core.dedupe_points(pts, 1e-7), [0, 2, 4])
 
     def test_dedupe_thousands_quickly(self):
-        import time
+        from Fission180Tests.headless import work_clock
 
         pts = [(i * 0.5, j * 0.5, 0.0) for i in range(80) for j in range(40)] * 2
-        t0 = time.perf_counter()
+        t0 = work_clock.start()
         kept = core.dedupe_points(pts, 1e-7)
         self.assertEqual(len(kept), 3200)
-        self.assertLess(time.perf_counter() - t0, 2.0)
+        self.assertLess(work_clock.since(t0), 2.0)
 
     def test_centred_hole_keeps_its_reach(self):
         """A square bore at the centre of a gear's face: the face's centre of area (first) is

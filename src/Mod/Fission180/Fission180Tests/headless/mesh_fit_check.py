@@ -33,7 +33,8 @@ Fission180Tests/unit/test_mesh_fit_freecad.py runs it:
 import math
 import os
 import tempfile
-import time
+
+from Fission180Tests.headless import work_clock
 
 CASES = []
 
@@ -198,9 +199,9 @@ def _solid_ok(what, solid, part, rel=1e-3):
 def _convert(mesh, method="Prismatic", **kw):
     from fission180 import insert, mesh_fit
 
-    began = time.time()
+    began = work_clock.start()
     solid = insert.solid_from_mesh(mesh, method, **kw)
-    took = time.time() - began
+    took = work_clock.since(began)
     return solid, took, dict(mesh_fit.STATE.get("last") or {})
 
 
