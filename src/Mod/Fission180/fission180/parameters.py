@@ -14,7 +14,7 @@ import re
 import FreeCAD as App
 
 from . import parameters_core as core, parameters_text
-from . import transactions, typed_number
+from . import primitive_sizes, saved_formulas, transactions, typed_number
 
 GROUP = "Parameters"
 DERIVED_GROUP = "Derived"  # parameters a Derive brought in (derive.py): read-only, linked
@@ -592,6 +592,7 @@ def rename_user(doc, name, new):
     sketch_named_dimensions.renamed(doc, name, new)
     parameters_text.renamed(doc, name, new)
     _renamed_in_configurations(doc, name, new)
+    saved_formulas.renamed(doc, name, new)
 
 
 def _renamed_in_configurations(doc, name, new):
@@ -1289,6 +1290,7 @@ def read(doc, text, expect=None, create=False, unit=None, skip=None, comment="")
     extra, spelled = {}, {}
     if core.names_a_dimension(rest, every):
         rest, extra, spelled = core.with_dimensions(rest, dimension_entries(doc), set(every))
+        primitive_sizes.ready(doc, spelled.values())
     params.update(extra)
     try:
         out = core.read(
@@ -1736,7 +1738,9 @@ def _step_size_name(doc, obj, path):
         return None
     from . import model_names
 
-    name = model_names.stored(obj).get("." + path if path == OFFSET_PATH[1:] else path)
+    names = model_names.stored(obj)
+    name = names.get("." + path if path == OFFSET_PATH[1:] else path)
+    name = name or names.get(primitive_sizes.path_of(path))
     return name if name and _IDENTIFIER.match(name) else None
 
 
@@ -2053,6 +2057,8 @@ def _object_rows(obj, expressions, raw=False):
         return _construction_rows(obj, raw)
     if getattr(obj, "Fission180Type", "") == "Coil":
         return _coil_rows(obj)
+    if primitive_sizes.is_primitive(obj):
+        return primitive_sizes.rows(obj)
     sizes = _pattern_sizes(obj)
     if sizes is not None:
         return [
@@ -2107,6 +2113,8 @@ def _spelled(doc, row):
     path = row["path"]
     if path == OFFSET_PATH:
         return "%s%s" % (row["object"], OFFSET_PATH)
+    if path.startswith(primitive_sizes.PATH):
+        return primitive_sizes.spelled(row["object"], path)
     if path.startswith(COIL_PATH):
         try:
             from . import coil, primitives
@@ -2304,6 +2312,8 @@ def _value_at(obj, path):
     """What `path` of `obj` holds (a property, a sketch dimension, an offset plane's distance)."""
     if path.startswith(COIL_PATH):
         return _coil_options(obj)
+    if path.startswith(primitive_sizes.PATH):
+        return primitive_sizes.options_of(obj)
     if path.startswith(".Constraints["):
         return obj.getDatum(int(path[len(".Constraints[") : -1]))
     if path == OFFSET_PATH:
@@ -2319,6 +2329,8 @@ def _put_value(obj, path, value):
         from . import coil
 
         coil.update(obj, options=value)
+    elif path.startswith(primitive_sizes.PATH):
+        primitive_sizes.put_back(obj, value)
     elif path == OFFSET_PATH:
         offset = obj.AttachmentOffset
         number = float(getattr(value, "Value", value))
@@ -2396,6 +2408,8 @@ def kind_of_path(obj, path):
         return "length"
     if path.startswith(COIL_PATH):
         return {key: kind for key, _label, kind in COIL_FIELDS}[path[len(COIL_PATH) :]]
+    if path.startswith(primitive_sizes.PATH):
+        return "length"
     type_id = obj.getTypeIdOfProperty(path)
     if "Integer" in type_id or type_id in ("App::PropertyFloat", "App::PropertyFloatConstraint"):
         return "number"
@@ -2443,6 +2457,9 @@ def _set(obj, path, text, names=None, unit="mm"):
     got = read(doc, text, kind, unit=unit, skip=skip)
     if path.startswith(COIL_PATH):
         _coil_set(obj, path[len(COIL_PATH) :], got)
+        return
+    if path.startswith(primitive_sizes.PATH):
+        primitive_sizes.put(obj, path, got)
         return
     sizes = _pattern_sizes(obj)
     if sizes is not None and sizes.managed(obj) and sizes.field_of(obj, path):
@@ -2995,3 +3012,4 @@ def rename_model(doc, row, new):
     model_names.rename(doc, row, new)
     if old:
         _renamed_in_configurations(doc, old, new)
+        saved_formulas.renamed(doc, old, new)
