@@ -185,7 +185,13 @@ def part_number(part, inside=None):
         base, n = core.split_instance_label(part.Label)
         if n is not None and base:
             return base
-    return typed_number(part) or part.Label
+    if typed_number(part):
+        return typed_number(part)
+    if part.Label.endswith(")"):  # (a second insert of the same screw: "... Screw (2)")
+        from . import hardware
+
+        return hardware.catalogue_name(part) or part.Label
+    return part.Label
 
 
 def occurrences_of(source):

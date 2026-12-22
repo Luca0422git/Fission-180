@@ -45,6 +45,7 @@ DIMENSION_TYPES = (
     "ordinate",
     "baseline",
     "chain",
+    "auto",
 )
 ANNOTATION_KINDS = (
     "text",
@@ -130,6 +131,8 @@ def _extra_create(args, problems):
     given = [k for k in ("bodies", "flat_pattern", "contents") if k in args]
     if len(given) > 1:
         problems.append("give one of bodies, flat_pattern or contents")
+    if args.get("dimensions") and args.get("base_view") == "Home":
+        problems.append("dimensions need a base view that is not isometric")
     if args.get("automatic") and ("projected" in args or "at" in args):
         problems.append("automatic lays out its own views: leave out projected and at")
 
@@ -146,8 +149,10 @@ define(
     "storyboard's end, exploded). standard ISO | ASME, sheet (A4..A0 ISO, A..E ASME), units "
     "mm | in, title_block. automatic true: base Front, Top, Right and an isometric laid out at "
     "the largest standard scale that fits. Else a base view (base_view orientation, at [x, y] "
-    "sheet mm, scale, style) and projected views (Top, Right, FrontTopRight...). Answers the "
-    "ids and the scale. Slow on big designs: TechDraw works out each view's hidden lines, "
+    "sheet mm, scale, style) and projected views (Top, Right, FrontTopRight...). parts_list "
+    "true: the parts list with balloons where there is room; dimensions true: the sizes a "
+    "workshop needs on every view (as add_drawing_dimension type auto; for one part, not an "
+    "assembly). Answers the ids and the scale. Slow on big designs: TechDraw works out each view's hidden lines, "
     "about 15 s a view of a 1,000-face assembly (draw only the bodies needed).",
     schema(
         {
@@ -169,6 +174,8 @@ define(
             "scale": positive("view scale, 0.5 for 1:2 (default: fits the sheet)"),
             "style": enum(STYLES, default="Visible and Hidden Edges"),
             "projected": array(enum(PROJECTED), "projected views to add"),
+            "parts_list": boolean("the parts list with balloons, where there is room"),
+            "dimensions": boolean("the sizes a workshop needs, on every view"),
         },
     ),
     extra=_extra_create,
@@ -467,7 +474,9 @@ define(
     "drawing",
     "DRAWING > the Sheet Bar (+, right-click a sheet: New Sheet, Rename, Delete, Move)",
     "A drawing's sheets: action add (a new empty sheet with the same size, standard and "
-    "title block: at the end, or at index; it numbers its title block 2 / 2...), rename "
+    "title block: at the end, or at index, called name; it numbers its title block 2 / 2...; "
+    "with bodies it gets their automatic views, with dimensions true also their sizes: one "
+    "call per part makes the workshop's sheets), rename "
     "(name), move (to index, 0 = first) or delete (the sheet and everything on it; the last "
     "sheet of a drawing stays: delete the drawing with modify_drawing). Each sheet has its "
     "own id: give it as drawing to add_drawing_view and the other tools to work on it. "
@@ -476,7 +485,9 @@ define(
         {
             "action": enum(["add", "rename", "move", "delete"]),
             "drawing": step_id("the drawing (add) or the sheet (rename, move, delete)"),
-            "name": string("rename: the sheet's new name"),
+            "name": string("the sheet's name"),
+            "bodies": kit.step_ids("add: the parts the new sheet shows"),
+            "dimensions": boolean("add with bodies: the sizes a workshop needs"),
             "index": integer("add / move: its place, 0 = first", minimum=0),
         },
         ["action"],
@@ -485,7 +496,13 @@ define(
     needs=("drawing",),
     title_fn=lambda a: "AI: %s sheet" % str(a.get("action", "")).capitalize(),
     id_base="Sheet",
-    examples=[example({"action": "add"}, "a second sheet for the details")],
+    examples=[
+        example({"action": "add"}, "a second sheet for the details"),
+        example(
+            {"action": "add", "name": "Arm", "bodies": ["Extrude1"], "dimensions": True},
+            "a sheet with one part, drawn and dimensioned",
+        ),
+    ],
 )
 
 
@@ -493,7 +510,10 @@ define(
 def _extra_dimension(args, problems):
     kind = args.get("type")
     picks = args.get("picks") or []
-    if kind in ("ordinate", "baseline", "chain"):
+    if kind == "auto":
+        if picks:
+            problems.append("auto finds the sizes itself: leave out picks")
+    elif kind in ("ordinate", "baseline", "chain"):
         if not picks:
             problems.append("%s needs picks: the points to dimension" % kind)
     elif not 1 <= len(picks) <= 2:
@@ -530,7 +550,9 @@ define(
     "arc_length (picks: one arc); ordinate (origin: the 0 point, picks: the points, axis x | "
     "y | both, at: [x, y] sheet mm the values' lines go through); baseline / chain (from: a "
     "horizontal or vertical dimension's id, picks: more points; baseline measures each from "
-    "that dimension's start, stacked 8 mm apart, chain each from the one before). A pick is "
+    "that dimension's start, stacked 8 mm apart, chain each from the one before); auto (no "
+    "picks): every step and hole position from the view's corner, each hole and round once with "
+    "its count (4x ⌀6): the sizes a workshop needs in one call. A pick is "
     "{kind: line | circle | arc | vertex, near: [x, y] in the view's own mm (get_drawing "
     "edges), radius}; a circle given as a point is its centre. at: the text on the sheet. "
     "Isometric views cannot be dimensioned. Answers each value.",
@@ -548,8 +570,7 @@ define(
             "axis": enum(["x", "y", "both"], "ordinate: which values", default="both"),
             "from": step_id("baseline / chain: the dimension to go on from"),
             "at": kit.numbers(2, "text position (ordinate: the values' lines) %s" % SHEET_MM),
-        },
-        ["picks"],
+        }
     ),
     extra=_extra_dimension,
     needs=("drawing",),
@@ -644,7 +665,7 @@ def _extra_annotation(args, problems):
     kind = args.get("kind")
     if kind in ("text", "leader") and not args.get("text"):
         problems.append("%s needs text" % kind)
-    if kind != "text" and kind is not None and "view" not in args:
+    if kind not in ("text", "parts_list", None) and "view" not in args:
         problems.append("%s needs view" % kind)
     if kind == "leader" and "pick" not in args:
         problems.append("leader needs pick: the edge the arrow goes on")
@@ -665,7 +686,8 @@ define(
     "Add to a drawing: kind text (text lines at [x, y], size mm), leader (view, pick: the "
     "edge its arrow goes on, at: where the text goes, text), bend_note (a flat pattern view: "
     "direction, angle and radius along bends, numbers 1.. as the bend table, default all), "
-    "parts_list (a table of the view's components with balloons, at = its top-left corner; "
+    "parts_list (a table of the view's components with balloons, equal parts one row with Qty; "
+    "view: default the base view, at: its top-left corner, default where there is room; "
     "balloons false: none), bend_table (a flat pattern view: its bends, with identifiers on "
     "the view), balloon (view, component: a parts-list part number or body id; its arrow on "
     "an edge of that part, at: the balloon) or center_marks (a centre mark on every circle of "

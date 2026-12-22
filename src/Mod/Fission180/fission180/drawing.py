@@ -779,6 +779,28 @@ def _style(view, style, tangent="Full Length"):
     view.SeamHidden = False
     _add(view, "App::PropertyString", "Fission180Style", style)
     _add(view, "App::PropertyString", "Fission180Tangent", tangent)
+    _quick_lines(view)
+
+
+QUICK_EDGES = 1000  # edges of the parts from which an isometric view is drawn the quick way
+
+
+def _quick_lines(view):
+    """TechDraw compares every drawn line with every other one to merge those that lie on each
+    other (ScrubCount). Seen from a slant the teeth of a gear are ellipses and splines, slow to
+    compare: the isometric view of a two-stage gearbox was not drawn after five minutes, and is
+    in 4 seconds without. Dimensions sit on merged lines, but an isometric view takes none."""
+    try:
+        if not is_isometric(view):
+            return
+        count = 0
+        for source in view.Source:
+            count += source.Shape.countElement("Edge")
+        wanted = 0 if count >= QUICK_EDGES else 1
+        if view.ScrubCount > wanted or (wanted and view.ScrubCount == 0):
+            view.ScrubCount = wanted
+    except Exception as exc:
+        warn("view %s: %s" % (getattr(view, "Label", "?"), exc))
 
 
 def style_of(view):
@@ -3777,6 +3799,24 @@ def _techdraw_busy():
         return QtCore.QThreadPool.globalInstance().activeThreadCount() > 0
     except Exception:
         return False
+
+
+def waiting_views(doc):
+    """The views the next recompute of the design draws (new or changed ones)."""
+    return [v for v in doc.Objects if is_view(v) and "Touched" in getattr(v, "State", [])]
+
+
+def just_drawn(views):
+    """Without the window: these views were drawn a moment ago, their parts where they stand.
+    follow_placements drew every new view a second time (a gearbox's four: 40 s more)."""
+    if App.GuiUp:
+        return
+    for view in views:
+        try:
+            if alive(view):
+                _PLACED[(view.Document.Name, view.Name)] = (_placed_key(view), _lines_key(view))
+        except Exception as exc:
+            log("view just drawn: %s" % exc)
 
 
 def follow_placements(page):
