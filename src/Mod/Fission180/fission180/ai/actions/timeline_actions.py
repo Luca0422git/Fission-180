@@ -608,6 +608,7 @@ def edit_step(ctx, args):
     builder = ctx.builder(doc)
     before = _broken(doc)
     state = _edit_state(doc, obj, kind)
+    name = obj.Name
 
     def work(changes=changes):
         target = obj.Name
@@ -701,6 +702,13 @@ def edit_step(ctx, args):
         text = executor._clean(text).rstrip()
         raise UserError(
             "Not done (%s): %s%s%s" % (ctx.title, text, "" if text.endswith(".") else ".", extra)
+        )
+    made = builder.objects.get(name)  # (some edits make the step anew: a Shell's)
+    if made is not None and executor._alive(made) and made.Name != name:
+        return ctx.done(
+            "Done: %s. The step was made anew: its id is now %r." % (ctx.title, made.Name),
+            doc,
+            before,
         )
     return ctx.done("Done: %s." % ctx.title, doc, before)
 

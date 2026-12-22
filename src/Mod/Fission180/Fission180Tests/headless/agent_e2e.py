@@ -511,9 +511,54 @@ def hinge(agent):
         facts.get("limits") == {"angle": {"min": 0, "max": 180}} and facts.get("angle") == 180,
         facts,
     )
+    # where a moved part stands, in the design's coordinates
+    drill = {"component": "Leaf", "ground": True}
+    a.call("ground", drill)
+    text = text_of(a.call("drive_joint", {"joint": "Revolute 1", "angle": 0}))
+    told = text.partition("Pin: ")[2].partition(";")[0].partition(" from ")[2]
+    rows = {b["label"]: b for b in json_of(a.call("inspect_design"))["bodies"]}
+    low = ", ".join("%.4g" % (round(v, 6) + 0.0) for v in rows["Pin"]["bbox_mm"]["min"])
+    a.check("the answer has the place in the design", told.startswith("(%s)" % low), (text, low))
     slide = {"step": "Revolute 1", "set": {"limits": {"slide": {"max": 3}}}}
     text = text_of(a.call("edit_step", slide, expect_error=True))
     a.check("limits a joint cannot have are refused", "takes no slide limits" in text, text)
+
+
+def screwed(agent):
+    """A screw in its pilot hole is no clash; one without a hole is (2026-12-22)."""
+    a = agent
+    a.call("new_design", {"name": "Screwed"})
+    steps = [
+        {"kind": "box", "length": 40, "width": 40, "height": 20, "name": "Block"},
+        {"face": dict(UP), "at": [10, 10, 20], "diameter": 2.5, "depth": 15},
+        {"standard": "iso4762", "size": "3", "length": 10, "name": "Screw"},
+    ]
+    steps[2]["edge"] = {"type": "circle", "radius": 1.25, "near": [10, 10, 20], "count": 1}
+    calls = [{"tool": t, "args": s} for t, s in zip(("primitive", "hole", "insert_hardware"), steps)]
+    a.call("run_steps", {"steps": calls})
+    text = text_of(a.call("check_design"))
+    data = json_of(a.call("check_design")) or {}
+    a.check("a screw in its pilot hole is no clash", data.get("ok") is True, data.get("problems"))
+    a.check("... and it is said", "Screw in Block" in str(data.get("notes")), data.get("notes"))
+    a.check("... in few words", len(text) < 1000, len(text))
+    clash = {"kind": "box", "x": 30, "y": 30, "length": 30, "width": 30, "height": 30}
+    a.call("primitive", dict(clash, operation="new_body", name="Clash"))
+    data = json_of(a.call("check_design")) or {}
+    a.check(
+        "a real clash still is one",
+        len(data.get("problems") or ()) == 1 and "Clash" in data["problems"][0],
+        data.get("problems"),
+    )
+
+
+def plastic_part(agent):
+    """A body made after the plastic rule was given weighs as that plastic (it was Steel)."""
+    a = agent
+    a.call("new_design", {"name": "Plastic"})
+    a.call("plastic_rule", {"rule": "ABS 2 mm"})
+    a.call("primitive", {"kind": "box", "length": 30, "width": 30, "height": 30, "name": "Cube"})
+    rows = (json_of(a.call("physical_properties")) or {}).get("bodies") or [{}]
+    a.check("a new part has its rule's plastic", "ABS" in str(rows[0].get("material")), rows)
 
 
 def one_call(agent):
@@ -636,6 +681,20 @@ def command_line(agent, path, out_dir):
         done.returncode == 1 and "add --force" in out and "--allow-overwrite" not in out,
         (done.returncode, out[:300]),
     )
+    # an existing design opened and edited by a Fission 180 that has built nothing yet: the
+    # steps were half loaded then, and stayed so (2026-12-22)
+    edit = 'edit_step {"step": "Extrude1", "set": {"distance": 7}}'
+    done = subprocess.run(
+        [cli, "run", path, "--tool", edit, "--tool", "get_timeline"],
+        capture_output=True,
+        timeout=TIMEOUT,
+    )
+    out = done.stdout.decode("utf-8", "replace")
+    agent.check(
+        "an edit is the first thing done to an opened design",
+        done.returncode == 0 and "Edit" in out,
+        (done.returncode, out[:300], done.stderr.decode()[-300:]),
+    )
     done = subprocess.run(
         [cli, "run", "--tool", "extrude {bad json"], capture_output=True, timeout=TIMEOUT
     )
@@ -711,6 +770,8 @@ def run_over_mcp(command, out_dir=None):
         script(agent, out_dir)
         one_call(agent)
         hinge(agent)
+        screwed(agent)
+        plastic_part(agent)
         if agent.ids.get("file"):
             client.close()
             command_line(agent, agent.ids["file"], out_dir)

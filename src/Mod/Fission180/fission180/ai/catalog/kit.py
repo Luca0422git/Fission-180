@@ -134,7 +134,8 @@ MORE_GEOMETRY_HELP = (
 PICK_HELP = (
     'A pick is one of {"plane": "XY"|"XZ"|"YZ"}, {"axis": "X"|"Y"|"Z"}, {"origin": true}, '
     '{"face": face selector}, {"edge": edge selector}, {"vertex": [x, y, z]} (a corner of the '
-    'part) or {"construct": id} (a construction plane, axis or point made earlier). Face and '
+    'part), {"construct": id} (a construction plane, axis or point made earlier) or {"sketch": '
+    'id, "at": [x, y]} (the sketch curve or point there; at not needed for its one curve). Face and '
     "edge selectors must pick exactly one element of the current body."
 )
 
@@ -403,6 +404,8 @@ def pick(description="what is picked"):
             "edge": {"type": "object"},
             "vertex": numbers(3),
             "construct": {"type": "string"},
+            "sketch": {"type": "string"},
+            "at": numbers(2),
         },
         "additionalProperties": False,
     }
@@ -605,7 +608,7 @@ def check_at(value, path, problems):
             problems.append("%s.value must be max, min or a number" % where)
 
 
-PICK_KINDS = ("plane", "axis", "origin", "face", "edge", "vertex", "construct")
+PICK_KINDS = ("plane", "axis", "origin", "face", "edge", "vertex", "construct", "sketch")
 
 
 def check_pick(spec, path, problems, kinds=PICK_KINDS):
@@ -614,7 +617,7 @@ def check_pick(spec, path, problems, kinds=PICK_KINDS):
         problems.append("%s must be a pick object (%s)" % (path, ", ".join(kinds)))
         return
     found = [k for k in kinds if k in spec]
-    extra = [k for k in spec if k not in kinds]
+    extra = [k for k in spec if k not in kinds and not (k == "at" and "sketch" in found)]
     if len(found) != 1 or extra:
         problems.append("%s must have exactly one of %s" % (path, ", ".join(kinds)))
         return
@@ -636,6 +639,8 @@ def check_pick(spec, path, problems, kinds=PICK_KINDS):
         problems.append("%s.vertex must be [x, y, z]" % path)
     elif kind == "construct" and not isinstance(value, str):
         problems.append("%s.construct must be the id of a construction step" % path)
+    elif kind == "sketch" and not isinstance(value, str):
+        problems.append("%s.sketch must be the id of a sketch" % path)
 
 
 def check_body_pick(spec, path, problems):

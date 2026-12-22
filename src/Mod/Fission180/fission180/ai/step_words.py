@@ -47,6 +47,32 @@ def _hole(obj):
     return text
 
 
+# the one size that says most of a step, for the timeline's rows (a new step's answer has it in
+# its title): type -> (property, what it is)
+_SIZE = {
+    "PartDesign::Pad": ("Length", ""),
+    "PartDesign::Pocket": ("Length", " deep"),
+    "PartDesign::Thickness": ("Value", " wall"),
+    "PartDesign::Revolution": ("Angle", ""),
+}
+
+
+def row(obj):
+    """What a step of the timeline is, for a list of them: words(), else its main size."""
+    said = words(obj)
+    if said:
+        return said
+    try:
+        prop, what = _SIZE.get(obj.TypeId, ("", ""))
+        if not prop or (prop == "Length" and str(getattr(obj, "Type", "Length")) != "Length"):
+            return ""
+        unit = "degrees" if prop == "Angle" else "mm"
+        return "%s %s%s" % (_num(getattr(obj, prop)), unit, what)
+    except Exception as exc:
+        warn("AI: the size of %s: %s" % (getattr(obj, "Name", "a step"), exc))
+        return ""
+
+
 def words(obj):
     """ "4 holes, 6.6 mm (M6 clearance) through, head 11 mm wide and 6.4 deep" or ""."""
     try:
