@@ -488,7 +488,9 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
 
 
 class LibraryDialog(FocusBack, QtWidgets.QDialog):
-    def __init__(self, doc, on_select=None, kinds=None):
+    last = None  # the library the last tool was picked from (Fusion opens there again)
+
+    def __init__(self, doc, on_select=None, kinds=None, current=None):
         super().__init__(Gui.getMainWindow())
         self.setObjectName("Fission180CamToolLibrary")
         self.setWindowTitle("Tool Library" if on_select is None else "Select Tool")
@@ -620,6 +622,7 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
         close.clicked.connect(self.reject)
         row.addWidget(close)
         self.fill_libraries()
+        self.fill(select_id=current)  # (the operation's tool, where it is in the list)
 
     # -- lists -----------------------------------------------------------------------------
     def fill_libraries(self, keep=None):
@@ -640,16 +643,21 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
             self.libraries.addItem(item)
         keys = [r["key"] for r in rows]
         if keep not in keys:
-            # a design with tools opens on them, else Fission 180's metric samples
-            keep = "sample:mm"
-            try:
-                if self.doc is not None and _lib().tools("document", self.doc):
-                    keep = "document"
-            except Exception:
-                pass
+            keep = self._first_library(keys)
         self.libraries.setCurrentRow(keys.index(keep) if keep in keys else 0)
         self.libraries.blockSignals(False)
         self.fill()
+
+    def _first_library(self, keys):
+        """Where it opens: the library the last tool was picked from, else the design's own
+        tools, else Fission 180's metric samples; never one without a tool for this operation."""
+        for key in (LibraryDialog.last if self.on_select is not None else None, "document"):
+            try:
+                if key in keys and any(self._fits(t) for t in _lib().tools(key, self.doc)):
+                    return key
+            except Exception:
+                pass
+        return "sample:mm"
 
     def library_key(self):
         item = self.libraries.currentItem()
@@ -711,13 +719,18 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
                 self.table.setItem(r, c, item)
             if select_id and tool.get("id") == select_id:
                 self.table.selectRow(r)
+        self.table.resizeColumnsToContents()  # (the speeds in sight too)
         if key == "document" and not tools:
             self.message.setText(
                 "This design uses no tools yet: a tool comes here when an operation uses it."
             )
         elif not self.shown and tools:
             self.message.setText(
-                "No tool here fits the filter: choose All types, or another library."
+                "No tool here fits: pick another library on the left, or All types at the top."
+            )
+        elif key == "document" and self.on_select is not None:
+            self.message.setText(
+                "The tools this design uses already. More are in the libraries on the left."
             )
         else:
             self.message.setText("")
@@ -953,6 +966,7 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
             )
             return
         callback = self.on_select
+        LibraryDialog.last = self.library_key()
         self.accept()
         try:
             callback(core.tool(tool))
@@ -960,13 +974,13 @@ class LibraryDialog(FocusBack, QtWidgets.QDialog):
             warn("tool library: %s" % exc)
 
 
-def open_library(doc=None, on_select=None, kinds=None):
+def open_library(doc=None, on_select=None, kinds=None, current=None):
     """The Tool Library window (with Select when an operation asks for a tool)."""
     doc = doc or App.ActiveDocument
     if on_select is None and not commands.finish_open_dialog():
         return None
     close()
-    dialog = LibraryDialog(doc, on_select, kinds)
+    dialog = LibraryDialog(doc, on_select, kinds, current)
     OPEN["library"] = dialog
     dialog.show()
     return dialog

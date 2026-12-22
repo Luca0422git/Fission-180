@@ -1730,8 +1730,13 @@ def plan(op, fr=None):
             deepest = max(deepest, top - bottom)
         if options["passes"].get("tip_through"):
             deepest += float(options["passes"].get("break_through") or 0.0)
-        word = {"tap": "tap", "spot": "spot drill"}.get(tool["type"], "drill")
-        if deepest > tool["flute_length"] + 1e-6:
+        word = {"tap": "tap"}.get(tool["type"], "drill")
+        if tool["type"] == "spot" and deepest > tool["flute_length"] + 1e-6:
+            warnings.append(
+                "A spot drill only marks where a hole begins: pick a drill for a hole %s mm deep "
+                "(Tool tab), or raise the Bottom Height." % core.fmt(deepest)
+            )
+        elif deepest > tool["flute_length"] + 1e-6:
             warnings.append(
                 "The %s goes %s mm deep into material but its flutes are %s mm long: chips "
                 "cannot get out and its shank rubs the hole. Pick a longer %s."
