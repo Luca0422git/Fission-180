@@ -54,7 +54,7 @@ Design check: OK, 0 problems, 0 warnings.
 "warnings":[],
 "failed_steps":[],
 "interference":[],
-"bodies":[{"id":"Body","label":"Body1","solids":1,"faces":7,"edges":15,"solid":true,"volume_mm3":23497.3452,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]},"valid":true}],
+"bodies":[{"id":"Body","label":"Body1","solids":1,"faces":7,"edges":14,"solid":true,"volume_mm3":23497.3452,"bbox_mm":{"min":[0,0,0],"max":[60,40,10],"size":[60,40,10]},"valid":true}],
 "sketches":{"fully_constrained":2,"others":[]}}
 ```
 
@@ -77,9 +77,12 @@ Design check: OK, 0 problems, 0 warnings.
 - Recipe: [lofted handle](fission180://docs/recipes/lofted-handle.md)
 - Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
 - Recipe: [mill a pocketed plate on a CNC router (MANUFACTURE)](fission180://docs/recipes/mill-pocketed-plate.md)
+- Recipe: [one-part cover with screw posts](fission180://docs/recipes/one-part-cover.md)
 - Recipe: [parametric mounting plate](fission180://docs/recipes/parametric-plate.md)
 - Recipe: [a fully dimensioned part drawing](fission180://docs/recipes/part-drawing.md)
+- Recipe: [pen cup for the 3D printer](fission180://docs/recipes/pen-cup.md)
 - Recipe: [a plastic enclosure with bosses, a lip and a snap fit (PLASTIC)](fission180://docs/recipes/plastic-enclosure.md)
+- Recipe: [flat plate with a hole in every corner](fission180://docs/recipes/plate-corner-holes.md)
 - Recipe: [rebuild a part that has no timeline (reverse engineering)](fission180://docs/recipes/reverse-engineer.md)
 - Recipe: [revolved knob with grip grooves](fission180://docs/recipes/revolved-knob.md)
 - Recipe: [stepped shaft with a keyway](fission180://docs/recipes/shaft-with-keyway.md)

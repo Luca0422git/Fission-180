@@ -41,7 +41,7 @@ Fusion's Snap Fit: a cantilever hook at each point between two bodies (a lid and
 | `loop_thickness` | number or string |  |  | > 0 | type loop (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `hook_body` | string |  |  |  | the body that gets the hooks (a step in it) |
 | `groove_body` | string |  |  |  | the body that gets the grooves (a step in it) |
-| `name` | string |  |  |  | a descriptive name for what this makes: its sketch of the hook points becomes "<name> sketch", e.g. "Base plate" (required in effect: unnamed bodies and sketches must be renamed before the next change) |
+| `name` | string |  |  |  | a descriptive name for what this makes: its sketch of the hook points becomes "<name> sketch": an unnamed body or sketch must be renamed before the next change |
 
 ## Answer
 

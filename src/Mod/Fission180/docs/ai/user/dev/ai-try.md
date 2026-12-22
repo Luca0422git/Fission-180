@@ -5,7 +5,7 @@
 `tools/fission180/ai_try.py` opens real MCP sessions against Fission 180 without its window. A blind
 helper (a fresh Claude that knows nothing of this project) plays the model: it reads what an AI
 app would show its model and sends its calls through a small program, `ai`. Everything it reads is
-counted, and the finished design is checked by script. The ten tasks: `ai_try.py tasks`.
+counted, and the finished design is checked by script. The tasks, ten and five harder: `ai_try.py tasks`.
 
 ## A round
 

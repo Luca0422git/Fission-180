@@ -16,7 +16,7 @@ Draw more in an existing sketch (Fusion: edit the sketch and draw): closed shape
 | `geometry` | array of objects |  |  | at least 1 item(s) | closed shapes |
 | `curves` | array of objects |  |  | at least 1 item(s) | open curves and points |
 | `construction` | boolean |  | `false` |  | construction geometry |
-| `dimensions` | `sizes` \| `origin` \| `none` |  | `"sizes"` |  |  |
+| `dimensions` | `sizes` \| `origin` \| `none` |  | `"sizes"` |  | how outlines are dimensioned: sizes = lengths of their sides; origin = every corner from the sketch's axes (a profile to revolve: radii and heights); none = only joined, still loose (rect, circle and slot always have theirs) |
 
 ## Answer
 
@@ -49,7 +49,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Draw in Sketch1. New curves 4 in Sketch1. No solid body yet.
+Done: AI: Draw in Sketch1. New curves 4 in Sketch1. Dimensions: bore.diameter 12, bore.x 30, bore.y 20. Fully locked: nothing can be dragged. No solid body yet.
 ```
 
 ## More argument examples

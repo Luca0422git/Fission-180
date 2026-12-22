@@ -60,7 +60,7 @@ The call:
 The answer:
 
 ```text
-Done: 1 duplicate of Pin joined like Rigid 1: Pin:2 (id Component004) at [0, -60, 0]. Bodies now: Body1: 100.531 mm3, 4 x 4 x 8 mm from (78, -32, 10); 4 others as before.
+Done: 1 duplicate of Pin joined like Rigid 1: Pin:2 (id Component004) at [0, -60, 0]. Bodies now: Body1 of Pin:2: 100.531 mm3, 4 x 4 x 8 mm from (78, -32, 10); 4 others as before.
 ```
 
 ## More argument examples
