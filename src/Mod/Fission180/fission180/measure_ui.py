@@ -486,6 +486,8 @@ class MeasurePanel:
             if obj.TypeId in measure.PLANE_TYPES + measure.LINE_TYPES + measure.POINT_TYPES:
                 return False
             return obj.TypeId == "App::Part" or measure.body_of(obj) is not None
+        if measure.is_mesh(obj):
+            return True  # a corner of it, or (Body) the whole mesh
         if measure.body_of(obj) is not None and obj.TypeId == "PartDesign::Body" and not short:
             return self.mode() == "body"
         if obj.TypeId in measure.PLANE_TYPES + measure.LINE_TYPES + measure.POINT_TYPES:
@@ -602,6 +604,8 @@ class MeasurePanel:
             for e in self.entities:
                 if e.obj is None or not hole_common.alive(e.obj):
                     continue
+                if measure.is_mesh(e.obj) and e.kind == "point":
+                    continue  # a corner of a mesh: its own dot shows it, not the whole mesh
                 try:
                     if e.sub:
                         Gui.Selection.addSelection(e.obj, [e.sub])

@@ -458,7 +458,7 @@ def check_round_faces():
         abs(got.get("Radius", 0) - 7) < 1e-9 and abs(got.get("Diameter", 0) - 14) < 1e-9,
         "F a ball: radius 7, diameter 14 (%s)" % got,
     )
-    _print("Perimeter" not in got, "F ...no Perimeter 0 for a whole ball")
+    _print("Loop Length" not in got, "F ...no Perimeter 0 for a whole ball")
     got = rows(cone, "Part::GeomCone")
     half_angle = math.degrees(math.atan(3.0 / 10.0))
     _print(abs(got.get("Half Angle", 0) - half_angle) < 1e-9, "F a cone's half angle (%s)" % got)
@@ -467,7 +467,7 @@ def check_round_faces():
         and abs(got.get("Large End Radius", 0) - 5) < 1e-9,
         "F ...the radius at each end, 2 and 5",
     )
-    _print(abs(got.get("Perimeter", 0) - 14 * math.pi) < 1e-6, "F ...its perimeter, the circles")
+    _print(abs(got.get("Loop Length", 0) - 14 * math.pi) < 1e-6, "F ...its perimeter, the circles")
     got = rows(point, "Part::GeomCone")
     _print(
         abs(got.get("End Radius", 0) - 4) < 1e-9 and "Small End Radius" not in got,
@@ -475,7 +475,7 @@ def check_round_faces():
     )
     got = rows(half, "Part::GeomSphere")
     _print(
-        abs(got.get("Perimeter", 0) - 6 * math.pi) < 1e-6 and abs(got.get("Radius", 0) - 3) < 1e-9,
+        abs(got.get("Loop Length", 0) - 6 * math.pi) < 1e-6 and abs(got.get("Radius", 0) - 3) < 1e-9,
         "F a dome keeps its perimeter (its rim) and shows its radius (%s)" % got,
     )
     App.closeDocument(doc.Name)

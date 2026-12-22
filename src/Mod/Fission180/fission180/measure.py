@@ -10,7 +10,8 @@ Picks:
   point   a corner, a sketch point, a construction / origin point, a snap point
   edge    an edge or sketch curve (length; radius / diameter when round)
   face    a face (area; radius / diameter when round)
-  body    a whole body (volume, area)
+  body    a whole body (volume, area; a surface body: its area)
+  mesh    a whole mesh body (volume, area; measure_mesh.py). A click on a mesh takes a corner
   plane   a construction / origin plane (endless)
   axis    a construction / origin axis (endless)
 """
@@ -112,13 +113,18 @@ def entity(obj, sub="", point=None, whole_body=False):
     pick belongs to (Selection Filter: Body)."""
     sub = (sub or "").split(".")[-1]
     if whole_body:
+        if is_mesh(obj):
+            return _mesh_entity(obj)
         body = body_of(obj)
         target = body if body is not None else obj
-        # a body's Shape is placed by the body already; a loose solid by its parents
-        shape = target.Shape.copy() if body is not None else global_shape(target)
-        if shape.isNull() or not shape.Solids:
-            raise MeasureError("%s has no solid to measure." % target.Label)
+        # (a body's Shape carries the body's own placement, never its component's: two bodies
+        # 100 mm apart in moved components read 0 mm)
+        shape = global_shape(target)
+        if shape.isNull() or not shape.Faces:
+            raise MeasureError("%s has no solid or surface to measure." % target.Label)
         return Entity("body", target, "", shape=shape, label=target.Label)
+    if is_mesh(obj):
+        return _mesh_corner(obj, sub, point)
     if obj.TypeId in PLANE_TYPES:
         gp = obj.getGlobalPlacement()
         return Entity(
@@ -159,6 +165,49 @@ def entity(obj, sub="", point=None, whole_body=False):
     raise MeasureError("%s cannot be measured." % obj.Label)
 
 
+def is_mesh(obj):
+    try:
+        return obj.isDerivedFrom("Mesh::Feature")
+    except Exception:
+        return False
+
+
+def _placed_mesh(obj):
+    """(corners, faces) of a mesh body where it stands."""
+    from . import insert, measure_mesh, mesh
+
+    return measure_mesh.placed(insert.kernel_copy(obj), mesh.global_placement(obj))
+
+
+def _mesh_entity(obj):
+    corners, faces = _placed_mesh(obj)
+    if not len(faces):
+        raise MeasureError("%s has no faces to measure." % obj.Label)
+    e = Entity("mesh", obj, "", label=obj.Label)
+    e.triangles = corners[faces]
+    e.closed = bool(obj.Mesh.isSolid())
+    return e
+
+
+def _mesh_corner(obj, sub, point):
+    """The corner of a mesh nearest the click (or the one a pick named before: "Corner7")."""
+    from . import measure_mesh
+
+    points, _faces = _placed_mesh(obj)
+    if sub.startswith("Corner"):
+        number = int(sub[6:])
+        if number >= len(points):
+            raise MeasureError("That corner of %s is no longer there." % obj.Label)
+        at = points[number]
+    elif point is None or not len(points):
+        raise MeasureError("Click a corner of %s, or use the Body filter." % obj.Label)
+    else:
+        number, at = measure_mesh.nearest_corner(points, point)
+    return Entity(
+        "point", obj, "Corner%d" % number, point=V(*[float(c) for c in at]), label="%s mesh corner" % obj.Label
+    )
+
+
 def component_of(obj):
     """The component (App::Part) a pick lies in: the nearest one holding it, or None at the
     design's root."""
@@ -176,7 +225,7 @@ def component_entity(component):
 
     from . import bodies, components
 
-    solids = []
+    solids = []  # (and the surfaces of surface bodies)
     for body in components.bodies_in(component.Document, component, recursive=True):
         if not bodies.alive(body) or not bodies.is_shown(body):
             continue
@@ -185,9 +234,9 @@ def component_entity(component):
         except Exception:
             continue
         if shape is not None and not shape.isNull():
-            solids += list(shape.Solids)
+            solids += list(shape.Solids) or list(shape.Shells) or list(shape.Faces)
     if not solids:
-        raise MeasureError("%s has no solid body to measure." % components.label_of(component))
+        raise MeasureError("%s has no body to measure." % components.label_of(component))
     shape = Part.Compound(solids) if len(solids) > 1 else solids[0]
     return Entity("component", component, "", shape=shape, label=components.label_of(component))
 
@@ -293,10 +342,18 @@ def properties(e):
         rows.append(("Area", _exact_area(e.shape), "area"))
         rows += _round_face_rows(e.shape)
         around = perimeter(e.shape)
-        if around > 1e-9:  # (a whole sphere has no boundary: no "Perimeter 0")
-            rows.append(("Perimeter", around, "length"))
+        if around > 1e-9:  # (a whole sphere has no boundary: no "Loop Length 0")
+            rows.append(("Loop Length", around, "length"))  # (Autodesk's name for it)
     elif e.kind in ("body", "component"):
-        rows += [("Volume", _exact_volume(e.shape), "volume"), ("Area", _exact_area(e.shape), "area")]
+        if e.shape.Solids:
+            rows.append(("Volume", _exact_volume(e.shape), "volume"))
+        rows.append(("Area", _exact_area(e.shape), "area"))
+    elif e.kind == "mesh":
+        from . import measure_mesh
+
+        if e.closed:  # (an open mesh holds no volume)
+            rows.append(("Volume", measure_mesh.volume(e.triangles), "volume"))
+        rows.append(("Area", measure_mesh.area(e.triangles), "area"))
     elif e.kind == "plane":
         p = e.point
         rows += [("X", p.x, "coordinate"), ("Y", p.y, "coordinate"), ("Z", p.z, "coordinate")]
@@ -524,13 +581,13 @@ def _points_of(shape):
     return found[::step]
 
 
-def _walk(face, other, start):
+def _walk(face, other, start, steps=400):
     """(distance, (on the face, on the other)) going back and forth from a point of the
     other shape until it gets no shorter."""
     import Part
 
     at, best, pair = start, None, None
-    for _ in range(400):
+    for _ in range(steps):
         _d, near, _i = face.distToShape(Part.Vertex(at))
         here = V(near[0][0])
         dist, near, _i = other.distToShape(Part.Vertex(here))
@@ -563,10 +620,97 @@ def _nearer(s1, s2, dist, pts):
     return dist, pts
 
 
+def _to_mesh(e1, e2):
+    """(distance, (p1, p2)) when one of the two is a whole mesh, else None."""
+    from . import measure_mesh
+
+    if "mesh" not in (e1.kind, e2.kind):
+        return None
+    try:
+        if e1.kind == e2.kind:
+            dist, pts = measure_mesh.between(e1.triangles, e2.triangles)
+            # (which mesh a point is on: the one it lies nearer to)
+            if _off(e1, pts[0]) > _off(e2, pts[0]) + 1e-9:
+                pts = (pts[1], pts[0])
+            return dist, (V(pts[0]), V(pts[1]))
+        whole, other = (e1, e2) if e1.kind == "mesh" else (e2, e1)
+        if other.kind == "plane":
+            dist, pts = measure_mesh.to_plane(whole.triangles, other.point, other.direction)
+        else:
+            around = App.BoundBox()
+            for p in whole.triangles.reshape(-1, 3)[:: max(1, len(whole.triangles) // 500)]:
+                around.add(V(*[float(c) for c in p]))
+            shape = _proxy(other, around) if other.kind == "axis" else _shape(other, None)
+            dist, pts = measure_mesh.distance(whole.triangles, shape)
+    except measure_mesh.TooMany as exc:
+        raise MeasureError(str(exc))
+    except Exception as exc:
+        raise MeasureError("Could not measure between these: %s" % exc)
+    pts = (V(pts[0]), V(pts[1]))
+    return dist, pts if whole is e1 else (pts[1], pts[0])
+
+
+def _off(e, point):
+    import Part
+
+    from . import measure_mesh
+
+    return measure_mesh.distance(e.triangles, Part.Vertex(V(point)))[0]
+
+
+# distToShape is wrong for other faces too, far more rarely: a spline beside a flat ring (a face
+# with a hole) read 1.404 mm for 0.105, a cylinder beside one 0.001 mm too much (2 of 3200 random
+# pairs). So every pair of a face or an edge, and of small bodies, is looked at once more from the
+# places where points spread over the two lie nearest to each other.
+MAX_FACES = 40
+STARTS = 4
+
+
+def _looked_again(s1, s2, dist, pts):
+    """(dist, pts), or a shorter distance found from the nearest of points spread over both."""
+    import numpy as np
+
+    if len(s1.Faces) > MAX_FACES or len(s2.Faces) > MAX_FACES:
+        return dist, pts
+    if all(_plain(s) for s in (s1, s2)):
+        return dist, pts
+    a, b = _points_of(s1), _points_of(s2)
+    if len(a) < 2 and len(b) < 2:
+        return dist, pts
+    pa, pb = np.array([tuple(p) for p in a]), np.array([tuple(p) for p in b])
+    gaps = np.empty(len(pa))
+    near = np.empty(len(pa), dtype=int)
+    for k in range(0, len(pa), 500):
+        d = ((pa[k : k + 500, None, :] - pb[None, :, :]) ** 2).sum(axis=2)
+        near[k : k + 500] = d.argmin(axis=1)
+        gaps[k : k + 500] = np.sqrt(d.min(axis=1))
+    starts = []
+    for k in np.argsort(gaps):
+        at = b[near[k]]
+        if all((at - other).Length > 0.05 * (gaps[k] + dist) for other in starts):
+            starts.append(at)
+        if len(starts) >= STARTS:
+            break
+    for start in starts:
+        found, pair = _walk(s1, s2, start, 60)
+        if found is not None and found < dist - 1e-7:
+            dist, pts = _walk(s1, s2, pair[1])
+            if dist > found:
+                dist, pts = found, pair
+    return dist, pts
+
+
+def _plain(shape):
+    """Points, straight edges and flat faces with straight edges: distToShape is right."""
+    return all(edge_kind.is_straight(e) for e in shape.Edges) and all(
+        flat_faces.flat(f) for f in shape.Faces
+    )
+
+
 def relation(e1, e2):
     """{"distance", "angle" (or None), "dx", "dy", "dz", "points": (p1, p2)} for two
     entities: the minimum distance between them and where it is."""
-    endless = _endless(e1, e2)
+    endless = _endless(e1, e2) or _to_mesh(e1, e2)
     if endless is not None:
         dist, pts = endless
     else:
@@ -580,6 +724,7 @@ def relation(e1, e2):
         pts = (V(pairs[0][0]), V(pairs[0][1]))
         if dist > 1e-7:
             dist, pts = _nearer(s1, s2, dist, pts)
+            dist, pts = _looked_again(s1, s2, dist, pts)
     delta = pts[1] - pts[0]
     return {
         "distance": float(dist),
@@ -591,10 +736,58 @@ def relation(e1, e2):
     }
 
 
+def centre(e):
+    """The middle of a round pick: a circle's or arc's, a ball's; None for others."""
+    try:
+        if e.kind == "edge" and edge_kind.is_circle(e.shape):
+            return V(e.shape.Curve.Center)
+        if e.kind == "face" and _surface_name(e.shape) == "Sphere":
+            return V(e.shape.Surface.Center)
+    except Exception:
+        pass
+    return None
+
+
+def _turned_about(e):
+    """(a point, the direction) of a cylinder's side's or a circle's axis, else None."""
+    try:
+        if e.kind == "face" and _surface_name(e.shape) == "Cylinder":
+            return V(e.shape.Surface.Center), V(e.shape.Surface.Axis)
+        if e.kind == "edge" and edge_kind.is_circle(e.shape):
+            return V(e.shape.Curve.Center), V(e.shape.Curve.Axis)
+    except Exception:
+        pass
+    return None
+
+
+def between_centres(e1, e2):
+    """[(name, value, quantity)]: how far the middles of two round picks lie apart (two holes'
+    edges, a ball and a point...), or the axes of two parallel holes. The shortest distance
+    is that of their rims."""
+    c1, c2 = centre(e1), centre(e2)
+    if c1 is None and c2 is None:
+        a1, a2 = _turned_about(e1), _turned_about(e2)
+    else:
+        if c1 is None and e1.kind == "point":
+            c1 = e1.point
+        if c2 is None and e2.kind == "point":
+            c2 = e2.point
+        if c1 is not None and c2 is not None:
+            return [("Center to Center", (c2 - c1).Length, "length")]
+        a1, a2 = _turned_about(e1), _turned_about(e2)
+    if a1 is None or a2 is None:
+        return []
+    d = V(a1[1])
+    d.normalize()
+    if d.cross(V(a2[1])).Length > 1e-7 * a2[1].Length:
+        return []
+    return [("Axis to Axis", (a2[0] - a1[0]).cross(d).Length, "length")]
+
+
 def results(e1, e2):
     """[(name, value, quantity)] of two entities measured together."""
     r = relation(e1, e2)
-    rows = [("Distance", r["distance"], "length")]
+    rows = [("Distance", r["distance"], "length")] + between_centres(e1, e2)
     if r["angle"] is not None:
         rows.append(("Angle", r["angle"], "angle"))
     rows += [
