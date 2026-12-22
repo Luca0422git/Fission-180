@@ -571,6 +571,18 @@ def plastic_part(agent):
     a.call("primitive", {"kind": "box", "length": 30, "width": 30, "height": 30, "name": "Cube"})
     rows = (json_of(a.call("physical_properties")) or {}).get("bodies") or [{}]
     a.check("a new part has its rule's plastic", "ABS" in str(rows[0].get("material")), rows)
+    top = {"normal": [0, 0, 1], "count": 1}
+    a.call("shell", {"faces": top, "thickness": 2, "name": "Hollow"})
+    rim = {"on_faces": {"normal": [0, 0, 1], "at": {"axis": "z", "value": "max"}, "count": 1}}
+    lip = {"of": "Hollow", "edges": rim, "lip_width": 1, "lip_height": 1.5}
+    text = text_of(a.call("lip", lip, expect_error=True))
+    a.check("two outlines: the refusal says how to pick one", '"loop"' in text, text)
+    a.call("lip", dict(lip, kind="lip", edges=dict(rim, loop="inner")))
+    # a name taken a second time is told at once, not at the first call that uses it
+    ring = {"plane": "XY", "geometry": [{"circle": [60, 0, 5]}], "name": "Ring"}
+    a.call("create_sketch", ring)
+    text = text_of(a.call("create_sketch", ring))
+    a.check("a name given twice is told", "is called 'Ring' too" in text, text)
 
 
 def one_call(agent):

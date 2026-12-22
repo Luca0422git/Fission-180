@@ -543,6 +543,9 @@ def _run(tool, args, host, found=None, step_name=None):
                 told = summary(now) if args.get("name") else ""
                 naming.apply_name(tool, args.get("name"), made)
                 unused = "" if ctx.named_step else naming.unused_note(tool, args.get("name"), made)
+                unused += _name_twice(App.ActiveDocument, args.get("name"), made_before)
+                if unused and not told and isinstance(answer.get("text"), str):
+                    answer = dict(answer, text=answer["text"].rstrip() + unused)
                 if told and isinstance(answer.get("text"), str):  # ("Body2" has its name now)
                     text = answer["text"].replace(told, summary(now), 1) + unused
                     answer = dict(answer, text=text)
@@ -1243,6 +1246,19 @@ def _ids_for_names(doc, args, missing):
 
     out = swap(args)
     return out if found else None
+
+
+def _name_twice(doc, name, before):
+    """The sentence for a new thing whose name another one of its kind had already ("" when
+    none has): a later call that gives the name could mean either."""
+    if doc is None or not isinstance(name, str) or not name.strip():
+        return ""
+    same = [o for o in doc.Objects if o.Label == name.strip()]
+    new = [o for o in same if o.Name not in before]
+    old = [o for o in same if o.Name in before and new and o.TypeId == new[-1].TypeId]
+    if not old:
+        return ""
+    return " %s is called %r too: use the ids to tell them apart." % (old[0].Name, name.strip())
 
 
 def _like(ident, names, most=4):
