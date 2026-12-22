@@ -1206,7 +1206,9 @@ def compute(doc, expr, host=None):
     host = host or _host(doc)
     if host is not None:
         return host.evalExpression(expr)
-    return App.Units.Quantity(expr)  # an empty design: arithmetic only
+    # an empty design: arithmetic only, by a reader that takes "(1 mm)/2" and not "1 mm/2"
+    # ("1/2" typed for the first size of a design was "not a value")
+    return App.Units.Quantity(re.sub(r"(?<![\w.])(\d+(?:\.\d+)?) ([A-Za-z]+)", r"(\1 \2)", expr))
 
 
 def _kind_of_value(value):

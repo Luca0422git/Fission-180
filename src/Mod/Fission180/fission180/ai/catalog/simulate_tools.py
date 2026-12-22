@@ -244,7 +244,7 @@ define(
             "axial": boolean("pin: no sliding along the pin", default=True),
             "tangential": boolean("pin: no turning about the pin", default=False),
             "options": free_object("connectors: their options"),
-            "label": string("its name (default: Fixed 1, Pin 1...)"),
+            "label": string("its name (default: Fixed 1)"),
         },
         required=("kind",),
     ),
@@ -328,11 +328,11 @@ define(
                     "surface; with limit: the middle of the circle (mm)"
                 )
             ),
-            "limit": kit.positive("force: only on a circle of this radius about point (mm)"),
+            "limit": kit.positive("force: only within this radius of point (mm)"),
             "per_entity": boolean("force / moment: every pick gets the whole value", default=False),
             "options": free_object("mass loads: their options"),
             "flip": boolean("reverse the direction", default=False),
-            "label": string("its name (default: Force 1, Pressure 1...)"),
+            "label": string("its name (default: Force 1)"),
         },
         required=("kind",),
     ),

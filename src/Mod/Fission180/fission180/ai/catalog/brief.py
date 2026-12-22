@@ -390,10 +390,10 @@ BRIEF = {
     "create_study": "Make a Static Stress study: then add_constraint (where it is held), "
     "add_load, solve_study, study_results. Linear elastic only.",
     "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
-    "frictionless, displacement. The part must not be able to move or spin freely.",
+    "frictionless, displacement, remote. The part must not be free to move or spin.",
     "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
-    "(N, round faces), remote_force (N at point). Several picks share a force by area unless "
-    "per_entity.",
+    "(N, round faces), remote_force (N at point), remote_moment, hydrostatic. Several picks "
+    "share a force unless per_entity.",
     "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
     "set_study_material": "Choose a body's material in one study only: steel, stainless, "
     "aluminium_6061, abs, pla, petg... or same_as_model.",
