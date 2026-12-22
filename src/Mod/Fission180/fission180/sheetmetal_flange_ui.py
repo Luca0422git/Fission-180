@@ -31,7 +31,8 @@ MODE_TEXT = {
     "or edges of a sheet metal body (edge flange).",
     "base": "Base flange: a plate of the rule's thickness.",
     "contour": "Contour flange: the line's sharp corners become bends of the rule's radius.",
-    "edge": "Edge flange: a bend and a wall on each picked edge.",
+    "edge": "Edge flange: a bend and a wall on each picked edge. The wall goes to the side of the "
+    "sheet you picked the edge on (Flip: the other side).",
 }
 OPERATIONS = [("New Body", "new_body"), ("New Component", "new_component"), ("Join", "join")]
 
@@ -367,6 +368,13 @@ class FlangePanel(Panel):
                     keys.add("corner3_radius")
         return keys
 
+    def _mode_text(self):
+        rule = self._rule(self.rule_name) if self.kind == "base" else None
+        if not rule:
+            return MODE_TEXT[self.kind]
+        thick = design_units.length_text(rule["thickness"], self.doc)
+        return "Base flange: a plate, %s thick by the rule." % thick
+
     def _update_visibility(self):
         shown = self._shown_keys()
         for key, (label, widget) in self.rows.items():
@@ -379,7 +387,7 @@ class FlangePanel(Panel):
             "bent out of the sheet."
             % (self._join_body().Label if self._join_body() is not None else "the body")
             if self.kind == "contour" and self.attached is not None
-            else MODE_TEXT[self.kind]
+            else self._mode_text()
         )
         offsets = self.options.get("width_type") == "two_offsets"
         for key, word in (("distance1", 1), ("width2", 2)):
@@ -864,6 +872,7 @@ class FlangePanel(Panel):
                     hide=False,  # the sketch stays in view while picking; OK hides it
                     offset_refs=self.offset_refs,
                     edge_operation=self.operation if self.kind == "edge" else "join",
+                    front=True,
                 )
                 self.made_with = made_with
             else:
@@ -879,6 +888,7 @@ class FlangePanel(Panel):
                     options=options,
                     target=self.to_object,
                     offset_refs=self.offset_refs,
+                    front=not self.editing,
                 )
                 if not self.to_object:
                     self.target.Target = None
@@ -1016,7 +1026,7 @@ class FlangePanel(Panel):
         edges = curves.refs_edges(self.refs)
         sketch = self.refs[0][0]
         normal = sketch.getGlobalPlacement().Rotation.multVec(App.Vector(0, 0, 1))
-        if self.options["flip"]:
+        if self.options["flip"] != (flange.front_side(self.target, sketch) < 0):
             normal = normal * -1.0
         start = edges[0].valueAt(edges[0].FirstParameter)
         if self.options["direction"] == "symmetric":

@@ -85,7 +85,8 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
 - A mesh body has no Physical Material here, so its mass is worked out as the default material (Steel).
 - Two big meshes that lie beside each other everywhere (a ball just inside another) are refused with the reason
   and a way round it: pick a corner.
-- Curvature patches need the next full build (core patch 14). The check `patch_curvature_with_a_weight` tests
+- **Found out later the same day: with core patch 14 OpenCASCADE still does not reach the curvature; it is
+  measured and refused now (`core-patches-round.md`).** It said here: curvature patches need the next full build (core patch 14). The check `patch_curvature_with_a_weight` tests
   the command itself as soon as FreeCAD has the patch; today it only confirms that the command says so. The
   weight's own rule is tested now, on a cap of a ball.
 - With Curvature and a weight under 0.25 the bend is less exact: about 4 % off at 0.17, 30 % at 0.1.

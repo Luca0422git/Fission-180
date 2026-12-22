@@ -14,8 +14,8 @@ Fission 180's tests (`expect` is what the answer must contain).
 - A construction plane, `"on": id` (from `construct_plane`: offset, at an angle, tangent,
   midplane, through three points...).
 
-A sketch on an origin plane with an offset stays where it is when the part changes; a sketch
-on a face follows the face. `get_sketch` reports the placement (origin, normal, x axis), so
+A sketch on an origin plane with a number as offset stays where it is when the part changes; an
+offset that is a parameter or a formula follows it, and a sketch on a face follows the face. `get_sketch` reports the placement (origin, normal, x axis), so
 you never have to guess a face sketch's axes.
 
 ## What can be drawn
