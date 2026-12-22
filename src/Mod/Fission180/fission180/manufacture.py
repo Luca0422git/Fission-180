@@ -37,7 +37,7 @@ import FreeCAD as App
 
 from . import bodies, edge_faces, log, os_files, warn
 from . import manufacture_core as core
-from . import manufacture_leads
+from . import manufacture_leads, manufacture_regions
 from . import manufacture_thread as thread_mill
 from . import merge_faces
 
@@ -935,10 +935,24 @@ def _material_outside(shape, wire_edges, z):
         if normal.Length < 1e-9:
             continue
         normal.normalize()
+        out, inn = None, None
         for sign in (1.0, -1.0):
             probe = point + normal * (0.05 * sign)
             if face.distToShape(Part.Vertex(V(probe.x, probe.y, z)))[0] > 1e-4:
-                return bool(shape.isInside(V(probe.x, probe.y, z + 0.05), 1e-5, False))
+                out = probe
+            else:
+                inn = probe
+        if out is None:
+            continue
+        if shape.isInside(V(out.x, out.y, z + 0.05), 1e-5, False):
+            return True
+        # nothing above the loop: a pocket's rim when the part is outside it, not inside, just
+        # below (before: the tool went round the outside of the rim, through the part)
+        under = [
+            bool(p is not None and shape.isInside(V(p.x, p.y, z - 0.05), 1e-5, False))
+            for p in (out, inn)
+        ]
+        return under == [True, False]
     return False
 
 
@@ -996,7 +1010,7 @@ def resolve(op, fr=None):
             base = _top_faces(fr)
         out["parts"] = [{"base": base}]
     elif kind == "contour2d":
-        out["parts"] = _contour_parts(fr, chosen)
+        out["parts"] = _contour_parts(fr, chosen, _diameter(options))
     elif kind in ("adaptive2d", "pocket2d", "pocket3d"):
         _faces_up(kind, chosen)
         parts = {}
@@ -1013,7 +1027,36 @@ def resolve(op, fr=None):
             else:
                 bottom = round(element.BoundBox.ZMin, 6)
             part = parts.setdefault(bottom, {"base": {}, "bottom": bottom, "side": "inside"})
+            if sub.startswith("Face") and kind != "pocket3d":
+                grown, opened = _open_pocket(fr, element.OuterWire, _diameter(options))
+                if grown is not None and opened:
+                    part.setdefault("areas", []).append(grown)
+                    continue
+            elif sub.startswith("Edge") and kind != "pocket3d":
+                part.setdefault("loose", {}).setdefault(index, []).append((sub, element))
+                continue
             part["base"].setdefault(index, []).append(sub)
+        for bottom, part in parts.items():
+            # picked edges: the floor inside each closed loop of them, whole where it is open
+            # (FreeCAD's pocket made nothing of a step's edges)
+            lowest = options["heights"]["bottom"]
+            deep = bottom + float(lowest["offset"]) if lowest["from"] == "selection" else None
+            for index, items in part.pop("loose", {}).items():
+                wires, left = _loops(items)
+                if left:
+                    raise CamError(
+                        "%s no closed loop: click the pocket's floor, or one edge of its outline "
+                        "(the click takes the whole loop)."
+                        % (
+                            "%s is" % left[0]
+                            if len(left) == 1
+                            else "%s are" % " and ".join(left[:3])
+                        )
+                    )
+                for wire in wires:
+                    face, _opened = _open_pocket(fr, wire, _diameter(options), deep)
+                    if face is not None:
+                        part.setdefault("areas", []).append(face)
         for bottom in sorted(parts, reverse=True):
             part = parts[bottom]
             part["base"] = [[i, subs] for i, subs in sorted(part["base"].items())]
@@ -1086,6 +1129,10 @@ def _check_chamfer_edges(fr, chosen):
         )
 
 
+def _diameter(options):
+    return float((options.get("tool") or {}).get("diameter") or 6.0)
+
+
 def _group(chosen):
     grouped = {}
     for index, sub, _element in chosen:
@@ -1116,7 +1163,66 @@ def _top_faces(fr):
     return base
 
 
-def _contour_parts(fr, chosen):
+def _half_open(fr, wire, z, diameter):
+    """2D Contour round a floor with a wall on some of its sides and none on others (a step
+    along the part's edge): its contour part, or None for any other loop. The tool follows the
+    walls from inside and goes round outside the open sides, clear of the part and, with little
+    stock there, of the stock (before: it went round the outside of the whole floor, through the
+    wall behind it)."""
+    if wire.BoundBox.ZLength > 1e-6:
+        return None
+    gap = _side_stock(fr)
+    reach = float(diameter) + 0.5 + (gap if gap <= 2.0 * diameter else 0.0)
+    try:
+        face, opened, walled = manufacture_regions.open_region(fr.shapes, wire, reach)
+    except Exception as exc:
+        log("manufacture: the open sides of a floor were not found: %s" % exc)
+        return None
+    if face is None or walled < 0.05 or opened < 0.05:
+        return None
+    return {
+        "base": [],
+        "areas": [face],  # (made for the toolpath: the engine gets it as a shape of its own)
+        "side": "inside",
+        "bottom": round(z, 6),
+        "closed": True,
+    }
+
+
+def _side_stock(fr):
+    """How far the stock stands out beside the part (mm), at most."""
+    m, s = fr.model_box, fr.stock_box
+    return max(0.0, m[0] - s[0], m[1] - s[1], s[3] - m[3], s[4] - m[4])
+
+
+def _open_pocket(fr, wire, diameter, bottom=None):
+    """A pocket's floor inside the loop `wire`, grown over its open sides so that the tool comes
+    in from outside and leaves nothing there: (the floor, True when a side is open)."""
+    gap = _side_stock(fr)
+    reach = diameter / 2.0 + min(gap, float(diameter))
+    try:
+        face, opened, _walled = manufacture_regions.open_region(fr.shapes, wire, reach, bottom)
+    except Exception as exc:
+        log("manufacture: the open sides of a floor were not found: %s" % exc)
+        return None, False
+    return face, opened >= 0.05
+
+
+def _loops(items):
+    """Picked edges [(name, edge)] as closed loops: ([wire], [the names that close none])."""
+    import Part
+
+    wires, left = [], []
+    for edges in Part.sortEdges([e for _n, e in items]):
+        wire = Part.Wire(edges)
+        if wire.isClosed() and wire.BoundBox.ZLength < 1e-6:
+            wires.append(wire)
+        else:
+            left += [n for n, e in items if any(e.isSame(o) for o in edges)]
+    return wires, left
+
+
+def _contour_parts(fr, chosen, diameter=6.0):
     import Part
 
     parts = []
@@ -1130,6 +1236,10 @@ def _contour_parts(fr, chosen):
                     "%s is not a flat face at right angles to the tool: for a contour pick a flat "
                     "face or the edges to follow." % sub
                 )
+            half = _half_open(fr, element.OuterWire, z, diameter)
+            if half is not None:
+                parts.append(half)
+                continue
             inside = _material_outside(shape, element.OuterWire.Edges, z)
             parts.append(
                 {
@@ -1166,6 +1276,10 @@ def _contour_parts(fr, chosen):
             try:
                 wire = Part.Wire(Part.__sortEdges__(edges))
                 closed = wire.isClosed()
+                half = _half_open(fr, wire, z, diameter) if closed else None
+                if half is not None:
+                    parts.append(half)
+                    continue
                 if closed and _material_outside(shape, edges, z):
                     side = "inside"
             except Exception:
@@ -1775,16 +1889,20 @@ ENGINE_VERSION = 2
 # mill: too deep). drill 2: the cycle starts over the stock when the Feed Height is inside it.
 # parallel 3: its heights found every d / 12 (d / 6 cut a dish's rim; manufacture_core
 # parallel_sample). slot 2: each pick its own slot (FreeCAD's Slot read the first two only).
+# contour2d 3, pocket2d 2, adaptive2d 2: floors open on a side and pockets picked at their rim
+# (manufacture_regions). bore / circular 3: Stock to Leave leaves stock (it cut into the wall).
 KIND_VERSIONS = {
     "chamfer2d": 2,
     "drill": 2,
     "parallel": 3,
     "slot": 2,
     "contour3d": 2,
-    "contour2d": 2,
-    "bore": 2,
-    "circular": 2,
+    "contour2d": 3,
+    "bore": 3,
+    "circular": 3,
     "face": 2,
+    "pocket2d": 2,
+    "adaptive2d": 2,
 }
 
 
@@ -1922,6 +2040,7 @@ class Run:
         if fr.stock_solid is not None:
             fr.stock_solid.exportBrep(os.path.join(self.folder, "stock.brep"))
             job["stock"]["file"] = "stock.brep"
+        files = []
         for op in self.ops:
             data = op_data(op)
             self._keys[op.Name] = fingerprint(op, self.setup)
@@ -1933,6 +2052,14 @@ class Run:
             key = "t%d" % len(job["tools"])
             job["tools"][key] = _engine_tool(data["options"])
             self._planned[op.Name] = planned
+            for part in planned["parts"]:  # (areas and curves made for the toolpath: files)
+                names = []
+                for shape in part.get("areas") or []:
+                    if shape not in files:
+                        files.append(shape)
+                        shape.exportBrep(os.path.join(self.folder, "area_%d.brep" % len(files)))
+                    names.append("area_%d.brep" % (files.index(shape) + 1))
+                part["areas"] = names
             job["operations"].append({"id": op.Name, "tool": key, "parts": planned["parts"]})
         if self.post_spec is not None:
             items = []

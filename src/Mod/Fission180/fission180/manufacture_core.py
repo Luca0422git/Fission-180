@@ -2021,6 +2021,7 @@ def engine_plan(kind, options, env):
             "module": module or info["engine"],
             "props": merged,
             "base": source.get("base") or [],
+            "areas": list(source.get("areas") or []),  # shapes made for it (manufacture.py)
             "locations": source.get("locations") or [],
             "dressups": dressups or [],
             "label": info["title"],
@@ -2283,7 +2284,9 @@ def engine_plan(kind, options, env):
                     "StepOver": 100 if kind == "bore" else percent(stepover(options), d),
                     "StartSide": "Inside",
                     "CutMode": "Climb" if climb else "Conventional",
-                    "OffsetExtra": -radial,
+                    # (FreeCAD takes it off the hole's radius: more is a smaller hole. It adds
+                    # it to the inner radius too: the engine takes that back, _helix_middle)
+                    "OffsetExtra": radial,
                 },
                 source,
             )

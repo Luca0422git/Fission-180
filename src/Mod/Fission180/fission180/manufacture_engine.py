@@ -119,6 +119,26 @@ def _set(obj, name, value):
     return True
 
 
+def _helix_middle(module):
+    """FreeCAD's Helix with an Extra Offset (Bore, Circular with Stock to Leave) makes the hole
+    smaller by it and leaves a pin of that radius standing in the middle: the innermost circle
+    is put back where it is without an offset."""
+    generator = module.helix
+    if getattr(generator, "_fission180", False):
+        return
+    real = generator.generate
+
+    class _Helix:
+        _fission180 = True
+
+        @staticmethod
+        def generate(**args):
+            args["inner_radius"] = 0.0
+            return real(**args)
+
+    module.helix = _Helix
+
+
 def _has_cut(path):
     for command in path.Commands:
         if command.Name in (
@@ -149,6 +169,7 @@ class Engine:
         self.job = None
         self.models = []
         self.controllers = {}
+        self.areas = {}  # file -> its feature (areas made for the toolpaths)
         self.chooser = _Chooser()
 
     # -- the FreeCAD job -----------------------------------------------------------------
@@ -256,6 +277,8 @@ class Engine:
 
     # -- one operation -------------------------------------------------------------------
     def _base(self, part):
+        import Part
+
         base = []
         for index, subs in part.get("base") or []:
             clone = self.clones[int(index)]
@@ -265,6 +288,19 @@ class Engine:
                     if sub.startswith(prefix) and int(sub[len(prefix) :]) > n:
                         raise ValueError("%s is not on the model any more" % sub)
             base.append((clone, tuple(subs)))
+        for name in part.get("areas") or []:
+            # (a flat area or curves Fission 180 made for this toolpath: manufacture_regions)
+            feature = self.areas.get(name)
+            if feature is None:
+                shape = Part.Shape()
+                shape.importBrep(os.path.join(self.folder, name))
+                feature = self.doc.addObject("Part::Feature", "Area%d" % len(self.areas))
+                feature.Shape = shape
+                self.areas[name] = feature
+            kind, count = "Face", len(feature.Shape.Faces)
+            if not count:
+                kind, count = "Edge", len(feature.Shape.Edges)
+            base.append((feature, tuple("%s%d" % (kind, i + 1) for i in range(count))))
         return base
 
     def _dressup(self, spec, base_op):
@@ -359,6 +395,8 @@ class Engine:
             op.Locations = [App.Vector(float(x), float(y), 0.0) for x, y in part["locations"]]
         for name, value in (part.get("props") or {}).items():
             _set(op, name, value)
+        if part["module"] == "Helix":
+            _helix_middle(module)
         put_back = self._wide_scan(op, controller, part.get("scan_margin"), part["module"])
         try:
             self.doc.recompute()
