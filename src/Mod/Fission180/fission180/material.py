@@ -807,6 +807,17 @@ def _rule_key(body):
         return None
 
 
+def _copied(body):
+    """The body a linked copy repeats (None: no copy). A screw's copies are made before the
+    screw has its material: they were listed as Steel (default)."""
+    try:
+        from . import instances
+
+        return instances.source_body(body)
+    except Exception:
+        return None
+
+
 def effective(body):
     """(label, density kg/mm^3) the body counts with: its material, or the default material
     (Steel unless the Preferences say otherwise) while it is still on FreeCAD's Default."""
@@ -819,6 +830,9 @@ def effective(body):
     except Exception:
         uuid = ""
     if uuid == FREECAD_DEFAULT_UUID or not name or name == "Default":
+        original = _copied(body)
+        if original is not None:
+            return effective(original)
         ruled = _rule_key(body)
         if ruled:
             return entry(ruled)["label"], density_of(ruled)

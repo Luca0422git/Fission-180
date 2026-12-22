@@ -531,16 +531,22 @@ def screwed(agent):
     steps = [
         {"kind": "box", "length": 40, "width": 40, "height": 20, "name": "Block"},
         {"face": dict(UP), "at": [10, 10, 20], "diameter": 2.5, "depth": 15},
-        {"standard": "iso4762", "size": "3", "length": 10, "name": "Screw"},
+        {"face": dict(UP), "at": [10, 30, 20], "diameter": 2.5, "depth": 15},
+        {"standard": "iso4762", "size": "3", "length": 10, "similar": True, "name": "Screw"},
     ]
-    steps[2]["edge"] = {"type": "circle", "radius": 1.25, "near": [10, 10, 20], "count": 1}
-    calls = [{"tool": t, "args": s} for t, s in zip(("primitive", "hole", "insert_hardware"), steps)]
+    steps[3]["edge"] = {"type": "circle", "radius": 1.25, "near": [10, 10, 20], "count": 1}
+    tools = ("primitive", "hole", "hole", "insert_hardware")
+    calls = [{"tool": t, "args": s} for t, s in zip(tools, steps)]
     a.call("run_steps", {"steps": calls})
     text = text_of(a.call("check_design"))
     data = json_of(a.call("check_design")) or {}
     a.check("a screw in its pilot hole is no clash", data.get("ok") is True, data.get("problems"))
     a.check("... and it is said", "Screw in Block" in str(data.get("notes")), data.get("notes"))
-    a.check("... in few words", len(text) < 1000, len(text))
+    screws = [b for b in data.get("bodies") or () if "Screw" in b["label"]]
+    a.check("both holes have their screw", len(screws) == 2, [b["label"] for b in screws])
+    kinds = {b.get("material") for b in screws}
+    a.check("a screw's copies are of its material", kinds == {"Steel"}, sorted(map(str, kinds)))
+    a.check("... in few words", len(text) < 1300, len(text))
     clash = {"kind": "box", "x": 30, "y": 30, "length": 30, "width": 30, "height": 30}
     a.call("primitive", dict(clash, operation="new_body", name="Clash"))
     data = json_of(a.call("check_design")) or {}
@@ -549,6 +555,39 @@ def screwed(agent):
         len(data.get("problems") or ()) == 1 and "Clash" in data["problems"][0],
         data.get("problems"),
     )
+
+
+def picks_and_places(agent):
+    """A sketch's curve as a construction pick; a step made anew tells its new id; the tree
+    gives a moved component's body where it stands (2026-12-22)."""
+    a = agent
+    a.call("new_design", {"name": "Picks"})
+    line = {"plane": "XZ", "name": "Rail", "geometry": [{"line": [0, 0, 0, 40]}]}
+    a.call("create_sketch", line)
+    pick = {"preset": "PlaneAlongPath", "refs": [{"sketch": "Rail", "at": [0, 0]}], "fraction": 0.5}
+    a.call("construct_plane", dict(pick, name="Halfway"))
+    a.call("create_sketch", {"plane": "Halfway", "name": "Disc", "geometry": [{"circle": [0, 0, 5]}]})
+    text = text_of(a.call("extrude", {"profile": "Disc", "distance": 2, "name": "Slice"}))
+    a.check("a plane half way along a sketched line", "x 2 mm from (-5, -5, " in text, text)
+    missing = dict(pick, refs=[{"sketch": "Rial", "at": [0, 0]}])
+    text = text_of(a.call("construct_plane", missing, expect_error=True))
+    a.check("a sketch that is not there: the nearest is named", "Rail" in text, text)
+    a.call("new_component", {"label": "Arm"})
+    a.call("primitive", {"kind": "box", "length": 10, "width": 10, "height": 10, "name": "Fist"})
+    a.call("move_copy", {"components": ["Arm"], "dx": 100})
+    rows = [r for r in _rows(json_of(a.call("get_design")) or {}) if r.get("label") == "Fist"]
+    box = (rows or [{}])[0].get("bbox_mm") or [0]
+    a.check("the tree gives a moved part where it stands", abs(box[0] - 100) < 0.01, rows)
+
+
+def _rows(node):
+    """Every row of an answer, however deep."""
+    if isinstance(node, dict):
+        yield node
+        node = list(node.values())
+    if isinstance(node, list):
+        for child in node:
+            yield from _rows(child)
 
 
 def long_run(agent):
@@ -795,6 +834,7 @@ def run_over_mcp(command, out_dir=None):
         one_call(agent)
         hinge(agent)
         screwed(agent)
+        picks_and_places(agent)
         plastic_part(agent)
         long_run(agent)
         if agent.ids.get("file"):

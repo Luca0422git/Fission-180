@@ -794,17 +794,20 @@ def _threads_biting(doc, solid, pairs):
     """[(screw's label, other's label)] of the overlaps that are only a screw's thread in the
     wall of its hole: a ring as wide as the screw outside and wider than its core inside. One
     without a hole overlaps with its whole body and stays a problem."""
-    from ... import hardware, hardware_core
+    from ... import components, hardware, hardware_core
 
     wide = {}  # label -> the nominal diameters of the hardware bodies of that name
     for step in hardware.steps(doc):
         try:
-            body, options = hardware.body_of(step), hardware.load_meta(step).get("options", {})
+            screws, options = [hardware.body_of(step)], hardware.load_meta(step).get("options", {})
+            for part in hardware.occurrences(step)[1:]:  # (its further places: linked copies)
+                screws += components.bodies_in(doc, part)
             across = hardware_core.thread_diameter(options.get("standard"), options.get("size"))
         except Exception:
             continue
-        if body in solid and across:
-            wide.setdefault(body.Label, set()).add(round(float(across), 6))
+        for body in screws:
+            if body in solid and across:
+                wide.setdefault(body.Label, set()).add(round(float(across), 6))
     found = []
     for first, second, _volume, common in pairs:
         for screw, other in ((first, second), (second, first)):

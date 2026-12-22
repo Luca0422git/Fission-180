@@ -22,6 +22,7 @@ EDGES = {"parallel": [0, 0, 1], "count": 4}
 # call an app had to make again.
 READ = [
     ("create_sketch", {"plane": "Top", "geometry": [{"rect": [0, 0, 4, 3]}]}, {"plane": "XY"}),
+    ("create_sketch", {"plane": "Half", "geometry": [{"circle": [0, 0, 3]}]}, {"on": "Half"}),
     (
         "create_sketch",
         {"plane": "xy", "geometry": '[{"rect": [0, 0, 4, 3]}]'},

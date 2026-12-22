@@ -928,7 +928,19 @@ def _picture(args, _notes):
     return dict(out, width=int(size[0]), height=int(size[1]))
 
 
+def _create_sketch(args, _notes):
+    """create_sketch {"plane": "Halfway"}: a plane that is none of the origin's three is a
+    construction plane, which goes in `on`."""
+    plane = args.get("plane")
+    if not isinstance(plane, str) or not plane.strip() or "on" in args or "face" in args:
+        return args
+    if _enum(plane, kit.PLANES) in kit.PLANES or _plain(plane) in WORDS or args.get("offset"):
+        return args
+    return dict({k: v for k, v in args.items() if k != "plane"}, on=plane)
+
+
 BEFORE = {
+    "create_sketch": _create_sketch,
     "joint": _joint,
     "as_built_joint": _joint,
     "edit_step": _edit_step,
