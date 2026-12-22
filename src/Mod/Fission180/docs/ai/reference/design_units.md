@@ -25,6 +25,30 @@ A plain sentence. The example below shows a real one.
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 
+## Example 1: the open design in inches; no size changes
+
+Starting from this design (made by these calls):
+
+```json
+[
+  {"tool": "new_design", "args": {"name": "Example"}},
+  {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40], "name": "base"}]}},
+  {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10}}
+]
+```
+
+The call:
+
+```json
+{"tool": "design_units", "args": {"units": "in"}}
+```
+
+The answer:
+
+```text
+Example is in in: the person reads and types in; a length given as a text without a unit is in in, a number given to a tool stays millimetres. No size changed.
+```
+
 ## More argument examples
 
 - the design in inches:
