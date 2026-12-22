@@ -103,7 +103,8 @@ On the last code, unless it says otherwise:
   all PASS. Earlier in the work: drawing_new, drawing2_views, drawing_reopen, drawing_update, vr_menus,
   vr_panels: PASS.
 - `--only gui-base`: `all passed`. `--only golden`: `golden summary: {'pass': 720, 'xfail': 2}`.
-- `--only headless`: @@HEADLESS@@
+- `--only headless`: `all passed` (`headless summary: 1114 calls, 0 failed, 227 tools called, 0 missing`;
+  docs 263 items, agent 81 checks, rebuild 178 checks, recognize 71 parts: 0 failed).
 - Unit suite without FreeCAD: 7,053 tests, 6 not green, all because generated files are not committed
   here (`test_ai_docs_contract` 5, `test_parity` 1: the checklist). With the two generators run they
   passed; the generated files were then put back.
