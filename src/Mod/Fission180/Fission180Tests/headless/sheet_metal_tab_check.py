@@ -890,19 +890,23 @@ def lid_from_either_side():
                 ("X", box.XMin), ("X", box.XMax), ("Y", box.YMin), ("Y", box.YMax)))
             and abs(e.Vertexes[0].Z) < 1e-6 and abs(e.Vertexes[1].Z) < 1e-6)
 
-    sizes = [_flat(face) for face in (top, under)]
+    sizes, wide = [], []
+    for face in (top, under):
+        sizes.append(_flat(face))
+        wide.append(walls())
     bend = math.pi / 2 * 1.44
     want = (82.8 - 4 + 2 * bend + 20, 122.8 - 4 + 2 * bend + 20, 4)
     _print(all(all(abs(a - b) < 1e-3 for a, b in zip(got, want)) for got in sizes),
            "a lid laid flat from either side: %s (by hand %s)" % (sizes, want))
+    # (the inside of the corner, and half the 1 mm gap across it, at each end)
+    ends = [round(v - 2 * (1 + math.sqrt(0.5)), 4) for v in (82.8, 82.8, 122.8, 122.8)]
+    _print(wide == [ends, ends], "...its side walls too: %s (by hand %s)" % (wide, ends))
     _call("get_step", step="FlatPattern1")
     face = _data().get("definition", {}).get("face", {})
     _print(face.get("normal") == [0, 0, -1] and bool(face.get("pick")),
            "...get_step says the face: %s" % face)
-    inside = walls()
     ok = _call("edit_step", step="FlatPattern1", set={"face": top})
-    _print(ok is not None and walls() == inside and len(inside) == 4,
-           "...laid from the other side by edit_step: walls %s, %s" % (walls(), inside))
+    _print(ok is not None and walls() == ends, "...laid from the other side by edit_step")
     _call("edit_step", step="FlatPattern1", set={"face": face["pick"]})
     _call("get_step", step="FlatPattern1")
     _print(_data()["definition"]["face"]["normal"] == [0, 0, -1], "...and back, by what it said")
