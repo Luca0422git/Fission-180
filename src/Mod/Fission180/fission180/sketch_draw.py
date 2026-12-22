@@ -199,12 +199,14 @@ class Geometry:
         changes), without reading the sketch again."""
         return self.types.get(geo, "")
 
-    def curve_at(self, raw, tol, kinds=None, own=False):
+    def curve_at(self, raw, tol, kinds=None, own=False, only=None):
         """(geo, distance) of the curve nearest to raw within tol, or None. `kinds`:
         TypeIds the curve must have (None: any); `own`: only the sketch's own curves (a
-        line lying on an axis is the line, not the axis)."""
+        line lying on an axis is the line, not the axis); `only`: that curve alone."""
         best = None
         for geo, curve in self.hits:
+            if only is not None and geo != only:
+                continue
             if own and geo < 0:
                 continue
             if kinds is not None and self.type_of(geo) not in kinds:
@@ -1174,6 +1176,8 @@ class DrawTool:
         # Luca on the Quest); never for the mouse (pointer.in_event)
         self._held_snap = None
         self._held_grid = None
+        self._held_result = None  # the guide or direction it was on (sketch_infer_core.Options.held)
+        self._held_curve = None  # the curve it was on
 
     # -- life cycle --------------------------------------------------------------------------
     def start(self):
@@ -1473,7 +1477,7 @@ class DrawTool:
             view = self._view(obj, event)
             snap = self.snap_for(view, event) if view is not None else pressed[1]
             # (the click is placed: the next point is caught afresh, never held on this one)
-            self._held_snap = self._held_grid = None
+            self._held_snap = self._held_grid = self._held_result = self._held_curve = None
             moved = (event.position() - pressed[0]).manhattanLength() if view is not None else 0
             if double and moved <= 4 and self.chain_double_click():
                 return True
@@ -1606,13 +1610,14 @@ class DrawTool:
         """Where a point at `raw` goes (Snap)."""
         from . import sketch_infer
 
-        held_snap, held_grid = None, None
+        held_snap = held_grid = held_result = held_curve = None
         reach = snap_pixels(getattr(self, "_ratio", 1.0)) * px
         moving = icore.moving_on(raw, getattr(self, "_last_raw", None), reach)
         self._last_raw = raw
         if pointer.in_event() and not moving:  # (the VR laser at rest: sketch_infer's hold)
             held_snap, held_grid = getattr(self, "_held_snap", None), getattr(self, "_held_grid", None)
-        self._held_snap = self._held_grid = None
+            held_result, held_curve = getattr(self, "_held_result", None), getattr(self, "_held_curve", None)
+        self._held_snap = self._held_grid = self._held_result = self._held_curve = None
         if ctrl and sketch_infer.setting("CtrlFree"):
             return Snap(raw, raw, free=True)
         geo = self.geometry()
@@ -1634,10 +1639,19 @@ class DrawTool:
             parallel=False,
             grid=sketch_infer._grid_size(self.session),
             grid_reach=sketch_infer.grid_reach(px),
+            held=held_result,
+            held_grid=held_grid,
         )
+        opt.held_margin = icore.grid_hold_margin(opt.grid, opt.grid_reach, reach)
         enabled = sketch_infer.setting("Enabled")
-        on_curve = geo.curve_at(raw, pick)
+        on_curve, aimed = geo.curve_at(raw, pick), raw
+        if on_curve is None and held_curve is not None:
+            # just out of reach of the curve it was on: still on it (a trembling hand)
+            wide = geo.curve_at(raw, pick * icore.RELEASE, only=held_curve)
+            if wide is not None:
+                on_curve, raw = wide, project_on(self.sketch, held_curve, raw)
         if on_curve is not None:
+            self._held_curve = on_curve[0]
             if start is not None and enabled:
                 result = icore._ends_on_line(raw, start, geo.lines, pick, px, opt)
                 curve = on_curve[0]
@@ -1652,16 +1666,18 @@ class DrawTool:
                     result, curve = met, geo.hits[met.on_curve][0]
                 if result is not None:
                     result.start = start
-                    return Snap(result.point, raw, curve=curve, result=result)
+                    self._held_result = result
+                    return Snap(result.point, aimed, curve=curve, result=result)
             point = project_on(self.sketch, on_curve[0], raw)
-            point = self._grid_along(on_curve[0], point, opt.grid, opt.grid_reach)
-            return Snap(point, raw, curve=on_curve[0])
+            point = self._grid_along(on_curve[0], point, opt)
+            return Snap(point, aimed, curve=on_curve[0])
         if enabled:
             keys = [k for k in self.acquired if k in geo.keyed]
             anchors = [s.point for s in self.snaps]
             acquired = [(k, geo.keyed[k]) for k in keys]
             result = icore.infer(raw, start, acquired, geo.lines, [], [], px, opt, (), anchors)
             if result is not None:
+                self._held_result, self._held_grid = result, result.beside_grid
                 return Snap(result.point, raw, result=result)
         grid, reach = opt.grid, opt.grid_reach
         if grid and reach == icore.FULL:
@@ -1669,17 +1685,17 @@ class DrawTool:
             if beside is not None:
                 return Snap(beside[1], raw, curve=beside[0])
         point = (icore.grid_snap(raw[0], grid, reach), icore.grid_snap(raw[1], grid, reach))
-        margin = icore.grid_hold_margin(grid, reach, snap_pixels(getattr(self, "_ratio", 1.0)) * px)
-        held = icore.grid_held(raw, held_grid, grid, reach, margin)
+        held = icore.grid_held(raw, held_grid, grid, reach, opt.held_margin)
         if held is not None:
             point = held.point
         self._held_grid = [(axis, point[axis]) for axis in (0, 1) if point[axis] != raw[axis]] or None
         return Snap(point, raw)
 
-    def _grid_along(self, geo, point, grid, reach):
+    def _grid_along(self, geo, point, opt):
         """A point on an axis or a level / upright line, at the grid line that crosses it
         there (within the grid's reach), as FreeCAD's own tools put it: a circle from -20 to
         20 on the X axis was 40.09 across. Any other curve: the point as it is."""
+        grid, reach = opt.grid, opt.grid_reach
         if not grid:
             return point
         for g, curve in self.geometry().hits:
@@ -1690,9 +1706,11 @@ class DrawTool:
                 other = 1 - axis
                 if abs(a[other] - b[other]) > 1e-9:
                     continue
-                at = icore.grid_snap(point[axis], grid, reach)
+                at = icore.held_line(point[axis], axis, opt.held_grid, grid, reach, opt.held_margin)
+                at = icore.grid_snap(point[axis], grid, reach) if at is None else at
                 if geo not in (-1, -2) and not min(a[axis], b[axis]) <= at <= max(a[axis], b[axis]):
                     return point
+                self._held_grid = [(axis, at)]
                 return (at, point[1]) if axis == 0 else (point[0], at)
         return point
 
