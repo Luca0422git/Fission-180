@@ -270,8 +270,11 @@ class EscapeCancels:
         self.shortcut.activated.connect(self._pressed)
 
     def _pressed(self):
+        from . import behind
         from .compat import QtCore
 
+        if behind.out_of_sight():  # (Esc on Home cancelled a dialog nobody saw)
+            return
         QtCore.QTimer.singleShot(0, self._cancel)
 
     def press(self):

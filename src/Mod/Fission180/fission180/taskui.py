@@ -1552,6 +1552,12 @@ def sketch_open():
         return False
 
 
+def _out_of_sight():
+    from . import behind
+
+    return behind.out_of_sight()
+
+
 def _typing_somewhere():
     """True when a text field (a dialog field, a value box) has the keyboard: the keys are
     its, never ours."""
@@ -1621,6 +1627,8 @@ class TypeOverView:
             if panel is None or getattr(panel, "_closed", True):
                 return False
             if not isinstance(event, QtGui.QKeyEvent):
+                return False
+            if _out_of_sight():  # (a "7" typed on Home went into the dialog of the design behind)
                 return False
             if self.on_their_way:
                 return self._follow(event)

@@ -20,6 +20,12 @@ shortcuts, read through web search on 2026-12-22 (the pages themselves cannot be
 | V, Shift+J, Ctrl+[, Ctrl+], Ctrl++, Ctrl+- | Toggle Visibility, As-built Joint, workspace up / down, zoom (Autodesk) | nothing | fixed (D, E, F) |
 | T, O, P outside a sketch; J with one body | says what is missing | "it needs something selected or another kind of design" | fixed: "Trim works inside a sketch: ...", "Joint cannot start now. Needs two bodies or components in the design." (C, F) |
 | Delete right after New design | "select what to delete" | FreeCAD had left the new, empty body selected: Delete took it away | fixed (B) |
+| Close a design with changes (tab's x, the window's x) | asks, by name | "Untitled has never been saved. Save it before it closes?" with Save..., Don't Save, Cancel; one question a design; Cancel keeps the rest open | ok |
+| Extrude open, a click on the Home tab | the dialog goes with its design | it stayed over Home, on the AI panel; a number typed on Home went into it and brought its design back; Esc cancelled it | fixed (`tabs_left_behind` A) |
+| Extrude open, a click on another design's tab | the dialog waits in its design (as decided for `revolve_qa_more` P12) | it stood over the other design: numbers and Esc went to it, a number brought its design back | fixed: it goes and comes back with its design; a command started in the other design finishes it first (B). What Fusion does here is not confirmed |
+| A sketch open, another design's tab | the sketch waits in its design | the Sketch Palette and the SKETCH tab stood over the design with no sketch | fixed: they go and come back with it (C) |
+| The tab's text | the design's name | "Untitled : 1" (FreeCAD's window number) | fixed: the number only when a design has two windows |
+| Right-click menu's list | Select Other (G-90) | missing | added: what is under the spot that was right-clicked |
 | Shift+H (Autodesk Assistant), Ctrl+Alt+A (comments) | need Autodesk's cloud | nothing | left out |
 | Ctrl+W | not in Autodesk's list | nothing | left as it is |
 | `drawing_deleted_hole`: "said in one plain sentence []" (GitHub, run 51024792666) | - | the test: the sentence comes with the sheet's later look (up to 1.5 s after the hole went), the check did not wait for it | fixed: the step waits for the sentence |

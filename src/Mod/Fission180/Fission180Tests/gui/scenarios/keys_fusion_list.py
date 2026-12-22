@@ -47,7 +47,7 @@ def height():
 
 def tab():
     bar = h.document_tabs()
-    return bar.tabText(bar.currentIndex()).split(" : ")[0]
+    return bar.tabText(bar.currentIndex()).rstrip("*")
 
 
 def setup():
