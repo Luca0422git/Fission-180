@@ -77,8 +77,6 @@ def solve(sketch):
             import FreeCAD as App  # (here: what plans without FreeCAD imports this file too)
 
             _state["observer"] = _Observer()
-            import FreeCAD as App  # (not above: the unit tests load this file without it)
-
             App.addDocumentObserver(_state["observer"])
         key = _key(sketch)
         known = _known.pop(key, None)
