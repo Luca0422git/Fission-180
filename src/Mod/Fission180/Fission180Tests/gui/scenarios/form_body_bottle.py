@@ -159,5 +159,6 @@ h.run("form_body_bottle", [
     a_top, a_top_edge, a_ok, a_bottom, a_bottom_edge, a_ok, a_flat, a_rim, a_ok,
     b_edit, b_upper, b_pull, b_lower, b_pull, b_ok,
     c_bridge, c_under, c_turn, c_next, c_ok, d_shape,
-    *fb.after("bottle", (11.5, -27.7, 0), 2, (-5, -5, 5, 5), 150, [d_face, d_pull], view="below"),
+    *fb.after("bottle", (11.5, -27.7, 0), 2, (-5, -5, 5, 5), 150, [d_face, d_pull], view="below",
+              shell=((-12, 0, 0), "below", 2)),
 ], paced_by="state")  # fmt: skip

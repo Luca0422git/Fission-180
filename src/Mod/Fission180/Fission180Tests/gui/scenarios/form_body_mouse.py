@@ -110,5 +110,6 @@ h.run("form_body_mouse", [
     *f.make("Box", {"length": 100.0, "width": 60.0, "height": 30.0, "length_faces": 4}),
     b_mirror, b_first, b_second, b_ok, c_edit, c_back, c_up, c_front, c_down, c_ok,
     d_crease, d_pick, d_ok, d_done,
-    *fb.after("mouse", (12, -30, 0), 1.5, (22, -4, 38, 4), 60, [e_face, e_pull]),
+    *fb.after("mouse", (12, -30, 0), 1.5, (22, -4, 38, 4), 60, [e_face, e_pull],
+              shell=((-20, 0, 0), "below", 2)),
 ], paced_by="state")  # fmt: skip

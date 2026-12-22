@@ -90,5 +90,6 @@ h.run("form_body_chair", [
     s.new_design("FormChair"), a_open,
     *f.make("Plane", {"length": 100.0, "width": 100.0, "length_faces": 4, "width_faces": 4}),
     b_edit, b_line, b_up, b_seat, b_down, b_ok, c_thicken, c_body, c_type, c_ok, d_shape,
-    *fb.after("chair", (50, 0, 4), 1, (0, -8, 12, 8), 40, [d_face, d_pull]),
+    *fb.after("chair", (50, 0, 4), 1, (34, -34, 46, -22), 40, [d_face, d_pull],
+              shell=((50, 25, 2), "viewIsometric", 0.8)),
 ], paced_by="state")  # fmt: skip

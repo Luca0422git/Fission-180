@@ -509,9 +509,12 @@ class _Mesh:
 
     # ---------------------------------------------------------------- every line to its end
     def run_on(self):
-        """Every line that ends in a T point goes on until none is left."""
+        """Every line that ends in a T point goes on until none is left: the newest first, so a line
+        goes all the way before the next one starts. In turns, two lines that cross again on the far
+        side of the body would each wait for the other there, and the surface moved (0.02 mm on a box
+        of 20)."""
         while self.tees:
-            self.go_on(next(iter(self.tees)))
+            self.go_on(next(reversed(self.tees)))
 
     def go_on(self, point):
         """The line that ends in this T point goes on through one face, others it needs before it."""

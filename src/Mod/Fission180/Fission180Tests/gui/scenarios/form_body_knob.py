@@ -110,5 +110,6 @@ h.run("form_body_knob", [
                          "symmetry": "Circular", "symmetric_faces": 6}),
     b_top, b_top_edge, b_ok, b_bottom, b_bottom_edge, b_ok, b_flat, b_rim, b_ok,
     c_edit, c_point, c_push, c_ok, d_shape,
-    *fb.after("knob", (5.2, -19.3, 0), 1, (-3, -3, 3, 3), 12, [d_face, d_pull], view="below"),
+    *fb.after("knob", (5.2, -19.3, 0), 1, (-3, -3, 3, 3), 12, [d_face, d_pull], view="below",
+              shell=((-10, 0, 0), "below", 1.5)),
 ], paced_by="state")  # fmt: skip

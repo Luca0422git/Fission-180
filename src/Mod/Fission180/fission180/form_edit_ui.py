@@ -270,7 +270,7 @@ class EditFormPanel(taskui.Panel):
         if held & QtCore.Qt.AltModifier:
             keep = bool(held & QtCore.Qt.ControlModifier)
             try:
-                cage, after = core.pull_out(self.start.copy(self.mover.points(self.values)), self.held, keep)
+                cage, after = core.pull_out(self.mover.cage(self.values), self.held, keep)
             except fc.FormError as exc:
                 self.message.setText("⚠ %s" % exc)
             else:
@@ -312,7 +312,7 @@ class EditFormPanel(taskui.Panel):
 
     def _commit(self):
         """A move is over: one step of the dialog's own Undo."""
-        cage = self.start.copy(self.mover.points(self.values))
+        cage = self.mover.cage(self.values)
         self._remember(self.before)
         self.before = None
         self._take(cage)

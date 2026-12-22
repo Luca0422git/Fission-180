@@ -58,10 +58,11 @@ def nearest_edge(where):
     return min(found, key=lambda one: one[0])[1][0][0]
 
 
-def after(name, edge, radius, rect, depth, pull, view="viewIsometric", hole=None):
-    """Steps: Finish Form; a fillet of `radius` on the edge nearest to `edge`; a rectangle (x0, y0,
-    x1, y1) on the XY plane cut `depth` deep; 3D Print to a file; the form again from the timeline,
-    `pull(keep)` in it (the cage's own steps), Finish Form."""
+def after(name, edge, radius, rect, depth, pull, view="viewIsometric", shell=None):
+    """Steps: Finish Form; a fillet of `radius` on the edge nearest to `edge`; a Shell (shell: the place
+    of the face that is taken away, the view it is seen from, the wall); Export as STL; a rectangle (x0,
+    y0, x1, y1) on the XY plane cut `depth` deep; 3D Print to a file; the form again from the timeline,
+    `pull` in it (the cage's own steps), Finish Form."""
     keep = {}
 
     def finish():
@@ -97,6 +98,60 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", hole=None
         h.check("rounded", solid().Shape.isValid() and abs(keep["fillet"] - keep["form"]) > 0.05,
                 (keep["form"], keep["fillet"]))  # fmt: skip
         h.check("nothing wrong after the fillet", not wrong_steps(), wrong_steps())
+
+    def shell_open():
+        look_from(shell[1])
+        Gui.Selection.clearSelection()
+        h.ribbon("Shell")
+
+    def shell_pick():
+        h.click(V(*shell[0]))
+
+    def shell_type():
+        panel = b.active_panel()
+        h.check("a face picked for the Shell", panel is not None and panel.has_picks())
+        if name != "chair":  # (the fillet joins everything smoothly: all faces would be taken away)
+            s.toggle(panel.tangent)
+            h.check("Tangent Chain off: that face alone", len(panel.names()) == 1, panel.names())
+        b.type_into(b.task_spinboxes()[0], "%g" % shell[2])
+
+    def shell_ok():
+        h.caught_up(b.active_panel())
+        h.shot("shell")
+        h.task_button("OK")
+
+    def shelled():
+        now = solid().Shape
+        h.check("hollow", now.isValid() and len(now.Solids) == 1 and now.Volume < keep["fillet"] * 0.7,
+                (keep["fillet"], now.Volume))  # fmt: skip
+        h.check("nothing wrong after the shell", not wrong_steps(), wrong_steps())
+        keep["fillet"] = now.Volume
+
+    def stl_open():
+        keep["stl"] = os.path.join(i.OUT, name + ".stl")
+        os.makedirs(i.OUT, exist_ok=True)
+        if os.path.exists(keep["stl"]):
+            os.remove(keep["stl"])
+        i.record_exports()
+        i.ribbon_tab("UTILITIES")
+        h.ribbon("Export")
+
+    def stl_ok():
+        from fission180 import export_ui
+
+        d = export_ui.ExportDialog.last
+        if h.check("Export dialog", d is not None and d.isVisible()):
+            b.choose(d.type, "STL (Binary)")
+            b.type_into(d.folder, i.OUT)
+            b.type_into(d.name, name)
+            b.click_widget(d.export_button)
+
+    def stl_made():
+        if h.check("an STL", os.path.isfile(keep["stl"])):
+            volume, facets, closed = i.read_mesh_volume(keep["stl"])
+            h.check("the STL is watertight, the body's volume",
+                    closed and abs(volume / keep["fillet"] - 1) < 0.02, (volume, keep["fillet"], facets, closed))
+        i.ribbon_tab("SOLID")
 
     def sketch():
         h.fit()
@@ -187,7 +242,9 @@ def after(name, edge, radius, rect, depth, pull, view="viewIsometric", hole=None
         h.shot("followed")
         b.no_popups(name)
 
-    steps = [finish, finished, fillet, fillet_pick, fillet_type, fillet_ok, filleted, sketch, sketch_plane,
+    steps = [finish, finished, fillet, fillet_pick, fillet_type, fillet_ok, filleted,
+             *((shell_open, shell_pick, shell_type, shell_ok, shelled) if shell else ()),
+             stl_open, stl_ok, stl_made, sketch, sketch_plane,
              draw, draw_done, cut, cut_values, cut_ok, cut_made, print_open, print_ok, printed, again,
              again_open, *pull, pulled, finish, followed]  # fmt: skip
     return steps
