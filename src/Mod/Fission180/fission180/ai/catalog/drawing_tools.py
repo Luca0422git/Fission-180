@@ -54,6 +54,7 @@ ANNOTATION_KINDS = (
     "bend_table",
     "balloon",
     "center_marks",
+    "sketch",
 )
 GEOMETRY_KINDS = ("center_mark", "centerline", "center_mark_pattern", "edge_extension")
 SYMBOL_KINDS = ("surface_texture", "feature_control_frame", "datum_identifier")
@@ -601,7 +602,8 @@ define(
     "tolerance none | symmetric | deviation | limits | fit with upper / lower (mm) or fit "
     '(ISO 286 "H7/g6", or one class "H7"), fit_member hole | shaft, fit_display class | '
     "class_and_tolerances | limits | fit, tol_precision, basic (boxed), reference (in "
-    "parentheses); at moves one dimension's text to [x, y] on the sheet. dimensions: ids "
+    "parentheses); at moves one dimension's text to [x, y] on the sheet; arrange (stack | "
+    "align) spaces dimensions evenly from the first one, or puts them on its line. dimensions: ids "
     "(get_drawing). A wrong entry (upper under lower, an unknown class, a fit over 500 mm) is "
     "refused with the reason. Answers the text each now shows.",
     schema(
@@ -621,6 +623,8 @@ define(
             "basic": boolean("a basic (theoretically exact) dimension: boxed"),
             "reference": boolean("a reference dimension: in parentheses"),
             "at": kit.numbers(2, "the text's place %s" % SHEET_MM),
+            "arrange": enum(["stack", "align"], "Arrange Dimensions; the first one stays"),
+            "spacing": number("stack: mm between lines (default 8)", minimum=1, maximum=100),
         },
         ["dimensions"],
     ),
@@ -646,7 +650,9 @@ def _extra_annotation(args, problems):
     kind = args.get("kind")
     if kind in ("text", "leader") and not args.get("text"):
         problems.append("%s needs text" % kind)
-    if kind != "text" and kind is not None and "view" not in args:
+    if (kind == "sketch") != ("shapes" in args):
+        problems.append("sketch needs shapes (and only sketch takes them)")
+    if kind not in ("text", "sketch", None) and "view" not in args:
         problems.append("%s needs view" % kind)
     if kind == "leader" and "pick" not in args:
         problems.append("leader needs pick: the edge the arrow goes on")
@@ -670,8 +676,9 @@ define(
     "parts_list (a table of the view's components with balloons, at = its top-left corner; "
     "balloons false: none), bend_table (a flat pattern view: its bends, with identifiers on "
     "the view), balloon (view, component: a parts-list part number or body id; its arrow on "
-    "an edge of that part, at: the balloon) or center_marks (a centre mark on every circle of "
-    "a view that has none). Answers the ids.",
+    "an edge of that part, at: the balloon), center_marks (a centre mark on every circle of "
+    "a view that has none) or sketch (shapes of your own on the sheet, or in a view's own mm "
+    "with view). Answers the ids.",
     schema(
         {
             "drawing": step_id("the drawing or sheet (default: the view's, or the newest)"),
@@ -684,6 +691,15 @@ define(
             "bends": array(integer(minimum=1), "bend_note: bend numbers (B1 = 1)"),
             "at": kit.numbers(2, SHEET_MM),
             "balloons": boolean("parts list: balloons on the view", default=True),
+            "shapes": array(
+                kit.free_object(
+                    '{"line" | "rect": [x1, y1, x2, y2]} | {"circle": [x, y, r]} | {"text", '
+                    '"at", "size"}'
+                ),
+                "sketch: what to draw",
+                1,
+                200,
+            ),
         },
         ["kind"],
     ),

@@ -1333,6 +1333,12 @@ DRAWING_CREATE = group(
             "dw_break_view",
             note="Click a long view, then the two ends of the part to leave out.",
         ),
+        item(
+            "Create Sketch",
+            "Fission180_DrawingSketch",
+            "sketch_create",
+            note="Lines, rectangles, circles and texts of your own on the sheet or on a view.",
+        ),
         SEP,
         item(
             "Breakout Section View",
@@ -1444,6 +1450,12 @@ DRAWING_DIMENSIONS = group(
             note="Click a dimension, then more points: each one from the point before.",
         ),
         SEP,
+        item(
+            "Arrange Dimensions",
+            "Fission180_DrawingArrangeDimensions",
+            "dw_dimension",
+            note="Click the dimension that stays, then the ones to space evenly from it.",
+        ),
         item(
             "Edit Dimension",
             "Fission180_DrawingEditDimension",
@@ -1608,13 +1620,7 @@ SIM_SIMPLIFY = group(
     "SIMPLIFY",
     ["Simplify"],
     [
-        item(
-            "Simplify",
-            None,
-            "sim_simplify",
-            note=_SIM_LATER + ": a study uses the design as it is (leave a body out in Study "
-            "Materials)",
-        ),
+        item("Simplify", "Fission180_SimSimplify", "sim_simplify"),
     ],
 )
 SIM_MATERIALS = group(
@@ -1634,6 +1640,9 @@ SIM_CONSTRAINTS = group(
     ["Structural Constraints"],
     [
         item("Structural Constraints", "Fission180_SimConstraints", "sim_constraints"),  # sim-ui
+        SEP,
+        item("Bolt Connector", "Fission180_SimBoltConnector", "sim_bolt"),
+        item("Rigid Body Connector", "Fission180_SimRigidConnector", "sim_rigid_connector"),
     ],
 )
 SIM_LOADS = group(
@@ -1649,34 +1658,11 @@ SIM_LOADS = group(
             toggle="simulation_ui:gravity_on",
         ),  # owner: sim-ui
         SEP,
-        item(
-            "Linear Global Load",
-            None,
-            "sim_global_linear",
-            note=_SIM_LATER + ": Edit Gravity does the same for a part that speeds up in a "
-            "straight line (any direction and size)",
-        ),
-        item(
-            "Angular Global Load",
-            None,
-            "sim_global_angular",
-            note=_SIM_LATER + ": work out a spinning part's outward pull by hand (mass x "
-            "radius x turning speed squared) and add it as a Force",
-        ),
-        item(
-            "Point Mass (Auto)",
-            None,
-            "sim_point_mass_auto",
-            note=_SIM_LATER + ": add the weight of a part you did not model as a Force "
-            "(9.81 N per kg), or model it as a body and switch Gravity on",
-        ),
-        item(
-            "Point Mass (Manual)",
-            None,
-            "sim_point_mass_manual",
-            note=_SIM_LATER + ": add the weight of a part you did not model as a Force "
-            "(9.81 N per kg), or model it as a body and switch Gravity on",
-        ),
+        item("Linear Global Load", "Fission180_SimLinearLoad", "sim_global_linear"),
+        item("Angular Global Load", "Fission180_SimAngularLoad", "sim_global_angular"),
+        SEP,
+        item("Point Mass (Auto)", "Fission180_SimPointMassAuto", "sim_point_mass_auto"),
+        item("Point Mass (Manual)", "Fission180_SimPointMassManual", "sim_point_mass_manual"),
     ],
 )
 SIM_CONTACTS = group(
@@ -1695,21 +1681,6 @@ SIM_CONTACTS = group(
         item(
             "Contact Manager", "Fission180_SimContactManager", "sim_contact_manager"
         ),  # owner: sim-ui
-        SEP,
-        item(
-            "Bolt Connector",
-            None,
-            "sim_bolt",
-            note=_SIM_LATER + ": hold the bolt holes with Fixed or Pin, or model the bolt as a "
-            "body (bodies that touch are bonded)",
-        ),
-        item(
-            "Rigid Body Connector",
-            None,
-            "sim_rigid_connector",
-            note=_SIM_LATER + ": a Remote Force carries a load from a point to the faces you "
-            "pick",
-        ),
     ],
 )
 SIM_DISPLAY = group(
@@ -1902,6 +1873,12 @@ SIMR_DISPLAY = group(
             "simr_mesh",
             toggle="simulation_results_ui:mesh_on",
         ),  # owner: sim-results
+        item(
+            "Wireframe",
+            "Fission180_SimResultsWire",
+            "simr_wireframe",
+            toggle="simulation_results_ui:wire_on",
+        ),
         item(
             "Undeformed Model",
             "Fission180_SimResultsGhost",
@@ -2128,12 +2105,7 @@ CAM_2D = group(
         item("2D Contour", "Fission180_CamContour2D", "cam_contour2d"),
         item("Slot", "Fission180_CamSlot", "cam_slot"),
         item("Trace", "Fission180_CamTrace", "cam_trace"),
-        item(
-            "Thread",
-            None,
-            "cam_thread",
-            note="Thread milling is not in Fission 180 yet: cut threads with a tap",
-        ),
+        item("Thread", "Fission180_CamThread", "cam_thread"),
         item("Bore", "Fission180_CamBore", "cam_bore"),
         item("Circular", "Fission180_CamCircular", "cam_circular"),
         item("Engrave", "Fission180_CamEngrave", "cam_engrave"),
