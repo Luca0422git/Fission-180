@@ -30,6 +30,9 @@ I  Derive: a sketch and a plane derived with their component (nested, moved, tur
    their values, and work when changed again.
 J  Curvature Map and Minimum Radius read a ball of radius 8 as 1/8 everywhere, its two poles too
    (flat there: a green dot), also imported as splines and as a hollow; a shaft and a hole.
+K  A Tangent Plane and an axis square to a round face, made where the face was clicked, keep
+   their side when the boss under them moves and grows (the plane swung round by 53 degrees);
+   the same after Undo, Redo, OK in the dialog, and saved and opened.
 Prints "panels check OK|BAD <what>" per check and "panels check done <n>".
 """
 
@@ -601,7 +604,66 @@ def _j_curvature():
     App.closeDocument(doc.Name)
 
 
-PARTS = (_a_nearly_parallel, _b_angles, _c_interference, _d_measure, _e_curves, _f_slanted_wall, _g_parameter_files, _h_dxf, _i_derive, _j_curvature)
+def _k_sides():
+    from fission180 import bodies, construct
+
+    doc = App.newDocument("panelsK")
+    doc.UndoMode = 1
+    body = bodies.new_body(doc)
+    sketch = body.newObject("Sketcher::SketchObject", "Round")
+    sketch.addGeometry(Part.Circle(V(12, 14, 0), V(0, 0, 1), 5))
+    pad = body.newObject("PartDesign::Pad", "Boss")
+    pad.Profile, pad.Length = sketch, 20
+    doc.recompute()
+    side = next(
+        "Face%d" % i
+        for i, f in enumerate(pad.Shape.Faces, 1)
+        if type(f.Surface).__name__ == "Cylinder"
+    )
+    picks = [(pad, side)]
+    made = [
+        construct.make(body, "TangentPlane", picks, {"angle": 0}, [V(17, 14, 6)]).Name,
+        construct.make(body, "AxisNormal", picks, None, [V(12, 19, 6)]).Name,
+    ]
+    doc.recompute()
+
+    def stand(x, y, r, what):
+        plane, axis = (App.ActiveDocument.getObject(n) for n in made)
+        _at(plane.getGlobalPlacement().Base, V(x + r, y, 6), "K %s, the plane" % what)
+        _is(_normal(plane).x, 1.0, "K %s, its direction" % what)
+        _at(axis.getGlobalPlacement().Base, V(x, y + r, 6), "K %s, the axis" % what)
+        _is(_normal(axis).y, 1.0, "K %s, its direction" % what)
+
+    stand(12, 14, 5, "as made")
+    doc.openTransaction("Move the boss")
+    sketch.delGeometries([0])
+    sketch.addGeometry(Part.Circle(V(20, 8, 0), V(0, 0, 1), 7))
+    pad.Length = 30
+    doc.recompute()
+    doc.commitTransaction()
+    stand(20, 8, 7, "moved and wider")
+    doc.undo()
+    doc.recompute()
+    stand(12, 14, 5, "Undo")
+    doc.redo()
+    doc.recompute()
+    stand(20, 8, 7, "Redo")
+    plane = doc.getObject(made[0])
+    key, refs, points, values, formulas = construct.read(plane)
+    construct.update(plane, key, refs, values, points, formulas)  # (OK in its dialog)
+    doc.recompute(None, True)
+    stand(20, 8, 7, "OK in the dialog")
+    path = os.path.join(tempfile.mkdtemp(), "sides.FCStd")
+    doc.saveAs(path)
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    App.setActiveDocument(doc.Name)
+    doc.recompute(None, True)
+    stand(20, 8, 7, "opened again")
+    App.closeDocument(doc.Name)
+
+
+PARTS = (_a_nearly_parallel, _b_angles, _c_interference, _d_measure, _e_curves, _f_slanted_wall, _g_parameter_files, _h_dxf, _i_derive, _j_curvature, _k_sides)
 
 
 def main():

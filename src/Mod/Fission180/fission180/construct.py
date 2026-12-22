@@ -1090,6 +1090,8 @@ class ConstructionFrame:
             ("App::PropertyPlacement", "Home", "Where its body stood when it was made"),
             ("App::PropertyPlacementList", "Frames", "Where each pick's body stood then"),
             ("App::PropertyBoolList", "HasFrame", "Which picks are on another component"),
+            ("App::PropertyVector", "Seat", "The centre of the clicked round face then"),
+            ("App::PropertyBool", "HasSeat", "Seat is known"),
         ]
         for kind, name, doc in add:
             if name not in props:
@@ -1133,6 +1135,7 @@ class ConstructionFrame:
             ):
                 raise LostReference(LOST)
             home = _frozen_world(obj, refs, body)
+            _keep_side(obj, refs)
             place = compute(obj.Kind, refs, helper_points(obj), helper_values(obj))
         except LostReference:
             report_problem(obj, LOST)
@@ -1337,6 +1340,27 @@ def within_a_turn(degrees):
     made 400 into 360, and the plane stood at 0; a formula's 400 it holds.)"""
     degrees = float(degrees)
     return degrees if abs(degrees) <= 360.0 else math.fmod(degrees, 360.0)
+
+
+def _keep_side(helper, refs):
+    """A point clicked on a round face goes along when the face's centre moves: the plane or axis
+    there stays on the side it was made on, as in Fusion. It stayed behind, and the Tangent
+    Plane of a boss moved 8 mm swung round it by 53 degrees (2026-12-22)."""
+    points = helper_points(helper)
+    if not refs or not points or points[0] is None or not refs[0][1].startswith("Face"):
+        return
+    if _surface_kind(element(*refs[0])) not in REVOLVED:
+        return
+    centre, axis, kind = revolution_of(refs[0])
+    if helper.HasSeat:
+        moved = centre - helper.Seat
+        if kind in ("Cylinder", "Cone"):  # (their centre is anywhere along the axis)
+            moved = moved - axis * moved.dot(axis)
+        if moved.Length <= EPS:
+            return
+        helper.Points = [points[0] + moved] + [V(p) for p in helper.Points[1:]]
+    helper.Seat = centre
+    helper.HasSeat = True
 
 
 def helper_values(helper):
@@ -1642,6 +1666,7 @@ def _fill_helper(helper, key, refs, points, values, formulas):
         helper.Kind = key
     if not _same_refs(expand(helper.Refs), refs) or len(helper.HasFrame) != len(refs):
         helper.Refs = _link_list(refs)
+        helper.HasSeat = False
         _FROZEN.clear()
         _freeze(helper, refs)  # (wave 7, components-2) picks on another component
     flags = [p is not None for p in points]
@@ -1652,6 +1677,7 @@ def _fill_helper(helper, key, refs, points, values, formulas):
     old = [V(p) for p in helper.Points]
     if len(old) != len(vectors) or any((a - b).Length > 1e-9 for a, b in zip(old, vectors)):
         helper.Points = vectors
+        helper.HasSeat = False  # (clicked anew: _keep_side notes the centre it has now)
     for prop, name in (("Distance", "distance"), ("Angle", "angle"), ("Fraction", "fraction")):
         _set_expression(helper, prop, formulas.get(name))
         if formulas.get(name):
