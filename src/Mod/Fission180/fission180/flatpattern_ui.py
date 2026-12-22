@@ -7,8 +7,11 @@ edge face); the dialog says the flat size or why the part cannot be laid flat. O
 Flat Pattern (one per component, under it in the browser) and opens it: the design's tabs
 give way to the FLAT PATTERN tab (Export DXF, Finish Flat Pattern), the folded part is hidden
 and the flat part is shown from the top with its bend lines. Finish Flat Pattern goes back.
-Double-click the Flat Pattern in the browser (or right-click > Edit Flat Pattern) to open it
-again; it follows edits of the folded part.
+Double-click the Flat Pattern in the browser (or right-click > Open Flat Pattern) to open it
+again; it follows edits of the folded part. Edit Flat Pattern (the browser's right-click menu,
+or the FLAT PATTERN tab) lays it from another face: the same dialog, with the face it lies on
+picked. Fusion's help only tells to delete the flat pattern and make it again, which also takes
+the drawing views made of it away.
 
 Export DXF: the outline, the holes, the bend centre lines (up / down) and extent lines and
 bend notes, each on its own layer (flatpattern_dxf), with Fusion's options: Export bend
@@ -19,9 +22,10 @@ import os
 
 import FreeCAD as App
 import FreeCADGui as Gui
+import Part
 
-from . import commands, design_units, flatpattern, log, os_files, taskui, ui_icon_path, warn
-from . import transactions
+from . import bodies, commands, design_units, flatpattern, log, os_files, surface_pick
+from . import taskui, transactions, ui_icon_path, warn
 from . import flatpattern_dxf as fdxf
 from . import sheetmetal_unfold as unfolder
 from .compat import QtCore, QtWidgets
@@ -344,19 +348,21 @@ def toggle(fp, prop):
         warn("flat pattern %s: %s" % (prop, exc))
 
 
-# -- Create Flat Pattern ------------------------------------------------------------------------
+# -- Create Flat Pattern, Edit Flat Pattern -----------------------------------------------------
 class CreateFlatPatternPanel(SheetPanel):
     title = "Create Flat Pattern"
     icon = "sm_flat_pattern"
     SLOTS = (("face", "Stationary Face", planar_face, False),)
+    ASK = "Pick a flat top or bottom face of a wall: it lies on XY."
 
     def __init__(self, doc):
         self.made = None
-        super().__init__(doc, "Create Flat Pattern")
+        self.overlay = None
+        super().__init__(doc, self.title)
 
     def build_fields(self):
         self.add_slot_rows()
-        self.info = QtWidgets.QLabel("Pick a flat top or bottom face of a wall: it lies on XY.")
+        self.info = QtWidgets.QLabel(self.ASK)
         self.info.setWordWrap(True)
         self.layout.addRow(self.info)
 
@@ -367,46 +373,84 @@ class CreateFlatPatternPanel(SheetPanel):
             self.say("⚠ %s" % exc)
 
     def _update(self):
-        face = self.pick("face")
-        if not face:
-            self.say("")
+        result = self._laid_flat()
+        self._picture(result)
+        if result is None:
+            self.info.setText(self.ASK)
             return
-        other = flatpattern.of_component(self.doc, _container(self.body))
-        if other is not None:
-            self.say(
-                "⚠ This component already has a flat pattern (Fusion keeps one per "
-                "component): double-click it in the browser, or delete it first."
-            )
-            return
-        try:
-            flatpattern.check_folded(self.body)
-            result = flatpattern.unfolded(self.body, face, self.base.Shape)[1]
-        except (unfolder.UnfoldError, flatpattern.FlatPatternError) as exc:
-            self.say("⚠ %s" % exc)
-            return
-        frame = unfolder.flat_frame(result)
         flat = result.shape.copy()
-        flat.transformShape(frame)
+        flat.transformShape(unfolder.flat_frame(result))
         bb = flat.BoundBox
         self.say("")
         self.info.setText(
-            "Flat: %s, %d bend(s), %s."
+            "Flat: %s, %s, %s."
             % (
                 design_units.size_text(bb.XLength, bb.YLength),
-                len(result.bends),
+                _bends_text(result.bends),
                 design_units.in_design_units("thickness %.2f mm" % result.thickness),
             )
         )
+
+    def _laid_flat(self):
+        """The part laid flat from the picked face, or None (the dialog says why)."""
+        face = self.pick("face")
+        if not face:
+            self.say("")
+            return None
+        other = self._other_flat()
+        if other is not None:
+            self.say(
+                "⚠ This component already has a flat pattern (Fusion keeps one per component): "
+                "double-click it in the browser to open it, or right-click it > Edit Flat Pattern "
+                "to lay it from another face."
+            )
+            return None
+        try:
+            flatpattern.check_folded(self.body)
+            return flatpattern.unfolded(self.body, face, self.base.Shape)[1]
+        except (unfolder.UnfoldError, flatpattern.FlatPatternError) as exc:
+            self.say("⚠ %s" % exc)
+            return None
+
+    def _other_flat(self):
+        return flatpattern.of_component(self.doc, _container(self.body))
+
+    def _picture(self, result):
+        """The flat piece where the part is, spread out from the picked face, see-through with
+        its outline and its bend lines; a picture only, clicks go through it."""
+        try:
+            if self.overlay is not None:
+                self.overlay.remove()
+                self.overlay = None
+            if result is None or self.view is None:
+                return
+            place = self.body.getGlobalPlacement().toMatrix()
+            piece = result.shape.copy()
+            piece.transformShape(place, True)
+            lines = [Part.makeLine(*[place.multVec(p) for p in b.centre]) for b in result.bends]
+            self.overlay = surface_pick.ShapeOverlay(self.view)
+            self.overlay.show("piece", [piece], transparency=0.6)
+            self.overlay.show("outline", piece.Edges, width=2.0)
+            self.overlay.show("bends", lines, color=ViewProviderFlatPattern.UP, width=2.0)
+        except Exception as exc:
+            warn("flat pattern preview: %s" % exc)
+
+    def cleanup(self):
+        self._picture(None)
+        super().cleanup()
 
     def ready(self):
         face = self.pick("face")
         if not face:
             return "Pick the stationary face first."
         try:
-            self.made = flatpattern.create(self.body, face)
+            self.made = self.make(face)
         except flatpattern.FlatPatternError as exc:
             return str(exc)
         return None
+
+    def make(self, face):
+        return flatpattern.create(self.body, face)
 
     def feature(self):
         return self.made
@@ -414,9 +458,114 @@ class CreateFlatPatternPanel(SheetPanel):
     def accept(self):
         ok = super().accept()
         if ok and self.made is not None:
-            fp = self.made
-            _later(enter, fp)
+            self.open_flat(self.made)
         return ok
+
+    def open_flat(self, fp):
+        if not getattr(self, "_ending_for_another", False):
+            _later(_enter_if_free, fp)
+
+
+def _bends_text(bends):
+    """'no bends', '1 bend up', '3 bends (2 up, 1 down)': what another stationary face changes."""
+    up = sum(1 for b in bends if b.up)
+    down = len(bends) - up
+    text = unfolder.bends_text(len(bends))
+    if up and down:
+        return "%s (%d up, %d down)" % (text, up, down)
+    return "%s %s" % (text, "up" if up else "down") if bends else text
+
+
+def _enter_if_free(fp):
+    """Opened after its dialog closed, but not when another command ended that dialog: opening
+    the flat pattern would end that command's own."""
+    if not Gui.Control.activeDialog():
+        enter(fp)
+
+
+class EditFlatPatternPanel(CreateFlatPatternPanel):
+    """The flat pattern laid from another face of the part, one undo step; everything made of
+    it (drawing views, dimensions, its name) stays."""
+
+    title = "Edit Flat Pattern"
+
+    def __init__(self, fp, opened=False, shown=()):
+        self.flat = fp
+        self.opened = opened  # the flat pattern was open: back to it after Cancel too
+        self.unhidden = list(shown)  # shown to pick on: hidden again when the dialog closes
+        super().__init__(fp.Document)
+
+    def start_from(self):
+        body = self.flat.Body
+        if not bodies.alive(body) or body.Tip is None:
+            return None, None
+        return body, body.Tip
+
+    def no_body_text(self):
+        return "⚠ The part of this flat pattern is gone."
+
+    def build_fields(self):
+        super().build_fields()
+        if self.base is not None:
+            try:
+                self.picks["face"] = [flatpattern.current_face(self.flat)]
+            except flatpattern.FlatPatternError:
+                pass  # the face is gone: the box waits for another
+
+    def _other_flat(self):
+        return None
+
+    def _other_body(self, obj):
+        return None  # a flat pattern stays the flat of its own part
+
+    def make(self, face):
+        if flatpattern.is_flat_pattern(self.flat) and not flatpattern.lies_on(self.flat, face):
+            flatpattern.set_face(self.flat, face)
+        return self.flat
+
+    def accept(self):
+        ok = super().accept()
+        if ok:
+            self._hide_again()
+        return ok
+
+    def reject(self):
+        done = super().reject()
+        self._hide_again()
+        if self.opened:
+            self.open_flat(self.flat)
+        return done
+
+    def _hide_again(self):
+        names, self.unhidden = self.unhidden, []
+        _hide_parents(self.doc, names)
+
+
+def edit_dialog(fp=None):
+    """Edit Flat Pattern of fp, or of the open one."""
+    try:
+        opened = active()
+        fp = fp or opened
+        if fp is None:
+            commands.tell("Open a flat pattern first: double-click it in the browser.")
+            return
+        if not commands.finish_open_dialog():
+            return
+        opened = active()  # (an ended command may have closed it)
+        if opened is not None:
+            leave()  # the folded part is what is picked on
+        doc = fp.Document
+        if doc.Name != getattr(App.ActiveDocument, "Name", None):
+            App.setActiveDocument(doc.Name)
+        shown = _show_parents(fp)
+        body = fp.Body
+        if bodies.alive(body) and not body.ViewObject.Visibility:
+            body.ViewObject.Visibility = True
+            shown.append(body.Name)
+        Gui.Control.showDialog(EditFlatPatternPanel(fp, opened is fp, shown))
+        log("edit flat pattern started")
+    except Exception as exc:
+        warn("Edit Flat Pattern failed to start: %s" % exc)
 
 
 def _container(body):
@@ -636,6 +785,21 @@ class CreateFlatPatternCommand:
         _start_create()
 
 
+class EditFlatPatternCommand:
+    def GetResources(self):
+        return {
+            "MenuText": "Edit Flat Pattern",
+            "ToolTip": "Lay the open flat pattern from another top or bottom face",
+            "Pixmap": ui_icon_path("sm_flat_pattern"),
+        }
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        edit_dialog()
+
+
 class ExportDxfCommand:
     def GetResources(self):
         return {
@@ -688,6 +852,7 @@ class FinishFlatPatternCommand:
 
 COMMANDS = {
     "Fission180_CreateFlatPattern": CreateFlatPatternCommand,
+    "Fission180_EditFlatPattern": EditFlatPatternCommand,
     "Fission180_FlatPatternExportDXF": ExportDxfCommand,
     "Fission180_FlatPatternExportSTEP": ExportStepCommand,
     "Fission180_FinishFlatPattern": FinishFlatPatternCommand,
