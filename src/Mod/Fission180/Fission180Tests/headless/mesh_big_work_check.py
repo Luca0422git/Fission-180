@@ -10,6 +10,7 @@ convert  a flat face is made once, however many rounds it takes; too many faces 
          words, not tried; Cancel in each part stops the whole conversion
 scan     so is the cleaning of a noisy scan and the try with its small rounded edges sharp
 count    Reduce comes to the number of faces asked for; a saved one stays as it was
+fill     Erase and Fill makes even faces, about as many as asked for; a saved one stays as it was
 ai       its Direct Edit picks faces of a body of 5,000 faces and more
 cancel   the numbers of a long step are worked out beside the window, and Cancel leaves the body as
          it was"""
@@ -346,6 +347,14 @@ def check_count():
                "... to a Proportion too, and with even faces", (share.Mesh.CountFacets, even.Mesh.CountFacets))
         _print(first.Mesh.CountFacets == before.Mesh.CountFacets == 6000,
                "a Reduce saved before stays as it was", (first.Mesh.CountFacets, before.Mesh.CountFacets))
+        near, mesh._to_count = mesh._to_count, lambda m, wanted: real(m.copy(), 3 * wanted)
+        try:
+            short = reduce(2)
+        finally:
+            mesh._to_count = near
+        _print("2000 were asked for" in short.StepInfo and "asked" not in new.StepInfo
+               and "a new Reduce" in before.StepInfo,
+               "a number that cannot be reached is said, with why", (short.StepInfo, new.StepInfo, before.StepInfo))
         path = os.path.join(tempfile.mkdtemp(), "count.FCStd")
         names = new.Name, before.Name
         doc.saveAs(path)
@@ -359,6 +368,57 @@ def check_count():
                "... after saving, opening and working it out again", [o.Mesh.CountFacets for o in again])
     finally:
         mesh._decimated = real
+        App.closeDocument(doc.Name)
+
+
+def check_fill():
+    """Erase and Fill, Uniform: about as many faces as the Density asks for, and even ones. A step,
+    and an edit of Direct Edit, saved before give what they gave."""
+    import json
+
+    from fission180 import mesh_edit_core as edit_core
+
+    doc = App.newDocument("Fill")
+    ball = doc.addObject("Mesh::Feature", "Ball")
+    ball.Mesh = Mesh.createSphere(20.0, 60)
+    points, facets = mesh._arrays(ball.Mesh)
+    middles = points[facets].mean(axis=1)
+    picked = np.linalg.norm(middles - [20.0, 0.0, 0.0], axis=1) < 6.0
+    picks = [App.Vector(*p) for p in middles[picked].tolist()]
+    one = 0.5 * np.linalg.norm(np.cross(points[facets[:, 1]] - points[facets[:, 0]],
+                                        points[facets[:, 2]] - points[facets[:, 0]]), axis=1)
+    asked = one[picked].sum() / core.erase_fill_area(one[~picked].mean(), 0.5)
+
+    def step(old):
+        made = mesh.new_step(doc, "MeshEraseFill", ball)
+        made.Picks, made.FillType, made.Density = picks, "Uniform", 0.5
+        if old:
+            made.removeProperty("FillVersion")
+        doc.recompute()
+        return made
+
+    def direct(old):
+        edit = edit_core.make_edit("erase_fill", [tuple(p) for p in picks])
+        if old:
+            del edit["even"]
+        state = edit_core.EditState(*mesh.topology(ball.Mesh))
+        edit_core.apply(state, json.loads(edit_core.encode(edit)))
+        return len(state.facets)
+
+    rest = int((~picked).sum())
+    try:
+        new, before = step(False), step(True)
+        count = [x.Mesh.CountFacets - rest for x in (new, before)]
+        cut = edit_core.patched(points, facets, ~picked, "Uniform", 0.5)
+        _print(0.5 * asked < count[0] < 2.0 * asked and mesh.is_closed(new.Mesh)
+               and abs(new.Mesh.Volume / before.Mesh.Volume - 1) < 1e-3,
+               "Erase and Fill makes about as many faces as asked for", (round(asked), count))
+        _print(count[1] == len(cut[1]) - rest and count[1] > 4 * count[0],
+               "... and one saved before what it made then", count)
+        _print(abs(direct(False) - rest - count[0]) <= 0.1 * count[0]
+               and abs(direct(True) - rest - count[1]) <= 0.02 * count[1],
+               "the same in Direct Edit", (direct(False) - rest, direct(True) - rest, count))
+    finally:
         App.closeDocument(doc.Name)
 
 
@@ -457,7 +517,7 @@ def check_ai():
 def main():
     from fission180 import memory_back
 
-    for check in (check_redo, check_combine, check_convert, check_scan, check_hardly_round, check_count, check_flaps, check_cancel, check_ai):
+    for check in (check_redo, check_combine, check_convert, check_scan, check_hardly_round, check_count, check_fill, check_flaps, check_cancel, check_ai):
         try:
             check()
         except Exception as exc:

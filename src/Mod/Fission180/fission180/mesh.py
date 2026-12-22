@@ -2563,16 +2563,25 @@ def delete_faces_mesh(mesh, picks):
     return from_topology(*core.compact(points, facets[kept])), lost
 
 
-def erase_fill_mesh(mesh, picks, fill="Uniform", density=core.ERASE_DENSITY):
+FILL_VERSION = 2  # what a new Erase and Fill step computes (mesh_edit_core.patched: even)
+
+
+def erase_fill_mesh(mesh, picks, fill="Uniform", density=core.ERASE_DENSITY, version=FILL_VERSION):
     """Erase and Fill: the picked faces removed and the gap they leave closed (Minimal: no
     new points; Uniform: even triangles, finer with a higher Density). Holes the body had
     before stay as they were."""
     points, facets, kept, lost = _without_picked(mesh, picks)
     mean = _volume_and_area(points, facets[kept])[1] / kept.sum() if fill == "Uniform" else None
-    points, facets, _from = aside(
-        lambda _report: edit_core.patched(points, facets, kept, fill, density, mean)
-    )
-    result = from_topology(points, facets)
+    even = version >= 2 and fill == "Uniform"
+
+    def made(even):
+        return from_topology(*aside(
+            lambda report: edit_core.patched(points, facets, kept, fill, density, mean, even, report)
+        )[:2])
+
+    result = made(even)
+    if even and is_closed(mesh) and not is_closed(result):
+        result = made(False)
     _orient_outward(result)
     return result, lost
 
@@ -2903,6 +2912,9 @@ def ensure_properties(obj, step_kind):
     elif step_kind in ("MeshEraseFill", "MeshDeleteFaces"):
         _add(obj, "App::PropertyVectorList", "Picks", group, "Centres of the picked faces")
         if step_kind == "MeshEraseFill":
+            # (a step saved before 2026-12-22 has none: 1, so the design looks as it did)
+            _add(obj, "App::PropertyInteger", "FillVersion", group,
+                 "Uniform: 1: long triangles cut up, 2: even ones", 1, hidden=True)
             _enum(obj, "FillType", group, "Uniform or Minimal", core.ERASE_FILL_TYPES, "Uniform")
             _add(
                 obj,
@@ -3366,7 +3378,8 @@ def _compute(obj, step_kind):
         result, lost = delete_faces_mesh(source, list(obj.Picks))
         return result, None, _lost_note(before - result.CountFacets, lost)
     if step_kind == "MeshEraseFill":
-        result, lost = erase_fill_mesh(source, list(obj.Picks), obj.FillType, obj.Density)
+        result, lost = erase_fill_mesh(source, list(obj.Picks), obj.FillType, obj.Density,
+                                       int(getattr(obj, "FillVersion", 1) or 1))
         return result, None, _lost_note(len(obj.Picks) - lost, lost)
     if step_kind == "MeshFaceGroups":
         groups = face_groups_of(
@@ -3908,6 +3921,8 @@ def new_step(doc, step_kind, source, label=None):
         obj.RemeshVersion = REMESH_VERSION
     if step_kind == "MeshReduce":
         obj.ReduceVersion = REDUCE_VERSION
+    if step_kind == "MeshEraseFill":
+        obj.FillVersion = FILL_VERSION
     if step_kind == "MeshFaceGroups":
         obj.GroupsVersion = GROUPS_VERSION
     obj.Source = source

@@ -168,6 +168,7 @@ def make_edit(op, picks, **params):
         if edit["fill"] not in core.ERASE_FILL_TYPES:
             edit["fill"] = "Uniform"
         edit["density"] = float(params.get("density", core.ERASE_DENSITY))
+        edit["even"] = True  # (see patched; an edit saved before 2026-12-22 has none)
     return edit
 
 
@@ -279,6 +280,7 @@ def apply(state, edit):
             which,
             edit.get("fill", "Uniform"),
             float(edit.get("density", core.ERASE_DENSITY)),
+            bool(edit.get("even")),
         )
     return lost
 
@@ -592,12 +594,12 @@ def gap_loops(facets, kept):
     return [loop for loop in loops(places) if tuple(sorted(loop)) not in before]
 
 
-def erase_and_fill(state, which, fill="Uniform", density=core.ERASE_DENSITY):
+def erase_and_fill(state, which, fill="Uniform", density=core.ERASE_DENSITY, even=True):
     """Erase and Fill: the picked faces go and the gap is closed (Minimal: no new points;
     Uniform: even triangles, finer with a higher Density). Holes the body had stay. The patch
-    joins the face group most of the erased faces were in."""
-    if state.many():
-        _erase_many(state, which, fill, density)
+    joins the face group most of the erased faces were in. even: see patched."""
+    if state.many() or (even and fill == "Uniform"):
+        _erase_many(state, which, fill, density, even)
         return
     gone = set(which)
     if len(gone) >= len(state.facets):
@@ -635,10 +637,13 @@ def erase_and_fill(state, which, fill="Uniform", density=core.ERASE_DENSITY):
     state.compact()
 
 
-def patched(points, facets, kept, fill, density, mean=None):
+def patched(points, facets, kept, fill, density, mean=None, even=False, progress=None):
     """(points, facets, for each the facet it was or a number from len(facets) on, a new one) of
     a mesh (numpy) with the facets that are not `kept` erased and the gap closed. `mean`: the
-    mean area of the others when the caller has it."""
+    mean area of the others when the caller has it. `even`: a Uniform patch is made of even
+    triangles (mesh_region_core.remesh_region); without, as in designs saved before 2026-12-22,
+    the long thin triangles across the gap are cut until no edge is too long: slivers, and 10 to
+    20 times as many as the Density asks for."""
     import numpy as np
 
     patch, corners = [], core.PointList(points)
@@ -657,22 +662,39 @@ def patched(points, facets, kept, fill, density, mean=None):
             a, b, c = (points[left[:, k]] for k in range(3))
             mean = 0.5 * float(np.linalg.norm(np.cross(b - a, c - a), axis=1).mean())
         edge = math.sqrt(core.erase_fill_area(mean, density) / 0.4330127018922193)
-        points, joined, part = core.split_patch(points, joined, len(left), edge)
-        origin = origin[part]
+        if even:
+            from . import mesh_region_core as region
+
+            points, joined, origin = region.remesh_region(
+                points, joined, np.arange(len(joined)) >= len(left),
+                np.minimum(origin, len(facets)), edge, uniform=True, progress=progress,
+            )
+        else:
+            points, joined, part = core.split_patch(points, joined, len(left), edge)
+            origin = origin[part]
     good = np.sort(core._good_facets(joined))
     return core.compact(points, joined[good]) + (origin[good],)
 
 
-def _erase_many(state, which, fill, density):
-    """erase_and_fill of a big mesh."""
+def _erase_many(state, which, fill, density, even=False):
+    """erase_and_fill of a big mesh, and of any with an even patch."""
     import numpy as np
 
+    if not state.many():
+        small = state
+        state = EditState(np.array(small.points, dtype=float), np.array(small.facets, dtype=np.int64),
+                          np.array(small.groups, dtype=np.int64))
+        _erase_many(state, which, fill, density, even)
+        small.points = [tuple(p) for p in state.points.tolist()]
+        small.facets = [tuple(f) for f in state.facets.tolist()]
+        small.groups = state.groups.tolist()
+        return
     kept = _others(state, which)
     if not kept.any():
         raise MeshError(NOTHING_LEFT)
     numbers, uses = np.unique(state.groups[~kept], return_counts=True)
     group = numbers[np.argmax(uses)]
-    points, facets, origin = patched(state.points, state.facets, kept, fill, density)
+    points, facets, origin = patched(state.points, state.facets, kept, fill, density, even=even)
     groups = np.append(state.groups, group)[np.minimum(origin, len(state.groups))]
     state.points, state.facets, state.groups = points, facets, groups
 
