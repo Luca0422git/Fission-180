@@ -333,8 +333,6 @@ class Engine:
             return obj
         if module == "LeadInOut":
             import Path.Dressup.Gui.LeadInOut as Mod
-        elif module == "RampEntry":
-            import Path.Dressup.Gui.RampEntry as Mod
         else:
             raise ValueError("unknown dress-up %s" % module)
         obj = self.doc.addObject("Path::FeaturePython", "Dressup" + module)
