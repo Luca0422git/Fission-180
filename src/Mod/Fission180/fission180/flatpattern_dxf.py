@@ -5,7 +5,11 @@ Fusion's FLAT PATTERN > Export DXF writes the part's outline for a laser or wate
 every kind of line on its own layer so the shop can switch the bend lines off:
 
     OUTER_PROFILES          the outline of the part
-    INTERIOR_PROFILES       holes and cut-outs
+    INTERIOR_PROFILES       holes and cut-outs, where they go through the sheet
+    FEATURE_PROFILES_UP     what is only worked into the top: the mouth of a countersink or a
+                            counterbore, a pocket, engraved text (only when there is one: on
+                            the cutting layer the hole would be cut at the mouth's size)
+    FEATURE_PROFILES_DOWN   ... into the underside
     BEND_CENTER_LINES_UP    centre line of each bend that folds toward the stationary face's side
     BEND_CENTER_LINES_DOWN  ... that folds away from it
     BEND_EXTENT_LINES       the two lines where each bend starts and ends
@@ -24,6 +28,8 @@ from .drawing_core import DxfWriter, read_dxf_entities
 
 OUTER = "OUTER_PROFILES"
 INTERIOR = "INTERIOR_PROFILES"
+FEATURE_UP = "FEATURE_PROFILES_UP"
+FEATURE_DOWN = "FEATURE_PROFILES_DOWN"
 BEND_UP = "BEND_CENTER_LINES_UP"
 BEND_DOWN = "BEND_CENTER_LINES_DOWN"
 EXTENT = "BEND_EXTENT_LINES"
@@ -74,14 +80,19 @@ class FlatDxfWriter(DxfWriter):
         self.entities.append(("SPLINE", codes))
 
 
-def write(outer, interior, bends, options=None):
-    """The DXF text. outer / interior: lists of entity tuples. bends: dicts with "up",
+def write(outer, interior, bends, options=None, up=(), down=()):
+    """The DXF text. outer / interior / up / down: lists of entity tuples. bends: dicts with "up",
     "centre" [(x, y), (x, y)], "start" and "end" lines, "angle", "radius"."""
     opts = dict(DEFAULT_OPTIONS, **(options or {}))
     dxf = FlatDxfWriter()
     for name, color, linetype in LAYERS:
         dxf.layer(name, color, linetype)
     for layer, items in ((OUTER, outer), (INTERIOR, interior)):
+        for item in items:
+            _put(dxf, item, layer)
+    for layer, color, items in ((FEATURE_UP, 4, up), (FEATURE_DOWN, 6, down)):
+        if items:
+            dxf.layer(layer, color, "CONTINUOUS")
         for item in items:
             _put(dxf, item, layer)
     for bend in bends:

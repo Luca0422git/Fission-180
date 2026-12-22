@@ -481,6 +481,9 @@ def apply(feature, options):
 
 
 def set_refs(feature, base, subs):
+    from . import some_picks
+
+    some_picks.forget(feature)
     old = feature.Base
     if old and old[0] is base and list(old[1]) == list(subs):
         return

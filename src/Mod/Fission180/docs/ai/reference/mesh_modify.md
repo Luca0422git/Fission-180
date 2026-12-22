@@ -6,7 +6,7 @@ Fusion: MESH > MODIFY > Remesh, Reduce, Plane Cut, Shell, Smooth, Combine, Separ
 
 ## What it does
 
-Change a mesh body as a MODIFY dialog does (one undo and timeline step; the body keeps its name). kind remesh (density 0..1); reduce (target tolerance mm | proportion % kept | face_count: before a slow convert); plane_cut (plane XY | XZ | YZ or a construction plane, moved distance mm, tilted angle_x / angle_y; trim removes the side its normal points to, XY +Z, XZ -Y, YZ +X, flip the other; split_body; split_faces; fill uniform | minimal | no_fill closes the cut or not); shell (thickness mm); smooth (scans: it rounds a CAD part's edges); combine (tools; join | cut | intersect | merge; exact at any size, touching or not; bodies must be closed); separate; reverse_normal; erase_and_fill / delete_faces (faces); direct_edit (edits: delete, erase_fill, group, reverse, move, smooth). groups / faces limit smooth, reverse_normal, separate. Answers triangles, closed or not, time.
+Change a mesh body as a MODIFY dialog does (one undo and timeline step; the body keeps its name). kind remesh (density 0..1); reduce (target tolerance mm | proportion % kept | face_count: before a slow convert); plane_cut (plane XY | XZ | YZ or a construction plane, moved distance mm, tilted angle_x / angle_y; trim removes the side its normal points to, XY +Z, XZ -Y, YZ +X, flip the other; split_body; split_faces; fill uniform | minimal | no_fill closes the cut or not); shell (thickness mm); smooth (scans: it rounds a CAD part's edges); combine (tools; join | cut | intersect | merge; exact at any size, touching or not; bodies must be closed); separate; reverse_normal; erase_and_fill / delete_faces (faces); direct_edit (edits: delete, erase_fill, group, reverse, move, smooth). groups / faces limit remesh, reduce, smooth, reverse_normal, separate. Answers triangles, closed or not, time.
 
 ## Arguments
 
@@ -38,7 +38,7 @@ Change a mesh body as a MODIFY dialog does (one undo and timeline step; the body
 | `keep_tools` | boolean |  | `false` |  | combine: keep the tool bodies |
 | `separate_type` | `mesh_shells` \| `all_face_groups` \| `select_face_groups` |  | `"mesh_shells"` |  | separate |
 | `keep_body` | boolean |  | `false` |  | separate: keep the original body too |
-| `groups` | array of integers |  |  | at least 1 item(s) | smooth / reverse_normal / separate: face groups |
+| `groups` | array of integers |  |  | at least 1 item(s) | remesh / reduce / smooth / reverse_normal / separate: face groups |
 | `faces` | object |  |  |  | the faces (erase_and_fill, delete_faces; or the groups they are in). Faces of a mesh are its triangles, named by where they are, never by number: {"groups": [n, ...]} (face groups; inspect_mesh detail groups lists them), {"points": [[x, y, z], ...]} (the face at each point of the surface), {"ray": {"from": [x, y, z], "direction": [x, y, z]}} (the first face along it, like a click), {"box": [x0, y0, z0, x1, y1, z1]} (every face whose centre is inside) or {"all": true}; add "facing": {"normal": [x, y, z], "within": degrees} to keep only faces facing that way. |
 | `edits` | array of objects |  |  | at least 1 item(s) | direct_edit: the edits, in order |
 

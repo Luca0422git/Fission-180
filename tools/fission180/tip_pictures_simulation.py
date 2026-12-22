@@ -309,6 +309,107 @@ def gravity():
         leave()
 
 
+def _extra_picture(add, highlight=lambda body: [], look=CAMERA, load=False):
+    """The bracket with one global load, point mass or connector: its glyph on the model."""
+    body, study = bracket(constraint=False, load=load, extra=add)
+    enter()
+    try:
+        ws.look(look)
+        found = highlight(body)
+        return tp.finish(tp.render(highlight={body: found} if found else None))
+    finally:
+        leave()
+
+
+def _add(category, kind, refs, opts=None, roles=None):
+    def add(study, body):
+        from fission180 import simulation as sim
+
+        sim.add_item(study, category, kind, refs(body), opts or {}, roles=roles)
+
+    return add
+
+
+@tp.picture("sim_linear_load.png")
+def linear_load():
+    return _extra_picture(_add("load", "linear_global", lambda b: [], {"vector": [1, 0, 0]}))
+
+
+@tp.picture("sim_angular_load.png")
+def angular_load():
+    return _extra_picture(
+        _add("load", "angular_global", lambda b: [], {"point": [55, 10, 0], "vector": [0, 0, 1]})
+    )
+
+
+def _top(body):
+    return faces(body, lambda f: abs(f.CenterOfMass.z - 6) < 1e-6)
+
+
+@tp.picture("sim_point_mass_auto.png")
+def point_mass_auto():
+    import FreeCAD as App
+    import Part
+
+    def add(study, body):
+        from fission180 import simulation as sim
+
+        motor = body_of_shape(Part.makeCylinder(9, 24, App.Vector(30, 10, 6)), "Motor")
+        refs = [(motor, "")] + [(body, n) for n in _top(body)]
+        sim.add_item(study, "load", "point_mass_auto", refs, {}, roles=["body", "to"])
+        motor.ViewObject.Transparency = 60
+
+    return _extra_picture(add)
+
+
+@tp.picture("sim_point_mass_manual.png")
+def point_mass_manual():
+    top = lambda b: [(b, n) for n in _top(b)]  # noqa: E731
+    return _extra_picture(
+        _add("load", "point_mass", top, {"mass": 2.0, "point": [45, 10, 40]}), _top
+    )
+
+
+@tp.picture("sim_simplify.png")
+def simplify():
+    def add(study, body):
+        from fission180 import simulation_simplify
+
+        simulation_simplify.set_picks(study, [(body, n) for n in hole_face(body)])
+
+    return _extra_picture(add)
+
+
+@tp.picture("sim_rigid_connector.png")
+def rigid_connector():
+    def add(study, body):
+        from fission180 import simulation as sim
+
+        rim = _rims(body)[0]
+        refs = [(body, rim)] + [(body, n) for n in end_face(body)]
+        sim.add_item(
+            study, "constraint", "rigid_connector", refs, {}, roles=["anchor"] + ["to"]
+        )
+
+    return _extra_picture(add, end_face)
+
+
+def _rims(body):
+    """The hole's two edges, the upper one first."""
+    rows = [
+        (-e.CenterOfMass.z, "Edge%d" % i)
+        for i, e in enumerate(body.Shape.Edges, 1)
+        if hasattr(e.Curve, "Radius")
+    ]
+    return [name for _z, name in sorted(rows)]
+
+
+@tp.picture("sim_bolt_connector.png")
+def bolt_connector():
+    refs = lambda b: [(b, n) for n in _rims(b)]  # noqa: E731
+    return _extra_picture(_add("constraint", "bolt_connector", refs, {}, ["head", "nut"]))
+
+
 # -- SETUP: CONTACTS ---------------------------------------------------------------------------
 def two_bodies(study, body):
     """A pad under the plate's end: a second body touching the bracket (bonded)."""
@@ -533,6 +634,11 @@ def adjusted_5():
 @tp.picture("simr_show_mesh.png")
 def results_mesh():
     return result_picture(lambda s: s.set_option("mesh", True))
+
+
+@tp.picture("simr_wireframe.png")
+def results_wireframe():
+    return result_picture(lambda s: s.set_option("wire", True))
 
 
 @tp.picture("simr_ghost.png")

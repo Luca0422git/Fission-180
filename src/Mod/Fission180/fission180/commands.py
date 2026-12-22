@@ -187,6 +187,13 @@ def leave_edit():
         return
     obj = gdoc.getInEdit().Object
     sketch = obj if obj is not None and obj.TypeId == "Sketcher::SketchObject" else None
+    from .preview import keys_wait
+
+    with keys_wait():  # (F6 pressed right after Finish Sketch was thrown away)
+        _leave(gdoc, sketch)
+
+
+def _leave(gdoc, sketch):
     if sketch is not None:
         try:
             from . import sketch_mode
@@ -302,6 +309,9 @@ KEEPS_SKETCH_TOOL = (
     "Fission180_SketchDimensionAligned",
     "Fission180_SketchDimensionHorizontal",
     "Fission180_SketchDimensionVertical",
+    "Fission180_Sketch3DDimensionX",
+    "Fission180_Sketch3DDimensionY",
+    "Fission180_Sketch3DDimensionZ",
 )
 
 

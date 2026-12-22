@@ -224,6 +224,7 @@ KIND_BY_FISSION180_TYPE = {
     "Align": "align",
     "SilhouetteSplit": "silhouette_split",
     "MoveFace": "move",  # Move/Copy of faces (modify-2, move_face.py)
+    "MirroredPart": "mirror",  # a mirrored component pasted into another design (mirrored_part.py)
     "SketchScale": "scale",  # Scale of sketches (modify-2, scale.py)
 }
 

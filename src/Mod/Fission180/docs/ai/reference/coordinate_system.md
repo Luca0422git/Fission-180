@@ -49,7 +49,7 @@ The call:
 The answer:
 
 ```text
-Done: user coordinate system 'End frame' (id 'CoordinateSystem') in Body1: origin [60, 0, 0], X [0, 1, 0], Y [0, 0, 1], Z [1, 0, 0]. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
+Done: user coordinate system 'End frame' (id 'CoordinateSystem') in Body1: origin [60, 0, 0], X [0, 1, 0], Y [0, 0, 1], Z [1, 0, 0]. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

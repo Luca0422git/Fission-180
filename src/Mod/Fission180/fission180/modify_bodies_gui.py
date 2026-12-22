@@ -11,6 +11,7 @@ ICONS = {
     "ShellFollower": "shell",
     "DraftFollower": "draft",
     "ScaleFollower": "scale",
+    "ScaleCopyFollower": "scale",
     "PatternFollower": "pattern_rect",
     "MirrorFollower": "mirror",
 }

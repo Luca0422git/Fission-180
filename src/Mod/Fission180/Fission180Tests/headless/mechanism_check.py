@@ -929,6 +929,68 @@ def locked():
         )
 
 
+def locked_kinds():
+    """Every kind of joint, locked: pulled by its component nothing moves; what hangs on a free
+    joint further along takes its parts with it as one; a drive, Animate and a motion link
+    leave it; it is still locked, there, after saving and opening."""
+    import os
+    import tempfile
+
+    from fission180 import commands, joints_ui
+
+    commands.finish_open_dialog = lambda *a, **k: True  # (there is no window)
+    commands.tell = lambda *a, **k: None
+    joints = joints_of()
+    for kind in ("revolute", "slider", "cylindrical", "pinslot", "planar", "ball"):
+        doc, (base, a, b) = boxes(3)
+        doc.UndoMode = 1
+        joints.ground(base)
+        free = joined(doc, "revolute", a, base)
+        joint = joined(doc, kind, b, a)
+        check("%s: locked by the menu" % kind, joints_ui.toggle_lock(joint), joints.is_locked(joint))
+        there = joints.global_placement(a).inverse().multiply(joints.global_placement(b))
+
+        def held():
+            now = joints.global_placement(a).inverse().multiply(joints.global_placement(b))
+            return joints.same_place(now, there, 1e-4)
+
+        grab = joints.global_placement(b).multVec(V(12, 3, 0))
+        drag = Drag(b, grab)
+        turned = []
+        for angle in (10, 25, 40):
+            drag.to(App.Rotation(V(0, 0, 1), angle).multVec(grab))
+            turned.append(joints.value(free)[0])
+        drag.drop()
+        check(
+            "%s: locked, the free joint before it turns and it goes along" % kind,
+            held() and max(abs(v) for v in turned) > 3,
+            (turned, held()),
+        )
+        was = joints.placements(doc)
+        joints.drive(joint, angle=15.0, slide=4.0)
+        joints.solve(doc)
+        check("%s: locked, a drive does not move it" % kind, far_from(was, joints.placements(doc)) < 1e-4)
+        check("%s: locked, Animate says so" % kind, joints_ui.animate(joint) is None)
+        joints.set_locked(free)
+        plan = joints.drag_plan(b)
+        check("%s: both locked, a drag says so" % kind, plan["kind"] == "held" and "locked" in plan["why"], plan)
+        joints.set_locked(free, False)
+        path = os.path.join(tempfile.mkdtemp(prefix="lock-"), "Lock.FCStd")
+        doc.saveAs(path)
+        names = joint.Name, a.Name, b.Name, free.Name
+        App.closeDocument(doc.Name)
+        doc = App.openDocument(path)
+        joint, a, b, free = [doc.getObject(n) for n in names]
+        joints.drive(free, angle=70.0)
+        check("%s: opened again, still locked where it was" % kind, joints.is_locked(joint) and held())
+        joints.set_locked(joint, False)
+        was = joints.placements(doc)
+        drag = Drag(b, joints.global_placement(b).multVec(V(12, 3, 0)), Eye(V(1, 0, 0), V(0, 0.6, 0.8)))
+        drag.to(joints.global_placement(b).multVec(V(0, 14, 9)))
+        check("%s: unlocked, it moves again" % kind, not held(), far_from(was, joints.placements(doc)))
+        App.closeDocument(doc.Name)
+
+
 CASES = (
     four_bar_by_its_crank,
     four_bar_by_its_rod,
@@ -951,6 +1013,7 @@ CASES = (
     free_component_touches,
     refusals,
     locked,
+    locked_kinds,
 )
 
 

@@ -142,6 +142,32 @@ class OperationTests(unittest.TestCase):
         self.assertTrue(closed(state.facets))
         self.assertAlmostEqual(mc.signed_volume(state.points, state.facets), 20 * 10 * 7)
 
+    def test_move_turns_too(self):
+        # the top of a 20 x 10 x 5 box turned 180 degrees about its middle upwards: the same
+        # corners, each now above the opposite one; turned 90 about Z: x and y swapped about it
+        pts, facets = box()
+        top = top_facets(pts, facets, 5.0)
+        centre = ec.centre_of(pts, facets, top)
+        state = ec.EditState(pts, facets)
+        edit = ec.make_edit("move", state.centres(top), vector=(0, 0, 2), turn=(0, 0, 90),
+                            centre=centre)
+        self.assertEqual(ec.apply(state, ec.decode(ec.encode(edit))), 0)
+        high = sorted((round(x, 6), round(y, 6)) for x, y, z in state.points if abs(z - 7) < 1e-9)
+        self.assertEqual(high, [(5.0, -5.0), (5.0, 15.0), (15.0, -5.0), (15.0, 15.0)])
+        self.assertIn("turned 90 deg", ec.describe(edit))
+        # its component moved: turned a quarter about X and 1 mm along
+        there = ec.moved(edit, lambda p: (p[0] + 1, -p[2], p[1]), lambda v: (v[0], -v[2], v[1]))
+        self.assertEqual([round(c, 9) for c in there["turn"]], [0, -90, 0])
+        self.assertEqual([round(c, 9) for c in there["centre"]], [11, -5, 5])
+
+    def test_three_turns_as_one(self):
+        self.assertEqual(ec.one_turn(0, 0, 0), (0.0, 0.0, 0.0))
+        for given, want in (((0, 0, 40), (0, 0, 40)), ((-25, 0, 0), (-25, 0, 0)),
+                            # a quarter about X then a quarter about Z: 120 about (1, 1, 1)
+                            ((90, 0, 90), tuple(120 / 3 ** 0.5 for _ in range(3)))):
+            for a, b in zip(ec.one_turn(*given), want):
+                self.assertAlmostEqual(a, b, places=9)
+
     def test_smooth_region_keeps_its_rim(self):
         pts, facets = grid(8)
         bumped = list(pts)
@@ -223,6 +249,52 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(ec.mean_normal(pts, facets, top), (0.0, 0.0, 1.0))
         centre = ec.centre_of(pts, facets, top)
         self.assertAlmostEqual(centre[2], 5.0)
+
+
+class AtSize(unittest.TestCase):
+    """On big meshes the slow parts run in numpy: the same answers."""
+
+    def both(self, work):
+        size = mc.MANY_FACETS
+        try:
+            mc.MANY_FACETS = 10**9
+            one = work()
+            mc.MANY_FACETS = 1
+            return one, work()
+        finally:
+            mc.MANY_FACETS = size
+
+    def test_erase_and_fill(self):
+        import numpy as np
+
+        from Fission180Tests.unit.test_mesh_region_core import ball
+
+        p, f = ball(3)
+        points, facets = list(map(tuple, p.tolist())), list(map(tuple, f.tolist()))
+        groups = [0 if c > 0 else 1 for c in p[f].mean(axis=1)[:, 0].tolist()]
+        which = np.flatnonzero(p[f].mean(axis=1)[:, 2] > 8.5).tolist()
+        for fill in ("Uniform", "Minimal"):
+
+            def work():
+                state = ec.EditState(points, facets, groups)
+                ec.erase_and_fill(state, which, fill, 0.7)
+                return state
+
+            one, many = self.both(work)
+            self.assertEqual(one.facets, many.facets)
+            self.assertEqual(one.groups, many.groups)
+            self.assertTrue(np.allclose(one.points, many.points, atol=1e-12))
+            self.assertTrue(closed(many.facets))
+
+    def test_neighbours_and_groups_that_touch(self):
+        pts, facets = box()
+        three = facets + [(facets[0][0], facets[0][1], len(pts))]  # an edge on three faces
+        for some in (facets, three, facets[:-3]):
+            one, many = self.both(lambda: mc.facet_neighbours(some))
+            self.assertEqual(one, many)
+            groups = [i // 2 for i in range(len(some))]
+            one, many = self.both(lambda: ec.group_adjacency(some, groups))
+            self.assertEqual(one, many)
 
 
 class FaceGroupTests(unittest.TestCase):

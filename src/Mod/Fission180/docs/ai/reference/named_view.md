@@ -6,7 +6,7 @@ Fusion: BROWSER > Named Views (New Named View, go to, delete). Category: View. C
 
 ## What it does
 
-Named views kept in the design (Fusion's Named Views): action save (the current camera under name), go (turn the view to it), delete, list.
+Named views kept in the design (Fusion's Named Views): action save (the current camera under name), go (turn the view to it), delete, list. save as front, top or home: this view is the design's from now (pictures, drawings and the ViewCube follow); delete: as before.
 
 ## Arguments
 
@@ -47,15 +47,15 @@ The call:
 The answer:
 
 ```text
-{
- "named_views": []
-}
+{"named_views":[]}
 ```
 
 ## More argument examples
 
 - remember this camera:
   `{"action": "save", "name": "Assembly view"}`
+- what is seen now is the front:
+  `{"action": "save", "name": "front"}`
 
 ## See also
 

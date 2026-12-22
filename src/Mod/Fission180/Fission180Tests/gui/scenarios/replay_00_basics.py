@@ -504,7 +504,8 @@ def e_workspaces():
 def e_groups():
     groups = r.ribbon().page_groups["solid"]
     titles = [g.group["title"] for g in groups if g.isVisible()]
-    want = ["CREATE", "MODIFY", "ASSEMBLE", "CONSTRUCT", "INSPECT", "INSERT", "SELECT"]
+    want = ["CREATE", "MODIFY", "ASSEMBLE", "CONFIGURE", "CONSTRUCT", "INSPECT"]
+    want += ["INSERT", "SELECT"]
     h.check("E SOLID's groups in Fusion's order", titles == want, titles)
     xs = [g.mapToGlobal(QtCore.QPoint(0, 0)).x() for g in groups if g.isVisible()]
     h.check("E ... from left to right", xs == sorted(xs), xs)

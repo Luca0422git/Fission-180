@@ -54,7 +54,7 @@ The call:
 The answer:
 
 ```text
-Exported /home/me/fission180/tray-flat.dxf: the flat pattern of Body1, 78.5239 x 58.5239 mm, 4 bends (outline and holes, bend lines on their own layers).
+Exported /home/me/fission180/tray-flat.dxf: the flat pattern of Body1, 78.5239 x 58.5239 mm, 4 bends, 0 openings cut through (outline and openings, bend lines on their own layers, in mm).
 ```
 
 ## More argument examples

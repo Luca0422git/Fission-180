@@ -184,6 +184,20 @@ it solves Fission 180 holds each group of jointed parts that nothing grounds by 
 helper that is pointed at nothing again right after (`joints.free_anchors`,
 `_hold_free_groups`). Nothing is grounded in the design, nothing shows in the browser.
 
+### Pin / Unpin
+
+Autodesk (blog *Introducing Ground to Parent*): the old Ground is Pin since 2024; Ground to Parent
+ties a component to the one it is in, Pin "fixes the component in place in the design itself".
+Here: right-click a component > Pin (or Command Search "Pin"). A nested component that is grounded
+to its parent goes along when the parent is dragged; one that is pinned does not, so the components
+around it are held too, and say which one is pinned (`joints.pin`, the reasons on the Ground:
+`Fission180Holds`). The rows of pinned components have a drawing pin. The AI: `ground` with `pin`.
+
+### Save Copy As of a component
+
+The joints between its parts go along with their limits, lock, motion links and rigid groups
+(`joints_copy.py`); those to something outside it stay behind and are named.
+
 ### Rigid Group
 
 Pick two or more components, Include Child Components, OK: a Rigid Group step; the components

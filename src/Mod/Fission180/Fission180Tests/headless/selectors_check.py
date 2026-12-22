@@ -5,7 +5,8 @@ edge.isSame(face_edge) for one of their edges. selectors.py looks the face edges
 shape's own edge map (findSubShape) instead of comparing every edge with every face edge; the
 two must pick the same edges, in the same order, on shapes with seams, poles, placements,
 fusions, compounds and on a plate with 256 holes (degenerated edges, the poles, are never
-picked: fission180/edge_kind.py). Fission180Tests/unit/test_selectors_freecad.py
+picked: fission180/edge_kind.py; a seam line nobody sees, seam_edges.py, only when nothing else
+matches). Fission180Tests/unit/test_selectors_freecad.py
 runs it. Prints "selectors check OK|BAD <what>" per case and "selectors check done <n>".
 """
 
@@ -13,6 +14,14 @@ runs it. Prints "selectors check OK|BAD <what>" per case and "selectors check do
 def _by_is_same(shape, face_names, items):
     face_edges = [e for name in face_names for e in shape.getElement(name).Edges]
     return [i for i, e in items if any(e.isSame(fe) for fe in face_edges)]
+
+
+def _shown(shape, numbers):
+    """The numbers without the lines nobody sees, unless nothing else is left."""
+    from fission180 import seam_edges
+
+    hidden = seam_edges.hidden(shape)
+    return [i for i in numbers if i not in hidden] or numbers
 
 
 def _number(name):
@@ -28,7 +37,8 @@ def _check(label, shape, selectors):
         want = _by_is_same(shape, names, items)
         on = [_number(n) for n in _select_on(shape, names, selectors)]
         off = [_number(n) for n in _select_off(shape, names, selectors)]
-        rest = [i for i, _ in items if i not in set(want)]
+        rest = _shown(shape, [i for i, _ in items if i not in set(want)])
+        want = _shown(shape, want)
         if on != want or off != rest:
             ok = False
             print("selectors check BAD %s %s: on %s want %s" % (label, names, on, want))

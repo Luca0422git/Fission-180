@@ -1082,6 +1082,16 @@ def _():
     )
 
 
+@icon("pinned")
+def _():
+    # a body fixed where it is: a drawing pin in it
+    return (
+        block(0, 0, 0, 16, 16, 12, GREY, 22, 32)
+        + line(38, 32, 38, 44, ORANGE, 2.4)
+        + poly([(34, 18), (42, 18), (41, 26), (46, 32), (30, 32), (35, 26)], ORANGE)
+    )
+
+
 @icon("drive_joints")
 def _():
     return (
@@ -1548,6 +1558,17 @@ def _():
         + pt(12, 24, RED, 3)
         + pt(36, 24, RED, 3)
         + path("M14 18 Q24 8 34 18", RED, 1.6)
+    )
+
+
+@icon("c_auto")
+def _():
+    return (
+        path("M9 15 H33 V37 H9 Z", RED, 2.4)
+        + line(9, 9, 33, 9, RED, 1.6)
+        + line(9, 6, 9, 12, RED, 1.6)
+        + line(33, 6, 33, 12, RED, 1.6)
+        + path("M38 22 L40 28 L46 30 L40 32 L38 38 L36 32 L30 30 L36 28 Z", GREEN, 1.5, GREEN)
     )
 
 

@@ -63,7 +63,7 @@ SIDE_NUMBERS = {
     "rib_offset",
 }
 
-schema.STEP_KEYS["sf_plastic_rule"] = ({"rule"}, {"set", "comment"})
+schema.STEP_KEYS["sf_plastic_rule"] = ({"rule"}, {"set", "to", "comment"})
 schema.STEP_KEYS["sf_boss"] = (
     {"id", "points"},
     {"plane", "offset", "screw", "flip", "position", "side1", "side2", "fastener", "comment"},
