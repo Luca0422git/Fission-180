@@ -1,6 +1,6 @@
 # Draft of the next release's CHANGELOG section
 
-(Everything merged after 0.1.0-beta.4.5.3 until 2026-12-22 19:40 UTC. At the release: give it its version
+(Everything merged after 0.1.0-beta.4.5.3 until 2026-12-22 22:05 UTC. At the release: give it its version
 number, move it to the top of `CHANGELOG.md`, check each line against the build, delete this file's text.)
 
 **Two dozen gaps with Fusion closed, and an AI connector that makes far fewer mistakes.**
@@ -20,6 +20,8 @@ number, move it to the top of `CHANGELOG.md`, check each line against the build,
   that can be read two ways is asked about. Sums, fractions and other units work in those boxes too.
 - **Simulation:** more loads (bolts with preload, remote forces and moments, liquid pressure, point masses), rigid
   connectors, Simplify, and after every solve a check that the supports take what the loads give.
+- **Long designs answer much faster.** Changing an early step of a 90-step design took 5 seconds and takes 1.2; with
+  150 steps, 21 seconds became 3.
 - **Big meshes and big assemblies** draw, turn and open faster; long mesh steps can be stopped.
 - **Threads you can print and screw together:** pick a looser fit for a modelled thread, and make a nut and bolt,
   or a jar and its lid, that turn on each other. Offset Face on a modelled thread changes its fit; it no longer
@@ -54,7 +56,8 @@ Move/Copy, copy and paste, Curvature Map; Insert Mesh opens PLY.
 component, pin a component, mirrored and nested copies that follow, Save Copy As with its joints.
 
 **Drawings:** Arrange Dimensions, Create Sketch on a sheet, configuration tables, threads seen from the side and
-in sections, hole notes and tables that count patterns, balloons that keep off the parts list, templates.
+in sections, hole notes and tables that count patterns, balloons that keep off the parts list, templates. General tolerance and surface finish in the title block. The
+number of a very short size stands beside it. Notes, balloons and hole notes go along when the part grows.
 
 **Manufacture:** four new finishing strategies: Scallop (even passes all over a surface), Pencil (inside corners),
 Spiral and Radial (round shapes). Every command of Fusion's MILLING list is there now. Thread mills threads into
@@ -101,6 +104,10 @@ used in an empty design say in plain words what is missing.
 - The first tapped hole in an inch design is 1/4-20 UNC.
 - 3D Contour touches the wall within its Tolerance, and Climb means climb. Parallel obeys the Top Height and stays
   down between rows. Adaptive's Keep Tool Down no longer rushes through material.
+- A drawing you only opened no longer counts as changed, and its numbers stay where they were.
+- A scan with a lot of noise could come back as a solid with a hole missing. Now it is right, or it stays triangles and
+  says so.
+- Thickness refuses the walls that crashed or froze the program, and says what to change.
 - A mirrored part pasted into another design comes in at the right place.
 - Unstitch is no longer refused with "This cut would remove the whole body", and opens fast on big parts.
 
@@ -111,7 +118,8 @@ used in an empty design say in plain words what is missing.
 - A STEP file of 300 parts opens in 16 seconds instead of a minute; a drawing of 60 parts in half the time.
 - Drawings of an assembly can be made without the window, with a PDF.
 - It says which way a joint turns and which other bodies a cut touched; an open lid keeps its angle and closes
-  properly after a size change. Recipes for a jar with a screw lid and for a sheet metal box with a lid.
+  properly after a size change. Recipes for a jar with a screw lid, a sheet metal box with a lid, and a box with a
+  real hinge.
 - Joints with limits, configurations, 3D sketches, animations, display settings, drawings with every size a
   workshop needs, and pictures cut open.
 - A hole that is not on the face it was asked on is refused; answers say which face, from where to where.
