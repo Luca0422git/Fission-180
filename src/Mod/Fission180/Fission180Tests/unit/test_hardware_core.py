@@ -973,6 +973,17 @@ class VolumeTests(unittest.TestCase):
         flat = core.dome_socket(1000.0, 1.0, 2.0, 0.5)
         self.assertAlmostEqual(flat, core.hex_area(2.0) * 0.5, places=4)
 
+    def test_button_heads_are_as_high_as_the_standard_says(self):
+        """The height is met where the socket's flats end, not by a dome the socket cuts off."""
+        for standard in ("iso7380", "asme_bhcs"):
+            for size in core.sizes(standard):
+                d = core.dims(standard, size)
+                top = core.dome_top(d["dk"], d["k"], d["s"])
+                big = core.cap_radius(d["dk"] / 2, top)
+                at_flats = top - big + math.sqrt(big**2 - (d["s"] / 2) ** 2)
+                self.assertAlmostEqual(at_flats, d["k"], places=9, msg=(standard, size))
+                self.assertGreater(top, d["k"])
+
     def test_oring_is_a_torus(self):
         ring_r, tube_r = (0.364 + 0.070) / 2 * INCH, 0.035 * INCH
         self.assertAlmostEqual(
