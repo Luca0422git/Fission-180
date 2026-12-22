@@ -487,7 +487,7 @@ def programs():
         ])]),
         ("two setups in one program", [
             (up, top[:5]),
-            (dict(slim, stock={"mode": "preceding"}), [("face", "", face, steps)]),
+            (dict(slim, stock={"mode": "preceding"}), [("face", "", dict(face, number=8), dict(steps, coolant="flood"))]),
         ]),
         ("the same setup twice, its own offset", [
             (up, top[:1]),
@@ -549,6 +549,7 @@ TOLD = {
     "chips": "one go",
     "plunge": "straight down",
     "tapsolid": "not drilled",
+    "dry": "no coolant codes",
 }
 ALARM = (
     "into the part",
@@ -606,13 +607,19 @@ def play_programs(cam, doc, body, folder, only=""):
             told += wrong + said
             post = os.environ.get("FISSION180_CAM_POST", "linuxcnc")
             posted = cam.post_groups(groups, post, os.environ.get("FISSION180_CAM_UNITS", "mm"))
-            told += posted["check"]["problems"]
+            told += posted["check"]["problems"] + posted["check"]["notes"]
             program = posted["gcode"]
+            wanted = {
+                int(t["number"]): o["coolant"]
+                for _opts, ops in setups
+                for _k, _p, t, o in ops
+                if o.get("coolant")
+            }
             offsets = [
                 "G%d" % (53 + int(cam.setup_options(st)["post"]["wcs_offset"])) for st, _o in groups
             ]
             blocks = [block_of(st, dict(STOCKS["loose"])) for st, _ops in groups]
-            row["verdict"], faults = judge_program(program, blocks, tools, told, offsets)
+            row["verdict"], faults = judge_program(program, blocks, tools, told, offsets, wanted)
             row.update(said=told, faults=[list(f) for f in faults])
         except cam.CamError as exc:
             row.update(verdict="refused", said=[str(exc)])
@@ -633,11 +640,12 @@ def play_programs(cam, doc, body, folder, only=""):
     return count
 
 
-def judge_program(program, blocks, tools, told, offsets):
+def judge_program(program, blocks, tools, told, offsets, wanted=None):
     """A program of one or more setups. `offsets`: each setup's work offset ("G54"). The tool
     is over the next setup's cubes after an M0, or from the first move after its own offset;
     what one setup cut away is gone in the next."""
     run = lib.Run(blocks[0], _once(tools))
+    run.wanted = dict(wanted or {})
     at = [0]
 
     def change(run, what):

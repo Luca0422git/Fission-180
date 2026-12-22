@@ -22,7 +22,8 @@ units       no G20 / G21 before the first move
 start       moving sideways before the height is known
 table       deeper under the stock than `under` mm
 dogleg      a rapid sideways and down at once, near the material
-hand        the program stops for a person (M0) while the spindle turns
+hand        the program stops for a person (M0) while the spindle turns or the coolant runs
+dry         cutting without the coolant the operation asks for
 setups      not every setup of the program is cut
 tool        a tool number the operations do not have
 deep        one pass deeper than 1.5 times the tool's diameter with its whole width in material, or
@@ -211,6 +212,8 @@ class Run:
         self.scale = None
         self.spindle, self.speed, self.feed = None, 0.0, 0.0
         self.margin = 1.0
+        self.coolant = None  # "mist" (M7) | "flood" (M8)
+        self.wanted = {}  # {tool number: the coolant its operations ask for}
         self.next_block = None  # called at (M0 | "G55"): the cubes the tool is over from now on
         self.moves = 0
         self.was, self.sum, self.load = None, [0.0, 0.0, 0], 0
@@ -336,6 +339,9 @@ class Run:
             self.fault("spindle", 1, line, "cutting with the spindle off")
         elif self.spindle == 4 and str(self.cutter.tool.get("hand") or "right") != "left":
             self.fault("spindle", 1, line, "the spindle turns backwards")
+        want = self.wanted.get(int(self.cutter.tool["number"]))
+        if want is not None and self.coolant != want:
+            self.fault("dry", 1, line, "%s wanted, %s is on" % (want, self.coolant))
         if self.feed <= 0:
             self.fault("feed", 1, line, "cutting without a feed")
 
@@ -360,8 +366,12 @@ class Run:
                 if m == 0:
                     if self.spindle is not None:
                         self.fault("hand", self.speed, line, "M0 with the spindle turning")
+                    if self.coolant is not None:
+                        self.fault("hand", 1, line, "M0 with the coolant on")
                     if self.next_block is not None:
                         self.next_block(self, "M0")
+                if m in (7, 8, 9):
+                    self.coolant = {7: "mist", 8: "flood"}.get(m)
                 if m in (3, 4):
                     self.spindle = m
                 elif m == 29:  # (rigid tapping: the cycle turns the spindle itself)

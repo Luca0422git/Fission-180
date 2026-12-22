@@ -2036,7 +2036,8 @@ class Run:
                 if lines:
                     # (another setup's work offset, or a stop before it)
                     text = "\n".join(lines) + "\n" + text
-                items.append({"label": op.Label, "tool": key, "gcode": text})
+                coolant = core.feeds(data["options"]).get("coolant")  # (M7, M8: the post's)
+                items.append({"label": op.Label, "tool": key, "gcode": text, "coolant": coolant})
             job["post"] = {
                 "post": self.post_spec["post"],
                 "args": self.post_spec.get("args") or "--no-show-editor",
@@ -2443,15 +2444,19 @@ def post_process(
     )
 
 
-def turn_stop(label, tool=None, speed=0.0):
+def turn_stop(label, tool=None, speed=0.0, coolant=None):
     """The lines that stop the machine before a setup that uses the same work offset as the
     one before it (the part is turned or moved in the same vise between them). The spindle is
-    switched off first (M0 alone pauses LinuxCNC with the tool turning, over a person's hands)
+    and the coolant are switched off first (M0 alone pauses LinuxCNC with the tool turning, over a person's hands)
     and started again after Cycle Start."""
-    lines = ["M5", "(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label), "M0"]
+    on = {"flood": "M8", "mist": "M7"}.get(coolant)
+    lines = (["M9"] if on else []) + ["M5"]
+    lines += ["(Stop: set up the part for %s, then Cycle Start)" % _comment_text(label), "M0"]
     if speed > 0:
         left = str((tool or {}).get("hand") or "right") == "left"
         lines.append("%s S%d" % ("M4" if left else "M3", round(speed)))
+    if on:
+        lines.append(on)
     return lines
 
 
@@ -2511,8 +2516,12 @@ def post_groups(
         lines = []
         if index and fixtures[index] == fixtures[index - 1] and setup != groups[index - 1][0]:
             options = op_data(ops[0])["options"]
+            cutting = core.feeds(options)
             lines = turn_stop(
-                setup.Label, options.get("tool"), float(core.feeds(options)["spindle_speed"])
+                setup.Label,
+                options.get("tool"),
+                float(cutting["spindle_speed"]),
+                cutting.get("coolant") if post not in core.NO_COOLANT_POSTS else None,
             )
         for k, op in enumerate(ops):
             # (FreeCAD's post puts the job's offset before every operation)
@@ -2590,6 +2599,12 @@ def post_groups(
         "operations": [o.Label for o in chosen],
         "check": core.check_gcode(gcode, expect),
     }
+    wet = [o.Label for o in chosen if core.feeds(op_data(o)["options"]).get("coolant") != "disabled"]
+    if wet and post in core.NO_COOLANT_POSTS:
+        out["check"]["notes"] = list(out["check"]["notes"]) + [
+            "%s %s coolant, but this post writes no coolant codes: switch it on at the machine."
+            % (", ".join(wet), "wants" if len(wet) == 1 else "want")
+        ]
     if path:
         folder = os.path.dirname(os.path.abspath(path))
         if not os.path.isdir(folder):

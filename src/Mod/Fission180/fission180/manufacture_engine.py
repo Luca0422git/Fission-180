@@ -518,6 +518,9 @@ class Engine:
                     op = Custom.Create("Post%d" % index, parentJob=self.job)
                     op.Label = str(item.get("label") or "Operation %d" % (index + 1))
                     op.ToolController = controller
+                    # (the posts read it from here: without it every program ran dry)
+                    wet = {"flood": "Flood", "mist": "Mist"}.get(item.get("coolant"), "None")
+                    _set(op, "CoolantMode", wet)
                     op.Gcode = [ln for ln in str(item["gcode"]).splitlines() if ln.strip()]
                 self.doc.recompute()
                 job = self.job

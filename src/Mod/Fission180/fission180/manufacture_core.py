@@ -558,6 +558,8 @@ TOOL_TYPES = {
 }
 MILLS = ("flat", "ball", "bull", "face")
 TOOL_MATERIALS = ("Carbide", "HSS")
+# the posts that write no coolant codes (FreeCAD 1.1.4's scripts have none)
+NO_COOLANT_POSTS = ("centroid", "smoothie")
 COOLANTS = (("disabled", "Disabled"), ("flood", "Flood"), ("mist", "Mist"))
 MAX_SPINDLE = 24000.0
 TOOL_DEFAULTS = {
