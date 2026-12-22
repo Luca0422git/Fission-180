@@ -74,19 +74,20 @@ Nothing.
 
 ## Tests run
 
-After the last merge of `form/solid`, `form/create`, `form/modify`:
+On the last joining (`3d0a8338e9`; only this report changed after it):
 
-- GUI: `form_first` PASS (47), `form_edit` PASS (35), `form_modify` PASS (48), `form_create` PASS (19), `form_bodies`
-  PASS (35), `form_looks` PASS (4), `form_speed` PASS (4), `form_body_mouse` PASS (35), `form_body_bottle` PASS (38),
-  `form_body_chair` PASS (32), `form_body_knob` PASS (38), `form_outside` PASS (15), `form_arrow` PASS (11).
-  Loop Grow and the row came after these; since then `form_edit`, `form_first`, `form_bodies` were run again.
-- GUI, early on and not since: `mesh_direct_tab` PASS (56), `move_pick_direction` PASS (46).
-- `ribbon_sweep` PASS (282).
-- Unit: form, tips, ribbon, search, browser, timeline, marking, theme, move, preview, seam: OK, but for
-  `test_an_open_rim` (D's, above). With FreeCAD: `test_form_{ai,convert,modify,solid,step}_freecad`: OK.
-  `test_parity`: only the committed checklist is out of date (generated).
-- `check_waits`: 0. AI tests (`test_ai_*`): green but for `test_ai_docs_contract` (6): the pages in `docs/ai/`
-  do not have D's three new tools yet (238 against 241; generated, not committed here).
+- Form: `form_arrow` PASS (11), `form_bodies` (35), `form_create` (19), `form_edit` (35), `form_first` (47), `form_looks` (4),
+  `form_modify` (48), `form_modify_part` (30), `form_outside` (15), `form_speed` (4), `form_body_mouse` (48),
+  `form_body_bottle` (51), `form_body_chair` (44), `form_body_knob` (51): all PASS.
+- Round about it: `seam_lines` (39), `seam_point_picks` (18), `modify2_shell` (53), `shell_draft_hollow` (72),
+  `shell_rounded_box` (35), `regress_presspull_shell` (28), `ribbon_sweep` (282), `browser_more` (89),
+  `browser_multi_select` (86), `browser_ghost` (35), `timeline_browser` (92), `timeline_browser_2` (133),
+  `timeline_roll_view` (6), `timeline_hunt_fixes` (64): all PASS.
+- **Red: `ribbon_customize`** (1 of 60): the Keyboard Shortcuts list cuts "Ctrl+Shift+Tab" off (96 pixels). The same on
+  `develop` 633133d63c alone: not from Form.
+- **Red: `check_waits`** 1 fixed wait, in `sketch_text_drag_lost.py`, which came with `develop`.
+- With FreeCAD, without a window: `test_{form_ai,form_convert,form_modify,form_solid,form_step,seam_circle,seam_edges}_freecad` OK.
+- Without FreeCAD: all `test_form_*` OK (237), `test_ai_wire` OK (16). The whole unit suite: running when this was written.
 
 ## Change list
 
