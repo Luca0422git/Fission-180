@@ -57,6 +57,7 @@ itself when a newer one is out.
 - The laser no longer stops at empty, invisible parts of a panel, and recovers by itself after an error.
 - Snapping keeps working after you type a size on the number pad; a typed value counts when you
   press OK; Next goes round a dialog's values.
+- Animation callouts have the right size in the headset, and face you.
 - B closes an open menu and windows such as Properties; Fit and Find in Window bring the design in
   front of you; small faces can be picked at true size; renaming in the browser keeps the name.
 
@@ -84,6 +85,8 @@ itself when a newer one is out.
 - 3D Sketch and Undo work together; Look At works on sketches; Esc and Enter really end Project; a
   second click on a circle's centre no longer makes a circle of no size.
 - Sketches you draw again keep their extrudes.
+- After your first sketch, what you drew is in view when Extrude opens. FreeCAD's empty "Sketch Edit"
+  box no longer sits under the Sketch Palette, and Tangent Handle works at a spline's end.
 
 ### Features
 
@@ -93,6 +96,8 @@ itself when a newer one is out.
   profile, profiles out of order), work with loose lines in the sketch, and keep to the area you
   picked, also when you draw more in that sketch later. If you make the path too tight later, the
   step turns yellow in the timeline and says how tight the bend is.
+- **After New Component**, Extrude, Revolve, Sweep, Loft, Pipe and Rib take a sketch that is in view,
+  whichever component it is in, instead of saying there is none.
 - **Combine** keeps up with its tool bodies, and Combine and Extrude check their own result.
 - **Hole:** tapped holes keep their countersink and counterbore when a design is opened again; editing
   a hole no longer moves it by a rounding; Taper Tapped through the part works for every size, and
@@ -125,6 +130,8 @@ itself when a newer one is out.
 - Change a part's size and whatever is jointed to it goes along. Break Link keeps joints and sketches;
   Get Latest brings in new bodies and takes away deleted ones; copies of a component are changed
   together, also when you sketch on a copy.
+- A linkage driven or dragged too far stops at the last place it can reach instead of flipping over; a
+  joint's limits also stop the joint that drives it through a motion link.
 - Remove takes away only what you selected. New Component ends with Enter and Esc from the 3D view.
 
 ### Files, drawings, looks
@@ -141,6 +148,7 @@ itself when a newer one is out.
   round parts have no stray stripe; Section Analysis is right on moved components.
 - **Measure** is exact on cones and drill tips; Draft Analysis no longer calls the asked angle too
   little. Publish Video and Animation keep parts where you put them.
+  Animation callouts keep their size when you zoom.
 
 ### Mesh, Simulation, Manufacture
 
