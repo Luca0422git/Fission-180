@@ -427,7 +427,7 @@ def refresh_hatch(view, force=False):
     clear_hatch(view)
     tags = []
     for x1, y1, x2, y2 in segments:
-        tags.append(view.makeCosmeticLine(V(x1, y1, 0), V(x2, y2, 0), HATCH_LINE, HATCH_WIDTH))
+        tags.append(drawing.cosmetic_line(view, V(x1, y1, 0), V(x2, y2, 0), HATCH_LINE, HATCH_WIDTH))
     drawing._add(view, "App::PropertyStringList", "Fission180BreakoutTags", tags)
     drawing._add(view, "App::PropertyString", "Fission180BreakoutHatch", json.dumps(segments))
     return True

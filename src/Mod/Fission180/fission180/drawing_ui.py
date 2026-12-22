@@ -2599,10 +2599,37 @@ def _auto_mark_rows(panel, view):
         layout.addWidget(box)
         boxes[key] = box
     panel.layout.addRow("Center marks", row)
+    panel.thread_edges = None
+    if view is None or view.TypeId != drawing.DETAIL:  # (TechDraw's details show none)
+        from . import drawing_threads
+
+        box = QtWidgets.QCheckBox("Thread Edges")
+        box.setObjectName("Fission180ThreadEdges")
+        box.setChecked(drawing_threads.shown(view) if view is not None else True)
+        box.toggled.connect(lambda _on, p=panel: _apply_thread_edges(p))
+        panel.layout.addRow(box)
+        panel.thread_edges = box
     return boxes
 
 
+def _apply_thread_edges(panel):
+    """Fusion's Thread Edges: the lines of threads that are not modeled."""
+    try:
+        from . import drawing_threads
+
+        target = panel.target_view()
+        box = panel.thread_edges
+        if target is None or box is None or panel._closed:
+            return
+        if box.isChecked() != drawing_threads.shown(target):
+            drawing_threads.set_shown(target, box.isChecked())
+            panel.schedule()
+    except Exception as exc:
+        warn("thread edges: %s" % exc)
+
+
 def _apply_auto_marks(panel):
+    _apply_thread_edges(panel)
     try:
         target = panel.target_view()
         if target is None or panel._closed:

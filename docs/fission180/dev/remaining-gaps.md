@@ -46,11 +46,9 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 14 | G-18 | extrude-presspull | Press Pull on a face (an offset) does not snap to a clicked face | Medium | M |
 | 15 | G-19 | extrude-presspull | No snapping to edges or sketch points while dragging an arrow | Medium | M |
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
-| 17 | G-21 | drawings | No hole notes (Hole and Thread note) | Medium | M |
 | 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
 | 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
 | 20 | G-07 | timeline | An edit opened by a double-click in the 3D view does not roll the design back to the step (the view providers' `doubleClicked` opens the dialog directly, not through `taskui.edit_object`); it nearly always opens the last step, where nothing is rolled away. Edits from the timeline and the browser roll back, patterns included (narrowed 2026-10-22, `gaps_edit_rollback.py`) | Low | S |
-| 21 | G-24 | drawings | One sheet size per drawing (no per-sheet size) | Low | S |
 | 22 | G-25 | fillet | Radius points (variable fillet) take plain numbers, no formulas | Low | S |
 | 23 | G-26 | hole-thread | Three screw types in the fastener clearance tables | Low | S |
 | 24 | G-27 | patterns | Delete on one copy deletes only that copy (Fusion deletes the whole pattern) | Low | S |
@@ -70,9 +68,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 38 | G-92 | ui-shell | Display Settings: no Object Shadow, no Anti-Aliasing switch, no Enter Full Screen; the timeline's settings have no Display Component Color Swatches | Low | S |
 | 39 | G-39 | joints | No Motion Study graph | Low | M |
 | 40 | G-40 | joints | No Lock Motion (the browser's joint Lock), no Animate Joint Relationships | Low | M |
-| 41 | G-41 | drawings | No Note and no Welding Symbol | Low | M |
-| 42 | G-42 | drawings | No Export DWG (greyed) | Low | M |
-| 43 | G-43 | drawings | Section depth only on straight cut lines | Low | M |
 | 44 | G-44 | sketch | Suppressing a Move also suppresses a sketch on its face | Low | M |
 | 45 | G-45 | fillet | Full Round only on a straight rib between parallel walls | Low | M |
 | 46 | G-46 | hole-thread | Taper threads (NPT / BSPT) are cosmetic only | Low | M |
@@ -91,12 +86,10 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 59 | G-59 | mesh | No Remesh / Reduce on picked face groups; no Shift+F face-group colours; no Convert Face Groups (MODIFY) | Low | M |
 | 60 | G-60 | misc | A decal on a component's copy is listed only under the original; a face that changes shape and moves in one step may lose its decal (red, Select Face puts it back) | Low | M |
 | 61 | G-61 | ui-shell | No COMMENTS panel (Fusion's comments are a cloud feature: probably out of scope, ask Luca) | Low | M |
-| 62 | G-85 | drawings | TABLES: no Hole Table; Renumber and Align Balloons of the parts list are greyed; EXPORT > Export CSV (the parts list) is greyed | Low | M |
-| 63 | G-86 | drawings | MODIFY > Move and Rotate of a view are greyed (drag the view by its frame instead); GEOMETRY > Center Mark Pattern is greyed; no CREATE > Create Sketch on a sheet | Low | M |
+| 63 | G-86 | drawings | No CREATE > Create Sketch on a sheet (the rest of this row was closed: Move, Rotate, Center Mark Pattern) | Low | M |
 | 64 | G-87 | sketch | No Project / Include > Intersection Curve; no AutoConstrain | Low | M |
 | 65 | G-89 | joints | ASSEMBLE: no Tangent Relationship | Low | M |
 | 66 | G-91 | browser | A component's right-click menu has no Save Copy As, Open, Edit In Place, Ground to Parent, Rigid Group or Display Detail Control (a body's neither); the Design top node has no Show All Components, Physical Material, Appearance or Properties; a sketch has no Show Profile or Show Dimensions | Low | M |
-| 67 | G-62 | drawings | No Exploded View | Low | L |
 | 68 | G-63 | sketch | 3D curves have no constraints, dimensions, arcs or typed length / angle | Low | L |
 | 69 | G-64 | direct-modify | Features in a direct design cannot be edited | Low | L |
 | 70 | G-65 | insert-export | No SAT / SMT / F3D / FBX / USD (F3D is closed: never, MEMORY 2026-10-16) | Low | L |
@@ -189,3 +182,8 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   older revolve or a pattern from the timeline rolls the design back to it while its dialog
   is open, and forward after OK / Cancel (`edit_rollback.py`; checked by
   `gaps_edit_rollback.py`). What is left of G-07 is the double-click in the 3D view.
+- **drawings** (2026-12-22, parity/drawings): G-21 Hole and Thread Note, G-24 a sheet's own size
+  (Sheet Settings), G-41 Leader / Text (Fusion has no separate Note) and Welding Symbol, G-42 Export
+  DWG (through an installed converter; without one a DXF is offered), G-62 Exploded View, G-85
+  Hole Table, Renumber, Align Balloons and Export CSV were in the code already; G-43 Section Depth
+  on cut lines with bends and Thread Edges (threads seen from the side) are new.

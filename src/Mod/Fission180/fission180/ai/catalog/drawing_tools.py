@@ -55,9 +55,21 @@ ANNOTATION_KINDS = (
     "balloon",
     "center_marks",
     "sketch",
+    "hole_note",
+    "hole_table",
+    "revision_table",
 )
 GEOMETRY_KINDS = ("center_mark", "centerline", "center_mark_pattern", "edge_extension")
-SYMBOL_KINDS = ("surface_texture", "feature_control_frame", "datum_identifier")
+SYMBOL_KINDS = (
+    "surface_texture",
+    "feature_control_frame",
+    "datum_identifier",
+    "welding_symbol",
+    "revision_marker",
+    "revision_cloud",
+)
+WELDS = ("fillet", "square", "v", "bevel", "u", "plug", "spot")  # drawing_annot_core.WELD_TYPES
+WELD_SIDES = ("arrow", "other", "both")
 # drawing_annot_core.CHARACTERISTIC_NAMES, SURFACE_KINDS, LAYS, MODIFIERS (a unit test checks)
 CHARACTERISTICS = (
     "position",
@@ -312,7 +324,7 @@ define(
     "drawing",
     "DRAWING > MODIFY > Edit View (or double-click a view)",
     "Change a view as its dialog does: orientation (a base view; its projected views turn "
-    "with it), style, tangent_edges, scale (its projected views follow; the title block's "
+    "with it), style, tangent_edges, thread_edges, scale (its projected views follow; the title block's "
     "Scale follows the first base view), label (its text) and show_label, center_marks "
     "{holes, extrudes, cuts: true | false} (automated centre marks and lines that follow the "
     "design), storyboard (a base view's Representation: a storyboard's name, or Model for the "
@@ -326,6 +338,7 @@ define(
             "orientation": enum(ORIENTATIONS),
             "style": enum(STYLES),
             "tangent_edges": enum(TANGENT_EDGES),
+            "thread_edges": boolean("the lines of threads that are not modeled (default on)"),
             "scale": positive("0.5 for 1:2"),
             "label": string("the view label's text"),
             "show_label": boolean("show the view label under the view"),
@@ -460,6 +473,10 @@ def _extra_sheet(args, problems):
         problems.append("rename needs name")
     if action == "move" and "index" not in args:
         problems.append("move needs index (0 = the first place)")
+    if action == "settings" and "standard" not in args and "sheet" not in args:
+        problems.append("settings needs standard and / or sheet (the size, e.g. A2)")
+    if action != "settings" and ("standard" in args or "sheet" in args):
+        problems.append("standard and sheet are for action settings")
     if action in ("rename", "move", "delete") and "drawing" not in args:
         problems.append("%s needs drawing: the sheet's id (get_drawing lists the sheets)" % action)
 
@@ -468,17 +485,21 @@ define(
     "drawing_sheet",
     "Drawing sheet",
     "drawing",
-    "DRAWING > the Sheet Bar (+, right-click a sheet: New Sheet, Rename, Delete, Move)",
+    "DRAWING > the Sheet Bar (+, right-click a sheet: New Sheet, Rename, Delete, Move, Sheet "
+    "Settings)",
     "A drawing's sheets: action add (a new empty sheet with the same size, standard and "
     "title block: at the end, or at index; it numbers its title block 2 / 2...), rename "
     "(name), move (to index, 0 = first) or delete (the sheet and everything on it; the last "
-    "sheet of a drawing stays: delete the drawing with modify_drawing). Each sheet has its "
+    "sheet of a drawing stays: delete the drawing with modify_drawing) or settings (standard "
+    "and / or sheet, the size of that one sheet; its views stay in place). Each sheet has its "
     "own id: give it as drawing to add_drawing_view and the other tools to work on it. "
     "Answers the sheets in order.",
     schema(
         {
-            "action": enum(["add", "rename", "move", "delete"]),
-            "drawing": step_id("the drawing (add) or the sheet (rename, move, delete)"),
+            "action": enum(["add", "rename", "move", "delete", "settings"]),
+            "drawing": step_id("the drawing (add) or the sheet (rename, move, delete, settings)"),
+            "standard": enum(["ISO", "ASME"], "settings: this sheet's standard"),
+            "sheet": string("settings: this sheet's size, A4..A0 (ISO) or A..E (ASME)"),
             "name": string("rename: the sheet's new name"),
             "index": integer("add / move: its place, 0 = first", minimum=0),
         },
@@ -488,7 +509,12 @@ define(
     needs=("drawing",),
     title_fn=lambda a: "AI: %s sheet" % str(a.get("action", "")).capitalize(),
     id_base="Sheet",
-    examples=[example({"action": "add"}, "a second sheet for the details")],
+    examples=[
+        example({"action": "add"}, "a second sheet for the details"),
+        example(
+            {"action": "settings", "drawing": "Drawing001", "sheet": "A4"}, "that sheet as an A4"
+        ),
+    ],
 )
 
 
@@ -652,10 +678,18 @@ def _extra_annotation(args, problems):
         problems.append("%s needs text" % kind)
     if (kind == "sketch") != ("shapes" in args):
         problems.append("sketch needs shapes (and only sketch takes them)")
-    if kind not in ("text", "sketch", None) and "view" not in args:
+    if kind not in ("text", "sketch", "revision_table", None) and "view" not in args:
         problems.append("%s needs view" % kind)
     if kind == "leader" and "pick" not in args:
         problems.append("leader needs pick: the edge the arrow goes on")
+    if kind == "hole_note" and "pick" not in args:
+        problems.append("hole_note needs pick: a circle, the edge of the hole or thread")
+    if kind != "hole_table" and "origin" in args:
+        problems.append("origin is for hole_table")
+    if kind != "revision_table" and "revisions" in args:
+        problems.append("revisions is for revision_table")
+    if "origin" in args:
+        _check_element(args["origin"], "origin", problems)
     if kind == "balloon" and "component" not in args:
         problems.append("balloon needs component (a parts-list part number or a body id)")
     if "pick" in args:
@@ -668,17 +702,19 @@ define(
     "add_drawing_annotation",
     "Add drawing annotation",
     "drawing",
-    "DRAWING > TEXT (Text, Leader, Bend Note) and TABLES (Table / Parts List, Bend Table, "
-    "Balloon), GEOMETRY > Center Mark on every circle",
-    "Add to a drawing: kind text (text lines at [x, y], size mm), leader (view, pick: the "
-    "edge its arrow goes on, at: where the text goes, text), bend_note (a flat pattern view: "
-    "direction, angle and radius along bends, numbers 1.. as the bend table, default all), "
-    "parts_list (a table of the view's components with balloons, at = its top-left corner; "
-    "balloons false: none), bend_table (a flat pattern view: its bends, with identifiers on "
-    "the view), balloon (view, component: a parts-list part number or body id; its arrow on "
-    "an edge of that part, at: the balloon), center_marks (a centre mark on every circle of "
-    "a view that has none) or sketch (shapes of your own on the sheet, or in a view's own mm "
-    "with view). Answers the ids.",
+    "DRAWING > TEXT (Text, Leader, Hole and Thread Note, Bend Note) and TABLES (Table / Parts "
+    "List, Hole Table, Bend Table, Revision Table, Balloon), GEOMETRY > Center Mark on every "
+    "circle",
+    "Add to a drawing: kind text (lines at [x, y]), leader (view, pick: the edge its arrow is on, "
+    "at: the text's place, text), hole_note (view, pick: a hole's or thread's circle; it writes "
+    "size, depth or THRU, counterbore, thread and count itself), hole_table (a view looking into "
+    "the holes: tag, X, Y, size of each; origin: the 0 corner, default bottom left), "
+    "revision_table (revisions: [{description, by, date}] are added; one a sheet), bend_note (a "
+    "flat pattern view: along bends, default all), parts_list (the view's components, with "
+    "balloons), bend_table (a flat pattern view), balloon (view, component: a part number or body "
+    "id), center_marks (on every circle that has none) or sketch (shapes of your own on the sheet, "
+    "or in a view's own mm with view). at: a table's top-left corner. Notes and tables follow the "
+    "design. Answers the ids.",
     schema(
         {
             "drawing": step_id("the drawing or sheet (default: the view's, or the newest)"),
@@ -686,7 +722,21 @@ define(
             "text": string("text (new lines split it)"),
             "size": positive("text height (mm)", default=3.5),
             "view": step_id("the view it belongs to"),
-            "pick": _element("leader: the edge the arrow goes on"),
+            "pick": _element("leader: the edge the arrow goes on; hole_note: the hole's circle"),
+            "origin": _element("hole_table: the corner X and Y count from"),
+            "revisions": array(
+                obj(
+                    {
+                        "description": string("what changed"),
+                        "by": string("who (default: the user)"),
+                        "date": string("default: today"),
+                    },
+                    ["description"],
+                ),
+                "revision_table: the revisions to add, oldest first (letters A, B... follow)",
+                1,
+                40,
+            ),
             "component": string("balloon: a parts-list part number (component name) or body id"),
             "bends": array(integer(minimum=1), "bend_note: bend numbers (B1 = 1)"),
             "at": kit.numbers(2, SHEET_MM),
@@ -778,13 +828,21 @@ define(
 # -- SYMBOLS --------------------------------------------------------------------------------------
 def _extra_symbol(args, problems):
     kind = args.get("kind")
-    if kind != "feature_control_frame" and ("view" not in args or "pick" not in args):
+    revision = kind in ("revision_marker", "revision_cloud")
+    if revision:
+        if "pick" in args:
+            problems.append("%s stands on the sheet: give at, not pick" % kind)
+        if kind == "revision_cloud" and "size" not in args:
+            problems.append("revision_cloud needs size [width, height] (mm on the sheet)")
+        if "at" not in args:
+            problems.append("%s needs at: %s" % (kind, SHEET_MM))
+    elif kind != "feature_control_frame" and ("view" not in args or "pick" not in args):
         problems.append("%s needs view and pick: the edge it stands on" % kind)
-    if ("view" in args) != ("pick" in args):
+    if not revision and ("view" in args) != ("pick" in args):
         problems.append("give view and pick together (or neither, for a frame alone)")
     if "pick" in args:
         _check_element(args["pick"], "pick", problems)
-    if "at" not in args and "view" not in args:
+    if not revision and "at" not in args and "view" not in args:
         problems.append("a frame alone needs at: %s" % SHEET_MM)
     fields = {
         "surface_texture": ("texture", "value", "lay", "all_around"),
@@ -797,12 +855,16 @@ def _extra_symbol(args, problems):
             "second_row",
         ),
         "datum_identifier": ("letter",),
+        "welding_symbol": ("weld", "side", "weld_size", "length", "all_around", "field", "tail"),
+        "revision_marker": ("revision",),
+        "revision_cloud": ("revision", "size"),
     }
     for other, keys in fields.items():
         if other != kind:
             for key in keys:
-                if key in args and key not in fields.get(kind, ()):
-                    problems.append("%s is for %s" % (key, other))
+                told = "%s is for %s" % (key, other)
+                if key in args and key not in fields.get(kind, ()) and told not in problems:
+                    problems.append(told)
     letter = args.get("letter")
     if isinstance(letter, str) and not letter.strip().isalpha():
         problems.append("a datum letter is letters (A, B, C...)")
@@ -822,15 +884,18 @@ define(
     "add_drawing_symbol",
     "Add drawing symbol",
     "drawing",
-    "DRAWING > SYMBOLS > Surface Texture, Feature Control Frame, Datum Identifier",
+    "DRAWING > SYMBOLS > Surface Texture, Feature Control Frame, Datum Identifier, Welding Symbol, "
+    "Revision Marker, Revision Cloud",
     "A symbol on a view's edge (pick: {kind, near} in the view's own mm), placed at [x, y] on "
-    "the sheet (on the edge, or away with a leader; default 12 mm out from the edge): "
+    "the sheet (default 12 mm out from the edge): "
     "surface_texture (texture basic | "
     'removal | no_removal, value "Ra 3.2", lay, all_around), feature_control_frame (GD&T: '
     "characteristic position, flatness, perpendicularity..., tolerance mm, diameter_zone, "
     'material M | L, datums ["A", "B"], second_row for a composite frame; without view and '
-    "pick it stands alone) or datum_identifier (letter, default the next free one). One undo "
-    "step each.",
+    "pick it stands alone), datum_identifier (letter, default the next free one), "
+    "welding_symbol (weld, side arrow | other | both, weld_size, length, all_around, field, "
+    "tail), or without pick revision_marker (at) and revision_cloud (at: its lower left corner, "
+    "size), with revision, the letter (default the revision table's newest). One undo step each.",
     schema(
         {
             "kind": enum(SYMBOL_KINDS),
@@ -842,6 +907,14 @@ define(
             "value": string('roughness, e.g. "Ra 3.2"'),
             "lay": enum(LAYS, "lay direction symbol"),
             "all_around": boolean(),
+            "weld": enum(WELDS, "the weld's kind", default="fillet"),
+            "side": enum(WELD_SIDES, "which side of the joint is welded", default="arrow"),
+            "weld_size": string('the weld\'s size, e.g. "5" or "a4"'),
+            "length": string('the weld\'s length, e.g. "50" or "50-100"'),
+            "field": boolean("welded on site (a flag)"),
+            "tail": string('the note in the tail, e.g. "TIG"'),
+            "revision": string("the revision's letter"),
+            "size": kit.numbers(2, "revision_cloud: [width, height] mm on the sheet"),
             "characteristic": enum(CHARACTERISTICS, default="position"),
             "tolerance": positive("the zone (mm)", default=0.1),
             "diameter_zone": boolean("a round zone (⌀)"),

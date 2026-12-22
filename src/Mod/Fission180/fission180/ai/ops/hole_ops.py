@@ -125,6 +125,8 @@ def _hole_options(builder, step):
     from fission180 import hole
 
     options = {k: step[k] for k in HOLE_OPTIONS if k in step}
+    if "tap_depth" in options and "full_tap" not in options:
+        options["full_tap"] = False  # (a tap depth alone was dropped without a word)
     _size_and_designation(options, step)
     if step.get("fastener_head"):
         from fission180 import hole_tables

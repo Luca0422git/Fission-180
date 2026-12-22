@@ -152,10 +152,7 @@ Evidence:
   fix/parity, the drawing is recomputed after such an Undo), `drawing_assembly.py` (parts list and balloons),
   `drawing_export.py` (Export PDF and DXF, files read back), `drawing2_sheets.py`.
 
-Missing: Arrange Dimensions (G-20), hole notes (G-21), Note and weld symbols (G-41),
-exploded views (G-62), one sheet size per drawing (G-24), DWG (G-42), Move / Rotate of a
-view are greyed (drag the view by its frame instead), hole tables and the other drawing
-entries of G-85 / G-86.
+Missing: Arrange Dimensions (G-20) and Create Sketch on a sheet (G-86).
 
 ## 5. STEP round trip: yes
 
