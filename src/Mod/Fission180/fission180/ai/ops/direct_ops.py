@@ -64,7 +64,7 @@ def _ref(self, spec, step_id):
         return (_body(self, spec["body"]), "")
     for key, kind in ELEMENTS.items():
         if key in spec:
-            tip = _owner(self, spec).Tip
+            tip = _owner(self, spec).Tip if "of" in spec else self._tip()
             names = _select(tip.Shape, spec[key], kind)
             if len(names) != 1:
                 raise BuildError(
@@ -94,8 +94,9 @@ def _select(shape, selector, kind):
 
 
 def _faces(self, step):
+    tip = None if "of" in step else self._tip()  # (which may go on in the body with the solid)
     body = _body(self, step["of"]) if "of" in step else self.body
-    tip = body.Tip
+    tip = tip or body.Tip
     names = selectors.select(tip.Shape, step["faces"], "faces")
     if not names:
         raise BuildError("%s: the face selector picked nothing" % step["id"])

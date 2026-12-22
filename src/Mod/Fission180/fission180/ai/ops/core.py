@@ -268,8 +268,29 @@ class Builder:
     def _tip(self):
         tip = self.body.Tip
         if tip is None or tip.Shape.isNull():
-            raise BuildError("there is no solid yet to pick edges or faces from")
+            self.work_in_the_solid("pick edges or faces from")
+            tip = self.body.Tip
         return tip
+
+    def work_in_the_solid(self, what):
+        """Go on in the body that holds the solid when the one worked in holds none: the active
+        body may be one with only a sketch in it (a Boundary Fill's, a path's), and a Shell of
+        the part beside it was refused: "there is no solid yet" (2026-12-22). Several of them:
+        the AI says which."""
+        from fission180 import bodies
+
+        if bodies.has_solid(self.body):
+            return
+        found = bodies.solid_bodies(self.doc, visible_only=True) or bodies.solid_bodies(self.doc)
+        found = [b for b in found if b.Tip is not None and not b.Tip.Shape.isNull()]
+        if not found:
+            raise BuildError("there is no solid yet to %s" % what)
+        if len(found) > 1:
+            raise BuildError(
+                "%s has no solid to %s. Say which body with the activate tool first: %s"
+                % (self.body.Label, what, ", ".join(b.Label for b in found))
+            )
+        self.body = found[0]
 
     def _recompute(self, step, obj):
         self.doc.recompute()
@@ -323,8 +344,17 @@ class Builder:
 
     # A step put in with the history marker rolled back: the steps after it keep the faces and
     # edges they use (follow.py), as the window's dialogs do (pickpanel.follow_later).
-    NOT_INSERTS = ("roll", "edit", "reopen", "parameter", "use_body", "suppress", "unsuppress",
-                   "delete", "move")
+    NOT_INSERTS = (
+        "roll",
+        "edit",
+        "reopen",
+        "parameter",
+        "use_body",
+        "suppress",
+        "unsuppress",
+        "delete",
+        "move",
+    )
 
     def _later_steps(self, step):
         if step["op"] in self.NOT_INSERTS:
@@ -796,10 +826,12 @@ class Builder:
 
         if not bodies.has_solid(self.body):  # (beta 3 QA: FreeCAD said "No base set, sketch
             # support is not Part::Feature", e.g. on a rebuild whose base was not read)
-            raise BuildError(
-                "hole %r: there is no solid in %s to drill into: build its base shape first "
-                "(an extrude or a revolve)" % (step["id"], self.body.Label)
-            )
+            if not bodies.solid_bodies(self.doc):
+                raise BuildError(
+                    "hole %r: there is no solid in %s to drill into: build its base shape first "
+                    "(an extrude or a revolve)" % (step["id"], self.body.Label)
+                )
+            self.work_in_the_solid("drill into")
         feature = self._add(step, "PartDesign::Hole")
         feature.Profile = self.objects[step["sketch"]]
         feature.Diameter = step["diameter"]
@@ -911,8 +943,8 @@ class Builder:
         self.doc.recompute()
         if old and not parameters.users_of(self.doc, name):
             self.notes.append(
-                "Nothing uses %s yet, so no size changed: give its name as a value (\"distance\": "
-                "\"%s\"), or tie a size to it with set_model_parameter or set_sketch_dimension "
+                'Nothing uses %s yet, so no size changed: give its name as a value ("distance": '
+                '"%s"), or tie a size to it with set_model_parameter or set_sketch_dimension '
                 "(expression)." % (name, name)
             )
         now = parameters.unit_of_parameter(self.doc, name)
@@ -924,7 +956,7 @@ class Builder:
             self.notes.append("%s is %s." % (name, words.get(now, "in " + now)))
         if now not in ("deg", "rad") and _ANGLE_NAME.search(name):
             self.notes.append(
-                "Its name says an angle but it is %s: give unit \"deg\" for an angle."
+                'Its name says an angle but it is %s: give unit "deg" for an angle.'
                 % words.get(now, "in " + now)
             )
 
@@ -1230,7 +1262,8 @@ def _loose_ends(pieces):
             if (a - b).Length > 1e-4:
                 ends += [a, b]
         loose = [
-            p for i, p in enumerate(ends)
+            p
+            for i, p in enumerate(ends)
             if not any(i != j and (p - q).Length <= 1e-4 for j, q in enumerate(ends))
         ]
         if not loose:
