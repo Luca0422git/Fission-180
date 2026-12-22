@@ -474,8 +474,8 @@ class Path:
 
 def path_for(joint, pairs=()):
     """A Path when the joint's mechanism has a closed loop, faces that must stay tangent or a
-    locked joint, else None. `pairs`: contact pairs that stop it (None: the design's own contact sets).
-    """
+    locked joint, else None. `pairs`: contact pairs that stop it (None: the design's
+    own contact sets)."""
     doc = joint.Document
     pushing = pairs is None and joints.contact_mode(doc) != "off"  # (then parts push)
     if core is None or not (
@@ -690,7 +690,8 @@ def _shortest(edges, start, end):
 def settle(doc, held=(), moving=None, still=None):
     """Bring the faces of every tangent relationship together again after something moved
     (`held`: joints that keep their value; `moving`: the free component that may go anywhere;
-    `still`: a component that stays where it is). Returns 0, or -2 with joints' message about what cannot hold.
+    `still`: a component that stays where it is). Returns 0, or -2 with joints'
+    message about what cannot hold.
     """
     apart = tangent.broken(doc)
     if not apart:

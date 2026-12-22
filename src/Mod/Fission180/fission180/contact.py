@@ -6,7 +6,8 @@ study where the parts touch.)
 joints.overlapping answers that for two parts from nothing; a Watcher is for a whole move: it
 reads each part's solids once and then only moves them, and it tells which pairs can touch
 when many bodies move against each other (a mechanism). Bumpers are parts that push each other
-(Geneva drives, ratchets, cams), a StudyRun is a motion study played with contact on. Spec: parity/joints.md, "Contact"."""
+(Geneva drives, ratchets, cams), a StudyRun is a motion study played with contact
+on. Spec: parity/joints.md, "Contact Sets" and "Contact that pushes"."""
 
 import math
 
@@ -197,7 +198,7 @@ class _Skin:
         self.inner = {}
         low, high = self.low.min(axis=0), self.high.max(axis=0)
         self.box = np.array(
-            [[(low, high)[i][0], (low, high)[j][1], (low, high)[k][2]] for i, j, k in np.ndindex(2, 2, 2)]
+            [[(low, high)[bit][k] for k, bit in enumerate(bits)] for bits in np.ndindex(2, 2, 2)]
         )
         middle = 0.5 * (self.corners.min(axis=(0, 1)) + self.corners.max(axis=(0, 1)))
         self.middle = App.Vector(*[float(c) for c in middle])

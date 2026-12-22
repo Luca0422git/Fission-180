@@ -6,8 +6,8 @@ lie; every place compared with one worked out by hand).
 
 ## Next
 
-1. The same with real clicks for some of them: a window scenario. 2. Drag speed with 20, 60 and 150 parts.
-3. Which joints fight, for joints that cannot be satisfied.
+Nothing open from the list. Ideas: a Pin-Slot scissor and a gripper built with clicks as well; chains and
+belts as real parts (Fusion has none either).
 
 ## Built
 
@@ -25,7 +25,8 @@ lie; every place compared with one worked out by hand).
 | Telescope, three stages | the sum of three slides | pulled past its end, linked, a study |
 | Belt drive | 20 : 10 : 15 | Reverse and its Undo |
 
-Each is driven, dragged by hand, undone, redone, saved, opened again and driven again.
+Each is driven, dragged by hand, undone, redone, saved, opened again and driven again. The four-bar is also built
+with real clicks (scenario `four_bar_clicks`).
 
 ## Fixed
 
@@ -34,3 +35,44 @@ Each is driven, dragged by hand, undone, redone, saved, opened again and driven 
 - **A motion link into a closed loop was not followed** (the gripper's second jaw stood still in Drive Joints
   and animations). Closed loops are driven as one mechanism now (`mechanism.Path`).
 - FreeCAD's solver giving up altogether (code -1, the Oldham coupling) is mended the same way.
+- **Closing a loop stopped a hair short** (about 0.05 mm) from some places: what pulls the parts back to where
+  they stood got in the way at the end. Found by the four-bar built with clicks.
+- **An axis upside down to the last digit counted as right** inside the solver. It is as wrong as can be now, and
+  when turning the joint over is all it takes, the dialog says "Flip Cylindrical 1 and it holds".
+- **Big assemblies stood still on an impossible joint**: FreeCAD's solver took 6 to 12 s with 40 to 60 parts and
+  more than 40 s with 150 to give up. The answer comes in 0.3 to 6 s now.
+- **A failed joint says which joints it fights** ("Rigid 3 fights Revolute 1 and Revolute 2"), locked ones marked.
+
+## Speed
+
+Milliseconds, before and after (a robot: six arms, everything else screwed on; `assembly_speed_check.py`; the
+"before" of moves with contact: this branch before today's work on it):
+
+| Parts | One move of a drag | A drive | A move with Enable All Contact |
+|---|---|---|---|
+| 20 | 5 | 7 | 62 -> 9 to 15 |
+| 60 | 10 | 31 | 799 -> 46 to 54 |
+| 150 | 20 | 2139 -> 65 | 4730 -> 284 to 361 |
+
+A design whose joints already hold no longer runs FreeCAD's solver at all (it took 2 s for 150 parts, to move
+nothing).
+
+## Not done, not confirmed
+
+- With 150 parts and contact on for everything, a drag takes about 2 s to begin and is not smooth (3 to 4 moves
+  a second). Contact sets of the parts that matter are fast.
+- An impossible joint in a chain of 150 hinges in a row takes about 6 s to be explained.
+- Every place was compared with a formula, none with Fusion itself (it cannot be run here).
+- Belts and chains are motion links: the belt itself is not a part.
+- Nothing here needs a full build.
+
+## Tests run
+
+TESTS
+
+## Change list
+
+- The last joint of a linkage can be added wherever the parts lie: the loop closes by itself.
+- A joint that cannot hold says which joints it fights, and when Flip would cure it.
+- An impossible joint no longer freezes a big assembly; moving and driving 150 jointed parts is quick.
+- Motion Links reach into closed loops: grippers and linkages driven by a gear follow.

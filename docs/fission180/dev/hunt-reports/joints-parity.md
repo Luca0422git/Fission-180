@@ -5,13 +5,7 @@ Branch `parity/joints`. List: G-05, G-89, G-17, G-39, G-40, G-29. The spec with 
 
 ## Next
 
-Round 2 (the parent's second list, 2026-12-22 09:05):
-
-1. Contact that pushes: the solver, drags, Drive Joints, animations and motion studies done
-   (`contact.Bumpers`, `outline_core.py`, `headless/pushing_check.py`); to do: the window scenario, the
-   spec's section.
-2. Ten mechanisms, own report `mechanisms.md`: not begun.
-3. Drag speed with 20, 60 and 150 parts, and which joints fight: not begun.
+Both lists are done. Round 2's mechanisms, drag speed and "which joints fight" are in `mechanisms.md`.
 
 ## Built
 
@@ -31,6 +25,11 @@ Round 2 (the parent's second list, 2026-12-22 09:05):
   other, and what a motion link takes along; a fast drag or a large value no longer carries a part through
   a thin wall (it did: only the end of each move was looked at). Checks: `mechanism_check.py` (`thin_wall`,
   `study_with_contact`, `linked_part_touches`, `contact_stops_the_arm`), scenario `joints2_slider`.
+- **Contact that pushes** (round 2). A part driven into another moves it when its joints allow it: Geneva drive,
+  ratchet and pawl, cam and follower with a Rest as its spring, a pushed block; in drags, Drive Joints, animations
+  and motion studies. `contact.Bumpers`, `outline_core.py`. Try it: two blocks on sliders, ASSEMBLE > Enable All
+  Contact, drag one into the other. Checks: `headless/pushing_check.py`, `unit/test_outline_core.py`, scenario
+  `pushing_contact`.
 - **G-39, the Motion Study graph.** The graph was there since wave 7; new: a point is dragged to another
   step and value, right-click > Delete Point. Checks: `test_motion_core.DraggedPointTests`, scenario
   `book_joints_study`.
@@ -57,13 +56,15 @@ Round 2 (the parent's second list, 2026-12-22 09:05):
   marked **Guess** in the spec: how Fusion shares a pull between joints; which commands beside the joint
   commands and Create Sketch ask about moved components; dragging points on the study's graph; where a
   tangent relationship is listed; that a free component slides without turning.
-- Contact only stops a motion, it does not push the other part along (a Geneva drive). Fusion's own advice
-  found: motion links and motion studies instead.
+- Contact pushes by shape alone: no weight, friction or bounce. Parts drawn into each other cannot be minded; the
+  move says so. How exactly Fusion pushes was not found.
 - `docs/ai` has to be made again (`make_ai_docs.py`): new tool `tangent_relationship`, `drive_joint`'s `lock`,
   changed `parity/joints.md`. The parity checklist too.
 - Nothing here needs a full build.
 
 ## Tests run
+
+Round 2: see `mechanisms.md`. Round 1:
 
 On FreeCAD 1.1.4, `origin/develop` merged (nothing new had come in):
 
@@ -84,6 +85,7 @@ On FreeCAD 1.1.4, `origin/develop` merged (nothing new had come in):
 - Drag any part of a mechanism and everything joined to it moves along: linkages, cranks, robot arms.
 - New in ASSEMBLE: Tangent Relationship keeps a face touching another one, for cams and followers.
 - Right-click a joint > Lock holds it where it is; Unlock frees it.
+- With contact on, a part pushes the next one along when its joints allow it: Geneva drives, ratchets, cams.
 - With contact on, parts also stop where they touch in motion studies, and nothing slips through thin walls.
 - Points on the Motion Study graph can be dragged, and deleted with a right-click.
 - After moving components, Create Sketch, construction planes, Combine and Split Body ask first whether to
