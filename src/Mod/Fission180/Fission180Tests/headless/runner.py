@@ -390,13 +390,13 @@ SESSION = [
         "args": {
             "name": "Two parameters",
             "steps": [
-                {"tool": "set_parameter", "args": {"parameters": {"one": 3, "two": "one * 2"}}},
-                {"tool": "delete_parameter", "args": {"name": "two"}},
-                {"tool": "delete_parameter", "args": {"name": "one"}},
+                {"tool": "set_parameter", "args": {"name": "one", "value": 3}},
+                {"tool": "set_parameter", "args": {"name": "two", "value": "one * 2"}},
             ],
         },
-        "contains": ["all 3 steps"],
+        "contains": ["all 2 steps"],
     },
+    {"tool": "undo", "args": {}, "contains": ["Two parameters (2 steps)"]},
     {
         "tool": "delete_parameter",
         "args": {"name": "width"},
