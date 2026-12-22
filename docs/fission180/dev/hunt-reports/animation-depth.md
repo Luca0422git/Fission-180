@@ -81,7 +81,21 @@ hidden); Show/Hide with a fade; View on and off; Publish Video (this storyboard 
 
 ## Tests run
 
-(see the end of the work)
+- `animation depth done 32`, none BAD. `test_animation_core`: 87 tests OK.
+- All 21 scenarios with "anim" in their name (book_animation_*, sweep_animation, replay_animation,
+  ai_workspace_animation, animation_publish_close, book_drawings_animation and the two new ones):
+  PASS. After the last change (stretching several bars) four of them again: animation_copy_paste,
+  book_animation_timeline_select, _timeline_edits, _storyboards.
+- Around the drag fix: joints2_drag, joints2_slider, selection_filters, book_joints_limits,
+  book_joints_ground, replay_14_strandbeest, fixdecal_components, navigation_stuck_buttons: PASS.
+- book_drawings_exploded, configurations_table, configurations_assembly, vr_menus: PASS.
+- Before that last change: `--only golden`: 720 pass, 2 xfail; `--only headless`: all passed (1114 calls, 0 failed, 0 missing).
+- Unit suite without FreeCAD: only the generated files' tests are red (`test_ai_docs_contract`,
+  `test_parity`); with `parity.py` and then `make_ai_docs.py` run they pass (in that order: the AI
+  documents hold a copy of the checklist). They were put back, as the brief says.
+- Unit tests with FreeCAD: those of animation, configurations, drawings, inserts, joints, parameters,
+  sheet metal, plastic and timeline (57 tests OK). Not run on the last code: the others (fillets,
+  threads, meshes...), the stress runs, the whole scenario list, Windows, a real headset.
 
 ## Change list
 
