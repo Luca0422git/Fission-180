@@ -990,6 +990,14 @@ def _start(sketch):
             sketch_helpers.opened(_state["session"])  # hidden helper lines stay unseen
         except Exception as exc:
             warn("sketch helper lines: %s" % exc)
+        try:
+            from . import text_ui
+
+            # (its own look, 50 ms after the sketch opened, came too early on a busy computer:
+            # the sketch's texts could not be dragged then: sketch_text_drag_lost)
+            text_ui.ensure_layer(_state["session"])
+        except Exception as exc:
+            warn("sketch text: %s" % exc)
         # midpoints on arcs made before 0.1.0-beta.4.5.1 get today's form (one undo step),
         # once FreeCAD has finished opening the sketch
         QtCore.QTimer.singleShot(0, lambda: _upgrade_midpoints(sketch))
