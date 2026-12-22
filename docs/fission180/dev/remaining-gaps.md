@@ -31,7 +31,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | Rank | ID | Area | Gap | Impact | Effort |
 |---:|---|---|---|---|---|
 | 2 | G-02 | sketch | Projected curves cannot be dimensioned and have no Break Link; FreeCAD loses some projections when the source edge moves (re-project by hand) | High | M |
-| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
+| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`), and a sketch whose face is gone stays where it was with a warning (`sketch_plane.py`). Left: parts whose faces do not come from a sketch (imports) are found by place and size only | Low | M |
 | 4 | G-05 | joints | A drag pulls one joint at a time: no whole-mechanism drag solver | High | L |
 | 5 | G-09 | sketch | No Centerline line type | Medium | S |
 | 6 | G-10 | insert-export | Bodies inside a component come back as Body1, Body2 after a STEP round trip | Medium | S |
@@ -47,7 +47,7 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
 | 17 | G-21 | drawings | No hole notes (Hole and Thread note) | Medium | M |
 | 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
-| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
+| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x) (parity-checklist.md, BROWSER) | Medium | M |
 | 21 | G-24 | drawings | One sheet size per drawing (no per-sheet size) | Low | S |
 | 22 | G-25 | fillet | Radius points (variable fillet) take plain numbers, no formulas | Low | S |
 | 23 | G-26 | hole-thread | Three screw types in the fastener clearance tables | Low | S |

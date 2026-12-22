@@ -229,6 +229,7 @@ def gone():
     side = _on_sketch(doc, body, boss, front)
     _say(case, not _broken(side), "the sketch on the boss's front before the edit", front)
 
+    lay = App.Placement(side.Placement)
     new, refused = _edit(doc, boss, boss_profile, {"operation": "cut", "distance": -5})
     _say(case, new is not None, "the edit is made (it was refused)", refused[:200])
     if new is None:
@@ -240,7 +241,12 @@ def gone():
         "the sketch's face is marked lost, not put on another face",
         support,
     )
-    _say(case, _broken(side), "the sketch is red (pick it again)", list(side.State))
+    # Fusion: a sketch whose face is gone stays where it was, with a warning (sketch_plane.py)
+    from fission180 import timeline_ops
+
+    kind, said = timeline_ops.problem(side)
+    _say(case, kind == "warning" and "is gone" in said, "the sketch warns in yellow", (kind, said))
+    _say(case, side.Placement.isSame(lay, 1e-7), "it stays where it was", side.Placement)
     App.closeDocument(doc.Name)
 
 

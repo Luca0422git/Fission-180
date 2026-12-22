@@ -4,9 +4,9 @@
 
 Everything on the list is done (G-01, G-04, G-07, G-37, G-28, G-27, G-47). What could come next:
 
-1. The rest of G-04: a sketch on a face that is really gone turns red. Fusion keeps it where it was with a
-   yellow warning ("the model is using cached geometry"). `some_picks.py` has the pattern to follow
-   (leave out, remember, warn, bring back).
+1. (done) The rest of G-04: a sketch whose face is gone stays where it was, yellow; Redefine Sketch Plane
+   (browser, timeline) puts it on another face or plane. Checks: `timeline_parity_check.py`, scenario
+   `redefine_sketch_plane`.
 2. Parts whose faces do not come from a sketch (an imported STEP body) are still found by place and
    size only: `lineage.origin` gives "" for them.
 3. A right-click entry "Edit Profile Sketch" in the 3D view beside Edit Feature (Fusion has it, forum).
@@ -103,6 +103,8 @@ Stock FreeCAD 1.1.4 in the cloud sandbox (`origin/develop` had nothing new to me
 
 ## Change list
 
+- A sketch whose face disappears stays where it was, with a yellow warning, and what is built on it goes on.
+- New: right-click a sketch > Redefine Sketch Plane, to put it on another face or plane.
 - Later steps keep their edge or face after much bigger changes to an early step.
 - A Fillet, Chamfer, Shell or Draft that loses one of its edges or faces keeps the others and shows a yellow warning.
 - An edge cut in two by an earlier step keeps its fillet or chamfer on both pieces.

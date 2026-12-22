@@ -873,6 +873,12 @@ def _open_drawing(page):
     drawing_ui.open_drawing(page)
 
 
+def _redefine_plane(sketch):
+    from . import redefine_plane_ui
+
+    redefine_plane_ui.redefine(sketch)
+
+
 def _delete_drawings(doc, names):
     """Delete whole drawings (their views, dimensions and sheet), one undo step."""
     from . import drawing, drawing_sheets, drawing_ui
@@ -2674,6 +2680,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Rename": lambda key=node["key"]: self._rename_key(key),
             "Delete": lambda: self.delete(targets),
             "Edit Sketch": lambda: _edit_object(obj),
+            "Redefine Sketch Plane": lambda: _redefine_plane(obj),
             "Edit Feature": lambda: _edit_object(obj),
             "Activate Body": lambda: self._activate(obj),
             "Activate": lambda: self.activate_component(

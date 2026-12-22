@@ -98,9 +98,6 @@ Evidence:
   dialog is open, as Fusion does (`edit_rollback.py`; 19 scenarios updated then).
 
 Why only partly:
-- **A face or edge that is really gone:** a sketch on it turns red, where Fusion keeps it in
-  place with a warning (what is left of G-04). Three real parts edited at step 2 after 20 more
-  steps (`deep_edit_*`) and 60 big edits (`edits_kept_check.py`) keep everything since 2026-12-22.
 - An older sketch edited shows only its own body rolled back (G-12). Patterns and older revolves edited from the timeline do roll back
   (`gaps_edit_rollback.py`, 2026-10-22).
 

@@ -42,7 +42,7 @@ code: the golden-model builder installs the watcher too.
 
 import FreeCAD as App
 
-from . import curves, log, pattern_copies, some_picks
+from . import curves, log, pattern_copies, sketch_plane, some_picks
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -523,6 +523,7 @@ def put_back(doc):
                         changed = _put_right(obj, prop, records) or changed
                 changed = some_picks.bring_back(obj) or changed
             changed = refind(obj, exact=True) or changed
+            changed = sketch_plane.back(obj) or changed
         except Exception as exc:
             log("%s: its picks stay as they are: %s" % (obj.Label, exc))
     return changed
@@ -564,6 +565,10 @@ def how_many(doc, base, more):
     pick that is there again, and (`more`: it has more faces or edges now) all the pieces of one
     that was cut (some_picks.py)."""
     for user in {user.Name: user for user in base.InList}.values():
+        if sketch_plane.kept(user):
+            refind(user, ["AttachmentSupport"])
+            sketch_plane.back(user)
+            continue
         if not some_picks.handles(user) or user.Base[0] is not base or not watched(user):
             continue
         some_picks.bring_back(user)
@@ -575,6 +580,8 @@ def go_on_without(doc):
     """After a timeline operation: steps that lost some of their picks go on with the others."""
     changed = False
     for obj in _steps_of_bodies(doc):
+        if watched(obj) and curves.is_sketch(obj):
+            changed = sketch_plane.keep(obj) or changed
         if some_picks.handles(obj) and watched(obj):
             before = ((_DURING.get(doc.Name) or ({}, None))[0].get(obj.Name) or {}).get("Base")
             records = _records(obj, each=True).get("Base")
@@ -883,6 +890,8 @@ class Keeper:
             target = doc.getObject(item[1])
             if target is not None and target is not just_computed:
                 refind(target, [item[2]])
+                if item[2] == "AttachmentSupport" and _PAUSED[0] == 0 and watched(target):
+                    sketch_plane.keep(target)
                 if item[2] == "Base" and _PAUSED[0] == 0 and watched(target):
                     some_picks.go_on_without(target, _records(target, each=True).get("Base"))
 

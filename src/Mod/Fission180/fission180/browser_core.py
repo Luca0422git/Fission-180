@@ -823,6 +823,7 @@ MENUS = {
     ],
     "sketch": [
         "Edit Sketch",
+        "Redefine Sketch Plane",
         "-",
         "Save As DXF",
         "-",
