@@ -22,7 +22,7 @@ import re
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodypick, commands, construct, handles3d, hole_common, log, pickpanel, preview, warn
+from . import bodypick, commands, construct, curve_pick, handles3d, hole_common, log, pickpanel, preview, warn
 from . import marker_core, ui_icon_path
 from .compat import QtCore, QtWidgets
 from .taskui import DistanceField, ValueBoxes
@@ -483,13 +483,9 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             self.path_type.setObjectName("Fission180Construct_distance_type")
             self.path_type.currentIndexChanged.connect(self._type_changed)
             self.layout.addRow("Distance Type", self.path_type)
-            self.fraction = QtWidgets.QDoubleSpinBox()
+            # (a parameter or a formula too: "share / 2")
+            self.fraction = curve_pick.RatioBox(self.values["fraction"], formulas=True)
             self.fraction.setObjectName("Fission180Construct_fraction")
-            self.fraction.setRange(0.0, 1.0)
-            self.fraction.setDecimals(3)
-            self.fraction.setSingleStep(0.05)
-            self.fraction.setKeyboardTracking(False)
-            self.fraction.setValue(self.values["fraction"])
             self.fraction.valueChanged.connect(self._typed_fraction)
             self.distance = DistanceField(self.values["distance"], on_change=self._typed_distance)
             self.distance.widget.setObjectName("Fission180Construct_distance")
@@ -501,7 +497,10 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             )
             self.distance_stack.setFixedHeight(height)
             self.layout.addRow("Distance", self.distance_stack)
-            self._formula_inputs.append(preview.FormulaInput(self, "distance", self.distance))
+            self._formula_inputs += [
+                preview.FormulaInput(self, "distance", self.distance),
+                preview.FormulaInput(self, "fraction", curve_pick.RatioField(self.fraction)),
+            ]
             self._show_path_type()
         # Fusion shows a formula in its value box; FreeCAD's number box can only show the
         # value, so what follows a parameter is listed under the boxes (as in Revolve).
@@ -523,7 +522,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         except Exception:
             pass
 
-    FORMULA_NAMES = {"distance": "Distance", "angle": "Angle"}
+    FORMULA_NAMES = {"distance": "Distance", "angle": "Angle", "fraction": "Distance"}
 
     def _show_formulas(self):
         """List the values that follow a parameter or formula ("Distance = gap")."""
@@ -912,6 +911,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
     @_safe
     def _typed_fraction(self, value):
         self.values["fraction"] = float(value)
+        self.formulas.pop("fraction", None)
         self._path_moved()
         self.schedule()
 
@@ -931,8 +931,9 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             self.fraction.setValue(self.values["fraction"])
             self.fraction.blockSignals(False)
         self.values["distance_type"] = kind
-        self.formulas.pop("distance", None)
-        self.formula_errors.pop("distance", None)
+        for key in ("distance", "fraction"):
+            self.formulas.pop(key, None)
+            self.formula_errors.pop(key, None)
         self._attach_box()  # the box now shows the field of the new Distance Type
         self._show_path_type()
         self.schedule()
@@ -947,6 +948,8 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 self.handle.set_angle(value)
             else:
                 self.handle.set_value(value)
+        if key == "fraction":
+            self._path_moved()
         self.schedule()
 
     def formula_cleared(self, key):
@@ -1059,16 +1062,8 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
     def _box_fraction(self, text):
         if self._closed or self.fraction is None:
             return
-        try:
-            value = float((text or "").strip().replace(",", "."))
-        except ValueError:
-            self.message.setText("⚠ '%s' is not a value. Type a fraction, for example 0.5." % text)
-            return
-        if not 0.0 <= value <= 1.0:
-            self.message.setText("⚠ Type a fraction of the path from 0 to 1, for example 0.5.")
-            return
         self.message.setText("")
-        self.fraction.setValue(value)
+        self._box_typed("fraction", text)
 
     def _angle_frame(self, refs, points):
         """(centre, axis, zero direction, radius) of the angle handle: the ball stays in the
@@ -1140,6 +1135,8 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             self.formula_errors.pop("distance", None)
         else:
             self.values["fraction"] = round(s / length, 4) if length > 0 else 0.0
+            self.formulas.pop("fraction", None)
+            self.formula_errors.pop("fraction", None)
             self.fraction.blockSignals(True)
             self.fraction.setValue(self.values["fraction"])
             self.fraction.blockSignals(False)
