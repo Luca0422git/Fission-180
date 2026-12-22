@@ -12,6 +12,7 @@ plate with a 4 mm hole, filleted edges, a 3 mm round, a blind hole).
 
 runs these calls alone (the report goes to FISSION180_HEADLESS_OUT like the runner's)."""
 
+import copy
 import json
 import math
 import os
@@ -1383,6 +1384,96 @@ SKETCH = [
         "contains": ["no kept curve"],
     },
     {
+        "tool": "sketch_in_space",
+        "args": {
+            "sketch": "$k5",
+            "constraints": [{"kind": "parallel", "items": ["l99", "Z"]}],
+        },
+        "expect": "error",
+        "contains": ["there is no 3D point or curve 'l99'"],
+    },
+    {
+        "tool": "sketch_in_space",
+        "args": {"sketch": "$k5", "curves": [{"line": [[50, 50, 1], [50, 50, 21], [65, 50, 21]]}]},
+        "contains": ["2 curve(s) drawn", "left to move"],
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "auto",
+        "args": {
+            "plane": "XY",
+            "curves": [
+                {"line": [5, 5, 45, 5]},
+                {"line": [45, 5, 45, 25]},
+                {"line": [45, 25, 5, 25]},
+                {"line": [5, 25, 5, 5]},
+            ],
+            "dimensions": "none",
+        },
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto", "preview": True},
+        "contains": ["nothing is changed", "datum:"],
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto", "result": "symmetric"},
+        "expect": "error",
+        "contains": ["no symmetric result"],
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto", "result": "datum"},
+        "contains": ["Fully constrained"],
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto"},
+        "expect": "error",
+        "contains": ["fully constrained already"],
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "side",
+        "args": {"plane": "XZ", "curves": [{"line": [0, 0, 20, 10]}]},
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "above",
+        "args": {"plane": "XY", "curves": [{"line": [0, 0, 20, 20]}]},
+    },
+    {
+        "tool": "create_curve_sketch",
+        "save": "wire",
+        "args": {"plane": "YZ", "curves": [{"point": [0, 0]}]},
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$wire",
+            "kind": "intersection_curve",
+            "from_sketch": "$side",
+            "curves": [0],
+            "with_sketch": "$above",
+            "with_curves": [0],
+        },
+        "contains": ["1 3D curve"],
+    },
+    {
+        "tool": "sketch_project",
+        "args": {
+            "sketch": "$wire",
+            "kind": "intersection_curve",
+            "from_sketch": "$side",
+            "curves": [0],
+            "with_sketch": "$side",
+            "with_curves": [0],
+        },
+        "expect": "error",
+        "contains": ["another sketch"],
+    },
+    {
         "tool": "create_curve_sketch",
         "save": "k6",
         "args": {"plane": "YZ", "offset": 10, "curves": [{"point": [0, 0]}]},
@@ -1444,7 +1535,48 @@ SKETCH = [
 ]
 
 
-SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH
+
+
+def _made_by(name):
+    """The calls that make an example's design (Fission180Tests/docs/tool_examples.py)."""
+    from Fission180Tests.docs import tool_examples
+
+    return copy.deepcopy(tool_examples.SETUPS[name])
+
+
+BETWEEN = (
+    _made_by("components")
+    + [
+        {"tool": "find_bodies", "args": {"max_size": 50}, "contains": ["Wheel", '"count":1']},
+        {"tool": "find_bodies", "args": {"max_size": 0.1}, "contains": ['"count":0']},
+        {"tool": "new_body", "args": {"label": "Pin"}},
+        {"tool": "primitive", "args": {"kind": "cylinder", "diameter": 4, "height": 20}},
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["Pin"], "component": "Base"},
+            "contains": ["Pin", "Base"],
+        },
+        {
+            "tool": "move_to_component",
+            "args": {"targets": ["Pin"], "component": "Nowhere"},
+            "expect": "error",
+            "contains": ["Nowhere"],
+        },
+    ]
+    + _made_by("asm_cam")
+    + [
+        {
+            "tool": "tangent_relationship",
+            "args": {
+                "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "contains": ["Follower", "Cam"],
+        },
+    ]
+)
+
+SESSION = ASSEMBLY + INSERT + ANALYSIS + SKETCH + BETWEEN
 
 
 def main():

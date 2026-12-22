@@ -1632,7 +1632,14 @@ def plan(op, fr=None):
     depth = heights["top"] - heights["bottom"]
     if kind == "drill":
         start = core.drill_start(heights, fr.stock_box)
-        if start > heights["feed"] + 1e-6:
+        if start < fr.stock_box[5] - 1e-6:
+            warnings.append(
+                "The Retract Height (%s mm) is inside the stock (its top is at %s mm): the drill "
+                "goes down to it at rapid speed, into material unless an operation before took "
+                "it away. Raise the Retract Height over the stock."
+                % (core.fmt(heights["retract"]), core.fmt(fr.stock_box[5]))
+            )
+        elif start > heights["feed"] + 1e-6:
             warnings.append(
                 "The Feed Height (%s mm) is inside the stock (its top is at %s mm): each hole "
                 "is drilled from %s mm, so the drill does not go down into material at rapid "
@@ -1670,6 +1677,10 @@ def plan(op, fr=None):
                     word,
                 )
             )
+    # (Face in steps: nothing stands beside the tool above the step)
+    stepped = kind == "face" and options["passes"].get("multiple_depths")
+    if stepped:
+        depth = min(depth, core.stepdown(options))
     if kind not in ("drill", "chamfer2d", "thread") and depth > tool["flute_length"] + 1e-6:
         warnings.append(
             "The cut is %s mm deep but the tool's flutes are %s mm long."
@@ -2015,6 +2026,11 @@ def fingerprint(op, setup=None):
     kind = data.get("kind") if isinstance(data, dict) else None
     if kind in KIND_VERSIONS:
         parts.append("%s-%d" % (kind, KIND_VERSIONS[kind]))
+    if kind in core.RAMP_KINDS:
+        # (Fission 180's own ramps, 2026-12-22: only the toolpaths that have one are made again)
+        options = core.op_options(kind, data.get("options"))
+        if options["linking"].get("ramp") != "plunge" and not core.own_leads(kind, options):
+            parts.append("ramp-2")
     return core.digest(parts)
 
 
@@ -2032,6 +2048,7 @@ ENGINE_VERSION = 2
 # parallel_sample). slot 2: each pick its own slot (FreeCAD's Slot read the first two only).
 # contour2d 3, pocket2d 2, adaptive2d 2: floors open on a side and pockets picked at their rim
 # (manufacture_regions). bore / circular 3: Stock to Leave leaves stock (it cut into the wall).
+# face 3: the cutter goes down beside the stock (it went straight down into the stock's edge).
 KIND_VERSIONS = {
     "chamfer2d": 2,
     "drill": 2,
@@ -2041,7 +2058,7 @@ KIND_VERSIONS = {
     "contour2d": 3,
     "bore": 3,
     "circular": 3,
-    "face": 2,
+    "face": 3,
     "pocket2d": 2,
     "adaptive2d": 2,
 }
@@ -2465,6 +2482,9 @@ def _with_feeds(found, planned_parts):
             leadin=lead,
             before_leads=item.get("before_leads"),
         )
+        if planned.get("from_outside"):
+            spec = planned["from_outside"]
+            text = manufacture_leads.from_outside(text, spec["box"], spec["reach"])
         if planned.get("wall_steps"):
             # (parallel: no straight cut across a wall's edge between two samples)
             text = core.wall_steps(text, planned["wall_steps"])
@@ -2905,6 +2925,14 @@ def post_groups(
         "operations": [o.Label for o in chosen],
         "check": check,
     }
+    wet = [
+        o.Label for o in chosen if core.feeds(op_data(o)["options"]).get("coolant") != "disabled"
+    ]
+    if wet and post in core.NO_COOLANT_POSTS:
+        out["check"]["notes"] = list(out["check"]["notes"]) + [
+            "%s %s coolant, but this post writes no coolant codes: switch it on at the machine."
+            % (", ".join(wet), "wants" if len(wet) == 1 else "want")
+        ]
     if path:
         folder = os.path.dirname(os.path.abspath(path))
         if not os.path.isdir(folder):
@@ -3054,14 +3082,26 @@ def part_heights(setup, stock):
     return wc.model_heights(stock.box, stock.cell, stock.nx, stock.ny, triangles)
 
 
-def compare_with_part(stock, model):
+def compare_with_part(stock, model, before=None):
     """What a simulation left against the part (ai/workspaces_core.compare_stock): gouges
     (the tool cut into the part) and the stock left on it."""
     from .ai import workspaces_core as wc
 
     return wc.compare_stock(
-        stock.heights, model, stock.box, stock.cell, max(0.05, 0.25 * stock.cell)
+        stock.heights, model, stock.box, stock.cell, max(0.05, 0.25 * stock.cell), before
     )
+
+
+def _way_in(op, before, box):
+    """How the tool gets to an operation's first place: from where the operation `before` it
+    ended; without one from high over the middle of the stock (the machine may stand anywhere:
+    a program that goes down inside the stock before it goes sideways is a crash)."""
+    made = segments(before) if before is not None else []
+    if made:
+        start = made[-1]["points"][-1]
+    else:
+        start = ((box[0] + box[3]) / 2.0, (box[1] + box[4]) / 2.0, box[5] + 50.0)
+    return core.way_in(core.iter_gcode(toolpath(op)), start)
 
 
 def _sim_tool(op, data, fr):
@@ -3105,10 +3145,11 @@ def _sim_threads(op, data, fr):
     return out
 
 
-def playback(setup, ops=None, max_cells=None):
+def playback(setup, ops=None, max_cells=None, before=None):
     """Fusion's Simulate for `setup` (or some of its operations): a manufacture_sim.Playback
     of their toolpaths against the setup's stock. Operations without an up-to-date toolpath
-    are refused by name (generate them first)."""
+    are refused by name (generate them first). `before`: the operation the program did just
+    before `ops`, when they are the rest of one."""
     from . import manufacture_sim
 
     chosen = postable(setup, ops)
@@ -3135,8 +3176,10 @@ def playback(setup, ops=None, max_cells=None):
                 "tool": _sim_tool(op, data, fr),
                 "threads": _sim_threads(op, data, fr),
                 "segments": segments(op),
+                "way_in": _way_in(op, before, fr.stock_box),
             }
         )
+        before = op
     kwargs = {"max_cells": max_cells} if max_cells else {}
     round_stock = fr.options["stock"]["mode"] in core.CYLINDER_MODES
     if (fr.rest or round_stock) and fr.stock_solid is not None:

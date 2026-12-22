@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Commands for right-click entries of the browser that had none, so that Command Search finds
+them too (they act on what is selected): Lock / Unlock a joint, Show Profile and
+Show Dimensions of a sketch (sketch_show.py), Show All Components; and Find in Browser, Find in
+Window for the 3D view's right-click menu."""
+
+import FreeCAD as App
+import FreeCADGui as Gui
+
+from . import commands, joints, sketch_show, ui_icon_path, warn
+
+
+def _selected(wanted):
+    """The objects selected (or that a selected piece belongs to) for which wanted(obj)."""
+    found = []
+    for obj in Gui.Selection.getSelection():
+        if wanted(obj) and obj not in found:
+            found.append(obj)
+    return found
+
+
+class _Command:
+    title = tip = icon = ""
+
+    def GetResources(self):
+        return {"MenuText": self.title, "ToolTip": self.tip, "Pixmap": ui_icon_path(self.icon)}
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        try:
+            self.run()
+        except Exception as exc:
+            warn("%s: %s" % (self.title, exc))
+            commands.tell("%s did not work: %s" % (self.title, exc))
+
+
+class LockJointCommand(_Command):
+    title = "Lock Joint"
+    tip = "Hold the selected joint where it stands, or let a locked one move again"
+    icon = "joint_locked"
+
+    def run(self):
+        found = _selected(joints.is_joint)
+        if not found:
+            commands.tell("Select a joint in the browser first.")
+            return
+        from . import joints_ui
+
+        for joint in found:
+            joints_ui.toggle_lock(joint)
+
+
+class _SketchCommand(_Command):
+    icon = "sketch_create"
+
+    def run(self):
+        found = _selected(lambda o: o.TypeId == sketch_show.SKETCH)
+        if not found:
+            commands.tell("Select a sketch in the browser first.")
+            return
+        for sketch in found:
+            self.toggle(sketch)
+
+
+class ShowProfileCommand(_SketchCommand):
+    title = "Show Profile"
+    tip = "Shade the closed areas of the selected sketch, or leave them clear"
+
+    def toggle(self, sketch):
+        sketch_show.toggle_profile(sketch)
+
+
+class ShowDimensionsCommand(_SketchCommand):
+    title = "Show Dimensions"
+    tip = "Show the dimensions of the selected sketch while it is not being edited, or hide them"
+
+    def toggle(self, sketch):
+        sketch_show.toggle_dimensions(sketch)
+
+
+class ShowAllComponentsCommand(_Command):
+    title = "Show All Components"
+    tip = "Show every hidden component of the design"
+    icon = "new_component"
+
+    def run(self):
+        show_all_components(App.ActiveDocument)
+        refresh()
+
+
+def show_all_components(doc):
+    """Every component's own eye on (Isolate ends); a body hidden by its own eye stays so."""
+    from . import components, components_ui
+
+    for part in components.list_components(doc):
+        if part.ViewObject is not None and not part.ViewObject.Visibility:
+            part.ViewObject.Visibility = True
+    components_ui.ISOLATED.pop(doc.Name, None)
+
+
+def _picked():
+    """The bodies, components, sketches... selected: a face or edge counts as its body."""
+    from . import bodies
+
+    found = []
+    for obj in Gui.Selection.getSelection():
+        whole = obj if obj.TypeId == "App::Part" else (bodies.body_of(obj) or obj)
+        if whole not in found:
+            found.append(whole)
+    return found
+
+
+class _FindCommand(_Command):
+    def IsActive(self):
+        return bool(Gui.Selection.hasSelection())
+
+    def run(self):
+        found = _picked()
+        if not found:
+            commands.tell("Select a body, component or sketch first.")
+            return
+        self.find(found)
+
+
+class FindInBrowserCommand(_FindCommand):
+    title = "Find in Browser"
+    tip = "Show what is selected in the browser: its folders open and its row lights up"
+    icon = "folder"
+
+    def find(self, found):
+        from . import browser_ui, layout_ui
+
+        if not layout_ui.browser_shown():
+            layout_ui.show_browser(True)
+        if not browser_ui.find(found[0].Name):
+            commands.tell("%s has no row in the browser." % found[0].Label)
+
+
+class FindInWindowCommand(_FindCommand):
+    title = "Find in Window"
+    tip = "Bring what is selected to the middle of the view, as large as fits"
+    icon = "nav_zoom"
+
+    def find(self, found):
+        from . import view_fit
+
+        if not view_fit.fit_objects(found):
+            commands.tell("There is nothing of %s to show yet." % found[0].Label)
+
+
+def refresh():
+    from . import browser_ui
+
+    found = browser_ui.widget()
+    if found is not None:
+        found.refresh(force=True)
+
+
+COMMANDS = {
+    "Fission180_LockJoint": LockJointCommand,
+    "Fission180_ShowProfile": ShowProfileCommand,
+    "Fission180_ShowSketchDimensions": ShowDimensionsCommand,
+    "Fission180_ShowAllComponents": ShowAllComponentsCommand,
+    "Fission180_FindInBrowser": FindInBrowserCommand,
+    "Fission180_FindInWindow": FindInWindowCommand,
+}
+
+if App.GuiUp:
+    sketch_show.install()  # (dimensions shown follow the sketch)

@@ -117,6 +117,10 @@ def go(doc, targets, keep=None, pairs=(), place=None, arrived=None, before=None)
     (joints.place_joint by default); `arrived()` is called after each good step; `before`:
     (fraction, places) of a place it went through before, to go on in the same way. Returns
     (fraction of the way gone, the pair of parts that touched or None)."""
+    from . import contact
+
+    if not isinstance(pairs, contact.Watcher):
+        pairs = contact.Watcher(pairs)
     starts = [joints.value(j) for j, _a, _s in targets]
     ways = []
     for (joint, angle, slide), (a0, s0) in zip(targets, starts):
@@ -124,6 +128,10 @@ def go(doc, targets, keep=None, pairs=(), place=None, arrived=None, before=None)
     far_turn = max([abs(a) for a, _s in ways] or [0.0])
     far_slide = max([abs(s) for _a, s in ways] or [0.0])
     cap = 1.0 if far_turn <= STEP_ANGLE else STEP_ANGLE / far_turn
+    if pairs:  # (not over something thin that stands in the way)
+        hub = joints.jcs_global(targets[0][0], 1).Base
+        way = math.radians(far_turn) * pairs.reach(hub) + far_slide
+        cap = min(cap, 1.0 / motion_core.pieces_for(way, pairs.thin))
     tiny = 1.0 / max(1.0, far_turn / TINY_ANGLE, far_slide / TINY_SLIDE)
     held = {j.Name: j for t in targets for j in tied_joints(t[0])}
     others = [
@@ -182,7 +190,7 @@ def go(doc, targets, keep=None, pairs=(), place=None, arrived=None, before=None)
         if good and any(_outside(j) for j in others):
             good = False  # another joint of the loop is at its limit: that stops it too
         if good and pairs:
-            state["hit"] = joints.blocked(doc, pairs)
+            state["hit"] = pairs.blocked()
             good = state["hit"] is None
         if not good:
             joints.apply_placements(doc, state["places"])
@@ -202,11 +210,13 @@ class LoopPath:
     slider, an animation), always along the same way (see the top of this file)."""
 
     def __init__(self, joint, keep=None, place=None, pairs=()):
+        from . import contact
+
         self.joint = joint
         self.doc = joint.Document
         self.keep = keep
         self.place = place
-        self.pairs = list(pairs)
+        self.pairs = pairs if isinstance(pairs, contact.Watcher) else contact.Watcher(pairs)
         self.hit = None  # the parts that touch where it stands (contact sets on)
         self.known = []  # [(value, places)] along the way
         self.motion = None  # "angle" / "slide": the motion those values are of

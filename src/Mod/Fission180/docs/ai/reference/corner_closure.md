@@ -59,7 +59,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Corner closure. Its id is 'CornerClosure1'. Bodies now: Body1: 9041.44 mm3, 100 x 60 x 21 mm.
+Done: AI: Corner closure. Its id is 'CornerClosure1'. Bodies now: Body1: 9041.44 mm3, 100 x 60 x 21 mm from (0, 0, 0).
 ```
 
 ## More argument examples

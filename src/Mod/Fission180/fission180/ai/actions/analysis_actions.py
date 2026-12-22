@@ -81,7 +81,7 @@ def _owners(ctx, args, kind):
             picked = [body]
         else:
             picked = [b for b in bodies.solid_bodies(doc) if bodies.is_shown(b)]
-            if kind == "zebra":
+            if sa.takes_meshes(_KIND[kind]):
                 picked += [m for m in insert.mesh_bodies(doc) if bodies.is_shown(m)]
     if not picked:
         raise UserError("There is no visible solid body to analyse (show_hide shows one).")
@@ -468,13 +468,53 @@ def _minimum_radius(ctx, args, owners):
     return data, text, flagged, "faces"
 
 
+def _mesh_bends(owner, limit_radius):
+    """(a mesh body's entry of curvature_map, its strongest bend): there are no faces to name, so
+    the tightest place and how much of the surface bends tighter than the limit."""
+    import numpy as np
+
+    from ... import surface_analysis as sa
+
+    m = sa.mesh(owner, curvature=True)
+    points, facets = np.array(m.points), np.array(m.triangles)
+    bend = np.abs(np.array(m.curvatures)).max(axis=1)
+    corners = points[facets]
+    area = 0.5 * np.linalg.norm(
+        np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0]), axis=1
+    )
+    tight = bend[facets].mean(axis=1) * limit_radius >= 1.0
+    at = int(np.argmax(bend))
+    middle = float(np.median(bend))
+    entry = {
+        "body": owner.Name,
+        "label": owner.Label,
+        "mesh_triangles": len(facets),
+        "max_curvature_per_mm": _r(float(bend[at]), 6),
+        "tightest_bend_radius_mm": _r(1.0 / float(bend[at]), 4) if bend[at] > 1e-9 else None,
+        "tightest_at": _xyz(sa.parent_placement(owner).multVec(App.Vector(*points[at]))),
+        "typical_bend_radius_mm": _r(1.0 / middle, 4) if middle > 1e-9 else None,
+        "area_bending_tighter_than_limit_percent": _r(
+            100.0 * float(area[tight].sum()) / max(float(area.sum()), 1e-300), 2
+        ),
+    }
+    return entry, float(bend[at])
+
+
 def _curvature_map(ctx, args, owners):
+    from ... import surface_analysis as sa
+
     limit_radius = float(args.get("min_radius", 1.0))
     limit = int(args.get("limit", 20))
     data = {"limit_radius_mm": limit_radius, "bodies": []}
     flagged = {}
     tightest = None
     for owner, names in owners:
+        if sa.is_mesh_owner(owner):
+            entry, bend = _mesh_bends(owner, limit_radius)
+            data["bodies"].append(entry)
+            if bend > 1e-9 and (tightest is None or bend > tightest[0]):
+                tightest = (bend, owner.Label, "at %s" % entry["tightest_at"])
+            continue
         rows = []
         for name, face in _faces(owner, names):
             if _is_flat(face):
@@ -708,6 +748,9 @@ def _continuity(ctx, args, owners):
     (G2: they flow on)."""
     import Part
 
+    from ... import surface_analysis as sa
+
+    meshes = []
     limit = int(args.get("limit", 20))
     data = {
         "classes": {
@@ -719,9 +762,12 @@ def _continuity(ctx, args, owners):
     }
     flagged = {}
     for owner, names in owners:
+        if sa.is_mesh_owner(owner):
+            meshes.append(owner.Label)
+            continue  # (its triangles have no edges between faces to compare)
         shape = owner.Shape
         if shape.isNull() or not shape.Faces:
-            continue  # (a mesh body: its triangles have no curvature to compare)
+            continue
         wanted = set(names)
         faces = list(shape.Faces)
         size = max(shape.BoundBox.DiagonalLength, 1e-6)
@@ -806,6 +852,12 @@ def _continuity(ctx, args, owners):
         "jump (stripes kink, G1), %d smooth (G2)."
         % (crease, "" if crease == 1 else "s", tangent, "" if tangent == 1 else "s", smooth)
     )
+    if meshes:
+        data["mesh_bodies"] = meshes
+        text += (
+            " Not measured: %s (a mesh body has no edges between faces; kind curvature_map "
+            "measures how it bends)." % ", ".join(meshes)
+        )
     return data, text, flagged, "edges"
 
 

@@ -44,7 +44,7 @@ The call:
 The answer:
 
 ```text
-Undo: AI: Fillet 5 mm. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm.
+Undo: AI: Fillet 5 mm. Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

@@ -78,7 +78,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Snap fit (parallel). Its id is 'SnapFit1'. Bodies now: Body1: 11690.2 mm3, 60 x 40 x 20 mm; Body2: 4954.65 mm3, 60 x 40 x 14 mm.
+Done: AI: Snap fit (parallel). Its id is 'SnapFit1'. Bodies now: Body1: 11688 mm3, 60 x 40 x 20 mm from (0, 0, 0); Body2: 4954.65 mm3, 60 x 40 x 14 mm from (0, 0, 8). 1 hook on Body2: beam 12 long x 6 wide x 2 thick, catch 1 deep (mm). 1 groove in Body1.
 ```
 
 ## More argument examples

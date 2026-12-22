@@ -10,12 +10,13 @@ Combine Face Groups: click two or more face groups that share an edge; they beco
 group (Fusion's PREPARE > Combine Face Groups, a timeline feature). Groups that do not touch
 are refused with the reason.
 
-Face groups show in their own colours on the body. Spec and sources:
+Face groups show in their own colours on the body; Display Mesh Face Groups (INSPECT, Shift+F)
+switches the colours off and on. Only the display changes, and the choice is kept. Spec and sources:
 docs/fission180/parity/mesh.md."""
 
 import FreeCAD as App
 
-from . import insert_ui, mesh, mesh_pick_ui, mesh_ui
+from . import commands, insert_ui, log, mesh, mesh_pick_ui, mesh_ui, warn
 from . import mesh_core as core
 
 
@@ -149,6 +150,68 @@ class CombineFaceGroupsCommand(mesh_ui._MeshCommand):
     panel = CombineFaceGroupsPanel
 
 
+# ----------------------------------------------------------------- Display Mesh Face Groups
+PARAMS = "User parameter:BaseApp/Preferences/Mod/Fission180/Mesh"
+
+
+def groups_shown():
+    return bool(mesh.COLOURS["on"])
+
+
+def show_groups(on):
+    """Display Mesh Face Groups: the colours of every open design's face groups on or off."""
+    mesh.COLOURS["on"] = bool(on)
+    App.ParamGet(PARAMS).SetBool("ShowFaceGroups", bool(on))
+    for doc in App.listDocuments().values():
+        recolour(doc)
+
+
+def recolour(doc):
+    for obj in doc.Objects:
+        if mesh.is_mesh(obj) and len(getattr(obj, "FaceGroups", []) or []):
+            mesh.apply_colours(obj)
+
+
+class DisplayFaceGroupsCommand:
+    def GetResources(self):
+        from . import ui_icon_path
+
+        return {
+            "MenuText": "Display Mesh Face Groups",
+            "ToolTip": "Show the face groups of mesh bodies in colours of their own, or not",
+            "Pixmap": ui_icon_path("mesh_face_groups"),
+        }
+
+    def IsActive(self):
+        return App.ActiveDocument is not None
+
+    def Activated(self):
+        try:
+            show_groups(not groups_shown())
+            log("face group colours %s" % ("on" if groups_shown() else "off"))
+            doc = App.ActiveDocument
+            if doc is not None and not any(
+                len(getattr(o, "FaceGroups", []) or []) for o in mesh.mesh_bodies(doc)
+            ):
+                commands.tell(
+                    "Face group colours are %s. No mesh body here has face groups yet: MESH > "
+                    "PREPARE > Generate Face Groups." % ("on" if groups_shown() else "off")
+                )
+        except Exception as exc:
+            warn("Display Mesh Face Groups: %s" % exc)
+
+
+try:
+    from . import doc_opened
+
+    mesh.COLOURS["on"] = App.ParamGet(PARAMS).GetBool("ShowFaceGroups", True)
+    # a design keeps the colours as they were when it was saved: opened, it shows them as the
+    # switch stands now
+    doc_opened.on_opened(recolour)
+except Exception as _exc:  # pragma: no cover - only without FreeCAD
+    warn("face group colours: %s" % _exc)
+
+
 def _edit(panel_class):
     def edit(obj):
         return insert_ui._edit(panel_class, mesh.step_of(obj))
@@ -159,6 +222,7 @@ def _edit(panel_class):
 COMMANDS = {
     "Fission180_MeshCreateFaceGroup": CreateFaceGroupCommand,
     "Fission180_MeshCombineFaceGroups": CombineFaceGroupsCommand,
+    "Fission180_MeshShowFaceGroups": DisplayFaceGroupsCommand,
 }
 EDITORS = {
     "Fission180::MeshCreateFaceGroup": _edit(CreateFaceGroupPanel),

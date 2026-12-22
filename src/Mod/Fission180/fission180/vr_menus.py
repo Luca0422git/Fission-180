@@ -410,7 +410,9 @@ class PaletteUI:
         self.tools = []  # _Command per tool slot
         self.items = []  # per group: _Command per fanned-out item (separators left out)
         self.titles = []
-        self.contexts = []  # per group: (tab id, group id, its own big icons), as GroupWidget.context()
+        # per group: [(labels, (tab id, group id, its own big icons) as GroupWidget.context())]: the
+        # group's own tools, then those of a group that shares its place (core.GUESTS)
+        self.contexts = []
         self.base = None  # the panel without a fan (smaller)
         self.fan = None  # the panel with room for any group fanned out
         # Pin to Toolbar: the small menu A opens on a tool (its panel, its model, what it is for)
@@ -468,14 +470,21 @@ class PaletteUI:
         self.destroy()
         self.tab_id, self.signature = tab_id, signature
         core_groups, self.tools, self.items, self.titles, self.contexts = [], [], [], [], []
-        for group, bigs in groups:
-            flat = _flat_items(group["items"])
-            core_groups.append((group["title"], [label for label, _e in bigs],
+        for place in core.with_guests(groups):
+            title = place[0][0]["title"]
+            bigs = [entry for _group, some in place for entry in some]
+            flat, contexts = [], []
+            for group, some in place:
+                items = _flat_items(group["items"])
+                flat += ([None] if flat else []) + items
+                labels = {e["label"] for e in items if e is not None} | {label for label, _e in some}
+                contexts.append((labels, (tab_id, group["id"], tuple(group["big"]))))
+            core_groups.append((title, [label for label, _e in bigs],
                                 [None if e is None else e["label"] for e in flat]))
             self.tools.extend(_Command(entry, available) for _label, entry in bigs)
             self.items.append([_Command(e, available) for e in flat if e is not None])
-            self.titles.append(group["title"])
-            self.contexts.append((tab_id, group["id"], tuple(group["big"])))
+            self.titles.append(title)
+            self.contexts.append(contexts)
         self.palette = core.Palette(core_groups)
         module = _panels()
         parent = ctx.room.left
@@ -692,7 +701,7 @@ class PaletteUI:
         if subject is None or self.pin is None:
             return
         group, label = subject
-        text, on = core.pin_option(ribbon_pins.load(), self.contexts[group], label)
+        text, on = core.pin_option(ribbon_pins.load(), self._context(group, label), label)
         self.pin_menu = core.PinMenu(text, on, spot)
         self.pin_for, self.pin_what = target, subject
         self.pin_hover = self.pin_pressed = None
@@ -768,13 +777,20 @@ class PaletteUI:
         """Pin to Toolbar / Unpin from Toolbar chosen: the desktop's own set_pinned, right after
         the VR frame (it rebuilds the desktop ribbon); then the palette is built again."""
         group, label = self.pin_what
-        context = self.contexts[group]
+        context = self._context(group, label)
         on = button.action[1]
         fanned = self.palette.fanned
         self._close_pin()
         _buzz(self.owner.ctx, 0.5)
         log("VR menus: %s: %s" % (button.label, label))
         _later(button.label, self._set_pinned, context, group, label, on, fanned)
+
+    def _context(self, group, label):
+        """The ribbon group a tool of the ring's `group` belongs to (its pins are kept there)."""
+        for labels, context in self.contexts[group]:
+            if label in labels:
+                return context
+        return self.contexts[group][0][1]
 
     def _set_pinned(self, context, group, label, on, fanned):
         from . import command_options
