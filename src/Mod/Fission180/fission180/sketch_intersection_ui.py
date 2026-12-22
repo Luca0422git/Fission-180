@@ -219,7 +219,9 @@ class IntersectionBox(theme.OwnBackground, QtWidgets.QFrame):
         super().__init__(panel)
         self.tool = tool
         self.setObjectName("Fission180IntersectionCurve")
-        self.setStyleSheet(sketch_palette.STYLE.replace("Fission180SketchPalette", self.objectName()))
+        self.setStyleSheet(
+            sketch_palette.STYLE.replace("Fission180SketchPalette", self.objectName())
+        )
         layout = QtWidgets.QFormLayout(self)
         title = QtWidgets.QLabel("INTERSECTION CURVE")
         title.setProperty("role", "title")
@@ -280,8 +282,10 @@ class IntersectionBox(theme.OwnBackground, QtWidgets.QFrame):
             self.hint.setText("⚠ " + tool.problem[:1].upper() + tool.problem[1:] + ".")
         elif tool.preview_count:
             n = tool.preview_count
-            self.hint.setText("%d curve%s (drawn purple). OK keeps %s in the sketch."
-                              % (n, "" if n == 1 else "s", "it" if n == 1 else "them"))
+            self.hint.setText(
+                "%d curve%s (drawn purple). OK keeps %s in the sketch."
+                % (n, "" if n == 1 else "s", "it" if n == 1 else "them")
+            )
         else:
             self.hint.setText(tool.prompt()[:1].upper() + tool.prompt()[1:])
 

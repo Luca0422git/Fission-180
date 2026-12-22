@@ -79,7 +79,11 @@ def section_1():
     edges = obj.Shape.Edges
     _print(len(edges) == 1, "1 one curve", len(edges))
     _print(abs(edges[0].Length - 30) < 1e-6, "1 30 long", edges[0].Length)
-    _print(ends(edges[0]) == [(0, 0, 0), (20, 20, 10)], "1 from the origin to (20, 20, 10)", ends(edges[0]))
+    _print(
+        ends(edges[0]) == [(0, 0, 0), (20, 20, 10)],
+        "1 from the origin to (20, 20, 10)",
+        ends(edges[0]),
+    )
     _print(obj.Fission180Sketch is out, "1 it belongs to the open sketch")
     return doc, front, top, out, obj
 
@@ -159,7 +163,11 @@ def section_4(doc, front, top, out, obj):
     i = front.addConstraint(Sketcher.Constraint("DistanceY", 0, 1, 0, 2, 10.0))
     front.setDatum(i, App.Units.Quantity("20 mm"))
     doc.recompute()
-    _print(ends(obj.Shape.Edges[0])[-1] == (20, 20, 20), "4 it follows the first sketch", ends(obj.Shape.Edges[0]))
+    _print(
+        ends(obj.Shape.Edges[0])[-1] == (20, 20, 20),
+        "4 it follows the first sketch",
+        ends(obj.Shape.Edges[0]),
+    )
     path = os.path.join(tempfile.mkdtemp(), "isect.FCStd")
     doc.saveAs(path)
     App.closeDocument(doc.Name)
@@ -168,16 +176,28 @@ def section_4(doc, front, top, out, obj):
     _print(I.is_intersection(obj), "4 saved and opened: the same feature")
     top.moveGeometry(0, 2, V(20, 40, 0), False)
     doc.recompute()
-    _print(ends(obj.Shape.Edges[0])[-1] == (20, 40, 20), "4 and follows the second sketch", ends(obj.Shape.Edges[0]))
+    _print(
+        ends(obj.Shape.Edges[0])[-1] == (20, 40, 20),
+        "4 and follows the second sketch",
+        ends(obj.Shape.Edges[0]),
+    )
     # Edit: the same object, other picks
     top.addGeometry(line(0, 5, 20, 5), False)
     doc.recompute()
     again = I.make(out, [(front, "Edge1")], [(top, "Edge2")], obj)
-    _print(again is obj and ends(obj.Shape.Edges[0]) == [(0, 5, 0), (20, 5, 20)], "4 edited", ends(obj.Shape.Edges[0]))
+    _print(
+        again is obj and ends(obj.Shape.Edges[0]) == [(0, 5, 0), (20, 5, 20)],
+        "4 edited",
+        ends(obj.Shape.Edges[0]),
+    )
     from fission180 import sketch_surface_curves as sc
 
     made = sc.break_links(out, obj, [0])
-    _print(made == 1 and sketch3d.curves_of(out) is not None, "4 Break Link: the sketch's own curve", made)
+    _print(
+        made == 1 and sketch3d.curves_of(out) is not None,
+        "4 Break Link: the sketch's own curve",
+        made,
+    )
     _print(doc.getObject(name) is None, "4 the last curve gone: the object goes")
     App.closeDocument(doc.Name)
 

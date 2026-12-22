@@ -25,8 +25,7 @@ class SketchIntersectionCurve(unittest.TestCase):
     def setUpClass(cls):
         code = (
             "import sys; sys.path.insert(0, %r); "
-            "from Fission180Tests.headless import sketch_intersection_check as c; c.main()"
-            % MODULE
+            "from Fission180Tests.headless import sketch_intersection_check as c; c.main()" % MODULE
         )
         run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=900)
         cls.output = (run.stdout + run.stderr).replace("\r", "\n")
@@ -37,9 +36,7 @@ class SketchIntersectionCurve(unittest.TestCase):
         self.assertGreaterEqual(int(done.group(1)), 25, self.output[-2000:])
 
     def test_every_check_passed(self):
-        self.assertEqual(
-            re.findall(r"intersection BAD (.*)", self.output), [], self.output[-3000:]
-        )
+        self.assertEqual(re.findall(r"intersection BAD (.*)", self.output), [], self.output[-3000:])
 
 
 if __name__ == "__main__":

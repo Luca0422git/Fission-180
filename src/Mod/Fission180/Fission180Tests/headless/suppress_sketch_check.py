@@ -126,7 +126,11 @@ def section_1():
     _print(not off(doc) and near(body.Shape.BoundBox.ZMax, 25), "1 undo", body.Shape.BoundBox)
     doc.redo()
     T.recompute_kept(doc)
-    _print(off(doc) == [step.Name] and near(body.Shape.BoundBox.ZMax, 20), "1 redo", body.Shape.BoundBox)
+    _print(
+        off(doc) == [step.Name] and near(body.Shape.BoundBox.ZMax, 20),
+        "1 redo",
+        body.Shape.BoundBox,
+    )
     path = os.path.join(tempfile.mkdtemp(), "off.FCStd")
     doc.saveAs(path)
     App.closeDocument(doc.Name)
@@ -172,15 +176,26 @@ def rounded(edge_of=None):
 def section_2():
     from fission180 import timeline_ops as T
 
-    for what, edge_of in (("", None), (" (with a far edge projected)", lambda e: near(e.BoundBox.XMin, 40))):
+    for what, edge_of in (
+        ("", None),
+        (" (with a far edge projected)", lambda e: near(e.BoundBox.XMin, 40)),
+    ):
         doc, body, step, sk = rounded(edge_of)
         volume = body.Shape.Volume
         went = T.suppress(doc, step.Name)
-        _print(went == [] and off(doc) == [step.Name], "2 only the fillet goes off" + what, (went, off(doc)))
+        _print(
+            went == [] and off(doc) == [step.Name],
+            "2 only the fillet goes off" + what,
+            (went, off(doc)),
+        )
         _print(near(body.Shape.Volume, BLOCK + BOSS), "2 block and boss" + what, body.Shape.Volume)
-        _print(not bad(doc) and sk.MapMode == "FlatFace", "2 the sketch is on the top" + what, bad(doc))
+        _print(
+            not bad(doc) and sk.MapMode == "FlatFace", "2 the sketch is on the top" + what, bad(doc)
+        )
         T.unsuppress(doc, step.Name)
-        _print(near(body.Shape.Volume, volume) and not off(doc), "2 on again" + what, body.Shape.Volume)
+        _print(
+            near(body.Shape.Volume, volume) and not off(doc), "2 on again" + what, body.Shape.Volume
+        )
         App.closeDocument(doc.Name)
 
 
@@ -228,7 +243,9 @@ def section_5():
     T.suppress(doc, [pad.Name, step.Name])
     _print({"OnTop", "Boss"} <= set(off(doc)), "5 nothing to lie on: all off", off(doc))
     T.unsuppress(doc, [pad.Name, step.Name])
-    _print(near(body.Shape.Volume, whole) and not off(doc), "5 and back", (off(doc), body.Shape.Volume))
+    _print(
+        near(body.Shape.Volume, whole) and not off(doc), "5 and back", (off(doc), body.Shape.Volume)
+    )
     App.closeDocument(doc.Name)
 
 
@@ -242,7 +259,11 @@ def section_6():
     plane.MapMode = "FlatFace"
     doc.recompute()
     went = T.suppress(doc, step.Name)
-    _print(went == [] and near(plane.Placement.Base.z, 10), "6 a plane on the top", (went, plane.Placement))
+    _print(
+        went == [] and near(plane.Placement.Base.z, 10),
+        "6 a plane on the top",
+        (went, plane.Placement),
+    )
     App.closeDocument(doc.Name)
 
 

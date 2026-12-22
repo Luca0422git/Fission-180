@@ -283,9 +283,7 @@ class _Search:
         """The entries after the candidates `part`: what they drop out, they in."""
         gone = {d for c in part for d in c.drops}
         entries = [
-            e
-            for e in self.trial.entries
-            if not (gone and (e.args or _args_of(e.con)) in gone)
+            e for e in self.trial.entries if not (gone and (e.args or _args_of(e.con)) in gone)
         ]
         return entries + [_Entry(_constraint(c.args), c.args) for c in part]
 
@@ -360,7 +358,9 @@ def _search(doc, sketch, style, datum, tol, reach, deadline):
             raise AutoConstrainError("the sketch is fully constrained already: nothing is missing")
         search.take(core.relations(drawing, style))
         entries, late = trial.entries, search.late
-        if style == core.SYMMETRIC and not any(e.args and e.args[0] == "Symmetric" for e in entries):
+        if style == core.SYMMETRIC and not any(
+            e.args and e.args[0] == "Symmetric" for e in entries
+        ):
             return None  # (nothing is alike on two sides: no result of its own)
         settled = list(trial.sketch.Geometry)[: len(geometry)] if tol > EXACT else geometry
         if tol > EXACT:
@@ -369,11 +369,13 @@ def _search(doc, sketch, style, datum, tol, reach, deadline):
             settled = list(trial.sketch.Geometry)[: len(geometry)]
     finally:
         trial.remove()
+    if tol > EXACT:
+        # (a relation can say something new where a curve was drawn and nothing where it is now)
+        entries, _left = _together(doc, settled, old, entries, 0, projected, reach, deadline)
     # what was taken says which points stand in one row; sizes are read off the settled curves
     helpers = {c.First for c in sketch.Constraints if c.Type == "InternalAlignment"}
     curves = [
-        describe(i, g, bool(sketch.getConstruction(i)), i in helpers)
-        for i, g in enumerate(settled)
+        describe(i, g, bool(sketch.getConstruction(i)), i in helpers) for i, g in enumerate(settled)
     ] + [describe(g, c) for g, c in projected.items()]
     said = [e.args or _args_of(e.con) for e in entries]
     drawing = core.Drawing(curves, [a for a in said if a], datum, EXACT)
@@ -390,7 +392,8 @@ def _search(doc, sketch, style, datum, tol, reach, deadline):
             out += trial.entries
             left += search.left
             if search.left:
-                loose += [g for g in trial.loose() if g in inside]
+                trial.solve(trial.entries)  # (the last try may have been one that did not fit)
+                loose += [g for g in trial.loose() if g in inside and g not in helpers]
         finally:
             trial.remove()
         if datum[0] in inside:
@@ -414,6 +417,8 @@ def _together(doc, geometry, old, entries, left, projected, reach, deadline):
     """The parts' constraints checked on the whole sketch (it is what they go into): (entries,
     degrees of freedom). When they do not fit together the new ones are taken again, one after
     the other."""
+    # (in apply()'s order, what the sketch has first: the solver's answer depends on it)
+    entries = sorted(entries, key=lambda e: len(old) + 1e6 if e.index is None else e.index)
     trial = _Trial(doc, geometry, range(len(geometry)), entries, projected)
     try:
         ok, found = trial.solve(entries)
@@ -454,7 +459,11 @@ def propose(sketch, datum=core.ORIGIN, tolerance=0.0, styles=core.STYLES):
                 except AutoConstrainError as exc:
                     reason = exc
                     break
-                if found is not None and found.accepted and not any(r.key == found.key for r in results):
+                if (
+                    found is not None
+                    and found.accepted
+                    and not any(r.key == found.key for r in results)
+                ):
                     results.append(found)
     finally:
         _close_scratch(doc)
@@ -508,6 +517,10 @@ def apply(sketch, result):
     new constraints. Raises AutoConstrainError when the sketch does not solve with it."""
     for index in sorted(result.dropped, reverse=True):
         sketch.delConstraint(index, True)
+    if result.moved:  # (Modify Geometry: from where the search left them, not found anew)
+        from .sketch_geometry import set_geometry
+
+        set_geometry(sketch, result.moved)
     first = len(sketch.Constraints)
     sketch.addConstraint([_constraint(args) for args in result.accepted])
     if sketch.solve() != 0 or sketch.ConflictingConstraints or sketch.RedundantConstraints:
@@ -570,7 +583,7 @@ def layout(curves, accepted):
             out[i] = ((ax + bx) / 2.0 - gap * u[1], (ay + by) / 2.0 + gap * u[0])
         elif kind == "Angle":
             first, second = curves[args[1]], curves[args[3]]
-            (x, y) = first["pts"][args[2]]
+            x, y = first["pts"][args[2]]
             u, v = first["out"][args[2]], second["out"][args[4]]
             way = _unit(u[0] + v[0], u[1] + v[1])
             out[i] = (x + 1.5 * gap * way[0], y + 1.5 * gap * way[1])
@@ -590,7 +603,9 @@ def place_labels(sketch, first, result):
         args = result.accepted[i]
         kind = args[0]
         if kind in ("DistanceX", "DistanceY"):
-            place = dims.linear_label(kind, points[tuple(args[1:3])], points[tuple(args[3:5])], cursor)
+            place = dims.linear_label(
+                kind, points[tuple(args[1:3])], points[tuple(args[3:5])], cursor
+            )
         elif kind == "Distance":
             place = dims.linear_label(kind, points[(args[1], 1)], points[(args[1], 2)], cursor)
         elif kind in ("Radius", "Diameter"):
@@ -607,7 +622,9 @@ def curve_words(sketch, curves, limit=4):
     """ "Spline 3 and Line 5" for curves that can still move."""
     from . import sketch_explain, sketch_explain_core
 
-    names = sketch_explain.names(sketch)
+    if not curves:
+        return "a curve"  # (FreeCAD did not say which)
+    names, _kinds = sketch_explain.names(sketch)
     return sketch_explain_core.join_list(
         [sketch_explain_core.curve_name(g, names) for g in curves], limit
     )

@@ -52,9 +52,9 @@ def block():
     pad = body.newObject("PartDesign::Pad", "Block")
     pad.Profile, pad.Length = base, 10
     doc.recompute()
-    top = [
-        "Face%d" % (i + 1) for i, f in enumerate(pad.Shape.Faces) if near(f.CenterOfMass.z, 10)
-    ][0]
+    top = ["Face%d" % (i + 1) for i, f in enumerate(pad.Shape.Faces) if near(f.CenterOfMass.z, 10)][
+        0
+    ]
     sk = body.newObject("Sketcher::SketchObject", "OnTop")
     sk.AttachmentSupport = [(pad, top)]
     sk.MapMode = "FlatFace"

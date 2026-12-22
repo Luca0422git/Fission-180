@@ -24,8 +24,7 @@ class SuppressSketch(unittest.TestCase):
     def setUpClass(cls):
         code = (
             "import sys; sys.path.insert(0, %r); "
-            "from Fission180Tests.headless import suppress_sketch_check as c; c.main()"
-            % MODULE
+            "from Fission180Tests.headless import suppress_sketch_check as c; c.main()" % MODULE
         )
         run = subprocess.run(_command() + ["-c", code], capture_output=True, text=True, timeout=900)
         cls.output = (run.stdout + run.stderr).replace("\r", "\n")

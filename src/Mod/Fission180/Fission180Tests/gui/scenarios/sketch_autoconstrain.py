@@ -61,9 +61,7 @@ def lines(points):
     import Part
 
     n = len(points)
-    return [
-        Part.LineSegment(V(*points[i], 0), V(*points[(i + 1) % n], 0)) for i in range(n)
-    ]
+    return [Part.LineSegment(V(*points[i], 0), V(*points[(i + 1) % n], 0)) for i in range(n)]
 
 
 def drawing(*curves):
@@ -154,7 +152,9 @@ def a_cancelled():
     h.check("A Esc closes the panel", named("OK") is None and tool() is None)
     h.check("A nothing is in the sketch", sk().ConstraintCount == 0)
     h.check(
-        "A no undo step", list(App.ActiveDocument.UndoNames) == s["steps"], App.ActiveDocument.UndoNames
+        "A no undo step",
+        list(App.ActiveDocument.UndoNames) == s["steps"],
+        App.ActiveDocument.UndoNames,
     )
     h.check("A the sketch is still open", h.in_sketch() is not None)
     s["places"] = places()
@@ -194,7 +194,11 @@ def b_redone():
     index = [i for i, c in enumerate(sketch.Constraints) if abs(c.Value - 40) < 1e-9][0]
     sketch.setDatum(index, App.Units.Quantity("60 mm"))
     sketch.solve()
-    far = max(g.EndPoint.x for g in sketch.Geometry if hasattr(g, "EndPoint") and hasattr(g, "StartPoint") and not hasattr(g, "Center"))
+    far = max(
+        g.EndPoint.x
+        for g in sketch.Geometry
+        if hasattr(g, "EndPoint") and hasattr(g, "StartPoint") and not hasattr(g, "Center")
+    )
     h.check("B 40 made 60: the far side is at 65", abs(far - 65) < 1e-6, far)
 
 
@@ -298,7 +302,7 @@ def finish_start():
 
 def e_shown():
     h.check("E the panel is open", named("OK") is not None)
-    h.check("E it names what stays free", "Still free to move" in hint(), hint())
+    h.check("E it names what stays free", "Still free to move: Spline 1" in hint(), hint())
     h.check("E the sketch is still open", h.in_sketch() is not None)
     h.shot("e-finish")
     press_enter()

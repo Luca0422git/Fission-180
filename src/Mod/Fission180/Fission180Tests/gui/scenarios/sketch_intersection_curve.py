@@ -46,9 +46,7 @@ def kept():
 
 
 def ends(obj):
-    return sorted(
-        tuple(round(c, 6) for c in v.Point) for e in obj.Shape.Edges for v in e.Vertexes
-    )
+    return sorted(tuple(round(c, 6) for c in v.Point) for e in obj.Shape.Edges for v in e.Vertexes)
 
 
 def setup():
@@ -111,15 +109,25 @@ def click_top():
 
 
 def next_step():
-    h.check("the side view's line is picked", panel("First").text().endswith("1 selected"), panel("First").text())
+    h.check(
+        "the side view's line is picked",
+        panel("First").text().endswith("1 selected"),
+        panel("First").text(),
+    )
     h.check("OK waits", not panel("OK").isEnabled())
     h.gl_widget().setFocus()
     st.enter()
 
 
 def a_refused():
-    h.check("A one sketch for both is refused", "another sketch" in st.tool().hint_text(), st.tool().hint_text())
-    h.check("A nothing was taken", panel("Second").text().endswith("Select"), panel("Second").text())
+    h.check(
+        "A one sketch for both is refused",
+        "another sketch" in st.tool().hint_text(),
+        st.tool().hint_text(),
+    )
+    h.check(
+        "A nothing was taken", panel("Second").text().endswith("Select"), panel("Second").text()
+    )
 
 
 def a_shown():
@@ -149,7 +157,11 @@ def b_kept():
     h.check("B kept in the sketch", len(found) == 1, found)
     if found:
         s["name"] = found[0].Name
-        h.check("B from the origin to (20, 20, 10)", ends(found[0]) == [(0, 0, 0), (20, 20, 10)], ends(found[0]))
+        h.check(
+            "B from the origin to (20, 20, 10)",
+            ends(found[0]) == [(0, 0, 0), (20, 20, 10)],
+            ends(found[0]),
+        )
         h.check("B it belongs to the open sketch", found[0].Fission180Sketch is s["sk"])
     h.check("B the panel is gone", panel("OK") is None)
     h.shot("b-kept")
@@ -172,7 +184,9 @@ b_redone.done = lambda: h.in_sketch() is None
 def c_change():
     s["top"].moveGeometry(0, 2, V(20, 40, 0), False)
     doc().recompute()
-    h.check("C it follows the top view", ends(kept()[0]) == [(0, 0, 0), (20, 40, 10)], ends(kept()[0]))
+    h.check(
+        "C it follows the top view", ends(kept()[0]) == [(0, 0, 0), (20, 40, 10)], ends(kept()[0])
+    )
     s["top"].moveGeometry(0, 2, V(20, 20, 0), False)
     doc().recompute()
     h.fit()
@@ -188,21 +202,30 @@ d_open.done_what = "the sketch and the Intersection Curve panel are open"
 
 def d_values():
     h.check("D its sketch is open", h.in_sketch() is s["sk"])
-    h.check("D 1 and 1 picked", panel("First").text().endswith("1 selected") and panel("Second").text().endswith("1 selected"), (panel("First").text(), panel("Second").text()))
+    h.check(
+        "D 1 and 1 picked",
+        panel("First").text().endswith("1 selected")
+        and panel("Second").text().endswith("1 selected"),
+        (panel("First").text(), panel("Second").text()),
+    )
     h.check("D its curve is drawn", st.tool().preview_count == 1)
     Gui.ActiveDocument.ActiveView.viewIsometric()
     h.fit()
 
 
 def d_other_line():
-    h.check("D the first line is out", panel("Second").text().endswith("Select"), panel("Second").text())
+    h.check(
+        "D the first line is out", panel("Second").text().endswith("Select"), panel("Second").text()
+    )
     h.click_edge(V(12, 5, 0))
 
 
 def d_changed():
     found = kept()
     h.check("D still one object", len(found) == 1 and found[0].Name == s["name"], found)
-    h.check("D its curve is the other one", ends(found[0]) == [(0, 5, 0), (20, 5, 10)], ends(found[0]))
+    h.check(
+        "D its curve is the other one", ends(found[0]) == [(0, 5, 0), (20, 5, 10)], ends(found[0])
+    )
     h.ribbon("Finish Sketch")
 
 

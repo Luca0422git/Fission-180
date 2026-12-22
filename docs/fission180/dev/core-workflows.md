@@ -66,12 +66,10 @@ Evidence:
 
 Why only partly (2026-10-22: it said yes while the work list ranked G-02 High, "gets in the
 way of a workflow"; by this page's rules a workaround in normal use is partly):
-- **Projected edges** (a sketch on a face, dimensioned to the face's edges, the everyday
-  Fusion move): projected curves cannot be dimensioned and have no Break Link, and FreeCAD
-  loses some projections when the source edge moves, so they are projected again by hand
-  (G-02).
+- (Projected edges, G-02: closed 2026-12-22. They take dimensions, have Break Link, and follow their
+  edge.)
 
-Also missing (Luca rarely needs them): no Centerline line type (G-09), Fillet G2 / setback /
+Also missing (Luca rarely needs them): Fillet G2 / setback /
 asymmetric need the kernel (G-80), FreeCAD's solver has no curvature constraint between a
 spline and an arc (G-83).
 
@@ -102,7 +100,7 @@ Why only partly:
   steps" does not exist; the longest edit chain tested is about five steps (G-01).
 - **Faces can be lost on big edits** (FreeCAD's topological naming): a later step can lose
   its face; Fission 180 names the step to re-pick (known-issues.md). Fusion keeps more (G-04).
-- An older sketch edited shows only its own body rolled back (G-12); an edit opened by a
+- An edit opened by a
   double-click in the 3D view does not roll back (G-07; it nearly always opens the last
   step). Patterns and older revolves edited from the timeline do roll back
   (`gaps_edit_rollback.py`, 2026-10-22).

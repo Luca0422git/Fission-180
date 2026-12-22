@@ -68,9 +68,7 @@ def signs(result):
                 for g in core.curves_of(args):
                     words.setdefault(middle(g), []).append(SIGNS[kind])
     out = [
-        (place, " ".join(sorted(set(names))))
-        for place, names in words.items()
-        if place is not None
+        (place, " ".join(sorted(set(names)))) for place, names in words.items() if place is not None
     ]
     return out, [d for d in dots if d is not None]
 
@@ -210,9 +208,14 @@ class AutoConstrain(draw.DrawTool):
             return ""
         found = []
         if lines:
-            found.append("%d line%s nearly level or upright" % (lines, " is" if lines == 1 else "s are"))
+            found.append(
+                "%d line%s nearly level or upright" % (lines, " is" if lines == 1 else "s are")
+            )
         if gaps:
-            found.append("%d end%s nearly meet%s" % (gaps, "" if gaps == 1 else "s", "s" if gaps == 1 else ""))
+            found.append(
+                "%d end%s nearly meet%s"
+                % (gaps, "" if gaps == 1 else "s", "s" if gaps == 1 else "")
+            )
         return "%s: tick Modify Geometry to put that right." % " and ".join(found) if found else ""
 
     def result(self):
@@ -404,7 +407,9 @@ class AutoConstrainBox(theme.OwnBackground, QtWidgets.QFrame):
         super().__init__(panel)
         self.tool = tool
         self.setObjectName("Fission180AutoConstrain")
-        self.setStyleSheet(sketch_palette.STYLE.replace("Fission180SketchPalette", self.objectName()))
+        self.setStyleSheet(
+            sketch_palette.STYLE.replace("Fission180SketchPalette", self.objectName())
+        )
         layout = QtWidgets.QFormLayout(self)
         title = QtWidgets.QLabel("AUTOCONSTRAIN")
         title.setProperty("role", "title")

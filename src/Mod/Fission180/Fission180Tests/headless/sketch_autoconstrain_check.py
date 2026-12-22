@@ -14,6 +14,9 @@ check and "autoconstrain done <n>" at the end.
   proposal; the result is one undo step.
 6 The result survives save and reopen; a size changed afterwards moves what it should.
 7 120 rectangles within the time a person waits.
+8 Shapes drawn by Fission 180's own tools, with their hidden helper curves, through the AI's tools: a
+  polygon, a slot, an ellipse, an offset, a mirror are fully constrained; a spline keeps its
+  middle free and is named, its helper circles are not.
 """
 
 import math
@@ -32,7 +35,9 @@ _count = [0]
 
 def _print(ok, what, detail=""):
     _count[0] += 1
-    print("autoconstrain %s %s %s" % ("OK" if ok else "BAD", what, "" if ok else detail), flush=True)
+    print(
+        "autoconstrain %s %s %s" % ("OK" if ok else "BAD", what, "" if ok else detail), flush=True
+    )
     return ok
 
 
@@ -107,7 +112,10 @@ def hexagon(sk):
     poly(
         sk,
         [
-            (7 + 10 * math.cos(math.radians(60 * i + 20)), 3 + 10 * math.sin(math.radians(60 * i + 20)))
+            (
+                7 + 10 * math.cos(math.radians(60 * i + 20)),
+                3 + 10 * math.sin(math.radians(60 * i + 20)),
+            )
             for i in range(6)
         ],
     )
@@ -179,9 +187,16 @@ def section_1():
         before = places(sk)
         undo = list(doc.UndoNames)
         results = A.propose(sk)
-        _print(sk.ConstraintCount == (4 if draw is ellipse else 0), "1 %s: a proposal changes nothing" % name, sk.ConstraintCount)
+        _print(
+            sk.ConstraintCount == (4 if draw is ellipse else 0),
+            "1 %s: a proposal changes nothing" % name,
+            sk.ConstraintCount,
+        )
         _print(list(doc.UndoNames) == undo, "1 %s: no undo step" % name, doc.UndoNames)
-        _print(App.ActiveDocument is doc or App.ActiveDocument.Name == doc.Name, "1 %s: the design stays active" % name)
+        _print(
+            App.ActiveDocument is doc or App.ActiveDocument.Name == doc.Name,
+            "1 %s: the design stays active" % name,
+        )
         if wanted is not None:
             n = C.counts(results[0].accepted)[1]
             _print(n == wanted, "1 %s: %d dimensions" % (name, wanted), n)
@@ -215,7 +230,10 @@ def section_2():
     doc.recompute()
     _print(clean(sk) and sk.DoF == 0, "2 fully constrained", sk.DoF)
     _print(sk.Constraints[w].Name == "Width", "2 the name stays")
-    _print(not [a for a in result.accepted if a[0] == "Diameter"], "2 the hole's size is not given twice")
+    _print(
+        not [a for a in result.accepted if a[0] == "Diameter"],
+        "2 the hole's size is not given twice",
+    )
     sk.setDatum("Width", App.Units.Quantity("80 mm"))
     doc.recompute()
     _print(abs(sk.Geometry[4].Radius - 6) < 1e-6, "2 the formula works on", sk.Geometry[4].Radius)
@@ -253,9 +271,7 @@ def section_3():
     pad.Profile = base
     pad.Length = 10
     doc.recompute()
-    top = [
-        "Face%d" % (i + 1) for i, f in enumerate(pad.Shape.Faces) if f.CenterOfMass.z > 9.999
-    ][0]
+    top = ["Face%d" % (i + 1) for i, f in enumerate(pad.Shape.Faces) if f.CenterOfMass.z > 9.999][0]
     sk = body.newObject("Sketcher::SketchObject", "OnTop")
     sk.AttachmentSupport = [(pad, top)]
     sk.MapMode = "FlatFace"
@@ -274,8 +290,14 @@ def section_3():
     circle(sk, (g.StartPoint.x + g.EndPoint.x) / 2, y, 2)
     doc.recompute()
     result = A.propose(sk)[0]
-    _print(("Coincident", -3, 1, 0, 1) in result.accepted, "3 the line starts on the projected edge", result.accepted)
-    _print(("PointOnObject", 1, 3, -3) in result.accepted, "3 the circle lies on it", result.accepted)
+    _print(
+        ("Coincident", -3, 1, 0, 1) in result.accepted,
+        "3 the line starts on the projected edge",
+        result.accepted,
+    )
+    _print(
+        ("PointOnObject", 1, 3, -3) in result.accepted, "3 the circle lies on it", result.accepted
+    )
     A.apply(sk, result)
     doc.recompute()
     _print(clean(sk) and sk.DoF == 0, "3 fully constrained", (sk.solve(), sk.DoF))
@@ -299,7 +321,9 @@ def section_4():
     A.apply(sk, result)
     _print(clean(sk) and sk.DoF == 0, "4 fully constrained", sk.DoF)
     a, b = sk.Geometry[0], sk.Geometry[2]
-    _print(a.StartPoint.Length < 1e-6 and abs(a.EndPoint.y) < 1e-6, "4 the bottom is on the axis", a)
+    _print(
+        a.StartPoint.Length < 1e-6 and abs(a.EndPoint.y) < 1e-6, "4 the bottom is on the axis", a
+    )
     _print(abs(b.StartPoint.x - 30) < 0.1 and abs(b.StartPoint.y - 20) < 0.1, "4 30 x 20", b)
     App.closeDocument(doc.Name)
     doc, sk = new(draw=crooked)
@@ -346,6 +370,8 @@ def section_5():
     doc, sk = new(draw=spline)
     r = A.propose(sk)[0]
     _print(r.left > 0 and 0 in r.loose, "5 a spline stays free and is named", (r.left, r.loose))
+    said = A.curve_words(sk, r.loose)
+    _print("Spline 1" in said, "5 by its name", said)
     _print("Fully" not in r.text, "5 and the text does not say fully constrained", r.text)
     App.closeDocument(doc.Name)
 
@@ -389,14 +415,72 @@ def section_7():
     t = time.monotonic()
     results = A.propose(sk)
     took = time.monotonic() - t
-    _print(results[0].left == 0 and results[0].whole, "7 480 lines: fully constrained", results[0].text)
+    _print(
+        results[0].left == 0 and results[0].whole, "7 480 lines: fully constrained", results[0].text
+    )
     _print(took < 30, "7 in reasonable time", took)
     print("autoconstrain: 480 lines took %.1f s" % took, flush=True)
     App.closeDocument(doc.Name)
 
 
+def section_8():
+    os.environ.setdefault("FISSION180_AI_NAMES", "off")
+    from fission180.ai import executor, headless
+
+    host = headless.HeadlessHost(allow_overwrite=False)
+
+    def call(tool, **args):
+        return executor.run(tool, args, host)
+
+    def drawn(kind, **args):
+        return lambda: call("sketch_draw", sketch="Sketch1", kind=kind, **args)
+
+    corner = [{"line": [5, 5, 25, 5]}, {"line": [25, 5, 25, 20]}]
+    cases = (
+        ("polygon", drawn("edge_polygon", points=[[10, 2], [20, 2], [15, 12]], sides=6), True),
+        ("slot", drawn("slot_center_to_center", points=[[0, -5], [30, -5]], width=8), True),
+        ("ellipse", drawn("ellipse", points=[[3, 4], [23, 4], [3, 14]]), True),
+        (
+            "offset",
+            lambda: call(
+                "sketch_modify", sketch="Sketch1", kind="offset", curves=[0, 1], distance=3
+            ),
+            True,
+        ),
+        (
+            "mirror",
+            lambda: call("sketch_pattern", sketch="Sketch1", kind="mirror", curves=[0, 1], line=-2),
+            True,
+        ),
+        ("spline", drawn("fit_point_spline", points=[[0, 0], [10, 6], [20, 0], [30, 9]]), False),
+    )
+    for name, draw, whole in cases:
+        call("new_design", name="AutoCon")
+        call("create_curve_sketch", plane="XY", curves=corner)
+        made = draw()
+        _print(
+            not made.is_error if hasattr(made, "is_error") else not made["is_error"],
+            "8 %s drawn" % name,
+            made,
+        )
+        answer = call("sketch_autoconstrain", sketch="Sketch1")
+        text = answer["text"] if isinstance(answer, dict) else answer.text
+        sk = App.ActiveDocument.getObject("Sketch1")
+        _print(clean(sk), "8 %s: the sketch is sound" % name, text)
+        if whole:
+            _print(
+                sk.DoF == 0 and "Fully constrained" in text, "8 %s: fully constrained" % name, text
+            )
+        else:
+            _print(
+                "Still free to move: Spline 1." in text, "8 %s: it says what is free" % name, text
+            )
+        App.closeDocument(App.ActiveDocument.Name)
+
+
 def main():
-    for section in (section_1, section_2, section_3, section_4, section_5, section_6, section_7):
+    sections = (section_1, section_2, section_3, section_4, section_5, section_6, section_7)
+    for section in sections + (section_8,):
         try:
             section()
         except Exception as exc:

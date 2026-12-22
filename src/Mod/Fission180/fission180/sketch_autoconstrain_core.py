@@ -119,6 +119,12 @@ def length(curve):
     return _d(curve["pts"][1], curve["pts"][2])
 
 
+def _size(c):
+    if c["kind"] == "line":
+        return length(c)
+    return c.get("r", math.inf)
+
+
 class Drawing:
     """The curves with what is known of them so far: which points are one point (`spots`),
     which share an x or a y (`xs`, `ys`), which lines run alike up to a right angle (`ways`),
@@ -128,6 +134,9 @@ class Drawing:
         self.curves = {c["id"]: c for c in curves}
         self.own = [c for c in curves if not c.get("helper") and c["id"] >= 0]
         self.tol = tol
+        # how far off each curve may be: the tolerance, but never more than a tenth of its size
+        # (with 1 mm to spare the two sides of a 1 mm slot are not one line)
+        self.slack = {c["id"]: min(tol, max(1e-3, 0.1 * _size(c))) for c in curves}
         self.points = {ORIGIN: (0.0, 0.0)}
         for c in curves:
             if c.get("helper"):
@@ -142,6 +151,10 @@ class Drawing:
         self.level = set()  # lines held level or upright
         for args in existing:
             self.learn(args)
+
+    def give(self, *curves):
+        """The tolerance for something said of these curves (the origin and axes: any)."""
+        return min([self.tol] + [self.slack[g] for g in curves if g in self.slack])
 
     def lines(self):
         return [c for c in self.own if c["kind"] == "line" and length(c) > ZERO]
@@ -214,7 +227,7 @@ def _clusters(d):
         while items[start][1][0] < p[0] - d.tol:
             start += 1
         for j in range(start, i):
-            if _d(items[j][1], p) <= d.tol:
+            if _d(items[j][1], p) <= d.give(items[j][0][0], key[0]):
                 apart.join(items[j][0], key)
     out = {}
     for key, _p in items:
@@ -260,7 +273,7 @@ def _smooth(d, a, b):
     if ua is None or ub is None or _dot(ua, ub) > 0:
         return False
     size = min(length(c) if c["kind"] == "line" else c["r"] for c in (ca, cb))
-    return abs(_cross(ua, ub)) * size <= d.tol
+    return abs(_cross(ua, ub)) * size <= d.give(a[0], b[0])
 
 
 def _level(d, add):
@@ -268,11 +281,12 @@ def _level(d, add):
         a, b = c["pts"][1], c["pts"][2]
         dx, dy = abs(a[0] - b[0]), abs(a[1] - b[1])
         g = c["id"]
-        if max(dx, dy) <= 4 * d.tol:
+        tol = d.give(g)
+        if max(dx, dy) <= 4 * tol:
             continue
-        if dy <= d.tol and not d.ys.same((g, 1), (g, 2)):
+        if dy <= tol and not d.ys.same((g, 1), (g, 2)):
             add(("Horizontal", g))
-        elif dx <= d.tol and not d.xs.same((g, 1), (g, 2)):
+        elif dx <= tol and not d.xs.same((g, 1), (g, 2)):
             add(("Vertical", g))
 
 
@@ -319,15 +333,18 @@ def _on_curves(d, add):
         for g, c in sorted(d.curves.items()):
             if c.get("helper") or any(k[0] == g for k in mates):
                 continue
-            if any((k, g) in d.on for k in mates) or not _on_curve(p, c, d.tol):
+            if any((k, g) in d.on for k in mates) or not _on_curve(p, c, d.give(key[0], g)):
                 continue
             add(("PointOnObject", key[0], key[1], g))
             break
         if d.spots.same(key, d.datum):
             continue
         # in line with the datum: on an axis when that is the origin
-        for axis, groups, name, i in ((H_AXIS, d.ys, "Horizontal", 1), (V_AXIS, d.xs, "Vertical", 0)):
-            if abs(p[i] - datum[i]) > d.tol or groups.same(key, d.datum):
+        for axis, groups, name, i in (
+            (H_AXIS, d.ys, "Horizontal", 1),
+            (V_AXIS, d.xs, "Vertical", 0),
+        ):
+            if abs(p[i] - datum[i]) > d.give(key[0]) or groups.same(key, d.datum):
                 continue
             if d.datum == ORIGIN:
                 add(("PointOnObject", key[0], key[1], axis))
@@ -346,57 +363,58 @@ def _loose(d, key):
 
 def _touching(d, add):
     """Tangent where a line touches a circle, or two circles touch, between their ends."""
-    rounds = [c for c in d.curves.values() if c["kind"] in ("circle", "arc") and not c.get("helper")]
+    rounds = [
+        c for c in d.curves.values() if c["kind"] in ("circle", "arc") and not c.get("helper")
+    ]
     lines = [c for c in d.curves.values() if c["kind"] == "line" and not c.get("helper")]
     for r in rounds:
         for c in lines:
             pair = frozenset((r["id"], c["id"]))
-            if pair in d.tangent or (r["id"] < 0 and c["id"] < 0) or length(c) <= 4 * d.tol:
+            tol = d.give(r["id"], c["id"])
+            if pair in d.tangent or (r["id"] < 0 and c["id"] < 0) or length(c) <= 4 * tol:
                 continue
             a, b, centre = c["pts"][1], c["pts"][2], r["pts"][3]
             t = ((centre[0] - a[0]) * (b[0] - a[0]) + (centre[1] - a[1]) * (b[1] - a[1])) / (
                 length(c) ** 2
             )
             foot = (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
-            if _on_curve(foot, c, d.tol) and _on_curve(foot, r, d.tol):
+            if _on_curve(foot, c, tol) and _on_curve(foot, r, tol):
                 add(("Tangent", c["id"], r["id"]))
     for i, a in enumerate(rounds):
         for b in rounds[i + 1 :]:
             if frozenset((a["id"], b["id"])) in d.tangent or (a["id"] < 0 and b["id"] < 0):
                 continue
             ca, cb = a["pts"][3], b["pts"][3]
-            gap = _d(ca, cb)
-            if gap <= 4 * d.tol:
+            gap, tol = _d(ca, cb), d.give(a["id"], b["id"])
+            if gap <= 4 * tol:
                 continue
-            outside = abs(gap - a["r"] - b["r"]) <= d.tol
-            if not outside and abs(gap - abs(a["r"] - b["r"])) > d.tol:
+            outside = abs(gap - a["r"] - b["r"]) <= tol
+            if not outside and abs(gap - abs(a["r"] - b["r"])) > tol:
                 continue
             way = 1.0 if outside or a["r"] > b["r"] else -1.0
             u = ((cb[0] - ca[0]) / gap * way, (cb[1] - ca[1]) / gap * way)
             spot = (ca[0] + a["r"] * u[0], ca[1] + a["r"] * u[1])
-            if _on_curve(spot, a, d.tol) and _on_curve(spot, b, d.tol):
+            if _on_curve(spot, a, tol) and _on_curve(spot, b, tol):
                 add(("Tangent", a["id"], b["id"]))
 
 
 def _meet(d, a, b):
-    return any(
-        d.spots.same((a["id"], i), (b["id"], j)) for i in (1, 2) for j in (1, 2)
-    )
+    return any(d.spots.same((a["id"], i), (b["id"], j)) for i in (1, 2) for j in (1, 2))
 
 
 def _ways(d, add):
     """Square corners, then lines that run alike (neither level nor upright)."""
-    lines = [c for c in d.lines() if length(c) > 4 * d.tol]
+    lines = [c for c in d.lines() if length(c) > 4 * d.give(c["id"])]
     unit = {c["id"]: c["out"][1] for c in lines}
     pairs = []
     for i, a in enumerate(lines):
         for b in lines[i + 1 :]:
             size = min(length(a), length(b))
             ua, ub = unit[a["id"]], unit[b["id"]]
-            meet = _meet(d, a, b)
-            if abs(_dot(ua, ub)) * size <= d.tol:
+            meet, tol = _meet(d, a, b), d.give(a["id"], b["id"])
+            if abs(_dot(ua, ub)) * size <= tol:
                 pairs.append((0 if meet else 2, a["id"], b["id"], "Perpendicular"))
-            elif abs(_cross(ua, ub)) * size <= d.tol:
+            elif abs(_cross(ua, ub)) * size <= tol:
                 pairs.append((1, a["id"], b["id"], "Parallel"))
     for rank, a, b, name in sorted(pairs):
         if rank < 2 and not d.ways.same(a, b):
@@ -407,7 +425,9 @@ def _equal(d, add):
     for kind in ("circle", "arc"):
         heads = []
         for c in [c for c in d.own if c["kind"] == kind]:
-            head = next((h for h in heads if abs(h["r"] - c["r"]) <= d.tol), None)
+            head = next(
+                (h for h in heads if abs(h["r"] - c["r"]) <= d.give(h["id"], c["id"])), None
+            )
             if head is None:
                 heads.append(c)
             elif not d.radii.same(head["id"], c["id"]):
@@ -417,7 +437,9 @@ def _equal(d, add):
     lines = d.lines()
     for i, a in enumerate(lines):
         for b in lines[i + 1 :]:
-            if abs(length(a) - length(b)) <= d.tol and not d.radii.same(a["id"], b["id"]):
+            if abs(length(a) - length(b)) <= d.give(a["id"], b["id"]) and not d.radii.same(
+                a["id"], b["id"]
+            ):
                 if _meet(d, a, b):
                     add(("Equal", a["id"], b["id"]))
 
@@ -428,7 +450,7 @@ def _rows(d, add):
     for name, groups, i in (("Horizontal", d.ys, 1), ("Vertical", d.xs, 0)):
         heads = []
         for key, p in sorted(spots, key=lambda s: (s[1][1 - i], s[0])):
-            head = next((h for h in heads if abs(h[1][i] - p[i]) <= d.tol), None)
+            head = next((h for h in heads if abs(h[1][i] - p[i]) <= d.give(h[0][0], key[0])), None)
             if head is None:
                 heads.append((key, p))
             elif not groups.same(head[0], key):
@@ -446,7 +468,7 @@ def _symmetry(d, add):
 
     def find(place, but):
         for key, p in spots:
-            if key != but and _d(p, place) <= d.tol:
+            if key != but and _d(p, place) <= d.give(key[0], but[0]):
                 return key
         return None
 
@@ -471,8 +493,8 @@ def _symmetry(d, add):
                 continue
             v = (p[0] - origin[0], p[1] - origin[1])
             off = _cross(u, v)
-            if abs(off) <= d.tol:
-                continue
+            if abs(off) <= 4 * d.tol:
+                continue  # (it lies on the mirror line, or nearly)
             other = find((p[0] + 2 * off * u[1], p[1] - 2 * off * u[0]), key)
             if other is None or other < key or other[0] == g:
                 continue
