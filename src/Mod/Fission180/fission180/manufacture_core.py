@@ -1625,6 +1625,7 @@ KIND_DEFAULTS = {
         "passes": {"compensation": "off"},
         "heights": {"bottom": {"from": "selection", "offset": -2.0}},
     },
+    "slot": {"linking": {"ramp": "zigzag"}},
     "chamfer2d": {},
     "thread": {
         "passes": {
@@ -1699,7 +1700,13 @@ EXPERIMENTAL = {
         "stock and cuts into the part before you machine it."
     )
 }
-RAMP_KINDS = ("pocket2d", "pocket3d", "contour2d")  # a Ramp Type on the Linking tab
+RAMP_KINDS = (
+    "pocket2d",
+    "pocket3d",
+    "contour2d",
+    "slot",
+    "trace",
+)  # a Ramp Type on the Linking tab
 HELIX_KINDS = ("adaptive2d", "adaptive3d")  # always enter on a helix
 
 
@@ -2289,21 +2296,19 @@ def engine_plan(kind, options, env):
             made["ramp_feed"] = float(speeds["ramp_feed"])
         parts.append(made)
 
-    def ramp_dressup():
-        method = {"helix": "Helix", "profile": "RampMethod1", "zigzag": "RampMethod3"}.get(
-            linking["ramp"]
-        )
-        if method is None:
-            return []
-        angle = max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0)))
-        props = {
-            "Method": method,
-            "Angle": angle,
-            # the Ramp Feedrate (FreeCAD: the ramp's own "Custom" feed rate)
-            "RampFeedRate": "Custom",
-            "CustomFeedRate": "%.6f mm/min" % float(speeds["ramp_feed"]),
+    def ramped():
+        """The Ramp Type of the last part made: down along the path itself, not straight
+        (manufacture_pocket.ramped, on the finished toolpath. FreeCAD's own ramp went down a
+        circle at 45 degrees when 3 were asked, and never came to an end on a round slot)."""
+        if linking.get("ramp", "plunge") == "plunge":
+            return
+        parts[-1]["ramped"] = {
+            "kind": linking["ramp"],
+            "angle": max(0.5, min(89.0, float(linking.get("ramp_angle") or 2.0))),
+            "feed": float(speeds["ramp_feed"]),  # mm/min
+            "diameter": d,
+            "top": parts[-1]["props"]["StartDepth"],
         }
-        return [{"module": "RampEntry", "props": props}]
 
     if kind == "face":
         over = percent(stepover(options), d)
@@ -2367,9 +2372,10 @@ def engine_plan(kind, options, env):
                     "KeepToolDown": bool(linking.get("keep_down")) and kind != "pocket2d",
                 },
                 source,
-                ramp_dressup() if kind != "pocket2d" else None,
             )
-            if kind == "pocket2d":
+            if kind == "pocket3d":
+                ramped()
+            else:
                 # (down and from round to round: manufacture_pocket, on the finished toolpath)
                 helix = linking.get("helix_diameter")
                 parts[-1]["link"] = {
@@ -2459,8 +2465,6 @@ def engine_plan(kind, options, env):
                     }
                 )
             ours = own_leads(kind, options)
-            if not ours:
-                dressups += ramp_dressup()
             # outside, climb milling goes clockwise around the part (spindle turning
             # clockwise); inside a pocket or hole it goes anticlockwise
             clockwise = climb != inside
@@ -2520,9 +2524,15 @@ def engine_plan(kind, options, env):
                 )
                 if leads is not None:
                     parts[-1]["leads"] = leads
+                else:
+                    ramped()
     elif kind == "slot":
         for source in given:
-            part({"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"}, source)
+            part(
+                {"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"},
+                source,
+            )
+            ramped()
     elif v_carve(kind, options):
         for source in given:
             part({"StepDown": down}, source)
@@ -2542,6 +2552,8 @@ def engine_plan(kind, options, env):
     elif kind in ("trace", "engrave"):
         for source in given:
             part({"StepDown": down}, source)
+            if kind == "trace":
+                ramped()
     elif kind == "chamfer2d":
         for source in given:
             props = {

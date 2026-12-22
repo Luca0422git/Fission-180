@@ -13,9 +13,13 @@ Runs in the toolpath engine (manufacture_engine): no import of the rest of Fissi
 
 import math
 
-import FreeCAD as App
 
-V = App.Vector
+def V(*at):
+    import FreeCAD as App  # (only here: the sums above are tested without FreeCAD)
+
+    return App.Vector(*at)
+
+
 JOIN = 0.02  # mm: a piece that starts this close to where the tool is goes on without lifting
 
 

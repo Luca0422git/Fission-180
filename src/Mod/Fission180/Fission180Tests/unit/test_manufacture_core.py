@@ -277,7 +277,8 @@ class Operations(unittest.TestCase):
             "contour2d", linking={"ramp": "profile", "lead_in": False, "lead_out": False}
         )
         plain_ramp = core.engine_plan("contour2d", no_leads, self.env(parts[:1]))
-        self.assertEqual([d["module"] for d in plain_ramp[0]["dressups"]], ["RampEntry"])
+        self.assertEqual(plain_ramp[0]["dressups"], [])
+        self.assertEqual(plain_ramp[0]["ramped"]["kind"], "profile")  # (manufacture_pocket)
         self.assertNotIn("leads", plain_ramp[0])
         # going straight down Fission 180 makes the leads itself (manufacture_leads), tabs or
         # not: no FreeCAD lead dress-up, the leads' sizes on the part
@@ -586,10 +587,13 @@ class FieldsThatReachTheToolpath(unittest.TestCase):
 
     def test_the_feeds_reach_the_plan(self):
         ramped = self.options("pocket2d")  # (its default Ramp Type is Helix)
-        ramp = core.engine_plan("pocket2d", ramped, self.env())[0]["dressups"][0]
-        self.assertEqual(ramp["module"], "RampEntry")
-        self.assertEqual(ramp["props"]["RampFeedRate"], "Custom")
-        self.assertEqual(ramp["props"]["CustomFeedRate"], "90.000000 mm/min")
+        part = core.engine_plan("pocket2d", ramped, self.env())[0]
+        self.assertEqual(part["dressups"], [])
+        self.assertEqual(
+            (part["link"]["ramp"]["kind"], part["link"]["ramp"]["feed"]), ("helix", 90)
+        )
+        slot = core.engine_plan("slot", self.options("slot"), self.env())[0]
+        self.assertEqual((slot["ramped"]["kind"], slot["ramped"]["feed"]), ("zigzag", 90.0))
         contour = core.engine_plan("contour2d", self.options("contour2d"), self.env())[0]
         self.assertEqual(contour["leads"]["lead_feed"], 150.0)
         self.assertNotIn("ramp_feed", contour)

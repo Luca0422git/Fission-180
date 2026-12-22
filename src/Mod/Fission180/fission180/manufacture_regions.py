@@ -59,6 +59,8 @@ def material_above(shapes, z, near=None):
 def _cut_all(face, tools):
     out = face
     for tool in tools:
+        if not out.Faces:  # (nothing left: it has no bounding box to ask for)
+            break
         if not out.BoundBox.intersect(tool.BoundBox):
             continue
         out = out.cut(tool)
@@ -120,7 +122,7 @@ def open_region(shapes, wire, reach, bottom=None):
             break
     if best is None and left.Faces:
         best = max(left.Faces, key=lambda f: f.Area)
-    if best is not None:
+    if best is not None and best.Area > 1e-9:
         cleaned = best.removeSplitter()
         if cleaned.Faces:
             best = cleaned.Faces[0]
