@@ -15,9 +15,11 @@ LEAST = 1.9
 
 
 def setup():
-    from fission180 import home_ui
+    from fission180 import home_ui, shell
 
     home_ui.new_design()
+    # the icons follow the switch itself, not the ribbon's look round every 0.7 s
+    shell.ribbon()._timer.stop()
 
 
 def light_of(colour):

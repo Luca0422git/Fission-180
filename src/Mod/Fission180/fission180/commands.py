@@ -114,7 +114,7 @@ def _usable(obj):
         return False
 
 
-def _nothing_there():
+def nothing_there():
     """An open design with nothing in it a person could click: no body, sketch, surface, mesh or
     canvas."""
     try:
@@ -162,6 +162,16 @@ def _is_surface_body(body):
         return surface.is_surface_body(body)
     except Exception:
         return False
+
+
+_FIRST = {"words": ""}
+
+
+def first_words():
+    """What to make before the command that is starting has anything to click ("" when there is
+    something). Its dialog opens and waits, as every tool's, and says it in its message line."""
+    words, _FIRST["words"] = _FIRST["words"], ""
+    return words if words and nothing_there() else ""
 
 
 _TOLD = {"msg": None}  # the newest tell() message (an older one is not shown again)
@@ -510,9 +520,7 @@ def make_way_for(name):
             return False
     if not _in_sketch() and sketch_draws(name) and _design_in_front():
         return _draw_in_new_sketch(name, _label_of(cmd, name))
-    if name in search_core.NEEDS_FIRST and _nothing_there():
-        tell(search_core.NEEDS_FIRST[name] % _label_of(cmd, name))
-        return False
+    _FIRST["words"] = search_core.NEEDS_FIRST.get(name, "") if nothing_there() else ""
     if name in NEEDS_BODY and not _body_for(name):
         return False
     if name == "Std_AddonMgr":

@@ -5,7 +5,7 @@ Every sketch is drawn with the mouse and typed sizes (R, a click on the origin, 
 Enter), like a person does; expected volumes are worked out by hand from the drawn areas
 (Pappus: area x the path of its centre).
 
-Path 1, beginner: Revolve in an empty design says what is missing (no dialog, no pop-up).
+Path 1, beginner: Revolve in an empty design opens and waits, and says to make a sketch first.
         Sketch a 10 x 20 rectangle on XZ, Revolve: its one area is taken by itself. OK with no
         axis keeps the dialog open and says to pick the axis; Enter over the 3D view and a
         click on the background change nothing. Click the Z axis: a cylinder (New Body).
@@ -127,9 +127,10 @@ def new_design():
 
 
 def p1_empty():
-    h.check("P1 Revolve in an empty design opens no dialog", not dialog_open())
+    h.check("P1 Revolve in an empty design opens and waits", dialog_open())
     h.check("P1 no pop-up", not h.popups(), h.popups())
-    h.check("P1 says a sketch is needed", "sketch" in si.tooltip().lower(), si.tooltip())
+    said = panel().message.text() if panel() is not None else ""
+    h.check("P1 says to make a sketch first", said == "Create a sketch first (Create Sketch).", said)
     h.ribbon("Create Sketch")
 
 

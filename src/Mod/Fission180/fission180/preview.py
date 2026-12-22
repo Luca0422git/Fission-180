@@ -924,9 +924,10 @@ NOTHING_LEFT = "This cut would remove the whole body. Make it smaller, or delete
 def _nothing_left(obj):
     """True when FreeCAD's own cut took the whole body away. FreeCAD calls that step up to date:
     OK left a body with nothing in it, and an empty window (Extrude -50 from the top of a plate
-    10 high). Fission 180's own steps refuse it themselves."""
+    10 high). Fission 180's own steps (they have a Proxy) refuse it themselves, and one of them,
+    Unstitch, leaves no solid on purpose: surfaces."""
     try:
-        if not obj.isDerivedFrom("PartDesign::Feature"):
+        if not obj.isDerivedFrom("PartDesign::Feature") or hasattr(obj, "Proxy"):
             return False
         base = getattr(obj, "BaseFeature", None)
         if base is None or obj.Shape.Solids:
