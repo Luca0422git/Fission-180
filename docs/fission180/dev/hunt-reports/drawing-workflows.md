@@ -2,8 +2,24 @@
 
 ## Next
 
-1. The full runs once on the final code (drawing scenarios, golden, headless, unit files); report to
-   the parent session.
+Nothing of this list is left but "Still open" below.
+
+## Runs on the final code
+
+57 of 58 window scenarios (all drawing ones, flat patterns, sheet metal journeys, old designs, the
+AI's drawings) passed; `drawing_assembly` expected a parts list hanging 30 mm off the sheet, now
+expects it to end at the frame, and passes. Changes check 400 of 400.
+
+538 unit files: 12 failed. One was this branch's (Print was left out of the phone's menus), fixed.
+Two only need the generated files (`parity.py`, then `make_ai_docs.py`; tried in a copy: they pass).
+Nine fail on the merged `next/merge` commit 78f64df4a6 as well: `test_ai_wire` (the tool list is
+over its limit: 241,331 of 240,450 there, 243,569 with this branch's drawing options),
+`test_ai_sheet_plastic_freecad`, `test_edge_kinds_freecad`, `test_edit_step_state`,
+`test_exchange_formats_freecad`, `test_legacy_freecad`, `test_selectors_freecad`,
+`test_theme_identity`, `test_timeline_parity_freecad`. So do golden's one error
+(`pattern_adjust_hole_to_slope`; 725 pass, 2 known), 2 of 1127 headless calls (sample tool
+libraries), 4 of 212 agent checks and 16 of 265 documentation examples (recorded answers older than
+that merge; a 17th, a drawing's text, is recorded again).
 
 ## The jobs
 
