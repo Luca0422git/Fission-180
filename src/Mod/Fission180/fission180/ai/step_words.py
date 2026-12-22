@@ -100,6 +100,18 @@ def row(obj):
         return ""
 
 
+def picked_edges(obj):
+    """(the solid before, ["Edge3", ...]) of a fillet or chamfer, FreeCAD's or Fission 180's own
+    (fillet_sets: two distances, chamfers of round edges); (None, []) of another step."""
+    if obj.TypeId in ("PartDesign::Fillet", "PartDesign::Chamfer"):
+        base, names = obj.Base
+    elif _of(obj, "Fission180Blend") and _of(obj, "Picks"):
+        base, names = obj.Picks
+    else:
+        return None, []
+    return base, [n for n in names if n.startswith("Edge")]
+
+
 def words(obj):
     """ "4 holes, M6x1 clearance (normal fit), 6.6 mm across, through, head 11 mm wide" or ""."""
     try:
@@ -109,9 +121,10 @@ def words(obj):
         if type_id == "PartDesign::Hole":
             return _hole(obj)
         if type_id in ("PartDesign::Fillet", "PartDesign::Chamfer"):
-            count = len([s for s in obj.Base[1] if s.startswith("Edge")])
-            if not count:
+            if not picked_edges(obj)[1]:
                 return _faces_rounded(obj)
+        count = len(picked_edges(obj)[1])
+        if count:
             return "%d edge%s" % (count, "" if count == 1 else "s")
     except Exception as exc:
         warn("AI: the words for %s: %s" % (getattr(obj, "Name", "a step"), exc))

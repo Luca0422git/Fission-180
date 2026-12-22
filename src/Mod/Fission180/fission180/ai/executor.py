@@ -571,7 +571,8 @@ def _run(tool, args, host, found=None, step_name=None):
             try:
                 told = summary(now) if args.get("name") else ""
                 naming.apply_name(tool, args.get("name"), made)
-                unused = "" if ctx.named_step else naming.unused_note(tool, args.get("name"), made)
+                known = ctx.named_step or naming.body_called(now, args.get("name"))
+                unused = "" if known else naming.unused_note(tool, args.get("name"), made)
                 unused += _name_twice(App.ActiveDocument, args.get("name"), made_before)
                 if unused and not told and isinstance(answer.get("text"), str):
                     answer = dict(answer, text=answer["text"].rstrip() + unused)

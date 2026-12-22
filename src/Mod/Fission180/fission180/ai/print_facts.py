@@ -5,7 +5,8 @@ check_print ("make it so I can print it without supports" had no tool that saw a
 vague requests, 2026-12-22). Needs FreeCAD; reads shapes, changes nothing.
 
 An overhang is a face that looks down and lies flatter than `angle` degrees from upright; what
-lies on the bed is none. A small round hole on its side and a narrow ledge print by themselves."""
+lies on the bed is none. A small round hole on its side, a flat ceiling held on two sides close
+together (a bridge) and a narrow ledge print by themselves."""
 
 import math
 
@@ -24,6 +25,7 @@ LEDGE = 3.0  # mm2: less than this under one face is a rounding, not a ceiling
 ON_BED = 0.05  # mm above the lowest point still lies on the bed
 FIRST_LAYERS = 1.0  # mm above the bed: a rounding down here is pressed onto it
 SPOTS = 40.0  # mm2 hanging free in all: small spots a printer manages
+BRIDGE = 15.0  # mm: a flat ceiling held on two sides prints in the air to here
 RAYS = 4000  # places a wall is measured at, over the whole body
 THIN_AREA = 2.0  # mm2 of wall thinner than asked before it is told
 
@@ -32,7 +34,7 @@ class Skin:
     """A body's skin as triangles: [(face number, a, b, c, normal, area)]."""
 
     def __init__(self, shape):
-        self.faces = shape.Faces
+        self.shape, self.faces = shape, shape.Faces
         size = shape.BoundBox.DiagonalLength
         self.rows = []
         for i, face in enumerate(self.faces, start=1):
@@ -56,10 +58,43 @@ class Skin:
         out -= surface.Axis * out.dot(surface.Axis)
         return face.normalAt(u, v).dot(out) < 0
 
+    def _bridge(self, i, up):
+        """The width of a flat ceiling that spans between two sides holding it, at most BRIDGE
+        (a slot's or a small bore's roof; not a ledge, which is held on one side), else 0."""
+        face = self.faces[i - 1]
+        if face.Surface.TypeId != "Part::GeomPlane":
+            return 0.0
+        rim = []  # (point, the way out of the face there, whether material holds it)
+        try:
+            for edge in face.OuterWire.OrderedEdges:
+                for k in range(8):
+                    t = edge.FirstParameter + (k + 0.5) / 8 * (
+                        edge.LastParameter - edge.FirstParameter
+                    )
+                    point = edge.valueAt(t)
+                    out = edge.tangentAt(t).cross(up).normalize()
+                    if face.isInside(point + out * 0.01, 1e-4, True):
+                        out = out * -1
+                    below = point + out * 0.05 - up * 0.05
+                    rim.append((point, out, self.shape.isInside(below, 1e-6, True)))
+        except Exception:
+            return 0.0
+        for _p, way, held in rim:
+            if not held:
+                continue
+            ends = [(p.dot(way), o.dot(way), h) for p, o, h in rim if abs(o.dot(way)) > 0.9]
+            if min(o for _at, o, _h in ends) > 0 or not all(h for _at, _o, h in ends):
+                continue
+            span = max(at for at, _o, _h in ends) - min(at for at, _o, _h in ends)
+            if span <= BRIDGE:
+                return span
+        return 0.0
+
     def supports(self, up, angle):
         """(mm2 on the bed, {face number: [mm2 over nothing, a point of it]})."""
         up = App.Vector(*up).normalize()
-        limit = -math.sin(math.radians(angle)) - 1e-3
+        self.bridges = {}  # face number -> mm it spans, of the last way up asked for
+        limit = -math.sin(math.radians(angle + 1.0))  # (a slope made at that angle passes)
         low = min(p.dot(up) for row in self.rows for p in row[1:4])
         bed, under = 0.0, {}
         for i, a, b, c, normal, area in self.rows:
@@ -78,6 +113,11 @@ class Skin:
         for i in list(under):
             if under[i][0] < LEDGE or self._hole_roof(i):
                 del under[i]
+                continue
+            span = self._bridge(i, up)
+            if span:
+                del under[i]
+                self.bridges[i] = span
         return bed, under
 
     def thin(self, least):

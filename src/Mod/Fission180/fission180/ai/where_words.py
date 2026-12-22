@@ -149,15 +149,31 @@ def reach_words(feature):
 def edge_words(feature):
     """ " 4 edges, at x 0 to 10, y 0 to 40, z 30." (a fillet's or chamfer's)"""
     try:
-        base, names = feature.Base
-        edges = [n for n in names if n.startswith("Edge")]
-        if not edges or not feature.isDerivedFrom("PartDesign::DressUp"):
+        from . import step_words
+
+        base, edges = step_words.picked_edges(feature)
+        if not edges:
             return ""
         box = App.BoundBox()
         for name in edges:
             box.add(base.Shape.getElement(name).BoundBox)
         count = "1 edge" if len(edges) == 1 else "%d edges" % len(edges)
         return " %s, at %s." % (count, ranges(box))
+    except Exception:
+        return ""
+
+
+def bevel_words(feature):
+    """ " The bevel lies at x -16 to 16, y -16 to 16, z 28 to 40." of a chamfer with two
+    distances: which of them goes which way is seen from nothing else."""
+    try:
+        sizes = [float(getattr(feature, n)) for n in ("Size1", "SizeB1")]
+        if abs(sizes[0] - sizes[1]) < 1e-6:
+            return ""
+        base = feature.BaseFeature.Shape
+        change = base.cut(feature.Shape) if base.Volume > feature.Shape.Volume else (
+            feature.Shape.cut(base))  # fmt: skip
+        return " The bevel lies at %s." % ranges(_box(change))
     except Exception:
         return ""
 
@@ -209,7 +225,7 @@ def words(tool, made):
         return reach_words(made) + inch_words(made)
     if tool in ("fillet", "chamfer"):
         said = edge_words(made)  # (how many is said with its id: step_words)
-        return " At" + said.split(", at", 1)[1] if ", at" in said else ""
+        return (" At" + said.split(", at", 1)[1] if ", at" in said else "") + bevel_words(made)
     if tool == "revolve":
         return inch_words(made)
     if tool == "gear":
@@ -271,17 +287,26 @@ def several_faces(shape, names):
     return "%s%s" % ("; ".join(said), more)
 
 
+def own_plane(sketch):
+    """ "XY" for a sketch on (or off) one of the origin's planes, else ""."""
+    try:
+        on = [o for o, _subs in sketch.AttachmentSupport]
+        role = str(getattr(on[0], "Role", "")) if len(on) == 1 else ""
+        return role[:2] if role.endswith("_Plane") else ""
+    except Exception:
+        return ""
+
+
 def level(sketch):
     """ "fixed 10 mm off XY": a sketch that keeps its height when the part below it changes (halved
     with everything else, a block stayed up in the air). "" for one on its plane or on a face."""
     try:
         off = sketch.AttachmentOffset.Base.z
-        on = [o for o, _subs in sketch.AttachmentSupport]
-        plane = str(getattr(on[0], "Role", "")) if len(on) == 1 else ""
-        if abs(off) < 1e-6 or not plane.endswith("_Plane"):
+        plane = own_plane(sketch)
+        if abs(off) < 1e-6 or not plane:
             return ""
-        z = sketch.Placement.Base.dot(sketch.Placement.Rotation.multVec(App.Vector(0, 0, 1)))
-        return "fixed %s mm off %s (edit_step plane moves it)" % (_num(abs(z)), plane[:2])
+        up = -off if plane == "XZ" else off  # (create_sketch's offset: + goes along +X, +Y, +Z)
+        return "fixed %s mm off %s (edit_step offset moves it)" % (_num(up), plane)
     except Exception:
         return ""
 

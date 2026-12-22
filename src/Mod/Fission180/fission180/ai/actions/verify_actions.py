@@ -1113,6 +1113,7 @@ def check_print(ctx, args):
 def _print_row(print_facts, body, shape, up, angle, least):
     skin = print_facts.Skin(shape)
     bed, under = skin.supports(up, angle)
+    bridges = dict(skin.bridges)
     need = sum(area for area, _p in under.values())
     row = {"id": body.Name, "label": body.Label, "supports_mm2": _r(need, 0)}
     words = []
@@ -1147,6 +1148,13 @@ def _print_row(print_facts, body, shape, up, angle, least):
             words.append("no way up needs less: a slope of %g degrees under it does" % angle)
     else:
         words.append("prints as it stands without support")
+    if bridges:
+        wide = max(bridges.values())
+        row["bridges"] = {"count": len(bridges), "widest_mm": _r(wide, 1)}
+        words.append(
+            "%d flat ceiling%s up to %.3g mm wide print as a bridge"
+            % (len(bridges), "" if len(bridges) == 1 else "s", wide)
+        )
     row["stands_on_mm2"] = _r(bed, 0)
     if bed < 20.0:
         words.append("only %.0f mm2 of it lies on the bed" % bed)

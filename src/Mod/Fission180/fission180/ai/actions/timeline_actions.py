@@ -593,9 +593,13 @@ class _Unchanged(UserError):
     """An edit that left the step exactly as it was (taken back: no Undo step)."""
 
 
-def _redefine_sketch_plane(ctx, sketch, plane):
-    """Right-click a sketch > Redefine Sketch Plane: what was made from it follows."""
+def _redefine_sketch_plane(ctx, sketch, plane, offset=0.0):
+    """Right-click a sketch > Redefine Sketch Plane: what was made from it follows. offset: mm
+    off it, as create_sketch's."""
+    import FreeCAD as App
+
     from ... import sketch_plane, timeline_ops
+    from ..ops import step_rules
 
     plane = str(plane)
     roles = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
@@ -613,7 +617,21 @@ def _redefine_sketch_plane(ctx, sketch, plane):
     doc = sketch.Document
     before = _broken(doc)
     try:
-        ctx.change(lambda: sketch_plane.place(sketch, target))
+        off = float(offset or 0.0)
+    except (TypeError, ValueError):
+        raise UserError("offset is a number of mm here, not %r." % offset)
+    if off and target[1]:
+        raise UserError("offset goes with a plane, not with a face: the sketch lies on the face.")
+
+    def work():
+        sketch_plane.place(sketch, target)
+        if off:
+            up = step_rules.offset_along({"rules": step_rules.RULES}, plane.upper(), off)
+            sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, up), App.Rotation())
+            timeline_ops.recompute(doc)
+
+    try:
+        ctx.change(work)
     except sketch_plane.PlaneRefused as exc:
         raise UserError("%s Nothing was changed." % exc)
     return ctx.done("Done: %s." % ctx.title, doc, before)
@@ -633,8 +651,10 @@ def edit_step(ctx, args):
         raise UserError("also takes no joint and no sketch: change those one at a time.")
     if joints.is_joint(obj):
         return edit_joint(ctx, obj, changes)
-    if step_kind(obj) == "sketch" and set(changes) == {"plane"}:
-        return _redefine_sketch_plane(ctx, obj, changes["plane"])
+    if step_kind(obj) == "sketch" and changes and set(changes) <= {"plane", "offset"}:
+        plane = changes.get("plane") or where_words.own_plane(obj)
+        if plane:
+            return _redefine_sketch_plane(ctx, obj, plane, changes.get("offset"))
     edits = [_edit_plan(ctx, args, o) for o in [obj, *others]]
     before = _broken(doc)
     if len(edits) == 1:
@@ -673,7 +693,7 @@ def _edit_plan(ctx, args, obj):
         raise UserError(
             "A sketch is changed with set_sketch_dimension (sizes; keep_through is there too), "
             "add_to_sketch, sketch_constraint and sketch_delete; edit_step takes only its plane "
-            '({"plane": "XZ"}, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
+            '({"plane": "XZ"}, {"offset": 5}: mm off it, a construction plane\'s id, or a flat face as "Extrude1.Face6").'
         )
     if kind == "fillet_sets":
         raise UserError(

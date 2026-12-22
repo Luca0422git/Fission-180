@@ -182,6 +182,15 @@ def fresh(doc, before):
         return True
 
 
+def body_called(doc, name):
+    """Whether the body worked in has this name already (new_body "Lid", then extrude "Lid")."""
+    try:
+        wanted = name.strip()
+        return any(o.Label == wanted for o in _named_kinds(doc) if _kind(o) == "body")
+    except Exception:
+        return False
+
+
 def unused_note(tool, name, made):
     """The sentence for a "name" that named nothing (the step went into a body there was)."""
     name = name.strip() if isinstance(name, str) else ""

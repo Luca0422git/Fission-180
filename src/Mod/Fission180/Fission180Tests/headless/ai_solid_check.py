@@ -120,6 +120,9 @@ def main():
         case_thread_rows,
         case_ring_corners,
         case_check_print,
+        case_bevel,
+        case_bridges,
+        case_plane_offset,
         case_end_of_a_run,
         case_gears_mesh,
     ):
@@ -1503,6 +1506,48 @@ def case_check_print():
         and abs(row["thin_wall"]["mm"] - 0.6) < 0.01
     )
     _print(ok, "a lid is printed upside down, and its wall is thin: %s" % row)
+
+
+def case_bridges():
+    """A slot's roof held on both sides is a bridge up to 15 mm; a wide one and a ledge are not."""
+    for wide, bridged in ((12, True), (22, False)):
+        do("new_design", {"name": "Gate"})
+        do("primitive", {"kind": "box", "length": 60, "width": 20, "height": 30, "name": "Gate"})
+        slot = [{"rect": [30 - wide / 2, 0, 30 + wide / 2, 15]}]
+        do("create_sketch", {"plane": "XZ", "name": "Slot", "geometry": slot})
+        cut = {"profile": "Slot", "distance": 60, "direction": "symmetric", "operation": "cut"}
+        do("extrude", cut)
+        row = data("check_print")["bodies"][0]
+        ok = row["supports_mm2"] == (0 if bridged else wide * 20) and ("bridges" in row) == bridged
+        _print(ok, "a roof %d wide: %s" % (wide, row))
+
+
+def case_plane_offset():
+    """A sketch's height over its plane is moved with edit_step, as get_step names it."""
+    do("new_design", {"name": "Steps"})
+    top = {"plane": "XY", "offset": 10, "name": "Top", "geometry": [{"rect": [0, 0, 9, 9]}]}
+    do("create_sketch", top)
+    do("extrude", {"profile": "Top", "distance": 4, "name": "Steps"})
+    text = do("edit_step", {"step": "Top", "set": {"offset": 5}})
+    _print("from (0, 0, 5)" in text, "5 mm over XY now: %s" % text[:160])
+    text = do("edit_step", {"step": "Top", "set": {"plane": "XZ", "offset": 7}})
+    where = data("get_step", {"step": "Top"})["where"]
+    _print("fixed 7 mm off XZ" in where and "from (0, 3, 0)" in text, "%s; %s" % (where, text[:160]))
+
+
+def case_bevel():
+    """Which of two distances goes which way is told; a name the body has already is no news."""
+    do("new_design", {"name": "Post"})
+    do("primitive", {"kind": "cylinder", "diameter": 10, "height": 40, "name": "Post"})
+    disc = {"plane": "XY", "offset": 40, "name": "Disc", "geometry": [{"circle": [0, 0, 16]}]}
+    do("create_sketch", disc)
+    text = do("extrude", {"profile": "Disc", "distance": 5, "name": "Post"})
+    _print("was not used" not in text, "the body is called that already: %s" % text[-120:])
+    ring = {"type": "circle", "radius": 5, "at": {"axis": "z", "value": 40}, "count": 1}
+    text = do("chamfer", {"edges": ring, "distance": 12, "distance2": 11})
+    _print("1 edge" in text and "z 28 to 40" in text, "where a bevel lies: %s" % text[-200:])
+    row = data("check_print")["bodies"][0]
+    _print(row["supports_mm2"] == 0, "a cone steeper than 45 needs no support: %s" % row)
 
 
 def case_end_of_a_run():

@@ -90,9 +90,9 @@ CHANGES = (
         r"\b(?:\d+(?:\.\d+)? ?(?:%|percent)) (?:bigger|smaller|larger)\b",
         "make the whole part bigger or smaller",
         [
-            ("scale", "everything at once, holes too", "when nothing has to keep its size"),
             ("inspect_design", "every size and place to change; a sketch \"fixed 10 mm off XY\" "
-             "must move too (edit_step plane)", "when holes or walls keep theirs"),
+             "must move too (edit_step offset)", None),
+            ("scale", "everything at once, holes too", "when nothing has to keep its size"),
             ("run_steps", "all the sizes in one call, a set_sketch_dimension per sketch",
              "when holes or walls keep theirs"),
             ("check_design", "one piece, no failed step", None),
@@ -176,7 +176,7 @@ THINGS = (
      [("held", "How thick is it with its case, and does the charger have to stay in?",
        "up to 14 mm, upright or sideways, room for the plug")], ""),
     (("knob", "dial"),
-     [("shaft", "The shaft: across, across its flat, how long, and where the flat points",
+     [("shaft", "How thick is the shaft, how thick over its flat, how long, and where does the flat point?",
        "6 mm across and 4.5 mm over the flat, 15 mm deep, the pointer at the flat")],
      "recipes/revolved-knob.md"),
     (("spacer", "standoff", "bushing", "washer"),
