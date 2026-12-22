@@ -27,7 +27,7 @@ import Part
 
 from . import bodies, components, curves, log, warn
 from . import flatpattern_dxf as fdxf
-from . import sheetmetal, sheetmetal_flat
+from . import sheetmetal, sheetmetal_flat, sheetmetal_pockets
 from . import sheetmetal_unfold as unfolder
 from . import merge_faces
 
@@ -374,12 +374,12 @@ def of_component(doc, component):
 _LAST = {}  # the last unfold: {"source", "key", "folded", "result"}
 
 
-def unfolded(body, face):
+def unfolded(body, face, source=None):
     """(folded shape, unfolder.Result) of the body laid flat from its face; UnfoldError when
-    it cannot be. The last one is kept: making a flat pattern checks the face, then computes
-    the pattern, then recomputes the design, three times the same unfold (6 s for a chassis
-    of 150 faces, 2 s since)."""
-    source = _folded_source(body)
+    it cannot be. `source`: the shape to lay flat (default: the body's, _folded_source). The
+    last one is kept: the dialog's preview, the check at OK, the flat pattern and the design's
+    recompute laid the same part flat each (6 s for a chassis of 150 faces, 2 s since)."""
+    source = _folded_source(body) if source is None else source
     key = (face, sheetmetal_flat.k_factor(body), sheetmetal_flat.sharp_folds(body))
     if _LAST.get("key") == key and source.isSame(_LAST["source"]):
         return _LAST["folded"], _LAST["result"]
@@ -529,79 +529,13 @@ def _edge_entity(edge, opts):
     return ("polyline", [(p.x, p.y) for p in pts], False)
 
 
-def _bottom_face(solid, thickness):
-    """The flat's underside: the largest flat face looking down at z = -thickness."""
-    best = None
-    for f in solid.Faces:
-        if not unfolder.is_planar(f):
-            continue
-        box = f.BoundBox
-        if abs(box.ZMax + thickness) > 1e-4 or abs(box.ZMin + thickness) > 1e-4:
-            continue
-        if unfolder.plane_normal(f).z > -1 + 1e-6:
-            continue
-        if best is None or f.Area > best.Area:
-            best = f
-    return best
-
-
-def _inner_wires(face):
-    if face is None:
-        return []
-    return [w for w in face.Wires if not w.isSame(face.OuterWire)]
-
-
-def _overlap(top_wire, bottom_wire, thickness):
-    """The opening above and the opening below look through to each other."""
-    a, b = top_wire.BoundBox, bottom_wire.BoundBox
-    if min(a.XMax, b.XMax) <= max(a.XMin, b.XMin) or min(a.YMax, b.YMax) <= max(a.YMin, b.YMin):
-        return False
-    near = (a.XMin - b.XMin, a.XMax - b.XMax, a.YMin - b.YMin, a.YMax - b.YMax)
-    if max(abs(v) for v in near) < thickness:
-        return True  # the same hole, its walls square or leaning a little
-    try:
-        up = Part.Face(bottom_wire.copy())
-        up.translate(App.Vector(0, 0, thickness))
-        return Part.Face(top_wire.copy()).common(up).Area > 1e-6
-    except Exception:
-        return True
-
-
-def _inside(inner, outer, gap=0.01):
-    """inner's box lies inside outer's, away from it on all four sides: the narrow end of a
-    countersink or a counterbore in its mouth (a slot cut across a bend while it was folded
-    differs along one direction only)."""
-    a, b = inner.BoundBox, outer.BoundBox
-    return (
-        a.XMin > b.XMin + gap
-        and a.XMax < b.XMax - gap
-        and a.YMin > b.YMin + gap
-        and a.YMax < b.YMax - gap
-    )
-
-
 def hole_wires(solid, thickness):
     """(through, up, down): the openings of a flat solid, as wires. through: what is cut out of
-    the sheet, a countersunk or counterbored hole at its narrow end; up / down: what is only
-    worked into the top / the underside (a countersink's or counterbore's mouth, a pocket that
-    does not go through)."""
-    top = _inner_wires(unfolder.flat_top_face(solid))
-    bottom = _inner_wires(_bottom_face(solid, thickness))
-    through, up, used = [], [], set()
-    for wire in top:
-        facing = [i for i, w in enumerate(bottom) if _overlap(wire, w, thickness)]
-        narrow = [i for i in facing if _inside(bottom[i], wire)]
-        if not facing:
-            up.append(wire)
-        elif narrow:
-            up.append(wire)
-            through.extend(bottom[i] for i in narrow if i not in used)
-            used.update(narrow)
-        else:
-            through.append(wire)
-            used.update(i for i in facing if not _inside(wire, bottom[i]))
-    down = [w for i, w in enumerate(bottom) if i not in used]
-    return through, up, down
+    the sheet, a countersunk or counterbored hole at its narrowest; up / down: what is only
+    worked into the top / the underside (its mouth, a pocket, engraved text)."""
+    top = unfolder.flat_top_face(solid)
+    found = sheetmetal_pockets.profiles(solid, top, thickness)
+    return found.through, found.near, found.far
 
 
 def dxf_profiles(fp, options=None):

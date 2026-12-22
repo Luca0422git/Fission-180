@@ -34,7 +34,7 @@ import FreeCAD as App
 import Part
 from . import merge_faces
 
-from . import sheetmetal_core as sm_core
+from . import sheetmetal_core as sm_core, sheetmetal_pockets as pockets
 
 LIN_TOL = 1e-4  # mm
 COS_TANGENT = 1.0 - 1e-6
@@ -87,7 +87,11 @@ def inner_point(face):
             reach = min(reach, max(abs(oi - i), abs(oj - j)))
         if best is None or reach > best[0]:
             best = (reach, i, j)
-    if best is None:
+    if best is None:  # (a plate full of holes: each of the 81 points is in one)
+        for i in range(1, 400):
+            u, v = u0 + (u1 - u0) * (i * 0.7548777 % 1.0), v0 + (v1 - v0) * (i * 0.5698403 % 1.0)
+            if face.isPartOfDomain(u, v):
+                return face.Surface.value(u, v)
         return face.CenterOfMass
     _r, i, j = best
     return face.Surface.value(u0 + (u1 - u0) * i / float(steps), v0 + (v1 - v0) * j / float(steps))
@@ -125,7 +129,8 @@ def thickness_at(solid, face, point=None):
 
 def sheet_thickness(solid, face):
     """The sheet's thickness at a wall's face: what most of a few points of it say, so that a
-    pocket worked into the other side under the first of them is not taken for it."""
+    pocket worked into the other side under its middle is not taken for it; where the wall is
+    thicker near its longest edge (one big pocket behind it), that."""
     first = thickness_at(solid, face)
     u0, u1, v0, v1 = face.ParameterRange
     found = [first]
@@ -138,7 +143,29 @@ def sheet_thickness(solid, face):
             continue
     votes = {d: sum(1 for other in found if abs(other - d) < 1e-3) for d in found}
     best = max(votes.values())
-    return first if votes[first] == best else max(d for d, n in votes.items() if n == best)
+    voted = first if votes[first] == best else max(d for d, n in votes.items() if n == best)
+    return max(voted, _rim_thickness(solid, face, voted))
+
+
+def _rim_thickness(solid, face, inside):
+    """The thickness near the wall's longest edge where two points of it agree, else 0."""
+    try:
+        edge = max(face.OuterWire.Edges, key=lambda e: e.Length)
+        n = plane_normal(face)
+        found = []
+        for share in (0.3, 0.7):
+            at = edge.FirstParameter + share * (edge.LastParameter - edge.FirstParameter)
+            side = n.cross(edge.tangentAt(at)).normalize()
+            for step in (1.5 * inside, -1.5 * inside):
+                point = edge.valueAt(at) + side * step
+                if face.isInside(point, LIN_TOL, False):
+                    found.append(thickness_at(solid, face, point))
+                    break
+        if len(found) == 2 and abs(found[0] - found[1]) <= 10 * LIN_TOL:
+            return found[0]
+    except Exception:
+        pass
+    return 0.0
 
 
 def _edge_key(edge):
@@ -197,10 +224,10 @@ class FaceMap:
         self.angle = 0.0
         self.concave = False
         self.normal_in = None  # into the material at the entry line (bends)
+        self.pockets = None  # a wall's sheetmetal_pockets.Pockets
         self.came_from = None  # the face it was reached from
         self.leads_on = False  # another face of the sheet follows it (a bend: its wall)
         self._normal = None
-        self.worked = None  # a wall with worked holes: its real material (_find_worked)
 
     def normal(self):
         """The outward normal of a wall."""
@@ -379,8 +406,6 @@ def develop_face(fmap):
 
 def folded_slab_volume(fmap, thickness):
     """The material under a skin face in the folded solid (exact for walls and bends)."""
-    if fmap.worked is not None:
-        return fmap.worked.Volume
     area = fmap.face.Area
     if fmap.kind == "wall":
         return area * thickness
@@ -479,7 +504,12 @@ def unfold(
         raise UnfoldError("there is no solid to unfold")
     solids = shape.Solids
     if len(solids) != 1:
-        raise UnfoldError("the body must be one solid (it has %d)" % len(solids))
+        if solids:
+            raise UnfoldError(
+                "the body is in %d separate pieces (a cut left loose ones, like the middle of a "
+                "letter O): join them or remove the loose ones first" % len(solids)
+            )
+        raise UnfoldError("the body must be one solid (it has none)")
     solid = solids[0]
     index = face_index(face_name)
     if index >= len(shape.Faces):
@@ -504,7 +534,7 @@ def unfold(
     result.thickness = T
     result.k_factor = k
     result.stationary = start
-    result.normal = normal_at(start, inner_point(start))
+    result.normal = plane_normal(start)
     adj = _adjacency(solid)
 
     first = FaceMap(index, start, "wall")
@@ -513,6 +543,7 @@ def unfold(
     queue = [first]
     all_bends = bends is None
     picks = [] if bends is None else list(bends)
+    joined = set()  # {two faces with a bend's line between them}
     sharp = []  # SharpBend of every sharp fold unfolded (sharp_radius)
     while queue:
         cur = queue.pop(0)
@@ -536,6 +567,7 @@ def unfold(
                     queue.append(fmap)
                     sharp.append(line)
                     continue
+                joined.add(frozenset((cur.index, other)))
                 if other in maps:
                     _check_loop(cur, maps[other], edge, T)
                     if other != cur.came_from:
@@ -548,7 +580,19 @@ def unfold(
                 order.append(fmap)
                 queue.append(fmap)
     result.maps = order
-    _find_worked(solid, order, T, adj)
+    walked = set(maps)
+    for fmap in order:  # (pockets, countersinks: what is not cut straight through)
+        if fmap.kind != "wall":
+            continue
+        try:
+            n = fmap.normal()
+            fmap.pockets = pockets.wall_pockets(
+                solid, faces, adj, fmap.index, n, T, walked
+            )
+        except Exception as exc:
+            raise UnfoldError(
+                "the pockets in Face%d could not be read (%s)" % (fmap.index + 1, exc)
+            )
     if check and sharp:
         _check_fill_sharp(solid, order, T)
     elif check:
@@ -595,6 +639,8 @@ def unfold(
     if len(fused.Solids) != 1:
         raise UnfoldError("the unfolded shape falls apart into %d pieces" % len(fused.Solids))
     result.shape = fused.Solids[0]
+    if not sharp:
+        result.shape = _cut_apart(result.shape, slabs, joined, T)
     result.flat = all(m.kind != "kept" for m in order)
     developed = [m for m in order if m.kind == "bend"]
     result.bends = [_bend_lines(m, T) for m in developed if not _scrap(m, developed)] + sharp
@@ -766,8 +812,9 @@ def _new_map(index, face, parent, edge, T, k, all_bends, picks):
     fmap.inner_radius = fmap.radius if fmap.concave else fmap.radius - T
     if fmap.inner_radius < -LIN_TOL:
         raise UnfoldError(
-            "the bend at Face%d is tighter than the sheet is thick (radius %.3f < %.3f)"
-            % (index + 1, fmap.radius, T)
+            "Face%d is a round of radius %.3f mm on a sheet %.3f mm thick: a rounded edge of "
+            "the sheet, or a bend too tight for it. Take the rounding off, or give the outside "
+            "of the bend its inside radius + the thickness" % (index + 1, fmap.radius, T)
         )
     fmap.inner_radius = max(0.0, fmap.inner_radius)
     fmap.rn = fmap.inner_radius + k * T
@@ -803,6 +850,53 @@ def _check_loop(cur, other, edge, T):
             "the sheet closes on itself (a closed loop, like a tube or a box): add a Rip "
             "to open it, then unfold"
         )
+
+
+SLIT = sm_core.TEAR_SLIT
+
+
+def _cut_apart(flat, slabs, joined, T):
+    """The flat part with a slit where two pieces that no bend joins lie against each other (a
+    flange laid flat beside the arm of an L-shaped plate). Without one they were a single piece
+    there: nothing on the flat pattern or in its DXF said where to cut."""
+    def room(shape):
+        box = shape.BoundBox
+        box.enlarge(LIN_TOL)
+        return box
+
+    sides = [(fmap.index, room(slab), slab) for fmap, slab in slabs]
+    slits = []
+    kept = {}
+
+    def around(k):
+        if k not in kept:
+            kept[k] = [(f, room(f)) for f in sides[k][2].Faces if is_planar(f)]
+        return kept[k]
+
+    for i in range(len(sides)):
+        for j in range(i + 1, len(sides)):
+            if frozenset((sides[i][0], sides[j][0])) in joined:
+                continue
+            if not sides[i][1].intersect(sides[j][1]):
+                continue
+            for one, box in around(i):
+                n = plane_normal(one)
+                for two, other in around(j):
+                    if not box.intersect(other) or plane_normal(two).dot(n) > -1.0 + 1e-9:
+                        continue
+                    if abs((two.Vertexes[0].Point - one.Vertexes[0].Point).dot(n)) > LIN_TOL:
+                        continue
+                    shared = one.common(two)
+                    if shared.Area > LIN_TOL * T:  # (all of it: a crumb left over is a bridge)
+                        slits.extend(
+                            f.translated(n * (-SLIT / 2.0)).extrude(n * SLIT) for f in shared.Faces
+                        )
+    if not slits:
+        return flat
+    cut = flat.cut(slits)
+    if len(cut.Solids) != 1:
+        return flat  # (they hold together nowhere else: left as one piece)
+    return cut.Solids[0]
 
 
 def _opposite_area(solid, start, T, adj):
@@ -842,18 +936,35 @@ def _check_fill(solid, maps, T):
     the mean of its two sides' areas (exact for walls, bends, and side faces cut at an angle
     through the thickness, like a mitre); without the far side, the slabs under the
     stationary side."""
-    want = solid.Volume
-    have = sum(folded_slab_volume(m, T) for m in maps)
+    carried = [m.pockets for m in maps if m.pockets is not None]
+    # (the sheet as if its pockets were not there)
+    want = solid.Volume + sum(p.void_volume for p in carried)
+    near = sum(p.near_area for p in carried)
+    have = sum(folded_slab_volume(m, T) for m in maps) + near * T
     if abs(have - want) > max(1e-2, want * 2e-3):
         try:
             far = _opposite_area(solid, maps[0].face, T, _adjacency(solid))
         except Exception:
             far = None
         if far is not None:
+            far += near + sum(p.far_area for p in carried)
             mean = T * (sum(m.face.Area for m in maps) + far) / 2.0
             if abs(mean - want) <= max(1e-2, want * 2e-3):
                 return
     if abs(have - want) > max(1e-2, want * 2e-3):
+        for m in maps:
+            if m.pockets is not None and m.pockets.standing:
+                raise UnfoldError(
+                    "something stands on the sheet at Face%d (a boss, a rib): a sheet has the "
+                    "same thickness everywhere. Suppress that step, or make it a body of its own"
+                    % (m.index + 1)
+                )
+        other = _other_thickness(solid, maps, T)
+        if other:
+            raise UnfoldError(
+                "the body is not one sheet of even thickness: the wall at %s is %.3f mm thick, "
+                "the picked one %.3f mm" % (other[0], other[1], T)
+            )
         sharp = _sharp_corner(solid, maps, T)
         if sharp:
             raise UnfoldError(
@@ -864,6 +975,20 @@ def _check_fill(solid, maps, T):
             "the body is not one sheet of even thickness %.3f mm (the walls and bends found "
             "from that face hold %.1f of its %.1f mm3)" % (T, have, want)
         )
+
+
+def _other_thickness(solid, maps, T):
+    """(face name, its thickness) of a wall found that is not as thick as the sheet."""
+    for m in maps[1:]:
+        if m.kind != "wall":
+            continue
+        try:
+            thick = sheet_thickness(solid, m.face)
+        except Exception:
+            continue
+        if abs(thick - T) > max(1e-3, 1e-3 * T):
+            return "Face%d" % (m.index + 1), thick
+    return None
 
 
 def _sharp_corner(solid, maps, T):
@@ -889,93 +1014,10 @@ def _sharp_corner(solid, maps, T):
     return None
 
 
-def _straight_through(face, n, T):
-    """A hole's side: square to the sheet and as deep as it."""
-    surface = face.Surface
-    if is_planar(face):
-        if abs(surface.Axis.dot(n)) > 1e-6:
-            return False
-    elif is_cylinder(face):
-        if abs(abs(surface.Axis.dot(n)) - 1.0) > 1e-6:
-            return False
-    else:
-        return True  # (a free-form side: laid flat from the stationary side, as ever)
-    depths = [v.Point.dot(n) for v in face.Vertexes]
-    return abs(max(depths) - min(depths) - T) < 1e-3
-
-
-def _find_worked(solid, maps, T, adj):
-    """Give every wall with a countersunk or counterbored hole, or a pocket that does not go
-    through, its real material (FaceMap.worked, in the folded part). A slab pushed through
-    from the stationary side makes each hole as wide as it is on that side: a 4.5 mm hole with
-    a 9 mm countersink was laid flat, and cut by the laser, as a 9 mm hole."""
-    faces = solid.Faces
-    walked = set(m.index for m in maps)
-    inside = []  # (face, a point on it): flat floors and cones off the sheet's two sides
-    for i, face in enumerate(faces):
-        if i not in walked and (is_planar(face) or isinstance(face.Surface, Part.Cone)):
-            inside.append(face)
-    for fmap in maps:
-        if fmap.kind != "wall":
-            continue
-        try:
-            fmap.worked = _worked_wall(solid, faces, fmap, T, adj, walked, inside)
-        except Exception:
-            fmap.worked = None  # (as before: the slab from the stationary side)
-
-
-def _worked_wall(solid, faces, fmap, T, adj, walked, inside):
-    wall = fmap.face
-    n = fmap.normal()
-    top = wall.Vertexes[0].Point.dot(n)
-    border = wall.OuterWire
-    windows, holes, worked = [], [], False
-    for wire in wall.Wires:
-        if wire.isSame(border):
-            continue
-        sides = set()
-        for edge in wire.Edges:
-            sides.update(i for i in adj.get(_edge_key(edge), []) if i != fmap.index)
-        if sides & walked:  # (a tab bent out of it: the sheet goes on there)
-            windows.append(wire)
-            continue
-        holes.append(wire)
-        worked = worked or not all(_straight_through(faces[i], n, T) for i in sides)
-    if not worked:
-        box = wall.BoundBox
-        box.enlarge(1e-3)
-        for face in inside:
-            if abs(face.Surface.Axis.dot(n)) < 1.0 - 1e-6:
-                continue
-            depths = [top - v.Point.dot(n) for v in face.Vertexes]
-            if min(depths) < -1e-3 or max(depths) > T + 1e-3:
-                continue
-            if is_planar(face) and not 1e-3 < depths[0] < T - 1e-3:
-                continue
-            c = face.CenterOfMass
-            if box.isInside(c + n * (top - c.dot(n))):
-                worked = True
-                break
-    if not worked:
-        return None
-    limits = [border] + windows
-    filled = Part.makeFace(limits, "Part::FaceMakerBullseye").extrude(n * (-T))
-    edge = Part.Compound(limits)
-    voids = [v for v in filled.cut(solid).Solids if v.distToShape(edge)[0] > 1e-4]
-    if not voids:
-        return None
-    found = Part.Compound(voids)
-    for wire in holes:  # each hole of the wall is one of them, or it would be filled up
-        if wire.distToShape(found)[0] > 1e-4:
-            return None
-    slab = filled.cut(voids)
-    return slab.Solids[0] if len(slab.Solids) == 1 and slab.isValid() else None
-
-
 def _slab(fmap, T):
     if fmap.kind == "wall":
         n = fmap.normal()
-        slab = fmap.worked if fmap.worked is not None else fmap.face.extrude(n * (-T))
+        slab = pockets.slab(fmap.face, n, T, fmap.pockets)
         out = slab.copy()
         out.transformShape(fmap.rigid)
         return out
