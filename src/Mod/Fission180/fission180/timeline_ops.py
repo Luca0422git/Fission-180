@@ -1168,7 +1168,13 @@ def sketch_failure(sketch, in_sketch=False):
 
 
 def _friendly(obj, text):
-    """FreeCAD's reason in words a Fusion user knows."""
+    """FreeCAD's reason in words a Fusion user knows, its lengths in the design's units."""
+    from . import design_units
+
+    return design_units.in_design_units(_friendly_words(obj, text), obj.Document)
+
+
+def _friendly_words(obj, text):
     from . import pattern, pattern_sizes
 
     text = _plain(text)

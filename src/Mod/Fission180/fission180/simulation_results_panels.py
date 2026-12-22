@@ -12,6 +12,7 @@ import tempfile
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from . import length_spin
 from . import log, simulation, taskui, ui_icon, warn
 from . import simulation_core as sim
 from . import simulation_results as results_data
@@ -408,10 +409,8 @@ class SlicePanel:
         self.axis_box.setCurrentIndex(max(0, self.axis_box.findData(spec["axis"])))
         self.axis_box.currentIndexChanged.connect(self._axis_changed)
         layout.addRow("Plane", self.axis_box)
-        self.offset = QtWidgets.QDoubleSpinBox()
+        self.offset = length_spin.LengthSpin(session.doc)
         self.offset.setObjectName("Fission180SimSliceOffset")
-        self.offset.setDecimals(3)
-        self.offset.setSuffix(" mm")
         self.offset.setKeyboardTracking(False)
         self.slider = QtWidgets.QSlider(QtCore.Qt.Horizontal)
         self.slider.setObjectName("Fission180SimSliceSlider")

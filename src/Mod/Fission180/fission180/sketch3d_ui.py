@@ -679,7 +679,7 @@ class Triad:
         moved = core.dot(core.sub(self.point(), self.start), core.AXIS_DIRECTIONS[self.axis])
         text = "%s %s" % (
             self.axis,
-            self.typing if self.typing is not None else "%s mm" % _num(moved),
+            self.typing if self.typing is not None else draw._length_text(moved),
         )
         if self.box.text() != text:
             self.box.setText(text)

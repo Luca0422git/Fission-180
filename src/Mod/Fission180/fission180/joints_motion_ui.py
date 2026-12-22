@@ -20,6 +20,7 @@ import time
 
 import FreeCAD as App
 
+from . import design_units
 from . import commands, contact, hole_common, joints, joints_drag, joints_ui, log, motion_core
 from . import preview, ui_icon_path, warn
 from .bodies_panel import edit as _edit, start as _start
@@ -1074,8 +1075,9 @@ class MotionStudyPanel(_JointsPanel):
                 for step, value in sorted(self.data["keys"].get(joint.Name, [])):
                     r = self.table.rowCount()
                     self.table.insertRow(r)
-                    unit = "°" if joints.default_motion(joint) == "angle" else " mm"
-                    for c, text in enumerate(("%g" % step, joint.Label, "%g%s" % (value, unit))):
+                    turned = joints.default_motion(joint) == "angle"
+                    shown = "%g°" % value if turned else design_units.length_text(value, self.doc)
+                    for c, text in enumerate(("%g" % step, joint.Label, shown)):
                         item = QtWidgets.QTableWidgetItem(text)
                         item.setData(QtCore.Qt.UserRole, (joint.Name, step))
                         self.table.setItem(r, c, item)

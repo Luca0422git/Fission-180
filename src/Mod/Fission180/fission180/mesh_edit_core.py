@@ -21,6 +21,7 @@ import json
 import math
 
 from . import mesh_core as core
+from .design_units_core import number_in
 from .mesh_core import MeshError
 
 # ----------------------------------------------------------------------------- choices
@@ -178,8 +179,8 @@ def one_turn(x, y, z):
     return core.scale(q[1:], math.degrees(2.0 * math.atan2(size, q[0])) / size)
 
 
-def describe(edit):
-    """'Move: 12 faces, 0, 0, 2 mm' for the dialog's list of edits."""
+def describe(edit, unit="mm"):
+    """'Move: 12 faces, 0, 0, 2 mm' for the dialog's list of edits, in the design's `unit`."""
     count = len(edit.get("picks") or [])
     text = "%s: %d face%s" % (
         OP_NAMES.get(edit["op"], edit["op"]),
@@ -188,7 +189,10 @@ def describe(edit):
     )
     if edit["op"] == "move":
         x, y, z = edit.get("vector", (0.0, 0.0, 0.0))
-        text += ", %s mm" % ", ".join(_short(v) for v in (x, y, z))
+        if unit == "mm":
+            text += ", %s mm" % ", ".join(_short(v) for v in (x, y, z))
+        else:
+            text += ", %s %s" % (", ".join(number_in(v, unit) for v in (x, y, z)), unit)
         if "turn" in edit:
             text += ", turned %s deg" % _short(core.length(edit["turn"]))
     elif edit["op"] == "smooth":

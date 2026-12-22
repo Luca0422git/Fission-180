@@ -24,6 +24,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import analysis_core as core
+from . import design_units
 from . import bodies, bodypick, commands, construct, hole_common, log, pickpanel, preview, warn
 from . import surface_analysis as sa
 from . import ui_icon_path
@@ -1269,7 +1270,8 @@ class AnalysisPanel(bodypick.Tones, pickpanel.PickPanel):
         self.what = sa.picks(kind)
         self.entries = []  # [(owner, [names])]
         self.direction = None  # (obj, sub) or None: +Z
-        self.values = dict(DEFAULTS[kind])
+        lengths = [name for name, how, _what in FIELDS[kind] if how == "length"]
+        self.values = design_units.start_values(DEFAULTS[kind], lengths, doc)
         self.active = "targets"
         self.widgets = {}
         if analysis is not None:

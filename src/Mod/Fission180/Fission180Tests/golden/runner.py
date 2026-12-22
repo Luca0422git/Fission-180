@@ -18,6 +18,7 @@ Models with an "upstream_bug" field hit a bug in stock FreeCAD that Fission 180
 fixes in its fork. Run against stock FreeCAD they behave like "xfail"; run in
 a Fission 180 build they must pass like any other model.
 """
+
 import glob
 import json
 import os
@@ -107,7 +108,32 @@ def is_fission180_build():
     return os.path.isdir(os.path.join(App.getHomePath(), "Mod", "Fission180"))
 
 
-def run_model(model, fission180_build=False):
+def there_and_back(builder, before):
+    """An inch design saved, opened again, switched to millimetres and back, everything rebuilt
+    each time: what moved, as sentences."""
+    from fission180 import design_units
+
+    problems = []
+    builder.op_reopen({})
+    for what, schema in (("reopened", None), ("in mm", 0), ("back in inches", INCH_SCHEMA)):
+        if schema is not None:
+            design_units.set_units(builder.doc, schema)
+        for obj in builder.doc.Objects:
+            obj.touch()
+        builder.doc.recompute(None, True)
+        now = measure(builder.shape())
+        expect = {k: before[k] for k in ("volume", "area", "bbox", "faces", "edges", "solids")}
+        expect["valid"] = before["valid"]
+        problems.extend("%s: %s" % (what, p) for p in compare(expect, now))
+    return problems
+
+
+INCH_SCHEMA = 3
+
+
+def run_model(model, fission180_build=False, inch=False):
+    """inch: built in a design in inches (the steps' numbers are millimetres either way), then
+    there_and_back: the same part, and nothing moves."""
     import FreeCAD as App
 
     from .builder import Builder
@@ -122,6 +148,10 @@ def run_model(model, fission180_build=False):
     }
     doc = App.newDocument("golden_" + model["id"])
     names = [doc.Name]  # a "reopen" step opens the saved file as another document
+    if inch:
+        from fission180 import design_units
+
+        design_units.set_units(doc, INCH_SCHEMA)
     start = time.time()
     builder = None
     try:
@@ -144,6 +174,8 @@ def run_model(model, fission180_build=False):
         got = measure(builder.shape(), model["expect"])
         result["measured"] = got
         result["problems"].extend(compare(model["expect"], got))
+        if inch and not result["problems"]:
+            result["problems"].extend(there_and_back(builder, got))
         result["status"] = "pass" if not result["problems"] else "fail"
     except Exception as exc:
         result["problems"].append("%s: %s" % (type(exc).__name__, exc))
@@ -234,7 +266,7 @@ def main():
         )
         models = []
     for model in models:
-        result = run_model(model, fission180_build)
+        result = run_model(model, fission180_build, bool(os.environ.get("FISSION180_GOLDEN_INCH")))
         report["results"].append(result)
         App.Console.PrintMessage(
             "[Fission 180] golden %-6s %s %s\n"

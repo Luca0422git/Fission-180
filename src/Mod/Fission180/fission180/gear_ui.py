@@ -17,6 +17,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import gear, gear_core, warn
+from . import design_units
 from .compat import QtWidgets
 from .primitives_ui import PlacedPanel, combo, cross_points, safe, set_combo, start
 
@@ -26,6 +27,7 @@ ANGLE_LABELS = [("14.5 deg", 14.5), ("20 deg", 20.0), ("25 deg", 25.0)]
 RACK_SIZE_LABELS = [("Number of Teeth", "teeth"), ("Length", "length")]
 # Values that stay as they were left for the next gear of this session (Fusion's sample
 # remembers its last inputs); the place, operation and formulas never carry over.
+LENGTHS = ("backlash", "fillet", "thickness", "hole", "rim", "rack_length", "rack_height")
 REMEMBERED = (
     "type",
     "standard",
@@ -60,7 +62,12 @@ class GearPanel(PlacedPanel):
     HINTS = ("Click the gear's centre on the plane (a rack: the middle of its pitch line).",)
 
     def _defaults(self):
-        return gear.with_defaults(dict(GearPanel.remembered))
+        """A gear in an inch design starts as an English one (a diametral pitch), as Fusion's
+        Spur Gear sample does."""
+        start = gear.with_defaults({})
+        if design_units.design_is_inch(self.doc):
+            start["standard"] = "english"
+        return design_units.start_values(start, LENGTHS, self.doc, GearPanel.remembered)
 
     def _read(self, feature):
         return gear.read(feature)
@@ -254,7 +261,7 @@ class GearPanel(PlacedPanel):
         try:
             s = gear_core.sizes(self.options)
             value = s["pitch"] if self.options["type"] == "rack" else s["pitch_diameter"]
-            text = App.Units.Quantity(value, App.Units.Length).UserString
+            text = design_units.length_text(value, self.doc)
         except Exception:
             text = ""
         if self.pitch_value.text() != text:
@@ -374,7 +381,7 @@ class GearPanel(PlacedPanel):
         return [("thickness", center, n, float(o["thickness"]), scale, self._thickness_dragged)]
 
     def _thickness_dragged(self, value):
-        value = round(value, 2)
+        value = design_units.dragged(value, self.doc)
         if abs(value) < 0.01:
             value = 0.01 if value >= 0 else -0.01
         self.options["thickness"] = value
@@ -418,7 +425,8 @@ class GearPanel(PlacedPanel):
 
     # -- OK ---------------------------------------------------------------------------------------
     def _finishing(self, feature):
-        GearPanel.remembered = {k: self.options[k] for k in REMEMBERED if k in self.options}
+        kept = {k: self.options[k] for k in REMEMBERED if k in self.options}
+        GearPanel.remembered = design_units.remembering(kept, self.doc)
         self._name_component(feature)
 
     def _name_component(self, feature):
