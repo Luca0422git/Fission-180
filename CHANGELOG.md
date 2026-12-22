@@ -73,8 +73,8 @@ itself when a newer one is out.
   typed right after a click goes to the size you are dragging.
 - A formula no longer turns a line that runs left or down to the other side.
 - What would move a fixed curve (a changed parameter too), or shrink a line to nothing, is refused and
-  names it. Symmetry no
-  longer leaves a broken sketch.
+  names it. Symmetry no longer leaves a broken sketch.
+- A corner clicked on a grid crossing is exactly on it.
 - Trim, Break and Extend find curves that end on another curve, work on circles at every angle, keep
   the shape of conics, splines and ellipses, and keep formulas and diameters.
 - Chamfer moves nothing else; polygons keep equal sides; mirrored slots and ellipses are held; Offset
@@ -106,7 +106,8 @@ itself when a newer one is out.
   sizes that do not go together say why.
 - **Shell:** no more crash on half-round shapes, none of the inside left without saying so, sharp
   outside walls on tapered boxes and cones, and the thickest wall found several times faster.
-- **Fillet and Chamfer** work at a modeled thread's rim and run-out, and on patterns of them.
+- **Fillet and Chamfer** work at a modeled thread's rim and run-out, and on patterns of them. In every
+  dialog, a second Enter while the first is still being worked on no longer causes an error.
 - **Offset Face, Press Pull, Move, Replace Face, Split Face, Delete Face:** faces stretch their
   neighbours to meet them like Fusion; pockets, bosses and holes can be moved, tilted and pushed past
   their chamfers; Move takes the faces of an imported part.

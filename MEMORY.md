@@ -28,7 +28,7 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   (laser on the design's box finding nothing for 2 s: one WARNING with why: pointer busy = a click still
   being handled, with what waits and the stack; no view = pointer made again; or the pick finds nothing).
   WARNINGs show on VR's message line and ≡ > Messages: ask Luca for a photo of it.
-- [ ] **The big hunt (Luca, 2026-12-21 evening, 2x usage: "MEGA COOK and SWARM the hell out of bug fixing. I
+- [x] **The big hunt (Luca, 2026-12-21 evening, 2x usage: "MEGA COOK and SWARM the hell out of bug fixing. I
   need a PERFECT product by the end of this").** 4.5.3 waits for it: everything goes in, released when CI is
   green on the final commit. 29 cloud hunters, one area each, branches `hunt/<area>`, brief
   `docs/fission180/dev/hunt-brief.md`; what each fixed, left open and could not reproduce:
@@ -51,7 +51,14 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   fraction then a click in FreeCAD's boxes (the box rewrites its text as it loses the keyboard:
   sketch_field_names.field_left), leftward sizes in Change Parameters and formulas
   (parameters._leftward), helper programs' folders left on Windows (os_files.drop_folder), component
-  colours after a delete.
+  colours after a delete, a line's start that FreeCAD's solver moved up to 1.5 px off the click
+  (sketch_infer._apply_shape; it was replay_10's "flake"), OK run again inside itself by a second Enter
+  (taskui `_with_refused_values` lets one accept() run at a time; "QLabel already deleted").
+- [x] **CI 50931370689 (4684317a0e, the merged hunt)**: base failed on the big part's seams check (the test
+  was outdated) and rebuild e2e (MCP) (`rebuild_e2e.py --mcp` runs on its own: put the module's folder on
+  sys.path before importing from Fission180Tests); Windows golden on test_kernel_outside_folder. All fixed.
+- [ ] **Release 4.5.3**: CI green on the final commit, then the patch release; then check the release page
+  and that `Release` moved.
 - [ ] **Small leftovers of the hunt (known, not urgent):** a two-direction pattern keeps its left-out copies by
   number, so they move when a quantity changes (what Fusion does is not confirmed); box select
   and Delete leave 3D sketch curves; an angle parameter above 360 in a pattern; Box / Cylinder / Sphere /
