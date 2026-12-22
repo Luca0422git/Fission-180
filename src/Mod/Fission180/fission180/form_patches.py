@@ -27,6 +27,7 @@ is the cubic's polar form at (a, b, c)."""
 import numpy as np
 
 from . import form_cage as fc
+from . import form_knots
 from . import form_subdiv as fs
 
 LEVELS = 6  # how often the knots halve towards a star point (at least 4: Smoothing's rows)
@@ -38,18 +39,10 @@ class Quads:
     it runs from corner `number` to the next. twin: the side across (-1: a rim); border: the
     surface does not run on smoothly there (a rim or a crease)."""
 
-    def __init__(self, faces, creases, count):
-        self.faces = np.array(faces, dtype=np.int64).reshape(-1, 4)
-        self.count = count
-        a = self.faces.ravel()
-        b = self.faces[:, [1, 2, 3, 0]].ravel()
-        there, back = a * count + b, b * count + a
-        order = np.argsort(there)
-        place = np.clip(np.searchsorted(there[order], back), 0, len(a) - 1)
-        found = order[place]
-        self.twin = np.where(there[found] == back, found, -1)
-        keys = np.array([x * count + y for e in creases for x, y in (e, e[::-1])], dtype=np.int64)
-        self.border = (self.twin < 0) | np.isin(there, keys)
+    def __init__(self, net):
+        self.faces, self.count = net.start.reshape(-1, 4), net.count
+        self.twin, self.border, self.knot = net.twin, net.border, net.knot
+        self.beyond = net.beyond()
 
 
 def _next(side):
@@ -134,8 +127,18 @@ class Rings:
         self.k, self.first = sectors, first
         self.round = kind in ("smooth", "dart", "held round")
         self.lines = sectors if self.round else sectors + 1
-        finer = self.size(3)
-        step = np.zeros((finer, self.size(2)))
+        self.kind = kind
+        self.step = self.first_step([1.0] * self.lines)
+        self.inner = [0] + [self.at(s, a, b, 3) for s, a, b in self.names(2)]
+        self.square = self.step[self.inner]
+        self.limit = np.linalg.matrix_power(self.square, 256)[0]
+        self.nets, self.mirrored = self._nets()
+
+    def first_step(self, after):
+        """How the points three steps out follow from the coarser ones two steps out. after: for each line
+        how wide the stretch beyond those two is, measured by theirs (1 once the ring has been halved)."""
+        kind, sectors = self.kind, self.k
+        step = np.zeros((self.size(3), self.size(2)))
         if kind.startswith("held"):
             step[0, 0] = 1.0
         elif kind == "crease":
@@ -152,7 +155,7 @@ class Rings:
             s, turned = (line, False) if line < sectors else (sectors - 1, True)
             for a in range(1, 4):
                 row = self.at(s, 0, a, 3) if turned else self.at(s, a, 0, 3)
-                for i, w in self._one(a):
+                for i, w in self._one(a, after[line]):
                     if self.sharp(line):
                         step[row, self.at(s, 0, i, 2) if turned else self.at(s, i, 0, 2)] += w
                     else:
@@ -162,14 +165,10 @@ class Rings:
             for a in range(1, 4):
                 for b in range(1, 4):
                     row = self.at(s, a, b, 3)
-                    for i, w in self._one(a):
-                        for j, x in self._one(b):
+                    for i, w in self._one(a, after[s]):
+                        for j, x in self._one(b, after[(s + 1) % self.lines]):
                             step[row, self.at(s, i, j, 2)] += w * x
-        self.step = step
-        self.inner = [0] + [self.at(s, a, b, 3) for s, a, b in self.names(2)]
-        self.square = step[self.inner]
-        self.limit = np.linalg.matrix_power(self.square, 256)[0]
-        self.nets, self.mirrored = self._nets()
+        return step
 
     def size(self, reach):
         return 1 + self.lines * reach + self.k * reach * reach
@@ -201,9 +200,12 @@ class Rings:
         return 1 + self.lines * reach + s * reach * reach + (a - 1) * reach + b - 1
 
     @staticmethod
-    def _one(a):
+    def _one(a, after):
         h = a // 2
-        return ((h, 0.5), (h + 1, 0.5)) if a % 2 else ((h - 1, 0.125), (h, 0.75), (h + 1, 0.125))
+        if a % 2:
+            far = 0.5 if a == 1 else fs._middle(1.0, 1.0, after)
+            return (h, 1.0 - far), (h + 1, far)
+        return tuple(zip((h - 1, h, h + 1), fs._vertex(1.0, 1.0, 1.0, after)))
 
     def _nets(self):
         """For each sector, the 4 x 4 control points of the three cells of its ring, cells (1, 0),
@@ -257,17 +259,22 @@ def plain_nets(quads, points):
     return net
 
 
-def blossom(r):
-    """r: (..., 3) three places in a cell's own measure (0 to 1 is the cell). The weights of the four
-    control points of a uniform cubic: (..., 4)."""
+def blossom(r, knots=None):
+    """r: (..., 3) three places. knots: (..., 6) the knots t-2 .. t3 of a cell from t0 to t1 (None: the
+    whole numbers). The weights of the four control points of the cubic there: (..., 4)."""
     a, b, c = r[..., 0], r[..., 1], r[..., 2]
+    if knots is None:
+        knots = np.arange(-2.0, 4.0)
+    t = [knots[..., i] for i in range(6)]
     one = np.zeros(r.shape[:-1] + (3, 4))
-    for i in range(3):  # knots i-2 .. i+1
-        one[..., i, i] = (i + 1 - a) / 3.0
-        one[..., i, i + 1] = (a - i + 2) / 3.0
-    two = [((i + 1 - b)[..., None] * one[..., i, :] + (b - i + 1)[..., None] * one[..., i + 1, :]) / 2.0
-           for i in range(2)]  # fmt: skip
-    return (1.0 - c)[..., None] * two[0] + c[..., None] * two[1]
+    for i in range(3):
+        long = t[i + 3] - t[i]
+        one[..., i, i] = (t[i + 3] - a) / long
+        one[..., i, i + 1] = (a - t[i]) / long
+    two = [((t[i + 3] - b)[..., None] * one[..., i, :] + (b - t[i + 1])[..., None] * one[..., i + 1, :])
+           / np.asarray(t[i + 3] - t[i + 1])[..., None] for i in range(2)]  # fmt: skip
+    long = np.asarray(t[3] - t[2])[..., None]
+    return ((t[3] - c)[..., None] * two[0] + (c - t[2])[..., None] * two[1]) / long
 
 
 def _turns():
@@ -421,11 +428,10 @@ class Smoothing:
 
 class Patch:
     """One B-spline patch: poles (nu, nv, 3), distinct knots u and v (cubic, each once, the ends four
-    times), and grid: the side of the four-cornered cage's faces that runs along u at the bottom of
-    each cell. flat: it lies in one plane."""
+    times), and where the cage's lines stand in them: across (in u) and up (in v)."""
 
-    def __init__(self, poles, u, v, grid):
-        self.poles, self.u, self.v, self.grid = poles, u, v, grid
+    def __init__(self, poles, u, v, across, up):
+        self.poles, self.u, self.v, self.across, self.up = poles, u, v, across, up
 
 
 class Surface:
@@ -437,23 +443,18 @@ class Surface:
         if not cage.faces:
             raise fc.FormError("The form has no faces.")
         self.cage, self.levels = cage, max(Smoothing.ROWS + 1, int(levels))
-        source, base = np.arange(len(cage.faces)), cage
+        plain = form_knots.plain(cage)
+        source, base = plain.source, plain.cage
         while any(len(f) != 4 for f in base.faces) or self._folded(base):
             base, _w, below = fs.refine(base)
             source = source[below]
         self.base, self.source = base, source
-        self.quads = Quads(base.faces, base.creases, len(base.points))
-        ends = {}
-        for e in set(base.creases) | set(base.rim()):
-            for i in e:
-                ends[i] = ends.get(i, 0) + 1
-        self.held = set(base.corners) | {i for i, n in ends.items() if n > 2}
-        rim = {i for e in base.rim() for i in e}
-        around = base.around()
-        self.held |= {i for i in rim if len(around[i]) == 1}
+        net = fs.Net.of(base)
+        self.quads = Quads(net)
+        self.held = set(np.nonzero(net.held)[0].tolist())
         self.fans, self.fan_of, self.sector = fans(self.quads, self.held)
         self.regular = np.array([f.regular for f in self.fans])[self.fan_of]
-        self._cells()
+        self._cells(net)
 
     @staticmethod
     def _folded(cage):
@@ -461,22 +462,30 @@ class Surface:
         return any(len(set(f)) != len(f) for f in cage.edges().values())
 
     # ---------------------------------------------------------------- every cell's control points
-    def _cells(self):
-        base = self.base
-        fine, _w, _source = fs.refine(base)
-        self.fine = fine
-        quads = Quads(fine.faces, fine.creases, len(fine.points))
-        nets = [plain_nets(quads, fine.points)]
+    def _cells(self, net):
+        finer, weights, _source = net.step()
+        points, quads = weights(self.base.points), Quads(finer)
+        nets = [plain_nets(quads, points)]
         corner = self.quads.faces.ravel()
         f = quads.faces
-        self.spot = base.points.copy()  # each point's place on the surface
+        self.spot = finer.limit()(points)[: net.count]  # each point's place on the surface
+        # the knots round each cell, from its own corner: along its first side, and along its last
+        one, two = quads.beyond
+        first, own = 4 * np.arange(len(f)), quads.knot
+        self.along, self.up = (
+            np.stack([-one[low] - two[low], -one[low], 0.0 * own[side], own[side], own[side] + one[high],
+                      own[side] + one[high] + two[high]], axis=1)
+            for side, low, high in ((first, first + 3, first + 1), (first + 1, first, first + 2)))  # fmt: skip
         self.star_net = np.full(len(corner), -1)  # where a star side's ring cells begin
         self.star_disk, self.moves = {}, {}
         count = len(corner)
+        k, beyond = self.quads.knot, self.quads.beyond[0]
         for number, fan in enumerate(self.fans):
+            if fan.regular:
+                continue
             rings = Rings.of(fan)
             disk = np.zeros((rings.size(2), 3))
-            disk[0] = fine.points[fan.point]
+            disk[0] = points[fan.point]
             for s, side in enumerate(fan.sides):
                 i, whole = side % 4, 4 * (side // 4)
                 # the refined cage's points on the face: its middle, the middles of its sides
@@ -486,14 +495,17 @@ class Surface:
                 for (a, b), p in (((1, 0), sides[0]), ((2, 0), corners[1]), ((0, 1), sides[3]),
                                   ((0, 2), corners[3]), ((1, 1), middle), ((2, 1), sides[1]),
                                   ((2, 2), corners[2]), ((1, 2), sides[2])):  # fmt: skip
-                    disk[rings.at(s, a, b, 2)] = fine.points[p]
+                    disk[rings.at(s, a, b, 2)] = points[p]
             self.spot[fan.point] = rings.limit @ disk
-            if fan.regular:
-                continue
             self.star_disk[number] = disk
             every = np.empty((self.levels - 1, rings.size(3), 3))
+            after = [beyond[_next(side)] / k[side] for side in fan.sides]
+            if not fan.round:
+                last = fan.sides[-1]
+                after.append(beyond[_next(_next(last))] / k[_before(last)])
             for level in range(self.levels - 1):
-                every[level] = rings.step @ disk
+                step = rings.first_step(after) if level == 0 and set(after) != {1.0} else rings.step
+                every[level] = step @ disk
                 disk = every[level][rings.inner]
             made = every[:, rings.nets]  # (level, sector, cell, 4, 4, 3)
             for s, c, i, j, i1, j1, i2, j2 in rings.mirrored:
@@ -511,14 +523,21 @@ class Surface:
         self.nets = np.concatenate(nets).reshape(-1, 16, 3)
 
     # ---------------------------------------------------------------- one rectangle of faces
-    def _knots(self, cells, low, high):
-        knots = set(range(cells + 1))
-        small = [2.0**-n for n in range(1, self.levels + 1)]
+    def _knots(self, lines, low, high):
+        """The knots of a patch between these lines, halving towards a star point at either end."""
+        small = 2.0 ** -np.arange(1.0, self.levels + 1)
+        out = [lines]
         if low:
-            knots |= set(small)
+            out.append(lines[0] + small * (lines[1] - lines[0]))
         if high:
-            knots |= {cells - s for s in small}
-        return np.array(sorted(knots), dtype=float)
+            out.append(lines[-1] - small * (lines[-1] - lines[-2]))
+        t = np.sort(np.concatenate(out))
+        # (a halved one may meet another: two stars at the ends of one face)
+        return t[np.concatenate(([True], np.diff(t) > 1e-9 * (t[-1] - t[0])))]
+
+    def lines(self, sides):
+        """Where the ends of a row of sides stand in knots: 0 at its beginning."""
+        return np.concatenate(([0.0], np.cumsum(self.quads.knot[np.asarray(sides, dtype=np.int64)])))
 
     def patch(self, grid):
         """The Patch of a rectangle of faces: grid[i, j] is the side along u at the bottom of cell
@@ -529,14 +548,15 @@ class Surface:
         r = grid % 4
         star = [not self.regular[turned[i, j] + (r[i, j] + k) % 4]
                 for (i, j), k in (((0, 0), 0), ((-1, 0), 1), ((-1, -1), 2), ((0, -1), 3))]  # fmt: skip
-        u = self._knots(nu, star[0] or star[3], star[1] or star[2])
-        v = self._knots(nv, star[0] or star[1], star[2] or star[3])
-        nets, lows, sizes, spans, free = self._look_up(grid, u, v, star)
+        across, up = self.lines(grid[:, 0]), self.lines(_next(grid[0]))
+        u = self._knots(across, star[0] or star[3], star[1] or star[2])
+        v = self._knots(up, star[0] or star[1], star[2] or star[3])
+        nets, ku, kv, spans = self._look_up(grid, across, up, u, v, star)
         tu, tv = (np.concatenate(([t[0]] * 3, t, [t[-1]] * 3)) for t in (u, v))
         au = np.stack([tu[1:-3], tu[2:-2], tu[3:-1]], axis=1)  # the three knots of each pole
         av = np.stack([tv[1:-3], tv[2:-2], tv[3:-1]], axis=1)
-        wu = blossom((au[:, None, :] - lows[0][..., None]) / sizes[..., None])
-        wv = blossom((av[None, :, :] - lows[1][..., None]) / sizes[..., None])
+        wu = blossom(np.broadcast_to(au[:, None, :], ku.shape[:2] + (3,)), ku)
+        wv = blossom(np.broadcast_to(av[None, :, :], kv.shape[:2] + (3,)), kv)
         net = np.take_along_axis(self.nets[nets], TURNS[spans][..., None], axis=2)
         net = net.reshape(net.shape[:2] + (4, 4, 3))
         poles = np.einsum("ija,ijb,ijabc->ijc", wu, wv, net)
@@ -553,10 +573,11 @@ class Surface:
                     poles[-4:, -4:] += move[::-1, ::-1]
                 else:
                     poles[:4, -4:] += move.transpose(1, 0, 2)[:, ::-1]
-        return Patch(poles, u, v, grid)
+        return Patch(poles, u, v, across, up)
 
-    def _look_up(self, grid, u, v, star):
-        """For each pole: a cell it can be read from (its control points, low corner, size, turn)."""
+    def _look_up(self, grid, across, up, u, v, star):
+        """For each pole: a cell it can be read from (its control points, the six knots round it in u and in
+        v, its turn)."""
 
         def pick(t):
             n = len(t) - 1  # spans
@@ -573,22 +594,24 @@ class Surface:
             if not star[k]:
                 continue  # (out of the corner cell: any other cell under the pole says the same)
             hit = (a == ea) & (b == eb)
-            along = (pi != 0) if ea == 0 else (pi != nu + 2)
-            a[hit & along] += 1 if ea == 0 else -1
-            up = hit & ~along & ((pj != 0) if eb == 0 else (pj != nv + 2))
-            b[up] += 1 if eb == 0 else -1
+            aside = (pi != 0) if ea == 0 else (pi != nu + 2)
+            a[hit & aside] += 1 if ea == 0 else -1
+            other = hit & ~aside & ((pj != 0) if eb == 0 else (pj != nv + 2))
+            b[other] += 1 if eb == 0 else -1
         mu, mv = 0.5 * (u[a] + u[a + 1]), 0.5 * (v[b] + v[b + 1])
-        ci, cj = mu.astype(np.int64), mv.astype(np.int64)
-        qu, qv = mu - ci > 0.5, mv - cj > 0.5
+        ci = np.clip(np.searchsorted(across, mu) - 1, 0, len(across) - 2)
+        cj = np.clip(np.searchsorted(up, mv) - 1, 0, len(up) - 2)
+        lu = (mu - across[ci]) / (across[ci + 1] - across[ci])
+        lv = (mv - up[cj]) / (up[cj + 1] - up[cj])
+        qu, qv = lu > 0.5, lv > 0.5
         k = np.where(qv, np.where(qu, 2, 3), np.where(qu, 1, 0))
         side = grid[ci, cj]
         side = side - side % 4 + (side % 4 + k) % 4
         # the cell in the measure of its own corner: x along the side, y along the one before
-        lu, lv = mu - ci, mv - cj
         x = np.choose(k, (lu, lv, 1 - lu, 1 - lv))
         y = np.choose(k, (lv, 1 - lu, 1 - lv, lu))
-        nets, size = side.copy(), np.full(side.shape, 0.5)
-        x0, y0 = np.zeros(side.shape), np.zeros(side.shape)
+        nets = side.copy()
+        along, onward = self.along[side], self.up[side]
         ring = ~self.regular[side] & (np.maximum(x, y) < 0.5)
         if ring.any():
             level = np.ceil(-np.log2(np.maximum(x[ring], y[ring]))).astype(np.int64)
@@ -597,10 +620,16 @@ class Surface:
             cx, cy = (x[ring] > h).astype(np.int64), (y[ring] > h).astype(np.int64)
             cell = np.where(cx == 1, np.where(cy == 1, 2, 0), 1)
             nets[ring] = self.star_net[side[ring]] + 3 * (level - 2) + cell
-            size[ring], x0[ring], y0[ring] = h, cx * h, cy * h
-        u0 = ci + np.choose(k, (x0, 1 - y0 - size, 1 - x0 - size, y0))
-        v0 = cj + np.choose(k, (y0, x0, 1 - y0 - size, 1 - x0 - size))
-        return nets, (u0, v0), size, k, star
+            step = np.arange(-2.0, 4.0)
+            wide = (h * self.quads.knot[side[ring]])[:, None]
+            along[ring], onward[ring] = (cx[:, None] + step) * wide, (cy[:, None] + step) * wide
+        # turned into the patch's own directions
+        k = k[..., None]
+        low, high = across[ci][..., None], across[ci + 1][..., None]
+        ku = np.choose(k, (low + along, high - onward[..., ::-1], high - along[..., ::-1], low + onward))
+        low, high = up[cj][..., None], up[cj + 1][..., None]
+        kv = np.choose(k, (low + onward, low + along, high - onward[..., ::-1], high - along[..., ::-1]))
+        return nets, ku, kv, k[..., 0]
 
     def curve(self, chain):
         """(poles, knots) of the line along a row of sides, each beginning where the one before ends.
@@ -608,13 +637,14 @@ class Surface:
         grid = np.asarray(chain, dtype=np.int64).reshape(-1, 1)
         first, last = grid[0, 0], _next(grid[-1, 0])
         star = [not self.regular[first], not self.regular[last], False, False]
-        u, v = self._knots(len(grid), star[0], star[1]), np.array([0.0, 2.0**-self.levels, 1.0])
-        nets, lows, sizes, turns, _ = self._look_up(grid, u, v, star)
-        nets, turns, low, size = nets[:, 0], turns[:, 0], lows[0][:, 0], sizes[:, 0]
+        across, up = self.lines(grid[:, 0]), self.lines(_next(grid[0]))
+        u = self._knots(across, star[0], star[1])
+        v = np.array([0.0, 2.0**-self.levels, 1.0]) * up[1]
+        nets, ku, kv, turns = self._look_up(grid, across, up, u, v, star)
+        nets, turns, ku, kv = nets[:, 0], turns[:, 0], ku[:, 0], kv[:, 0]
         t = np.concatenate(([u[0]] * 3, u, [u[-1]] * 3))
-        args = np.stack([t[1:-3], t[2:-2], t[3:-1]], axis=1)
-        wu = blossom((args - low[:, None]) / size[:, None])
-        wv = blossom(-(lows[1][:, 0] / size)[:, None] * np.ones(3))
+        wu = blossom(np.stack([t[1:-3], t[2:-2], t[3:-1]], axis=1), ku)
+        wv = blossom(np.zeros((len(kv), 3)), kv)
         net = np.take_along_axis(self.nets[nets], TURNS[turns][..., None], axis=1)
         poles = np.einsum("ia,ib,iabc->ic", wu, wv, net.reshape(-1, 4, 4, 3))
         if star[0]:

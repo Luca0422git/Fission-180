@@ -90,10 +90,10 @@ class Builder:
                 self._plane(region, number, runs, lines)
         edges = []
         for number, chain in enumerate(lay.chains):
-            length = len(chain)
+            length = float(lines[number][1][-1])
             a, b = int(start[chain[0]]), int(start[fp._next(chain[-1])])
-            head = [" %r 1 1 0" % TOLERANCE, "1  %d 0 0 %d" % (number + 1, length)]
-            head += ["2  %d %d 0 0 %d" % (run, face + 1, length) for run, face in runs[number]]
+            head = [" %r 1 1 0" % TOLERANCE, "1  %d 0 0 %r" % (number + 1, length)]
+            head += ["2  %d %d 0 0 %r" % (run, face + 1, length) for run, face in runs[number]]
             if len(runs[number]) == 2 and not s.quads.border[chain[0]]:
                 head.append("4 C1 %d 0 %d 0" % tuple(face + 1 for _run, face in runs[number]))
             head.append("0")
@@ -108,24 +108,24 @@ class Builder:
 
     def _patch(self, grid, number, runs):
         patch, text = self.surface.patch(grid), self.text
-        nu, nv = grid.shape
         rows = "\n".join(_num(row) for row in patch.poles)
         text.surfaces.append("9 0 0 0 0 3 3 %d %d %d %d %s\n\n%s\n\n%s\n" % (
             patch.poles.shape[0], patch.poles.shape[1], len(patch.u), len(patch.v), rows,
             "\n".join(_knots(patch.u)), "\n".join(_knots(patch.v))))  # fmt: skip
-        begin = {}
-        for (u, v, du, dv), row in zip(((0, 0, 1, 0), (nu, 0, 0, 1), (nu, nv, -1, 0), (0, nv, 0, -1)),
-                                       self.layout.around(grid)):  # fmt: skip
+        begin, across, up = {}, patch.across, patch.up
+        for places, row in zip(([(u, 0.0, 1, 0) for u in across], [(across[-1], v, 0, 1) for v in up],
+                                [(u, up[-1], -1, 0) for u in across[::-1]],
+                                [(0.0, v, 0, -1) for v in up[::-1]]), self.layout.around(grid)):  # fmt: skip
             for i, side in enumerate(row):
-                begin[int(side)] = (u + i * du, v + i * dv, du, dv)
+                begin[int(side)] = places[i], places[i + 1]
         for chain, along in self.layout.loops[number][0]:
             sides = self.layout.chains[chain]
             if along:
-                u, v, du, dv = begin[sides[0]]
+                u, v, du, dv = begin[sides[0]][0]
             else:  # the chain's beginning is where the side across from its first one ends
-                u, v, du, dv = begin[int(self.surface.quads.twin[sides[0]])]
-                u, v, du, dv = u + du, v + dv, -du, -dv
-            text.curves2.append("1 %d %d %d %d" % (u, v, du, dv))
+                u, v, du, dv = begin[int(self.surface.quads.twin[sides[0]])][1]
+                du, dv = -du, -dv
+            text.curves2.append("1 %r %r %d %d" % (float(u), float(v), du, dv))
             runs[chain].append((len(text.curves2), number))
 
     def _plane(self, region, number, runs, lines):
@@ -190,11 +190,13 @@ class Builder:
         s, lay = self.surface, self.layout
         start = s.quads.faces.ravel()
         lowest = {}
-        for face, region in enumerate(lay.region_of.tolist()):
-            lowest.setdefault(region, face)
-        out, edges, corners = {}, {}, {}
+        for face, region in zip(s.source.tolist(), lay.region_of.tolist()):
+            lowest[region] = min(face, lowest.get(region, face))
+        out, edges, corners, taken = {}, {}, {}, {}
         for number in self.order:
-            out["cage_f%d" % lowest[number]] = "Face%d" % (len(out) + 1)
+            name = "cage_f%d" % lowest[number]
+            taken[name] = taken.get(name, 0) + 1  # (a face of the cage may lie on several)
+            out[name if taken[name] == 1 else "%s_%d" % (name, taken[name])] = "Face%d" % (len(out) + 1)
         for number in self.order:
             for loop in lay.loops[number]:
                 for chain, _along in loop:
