@@ -291,6 +291,21 @@ def copies_that_move():
     _print(_there(_stands(sketch), V(70, 0, 0)), "picked again on copy 1: %s" % _stands(sketch))
     _set(doc, "row", quantity=4)
     _print(_there(_stands(sketch), V(70, 0, 0)), "...and it stays there with 4 copies")
+    # the other one, still waiting for its face: that taken away altogether is no trouble any more
+    from fission180 import timeline_ops
+
+    _set(doc, "row", quantity=2)
+    sketch = doc.addObject("Sketcher::SketchObject", "Waits")
+    step.getParentGeoFeatureGroup().addObject(sketch)
+    sketch.AttachmentSupport = [(step, _named(step.Shape, "Face", _top(V(70, 0, 18))))]
+    sketch.MapMode = "FlatFace"
+    doc.recompute()
+    _set(doc, "row", quantity=1)
+    gone = bool(timeline_ops.problem(sketch)[0])
+    sketch.AttachmentSupport = []
+    doc.recompute()
+    now = timeline_ops.problem(sketch)[0]
+    _print(gone and not now, "its face gone (%s), then none picked: no warning (%s)" % (gone, now))
     App.closeDocument(doc.Name)
 
 

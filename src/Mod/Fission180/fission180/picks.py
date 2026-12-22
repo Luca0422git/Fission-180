@@ -834,6 +834,8 @@ class Keeper:
                 pattern_copies.pick_changed(obj, prop)
             if _busy(obj.Document) or PICKS not in obj.PropertiesList:
                 return
+            if prop == "AttachmentSupport" and not operating(obj.Document):
+                sketch_kept.picked(obj)
             if _lost(_picks(obj, prop)):
                 self._pending.add((obj.Document.Name, obj.Name, prop))
         except Exception:
