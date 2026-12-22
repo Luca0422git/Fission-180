@@ -11,6 +11,7 @@
   sat     the L-shaped body with a square hole through it and a hollow box: written, inserted
           again: solids of the same volume; the plate with the round hole is refused by name and
           leaves no file, and a SAT with a cone surface is refused in words
+  ai      the AI tools take and write them; a DWG without a converter is refused in words
 
 Prints "[Fission 180] formats check ok|BAD <what>", then "[Fission 180] formats check done <n>".
 """
@@ -179,9 +180,43 @@ def check_report():
     App.closeDocument(doc.Name)
 
 
+def check_ai(folder):
+    """The AI tools import_file and export (as fission180-cli convert uses them)."""
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+    source = os.path.join(FIXTURES, "blender_parts.fbx")
+    for name in ("usda", "fbx", "usdz"):
+        doc = App.newDocument("Ai")
+        answer = headless.call("import_file", {"path": source}, host)
+        _say(not answer["is_error"], "ai: import_file %s" % answer["text"][:80])
+        target = os.path.join(folder, "ai." + name)
+        answer = headless.call("export", {"format": name, "path": target}, host)
+        ok = not answer["is_error"] and os.path.isfile(target)
+        _say(ok and _near(_mesh(target)[2], 25000, 1e-3), "ai: export %s" % answer["text"][:80])
+        App.closeDocument(doc.Name)
+        source = target
+    flat = os.path.join(folder, "flat.sat")  # (check_sat wrote it)
+    answer = headless.convert(flat, os.path.join(folder, "ai.sat"))
+    _say(not answer["is_error"], "ai: SAT to SAT: %s" % answer["text"][:80])
+    with open(os.path.join(folder, "a.dwg"), "w") as handle:
+        handle.write("AC1015")
+    from fission180 import dwg
+
+    dwg._usual_places, was = (lambda: []), dwg._usual_places
+    try:
+        answer = headless.call(
+            "import_file", {"path": os.path.join(folder, "a.dwg")}, headless.HeadlessHost()
+        )
+    finally:
+        dwg._usual_places = was
+    _say(answer["is_error"] and "free program" in answer["text"], "ai: DWG: %s" % answer["text"][:160])
+
+
 def main():
     folder = tempfile.mkdtemp(prefix="fission180-formats-")
-    for check in (check_in, lambda: check_out(folder), lambda: check_sat(folder), check_report):
+    checks = [check_in, lambda: check_out(folder), lambda: check_sat(folder), check_report]
+    for check in checks + [lambda: check_ai(folder)]:
         try:
             check()
         except Exception:

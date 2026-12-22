@@ -329,9 +329,9 @@ define(
 def _extra_open(args, problems):
     path = args.get("path")
     if isinstance(path, str) and not path.lower().endswith(
-        (".fcstd", ".step", ".stp", ".igs", ".iges")
+        (".fcstd", ".step", ".stp", ".igs", ".iges", ".sat")
     ):
-        problems.append("path must be a design (.FCStd) or a STEP / IGES file")
+        problems.append("path must be a design (.FCStd) or a STEP / IGES / SAT file")
 
 
 define(
@@ -339,7 +339,7 @@ define(
     "Open design",
     "document",
     "File > Open",
-    "Open a design (.FCStd) or a STEP / IGES file as a new design (its components and bodies "
+    "Open a design (.FCStd) or a STEP / IGES / SAT file as a new design (its components and bodies "
     "kept). A design that is already open comes to the front. It becomes the active design. "
     "For a STEP / IGES file the answer also lists what the file had that did not come in or "
     'came in changed ("Not brought in, or changed:" and one line each: loose faces, '
