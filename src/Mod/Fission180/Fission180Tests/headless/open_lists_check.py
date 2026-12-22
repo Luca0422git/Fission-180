@@ -318,7 +318,33 @@ def derived_rename():
     check(derive.update(master) == ["parameter:Depth"], "a deleted one is still said to be gone")
 
 
-PARTS = [derived_rename, construction_patterns, coordinate_system, text_choices, names_and_order, pipe_sizes, empty_intersection]
+def text_in_another_design():
+    """A sketch Text copied into another design brings the parameters its words name."""
+    from fission180 import design_paste, text
+
+    one = App.newDocument("One")
+    parameters.add_user(one, "Size", "mm", "12")
+    parameters.add_user(one, "Rev", "text", "'B'")
+    parameters.add_user(one, "Tag", "text", "'R' + Rev + if(Size > 10 mm; ' big'; ' small')")
+    parameters.add_user(one, "Unused", "mm", "1")
+    body = one.addObject("PartDesign::Body", "Body")
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    item = text.make(sketch, dict(text.default_spec(), text="Tag + ' / ' + Rev", width=80.0, frame_height=20.0))
+    one.recompute()
+    was = item.ResolvedText
+    two = App.newDocument("Two")
+    parameters.add_user(two, "Rev", "text", "'Z'")
+    names = {}
+    copied = design_paste.copy_between(two, [body], names)[0]
+    two.recompute()
+    made = [o for o in two.Objects if text.is_text(o)]
+    check(len(made) == 1 and copied.Document is two, "the text is copied", made)
+    check(made[0].ResolvedText == was == "RB big / B", "it says the same", (was, made[0].ResolvedText, made[0].Text))
+    check(sorted(parameters.own_names(two)) == ["Rev", "Rev_1", "Size", "Tag"], "its parameters", parameters.own_names(two))
+    check(names == {"Rev": "Rev_1", "Size": "Size", "Tag": "Tag"}, "the names here", names)
+
+
+PARTS = [text_in_another_design, derived_rename, construction_patterns, coordinate_system, text_choices, names_and_order, pipe_sizes, empty_intersection]
 
 
 def main():
