@@ -399,13 +399,14 @@ class Playback:
         self.rapid_rate = float(rapid_rate)
         self.operations = operations
         self.steps = []  # (operation index, kind, p0, p1, seconds, line)
+        self.ways = {}  # {step: the way in before it}: checked with it, no moves of their own
         self.cut_length = 0.0
         self.rapid_length = 0.0
         for index, op in enumerate(operations):
             for seg in op.get("way_in") or []:
                 # (from the operation before, or from over the stock: checked, not timed)
                 a, b = seg["points"][0], seg["points"][-1]
-                self.steps.append((index, "rapid", tuple(a), tuple(b), 0.0, seg.get("line")))
+                self.ways.setdefault(len(self.steps), []).append((index, a, b, seg.get("line")))
             for seg in op["segments"]:
                 rate = self.rapid_rate if seg["kind"] == "rapid" else float(seg.get("feed") or 0.0)
                 points = seg["points"]
@@ -440,11 +441,10 @@ class Playback:
         self.time = 0.0
         self.collisions = []
         self.hits = []  # the shoulder, shaft or holder in material (Stock.touches)
+        self._came = set()  # the steps whose way in was played
         self.loads = {}  # {operation: Load}: how much material its cuts take at once
-        # (the player starts where the first operation does, not on the way to it)
-        first = next((s for s in self.steps if s[4] > 0.0), self.steps[0] if self.steps else None)
-        self.position = tuple(first[2]) if first else (0.0, 0.0, self.stock.top)
-        self.operation = first[0] if first else 0
+        self.position = tuple(self.steps[0][2]) if self.steps else (0.0, 0.0, self.stock.top)
+        self.operation = self.steps[0][0] if self.steps else 0
 
     def done(self):
         return self.at >= len(self.steps)
@@ -464,6 +464,10 @@ class Playback:
             index, kind, p0, p1, duration, line = self.steps[self.at]
             self.operation = index
             self.stock.set_tool(self.operations[index]["tool"])
+            if self.into <= 0.0 and self.at not in self._came:
+                self._came.add(self.at)
+                for way, a, b, at_line in self.ways.get(self.at) or ():
+                    self._cut(way, "rapid", a, b, at_line)
             remaining = duration - self.into
             if left < remaining and duration > 0:
                 f0 = self.into / duration
