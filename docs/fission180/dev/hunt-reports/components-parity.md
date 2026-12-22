@@ -2,11 +2,77 @@
 
 ## Next
 
-- [x] G-13, G-14, G-15: closed already (below, "Closed already").
-- [~] G-16 paste between two open designs: `design_paste.py` + `clipboard_ui.py` written, probed without
-  a window; to do: headless check, GUI scenario, AI tool.
-- [~] G-22 an inserted design keeps its tree: `design_insert.py` written, probed; to do: headless check,
-  scenarios with links again.
-- [ ] G-50 Scale of components (`scale_ui.py`).
-- [ ] G-10 body names over STEP (`exchange.py`, `step_import.py`, `export_report.step_names_lost`).
-- [ ] parity docs (components.md, insert-export.md, shell-draft-scale.md), merge develop, suites again.
+Built and specified; the final suites are running on the merged code (see "Tests run"). Nothing half done.
+
+## Built
+
+- **Paste between two open designs (G-16).** Ctrl+C on a component in one design, Ctrl+V or Paste New
+  in another (keys, the browser's menus, Command Search): it comes in with everything in it, its steps and
+  the parameters they use, then Move opens. One undo step; Esc takes it away. A body can be pasted too.
+  Code: `design_paste.py`, `clipboard_ui.py`. Checks: `headless/component_parity_check.py` (paste, clash),
+  scenario `components_between_designs` (A, B, E).
+- **An inserted design keeps its component tree (G-22).** Insert into Current Design shows the design's own
+  components inside the inserted one, nested, named and placed as there. Get Latest and Break Link
+  keep the tree. Code: `design_insert.py`. Check: `component_parity_check.py` (linked).
+- **Scale of components (G-50).** MODIFY > Scale, click a component's row: everything in it grows about one
+  point, spacing included, in one step. Uniform only. Code: `scale.py`, `scale_ui.py`,
+  `modify_bodies.ScaleCopyFollower`. Checks: `component_parity_check.py` (scale), scenario
+  `components_between_designs` (C, D).
+- **Body names survive a STEP round trip (G-10).** Code: `step_names.py`, `exchange.py`, `step_import.py`.
+  Checks: `unit/test_step_names.py`, `component_parity_check.py` (step), scenario `export_report` (C).
+- **AI tools:** `copy_component` has `from_design`; `scale` has `component`. Check:
+  `component_parity_check.py` (ai).
+
+## Fixed
+
+- Break Link, and a design dragged from the Data Panel, left a second, hidden set of parameters
+  ("Parameters001") that Change Parameters never showed.
+- A Scale over bodies of several components: a component moved afterwards jumped at the next recompute
+  (its scale point was read from where the parts stand now).
+- An original and its linked copy scaled together: the copy was scaled twice.
+- Paste New of a component with components in it: an inner component's timeline step stood after its own
+  features.
+
+## Closed already
+
+- **G-13 Mirror of components**: `component_pattern.py` (kind mirror), `instances.is_mirrored`; scenarios
+  `book_modifyc_mirror_assembly`, `component_mirror_edit`.
+- **G-14 a copy keeps its nested components**: `instances.NESTED_OF`; scenarios `book_components_nested`,
+  `book_components2_structure`.
+- **G-15 deleting the original**: `handover.py`, `instances.hand_over`; scenario `components_handover`,
+  `headless/handover_check.py`.
+
+## Decisions (nobody to ask)
+
+- Ctrl+V into another design makes an independent copy, like Paste New, and says so. Autodesk's help
+  describes only Paste New for this; its blog says the timeline comes along.
+- Pasting a body into another design works here with its steps; Fusion blocks it while history is on.
+- A parameter name taken with another value: the copy's becomes `Width_1`. Not confirmed for Fusion.
+- Scale takes components in a design with history. Fusion does so only without history.
+
+Autodesk's pages could not be opened from here: search excerpts only (sources in `parity/components.md`
+Part 6 and `parity/shell-draft-scale.md` S2b).
+
+## Not done, not confirmed
+
+- Joints between the parts inside a pasted component are not copied (Paste New in one design does not
+  either); the parts stand where they stood.
+- A mirrored copy cannot be pasted into another design (refused with the reason).
+- A design inserted with a link before this change stays flat until Break Link.
+- A scaled component's own origin stays where it is.
+- Whether Fusion itself keeps body names over STEP: its forum contradicts itself.
+- `dev/remaining-gaps.md`, `core-workflows.md` and the generated `docs/ai` still say these gaps are open: for
+  the merge.
+
+## Tests run
+
+(filled in below)
+
+## Change list
+
+- Copy a component in one open design and paste it into another, with its features and parameters.
+- An inserted design shows its own components in the browser, instead of one flat list of bodies.
+- Scale takes a whole component: everything in it grows together.
+- Bodies keep their names when a design goes out and comes back as STEP.
+- Break Link no longer leaves a hidden second set of parameters.
+- Claude can copy a component from another open design and scale a component.
