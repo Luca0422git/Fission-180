@@ -6,14 +6,51 @@ UTILITIES. Checks: `Fission180Tests/headless/test_panels_hunt_check.py` (run by
 
 ## Next
 
-Second round (list from the parent session, 2026-12-22 08:00 UTC). In this order:
+Both rounds are done. Left for others: see "Not done" here and in `dialog-depth.md`.
 
-1. Open items of round one: Version History and Recover through the window, also after a real crash (killed
-   in the middle of an edit and of a save); catalogue parts in odd hole sizes; Isocurve and Environmental Map
-   through the window; the whole unit suite once with `run_tests.sh`'s set-up. (begun)
-2. A stranger's test of Configurations: `origin/parity/configurations` merged in, tried as a careless beginner.
-3. New area, own report `dialog-depth.md`: SOLID > CREATE and MODIFY, dialog by dialog, against what Fusion
-   documents. Loft, sweep, surface, fillet, hole, press pull and move: note differences only.
+## Second round (2026-12-22, from 08:00 UTC)
+
+**Fixed in the product**
+
+1. **Hardware on a plain 11 mm hole chose M6** (whose head's counterbore is 11 mm), now M10. The hole's
+   counterbore only counts when there is one (`hardware_core.size_for_place`).
+2. **A size changed right after a suppression in the same action was in no undo step** (in `develop` too):
+   `timeline_ops.suppress` ended the step it was part of. In Configurations: after some Undos the table, the
+   sizes and the part did not belong together.
+3. **Configurations: -5 typed for a sketch's width turned the sketch to its other side, and it stayed there in
+   every other row** (the holes missed the plate). Refused in the cell now, like a quantity of 0, -2 or 2.5.
+4. **A design could be inserted into itself**, or into one it is built with: refused, with the reason.
+5. **Configurations: a suppressed component with a copy** was reported as "a step that fails". It does not.
+6. A drawing dialog ended (and the program crashed) when a configuration was chosen in it: found here too; the
+   author's own fix is the one kept.
+
+**Fixed in the tests**
+
+- `dialog_input.choose` clicked a drop-down with the mouse pointer left elsewhere. FreeCAD's overlay panel asks
+  where the pointer is, not where the click is, and gave the click to the 3D view. It hit three hardware
+  scenarios as soon as the new CONFIGURE panel moved the INSERT menu to the right. A person's pointer is on
+  the list, so the product is fine.
+
+**Tried and right**
+
+- Killed 92 times in the middle of a save: no damaged design. Killed with a sketch open and half drawn: it
+  comes back with its lines (now part of `files_crash_recover`).
+- Configurations: rows with impossible values, switches undone and redone, a parameter or step with a column
+  renamed or deleted, a sketch's sizes after its constraints were renumbered, patterns, joints that keep their
+  angle, components and copies, inserted twice, exported as `CON`, `a/b:c*?` and 300 letters, a 1000 px
+  window (new scenario `configurations_careless`, 46).
+- Isocurve, Environmental Map, Version History and Recover through the window: their scenarios pass.
+
+**Tests run (second round)**
+
+RESULTS
+
+**Change list (second round)**
+
+- Hardware: a screw put on a plain hole gets the size that fits the hole.
+- Undo: a step switched off together with another change is one undo step.
+- Configurations: values that can never work are refused where they are typed; a design cannot be put into itself.
+- Draft: Angle Mode (see `dialog-depth.md`).
 
 ## Built
 
