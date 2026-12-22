@@ -4,7 +4,7 @@ Branch `parity/loft-surface`. Gaps G-51 to G-56 and G-31.
 
 ## Next
 
-Nothing is open that can be done without a new FreeCAD build. The open list was closed on 2026-12-23.
+The open list was closed on 2026-12-23. What is left, and why, stands below.
 
 ## Built
 
@@ -77,9 +77,9 @@ edit, Cancel; the first one save and open too).
 
 ## Left, and why
 
-- Curvature patches need FreeCAD compiled anew (core patch 14). The check for them starts by itself then.
-- With Curvature and a weight under 0.25 the bend is less exact. A finer surface took 7 s per change, and the
-  command cannot be used before that build.
+- **Curvature patches are refused with the reason.** With core patch 14 built in, OpenCASCADE takes the setting but
+  bulges to 28.7 where 20 is right (found on 2026-12-22, next/two), so there is nothing to give a weight to yet. The
+  weight's own rule is ready and tested (`patch_weight_keeps_the_bend`). It needs OpenCASCADE's patch replaced.
 - One start point per profile: no source says how Fusion's several points work.
 - Fission 180's own rules, where Autodesk's documentation gives none: how much a weight does, the taper from a
   slanted start, that a closed loft's rails and centerline are closed curves, All and later changes.

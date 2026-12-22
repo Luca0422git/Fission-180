@@ -1072,7 +1072,6 @@ CASES = (
     patch_weight,
     patch_weight_per_edge,
     patch_weight_keeps_the_bend,
-    patch_curvature_with_a_weight,
     patch_weight_with_interior,
     patch_curvature_is_reached_or_refused,
     patch_weight_refused,

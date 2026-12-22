@@ -10,7 +10,7 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
 4. [x] Section Analysis
 5. [x] Curvature Comb, Zebra, Draft, Curvature Map, Accessibility, Minimum Radius, Isocurve
 6. [x] Display Component Colors
-7. [x] Patch: Curvature with a Tangency Weight, ready for the next full build
+7. [x] Patch: Curvature with a Tangency Weight: the rule is ready, OpenCASCADE's Curvature patch is not
 8. [x] The suites (see Tests run)
 
 ## Differences, by how often a person meets them
@@ -86,10 +86,8 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
   by the steps after it. Check: `reports_closed_check` `material_of_a_mesh`.
 - Left on purpose (an exact answer or none): two big meshes that lie beside each other everywhere (a ball just inside another) are refused with the reason
   and a way round it: pick a corner.
-- **Found out later the same day: with core patch 14 OpenCASCADE still does not reach the curvature; it is
-  measured and refused now (`core-patches-round.md`).** It said here: curvature patches need the next full build (core patch 14). The check `patch_curvature_with_a_weight` tests
-  the command itself as soon as FreeCAD has the patch; today it only confirms that the command says so. The
-  weight's own rule is tested now, on a cap of a ball.
+- Curvature patches are refused with the reason: also with core patch 14 OpenCASCADE does not reach the bend
+  (`core-patches-round.md`, `loft-surface.md`). The weight's own rule is ready and tested on a cap of a ball.
 - With Curvature and a weight under 0.25 the bend is less exact: about 4 % off at 0.17, 30 % at 0.1.
 - Section views in drawings were not looked at again: they are their own command with their own checks.
 - Zebra was checked for following its body, not for the look of its stripes against Fusion.
