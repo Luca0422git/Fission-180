@@ -8,11 +8,28 @@ lamp arm, a gripper with mirrored fingers on one motor.
 ## Next
 
 - Everything planned is done; what is left is under "Not done" and "Wishes".
-- The AI docs must be made again (`tools/fission180/make_ai_docs.py`): one new tool, new arguments.
+- For whoever merges: record the docs answers (`FISSION180_DOCS_RECORD=1` with the headless docs run), then
+  `tools/fission180/make_ai_docs.py`. Until then 7 unit tests and 12 docs examples are red.
 
 ## Before and after
 
-BEFORE_AFTER
+One session each, one after the other, nothing else running. "Failed" = the connector answered with an error.
+
+| Mechanism | Calls before | after | Failed before | after | Seconds before | after | Before | After |
+|---|---|---|---|---|---|---|---|---|
+| Toggle clamp | 113 | 43 | 3 | 0 | 28.5 | 15.0 | stood still once its nuts were on; no limits | moves, stops at its limits, drawing and 4 part sheets |
+| Gear reduction 9:1 | 52 | 49 | 0 | 0 | 61.1 + a drawing stopped after 5 min | 186.2 | no drawing | turns 9:1, drawing and part sheets |
+| Drawer slide | 33 | 32 | 1 | 0 | 6.9 | 9.4 | slid out of its rail | stops at 225 and 300 mm, drawing and part sheets |
+| Desk lamp arm | 58 | 46 | 1 | 0 | 18.9 | 17.1 | screws from the wrong side; no limits | right, drawing and 3 part sheets |
+| Gripper | 63 | 40 | 1 | 0 | 79.4, not finished | 176.4 | right finger did not turn, no drawing | both fingers 30 degrees on one motor, drawing, part sheet |
+
+Read it with care: the calls "before" include finding out how things work, the calls "after" were made
+knowing that, so fewer calls is only partly the tools' doing. What the tools did: no failed calls, the
+wrong results gone, and five finished mechanisms where none was finished. The time of the last two is
+drawings that did not exist before (`create_drawing` 91 s for the gearbox, 118 s for the gripper).
+The gearbox's was 44 to 60 s in a fresh session: with other designs open everything is a little slower.
+
+After it, in all five: motion right, limits hold, nothing overlaps along the travel, `check_design` OK.
 
 ## What went wrong before (each was an answer that said "Done")
 
@@ -48,9 +65,9 @@ BEFORE_AFTER
 - **`interference: true`** on `drive_joint` and `motion_study`: what overlaps at each step of a travel.
 - `components_from_bodies` takes the mirror's own id and `parent` ("top" for the top of the design).
 
-Checks: `Fission180Tests/headless/ai_assembly_check.py` (50, worked out by hand; run by
-`unit/test_ai_assembly_freecad.py`), `unit/test_drawing_auto.py` (7). On develop 24 of the first fail or
-cannot run.
+Checks: `Fission180Tests/headless/ai_assembly_check.py` (52, worked out by hand; run by
+`unit/test_ai_assembly_freecad.py`), `unit/test_drawing_auto.py` (7). On develop 26 of the
+first are BAD (a case that cannot run counts once).
 
 ## Fixed, for a person in the window too
 
@@ -60,7 +77,9 @@ cannot run.
 - Parts lists: equal hardware is one row with its Qty (a renamed screw keeps a row of its own).
 - Balloons no longer run on into a parts list or another view when there are more than fit a side.
 - Drawings are drawn once, not two or three times, when they are made (`drawing_holenote`, `just_drawn`);
-  isometric views of parts with many edges are drawn the quick way.
+  views of parts with many edges are drawn the quick way.
+- Balloons: looking for the part under a balloon measured whole gears; now only the faces on the line of
+  sight. A gearbox's parts list: 41 to 8 s. The same answer on 7,673 random lines, old against new.
 - Without the window: joints follow a changed design (nothing did that), and FreeCAD's own solver no
   longer runs after Fission's.
 
@@ -73,7 +92,9 @@ parts), insert_hardware (what, where, which side, held by what, what it runs int
 
 ## Not done, not confirmed
 
-- interference between two gears takes 3 to 5 s each time; a study of a gearbox with three steps 15 to 19 s.
+- Drawings of gears still take 1 to 2 minutes: what is left is mostly FreeCAD's own hidden-line work (C++; needs
+  a full build). An AI app that gives up after a minute would not see the answer.
+- Interference between two gears takes 3 to 5 s each time; a study of a gearbox with three steps 15 to 19 s.
 - Dimension texts of short vertical sizes stand on their line in the DXF picture (as before).
 - The parts list of a sheet that is too small covers a view; the answer says so, it does not pick a
   bigger sheet by itself.
@@ -94,7 +115,25 @@ parts), insert_hardware (what, where, which side, held by what, what it runs int
 
 ## Tests run
 
-TESTS_RUN
+On the final code, unless it says otherwise.
+
+- `ai_assembly_check`: `done 52`, no BAD (on develop: `done 33`, 26 BAD).
+- `assembly_hunt_check` `done 74`, `hardware_stack_check` `done 19`: no BAD.
+- Headless: `1104 calls, 0 failed, 225 tools called, 0 missing`; agent `81 checks, 0 failed`; rebuild
+  `6 parts, 178 checks, 0 failed`; rebuild-mcp `15 checks, 0 failed`; recognize `71 parts, 0 failed`.
+- **Not green:** docs `260 items, 12 failed`: recorded answers whose words changed on purpose (insert_hardware,
+  joint, drive_joint, as_built_joint, joint_origin, rigid_group, motion_link, contact, position,
+  duplicate_with_joints, motion_study) and edit_joint, which has no record yet.
+- Golden: `{'pass': 720, 'xfail': 2}`.
+- GUI scenarios of joints, components, hardware, drawings and the AI: 106 of 106 passed (before the balloon
+  speed-up); the drawing ones once more after it: 56 of 56.
+- `check_waits.py`: 0 and 0.
+- Unit suite, all 490 files in four parts (before the balloon speed-up): 7045 tests, 8 failures. Seven are the AI docs that
+  must be made again (`test_ai_docs_contract` 6, `test_ai_docs_library` 1). One is
+  `test_fillet_asymmetric_corners_freecad` ("the largest that fits 100.31", part 100.38): the machine was
+  overloaded; alone it is `done 133` with no BAD, on this branch and on develop.
+- The unit files of drawings, joints, components, hardware and the AI once more after it: 1016 tests, only the
+  same 7 AI docs ones fail.
 
 ## Change list
 
@@ -102,8 +141,8 @@ TESTS_RUN
 - Joints: a part inside another part, on a hinge of its own, turns by the angle it should.
 - Joints: parts joined where they stand stay together when their length changes.
 - Parts lists: equal screws, nuts and bearings are one line with their quantity.
-- Drawings: balloons keep off the parts list; drawings are made two to three times faster, those with
-  gears in a minute instead of never.
+- Drawings: balloons keep off the parts list; drawings are made faster, those with gears in one
+  to two minutes instead of never.
 - AI: joints can have limits.
 - AI: one call draws a part with all the sizes a workshop needs, on a sheet of its own.
 - AI: it is told what moved, what overlaps along the way, and where each screw went.
