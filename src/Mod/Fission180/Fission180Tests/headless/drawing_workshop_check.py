@@ -16,6 +16,8 @@ failed check and "workshop check done <n>" at the end.
 3 The bracket: plate 80 x 50 with its corner at (80, 50) rounded: the hole table measures from the
   sharp corner, also after the plate got 10 mm longer. A section along a stepped line has its
   hatching in the DXF. A long text placed at the sheet's left edge starts inside the frame.
+4 An exploded view of two boxes: a balloon's arrow lies on its part, not on a line drawn over it;
+  the parts list placed by itself on an A3 stays within the frame.
 """
 
 import math
@@ -255,8 +257,47 @@ def bracket():
     App.closeDocument(doc.Name)
 
 
+def assembly():
+    from fission180 import drawing_tools
+
+    ai = _Ai()
+    ai("new_design", name="Pair")
+    for label, z in (("Lower", 0), ("Upper", 10)):
+        ai("new_component", label=label)
+        ai(
+            "primitive", kind="box", plane="XY", x=-30, y=-20, length=60, width=40, height=10,
+            operation="new_body",
+        )  # fmt: skip
+    ai("anim_explode", at=2, scale=1.0, trails=True)
+    ai("create_drawing", contents="full_assembly", storyboard="Storyboard1", base_view="Home")
+    doc = App.ActiveDocument
+    page = doc.getObject("Drawing")
+    drawing.refresh(page)
+    doc.recompute()
+    ai("add_drawing_annotation", kind="parts_list", view="BaseView", at=[20, 280])
+    view = doc.getObject("BaseView")
+    _print(len(view.CosmeticEdges) >= 1, "the exploded view has trail lines")
+    # a long line drawn across the lower part (a trail line is one): not a place for its balloon
+    top = drawing.add_base_view(page, drawing._view_sources(view), 120, 90, orientation="Top")
+    drawing.set_scale(top, 1.0)
+    doc.recompute()
+    drawing.cosmetic_line(top, App.Vector(-95, 7, 0), App.Vector(95, 7, 0), 2, 0.18)
+    x, y = drawing.view_position(top)
+    for body in drawing._view_sources(top):
+        spot = drawing.component_anchor(top, [body.Name])
+        if spot is not None:
+            _print(abs(spot[1] - y - 7.0) > 1.0, "a balloon's arrow is not on it", spot)
+    table = drawing.parts_list_of(page)
+    drawing.delete_objects(doc, [table])
+    ai("add_drawing_annotation", kind="parts_list", view="BaseView", balloons=False)
+    rect = drawing_tools.table_rect(drawing.parts_list_of(page))
+    frame = drawing_core.frame_rect("ISO", "A3")
+    _print(rect[2] <= frame[2], "a parts list without a place stays within the frame", rect)
+    App.closeDocument(doc.Name)
+
+
 def main():
-    for part in (housing, shaft, bracket):
+    for part in (housing, shaft, bracket, assembly):
         try:
             part()
         except Exception as exc:

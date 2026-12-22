@@ -1896,9 +1896,17 @@ def add_drawing_annotation(ctx, args):
 
     if kind == "parts_list":
         at = args.get("at", (0.62 * w, 0.95 * h))
-        table, balloons = _change(
-            ctx, lambda: drawing.add_parts_list(page, view, at, args.get("balloons", True)), doc
-        )
+
+        def work():
+            from ... import drawing_tools
+
+            made = drawing.add_parts_list(page, view, at, args.get("balloons", True))
+            over = drawing_tools.table_rect(made[0])[2] - (drawing_core_frame(page)[2] - 4.0)
+            if "at" not in args and over > 0:  # (a wide table ran through an A3's frame)
+                drawing_tools.move_to(doc, drawing_tools.places_of([made[0]]), -over, 0.0)
+            return made
+
+        table, balloons = _change(ctx, work, doc)
         rows = drawing.table_rows(table)
         missing = len(rows) - len(balloons) if args.get("balloons", True) else 0
         return bridge_core.result(
