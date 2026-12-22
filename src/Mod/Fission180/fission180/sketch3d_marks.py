@@ -43,6 +43,15 @@ def _dimension_rgb():
         return (1.0, 0.15, 0.0)
 
 
+class _One:
+    """What was drawn for one constraint: its node, its spots, and for a sign the place it stands at
+    and how many signs were there before it."""
+
+    def __init__(self, key, node):
+        self.key, self.node, self.spots = key, node, []
+        self.base, self.place = None, 0
+
+
 class Marks:
     """What is drawn of the 3D constraints of one open sketch (sketch3d_ui.Layer keeps it)."""
 
@@ -68,6 +77,7 @@ class Marks:
         self.near = None  # (spline, its fit points asked for) whose handles show
         self.drag = None
         self._drawn_as = None
+        self._kept = {}  # {constraint number: _One}: drawn again only where something changed
         self._timer = QtCore.QTimer()
         self._timer.setInterval(POLL_MS)
         self._timer.timeout.connect(self._poll)
@@ -144,18 +154,45 @@ class Marks:
         m = constrain.model(obj, sketch, sketch3d.resolved_points(obj, sketch))
         beside = {}
         colour = _dimension_rgb()
+        from .sketch_right_angles import RightAngleMarks
+
+        common = (RightAngleMarks._camera_key(self), colour, tuple(place.Base), place.Rotation.Q)
+        formulas = {name for name, _text in obj.ExpressionEngine}
+        content, kept, self._kept = self.content, self._kept, {}
         for c, number in zip(m.constraints, m.numbers):
             chosen = PICKED_RGB if number == self.picked else None
             if number in self.lit:
                 chosen = (1.0, 0.55, 0.1)
+            key = (
+                common, c.text(), chosen, m.values.get(c.name), c.name in formulas,
+                tuple(m.points[i] for ref in c.refs for i in m.points_in(ref)),
+                tuple(repr(m.outside[ref]) for ref in c.refs if ref in m.outside),
+                sketch_mode.option("dimensions" if c.is_dimension else "constraints"),
+            )
+            one = kept.get(number)
+            if one is not None and one.key == key and beside.get(one.base, 0) == one.place:
+                if one.base is not None:
+                    beside[one.base] = one.place + 1
+                content.addChild(one.node)
+                self.spots += one.spots
+                self._kept[number] = one
+                continue
+            one = _One(key, self.coin.SoSeparator())
+            self.content = one.node  # (what is drawn for this one goes in its own node)
+            spots = len(self.spots)
             try:
                 if c.is_dimension:
                     if sketch_mode.option("dimensions"):
                         self._dimension(obj, m, c, number, chosen or colour, v)
                 elif sketch_mode.option("constraints"):
-                    self._sign(m, c, number, chosen, v, beside)
+                    one.base, one.place = self._sign(m, c, number, chosen, v, beside)
             except Exception as exc:
                 warn("3D Sketch: %s: %s" % (c.text(), exc))
+            finally:
+                self.content = content
+            content.addChild(one.node)
+            one.spots = self.spots[spots:]
+            self._kept[number] = one
         self._handles(obj, m.points)
         if not self.attached:
             self.session.view.getSceneGraph().addChild(self.root)
@@ -249,6 +286,7 @@ class Marks:
             chosen or RightAngleMarks._colour(self),
         )
         self.spots.append((number, "sign", centre, SIGN_PX / 2 + 3))
+        return key, n
 
     def _handles(self, obj, points):
         """The tangent handles: made ones always, those a picked spline could have in grey."""
@@ -372,6 +410,7 @@ class Marks:
         self._timer.stop()
         self.spots, self.dots = [], []
         self._drawn_as = None
+        self._kept = {}
         if self.attached:
             try:
                 self.session.view.getSceneGraph().removeChild(self.root)

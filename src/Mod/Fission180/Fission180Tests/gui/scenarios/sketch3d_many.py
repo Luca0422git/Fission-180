@@ -124,10 +124,9 @@ def reopen():
 
 
 def opened():
-    from Fission180Tests.gui import dialog_input as ui
-
+    h.check("left the sketch", h.in_sketch() is None)
     s["t"] = time.perf_counter()
-    ui.double_click_timeline("Sketch1")
+    si.timeline_double_click("Sketch 1")
 
 
 def is_open():
