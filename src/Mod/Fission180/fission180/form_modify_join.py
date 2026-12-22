@@ -579,7 +579,8 @@ def unweld_edges(cage, edges):
                 creases.add(e)
             if (a, b) in cut:
                 new.add(e)
-    out = fc.Cage(np.array(points), faces, creases, cage.corners, cage.tees, cage.frozen, cage.symmetry)
+    out = fc.Cage(np.array(points), faces, creases, cage.corners, cage.tees, cage.frozen,
+                  cage.symmetry, cage.knots)  # fmt: skip
     out.corners |= {q for p in cage.corners for q in copies.get(p, ())}
     out.frozen |= {q for p in cage.frozen for q in copies.get(p, ())}
     out.creases = {e for e in out.creases if e in out.edges()}
