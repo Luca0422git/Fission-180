@@ -87,6 +87,7 @@ class Grid(QtWidgets.QTableWidget):
         self.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.customContextMenuRequested.connect(self._cell_menu)
         header = self.horizontalHeader()
+        header.setStretchLastSection(True)
         header.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         header.customContextMenuRequested.connect(self._header_menu)
         self.itemChanged.connect(self._changed)
