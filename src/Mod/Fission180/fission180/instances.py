@@ -97,13 +97,20 @@ def repeated(part):
 
 def instances_of(source):
     """Every instance of a component, in the order they were made."""
-    if source is None:
-        return []
-    doc = source.Document
-    found = [
-        o for o in components.of_type(doc, "App::Part") if is_instance(o) and source_of(o) is source
-    ]
-    return sorted(found, key=lambda o: o.ID)
+    if source is None or is_instance(source):
+        return []  # (what a copy repeats is the first original: source_of)
+    # Through the links to it, not by asking every component of the design: that is asked for
+    # each component after every change (200 components: 0.25 s, four times that for 400).
+    found, todo = {}, [source]
+    while todo:
+        current = todo.pop()
+        for user in current.InList:
+            if user.Name in found or not is_instance(user):
+                continue
+            if _link(user, INSTANCE_OF) is current:
+                found[user.Name] = user
+                todo.append(user)
+    return sorted(found.values(), key=lambda o: o.ID)
 
 
 def is_mirrored(part):
@@ -620,10 +627,16 @@ def source_bodies(source):
 
 
 def _nested_copy(body, source):
-    """A copy body that belongs to an occurrence nested inside `source`."""
+    """A copy body that belongs to an occurrence nested inside `source`, directly or in one of
+    the occurrence's own components (a copied sub-assembly's rail: the copies of the assembly
+    around it did not show it)."""
     try:
         holder = components.container_of(body)
-        return holder is not None and holder is not source and is_instance(holder)
+        while holder is not None and holder is not source:
+            if is_instance(holder):
+                return True
+            holder = components.container_of(holder)
+        return False
     except Exception:
         return False
 

@@ -831,6 +831,10 @@ class SizeForHoleTests(unittest.TestCase):
 
     def test_counterbore_rim(self):
         self.assertEqual(core.size_for_hole("iso4762", 6.5), "3")
+        # a plain hole that happens to be as wide as a smaller screw's counterbore
+        for diameter, size in ((4.4, "4"), (6.5, "6")):
+            found = core.size_for_hole("iso4762", diameter, recess=False)
+            self.assertEqual(found, size, diameter)
         self.assertTrue(core.head_fits_rim("iso4762", "3", 6.5))
         self.assertFalse(core.head_fits_rim("iso4762", "3", 3.4))
 

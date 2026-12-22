@@ -83,8 +83,9 @@ Community answer; Guess = no source found, to check in real Fusion)
   its components, nested, named, placed and with the part number they have there
   (`design_insert.LINKED_OF`). The rows are locked with the rest (open that design, or Break
   Link), it moves and is jointed as one part, Get Latest brings rows in line, and Break Link
-  brings the components in with their features. A design inserted before that stays flat
-  until Break Link (its joints keep their faces).
+  brings the components in with their features. A design inserted before that grows its
+  tree at the next Get Latest, its joints and places kept. A linked file moved to another folder of the
+  project is found by itself; when it is gone, Break Link keeps the solids without features.
 - Fixed on `feat/selection-sets-external` (2026-12-18): a linked copy is no longer changed in
   this design, and the out-of-date mark and Get Latest are built (Part 4 below).
 - Insert STEP is a one-off import (not linked to the STEP file).

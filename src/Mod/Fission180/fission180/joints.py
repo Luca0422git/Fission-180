@@ -453,7 +453,9 @@ def any_element_ref(part, but=None):
     candidates = [part]
     try:
         if part.TypeId == "App::Part":
-            inside = list(part.OutListRecursive)
+            # (only what is in it: a copy of a sub-assembly links the original's bodies too, and
+            # a joint on the copy named one of those)
+            inside = [o for o in part.OutListRecursive if part_within(o, part)]
             # its own bodies first: a body of a nested component moves with that one, and a
             # reference through it would drag this component's place along
             own = [o for o in inside if part_of(o) is part]
@@ -1274,12 +1276,39 @@ def _owner_and_path(ref):
     return obj, path
 
 
+def _own_reference(joint, index):
+    """A side that keeps its place on its component, and names an element that is not in that
+    component (until 2026-12-22: the original's, for a copy of a sub-assembly), names one that is,
+    its joint origin where it stands. True when the reference changed."""
+    prop = "Reference1" if index == 0 else "Reference2"
+    key = PROPS["snap1" if index == 0 else "snap2"]
+    ref = getattr(joint, prop, None)
+    if not ref or ref[0] is None or ref[0].TypeId != "App::Part":
+        return False
+    record = _json(joint, key)
+    if record.get("kind") != "asbuilt":
+        return False
+    first = ref[0].Document.getObject((ref[1][0] if ref[1] else "").split(".")[0])
+    if first is None or part_within(first, ref[0]):
+        return False
+    frame = jcs_global(joint, index)
+    new = any_element_ref(ref[0])
+    record["local"] = _plc_list(global_of(new).inverse() * frame)
+    record["frame"] = _plc_list(frame)
+    _set_json(joint, key, record)
+    setattr(joint, prop, new)
+    log("joint %s: tied to %s itself now, not to its original" % (joint.Label, ref[0].Label))
+    return True
+
+
 def _repair_as_built(joint, index):
     """A side that keeps its place on its component only needs some element of it to name
     (FreeCAD wants one in every reference): when the one it names is gone (its "Vertex1"
     went with an edit), it names another. True when the reference changed."""
     prop = "Reference1" if index == 0 else "Reference2"
     key = PROPS["snap1" if index == 0 else "snap2"]
+    if _own_reference(joint, index):
+        return True
     ref = getattr(joint, prop, None)
     obj, path = _owner_and_path(ref)
     if obj is None:
@@ -1319,7 +1348,59 @@ def _repair_as_built(joint, index):
     return True
 
 
+_SOUND = {}  # (design, joint, side) -> (the shape, the reference, the record) found in order
+
+
+def _in_order(joint, index):
+    """What repair_side looked at, when nothing of it changed since it last found the side in
+    order (None otherwise), and the key and state to remember. (After every change of a design
+    each side of each joint was measured anew: 0.8 s in an assembly of 50 joints.)"""
+    prop = "Reference1" if index == 0 else "Reference2"
+    ref = getattr(joint, prop, None)
+    if not ref:
+        return False, None, None
+    obj, _path_down = _owner_and_path(ref)
+    if obj is None:
+        return False, None, None
+    shape, _to_local = geometry(obj)
+    text = getattr(joint, PROPS["snap1" if index == 0 else "snap2"], "")
+    key = (joint.Document.Name, joint.Name, index)
+    now = (shape, (obj.Name, tuple(ref[1])), text)
+    old = _SOUND.get(key)
+    same = old is not None and old[1:] == now[1:] and old[0].isEqual(shape)
+    return same, key, now
+
+
+def forget_order(doc_names):
+    """Drop what is remembered of designs that are closed (`doc_names`: the open ones)."""
+    for key in [k for k in _SOUND if k[0] not in doc_names]:
+        del _SOUND[key]
+
+
 def repair_side(joint, index):
+    """_repair_side, unless the side was in order and neither its shape, its reference nor its
+    record changed since."""
+    try:
+        same, key, _now = _in_order(joint, index)
+    except Exception:
+        same, key = False, None
+    if same:
+        return False
+    moved = _repair_side(joint, index)
+    if key is not None:
+        _SOUND.pop(key, None)
+        if not moved:
+            try:
+                _same, key, now = _in_order(joint, index)
+                record = _json(joint, PROPS["snap1" if index == 0 else "snap2"])
+                if key is not None and not now[0].isNull() and not record.get("lost"):
+                    _SOUND[key] = now
+            except Exception:
+                pass
+    return moved
+
+
+def _repair_side(joint, index):
     """Make one side of a joint name the elements it was made on, on the shape as it is now
     (see above), and remember where they are now for the next edit. An element whose name
     is lost, or now belongs to something else, is looked for where it was: exactly, then
@@ -1448,6 +1529,7 @@ def repair_references(doc, skip=None):
     """repair_side on both sides of every joint that is not rolled back; the joints whose
     references moved. `skip`: a joint left alone (the one an open dialog edits)."""
     fixed = []
+    forget_order(App.listDocuments())
     links = [o for o in _python_objects(doc) if getattr(o, PROPS["role"], "") == MEMBER_ROLE]
     for joint in joints(doc) + links:
         try:
@@ -5390,7 +5472,11 @@ def reroot(doc):
     for obj in doc.Objects:
         if not (is_joint(obj) or is_helper(obj)):
             continue
-        for prop in ("Reference1", "Reference2"):
+        for index, prop in enumerate(("Reference1", "Reference2")):
+            try:
+                _own_reference(obj, index)
+            except Exception as exc:
+                warn("joint %s: %s" % (obj.Label, exc))
             ref = getattr(obj, prop, None)
             new = _rerooted(ref) if ref else None
             if new is not None:

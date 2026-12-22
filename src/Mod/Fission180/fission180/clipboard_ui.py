@@ -295,6 +295,9 @@ def _paste_between(doc, found, into, new):
         return []
     transactions.close(doc)
     _refresh_browser()
+    from . import view_fit
+
+    view_fit.bring_into_view(made)
     commands.tell(
         "Pasted from %s: %s, an independent copy with its own features."
         % (found[0].Document.Label, ", ".join(p.Label for p in made))

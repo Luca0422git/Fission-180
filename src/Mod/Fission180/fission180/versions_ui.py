@@ -3871,7 +3871,7 @@ def get_latest(doc, kinds=("link", "derive"), only=None):
                     continue
                 active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
                 try:
-                    other.restore()  # read from its file again; the links follow it
+                    design_insert._read_again(other)  # (the links follow it)
                 finally:
                     design_insert.keep_active(active)  # (restore() made it the active one)
                 for feature in _linked_copies(doc):

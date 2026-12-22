@@ -138,7 +138,11 @@ def all_pages(doc):
     """Every TechDraw page of the design: each sheet of each drawing."""
     if doc is None:
         return []
-    return sorted([o for o in doc.Objects if o.TypeId == PAGE], key=lambda o: o.ID)
+    try:  # (FreeCAD's own filter: an assembly that opens asks this once for each component)
+        found = doc.findObjects(PAGE)
+    except Exception:
+        found = doc.Objects
+    return sorted([o for o in found if o.TypeId == PAGE], key=lambda o: o.ID)
 
 
 def drawings(doc):
