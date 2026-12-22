@@ -553,7 +553,7 @@ ARGS = {
     "bodies_auto": '"auto" (every body it passes through) or step ids',
     "hole.flip": "drill along the sketch's normal (left out: into the part)",
     "shell.bodies": 'several bodies: [{"body": step id, "faces": selector}]',
-    "overwrite": "replace an existing file",
+    "overwrite": "",
     "plan_approach.target": "the body, mesh, component, drawing or study it is about (id or "
     "name)",
     "curve_index": "index from get_sketch; -1 x axis, -2 y axis; the origin: -1 with point "

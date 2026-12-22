@@ -27,8 +27,8 @@ FACE = "face selector"
 EDGE = "edge selector"
 # The first selector of a tool shows one: an AI app that hides the instructions from its
 # model still gives it the form.
-FACE_FIRST = 'face selector, e.g. {"normal": [0, 0, 1], "count": 1}'
-EDGE_FIRST = 'edge selector, e.g. {"type": "line", "parallel": [0, 0, 1], "count": 4}'
+FACE_FIRST = "face selector {normal: [0,0,1], count: 1}"
+EDGE_FIRST = "edge selector {parallel: [0,0,1], count: 4}"
 PICK = (
     '{"face" | "edge": selector}, {"vertex": [x, y, z]}, {"plane": "XY"}, '
     '{"axis": "X"}, {"origin": true} or {"construct": id}'
@@ -71,7 +71,15 @@ _SAME = (
 _COMPACT = re.compile(
     r"\((a face|an edge) selector: filters [^;]*; see get_help topic selectors\)\. Give count\."
 )
-_NAME = re.compile(r'^a descriptive name for (.*?), e\.g\. "Base plate" \(required.*$', re.S)
+_NAME = re.compile(r"^a descriptive name for (.*?): an unnamed .*$", re.S)
+# What the instructions say of every tool (SHARED_HELP), at the end of a text: lengths are mm,
+# angles degrees, whose default is the newest or the active one
+_SHARED = re.compile(
+    r"[ ,;]*(?:\((?:mm|degrees)\)|\(?default: the (?:newest|active)(?: (?:drawing|setup|body|one"
+    r"|design))?\)?)$"
+)
+_SMALL = frozenset("a an the of its or id ids name s this to for is".split())
+SAME = 25  # characters: a longer text is said once in a tool, not at each of its arguments
 _STOP = re.compile(r"(?<=[.;:)])\s+|,\s+")
 
 
@@ -115,7 +123,7 @@ def argument_text(tool_name, name, node, seen):
             return brief.ARGS[key]
     found = _NAME.match(full)
     if found:
-        return "name for %s: always give one" % found.group(1).split(":")[0].split(" (")[0]
+        return "name for %s" % found.group(1).split(":")[0].split(" (")[0]
 
     def once(key, first, later):
         if key in seen:
@@ -160,7 +168,7 @@ def _node(tool_name, name, node, seen):
     for key, value in node.items():
         if key in ("description", "additionalProperties", "exclusiveMinimum"):
             continue
-        if key in ("minItems", "maxItems", "minimum"):
+        if key in ("minItems", "maxItems", "minimum", "maximum"):
             continue
         if key == "default" and value is False:
             continue
@@ -173,8 +181,12 @@ def _node(tool_name, name, node, seen):
             out[key] = _node(tool_name, name + "[]", value, seen)
         else:
             out[key] = value
-    if said:
+    said = _SHARED.sub("", said)
+    if set(re.findall(r"[a-z]+", said.lower())) - _SMALL <= set(name.rstrip("[]").split("_")):
+        said = ""  # ("the sketch" for sketch)
+    if said and (len(said) <= SAME or ("text", said) not in seen):
         out["description"] = said
+        seen.add(("text", said))
     return out
 
 

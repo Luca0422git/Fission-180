@@ -62,6 +62,10 @@ def plate(width=60, depth=15, radius=10):
 def out_of_date():
     """A red step: every tool that looks at the body says it is an old shape, and since when."""
     new()
+    do("create_sketch", plane="XY", name="Link", geometry=[{"circle": [0, 0, 5], "name": "hole"}])
+    found = data(call("check_design")[1])
+    _print(found["ok"] and not found.get("warnings"), "a drawing alone is fine", found.get("warnings"))
+    new()
     plate(radius=22)  # (four rounds of 22 fit in 60, not in 40)
     fillet = App.ActiveDocument.findObjects("PartDesign::Fillet")[0].Name
     body = App.ActiveDocument.findObjects("PartDesign::Body")[0].Name

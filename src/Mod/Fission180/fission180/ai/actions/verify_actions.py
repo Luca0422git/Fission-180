@@ -918,7 +918,10 @@ def check_design(ctx, args):
         rows.append(row)
         name = "%s (%s)" % (body.Label, body.Name)
         if row.get("empty"):
-            warnings.append("%s is empty: it has no shape." % name)
+            made = [o for o in body.Group if o.TypeId.startswith("PartDesign::")]
+            if made or not any(o.TypeId.startswith("Sketcher::") for o in body.Group):
+                warnings.append("%s is empty: it has no shape." % name)
+            # (a flat outline to cut out is a sketch and no more: nothing is wrong with it)
             continue
         if not row.get("solid"):
             warnings.append(
