@@ -380,6 +380,17 @@ def simplify():
     return _extra_picture(add)
 
 
+@tp.picture("sim_primitives.png")
+def primitives():
+    def add(study, body):
+        from fission180 import simulation_simplify
+
+        row = {"bodies": [body.Name], "shape": "box"}
+        simulation_simplify.set_picks(study, [], [row])
+
+    return _extra_picture(add)
+
+
 @tp.picture("sim_rigid_connector.png")
 def rigid_connector():
     def add(study, body):

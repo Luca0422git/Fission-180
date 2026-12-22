@@ -419,7 +419,7 @@ SIMPLIFY = {
     "simplify": {
         "title": "Simplify",
         "targets": ("faces", "bodies"),  # (a step of the design is picked whole)
-        "options": {},
+        "options": {"primitives": []},  # Replace with Primitives (simulation_primitives.py)
         "built": True,
     },
 }

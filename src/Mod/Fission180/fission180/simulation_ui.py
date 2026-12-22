@@ -785,6 +785,19 @@ class SimplifyCommand(_SetupCommand):
             simulation_simplify_ui.open_simplify(study)
 
 
+class ReplacePrimitivesCommand(_SetupCommand):
+    TEXT = "Replace with Primitives"
+    TIP = "A box, cylinder or sphere instead of complicated bodies, in this study only"
+    ICON = "sim_primitives"
+
+    def run(self):
+        from . import simulation_primitives_ui
+
+        study = require_study()
+        if study is not None:
+            simulation_primitives_ui.open_replace(study)
+
+
 class _ExtraCommand(_SetupCommand):
     """A command with a dialog of its own (simulation_extras_ui)."""
 
@@ -1019,6 +1032,7 @@ COMMANDS = {
     "Fission180_SimLoads": LoadsCommand,
     "Fission180_SimGravity": GravityCommand,
     "Fission180_SimSimplify": SimplifyCommand,
+    "Fission180_SimReplacePrimitives": ReplacePrimitivesCommand,
     "Fission180_SimLinearLoad": LinearLoadCommand,
     "Fission180_SimAngularLoad": AngularLoadCommand,
     "Fission180_SimPointMassAuto": PointMassAutoCommand,
