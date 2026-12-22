@@ -153,6 +153,7 @@ def startup():
         _connect()
         # a design closed under one of its dialogs leaves no undo step open (undo_leftover)
         _safely(lambda: __import__("fission180.undo_leftover").undo_leftover.install())
+        _safely(lambda: __import__("fission180.recompute_keys").recompute_keys.install())
         # an AI app set up for SciForge (the old name) is set up for Fission 180 (legacy.py)
         _safely(lambda: __import__("fission180.legacy").legacy.repoint_ai_apps())
         # the title says "Fission 180", not FreeCAD's version (window_title.py)

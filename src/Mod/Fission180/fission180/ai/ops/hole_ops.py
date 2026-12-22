@@ -24,7 +24,9 @@ core.Builder when the package is imported.
       "fastener" (clearance: a key of hole_tables.FASTENERS: "socket_head"...), "fastener_head"
       (true: the counterbore / countersink sized for that fastener's head, as the dialog
       fills it in), "taper_kind": "npt" | "bspt", "taper_size" (e.g. "1/8"),
-      "thread_class", "direction": "right" | "left", "modeled", "full_tap", "tap_depth", "flip"
+      "thread_class", "direction": "right" | "left", "modeled", "full_tap", "tap_depth", "flip",
+      "bodies": "auto" (every shown body in its way, Fusion's Objects to Cut) or step ids (left
+      out: only the body it is on)
 
   {"op": "thread", "id": "t1", "faces": <face selector of cylinders>, "modeled": true,
    "full_length": true, "length": 8, "offset": 2, "from_end": false, "standard": "iso",
@@ -197,11 +199,23 @@ def _finish(builder, step, feature, op):
     builder.ops[step["id"]] = op  # "edit" steps use the hole / thread option names
     builder._recompute(step, feature)
     if op == "hole":
+        cut_bodies(builder, step, feature)
         try:
             builder.notes.extend(filter(None, [_through_the_sheet(builder, feature)]))
         except Exception:
             pass  # (only a remark)
     return feature
+
+
+def cut_bodies(builder, step, feature):
+    """The other bodies the hole goes through ("bodies": "auto" or step ids; left out: its own
+    body only, as every step file before 2026-12-22 means)."""
+    if "bodies" not in step:
+        return
+    from fission180 import hole_bodies
+
+    if hole_bodies.cut(feature, builder._extrude_bodies(step)):
+        builder._recompute(step, feature)
 
 
 def _on_the_face(face, step):

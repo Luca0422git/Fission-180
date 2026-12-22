@@ -929,6 +929,10 @@ class Builder:
             feature.HoleCutDiameter = step["countersink"]["diameter"]
             feature.HoleCutCountersinkAngle = step["countersink"].get("angle", 90)
         self._recompute(step, feature)
+        if "bodies" in step:
+            from . import hole_ops
+
+            hole_ops.cut_bodies(self, step, feature)
         return feature
 
     def op_pattern_rect(self, step):

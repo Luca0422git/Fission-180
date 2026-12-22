@@ -2,9 +2,7 @@
 
 ## Next
 
-Done: G-19, G-18, G-49, G-45, G-25, G-26, G-46, G-48.
-G-64, Delete Face on one wall. `origin/develop` had nothing new to merge. The whole list is done; what is open
-stands under "Not done, not confirmed".
+Nothing: what is left stands under "Not done, not confirmed", with why.
 
 ## Built
 
@@ -73,23 +71,16 @@ stands under "Not done, not confirmed".
 - Delete Face on one wall of a pocket in the middle of a part no longer filled it when I came to it: the
   earlier rule for a deleted floor covered it by chance. The other places were still open (see Fixed).
 
-## Not done, not confirmed
+## Not done, not confirmed (gone through again on 2026-12-22, `test-solid.md` "Second round")
 
-- Delete Face on one wall of a pocket with rounded corners, a rounded floor or drafted walls is refused
-  with the reason (it was before). Not known whether Fusion can.
-- For the session that merges: the texts of some AI tools changed (fillet, hole, move_copy), so
-  `src/Mod/Fission180/docs/ai/` and the parity checklist have to be made again
-  (`tools/fission180/make_ai_docs.py`, `tools/fission180/parity.py`); I did not commit generated files.
-- Nothing here needs a full build.
+- Delete Face on one wall of a pocket with rounded corners, a rounded floor or drafted walls is refused with the
+  reason: not known whether Fusion can.
+- The AI tools do not know the Features folder of a design without history: a new tool, for the AI area; they
+  could not edit steps there before either.
+- Which fastener types Fusion's Hole dialog lists: not found on a page; ours are the common ISO and ASME ones.
+- Full Round: an L-shaped rib's top and a curved rib whose width changes are refused with the reason (no exact round).
 
-- The AI tools do not know the Features folder of a direct design (they could not edit steps there
-  before either): a tool on `direct_features` (prepare_edit, remove, dissolve) is for the AI area.
-
-- Which fastener types Fusion's Hole dialog lists: not found on a page; ours are the common ISO and
-  ASME ones. No types with a washer.
-
-- Full Round: no way to pick the side faces by hand (Fusion has one for when its own guess fails); an
-  L-shaped rib's top and a curved rib whose width changes are refused with the reason.
+Closed: Full Round's side faces can be picked by hand; the AI pages and the parity checklist were made by the merge.
 
 ## Tests run
 

@@ -4772,8 +4772,17 @@ def wobble(joint, phase, span, alone=False):
 
 
 def part_size(part):
+    from . import components
+
     try:
-        box = part.Shape.BoundBox
+        # (its bodies, not part.Shape: FreeCAD keeps a component's shape, also past an Undo)
+        box = App.BoundBox()
+        for body in components.present_bodies_in(part.Document, part, recursive=True):
+            one = bodies.global_box(body)
+            if one is not None:
+                box.add(one)
+        if not box.isValid():
+            box = part.Shape.BoundBox
         return float(box.DiagonalLength) if box.isValid() else 10.0
     except Exception:
         return 10.0

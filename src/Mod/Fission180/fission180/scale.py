@@ -16,7 +16,8 @@ class path "fission180.scale.ScaleFeature": keep the name and the properties sta
 
 A uniform scale keeps the exact geometry (planes stay planes, circles circles). A non
 uniform one turns every face into a NURBS surface: the shape is still exact, but FreeCAD
-then measures the volume of curved NURBS faces only approximately (to about 1 %).
+then measures the volume of curved NURBS faces only approximately (to about 1 %); Properties and the
+AI measure it with mass_exact.py.
 """
 import FreeCAD as App
 

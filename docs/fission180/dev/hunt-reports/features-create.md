@@ -110,26 +110,16 @@ Extrude, Revolve, Sweep, Loft, Rib, Web, Emboss, Coil, Thread, Hole, Box, Cylind
     `replay_03_surfboard` failed on `develop` because of it. (Another hunt fixed it at the same time; that
     one is kept.) Check: scenario `create_thin_areas`.
 
-## Found, not fixed
+## Left as it is (gone through again on 2026-12-22, `test-solid.md` "Second round")
 
-- **Emboss over a hole in the face** closes the hole, as it should, but with a skin that reaches 0.005 mm
-  down into it (the overlap that glues an emboss to the part). Too small to see or print.
-- **Hole as big as the part**: the body becomes empty without a word (Extrude does the same on purpose:
-  "used up"). What Fusion says there I could not check.
-- **After a typing error in Extrude, OK stays refused until that box is typed in again.** Safe, a little
-  strict; it was so before.
-- **Emboss and Loft do not take a whole sketch selected in the browser** before the command; clicking
-  its areas works.
+- **Emboss over a hole in the face** closes the hole with a skin 0.005 mm down into it. On purpose: the overlap
+  glues the emboss to the part, too small to see or print.
+- **A hole as big as the part** uses the body up, as Extrude's cut does on purpose. Fusion's answer is not known.
+- **After a typing error in Extrude, OK waits until that box is right.** On purpose: a wrong size is never made.
 
-- **Fails on `develop` too, not from this branch** (each was run there): `dimension_names_steps` (a
-  warning in Trim the scenario does not expect); `replay_13_tesla_turbine` ("five 1/16
-  holes": a sketch pattern set to Symmetric runs sideways now, it ran upwards);
-  `insert_damaged_check` (two damaged .stl files) and `shape_id_check` (`seam_edges` has no `_stamp`).
-  The last two were seen on `develop` of 22:25 and pass on the later one.
-- `first_hours_name_tag` failed twice on a very busy machine and passes on a quiet one: it types a size
-  right after the double click on Sketch 1, without waiting for the sketch to open.
-- `test_big_part_speed_freecad`: "the seams of ring ([1, 2, 3, 4], [2, 4])", on `develop` since its last
-  merges too (`seam_edges.py` was changed there).
+Closed: Emboss and Loft take a whole sketch selected in the browser; `dimension_names_steps`,
+`replay_13_tesla_turbine`, `first_hours_name_tag`, `insert_damaged_check`, `shape_id_check` and
+`test_big_part_speed_freecad` pass on today's code.
 
 ## Not reproduced
 

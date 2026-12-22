@@ -1026,7 +1026,8 @@ def _alive(widget):
 class ArrowValueBox(QtWidgets.QLineEdit):
     """The value box next to a drag arrow in the 3D view, like Fusion's: it shows exactly
     what the dialog's field shows (with units) and moves with the arrow while it is
-    dragged. Click it and type a value or a formula; Enter (or clicking elsewhere) takes
+    dragged. Click it and type a value or a formula; the preview follows a number while it is
+    typed (_preview), Enter (or clicking elsewhere) takes
     it like the dialog's field does. Esc cancels the command, as it does anywhere else.
     It never takes the keyboard by itself, and it never covers the arrow's heads.
 

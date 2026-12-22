@@ -2025,7 +2025,7 @@ class PatternPanel(Panel):
         if self._closed:
             return
         try:
-            suppressed = set(self.options.get("suppressed") or [])
+            suppressed = set(pattern.left_out(self.kind, self.options))
             suppressed ^= {index}
             self.options["suppressed"] = sorted(suppressed)
             self._changed(new_geometry=True)
@@ -2071,7 +2071,7 @@ class PatternPanel(Panel):
         try:
             points = self._instance_points()
             count = len(points)
-            kept = [i for i in self.options.get("suppressed") or [] if i < count]
+            kept = [i for i in pattern.left_out(self.kind, self.options) if i < count]
             if kept != list(self.options.get("suppressed") or []):
                 self.options["suppressed"] = kept  # fewer copies now
             _center, objects_box = self._objects_center()
@@ -2293,7 +2293,7 @@ class PatternPanel(Panel):
         """How many copies the pattern makes (the original not counted)."""
         total = pattern.total_instances(self.kind, self.options) - 1
         if self.kind != "mirror":
-            total -= len(self.options.get("suppressed") or [])
+            total -= len(pattern.left_out(self.kind, self.options))
         return max(0, total)
 
     def _ghost_faces(self):

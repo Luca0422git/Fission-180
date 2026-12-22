@@ -1018,6 +1018,7 @@ def _out_of_pattern(heir, source):
         i += 1
     if raw is not None:
         pattern.SuppressedCopies = sorted(skipped + [raw])
+        component_pattern.counted_now(pattern)
     for part in instances_of(source):
         if part is heir or pattern_of(part) is not pattern:
             continue

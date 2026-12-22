@@ -259,12 +259,12 @@ def double_click(pos, widget=None):
         h.view_drawn()
     except Exception:
         pass
-    button(True)
-    button(False)
-    _pump(60)  # input pace: the gap between the two clicks of a double-click
-    button(True)
-    button(False)
-    _pump(30)
+    # by the X server's own clock, as a hand's: sent one by one with the program read between, the
+    # second click came after the double-click time on a busy machine, and was a click
+    for down in (True, False, True, False):
+        _xtst.XTestFakeButtonEvent(_display, 1, 1 if down else 0, 40)
+    _x11.XSync(_display, 0)
+    _pump(60)
 
 
 def press_drag_release(start, end, held=(), widget=None, steps=10, rest_ms=0):

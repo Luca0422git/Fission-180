@@ -7,7 +7,7 @@ FreeCAD's Hole cuts its own body only: the pin hole through a hinge drilled the 
 stopped, without a word, at the lid's. The hole is the lead and the other bodies get the hidden
 follower steps a cut by Extrude has (extrude_bodies.py); the list of bodies sits in the hole's
 own meta ("bodies"). A hole without that list (made before, or by a script) cuts its own body.
-The dialog's side: HoleRow below, on bodies_row_ui.BodiesRow."""
+The dialog's side: HoleRow below, on bodies_row_ui.BodiesRow; the AI's: cut()."""
 
 import FreeCAD as App
 
@@ -67,6 +67,20 @@ def set_bodies(feature, participants):
         feature, sorted(wanted, key=lambda b: b.ID), {"operation": "cut"}
     )
     return True
+
+
+def cut(feature, wanted="auto"):
+    """For the AI and scripts: the hole cuts `wanted` too: a list of bodies, or "auto", every shown
+    body in its way (what the dialog lists by itself). The hole must be computed. True when its
+    steps in other bodies changed (recompute then)."""
+    from . import extrude_bodies
+
+    if isinstance(wanted, str):
+        way = extrude_bodies.bodies_in_way(
+            feature.Document, tool(feature, reach_of(feature)), feature
+        )
+        wanted = way[0]
+    return set_bodies(feature, wanted)
 
 
 def make_row(panel, form, field):

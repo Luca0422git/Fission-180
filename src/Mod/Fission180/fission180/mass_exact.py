@@ -38,6 +38,12 @@ SANE = 0.01  # the pieces must add up to FreeCAD's own number within 1 %
 NEAR = 0.001  # ... and within 0.1 % when no two counts agreed (FreeCAD's own number is at most
 # 3e-4 off; the neck of a jar with a modeled thread read 0.8 % too much, 2026-12-22: a cut
 # lost a piece of a flank, it took longer than SLOW_S and nothing checked it)
+GRID_FACES = 60  # stretched round solids (_grid): at most so many faces
+GRID_COUNTS = (4, 6)  # cuts across each side of the box (0.4 and 0.8 s for a cylinder)
+GRID_OFF = 0.037  # ... this part of a slab off the even places
+GRID_AGREE = 1e-6
+_GRIDS = {}  # the last solid cut so and its pieces: volume, area and mass ask one after another
+GRID_SANE = 0.03  # (OpenCASCADE's own number there is up to 1 % off)
 
 
 def free_form(shape):
@@ -102,9 +108,17 @@ def _split(shape, count, both=False):
 
 
 def _converged(shape, measure, plain):
-    """(value, pieces): measure(pieces) of the shape cut into pieces, cut finer until a count
-    agrees with the one before (`plain`, FreeCAD's own number, before the first); (plain,
-    None) when it cannot be done. shape: one solid, one face or a list of faces (the
+    return _slabs(shape, measure, plain)[:2]
+
+
+class _Uncut(ValueError):
+    """The planes left the shape whole."""
+
+
+def _slabs(shape, measure, plain):
+    """(value, pieces, agreed): measure(pieces) of the shape cut into pieces, cut finer until a
+    count agrees with the one before (`plain`, FreeCAD's own number, before the first); (plain,
+    None, False) when it cannot be done. shape: one solid, one face or a list of faces (the
     General Fuse names the pieces of those, not of a compound's or a shell's).
 
     Cut across the longest side. Where the first counts do not agree that way, once across the
@@ -119,6 +133,8 @@ def _converged(shape, measure, plain):
             pieces = [piece for face in shape for piece in _split(face, count, *ways)]
         else:
             pieces = _split(shape, count, *ways)
+        if len(pieces) <= (len(shape) if isinstance(shape, list) else 1):
+            raise _Uncut  # (a plane right through a stretched round wall's seam)
         total = measure(pieces)
         if abs(total - plain) > SANE * max(1.0, abs(plain)):
             raise ValueError("a cut that lost or doubled material")
@@ -127,10 +143,13 @@ def _converged(shape, measure, plain):
     def apart(a, b):
         return abs(a - b) / max(1.0, abs(a))
 
+    value, pieces, agreed, unsettled, last = plain, None, False, 0.0, plain
     try:
-        last, agreed = plain, False
         for k, count in enumerate(COUNTS):
-            value, pieces = cut(count)
+            try:
+                value, pieces = cut(count)
+            except _Uncut:
+                continue
             if apart(value, last) <= AGREE:
                 agreed = True
                 break
@@ -146,10 +165,93 @@ def _converged(shape, measure, plain):
                 except Exception:
                     pass  # (these cuts failed: the ones in one direction stand)
     except Exception:
-        return plain, None
+        return plain, None, False
     if not agreed and abs(value - plain) > NEAR * max(1.0, abs(plain)):
-        return plain, None
+        return plain, None, False
+    return value, pieces, agreed
+
+
+def _rational(solid):
+    """The solid has few faces and one of them is a rational spline: a round face stretched by
+    different factors (Scale, Non Uniform)."""
+    try:
+        if solid.countElement("Face") > GRID_FACES:
+            return False
+        for face in solid.Faces:
+            surface = face.Surface
+            if type(surface).__name__ == "BSplineSurface" and (
+                surface.isURational() or surface.isVRational()
+            ):
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def _grid(solid, measure, plain):
+    """(value, pieces) with the solid cut across all three sides of its box, for a stretched round
+    solid whose slabs did not settle, or were not cut at all: OpenCASCADE's own number of a
+    cylinder made oval is 0.9 % off, the same after slabs along its axis; this one 1e-6 (a ball
+    4e-5). The planes keep off the middle: there the seams are. (plain, None) when it fails."""
+    import FreeCAD as App
+    import Part
+
+    box = solid.BoundBox
+    lengths = (box.XLength, box.YLength, box.ZLength)
+    low = (box.XMin, box.YMin, box.ZMin)
+    size = 2.0 * (1.0 + box.DiagonalLength)
+    value, pieces = plain, None
+    if _GRIDS.get("solid") is None or not _GRIDS["solid"].isSame(solid):
+        _GRIDS.clear()
+        _GRIDS["solid"] = solid
+    try:
+        for count in GRID_COUNTS:
+            planes = []
+            for axis in range(3):
+                normal = App.Vector(*[1.0 if k == axis else 0.0 for k in range(3)])
+                for i in range(1, count):
+                    at = App.Vector(box.Center)
+                    at[axis] = low[axis] + lengths[axis] * (i + GRID_OFF) / count
+                    plane = Part.makePlane(size, size, App.Vector(0, 0, 0), normal)
+                    plane.translate(at - plane.CenterOfMass)
+                    planes.append(plane)
+            cut = _GRIDS.get(count)
+            if cut is None:
+                cut = _GRIDS[count] = list(solid.generalFuse(planes)[1][0])
+            total = measure(cut)
+            if len(cut) < 2 or abs(total - plain) > GRID_SANE * max(1.0, abs(plain)):
+                break
+            settled = pieces is not None and abs(total - value) <= GRID_AGREE * abs(total)
+            value, pieces = total, cut
+            if settled:
+                break
+    except Exception:
+        pass
     return value, pieces
+
+
+def _solid_converged(solid, measure, plain):
+    if _stretched(solid):
+        found = _grid(solid, measure, plain)
+        if found[1]:
+            return found
+    value, pieces, agreed = _slabs(solid, measure, plain)
+    if not agreed and _rational(solid):
+        found = _grid(solid, measure, plain)
+        if found[1]:
+            return found
+    return value, pieces
+
+
+def _stretched(solid):
+    """Every face is a spline and one a rational one: a body Scale made of a round one. The slabs
+    never settle on it (4 s wasted), the grid measures it at once."""
+    try:
+        return _rational(solid) and all(
+            type(face.Surface).__name__ == "BSplineSurface" for face in solid.Faces
+        )
+    except Exception:
+        return False
 
 
 def _by_face(solid):
@@ -190,27 +292,33 @@ def _solid_area(solid):
     plain = solid.Area
     if plain <= 0 or not _worth_it(solid):
         return plain
-    parted = _by_face(solid)
+    parted = None if _stretched(solid) else _by_face(solid)
     if parted:
         rest = sum(face.Area for face in parted[1])
-        return _converged(parted[0], lambda pieces: rest + sum(p.Area for p in pieces), plain)[0]
-    return _converged(solid, _outside_area, plain)[0]
+        value, _pieces, agreed = _slabs(
+            parted[0], lambda pieces: rest + sum(p.Area for p in pieces), plain
+        )
+        if agreed or not _rational(solid):
+            return value
+    return _solid_converged(solid, _outside_area, plain)[0]
 
 
 def _solid_volume(solid):
     plain = solid.Volume
     if plain <= 0 or not _worth_it(solid):
         return plain
-    parted = _by_face(solid)
+    parted = None if _stretched(solid) else _by_face(solid)
     if parted:
         import Part
 
         # (all faces in one compound: each face's share of the volume is counted from one
         # point, the middle of the compound's corners)
-        return _converged(
+        value, _pieces, agreed = _slabs(
             parted[0], lambda pieces: Part.Compound(parted[1] + pieces).Volume, plain
-        )[0]
-    return _converged(solid, _volumes, plain)[0]
+        )
+        if agreed or not _rational(solid):
+            return value
+    return _solid_converged(solid, _volumes, plain)[0]
 
 
 def volume(shape):
@@ -259,7 +367,7 @@ def solid_properties(solid):
     }
     if plain["volume"] <= 0 or not _worth_it(solid):
         return plain
-    total, pieces = _converged(solid, _volumes, plain["volume"])
+    total, pieces = _solid_converged(solid, _volumes, plain["volume"])
     if not pieces or total <= 0:
         return plain
     parts = []

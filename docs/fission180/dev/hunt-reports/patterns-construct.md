@@ -33,21 +33,12 @@ Outside the area: `parameters.py` (3, 4, 5), `remove.py`, `bodies.py`, `extrude_
   jumps on opening. Picking the very same reference again keeps it too: pick another one first.
 - 2, 3: an old pattern gets the new behaviour once its dialog's OK is pressed or its size is changed.
 
-## Found, not fixed
+## Found and left
 
-- **A construction or later step on a copy that goes away** (quantity 4 to 2, the axis was on copy
-  3): it jumps to another copy instead of saying that it lost its face. FreeCAD hands on a face with
-  the same number. The same weakness reaches every step that uses a face; too wide for a small fix.
-- **Pattern on Path around a whole closed path with Extent**: a distance equal to the path's length
-  puts the last copy on the first. I do not know what Fusion does there, so I left it.
-- **An angle parameter above 360**: the dialog refuses more than 360, a parameter may still give it
-  and the copies then go round more than once.
-- **A size that follows a parameter which becomes 0**: the pattern fails, as it should, but says
-  "Pattern length too small" (FreeCAD's words).
-- **Leaving copies out, then changing the quantity of a two-direction pattern**: the copies left out
-  are kept by number, so others may be left out afterwards.
-- `run_tests.sh` started twice at the same moment prints "mv: cannot stat AppRun-fission180-tests.tmp"
-  (both write the same file). Harmless in my runs; start them a few seconds apart.
+Nothing (gone through again on 2026-12-22, `test-solid.md` "Second round"). A step on a copy that goes away says so
+(`pattern_copies.py`); Pattern on Path round a whole closed path spreads evenly; an angle parameter above 360 goes
+once round; a size that becomes 0 is explained in words; copies left out stay the same ones when a quantity
+changes; two `run_tests.sh` at once do no harm.
 
 ## Not reproduced (tried, right)
 

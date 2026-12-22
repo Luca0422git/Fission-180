@@ -532,18 +532,7 @@ def selected_profiles(body):
             # area is that profile; with several, the sketch's areas as FreeCAD extrudes
             # the whole sketch (a plate keeps its holes). Each one can then be dropped, or
             # a hole's disc added, by clicking it.
-            try:
-                areas = extrude.regions(obj)
-            except Exception:
-                areas = []
-            if len(areas) == 1:
-                found.append((obj, areas[0][0]))
-            elif areas:
-                try:
-                    whole = [p for p in extrude.expand_whole([(obj, "")]) if p[1]]
-                except Exception:
-                    whole = []
-                found.extend(whole or [(obj, name) for name, _face in areas])
+            found.extend(profile_pick.whole_sketch(obj))
         elif short.startswith("Face"):
             try:
                 face = obj.Shape.getElement(short)
