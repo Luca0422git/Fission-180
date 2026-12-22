@@ -13,17 +13,3 @@ The golden models (Fission180Tests/golden/) build with this code and add their c
 top, so 434 reference parts prove what an AI tool builds. Code here never imports from
 Fission180Tests. Needs FreeCAD: import core only inside FreeCAD.
 """
-
-
-def __getattr__(name):
-    """`from ..ops import bodies_ops` before core: core first, which registers every step. A
-    steps module that starts the imports itself is half made when another one needs it, so the
-    registering stopped there: with an existing design opened, an edit_step as the first change
-    failed, and every later step after shell in core's list "was not implemented" until Fission
-    180 was started again (2026-12-22)."""
-    if name.endswith("_ops"):
-        import importlib
-
-        importlib.import_module(__name__ + ".core")
-        return importlib.import_module("%s.%s" % (__name__, name))
-    raise AttributeError("module %r has no attribute %r" % (__name__, name))

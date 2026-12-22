@@ -256,6 +256,10 @@ def run(tool, args, host, call_id=None):
     call (a cancel names it: progress.request_stop)."""
     if args is None:
         args = {}
+    # (core before any other ops module: it registers every step on the builder. An action that
+    # imported another one first left most steps unregistered for the whole session: opening a
+    # saved design and editing it at once failed, 2026-12-22)
+    from .ops import core  # noqa: F401
     # (units hunt) a length given as a text with its unit ("1 1/2 in", "3/4 in") is made mm
     # first, read the way a person's value box reads it (no unit: the design's units)
     given = {}
