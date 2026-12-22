@@ -6532,6 +6532,49 @@
    "is_error": false
   }
  },
+ "display_settings#1": {
+  "setup": "plate",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_sketch",
+    "args": {
+     "plane": "XY",
+     "geometry": [
+      {
+       "rect": [
+        0,
+        0,
+        60,
+        40
+       ],
+       "name": "base"
+      }
+     ]
+    }
+   },
+   {
+    "tool": "extrude",
+    "args": {
+     "profile": "Sketch1",
+     "distance": 10
+    }
+   }
+  ],
+  "args": {
+   "visual_style": "Shaded with Hidden Edges"
+  },
+  "note": "hidden edges dashed (needs the Fission 180 window)",
+  "answer": {
+   "text": "{\n \"visual_style\": \"Shaded with Hidden Edges\",\n \"environment\": \"Theme\",\n \"effects\": []\n}",
+   "is_error": false
+  }
+ },
  "get_view#1": {
   "setup": "plate",
   "setup_calls": [

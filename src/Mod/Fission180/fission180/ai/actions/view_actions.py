@@ -135,6 +135,77 @@ def _set_view(ctx, args, doc, view):
     return bridge_core.result("View: %s." % (", ".join(done) or "unchanged"))
 
 
+EFFECTS = {  # the tool's name -> display_ui's
+    "ground_plane": "GroundPlane",
+    "ground_shadow": "GroundShadow",
+    "ground_reflection": "mirror",
+    "object_shadow": "shadow",
+    "ambient_occlusion": "occlusion",
+    "anti_aliasing": "samples",
+}
+
+
+@action("display_settings")
+def display_settings(ctx, args):
+    from ... import display_ui, view_effects
+
+    doc, _view_ = _view(ctx)
+    if "ground_reflection" in args.get("effects", ()) and "ground_plane" not in args["effects"]:
+        args = dict(args, effects=list(args["effects"]) + ["ground_plane"])
+    if args.get("visual_style"):
+        display_ui.put("VisualStyle", args["visual_style"])
+    if args.get("environment"):
+        display_ui.put("Environment", args["environment"])
+    if "effects" in args:
+        for name, key in EFFECTS.items():
+            on = name in args["effects"]
+            if key.startswith("Ground"):
+                display_ui.put(key, on)
+            elif on != display_ui.effect_on(key):
+                if on:
+                    view_effects.try_again(key)
+                display_ui.put_effect(key, on)
+    if args:
+        display_ui.apply_all()
+        display_ui.draw(doc)
+    on = [n for n, k in EFFECTS.items() if (display_ui.get(k) if k[0] == "G" else display_ui.effect_on(k))]
+    answer = {
+        "visual_style": display_ui.get("VisualStyle"),
+        "environment": display_ui.get("Environment"),
+        "effects": on,
+    }
+    why = view_effects.refused()
+    cannot = {n: why or view_effects._STATE["off"].get(k) for n, k in EFFECTS.items() if k[0] != "G"}
+    cannot = {n: w for n, w in cannot.items() if w}
+    if cannot:
+        answer["not_drawn_here"] = cannot
+    return json_result(answer)
+
+
+@contextlib.contextmanager
+def with_look(doc, look):
+    """Inside it the 3D views of `doc` have `look` (display_settings' arguments), for a picture;
+    then the person's own again. Nothing is stored."""
+    from ... import display_ui
+
+    if not look:
+        yield
+        return
+    values = {}
+    if look.get("visual_style"):
+        values["VisualStyle"] = look["visual_style"]
+    if look.get("environment"):
+        values["Environment"] = look["environment"]
+    if "effects" in look:
+        for name, key in EFFECTS.items():
+            if key != "samples":
+                values[display_ui.EFFECT_KEYS.get(key, key)] = name in look["effects"]
+        if values["GroundReflection"]:
+            values["GroundPlane"] = True
+    with display_ui.only_now(doc, values):
+        yield
+
+
 def _named(doc):
     try:
         meta = doc.Meta

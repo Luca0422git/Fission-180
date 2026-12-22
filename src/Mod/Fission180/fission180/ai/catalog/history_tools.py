@@ -4,6 +4,7 @@
 
 from . import kit
 from .kit import (
+    array,
     boolean,
     enum,
     number,
@@ -493,6 +494,64 @@ define(
     changes=False,
     needs=("design", "gui"),
     examples=[example({"orientation": "top"}, "look from the top, fitted")],
+)
+LOOK = {
+    "visual_style": enum(
+        [
+            "Shaded",
+            "Shaded with Hidden Edges",
+            "Shaded with Visible Edges Only",
+            "Wireframe",
+            "Wireframe with Hidden Edges",
+            "Wireframe with Visible Edges Only",
+        ]
+    ),
+    "environment": enum(
+        [
+            "Theme",
+            "Photo Booth",
+            "River Rubicon",
+            "Dark Sky",
+            "Infinity Pool",
+            "Grey Room",
+            "Tranquility Blue",
+            "Cool Light",
+            "Rim Highlights",
+            "Soft Light",
+            "Sharp Highlights",
+            "Warm Light",
+        ],
+        description="background and lights (Theme: the plain look)",
+    ),
+    "effects": array(
+        enum(
+            [
+                "ground_plane",
+                "ground_shadow",
+                "ground_reflection",
+                "object_shadow",
+                "ambient_occlusion",
+                "anti_aliasing",
+            ]
+        ),
+        description="exactly these on, the others off; [] = none",
+    ),
+}
+define(
+    "display_settings",
+    "Display settings",
+    "view",
+    "NAVIGATION BAR > Display Settings (Visual Style, Environment, Effects)",
+    "How the person's 3D views look, remembered: visual_style, environment, effects. Only what is "
+    "given changes; {} just answers what is set, and which effects this graphics card cannot "
+    "draw. For one picture alone use render's look instead.",
+    schema(LOOK),
+    changes=False,
+    needs=("design", "gui"),
+    examples=[
+        example({"visual_style": "Shaded with Hidden Edges"}, "show the hidden edges dashed"),
+        example({"environment": "Photo Booth", "effects": ["object_shadow", "anti_aliasing"]}, "a nicer view"),
+    ],
 )
 define(
     "get_view",

@@ -2,10 +2,18 @@
 
 ## Next
 
-- Everything on the list is done. If someone goes on: Enter Full Screen in Display Settings (rest of
-  G-92), then an AI tool for visual style / environment / effects (the AI has none for any of them).
-- Needs a real graphics card: look at the effects on Luca's Windows PC. All pictures and times here are
-  from software drawing (Mesa llvmpipe, no graphics card).
+- Second list (parent, 2026-12-22): 1. safe on unknown graphics cards: done. 2. AI tool `display_settings`
+  and `render`'s `look`: done. 3. big designs: own report `big-designs.md`, in work.
+- Needs a real graphics card: the five lines below.
+
+## For Luca: five things to look at on your PC
+
+1. Display Settings > Effects: switch on all six, one after the other. Each should show at once; none may turn the
+   view black or stay ticked without doing anything.
+2. If a small message says an effect was switched off: send me its words (Help > Report a problem).
+3. Turn a big design with all of them on: it should turn as smoothly as with them off.
+4. Environment: go through all twelve. Does a part look good in each, or is one too dark or too bright?
+5. Close Fission 180 with effects on and start it again: they should be on again, and the start as quick as before.
 
 ## Built
 
@@ -25,13 +33,28 @@ pictures show them; "Export everything" and FreeCAD's preview picture in the fil
 How it is made: `lighting_core.py` (the lamps, by numbers; no picture or file of Fusion's), `view_effects.py`
 (what is attached to a view), `view_effects_gl.py` (the OpenGL steps, no C++). It sits in the view's
 outer scene, not in the design's: off means nothing is attached, and VR, exports and picking never
-meet it. A driver that cannot do it: the effects switch off with one line saying why; a driver that
-crashes in the first frame is not tried again until the person switches an effect on by hand.
+meet it.
+
+**On a graphics card nobody here has**: the driver is asked what it can do; each effect first draws a tiny
+trial picture off screen that is compared with what it must be; in the first real frames OpenGL is asked for
+mistakes. An effect that fails, or takes 0.3 s a picture three times running, is unticked with one sentence, the
+rest of the picture stays normal, and it stays off at the next start; choosing it again tries again. Before an
+effect is drawn on a card it has not worked on yet, a mark goes into the settings: a crash leaves it there, and
+the next start has that effect off. Proof: scenario `display_effects_safe` (48 checks: a broken shader, a shader
+that draws black, a missing function, a mistake in the middle of a frame, a second a picture on a driven clock,
+a crash's mark, and three more Fissions on Mesa as an OpenGL 2.0 driver, as one that cannot draw off screen, and after a
+crash), unit `test_effects_core`. Older than OpenGL 2.0 with shaders 1.20 FreeCAD itself does not start.
 
 A card with fewer samples than chosen (8x) takes the most it has.
 
 Checks: scenario `display_effects` (57 checks, real clicks; the shadow must leave 0.55 of the colour, worked
 out by hand), scenario `display_effects_cut` (section, component moved, dimmed), unit `test_lighting_core`.
+
+**For the AI**: `display_settings` (visual style, environment, effects; `{}` answers what is set and what this
+card cannot draw) and `render`'s `look` (the same for one picture; nothing is stored, the person's view stays as
+it is). Checks: scenario `ai_display_settings` (15), the recorded example in `ai_docs_gui`. After merging run
+`tools/fission180/make_ai_docs.py`: the tool needs its generated reference page (4 unit checks are red until then;
+tried here and green with the pages, which are not committed).
 
 ## Speed
 
@@ -116,6 +139,8 @@ counts the lines that draw something, against the same numbers.
 
 ## Change list
 
+- An effect your graphics card cannot draw switches itself off and says why, instead of spoiling the picture.
+- The AI can change visual style, environment and effects, and use them for a single picture.
 - Display Settings > Environment lights the model, not only the background. New: River Rubicon, Cool Light,
   Rim Highlights, Soft Light, Sharp Highlights.
 - Display Settings > Effects: new Object Shadow, Ambient Occlusion, Ground Reflection and Anti-Aliasing.

@@ -1153,6 +1153,7 @@ SESSION = [
     {"tool": "screenshot", "args": {}, "expect": "error", "contains": ["window"]},
     {"tool": "set_view", "args": {"orientation": "top"}, "expect": "error", "contains": ["window"]},
     {"tool": "get_view", "args": {}, "expect": "error", "contains": ["window"]},
+    {"tool": "display_settings", "args": {}, "expect": "error", "contains": ["window"]},
     {"tool": "named_view", "args": {"action": "list"}},
     {
         "tool": "named_view",

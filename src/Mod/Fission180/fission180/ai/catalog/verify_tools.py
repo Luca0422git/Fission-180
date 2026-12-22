@@ -10,7 +10,7 @@ Properties and Interference; here they come back as JSON. Pure Python (the work 
 fission180/ai/actions/verify_actions.py)."""
 
 from . import kit
-from .kit import boolean, enum, integer, obj, schema, selector, step_id, step_ids, string
+from .kit import array, boolean, enum, integer, obj, schema, selector, step_id, step_ids, string
 from .registry import define, example
 
 VIEWS = ("iso", "front", "back", "top", "bottom", "left", "right")
@@ -152,6 +152,21 @@ def _extra_render(args, problems):
             problems.append("highlight needs faces and / or edges (selectors)")
 
 
+def _extra_look(args, problems):
+    """look's names, from display_settings' own lists."""
+    from .history_tools import LOOK
+
+    look = args.get("look") or {}
+    lists = {"visual_style": LOOK["visual_style"]["enum"], "environment": LOOK["environment"]["enum"]}
+    for key, names in lists.items():
+        if look.get(key) and look[key] not in names:
+            problems.append("look.%s must be one of: %s" % (key, ", ".join(names)))
+    names = LOOK["effects"]["items"]["enum"]
+    for name in look.get("effects") or ():
+        if name not in names:
+            problems.append("look.effects takes: %s (not %s)" % (", ".join(names), name))
+
+
 define(
     "render",
     "Render",
@@ -183,11 +198,20 @@ define(
             ),
             "edges": boolean("draw the edges (software renderer)", default=True),
             "renderer": enum(("auto", "window", "software"), default="auto"),
+            "look": obj(  # (names checked by _extra_look: their lists are in one schema only)
+                {
+                    "visual_style": string(),
+                    "environment": string(),
+                    "effects": array(string()),
+                },
+                description="for this picture only, in the window: names as in display_settings; "
+                "handsome: Photo Booth with object_shadow, ambient_occlusion",
+            ),
         }
     ),
     changes=False,
     needs=("design",),
-    extra=_extra_render,
+    extra=lambda args, problems: (_extra_render(args, problems), _extra_look(args, problems)),
     examples=[
         example({}, "an iso picture of the whole design, 800 x 600"),
         example(
