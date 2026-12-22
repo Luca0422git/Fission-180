@@ -947,6 +947,13 @@ class _OverlayTitleWatcher(QtCore.QObject):
                     and child.metaObject().className() == "Gui::OverlayTitleBar"
                 ):
                     self.flatten(child)
+            elif event.type() == QtCore.QEvent.Show and obj is _state.get("right_overlay"):
+                # FreeCAD shows its panel again when it likes: not over Home, nor a sketch's
+                # palette over another design
+                from . import behind
+
+                if behind._state["panel"]:
+                    QtCore.QTimer.singleShot(0, behind.follow)
         except Exception as exc:
             warn("interface: %s" % exc)
         return False
