@@ -251,7 +251,8 @@ def body_hidden():
 
 
 def bore_polyline():
-    p = r.grid_pitch()
+    # (the view is closer than in the hexagon's sketch by now: what is drawn first is shown whole)
+    p = S["pitch"] = r.grid_pitch()
     S["first"] = r.polyline([V(x * p, y * p, 0) for x, y in ((0, 1), (1, 1), (1, 3), (0, 3))])
 
 
