@@ -1247,6 +1247,52 @@ def blank(obj, base_shape=None):
     )
 
 
+def crest_bands(obj):
+    """The surfaces the crest of a modeled Thread step lies on (_onto_bands' `bands`), [] for a
+    thread with one face per turn."""
+    if not one_face_of(obj):
+        return []
+    designation, cylinders, spans = _recorded(obj, obj.BaseFeature.Shape)
+    kinds = []
+    for c, (z0, z1) in zip(cylinders, spans):
+        wanted = thread_class_for(designation.standard, obj.ThreadClass, c.internal)
+        parts(
+            c,
+            designation,
+            z0,
+            z1,
+            obj.LeftHanded,
+            wanted,
+            obj.FromEnd,
+            True,
+            offsets(obj),
+            one_face=True,
+            report=kinds,
+        )
+    return [band for kind in kinds if kind for band in kind]
+
+
+def tidied(shape, steps):
+    """`shape`, a part whose grooves were cut again (fillet_robust), with the crest of each
+    modeled thread of `steps` as the Thread step has it: one face on a surface of its own. Left
+    as pieces of a cylinder, the next Refine merged them into one cylinder face that went
+    round six times: a cylinder is round only once, so that face lay over itself, and later
+    steps went wrong without a word (an M20 bolt chamfered after its thread: a slot across it
+    took nothing away, 2026-12-22)."""
+    bands = [band for step in steps for band in crest_bands(step)]
+    if not bands:
+        return shape
+    done = _join(_onto_bands(shape, bands))
+    if (
+        done.isNull()
+        or not done.isValid()
+        or len(done.Solids) != len(shape.Solids)
+        or abs(done.Volume - shape.Volume) > 1e-6 * abs(shape.Volume)
+    ):
+        return shape
+    return done.Solids[0] if shape.ShapeType == "Solid" and done.ShapeType != "Solid" else done
+
+
 def grooves(obj, base_shape=None):
     """What a modeled Thread step cuts out of the part under it (blank()): its own cutting
     solids, one for each threaded face, as build() makes them. (The difference "blank minus
@@ -1281,6 +1327,21 @@ def grooves(obj, base_shape=None):
         if tool is not None:
             tools.append(tool)
     return tools
+
+
+def cut_diameters(obj):
+    """[(inside?, major, minor)] of the threads a modeled Thread step cut, as they are (its
+    class, its faces moved): the major one is a hole's grooves' bottom or a shaft's crests. A
+    taper thread is left out (it has other ones at every height)."""
+    found = []
+    for lay in layouts(obj):
+        if lay.grow:
+            continue
+        radii = [radius for radius, _z in lay.corners]
+        root = max(radii) if lay.internal else min(radii)
+        small, large = sorted((2.0 * lay.crest, 2.0 * root))
+        found.append((lay.internal, large, small))
+    return found
 
 
 def slack(obj):

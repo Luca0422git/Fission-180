@@ -73,9 +73,8 @@ class PressPullFeature:
                 )
         notes = []
         pieces = []
-        obj.Shape = core.press_pull(
-            base_obj.Shape, faces, obj.Distance.Value, refine=obj.Refine, report=notes,
-            pieces=pieces,
+        obj.Shape = _press_pull(
+            base_obj.Shape, faces, obj.Distance.Value, obj.Refine, notes, pieces
         )
         if pieces and obj.Distance.Value < 0:
             self.tool = pieces[0]  # body coordinates; not saved (dumps() keeps nothing)
@@ -92,6 +91,66 @@ class PressPullFeature:
 
     __getstate__ = dumps
     __setstate__ = loads
+
+
+_LAST = {}  # the last job that ran outside: the preview's result is the step's, too
+
+
+def _press_pull(base, faces, distance, refine, notes, pieces):
+    """core.press_pull, with a time limit where the kernel may not come back
+    (kernel_limit.py). Raises PressPullError in plain words."""
+    from . import kernel_limit
+
+    if abs(distance) < core.TOL or not kernel_limit.heavy(faces):
+        return core.press_pull(base, faces, distance, refine, notes, pieces)
+    last = _LAST.get("job")
+    if not (
+        last is not None
+        and last["base"].isSame(base)
+        and last["how"] == (distance, bool(refine))
+        and len(last["faces"]) == len(faces)
+        and all(a.isSame(b) for a, b in zip(last["faces"], faces))
+    ):
+        last = {"base": base, "faces": list(faces), "how": (distance, bool(refine))}
+        last.update({"error": "", "shapes": None, "notes": []})
+        try:
+            got = kernel_limit.run(
+                "press_pull",
+                [base] + list(faces),
+                {"distance": distance, "refine": bool(refine)},
+                "Moving the faces. This shape takes the geometry kernel a while.",
+            )
+        except kernel_limit.Cancelled:
+            raise core.PressPullError(
+                "Cancelled: the faces were not moved. Change the distance or the faces, or "
+                "press OK to work it out again."
+            )
+        except kernel_limit.TooLong:
+            last["error"] = _TOO_LONG % kernel_limit.LIMIT_S[0]
+        except kernel_limit.Refused as exc:
+            last["error"] = str(exc) or _GAVE_UP
+        else:
+            if got is None:  # no other program: here, as it always was
+                return core.press_pull(base, faces, distance, refine, notes, pieces)
+            last["notes"], last["shapes"] = got[0].get("notes") or [], got[1]
+        _LAST["job"] = last
+    if last["error"]:
+        raise core.PressPullError(last["error"])
+    notes.extend(last["notes"])
+    pieces.extend(last["shapes"][1:])
+    return last["shapes"][0].copy()
+
+
+_WHAT_TO_DO = (
+    " Change the step that made these faces instead. If they are a thread: a thread made with "
+    "the Thread tool (Modeled) can be offset; for a tapped hole, drill it plain at the tap "
+    "drill size and put a modeled Thread on it."
+)
+_TOO_LONG = (
+    "The geometry kernel did not get these faces moved within %.0f seconds, so nothing was "
+    "changed." + _WHAT_TO_DO
+)
+_GAVE_UP = "The geometry kernel could not move these faces, so nothing was changed." + _WHAT_TO_DO
 
 
 KINDS = ("PressPull", "OffsetFace")  # Offset Face (Modify menu) is the same step

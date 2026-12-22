@@ -74,7 +74,9 @@ define(
     "fillet's radius becomes distance). offset_type (faces): automatic (default), new (a new "
     "Press Pull step), modify (change the extrude that made the faces, no new step). "
     "offset_face: true makes it an Offset Face step (SOLID > MODIFY > Offset Face: the "
-    "same move of faces, named so in the timeline).",
+    "same move of faces, named so in the timeline). The faces of a modeled thread (all, or its "
+    "flanks alone) are moved by its Thread step itself, no new step: the clearance of a printed "
+    "thread.",
     schema(
         {
             "faces": kit.selector("the faces to move"),
