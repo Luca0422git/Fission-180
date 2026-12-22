@@ -66,10 +66,13 @@ edit, Cancel; the first one save and open too).
   top, or one arc drawn over it, count as two. A dome is half a ball within 0.02 %.
 - **G-70, one or two rails between profiles that turn**: exact now (3926.990 against 3926.991 mm3; it was
   3889), and every surface loft along rails. Lofts made before keep their shape. AI rules 11.
+- Found while testing that: with straight profiles, or a rail that arrives along a profile's plane, a loft with rails
+  could ripple (up to 0.7 mm off its rail; three rails had this since they were built). Fixed.
 - **Tangency Weight with Interior Rails / Points** works: the patch goes through them and the weight shapes
   the rest.
 - **The volume of a patch with weight 0.1** is right in Measure and Properties (it was 0.3 % off).
 - Checks: `loft_surface_parity_check` `rails_to_a_point`, `one_and_two_rails_that_turn`,
+  `straight_profiles_and_rails`, `rails_that_end_along_the_profile`,
   `patch_weight_with_interior`, `patch_weight`.
 
 ## Left, and why

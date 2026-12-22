@@ -74,6 +74,8 @@ Undo, save and open again, each result measured (volume, area, box, valid).
 - **Stitch over a gap one can see**: the gap gets a narrow face, so the solid is really closed (6300 mm3 for a
   lid 0.5 above its box; it was 6100). Older Stitch steps keep their shape. Check: `open_lists_check`
   `stitch_over_a_gap`.
+- **Unstitch of a whole solid** could not be finished since the new warning about a cut that takes the whole body: it
+  took the six surfaces for nothing. Met on the way; check: scenario `surface_stitch`.
 - **"step None (sf_flange_edit) failed"**: the refusal names the step that was edited.
 
 ## Left, and why

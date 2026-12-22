@@ -135,8 +135,8 @@ def _converged(shape, measure, plain):
                 break
             if time.perf_counter() - began > SLOW_S:
                 break
-            last = value
-            if k == 1:
+            unsettled, last = apart(value, last), value
+            if k == 1 and unsettled > WRONG_WAY / 2.0:  # (less: a thread, 3e-7, is as it is)
                 try:
                     other = cut(COUNTS[0], True)
                     if apart(other[0], value) > WRONG_WAY:
