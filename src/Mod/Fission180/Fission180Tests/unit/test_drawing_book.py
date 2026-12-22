@@ -190,6 +190,27 @@ class BalloonLayoutTests(unittest.TestCase):
         middle = sum(x for x, _y in spots) / 6.0
         self.assertAlmostEqual(middle, 115.0, delta=1.0)  # centred on the side
 
+    def test_no_two_leaders_cross(self):
+        # (a welded frame: the parts of its left side sent their balloons to three sides, and
+        # the leaders of 1 and 4 and of 2 and 5 crossed: drawing workflows 2026-12-22)
+        def cross(a, b, c, d):
+            def side(p, q, r):
+                return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+            return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+        crowds = [
+            [(102, 101 + i) for i in range(8)] + [(101 + i, 102) for i in range(8)],
+            [(101, 132), (103, 133), (105, 131), (104, 128), (110, 133.5), (102, 126)],
+        ]
+        for anchors in crowds:
+            spots = core.balloon_layout((100.0, 100.0, 200.0, 134.0), anchors)
+            pairs = list(zip(anchors, spots))
+            for i, (a, b) in enumerate(pairs):
+                for c, d in pairs[i + 1 :]:
+                    self.assertFalse(cross(a, b, c, d), (a, b, c, d))
+            self.assertEqual(len(set(spots)), len(anchors))
+
     def test_spread(self):
         self.assertEqual(core.spread([], 0, 10, 2), [])
         self.assertEqual(core.spread([1.0, 5.0, 9.0], 0, 10, 2), [1.0, 5.0, 9.0])

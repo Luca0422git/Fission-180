@@ -348,7 +348,7 @@ TITLE_W = 180.0
 TITLE_ROW = 9.0
 TITLE_H = 4 * TITLE_ROW
 TITLE_CELLS = (
-    ("Title", "TITLE", 0.0, 27.0, 120.0, 9.0, 5.0),
+    ("Title", "TITLE", 0.0, 27.0, 120.0, 9.0, 4.0),
     ("PartNumber", "PART NUMBER", 120.0, 27.0, 60.0, 9.0, 3.5),
     ("Description", "DESCRIPTION", 0.0, 18.0, 120.0, 9.0, 3.5),
     ("Material", "MATERIAL", 120.0, 18.0, 60.0, 9.0, 3.5),
@@ -1384,11 +1384,14 @@ TABLE_CHAR = 0.66  # a letter's width, as a share of the text height (osifont: 0
 
 
 def fitted_columns(rows, columns=PARTS_COLUMNS, text=TABLE_TEXT):
-    """The columns with each width grown to fit its longest text (and 1.5 mm each side)."""
+    """The columns with each width grown to fit its longest text (and 1.5 mm each side) and
+    its caption (1 mm each side: "K-FACTOR" ran over its column)."""
     out = []
     for key, caption, width in columns:
         longest = max([len(str(row.get(key, ""))) for row in rows] + [0])
-        need = longest * text * TABLE_CHAR + 3.0
+        need = max(
+            longest * text * TABLE_CHAR + 3.0, len(caption) * text * TABLE_CHAR + 2.0
+        )
         out.append((key, caption, max(width, round(need, 1))))
     return tuple(out)
 
@@ -1437,6 +1440,16 @@ def table_layout(rows, columns=PARTS_COLUMNS, header_at_bottom=False, text=TABLE
         texts.append((x + w / 2.0, y, text, caption, "middle"))
         x += w
     return {"width": width, "height": height, "lines": lines, "texts": texts}
+
+
+def corner_inside(frame, corner, size):
+    """Where the top left corner of a table of `size` (w, h) clicked at `corner` goes so that
+    the table lies inside `frame` (x0, y0, x1, y1): the click, unless the table would hang
+    off the sheet there. A table bigger than the frame keeps its top left corner in sight."""
+    x0, y0, x1, y1 = frame
+    x = max(x0, min(corner[0], x1 - size[0]))
+    y = min(y1, max(corner[1], y0 + size[1]))
+    return x, y
 
 
 def table_svg(layout):
@@ -1554,7 +1567,8 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
     anchor that has room: a side is passed over when another view (`blocked`, rectangles)
     or the edge of `area` is nearer than a balloon needs. Along a side the balloons keep
     the order of their anchors (so the leaders do not cross) and at least `size` between
-    their middles. With no free side at all the nearest side is used all the same."""
+    their middles. With no free side at all the nearest side is used all the same. Two leaders
+    that would still cross (of different sides) change places."""
     x0, y0, x1, y1 = box
     need = gap + size / 2.0 + 1.0
     strips = {
@@ -1597,6 +1611,32 @@ def balloon_layout(box, anchors, blocked=(), area=None, gap=BALLOON_GAP, size=BA
                 spots[i] = (value, y0 - gap)
             else:
                 spots[i] = (value, y1 + gap)
+    return _uncrossed(anchors, spots)
+
+
+def _cross(a, b, c, d):
+    """The lines a-b and c-d cross (between their ends)."""
+
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+
+def _uncrossed(anchors, spots):
+    """The same spots, given out so that no two leaders cross. Two crossing lines that swap
+    their ends get shorter together, so this comes to an end."""
+    spots = list(spots)
+    count = len(spots)
+    for _ in range(count * count + 1):
+        moved = False
+        for i in range(count):
+            for j in range(i + 1, count):
+                if _cross(anchors[i], spots[i], anchors[j], spots[j]):
+                    spots[i], spots[j] = spots[j], spots[i]
+                    moved = True
+        if not moved:
+            break
     return spots
 
 

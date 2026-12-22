@@ -223,6 +223,14 @@ class Job:
         self.menu("TEXT", "Hole and Thread Note")
         self.click(view, *on)
         self.place(*at)
+        self.step(
+            "noted",
+            lambda: h.check(
+                "%s: hole note made" % self.name,
+                getattr(d.panel(), "made", 0) == 1,
+                (d.panel() and d.panel().message.text(), on),
+            ),
+        )
         self.step("end_note", lambda: d.panel() and d.key(QtCore.Qt.Key_Escape), 1)
 
     def centerline(self, view, first, second):

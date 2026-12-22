@@ -3,7 +3,7 @@
 order wanted, click where the table's top left corner goes. Double-click a table: the same
 dialog with its columns."""
 
-from . import drawing_configtable, drawing_ui
+from . import drawing_configtable, drawing_tools, drawing_ui
 from .compat import QtCore, QtWidgets
 from .drawing_ui import DrawingPanel
 
@@ -58,12 +58,15 @@ class ConfigurationTablePanel(DrawingPanel):
         if self._closed or self.table is not None:
             return
         self.clear_overlay()
-        w, h = drawing_configtable.size_for(self.page.Document, self.chosen(), self.page)
+        w, h = size = drawing_configtable.size_for(self.page.Document, self.chosen(), self.page)
+        point = drawing_tools.corner_inside(self.page, point, size)
         self.overlay_rect(point[0], point[1], point[0] + w, point[1] - h)
 
     def on_press(self, point, event):
         if self.table is not None:
             return True
+        size = drawing_configtable.size_for(self.page.Document, self.chosen(), self.page)
+        point = drawing_tools.corner_inside(self.page, point, size)
         self.table = drawing_configtable.add(self.page, self.chosen(), point)
         self.clear_overlay()
         self.say("Change the columns, then OK.")

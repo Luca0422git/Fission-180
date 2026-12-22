@@ -21,13 +21,12 @@ import math
 
 import FreeCAD as App
 
-from . import drawing, drawing_settings, flatpattern
+from . import drawing, drawing_settings, drawing_tools, flatpattern
 from . import drawing_core as core
 
 TYPE = "BendTable"
 NOTE_TYPE = "BendNote"
 NOTE_SIZE = 3.5  # mm on the paper, like the drawing's other text
-IDENTIFIER_GAP = 10.0  # mm on the paper at least between two bend identifiers
 COLUMNS = (
     ("Item", "BEND ID", 16.0),
     ("Direction", "DIRECTION", 22.0),
@@ -109,8 +108,9 @@ def layout_of(table):
 
 
 def add_bend_table(page, view, top_left):
-    """The bend table of the flat pattern `view` shows, its top left corner at `top_left`,
-    and the bend identifiers on the view. Raises drawing.DrawingError."""
+    """The bend table of the flat pattern `view` shows, its top left corner at `top_left`
+    (None: on empty paper; it lay on the view), and the bend identifiers beside the view.
+    Raises drawing.DrawingError."""
     fp = flat_of(view)
     if fp is None:
         raise drawing.DrawingError("Pick a view of a flat pattern (it shows its bends).")
@@ -128,23 +128,30 @@ def add_bend_table(page, view, top_left):
     drawing._add(table, "App::PropertyString", "Fission180Rows", json.dumps(rows))
     layout = layout_of(table)
     table.Symbol = core.table_svg(layout)
+    if top_left is None:
+        top_left = drawing_tools.free_corner(
+            page, (layout["width"], layout["height"]), skip=(table.Name,)
+        )
     table.X = top_left[0] + layout["width"] / 2.0
     table.Y = top_left[1] - layout["height"] / 2.0
-    balloons = []
-    # each identifier just above the flat, over its bend (offsets in the view's own units)
+    # each identifier beside the flat, on the side nearest its bend, none on another and no two
+    # leaders crossing (as the parts list's balloons: they stood in one row above the flat, their
+    # leaders over one another)
+    anchors = [
+        drawing.local_to_page(view, _middle(_centre_local(view, fp, bend))) for bend in _ordered(fp)
+    ]
+    area = core.frame_rect(drawing.standard_of(page), drawing.sheet_of(page))
+    blocked = drawing_tools.taken(page, skip=(view.Name,))
+    spots = core.balloon_layout(drawing.view_rect(view), anchors, blocked, area)
+    x, y = drawing.view_position(view)
     scale = drawing.scale_of(view) or 1.0
-    top = _half_height(view, fp) + 12.0 / scale
-    _x, y = drawing.view_position(view)
-    taken = []
-    for row, anchor in zip(rows, bend_anchors(view, fp)):
-        # (wave 8: two bends with their middles one above the other, a tray's front and
-        # back, put their identifiers on one another: the next one moves aside)
-        sx = anchor[0]
-        while any(abs(sx - other) < IDENTIFIER_GAP / scale for other in taken):
-            sx += IDENTIFIER_GAP / scale
-        taken.append(sx)
-        spot = (sx, y + top)
-        balloons.append(drawing.add_balloon(view, anchor, spot, row["Item"]))
+    balloons = [
+        # (offsets in the view's own units)
+        drawing.add_balloon(
+            view, anchor, (x + (spot[0] - x) / scale, y + (spot[1] - y) / scale), row["Item"]
+        )
+        for row, anchor, spot in zip(rows, bend_anchors(view, fp), spots)
+    ]
     return table, balloons
 
 
@@ -164,6 +171,11 @@ def _centre_local(view, fp, bend):
         p = place.multVec(App.Vector(x, y, 0.0))
         out.append(core.to_view(axes, centre, (p.x, p.y, p.z)))
     return out
+
+
+def _middle(ends):
+    (x1, y1), (x2, y2) = ends
+    return (x1 + x2) / 2.0, (y1 + y2) / 2.0
 
 
 def _to_segment(p, a, b):
@@ -299,10 +311,14 @@ def _refresh_table(page):
             continue
         ox, oy = anchor[0] - x, anchor[1] - y
         if abs(balloon.OriginX.Value - ox) > 1e-6 or abs(balloon.OriginY.Value - oy) > 1e-6:
-            aside = balloon.X.Value - balloon.OriginX.Value  # (moved aside: add_bend_table)
+            aside = balloon.X.Value - balloon.OriginX.Value
+            above = balloon.Y.Value - balloon.OriginY.Value
             balloon.OriginX = ox
             balloon.OriginY = oy
-            balloon.X = ox + aside
+            if abs(above) >= abs(aside):  # (it stays beside the flat, along with its bend)
+                balloon.X = ox + aside
+            else:
+                balloon.Y = oy + above
             changed = True
     return changed
 
@@ -319,17 +335,3 @@ def _old_height(table):
         return layout_of(table)["height"]
     except Exception:
         return 0.0
-
-
-def _half_height(view, fp):
-    """How far the flat reaches up the view from its centre (the view's own units)."""
-    axes = drawing.axes_of(view)
-    centre = drawing.centre_of(view)
-    bb = fp.Shape.BoundBox
-    place = fp.getGlobalPlacement()
-    reach = 0.0
-    for x in (bb.XMin, bb.XMax):
-        for yy in (bb.YMin, bb.YMax):
-            p = place.multVec(App.Vector(x, yy, 0.0))
-            reach = max(reach, abs(core.to_view(axes, centre, (p.x, p.y, p.z))[1]))
-    return reach

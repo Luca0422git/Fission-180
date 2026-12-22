@@ -235,6 +235,13 @@ def add_hole_table(page, view, origin_anchor, corner):
     return table
 
 
+def size_for(page, view, origin_anchor):
+    """(w, h) of the table the holes of `view` would get (before it is placed)."""
+    rows = work_out(view, origin_anchor)[0]
+    layout = core.table_layout(rows, columns=COLUMNS, text=drawing_settings.table_text(page))
+    return layout["width"], layout["height"]
+
+
 def refresh(page):
     """Every hole table of a sheet follows the design: its rows and its tags (holes added,
     moved, resized, taken away; the origin on its corner). True when one changed."""

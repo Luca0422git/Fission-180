@@ -8,7 +8,11 @@ A  TEXT > Hole and Thread Note: a click on empty paper and one on the plate's st
    "⌀10.00 THRU" with its arrow on the hole's circle; OK closes the dialog.
 B  Ctrl+Z takes the note away (one undo step), Ctrl+Y brings it back.
 C  The hole made 12 across in the design (by script, one undo step): the note says ⌀12.00.
+D  Two holes noted in one go, then Esc: both notes stay, one Ctrl+Z takes both back; Cancel leaves
+   nothing.
 """
+
+from PySide import QtCore
 
 from Fission180Tests.gui import drawing2_steps as w
 from Fission180Tests.gui import drawing_input as d
@@ -111,12 +115,62 @@ def c_followed():
     h.check("the note follows the hole: ⌀12.00 THRU", text(notes()[0]) == [DIA + "12.00 THRU"])
 
 
+# -- D ------------------------------------------------------------------------------------------
+def d_place():
+    w.move(-45.0, -35.0)
+    w.click(-50.0, -40.0)
+
+
+def d_second():
+    p = d.panel_of("HoleNotePanel")
+    said = p.message.text() if p is not None else "closed"
+    h.check("the command stays for the next hole", p is not None and not said, said)
+    w.click(*w.hole_top(w.HOLE2))
+
+
+def d_place_second():
+    w.move(45.0, -35.0)
+    w.click(50.0, -40.0)
+
+
+def d_both():
+    h.check("two notes in one go", len(notes()) == 3, notes())
+    d.key(QtCore.Qt.Key_Escape)
+
+
+def d_kept():
+    # (Esc took the note just placed away without a word: drawing workflows 2026-12-22)
+    h.check("Esc ends the command", d.panel() is None, d.panel())
+    h.check("Esc keeps the notes placed", len(notes()) == 3, notes())
+    d.undo()
+
+
+def d_undone():
+    h.check("one Ctrl+Z takes the command back", len(notes()) == 1, notes())
+
+
+def d_cancel():
+    w.click(60.0, -45.0)
+    h.check("a note before Cancel", len(notes()) == 2, notes())
+    d.cancel()
+
+
+def d_cancelled():
+    h.check("Cancel leaves none of them", len(notes()) == 1, notes())
+
+
+def d_pick():
+    w.click(*w.hole_top(w.HOLE1))
+
+
 h.run(
     "drawing_hole_note",
     [w.new_design("Holes")]
     + w.sheet_steps()
     + [d.wait_geometry(1500)]
     + [a_command, a_paper, a_paper_refused, a_line_refused, a_place, a_made, a_closed]
-    + [b_undone, b_redone, c_change, c_followed],
+    + [b_undone, b_redone, c_change, c_followed]
+    + [a_command, d_pick, d_place, d_second, d_place_second, d_both, d_kept, d_undone]
+    + [a_command, d_pick, d_cancel, d_cancelled],
     paced_by="state",
 )

@@ -249,29 +249,9 @@ def _view_info(view):
 
 def _blocked(page, skip=()):
     """Rectangles on the sheet something already covers (views, tables, the title block)."""
-    from ... import drawing, drawing_core, drawing_tools
+    from ... import drawing_tools
 
-    rects = []
-    for view in drawing.all_views(page):
-        if view.Name in skip or not getattr(view, "Visibility", True):
-            continue
-        try:
-            rects.append(drawing.view_rect(view))
-        except Exception:
-            pass
-    for obj in drawing.annotations(page):
-        try:
-            if drawing_tools._is_table(obj):
-                rects.append(drawing_tools.table_rect(obj))
-        except Exception:
-            pass
-    if getattr(page, "Fission180TitleBlock", False):
-        rects.append(
-            drawing_core.title_block_rect(
-                drawing.standard_of(page), drawing.sheet_of(page), drawing.layout_of(page)
-            )
-        )
-    return rects
+    return drawing_tools.taken(page, skip)
 
 
 def _place_free(view, page, prefer=None):
@@ -2044,10 +2024,7 @@ def add_drawing_annotation(ctx, args):
                 "%s does not show a flat pattern: a bend table needs a flat pattern view "
                 "(create_drawing or add_drawing_view with flat_pattern)." % view.Label
             )
-        x0, _y0, _x1, y1 = drawing_core.drawing_area(
-            drawing.standard_of(page), drawing.sheet_of(page), layout=drawing.layout_of(page)
-        )
-        at = args.get("at", (x0 + 4.0, y1 - 4.0))
+        at = args.get("at")  # (none: on empty paper)
         table, balloons = _change(
             ctx, lambda: flatpattern_drawing.add_bend_table(page, view, at), doc
         )

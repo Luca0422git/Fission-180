@@ -22,6 +22,7 @@ from . import (
     drawing_cut,
     drawing_exploded,
     drawing_settings,
+    drawing_tools,
     log,
     os_files,
     taskui,
@@ -3445,6 +3446,7 @@ class TablePanel(DrawingPanel):
             self._use(view)
             return True
         try:
+            point = drawing_tools.corner_inside(self.page, point, self.layout_size)
             self.table, balloons = drawing.add_parts_list(self.page, self.view, point)
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
@@ -3477,6 +3479,7 @@ class TablePanel(DrawingPanel):
             return
         self.clear_overlay()
         w, h = self.layout_size
+        point = drawing_tools.corner_inside(self.page, point, self.layout_size)
         self.overlay_rect(point[0], point[1], point[0] + w, point[1] - h)
 
     def accept(self):
