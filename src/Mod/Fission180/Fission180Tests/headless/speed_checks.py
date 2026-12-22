@@ -56,11 +56,11 @@ def _boxes_agree(answer, run):
         seams = [
             e
             for e in shape.Edges
-            if e.Degenerated or any(e.isSeam(f) for f in shape.ancestorsOfShape(e, Part.Face))
+            if e.Degenerated or any(e.isSeam(f) for f in shape.ancestorsOfType(e, Part.Face))
         ]
         if (row["faces"], row["edges"]) != (len(shape.Faces), len(shape.Edges) - len(seams)):
             problems.append("%s counts %s" % (body.Label, row))
-        if row.get("valid") is not bool(shape.isValid()):
+        if row.get("valid", True) is not bool(shape.isValid()):
             problems.append("%s valid %s" % (body.Label, row.get("valid")))
     return "; ".join(problems) or None
 
