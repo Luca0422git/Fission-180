@@ -36,6 +36,7 @@ the thread does: negative makes it looser).
 """
 
 import FreeCAD as App
+import Part
 
 from . import selectors
 from .core import _EDIT_PROPS, _PLANE_ROLE, Builder, BuildError
@@ -194,6 +195,14 @@ def op_hole_at(self, step):
     names = selectors.select(base.Shape, step["face"], "faces")
     if len(names) != 1:
         raise BuildError("hole_at %r: 'face' must select one face" % step["id"])
+    given = App.Vector(*step["at"])
+    away, points, _info = base.Shape.getElement(names[0]).distToShape(Part.Vertex(given))
+    if away > 0.01:
+        # (a point inside another hole went to that hole's rim without a word)
+        self.notes.append(
+            "at [%s] is not on the picked face: the hole is at the nearest point of it, [%s]."
+            % tuple(", ".join("%.4g" % (v + 0.0) for v in p) for p in (given, points[0][0]))
+        )
     refs = []
     for ref in step.get("references", []):
         edges = selectors.select(base.Shape, ref["edge"], "edges")

@@ -14,7 +14,7 @@ import base64
 import copy
 import time
 
-from .. import bridge_core, geometry_facts, progress
+from .. import bridge_core, geometry_facts, overlap_facts, progress
 from ..executor import UserError, json_result
 from . import action
 
@@ -892,14 +892,20 @@ def check_design(ctx, args):
         if len(solid) >= 2:
             progress.step("looking for bodies that overlap (%d bodies)" % len(solid))
             try:
-                pairs = analysis.interference([(b.Label, bodies.global_shape(b)) for b in solid])
-                overlap = [{"body1": a, "body2": b, "volume_mm3": _r(v)} for a, b, v, _s in pairs]
+                shapes = [bodies.global_shape(b) for b in solid]
+                pairs = analysis.interference(list(zip([b.Label for b in solid], shapes)))
+                overlap = overlap_facts.add(pairs, solid, shapes)
             except Exception as exc:
                 warnings.append("Interference could not be checked: %s" % exc)
             for pair in overlap:
                 problems.append(
-                    "Bodies %s and %s overlap by %.6g mm3."
-                    % (pair["body1"], pair["body2"], pair["volume_mm3"])
+                    "Bodies %s and %s overlap by %.6g mm3%s."
+                    % (
+                        pair["body1"],
+                        pair["body2"],
+                        pair["volume_mm3"],
+                        overlap_facts.words(pair),
+                    )
                 )
     others = []
     for obj in doc.Objects:

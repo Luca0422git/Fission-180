@@ -1095,8 +1095,110 @@ def _refers_to_design(text):
     return has(text, "this", "it", "my", "the part", "the bracket", "the body", "existing")
 
 
+_THIN_METAL = (
+    r"(?<![0-9.])[0-6](?:\.\d+)?\s?mm (?:\w+ )?(?:steel|stainless|aluminium|brass|copper|sheet)"
+)
+
+
+_A_THING = r"^\s*(?:please )?(?:make |create |design |model |build )?(?:me )?an? "
+
+
+def _bent_from_sheet(text):
+    """ "a U-channel of 2 mm aluminium with cut-outs across the bends": thin metal and a word
+    for a bent part, without the words sheet metal (it was answered with "one change: bend")."""
+    bent = has(text, "bend", "bends", "bent", "hem", "hems", "hemmed", "chassis", "u channel")
+    cut = has(text, "mill*", "machin*", "cnc", "turned", "3d print*")  # (from a block)
+    return bool(bent and not cut and re.search(_THIN_METAL, text))
+
+
+def _new_beside(text, facts, target):
+    """The request describes a part of its own ("a chassis 160 x 100 x 40 mm ..."), whatever
+    is open: its sizes are given and nothing in it points at the design."""
+    chosen = bool(target) and (target.get("selected") or not sizes_given(text))
+    return (
+        not chosen
+        and sizes_given(text)
+        and bool(re.match(_A_THING, text))
+        and not _refers_to_design(text)
+    )
+
+
+def _sheet_details(text):
+    """The steps of a new sheet metal part after its base, in the order they are made: only
+    what the request speaks of has no "when"."""
+
+    def when(words, otherwise):
+        return None if has(text, *words) else otherwise
+
+    lines = ("along a line", "along lines", "bend line*")
+    across = has(text, "across the bend*", "across its bend*", "across a bend*", "over the bend*")
+    steps = [
+        _step("bend", "bends along sketch lines", when=when(lines, "when it is bent along lines")),
+        _step(
+            "hem",
+            "safe, stiff edges folded back (it curls over the side the picked edge is on)",
+            when=when(("hem", "hems", "hemmed", "safe edge*"), "for safe or stiff edges"),
+        ),
+    ]
+    holes = ("hole", "holes", "countersunk", "countersink*", "screw*", "tapped", "mounting")
+    steps.append(
+        _step(
+            "hole",
+            "screw holes, all from one sketch on the wall's face",
+            when=when(holes, "for screw holes"),
+        )
+    )
+    cuts = ("cut out*", "cutout*", "vent*", "slot", "slots", "opening*", "connector*", "window*")
+    if across:
+        steps += [
+            _step(
+                "unfold",
+                "lay the bends flat (the answer says where each lies); the cuts across them "
+                "are drawn there",
+            ),
+            _step("extrude", "cut them, through all, while it is flat", {"operation": "cut"}),
+            _step("refold", "fold it back up with the cuts"),
+        ]
+    else:
+        steps.append(
+            _step(
+                "extrude",
+                "cut-outs and vents, each wall's from one sketch (rows with rectangular_pattern); "
+                "a cut across a bend: unfold, cut, refold",
+                {"operation": "cut"},
+                when=when(cuts, "for cut-outs"),
+            )
+        )
+    return steps
+
+
+def _second_sheet(text):
+    """The steps of a lid or cover beside the first part, when the request has one."""
+    if not has(text, "lid", "lids", "cover", "covers", "two part*", "two halves"):
+        return []
+    return [
+        _step(
+            "new_component",
+            "the lid, a part of its own (a component has one flat pattern)",
+            {"label": "Lid"},
+        ),
+        _step(
+            "flange",
+            "the lid's plate from a sketch over the box, then its edges down: leave it wider than "
+            "the box by the sheet, the play and most of the bend radius each side (a round bend "
+            "over a sharp corner)",
+            {"kind": "base"},
+        ),
+        _step("check_design", "the lid and the box must not overlap (it says where)"),
+    ]
+
+
 def _route_sheet(text, facts, target):
     solids = (facts or {}).get("solids") or []
+    lid = []
+    fresh = _new_beside(text, facts, target)
+    if fresh:
+        solids, target = [], None
     sheet = (
         target
         if target and target.get("sheet_metal")
@@ -1108,6 +1210,8 @@ def _route_sheet(text, facts, target):
         if target and target.get("kind") == "solid"
         else (_target_or(facts, None, "solid") if _refers_to_design(text) else None)
     )
+    if fresh:
+        existing = None
     steps = []
     notes = []
     plate = thin or existing
@@ -1139,15 +1243,31 @@ def _route_sheet(text, facts, target):
             )
     else:
         goal = "a sheet metal part and its flat pattern for the cutter"
+        if fresh and (facts or {}).get("solids"):
+            steps.append(_step("new_design", "the open design has other parts in it"))
         steps += [
             _step("sheet_metal_rule", "the sheet's thickness, bend radius and K-factor"),
             _step("create_sketch", "the outline of the base plate (or the side profile)"),
-            _step("flange", "the base plate from the sketch, then flanges on its edges"),
-            _step("bend", "bends along sketch lines", when="when it is bent along lines"),
+            _step(
+                "flange",
+                "the base plate from the sketch, then flanges on its edges, all in one call "
+                "(kind edge); an open profile of a channel in one go: kind contour",
+            ),
         ]
+        steps += _sheet_details(text)
+        lid = _second_sheet(text)
+        steps += lid
+    each = "each part" if lid else "the part"
     steps += [
-        _step("flat_pattern", "the part unfolded, with its bend lines"),
-        _step("export_flat_pattern", "the DXF the laser / waterjet cutter reads"),
+        _step(
+            "flat_pattern",
+            "%s unfolded, with its bend lines%s"
+            % (each, " (the lid too: activate goes back to the first)" if lid else ""),
+        ),
+        _step(
+            "export_flat_pattern",
+            "the DXF the laser / waterjet cutter reads" + (", a file for each part" if lid else ""),
+        ),
     ]
     return {
         "goal": goal,
@@ -1163,26 +1283,81 @@ def _route_sheet(text, facts, target):
 
 
 def _route_plastic(text, facts, target):
-    solid = _target_or(facts, target, "solid")
-    steps = [
-        _step("plastic_rule", "wall thickness, draft and the plastic's rules"),
-    ]
+    fresh = _new_beside(text, facts, target)
+    solid = None if fresh else _target_or(facts, target, "solid")
+    halves = has(
+        text, "lid", "lids", "cover", "enclosure*", "housing*", "case", "two part*", "two halves",
+        "snap fit*", "battery box", "box",
+    ) and not (solid is None and has(text, "cover") and not has(text, "box", "lid", "enclosure*"))
+
+    def when(words, otherwise):
+        return None if has(text, *words) else otherwise
+
+    steps = []
+    if fresh and (facts or {}).get("solids"):
+        steps.append(_step("new_design", "the open design has other parts in it"))
     if solid is None:
         steps += [
             _step("create_sketch", "the outline of the part"),
             _step("extrude", "the solid block"),
         ]
+    if not halves:
+        steps.append(_step("plastic_rule", "wall thickness, draft and the plastic's rules"))
+    steps.append(_step("shell", "hollow it to the wall thickness, open where it opens"))
+    if halves:
+        steps += [
+            _step(
+                "new_component",
+                "the other half, a part of its own, drawn on the parting plane and shelled from "
+                "below the same way (a flat lid needs no shell)",
+                {"label": "Lid"},
+            ),
+            _step(
+                "plastic_rule",
+                "wall thickness, draft and material, for both halves",
+                {"component": "all"},
+            ),
+        ]
     steps += [
-        _step("shell", "hollow it to the wall thickness, open where it opens"),
-        _step("lip", "where the two halves meet", when="for a two-part enclosure"),
-        _step("boss", "screw bosses", when="when it is screwed together"),
-        _step("snap_fit", "snap fits", when="when it snaps together"),
-        _step("rib", "ribs that stiffen the walls", when="for long flat walls"),
+        _step(
+            "lip",
+            "where the two halves meet: the whole inside outline of the rim in one call",
+            {"rim": "inner"},
+            when=when(("lip", "groove"), "for a two-part enclosure"),
+        ),
+        _step(
+            "boss",
+            "screw bosses on the parting plane, both halves in one call",
+            when=when(("boss", "bosses", "screw*"), "when it is screwed together"),
+        ),
+        _step(
+            "snap_fit",
+            "hooks on one half, their grooves in the other",
+            when=when(("snap*", "click*", "clip*"), "when it snaps together"),
+        ),
+        _step(
+            "web" if has(text, "web", "webs", "spoke*") else "rib",
+            "ribs that stiffen the walls",
+            when=when(("rib", "ribs", "web", "webs", "spoke*"), "for long flat walls"),
+        ),
+    ]
+    openings = ("vent*", "cut out*", "cutout*", "port", "ports", "opening*", "slot", "slots")
+    if has(text, *openings):
+        steps.append(
+            _step(
+                "extrude",
+                "openings and vents, each wall's from one sketch (rows with rectangular_pattern)",
+                {"operation": "cut"},
+            )
+        )
+    steps += [
         _step("draft", "draft on the walls so it leaves the mould"),
         _step("design_advice", "thin / thick walls, missing draft, sharp corners"),
     ]
+    if halves:
+        steps.append(_step("check_design", "the halves must not overlap (it says where)"))
     return {
-        "goal": "a plastic (moulded) part",
+        "goal": "a plastic (moulded) part" + (" in two halves" if halves else ""),
         "workspace": "design",
         "tab": "plastic",
         "steps": steps,
@@ -1610,7 +1785,7 @@ def _detect(text, facts, target):
         "folded",
         "brake form*",
         "gauge",
-    ) or (target and target.get("sheet_metal")):
+    ) or (target and target.get("sheet_metal")) or _bent_from_sheet(text):
         add("sheet", "sheet metal / cutting words")
     # (hunt of 2026-12-21: "a phone stand with a lip at the front" got the moulded part's route:
     # a word that other parts have too counts only together with another one)
@@ -1625,6 +1800,7 @@ def _detect(text, facts, target):
             "molding",
             "plastic part",
             "snap fit*",
+            "snap hook*",
             "draft angle",
         )
         or sum(1 for words in weak if has(text, *words)) > 1

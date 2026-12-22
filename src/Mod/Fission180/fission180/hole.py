@@ -1020,14 +1020,30 @@ def auto_flip(hole):
         spots = centres(hole)
     finally:
         hole.Reversed = was
+    eps = 1e-3
+    found = []
     for point, direction in spots:
         p = place.multVec(point)
         d = place.Rotation.multVec(direction)
-        eps = 1e-3
+        found.append((p, d))
         ahead = _inside(base.Shape, p + d * eps)
         behind = _inside(base.Shape, p - d * eps)
         if ahead != behind:
             return behind
+    # over a hole that is there already (its other end countersunk): the material round it
+    # tells (the countersink was cut into the air beside the part)
+    for radius in (0.5, 1.0, 2.0, 3.0, 5.0, 8.0, 13.0, 20.0):
+        for p, d in found:
+            side = d.cross(App.Vector(1, 0, 0) if abs(d.x) < 0.9 else App.Vector(0, 1, 0))
+            side.normalize()
+            ahead = behind = 0
+            for i in range(8):
+                turn = App.Rotation(d, 45.0 * i)
+                q = p + turn.multVec(side) * radius
+                ahead += _inside(base.Shape, q + d * eps)
+                behind += _inside(base.Shape, q - d * eps)
+            if ahead != behind:
+                return behind > ahead
     return False
 
 

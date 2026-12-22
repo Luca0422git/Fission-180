@@ -106,6 +106,14 @@ def plane_normal(face):
     return n.normalize() if n.Length > 0 else n
 
 
+def facing(face, n):
+    """The flat face, looking along n (faces that look opposite ways do not merge)."""
+    face = face.copy()
+    if plane_normal(face).dot(n) < 0:
+        face.reverse()
+    return face
+
+
 def thickness_at(solid, face, point=None):
     """Distance from a point of the face, straight into the material, to the far side."""
     p = point if point is not None else inner_point(face)
@@ -942,6 +950,8 @@ def _worked_wall(solid, faces, fmap, T, adj, walked, inside):
         holes.append(wire)
         worked = worked or not all(_straight_through(faces[i], n, T) for i in sides)
     if not worked:
+        worked = any(_worked_side(faces, adj, e, fmap, walked, n, T) for e in border.Edges)
+    if not worked:
         box = wall.BoundBox
         box.enlarge(1e-3)
         for face in inside:
@@ -959,9 +969,18 @@ def _worked_wall(solid, faces, fmap, T, adj, walked, inside):
     if not worked:
         return None
     limits = [border] + windows
-    filled = Part.makeFace(limits, "Part::FaceMakerBullseye").extrude(n * (-T))
+    plate = Part.makeFace(limits, "Part::FaceMakerBullseye")
     edge = Part.Compound(limits)
-    voids = [v for v in filled.cut(solid).Solids if v.distToShape(edge)[0] > 1e-4]
+    notches = [e for e in border.Edges if _worked_side(faces, adj, e, fmap, walked, n, T)]
+    if notches:  # worked holes that run into the wall's edge
+        plate = _with_far_side(solid, wall, plate, notches, n, T)
+    filled = plate.extrude(n * (-T))
+    cut_in = Part.Compound(notches) if notches else None
+    voids = [
+        v
+        for v in filled.cut(solid).Solids
+        if v.distToShape(edge)[0] > 1e-4 or (cut_in and v.distToShape(cut_in)[0] < 1e-4)
+    ]
     if not voids:
         return None
     found = Part.Compound(voids)
@@ -970,6 +989,42 @@ def _worked_wall(solid, faces, fmap, T, adj, walked, inside):
             return None
     slab = filled.cut(voids)
     return slab.Solids[0] if len(slab.Solids) == 1 and slab.isValid() else None
+
+
+def _worked_side(faces, adj, edge, fmap, walked, n, T):
+    """An edge of a wall's outline that a countersink or a counterbore cuts into: round, its
+    side a cone or a bore square to the sheet that ends inside it."""
+    if not isinstance(edge.Curve, Part.Circle) or abs(abs(edge.Curve.Axis.dot(n)) - 1) > 1e-6:
+        return False
+    sides = [i for i in adj.get(_edge_key(edge), []) if i != fmap.index and i not in walked]
+    for i in sides:
+        surface = faces[i].Surface
+        if isinstance(surface, Part.Cone):
+            return abs(abs(surface.Axis.dot(n)) - 1.0) < 1e-6
+        if is_cylinder(faces[i]):
+            return not _straight_through(faces[i], n, T)
+    return False
+
+
+def _with_far_side(solid, wall, plate, notches, n, T):
+    """The wall's outline with what the sheet's other side has more of it at the notches: a
+    countersink at the edge leaves more of the sheet standing under its mouth."""
+    top = wall.Vertexes[0].Point.dot(n)
+    cut_in = Part.Compound(notches)
+    out = plate
+    for face in solid.Faces:
+        if not is_planar(face) or abs(top - T - face.Vertexes[0].Point.dot(n)) > 1e-4:
+            continue
+        if plane_normal(face).dot(n) > -1 + 1e-6:
+            continue
+        more = face.translated(n * T).cut(plate)
+        for piece in more.Faces:
+            if piece.Area > 1e-9 and piece.distToShape(cut_in)[0] < 1e-4:
+                out = out.fuse(facing(piece, plane_normal(plate)))
+    if out is plate:
+        return plate
+    out = out.removeSplitter()
+    return out.Faces[0] if len(out.Faces) == 1 else plate
 
 
 def _slab(fmap, T):

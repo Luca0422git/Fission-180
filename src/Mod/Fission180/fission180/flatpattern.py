@@ -580,6 +580,57 @@ def _inside(inner, outer, gap=0.01):
     )
 
 
+def _throat(solid, thickness, top, bottom):
+    """The narrowest opening between two mouths (a hole countersunk from both sides), as a
+    wire inside both of them, or None."""
+    loops = []
+    for edge in solid.Edges:
+        box = edge.BoundBox
+        if box.ZMax - box.ZMin < 1e-5 and -thickness + 1e-4 < box.ZMin < -1e-4:
+            if _inside(edge, top) and _inside(edge, bottom):
+                loops.append(edge)
+    best = None
+    for group in Part.sortEdges(loops) if loops else ():
+        wire = Part.Wire(group)
+        if wire.isClosed():
+            if best is None or wire.BoundBox.DiagonalLength < best.BoundBox.DiagonalLength:
+                best = wire
+    if best is not None and all(isinstance(e.Curve, Part.Circle) for e in best.Edges):
+        first = best.Edges[0].Curve
+        if all(
+            (e.Curve.Center - first.Center).Length < 1e-6
+            and abs(e.Curve.Radius - first.Radius) < 1e-6
+            for e in best.Edges
+        ):  # (a circle in two halves, where the two cones have their seams)
+            best = Part.Wire(Part.Circle(first.Center, first.Axis, first.Radius).toShape())
+    return best
+
+
+def outline_wires(solid, thickness):
+    """(the wire the sheet is cut out along, edges only in the top's outline, edges only in the
+    underside's): a countersink at the sheet's edge has its mouth on one side only."""
+    top = unfolder.flat_top_face(solid)
+    below = _bottom_face(solid, thickness)
+    if below is None:
+        return top.OuterWire, [], []
+    up = App.Vector(0, 0, 1)
+    more = unfolder.facing(Part.Face(below.OuterWire).translated(up * thickness), up)
+    plate = unfolder.facing(Part.Face(top.OuterWire), up)
+    grows, shrinks = more.cut(plate).Area > 1e-6, plate.cut(more).Area > 1e-6
+    outline = top.OuterWire
+    if grows:
+        whole = plate.fuse(more).removeSplitter()
+        if len(whole.Faces) != 1:
+            return outline, [], []
+        outline = whole.Faces[0].OuterWire
+
+    def off(edges):
+        middles = [(e, e.valueAt((e.FirstParameter + e.LastParameter) / 2)) for e in edges]
+        return [e for e, p in middles if outline.distToShape(Part.Vertex(p))[0] > 1e-4]
+
+    return outline, off(plate.Edges) if grows else [], off(more.Edges) if shrinks else []
+
+
 def hole_wires(solid, thickness):
     """(through, up, down): the openings of a flat solid, as wires. through: what is cut out of
     the sheet, a countersunk or counterbored hole at its narrow end; up / down: what is only
@@ -591,8 +642,12 @@ def hole_wires(solid, thickness):
     for wire in top:
         facing = [i for i, w in enumerate(bottom) if _overlap(wire, w, thickness)]
         narrow = [i for i in facing if _inside(bottom[i], wire)]
+        waist = _throat(solid, thickness, wire, bottom[facing[0]]) if len(facing) == 1 else None
         if not facing:
             up.append(wire)
+        elif waist is not None:  # (both mouths are wider than the hole)
+            up.append(wire)
+            through.append(waist)
         elif narrow:
             up.append(wire)
             through.extend(bottom[i] for i in narrow if i not in used)
@@ -619,11 +674,12 @@ def dxf_profiles(fp, options=None):
     def entities(wires):
         return [_edge_entity(e, opts) for wire in wires for e in wire.OrderedEdges]
 
+    outline, only_up, only_down = outline_wires(solid, float(fp.Thickness))
     return {
-        "outer": entities([top.OuterWire]),
+        "outer": entities([outline]),
         "interior": entities(through),
-        "up": entities(up),
-        "down": entities(down),
+        "up": entities(up) + [_edge_entity(e, opts) for e in only_up],
+        "down": entities(down) + [_edge_entity(e, opts) for e in only_down],
     }
 
 
