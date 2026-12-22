@@ -166,6 +166,87 @@ def _hit_distance(shape, start, direction, reach):
     return best
 
 
+def _depth_to_part(base, points, direction, reach):
+    """How deep a rib / web goes before it lands on the part: the farthest of the points'
+    distances to it, or None when none of them finds it."""
+    hits = _hit_distances(base, points, direction, reach)
+    hits = [h for h in hits if h is not None and h > 1e-6]
+    return max(hits) if hits else None
+
+
+_FOUND = {"base": None, "reach": {}}  # the extensions of the last part looked at
+
+
+def _extension(base, starts, out, direction, depth, reach):
+    """_measured_extension, kept while the part is the same: one OK builds the tool two to
+    four times (the check, the step, a drafted web on its plain one)."""
+    numbers = [v for p in list(starts) + [out, direction] for v in (p.x, p.y, p.z)]
+    key = tuple(round(float(v), 7) for v in numbers + [depth, reach])
+    if _FOUND["base"] is None or not base.isSame(_FOUND["base"]):
+        _FOUND.update(base=base, reach={})
+    kept = _FOUND["reach"]
+    if key not in kept:
+        kept[key] = _measured_extension(base, starts, out, direction, depth, reach)
+    return kept[key]
+
+
+def _measured_extension(base, starts, out, direction, depth, reach):
+    """How far a free end runs on along `out` until it meets the part everywhere over the
+    `depth` it goes down, or None. A drafted wall leans away below the curve (every moulded
+    part): stopping where the wall is nearest left a gap under it. Only a wall that runs on
+    without a jump is followed: past a window or a step in it, another wall is not this one."""
+    count = 12
+    furthest = None
+    steps = [depth * min(0.999, max(0.001, i / float(count))) for i in range(count + 1)]
+    points = [start + direction * step for start in starts for step in steps]
+    found_all = _hit_distances(base, points, out, reach)
+    for number in range(len(starts)):
+        hits = found_all[number * len(steps) : (number + 1) * len(steps)]
+        found = [i for i, h in enumerate(hits) if h is not None]
+        if not found:
+            continue
+        nearest = min(found, key=lambda i: hits[i])
+        best = hits[nearest]
+        jump = 1.5 * depth / count + 1e-3  # (a wall leaning up to 56 degrees)
+        for way in (1, -1):
+            i, last = nearest + way, hits[nearest]
+            while 0 <= i <= count and hits[i] is not None and abs(hits[i] - last) <= jump:
+                last = hits[i]
+                best = max(best, last)
+                i += way
+        if furthest is None or best > furthest:
+            furthest = best
+    # (a hair into the wall: the samples stop just short of the depth's two ends)
+    return furthest + 0.02 if furthest is not None else None
+
+
+def _hit_distances(shape, starts, direction, reach):
+    """_hit_distance of many rays that run the same way, in one boolean (one each took 15 ms
+    on a small knob: 9 s for its three spokes)."""
+    import Part
+
+    best = [None] * len(starts)
+    if shape is None or not starts:
+        return best
+    try:
+        rays = [Part.LineSegment(p, p + direction * reach).toShape() for p in starts]
+        common = shape.common(Part.Compound(rays))
+    except Exception:
+        return [_hit_distance(shape, p, direction, reach) for p in starts]
+    for edge in common.Edges:
+        if edge.Length < 1e-9:
+            continue
+        points = [v.Point for v in edge.Vertexes]
+        for i, start in enumerate(starts):
+            w = points[0] - start
+            if (w - direction * w.dot(direction)).Length > 1e-6:
+                continue
+            d = max(0.0, min((p - start).dot(direction) for p in points))
+            if best[i] is None or d < best[i]:
+                best[i] = d
+    return best
+
+
 def _reach(base, items):
     box = App.BoundBox()
     for shape in [base] + list(items):
@@ -239,10 +320,18 @@ def _rib_tool(refs, options, base):
     direction = _toward_part(base, mid, side, reach)
     if options["flip"]:
         direction = direction * -1.0
-    # carry the ends on along the curve until they meet the part
+    # carry the ends on along the curve until they meet the part, over the rib's whole depth
     edges = list(path.edges)
+    depth = options["depth"]
+    if options["depth_type"] == "to_next":
+        along = [path.point_at(path.length * f) for f in (0.02, 0.25, 0.5, 0.75, 0.98)]
+        depth = _depth_to_part(base, along, direction, reach) or 0.0
     for (point, out), at_start in zip(_end_tangents(path), (True, False)):
         hit = _hit_distance(base, point, out, reach)
+        if hit is not None and options["depth_type"] == "to_next" and depth > 1e-6:
+            starts = [point + normal * o for o in _across(options)]
+            lower = _extension(base, starts, out, direction, depth, reach)
+            hit = max(hit, lower) if lower is not None and lower <= hit + 1.5 * depth else hit
         if hit is not None and hit > 1e-6:
             stub = _stub(point, out, hit)
             edges = [stub] + edges if at_start else edges + [stub]
@@ -286,6 +375,7 @@ def _rib_tool(refs, options, base):
         kept = _keep_touching(pieces, touch, far, "rib")
         if not kept:
             raise RibError("The rib curve lies inside the part: there is nothing to fill. Flip it.")
+        kept = _to_both_sides(base, origin, normal, reach, options, face, section, touch, far, kept)
         face = kept[0] if len(kept) == 1 else kept[0].fuse(kept[1:])
     if _drafted(options):
         pull = _pull(options, direction * -1.0, sketch)
@@ -296,6 +386,41 @@ def _rib_tool(refs, options, base):
         if slab.distToShape(base)[0] > 1e-5:
             raise RibError("The rib does not touch the part. Move the curve onto the part.")
     return slab
+
+
+def _across(options):
+    """The rib's two sides and its middle, measured along its sketch plane's normal."""
+    c, half = _centre_offset(options), options["thickness"] / 2.0
+    return (0.0, c - 1.001 * half, c + 1.001 * half)  # (a hair past: no sliver left)
+
+
+def _to_both_sides(base, origin, normal, reach, options, face, section, touch, far, kept):
+    """The rib's outline, carried on to where both its sides meet the part too: on a round
+    wall (a knob's hub) the sides meet it later than the sketch plane does, and stopping at the
+    plane's outline left a gap there. `kept` as it is when that goes nowhere (a side past the
+    part's edge)."""
+    import Part
+
+    common = section
+    try:
+        for offset in _across(options)[1:]:
+            side = _plane_section(base, origin + normal * offset, normal, reach)
+            if side is None:
+                return kept
+            side.translate(normal * -offset)
+            common = common.common(side)
+        if not common.Faces:
+            return kept
+        wider = _keep_touching(face.cut(common).Faces, touch, far, "rib")
+        before = Part.Compound(kept)
+        grown = sum(f.Area for f in wider) - before.Area
+        # (a thin rim round the outline, not a way out through the part)
+        rim = 0.5 * options["thickness"] * sum(e.Length for e in before.Edges)
+        return wider if wider and 0.0 < grown <= rim else kept
+    except RibError:
+        return kept
+    except Exception:
+        return kept
 
 
 def _plane_section(base, origin, normal, reach):
@@ -466,6 +591,12 @@ def _toward_part(base, point, direction, reach):
 
 
 # -- web -------------------------------------------------------------------------------------------------
+def _fractions(edge):
+    """Parameters along an edge: near its ends and between."""
+    first, last = edge.FirstParameter, edge.LastParameter
+    return [first + (last - first) * f for f in (0.02, 0.25, 0.5, 0.75, 0.98)]
+
+
 def _band(edge, normal, left, right):
     """Face of the band around one edge in its plane, from `right` on one side to `left` on
     the other (in-plane normal = normal x tangent), with square ends. Lines and arcs are
@@ -609,10 +740,14 @@ def _web_tool(refs, options, base):
         left, right = (0.0, t) if options["flip_side"] else (t, 0.0)
     pieces = list(edges)
     if options["extend"] and base is not None:
-        # Carry free ends on until they meet the part, at the depth the web reaches. Both
-        # sides of the band must reach the wall (a slanted wall is met later on one side), but
-        # no further: a fixed extra length poked the web out through a wall thinner than the
-        # web (sweep_loft_qa_web: 3 thick One Side in a 2 mm tray wall).
+        # Carry free ends on until they meet the part, over the whole depth the web reaches.
+        # Both sides of the band must reach the wall (a slanted wall is met later on one side);
+        # what comes out behind the wall is left out below (sweep_loft_qa_web: 3 thick One Side
+        # in a 2 mm tray wall).
+        depth = length
+        if options["depth_type"] == "to_next":
+            along = [e.valueAt(p) for e in edges for p in _fractions(e)]
+            depth = _depth_to_part(base, along, direction, reach) or length
         for i, at_start, point, out in _free_ends(edges):
             edge = edges[i]
             param = edge.FirstParameter if at_start else edge.LastParameter
@@ -620,17 +755,8 @@ def _web_tool(refs, options, base):
             if tangent.Length > 1e-12:
                 tangent.normalize()
             side = normal.cross(tangent)
-            stretch = None
-            for offset in (side * left, App.Vector(), side * -right):
-                hits = []
-                for frac in (0.02, 0.25, 0.5, 0.75, 0.98):
-                    step = min(length, reach) * frac
-                    start = point + offset + direction * step
-                    hit = _hit_distance(base, start, out, reach)
-                    if hit is not None:
-                        hits.append(hit)
-                if hits and (stretch is None or min(hits) > stretch):
-                    stretch = min(hits)
+            starts = [point + offset for offset in (side * left, App.Vector(), side * -right)]
+            stretch = _extension(base, starts, out, direction, depth, reach)
             if stretch is not None and stretch > 1e-9:
                 stub = _stub(point, out, stretch)
                 if at_start:
@@ -654,7 +780,7 @@ def _web_tool(refs, options, base):
         tool = _fuse(prism.Solids)
         if base is not None and tool.distToShape(base)[0] > 1e-5:
             raise RibError("The web does not touch the part. Move the curves onto the part.")
-        return tool
+        return _without_ends_behind(tool, base, edges, bands, direction * length)
     if base is None:
         raise RibError("To Next needs a part to grow to. Use Depth, or make the part first.")
     start = Part.Compound([_band(e, normal, left, right) for e in edges])
@@ -665,6 +791,25 @@ def _web_tool(refs, options, base):
     if not kept:
         raise RibError("The web curves lie inside the part: there is nothing to fill. Flip it.")
     return _fuse(kept)
+
+
+def _without_ends_behind(tool, base, edges, bands, move):
+    """A Depth web without the bits its extended ends push out behind the wall they run into
+    (the wall may be thinner than it leans over the web's depth)."""
+    import Part
+
+    if base is None or len(bands) == len(edges):
+        return tool  # nothing was extended
+    try:
+        own = Part.Compound([b.extrude(move) for b in bands[: len(edges)]])
+        pieces = tool.cut(base).Solids
+        behind = [p for p in pieces if p.distToShape(own)[0] > 1e-5]
+        if not behind:
+            return tool
+        trimmed = tool.cut(behind)
+        return trimmed if trimmed.Solids else tool
+    except Exception:
+        return tool
 
 
 def _fuse(solids):

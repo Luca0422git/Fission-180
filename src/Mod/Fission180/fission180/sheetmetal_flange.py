@@ -216,6 +216,7 @@ class FlangeFeature:
         self.ensure_properties(obj)
 
     def execute(self, obj):
+        show_rule_values(obj)
         try:
             shape = compute(obj)
         except Exception:
@@ -236,6 +237,39 @@ class FlangeFeature:
 def _value(obj, key):
     prop = LENGTHS[key][0]
     return float(getattr(obj, prop).Value)
+
+
+RULE_VALUES = {  # check box -> the values it unlocks: the rule's while it is off
+    "override_bend_radius": ("bend_radius",),
+    "override_bend_relief": ("relief_shape", "relief_width", "relief_depth", "relief_remnant"),
+    "override_corner_relief": ("corner_shape", "corner_placement", "corner_size"),
+    "override_corner3_relief": ("corner3_shape", "corner3_radius"),
+}
+
+
+def show_rule_values(obj):
+    """An override that is off holds the rule's value, the one the flange is bent with (the
+    step went on saying "Bend Radius 1 mm" for a 1.5 mm bend, whatever the rule)."""
+    try:
+        body = owner_body(obj)
+        if body is None:
+            return
+        rule = defaults(rule=sheetmetal.rule_for_body(body))
+        formulas = {path.lstrip(".") for path, _text in obj.ExpressionEngine}
+        now = options_of(obj)
+        for flag, keys in RULE_VALUES.items():
+            if now[flag]:
+                continue
+            for key in keys:
+                table = LENGTHS if key in LENGTHS else ENUMS
+                prop = table[key][0]
+                same = (
+                    abs(now[key] - rule[key]) < 1e-9 if key in LENGTHS else now[key] == rule[key]
+                )
+                if prop not in formulas and not same:
+                    setattr(obj, prop, rule[key] if key in LENGTHS else LABELS[key][rule[key]])
+    except Exception as exc:
+        warn("flange %s: the rule's values were not shown (%s)" % (obj.Name, exc))
 
 
 def options_of(obj):

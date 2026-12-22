@@ -267,5 +267,21 @@ class GoldenSchemaTest(unittest.TestCase):
                 self.schema.validate(self._model(steps))
 
 
+class FoldLines(unittest.TestCase):
+    def _bend(self, a, b, **more):
+        return dict({"centre": [a, b], "up": True, "angle": 90, "radius": 1}, **more)
+
+    def test_pieces_of_one_bend_share_their_line(self):
+        rows = [
+            self._bend((0, 5), (40, 5)),
+            self._bend((100, 5), (60, 5)),  # the other way round, past a cut-out
+            self._bend((0, 25), (100, 25)),
+            self._bend((110, 5), (120, 5), up=False),  # folds the other way
+            self._bend((130, 5), (140, 5), angle=45),
+        ]
+        self.assertEqual(fcore.fold_lines(rows), [1, 1, 2, 3, 4])
+        self.assertEqual(fcore.fold_lines([]), [])
+
+
 if __name__ == "__main__":
     unittest.main()

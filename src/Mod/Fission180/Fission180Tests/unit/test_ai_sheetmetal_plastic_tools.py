@@ -177,12 +177,22 @@ class SheetMetalSteps(unittest.TestCase):
         )
         self.assertTrue(v("flange", {"kind": "edge", "edges": {"type": "plane", "count": 1}}))
 
+    def test_hem_values_are_the_steps_own(self):
+        from fission180 import sheetmetal_bend_core
+        from fission180.ai.catalog import sheetmetal_tools
+
+        self.assertEqual(sheetmetal_tools.HEM_VALUES, sheetmetal_bend_core.HEM_VALUES)
+
     def test_bend_hem_join_closure_rounds(self):
         bend = _steps("bend", {"lines": "s2", "stationary": [10, 10, 1], "bend_radius": 3})[0]
         self.assertEqual(bend["face"], [10, 10, 1])
         self.assertEqual(bend["options"], {"override_radius": True, "radius": 3})
-        hem = _steps("hem", {"edges": [[50, 15, 21]], "type": "rolled", "bend_radius": 1})[0]
-        self.assertEqual(hem["options"], {"type": "rolled", "override": True, "radius_override": 1})
+        hem = _steps("hem", {"edges": [[50, 15, 21]], "type": "rope", "bend_radius": 1})[0]
+        self.assertEqual(hem["options"], {"type": "rope", "override": True, "radius_override": 1})
+        self.assertIn(  # (only a rope hem has a second bend of the rule's radius)
+            "bend_radius means nothing for a hem of type rolled: it takes radius, angle",
+            catalog.validate("hem", {"edges": [[1, 2, 3]], "type": "rolled", "bend_radius": 1}),
+        )
         join = _steps("join_by_bend", {"first": [1, 2, 3], "other": "f1", "second": [4, 5, 6]})[0]
         closure = _steps(
             "corner_closure", {"dominant": [1, 2, 3], "submissive": [4, 5, 6], "relief": "tear"}
@@ -310,6 +320,12 @@ class PlasticSteps(unittest.TestCase):
         lip = _steps(
             "lip", {"edges": {"type": "circle", "count": 1}, "type": "groove", "of": "e1"}
         )[0]
+        self.assertEqual(_steps("lip", {"rim": "inner", "of": "e1"})[0]["rim"], "inner")
+        for given in ({}, {"rim": "inner", "edges": {"type": "circle", "count": 1}}):
+            self.assertIn(
+                "give edges (the rim's edges) or rim (inner or outer), one of them",
+                catalog.validate("lip", given),
+            )
         golden.validate(
             _model(
                 {"op": "sketch", "id": "e1", "plane": "XY", "geometry": [{"circle": [0, 0, 5]}]},
