@@ -193,6 +193,12 @@ def _native_spec(feature):
         spec["taper" + suffix] = getattr(feature, "TaperAngle" + suffix).Value
         spec["target" + suffix] = target
     normal = extrude._native_normal(feature)
+    if feature.SideType == "One side" and spec["type"] == "UpToFace":
+        # (FreeCAD goes to the face whatever Reversed says: the way its solid lies)
+        from . import pattern
+
+        way = pattern.add_sub_shape(feature).CenterOfGravity - faces[0].CenterOfMass
+        spec["reversed"] = way.dot(App.Vector(normal)) < 0
     how = "cut" if feature.TypeId == "PartDesign::Pocket" else "add"
     return faces, [], normal, spec, how
 

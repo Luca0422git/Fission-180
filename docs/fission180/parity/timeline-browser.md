@@ -22,7 +22,7 @@ by Luca.**
 | Suppress also suppresses what depends on it; Unsuppress brings both back | Same | PartDesign `Suppressed` (FreeCAD 1.1). Sketches and construction planes have none: Fission 180 hides them and freezes them where they are (`Fission180Suppressed`). Steps that only fail after the suppress (edges made by the suppressed step) are suppressed too. References FreeCAD marks lost while a step is off (`?Edge2`) are put back on Unsuppress. |
 | Delete keeps later features working where possible | Same | The body re-links its history around the gap; a sketch that sat on a deleted face stays where it was (yellow, with the reason); the sketch of a deleted extrude shows again. A step that cannot work any more is red and adds nothing; the steps after it still build on what came before (FreeCAD would keep the old shape and skip them). |
 | Errors red, warnings yellow, reason on hover | Same, also in the browser (sketches, planes) | Reasons are rewritten in plain words ("Its profile is gone (deleted?). Edit it and pick a new profile."). While a design has red or suppressed steps, recomputes run with the Report view's error output muted (the timeline shows them instead). |
-| Double-click edits | `taskui.edit_object` (each feature's own dialog via `EDITORS`, else FreeCAD's) | |
+| Double-click edits | `taskui.edit_object` (each feature's own dialog via `EDITORS`, else FreeCAD's); in the 3D view too, on a face or edge: the step that made it (`view_edit_ui.py`), and Edit Feature in the right-click list | |
 | Rename | In place (Enter keeps, Esc cancels, F2) | `Label`; a renamed step shows its own name, others "Extrude 2". |
 | Groups | Create Group / Expand / Collapse / Rename / Ungroup / Suppress / Delete / Roll History Marker Here; drag a group's folder to move the whole group (2026-10-16, section below) | `Fission180Group` / `Fission180GroupName` on each member (undo works). Dragging a step out of its group takes it out; dropping it between two grouped steps puts it in. A group dragged as a whole: `timeline_core.plan_group_move`, `timeline_ops.move_group`. |
 | Undo/Redo | Every action is one undo step; after Undo/Redo the design is recomputed so no stale red steps remain | |
@@ -169,14 +169,14 @@ FreeCAD's preselection, which colours only what is drawn, so a hidden body showe
   `BaseFeature`; scenario `timeline_rolled_cut`.)
 - Fusion has no drop of a step into a group by dragging (Autodesk staff: delete the group and
   group again); Fission 180 lets a step dragged between two grouped steps join the group
-  (kept, a convenience). A group cannot go inside another group (Fission 180 has no nested
-  groups; refused with the reason).
+  (kept, a convenience). A group cannot go inside another group, as in Fusion (its API help for
+  `TimelineGroups.add`: "a group cannot contain another group"); refused with the reason.
 - Steps outside any body (plain Part features) are shown in the timeline but never rolled back.
 - Saved named views are stored in the document's `Meta`, which Undo does not cover.
 - Errors from a recompute run while the design already has red or suppressed steps are not
   printed in the Report view (by design); they are on the timeline. The first failure of a
   healthy design still prints, so the test harness still catches new bugs.
-- Bodies have no "New Body" command of their own yet; Extrude > New Body (extrude branch) and
+- Bodies have no "New Body" command of their own, as in Fusion; Extrude > New Body (extrude branch) and
   FreeCAD's PartDesign Body command (command search) create them.
 
 ## Groups dragged as a whole, the marker over a group (branch `sf/polish-2`, 2026-10-16)

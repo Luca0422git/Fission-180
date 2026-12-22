@@ -128,7 +128,69 @@ def case_undo_of_a_marker_roll():
     _print(place() == rolled, "Redo: before the pattern again", (place(), rolled))
 
 
+# -- G-47 -----------------------------------------------------------------------------------------
+def case_a_construction_plane_has_a_point():
+    """An endless plane's "middle" is 5e99 mm away: an Extrude to a tilted construction plane was
+    cut by a slab that big and never came back."""
+    import Part
+
+    from fission180 import extrude_prism
+
+    normal = App.Vector(0.17364817766693044, 0, 0.984807753012208)
+    face = Part.Plane(App.Vector(0, 10, 5), normal).toShape()
+    point, _normal = extrude_prism._plane_of(face)
+    off = abs((point - App.Vector(0, 10, 5)).dot(normal))
+    _print(point.Length < 1e6 and off < 1e-6, "a point of the plane, not far away", point)
+
+
+def case_adjust_survives_edits():
+    """A hole To a slope, patterned with Adjust: another quantity, Undo, saved and opened again; the
+    wedge's top is z = 10 + x / 6, a hole of radius 3 at x takes 9 pi z(x) - 3 (see the golden
+    model pattern_adjust_hole_to_slope)."""
+    import math
+
+    from fission180 import timeline_ops
+
+    slope = {"face": {"type": "plane", "at": {"axis": "z", "value": "max"}, "count": 1}}
+    builder = _build(
+        [
+            {"op": "sketch", "id": "s1", "plane": "XZ",
+             "geometry": [{"polyline": [[0, 0], [60, 0], [60, 20], [0, 10]]}]},
+            {"op": "extrude", "id": "e1", "profile": "s1", "distance": 20,
+             "direction": "symmetric"},
+            {"op": "hole_at", "id": "h1", "face": {"normal": [0, 0, -1], "count": 1},
+             "at": [10, 0, 0], "diameter": 6, "drill_point": "flat", "extent": "to", "to": slope},
+            {"op": "rectangular_pattern", "id": "p1", "features": ["h1"], "direction": "X",
+             "quantity": 3, "distance": 40, "compute": "adjust"},
+        ]
+    )  # fmt: skip
+
+    def want(*places):
+        return 18000 - sum(9 * math.pi * (10 + x / 6.0) - 3 for x in places)
+
+    def check(what, *places):
+        volume = builder.body.Shape.Volume
+        _print(abs(volume - want(*places)) < 1e-2, what, (volume, want(*places)))
+
+    check("three holes, each up to the slope", 10, 30, 50)
+    doc = builder.doc
+    doc.openTransaction("Edit")
+    builder.run({"op": "pattern_edit", "target": "p1", "set": {"quantity": 2}})
+    doc.commitTransaction()
+    check("two", 10, 50)
+    doc.undo()
+    timeline_ops.recompute(doc)
+    check("Undo: three", 10, 30, 50)
+    builder.run({"op": "reopen"})
+    for obj in builder.doc.Objects:
+        obj.touch()
+    timeline_ops.recompute(builder.doc)
+    check("saved, opened and built again", 10, 30, 50)
+
+
 CASES = [
+    case_a_construction_plane_has_a_point,
+    case_adjust_survives_edits,
     case_delete_on_a_copy_takes_the_pattern,
     case_delete_on_the_patterned_body_keeps_the_copies,
     case_remove_takes_one_copy,

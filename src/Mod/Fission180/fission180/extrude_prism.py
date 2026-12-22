@@ -656,12 +656,20 @@ def thin_walls(faces, wires, normal, location, thickness):
 
 
 # -- to object -----------------------------------------------------------------------------
+ENDLESS = 1e9  # mm: no part reaches that far
+
+
 def _plane_of(target):
     """(point, normal) of a flat face or a plane shape, or None for anything else."""
     surface = getattr(target, "Surface", None)
     if target.ShapeType == "Face" and surface is not None and hasattr(surface, "Axis"):
         if surface.TypeId == "Part::GeomPlane":
-            return target.CenterOfMass, App.Vector(surface.Axis)
+            middle = target.CenterOfMass
+            if max(abs(middle.x), abs(middle.y), abs(middle.z)) > ENDLESS:
+                # a construction plane has no edges and so no middle (5e99 mm): cut by a slab
+                # that big, the kernel never came back (an Extrude to a tilted plane froze)
+                middle = App.Vector(surface.Position)
+            return middle, App.Vector(surface.Axis)
     if target.Solids:
         return None
     faces = target.Faces
@@ -673,6 +681,10 @@ def _plane_of(target):
     return App.Vector(plane.Position), App.Vector(plane.Axis)
 
 
+def _span(shape):
+    return shape.BoundBox.DiagonalLength
+
+
 def _beyond(target, start, direction, size):
     """A big slab on the far side of `target`'s plane, seen from `start`."""
     point, normal = _plane_of(target)
@@ -681,6 +693,9 @@ def _beyond(target, start, direction, size):
         raise PrismError("The object is parallel to the extrusion direction; it cannot end there.")
     if (start - point).dot(normal) > 0:
         normal = normal * -1.0
+    # Round where the profile meets the plane, not round the plane's own middle: a slab there,
+    # sized by the way to go, did not reach a post 70 mm beside it, which came out too long.
+    point = start + direction * ((point - start).dot(normal) / direction.dot(normal))
     # A square on the target plane, then pushed away from the profile.
     helper = App.Vector(1, 0, 0) if abs(normal.x) < 0.9 else App.Vector(0, 1, 0)
     u = normal.cross(helper).normalize()
@@ -929,7 +944,7 @@ def side(
     closes = [] if longer else None
     prism = _sweep(faces, direction * run, taper, holes, closes)
     if method == "UpToFace" and not exact:
-        prism = prism.cut(_beyond(target, start, direction, run * 4.0))
+        prism = prism.cut(_beyond(target, start, direction, run * 4.0 + 2.0 * _span(prism)))
         _check_closes(closes, farthest([prism], start, direction))
     elif method == "ThroughAll":
         _check_closes(closes, farthest(reach, start, direction, keep=True))
