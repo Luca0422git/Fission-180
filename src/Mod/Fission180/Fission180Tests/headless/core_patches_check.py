@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #34), in
+"""Fission 180's changes in FreeCAD's compiled part (docs/fission180/core-patches.md #29 to #33), in
 real FreeCAD without a window (Fission180Tests/unit/test_core_patches_freecad.py runs it).
 
 Our tests also run on the plain FreeCAD 1.1.4, which has none of them. There every check says "SKIP
@@ -264,23 +264,6 @@ def thickness():
 
 
 # -- 33 ------------------------------------------------------------------------------------------
-def primitives():
-    doc, body = _body("CorePrimitives")
-    longest = []
-    for k in range(14):
-        kind = "PartDesign::AdditiveCylinder" if k % 2 else "PartDesign::AdditiveBox"
-        step = body.newObject(kind, "Step")
-        step.Placement = App.Placement(V(8.0 * k, 0, 0), App.Rotation())
-        doc.recompute()
-        shape = step.Shape
-        longest.append(
-            max(len(shape.getElementMappedName("Face%d" % i)) for i in range(1, len(shape.Faces) + 1))
-        )
-    _print(max(longest) < 400, "#33 the longest name of a face, step by step: %s" % longest)
-    App.closeDocument(doc.Name)
-
-
-# -- 34 ------------------------------------------------------------------------------------------
 def cache_after_undo():
     doc = App.newDocument("CoreCache")
     doc.UndoMode = 1
@@ -288,16 +271,16 @@ def cache_after_undo():
     box = doc.addObject("Part::Box", "Box")
     part.addObject(box)
     doc.recompute()
-    _print(near(part.Shape.Volume, 1000), "#34 a component with a box: %s" % part.Shape.Volume)
+    _print(near(part.Shape.Volume, 1000), "#33 a component with a box: %s" % part.Shape.Volume)
     doc.openTransaction("Longer")
     box.Length = 30
     doc.recompute()
     doc.commitTransaction()
-    _print(near(part.Shape.Volume, 3000), "#34 the box made longer: %s" % part.Shape.Volume)
+    _print(near(part.Shape.Volume, 3000), "#33 the box made longer: %s" % part.Shape.Volume)
     doc.undo()
-    _print(near(part.Shape.Volume, 1000), "#34 after Undo: %s" % part.Shape.Volume)
+    _print(near(part.Shape.Volume, 1000), "#33 after Undo: %s" % part.Shape.Volume)
     doc.redo()
-    _print(near(part.Shape.Volume, 3000), "#34 after Redo: %s" % part.Shape.Volume)
+    _print(near(part.Shape.Volume, 3000), "#33 after Redo: %s" % part.Shape.Volume)
     doc.openTransaction("Cancelled")
     box.Length = 50
     doc.recompute()
@@ -305,12 +288,12 @@ def cache_after_undo():
     doc.abortTransaction()
     _print(
         near(before, 5000) and near(part.Shape.Volume, 3000),
-        "#34 after a cancelled command: %s, then %s" % (before, part.Shape.Volume),
+        "#33 after a cancelled command: %s, then %s" % (before, part.Shape.Volume),
     )
     App.closeDocument(doc.Name)
 
 
-CASES = (identity, straight_splines, split_with_angle, thickness, primitives, cache_after_undo)
+CASES = (identity, straight_splines, split_with_angle, thickness, cache_after_undo)
 
 
 def main():

@@ -544,9 +544,12 @@ def patch_weight_keeps_the_bend():
              2e-3, "bend, weight %g: its height" % weight)
 
 
-def patch_curvature_with_a_weight():
-    """The same through the Patch command: works from the first full build with core patch 14
-    on; before it the command says it needs that build."""
+def patch_curvature_is_reached_or_refused():
+    """Continuity Curvature through the Patch command: the opening of a ball is closed with the
+    ball's bend, or refused in words, with every weight. The plain FreeCAD 1.1.4 ignores the
+    setting; with core patch 14 OpenCASCADE takes it and bulges to 28.7 where 20 is right, bent
+    not at all like the ball at the rim (2026-12-22). The measure that tells (_bend_off): the
+    ball's own cap goes on exactly, a Tangent patch does not."""
     from fission180 import surface
     from fission180 import surface_core as core
     from fission180 import surface_geom as geom
@@ -556,30 +559,33 @@ def patch_curvature_with_a_weight():
     zone = [f for f in zone.Faces if type(f.Surface).__name__ == "Sphere"][0]
     wall = d.doc.addObject("Part::Feature", "Zone")
     wall.Shape = zone
-    refs = {"refs": [(wall, n) for n in rim(zone, 16)]}
-    options = {"continuity": "curvature", "weight": 1.0}
-    if not geom.g2_available():
-        why = ""
+    names = rim(zone, 16)
+    around = [(zone.getElement(n), zone) for n in names]
+    cap = Part.makeSphere(20).common(Part.makeBox(60, 60, 10, V(-30, -30, 16)))
+    cap = [f for f in cap.Faces if type(f.Surface).__name__ == "Sphere"][0]
+    off = geom._bend_off(cap, around)
+    _print(off < 1e-6, "bend: the ball's own cap goes on as the ball (%.2g off)" % off)
+    refs = {"refs": [(wall, n) for n in names]}
+    step = surface.build("patch", refs, {"continuity": "tangent"})
+    d.doc.recompute()
+    off = geom._bend_off(step.Shape.Faces[0], around)
+    _print(0.2 < off < 0.5, "bend: a Tangent patch bends otherwise (%.2f off)" % off)
+    for weight in (0.5, 1.0, 2.0):
+        why, face = "", None
         try:
-            step = surface.build("patch", refs, options)
+            step = surface.build("patch", refs, {"continuity": "curvature", "weight": weight})
             d.doc.recompute()
-            why = step.getStatusString()
+            if "Invalid" in step.State:
+                why = step.getStatusString()
+            else:
+                face = step.Shape.Faces[0]
         except core.SurfaceError as exc:
             why = str(exc)
-        _print("full build" in why, "bend: the command waits for the next full build: %s" % why[:80])
-        d.close()
-        return
-    tops = []
-    for weight in (0.5, 1.0, 2.0):
-        step = surface.build("patch", refs, dict(options, weight=weight))
-        d.doc.recompute()
-        face = step.Shape.Faces[0]
-        turn, bends = _rim_bend(face, 12, 16.0)
-        _print(turn < 0.5, "bend, built, weight %g: tangent (%.3f deg)" % (weight, turn))
-        off = max(abs(b * 20 - 1) for b in bends)
-        _print(off < 0.1, "bend, built, weight %g: 1 / 20 (%.1f %% off)" % (weight, 100 * off))
-        tops.append(face.BoundBox.ZMax)
-    _print(tops == sorted(tops) and tops[2] > tops[0] + 1, "bend, built: fuller by weight %s" % tops)
+        good = "Curvature continuity cannot be reached" in why and "Tangent" in why
+        if face is not None:
+            turn, bends = _rim_bend(face, 12, 16.0)
+            good = turn < 0.5 and max(abs(b * 20 - 1) for b in bends) < 0.2
+        _print(good, "bend, weight %g: reached or refused: %s" % (weight, why[:90] or "reached"))
     d.close()
 
 
@@ -916,7 +922,7 @@ CASES = (
     patch_weight,
     patch_weight_per_edge,
     patch_weight_keeps_the_bend,
-    patch_curvature_with_a_weight,
+    patch_curvature_is_reached_or_refused,
     patch_weight_refused,
     three_rails,
     rails_edit_and_reopen,

@@ -1,8 +1,8 @@
 diff --git a/docs/fission180/core-patches.md b/docs/fission180/core-patches.md
-index 368c40ab2c..4874f83ad2 100644
+index 368c40ab2c..eed79a269b 100644
 --- a/docs/fission180/core-patches.md
 +++ b/docs/fission180/core-patches.md
-@@ -42,10 +42,18 @@ on the main line since VR joined it as a beta (0.1.0-beta.4.5.0). Take the next
+@@ -42,10 +42,17 @@ on the main line since VR joined it as a beta (0.1.0-beta.4.5.0). Take the next
  | 26 | `src/Mod/Mesh/Gui/AppMeshGui.cpp` (`initMeshGui`: the 3MF thumbnail producer) | **From the VR line (`experimental-vr`); Android only (`#ifndef __ANDROID__`), desktop builds unchanged.** On Android, MeshGui does not register `ThumbnailExtensionProducer`, so a 3MF export there carries no picture of the design | The producer renders the picture with `Gui::SoQtOffscreenRenderer`, in an OpenGL context of its own, on every 3MF export (3D Print and Export Everything included). On Android, Coin's OpenGL is gl4es, which keeps one state for one context: the headset's (Quest mode) or the flat 3D view's (phones); a second context drawing Coin can spoil or crash the view (Quest finish audit, blocker; `fission180/quest_gl.py` cannot see this scene). A 3MF file is complete without the picture | Partly: an Android build of FreeCAD needs it only with gl4es |
  | 27 | `package/rattler-build/linux/create_bundle.sh`, `windows/create_bundle.sh` (after `pixi list` writes `packages.txt`) | `tools/fission180/pivy/pivy_into_env.py package-list` changes the pivy line of the bundle's list of packages to the pivy the environment really has: Fission 180's build (its build string, ending in `_fission180`, its size, "Fission 180's build (tools/fission180/pivy: conda-forge's recipe + two fixes)"). With conda-forge's pivy (the pivy step failed) the list is left as it is; if the change fails, the bundle is still made, with the line pixi wrote | `pixi list` reads `pixi.lock`, which names conda-forge's pivy, but the full build replaces it with pivy built with Fission 180's two fixes (`build_pc_pivy.sh`, 2026-12-14): the AppImage's and the Windows bundle's `packages.txt` named a pivy build the program does not contain. Checked on Linux by running the script's lines on a stand-in of FreeCAD's environment with the patched pivy put in (`test_pc_pivy.py` tests the line change) | No (Fission 180's own pivy) |
  | 28 | `src/Mod/Sketcher/App/SketchObject.cpp` (`transferFilletConstraints`) | A DistanceX / DistanceY (or Distance) said of a line itself, on a line a sketch fillet or chamfer cuts at a corner, becomes a point-to-point dimension in the line's own direction: from the new corner point to the line's end when the corner was its start, from its start to the corner point when the corner was its end. It was always "far end to corner" | **Upstream bug** in 1.1.4: a line's own DistanceX / DistanceY is end minus start, so "far end to corner" reversed it when the corner was the line's start, and the solver turned the shape over to keep the value (2026-12-15: a 40 x 20 rectangle's right side went from y = 20 to y = -20 after a fillet at (40, 0)). Python side without a rebuild: Fission 180's sketch Fillet and Chamfer (and the AI's sketch_modify) measure such a dimension from the line's start to its end before FreeCAD's fillet runs (`sketch_fillet_tool.keep_directions`), which gives the same result, and the AI's sketch_dimension makes a one-line distance_x / distance_y point to point; this patch is for FreeCAD's own Sketcher_CreateFillet / Sketcher_CreateChamfer and `Sketch.fillet` from Python. Only takes effect in a full build (not compiled in the sandbox; `Fission180Tests/headless/sketch_dimension_flip_check.py` reports what stock FreeCAD does) | **Yes** |
@@ -10,8 +10,7 @@ index 368c40ab2c..4874f83ad2 100644
 +| 30 | `src/Mod/Sketcher/App/SketchObject.cpp` (new `runsStraight`, `processEdge`) | Project (external geometry) of an edge that is a B-spline or Bezier curve but runs straight gives a line, or a point when it stands on the sketch, as for a Line edge. Straight: every pole within 1e-7 mm of the line through the edge's ends, one after the other | The sides of a tapered extrude are such curves (OpenCASCADE's loft). Projected they were splines: no Horizontal, Parallel or line dimension on them, and a flat face seen from its edge became a 20 m long line. Written anew from its description: the branch it was made on is not on GitHub any more. A sketch made before gets the line when it is computed again. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
 +| 31 | `src/Mod/Sketcher/App/SketchObject.cpp` (`split`) | The pieces of the split curve are handed to `deriveConstraintsForPieces` for an Angle constraint | **Upstream bug** in 1.1.4: the second piece is not in the sketch yet, so asking for it gave a null pointer, which an Angle constraint then read: FreeCAD ended. Python side without a rebuild: `sketch_split.py` takes the angles off first; it stays in use with the patch, because it also keeps the angle's name and formula, which FreeCAD's own way does not. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
 +| 32 | `src/Mod/PartDesign/App/FeatureThickness.cpp` (new `FaceMap`, `roundsCollapse`, `wallCrashesAtCurve` and their helpers; `execute`) | Two questions before OpenCASCADE is asked for a thick solid, each refused with the reason: a wall within 0.0001 mm of the radius of rounds that meet at a sharp edge; and, with the join Intersection, a wall thicker than a fifth of the radius of a curved face that meets one other face along two edges (a half-round block, rib or groove, a post with a flat) | **OpenCASCADE**: the first never returned (or crashed a millionth of a mm beside it), the second crashed FreeCAD. Measured on 9 shapes and radii of 2 to 30 mm, over 300 sizes, each in a FreeCAD of its own: a rib or groove crashed at every wall tried from 0.24 of the radius on in one direction, never up to 0.22; the other shapes from 0.32 on. None of those walls was right at any size (the rib stays solid, or the block comes back unshelled, called valid); thin ones are left as they were, because old designs may stand on them. Our Shell dialog asks more strictly (`shelling.collapse`, `_meets_twice`) and then makes its own step, never this one. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
-+| 33 | `src/Mod/PartDesign/App/FeaturePrimitive.cpp` (`execute`) | The primitive gets the design's string table, as Extrude's prism does | **Upstream bug** in 1.1.4: without it the names of the faces were written out in full, twice as long with every step (22 Additive Cylinders in a row: 1.8 GB). Only steps made by a script or in FreeCAD's PartDesign. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
-+| 34 | `src/Mod/Part/App/PropertyTopoShape.h`, `.cpp` (`PropertyShapeCache::get`) | The kept shape of a component, link or group (`component.Shape`) is forgotten on Undo, Redo and a cancelled command | **Upstream bug** in 1.1.4: those put the shapes inside back and change nothing of the component itself, so its Shape stayed the one from before. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
++| 33 | `src/Mod/Part/App/PropertyTopoShape.h`, `.cpp` (`PropertyShapeCache::get`) | The kept shape of a component, link or group (`component.Shape`) is forgotten on Undo, Redo and a cancelled command | **Upstream bug** in 1.1.4: those put the shapes inside back and change nothing of the component itself, so its Shape stayed the one from before. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
  
  ## Planned (not in a build yet): Refine through merge_faces' guard
  
@@ -90,30 +89,6 @@ index 6cf3bd98d8..cce321677f 100644
      gp_Trsf mov;
      convertTogpTrsf(rclTrf, mov);
      TopLoc_Location loc(mov);
-diff --git a/src/Mod/PartDesign/App/FeaturePrimitive.cpp b/src/Mod/PartDesign/App/FeaturePrimitive.cpp
-index b21766be53..cd9180e77f 100644
---- a/src/Mod/PartDesign/App/FeaturePrimitive.cpp
-+++ b/src/Mod/PartDesign/App/FeaturePrimitive.cpp
-@@ -37,6 +37,7 @@
- #include <BRepPrimAPI_MakeTorus.hxx>
- 
- #include <App/DocumentObject.h>
-+#include <App/Document.h>
- #include <Base/Exception.h>
- #include <Base/Tools.h>
- #include <App/FeaturePythonPyImp.h>
-@@ -78,7 +79,10 @@ App::DocumentObjectExecReturn* FeaturePrimitive::execute(const TopoDS_Shape& pri
-         FeatureAddSub::execute();
- 
-         // if we have no base we just add the standard primitive shape
--        TopoShape primitiveShape;
-+        // FISSION180: with the design's string table, as Extrude's: without it the names of the
-+        // faces were written out in full, twice as long with every step (22 cylinders in a row:
-+        // 1.8 GB) (docs/fission180/core-patches.md)
-+        TopoShape primitiveShape(0, getDocument()->getStringHasher());
-         primitiveShape.setShape(primitive);
- 
-         TopoShape base;
 diff --git a/src/Mod/PartDesign/App/FeatureThickness.cpp b/src/Mod/PartDesign/App/FeatureThickness.cpp
 index ee9b1cbe44..1376278f88 100644
 --- a/src/Mod/PartDesign/App/FeatureThickness.cpp
