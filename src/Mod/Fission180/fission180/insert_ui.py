@@ -1055,7 +1055,7 @@ class ConvertMeshPanel(_InsertPanel):
 
     def _checked(self):
         """The background check of a big mesh is done. (Closed: what the dialog says stays; it may
-        say by now that the fitting was cancelled.)"""
+        say by now that the conversion was stopped.)"""
         if getattr(self, "_closed", False) or not bodies.alive(self.mesh_obj):
             return
         from . import mesh
@@ -1120,11 +1120,10 @@ class ConvertMeshPanel(_InsertPanel):
                 bodies.show_tip(self.body)
             except Exception:
                 pass
-            if mesh_fit.STATE.get("cancelled"):
-                self.say(
-                    "Fitting the round faces was cancelled: they stay many flat faces. OK "
-                    "keeps that; convert again to fit them."
-                )
+            if self.step.Method == "Prismatic" and not mesh_fit.STATE.get("cancelled"):
+                note = insert.free_form_note()
+                if note:
+                    self.say(note)
 
     # -- finishing ----------------------------------------------------------------------
     def accept(self):

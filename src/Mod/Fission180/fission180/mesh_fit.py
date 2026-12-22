@@ -35,26 +35,28 @@ FIXER_OFF = ("FixSmallAreaWireMode", "FixOrientationMode", "FixSplitFaceMode",
 
 
 class _Window:
-    """The small window of a long fitting: how far it is, and Cancel (the round areas then
-    stay flat faces). Modal, so nothing else in the window can change the design meanwhile;
-    it shows itself only when the fitting takes longer than a moment (Qt's own timer)."""
+    """The small window of a long conversion: how far it is, and Cancel (nothing is converted
+    then). Modal, so nothing else in the window can change the design meanwhile; it shows
+    itself only when the conversion takes longer than a moment (Qt's own timer)."""
 
     def __init__(self, triangles):
         from .progress_window import ProgressWindow
 
         self.window = ProgressWindow(
-            "Convert Mesh: fitting the round faces of %s triangles..." % "{:,}".format(triangles),
+            "Convert Mesh: %s triangles..." % "{:,}".format(triangles),
             name="Fission180ConvertMeshProgress",
             after_ms=700,
         )
         self.window.set(0.0)
+        self.far = 0.0
         self.dialog = self.window.dialog
         STATE["windows"] += 1
         STATE["window"] = self
 
     def __call__(self, fraction):
         try:
-            self.window.set(fraction)
+            self.far = max(self.far, fraction)  # (a part tried again does not turn it back)
+            self.window.set(self.far)
             self.window.pump()
             return not self.window.cancelled()
         except Exception:
@@ -65,13 +67,28 @@ class _Window:
         self.window.close()
 
 
-def _numbers(work, progress):
-    """work(progress) of plain numbers on a worker thread while the window of a long fitting
-    keeps answering; at once where there is no window."""
+class Share:
+    """progress for a part of the work: 0 to 1 of it is `start` to `end` of the whole."""
+
+    def __init__(self, whole, start, end):
+        self.whole, self.start, self.end = whole, start, end
+        self.window = getattr(whole, "window", None)
+
+    def __call__(self, fraction):
+        part = max(0.0, min(1.0, fraction))
+        return self.whole(self.start + part * (self.end - self.start))
+
+
+def beside(work, progress):
+    """work(report) of plain numbers on a worker thread while the window of a long conversion
+    keeps answering; at once where there is no window. Cancel counts at once (Cancelled): the
+    thread ends by itself, at the next time it says how far it is."""
+    if getattr(progress, "window", None) is None:
+        return work(progress)
     import threading
 
-    if not isinstance(progress, _Window):
-        return work(progress)
+    from . import mesh_fit_core as fc
+
     state = {"fraction": 0.0, "go on": True}
 
     def report(fraction):
@@ -90,13 +107,15 @@ def _numbers(work, progress):
         worker.join(0.03)  # (until it is done, at most; then the window's turn)
         if progress(state["fraction"]) is False:
             state["go on"] = False
+            raise fc.Cancelled("Convert Mesh was cancelled")
     if "error" in state:
         raise state["error"]
     return state["value"]
 
 
-def _window_for(triangles):
-    """The progress window for a big mesh when the window is up, else None."""
+def window_for(triangles):
+    """The progress window of Convert Mesh for a big mesh in the program with its window, else
+    None. (insert.solid_from_mesh opens it, over the whole conversion.)"""
     try:
         import FreeCAD as App
 
@@ -452,8 +471,8 @@ def _outline_edges(face):
     return sum(1 for n in count.values() if n == 1)
 
 
-def build(found, mesh_points, tolerance=0.0, progress=None):
-    """The faces of mesh_fit_core.outline's answer, sewn: (faces, regions, compound, failed):
+def build(found, mesh_points, progress=None):
+    """The faces of mesh_fit_core.outline's answer: (faces, regions, failed):
     faces[i] is region regions[i]'s face; failed: the regions whose face could not be made."""
     import Part
 
@@ -511,6 +530,13 @@ def build(found, mesh_points, tolerance=0.0, progress=None):
             continue
         faces.append(face)
         regions.append(r)
+    return faces, regions, failed
+
+
+def sew(faces, tolerance=0.0):
+    """The faces joined where their edges meet."""
+    import Part
+
     joined = Part.Compound(faces)
     joined.sewShape()
     for share in (0.1, 0.5):
@@ -521,7 +547,7 @@ def build(found, mesh_points, tolerance=0.0, progress=None):
         # a tenth of it, then half)
         joined = Part.Compound(faces)
         joined.sewShape(max(1e-6, share * tolerance))
-    return faces, regions, joined, failed
+    return joined
 
 
 def _smaller(pair, found):
@@ -575,19 +601,7 @@ def _near_regions(points, faces, regions, tolerance):
 def solid(mesh, tolerance=None, progress=None, organic=False):
     """The solid of a closed mesh with its round areas fitted (see the module's docstring):
     (Part.Solid or None, stats). Raises mesh_fit_core.Cancelled when the person stopped it
-    (progress returned False, or Cancel in the window a big mesh shows)."""
-    window = None
-    if progress is None and PROGRESS is None:
-        window = _window_for(int(mesh.CountFacets))
-    try:
-        STATE["cancelled"] = False
-        return _solid(mesh, tolerance, progress or PROGRESS or window, organic)
-    finally:
-        if window is not None:
-            window.close()
-
-
-def _solid(mesh, tolerance, progress, organic=False):
+    (progress returned False)."""
     import numpy as np
 
     from . import mesh_convert_core as convert
@@ -601,15 +615,18 @@ def _solid(mesh, tolerance, progress, organic=False):
     if not convert.closed_two_manifold(facets):
         stats["why"] = "not a closed mesh"
         return None, stats
+
     def regions(progress):
         region, models, tol, m = fc.segment(points, facets, tolerance, progress, organic=organic)
+        # the share of the area where nothing flat or round fits
+        stats["free_form"] = m.free_form
         if organic:  # the free-form areas left: smooth B-spline patches
             from . import mesh_organic_core
 
             region, models = mesh_organic_core.patches(m, region, models, tol, progress)
         return region, models, tol, m
 
-    region, models, tol, m = _numbers(regions, progress)
+    region, models, tol, m = beside(regions, progress)
     kinds = {}
     for info in models:
         if info is not None:
@@ -618,7 +635,7 @@ def _solid(mesh, tolerance, progress, organic=False):
     if not any(k != "plane" for k in kinds):
         stats["why"] = "no round area found"
         return None, stats
-    models = _numbers(lambda _progress: fc.tidy(m, region, models, tol), progress)
+    models = beside(lambda _progress: fc.tidy(m, region, models, tol), progress)
     points = list(map(tuple, points.tolist()))
     # built; a region whose face cannot be made, does not close with the others or spoils
     # the solid goes back to its triangles (only that region: the rest keeps its fitted
@@ -628,7 +645,7 @@ def _solid(mesh, tolerance, progress, organic=False):
     for attempt in range(MAX_REBUILDS):
         if progress is not None and progress(0.9) is False:
             raise fc.Cancelled("Convert Mesh was cancelled")
-        found = _numbers(lambda _progress: fc.outline(m, region, models, tol), progress)
+        found = beside(lambda _progress: fc.outline(m, region, models, tol), progress)
         out, bad, why = _assemble(found, points, m, tol, mesh, progress)
         if out is not None:
             break
@@ -676,7 +693,7 @@ def _assemble(found, points, m, tol, mesh, progress=None):
 
     areas = fc.region_areas(m, found)
     found["areas"] = areas
-    faces, regions, joined, failed = build(found, points, tol, progress)
+    faces, regions, failed = build(found, points, progress)
     if failed:
         return None, failed, "%d face(s) could not be made" % len(failed)
     # each fitted face must cover what its triangles cover (a face made on the wrong side of
@@ -697,6 +714,8 @@ def _assemble(found, points, m, tol, mesh, progress=None):
             off.add(r)
     if off:
         return None, off, "%d fitted face(s) do not cover their triangles" % len(off)
+    # (sewn only now: on a big mesh that takes far longer than every check before it)
+    joined = sew(faces, tol)
     shells = joined.Shells
     if len(shells) != 1 or not shells[0].isClosed() or len(shells[0].Faces) != len(faces):
         free = []
