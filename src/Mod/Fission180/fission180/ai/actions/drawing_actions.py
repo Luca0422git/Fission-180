@@ -577,19 +577,26 @@ def _shown_elements(view):
     return found
 
 
-def _auto_plan(view, known=((), ())):
+def _auto_plan(view, known=((), ()), rounds=((), ()), kind=""):
     from ... import drawing
     from .. import drawing_auto
 
     page = drawing.page_of(view)
     first = page.ProjectionType == "First angle"
-    # (the sides no projected view stands on: ISO puts the top view below, the right one left)
+    # the sides no projected view stands on (ISO puts the top view below, the right one left); a
+    # projected view's own are away from the base view
+    up, right = (1, 1) if first else (-1, -1)
+    if kind in ("Top", "Bottom"):
+        up = 1 if (kind == "Top") != first else -1
+    elif kind in ("Right", "Left"):
+        right = 1 if (kind == "Right") != first else -1
     return drawing_auto.plan(
         _shown_elements(view),
         drawing._all_vertexes(view),
         drawing.scale_of(view),
-        (1, 1) if first else (-1, -1),
+        (up, right),
         known,
+        rounds,
     )
 
 
@@ -626,6 +633,7 @@ def _dimension_views(ctx, page, views, change=_change):
     """Dimension type auto on each view that takes dimensions, no size twice: the sentence
     for the answer. (The first view gives width and height; the others what it cannot show.)"""
     from ... import drawing, drawing_core
+    from .. import drawing_auto
 
     doc = page.Document
     _idle(doc)
@@ -638,13 +646,20 @@ def _dimension_views(ctx, page, views, change=_change):
         "Right": ("depth", "height"),
         "Left": ("depth", "height"),
     }
-    rounds, plans, left = set(), [], []
+    rounds, plans, left, sides = set(), [], [], {}
     for view in views:
         kind = drawing._get(view, "Fission180Kind", "")
         if drawing.is_isometric(view) or drawing_core.is_iso_kind(kind) or kind not in ways:
             continue
         across, up = ways[kind]
-        found = _auto_plan(view, (along[across], along[up]))
+        if not kind:  # (the others line up with it: their x or y is its own)
+            shown = _shown_elements(view)
+            sides = {
+                "width": drawing_auto.round_sides(shown, 0),
+                "height": drawing_auto.round_sides(shown, 1),
+            }
+        lined = ((), ()) if not kind else (sides.get(across, ()), sides.get(up, ()))
+        found = _auto_plan(view, (along[across], along[up]), lined, kind)
         planned = []
         for one in found["dimensions"]:
             if one["type"] in ("Diameter", "Radius"):

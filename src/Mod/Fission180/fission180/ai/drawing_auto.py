@@ -52,6 +52,21 @@ def _targets(elements, axis):
     return edges, centres
 
 
+def round_sides(elements, axis):
+    """Where along `axis` the rounds of a view end or begin: seen from the side each is a line,
+    but no edge of the part."""
+    out = []
+    for e in elements:
+        if e["kind"] in ("circle", "arc"):
+            c, r = e["center"][axis], e["radius"]
+            for value in (c - r, c + r):
+                _add(out, value)
+            for key in ("p1", "p2"):
+                if key in e:
+                    _add(out, e[key][axis])
+    return out
+
+
 def _vertex(vertexes, value, axis, side):
     """The index of the vertex at `value` along the axis nearest the side its dimension line is
     on (side +1: the greater end of the other axis), or None."""
@@ -69,11 +84,13 @@ def _known(known, value, total):
     return any(abs(value - k) < 0.01 or abs(total - value - k) < 0.01 for k in known)
 
 
-def plan(elements, vertexes, scale=1.0, sides=(1, 1), known=((), ())):
+def plan(elements, vertexes, scale=1.0, sides=(1, 1), known=((), ()), rounds=((), ())):
     """{"dimensions": [...], "left": [sentences]}. A dimension is {"type": "DistanceX" |
     "DistanceY", "vertexes": (i, j), "at": (x, y), "value"} or {"type": "Diameter" | "Radius",
     "element": name, "at", "value", "count"}. sides: where the dimension lines go, (+1 above |
-    -1 below, +1 right | -1 left). known: sizes along x and y other views give already."""
+    -1 below, +1 right | -1 left). known: sizes along x and y other views give already.
+    rounds: coordinates along x and y where only a round's side is seen (round_sides of the view
+    this one is lined up with): no edge to measure to."""
     s = scale or 1.0
     out, left = [], []
     seen = [e for e in elements if not e.get("hidden") and not e.get("cosmetic")]
@@ -93,7 +110,7 @@ def plan(elements, vertexes, scale=1.0, sides=(1, 1), known=((), ())):
     high = [max(p[a] for p in points) for a in (0, 1)]
     for axis in (0, 1):
         edges, centres = _targets(seen, axis)
-        values = sorted(edges)
+        values = sorted(v for v in edges if all(abs(v - r) > TOL for r in rounds[axis]))
         for c in centres:
             _add(values, c)
         values.sort()

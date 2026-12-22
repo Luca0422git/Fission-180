@@ -2701,6 +2701,36 @@ def _keep_stand(joint):
         warn("joint %s: %s" % (getattr(joint, "Label", "?"), exc))
 
 
+def _stays_as_built(joint, old1, old2):
+    """An As-built Joint with a motion joins two components where they stand. One of its joint
+    origins sits on geometry (a hole, the middle of an edge), the other is that same place kept
+    on the second component. When a rebuild moves the geometry (`old1` / `old2`: the joint
+    origins before it), the joint origin goes there and the kept place goes along, so the
+    components stay where they were modelled and the joint keeps its value. It went the other way
+    round: a drawer slide whose members grew from 300 to 400 mm shifted its middle member back
+    by half of that, out of the cabinet member. True when done. (Not for a Rigid one: a screw
+    held on its hole's edge goes with the hole.)"""
+    if getattr(joint, TYPE_PROP, "") != "AsBuiltJoint" or fusion_type(joint) == "rigid":
+        return False
+    records = [_json(joint, PROPS["snap1"], {}), _json(joint, PROPS["snap2"], {})]
+    kept = [i for i in (0, 1) if records[i].get("kind") == "asbuilt" and records[i].get("local")]
+    if len(kept) != 1:
+        return False
+    index = kept[0]
+    refs = (joint.Reference1, joint.Reference2)
+    old = (old1, old2)
+    live = 1 - index
+    was = _utils().getJcsGlobalPlc(old[live], refs[live])
+    stood = _utils().getJcsGlobalPlc(old[index], refs[index])
+    now = jcs_global(joint, live) * (was.inverse() * stood)
+    records[index]["local"] = _plc_list(global_of(refs[index]).inverse() * now)
+    records[index]["frame"] = _plc_list(now)
+    _set_json(joint, PROPS["snap1" if index == 0 else "snap2"], records[index])
+    refresh_placements(joint)
+    log("%s: its joint origin moved with its geometry, the components stay" % joint.Label)
+    return True
+
+
 def follow_geometry(doc, skip=None):
     """After a rebuild: the free component of every joint whose joint origins moved on their
     components goes along, the joint keeping its value (see above). `skip`: a joint left
@@ -2721,6 +2751,9 @@ def follow_geometry(doc, skip=None):
             if same_place(old1, joint.Placement1, 1e-9) and same_place(
                 old2, joint.Placement2, 1e-9
             ):
+                continue
+            if _stays_as_built(joint, old1, old2):
+                mark_seated(joint)
                 continue
             side = None if in_loop(joint) else moving_side(joint)
             if side is not None:
