@@ -6,13 +6,16 @@ Fusion: MODIFY > Change Parameters. Category: Parameters. Read-only. Needs an op
 
 ## What it does
 
-List the design's parameters, as Change Parameters shows them: user parameters (name, unit, formula, value, comment), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name (d7: a formula can use it), value, unit and formula).
+List the design's parameters, as Change Parameters shows them: user parameters (name, unit, formula, value, comment), parameters brought in by a Derive (read-only), and model parameters: every dimension in the design (each step's values and each sketch dimension: the step id, its label, its name when it is another (d7: a formula can use it), value, unit when it is not mm, and formula). A design with many answers the first ones; step gives one step's.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `model` | boolean |  | `true` |  | include the model parameters |
+| `step` | string |  |  |  | only the model parameters of this step or sketch |
+| `start` | integer |  | `0` | >= 0 | begin at this model parameter |
+| `limit` | integer |  | `80` | >= 1 | at most this many model parameters |
 
 ## Answer
 
@@ -46,73 +49,14 @@ The call:
 The answer:
 
 ```text
-{
- "user": [
-  {
-   "name": "gap",
-   "unit": "mm",
-   "expression": "",
-   "value": 2.0,
-   "comment": ""
-  }
- ],
- "model": [
-  {
-   "step": "Sketch1",
-   "step_label": "Sketch1",
-   "label": "base.width",
-   "name": "base.width",
-   "value": 60.0,
-   "unit": "mm",
-   "expression": ""
-  },
-  {
-   "step": "Sketch1",
-   "step_label": "Sketch1",
-   "label": "base.height",
-   "name": "base.height",
-   "value": 40.0,
-   "unit": "mm",
-   "expression": ""
-  },
-  {
-   "step": "Sketch1",
-   "step_label": "Sketch1",
-   "label": "base.x",
-   "name": "base.x",
-   "value": 0.0,
-   "unit": "mm",
-   "expression": ""
-  },
-  {
-   "step": "Sketch1",
-   "step_label": "Sketch1",
-   "label": "base.y",
-   "name": "base.y",
-   "value": 0.0,
-   "unit": "mm",
-   "expression": ""
-  },
-  {
-   "step": "Extrude1",
-   "step_label": "Extrude1",
-   "label": "Distance",
-   "name": "d1",
-   "value": 10.0,
-   "unit": "mm",
-   "expression": ""
-  },
-  {
-   "step": "Extrude1",
-   "step_label": "Extrude1",
-   "label": "Taper",
-   "name": "d2",
-   "value": 0.0,
-   "unit": "deg",
-   "expression": ""
-  }
- ]
-}
+{"user":[{"name":"gap","unit":"mm","expression":"","value":2,"comment":""}],
+"model":[
+{"step":"Sketch1","label":"base.width","value":60},
+{"step":"Sketch1","label":"base.height","value":40},
+{"step":"Sketch1","label":"base.x","value":0},
+{"step":"Sketch1","label":"base.y","value":0},
+{"step":"Extrude1","label":"Distance","name":"d1","value":10},
+{"step":"Extrude1","label":"Taper","name":"d2","value":0,"unit":"deg"}]}
 ```
 
 ## More argument examples

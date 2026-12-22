@@ -20,6 +20,7 @@ Page coordinates are millimetres with the origin at the sheet's bottom left corn
 up (TechDraw's App side); SVG coordinates have y down and are converted here.
 """
 
+import base64
 import math
 import re
 from xml.sax.saxutils import escape
@@ -375,6 +376,65 @@ FONT = "sans-serif"
 # any other key is a field typed in the title block (the AUTO_KEYS ones follow the design).
 PROJECTION_KEY = "@projection"
 STANDARD_KEY = "@standard"
+# "@logo" holds the picture of the layout's "logo": {"data": a PNG or JPEG file in base64 as a
+# data address, "w", "h": its size in pixels}
+LOGO_KEY = "@logo"
+LOGO_W = 34.0  # mm, the field a logo gets beside the title block's own
+MOST_LOGO = 2_000_000  # letters of base64: about 1.5 MB of picture
+
+
+def picture_size(raw):
+    """(width, height) in pixels of a PNG or JPEG file's bytes, or None for any other file."""
+    if raw[:8] == b"\x89PNG\r\n\x1a\n" and len(raw) > 24:
+        return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    if raw[:2] != b"\xff\xd8":
+        return None
+    i = 2
+    while i + 9 < len(raw):
+        if raw[i] != 0xFF:
+            return None
+        mark, size = raw[i + 1], int.from_bytes(raw[i + 2 : i + 4], "big")
+        if 0xC0 <= mark <= 0xCF and mark not in (0xC4, 0xC8, 0xCC):
+            return int.from_bytes(raw[i + 7 : i + 9], "big"), int.from_bytes(
+                raw[i + 5 : i + 7], "big"
+            )
+        i += 2 + size
+    return None
+
+
+def logo_of(raw):
+    """A layout's "logo" from a PNG or JPEG file's bytes. Raises ValueError."""
+    size = picture_size(raw)
+    if not size or min(size) < 1:
+        raise ValueError("A logo is a PNG or JPEG picture.")
+    data = base64.b64encode(raw).decode("ascii")
+    if len(data) > MOST_LOGO:
+        raise ValueError("That picture is too big for a title block: use one under 1.5 MB.")
+    kind = "png" if raw[:1] == b"\x89" else "jpeg"
+    return {"data": "data:image/%s;base64,%s" % (kind, data), "w": size[0], "h": size[1]}
+
+
+def with_logo(layout, logo):
+    """A layout with this logo (None: without one). A title block that has no field for it gets
+    one on its left, as high as the block; without a logo that field goes again."""
+    layout = clean_layout(layout or default_layout())
+    cells = [c for c in layout["cells"] if c[0] == LOGO_KEY]
+    if logo is None:
+        layout.pop("logo", None)
+        for cell in cells:
+            layout["cells"].remove(cell)
+            if cell[2] == 0.0 and cell[4] == LOGO_W and cell[5] == layout["height"]:
+                layout["width"] -= LOGO_W
+                for other in layout["cells"]:
+                    other[2] -= LOGO_W
+        return clean_layout(layout)
+    if not cells:
+        layout["width"] += LOGO_W
+        for other in layout["cells"]:
+            other[2] += LOGO_W
+        layout["cells"].append([LOGO_KEY, "", 0.0, 0.0, LOGO_W, layout["height"], 3.5])
+    layout["logo"] = dict(logo)
+    return clean_layout(layout)
 
 
 def default_layout():
@@ -407,7 +467,7 @@ def clean_layout(layout):
         key = str(cell[0]).strip()
         if not key:
             raise ValueError("Every field needs a name.")
-        if key not in (PROJECTION_KEY, STANDARD_KEY) and not all(
+        if key not in (PROJECTION_KEY, STANDARD_KEY, LOGO_KEY) and not all(
             c.isalnum() or c == "_" for c in key
         ):
             raise ValueError('A field\'s name has letters, digits and _ only: "%s".' % key)
@@ -425,7 +485,14 @@ def clean_layout(layout):
                 % (key, width, height)
             )
         cells.append([key, str(cell[1]), x, y, w, h, max(1.0, size)])
-    return {"width": width, "height": height, "cells": cells}
+    out = {"width": width, "height": height, "cells": cells}
+    logo = layout.get("logo")
+    if logo:
+        data = str(logo.get("data", ""))
+        if not re.fullmatch(r"data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+", data):
+            raise ValueError("The logo is not a PNG or JPEG picture.")
+        out["logo"] = {"data": data, "w": float(logo["w"]), "h": float(logo["h"])}
+    return out
 
 
 def layout_keys(layout):
@@ -547,12 +614,16 @@ def _rect(x, y, w, h, width=0.35):
     )
 
 
-def template_primitives(standard, sheet, values=None, title_block=True, layout=None):
+def template_primitives(
+    standard, sheet, values=None, title_block=True, layout=None, projection=None
+):
     """Everything the sheet shows, as plain shapes in page mm (y up):
     [("line", x1, y1, x2, y2, width), ("text", x, y, size, text, key or None, anchor),
-     ("circle", cx, cy, r, width)]. The SVG template and the DXF export are drawn from
+     ("circle", cx, cy, r, width), ("image", x, y, width, height, data)]. projection: the
+    drawing's own (default: the standard's). The SVG template and the DXF export are drawn from
     this one list, so they always agree."""
     values = dict(values or {})
+    projection = projection or projection_of(standard)
     width, height = sheet_size(standard, sheet)
     fx0, fy0, fx1, fy1 = frame_rect(standard, sheet)
     out = []
@@ -591,7 +662,7 @@ def template_primitives(standard, sheet, values=None, title_block=True, layout=N
     if not title_block:
         return out
     if layout is not None:
-        return out + _layout_primitives(standard, sheet, values, layout)
+        return out + _layout_primitives(standard, sheet, values, layout, projection)
     tx0, ty0, tx1, ty1 = title_block_rect(standard, sheet)
     scale_x = (tx1 - tx0) / TITLE_W
     rect(tx0, ty0, tx1, ty1, 0.7)
@@ -605,7 +676,7 @@ def template_primitives(standard, sheet, values=None, title_block=True, layout=N
     px, py, pw, ph = PROJECTION_CELL
     px0, py0 = tx0 + px * scale_x, ty0 + py
     rect(px0, py0, px0 + pw * scale_x, py0 + ph, 0.25)
-    out.extend(projection_symbol(projection_of(standard), px0 + pw * scale_x / 2.0, py0 + ph / 2.0))
+    out.extend(projection_symbol(projection, px0 + pw * scale_x / 2.0, py0 + ph / 2.0))
     bx, by, bw, bh = BRAND_CELL
     bx0, by0 = tx0 + bx * scale_x, ty0 + by
     rect(bx0, by0, bx0 + bw * scale_x, by0 + bh, 0.25)
@@ -616,7 +687,7 @@ def template_primitives(standard, sheet, values=None, title_block=True, layout=N
             bx0 + 1.5,
             by0 + 1.8,
             3.5,
-            "%s  %s" % (standard, "1st angle" if standard == "ISO" else "3rd angle"),
+            "%s  %s" % (standard, "1st angle" if projection == "First angle" else "3rd angle"),
             None,
             "start",
         )
@@ -624,7 +695,7 @@ def template_primitives(standard, sheet, values=None, title_block=True, layout=N
     return out
 
 
-def _layout_primitives(standard, sheet, values, layout):
+def _layout_primitives(standard, sheet, values, layout, projection):
     """A title block drawn from a layout a person edited (see default_layout)."""
     out = []
 
@@ -644,10 +715,21 @@ def _layout_primitives(standard, sheet, values, layout):
         if caption:
             out.append(("text", cx0 + 1.2, cy0 + h - 2.4, CAPTION_SIZE, caption, None, "start"))
         if key == PROJECTION_KEY:
-            out.extend(projection_symbol(projection_of(standard), (cx0 + cx1) / 2.0, cy0 + h / 2.0))
+            out.extend(projection_symbol(projection, (cx0 + cx1) / 2.0, cy0 + h / 2.0))
         elif key == STANDARD_KEY:
-            text = "%s  %s" % (standard, "1st angle" if standard == "ISO" else "3rd angle")
+            text = "%s  %s" % (
+                standard,
+                "1st angle" if projection == "First angle" else "3rd angle",
+            )
             out.append(("text", cx0 + 1.5, cy0 + 1.8, size, text, None, "start"))
+        elif key == LOGO_KEY:
+            logo = layout.get("logo")
+            if logo:  # (as big as its field holds, its own proportions kept, in the middle)
+                room_w, room_h = max(cx1 - cx0 - 2.0, 0.5), max(h - 2.0, 0.5)
+                k = min(room_w / logo["w"], room_h / logo["h"])
+                iw, ih = logo["w"] * k, logo["h"] * k
+                at = ((cx0 + cx1 - iw) / 2.0, cy0 + (h - ih) / 2.0)
+                out.append(("image", at[0], at[1], iw, ih, logo["data"]))
         else:
             out.append(("text", cx0 + 1.5, cy0 + 1.8, size, values.get(key, ""), key, "start"))
     return out
@@ -676,12 +758,12 @@ def projection_symbol(projection, cx, cy, size=6.0):
     return out
 
 
-def template_svg(standard, sheet, values=None, title_block=True, layout=None):
+def template_svg(standard, sheet, values=None, title_block=True, layout=None, projection=None):
     """An original Fission 180 sheet as an SVG template for TechDraw: the frame, zone marks,
     the title block with editable fields (freecad:editable) and the projection symbol."""
     width, height = sheet_size(standard, sheet)
     body = []
-    for prim in template_primitives(standard, sheet, values, title_block, layout):
+    for prim in template_primitives(standard, sheet, values, title_block, layout, projection):
         if prim[0] == "line":
             _k, x1, y1, x2, y2, w = prim
             body.append(_line(x1, _svg_y(height, y1), x2, _svg_y(height, y2), w))
@@ -691,12 +773,19 @@ def template_svg(standard, sheet, values=None, title_block=True, layout=None):
                 '<circle cx="%.3f" cy="%.3f" r="%.3f" fill="none" stroke="#000000" '
                 'stroke-width="%.2f"/>' % (cx, _svg_y(height, cy), r, w)
             )
+        elif prim[0] == "image":
+            _k, x, y, w, h, data = prim
+            body.append(
+                '<image x="%.3f" y="%.3f" width="%.3f" height="%.3f" xlink:href="%s"/>'
+                % (x, _svg_y(height, y + h), w, h, data)
+            )
         else:
             _k, x, y, size, text, key, anchor = prim
             body.append(_text(x, _svg_y(height, y), size, text, key, anchor))
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<svg xmlns="http://www.w3.org/2000/svg" '
+        'xmlns:xlink="http://www.w3.org/1999/xlink" '
         'xmlns:freecad="https://www.freecad.org/wiki/index.php?title=Svg_Namespace" '
         'version="1.1" width="%smm" height="%smm" viewBox="0 0 %s %s">\n'
         "<!-- Fission 180 drawing sheet %s %s (original artwork) -->\n"

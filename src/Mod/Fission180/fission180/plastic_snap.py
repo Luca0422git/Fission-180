@@ -288,17 +288,61 @@ def _root_edges(shape, origin, axes, options, base_len):
     return found
 
 
+def fillet_room(options, base_len):
+    """The sides of a hook's root with room for the base fillet: ("front", "other"), what the
+    other body leaves. The root on the parting plane stands right beside the wall the catch
+    goes into (parallel: only the clearance away) or in the slot of the panel (perpendicular):
+    a fillet there ran into that body."""
+    r = options["fillet"]
+    if not options["groove"] or r <= options["clearance"] + 1e-9 or base_len >= r - 1e-6:
+        return ("front", "other")
+    if options["type"] == "parallel":
+        return ("other",)
+    return () if options["type"] == "perpendicular" else ("front", "other")
+
+
+def _rounded_and_trimmed(shape, hooks, beside, options):
+    """The base fillet all round, then cut off flush with the catch side of the hooks that
+    stand beside the wall; None when it cannot be made. (A fillet that stops at the catch
+    side's corners is made of surfaces that run far past them: the part's box grew by 13 mm.)"""
+    r, w = options["fillet"], options["width"] / 2.0
+    edges = []
+    for origin, axes, base_len in hooks:
+        room = fillet_room(options, base_len)
+        found = _root_edges(shape, origin, axes, options, base_len)
+        edges += (found["front"] if room else []) + (found["other"] if "other" in room else [])
+    try:
+        out = shape.makeFillet(r, edges)
+        reach = r + 0.01
+        for origin, axes, base_len in beside:
+            box = (0.0, reach, -w - reach, w + reach, -base_len, reach - base_len)
+            out = out.cut(local_box(origin, axes, box).cut(shape))
+        return out if out.isValid() and out.Solids else None
+    except Exception:
+        return None
+
+
 def fillet_roots(shape, hooks, options):
-    """The base fillet on every hook's root edges (all round; else away from the catch
-    side). Returns (shape, note)."""
+    """The base fillet on every hook's root edges (all round where the other body leaves the
+    room; else away from the catch side). Returns (shape, note)."""
     r = options["fillet"]
     if r <= 1e-6:
         return shape, ""
     edges_all, edges_back = [], []
     for origin, axes, base_len in hooks:
+        room = fillet_room(options, base_len)
         found = _root_edges(shape, origin, axes, options, base_len)
-        edges_all += found["front"] + found["other"]
-        edges_back += found["other"]
+        for side in room:
+            edges_all += found[side]
+        if "other" in room:
+            edges_back += found["other"]
+    if hooks and not edges_all and not any(fillet_room(options, h[2]) for h in hooks):
+        return shape, "no base fillet: at the hook's root the other body leaves no room for it"
+    beside = [h for h in hooks if fillet_room(options, h[2]) == ("other",)]
+    if beside:
+        out = _rounded_and_trimmed(shape, hooks, beside, options)
+        if out is not None:
+            return out, ""
     for edges in (edges_all, edges_back):
         if not edges:
             continue

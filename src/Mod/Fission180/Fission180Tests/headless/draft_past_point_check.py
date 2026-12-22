@@ -614,7 +614,9 @@ def runaway_cases():
         right = plane_sides(lambda f: f.normalAt(0, 0).x > 0.5)
         yz = [o for o in b.body.Origin.OriginFeatures if o.Role == "YZ_Plane"][0]
         for label, angle, flip in (("1 deg", 1.0, False), ("1 deg, the pull flipped", 1.0, True)):
-            options = dict(drafting.default_options(), angle=angle, flip=flip)
+            options = dict(
+                drafting.default_options(), angle=angle, flip=flip, angle_mode="absolute"
+            )
             try:
                 solid = drafting.trial(shape, (yz, ""), front + right, options, tip)
                 why = ""
@@ -625,7 +627,14 @@ def runaway_cases():
                 "the triangle's front and right sides about YZ, %s: refused with why: %s%s"
                 % (label, why[:90], "" if solid is None else " (built %.1f)" % solid.Volume),
             )
-        options = dict(drafting.default_options(), angle=30.0)
+        # (Angle Mode Relative, Fusion's default since: 1 deg from how each side stands)
+        solid = drafting.trial(shape, (yz, ""), front + right, drafting.default_options(), tip)
+        _say(
+            solid.isValid() and abs(solid.Volume - shape.Volume) < 0.1 * shape.Volume,
+            "the same in Relative builds, 1 deg from how the sides stand: %.1f (the part %.1f)"
+            % (solid.Volume, shape.Volume),
+        )
+        options = dict(drafting.default_options(), angle=30.0, angle_mode="absolute")
         try:
             solid = drafting.trial(shape, (yz, ""), front + right, options, tip)
         except drafting.DraftError as exc:
@@ -995,7 +1004,7 @@ def turn_cases():
         yz.Placement = App.Placement(V(), App.Rotation(V(0, 1, 0), 90))  # its normal along X
         doc.recompute()
         sides = _names(prism, lambda f: abs(f.normalAt(0, 0).z) < 0.1)
-        options = dict(drafting.default_options(), angle=1.0)
+        options = dict(drafting.default_options(), angle=1.0, angle_mode="absolute")
         try:
             drafting.trial(prism, (yz, ""), sides, options)
             why = ""

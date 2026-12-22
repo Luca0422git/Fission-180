@@ -10,7 +10,8 @@ B  Animate: the animation bar shows and the beam bends back and forth; Stop hold
    chosen scale; 2x and Mirror Loop, Play again; Save... writes an animated GIF (one picture
    per step, up and back down, the part bending from one to the next) and an animated WebP,
    and the animation plays on; Close takes the bar away.
-C  Show Mesh on and off (the element edges), DISPLAY > Undeformed Model (the see-through
+C  Show Mesh on and off (the element edges), DISPLAY > Wireframe on and off (the faces go, the
+   element edges in the result's colours stay), DISPLAY > Undeformed Model (the see-through
    unloaded shape) on and off, INSPECT > Show Min/Max off (no tags) and on again.
 D  Results Details: the target bands ticked colour the safety factor in three bands (and the
    legend shows them), a lower target typed changes the sentence; Close.
@@ -267,6 +268,35 @@ def c_mesh_off_check():
     h.check("mesh edges hidden again", not s.session().display.mesh_shown())
 
 
+def c_wire():
+    s.menu("DISPLAY", "Wireframe")
+
+
+def c_wire_check():
+    display = s.session().display
+    coin = display.coin
+    h.check("wireframe on", display.wire_shown() and s.results_ui().wire_on())
+    faces = display.faces_switch.whichChild.getValue()
+    h.check("no faces drawn", faces == coin.SO_SWITCH_NONE)
+    h.check("many lines", display.wire_lines.coordIndex.getNum() > 100)
+    # (lines and faces read the same colours: the end nodes of a line, their places on the map)
+    h.check(
+        "the lines' colours are the result's",
+        display.wire_lines.textureCoordIndex.getNum() == display.wire_lines.coordIndex.getNum(),
+    )
+    h.shot("wireframe")
+
+
+def c_wire_off():
+    s.menu("DISPLAY", "Wireframe")
+
+
+def c_wire_off_check():
+    display = s.session().display
+    faces = display.faces_switch.whichChild.getValue()
+    h.check("solid again", not display.wire_shown() and faces == display.coin.SO_SWITCH_ALL)
+
+
 def c_ghost():
     s.menu("DISPLAY", "Undeformed Model")
 
@@ -403,6 +433,10 @@ h.run(
         c_mesh_on_check,
         c_mesh_off,
         c_mesh_off_check,
+        c_wire,
+        c_wire_check,
+        c_wire_off,
+        c_wire_off_check,
         c_ghost,
         c_ghost_check,
         c_ghost_off,

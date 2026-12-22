@@ -293,7 +293,8 @@ define(
     "Full round fillet",
     "modify",
     "SOLID > MODIFY > Fillet (Type: Full Round Fillet)",
-    "Fusion's Full Round Fillet: each selector picks one centre face (a rib's top, say); it "
+    "Fusion's Full Round Fillet: each selector picks one centre face (the top of a rib, also a "
+    "curved, tapered or drafted one, or a rim of one width between two flat sides); it "
     "is replaced by a round that touches both side faces.",
     schema(
         {"faces": array(kit.selector("one centre face"), "one selector per round", 1)}, ["faces"]
@@ -386,12 +387,14 @@ define(
 # -- Scale --------------------------------------------------------------------------------------
 def _extra_scale(args, problems):
     if "sketch" in args:
-        if "factors" in args or "bodies" in args:
+        if "factors" in args or "bodies" in args or "component" in args:
             problems.append("a sketch scales uniformly: give factor, without bodies")
         if "factor" not in args:
             problems.append("factor is missing")
     elif ("factor" in args) == ("factors" in args):
         problems.append("give factor (uniform) or factors [x, y, z], one of them")
+    if "component" in args and ("bodies" in args or "factors" in args):
+        problems.append("a component scales uniformly: give factor, without bodies")
     point = args.get("point")
     if isinstance(point, str) and point != "origin":
         problems.append('point must be "origin" or [x, y, z]')
@@ -403,9 +406,10 @@ def _steps_scale(a, sid):
         if isinstance(a.get("point"), list):
             step["point"] = list(a["point"])
         return [step]
-    step = {"op": "sf_scale_bodies" if "bodies" in a else "sf_scale", "id": sid}
+    several = "bodies" in a or "component" in a
+    step = {"op": "sf_scale_bodies" if several else "sf_scale", "id": sid}
     step.update(copy.deepcopy(a))
-    if "bodies" in a and step.get("point") == "origin":
+    if several and step.get("point") == "origin":
         step.pop("point")
     return [step]
 
@@ -429,6 +433,7 @@ define(
                 "description": '"origin" or [x, y, z] (a corner of the part)',
             },
             "bodies": step_ids("several bodies, by a step of each"),
+            "component": step_id("a component: everything in it, nested ones too (factor only)"),
             "sketch": step_id("scale this sketch instead"),
         },
     ),
@@ -715,6 +720,10 @@ def _extra_move(args, problems):
         for key in ("copy", "capture", "from_point", "to_point", "px", "py", "pz"):
             if key in args:
                 problems.append("%s does not apply to faces" % key)
+        for i, item in enumerate(args.get("more_faces") or []):
+            kit.check_selector(item.get("faces"), "more_faces[%d]" % i, "faces", problems)
+    elif "more_faces" in args:
+        problems.append("more_faces goes with faces")
     if what == "components":
         for key in ("copy", "from_point", "to_point", "px", "py", "pz"):
             if key in args:
@@ -732,6 +741,8 @@ def _extra_move(args, problems):
 def _steps_move(a, sid):
     if "faces" in a:
         step = {"op": "move_face", "id": sid, "faces": copy.deepcopy(a["faces"])}
+        if a.get("more_faces"):
+            step["more_faces"] = copy.deepcopy(a["more_faces"])
         if a.get("move_type", "translate") == "rotate":
             axis = {"X": [1, 0, 0], "Y": [0, 1, 0], "Z": [0, 0, 1]}[a.get("axis", "Z")]
             step["rotate"] = {
@@ -770,6 +781,16 @@ define(
         {
             "bodies": step_ids("the bodies"),
             "faces": kit.selector("the faces"),
+            "more_faces": array(
+                obj(
+                    {
+                        "body": {"type": "string", "description": "a step id of the body"},
+                        "faces": kit.selector("its faces"),
+                    },
+                    ["body", "faces"],
+                ),
+                "with faces: faces of other bodies that move with them",
+            ),
             "components": step_ids("the components"),
             "move_type": enum(
                 ["free", "translate", "rotate", "point_to_point", "point_to_position"]

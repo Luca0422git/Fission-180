@@ -16,6 +16,7 @@ Draw more in an existing sketch (Fusion: edit the sketch and draw): closed shape
 | `geometry` | array of objects |  |  | at least 1 item(s) | closed shapes |
 | `curves` | array of objects |  |  | at least 1 item(s) | open curves and points |
 | `construction` | boolean |  | `false` |  | construction geometry |
+| `dimensions` | `sizes` \| `origin` \| `none` |  | `"sizes"` |  |  |
 
 ## Answer
 

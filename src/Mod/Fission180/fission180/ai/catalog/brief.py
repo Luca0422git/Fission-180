@@ -1,0 +1,659 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""What each tool says about itself in tools/list: one or two sentences.
+
+An AI pays for every character of the tool list, in every conversation. So the list carries
+these short texts, and the tool's whole description (its define() call: every rule, every
+option of the dialog) is where the AI meets it when it needs it:
+  * get_help with the tool's name: the full description, every argument, the examples;
+  * a call whose arguments are not right: the answer adds the full rule of each argument it
+    names (wire.rules_text);
+  * docs/ai/reference/<tool>.md, which docs_read reads.
+
+Writing one: what the tool does and when to take it, then only the rules an AI gets wrong
+without being told (which way a distance goes, what must exist first, what is refused). What
+an argument's own description says is not repeated. The words an AI would search for come
+first: Claude's tool search matches them. A tool without an entry here gets the start of its
+full description (wire.short), so a new tool works at once: add its line before the size
+test (test_ai_wire) says the list grew too big.
+
+Pure data: no FreeCAD, no Qt.
+"""
+
+_SF = "Sizes left out follow the design's plastic rule and keep following it."
+_ANIM = "The action ENDS at `at` seconds; at 0 sets how the storyboard starts."
+_SHEET_EDGE = (
+    "A sheet edge is a straight top or bottom edge next to a side face as thick as the sheet."
+)
+
+BRIEF = {
+    # -- the first sixteen --------------------------------------------------------------------
+    "get_design": "The open design in short: bodies (volume, box), steps with their ids, user "
+    "parameters, sketches. inspect_design says more (valid, errors, snapshot).",
+    "screenshot": "A picture of the Fission 180 window's 3D view (needs the window). render "
+    "also works without it.",
+    "measure": "Distance and angle between two picks a and b (X / Y / Z distances, nearest "
+    "points), or the size of a alone (length, radius, area).",
+    "create_sketch": "Draw closed shapes in a new sketch, for extrude, revolve, hole, "
+    "emboss... Shapes inside each other: the inner one is a hole. Sketch on a plane (+ offset), "
+    "or on a flat face when it must follow the part. Repeated features: draw them all in one "
+    "sketch. A number may be a parameter's name or a formula. Each geometry item has exactly "
+    "one shape.",
+    "extrude": "Extrude a sketch's areas (or a flat face) into a solid, or cut with it. "
+    "distance goes along the plane's plus side (XY +Z, XZ +Y, YZ +X); flip goes the other way: "
+    "a cut from a sketch on top of the part needs flip: true. Without regions the outer areas "
+    "are used and shapes inside them are holes. A join or cut acts on the shown bodies it "
+    "reaches; a cut that reaches none is refused.",
+    "revolve": "Revolve a sketch's areas (or a flat face) round an axis: X, Y, Z, sketch_h / "
+    'sketch_v (the sketch\'s own axes), {"sketch": id, "at": [x, y]} (its line there), '
+    '{"sketch": id, "construction": [[x1, y1], [x2, y2]]} or {"edge": selector}.',
+    "fillet": "Round edges with one radius. Pick by edges, faces (their sharp edges) and / or "
+    "features (step ids). Several radii, variable, chord or asymmetric: fillet_sets. A radius "
+    "that does not fit is refused with the largest that does.",
+    "chamfer": "Bevel edges: distance (equal), distance + distance2, or distance + angle. Pick "
+    "edges as for fillet.",
+    "hole": "Drill holes into the part: from a sketch with a small circle at each centre "
+    "(create_sketch on the face where they start), or one hole with face + at. depth or "
+    "through_all. Counterbore, countersink, tapped, clearance and pipe-thread holes: hole_type, "
+    "tap_type, size (M6x1, 1/4-20 UNC) and fastener.",
+    "pattern": "Repeat steps (features) in rows (rectangular: direction, spacing) or around an "
+    "axis (circular: axis, angle). count includes the original. Patterns of faces or bodies: "
+    "rectangular_pattern, circular_pattern, pattern_on_path, mirror.",
+    "shell": "Hollow the current body to a wall thickness, removing (opening) faces; body: "
+    "true hollows it closed.",
+    "set_parameter": 'Create or change a user parameter: a number or a formula ("width / 4"). '
+    "Everything that uses it updates.",
+    "undo": "Undo the last change (each AI change is one undo step).",
+    "redo": "Redo what undo took back.",
+    "save": "Save the design where it is, or at path (full path, .FCStd). Replacing another "
+    "file must be confirmed by the person.",
+    "export": "Export bodies to a file: step, iges, brep, stl, stl_ascii, obj, 3mf, or dxf "
+    "(one sketch or flat face). The answer lists what the file does not keep.",
+    # -- how to work --------------------------------------------------------------------------
+    "plan_approach": "Call this first for any job bigger than one step (a new part, a mesh to "
+    "a solid, make it editable, will it break, mill, print, draw, animate). Give the person's "
+    "words; it reads the open design and answers the route (tools in order, the cheapest that "
+    "does the job), the questions to ask the person first with defaults, and what is slow. "
+    "Read-only, well under a second.",
+    "ask_person": "Ask the person questions in a form of the AI app, where it can show one; "
+    "elsewhere it answers at once that you should ask in your reply (always fine to do).",
+    "show_workspace": "Show a workspace in the window so the person sees what you do. Never "
+    "needed to call a tool. view hides everything but the bodies: only when the person asks.",
+    # -- sketch -------------------------------------------------------------------------------
+    "create_curve_sketch": "A sketch of open curves and points: paths, rails and rib / web "
+    "curves for sweep, loft, pipe, rib, web, pattern_on_path, split_body; points for holes. "
+    "Closed areas: create_sketch.",
+    "add_to_sketch": "Draw more in an existing sketch: closed shapes (geometry, items as in "
+    "create_sketch), open curves and points (curves), or construction lines. Coordinates are "
+    "the sketch's own x / y. What is built from it updates.",
+    "get_sketch": "Read a sketch: plane, curves and constraints by index (from 0), dimensions, "
+    "degrees of freedom, conflicts, closed areas with a point inside each (for regions), "
+    "projected and kept curves. Those indexes are what the other sketch tools take.",
+    "sketch_constraint": "Add a geometric constraint to sketch curves (by index, with the "
+    "point that matters): coincident, horizontal, vertical, parallel, perpendicular, tangent, "
+    "equal, midpoint, symmetric (third item: the mirror line)... A conflicting one is not "
+    "added.",
+    "sketch_dimension": "Add a driving dimension to a sketch: distance (two points, point and "
+    "line, or one line's length), distance_x / _y, radius, diameter, angle. value or "
+    "expression. A name without a dot (slot_width) can be used in formulas.",
+    "set_sketch_dimension": "Change a sketch dimension by name (base.width, d7) or index. "
+    "value or expression; an empty expression removes the formula.",
+    "sketch_delete": "Delete curves, constraints, projected or kept 3D curves of a sketch by "
+    "index (get_sketch). Later indexes move down.",
+    "sketch_break_link": "Break Link: projected and kept 3D curves become the sketch's own "
+    "and stop following the model. Indexes move.",
+    "sketch_polygon": "Add a regular polygon to a sketch by its centre and a point (an edge's "
+    "middle when circumscribed, else a corner).",
+    "sketch_trim": "Trim sketch curves: each point removes the piece of curve nearest it, up "
+    "to its neighbouring crossings. Indexes can move.",
+    "sketch_text": "Write text in a sketch; its letters are areas to extrude or emboss "
+    "(profile: the text's id).",
+    "sketch_draw": "More sketch drawing tools, by the points you would click, in order: "
+    "midpoint_line [middle, end]; rectangle_3point [corner, corner, far side]; circle_2point; "
+    "circle_3point; circle_2tangent / circle_3tangent: lines + [a point near it]; arc_3point "
+    "[start, on it, end]; tangent_arc: from + [end]; edge_polygon [p1, p2, side] + sides; "
+    "slot_* [first, second] + width; arc_slot [end, on the arc, end] / arc_slot_center_point "
+    "[centre, start, end] + width; conic [start, end, apex] + rho; ellipse [centre, major end, "
+    "minor end]; splines: their points. Sizes given become dimensions.",
+    "sketch_modify": "Change sketch curves: fillet / chamfer (points at corners), extend "
+    "(points near the end), break (points on pieces), offset (curves, distance: + outside a "
+    "closed chain, right of an open one), toggle_construction (curves). Indexes can move.",
+    "sketch_pattern": "Repeat sketch curves (by index), tied to the originals: mirror (line), "
+    "rectangular, circular (center) or move_copy (dx, dy, rotate about about).",
+    "sketch_project": "Bring model geometry into a sketch; it follows the model. project: "
+    "edges, faces or body flattened (they make profiles); include_3d: reference curves left in "
+    "space; intersect: where the plane cuts them; project_to_surface: sketch curves onto "
+    "faces; isoparametric: U / V curves of a face.",
+    # -- create -------------------------------------------------------------------------------
+    "sweep": "Sweep a profile (sketch or flat face) along a path; type rail adds a guide "
+    "rail, surface a guide surface. distance is the share of the path, 0..1.",
+    "loft": 'Loft through profiles in order: {"profile": sketch id}, {"profile": id, '
+    '"region": [x, y]}, {"face": selector} or a sketch point {"point": {"sketch": id, "at": '
+    "[x, y]}} (first or last only), with rails or a centerline.",
+    "rib": "Rib: a thin wall from an open sketch curve, growing in the sketch plane until it "
+    "meets the part; always joined.",
+    "web": "Web: a thin wall from open sketch curves, growing out of the sketch plane until "
+    "it meets the part; always joined.",
+    "emboss": "Raise (emboss) or sink (deboss) a sketch's areas or text on faces, wrapped "
+    "round curved ones.",
+    "thread": "Thread on cylinder faces (a shaft or a hole). The size comes from the face "
+    "unless given. modeled: true cuts the real groove, false is cosmetic.",
+    "primitive": "Box, cylinder, sphere or torus in one call, on an origin plane or a flat "
+    "face. box: x, y (first corner), length, width, height; cylinder / sphere: x, y (centre), "
+    "diameter. A negative height goes below the plane.",
+    "coil": "Coil: spring, helix or flat spiral, by revolutions / height / pitch.",
+    "pipe": 'Pipe along a path: {"sketch": id, "curve": i} (get_sketch index) or {"edges": '
+    "selector}; solid or hollow.",
+    "gear": "Involute gear: spur, internal or rack; metric module or english " "diametral_pitch.",
+    "rectangular_pattern": "Rectangular Pattern of steps, faces or bodies in one or two "
+    "directions. quantity counts the original; distance is the whole span (extent) or between "
+    "copies (spacing).",
+    "circular_pattern": "Circular Pattern of steps, faces or bodies round an axis: X, Y, Z, "
+    '{"edge": selector} or {"face": selector} (a round face). quantity counts the original.',
+    "pattern_on_path": 'Pattern on Path: repeat along a sketch curve, {"sketch": id} or '
+    '{"sketch": id, "curve": i}.',
+    "mirror": 'Mirror steps, faces or bodies about XY, XZ, YZ or {"face": selector}.',
+    "pattern_components": "Pattern a whole component (linked copies), in rows or round an "
+    "origin axis.",
+    "insert_hardware": "Insert standard hardware as its own component: screws, nuts, washers, "
+    "O-rings, bearings, retaining rings, pins, keys, standoffs, heat-set inserts, magnets. "
+    "Where: face + at (its hole is made too), an existing hole (edge or wall; size and seat "
+    "come from it), onto a screw (nut, washer), or sketch + point; similar: true does every "
+    "alike hole. standard, e.g. iso4762 (socket head), iso7380 (button), iso10642 "
+    "(countersunk), iso4017 (hex), iso4032 (nut), iso7089 (washer), asme_shcs, bearing, "
+    'insert. size "3" = M3, "1/4", "6202". Each standard and its size texts: get_help topic '
+    "insert_hardware.",
+    # -- modify -------------------------------------------------------------------------------
+    "press_pull": "Press Pull / Offset Face: push or pull faces by distance (negative pushes "
+    "in), or round edges, or change a fillet through its face.",
+    "fillet_sets": "Fillet or chamfer several edge groups with their own sizes in one step; "
+    "also chord length, variable radius (start, end, points) and asymmetric fillets.",
+    "rule_fillet": "Rule Fillet: round every edge a rule finds, found again when the part "
+    "changes: all edges of faces / features, or those between two groups.",
+    "full_round_fillet": "Full Round Fillet: replace each centre face picked (a rib's top) by "
+    "a round touching both side faces.",
+    "draft": "Tilt faces for a mould. plane: the fixed plane, its outward side the pull "
+    "direction; a positive angle narrows the part toward it.",
+    "scale": "Scale bodies or a sketch by factor, or bodies by factors [x, y, z], about the "
+    "origin or a corner.",
+    "combine": "Combine: join, cut or intersect bodies (step ids). It uses the tool bodies as "
+    "they stand at its place in the timeline.",
+    "split_body": 'Split a body into pieces with XY | XZ | YZ, {"construct": id}, {"face": '
+    'selector, "of": step id}, {"body": step id} or {"sketch": id, "curve": i}.',
+    "split_face": "Split faces of a body with a plane, face, edge or body, e.g. to draft or "
+    "colour the parts apart.",
+    "silhouette_split": "Split a body, or only its faces, along its outline seen from a "
+    "direction.",
+    "replace_face": "Move faces of a body onto a target plane or face.",
+    "delete_face": "Delete faces and heal the gap (takes away a fillet, a hole, a boss).",
+    "remove_bodies": "Remove bodies from here on in the timeline (a step; the history before "
+    "keeps them).",
+    "delete_bodies": "Delete bodies from the whole history.",
+    "move_copy": "Move or copy bodies, faces or components: free (dx, dy, dz, rx, ry, rz), "
+    "translate, rotate (axis, angle, pivot), point_to_point, point_to_position.",
+    "align": 'Move a body so that its pick "from" lands on "to" (faces, edges, corners, '
+    "planes, axes).",
+    "physical_material": "Give a body its physical material (density, look): steel, "
+    "aluminium_6061, abs, pla... (list_materials).",
+    "list_materials": "List the physical materials (density) and appearances (colour).",
+    "appearance": "Colour a body or some faces without changing its material: look (a library "
+    "key) or color [r, g, b]. When faces have looks of their own, keep_face_looks must be "
+    "given.",
+    "capture_design_history": "Timeline off (on: false freezes every body into one step) or "
+    "on again.",
+    # -- surface ------------------------------------------------------------------------------
+    "surface": "SURFACE tab tools: surface extrude, revolve, sweep, loft, patch, ruled, "
+    "offset, trim, untrim, extend, stitch, thicken, boundary_fill, reverse_normal. refs / "
+    "refs2 / refs3 are the dialog's selection boxes in order (profile; path, axis or tools; "
+    "rails). options are the dialog's fields: distance, taper, angle, thickness, operation, "
+    "continuity, ruled_type, extend_type, tolerance...; each kind's list: get_help topic "
+    "surface.",
+    "surface_modify": "Fillet, chamfer, press_pull, delete_face or merge on a surface body "
+    "(open faces, no volume). On a solid use fillet, chamfer...",
+    # -- construct ----------------------------------------------------------------------------
+    "construct_plane": "Construction plane that follows the part. preset and its refs: "
+    "OffsetPlane (plane or flat face; distance), PlaneAtAngle (line; angle), TangentPlane "
+    "(round face), Midplane (two planes / faces), PlaneTwoEdges, PlaneThreePoints, "
+    "PlaneAtPoint (face, point), PlaneAlongPath (edge; fraction).",
+    "construct_axis": "Construction axis that follows the part. preset and its refs: "
+    "AxisCylinder (round face or edge), AxisNormal (face, point), AxisTwoPlanes, "
+    "AxisTwoPoints, AxisEdge (straight edge).",
+    "construct_point": "Construction point that follows the part. preset and its refs: "
+    "PointVertex, PointTwoEdges, PointThreePlanes, PointCenter (round edge or ball), "
+    "PointEdgePlane, PointAlongPath (edge; fraction).",
+    "coordinate_system": "User coordinate system in the active body: a frame to sketch on, "
+    "measure from or attach to; on: a pick it follows.",
+    # -- assemble -----------------------------------------------------------------------------
+    "new_component": "Make a new empty component with its own body and make it active: the "
+    "next sketches and features go into it.",
+    "components_from_bodies": "Put each body into a component of its own, so joints can move "
+    "it.",
+    "copy_component": "Copy a component: a linked copy, or new: true for an independent one.",
+    "activate": "Make a body or component the one you work in. Not an undo step.",
+    "new_body": "Make a new empty body in the active component and make it active.",
+    "joint": "Joint: the first component moves so its snap point meets the second's. Parts "
+    "already in place: as_built_joint. type rigid, revolute, slider, cylindrical, pinslot, "
+    "planar, ball.",
+    "edit_joint": "Set a joint's limits (how far it turns or slides), offset, angle or flip.",
+    "drive_joint": "Move a joint to an angle and / or slide, within its limits.",
+    "tangent_relationship": "Keep a face of one component touching a face of another while they "
+    "move (follower on a cam). First give the cam a revolute joint, the follower a slider.",
+    "move_to_component": "Move bodies or components into a component (left out: the top level). "
+    "They stay in place.",
+    "find_bodies": "Bodies of a size (mm, corner to corner of their box) and / or inside a box, "
+    "smallest first: an imported assembly's screws.",
+    "list_configurations": "The design's variants (configurations): names, the active one, values.",
+    "edit_configurations": "Make and change the design's variants (configurations), a table: "
+    "create, add_columns (what differs), add, set, activate... (rules: get_help).",
+    "export_configurations": "Write each configuration to its own file.",
+    "run_steps": "Several tools in one call and one Undo step: the way to build a planned part. "
+    'An earlier step: its name, its id or "$2". A failing step stops the run (what came before '
+    'stands, unless on_error "undo").',
+    "sketch_autoconstrain": "Add the constraints and dimensions a sketch still misses, in one "
+    "step: for one drawn with add_to_sketch or taken from an SVG / DXF, before extruding.",
+    "sketch_in_space": "Draw and hold 3D curves of a sketch: paths for sweep and pipe, rails for "
+    "loft. Order: curves, fillets, handles, constraints, dimensions, values, move, delete. "
+    "Names: p0 point, l0 line, a0 arc, s0 spline, O, X, XY (get_sketch curves_3d).",
+    "ground": "Ground a component (joints never move it), or ground: false.",
+    "as_built_joint": "Join two components where they stand (nothing moves). position (all "
+    "but rigid): the joint's origin and axis, on one of them.",
+    "joint_origin": "Put a joint origin (a saved snap point with axes) on a component.",
+    "rigid_group": "Lock components together where they stand.",
+    "motion_link": "Tie two joints' motions: when the first moves values[0] the second moves "
+    "values[1] (degrees or mm): gears [360, -720], a screw [360, 1.5] with the same joint "
+    "twice.",
+    "contact": "Let components stop where they touch when a joint is driven: off, sets or " "all.",
+    "position": "After components were moved: capture keeps them there (a step), revert puts "
+    "them back.",
+    "duplicate_with_joints": "Copy jointed components (a screw and its nut) to new places, "
+    "joined there.",
+    "motion_study": "Drive joints together over steps 0..100 by key values and read where "
+    "components go; nothing stays moved.",
+    # -- inspect ------------------------------------------------------------------------------
+    "physical_properties": "Volume, area, mass, density, centre of mass, box of bodies.",
+    "center_of_mass": "The centre of mass of bodies together.",
+    "interference": "Which bodies overlap, and by how much (mm3).",
+    "section_analysis": "Cut the design with a plane and answer the cut's area and the volume "
+    "kept; nothing stays.",
+    "inspect_design": "Read the whole design as numbers: every body (valid, volume, box, "
+    "faces, material), every step (state, error, values), parameters, components, joints, "
+    "sketches, selection, and a snapshot id for diff_design. Trust it before a picture.",
+    "query_geometry": "List the faces, edges or corners a selector picks, with facts (type, "
+    "area / length, centre, normal, axis, radius) and a ref for each: a selector that picks "
+    'exactly that one, for edges, faces, face; as a pick: {"face": ref}.',
+    "check_design": "Is the design sound? Invalid or open solids, bodies in several pieces, "
+    "closed voids, failed or suppressed steps, sketch conflicts, overlapping bodies. Call it "
+    "at the end, before saving or exporting.",
+    "render": "A picture of the design (works without the window). highlight marks what a "
+    "selector picks in orange. Numbers from inspect_design and query_geometry are more "
+    "exact.",
+    "diff_design": 'What changed since "last_change", a snapshot id (S3) or a step id: '
+    "bodies, steps, parameters.",
+    "analysis": "Analyses as numbers: draft, minimum_radius, curvature_map, accessibility, "
+    "zebra, environment_map, curvature_comb, isocurve. Big parts: seconds, accessibility and "
+    "pictures longer.",
+    "component_colors": "Colour each component in the window to tell them apart (display "
+    "only) and answer the colours.",
+    # -- timeline -----------------------------------------------------------------------------
+    "get_timeline": "The timeline in order: every step's id, name, kind, body, status (with "
+    "the error), main values, and where the history marker stands.",
+    "get_step": "One step's definition: every option with its value and formula. edit_step "
+    "takes these names.",
+    "edit_step": "Change an existing step: set {option: value} with the names get_step shows. "
+    "The steps after it update; what breaks is named. Better than building it again.",
+    "roll_timeline": "Move the history marker: new features go in there. Move it back to the "
+    "end when done.",
+    "suppress_step": "Skip steps without deleting them, or bring them back.",
+    "delete_step": "Delete steps; what depends on them may break and is named.",
+    "move_step": "Move a step before or after another one.",
+    "rename": "Rename a body, sketch, step, component, drawing or user parameter. Every body "
+    "and sketch you make needs a descriptive name.",
+    "group_steps": "Group neighbouring steps under one name, or ungroup.",
+    "base_feature": "start: bodies made next are not recorded step by step; finish: each "
+    "becomes one base feature.",
+    "compute_all": "Compute the whole design again; names each step that fails.",
+    # -- parameters ---------------------------------------------------------------------------
+    "list_parameters": "User parameters and model parameters (each step's values and sketch "
+    "dimensions, with the name formulas use: d7).",
+    "delete_parameter": "Delete a user parameter (refused while a formula uses it).",
+    "set_model_parameter": "Change one value of a step or a sketch dimension, to a number or a "
+    "formula with user parameters.",
+    # -- designs and files --------------------------------------------------------------------
+    "new_design": "Start a new, empty design.",
+    "open_design": "Open a .FCStd, STEP or IGES file as a design.",
+    "save_as": "Save the design under a new name (full path, .FCStd).",
+    "close_design": "Close a design. Unsaved changes are refused unless discard_changes.",
+    "list_designs": "The open designs: name, file, unsaved changes, which is active.",
+    "switch_design": "Make another open design the active one.",
+    "import_file": "Bring a file into the active design: STEP / IGES (components, bodies), "
+    "STL / OBJ / 3MF (a mesh body), DXF (a sketch on sketch_plane), FCStd (a component). The "
+    "answer lists what did not come in.",
+    "print_part": "3D Print: write bodies as one 3MF / STL / OBJ, or send them to the "
+    "person's slicer.",
+    "export_everything": "Write the design in every open format at once (STEP, STL, 3MF, OBJ, "
+    "a picture, a README) into a folder.",
+    "decal": "Stick a picture on a face (a label, a logo): only the look changes.",
+    "canvas": "Put a reference picture on a plane to sketch over.",
+    "insert_svg": "Bring an SVG's or DXF's curves into a sketch.",
+    "derive": "Linked copies of another saved design's bodies, sketches, parameters or "
+    "components, updated when that design is saved. Not linked: import_file.",
+    # -- view ---------------------------------------------------------------------------------
+    "set_view": "Turn the 3D view: a standard view, look_at a face, or a saved camera.",
+    "get_view": "The 3D view's camera, projection and named views.",
+    "named_view": "Save, go to, delete or list named views.",
+    "show_hide": "Show or hide bodies, components, sketches, construction geometry or "
+    "drawings. Not an undo step.",
+    # -- help ---------------------------------------------------------------------------------
+    "get_help": "The rules. With a tool's name as topic: that tool's full description, every "
+    "argument and examples (call it before using a tool with many options, or after an "
+    "error). Other topics: approach, workspaces, selectors, picks, sketches, geometry, "
+    "curves, expressions, workflow, checking, tools.",
+    "list_tools": 'Find tools: by goal in plain words ("round the edges", "make it hollow", '
+    '"turn a mesh into a solid"), workspace or category; the best first, with what each '
+    "does.",
+    "docs_search": "Search Fission 180's documentation: handbook, selector cookbook, tested "
+    "recipes, a reference page per tool, user docs. Before guessing how something behaves.",
+    "docs_read": "Read a document or one section that docs_search found; long ones in pages.",
+    "examples_search": "Find worked examples: recipes (tested tool calls for a bracket, "
+    "enclosure with lid, shaft, gears, snap-fit, threaded fastener...) and golden models. Read "
+    "one with docs_read.",
+    # -- drawing ------------------------------------------------------------------------------
+    "create_drawing": "Make a 2D drawing that follows the design. automatic: true lays out "
+    "base, projected and isometric views; else base_view and projected. Slow "
+    "on big designs (about 15 s a view of 1,000 faces).",
+    "add_drawing_view": "Add a view: base, projected (parent, direction), auxiliary, section "
+    "(parent, line: 2 or more points), detail (parent, center, radius), break (parent, start, "
+    "end), breakout (parent, boundary) or exploded. Points on a view are its own mm "
+    "(get_drawing edges).",
+    "edit_drawing_view": "Change a view: orientation, style, scale, label, centre marks, "
+    "section depth, hatch... Move or turn it: modify_drawing.",
+    "modify_drawing": "move, rotate or delete items of a drawing (ids from get_drawing). A "
+    "view takes its dimensions and marks along; a drawing's id deletes it all.",
+    "edit_title_block": "Type into the title block: Title, PartNumber, Description, Material, "
+    "DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, Revision.",
+    "drawing_sheet": "Add, rename, move or delete a drawing's sheets. A part's workshop sheet: "
+    "add, bodies, dimensions: true.",
+    "add_drawing_dimension": "Dimension a view; without type it follows from the picks: a "
+    "line (length), circle, arc, two lines / points. A pick is {kind: line | circle | arc | "
+    "vertex, near: [x, y]} in the view's own mm (get_drawing edges). Isometric views cannot "
+    "be dimensioned. type auto (no picks): every size a workshop needs.",
+    "edit_drawing_dimension": "Change dimensions' text: override, prefix, suffix, precision, "
+    "tolerance, fit, basic, reference, place.",
+    "add_drawing_annotation": "Add text, a leader, bend_note, parts_list, bend_table, balloon "
+    "or center_marks to a drawing.",
+    "add_drawing_geometry": "Construction lines on a view: center_mark, centerline, "
+    "center_mark_pattern or edge_extension.",
+    "add_drawing_symbol": "Surface texture, GD&T feature control frame or datum on a view's "
+    "edge.",
+    "edit_balloons": "Renumber a balloon, or align balloons on one line.",
+    "get_drawing": "Read drawings: sheets, views, dimensions, annotations, tables. edges: "
+    "true (with view) lists a view's lines and circles for picks; picture: true a PNG of the "
+    "sheet.",
+    "export_drawing": "Export a drawing: pdf (needs the window), dxf, dwg or csv (a table).",
+    # -- simulate -----------------------------------------------------------------------------
+    "create_study": "Make a Static Stress study: then add_constraint (where it is held), "
+    "add_load, solve_study, study_results. Linear elastic only.",
+    "add_constraint": "Hold part of the model in a study: fixed, pin (round faces), "
+    "frictionless, displacement. The part must not be able to move or spin freely.",
+    "add_load": "Push on part of the model: force (N), pressure (MPa), moment (N mm), bearing "
+    "(N, round faces), remote_force (N at point). Several picks share a force by area unless "
+    "per_entity.",
+    "local_mesh_control": "Finer mesh on picked faces, edges or bodies of a study.",
+    "set_study_material": "Choose a body's material in one study only: steel, stainless, "
+    "aluminium_6061, abs, pla, petg... or same_as_model.",
+    "study_settings": "Read or change a study's settings: mesh size, gravity, contacts, "
+    "safety basis, adaptive refinement.",
+    "load_case": "Load cases of a study: list, new, clone, rename, delete, activate.",
+    "precheck_study": "Check a study before solving: ready, caution or cannot solve, and what "
+    "to fix.",
+    "solve_study": "Solve a study on this computer: seconds for a simple part, minutes for "
+    "thousands of faces (study_mesh tells the size first).",
+    "study_results": "A solved study's numbers: lowest safety factor, largest stress and "
+    "displacement with where, reactions, and the verdict.",
+    "delete_study": "Delete a study with everything in it.",
+    "study_probe": "Results at points, on picks or on a section plane of a solved study.",
+    "study_report": "Write a solved study's report as an HTML file.",
+    "study_mesh": "Make a study's mesh without solving: nodes, elements, quality.",
+    "study_setup": "Read a study's setup: constraints, loads, materials, contacts, and how "
+    "the part could still move (free_motions).",
+    "edit_study_item": "Change, suppress or delete a constraint, load or mesh control of a "
+    "study.",
+    "show_study_results": "Show a solved study's results in the window: which result, "
+    "deformation, slice, animation, compare.",
+    # -- rebuild ------------------------------------------------------------------------------
+    "start_rebuild": "Auto Timeline: rebuild a part without a timeline (an imported STEP, a "
+    "solid, a small mesh) as editable steps. It freezes the part as the reference and makes "
+    "an empty body; then describe_reference, build, compare_to_reference after every feature, "
+    "finish_rebuild. A mesh to a plain solid is one convert_mesh call.",
+    "describe_reference": "The features of a rebuild's reference and a plan of tool calls to "
+    "send as they are.",
+    "compare_to_reference": "How far a rebuild is from its reference: match, missing and extra "
+    "material, often with the call that fixes it, and the verdict. After every feature.",
+    "finish_rebuild": "Finish a rebuild: the new body takes the original's name and place. "
+    "Refused while it is not done.",
+    # -- sheet metal --------------------------------------------------------------------------
+    "sheet_metal_rule": "Add, change or delete a sheet metal rule (thickness, bend radius, K "
+    "factor, reliefs), make it active, or give it to bodies. Library rules: Steel, Stainless "
+    "Steel, Aluminum, Copper, each (mm) or (in).",
+    "flange": "Sheet metal Flange. base: a sketch's closed areas become a flat plate; "
+    "contour: an open chain of lines and arcs becomes a bent strip; edge: a wall bent up from "
+    "each sheet edge of the active body (height, angle). Thickness comes from the rule. "
+    + _SHEET_EDGE,
+    "lofted_flange": "Lofted sheet between two profiles on separate planes (both open or both "
+    "closed), e.g. square to round. Only forming brake can be laid flat.",
+    "bend": "Bend the active flat sheet along sketch lines across its top or bottom face; "
+    "stationary: a point on that face on the side that stays.",
+    "hem": "Fold sheet edges back on themselves: flat, open, rolled, teardrop, rope, double. "
+    + _SHEET_EDGE,
+    "join_by_bend": "Join two sheet metal bodies of the same thickness with one bend between "
+    "two sheet edges.",
+    "corner_closure": "Close the open corner between two flanges; dominant / submissive: an "
+    "edge of each flange's end there.",
+    "sheet_metal_fillet": "Round corners of sheet metal plates: only edges straight through "
+    'the sheet\'s thickness ({"type": "line", "parallel": [0, 0, 1]} on an XY plate).',
+    "sheet_metal_chamfer": "Chamfer corners of sheet metal plates: only edges straight "
+    "through the sheet's thickness.",
+    "convert_to_sheet_metal": "Turn a solid of even thickness with round bends into sheet "
+    "metal. Sharp inside corners are refused: fillet them first.",
+    "unfold": "Lay bends flat in the timeline to cut across them, then refold.",
+    "refold": "Fold the unfolded bends back up with the cuts.",
+    "rip": "Open a closed sheet (a tube, a box) so it can be laid flat: along an edge, "
+    "through a face or between two points.",
+    "flat_pattern": "Lay a sheet metal body flat from a stationary face: size and every bend. "
+    "export_flat_pattern writes the DXF.",
+    "export_flat_pattern": "Write a flat pattern as DXF for a laser or water-jet cutter.",
+    # -- plastic ------------------------------------------------------------------------------
+    "plastic_rule": "Give the design a plastic rule (wall thickness, draft, radii, clearance) "
+    "that boss, rest, snap_fit, lip and design_advice follow. rule: Default (mm), ABS 2 mm, "
+    "ABS 1.5 mm, PC 2 mm, PC/ABS 2 mm, PP 1.5 mm, PA66 1.5 mm, POM 1.5 mm, HIPS 2 mm, HDPE 2 "
+    "mm, PBT 1.8 mm, PMMA 2.5 mm, TPE 1.5 mm, FDM PLA 2 mm, FDM PETG 2 mm or the design's.",
+    "boss": "Screw bosses joining two halves of a plastic part, at points of a sketch on the "
+    "parting plane between them. " + _SF,
+    "boss_fastener": "Add screws to a boss, in a component of their own.",
+    "rest": "A flat landing on a curved or sloping plastic wall (for a label, a switch). " + _SF,
+    "snap_fit": "Cantilever snap hooks between two bodies (a lid and its box) and what they "
+    "catch on, at points of a sketch on the parting plane. " + _SF,
+    "lip": "A lip on one half's rim and the matching groove in the other. edges: the rim's "
+    "edges round the flat parting face. " + _SF,
+    "design_advice": "Check plastic bodies for moulding problems: walls too thin or thick, "
+    "too little draft, knife edges, undercuts. Read-only.",
+    # -- manufacture --------------------------------------------------------------------------
+    "cam_setup": "Milling setup: the stock and the work coordinate system. Defaults: stock 1 "
+    "mm larger, origin at its top centre, Z up. Then cam_operation, cam_simulate, cam_post.",
+    "cam_operation": "Add a milling or drilling operation to a setup and make its toolpath. "
+    "face needs no pick; pockets: the floor face; contour2d: a face or edges with chain; "
+    "drill, bore, circular: the hole's wall. parallel / contour3d need OpenCAMLib.",
+    "cam_edit": "Change a setup or an operation: only what changes (tool, options, picks, "
+    "stock, wcs, order, suppressed). Its arguments are those of cam_setup and "
+    "cam_operation.",
+    "cam_delete": "Delete an operation, or a setup with its operations.",
+    "cam_generate": "Make toolpaths that are missing or out of date.",
+    "cam_simulate": "Play a setup's toolpaths against its stock: time, collisions, gouges, "
+    "stock left. No collisions and no gouges is what a safe program has.",
+    "cam_post": "Write a setup's G-code for a controller and check it. A program must still "
+    "be checked before it runs on a machine: tell the person.",
+    "cam_setups": "Read the setups and their operations: state, reason of an error, toolpath "
+    "numbers.",
+    "cam_tools": "Read the tool libraries, or one library's tools with their ids.",
+    "cam_setup_sheet": "Write a setup's sheet for the machinist (HTML): tools, operations, "
+    "stock, origin.",
+    "cam_tool_library": "Add, edit, delete or copy tools in a library; make or delete a "
+    "library. Sample libraries never change.",
+    # -- animation ----------------------------------------------------------------------------
+    "anim_storyboard": "Make, duplicate, reverse, rename, delete or activate a storyboard (an "
+    "animation). It moves display copies of components; the design never changes. Plain bodies "
+    "cannot move: components_from_bodies first.",
+    "anim_transform": "Move and / or turn components in a storyboard. " + _ANIM,
+    "anim_explode": "Auto Explode: components move away from the largest one. " + _ANIM,
+    "anim_manual_explode": "Move picked components along axes they are given. " + _ANIM,
+    "anim_show_hide": "Show or hide components from a moment of a storyboard on.",
+    "anim_restore_home": "Send components back to where the design has them. " + _ANIM,
+    "anim_callout": "Pin a text to a point of the animation from `at` seconds on.",
+    "anim_storyboards": "Read the storyboards, or one storyboard's actions in time order.",
+    "anim_publish_video": "Render storyboards to a video: mp4, avi or png frames. Needs the "
+    "window.",
+    "anim_view": "Record a camera move that ends at `at` seconds.",
+    "anim_action": "Change actions of a storyboard: start, end, shift or delete.",
+    # -- mesh ---------------------------------------------------------------------------------
+    "inspect_mesh": "Read a mesh body first: triangles, closed or what is wrong, the shapes "
+    "it is made of, and the next call to make.",
+    "convert_mesh": "Make a solid from a closed mesh body in one call (Convert Mesh), so "
+    "fillet, hole, combine work on it. prismatic: true flat and round faces; organic: smooth "
+    "free-form ones; faceted: a face per triangle. Open meshes: mesh_prepare repair first. "
+    "For an editable timeline: start_rebuild.",
+    "mesh_prepare": "Get a mesh ready: repair (close holes, fix flipped faces), make_closed, "
+    "generate_face_groups, create_face_group, combine_face_groups.",
+    "mesh_modify": "Change a mesh body: remesh, reduce (fewer triangles), plane_cut, shell, "
+    "smooth, combine, separate, reverse_normal, erase_and_fill, delete_faces, direct_edit.",
+    "tessellate": "Make a mesh body from a solid (the solid is used up). To write an STL use "
+    "export.",
+    "mesh_section_sketch": "A sketch of where a plane cuts a mesh body, to trace. Redraw it "
+    "with a few clean curves before you extrude.",
+}
+
+# Arguments whose own description is long, in a line. "tool.argument" or, for the same argument
+# of several tools, "argument" (used when the full text starts the same way: wire.py).
+ARGS = {
+    "edit_joint.limits": "{angle: {min, max, rest}, slide}: null switches one off, one left out "
+    "stays; a number or a parameter",
+    "edit_joint.offset": "",
+    "components_from_bodies.parent": 'or "top"',
+    "drive_joint.interference": "say what overlaps there",
+    "motion_study.interference": "",
+    "create_drawing.parts_list": "with balloons",
+    "create_drawing.dimensions": "sizes on every view (one part)",
+    "create_drawing.label": "",
+    "create_drawing.base_view": "",
+    "create_drawing.projected": "",
+    "drawing_sheet.name": "",
+    "drawing_sheet.bodies": "add: the parts it shows",
+    "drawing_sheet.dimensions": "add: with their sizes",
+    "drawing_sheet.standard": "settings",
+    "drawing_sheet.sheet": "settings: A4..A0 (ISO), A..E (ASME)",
+    "drawing_sheet.precision": "lengths",
+    "drawing_sheet.angular_precision": "",
+    "drawing_sheet.alternate_precision": "",
+    "drawing_sheet.alternate_units": "25.4 [1]",
+    "drawing_sheet.show_units": "",
+    "add_drawing_dimension.view": "",
+    "create_drawing.sheet": "A4..A0 (ISO), A..E (ASME)",
+    "create_drawing.bodies": "default: every visible body",
+    "drawing_sheet.leading_zeros": "",
+    "drawing_sheet.trailing_zeros": "",
+    "create_sketch.face": "instead of plane: a face selector (one flat face). With plane + "
+    "offset too: drawn in the plane's axes, and it follows the face",
+    "create_sketch.geometry": "the shapes",
+    "add_to_sketch.geometry": "closed shapes, items as in create_sketch",
+    "control_spline": "{control_points: [[x, y], ...], degree, knots, multiplicities, weights, "
+    "periodic}",
+    "segments": "a closed chain of {line: [x0, y0, x1, y1]} | {arc: [cx, cy, r, a0, a1]} | "
+    "{spline: [[x, y], ...], tangents} | {control_spline}",
+    "extrude.regions": "a point [x, y] in each area to use",
+    "revolve.regions": "a point [x, y] in each area to use",
+    "sweep.regions": "a point [x, y] in each area to use",
+    "extrude.operation": "",
+    "extrude.to": 'where it stops: {"plane": "XY"}, {"face": selector (, "of": step id)} or '
+    '{"step": id}',
+    "extrude.to2": "side two: as to",
+    "extrude.start_from": "start object: as to",
+    "bodies_auto": '"auto" (every body it passes through) or step ids',
+    "hole.flip": "drill along the sketch's normal (left out: into the part)",
+    "shell.bodies": 'several bodies: [{"body": step id, "faces": selector}]',
+    "overwrite": "replace an existing file",
+    "plan_approach.target": "the body, mesh, component, drawing or study it is about (id or "
+    "name)",
+    "curve_index": "index from get_sketch; -1 x axis, -2 y axis; the origin: -1 with point "
+    "start",
+    "projected": "projected curves, by index in get_sketch's projected",
+    "sketch_xyz": "[x, y, z], z off the sketch's plane",
+    "study": "default: the newest",
+    "storyboard": "default: the active one",
+    "playhead": "playhead, seconds (0: the scratch zone)",
+    "kept": "kept 3D curves, by name in get_sketch's kept_curves",
+    "sketch_project.work": "include_3d: ids of construction points / axes",
+    "sketch_project.linked": "false: a copy that does not follow the model",
+    "operation": "auto: what the dialog would pick",
+    "expressions": "{field: formula}",
+    "plane_or_face": '"XY" | "XZ" | "YZ" or {"face": selector}',
+    "plane_face_construct": '"XY" | "XZ" | "YZ", {"face": selector} or {"construct": id}',
+    "pipe.path": "",
+    "pattern_bodies": "several bodies: a step id in each",
+    "insert_hardware.onto": "a screw it goes onto (nut, washer): step id or component",
+    "insert_hardware.sink_head": "counterbore / countersink for the head",
+    "fillet_sets.points": "variable: [[position 0..1, radius(, run)], ...]",
+    "appearance.keep_face_looks": "keep faces' own looks (true) or cover them (false)",
+    "surface.refs": 'references: {"sketch": id, "at": [x, y]} (a curve, chained), {"sketch": '
+    'id}, {"plane": "XY"}, {"axis": "Z"}, {"step": id (, "faces" | "edges": selector)}',
+    "surface.refs2": "as refs",
+    "surface.refs3": "as refs",
+    "snap": "default: the nearest to point, else the centre",
+    "get_help.topic": "",
+    "get_help.tool": "",
+    "add_drawing_view.side": "1 or -1: the side it looks from",
+    "near": "[x, y] in the view's own mm (get_drawing edges)",
+    "inspect_design.snapshot": "false: keep no snapshot",
+    "query_geometry.select": "a selector (default all; vertices: at / all / count only)",
+    "docs_search.scope": "all, recipes, reference, user, examples or a document path",
+    "docs_read.path": "handbook.md, recipes/bracket.md#anchor, golden/<id>",
+    "study_settings.offset_search": "offset_bonded: glue across gaps up to this (mm)",
+    "study_settings.adaptive_refinement": "solve again on a finer mesh until the peak stress "
+    "settles",
+    "penetration": "separation / rough: which body is kept out of the other",
+    "study_probe.section": '{"axis": "x"} or {"normal": [x, y, z]}, with "offset" (mm) or '
+    '"point"',
+    "reference": "the rebuild (default: the active body's)",
+    "flange.edges": "edge: an edge selector, or points [x, y, z], one on each edge",
+    "sheet_edges": "an edge selector, or points [x, y, z], one on each edge",
+    "sheet_edge": "an edge selector (one edge) or a point [x, y, z] on it",
+    "plastic_value": "or text in Thickness",
+    "boss.side1": "head side, only what differs: shape, diameter, wall, draft, hole (simple | "
+    "counterbore | countersink), hole_diameter, hole_depth, extent, step, clearance, ribs, "
+    "rib_count, rib_thickness... (all: get_help topic boss)",
+    "boss.side2": "thread side, as side1",
+    "cam_setup.stock": '{"mode": "relative", "side", "top", "bottom" (mm)} | "fixed" (width, '
+    'depth, height) | "solid" (stock_body) | "rel_cylinder" | "fix_cylinder" (diameter, '
+    'height) | "fix_tube" | "preceding" (what the setup before leaves); all fields: get_help '
+    "topic cam_setup",
+    "cam_setup.wcs": '{"orientation": "model" | "z_x" | "z_y" | "x_y" with picks z / x, '
+    'flip_z, flip_x; "origin": "stock_point" | "model_point" with box_point [-1..1 each], '
+    '"model_origin" | "selected" with point}',
+    "cam_setup.post": "{program, comment, wcs_offset: 1 = G54 ... 6 = G59}",
+    "cam_setup.bodies": "bodies or components to machine (default: all)",
+    "cam_operation.tool": '{"library": "sample:mm" | "sample:in" | "local:<name>" | '
+    '"document", "id"} (cam_tools) or {"type": flat | ball | bull | face | chamfer | drill | '
+    'spot | tap, "diameter", flutes, cutting {spindle_speed, cutting_feed, stepdown...}}',
+    "cam_operation.options": "only what differs from the defaults: {feeds, geometry "
+    "{same_diameter, tabs}, heights {top, bottom...: {from, offset}}, passes {stepdown, "
+    "stepover, multiple_depths, stock_to_leave, direction, compensation, cycle, "
+    "peck_depth...}, linking {lead_in, ramp...}}; all fields: get_help topic cam_operation",
+    "cam_edit.tool": "as cam_operation",
+    "cam_edit.options": "as cam_operation",
+    "cam_edit.stock": "as cam_setup",
+    "cam_edit.wcs": "as cam_setup",
+    "cam_edit.post": "as cam_setup",
+    "analysis.direction": "draft, accessibility: X, Y, Z, [x, y, z], a plane, {face} or {edge}",
+    "insert_svg.unit": "DXF: the unit its numbers count in",
+    "mesh_body": "the mesh body, id or name (default: the only one)",
+    "mesh_faces": '{"groups": [n]} (inspect_mesh detail groups), {"points": [[x, y, z]]}, '
+    '{"ray": {"from", "direction"}}, {"box": [x0, y0, z0, x1, y1, z1]} or {"all": true}; '
+    '"facing": {"normal", "within"} narrows it',
+}

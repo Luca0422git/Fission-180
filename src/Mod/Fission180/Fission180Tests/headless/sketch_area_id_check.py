@@ -27,6 +27,7 @@ reopened  one design with an Extrude (18 areas), a Revolve (2 areas), a Sweep (1
           a loft and a revolve "empty after reopen"; it was the scenarios' label lookup);
           every step touched and rebuilt: the same; the pitch changed after reopening: each
           follows, to volumes worked out by hand; saved and opened once more
+crank     a design whose links FreeCAD marks as lost while it reads the file (heal)
 """
 
 import math
@@ -599,10 +600,60 @@ def cut_and_moved():
         App.closeDocument(doc.Name)
 
 
+# -- a design whose links FreeCAD loses as it reads the file ---------------------------------------
+def crank():
+    """A crank arm: two circles and their two outer tangents, the three areas extruded; the arm
+    made longer and its end bigger, saved, opened. FreeCAD marked two of the three areas
+    "?InternalFace1" as it read the file, and the next change of the extrude failed with "Sub
+    shape not found" (2026-12-22, replay_solid_crank_arm)."""
+
+    def area(small, apart):
+        lean = math.asin((20 - small) / apart)
+        side = math.sqrt(apart**2 - (20 - small) ** 2)
+        return (20 + small) * side + 400 * (math.pi / 2 + lean) + small**2 * (math.pi / 2 - lean)
+
+    doc, body, sk = _doc("areas_crank")
+    sk.addGeometry(Part.Circle(V(0, 0, 0), V(0, 0, 1), 20), False)
+    sk.addGeometry(Part.Circle(V(100, 0, 0), V(0, 0, 1), 12), False)
+    for side in (1, -1):
+        sk.addGeometry(Part.LineSegment(V(1.6, 19.936 * side, 0), V(100.96, 11.9616 * side, 0)), False)
+    C = Sketcher.Constraint
+    sk.addConstraint([
+        C("Diameter", 0, 40), C("Coincident", 0, 3, -1, 1), C("Diameter", 1, 24), C("PointOnObject", 1, 3, -1),
+        C("Tangent", 2, 1, 0), C("Tangent", 3, 1, 0), C("Tangent", 2, 2, 1), C("Tangent", 3, 2, 1),
+        C("Distance", -1, 1, 1, 3, 100),
+    ])  # fmt: skip
+    doc.recompute()
+    names = [n for n, _f in extrude.regions(sk)]
+    pad = extrude.build([(sk, n) for n in names], {"distance": 24.0, "operation": "new_body"})
+    doc.recompute()
+    want = 24 * area(12, 100)
+    _print(len(names) == 3 and _valid(pad) and abs(pad.Shape.Volume - want) < 1e-6 * want,
+           "crank: %.3f, expected %.3f" % (pad.Shape.Volume, want))
+    sk.setDatum(8, App.Units.Quantity("120 mm"))
+    doc.recompute()
+    sk.setDatum(2, App.Units.Quantity("30 mm"))
+    doc.recompute()
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180-areas-"), "crank.FCStd")
+    doc.saveAs(path)
+    label, holds = pad.Name, list(pad.Profile[1])
+    App.closeDocument(doc.Name)
+    doc = App.openDocument(path)
+    pad = doc.getObject(label)
+    print("areas check info opened: %s" % (pad.Profile[1],), flush=True)
+    pad.Length = 26
+    doc.recompute()
+    want = 26 * area(15, 120)
+    _print(_valid(pad) and abs(pad.Shape.Volume - want) < 1e-6 * want and list(pad.Profile[1]) == holds,
+           "crank opened and made thicker: %s %s %.3f, expected %.3f"
+           % (pad.getStatusString(), pad.Profile[1], pad.Shape.Volume, want))
+    App.closeDocument(doc.Name)
+
+
 def main():
     sketch_area_fill.install()  # (also installs the follower, as at start-up)
     for case in (lens, plate, offset, revolved, legacy, undo, slivers, reopened,
-                 cut_and_moved):
+                 cut_and_moved, crank):
         try:
             case()
         except Exception as exc:

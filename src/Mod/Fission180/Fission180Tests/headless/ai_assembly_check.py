@@ -191,8 +191,9 @@ def case_limits():
     text = s.call("drive_joint", joint=joint, slide=500)
     _print("at slide 80 mm" in text, "the limit follows its parameter: %s" % text[:120])
     text = s.call("edit_joint", joint=joint, limits={"slide": {"max": 30}})
-    _print("max 30 mm" in text and "at slide 30 mm" in text, "a tighter limit brings it in: %s" % text)
-    _print("min" not in text.split("limits:")[1].split(".")[0], "a limit left out is off")
+    _print("limits 0 to 30 mm" in text and "at slide 30 mm" in text, "a tighter limit brings it in, the other stays: %s" % text)
+    text = s.call("edit_joint", joint=joint, limits={"slide": {"min": None}})
+    _print("limits up to 30 mm" in text, "null switches one off: %s" % text)
     s.call("edit_joint", joint=joint, limits={"slide": {}})
     text = s.call("drive_joint", joint=joint, slide=150)
     _print("at slide 150 mm" in text, "no limits: it goes there: %s" % text[:100])
@@ -219,10 +220,10 @@ def case_joint_values_that_do_nothing():
     )
     rows = s.data("get_step", step=joint)
     _print("values" not in rows and rows["kind"] == "joint", "get_step lists none that are off")
-    answer = s.raw("edit_step", step=joint, set={"max": 1})
-    _print(answer["is_error"] and "edit_joint" in answer["text"], "edit_step points to edit_joint")
     rows = s.data("list_parameters")["model"]
     _print(not [r for r in rows if r["step"] == joint], "nor does list_parameters")
+    answer = s.raw("edit_step", step=joint, set={"max": 1})
+    _print(not answer["is_error"] and "limits up to 1 mm" in answer["text"], "edit_step sets them too: %s" % answer["text"])
 
 
 def case_mirrored_finger():

@@ -85,6 +85,16 @@ def definition(part):
     return part if components.is_component(part) else None
 
 
+def repeated(part):
+    """`definition`, also for a part inside a copied subassembly: a copy of that part is one
+    more copy of the original part, as in Fusion (not a copy of a copy)."""
+    for _depth in range(20):
+        if not is_nested_holder(part):
+            break
+        part = nested_source(part)
+    return definition(part) if part is not None else None
+
+
 def instances_of(source):
     """Every instance of a component, in the order they were made."""
     if source is None:
@@ -178,6 +188,15 @@ def part_number(part, inside=None):
     if is_nested_holder(part):
         nested = nested_source(part)
         return part_number(nested) if nested is not None else part.Label
+    from . import design_insert
+
+    if design_insert.is_linked_row(part) and not typed_number(part):
+        # a component of an inserted design: as that design says ("Screw:2" is a Screw)
+        shown = design_insert.shown_component(part)
+        if shown is not None:
+            return part_number(shown)
+        base, n = core.split_instance_label(part.Label)
+        return base if n is not None and base else part.Label
     if is_instance(part):
         source = source_of(part)
         if source is not None:
@@ -555,6 +574,42 @@ def is_copy_body(body):
     return base is not None and is_copy_feature(base)
 
 
+def carried(body):
+    """The matrix that takes a point of the design on the original's solid to the same point on
+    this copy body (InstanceCopy.execute does so with the solid); None for another body."""
+    feature = getattr(body, "BaseFeature", None)
+    if feature is None or not is_copy_feature(feature):
+        return None
+    pattern, root = feature.Pattern, feature.Root
+    if pattern is None:
+        back = root.getGlobalPlacement().inverse() if root is not None else App.Placement()
+        return body.getGlobalPlacement().multiply(back).toMatrix()
+    from . import component_pattern
+
+    moves = list(getattr(pattern, "Moves", []) or [])
+    if feature.Index >= len(moves):
+        return None
+    out = moves[feature.Index].toMatrix()
+    shift = component_pattern.seed_shift(pattern, root)
+    if shift is not None:
+        out = out.multiply(shift.toMatrix())
+    plane = component_pattern.mirror_plane(pattern)
+    if plane is not None:
+        base, normal = App.Vector(plane[0]), App.Vector(plane[1]).normalize()
+        flip = App.Matrix()
+        flip.move(base * -1)
+        n = tuple(normal)
+        turn = App.Matrix()
+        for r in range(3):
+            for c in range(3):
+                value = (1.0 if r == c else 0.0) - 2.0 * n[r] * n[c]
+                setattr(turn, "A%d%d" % (r + 1, c + 1), value)
+        back = App.Matrix()
+        back.move(base)
+        out = back.multiply(turn.multiply(flip.multiply(out)))
+    return out
+
+
 def source_bodies(source):
     """The bodies an instance repeats: every body in the source component, nested ones
     included (Fusion shows the nested occurrences; Fission 180 flattens them into the
@@ -709,13 +764,22 @@ def make_instance(source, parent=components.KEEP, placement=None, pattern=None, 
     in `parent` (KEEP: beside the source). ``placement``: where it stands, in design
     coordinates (default: right on the source). Returns the instance part. No undo step of
     its own (the caller's transaction holds it)."""
-    source = definition(source)
+    if placement is None and is_nested_holder(source):
+        placement = global_placement(source)
+    source = repeated(source)
     if source is None:
         raise ValueError("That component's original was deleted: it cannot be copied.")
     doc = source.Document
+    from . import design_insert
+
+    why = design_insert.busy_reason(source)
+    if why:
+        raise ValueError(why)
     where = components.container_of(source) if parent is components.KEEP else parent
     if where is not None and components.is_inside(where, source):
         where = components.container_of(source)  # never an instance inside itself
+    if components.made_from(source, where):
+        raise ValueError(components.MADE_FROM % (source.Label, where.Label))
     n = core.next_instance_number(_labels_in_use(source))
     part = components.new_component(doc, core.instance_label(source.Label, n), where)
     _mark_instance(part, source, pattern, index)
@@ -977,7 +1041,7 @@ def paste_new(source, parent=components.KEEP, placement=None):
     """Paste New: an independent copy of a component with all its features, named
     "<name> (1)", placed right on the original (``placement``, design coordinates: on the
     occurrence that was copied). Returns the new part."""
-    source = definition(source)
+    source = repeated(source)
     if source is None:
         raise ValueError("That component's original was deleted: Paste New cannot copy it.")
     doc = source.Document
@@ -990,6 +1054,8 @@ def paste_new(source, parent=components.KEEP, placement=None):
     where = components.container_of(source) if parent is components.KEEP else parent
     if where is not None and components.is_inside(where, source):
         where = components.container_of(source)
+    if components.made_from(source, where):
+        raise ValueError(components.MADE_FROM % (source.Label, where.Label))
     current = components.container_of(copy)
     wanted = placement if placement is not None else global_placement(source)
     if current is not where:
@@ -1001,28 +1067,40 @@ def paste_new(source, parent=components.KEEP, placement=None):
     copy.Placement = outer.inverse().multiply(wanted)
     # Bodies keep their names (Body1 in every component, like Fusion's): FreeCAD numbered
     # the copies' labels when duplicate labels were not allowed.
-    originals = components.bodies_in(doc, source, recursive=True)
-    copies = components.bodies_in(doc, copy, recursive=True)
-    for original, made in zip(originals, copies):
-        if made.Label != original.Label:
+    from . import joints_carry
+
+    for original, made in joints_carry.twins(source, copy)[1:]:
+        if made.Label != original.Label and bodies.is_body(made):
             made.Label = original.Label
     _step_before_its_features(copy)
+    if joints_carry.needs(source):
+        doc.recompute()
+        joints_carry.carry_inside(source, copy)
     log("independent copy %s of %s made" % (copy.Label, source.Label))
     return copy
 
 
 def _step_before_its_features(part):
     """FreeCAD copies a component's features before the component itself: its timeline
-    step is put right before them (a component is made before what is in it)."""
+    step is put right before them (a component is made before what is in it); so are the
+    components inside it, each after the one it is in."""
+    _rank_before_features(part, 0)
+
+
+def _rank_before_features(part, depth):
+    for inner in components.components_in(part.Document, part):
+        _rank_before_features(inner, depth + 1)
     try:
         from . import timeline_ops
 
+        if getattr(part, "Fission180Timeline", True) is False:
+            return  # (an occurrence: no step of its own)
         keys = []
         for body in components.bodies_in(part.Document, part, recursive=True):
             keys += [timeline_ops._key(obj) for obj in body.Group]
         if keys and timeline_ops._key(part) > min(keys):
             timeline_ops._add_prop(part, "App::PropertyFloat", timeline_ops.RANK, "Order")
-            setattr(part, timeline_ops.RANK, min(keys) - 0.5)
+            setattr(part, timeline_ops.RANK, min(keys) - 0.5 / (depth + 1))
     except Exception as exc:
         warn("Paste New: %s" % exc)
 

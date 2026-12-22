@@ -54,7 +54,7 @@ The call:
 The answer:
 
 ```text
-Done: derived 1 body and 1 parameter from master into child as 'Derive' (id 'Derive'), linked: it updates when master is saved again. Made: Housing (id Body001, 24000 mm3); width. Bodies now: Housing: 24000 mm3, 40 x 30 x 20 mm.
+Done: derived 1 body and 1 parameter from master into child as 'Derive' (id 'Derive'), linked: it updates when master is saved again. Made: Housing (id Body001, 24000 mm3); width. Bodies now: Housing: 24000 mm3, 40 x 30 x 20 mm from (0, 0, 0).
 ```
 
 ## More argument examples

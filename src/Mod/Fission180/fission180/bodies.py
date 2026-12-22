@@ -253,13 +253,15 @@ def set_active_body(body):
 
 
 def find_body(doc=None):
-    """The active body; else the first body of the design. Never creates one."""
+    """The active body; else the first body of the design with a step in it (a rebuilt part
+    opened again has the empty body the design began with before it, and "there is no solid"
+    was said of the part), else the first. Never creates one."""
     doc = doc if doc is not None else App.ActiveDocument
     body = active_body(doc)
     if body is not None:
         return body
     found = list_bodies(doc)
-    return found[0] if found else None
+    return next((b for b in found if not is_empty(b)), found[0] if found else None)
 
 
 def ensure_body(doc):
@@ -274,6 +276,20 @@ def ensure_body(doc):
 def has_solid(body):
     try:
         return alive(body) and not body.Shape.isNull() and bool(body.Shape.Solids)
+    except Exception:
+        return False
+
+
+def has_result(body, before=None):
+    """True when `body` holds a solid or a surface where a new step goes (before: just before
+    that step). A New Body never goes into such a body: a surface body has no solid, and was
+    taken for an empty one (a box, an extrusion or a loft made as a new body while a surface
+    body was the one worked in became its next step, and the surface was gone)."""
+    try:
+        tip = before.BaseFeature if before is not None else body.Tip
+        if tip is None or not tip.isDerivedFrom("PartDesign::Feature") or tip.Shape.isNull():
+            return False
+        return bool(tip.Shape.Solids or tip.Shape.Faces)
     except Exception:
         return False
 

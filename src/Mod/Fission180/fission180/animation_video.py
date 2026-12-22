@@ -340,7 +340,10 @@ class Job:
         shot = os.path.join(self.folder, "shot.png")
         if os.path.isfile(shot):
             os.remove(shot)
-        self.view.saveImage(shot, s["width"], s["height"], "Current")
+        from . import view_effects
+
+        with view_effects.in_pictures(self.view):  # the light and effects on the screen
+            self.view.saveImage(shot, s["width"], s["height"], "Current")
         image = QtGui.QImage(shot)
         if image.isNull():
             raise IOError("the 3D view gave no picture for frame %d" % (index + 1))

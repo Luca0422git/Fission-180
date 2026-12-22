@@ -56,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Bend 90 deg. Its id is 'Bend1'. Bodies now: Body1: 4003.77 mm3, 50.87 x 40 x 50.87 mm.
+Done: AI: Bend 90 deg. Its id is 'Bend1'. Bodies now: Body1: 4003.77 mm3, 50.87 x 40 x 50.87 mm from (0, 0, 0).
 ```
 
 ## More argument examples

@@ -227,7 +227,7 @@ class Operations(unittest.TestCase):
 
     def env(self, parts=None, bottom=-6.0):
         heights = {"clearance": 15.0, "retract": 5.0, "feed": 5.0, "top": 0.0, "bottom": bottom}
-        return {"heights": heights, "parts": parts or [{"base": [[0, ["Face1"]]]}]}
+        return {"heights": heights, "parts": parts or [{"base": [[0, ["Face1"]]], "diameter": 8.5}]}
 
     def test_every_operation_has_defaults_and_a_plan(self):
         for kind, info in core.OPERATIONS.items():

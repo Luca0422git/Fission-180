@@ -141,14 +141,24 @@ def limits_of(joint):
 
 
 def limits_text(joint):
+    """"0 to 180 degrees, rest at 90 (max = reach)" ("" for a joint without limits)."""
     unit = {"angle": "degrees", "slide": "mm"}
     words = []
     for kind, row in limits_of(joint).items():
-        text = " ".join("%s %.6g" % (k, row[k]) for k in ("min", "max", "rest") if k in row)
-        words.append("%s %s %s" % (kind, text, unit[kind]))
+        low, high = row.get("min"), row.get("max")
+        if low is not None and high is not None:
+            text = "%.6g to %.6g %s" % (low, high, unit[kind])
+        elif low is not None or high is not None:
+            word, value = ("from", low) if high is None else ("up to", high)
+            text = "%s %.6g %s" % (word, value, unit[kind])
+        else:
+            text = "none"
+        if "rest" in row:
+            text += ", rest at %.6g" % row["rest"]
         if row.get("follows"):
-            words[-1] += " (%s)" % ", ".join("%s = %s" % i for i in row["follows"].items())
-    return "; ".join(words) or "none"
+            text += " (%s)" % ", ".join("%s = %s" % i for i in row["follows"].items())
+        words.append(text)
+    return " and ".join(words)
 
 
 def joint_row(joint):
@@ -156,7 +166,10 @@ def joint_row(joint):
 
     row = {"id": joint.Name, "label": joint.Label, "type": joints.fusion_type(joint)}
     try:
-        row["value"] = [number(v, 6) for v in joints.value(joint)]
+        if joints.has_angle(joint):
+            row["angle"] = joint_value(joint).get("angle_deg")
+        if joints.has_slide(joint):
+            row["slide"] = joint_value(joint).get("slide_mm")
         row["components"] = [
             p.Name for p in (joints.part1(joint), joints.part2(joint)) if p is not None
         ]

@@ -175,13 +175,24 @@ def op_component_move(self, step):
 
 
 def op_component_paste(self, step):
-    from fission180 import component_move, instances
+    from fission180 import component_move, components, design_paste, instances
 
-    source = _part(self, step["component"])
-    if step.get("new"):
-        made = instances.paste_new(source)
+    if step.get("from_design"):  # (copied in another open design: always an independent copy)
+        from fission180.ai.actions.document_actions import _find_design
+        from fission180.ai.executor import resolve
+
+        other = _find_design(step["from_design"])
+        source = resolve(other, step["component"], "component")
+        if not components.is_component(source):
+            raise BuildError("%s of %s is not a component" % (step["component"], other.Label))
+        try:
+            made = design_paste.paste(self.doc, [source], components.active_component(self.doc))[0]
+        except ValueError as exc:
+            raise BuildError("component_paste %r: %s" % (step["id"], exc))
+        source = made
     else:
-        made = instances.make_instance(source)
+        source = _part(self, step["component"])
+        made = (instances.paste_new if step.get("new") else instances.make_instance)(source)
     shift = App.Placement(
         App.Vector(step.get("dx", 0.0), step.get("dy", 0.0), step.get("dz", 0.0)),
         App.Rotation(),
@@ -190,7 +201,7 @@ def op_component_paste(self, step):
     self.doc.recompute()
     self.objects[step["id"]] = made
     self.ops[step["id"]] = "component"
-    _measure(self, [source, made])
+    _measure(self, [source, made] if made is not source else [made])
     return made
 
 

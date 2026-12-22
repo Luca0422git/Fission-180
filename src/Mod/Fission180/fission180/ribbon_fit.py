@@ -10,12 +10,16 @@ number of icons and the room there is, and gets back how many icons each group s
 """
 
 
-def fit(widths, room, fixed=0):
+def fit(widths, room, fixed=0, icons=None):
     """widths: per group, the list of its widths with 0, 1, 2 ... icons (widths[g][n]);
     room: the pixels there are; fixed: pixels taken anyway (separators, spacing). Returns the
     number of icons per group: all of them when they fit; else icons come off one at a time,
     always from the group showing the most (the rightmost of those first), from the end of
-    its row, until it fits or no group shows any."""
+    its row, until it fits or no group shows any.
+
+    icons: the same lists for the icons alone (without the group's name). With them, an icon
+    that takes no room because its group's name is wider comes back, as long as the icons fit:
+    taking it off gained nothing. (Names too long for the room are cut short, "CONS...CT".)"""
     counts = [len(w) - 1 for w in widths]
 
     def total():
@@ -29,4 +33,12 @@ def fit(widths, room, fixed=0):
         if best is None:
             break
         counts[best] -= 1
+    if icons is None:
+        return counts
+    for i, group in enumerate(widths):
+        while counts[i] + 1 < len(group) and group[counts[i] + 1] <= group[counts[i]]:
+            counts[i] += 1
+            if fixed + sum(w[c] for w, c in zip(icons, counts)) > room:
+                counts[i] -= 1
+                break
     return counts
