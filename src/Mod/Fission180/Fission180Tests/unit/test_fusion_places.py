@@ -14,7 +14,7 @@ TOOLS = os.path.join(REPO, "tools", "fission180")
 
 PLACES = {
     "browser:document": ["Show All Components", "Physical Material", "Appearance", "Properties"],
-    "browser:component": ["Cut", "Save Copy As", "Ground to Parent", "Rigid Group"],
+    "browser:component": ["Cut", "Save Copy As", "Edit In Place", "Ground to Parent", "Rigid Group"],
     "browser:body": ["Cut"],
     "browser:sketch": ["Redefine Sketch Plane", "Show Profile", "Show Dimensions"],
     "browser:joint": ["Lock"],

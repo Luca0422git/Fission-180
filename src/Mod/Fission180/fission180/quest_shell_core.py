@@ -191,7 +191,8 @@ CAMERA_COMMANDS = (
     "Fission180_OrbitConstrained", "Fission180_OrbitFree", "Fission180_LookAt", "Std_AlignToSelection",
     "Fission180_Pan", "Fission180_Zoom", "Fission180_ZoomWindow", "Fission180_SetOrbitCenter",
     "Fission180_ResetOrbitCenter", "Sketcher_ViewSketch", "Fission180_ViewportSingle",
-    "Fission180_ViewportTwoHorizontal", "Fission180_ViewportTwoVertical", "Fission180_ViewportMultiple")
+    "Fission180_ViewportTwoHorizontal", "Fission180_ViewportTwoVertical", "Fission180_ViewportMultiple",
+    "Fission180_FindInWindow", "Fission180_FullScreen")
 CAMERA = LeaveOut("", commands=CAMERA_COMMANDS)
 
 # the Quest's, as this module's own functions (vr_menus.LEAVE_OUT is this module; browser_core and

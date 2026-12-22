@@ -858,6 +858,13 @@ def save_design(doc, after=None):
     if doc is None:
         commands.tell("Nothing to save: no design is open.")
         return
+    try:  # a component edited in place: its changes go to its own design first (Fusion)
+        from . import edit_in_place_ui
+
+        if not edit_in_place_ui.save_before(doc):
+            return  # (the reason was said)
+    except Exception as exc:
+        warn("save: Edit In Place: %s" % exc)
     older = version_of(doc)
     if older:
         path, number = older
@@ -3725,7 +3732,7 @@ def _linked_changed(doc, named):
         from . import design_insert
 
         for comp in design_insert.linked_components(doc):
-            if not design_insert.out_of_date(comp):
+            if design_insert.in_place(comp) or not design_insert.out_of_date(comp):
                 continue
             sources = [f.Source for f in design_insert.copy_features(comp) if f.Source]
             other = getattr(sources[0], "Document", None) if sources else None
