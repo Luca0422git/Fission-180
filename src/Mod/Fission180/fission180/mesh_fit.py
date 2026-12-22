@@ -40,56 +40,29 @@ class _Window:
     it shows itself only when the fitting takes longer than a moment (Qt's own timer)."""
 
     def __init__(self, triangles):
-        import FreeCADGui as Gui
+        from .progress_window import ProgressWindow
 
-        from .compat import QtCore, QtWidgets
-
-        self.qt = QtWidgets
-        self.main = Gui.getMainWindow()
-        self.focus = QtWidgets.QApplication.focusWidget()
-        dialog = QtWidgets.QProgressDialog(self.main)
-        dialog.setObjectName("Fission180ConvertMeshProgress")
-        dialog.setWindowTitle("Fission 180")
-        dialog.setLabelText(
-            "Convert Mesh: fitting the round faces of %s triangles..." % "{:,}".format(triangles)
+        self.window = ProgressWindow(
+            "Convert Mesh: fitting the round faces of %s triangles..." % "{:,}".format(triangles),
+            name="Fission180ConvertMeshProgress",
+            after_ms=700,
         )
-        dialog.setRange(0, 100)
-        dialog.setWindowModality(QtCore.Qt.ApplicationModal)
-        dialog.setMinimumDuration(700)
-        dialog.setAutoClose(False)
-        dialog.setAutoReset(False)
-        dialog.setCancelButtonText("Cancel")
-        dialog.setValue(0)
-        self.dialog = dialog
-        from .mesh_progress import Stops
-
-        self.stops = Stops(dialog)  # Esc and Cancel come here, not to FreeCAD's own question
+        self.window.set(0.0)
+        self.dialog = self.window.dialog
         STATE["windows"] += 1
         STATE["window"] = self
 
     def __call__(self, fraction):
         try:
-            self.dialog.setValue(int(max(0.0, min(1.0, fraction)) * 100))
-            self.qt.QApplication.processEvents()
-            return not self.dialog.wasCanceled()
+            self.window.set(fraction)
+            self.window.pump()
+            return not self.window.cancelled()
         except Exception:
             return True  # (a window that went away: go on)
 
     def close(self):
         STATE["window"] = None
-        self.stops.remove()
-        try:
-            self.dialog.reset()
-            self.dialog.close()
-            self.dialog.deleteLater()
-        except Exception:
-            pass
-        try:
-            self.main.activateWindow()
-            if self.focus is not None:
-                self.focus.setFocus()
-        except Exception:
-            pass
+        self.window.close()
 
 
 def _window_for(triangles):
