@@ -1431,6 +1431,26 @@ def _part_in_box(shape, to_screen, poly):
     )
 
 
+# FreeCAD looks through all that is selected for each thing added to it, so the time grows with the
+# square of their number: 1,900 faces and edges take half a second, 7,000 took 8 s and the 27,000
+# of 1,500 parts nearly five minutes, with the window frozen.
+MANY = 4000
+
+
+def _too_many(wholes, filters_, in_dialog):
+    """Should the parts wholly in the box be taken as whole bodies, instead of by more than MANY
+    faces and edges? Only for several parts, with the Bodies, Faces and Edges filters all on,
+    and not for a command's box: that one asked for faces or edges."""
+    if in_dialog or len(wholes) < 2:
+        return False
+    if not all(filters_.allows(kind) for kind in ("bodies", "faces", "edges")):
+        return False
+    count = sum(
+        shape.countElement("Face") + shape.countElement("Edge") for _o, _f, shape, _p in wholes
+    )
+    return count > MANY
+
+
 def _whole_part(obj, feature, shape, prefix, kinds):
     """The elements of a part that lies wholly in the box: every one of the kinds asked for."""
     doc_name = obj.Document.Name
@@ -1459,7 +1479,7 @@ def _whole_part(obj, feature, shape, prefix, kinds):
     return out
 
 
-def _elements_in(view, gl, polygon_qt, crossing, filters_):
+def _elements_in(view, gl, polygon_qt, crossing, filters_, in_dialog=False):
     """The elements a box takes: those of the kinds the filters allow that the box
     encloses (window) or touches (crossing), and, without Select Through, only the ones
     the view actually shows."""
@@ -1475,6 +1495,7 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
     found = []
     started = time.perf_counter()
     taken = []
+    wholes = []
     for obj, feature, shape, prefix in _candidates(doc):
         is_sketch = obj.TypeId == core.SKETCH_TYPE
         doc_name = obj.Document.Name
@@ -1484,7 +1505,7 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
         if apart:
             continue
         if inside and filters_.select_through and not is_sketch:
-            taken += _whole_part(obj, feature, shape, prefix, kinds)
+            wholes.append((obj, feature, shape, prefix))
             continue
         if is_sketch:
             if "sketch_curves" not in kinds:
@@ -1539,6 +1560,14 @@ def _elements_in(view, gl, polygon_qt, crossing, filters_):
                 el.points = [to_screen(vertex.Point)]
                 el.samples = [vertex.Point]
                 found.append(el)
+    as_bodies = _too_many(wholes, filters_, in_dialog)
+    for part in wholes:
+        taken += _whole_part(*part, {"bodies"} if as_bodies else kinds)
+    if as_bodies:
+        _tell(
+            "%d parts selected as whole bodies: they have too many faces and edges to select one "
+            "by one. For those, switch off Bodies in the Selection Filter." % len(wholes)
+        )
     if "work_geometry" in kinds:
         found.extend(_work_elements(doc, to_screen))
     for el in found:
@@ -1668,9 +1697,11 @@ def _apply(elements, plan, doc_name=None, point=None):
                 Gui.Selection.clearSelection()
         except Exception:
             pass
+    # (just emptied: asking FreeCAD about each one again cost a quarter of a big box)
+    empty = bool(plan == "replace" and doc_name and not Gui.Selection.hasSelection(doc_name))
     for el in elements:
         try:
-            selected = el.is_selected()
+            selected = not empty and el.is_selected()
             if plan == "toggle" and selected:
                 Gui.Selection.removeSelection(el.doc, el.obj, el.sub)
             elif not selected:
@@ -2286,7 +2317,7 @@ class _ViewFilter(QtCore.QObject):
         # the box's pixels mean something only with the camera they were seen with (a VR
         # pointer's own; the desktop's for the real mouse: spot None changes nothing)
         with pointer.looking_as(spot):
-            elements = _elements_in(view, gl, polygon, crossing, filters_)
+            elements = _elements_in(view, gl, polygon, crossing, filters_, press.in_dialog)
             if press.in_dialog and filters_.select_through:
                 elements = _shown_faces_first(view, gl, elements)
         picked = _apply(elements, plan, App.ActiveDocument.Name)

@@ -32,9 +32,14 @@ def bump(*_args):
     _count[0] += 1
 
 
+# _GroupTouched: FreeCAD's mark on a component when one of its parts is shown or hidden (a part
+# put in or taken out changes Group too)
+_EYES = ("Visibility", "_GroupTouched")
+
+
 def _changed_object(_obj=None, prop=None):
     _count[0] += 1
-    if prop == "Visibility":
+    if prop in _EYES:
         _eyes[0] += 1
 
 
@@ -159,8 +164,8 @@ def installed():
 
 def key(eyes=True):
     """What a panel's poll compares (eyes False: one that does not show what is hidden, the
-    timeline: hiding a part made it read an assembly of 2000 again, 0.2 s): the counter, the active document, its active body and
-    component slot and the object in edit. None when the watch is not installed (then every
+    timeline: hiding a part made it read an assembly of 2000 again, 0.2 s): the counter, the
+    active document, its active body and component slot and the object in edit. None when the watch is not installed (then every
     poll reads the design, as before)."""
     if not installed():
         return None
