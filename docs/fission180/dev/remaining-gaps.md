@@ -76,7 +76,6 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 | 46 | G-46 | hole-thread | Taper threads (NPT / BSPT) are cosmetic only | Low | M |
 | 47 | G-47 | patterns | Compute Option Adjust only re-runs extrudes | Low | M |
 | 48 | G-48 | bodies | Move Object Faces: faces of one body per Move | Low | M |
-| 49 | G-49 | primitives | No snapping to edge midpoints or to points off the plane | Low | M |
 | 50 | G-50 | shell-draft-scale | Components are not scaled | Low | M |
 | 51 | G-51 | sweep-loft-rib | Three or more rails are refused; a closed loft with rails or a centerline is refused | Low | M |
 | 52 | G-52 | sweep-loft-rib | No start-point matching for closed lofts | Low | M |
@@ -191,3 +190,5 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   edges, middles of edges, sketch points and lines and parallel faces in Extrude, Press Pull,
   Offset Face, Shell and Offset Plane; once a Press Pull arrow was dragged, a click on a parallel
   face, a plane, a corner or an edge sends the face level with it (`drag_snap.py`).
+- **primitives** (2026-12-22, parity/modify): G-49: placing snaps to middles of edges and to points off
+  the plane (their foot on it).

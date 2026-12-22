@@ -2,7 +2,7 @@
 
 ## Next
 
-Order of the list: G-19 done, G-18 done, G-49, G-45, G-25, G-26, G-46, G-48, G-64, then Delete Face on
+Order of the list: G-19, G-18, G-49 done; next: G-45, G-25, G-26, G-46, G-48, G-64, then Delete Face on
 one wall of a pocket.
 
 ## Built
@@ -12,6 +12,10 @@ one wall of a pocket.
    top edge: exactly 30 mm, the edge turns blue. Or drag a little and click the tower's top.
    The same arrow behaviour in Extrude, Offset Face, Shell and Offset Plane; Ctrl lets the arrow go
    free. Checks: scenario `arrow_snap` (81), unit `test_drag_snap_core`.
+2. **Primitives snap to middles of edges and to points off the plane (G-49)**: Box, Cylinder, Sphere,
+   Torus, Coil, Gear. Try: Box on the XY plane, hover over a corner of a part above it: the box starts
+   straight under it, a thin line shows from where. Checks: scenario `primitives_snap_middles` (20),
+   `modify_parity_check.py` case placing.
 
 ## Decisions
 
@@ -35,3 +39,5 @@ one wall of a pocket.
   sketch point or a face: the value becomes exactly right. Hold Ctrl to drag freely.
 - Press Pull: after dragging a little, click another face, a plane, a corner or an edge: the pulled face
   ends level with it. Ctrl+click still adds a face.
+- Box, Cylinder, Sphere, Torus, Coil and Gear snap to the middle of an edge, and to corners, middles and
+  centres above or below the plane.
