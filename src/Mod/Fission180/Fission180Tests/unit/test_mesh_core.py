@@ -521,5 +521,29 @@ class FaceGroupsAtSize(unittest.TestCase):
                              (len(facets), angle, least))
 
 
+class PlanarRegionsAtSize(unittest.TestCase):
+    """Convert Mesh's flat regions on big meshes (numpy): the very same regions."""
+
+    def test_the_same_regions(self):
+        import numpy as np
+
+        from fission180 import mesh_convert_core as convert
+        from Fission180Tests.unit.test_mesh_region_core import ball, grid_box
+
+        rng = np.random.default_rng(0)
+        p, f, _side = grid_box(n=6)
+        q, g = ball(4)
+        empty = np.vstack([f, [[0, 0, 1]]])  # a facet of no area
+        for points, facets, tolerance in (
+            (p, f, 1e-4), (p + rng.normal(0, 0.01, p.shape), f, 1e-2), (p, empty, 1e-4),
+            (q, g, 1e-4), (q, g, 0.05), (q, g[:-200], 0.02),
+        ):
+            lists = list(map(tuple, points.tolist())), list(map(tuple, facets.tolist()))
+            self.assertLess(len(facets), mc.MANY_FACETS)
+            want = convert.planar_regions(*lists, tolerance)
+            self.assertEqual(
+                convert._planar_regions_many(points, facets, tolerance, convert.ANGLE), want)
+
+
 if __name__ == "__main__":
     unittest.main()

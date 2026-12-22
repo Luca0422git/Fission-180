@@ -771,6 +771,7 @@ def repair_mesh(
     if repair_type not in core.REPAIR_TYPES:
         raise MeshError("Unknown repair type: %s" % repair_type)
     before = analyze(mesh)
+    tick(0.15)
     work = mesh.copy()
     level = core.REPAIR_TYPES.index(repair_type)
     report = {"before": before}
@@ -781,7 +782,9 @@ def repair_mesh(
     if repair_type == "Rebuild":
         _orient_outward(work)
         points, facets = topology(work)
+        tick(0.3)
         new_points, new_facets = core.rebuild(points, facets, density, rebuild_type)
+        tick(0.8)
         work = from_topology(new_points, new_facets)
         work.removeDuplicatedPoints()
         if rebuild_type == "Fast":
@@ -793,6 +796,7 @@ def repair_mesh(
         if level >= 1:  # Stitch and Remove
             work.removeDuplicatedPoints()
             work.removeDuplicatedFacets()
+            tick(0.3)
             merged = 0
             if not is_closed(work):  # (else it has no open edge)
                 points, facets = _arrays(work)
@@ -805,8 +809,10 @@ def repair_mesh(
             if work.CountFacets == 0:  # (an empty mesh crashes the next checks)
                 raise MeshError(NOTHING_LEFT % repair_type)
             work.removeNonManifolds()
+            tick(0.4)
             work.removeNonManifoldPoints()
             report["tiny_shells"] = _remove_tiny_shells(work)
+            tick(0.5)
         if level >= 2:  # Wrap
             report["inner_shells"] = _drop_inner_shells(work)
             try:
@@ -819,9 +825,12 @@ def repair_mesh(
                 work.fixSelfIntersections()
             except Exception:
                 pass
+            tick(0.6)
             work.removeNonManifolds()
         _orient_outward(work)
+        tick(0.7)
         report["filled"] = _fill_holes(work)
+        tick(0.8)
         _orient_outward(work)
     if work.CountFacets == 0:
         raise MeshError(NOTHING_LEFT % repair_type)
@@ -873,6 +882,7 @@ def _reduce_within(mesh, tolerance):
     tolerance = min(tolerance, mesh.BoundBox.DiagonalLength)
     quadric = core.quadric_tolerance(tolerance)
     check = _Deviation(mesh, tolerance)
+    tick(0.1)
     work = mesh.copy()
     work.decimate(quadric, 1.0)
     REDUCE_STATE["tries"] = 1
@@ -890,6 +900,7 @@ def _reduce_within(mesh, tolerance):
             keep = math.sqrt(float(bad) * good.CountFacets)
         else:
             keep = min(2.0 * bad, 0.5 * (bad + count))
+        tick(min(0.95, 0.4 + 0.5 * REDUCE_STATE["tries"] / REDUCE_STEPS))
         trial = mesh.copy()
         trial.decimate(quadric, max(0.0, min(1.0, 1.0 - keep / count)))
         REDUCE_STATE["tries"] += 1
@@ -1085,7 +1096,8 @@ def _uniform_checked(mesh, edge, sharp=False):
     two thirds of its volume): then smaller faces are tried, else None."""
     want = volume(mesh)
     size = size_of(mesh)
-    for part in (1.0, 0.5, 0.25):
+    for turn, part in enumerate((1.0, 0.5, 0.25)):
+        tick(0.1 + 0.2 * turn)
         if part < 1.0 and size / (edge * part) > 2.0 * core.REBUILD_DENSITY[1]:
             break
         try:
@@ -1140,8 +1152,10 @@ def remesh_mesh(
                 points, facets, fine, max_facets=4 * wanted
             )
             work = from_topology(points, facets)
+        tick(0.2)
         if work.CountFacets > wanted:
             work.decimate(int(wanted))
+        tick(0.5)
         rounds = int(round((1.0 - core.clamp(float(shape_preservation), 0.0, 1.0)) * 6))
         if rounds and not sharp and not (boundaries and not closed):
             work.smooth(Method="Taubin", Iteration=rounds)
@@ -1163,8 +1177,10 @@ def _onto_surface(original, work, edge, closed):
     points, facets = _arrays(original)
     if not len(facets):
         return work
+    tick(0.6)
     mine, faces = _arrays(work)
     moved = distance.nearest(mine, points[facets], max(0.5 * edge, 1e-6))
+    tick(0.9)
     if closed:
         moved = core.keep_volume(moved, faces, signed_volume(original), as_array=True)
     result = from_topology(moved, faces)
@@ -1300,7 +1316,9 @@ def smooth_mesh(mesh, smoothness=core.DEFAULT_SMOOTHNESS, version=SMOOTH_VERSION
         work.smooth(Method="Taubin", Iteration=rounds)
         return work
     points, facets = _arrays(work)
-    return from_topology(core.taubin_keep_volume(points, facets, rounds, as_array=True), facets)
+    moved = core.taubin_keep_volume(
+        points, facets, rounds, as_array=True, progress=lambda done: tick(0.1 + 0.7 * done))
+    return from_topology(moved, facets)
 
 
 def scale_mesh(mesh, factors, about=core.SCALE_ABOUT[0], component=None):
@@ -1364,7 +1382,9 @@ def shell_mesh(mesh, thickness):
     points, facets = _arrays(work)
     inner_points = core.offset_points(points, facets, -thickness)
     inner_facets = facets
+    tick(0.4)
     inner = from_topology(inner_points, facets)
+    tick(0.5)
     if inner.hasSelfIntersections():
         # where the body has an inside crease (two round parts joined) the moved-in wall
         # folds over itself: what it encloses is the inside wall (the exact mesh booleans
@@ -1379,6 +1399,7 @@ def shell_mesh(mesh, thickness):
         inner_points, inner_facets = _arrays(inner)
         if not is_closed(inner) or not inner.CountFacets:
             raise MeshError("A %.2f mm wall is too thick for this body." % thickness)
+    tick(0.8)
     inside = core.signed_volume(inner_points, inner_facets)
     if inside <= 0 or inside >= core.signed_volume(points, facets):
         raise MeshError("A %.2f mm wall is too thick for this body." % thickness)
@@ -1469,6 +1490,7 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
         kept = mesh.copy()
         kept.trimByPlane(base, away)  # keeps the side the normal points away from
         kept.removeDuplicatedPoints()
+        tick(0.2)
         other = mesh.copy()
         other.trimByPlane(base, -away)
         other.removeDuplicatedPoints()
@@ -1477,7 +1499,9 @@ def plane_cut_mesh(mesh, origin, normal, cut_type="Trim", fill=core.DEFAULT_FILL
         return merged, None, groups
     if fill != "No Fill":
         closed = is_closed(mesh)
+        tick(0.35)
         kept = _capped(kept, origin, normal, fill, closed)
+        tick(0.65)
         if cut_type == "Split Body":
             other = _capped(other, origin, core.scale(normal, -1.0), fill, closed)
     if kept.CountFacets == 0:
@@ -1858,19 +1882,23 @@ PROGRESS = None
 CANCELLED_WORDS = "Cancelled: the bodies were not combined."
 
 
-def _in_background(work, title, cancelled="Cancelled: the body is as it was."):
+STOPPED = "Cancelled: the body is as it was."
+
+
+def _in_background(work, title, cancelled=STOPPED):
     """work(report) with the window's progress and Cancel (PROGRESS), on a worker thread when
     there is a window: plain numbers only in `work`, no FreeCAD object. Cancel: MeshError."""
     from .mesh_boolean_core import Cancelled
 
-    progress = None
+    progress = running = _RUNNING[0]
     try:
-        progress = PROGRESS() if PROGRESS is not None else None
+        if progress is None and PROGRESS is not None:
+            progress = PROGRESS()
+            progress.title = title
     except Exception as exc:
         log("mesh: no progress shown (%s)" % exc)
     try:
         if progress is not None and hasattr(progress, "run"):
-            progress.title = title
             return progress.run(work)
         return work(progress)
     except Cancelled:
@@ -1878,7 +1906,7 @@ def _in_background(work, title, cancelled="Cancelled: the body is as it was."):
         raise MeshError(cancelled)
     finally:
         try:
-            if progress is not None and hasattr(progress, "close"):
+            if progress is not running and hasattr(progress, "close"):
                 progress.close()
         except Exception:
             pass
@@ -1892,9 +1920,10 @@ def _corefined(target, tool, operation):
     from . import mesh_boolean_core as boolean_core
 
     start = time.monotonic()
-    progress = None
+    progress = running = _RUNNING[0]
     try:
-        progress = PROGRESS() if PROGRESS is not None else None
+        if progress is None and PROGRESS is not None:
+            progress = PROGRESS()
     except Exception as exc:
         log("mesh %s: no progress shown (%s)" % (operation, exc))
     try:
@@ -1927,7 +1956,7 @@ def _corefined(target, tool, operation):
         return None
     finally:
         try:
-            if progress is not None and hasattr(progress, "close"):
+            if progress is not running and hasattr(progress, "close"):
                 progress.close()
         except Exception:
             pass
@@ -2339,19 +2368,25 @@ def _fitted_groups(points, facets, deviation):
     """([group or -1 per face], how many groups) of the surfaces Convert Mesh's fitting finds, or
     None when it fails or finds too little for the time it takes."""
     from . import mesh_fit_core
+    from .mesh_boolean_core import Cancelled as Stopped
 
     reports = [0]
 
     def progress(_fraction):
         reports[0] += 1
+        tick(min(0.95, 0.5 + 0.45 * reports[0] / FITTING_REPORTS))
         return reports[0] <= FITTING_REPORTS
 
     try:
         # (its flat pieces found at the fine tolerance of Convert Mesh, and the default
         # Boundary Tolerance is the fitting's own, 5e-5 of the size: with a looser one a ball
         # was taken for many strips of cylinders)
+        tick(0.1)
         fine = mesh_fit_core.Mesh(points, facets, None, 1e-4)
+        tick(0.5)
         region, models, _tol, _mesh = mesh_fit_core.segment(fine, None, 0.05 * deviation, progress)
+    except Stopped:
+        raise
     except mesh_fit_core.Cancelled:
         log("Generate Face Groups: too rough for round surfaces; flat areas and angles only")
         return None
@@ -2889,8 +2924,58 @@ def hold(obj, on):
         HOLD.discard(key)
 
 
+# About how long a step takes, in seconds for a million faces (measured 2026-12-22): one that takes
+# over a second shows the progress window from the start (compute)
+SECONDS_A_MILLION = {
+    "MeshRepair": 6.0, "MeshRemesh": 12.0, "MeshReduce": 5.0, "MeshSmooth": 7.0, "MeshShell": 6.0,
+    "MeshScale": 0.2, "MeshReverseNormal": 0.2, "MeshSeparate": 2.0, "MeshPlaneCut": 8.0,
+    "MeshFaceGroups": 8.0, "MeshEraseFill": 5.0, "MeshDeleteFaces": 1.0, "MeshCreateFaceGroup": 5.0,
+    "MeshCombineFaceGroups": 5.0, "MeshCombine": 1.0,
+}
+_RUNNING = [None]  # the progress of the step being worked out, or None
+
+
+def tick(fraction):
+    """How far the step being worked out is (0..1): moves the progress window, and stops the step
+    here when Cancel or Esc was pressed in it."""
+    if _RUNNING[0] is not None:
+        _RUNNING[0](fraction)
+
+
 def compute(obj, step_kind):
-    """(result mesh, face groups or None, info text) of a step."""
+    """(result mesh, face groups or None, info text) of a step, with the progress window for one
+    that takes long (never while Direct Edit follows the mouse)."""
+    from .mesh_boolean_core import Cancelled
+
+    source = getattr(obj, "Source", None)
+    count = source.Mesh.CountFacets if step_kind != "Tessellate" and is_mesh(source) else 0
+    seconds = 1e-6 * count * SECONDS_A_MILLION.get(step_kind, 0.0)
+    if (
+        PROGRESS is None or seconds < 1.0 or _RUNNING[0] is not None or held(obj)
+        or bodies.is_suppressed(obj)
+    ):
+        return _compute(obj, step_kind)
+    progress = None
+    try:
+        progress = PROGRESS()
+        progress.title = "%s: %s faces..." % (KINDS[step_kind][1], format(count, ","))
+        if hasattr(progress, "show"):
+            progress.show()
+    except Exception as exc:
+        log("mesh: no progress shown (%s)" % exc)
+    _RUNNING[0] = progress
+    try:
+        return _compute(obj, step_kind)
+    except Cancelled:
+        log("%s: cancelled" % KINDS[step_kind][1])
+        raise MeshError(STOPPED)
+    finally:
+        _RUNNING[0] = None
+        if progress is not None and hasattr(progress, "close"):
+            progress.close()
+
+
+def _compute(obj, step_kind):
     if step_kind == PIECE:
         return _piece(obj)
     if step_kind == "Tessellate":

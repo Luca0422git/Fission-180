@@ -197,7 +197,8 @@ TAUBIN_LAMBDA = 0.5
 TAUBIN_MU = -0.53
 
 
-def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU, as_array=False):
+def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU,
+                       as_array=False, progress=None):
     """Taubin smoothing (each round: every point moved `lam` of the way to the middle of its
     neighbours, then `mu` back), then the volume it took put back: every point moved along its
     normal by (volume lost) / (area), twice. Points on an open edge stay where they are. Returns
@@ -240,7 +241,9 @@ def taubin_keep_volume(points, facets, rounds, lam=TAUBIN_LAMBDA, mu=TAUBIN_MU, 
 
     start = float((p.max(axis=0) - p.min(axis=0)).max())
     before, _n = measure(p)
-    for _ in range(int(rounds)):
+    for turn in range(int(rounds)):
+        if progress is not None:
+            progress(turn / rounds)
         p = p + lam * laplace(p)
         p = p + mu * laplace(p)
     smoothed = p
@@ -353,6 +356,24 @@ def edge_facets(facets):
 
 
 MANY_FACETS = 5000  # from here on the edges are counted with numpy (the same answers, faster)
+
+
+def facet_pairs(f, n):
+    """(f, g, u, v): the two facets on each edge that has just two (numpy; `n` points), f before g,
+    in the order the edges are met going through the facets; (u, v) as facet f runs it."""
+    import numpy as np
+
+    u, v = f.reshape(-1), f[:, (1, 2, 0)].reshape(-1)
+    key = np.minimum(u, v) * n + np.maximum(u, v)
+    order = np.argsort(key, kind="stable")
+    key = key[order]
+    begins = np.flatnonzero(np.concatenate([[True], key[1:] != key[:-1]])) if len(key) else order
+    many = np.diff(np.concatenate([begins, [len(key)]]))
+    pair = begins[many == 2]
+    first, second = order[pair], order[pair + 1]
+    turn = np.argsort(first, kind="stable")
+    first, second = first[turn], second[turn]
+    return first // 3, second // 3, u[first], v[first]
 
 
 def _edge_counts(facets):
@@ -1794,19 +1815,10 @@ def _face_groups_many(points, facets, angle, min_size):
     areas = 0.5 * size
     normal = np.where(size[:, None] > 1e-300, normal / np.maximum(size, 1e-300)[:, None], 0.0)
     limit = math.cos(math.radians(clamp(float(angle), 0.0, 90.0)))
-    u, v = f.reshape(-1), f[:, (1, 2, 0)].reshape(-1)
-    key = np.minimum(u, v) * len(p) + np.maximum(u, v)
-    order = np.argsort(key, kind="stable")
-    key = key[order]
-    begins = np.flatnonzero(np.concatenate([[True], key[1:] != key[:-1]]))
-    many = np.diff(np.concatenate([begins, [len(key)]]))
-    pair = begins[many == 2]
-    a, b = order[pair] // 3, order[pair + 1] // 3
-    side = p[u[order[pair]]] - p[v[order[pair]]]
-    length_ = np.sqrt(along(side, side))
     # (the edges as they are met first, as the one-by-one way sums them)
-    turn = np.argsort(order[pair], kind="stable")
-    a, b, length_ = a[turn], b[turn], length_[turn]
+    a, b, u, v = facet_pairs(f, len(p))
+    side = p[u] - p[v]
+    length_ = np.sqrt(along(side, side))
     joined = along(normal[a], normal[b]) >= limit
     groups = _first_of_component(count, a[joined], b[joined])
     a, b, length_ = a[~joined], b[~joined], length_[~joined]

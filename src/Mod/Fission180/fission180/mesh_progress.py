@@ -33,7 +33,7 @@ def clock():
 
 
 class _Run:
-    """One Combine's progress: called with how far it is (0..1)."""
+    """One step's progress: called with how far it is (0..1)."""
 
     title = "Combining the mesh bodies..."
 
@@ -67,6 +67,12 @@ class _Run:
                 ON_SHOW(dialog)
             except Exception as exc:
                 log("mesh progress: the test hook failed (%s)" % exc)
+
+    def show(self):
+        """The window at once: a step known to take long (mesh.compute)."""
+        if QtWidgets.QApplication.instance() is not None and self.dialog is None:
+            self._open()
+            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
 
     def __call__(self, fraction):
         from .mesh_boolean_core import Cancelled
