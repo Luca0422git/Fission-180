@@ -48,7 +48,7 @@ Pull: [Alias SpeedForm's Pull dialog](https://knowledge.autodesk.com/support/ali
 | Slide Edge | -1 to 1; 0.5 is half way to the neighbour; works best on loops | Help | |
 | Smooth | Faces and a rate | Help | Rate 0 to 1: how far each point goes to the average round it. Rims and creases are smoothed along themselves |
 | Cylindrify | Faces of a strut or hole made round; Auto Feature Selection | Help | Best cylinder through the surface there; Auto takes the whole ring of faces |
-| Pull | Vertices to the nearest place on a body: Auto or Select Targets; Control Points or Surface Points | Forum, Help for SpeedForm | |
+| Pull | Vertices to the nearest place on a body: Auto or Select Targets; Control Points or Surface Points | Forum, Help for SpeedForm | Auto: any body in sight |
 | Flatten | Fit (at least 4 points), Select Plane (1), Select Parallel Plane (2: a parallel plane through their average); Control Points / Surface Points | Help | |
 | Straighten | Fit (3), Select Line (1), Select Parallel Line (2), Select Two Points (1); Control Points / Surface Points | Help | |
 | Match | Rim edges to sketch curves or body edges. Connected (G0); Tangent (G1), Curvature (G2) only to a face of a body; Tangency Weight, Alternate Tangent, Spacing Uniform | Help | |
@@ -59,10 +59,9 @@ Pull: [Alias SpeedForm's Pull dialog](https://knowledge.autodesk.com/support/ali
 
 ## What a smooth cage cannot do
 
-- **Exact.** Fission's surface is Catmull-Clark: lines of the cage evenly spaced (uniform knots). One line
-  added between two others makes the spacing uneven, which such a surface cannot copy exactly. Only halving
-  every face keeps it to the last digit. So Exact runs the new line all the way along its row (no T points)
-  and moves the points near it to where the surface differs least; the tests state how near that is. When
-  `form_subdiv.insert` (the brief, A4) is there it is used first.
+- **Exact.** A line of the cage may stand at an uneven distance (`form_knots`, `Cage.knots`), so Exact keeps the
+  surface to the last digit: Insert Edge, Insert Point straight across faces, Subdivide on some faces or all. It adds
+  the points it needs beside the new line. Thirds round star points and lines from corner to corner have no exact
+  answer: the dialog then says by how many millimetres the surface moved.
 - **G2.** Across a rim this surface always has curvature 0, so Curvature (G2) can only be reached against a
   face that is flat across its edge. Match says so rather than pretending.

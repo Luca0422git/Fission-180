@@ -152,6 +152,12 @@ def solids():
               (shape.ShapeType, round(shape.Volume, 1)))  # fmt: skip
 
 
+def _volume(shape):
+    points, corners = shape.tessellate(0.01)
+    p, t = np.array([tuple(x) for x in points]), np.array(corners)
+    return float(np.einsum("ij,ij->i", p[t[:, 0]], np.cross(p[t[:, 1]], p[t[:, 2]])).sum() / 6)
+
+
 def things():
     """A mouse, a bottle, a mask, a cup: solids of the volume of their surface; a fillet on the mouse's
     foot, a hole through the mask."""
@@ -168,11 +174,13 @@ def things():
         check(name, shape.isValid() and shape.ShapeType == kind, (shape.ShapeType, len(shape.Faces)))
         if kind == "Solid":
             volume = fs.Refined(cage, 4).volume()
-            check("%s: its volume" % name, abs(shape.Volume / volume - 1) < 0.01, (shape.Volume, volume))
+            # (from its triangles: FreeCAD's own sum is 1.7 % off on the mouse, hunt-reports/modify.md)
+            check("%s: its volume" % name, abs(_volume(shape) / volume - 1) < 1e-3,
+                  (round(_volume(shape), 1), round(volume, 1), "FreeCAD says %.1f" % shape.Volume))  # fmt: skip
         if name == "mouse":
             foot = [e for e in shape.Edges if e.BoundBox.ZMax < 1e-3 and e.Length > 1]
             round_ = shape.makeFillet(1.0, foot)
-            check("a fillet round the foot", round_.isValid() and round_.Volume < shape.Volume, len(foot))
+            check("a fillet round the foot", round_.isValid() and _volume(round_) < _volume(shape), len(foot))
         if name == "mask":
             cut = shape.cut(Part.makeCylinder(4, 400, App.Vector(0, -60, -100)))
             check("a hole for the mouth", cut.isValid() and cut.Volume < shape.Volume, cut.Volume)
