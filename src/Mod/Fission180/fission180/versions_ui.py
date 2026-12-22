@@ -1225,6 +1225,26 @@ def save_version_now(doc, description=""):
     return True
 
 
+def save_hidden(doc, path, description=""):
+    """A design made out of sight (a component's Save Copy As) written to `path` as its version
+    1, or as the next version of the design it replaces; recorded before this returns: it is
+    closed next. True when it was saved; else the person was told why not."""
+    name = doc.Name
+    _record_now.add(name)
+    _pending[name] = description
+    try:
+        _write_design(doc, path, "Saving %s…" % core.design_name(path))
+    except Exception as exc:
+        warn("saving %s: %s" % (path, exc))
+        commands.tell("%s could not be saved: %s" % (core.design_name(path), exc))
+        return False
+    finally:
+        _record_now.discard(name)
+        _pending.pop(name, None)
+    _record(name, core.design_name(path), path, description)
+    return True
+
+
 def _free_now(doc_name):
     """The design is a file of its own now: no longer the older version, the read-only or the
     damaged file it was opened from."""

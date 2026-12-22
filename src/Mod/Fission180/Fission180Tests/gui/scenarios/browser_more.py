@@ -8,11 +8,22 @@ A component Wall (a tall block at x 100) and, at the root, a plate with a round 
   R1 Right-click the post's sketch > Redefine Sketch Plane: the dialog waits; a click on the
      plate's side puts the sketch there and the post follows, one undo step; Undo: back on top.
   R2 The same from the sketch's step in the timeline; Esc: nothing changed, no undo step.
+  S1 Right-click the post's sketch > Show Dimensions: it shows with its dimension drawn, ticked in
+     the menu; Show Profile: its area is clear, unticked. Hide the sketch: the drawing goes too.
+  J1 A revolute joint: right-click > Lock, the menu then has Unlock; Drive Joints does not open.
+  T1 The design's own row: Show All Components shows the hidden Wall; Physical Material starts
+     with every body of the design; Properties opens on the whole design.
+  G1 Right-click Wall > Rigid Group: the dialog starts with Wall in it.
+  V1 Right-click Wall > Save Copy As: the Save dialog has its name; Save writes the design; the
+     open design stays the one shown.
 """
+
+import os
+import tempfile
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 
 from Fission180Tests.gui import book_components_steps as k
 from Fission180Tests.gui import harness as h
@@ -47,9 +58,11 @@ def setup():
     ][0]
     sketch = sketch_ui.create_sketch(plate, (top, face))
     import Part
+    import Sketcher
 
     sketch.Label = "Round"
-    sketch.addGeometry(Part.Circle(App.Vector(20, 15, 0), App.Vector(0, 0, 1), 4))
+    circle = sketch.addGeometry(Part.Circle(App.Vector(20, 15, 0), App.Vector(0, 0, 1), 4))
+    sketch.addConstraint(Sketcher.Constraint("Radius", circle, 4))
     doc.recompute()
     spot = sketch.Placement.multVec(App.Vector(20, 15, 0))
     areas = [n for n, f in extrude.regions(sketch) if f.isInside(spot, 1e-6, True)]
@@ -137,6 +150,190 @@ def r2_done():
     t.no_popups("R2")
 
 
+# -- what a sketch shows -----------------------------------------------------------------------
+def drawn_labels():
+    """How many dimension labels are in what the view draws of the sketch now."""
+    from pivy import coin
+
+    search = coin.SoSearchAction()
+    search.setName("Fission180SketchDimensions")
+    search.setInterest(coin.SoSearchAction.FIRST)
+    search.apply(Gui.ActiveDocument.ActiveView.getSceneGraph())  # (not in a switch that is off)
+    path = search.getPath()
+    return path.getTail().getNumChildren() - 1 if path is not None else 0
+
+
+def ticks():
+    """{entry: ticked} of the sketch's right-click menu."""
+    from fission180 import browser_ui
+
+    tree, pos = t.row_point("Round")
+    menu = browser_ui.widget().build_menu(tree.itemAt(pos))
+    seen = {a.text(): a.isChecked() for a in menu.actions() if a.isCheckable()}
+    menu.deleteLater()
+    return seen
+
+
+def s1_dimensions():
+    h.check("S1 both entries, only the profile ticked", ticks() == {"Show Profile": True, "Show Dimensions": False}, ticks())
+    t.row_menu("Round", "Show Dimensions")
+
+
+def s1_shown():
+    h.check("S1 the sketch shows", round_sketch().ViewObject.Visibility)
+    h.check("S1 its dimension is drawn", drawn_labels() == 1, drawn_labels())
+    h.shot("S1-dimensions")
+    t.row_menu("Round", "Show Profile")
+
+
+def s1_clear():
+    h.check("S1 now the other way round", ticks() == {"Show Profile": False, "Show Dimensions": True}, ticks())
+    t.row_menu("Round", "Hide")
+
+
+def s1_hidden():
+    h.check("S1 a hidden sketch shows no dimension", drawn_labels() == 0, drawn_labels())
+
+
+# -- Lock --------------------------------------------------------------------------------------
+def j1_joint():
+    from fission180 import joints
+
+    doc = k.doc()
+    doc.openTransaction("joint")
+    pin = k.new_component("Pin", at=(150, 0, 0))
+    k.add_box(pin, (0, 0, 10, 30), 10).Label = "PinBody"
+    wall = k.part("Wall")
+
+    def pick(comp, z):
+        body = k.bodies_of(comp.Label)[0]
+        name = [
+            "Face%d" % n
+            for n, f in enumerate(body.Tip.Shape.Faces, 1)
+            if near(f.BoundBox.ZMin, z) and near(f.BoundBox.ZMax, z)
+        ][0]
+        p = joints.Pick(comp, body.Tip, name)
+        return p, joints.snap_candidates(p)[0]
+
+    joint = joints.create_joint(doc, "revolute", *pick(pin, 0), *pick(wall, 50))
+    joints.align(joint, first=True)
+    joints.solve(doc)
+    doc.recompute()
+    doc.commitTransaction()
+    s["joint"] = joint.Name
+    k.settle_design()
+
+
+def joint_label():
+    return k.doc().getObject(s["joint"]).Label
+
+
+def j1_lock():
+    s["undo"] = undo_count()
+    t.row_menu(joint_label(), "Lock")
+
+
+def j1_locked():
+    from fission180 import joint_lock
+
+    h.check("J1 it is locked", joint_lock.is_locked(k.doc().getObject(s["joint"])))
+    h.check("J1 one undo step", undo_count() == s["undo"] + 1, k.doc().UndoNames[:2])
+    entries = [e for e, _ok in t.row_menu_entries(joint_label())]
+    h.check("J1 the menu has Unlock now", "Unlock" in entries and "Lock" not in entries, entries)
+    t.row_menu(joint_label(), "Drive Joints")
+
+
+def j1_not_driven():
+    h.check("J1 Drive Joints does not open", not t.dialog_open())
+
+
+# -- the design's own row ----------------------------------------------------------------------
+def top():
+    return t.labels()[0]
+
+
+def t1_hide():
+    t.row_menu("Wall", "Hide")
+
+
+def t1_show():
+    h.check("T1 Wall is hidden", not t.shown(k.part("Wall")))
+    t.row_menu(top(), "Show All Components")
+
+
+def t1_material():
+    h.check("T1 Show All Components shows it", t.shown(k.part("Wall")))
+    t.row_menu(top(), "Physical Material")
+
+
+def t1_all():
+    from fission180 import taskui
+
+    panel = taskui.current()
+    names = sorted(o.Label for o in getattr(panel, "pending", []))
+    title = getattr(panel, "title", None)
+    h.check("T1 the Physical Material dialog", title == "Physical Material", title)
+    h.check("T1 ... with every body", names == ["PinBody", "Plate", "Tall"], names)
+    h.keyboard(QtCore.Qt.Key_Escape)
+
+
+def t1_properties():
+    t.row_menu(top(), "Properties")
+
+
+def t1_whole():
+    from fission180 import properties_ui
+
+    dialog = properties_ui.dialog()
+    counted = len(dialog.counted) if dialog is not None else None
+    h.check("T1 Properties of the whole design", counted == 3, counted)
+    if dialog is not None:
+        dialog.close()
+
+
+def g1_rigid():
+    t.row_menu("Wall", "Rigid Group")
+
+
+def g1_dialog():
+    from fission180 import taskui
+
+    panel = taskui.current()
+    members = [m.Label for m in getattr(panel, "members", [])]
+    h.check("G1 Rigid Group starts with Wall", members == ["Wall"], members)
+    h.keyboard(QtCore.Qt.Key_Escape)
+
+
+# -- Save Copy As ------------------------------------------------------------------------------
+def v1_menu():
+    s["folder"] = tempfile.mkdtemp()
+    s["active"] = App.ActiveDocument.Name
+    t.row_menu("Wall", "Save Copy As")
+
+
+def save_dialog():
+    return Gui.getMainWindow().findChild(QtWidgets.QDialog, "Fission180SaveDialog")
+
+
+def v1_save():
+    dialog = save_dialog()
+    if not h.check("V1 the Save dialog opens", dialog is not None):
+        return
+    h.check("V1 with the component's name", dialog.name.text() == "Wall", dialog.name.text())
+    dialog.location.setText(s["folder"])
+    from Fission180Tests.gui import widget_input as w
+
+    w.click(dialog.save, dialog.save.rect().center())
+
+
+def v1_saved():
+    path = os.path.join(s["folder"], "Wall.FCStd")
+    h.check("V1 the design is written", os.path.isfile(path), os.listdir(s["folder"]))
+    h.check("V1 the open design stays", App.ActiveDocument.Name == s["active"])
+    h.check("V1 no hidden design is left", len(App.listDocuments()) == 1, list(App.listDocuments()))
+    t.no_popups("V1")
+
+
 STEPS = [
     setup,
     c1_cut,
@@ -150,6 +347,25 @@ STEPS = [
     r2_timeline,
     r2_escape,
     r2_done,
+    s1_dimensions,
+    s1_shown,
+    s1_clear,
+    s1_hidden,
+    j1_joint,
+    j1_lock,
+    j1_locked,
+    j1_not_driven,
+    t1_hide,
+    t1_show,
+    t1_material,
+    t1_all,
+    t1_properties,
+    t1_whole,
+    g1_rigid,
+    g1_dialog,
+    v1_menu,
+    v1_save,
+    v1_saved,
 ]
 
 h.run("browser_more", STEPS, paced_by="state")

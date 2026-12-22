@@ -397,6 +397,147 @@ def selection_tools():
     App.closeDocument(doc.Name)
 
 
+# -- Save Copy As ----------------------------------------------------------------------------------
+def save_copy():
+    import tempfile
+
+    from fission180 import components, save_copy_ui, sketch_plane, timeline_ops
+
+    doc = new_doc("SaveCopy")
+    doc.openTransaction("setup")
+    arm = part(doc, "Arm")
+    arm.Placement.Base = V(100, 0, 0)
+    base = block(doc, "Base", arm, size=(20, 10), height=5)
+    hand = part(doc, "Hand", arm)
+    hand.Placement.Base = V(0, 0, 5)
+    block(doc, "Finger", hand, size=(4, 4), height=30)
+    wall = block(doc, "Wall", None, size=(10, 10), height=40)
+    lid = block(doc, "Lid", arm, size=(6, 6), height=2)
+    doc.recompute()
+    doc.commitTransaction()
+    # the lid's sketch lies on a face of a body outside the component
+    sketch_plane.redefine(block_sketch(lid), (wall.Tip, face_towards(wall.Tip, (0, 0, 1))))
+    z = lid.Shape.BoundBox.ZMin
+    before = (len(doc.Objects), doc.UndoCount)
+    new, hidden = save_copy_ui.copy_to_design(arm)
+    check("copy: nothing had to come along", hidden == [], hidden)
+    check("copy: the design is as it was", (len(doc.Objects), doc.UndoCount) == before)
+    check("copy: it is still the active one", App.ActiveDocument is doc, App.ActiveDocument.Name)
+    path = tempfile.mkdtemp() + "/Arm.FCStd"
+    new.saveAs(path)
+    App.closeDocument(new.Name)
+
+    new = App.openDocument(path)
+    new.recompute()
+    found = {b.Label: b for b in components.of_type(new, components.BODY) if b.Tip is not None}
+    check("copy: its bodies, not the wall", sorted(found) == ["Base", "Finger", "Lid"], sorted(found))
+    check("copy: nothing is broken", not timeline_ops._errors(new), timeline_ops._errors(new))
+    comps = components.list_components(new)
+    check("copy: the component is the design itself", [c.Label for c in comps] == ["Hand"])
+    check("copy: Base at the origin", close(found["Base"].getGlobalPlacement().Base, V(0, 0, 0)))
+    check("copy: Hand where it stood in Arm", close(comps[0].Placement.Base, V(0, 0, 5)))
+    check("copy: the lid kept its shape", abs(found["Lid"].Shape.BoundBox.ZMin - z) < 1e-6)
+    found["Base"].Tip.Length = 9
+    new.recompute()
+    check("copy: its steps can be changed", abs(found["Base"].Shape.BoundBox.ZMax - 9) < 1e-6)
+    check("copy: ...without the old design", abs(base.Shape.BoundBox.ZMax - 5) < 1e-6)
+    App.closeDocument(new.Name)
+    try:
+        save_copy_ui.copy_to_design(part(doc, "Nothing"))
+        why = ""
+    except ValueError as exc:
+        why = str(exc)
+    check("an empty component: why not", "empty" in why, why)
+    App.closeDocument(doc.Name)
+
+
+# -- Lock a joint, what a sketch shows -------------------------------------------------------------
+def lock_joint():
+    from fission180 import joint_lock, joints
+
+    doc = new_doc("Lock")
+    doc.openTransaction("setup")
+    a, b = part(doc, "Arm"), part(doc, "Lever")
+    first, second = block(doc, "A", a, size=(10, 10), height=5), block(doc, "B", b, size=(10, 10), height=5)
+    doc.recompute()
+
+    def pick(comp, body, way):
+        p = joints.Pick(comp, body.Tip, face_towards(body.Tip, way))
+        return p, joints.snap_candidates(p)[0]
+
+    joint = joints.create_joint(doc, "revolute", *pick(b, second, (0, 0, -1)), *pick(a, first, (0, 0, 1)))
+    joints.align(joint, first=True)
+    joints.ground(a)
+    joints.set_limits(joint, angle={"min": -90.0, "max": 120.0, "rest": None})
+    doc.recompute()
+    doc.commitTransaction()
+    joints.drive(joint, angle=30)
+    stands = b.Placement.copy()
+    steps = doc.UndoCount
+    check("lock: done", joint_lock.toggle(joint) and joint_lock.is_locked(joint), said())
+    check("lock: one undo step", doc.UndoCount == steps + 1, doc.UndoNames[:2])
+    got = joints.drive(joint, angle=80)
+    check("lock: a drive does not turn it", abs(got[0] - 30) < 1e-4, got)
+    check("lock: ...the lever stays", b.Placement.isSame(stands, 1e-6))
+    joints.solve(doc)
+    check("lock: ...nor does the solver", b.Placement.isSame(stands, 1e-4), b.Placement)
+    check("lock: Drive Joints says why", "Unlock" in joints.past_limits(joint, 80), joints.past_limits(joint, 80))
+    joint_lock.toggle(joint)
+    lim = joints.limits(joint)["angle"]
+    check("unlock: the limits it had are back", (lim["min"], lim["max"]) == (-90, 120), lim)
+    got = joints.drive(joint, angle=80)
+    check("unlock: it turns again", abs(got[0] - 80) < 1e-4, got)
+    joint_lock.toggle(joint)
+    joints.set_limits(joint, angle={"min": 0.0, "max": 100.0, "rest": None})
+    joint_lock.toggle(joint)
+    lim = joints.limits(joint)["angle"]
+    check("unlock: limits changed meanwhile stay", (lim["min"], lim["max"]) == (0, 100), lim)
+    call = ai_caller()
+    text, error = call("drive_joint", {"joint": joint.Name, "angle": 20, "lock": True})
+    check("ai: drive_joint locks", not error and joint_lock.is_locked(joint), text)
+    text, error = call("drive_joint", {"joint": joint.Name, "angle": 50})
+    check("ai: ...then says it is locked", "locked" in text and abs(joints.value(joint)[0] - 20) < 1e-3, text)
+    text, error = call("drive_joint", {"joint": joint.Name, "lock": False, "angle": 50})
+    check("ai: ...and unlocks", not error and abs(joints.value(joint)[0] - 50) < 1e-3, text)
+    joints.set_type(joint, "rigid")
+    check("a rigid joint: why not", "nothing to lock" in joint_lock.why_not(joint), joint_lock.why_not(joint))
+    App.closeDocument(doc.Name)
+
+
+def sketch_labels():
+    import math
+
+    import Sketcher
+
+    from fission180 import components, sketch_show
+
+    doc = new_doc("Labels")
+    body = components.new_body_in(doc, None)
+    sketch = body.newObject("Sketcher::SketchObject", "Sketch")
+    line = lambda a, b: Part.LineSegment(V(*a, 0), V(*b, 0))
+    for geo in (line((0, 0), (40, 0)), line((0, 0), (0, 30)), Part.Circle(V(20, 15, 0), V(0, 0, 1), 5)):
+        sketch.addGeometry(geo)
+    add, C = sketch.addConstraint, Sketcher.Constraint
+    add(C("Distance", 0, 40.0))
+    add(C("DistanceY", 2, 3, 15.0))
+    add(C("Diameter", 2, 10.0))
+    add(C("Distance", 2, 3, 1, 20.0))
+    add(C("Angle", 0, 1, 1, 1, math.pi / 2))
+    number = add(C("Distance", 1, 30.0))
+    sketch.setDriving(number, False)
+    add(C("Horizontal", 0))
+    doc.recompute()
+    found = {(kind, text): points for kind, text, points, _n in sketch_show.labels(sketch)}
+    names = sorted(text for _kind, text in found)
+    wanted = sorted(["40 mm", "15 mm", "\u230010 mm", "20 mm", "90\u00b0", "(30 mm)"])
+    check("dimensions: every value, a reference one in brackets", names == wanted, names)
+    to_line = found.get(("DISTANCE", "20 mm"))
+    check("dimensions: from a point square to its line", to_line and close(to_line[1], V(0, 15, 0)), to_line)
+    corner = found.get(("ANGLE", "90\u00b0"))
+    check("dimensions: an angle at its corner", corner and close(corner[0], V(0, 0, 0)), corner)
+    App.closeDocument(doc.Name)
+
+
 def redefine_by_ai():
     """edit_step on a sketch takes its plane."""
     call = ai_caller()
@@ -428,7 +569,7 @@ def ai_caller():
     return call
 
 
-CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools]
+CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, lock_joint, sketch_labels]
 
 
 def main(only=None):

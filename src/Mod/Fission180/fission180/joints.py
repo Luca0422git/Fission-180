@@ -3600,6 +3600,10 @@ def past_limits(joint, angle=None, slide=None, got=None):
     joint its motion links take along (it stops at them): Drive Joints' note and the AI's
     drive_joint answer say the same. `got`: what the joint reads now (value): a closed loop
     that could not follow so far says so too. "" if none."""
+    from . import joint_lock
+
+    if joint_lock.is_locked(joint):
+        return "%s is locked where it stands: right-click it in the browser > Unlock." % joint.Label
     try:
         lim = reach_limits(joint)
         for side in lim.values():

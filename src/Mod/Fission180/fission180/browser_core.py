@@ -644,9 +644,12 @@ WHILE_COMMAND = (
     "Selectable/Unselectable",
     "Opacity Control",
     "Find in Window",
+    "Show All Components",
     "Show All Bodies",
     "Show All Sketches",
     "Hide All Sketches",
+    "Show Profile",
+    "Show Dimensions",
 )
 
 
@@ -673,6 +676,7 @@ MENUS = {
         "Paste",
         "Paste New",
         "-",
+        "Show All Components",
         "Show All Bodies",
         "Show All Sketches",
         "Hide All Sketches",
@@ -680,6 +684,11 @@ MENUS = {
         # (replay-g) Fusion: "Select any component in the browser, right-click it, and select
         # Create Drawing"; the design's own row is its top component: the whole assembly.
         "Create Drawing",
+        "-",
+        # (on every body of the design; Properties: of the whole design)
+        "Physical Material",
+        "Appearance",
+        "Properties",
         "-",
         "Rename",
         "-",
@@ -700,7 +709,8 @@ MENUS = {
         "Activate",
         "New Component",
         "-",
-        "Ground",
+        "Ground to Parent",  # (Fusion's name since 2024; "Unground From Parent" when it is)
+        "Rigid Group",  # (starts with the selected components)
         "-",
         "Move/Copy",  # (wave 7: Fusion's component menu has it; Move opens on the component)
         "Copy",
@@ -726,6 +736,7 @@ MENUS = {
         "Remove Appearance Override",
         "Texture Map Controls",  # (on its first body with a pattern)
         "Save As Mesh",
+        "Save Copy As",  # (the component as a design of its own: save_copy_ui)
         "Open",
         "Get Latest",
         "Break Link",
@@ -740,7 +751,7 @@ MENUS = {
         "Create Components from Bodies",
         "Rebuild with Timeline (AI)...",  # (beta 3, at-tools: rebuild_ui)
         "-",
-        "Ground",
+        "Ground to Parent",  # (Fusion's name since 2024; "Unground From Parent" when it is)
         "-",
         "Move/Copy",  # (as on a component's row: Move opens on the body)
         "Copy",
@@ -771,6 +782,7 @@ MENUS = {
     "joint": [
         "Edit Joint",
         "Edit Joint Limits",
+        "Lock",  # ("Unlock" when it is: joint_lock)
         "Drive Joints",
         "Animate Joint",
         "Animate Joint Relationships",
@@ -829,6 +841,8 @@ MENUS = {
         "-",
         "Save As DXF",
         "-",
+        "Show Profile",  # (ticked while on: sketch_show)
+        "Show Dimensions",
         "Show/Hide",
         "Look At",
         "Find in Window",

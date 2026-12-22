@@ -2312,6 +2312,12 @@ FILE_MENU = [
     SEP,
     item("Save", ("Fission180_Save", "Std_Save"), "qa_save", "Ctrl+S"),
     item("Save As", ("Fission180_SaveAs", "Std_SaveAs"), "qa_save"),
+    item(
+        "Save As Latest",
+        "Fission180_SaveAsLatest",
+        "qa_save",
+        note="An older version, opened from Version History, becomes the newest",
+    ),
     item("Version History", "Fission180_VersionHistory", "document"),
     SEP,
     item("Export", ("Fission180_Export", "Std_Export"), "export"),

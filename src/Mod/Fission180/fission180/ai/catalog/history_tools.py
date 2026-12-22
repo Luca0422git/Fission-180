@@ -357,8 +357,15 @@ define(
     "document",
     "File > Save As",
     "Save the design under a new name (a full path ending in .FCStd); the design then lives "
-    "there. Replacing another existing file must be confirmed by the person in Fission 180.",
-    schema({"path": string("full path ending in .FCStd")}, ["path"]),
+    "there. With component: a copy of that component as a design of its own (Save Copy As); the "
+    "open design stays. Replacing an existing file must be confirmed by the person.",
+    schema(
+        {
+            "path": string("full path ending in .FCStd"),
+            "component": string("only this component, by its id"),
+        },
+        ["path"],
+    ),
     changes=False,
     writes_files=True,
     confirm_overwrite=True,

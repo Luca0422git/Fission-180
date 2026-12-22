@@ -867,6 +867,45 @@ def _edit_object(obj):
     taskui.edit_object(obj)
 
 
+def _toggle_lock(joint):
+    from . import joint_lock
+
+    if joint_lock.toggle(joint):
+        _joint_refresh()
+
+
+def _joint_refresh():
+    found = widget()
+    if found is not None:
+        found.refresh(force=True)
+
+
+def _is_locked(joint):
+    from . import joint_lock
+
+    return joint is not None and joint_lock.is_locked(joint)
+
+
+def _sketch_show(name, sketch):
+    from . import sketch_show
+
+    getattr(sketch_show, name)(sketch)
+
+
+def _sketch_shows(entry, sketch):
+    from . import sketch_show
+
+    if entry == "Show Profile":
+        return sketch_show.profile_shown(sketch)
+    return sketch_show.dimensions_shown(sketch)
+
+
+def _save_copy_as(component):
+    from . import save_copy_ui
+
+    save_copy_ui.start(component)
+
+
 def _redefine_sketch_plane(sketch):
     from . import sketch_plane_ui
 
@@ -2571,12 +2610,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         Gui.Selection.clearSelection()
         Gui.runCommand("Fission180_NewDrawing")
 
-    def _run_with(self, obj, command):
-        """Run a command on a browser row's object (it is selected first, as a click does)."""
-        if obj is None or not commands.finish_open_dialog():
+    def _run_with(self, obj, command, whole=False):
+        """Run a command on a browser row's object (it is selected first, as a click does).
+        whole: without an object (the design's own row) on the whole design."""
+        if (obj is None and not whole) or not commands.finish_open_dialog():
             return
         Gui.Selection.clearSelection()
-        Gui.Selection.addSelection(obj.Document.Name, obj.Name)
+        if obj is not None:
+            Gui.Selection.addSelection(obj.Document.Name, obj.Name)
         Gui.runCommand(command)
 
     # -- named views ----------------------------------------------------------------
@@ -2715,6 +2756,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             ),
             "Capture Design History": lambda: _run_command(_history_command(doc)),
             "Remove": lambda: self._remove(node, obj),
+            "Show All Components": self._show_all_components,
             "Show All Bodies": lambda: self._show_all("body", True),
             "Show All Sketches": lambda: self._show_all("sketch", True),
             "Hide All Sketches": lambda: self._show_all("sketch", False),
@@ -2726,14 +2768,18 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Edit Canvas": lambda: _edit_object(obj),
             "Edit Decal": lambda: _edit_object(obj),
             "Calibrate": lambda: self._run_with(obj, "Fission180_CalibrateCanvas"),
-            "Ground": lambda: _joint_action("toggle_ground", obj),
+            "Ground to Parent": lambda: _joint_action("toggle_ground", obj),
+            "Rigid Group": lambda: self._rigid_group(obj, targets),
+            "Lock": lambda: _toggle_lock(obj),
+            "Show Profile": lambda: _sketch_show("toggle_profile", obj),
+            "Show Dimensions": lambda: _sketch_show("toggle_dimensions", obj),
             "Move/Copy": lambda: self._run_with(obj, "Fission180_Move"),
             "Create Drawing": lambda: (
                 self._new_drawing_of_design()
                 if node["kind"] == "document"
                 else self._run_with(obj, "Fission180_NewDrawing")
             ),
-            "Properties": lambda: self._run_with(obj, PROPERTIES_COMMAND),
+            "Properties": lambda: self._run_with(obj, PROPERTIES_COMMAND, whole=True),
             "Cycle Component Color": lambda: self._run_with(obj, CYCLE_COLOR_COMMAND),
             "Edit Joint": lambda: _edit_object(obj),
             "Edit Rigid Group": lambda: _edit_object(obj),
@@ -2752,6 +2798,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             "Paste": lambda: _clipboard_action("paste", node, obj, selected_nodes, self),
             "Paste New": lambda: _clipboard_action("paste_new", node, obj, selected_nodes, self),
             "Save As DXF": lambda: _exchange_action("save_as_dxf", (obj, "")),
+            "Save Copy As": lambda: _save_copy_as(obj),
             "Save As Mesh": lambda: _exchange_action("save_as_mesh", obj),
             "Break Link": lambda: _exchange_action("break_link", obj),
             "Get Latest": lambda: _exchange_action("get_latest", obj),
@@ -2786,7 +2833,7 @@ class BrowserWidget(QtWidgets.QTreeWidget):
             return None
         if node["kind"] == "document" and not components.list_components(doc):
             # Without components the design's row is not a component to activate.
-            entries = [e for e in entries if e != "Activate"]
+            entries = [e for e in entries if e not in ("Activate", "Show All Components")]
         added = False
         for entry in entries:
             if entry == "-":
@@ -2802,9 +2849,10 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 continue  # a design without history deletes instead (Fusion)
             if entry == "Isolate" and isolated:
                 text = "Exit Isolate"
-            if entry == "Ground":
-                # Fusion's names since 2024 (Ground to Parent replaced Ground)
-                text = "Unground From Parent" if node.get("grounded") else "Ground to Parent"
+            if entry == "Ground to Parent" and node.get("grounded"):
+                text = "Unground From Parent"
+            if entry == "Lock" and _is_locked(obj):
+                text = "Unlock"
             if entry == "Suppress":
                 text = "Unsuppress" if node.get("status") == "suppressed" else "Suppress"
             if entry in ("Activate Body", "Activate") and node["active"]:
@@ -2837,6 +2885,9 @@ class BrowserWidget(QtWidgets.QTreeWidget):
                 else menu.addAction(text)
             )
             self._handlers[action] = handlers.get(entry)
+            if entry in ("Show Profile", "Show Dimensions"):
+                action.setCheckable(True)
+                action.setChecked(_sketch_shows(entry, obj))
             if entry.startswith("Edit ") and entry != "Edit Joint Limits":
                 font = action.font()
                 font.setBold(True)
@@ -3011,6 +3062,29 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         components_ui.unisolate(self._doc)
         self.refresh(force=True)
 
+    def _all_bodies(self):
+        """Every body of the design a person knows (Physical Material on the design's row)."""
+        found = list(components.present_bodies_in(self._doc, None))
+        for comp in components.list_components(self._doc):
+            found += [b for b in components.present_bodies_in(self._doc, comp) if b not in found]
+        return found
+
+    def _rigid_group(self, obj, nodes):
+        """Rigid Group with the selected components (this row's alone when it is the only one)."""
+        if not commands.finish_open_dialog():
+            return
+        picked = [self._object(n) for n in nodes or () if n["kind"] == "component"]
+        Gui.Selection.clearSelection()
+        for part in [p for p in picked if p is not None] or [obj]:
+            Gui.Selection.addSelection(part.Document.Name, part.Name)
+        Gui.runCommand("Fission180_RigidGroup")
+
+    def _show_all_components(self):
+        from . import browser_more_ui
+
+        browser_more_ui.show_all_components(self._doc)
+        self.refresh(force=True)
+
     def _show_all(self, kind, visible):
         from . import components_ui
 
@@ -3167,12 +3241,14 @@ class BrowserWidget(QtWidgets.QTreeWidget):
         targets = []
         for n in nodes or ():
             other = self._object(n)
-            if other is None:
+            if other is None and n["kind"] != "document":
                 continue
             if n["kind"] == "body":
                 found = [other]
             elif n["kind"] == "component":
                 found = components.bodies_in(self._doc, other, recursive=True)
+            elif n["kind"] == "document":
+                found = self._all_bodies()
             else:
                 found = []  # (sketches and the like have no material or look)
             targets.extend(b for b in found if b not in targets)
