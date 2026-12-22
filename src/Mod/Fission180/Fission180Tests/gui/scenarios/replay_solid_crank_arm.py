@@ -72,8 +72,7 @@ def a_apart():
     e.dimension((0, 0), (end.x, end.y), (50, -40), "100")
     h.check("A nothing is left to define", h.in_sketch().FullyConstrained, si.constraint_types(h.in_sketch()))
     b.finish()
-    b.key("f6")
-    h.settle()
+    e.fit()
 
 
 def b_solid():
@@ -134,8 +133,7 @@ def d_slot():
 
 
 def d_cut():
-    b.key("f6")
-    h.settle()
+    e.fit()
     b.key("e")
     h.settle()
     b.on_part(3, -5, 18)  # (the bore)
@@ -173,8 +171,7 @@ def e_follows():
     h.check("E the pin's hole stays in the middle of the end", b.near(at.x, 120, 1e-6) and b.near(at.y, 0, 1e-6), at)
     b.say_nothing_wrong("E")
     h.check("E 120 long, an end of 30", b.near(e.box().XMax, 135, 1e-4), e.box())
-    b.key("f6")
-    h.settle()
+    e.fit()
     s["before"] = b.volume()
     b.key("q")
     h.settle()

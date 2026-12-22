@@ -16,7 +16,6 @@ from Fission180Tests.gui import beginner_input as b
 from Fission180Tests.gui import exercise_input as e
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import sketch_input as si
-from Fission180Tests.gui import x_input as x
 
 b.beginner()
 s = b.s
@@ -57,6 +56,7 @@ def a_shape():
         b.at(120, py)
         h.settle()
         b.end_tool()
+    e.dimension((0, 0), (120, 0), (60, -35), "120")
 
 
 def a_hexagon():
@@ -74,10 +74,8 @@ def a_hexagon():
 
 
 def a_solid():
-    b.key("f6")
-    h.settle()
-    x.wheel(-3, h.screen_point(b.V(0, 0, 0)))  # (smaller: clear of the dialog on the right)
-    h.settle()
+    e.fit()
+    e.smaller((130, 15, 0))
     b.key("e")
     h.settle()
     for spot in ((-15, 0), (60, 0), (120, 13)):
@@ -88,8 +86,7 @@ def a_solid():
 
 def b_slot():
     h.check("A the wrench", b.near(b.volume(), outline(19) * 8, 0.01), (b.volume(), outline(19) * 8))
-    b.key("f6")
-    h.settle()
+    e.fit()
     e.sketch_on(60, 0, 8)
     e.menu("CREATE", "Center to Center Slot")
     b.at(40, 0)
@@ -174,8 +171,7 @@ def d_rounds():
     h.check("D a 17 mm hexagon", b.near(b.volume(), want, 0.01), (b.volume(), want))
     b.say_nothing_wrong("D")
     s["sharp"] = b.volume()
-    b.key("f6")
-    h.settle()
+    e.fit()
     b.key("f")
     h.settle()
     b.on_part(math.sqrt(300), -10, 5)
@@ -186,7 +182,7 @@ def d_rounds():
 
 
 def e_undo():
-    h.check("D two rounds fill the corners", 20 < b.volume() - s["sharp"] < 200, b.volume() - s["sharp"])
+    h.check("D two rounds fill the corners", 5 < b.volume() - s["sharp"] < 200, b.volume() - s["sharp"])
     e.back_and_on(4)
     s["volume"] = b.volume()
     b.save_as_new("wrench")

@@ -391,6 +391,8 @@ def front_planes():
     from .sketch_ui import PlanePicker
 
     class FrontPlanePicker(PlanePicker):
+        yields = None  # yields(position): the part in front of a square leaves it the click
+
         def front_plane_at(self, position):
             best = None
             for role in self.objects:
@@ -408,7 +410,8 @@ def front_planes():
             if origin_look.part_takes_click(depth, best[1], best[2]):
                 # the part is in front of the square, or lies in its plane (a face made by
                 # a split with that plane): the click is the part's
-                return None
+                if self.yields is None or not self.yields(position):
+                    return None
             return best[0]
 
         def _moved(self, info):

@@ -49,6 +49,7 @@ class SplitPanel(BodyPanel):
         self.plane_picker = None
         self._planes_wanted = True
         self._overlay_time = 0.0
+        self._outer = {}  # (step, face) -> _cannot_split_at's answer
         self.tool_view = None  # the red splitting tool (cut_preview.CutPreview)
         super().__init__(
             doc, "Split Body" if feature is None else "Edit Split Body", feature is not None
@@ -125,11 +126,32 @@ class SplitPanel(BodyPanel):
                 from .pattern_ui import front_planes
 
                 self.plane_picker = front_planes()(self.view, body, self._plane_clicked)
+                self.plane_picker.yields = self._cannot_split_at
             except Exception as exc:
                 warn("Split Body: origin planes unavailable: %s" % exc)
         elif not wants and self.plane_picker is not None:
             self.plane_picker.remove()
             self.plane_picker = None
+
+    def _cannot_split_at(self, position):
+        """True over a flat outer face of the body to split, with all of the body on one side of
+        it: it can cut nothing, so an origin square drawn over it takes the click. (A pulley's XY
+        square lay over its top face: the click took that face, "does not cut the body in two".)"""
+        try:
+            info = self.view.getObjectInfo(tuple(position)) or {}
+            name = str(info.get("Component", "")).split(".")[-1]
+            obj = self.doc.getObject(str(info.get("Object", "")))
+            if obj is None or not name.startswith("Face"):
+                return False
+            if bodies.body_of(obj) is not self.options["body"]:
+                return False
+            key = (obj.Name, name)
+            if key not in self._outer:
+                self._outer[key] = split.all_on_one_side(obj.Shape, name)
+            return self._outer[key]
+        except Exception as exc:
+            warn("Split Body: origin square: %s" % exc)
+            return False
 
     def _plane_clicked(self, plane):
         """An origin square was pressed (inside FreeCAD's mouse handling: work comes later)."""
@@ -254,6 +276,7 @@ class SplitPanel(BodyPanel):
             raise
 
     def after_recompute(self):
+        self._outer = {}
         feature = self.target
         if feature is not None and bodies.alive(feature):
             bodies.show_tip(bodies.body_of(feature))

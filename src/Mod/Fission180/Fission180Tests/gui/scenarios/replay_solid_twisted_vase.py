@@ -77,8 +77,7 @@ def a_turned():
 
 def b_path():
     b.plane("XZ")
-    b.key("f6")
-    h.settle()
+    e.fit()
     b.key("l")
     h.settle()
     b.at(0, 0)

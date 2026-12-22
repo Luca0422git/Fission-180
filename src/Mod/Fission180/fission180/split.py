@@ -410,6 +410,22 @@ def feature_tools(obj):
 
 
 # -- reading and building -----------------------------------------------------------------------
+def all_on_one_side(shape, name, tol=1e-5):
+    """True for a flat face of `shape` with the whole shape on one side of its plane: cut along
+    that plane the shape stays in one piece."""
+    face = shape.getElement(name)
+    if not flat_faces.flat(face):
+        return False
+    u0, u1, v0, v1 = face.ParameterRange
+    normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
+    turned = shape.copy()
+    turned.Placement = App.Placement(App.Vector(), App.Rotation(normal, App.Vector(0, 0, 1))).multiply(
+        App.Placement(face.CenterOfMass * -1, App.Rotation())
+    ).multiply(shape.Placement)
+    box = turned.optimalBoundingBox(False, False)
+    return box.ZMax <= tol or box.ZMin >= -tol
+
+
 def check(options):
     options = with_defaults(options)
     body, tools = options["body"], options["tools"]

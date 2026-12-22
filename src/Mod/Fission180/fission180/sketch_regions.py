@@ -91,7 +91,26 @@ def outline_only(face, projected, tolerance=1e-6):
     return True
 
 
-def face_areas(sketch, faces):
+def _on_material(sketch, area):
+    """False when the area lies in a hole of the face whose edges Auto project made (there is no
+    face there to click); True on the face, and when it cannot be told."""
+    try:
+        point = inner_point(area)
+        if point is None:
+            return True
+        point = sketch.getGlobalPlacement().multVec(point)
+        found = []
+        for obj, subs in sketch.ExternalGeometry:
+            place = obj.getGlobalPlacement().multiply(obj.Placement.inverse()).inverse()
+            for sub in subs:
+                if sub.startswith("Face"):
+                    found.append(obj.Shape.getElement(sub).isInside(place.multVec(point), 1e-4, True))
+        return any(found) if found else True
+    except Exception:
+        return True
+
+
+def face_areas(sketch, faces, holes=False):
     """The indices of `faces` (the sketch's areas, sketch coordinates) that only the
     face's own edges Auto project made bound (not curves projected with P): with Auto
     project the face a sketch lies on is one more area of it; Fission 180 leaves that area
@@ -99,7 +118,9 @@ def face_areas(sketch, faces):
     without the projected edges). Areas drawn against the
     projected edges (a rectangle from a projected corner) stay profiles, and so does one whose
     outline was drawn over them all the way round (a cap's ring: a circle on the disc's rim and a
-    smaller one; a click on the ring took the whole face, the cap came out without its hole)."""
+    smaller one; a click on the ring took the whole face, the cap came out without its hole).
+    A hole of the face is no part of it: a profile, as in Fusion (a hole plugged, a plate drawn
+    under a hollow rim); `holes` True: those too are given back."""
     from . import sketch_auto_project
 
     ids = sketch_auto_project.auto_ids(sketch)
@@ -110,7 +131,9 @@ def face_areas(sketch, faces):
     return [
         i
         for i, f in enumerate(faces)
-        if outline_only(f, projected) and not outline_only(f, drawn)
+        if outline_only(f, projected)
+        and not outline_only(f, drawn)
+        and (holes or _on_material(sketch, f))
     ]
 
 

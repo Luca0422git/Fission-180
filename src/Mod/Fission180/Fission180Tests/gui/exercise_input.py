@@ -100,11 +100,13 @@ def menu(group, label):
 
 def sketch_on(px, py, pz):
     """Create Sketch and a click on this spot of the part."""
+    h.view_still()
     b.ribbon("Create Sketch")
     h.settle()
     b.on_part(px, py, pz)
     h.settle()
     h.check("a sketch is open", h.in_sketch() is not None, b.said())
+    h.view_still()
 
 
 def circle(px, py, diameter):
@@ -115,6 +117,8 @@ def circle(px, py, diameter):
     h.settle()
     b.type_text("%g\n" % diameter)
     h.settle()
+    made = [g for _i, g in si.circles(h.in_sketch()) if b.near(g.Radius, diameter / 2.0, 1e-3)]
+    h.check("a circle of %g is drawn" % diameter, made, (b.said(), si.circles(h.in_sketch())))
     b.end_tool()
 
 
@@ -211,22 +215,32 @@ def edit(title):
     """Double-click a step in the timeline, and wait until its dialog or sketch is there."""
     b.step(title, twice=True)
     h.settle()
+    h.view_still()
+
+
+def fit():
+    """F6, once the view has come to rest (Finish Sketch turns it back a moment later), and until
+    it rests again: a spot of the part is then where the click goes."""
+    h.view_still()
+    b.key("f6")
+    h.settle()
+    h.view_still()
 
 
 def from_below():
     """The part seen from below, at the front right corner (the ViewCube's lower corner)."""
+    h.view_still()
     look = b.V(-1, 1, 1).normalize()
     right = look.cross(b.V(0, 0, 1)).normalize()
     h.view().setCameraOrientation(App.Rotation(right, right.cross(look), look * -1, "ZXY"))
-    b.key("f6")
-    h.settle()
+    fit()
 
 
 def from_above():
     """The home view, everything in it."""
+    h.view_still()
     h.view().viewIsometric()
-    b.key("f6")
-    h.settle()
+    fit()
 
 
 def eye(label):
@@ -235,3 +249,16 @@ def eye(label):
 
     h.check("the browser has %s" % label, ti.click_eye(label))
     h.settle()
+
+
+def smaller(clear):
+    """The wheel, over the middle of the view, until this spot of the part (global mm) lies left
+    of where a dialog opens."""
+    gl = h.gl_widget()
+    middle = QtCore.QPoint(gl.width() // 3, gl.height() // 2)
+    for _i in range(12):
+        if h.screen_point(b.V(*clear)).x() < gl.width() * 0.7:
+            return
+        x.wheel(-1, middle)
+        h.settle()
+    h.check("the wheel makes the part smaller", False, h.screen_point(b.V(*clear)))
