@@ -538,9 +538,9 @@ def iges_names_lost(solids):
 
 
 def step_names_lost(doc, scope, target):
-    """How many bodies a STEP export does not give back under their own name (opened again
-    in Fission 180 or Fusion they are Body1, Body2 ... in their component; a single body at
-    the design's root keeps its name). Follows exchange._mirror_document and
+    """How many bodies a STEP export does not give back under their own name: the file names
+    every body (step_names.py), so only a second body of the same name in a component is
+    numbered (and Fusion may show Body1, Body2 anyway: its forum). Follows exchange._mirror_document and
     exchange_core.body_labels, the code that writes and reads the file."""
     from . import exchange
     from . import exchange_core as xcore
@@ -550,7 +550,8 @@ def step_names_lost(doc, scope, target):
     lost = [0]
 
     def count(body_list, at_root, part_name):
-        labels = xcore.body_labels(len(body_list), at_root, part_name)
+        own = [body.Label for body in body_list]
+        labels = xcore.body_labels(len(body_list), at_root, part_name, own)
         lost[0] += sum(1 for body, label in zip(body_list, labels) if body.Label != label)
 
     def unit(plan, at_root, as_top_part=False):
@@ -885,7 +886,7 @@ def piece_notes(pieces, notes):
     keeps the count): it is the slow part of reading a big file."""
     if notes is None:
         return
-    for shape, _colours, surface in pieces:
+    for shape, _colours, surface in (p[:3] for p in pieces):
         try:
             if surface:
                 notes["sewn"] = notes.get("sewn", 0) + 1

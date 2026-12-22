@@ -337,11 +337,57 @@ def check_scale():
     App.closeDocument(doc.Name)
 
 
+def check_step():
+    from fission180 import components, exchange, exchange_core, export_report, instances
+    from fission180 import step_import
+
+    doc = App.newDocument("Names")
+    _box(doc, None, (1, 1, 9), "Stand")
+    _box(doc, None, (1, 1, 8), "Hook", (5, 5, 5))
+    case = components.new_component(doc, "Case")
+    _box(doc, case, (10, 10, 1), "Lid")
+    _box(doc, case, (20, 20, 5), "Dose \u00f6 'x' \\", (30, 0, 0))
+    _box(doc, components.new_component(doc, "Knob", case), (3, 3, 3), "Cap")
+    pair = components.new_component(doc, "Pair")
+    _box(doc, pair, (1, 2, 3), "One")
+    _box(doc, pair, (4, 5, 6), "One", (10, 0, 0))
+    doc.recompute()
+    instances.make_instance(pair).Placement.Base = V(50, 0, 0)
+    doc.recompute()
+    lost = export_report.step_names_lost(doc, "design", None)
+    _say(lost == 1, "step: only the second One loses its name (%d)" % lost)
+    path = os.path.join(tempfile.mkdtemp(prefix="fission180 step "), "names.step")
+    exchange.export_cad(doc, "step", path)
+    App.closeDocument(doc.Name)
+    wanted = {
+        "Case": {"Lid": 100, "Dose \u00f6 'x' \\": 2000},
+        "Knob": {"Cap": 27},
+        "Pair": {"One": 6, "Body2": 120},
+        "Pair:2": {"One": 6, "Body2": 120},
+    }
+    for mode, top in ((exchange_core.OPEN, None), (exchange_core.INSERT, "names")):
+        back = App.newDocument("Back")
+        step_import.import_file(back, path, mode)
+        back.recompute()
+        found = {}
+        for part in [None] + components.list_components(back):
+            label = part.Label if part is not None else None
+            listed = {b.Label: round(b.Shape.Volume) for b in components.bodies_in(back, part)}
+            if listed:
+                found[label] = listed
+        _say(
+            found == dict(wanted, **{top: {"Stand": 9, "Hook": 8}}),
+            "step: %s %s" % (mode, ascii(found)),
+        )
+        App.closeDocument(back.Name)
+
+
 CHECKS = (
     ("paste", check_paste),
     ("clash", check_clash),
     ("linked", check_linked),
     ("scale", check_scale),
+    ("step", check_step),
 )
 
 
