@@ -24,8 +24,8 @@ D  The laser + trigger on Extrude: the same command the ribbon's Extrude button 
    palette closes. The dialog is cancelled. Again with the stick: tilted to Extrude, back to
    the middle, pressed in. Again inside CREATE opened by the laser: the stick highlights CREATE's
    Extrude, pressed in it runs Extrude.
-E  A greyed tool (SELECT > Components: not in Fission 180 yet) does nothing: nothing runs, the
-   palette stays open.
+E  A greyed tool (SELECT > Components with its command taken away for the test: every tool of the
+   SOLID tab works by now) does nothing: nothing runs, the palette stays open.
 P  Pin to Toolbar (Luca, 2026-12-13: "The toolbar needs a way to unpin and pin stuff in VR. I
    propose the A button to be the right click"): CREATE fanned out by the laser, A on Sweep (no big
    icon) opens a small menu there, in front of the palette: Pin to Toolbar; the trigger on it pins
@@ -698,6 +698,10 @@ d_stick_in_group_check.done = lambda: not Gui.Control.activeDialog()
 d_stick_in_group_check.done_what = "Extrude's dialog closed"
 
 
+def components_tool():
+    return next(c for c in palette().items[group_index("SELECT")] if c.label == "Components")
+
+
 def e_greyed():
     s["runs_before"] = len(s["runs"])
     ctx().open_panel.open("y")
@@ -706,6 +710,10 @@ def e_greyed():
     tick()
     st = state()
     h.check("E SELECT fanned out by the laser", st.get("fanned") == "SELECT", st.get("fanned"))
+    tool = components_tool()
+    s["resolved"], tool.resolved = tool.resolved, None
+    tool.refresh(False)
+    st = state()
     h.check("E Components is greyed", st.get("fan_enabled", {}).get("Components") is False, st.get("fan_enabled"))
     i = st["fan"].index("Components")
     laser_click(palette().spot(("item", group_index("SELECT"), i)))
@@ -716,6 +724,7 @@ def e_nothing():
     h.check("E nothing ran", len(s["runs"]) == s["runs_before"], s["runs"][s["runs_before"]:])
     h.check("E no dialog", not Gui.Control.activeDialog())
     h.check("E the palette stays open", ctx().open_panel.name == "y" and state().get("palette_shown"))
+    components_tool().resolved = s["resolved"]
     laser_click(palette().spot(("group", group_index("SELECT"))))
     tick()
     h.check("E SELECT picked again folds back", state().get("fanned") is None, state().get("fanned"))

@@ -133,7 +133,9 @@ shows the other design's own parameters meanwhile (`parameters.container`). A st
 something of the design around (an edge of the neighbour) takes a fixed, hidden copy of it along.
 Changed there meanwhile: both changes are kept; the same value on both sides: the one made here,
 and it says so. Refused at the start only for a file that is missing, read-only or open with
-changes not saved. The file is written beside itself, read again, then replaced; put back when
+changes not saved. Meanwhile no body or component of the design around goes into it or out of it,
+and it is not copied, unlinked or saved as a copy half changed (each says why); with every body
+in it deleted there is nothing to save, and Finish says so. The file is written beside itself, read again, then replaced; put back when
 the save goes wrong. Joints and drawings of the other design are not shown while editing in
 place; what is joined to a part that grew follows at Finish. Tests:
 `external_components_check.py`, scenario `external_edit_in_place`.
