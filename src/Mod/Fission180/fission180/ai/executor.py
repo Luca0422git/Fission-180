@@ -840,7 +840,9 @@ class Context:
             # below (as before value_fit)
             steps = catalog.to_steps(self.tool, self.args, step_id)
             steps = [_prepared(doc, builder, s) for s in steps]
-            failed = self._run_steps(doc, builder, steps, step_id, before, shapes_before, False)
+            failed = self._run_steps(
+                doc, builder, steps, step_id, before, shapes_before, False, through
+            )
             if failed is not None:
                 return bridge_core.error_result("Not done (%s): %s" % (self.title, failed[0]))
         if builder.body is not None and _alive(builder.body):

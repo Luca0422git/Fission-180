@@ -118,6 +118,7 @@ def main():
         case_plans,
         case_curve_picks,
         case_thread_rows,
+        case_ring_corners,
     ):
         if only and only not in case.__name__:
             continue
@@ -1451,3 +1452,14 @@ def case_thread_rows():
     rows = data("check_design")["interference"]
     good = len(rows) == 1 and rows[0].get("thread") and "places" not in rows[0]
     _print(good, "a thread's overlap in few words: %s" % str(rows)[:200])
+
+
+def case_ring_corners():
+    """All eight corners of a ring rounded at once: what is cut outside is added inside, the
+    solid stays as big as it was, and the step is made all the same."""
+    do("new_design", {"name": "Ring"})
+    rects = [{"center_rect": [0, 0, 60, 40]}, {"center_rect": [0, 0, 56, 36]}]
+    do("create_sketch", {"plane": "XY", "name": "Rim", "geometry": rects})
+    do("extrude", {"profile": "Rim", "distance": 5, "name": "Rim"})
+    corners = {"type": "line", "parallel": [0, 0, 1], "count": 8}
+    _print("8 edges" in do("fillet", {"edges": corners, "radius": 1.8}), "all of them rounded")
