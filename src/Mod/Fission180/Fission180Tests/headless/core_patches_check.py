@@ -226,11 +226,24 @@ def thickness():
             "#32 a wall as thick as rounds that meet at a corner (%r mm): refused: %s"
             % (value, said),
         )
-    for value in (5.99, 8.05, 2.0):
-        volume, said = _thick(_half_round(), value, inward=value > 7)
+    ribbed = Part.makeBox(60, 40, 20).fuse(Part.makeCylinder(5, 30, V(15, 20, 0), V(1, 0, 0)))
+    ribbed = ribbed.removeSplitter().Solids[0]  # (under the block: the top is taken away)
+    for what, shape, value in (
+        ("block, radius 10", _half_round(), 5.99),
+        ("block, radius 10", _half_round(), 8.05),
+        ("rib, radius 5", ribbed, 1.2),
+        ("rib, radius 5", ribbed, 3.0),
+    ):
+        volume, said = _thick(shape, value, inward=value != 5.99)
         _print(
-            volume is None and "curved side" in said,
-            "#32 a half-round block with sharp corners, %g mm: refused: %s" % (value, said),
+            volume is None and "fifth of the radius" in said,
+            "#32 a half-round %s, %g mm: refused: %s" % (what, value, said),
+        )
+    for what, shape, value in (("block", _half_round(), 2.0), ("rib", ribbed, 1.0)):
+        volume, said = _thick(shape, value)
+        _print(
+            volume is not None and not said and (what == "block" or volume < 0.5 * ribbed.Volume),
+            "#32 a half-round %s, %g mm: left to OpenCASCADE, as before: %s" % (what, value, volume),
         )
     # what works goes on working
     volume, said = _thick(Part.makeBox(60, 40, 10), 2.0)

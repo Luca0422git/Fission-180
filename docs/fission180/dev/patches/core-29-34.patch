@@ -1,5 +1,5 @@
 diff --git a/docs/fission180/core-patches.md b/docs/fission180/core-patches.md
-index 368c40ab2c..79371675f7 100644
+index 368c40ab2c..4874f83ad2 100644
 --- a/docs/fission180/core-patches.md
 +++ b/docs/fission180/core-patches.md
 @@ -42,10 +42,18 @@ on the main line since VR joined it as a beta (0.1.0-beta.4.5.0). Take the next
@@ -9,7 +9,7 @@ index 368c40ab2c..79371675f7 100644
 +| 29 | `src/Mod/Part/App/PartFeature.cpp` (`Feature::getLocation`), `src/Mod/Part/App/TopoShape.cpp` (`TopoShape::setTransform`) | A placement that is an identity gives an empty `TopLoc_Location`, not one made of an identity transformation | **Upstream slowness** in 1.1.4: an identity location is not empty for OCCT and never cancels against another. Every PartDesign step moves its base into its own place and back, so every step at the origin left two more entries on each face of the body; each look at a face walks through all of them, and long timelines got slower with every step (150 steps, a change at the start: 30 s, with this 2.3 s). One thing changes: two copies of the same shape at exactly the same place in one compound are the same shape now, so OCCT lists their faces once (their volume still counts twice). Proof and measurements: `dev/hunt-reports/fast-timeline.md` | Yes |
 +| 30 | `src/Mod/Sketcher/App/SketchObject.cpp` (new `runsStraight`, `processEdge`) | Project (external geometry) of an edge that is a B-spline or Bezier curve but runs straight gives a line, or a point when it stands on the sketch, as for a Line edge. Straight: every pole within 1e-7 mm of the line through the edge's ends, one after the other | The sides of a tapered extrude are such curves (OpenCASCADE's loft). Projected they were splines: no Horizontal, Parallel or line dimension on them, and a flat face seen from its edge became a 20 m long line. Written anew from its description: the branch it was made on is not on GitHub any more. A sketch made before gets the line when it is computed again. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
 +| 31 | `src/Mod/Sketcher/App/SketchObject.cpp` (`split`) | The pieces of the split curve are handed to `deriveConstraintsForPieces` for an Angle constraint | **Upstream bug** in 1.1.4: the second piece is not in the sketch yet, so asking for it gave a null pointer, which an Angle constraint then read: FreeCAD ended. Python side without a rebuild: `sketch_split.py` takes the angles off first; it stays in use with the patch, because it also keeps the angle's name and formula, which FreeCAD's own way does not. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
-+| 32 | `src/Mod/PartDesign/App/FeatureThickness.cpp` (new `FaceMap`, `roundsCollapse`, `curvedFaceMeetsTwice` and their helpers; `execute`) | Two questions before OpenCASCADE is asked for a thick solid, each refused with the reason: a wall within 0.0001 mm of the radius of rounds that meet at a sharp edge; and, with the join Intersection, a curved face that meets one other face along two edges | **OpenCASCADE**: the first never returned (or crashed a millionth of a mm beside it), the second crashed at some sizes (found 2026-12-21) and otherwise gave the block back unshelled, called valid (a half-round block and two posts with a flat: 0 right of 48 tries). So such a step in an old design, which looked fine and was not shelled, now says so. Ported from `shelling.collapse` and `_meets_twice`, which our Shell dialog asks already (it then makes its own step, never this one). Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
++| 32 | `src/Mod/PartDesign/App/FeatureThickness.cpp` (new `FaceMap`, `roundsCollapse`, `wallCrashesAtCurve` and their helpers; `execute`) | Two questions before OpenCASCADE is asked for a thick solid, each refused with the reason: a wall within 0.0001 mm of the radius of rounds that meet at a sharp edge; and, with the join Intersection, a wall thicker than a fifth of the radius of a curved face that meets one other face along two edges (a half-round block, rib or groove, a post with a flat) | **OpenCASCADE**: the first never returned (or crashed a millionth of a mm beside it), the second crashed FreeCAD. Measured on 9 shapes and radii of 2 to 30 mm, over 300 sizes, each in a FreeCAD of its own: a rib or groove crashed at every wall tried from 0.24 of the radius on in one direction, never up to 0.22; the other shapes from 0.32 on. None of those walls was right at any size (the rib stays solid, or the block comes back unshelled, called valid); thin ones are left as they were, because old designs may stand on them. Our Shell dialog asks more strictly (`shelling.collapse`, `_meets_twice`) and then makes its own step, never this one. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
 +| 33 | `src/Mod/PartDesign/App/FeaturePrimitive.cpp` (`execute`) | The primitive gets the design's string table, as Extrude's prism does | **Upstream bug** in 1.1.4: without it the names of the faces were written out in full, twice as long with every step (22 Additive Cylinders in a row: 1.8 GB). Only steps made by a script or in FreeCAD's PartDesign. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
 +| 34 | `src/Mod/Part/App/PropertyTopoShape.h`, `.cpp` (`PropertyShapeCache::get`) | The kept shape of a component, link or group (`component.Shape`) is forgotten on Undo, Redo and a cancelled command | **Upstream bug** in 1.1.4: those put the shapes inside back and change nothing of the component itself, so its Shape stayed the one from before. Test: `Fission180Tests/headless/core_patches_check.py` (skipped on the stock program) | **Yes** |
  
@@ -115,10 +115,10 @@ index b21766be53..cd9180e77f 100644
  
          TopoShape base;
 diff --git a/src/Mod/PartDesign/App/FeatureThickness.cpp b/src/Mod/PartDesign/App/FeatureThickness.cpp
-index ee9b1cbe44..ed96b59657 100644
+index ee9b1cbe44..1376278f88 100644
 --- a/src/Mod/PartDesign/App/FeatureThickness.cpp
 +++ b/src/Mod/PartDesign/App/FeatureThickness.cpp
-@@ -20,12 +20,30 @@
+@@ -20,12 +20,31 @@
   *                                                                         *
   ***************************************************************************/
  
@@ -130,6 +130,7 @@ index ee9b1cbe44..ed96b59657 100644
  #include <vector>
  
 +#include <BRepAdaptor_Surface.hxx>
++#include <BRepLProp_SLProps.hxx>
 +#include <BRep_Tool.hxx>
 +#include <Geom2d_Curve.hxx>
 +#include <GeomLib_IsPlanarSurface.hxx>
@@ -149,7 +150,7 @@ index ee9b1cbe44..ed96b59657 100644
  
  
  #include <Base/Exception.h>
-@@ -57,6 +75,207 @@ Thickness::Thickness()
+@@ -57,6 +76,230 @@ Thickness::Thickness()
      ADD_PROPERTY_TYPE(Intersection, (false), "Thickness", App::Prop_None, "Enable intersection-handling");
  }
  
@@ -326,14 +327,37 @@ index ee9b1cbe44..ed96b59657 100644
 +    return GeomLib_IsPlanarSurface(BRep_Tool::Surface(face), Precision::Confusion()).IsPlanar();
 +}
 +
-+// A curved face that meets one other face along two edges, one of them sharp (a half-round
-+// block, a post with a flat along it): the sharp join never shelled one (it gave the block back
-+// as it was, called valid) and crashes at some sizes.
-+bool curvedFaceMeetsTwice(const FaceMap& map)
++// The smallest radius a curved face is bent with, at 25 places of it
++double smallestRadius(const TopoDS_Face& face)
 +{
++    constexpr int places = 5;
++    const BRepAdaptor_Surface surface(face);
++    const double u = surface.FirstUParameter();
++    const double v = surface.FirstVParameter();
++    const double du = (surface.LastUParameter() - u) / places;
++    const double dv = (surface.LastVParameter() - v) / places;
++    double most = 0.0;
++    for (int i = 0; i < places; ++i) {
++        for (int j = 0; j < places; ++j) {
++            BRepLProp_SLProps
++                at(surface, u + (i + 0.5) * du, v + (j + 0.5) * dv, 2, Precision::Confusion());
++            if (at.IsCurvatureDefined()) {
++                most = std::max({most, fabs(at.MaxCurvature()), fabs(at.MinCurvature())});
++            }
++        }
++    }
++    return most > 0.0 ? 1.0 / most : Precision::Infinite();
++}
++
++// A curved face that meets one other face along two edges, one of them sharp (a half-round
++// block, rib or groove, a post with a flat along it): the sharp join crashes there from a wall
++// of 0.24 of the curve's radius on, whatever the radius (2 to 30 mm tried; 0.22 never did).
++bool wallCrashesAtCurve(const FaceMap& map, double wall)
++{
++    constexpr double safe = 0.2;  // of the radius
 +    for (int i = 1; i <= map.faces.Extent(); ++i) {
 +        const TopoDS_Face& face = TopoDS::Face(map.faces(i));
-+        if (isFlat(face)) {
++        if (isFlat(face) || wall <= safe * smallestRadius(face) + Precision::Confusion()) {
 +            continue;
 +        }
 +        std::vector<std::pair<TopoDS_Face, bool>> met;  // the face there, whether sharply
@@ -357,7 +381,7 @@ index ee9b1cbe44..ed96b59657 100644
  int16_t Thickness::mustExecute() const
  {
      if (Placement.isTouched() || Value.isTouched() || Mode.isTouched() || Join.isTouched()) {
-@@ -145,6 +364,29 @@ App::DocumentObjectExecReturn* Thickness::execute()
+@@ -145,6 +388,30 @@ App::DocumentObjectExecReturn* Thickness::execute()
                  faces = &mapIterator->second;
                  solid = TopShape.getSubTopoShape(TopAbs_SOLID, mapIterator->first);
              }
@@ -376,11 +400,12 @@ index ee9b1cbe44..ed96b59657 100644
 +                    ));
 +                }
 +                if (static_cast<Part::JoinType>(join) == Part::JoinType::intersection
-+                    && curvedFaceMeetsTwice(map)) {
++                    && wallCrashesAtCurve(map, fabs(thickness))) {
 +                    return new App::DocumentObjectExecReturn(QT_TRANSLATE_NOOP(
 +                        "Exception",
-+                        "This part cannot be shelled with sharp corners: a curved side meets one "
-+                        "flat side along two edges."
++                        "The thickness is more than a fifth of the radius of a curved side that "
++                        "meets a flat one along two edges: the wall cannot be made. Use a smaller "
++                        "thickness."
 +                    ));
 +                }
 +            }
