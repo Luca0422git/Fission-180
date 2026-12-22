@@ -39,6 +39,7 @@ from .compat import QtCore, QtGui, QtWidgets
 from .pattern_core import PatternError, default_distance
 from .taskui import ArrowDragger, DistanceField, Panel, ValueBoxes
 from .neon_scene_core import Live
+from .number_box import NumberBox
 
 PATTERN_TYPES = [
     ("Faces", "faces"),
@@ -896,7 +897,7 @@ class PatternPanel(Panel):
             self.circular_type.currentIndexChanged.connect(self._circular_type_changed)
         elif self.kind == "path":
             self._selection("path", "Select", "Path")
-            self.start_point = QtWidgets.QDoubleSpinBox()
+            self.start_point = NumberBox()
             self.start_point.setRange(0.0, 1.0)
             self.start_point.setDecimals(3)
             self.start_point.setSingleStep(0.05)

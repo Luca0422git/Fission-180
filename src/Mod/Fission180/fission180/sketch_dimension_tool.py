@@ -35,6 +35,7 @@ Never lets an exception out of an event handler (warn() and carry on).
 import math
 
 from . import log, sketch_at_hand, warn
+from . import sketch_solved
 from . import sketch_build as build
 from . import sketch_constrain_core as ccore
 from . import sketch_constrain_tools as ctools
@@ -108,6 +109,7 @@ class Dimension(draw.DrawTool):
     title = TITLE
     command = "Fission180_SketchDimension"
     snap_dot = False
+    UNDO_PICKS = True  # Ctrl+Z with something picked lets go of it (sketch_mode.take_back_click)
 
     def __init__(self, session):
         draw.DrawTool.__init__(self, session)
@@ -135,6 +137,14 @@ class Dimension(draw.DrawTool):
             return "click the second point or line (or an empty spot: from the origin)."
         return "click to place the dimension."
 
+    def extra_key(self, event):
+        """A size typed before anything is placed went nowhere without a word (the click beside
+        it had missed): it is said what to click first."""
+        if event.text().isdigit() and not self.boxes.fields:
+            self.say(self.prompt())
+            return True
+        return False
+
     # -- what is picked -----------------------------------------------------------------
     def kind_of(self, item):
         geo, pos = item
@@ -159,6 +169,11 @@ class Dimension(draw.DrawTool):
         for index in geo.curves_under(snap.raw, tol):
             if (index, 0) not in out:
                 out.append((index, 0))
+        if not out and not self.picks:
+            # nothing right there for the first pick (later a click beside a curve places the
+            # dimension): a curve up to twice as far away, it lights up
+            near = geo.curves_under(snap.raw, 2 * tol)
+            out = [(index, 0) for index in near if index not in icore.AXES]
         return out
 
     def pick_at(self, snap):
@@ -655,7 +670,7 @@ class Dimension(draw.DrawTool):
                     if sketch_geometry.moved(sketch, geometry):
                         # (the moment it was driving moved a very tight sketch)
                         sketch_geometry.restore(sketch, geometry)
-                    if sketch.solve() != 0:
+                    if sketch_solved.solve(sketch) != 0:
                         raise ValueError("the sketch does not solve with it")
                 driven = outcome.culprits
             if spec.label is not None:
@@ -757,7 +772,7 @@ def toggle_driven(sketch, indices):
             c = sketch.Constraints[index]
             if c.Driving:
                 sketch.setDriving(index, False)
-                sketch.solve()
+                sketch_solved.solve(sketch)
                 changed += 1
                 continue
             held = ctools._all_fixed(sketch, [c])
@@ -784,7 +799,7 @@ def toggle_driven(sketch, indices):
                             culprits = sorted(set(culprits) | set(found))
                     text, _count = explain.words(sketch, culprits)
                     sketch.setDriving(index, False)
-                    sketch.solve()
+                    sketch_solved.solve(sketch)
                     said.append(
                         "It stays driven: that size is already set by %s."
                         % (text or "other dimensions and constraints")
@@ -930,7 +945,13 @@ def dimension_at(session, pos):
                 where = sketch_mode.label_point(lists, index)
                 g = lists.Geometry[c.First]
                 spot = (where.x, where.y)
-                pair = ((g.Center.x, g.Center.y), spot)
+                out = where - g.Center
+                if out.Length < 1e-6 or g.Radius + c.LabelDistance < 0:
+                    # (written on or across the middle)
+                    turn = 0.0 if c.LabelPosition == 10 else c.LabelPosition
+                    out = App.Vector(math.cos(turn), math.sin(turn), 0)
+                out.normalize()
+                pair = ((spot[0] - g.Radius * out.x, spot[1] - g.Radius * out.y), spot)
             except Exception:
                 continue
         else:

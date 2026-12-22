@@ -119,6 +119,26 @@ def _set(obj, name, value):
     return True
 
 
+def _helix_middle(module):
+    """FreeCAD's Helix with an Extra Offset (Bore, Circular with Stock to Leave) makes the hole
+    smaller by it and leaves a pin of that radius standing in the middle: the innermost circle
+    is put back where it is without an offset."""
+    generator = module.helix
+    if getattr(generator, "_fission180", False):
+        return
+    real = generator.generate
+
+    class _Helix:
+        _fission180 = True
+
+        @staticmethod
+        def generate(**args):
+            args["inner_radius"] = 0.0
+            return real(**args)
+
+    module.helix = _Helix
+
+
 def _has_cut(path):
     for command in path.Commands:
         if command.Name in (
@@ -149,6 +169,8 @@ class Engine:
         self.job = None
         self.models = []
         self.controllers = {}
+        self.areas = {}  # file -> its feature (areas made for the toolpaths)
+        self.notes = []  # what an operation has to say about its toolpath
         self.chooser = _Chooser()
 
     # -- the FreeCAD job -----------------------------------------------------------------
@@ -256,6 +278,8 @@ class Engine:
 
     # -- one operation -------------------------------------------------------------------
     def _base(self, part):
+        import Part
+
         base = []
         for index, subs in part.get("base") or []:
             clone = self.clones[int(index)]
@@ -265,6 +289,19 @@ class Engine:
                     if sub.startswith(prefix) and int(sub[len(prefix) :]) > n:
                         raise ValueError("%s is not on the model any more" % sub)
             base.append((clone, tuple(subs)))
+        for name in part.get("areas") or []:
+            # (a flat area or curves Fission 180 made for this toolpath: manufacture_regions)
+            feature = self.areas.get(name)
+            if feature is None:
+                shape = Part.Shape()
+                shape.importBrep(os.path.join(self.folder, name))
+                feature = self.doc.addObject("Part::Feature", "Area%d" % len(self.areas))
+                feature.Shape = shape
+                self.areas[name] = feature
+            kind, count = "Face", len(feature.Shape.Faces)
+            if not count:
+                kind, count = "Edge", len(feature.Shape.Edges)
+            base.append((feature, tuple("%s%d" % (kind, i + 1) for i in range(count))))
         return base
 
     def _dressup(self, spec, base_op):
@@ -296,8 +333,6 @@ class Engine:
             return obj
         if module == "LeadInOut":
             import Path.Dressup.Gui.LeadInOut as Mod
-        elif module == "RampEntry":
-            import Path.Dressup.Gui.RampEntry as Mod
         else:
             raise ValueError("unknown dress-up %s" % module)
         obj = self.doc.addObject("Path::FeaturePython", "Dressup" + module)
@@ -345,9 +380,30 @@ class Engine:
                 "further apart" % len(obj.Disabled)
             )
 
+    def _vcarve(self, part):
+        """Engrave's V-carve: Fission 180's own toolpath (manufacture_vcarve.py, loaded from its
+        file: this process may know nothing of the rest of Fission 180)."""
+        import importlib.util
+
+        import Path
+
+        spec = part["vcarve"]
+        loader = importlib.util.spec_from_file_location("fission180_vcarve", spec["code"])
+        module = importlib.util.module_from_spec(loader)
+        loader.loader.exec_module(module)
+        faces = []
+        for feature, subs in self._base(part):
+            faces += [feature.Shape.getElement(s) for s in subs]
+        text, wide = module.gcode(faces, spec)
+        if wide:
+            self.notes.append("wide")
+        return Path.Path(text)
+
     def _part(self, part, controller, label):
         import importlib
 
+        if part.get("vcarve"):
+            return self._vcarve(part), None
         module = importlib.import_module("Path.Op.%s" % part["module"])
         self.chooser.controller = controller
         self._tolerance(part.get("tolerance") or 0.01)
@@ -359,7 +415,8 @@ class Engine:
             op.Locations = [App.Vector(float(x), float(y), 0.0) for x, y in part["locations"]]
         for name, value in (part.get("props") or {}).items():
             _set(op, name, value)
-        self._run_out(op, part.get("extensions"))
+        if part["module"] == "Helix":
+            _helix_middle(module)
         put_back = self._wide_scan(op, controller, part.get("scan_margin"), part["module"])
         try:
             self.doc.recompute()
@@ -378,16 +435,6 @@ class Engine:
             if put_back is not None:
                 self._put_back(put_back)
         return path, before_leads
-
-    def _run_out(self, op, spec):
-        """A pocket's open sides: FreeCAD's Extensions (the pocket grows over them, so the
-        tool runs out of the open end)."""
-        if not spec or "ExtensionFeature" not in op.PropertiesList:
-            return
-        _set(op, "ExtensionLengthDefault", float(spec["length"]))
-        op.ExtensionFeature = [
-            (self.clones[int(index)], "%s:%s" % (face, edge)) for index, face, edge in spec["edges"]
-        ]
 
     def _wide_scan(self, op, controller, margin, module=""):
         """3D Contour (FreeCAD's Waterline with OpenCAMLib) looks for the part's walls only
@@ -471,6 +518,7 @@ class Engine:
         started = time.time()
         out = {"gcode": "", "error": None, "messages": [], "seconds": 0.0, "parts": []}
         capture = _Capture()
+        self.notes = []
         try:
             with capture:
                 controller = self.controller(spec["tool"])
@@ -498,6 +546,7 @@ class Engine:
             out["trace"] = traceback.format_exc()[-1500:]
         out["messages"] = capture.text()[:8]
         out["warnings"] = [w for w in capture.warnings if w][:8]
+        out["notes"] = sorted(set(self.notes))
         out["seconds"] = round(time.time() - started, 3)
         return out
 
@@ -518,9 +567,6 @@ class Engine:
                     op = Custom.Create("Post%d" % index, parentJob=self.job)
                     op.Label = str(item.get("label") or "Operation %d" % (index + 1))
                     op.ToolController = controller
-                    # (the posts read it from here: without it every program ran dry)
-                    wet = {"flood": "Flood", "mist": "Mist"}.get(item.get("coolant"), "None")
-                    _set(op, "CoolantMode", wet)
                     op.Gcode = [ln for ln in str(item["gcode"]).splitlines() if ln.strip()]
                 self.doc.recompute()
                 job = self.job
@@ -553,9 +599,9 @@ class Engine:
         except SystemExit:
             # (a post that does not take one of its arguments stops with argparse's usage
             # message and SystemExit: run in Fission 180's own process that ended the program)
-            out["error"] = (
-                "FreeCAD's %s post processor refused its options (%s)."
-                % (spec.get("post"), spec.get("args") or "")
+            out["error"] = "FreeCAD's %s post processor refused its options (%s)." % (
+                spec.get("post"),
+                spec.get("args") or "",
             )
             out["trace"] = traceback.format_exc()[-1500:]
         except Exception as exc:

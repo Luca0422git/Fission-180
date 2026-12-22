@@ -32,7 +32,7 @@ class Sketch3DConstrain(unittest.TestCase):
     def test_every_check_ran(self):
         done = re.search(r"sketch3d done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 76, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 84, self.output[-2000:])
 
     def test_all_good(self):
         bad = re.findall(r"sketch3d BAD .*", self.output)

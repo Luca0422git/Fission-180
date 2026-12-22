@@ -150,9 +150,11 @@ def targets_of_selection(doc):
             inside = components.bodies_in(doc, obj, recursive=True)
             names.append(obj.Label)
         else:
-            body = bodies.body_of(obj)
+            body = _mesh_body(obj) or bodies.body_of(obj)
             inside = [body] if body is not None else []
-            if body is not None:
+            if body is not None and _is_mesh(body):
+                names.append(body.Label)
+            elif body is not None:
                 from . import material
 
                 names.append(material.body_name(body))
@@ -165,6 +167,46 @@ def targets_of_selection(doc):
     return title, found
 
 
+def _is_mesh(obj):
+    from . import mesh
+
+    return mesh.is_mesh(obj)
+
+
+def _mesh_body(obj):
+    """The mesh body a selected mesh step belongs to (its newest step), None for others."""
+    from . import surface_analysis
+
+    return surface_analysis._mesh_end(obj) if _is_mesh(obj) else None
+
+
+def _measure_mesh(obj):
+    """measure() of a mesh body: its closed triangles hold a volume, with the material's
+    density a mass (Autodesk help, "Mesh properties reference": Area, Density, Mass, Volume).
+    An open mesh holds nothing."""
+    from . import material, measure_mesh
+    from . import measure as rules
+
+    e = rules.entity(obj, "", whole_body=True)
+    found = measure_mesh.mass_properties(e.triangles) if e.closed else None
+    if found is None:
+        return []
+    rho = material.effective(obj)[1]
+    return [dict(found, mass=None if rho is None else found["volume"] * rho)]
+
+
+def mesh_analysis(obj):
+    """[("Mesh Analysis", rows)] of a mesh body: is it closed, do its faces all look the same
+    way, and outward (Fusion's Properties lists these three)."""
+    from . import mesh
+
+    info = mesh.analyze(obj.Mesh)
+    closed = bool(info.get("closed"))
+    good = closed and not info.get("inside_out") and not info.get("flat")
+    answers = (("Closed", closed), ("Oriented", not info.get("flipped")), ("Positive Volume", good))
+    return [("Mesh Analysis", [(name, "Yes" if yes else "No") for name, yes in answers])]
+
+
 def measure(body):
     """[solid dict] (properties_core.combine) of a body's solids, in design coordinates."""
     from . import material
@@ -172,6 +214,8 @@ def measure(body):
     from . import mass_exact
     from .ai import geometry_facts
 
+    if _is_mesh(body):
+        return _measure_mesh(body)
     try:
         if not bodies.has_solid(body):
             return []
@@ -361,7 +405,15 @@ class PropertiesDialog(QtWidgets.QDialog):
         result, material_name, look_name, counted = gather(doc, found)
         self.result, self.counted = result, counted
         unit = _unit(doc)
+        only = found[0] if len(found) == 1 and _is_mesh(found[0]) else None
+        if only is not None and not counted:  # an open mesh: its area is all there is
+            from . import measure as rules
+
+            row = dict((n, v) for n, v, _q in rules.properties(rules.entity(only, "", None, True)))
+            result = dict(result, area=row.get("Area", 0.0))
         self.sections = core.rows(result, unit, material_name, look_name)
+        if only is not None:
+            self.sections += mesh_analysis(only)
         self._fill_general(doc, title)
         count = len(counted)
         self.name = title
@@ -382,7 +434,11 @@ class PropertiesDialog(QtWidgets.QDialog):
                 self.values[(section.split(" (")[0], name)] = text
         self.tree.expandAll()
         self.tree.resizeColumnToContents(0)
-        if not counted:
+        if only is not None and not counted:
+            self.message.setText(
+                "This mesh is open, so it holds no volume. MESH > Repair closes its holes."
+            )
+        elif not counted:
             self.message.setText(
                 "Nothing here has a solid yet. Select a body or a component with a solid body "
                 "(in the browser or the 3D view): the list follows the selection."
@@ -479,6 +535,8 @@ class PropertiesDialog(QtWidgets.QDialog):
 def _name(body):
     from . import material
 
+    if _is_mesh(body):
+        return body.Label
     return material.body_name(body)
 
 

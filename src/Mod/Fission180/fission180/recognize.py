@@ -2551,6 +2551,29 @@ class _Reader:
         )
         if line:
             features[-1]["axis_at"] = rev["axis_at"]
+        if op.get("pattern"):
+            tool, pargs, pattern = op["pattern"]
+            pid = self.new_id()
+            plan.add(
+                tool,
+                dict(features=[step], **pargs),
+                "Repeat it: %s." % _pattern_words(pattern),
+                [pid],
+                uses={"features[0]": plan.step_of(step)},
+            )
+            made.append(len(plan.steps))
+            features.append(
+                {
+                    "id": pid,
+                    "kind": "pattern",
+                    "of": fid,
+                    "pattern": _public_pattern(pattern, op["pattern_plane"], 0.0),
+                    "count": op["count"],
+                    "steps": [len(plan.steps)],
+                    "faces": [],
+                    "_faces": [],
+                }
+            )
         return made
 
     def _plan_shell(self, op, base, plan, features):
@@ -4740,11 +4763,10 @@ def _group_ops(ops, pattern_args=None):
     for op in ops[1:]:
         key = (op["kind"], op["plane"], round(op["offset"], 6), repr(sorted(op["extrude"].items())))
         buckets.setdefault(key, []).append(op)
-    out = [ops[0]]
+    out = [ops[0]] + _turned_patterns([op for op in ops[1:] if op.get("revolve")], pattern_args)
     for members in buckets.values():
         if members[0].get("revolve"):
-            out += members  # (each revolve on its own: no pattern, no shared sketch)
-            continue
+            continue  # (above: a pattern of equal ones, else each revolve on its own)
         unique = []  # (the same cut through all twice: a hole in each flange of a channel)
         for op in members:
             if not any(core.same_items(op["geometry"], u["geometry"], 1e-6) for u in unique):
@@ -4801,6 +4823,49 @@ def _op_box(op):
         box.enlarge(1e-5)
         op["_box"] = box
     return op["_box"]
+
+
+def _turned_patterns(ops, pattern_args):
+    """Equal turned bosses or cuts (a plate's 80 domes) as one revolve and a pattern, the others
+    each on its own. Equal: the same half profile seen from the axis line, about parallel axes."""
+    across = {"X": "YZ", "Y": "XZ", "Z": "XY"}  # the plane square to the axis
+    groups = []
+    for op in ops:
+        rev = op["revolve"]
+        if not rev.get("axis_line") or rev.get("axis") not in across:
+            groups.append([op])
+            continue
+        x, y, _h = core.to_plane(rev["plane"], tuple(rev["axis_at"]))
+        for group in groups:
+            first = group[0]
+            other = first["revolve"]
+            if (
+                first["kind"] != op["kind"]
+                or not other.get("axis_line")
+                or (other["axis"], other["plane"]) != (rev["axis"], rev["plane"])
+            ):
+                continue
+            x0, y0, _h0 = core.to_plane(other["plane"], tuple(other["axis_at"]))
+            moved = [core.shift_item(item, x0 - x, y0 - y) for item in op["geometry"]]
+            if core.same_items(first["geometry"], moved, 1e-4):
+                group.append(op)
+                break
+        else:
+            groups.append([op])
+    out = []
+    for group in groups:
+        found = None
+        if len(group) > 1 and pattern_args is not None:
+            plane = across[group[0]["revolve"]["axis"]]
+            centres = [core.to_plane(plane, tuple(op["revolve"]["axis_at"]))[:2] for op in group]
+            pattern = core.find_pattern(centres, 1e-4)
+            call = pattern_args(pattern, plane) if pattern is not None else None
+            if call is not None:
+                first = group[centres.index(core.pattern_order(centres, pattern)[0])]
+                found = dict(first, pattern=(call[0], call[1], pattern), count=len(group))
+                found["pattern_plane"] = plane
+        out += [found] if found is not None else group
+    return out
 
 
 def _ops_pattern(members, pattern_args):

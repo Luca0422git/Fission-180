@@ -13,7 +13,8 @@ the package is imported.
    "path": <curves>, "rail": <curves>, "type": "single" | "rail" | "surface",
    "surface": {"faces": selector} (Path + Guide Surface), "distance": 1,
    "distance2": 1, "taper": 0, "twist": 0, "orientation": "perpendicular" | "parallel",
-   "scaling": "scale" | "stretch" | "none", "operation": "auto" | join | cut | intersect |
+   "scaling": "scale" | "stretch" | "none", "rail_extent": "perpendicular" | "full" (where a
+   rail shorter than the path ends the sweep; step rules 10), "operation": "auto" | join | cut | intersect |
    new_body}
       <curves>  "p1"                             every curve of sketch p1
                 {"sketch": "p1", "at": [x, y]}   the curve through that sketch point and
@@ -68,6 +69,7 @@ SWEEP_KEYS = (
     "twist",
     "orientation",
     "scaling",
+    "rail_extent",
     "operation",
 )
 
@@ -114,11 +116,7 @@ def draw_curves(sketch, curves, where="curves", construction=False, full=None):
 
 def op_sf_curves(self, step):
     sketch = self.body.newObject("Sketcher::SketchObject", step["id"])
-    sketch.AttachmentSupport = (self._origin(_PLANE_ROLE[step["plane"]]), [""])
-    sketch.MapMode = "FlatFace"
-    if step.get("offset"):  # (rules 6: a plus on XZ goes to +Y: step_rules.offset_along)
-        offset = step_rules.offset_along(step, step["plane"], step["offset"])
-        sketch.AttachmentOffset = App.Placement(App.Vector(0, 0, offset), App.Rotation())
+    self.place_sketch(sketch, step)  # (as create_sketch: a plane, a face, a construction plane)
     full = self._full(step)
     draw_curves(sketch, step["curves"], "sf_curves %r" % step["id"], full=full)
     self._finish_full(sketch, step, full)
@@ -221,6 +219,7 @@ def op_sf_sweep(self, step):
         names = selectors.select(tip.Shape, step["surface"]["faces"], "faces")
         rail = [(tip, n) for n in names]
     options = {k: step[k] for k in SWEEP_KEYS if k in step}
+    options.setdefault("rail_extent", step_rules.rail_extent(step))
     if "bodies" in step:  # Objects To Cut: "auto" or step ids (as for Extrude)
         options["bodies"] = self._extrude_bodies(step)
     if "expressions" in step:  # {field: formula}: a parameter typed in that field

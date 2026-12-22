@@ -384,7 +384,10 @@ builds the scene and does everything else, so most fixes ship as quick updates.
   as drawn is the one every layer picks with; click or drag is judged by the hand's own aim,
   `vr_pointer.Pointer.hand_ray`, `vr_pointer_core.press_holds`); a first-order lag by the VR
   frame's time (`vr_math.follow_part`), the weights per level (the laser's at rest) in
-  `vr_settings_core.SMOOTHING_WEIGHTS`.
+  `vr_settings_core.SMOOTHING_WEIGHTS`. Since 2026-12-22 also: the
+  ray starts from the hand's place without its tremor (`vr_math.SteadyPoint`, never over 1.5 mm from
+  the hand), and it stays where it was while the finger closes the trigger (`vr_math.PullHold`), so a
+  click lands where it was seen; both off with Smoothing Off.
 - `vr_scene.py` (the maths in `vr_scene_core.py`): what FreeCAD's desktop viewer does for the 3D
   view's scene and VR's eyes do not, done around each picture (`drawing()`, round
   `Fission180XR.render()`) and each VR pointer event (`picking()`), put back afterwards without

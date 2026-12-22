@@ -17,25 +17,34 @@ Capture Image, videos and the AI's pictures ask for the lights and effects: in_p
   reflection from the very nodes FreeCAD draws them with (no copy of their triangles), so a
   part being dragged takes its shadow along.
 
-A graphics driver that cannot do it: the effect is switched off with one line saying why. A
-driver that crashes FreeCAD in the first frame is not tried again (a mark stays in the
-settings, as for the rim light of Neon Lights).
+Graphics cards nobody here has. Each effect stands alone: the driver is asked what it can do,
+the effect draws a small trial picture off screen that is looked at (Painter.ready), and in the
+first frames OpenGL is asked for mistakes. One that fails, or takes a third of a second a
+picture (effects_core.Budget), is switched off in the settings, with one sentence to the person,
+and the frame goes on without it. So it stays off at the next start, and choosing it in the
+menu again is the way to try again. A driver that takes Fission 180 down with it: before an
+effect is drawn on a card it was not yet seen to work on, a mark is written to the settings;
+found at the next start, those effects are switched off the same way.
 """
 
 import contextlib
-import time
 
 import FreeCAD as App
 
-from . import lighting_core as core
-from . import warn
+from . import effects_core, lighting_core as core
+from . import log, warn
 from .compat import QtCore
 
 LIGHTS_NAME = "Fission180Lights"
 EFFECT_NAME = "Fission180Effects"
-FLAG = "EffectsTest"
+MARK = "EffectsTest"  # effects being drawn on this card for the first time
+PROVED = "EffectsProved"  # "card|effects": seen to work
 ZBUFFER_ON = 1  # Coin's SoRenderManager::Superimposition flag (not in pivy)
-_STATE = {"views": [], "refused": None, "said": False}
+_STATE = {
+    "views": [],
+    "looked": False,  # for a mark a crash left
+    "off": {},  # effect -> why it was switched off in this session
+}
 
 
 def _coin():
@@ -51,34 +60,59 @@ def _params():
     return App.ParamGet(display_ui.PARAMS)
 
 
-def _mark(value):
+def _write(name, value):
     params = _params()
     if value:
-        params.SetString(FLAG, value)
+        params.SetString(name, value)
     else:
-        params.RemString(FLAG)
+        params.RemString(name)
     App.saveParameter()  # (FreeCAD writes its settings only when it closes)
 
 
 def refused():
-    """Why this computer draws no effects, or None."""
-    if _STATE["refused"] is None:
-        from . import flat_mode, quest_mode
+    """Why no effect is ever drawn in this Fission 180 (headset, phone), or None."""
+    from . import flat_mode, quest_mode
 
-        if quest_mode.active():  # (one OpenGL context there, VR's)
-            _STATE["refused"] = "the headset draws the design itself"
-        elif flat_mode.active():
-            _STATE["refused"] = "a phone's or tablet's graphics cannot draw it"
-        elif _params().GetString(FLAG, ""):
-            _STATE["refused"] = "the graphics driver stopped Fission 180 when it was first tried"
-    return _STATE["refused"]
+    if quest_mode.active():  # (one OpenGL context there, VR's)
+        return "the headset draws the design itself"
+    if flat_mode.active():
+        return "a phone's or tablet's graphics cannot draw it"
+    return None
 
 
-def allow_again():
-    """Forget a refusal (the effect was asked for again by hand)."""
-    _STATE["refused"] = None
-    if _params().GetString(FLAG, ""):
-        _mark("")
+def look_for_mark():
+    """Once a session: effects that were being tried when Fission 180 last went down."""
+    if _STATE["looked"]:
+        return
+    _STATE["looked"] = True
+    left = effects_core.names_in(_params().GetString(MARK, ""))
+    if left:
+        _write(MARK, "")
+        switch_off({e: "Fission 180 stopped while it was first drawn on this computer" for e in left})
+
+
+def switch_off(failed):
+    """Effects that failed ({effect: why}): off in the settings, said once, the views drawn
+    again without them."""
+    from . import commands, display_ui
+
+    on = [e for e in effects_core.EFFECTS if e in failed and display_ui.effect_on(e)]
+    _STATE["off"].update(failed)
+    for why in dict.fromkeys(failed[e] for e in on):
+        same = [e for e in on if failed[e] == why]
+        for effect in same:
+            display_ui.put_effect(effect, False)
+        text = effects_core.sentence(same, why)
+        commands.tell(text)  # (and in the log)
+    if on:
+        display_ui.apply_all()
+
+
+def try_again(effect):
+    """The person chose the effect: what went wrong before is forgotten."""
+    _STATE["off"].pop(effect, None)
+    for look in _STATE["views"]:
+        look.forgive(effect)
 
 
 # -- one view -----------------------------------------------------------------------------------
@@ -94,12 +128,13 @@ class ViewLook:
         self.nodes = None  # {"before": , "scene": , "after": } while effects are on
         self.layers = []
         self.painter = None
-        self.budget = core.Budget()
+        self.budget = effects_core.Budget()
         self.want = None
         self.bodies = None
         self.timer = None
-        self.failed = False
         self.frames = 0
+        self.risky = []  # effects under a mark in the settings
+        self.giving_up = False
         self.skipped = 0  # frames without the effects: the view was moving on a weak card
 
     def alive(self):
@@ -155,12 +190,12 @@ class ViewLook:
         if want is not None and not self._needs(want):
             want = None
         if want != self.want:
-            self.budget = core.Budget()  # other effects, another cost
+            self.budget = effects_core.Budget()  # other effects, another cost
         self.want, self.bodies = want, bodies
         if want is None:
             self.detach()
             return
-        if self.nodes is None and not self.failed:
+        if self.nodes is None:
             self._attach()
 
     def _needs(self, want):
@@ -210,7 +245,7 @@ class ViewLook:
 
     def _drawing(self, name, action):
         """Called by Coin in the middle of a frame."""
-        if self.failed or self.want is None or not _is_drawing(action):
+        if self.want is None or not _is_drawing(action):
             return
         try:
             if name == "before":
@@ -218,85 +253,84 @@ class ViewLook:
             elif self.painter is None:
                 return
             elif name == "scene":
-                if self.measuring:
-                    self.painter.gl.glFinish()
-                started = time.perf_counter()
-                if self.frame["samples"]:  # drawing the bodies with several samples a pixel:
-                    self.first_part += 0.5 * (started - self.began)  # about half is theirs
                 self.painter.scene(self.frame)
-                self._spent(started)
             else:
                 self.painter.after()
-                self.frames += 1
-                if self.frames == 1 and _params().GetString(FLAG, ""):
-                    _mark("")
+                self._drawn()
         except Exception as exc:
-            self._give_up(exc)
+            self._give_up({e: str(exc) for e in effects_core.EFFECTS if self.want[e]})
 
     def _before(self):
         if self.painter is None:
-            first = not any(v.frames for v in _STATE["views"])
-            if first:
-                _mark("testing")
             self.painter = _new_painter()
         camera = self.manager.getCamera()
         self.frame = _frame(self.want, self.bodies, self.manager, camera, self.lights)
+        asked = [e for e in effects_core.EFFECTS if self.want[e] and e not in self.painter.tried]
+        if asked:
+            stored = _params().GetString(PROVED, "")
+            self.risky = effects_core.proved(stored, self.painter.card, asked)
+            if self.risky:
+                _write(MARK, ",".join(self.risky))
         go = self.budget.wants(_camera_key(camera))
         if go:
             self.budget.frames += 1
         else:
             self.skipped += 1
             self._draw_at_rest()
-        self.measuring = go and self.budget.measure_now()
-        if self.measuring:
-            self.painter.gl.glFinish()
-        started = time.perf_counter()
+        self.painter.measuring = go and self.budget.measure_now()
         self.painter.before(self.frame, go)
-        if self.measuring:
-            self.painter.gl.glFinish()
-        self.began = time.perf_counter()
-        self.first_part = self.began - started
 
-    def _spent(self, started):
-        if self.measuring:
-            self.painter.gl.glFinish()
-            self.budget.spent((time.perf_counter() - started + self.first_part) * 1000.0)
+    def _drawn(self):
+        """The frame is done: what it cost, and what went wrong in it."""
+        self.frames += 1
+        painter = self.painter
+        if painter.measuring:
+            self.budget.spent(painter.costs)
+        for effect, ms in self.budget.hopeless():
+            painter.failed.setdefault(
+                effect, "this graphics card takes %.1f seconds for one picture of it" % (ms / 1000.0)
+            )
+        if self.risky and (painter.tried | set(painter.failed)).issuperset(self.risky):
+            good = [e for e in self.risky if e in painter.tried]
+            self.risky = []
+            _params().SetString(
+                PROVED, effects_core.prove(_params().GetString(PROVED, ""), painter.card, good)
+            )
+            _write(MARK, "")
+        bad = {e: why for e, why in painter.failed.items() if self.want[e]}
+        if bad:
+            self._give_up(bad)
+
+    def _give_up(self, failed):
+        """Not in the middle of a frame: a moment later."""
+        if not self.giving_up:
+            self.giving_up = True
+            QtCore.QTimer.singleShot(0, lambda: self._gave_up(failed))
+
+    def _gave_up(self, failed):
+        self.giving_up = False
+        try:
+            switch_off(failed)
+        except Exception as exc:
+            warn("effects: %s" % exc)
+
+    def forgive(self, effect):
+        self.budget = effects_core.Budget()
+        if self.painter is not None:
+            self.painter.failed.pop(effect, None)
 
     def _draw_at_rest(self):
         if self.timer is None:
             self.timer = QtCore.QTimer()
             self.timer.setSingleShot(True)
             self.timer.timeout.connect(self._rested)
-        self.timer.start(core.REST_MS)
+        self.timer.start(effects_core.REST_MS)
 
     def _rested(self):
         try:
             self.view.redraw()
         except Exception:
             pass  # (the view was closed meanwhile)
-
-    def _give_up(self, exc):
-        self.failed = True
-        _STATE["refused"] = str(exc)
-        if not _STATE["said"]:
-            _STATE["said"] = True
-            warn("Display Settings > Effects switched off on this computer: %s" % exc)
-        if self.painter is not None:
-            try:
-                self.painter.after()  # the picture so far, back in the view's own buffer
-            except Exception:
-                pass
-        if _params().GetString(FLAG, ""):
-            _mark("")
-        QtCore.QTimer.singleShot(0, _all_off)
-
-
-def _all_off():
-    for look in _STATE["views"]:
-        try:
-            look.detach()
-        except Exception as exc:
-            warn("effects: %s" % exc)
 
 
 def _is_drawing(action):
@@ -482,7 +516,12 @@ def owners(doc):
 
 
 # -- a frame's wishes ---------------------------------------------------------------------------------
-def _frame(want, bodies, manager, camera, lights):
+def _frame(want, bodies, manager, camera, lights, context=None):
+    """context: Coin's number of the OpenGL context that is drawn in, for a picture off the
+    screen (None: the view's own). The bodies' display lists (draw_cache) belong to one context:
+    the view's, called in a picture's, drew nothing or crashed."""
+    if context is None:
+        context = manager.getGLRenderAction().getCacheContext()
     ball = bodies.ball() if bodies is not None else None
     frame = dict(want)
     if ball is None:
@@ -493,8 +532,12 @@ def _frame(want, bodies, manager, camera, lights):
     frame["ball"] = ball
     frame["ground"] = bodies.ground
     frame["stamp"] = (bodies.stamp(), frame["key"], ball)
-    frame["draw_light"] = lambda size: _draw_light(manager, bodies, frame["key"], ball, size)
-    frame["draw_mirror"] = lambda size: _draw_mirror(manager, bodies, camera, lights, ball, size)
+    frame["draw_light"] = lambda size: _draw_light(
+        manager, context, bodies, frame["key"], ball, size
+    )
+    frame["draw_mirror"] = lambda size: _draw_mirror(
+        manager, context, bodies, camera, lights, ball, size
+    )
     return frame
 
 
@@ -509,12 +552,12 @@ def _filled():
     return style
 
 
-def _apply(manager, root, size):
+def _apply(manager, context, root, size):
     """Draw `root` into the bound picture, leaving OpenGL as it was."""
     coin = _coin()
     outer = manager.getGLRenderAction()
     action = coin.SoGLRenderAction(coin.SbViewportRegion(*_pair(size)))
-    action.setCacheContext(outer.getCacheContext())  # the bodies' own buffers are used again
+    action.setCacheContext(context)  # the bodies' own buffers are used again
     action.setTransparencyType(outer.getTransparencyType())
     root.ref()
     try:
@@ -527,7 +570,7 @@ def _pair(size):
     return size if isinstance(size, tuple) else (size, size)
 
 
-def _draw_light(manager, bodies, key, ball, size):
+def _draw_light(manager, context, bodies, key, ball, size):
     coin = _coin()
     centre, radius = ball
     right, up, back = core.axes(key)
@@ -546,10 +589,10 @@ def _draw_light(manager, bodies, key, ball, size):
     light.setOverride(True)
     for node in (camera, light, _filled(), bodies.group):
         root.addChild(node)
-    _apply(manager, root, size)
+    _apply(manager, context, root, size)
 
 
-def _draw_mirror(manager, bodies, camera, lights, ball, size):
+def _draw_mirror(manager, context, bodies, camera, lights, ball, size):
     coin = _coin()
     root = coin.SoSeparator()
     eye = camera.copy()
@@ -573,7 +616,7 @@ def _draw_mirror(manager, bodies, camera, lights, ball, size):
     )
     for node in (hints, mirror, _filled(), bodies.group):
         root.addChild(node)
-    _apply(manager, root, size)
+    _apply(manager, context, root, size)
 
 
 def _reach(eye, ball, ground):
@@ -619,6 +662,7 @@ def update(doc, want, ground, extra=()):
     from . import display_ui
 
     prune()
+    look_for_mark()
     if want is not None and refused():
         want = None
     held = _BODIES.get(doc.Name)
@@ -743,7 +787,10 @@ class _PictureLook:
                     self.painter = _new_painter()
                 want = dict(look.want, samples=0)
                 manager = look.manager
-                self.frame = _frame(want, look.bodies, manager, manager.getCamera(), look.lights)
+                context = _coin().SoGLCacheContextElement.get(action.getState())
+                self.frame = _frame(
+                    want, look.bodies, manager, manager.getCamera(), look.lights, context
+                )
                 self.painter.before(self.frame)
             elif self.painter is not None:
                 self.painter.scene(self.frame)
@@ -765,7 +812,7 @@ def state(view):
         return {"lights": 0, "effects": False, "cost_ms": None, "frames": 0}
     return {
         "lights": look.lights.getNumChildren() if look.lights is not None else 0,
-        "effects": look.nodes is not None and not look.failed,
+        "effects": look.nodes is not None,
         "cost_ms": look.budget.cost,
         "frames": look.frames,
         "shadows_drawn": look.painter.shadows_drawn if look.painter is not None else 0,

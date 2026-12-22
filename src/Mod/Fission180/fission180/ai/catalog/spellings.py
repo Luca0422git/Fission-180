@@ -44,14 +44,15 @@ MEANS = {
     "new_name": ("name", "label"),
     "label": ("name",),
     "title": ("name", "label"),
-    "name": ("label", "target"),
+    "name": ("label", "target", "constraint"),
+    "dimension": ("constraint",),
     "expression": ("value",),
     "formula": ("expression", "value"),
     "amount": ("distance", "value", "thickness"),
     "depth": ("distance",),
     "height": ("distance", "length"),
     "length": ("distance", "height"),
-    "size": ("distance", "radius", "diameter"),
+    "size": ("distance", "radius", "diameter", "sheet"),
     "offset": ("distance",),
     "wall": ("thickness",),
     "wall_thickness": ("thickness",),
@@ -117,6 +118,9 @@ MEANS = {
     "properties": ("set",),
     "text": ("request",),
     "goal": ("request",),
+    "uri": ("path",),
+    "url": ("path",),
+    "document": ("path",),
 }
 # where one of MEANS' readings is wrong for a tool: (tool, argument) -> never read
 NOT_FOR = {
@@ -188,6 +192,10 @@ WORDS = {
     "csink": "countersink",
     "sockethead": "socket_head",
     "socketheadcap": "socket_head",
+    "center": "centre",
+    "centerpoint": "centre",
+    "centre": "center",
+    "middle": "midpoint",
 }
 _TRUE = ("true", "yes", "on")
 _FALSE = ("false", "no", "off")
@@ -415,6 +423,8 @@ def selector(value, element):
         out[name] = item
     if isinstance(out.get("at"), list) and len(out["at"]) == 1 and "at" not in value:
         out["at"] = out["at"][0]
+    if out.get("all") is True and set(out) - {"all", "count"}:
+        out.pop("all")  # ("all" the edges these filters leave: what they pick anyway)
     if element == "edges" and "normal" in out and "on_faces" not in out:
         # the edges of the face that looks this way
         out["on_faces"] = {"normal": out.pop("normal")}
@@ -765,7 +775,8 @@ def _object(node, value, notes, tool, where=""):
 # -- what single tools need ---------------------------------------------------------------------------------
 def _edit_step(args, _notes):
     """edit_step {"step": id, "distance": 12}: the options beside step instead of in set."""
-    loose = {k: v for k, v in args.items() if k not in ("step", "set", "add_edges", "add_faces")}
+    own = ("step", "set", "add_edges", "add_faces", "also", "keep_through")
+    loose = {k: v for k, v in args.items() if k not in own}
     if "id" in loose and "step" not in args:
         step = loose.pop("id")
         args = dict({k: v for k, v in args.items() if k != "id"}, step=step)
@@ -777,7 +788,8 @@ def _edit_step(args, _notes):
 
 
 def _primitive(args, _notes):
-    """primitive {"kind": "box", "size": [l, w, h], "at": [x, y]}."""
+    """primitive {"kind": "box", "size": [l, w, h], "at": [x, y]}; at [x, y, z] on the ground
+    plane starts at that height; plane "Halfway" is a construction plane."""
     out = dict(args)
     size = out.get("size", out.get("dimensions"))
     if isinstance(size, list) and len(size) == 3 and out.get("kind", "box") == "box":
@@ -786,11 +798,20 @@ def _primitive(args, _notes):
             out.setdefault(key, value)
     for key in ("position", "at", "center", "origin"):
         place = out.get(key)
-        flat = isinstance(place, list) and len(place) in (2, 3) and not any(place[2:])
+        flat = isinstance(place, list) and len(place) in (2, 3)
+        high = flat and any(place[2:])
+        if high and (out.get("plane", "XY") != "XY" or "offset" in out):
+            continue  # (whose x, y and z: the plane's or the design's? asked)
         if flat and "x" not in out and "y" not in out:
             out.pop(key)
             out["x"], out["y"] = place[:2]
+            if high:
+                out["offset"] = place[2]
             break
+    plane = out.get("plane")
+    if isinstance(plane, str) and plane.strip():
+        if _enum(plane, kit.PLANES) not in kit.PLANES and _plain(plane) not in WORDS:
+            out["plane"] = {"construct": plane}
     return out
 
 
@@ -811,7 +832,59 @@ def _hole(args, _notes):
 def _set_parameter(args, _notes):
     if "value" in args and "expression" in args and args["value"] in (None, "", 0):
         return dict({k: v for k, v in args.items() if k != "expression"}, value=args["expression"])
+    rows = args.get("parameters")
+    if isinstance(rows, list) and rows and all(isinstance(r, dict) and "name" in r for r in rows):
+        # ([{"name": "wall", "value": 2}] for {"wall": 2})
+        return dict(args, parameters={r["name"]: r.get("value", r.get("expression")) for r in rows})
     return args
+
+
+def _extrude(args, notes):
+    """extrude {"through_all": true, "distance": 20}: all the way through is the wider word."""
+    if args.get("through_all") is not True or args.get("distance") is None:
+        return args
+    notes.append(("distance and through_all", "through_all"))
+    return {k: v for k, v in args.items() if k != "distance"}
+
+
+def _docs_read(args, _notes):
+    """docs_read {"uri": ...}: examples_search gives each example's uri."""
+    if "uri" not in args or "path" in args:
+        return args
+    return dict({k: v for k, v in args.items() if k != "uri"}, path=args["uri"])
+
+
+_SIM_PICK = ("face", "edge", "vertex", "body")
+
+
+def _held_or_loaded(args, _notes):
+    """add_load {"on": [{"normal": [0, 0, 1]}]}: a selector where {"face": selector} stands."""
+    picks = args.get("on")
+    picks = [picks] if isinstance(picks, dict) else picks
+    if not isinstance(picks, list):
+        return args
+    return dict(args, on=[_sim_pick(one) for one in picks])
+
+
+def _sim_pick(one):
+    if not isinstance(one, dict) or not one or any(key in one for key in _SIM_PICK):
+        return one
+    if not any(key in one for key in ("type", "normal", "radius", "at", "near", "parallel", "all")):
+        return one
+    given = {k: v for k, v in one.items() if k != "of"}
+    edge = given.get("type") in ("line", "circle", "ellipse") or "parallel" in given
+    out = {"edge" if edge else "face": given}
+    return dict(out, of=one["of"]) if "of" in one else out
+
+
+def _set_model_parameter(args, notes):
+    """{"value": "width / 2"} or "30 mm": it goes in `expression` (in set_parameter and
+    set_sketch_dimension a formula is the value)."""
+    value = args.get("value")
+    if not isinstance(value, str) or not re.search(r"[A-Za-z_]", value) or "expression" in args:
+        return args
+    notes.append(("value", "expression"))
+    return dict({k: v for k, v in args.items() if k != "value"}, expression=value)
 
 
 _SLIDES = ("slider",)
@@ -885,7 +958,10 @@ def _run_steps(args, _notes):
 def _one_step(step):
     if not isinstance(step, dict):
         return step
-    out = dict(step)
+    out = {registry.bare(k): v for k, v in step.items()}
+    for key in ("tool", "name"):
+        if key in out:
+            out[key] = registry.bare(out[key])
     if "tool" not in out:
         if len(out) == 1 and next(iter(out)) in registry.BY_NAME:
             tool, given = next(iter(out.items()))
@@ -941,14 +1017,39 @@ def _create_sketch(args, _notes):
     return dict({k: v for k, v in args.items() if k != "plane"}, on=plane)
 
 
+def _tool_named(args, _notes):
+    """The tool a call asks about, as an AI app names it (mcp__fission180__hole)."""
+    return {k: registry.bare(v) if k in ("tool", "topic") else v for k, v in args.items()}
+
+
+def _export(args, _notes):
+    """export {"path": "/home/me/part.step"}: the ending says the format."""
+    path = args.get("path")
+    if "format" in args or not isinstance(path, str) or "." not in path:
+        return args
+    ending = path.rsplit(".", 1)[1].lower()
+    ending = {"stp": "step", "igs": "iges", "brp": "brep"}.get(ending, ending)
+    known = ("step", "iges", "stl", "3mf", "obj", "brep", "dxf", "dwg", "fbx", "usdz", "usda", "sat")
+    return dict(args, format=ending) if ending in known else args
+
+
 BEFORE = {
+    "get_help": _tool_named,
+    "examples_search": _tool_named,
+    "export": _export,
     "create_sketch": _create_sketch,
+    "create_curve_sketch": _create_sketch,
     "joint": _joint,
     "as_built_joint": _joint,
     "edit_step": _edit_step,
     "hole": _hole,
     "primitive": _primitive,
     "set_parameter": _set_parameter,
+    "extrude": _extrude,
+    "docs_read": _docs_read,
+    "add_constraint": _held_or_loaded,
+    "add_load": _held_or_loaded,
+    "set_model_parameter": _set_model_parameter,
     "run_steps": _run_steps,
     "query_geometry": _query,
     "render": _picture,

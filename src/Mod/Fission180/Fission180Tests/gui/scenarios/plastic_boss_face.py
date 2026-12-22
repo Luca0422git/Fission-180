@@ -11,6 +11,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
+from Fission180Tests.gui import dialog_sizes
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import plastic_steps as ps
 
@@ -105,6 +106,8 @@ def two_standoffs():
     p = ps.boss_panel()
     ps.settle(p)
     h.check("a second point on the floor", p is not None and len(p.refs) == 2, p and p.refs)
+    over = dialog_sizes.past_the_window(p.tabs)
+    h.check("the dialog ends inside the window (110 px of it did not)", over <= 0, over)
     v = ps.volume(bottom())
     h.check("two standoffs", ps.near(v, s["v0"] + 2 * standoff_volume(), 1.0), v)
 

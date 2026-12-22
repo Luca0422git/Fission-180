@@ -503,6 +503,11 @@ def add_exploded(view, name):
     if not sources:
         raise ExplodedError("The view shows no parts.")
     moves, hidden = moves_for(doc, sources, name)  # (raises with the reason)
+    if len(hidden) >= len(sources):  # (an empty view, with no word: drawing hunt 2026-12-22)
+        raise ExplodedError(
+            "%s hides every part this view shows, so there is nothing to draw. Show the "
+            "components again (the eye in the Browser), or choose another storyboard." % name
+        )
     if getattr(copy_of(view), "Configuration", ""):
         remove_exploded(view)  # (it showed one configuration: a storyboard shows the design)
     copy = copy_of(view)

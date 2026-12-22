@@ -132,13 +132,19 @@ MORE_GEOMETRY_HELP = (
 )
 
 DIMENSIONS_HELP = (
-    "Outlines (polyline, segments, line, polygon, ellipse) come fully defined, as a Fusion user "
-    "leaves a sketch: level, square, tangent, equal and symmetric (about the sketch's axes) where "
-    "drawn so, with named dimensions the answer lists: <name>.width, .height, .w1, .h1 (walls "
-    "and steps, the thinnest first), .r, .x, .y; change one with set_sketch_dimension. "
-    "dimensions: sizes (default), origin (every corner from the sketch's axes: a profile to "
-    "revolve, its sizes are then radii) or none (left free). A corner's coordinate may be a "
+    "Every shape comes fully locked (rect, circle, slot; outlines: polyline, segments, line, "
+    "polygon, ellipse), as a Fusion user leaves a sketch: level, square, tangent, equal and "
+    "symmetric (about the sketch's axes) where drawn so, with named dimensions the answer lists: "
+    "<name>.width, .height, .w1, .h1 (walls and steps, the thinnest first), .r, .x, .y; change "
+    "one with set_sketch_dimension. A circle in the middle of a slot's end or of another circle "
+    "sits on it: one pair of dimensions places both. A corner's coordinate may be a "
     "parameter too ([\"box_l\", 0]): that corner then follows it."
+)
+
+DIMENSIONS_ARG = (
+    "how outlines are dimensioned: sizes = lengths of their sides; origin = every corner from the "
+    "sketch's axes (a profile to revolve: radii and heights); none = only joined, still loose "
+    "(rect, circle and slot always have theirs)"
 )
 
 PICK_HELP = (
@@ -727,13 +733,21 @@ def check_curves(spec, path, problems):
 
 
 def check_plane_or_face(spec, path, problems, allow_construct=False):
-    """ "XY" / "XZ" / "YZ" or {"face": selector}."""
+    """ "XY" / "XZ" / "YZ" or {"face": selector}; allow_construct: or {"construct": id}."""
+    ways = "%s must be XY, XZ, YZ%s" % (
+        path,
+        ', {"face": selector} or {"construct": id}' if allow_construct else ' or {"face": selector}',
+    )
     if isinstance(spec, str):
         if spec not in PLANES:
-            problems.append('%s must be XY, XZ, YZ or {"face": selector}' % path)
+            problems.append(ways)
+        return
+    if allow_construct and isinstance(spec, dict) and set(spec) == {"construct"}:
+        if not isinstance(spec["construct"], str):
+            problems.append("%s.construct must be the id of a construction plane" % path)
         return
     if not isinstance(spec, dict) or set(spec) != {"face"}:
-        problems.append('%s must be XY, XZ, YZ or {"face": selector}' % path)
+        problems.append(ways)
         return
     check_selector(spec["face"], path + ".face", "faces", problems)
 

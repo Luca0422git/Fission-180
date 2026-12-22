@@ -193,34 +193,9 @@ def get_design(ctx, args):
     if left:
         info["more_sketches"] = reply.more(left, reply.names(info["sketches"][len(shown) :]))
         info["sketches"] = shown
-    try:
-        from ... import components
+    from .verify_actions import _components_and_joints
 
-        comps = components.list_components(doc)
-        if comps:
-            info["components"] = []
-            gone = bodies.unlisted(doc)
-            for c in comps:
-                row = {
-                    "id": c.Name,
-                    "label": c.Label,
-                    "bodies": [b.Name for b in components.present_bodies_in(doc, c, gone=gone)],
-                }
-                parent = components.container_of(c)
-                if parent is not None:  # (nested: a component with no body may hold this)
-                    row["in"] = parent.Name
-                info["components"].append(row)
-    except Exception:
-        pass
-    try:
-        from ... import joints
-        from .assemble_actions import joint_facts
-
-        found = joints.joints(doc)
-        if found:
-            info["joints"] = [dict({"id": j.Name, "label": j.Label}, **joint_facts(j)) for j in found]
-    except Exception:
-        pass
+    _components_and_joints(doc, info)
     datums = [
         o
         for o in doc.Objects
@@ -242,8 +217,17 @@ def measure(ctx, args):
     from ..ops import inspect_ops
 
     builder = ctx.builder()
-    a = inspect_ops._ref(builder, args["a"], "measure a")
-    first = measuring.entity(*a)
+
+    def entity(spec, what):
+        if "body" not in spec:
+            return measuring.entity(*inspect_ops._ref(builder, spec, what))
+        body = ctx.body_of(spec["body"])
+        rest = {key: value for key, value in spec.items() if key != "body"}
+        if not rest:
+            return measuring.entity(body, "", whole_body=True)
+        return measuring.entity(*inspect_ops._ref(builder, rest, what, tip=body.Tip))
+
+    first = entity(args["a"], "measure a")
     details = {"a": _entity_info(measuring, first)}
     if "b" not in args:
         rows = details["a"]["properties"]
@@ -254,8 +238,7 @@ def measure(ctx, args):
         return json_result(
             details, "Measured a (%s): %s." % (details["a"]["kind"], words), compact=True
         )
-    b = inspect_ops._ref(builder, args["b"], "measure b")
-    second = measuring.entity(*b)
+    second = entity(args["b"], "measure b")
     found = measuring.relation(first, second)
     words = ["distance %.6g mm" % found["distance"]]
     if found.get("angle") is not None:
@@ -404,8 +387,9 @@ def interference(ctx, args):
         pairs = analysis.interference(named, bool(args.get("include_coincident")))
     except analysis.AnalysisError as exc:
         raise UserError(str(exc))
-    from .. import overlap_facts
+    from .. import assembly_facts, overlap_facts
 
+    pairs, touch = assembly_facts.split_pairs(pairs)
     rows = overlap_facts.add(pairs, found, shapes)
     text = (
         "No bodies overlap."
@@ -413,6 +397,11 @@ def interference(ctx, args):
         else "%d pair(s) overlap, %.6g mm3 in all."
         % (len(rows), sum(r["volume_mm3"] for r in rows))
     )
+    if touch:
+        note += " (Only touching, less than %g mm deep: %s.)" % (
+            assembly_facts.THIN,
+            "; ".join("%s and %s" % (a, b) for a, b, _v, _s in touch),
+        )
     for row in rows[:3]:
         where = overlap_facts.words(row)
         if where:

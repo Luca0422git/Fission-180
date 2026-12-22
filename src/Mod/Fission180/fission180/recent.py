@@ -30,6 +30,7 @@ NOT_REPEATABLE = {
     "Fission180_RecoverySaveNow",
     "Fission180_VersionHistory",
     "Fission180_RecoverDocuments",
+    "Fission180_FindDesign",
     "Fission180_DataPanel",
     "Fission180_FilesSettings",
     "Fission180_Home",

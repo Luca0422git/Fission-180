@@ -342,6 +342,19 @@ def _would_ask(name):
         return False
 
 
+def _undo_takes_click():
+    """Undo with a shape half drawn in a sketch: that shape goes, not the one before it
+    (sketch_mode.take_back_click)."""
+    try:
+        from . import sketch_mode
+
+        session = sketch_mode.current()
+        return session is not None and session.take_back_click()
+    except Exception as exc:
+        warn("undo: %s" % exc)
+        return False
+
+
 def _undo_would_leave_sketch():
     """Ctrl+Z in an open sketch with nothing of this sketch left to take back: said, and not
     run. Before, the step that made the sketch was undone and brought back at once
@@ -464,8 +477,13 @@ def make_way_for(name):
                 return False
         except Exception as exc:
             warn("%s with a dialog open: %s" % (name, exc))
-    if name == "Std_Undo" and _undo_would_leave_sketch():
+    if name == "Std_Undo" and (_undo_takes_click() or _undo_would_leave_sketch()):
         return False
+    if name == "Std_Undo":
+        from . import workspace_switch
+
+        if workspace_switch.undo_is_the_designs():
+            return False
     if name in NOTHING_TO and not _active(cmd):
         # (wave 7, sketch-a) Undo or Redo with nothing to take back or bring back: it never
         # ends what is open to "make way". Ctrl+Y pressed once too often inside a sketch

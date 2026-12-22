@@ -135,12 +135,17 @@ def show_tip(body):
 
 def selection_entries(doc=None):
     """[(object, short element name, picked point or None)] of the selection; "" for a
-    whole object. Only objects of `doc` (a click in another open design is no pick)."""
+    whole object, so for a construction plane, axis or point: a click on one in the view names
+    it "Plane", one in the browser "" (Draft passed the first over without a word, 2026-12-22).
+    Only objects of `doc` (a click in another open design is no pick)."""
+    from . import construct
+
     found = []
     for obj, short, point in hole_common.picks():
         try:
             if doc is not None and obj.Document.Name != doc.Name:
                 continue
+            obj, short = construct.normalize_pick(obj, short)
         except Exception:
             continue
         found.append((obj, short, point))

@@ -122,8 +122,11 @@ def rows_of(text):
         expression = cells.get("expression") or cells.get("value") or ""
         if not cells.get("name") or not expression:
             continue
+        # (1,000 without quotes is two cells of a file with commas: the parameter was 1)
+        split = len(line) > len(head) and any(line[len(head) :])
         rows.append(
             {
+                "split": split,
                 "name": cells["name"],
                 "unit": _unit(cells["unit"]) if "unit" in cells else None,
                 "expression": expression,
@@ -267,6 +270,11 @@ def import_rows(doc, rows, mode=NEW):
             refused.append((name, "it is in the file twice"))
             continue
         seen.add(name)
+        if row.get("split"):
+            refused.append(
+                (name, "its line has more cells than the headings: put a text with a comma in quotes")
+            )
+            continue
         if mode == CHANGE and name in taken:
             plan.append((name, row, True))
             continue

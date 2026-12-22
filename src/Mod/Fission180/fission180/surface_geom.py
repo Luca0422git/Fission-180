@@ -1195,8 +1195,25 @@ def _taper_sections(spine, wires, o, aux):
 
 
 def _pipe(spine, sections, orientation, aux=None):
+    """(a second try with path and rail as splines: sweep._pipe_once)"""
+    from . import sweep as sweep_core
+
     if not isinstance(sections, (list, tuple)):
         sections = [sections]
+    try:
+        return _pipe_try(spine, sections, orientation, aux)
+    except SurfaceError:
+        if aux is None:
+            raise
+        try:
+            lines = [sweep_core.as_splines(w) for w in (spine, aux)]
+            return _pipe_try(lines[0], sections, orientation, lines[1])
+        except Exception:
+            pass
+        raise  # (the first reason)
+
+
+def _pipe_try(spine, sections, orientation, aux=None):
     try:
         mk = Part.BRepOffsetAPI.MakePipeShell(spine)
         mk.setTolerance(1e-6, 1e-4, 1e-2)
@@ -1830,8 +1847,9 @@ def _weighed(face, wire, boundary, weights, held):
             face, flat, base, own, flat[1] if flat else normal, any(o > 1 for _e, _f, o in smooth)
         )
         off = _tangency_off(made, [(e, f) for e, f, _o in smooth])
-        fine = made.isValid() and off <= max(TANGENCY_TOLERANCE, 1.5 * _tangency_off(
-            face, [(e, f) for e, f, _o in smooth]))
+        fine = made.isValid() and off <= max(
+            TANGENCY_TOLERANCE, 1.5 * _tangency_off(face, [(e, f) for e, f, _o in smooth])
+        )
     except Exception:
         fine = False
     if not fine:

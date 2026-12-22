@@ -44,11 +44,9 @@ The call:
 The answer:
 
 ```text
-{
- "camera": "#Inventor V2.1 ascii\n\n\nOrthographicCamera {\n  viewportMapping ADJUST_CAMERA\n  position 0 0 1\n  orientation 0 0 1  0\n  nearDistance 0.99900001\n  farDistance 1.001\n  aspectRatio 1\n  focalDistance 5\n  height 4.1421356\n\n}\n",
- "projection": "Orthographic",
- "named_views": []
-}
+{"camera":"#Inventor V2.1 ascii\n\n\nOrthographicCamera {\n  viewportMapping ADJUST_CAMERA\n  position 0 0 1\n  orientation 0 0 1  0\n  nearDistance 0.99900001\n  farDistance 1.001\n  aspectRatio 1\n  focalDistance 5\n  height 4.1421356\n\n}\n",
+"projection":"Orthographic",
+"named_views":[]}
 ```
 
 ## More argument examples

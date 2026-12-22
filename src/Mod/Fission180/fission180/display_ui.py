@@ -24,6 +24,8 @@ scenarios' harness puts them back to Fusion's defaults first (reset()), as a tes
 one set of preferences. Nothing here goes into a design or its undo history.
 """
 
+import contextlib
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -76,7 +78,31 @@ _STATE = {
 
 
 # -- preferences ---------------------------------------------------------------------------------
+_NOW = {}  # settings that hold for one picture (only_now), over the stored ones
+
+
+@contextlib.contextmanager
+def only_now(doc, values):
+    """Inside it the 3D views of `doc` are drawn with these settings ({name: value}), without
+    storing them: a picture the AI asks for in another look."""
+
+    def show():
+        for view in views(doc):
+            apply_view(view)
+        draw(doc)
+
+    _NOW.update(values)
+    try:
+        show()
+        yield
+    finally:
+        _NOW.clear()
+        show()
+
+
 def get(name):
+    if name in _NOW:
+        return _NOW[name]
     default = DEFAULTS[name]
     try:
         group = App.ParamGet(PARAMS)
@@ -265,7 +291,8 @@ def _owners(doc):
         try:
             if obj.ViewObject is None or not bodies.on_screen(obj):
                 continue
-            if obj.Shape.isNull() or not obj.Shape.Faces:
+            shape = obj.Shape
+            if shape.isNull() or not shape.countElement("Face"):
                 continue
         except Exception:
             continue
@@ -1015,45 +1042,51 @@ def anti_aliasing_on():
     return samples() > 0
 
 
-def _tell_refused():
-    from . import commands, view_effects
+# the effects of view_effects, as it names them
+EFFECT_KEYS = {"shadow": "ObjectShadow", "occlusion": "AmbientOcclusion", "mirror": "GroundReflection"}
 
-    view_effects.allow_again()
-    why = view_effects.refused()
+
+def effect_on(effect):
+    """Whether an effect is switched on (effects_core.EFFECTS)."""
+    return anti_aliasing_on() if effect == "samples" else bool(get(EFFECT_KEYS[effect]))
+
+
+def put_effect(effect, on):
+    """Switch an effect on or off in the settings (nothing is drawn yet: apply_all)."""
+    if effect == "samples":
+        _set_samples(SMOOTH if on else 0)
+        return
+    put(EFFECT_KEYS[effect], on)
+    if effect == "mirror" and on:
+        put("GroundPlane", True)  # the ground plane carries the reflection (Fusion)
+
+
+def set_effect(effect, on):
+    """The person (or the AI) switches an effect: chosen again, it is also tried again."""
+    from . import commands, effects_core, view_effects
+
+    why = view_effects.refused() if on else None
     if why:
-        commands.tell("This effect cannot be drawn on this computer: %s." % why)
-
-
-def _toggle_effect(name, text, tip):
-    def run():
-        on = not get(name)
-        put(name, on)
-        if on:
-            _tell_refused()
-        log("%s %s" % (text.lower(), "on" if on else "off"))
-        apply_all()
-
-    return _command(text, tip, "nav_display", run)
-
-
-def toggle_reflection():
-    """The ground plane carries the reflection (Fusion): switched on with it."""
-    on = not ground_reflection_on()
-    put("GroundReflection", on)
+        commands.tell("%s is not drawn here: %s." % (effects_core.NAMES[effect], why))
+        return False
     if on:
-        put("GroundPlane", True)
-        _tell_refused()
-    log("ground reflection %s" % ("on" if on else "off"))
+        view_effects.try_again(effect)
+    put_effect(effect, on)
+    log("%s %s" % (effects_core.NAMES[effect].lower(), "on" if on else "off"))
     apply_all()
+    return True
 
 
-def toggle_anti_aliasing():
-    on = not anti_aliasing_on()
-    _set_samples(SMOOTH if on else 0)
-    if on:
-        _tell_refused()
-    log("anti-aliasing %s" % ("on" if on else "off"))
-    apply_all()
+def _toggle_effect(effect, tip):
+    from . import effects_core
+
+    def on():
+        # (the reflection shows only with its plane: ticked and drawn together)
+        return ground_reflection_on() if effect == "mirror" else effect_on(effect)
+
+    return _command(
+        effects_core.NAMES[effect], tip, "nav_display", lambda: set_effect(effect, not on())
+    )
 
 
 def _command(text, tip, icon, run):
@@ -1134,23 +1167,15 @@ COMMANDS = {
     "Fission180_EnvWarmLight": _set_env("Warm Light"),
     "Fission180_GroundShadow": _toggle_pref("GroundShadow", "Ground Shadow"),
     "Fission180_GroundPlane": _toggle_pref("GroundPlane", "Ground Plane"),
-    "Fission180_GroundReflection": _command(
-        "Ground Reflection",
-        "Mirror the bodies in the ground plane",
-        "nav_display",
-        toggle_reflection,
+    "Fission180_GroundReflection": _toggle_effect(
+        "mirror", "Mirror the bodies in the ground plane"
     ),
-    "Fission180_ObjectShadow": _toggle_effect(
-        "ObjectShadow", "Object Shadow", "Bodies cast shadows on each other"
-    ),
+    "Fission180_ObjectShadow": _toggle_effect("shadow", "Bodies cast shadows on each other"),
     "Fission180_AmbientOcclusion": _toggle_effect(
-        "AmbientOcclusion", "Ambient Occlusion", "Corners and narrow gaps are drawn darker"
+        "occlusion", "Corners and narrow gaps are drawn darker"
     ),
-    "Fission180_AntiAliasing": _command(
-        "Anti-Aliasing",
-        "Draw edges and curves smoothly, without steps",
-        "nav_display",
-        toggle_anti_aliasing,
+    "Fission180_AntiAliasing": _toggle_effect(
+        "samples", "Draw edges and curves smoothly, without steps"
     ),
     "Fission180_GroundPlaneOffset": _command(
         "Ground Plane Offset",

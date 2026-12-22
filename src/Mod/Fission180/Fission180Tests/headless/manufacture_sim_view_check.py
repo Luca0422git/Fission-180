@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Simulate's drawing keeps its nodes from one tick to the next (manufacture_view.show_simulation)
-and draws exactly what it drew when it made them again every tick; run without a window by
+and draws exactly what it drew when it made them again every tick (and the stock's sides); run without a window by
 Fission180Tests/unit/test_manufacture_sim_view_freecad.py (a scene of its own stands for the
 3D view). Prints "sim view check BAD <what>" for every failed check and "sim view check done
 <n>" at the end."""
@@ -42,11 +42,16 @@ def _old_part(stock, tool, position):
     x0, y0 = stock.box[0] + 0.5 * stock.cell, stock.box[1] + 0.5 * stock.cell
     points = []
     values = grid.tolist()
+    # (and one row all round on the box's underside: the stock's sides)
+    under = stock.bottom
+    xs = [stock.box[0]] + [x0 + ix * sx * stock.cell for ix in range(cols)] + [stock.box[3]]
+    points += [(x, stock.box[1], under) for x in xs]
     for iy in range(rows):
         y = y0 + iy * sy * stock.cell
-        row = values[iy]
-        for ix in range(cols):
-            points.append((x0 + ix * sx * stock.cell, y, row[ix]))
+        row = [under] + values[iy] + [under]
+        points += [(x, y, z) for x, z in zip(xs, row)]
+    points += [(x, stock.box[4], under) for x in xs]
+    rows, cols = rows + 2, cols + 2
     sep = coin.SoSeparator()
     look = coin.SoMaterial()
     look.diffuseColor.setValue(0.80, 0.68, 0.45)

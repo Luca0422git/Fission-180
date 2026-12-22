@@ -41,6 +41,8 @@ tools: {name: {"title", "category", "ribbon", "input_schema"}} of the tools that
 
 import re
 
+from . import everyday
+
 # -- workspaces -------------------------------------------------------------------------------
 # (key, as the window names it, what is in it). Every tool works from any workspace: an AI never
 # has to switch first; show_workspace only changes what the person sees.
@@ -124,6 +126,7 @@ _SPELLINGS = (
     (r"\bmold", "mould"),
     (r"\bcolor", "colour"),
     (r"\bcenter", "centre"),
+    (r"(?<=\d) ?(?:mm|cm|in)? by (?=\d)", " x "),  # (140 by 90 by 40)
 )
 
 
@@ -160,6 +163,27 @@ def sizes_given(text):
     if re.search(_NUMBER + r"\s?" + _LENGTH_UNITS + r"(?![a-z])", text):
         return True
     return bool(re.search(_NUMBER + r"\s?x\s?" + _NUMBER, text))
+
+
+_DIM = (r"(?:long|wide|high|tall|deep|across|round|diameter|outside|inside|outer|inner|teeth|length|"
+        r"width|height|legs?|sides?|between|spacing)")  # fmt: skip
+_NOT_MAIN = re.compile(  # a wall, a hole, a sheet's thickness, a thing it has to fit
+    r"\d+(?:\.\d+)?\s?(?:mm|cm|in)? (?:thick|walls?|holes?|screws?|bolts?|fillets?|rounded|radius|chamfers?|"
+    r"(?:\w+ )?(?:steel|stainless|aluminium|brass|copper|sheet))\b|"
+    r"\b(?:shaft|cable|pipe|tube|rod|table|desk|board|walls?|holes?) (?:\w+ )?(?:is|are|of) \d+(?:\.\d+)?|"
+    r"\bfor (?:a|an|the|my) \d+(?:\.\d+)?\s?(?:mm|cm|in)?")
+
+
+def main_sizes_given(text):
+    """Whether the request says how big the thing is: "60 x 40", "20 mm outside, 12 high" (a
+    wall, a hole or the cable it has to hold is not its size)."""
+    if re.search(_NUMBER + r"\s?(?:mm|cm|in)?\s?x\s?" + _NUMBER, text):
+        return True
+    rest = _NOT_MAIN.sub(" ", text)
+    sized = re.findall(_NUMBER + r"\s?" + _LENGTH_UNITS + r"(?![a-z])|" + _NUMBER + " " + _DIM, rest)
+    named = has(rest, _DIM)
+    bare = len(re.findall(r"(?<![a-z0-9.])" + _NUMBER, rest)) if named and sized else 0
+    return max(len(sized), bare) >= (1 if has(rest, "across", "diameter") else 2)
 
 
 def force_given(text):
@@ -205,7 +229,10 @@ GOALS = (
     ("split a body or face, cut in two", ("split_body", "split_face")),
     ("move, rotate, copy a body or component, align", ("move_copy", "align")),
     ("push or pull a face, offset a face, make thicker", ("press_pull", "replace_face")),
-    ("text, engrave, emboss, letters, logo", ("sketch_text", "emboss")),
+    ("engrave, emboss, text, letters, logo, name", ("sketch_text", "emboss")),
+    ("change the limits of a joint, joint limits, edit a joint, how far a hinge opens",
+     ("edit_step", "drive_joint", "joint")),
+    ("posts, standoffs, pillars inside one part, for screws", ("extrude", "hole", "boss")),
     ("a box, cylinder, sphere, torus, simple shape", ("primitive",)),
     ("a gear, spur gear, gear pair", ("gear",)),
     ("a spring, helix, coil", ("coil",)),
@@ -232,6 +259,14 @@ GOALS = (
      ("create_study", "add_constraint", "add_load", "solve_study", "study_results")),
     ("CNC, milling, machining, toolpaths, G-code, post process",
      ("cam_setup", "cam_operation", "cam_generate", "cam_simulate", "cam_post")),
+    ("parts list, bill of materials, BOM, quantities, CSV",
+     ("add_drawing_annotation", "export_drawing", "physical_properties")),
+    ("a flat plate's file for the laser cutter, waterjet, DXF of a face", ("export",)),
+    ("a file for a supplier or machine shop, STEP", ("export", "export_drawing")),
+    ("revision of a drawing, what changed, revision table",
+     ("add_drawing_annotation", "edit_title_block", "add_drawing_symbol")),
+    ("tolerance, fit, GD&T, datum, surface finish on a drawing",
+     ("edit_drawing_dimension", "add_drawing_symbol")),
     ("3D print, slicer, STL or 3MF for the printer", ("print_part", "export", "check_design")),
     ("export everything, every format at once", ("export_everything",)),
     ("stress at a point, probe the results, results report, show the results",
@@ -249,6 +284,7 @@ GOALS = (
     ("weight, mass, material, density", ("physical_material", "physical_properties")),
     ("colour, appearance, paint", ("appearance",)),
     ("measure a distance or angle, how big, size", ("measure", "inspect_design")),
+    ("overhangs, supports, printable, print without support, thin walls", ("check_print",)),
     ("check the design for errors, broken steps, invalid solids", ("check_design",)),
     ("fix a failed step, red step in the timeline", ("check_design", "get_step", "edit_step")),
     ("undo a change, take back", ("undo", "redo")),
@@ -261,6 +297,8 @@ GOALS = (
     ("export STEP, STL, 3MF, IGES, DXF file", ("export",)),
     ("import a file, insert STEP, STL, DXF, SVG", ("import_file",)),
     ("picture, screenshot, render, look at the part", ("render", "screenshot", "set_view")),
+    ("visual style, wireframe, hidden edges, environment, light, shadow, reflection, display",
+     ("display_settings", "render")),
     ("show a workspace, switch workspace, simulation, manufacture, animation, drawing tab",
      ("show_workspace",)),
     ("construction plane, offset plane, axis, point", ("construct_plane", "construct_axis",
@@ -270,6 +308,15 @@ GOALS = (
     ("documentation, how does a tool work, examples, recipes",
      ("docs_search", "docs_read", "examples_search")),
 )  # fmt: skip
+
+# things to model from a sketch, whatever the material and the printer ("pen holder 3D printed"
+# gave print_part, export, check_design and no tool that makes one)
+_THINGS = (r"(?:holder|stand|cup|box|tray|bracket|plate|cover|hook|clip|clamp|case|lid|container|"
+           r"mount|organi[sz]er|pot|planter|spacer|adapter|handle|frame|enclosure|housing)s?")  # fmt: skip
+_A_NEW_THING = re.compile(r"(?<![a-z])" + _THINGS + r"(?![a-z])")
+_ONE_THERE = re.compile(r"(?<![a-z])(?:the|this|that|my|its|these|in an?|on an?|to an?) (?:\w+ ){0,2}?"
+                        + _THINGS + r"(?![a-z])")  # fmt: skip
+_MAKES_ONE = ("create_sketch", "extrude", "shell")
 
 _STOP = frozenset(
     "a an the to of and or in on it its this that my me i for with by is be make do can how "
@@ -349,6 +396,9 @@ def find_tools(query, tools, limit=10):
         if not hit:
             continue
         weight = 3.0 * hit / max(1.0, len(asked)) ** 0.5
+        first = _words(phrase.split(",")[0])[:1]  # (engrave, mirror, drill: the verb says most)
+        if first and first[0] in asked:
+            weight += 1.0
         for rank, name in enumerate(names):
             if name in tools:
                 scores[name] = scores.get(name, 0.0) + weight / (1.0 + 0.25 * rank)
@@ -357,6 +407,12 @@ def find_tools(query, tools, limit=10):
         score = 1.5 * len(asked & own) + 0.8 * len(asked & ribbon) + 0.4 * len(asked & about)
         if score:
             scores[name] = scores.get(name, 0.0) + score / max(1.0, len(asked)) ** 0.5
+    low = str(query).lower()
+    if _A_NEW_THING.search(low) and not _ONE_THERE.search(low) and "sheet metal" not in low:
+        top = max(scores.values()) if scores else 0.0
+        for rank, name in enumerate(_MAKES_ONE):
+            if name in tools:
+                scores[name] = max(scores.get(name, 0.0), top) + 2.0 - 0.3 * rank
     ranked = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
     return [(name, round(score, 2)) for name, score in ranked[:limit] if score >= 0.5]
 
@@ -390,6 +446,7 @@ COSTS = {
     "anim_publish_video": (2.0, 0, 0, 1.0),  # guess: about a second per second of video
     "add_drawing_view": (0.5, 3.0, 0, 0),  # guess: TechDraw's projection is linear in edges
     "export_drawing": (0.5, 1.0, 0, 0),  # runner, guess per face
+    "check_print": (1.0, 8.0, 0, 0),
     "design_advice": (0.5, 60.0, 0, 0),  # plastic-2.md: 1.5 s at 60 faces, 25 s at 406
     "render": (0.4, 0.6, 0, 0),  # runner, guess per face
     "fillet": (0.3, 2.0, 0, 0),  # runner, guess per face (big parts recompute)
@@ -444,7 +501,7 @@ QUESTIONS = {
         "a sensible size for what it is, said in the plan before building",
     ),
     "purpose": (
-        "What is it for, and how will it be made (3D printed, CNC milled, laser cut, " "moulded)?",
+        "How will it be made (3D printed, CNC milled, laser cut, moulded)?",
         "3D printed",
     ),
     "units": ("Millimetres or inches?", "millimetres"),
@@ -525,14 +582,14 @@ def _answered(qid, text, facts):
         )
     if qid == "keep_original":
         return has(text, "keep", "replace", "delete", "remove", "throw away")
-    if qid in ("main_sizes",):
-        return sizes_given(text)
+    if qid == "main_sizes":
+        return main_sizes_given(text)
     if qid == "sizes_that_matter":
         return sizes_given(text) or has(text, "every size", "all sizes", "exact copy")
     if qid == "exact_or_main":
         return has(text, "exact*", "every detail", "main shapes", "rough*", "simplif*")
     if qid == "units":
-        return bool(units) or has(text, "mm", "millimet*", "inch*", "metric", "imperial", "cm")
+        return bool(units) or bool(re.search(r"\d ?(?:mm|cm|inch|in|\")(?![a-z])", text)) or has(text, "mm", "millimet*", "inch*", "metric", "imperial", "cm")
     if qid == "material":
         return material_given(text) or any(
             s.get("material") for s in (facts or {}).get("solids", []) if s.get("material")
@@ -579,6 +636,7 @@ def _answered(qid, text, facts):
     if qid == "sheet":
         return bool(
             re.search(_NUMBER + r"\s?mm\s?(thick|sheet|plate|steel|aluminium)", text)
+            or re.search(_THIN_METAL, text)
         ) or has(text, "gauge", "ga")
     if qid == "cutter_file":
         return has(text, "dxf", "dwg", "svg")
@@ -587,11 +645,13 @@ def _answered(qid, text, facts):
             text, "prusa", "bambu", "ender", "creality", "voron", "stl", "3mf", "pla", "petg"
         )
     if qid == "views":
-        return has(text, "front view", "top view", "views", "a3", "a4", "a2", "ansi")
+        return has(text, "front view", "top view", "views?", "a3", "a4", "a2", "ansi",
+                   "from (?:the )?(?:front|above|top|side)")  # fmt: skip
     if qid == "video":
         return has(text, "seconds", "1080", "720", "mp4", "resolution")
     if qid == "motion":
-        return has(text, "fixed", "ground*", "revolute", "slider", "hinge", "rotate*", "slide*")
+        return has(text, "fixed", "ground*", "revolute", "slider", "hinge", "rotate*",
+                   "slide*", "turn*", "swing*", "opens? and close", "\\d+ degrees")  # fmt: skip
     if qid == "walls":
         return has(text, "wall*", "thick*") and sizes_given(text)
     if qid == "edges_and_size":
@@ -820,10 +880,11 @@ def _route_editable(text, facts, target):
 # "make / design / I need a ..." or "a ... ": something new, not a change of what is open
 _NEW_THING = re.compile(
     r"^ (?:please |can you |could you )?"
-    r"(?:(?:make|create|design|model|build|draw|i need|i want|i d like)(?: me| us)? )?"
-    r"(?:an?|one|two|three|\d+) (?P<what>[^.]*)"
+    r"(?:(?:make|do|create|design|model|build|draw|(?:i|we) (?:need|want|have to (?:make|fold|build))|"
+    r"i(?:'| woul)?d like)(?: me| us)? )?"
+    r"(?:an?|one|two|three|\d+|something) (?P<what>[^.]*)"
 )
-_NOT_THE_THING = r"(?:with|for|of|in|on|that|to|and|from|along|through|at|which)"
+_NOT_THE_THING = r"(?:with|for|of|in|on|that|to|and|from|along|through|at|which|i|we|you|can)"
 _PART_OF_ONE = re.compile(
     r"^(?:(?!%s\b)\S+ ){0,3}?(?:holes?|pockets?|slots?|fillets?|chamfers?|rounds?|boss|bosses|ribs?|"
     r"grooves?|cuts?|threads?|patterns?|copy|copies|joints?|drawings?|stud(?:y|ies)|sketch|video|"
@@ -850,7 +911,8 @@ def _starts_new(text):
 
 _CHANGE = (
     r"(?:move|shift|change|suppress|unsuppress|turn off|delete|remove|thicken|widen|lengthen|"
-    r"shorten|resize|enlarge|reduce|increase|decrease|raise|lower|rename)"
+    r"shorten|resize|enlarge|reduce|increase|decrease|raise|lower|rename|cent(?:re|er)|double|halve|"
+    r"take (?:out|away|off)|get rid of)"
 )
 _ITS = r"(?:the|its?|my|this|that|these|those|all|every|both)"
 _CHANGES = re.compile(r"(?<![a-z0-9])%s %s\b" % (_CHANGE, _ITS))
@@ -862,14 +924,39 @@ _MAKES = re.compile(
 )
 
 
+_MORE = (r"(?:longer|shorter|wider|narrower|thicker|thinner|taller|higher|lower|deeper|bigger|larger|"
+         r"smaller)")  # fmt: skip
+_TOO = re.compile(  # "the holes are too small", "10 mm longer", "4 holes instead of 2"
+    r"(?<![a-z0-9])(?:too (?:long|short|wide|narrow|thick|thin|tall|high|low|deep|big|large|small|"
+    r"tight|loose)|(?:should|has to|have to|must|needs? to) be (?:\w+ ){0,3}?(?:\d|" + _MORE + r")|"
+    r"(?:\d|mm|bit|much|little) " + _MORE + r"|instead of|make (?:it|them|this|these) (?:\w+ )?\d|"
+    r"(?:change|stretch|swap|replace) (?:\w+ ){1,4}(?:to|for|with|by|is there)|doesn'?t fit)"
+)
+
+
 def _edits(text):
     """How many changes of what is already there a request asks for ("move the hole 2 mm",
-    "make the walls 3 mm thick", "suppress the slots")."""
-    return len(_CHANGES.findall(text)) + len(_MAKES.findall(text))
+    "make the walls 3 mm thick", "suppress the slots", "the holes are too small")."""
+    return len(_CHANGES.findall(text)) + len(_MAKES.findall(text)) + len(_TOO.findall(text))
 
 
 def _route_edit(text, facts, target):
     """Changes of an existing design: find the step, change its value, look at the answer."""
+    solid = _target_or(facts, target, "solid")
+    if solid and solid.get("base") == "import" and not solid.get("steps"):
+        return {
+            "goal": "change the open design (an imported solid: it has no steps to change)",
+            "workspace": "design",
+            "tab": "solid",
+            "steps": [
+                _step("query_geometry", "the faces to change (cylinders by radius...)"),
+                _step("press_pull", "push faces in or out: a hole's face changes its diameter"),
+                _step("check_design", "valid solids, no failed step"),
+            ],
+            "questions": [],
+            "avoid": ["Do not model it again: change its faces."],
+            "size": {"faces": solid.get("faces") or 0},
+        }
     steps = [
         _step("get_timeline", "the steps with their names: what was made how"),
         _step("get_step", "the step to change: its options and values"),
@@ -877,13 +964,13 @@ def _route_edit(text, facts, target):
     if facts.get("parameters"):
         steps.append(_step("list_parameters", "a size may follow a parameter: change that one"))
         steps.append(_step("set_parameter", "a new value for it", when="when a size follows one"))
-    if has(text, "move", "shift", "position", "left", "right"):
+    if not has(text, "suppress", "delete", "remove") or _edits(text) > 1:
         steps.append(
             _step(
                 "set_sketch_dimension",
-                "what a sketch places (a hole, a pocket) moves with its dimension (get_sketch "
-                "lists them); without one: sketch_pattern, kind move_copy",
-                when="when a sketch places it",
+                "what a sketch draws or places (an outline, a hole) changes with its dimension "
+                "(get_sketch lists them); without one: sketch_pattern, kind move_copy",
+                when="when a sketch has the size",
             )
         )
     if not has(text, "suppress", "delete", "remove") or _edits(text) > 1:
@@ -893,7 +980,6 @@ def _route_edit(text, facts, target):
     if has(text, "delete", "remove"):
         steps.append(_step("delete_step", "the step goes; what needs it is told first"))
     steps.append(_step("check_design", "valid solids, no failed step"))
-    solid = _target_or(facts, target, "solid")
     return {
         "goal": "change the open design",
         "workspace": "design",
@@ -906,7 +992,9 @@ def _route_edit(text, facts, target):
 
 
 def _new_design_step(facts):
-    """The step of a new part's route when something is open already ([] when nothing is)."""
+    """The step a new part's route starts with ([] with an empty design open)."""
+    if facts is not None and not facts.get("design"):
+        return [_step("new_design", "no design is open: a new one for the part")]
     if not (facts and facts.get("design") and (facts.get("solids") or facts.get("meshes"))):
         return []
     return [
@@ -941,9 +1029,11 @@ _SHAPE_HINTS = (
     (("pipe", "tube", "hose", "wire"), "pipe", "a tube along a path"),
     (("knob", "shaft", "wheel", "pulley", "round", "cylindrical", "turned", "bottle", "cup",
       "spindle", "axle", "bushing", "sleeve", "lathe", "turn this", "turn a",
-      "vase", "bowl", "ring", "disc", "disk", "flange"), "revolve",
+      "vase", "bowl", "plant pot", "flower pot", "ring", "disc", "disk", "flange", "nozzle", "funnel", "spacer"), "revolve",
      "a round part: revolve one half-profile around an axis"),
-    (("enclosure", "housing", "case", "hollow", "container", "tray", "open box"), "shell",
+    (("enclosure", "housing", "case", "hollow", "container", "tray", "open box", "\\d ?mm walls?",
+      "walls (?:are|of) \\d*", "walls and (?:a|the) (?:floor|top|bottom|base)", "dust cover",
+      "pens?", "planter", "pot", "holder for", r"box(?= (?:for|to) |.* lid )"), "shell",
      "a hollow part: a solid block, then shell"),
     (("swept", "sweep", "along a path", "along an arc*", "along a curve*"), "sweep",
      "one profile along a path"),
@@ -956,8 +1046,15 @@ _SHAPE_HINTS = (
 
 _HARDWARE_ITSELF = re.compile(
     r"^ (?:\S+ ){0,3}?(?:an?|one|two|some|\d+|the) (?:(?!%s\b)\S+ ){0,3}?"
-    r"(?:bolts?|screws?|nuts?|washers?|fasteners?)\b(?! holes?| pattern| circle| boss)"
+    r"(?:bolts?|screws?|nuts?|washers?|fasteners?)\b(?! holes?| pattern| circle| boss| threads?| on\b)"
     % _NOT_THE_THING
+)
+
+
+# ("wall mount for a 25 mm pipe", "a hook for a hose": the pipe is there already)
+_HOLDS_A_PIPE = re.compile(
+    r"\b(?:mounts?|holders?|clips?|clamps?|brackets?|stands?|hooks?|hangers?|racks?|caps?|plugs?|"
+    r"adapt[eo]rs?|for|on|onto|around) (?:\S+ ){0,5}?(?:pipes?|tubes?|hoses?|wires?)\b"
 )
 
 
@@ -967,26 +1064,56 @@ def _query_words(text):
     return " ".join(words[:8]) or "part"
 
 
+def _route_wish(text, facts, target):
+    """A wish about the open design in everyday words (everyday.CHANGES)."""
+    row = everyday.change(text)
+    if row is None:
+        return None
+    wish, _pattern, goal, steps, asks, notes = row
+    solid = _target_or(facts, target, "solid")
+    return {
+        "goal": goal,
+        "workspace": "design",
+        "tab": "solid",
+        "steps": [_step(tool, why, when=when) for tool, why, when in steps],
+        "questions": [],
+        "asks": asks,
+        "avoid": [],
+        "notes": list(notes),
+        "wish": wish,
+        "size": {"faces": (solid or {}).get("faces") or 0},
+    }
+
+
 def _route_new_part(text, facts, target):
-    steps = [
-        _step(
-            "examples_search",
-            "a tested recipe of a similar part (its calls work as written)",
-            {"query": _query_words(text)},
-        )
-    ]
+    thing = everyday.thing(text)
+    if thing and thing[2]:
+        steps = [_step("docs_read", "a tested recipe of one like it", {"path": thing[2]})]
+    else:
+        steps = [
+            _step(
+                "examples_search",
+                "a tested recipe of a similar part (its calls work as written)",
+                {"query": _query_words(text)},
+                when="when you do not see yet how to build it" if thing else None,
+            )
+        ]
     steps += _new_design_step(facts)
     steps.append(
         _step("set_parameter", "the key sizes as named parameters, all in one call (parameters)")
     )
     hints = []
     # ("two screw holes" in a hook are holes, not a screw to insert as the part's body)
-    shape_text = re.sub(r"(?:screw|bolt|nut)s? (?=holes?|posts?|boss)", "", text)
+    shape_text = re.sub(r"(?:screw|bolt|nut)s? (?=holes?|posts?|boss|threads?|on\b)", "", text)
+    if has(text, "wide"):  # (a plate with a round corner is no turned part)
+        shape_text = re.sub(r"\bround\b", "", shape_text)
     if re.search(r"\d *(?:mm )?(?:x|by) *\d", text):  # (a flange 85 x 58 is no round one)
         shape_text = shape_text.replace("flange", "plate")
     for words, tool, why in _SHAPE_HINTS:
         if has(shape_text, *words) and tool not in [t for t, _w in hints]:
             hints.append((tool, why))
+    if _HOLDS_A_PIPE.search(text):
+        hints = [h for h in hints if h[0] != "pipe"]
     if not _HARDWARE_ITSELF.match(text):  # ("four bolt holes", "for an M8 bolt": not a bolt)
         hints = [h for h in hints if h[0] != "insert_hardware"]
     first = [t for t, _w in hints]
@@ -1009,6 +1136,8 @@ def _route_new_part(text, facts, target):
         steps.append(_step("create_curve_sketch", "the path, on a plane it lies in"))
         steps.append(_step("create_sketch", "the profile, on a plane across the path's start"))
         steps.append(_step("sweep", "the profile along the path"))
+    elif has(text, "cube", "cuboid", "cylinder", "sphere", "ball") and not everyday.thing(text):
+        steps.append(_step("primitive", "the whole block in one call"))
     else:
         steps.append(_step("create_sketch", "the base outline, every shape of it in one sketch"))
         steps.append(_step("extrude", "the base body"))
@@ -1050,7 +1179,11 @@ def _route_new_part(text, facts, target):
             "fillet", "rounds and chamfers last", when=None if rounds else "when edges are rounded"
         )
     )
+    if everyday.has_two_parts(text):
+        steps.append(_step("new_body", "the lid or tray is a body of its own"))
     steps.append(_step("check_design", "valid solids, no failed step"))
+    if thing and everyday.printed(text):
+        steps.append(_step("check_print", "what needs support, which way up, thin walls"))
     source = _from_a_source(text)
     if source:
         steps.append(
@@ -1068,11 +1201,48 @@ def _route_new_part(text, facts, target):
         "workspace": "design",
         "tab": "solid",
         "steps": steps,
-        "questions": ["main_sizes", "purpose", "units", "material"],
+        "questions": ["purpose"] if thing else ["main_sizes", "purpose", "units", "material"],
+        # (a size the request says is not asked again)
+        "asks": [a for a in (thing[1] if thing else [])
+                 if a[0] not in ("inside", "size", "across") or not main_sizes_given(text)],
         "defaults": {"material": "PLA (3D printed) or aluminium 6061 (machined)"},
         "avoid": [AVOID_REPEATS, AVOID_NUMBERS],
         "size": {},
     }
+
+
+_SAVE_AS = re.compile(r"(?<![a-z])(?:save|export|send|give|write|store)\b(?: \w+){1,3} (?:step|stp|stl|3mf|iges|obj)\b")
+
+
+_ONLY_FLAT = re.compile(
+    r"(?<![a-z0-9])(?:(?:no|not|nothing in) 3d|2d only|only 2d|(?:only|just)(?: (?:a|an|its|the))?(?: flat| 2d)? "
+    r"(?:outline|contour|sketch|profile))(?![a-z0-9])"
+)
+
+
+def _route_outline(text, facts, target):
+    """Only a flat outline: one sketch, and nothing made from it."""
+    return {
+        "goal": "a flat outline: one sketch, no body",
+        "workspace": "design",
+        "tab": "solid",
+        "steps": _new_design_step(facts) + [
+            _step("create_sketch", "every shape of the outline in one sketch, with all its sizes"),
+            _step("get_sketch", "its sizes, and whether everything is locked"),
+        ],
+        "questions": ["main_sizes", "units"],
+        "avoid": [],
+        "size": {},
+    }  # fmt: skip
+
+
+def _is_named(text, tool, score):
+    """Whether the request's own words name this tool: its name, or a goal of GOALS whole."""
+    asked = set(_words(text))
+    own = set(_words(tool.replace("_", " ")))
+    if score >= 4.0 or (own and own <= asked):
+        return True
+    return any(names[0] == tool and _goal_words(phrase) <= asked for phrase, names in GOALS)
 
 
 def _route_single(text, facts, target, tools):
@@ -1081,9 +1251,15 @@ def _route_single(text, facts, target, tools):
     known = [name for name, _score in found if name not in ("plan_approach", "ask_person")]
     if not known:
         return None
-    named = re.match(r"^ (?:please )?(?:add|make|create|put|cut)(?: me)? (?:an?|some|the) (\w+)", text)
-    if named and named.group(1) in (tools or {}):  # ("add a boss on the lid with an M3 hole")
-        known = [named.group(1)] + [name for name in known if name != named.group(1)][:2]
+    named = None
+    order = re.match(r"^ (?:please )?(?:add|make|create|put|cut)(?: me)? ((?:(?!%s\b)\w+ ?){1,4})"
+                     % _NOT_THE_THING, text)  # fmt: skip
+    for word in (order.group(1).split() if order else ()):  # ("add four screw bosses for M3")
+        named = next((w for w in (word, word[:-1], word[:-2]) if w in (tools or {})), named)
+    if _SAVE_AS.search(text) and "export" in (tools or {}):
+        named = "export"
+    if named:
+        known = [named] + [name for name in known if name != named][:2]
     tool = known[0]
     question = []
     if tool in ("fillet", "chamfer", "shell", "draft", "hole", "press_pull", "fillet_sets"):
@@ -1091,6 +1267,21 @@ def _route_single(text, facts, target, tools):
     if tool == "export":
         question = ["format"]
     solid = _target_or(facts, target, "solid")
+    if not named and not _is_named(text, tool, found[0][1]):
+        # (a guess was given as "A single step: just call replace_face (no plan needed)")
+        return {
+            "goal": "not a job these rules know: look at the design, then pick the tool",
+            "workspace": "any",
+            "steps": [
+                _step("inspect_design", "the bodies, their sizes and the steps that made them"),
+                _step("get_timeline", "the steps to change, when something is there already",
+                      when="when it changes what is there"),
+            ],
+            "questions": [],
+            "avoid": [],
+            "size": {"faces": (solid or {}).get("faces") or 0},
+            "also": known,
+        }  # fmt: skip
     return {
         "goal": "one change: %s" % tool,
         "workspace": workspace_of((tools or {}).get(tool, {}).get("category", "")),
@@ -1230,7 +1421,8 @@ def _refers_to_design(text):
 
 
 _THIN_METAL = (
-    r"(?<![0-9.])[0-6](?:\.\d+)?\s?mm (?:\w+ )?(?:steel|stainless|aluminium|brass|copper|sheet)"
+    r"(?<![0-9.])[0-6](?:\.\d+)?\s?mm (?:\w+ )?(?:steel|stainless|galvanised|galvanized|zinc|aluminium|brass|copper|"
+    r"sheet)"
 )
 
 
@@ -1240,7 +1432,8 @@ _A_THING = r"^\s*(?:please )?(?:make |create |design |model |build )?(?:me )?an?
 def _bent_from_sheet(text):
     """ "a U-channel of 2 mm aluminium with cut-outs across the bends": thin metal and a word
     for a bent part, without the words sheet metal (it was answered with "one change: bend")."""
-    bent = has(text, "bend", "bends", "bent", "hem", "hems", "hemmed", "chassis", "u channel")
+    bent = has(text, "bend", "bends", "bent", "hem", "hems", "hemmed", "chassis", "u channel",
+               "folds?", "folded")  # fmt: skip
     cut = has(text, "mill*", "machin*", "cnc", "turned", "3d print*")  # (from a block)
     return bool(bent and not cut and re.search(_THIN_METAL, text))
 
@@ -1356,6 +1549,10 @@ def _route_sheet(text, facts, target):
                 "is bent); face: one flat face of a wall (query_geometry finds it)",
             )
         )
+        notes.append(
+            "A plate with no bends needs none of this: export format dxf with face (its large "
+            "flat face) writes the cutter's file 1:1 in one call."
+        )
         if not plate.get("thin"):
             notes.append(
                 "%s does not look like a plate of one thickness: convert_to_sheet_metal says "
@@ -1365,7 +1562,7 @@ def _route_sheet(text, facts, target):
             )
     else:
         goal = "a sheet metal part and its flat pattern for the cutter"
-        steps += _new_design_step(facts) if fresh else []
+        steps += _new_design_step(facts) if fresh or not solids else []
         steps += [
             _step("sheet_metal_rule", "the sheet's thickness, bend radius and K-factor"),
             _step("create_sketch", "the outline of the base plate (or the side profile)"),
@@ -1414,14 +1611,17 @@ def _route_plastic(text, facts, target):
     def when(words, otherwise):
         return _when_not(text, words, otherwise)
 
-    steps = _new_design_step(facts) if fresh else []
+    steps = _new_design_step(facts) if solid is None else []
     if solid is None:
         steps += [
             _step("create_sketch", "the outline of the part"),
             _step("extrude", "the solid block"),
         ]
+    leans = ("draft*", "mould*", "injection", "taper*", "lean*")
     if not halves:
         steps.append(_step("plastic_rule", "wall thickness, draft and the plastic's rules"))
+        if solid is None and has(text, *leans):
+            steps.append(_step("draft", "the outside walls lean, before the shell copies them"))
     steps.append(_step("shell", "hollow it to the wall thickness, open where it opens"))
     if halves:
         steps += [
@@ -1437,7 +1637,19 @@ def _route_plastic(text, facts, target):
                 {"component": "all"},
             ),
         ]
-    steps += [
+    posts = [
+        _step(
+            "extrude",
+            "posts of one part: circles in one sketch on the inside face, joined; then a blind "
+            "hole in each (boss is for the two halves of a case)",
+            {"operation": "join"},
+            when=when(("posts?", "standoffs?", "stand offs?", "pillars?", "screw*"), "when it has posts"),
+        ),
+        _step("hole", "the screw holes in the posts, blind",
+              when=when(("posts?", "standoffs?", "screw*"), "when it has posts")),
+    ]  # fmt: skip
+    steps += [] if halves else posts
+    joined = [
         _step(
             "lip",
             "where the two halves meet: the whole inside outline of the rim in one call",
@@ -1447,13 +1659,19 @@ def _route_plastic(text, facts, target):
         _step(
             "boss",
             "screw bosses on the parting plane, both halves in one call",
-            when=when(("boss", "bosses", "screw*"), "when it is screwed together"),
+            when=when(("boss", "bosses") + (("screw*",) if halves else ()),
+                      "when it is screwed together"),  # fmt: skip
         ),
         _step(
             "snap_fit",
             "hooks on one half, their grooves in the other",
             when=when(("snap*", "click*", "clip*"), "when it snaps together"),
         ),
+    ]
+    if not halves:  # (nothing to close: only what the person named)
+        joined = [step for step in joined if not step.get("when")]
+    steps += joined
+    steps += [
         _step(
             "web" if has(text, "web", "webs", "spoke*") else "rib",
             "ribs that stiffen the walls",
@@ -1469,14 +1687,15 @@ def _route_plastic(text, facts, target):
                 {"operation": "cut"},
             )
         )
-    steps += [
-        _step(
-            "draft",
-            "draft on the walls so it leaves the mould",
-            when=when(("draft*", "mould*", "injection"), "when it is moulded"),
-        ),
-    ]
-    if has(text, *_SCREWS):
+    if "draft" not in [step["tool"] for step in steps]:
+        steps.append(
+            _step(
+                "draft",
+                "draft on the walls so it leaves the mould",
+                when=when(leans, "when it is moulded"),
+            )
+        )
+    if has(text, *_SCREWS) and (halves or has(text, "hardware", "with (?:\\w+ )?m\\d")):
         steps.append(_step("insert_hardware", "standard screws, on the bosses' holes"))
     steps += [
         _step("design_advice", "thin / thick walls, missing draft, sharp corners"),
@@ -1493,6 +1712,10 @@ def _route_plastic(text, facts, target):
         "avoid": [AVOID_REPEATS],
         "size": {"faces": (solid or {}).get("faces") or 0},
     }
+
+
+def _each_part(text):
+    return has(text, "each", "separate*", "separately", "on its own", "every part", "one by one")
 
 
 def _route_print(text, facts, target):
@@ -1519,11 +1742,13 @@ def _route_print(text, facts, target):
     else:
         steps = [
             _step("check_design", "every body one valid, closed solid; no overlaps"),
+            _step("check_print", "what needs support, the best way up, thin walls"),
             _step("physical_properties", "size and mass in the print material"),
             _step(
                 "print_part",
                 "UTILITIES > MAKE > 3D Print: to the person's slicer (send_to slicer) or a 3MF "
                 "file; it says whether every body is watertight",
+                {"one_file_per_body": True} if _each_part(text) else None,
                 alt=("export", {"format": "3mf"}),
             ),
         ]
@@ -1566,7 +1791,15 @@ def _route_drawing(text, facts, target):
             when="when the person says what goes in it",
         ),
         _step("get_drawing", "every view, dimension and table, to check without a picture"),
-        _step("export_drawing", "the PDF (or DXF)", {"format": "pdf"}),
+        (
+            _step("export_drawing", "the PDF (or DXF)", {"format": "pdf"})
+            if (facts or {}).get("gui", True)
+            else _step(
+                "export_drawing",
+                "the sheet as DXF (a PDF needs Fission 180's window: say so)",
+                {"format": "dxf"},
+            )
+        ),
     ]
     return {
         "goal": "a drawing of the design" + (" (an assembly drawing)" if assembly else ""),
@@ -1574,6 +1807,83 @@ def _route_drawing(text, facts, target):
         "steps": steps,
         "questions": ["views", "title_block"],
         "avoid": [],
+        "size": {"faces": (solid or {}).get("faces") or 0},
+    }
+
+
+_FILE_WORDS = (
+    "file", "files", "export*", "supplier*", "vendor", "manufacturer", "machine shop", "send",
+    "parts list", "bill of materials", "bom", "quote", "quotation", "step file", "dxf", "pdf",
+    "laser cutter", "laser*", "waterjet",
+)  # fmt: skip
+
+
+def _hands_over(text, facts):
+    """Whether the request asks for the papers and files of what is there, not for a part:
+    "a parts list of this assembly and files for my printer, the laser cutter and a supplier"
+    got a plan that built a sheet metal part and joints (ai-papers, 2026-12-22)."""
+    return bool(
+        (facts or {}).get("solids")
+        and has(text, *_FILE_WORDS)
+        and not _starts_new(text)
+        and not _edits(text)
+        and not sizes_given(text)
+        and not has(text, "bend", "bends", "bent", "flange*", "unfold*", "fold*", "convert*")
+        and not has(text, "joint*", "hinge*", "mechanism", "move together")
+    )
+
+
+def _route_files(text, facts, target):
+    """Files of a finished design: the laser's, the supplier's, the parts list's."""
+    solids = (facts or {}).get("solids") or []
+    solid = _target_or(facts, target, "solid")
+    steps, notes = [], []
+    if has(text, "parts list", "bill of materials", "bom"):
+        steps += [
+            _step(
+                "create_drawing",
+                "a sheet for the parts list (every view laid out)",
+                {"automatic": True},
+                when="when the design has no drawing yet",
+            ),
+            _step(
+                "add_drawing_annotation",
+                "the parts list on empty paper, with its balloons",
+                {"kind": "parts_list"},
+            ),
+            _step("export_drawing", "the parts list as a table", {"format": "csv"}),
+        ]
+    if has(text, "laser*", "waterjet", "plasma", "dxf"):
+        bent = [s for s in solids if s.get("sheet_metal")]
+        if bent:
+            steps += [
+                _step("flat_pattern", "the sheet metal part unfolded, with its bend lines"),
+                _step("export_flat_pattern", "its DXF for the cutter"),
+            ]
+        if not bent or len(bent) < len(solids):
+            steps.append(
+                _step(
+                    "export",
+                    "a flat plate: the DXF of its large flat face (face: a selector), 1:1; no "
+                    "flat pattern needed; one file per plate",
+                    {"format": "dxf"},
+                )
+            )
+        notes.append("Only parts that are flat plates (or sheet metal) can be laser cut: say which.")
+    if has(text, "supplier*", "vendor", "manufacturer", "machine shop", "step file", "quote",
+           "quotation") or not steps:  # fmt: skip
+        steps.append(
+            _step("export", "the exact shapes for another CAD program", {"format": "step"})
+        )
+        if not has(text, "3d print*", "printer"):
+            notes.append("A shop also needs a drawing with sizes and tolerances (create_drawing).")
+    return {
+        "goal": "the files of the finished design",
+        "workspace": "design",
+        "steps": steps,
+        "questions": [],
+        "avoid": [],
+        "notes": notes,
         "size": {"faces": (solid or {}).get("faces") or 0},
     }
 
@@ -1614,11 +1924,32 @@ def _route_animation(text, facts, target):
     }
 
 
+def _their_file(text, facts):
+    """Whether the request starts from a file of theirs that is not in the design yet."""
+    return bool(
+        facts is not None
+        and not (facts.get("solids") or facts.get("meshes"))
+        and _THEIR_FILE.search(text)
+        and not _SAVE_AS.search(text)
+    )
+
+
+def _file_first(steps):
+    """The route's steps with the file brought in instead of a first part made."""
+    if any(s["tool"] in ("import_file", "open_design") for s in steps):
+        return
+    while steps and steps[0]["tool"] in ("examples_search", "set_parameter", "new_component",
+                                         "create_sketch", "extrude", "new_design"):  # fmt: skip
+        steps.pop(0)
+    steps.insert(0, _step("import_file", "their file: its parts come in as components"))
+    steps.insert(0, _step("new_design", "for it, unless it belongs in the open design"))
+
+
 def _route_assembly(text, facts, target):
     fresh = _starts_new(text)
     components = 0 if fresh else (facts or {}).get("components") or 0
     solids = [] if fresh else (facts or {}).get("solids") or []
-    steps = _new_design_step(facts) if fresh else []
+    steps = _new_design_step(facts) if fresh or not solids else []
     if components < 2 and len(solids) > 1:
         steps.append(
             _step("components_from_bodies", "each body becomes a component that " "joints can move")
@@ -1684,12 +2015,17 @@ def _route_fix(text, facts, target):
 def _route_inspect(text, facts, target):
     solid = _target_or(facts, target, "solid")
     steps = [_step("inspect_design", "every body's size, volume, faces; the timeline")]
-    if has(text, "weigh*", "mass", "heavy"):
+    if has(text, "did i do", "explain*", "how was", "history", "steps?"):
+        steps.append(_step("get_timeline", "what was made how, step by step"))
+    if has(text, "weigh*", "mass", "heavy", "heavi*", "light*"):
         steps.append(_step("physical_properties", "mass in the body's material"))
-    if has(text, "interfer*", "collid*", "collision*", "overlap*", "clash*"):
+    if has(text, "interfer*", "collid*", "collision*", "overlap*", "clash*", "touch*", "hits?", "bump*"):
         steps.append(_step("interference", "the parts that collide"))
-    if has(text, "distance", "measure", "angle", "gap", "between"):
+    if has(text, "distance", "measure", "angle", "gap", "between", "how far", "clearance",
+           "enough (?:space|room)"):  # fmt: skip
         steps.append(_step("measure", "the distance or angle between two picks"))
+    if has(text, "mould*", "draft", "undercut*", "wall thickness", "printable", "thin"):
+        steps.append(_step("design_advice", "thin or thick walls, missing draft, sharp corners"))
     if has(text, "check", "valid", "broken", "error*", "review"):
         steps.append(_step("check_design", "failed steps, bad solids, overlaps"))
     return {
@@ -1714,7 +2050,10 @@ UNAVAILABLE = (
      "fatigue or flow studies)."),
     (("lathe", "turning", "turned on a lathe"), "MANUFACTURE mills only (no turning): a round "
      "part can still be milled or its drawing made for a lathe."),
-    (("electronics", "pcb", "schematic", "circuit board"), "Fission 180 has no electronics "
+    (("electronics (?:workspace|design)", "schematic", "(?:pcb|circuit board)s? (?:layouts?|design|traces?|routing)",
+      "(?:design|lay out|route|make|create|draw)(?: me)?(?: an?| the| my)?(?: \\w+)? (?:pcb|circuit board)"
+      "(?! (?:cover|case|box|holder|mount|housing|enclosure|bracket|stand|tray))"),
+     "Fission 180 has no electronics "
      "workspace: model the board's outline as a part."),
     (("t spline*", "tspline*", "sculpt*", "form workspace"), "Fission 180 has no T-spline FORM "
      "workspace: loft, sweep and surface tools make smooth shapes."),
@@ -1781,12 +2120,50 @@ def _from_a_source(text):
     )
 
 
+# "what is the distance", "is there enough space": something to look up, not to change
+_QUESTION = re.compile(
+    r"^ (?:what|which|how (?:big|heavy|much|many|large|long|far|wide|tall|thick)|why|is|are|do|does|did|"
+    r"where|has|have)\b(?! (?:i|we) (?:make|change|get|add))"
+)
+_HOLDS = re.compile(  # "will it hold 15 kg"
+    r"(?<![a-z])(?:hold|holds|carry|carries|support|supports|bear|take|lift|hang)\b.{0,30}?"
+    r"\d ?(?:kg|kilos?|n|newtons?|lbs?|pounds?|tons?)\b"
+)
+_MOVES = re.compile(  # "the lid swings open", "let the arm turn around the pin"
+    r"(?<![a-z])(?:open(?:s|ing)? and (?:close|shut)\w*|swing(?:s|ing)?|pivot\w*|"
+    r"(?:turn|rotate|spin|slide|fold)(?:s|ing)?(?: (?:it|them|freely|smoothly))? (?:around|about|out|in|open|up|down)|"
+    r"(?:can|should|must|to|have to) (?:turn|rotate|slide|spin|move|swing)(?! (?:it|this|them)\b))"
+    r"(?![a-z])"  # ("so that wet hands can turn it" is a grip, no joint)
+)
+# "I got this hinge as a STEP file": theirs to bring in, not to model (nor to save as one)
+_THEIR_FILE = re.compile(
+    r"(?<![a-z])(?:(?:as|from|have|got|downloaded|the|this|my|attached|supplier\w*|shop\w*) "
+    r"(?:\w+ ){0,3}?(?:step|stp|iges|igs|sat|3mf|dwg|dxf|obj|stl) (?:file|model)|"
+    r"import(?:s|ed|ing)?|bring(?:ing)? in)(?![a-z])"
+)
+_FOR_SOMEBODY = re.compile(r" (?:so|for) (?:that )?(?:(?:my|the|a|an|our) )?\w+ (?:can|could|to|who|needs?|will)\b.*")
+_ORDERED = re.compile(  # "please make it", "I want to fold a box"
+    r"(?<![a-z])(?:make|create|design|model|build|draw|fold)(?: me)? (?:it|an?|one|this|two|some)\b"
+)
+_OF_A_PART = ("strength", "print", "cnc", "drawing", "animation")  # (each needs a part first)
+_TO_A_FILE = re.compile(r"^ (?:please )?(?:open|import|load|insert|export|save|show|sketch|undo) ")
+_ASKS = re.compile(r"^ (?:is|will|would|does|do|can it|could it|how|what|where|why|which|check) ")
+REPEATED = ("check_design", "compare_to_reference", "check_print")  # (before and after)
+_SAID_BY_A_WISH = ("fix", "edit", "new_part", "plastic", "assembly", "strength", "print")
+
+
 def _detect(text, facts, target):
     """The goals the request names, in working order: [(goal id, why)]."""
     if _from_a_source(text) and not _is_mesh_words(text):
         return [("new_part", "a part to model from a drawing or a picture")]
     kind = (target or {}).get("kind")
     meshes = (facts or {}).get("meshes") or []
+    here = bool((facts or {}).get("solids") or meshes)  # something to change, draw or print
+    if _ONLY_FLAT.search(text) and not (here and has(text, "this", "the part", "the body")):
+        return [("outline", "only the outline is wanted")]
+    question = bool(here and _QUESTION.match(text))
+    wants_drawing = bool(_WANTS_A_DRAWING.search(text))
+    made_by = _FOR_SOMEBODY.sub(" ", text) if wants_drawing else text  # (they mill it, not you)
     found = []
 
     def add(goal, why):
@@ -1839,10 +2216,11 @@ def _detect(text, facts, target):
         "failed",
         "failing",
         "not working",
-        "red step*",
+        "red (?:step|mark|feature|thing)s?",
         "warning*",
-    )
-    if fix and not editable:
+        "broke",
+    ) or bool((facts or {}).get("red") and has(text, "red", "yellow", "wrong"))
+    if fix and (not editable or (facts or {}).get("red")):
         add("fix", "repair words")
     # (a design with a mesh in it: "make this a solid" is about the mesh, even unnamed)
     if (
@@ -1852,8 +2230,9 @@ def _detect(text, facts, target):
         and not fix
     ):
         add("mesh_to_solid", "a mesh and a solid")
-    fresh = _starts_new(text) and kind is None
-    if fresh and not mesh_talk:
+    named = everyday.names_a_thing(text) and not _refers_to_design(text)
+    fresh = (_starts_new(text) or named and not _a_feature(text)) and kind is None
+    if (fresh and not mesh_talk) or (fix and found):
         pass  # ("a parametric bracket" is a new one, also with another design open)
     elif editable and (
         mesh_talk
@@ -1888,7 +2267,7 @@ def _detect(text, facts, target):
         "bend under",
         "will it fail",
         "fail under",
-    )
+    ) or bool(_HOLDS.search(text))
     if strength and not has(
         text,
         "load the file",
@@ -1901,7 +2280,7 @@ def _detect(text, facts, target):
     ):
         add("strength", "load / stress words")
     if has(
-        text,
+        made_by,
         "cnc",
         "mill",
         "milled",
@@ -1932,7 +2311,10 @@ def _detect(text, facts, target):
         "folded",
         "brake form*",
         "gauge",
-    ) or (target and target.get("sheet_metal")) or _bent_from_sheet(text):
+    ) or (target and target.get("sheet_metal")) or _bent_from_sheet(text) or (
+        any(s.get("sheet_metal") for s in (facts or {}).get("solids") or [])
+        and has(text, "blank", "before (?:bending|folding)", "fold lines?", "unbent", "dxf")
+    ):
         add("sheet", "sheet metal / cutting words")
     # (hunt of 2026-12-21: "a phone stand with a lip at the front" got the moulded part's route:
     # a word that other parts have too counts only together with another one)
@@ -1946,12 +2328,13 @@ def _detect(text, facts, target):
             "molded",
             "molding",
             "plastic part",
+            "mould",
             "snap fit*",
             "snap hook*",
             "draft angle",
         )
         or sum(1 for words in weak if has(text, *words)) > 1
-    ):
+    ) and not question:
         add("plastic", "moulding words")
     drawing_words = has(
         text,
@@ -1967,15 +2350,16 @@ def _detect(text, facts, target):
         "pdf",
         "parts list",
         "balloon*",
+        "plans (?:for|of) (?:this|the|my|it)",
     )
     print_words = has(
         text, "3d print*", "printer", "printable", "slicer", "fdm", "sla", "resin print*", "3mf"
     ) or (
-        has(text, "print*")
+        has(made_by, "print*")
         and not drawing_words
         and not has(text, "print out", "printout", "paper", "fingerprint*")
     )
-    if print_words and not (drawing_words and not has(text, "3d print*")):
+    if print_words and not question and not (drawing_words and not has(made_by, "3d print*")):
         add("print", "3D printing words")
     if drawing_words:
         add("drawing", "drawing words")
@@ -1990,9 +2374,9 @@ def _detect(text, facts, target):
         "how it goes together",
         "mp4",
         "movie",
-    ) and not (has(text, "exploded view") and drawing_words and not has(text, "video", "animat*")):
+    ) and not (has(text, "exploded*") and drawing_words and not has(text, "video", "animat*")):
         add("animation", "animation words")
-    if has(
+    moves = has(
         text,
         "assembl*",
         "joint*",
@@ -2005,7 +2389,8 @@ def _detect(text, facts, target):
         "moves together",
         "rotate together",
         "components",
-    ) and not has(text, "assembly instructions"):
+    ) or _MOVES.search(text)
+    if moves and not question and not has(text, "assembly instructions"):
         add("assembly", "assembly words")
     looking = has(
         text,
@@ -2026,10 +2411,23 @@ def _detect(text, facts, target):
         "dimensions of",
         "size of",
     )
-    if looking and not found:
+    # (with nothing here, "make it ... when I look up a size later" is a part to make)
+    asked_for = facts is not None and not here and (fresh or _describes_a_part(text))
+    if (looking or question) and not found and not (asked_for and _ORDERED.search(text)):
         add("inspect", "questions about the design")
     if not found and not fresh and (facts or {}).get("solids") and _edits(text):
         add("edit", "changes of what is there")
+    # "I will print it on my 3D printer", with nothing here to print: the part comes first
+    if (
+        found
+        and not here
+        and facts is not None
+        and not facts.get("rebuild")
+        and all(goal in _OF_A_PART for goal, _why in found)
+        and (fresh or _describes_a_part(text))
+        and kind is None
+    ):
+        found.insert(0, ("new_part", "nothing here yet: the part first"))
     new_part = has(
         text, "make", "create", "design", "model", "build", "draw", "i need", "i want", "new"
     )
@@ -2040,19 +2438,47 @@ def _detect(text, facts, target):
             fresh
             or not (facts or {}).get("design")
             or not ((facts or {}).get("solids") or meshes)
-            or has(text, "new", "another", "a new", "from scratch")
+            or has(text, "new (?:part|design|one|body|component)", "an? new", "another", "from scratch")
             or (sizes_given(text) and not _refers_to_design(text) and not _a_feature(text))
         )
     ):
         add("new_part", "a part to model")
     elif (
         not found
-        and not looking
         and not ((facts or {}).get("solids") or meshes)
         and _describes_a_part(text)
     ):
         add("new_part", "a part described, and nothing here to change")
+    elif not found and not looking and everyday.thing(text) and kind is None:
+        if not ((facts or {}).get("solids") or meshes) and not _TO_A_FILE.match(text):
+            add("new_part", "a thing to make, and nothing is open")
+    # a wish in everyday words says more than a CAD word in it ("stronger", "print", "open")
+    if (facts or {}).get("solids") and kind != "mesh" and not mesh_talk and not _ASKS.match(text):
+        wish = everyday.change(text)
+        if wish is not None and (not fresh or wish[0] == "second_gear"):
+            found = [("wish", wish[0])] + [f for f in found if f[0] not in _SAID_BY_A_WISH]
+    if facts is not None and not here:  # the parts first, then what is made of them
+        found.sort(key=lambda row: row[0] in _OF_A_PART)
     return found
+
+
+def _handed_over(found, text, facts):
+    """The goals of a request for papers and files: no goal that would build something."""
+    if not _hands_over(text, facts):
+        return found
+    if [g[0] for g in found] == ["sheet"] and not has(text, "supplier*", "vendor", "parts list",
+                                                      "bill of materials", "bom"):  # fmt: skip
+        return found  # (the cutter's file alone: _route_sheet, which names the short way too)
+    kept = [g for g in found if g[0] in ("print", "drawing", "animation", "cnc", "strength")]
+    lists = has(text, "parts list", "bill of materials", "bom")
+    if lists and not has(text, "drawing", "drawings", "pdf", "dimension*", "views"):
+        kept = [g for g in kept if g[0] != "drawing"]
+    # (a file for the printer alone, a drawing for the shop alone: their own routes do)
+    more = lists or has(text, "laser*", "waterjet", "plasma", "dxf", "supplier*", "vendor",
+                        "manufacturer", "step file")  # fmt: skip
+    if more or not kept:
+        kept.append(("files", "words for files of what is there"))
+    return kept
 
 
 _ROUTES = {
@@ -2060,6 +2486,8 @@ _ROUTES = {
     "mesh_to_solid": _route_mesh_to_solid,
     "editable": _route_editable,
     "edit": _route_edit,
+    "outline": _route_outline,
+    "wish": _route_wish,
     "new_part": _route_new_part,
     "plastic": _route_plastic,
     "sheet": _route_sheet,
@@ -2068,6 +2496,7 @@ _ROUTES = {
     "print": _route_print,
     "cnc": _route_cnc,
     "drawing": _route_drawing,
+    "files": _route_files,
     "animation": _route_animation,
     "inspect": _route_inspect,
 }
@@ -2126,11 +2555,24 @@ def in_inches(request):
     )
 
 
+def red_words(facts):
+    """ "1 step is red: Fillet1 (its edges are gone)..." or None."""
+    red = (facts or {}).get("red") or []
+    if not red:
+        return None
+    names = ", ".join(r.get("name") or r.get("id") or "?" for r in red[:4])
+    return (
+        "%d step%s red (%s): what comes after shows its last good shape, not the present one. "
+        "Repair that first (get_step says why)."
+        % (len(red), " is" if len(red) == 1 else "s are", names)
+    )
+
+
 def plan(request, facts=None, target=None, tools=None):
     """The approach for a request (module docstring). Never raises for odd input."""
     facts = dict(facts or {})
     text = normalise(request)
-    goals = _detect(text, facts, target)
+    goals = _handed_over(_detect(text, facts, target), text, facts)
     parts = []
     notes = []
     for goal, _why in goals:
@@ -2138,6 +2580,8 @@ def plan(request, facts=None, target=None, tools=None):
         if part is not None:
             part["id"] = goal
             parts.append(part)
+    if parts and _their_file(text, facts):
+        _file_first(parts[0]["steps"])
     if not parts:
         single = _route_single(text, facts, target, tools)
         if single is not None:
@@ -2152,6 +2596,10 @@ def plan(request, facts=None, target=None, tools=None):
             "(inspect_design), find tools by goal (list_tools with goal), and ask the person."
         )
         parts.append(part)
+    unsure = not goals and parts[0]["id"] == "inspect"
+    wish = next((p["wish"] for p in parts if p.get("wish")), "")
+    if wish or any(p["id"] in _BUILDS + ("single",) for p in parts):
+        notes += everyday.know(text, wish)
     not_here = [sentence for words, sentence in UNAVAILABLE if has(text, *words)]
     if not not_here and _HEAT.search(text) and _HEAT_ASKED.search(text):
         not_here.append(next(s for words, s in UNAVAILABLE if "thermal" in words))
@@ -2175,7 +2623,7 @@ def plan(request, facts=None, target=None, tools=None):
                 missing.append(tool)
                 continue
             key = (tool, repr(sorted((step.get("args") or {}).items())))
-            if key in seen and tool not in ("check_design", "compare_to_reference"):
+            if key in seen and tool not in REPEATED:
                 continue
             seen.add(key)
             row = {"step": len(route) + 1, "tool": tool, "why": step["why"]}
@@ -2214,6 +2662,8 @@ def plan(request, facts=None, target=None, tools=None):
         )
     if in_inches(request):
         notes.append(INCH_NOTE)
+    if red_words(facts):
+        notes.insert(0, red_words(facts))
     for part in parts:
         for line in part.get("notes") or []:
             if line not in notes:
@@ -2226,6 +2676,8 @@ def plan(request, facts=None, target=None, tools=None):
     if "run_steps" in (tools or {}) and any(p["id"] in _BUILDS for p in parts):
         notes.insert(0, TOGETHER)
     single = len(parts) == 1 and parts[0].get("single")
+    if facts.get("design") is False and parts[0]["id"] in _NEEDS_A_DESIGN and "open_design" in (tools or {}):
+        notes.insert(0, NOT_OPEN)
     result = {
         "request": str(request or ""),
         "goals": [{"id": p["id"], "goal": p["goal"]} for p in parts],
@@ -2239,12 +2691,12 @@ def plan(request, facts=None, target=None, tools=None):
         "avoid": avoid,
         "notes": notes,
         **({"not_here": not_here} if not_here else {}),
+        **({"unsure": True} if unsure else {}),
     }
     if single:
         result["single_step"] = True
-        also = parts[0].get("also") or []
-        if also:
-            result["also_consider"] = also
+    if len(parts) == 1 and parts[0].get("also"):
+        result["also_consider"] = parts[0]["also"]
     if target:
         result["about"] = {
             k: target[k]
@@ -2257,7 +2709,10 @@ def plan(request, facts=None, target=None, tools=None):
     return result
 
 
-_BUILDS = ("new_part", "plastic", "sheet", "assembly", "edit")
+_NEEDS_A_DESIGN = ("fix", "mesh_to_solid", "editable", "edit", "single", "print", "cnc", "drawing",
+                   "animation", "inspect", "strength")  # fmt: skip
+NOT_OPEN = "No design is open: open_design (or import_file) first, if this is about a file."
+_BUILDS = ("new_part", "outline", "plastic", "sheet", "assembly", "edit", "wish")
 TOGETHER = (
     "Send the steps you already know together: run_steps takes several tool calls in one call "
     "(one answer, one Undo; it says which step failed)."
@@ -2267,7 +2722,7 @@ TOGETHER = (
 def brief(result):
     """The plan as an answer carries it: without what the caller sent, what plan_text says
     before it, and rows that say nothing (each cost the agent characters in every call)."""
-    out = {k: v for k, v in result.items() if k != "request" and v not in ([], None)}
+    out = {k: v for k, v in result.items() if k not in ("request", "unsure") and v not in ([], None)}
     goals = len(result.get("goals") or [])
     rows = []
     for row in result.get("route") or []:
@@ -2296,7 +2751,11 @@ def _questions(parts, text, facts):
         for qid in part.get("questions") or []:
             if qid not in wanted:
                 wanted.append(qid)
-    out = []
+    out = [
+        {"id": qid, "question": question, "default": default}
+        for part in parts
+        for qid, question, default in part.get("asks") or []
+    ]
     for qid in wanted:
         if qid not in QUESTIONS or _answered(qid, text, facts):
             continue
@@ -2367,6 +2826,8 @@ def plan_text(result):
             name += " (if needed)"
         tools.append(name)
     lines = ["Plan: %s%s." % (goals or "look at the design", what)]
+    notes = result.get("notes") or []
+    lines += [n for n in notes if n == NOT_OPEN or " red (" in n]  # (facts, before the advice)
     if result.get("not_here"):  # (before: only among the notes, after the whole route)
         lines.append("Say this to the person first: %s" % " ".join(result["not_here"]))
     if result.get("single_step"):
@@ -2376,18 +2837,29 @@ def plan_text(result):
         )
     elif tools:
         lines.append("Route: %s; %s in all." % (" -> ".join(tools), result["cost"]["about"]))
+        lines.append(
+            "(Guessed from the request's words: where it does not fit them, follow the request.)"
+        )
+    if not result.get("single_step") and result.get("also_consider"):
+        lines.append("Tools whose words fit: %s." % ", ".join(result["also_consider"]))
     asks = result.get("ask_first") or []
     if asks:
         lines.append(
-            "Ask the person first, in one message (%d question%s, with the defaults): %s"
+            "Not said yet: ask the person in one message, or take the default and say so "
+            "(%d question%s): %s"
             % (
                 len(asks),
                 "" if len(asks) == 1 else "s",
                 " ".join("(%d) %s" % (i + 1, q["question"]) for i, q in enumerate(asks)),
             )
         )
+    elif result.get("unsure"):
+        lines.append("Ask what is meant when the design does not tell.")
     else:
-        lines.append("Nothing to ask: the request and the design say enough.")
+        lines.append(
+            "None of the usual questions is open; for a size or place the request leaves open, "
+            "choose and say what you chose."
+        )
     if result["cost"].get("say_first"):
         lines.append(result["cost"]["say_first"])
     nxt = result.get("next")

@@ -63,6 +63,12 @@ class Shapes(unittest.TestCase):
         self.assertEqual(core.straightened((0, 0), (30.0, 5.0), 1.0), (30.0, 5.0))
         self.assertEqual(core.straightened((0, 0), (0.5, 0.5), 1.0), (0.5, 0.5))
 
+    def test_typed_width_and_height(self):
+        corner = core.rect_corner
+        self.assertEqual(corner((10.0, 10.0), (17.0, 4.0)), (17.0, 4.0))
+        self.assertEqual(corner((10.0, 10.0), (17.0, 4.0), 20.0), (30.0, 4.0))
+        self.assertEqual(corner((10.0, 10.0), (3.0, 4.0), 20.0, 8.0), (-10.0, 2.0))
+
     def test_moved(self):
         self.assertEqual(core.moved(SHAPES[0], 1, 2), {"line": [1.0, 2.0, 31.0, 2.0]})
         self.assertEqual(core.moved(SHAPES[2], 1, 2), {"circle": [41.0, 22.0, 5.0]})

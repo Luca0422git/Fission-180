@@ -11,6 +11,7 @@ from . import opacity
 from . import opacity_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
+from .number_box import WholeBox
 
 MENU_TEXT = "Opacity Control"
 CUSTOM_TEXT = "Custom Opacity..."
@@ -96,7 +97,7 @@ class CustomOpacityDialog(QtWidgets.QDialog):
         self.slider.setObjectName("Fission180OpacitySlider")
         self.slider.setRange(0, 100)
         self.slider.setMinimumWidth(220)
-        self.value = QtWidgets.QSpinBox()
+        self.value = WholeBox()
         self.value.setObjectName("Fission180OpacityValue")
         self.value.setRange(0, 100)
         self.value.setSuffix(" %")

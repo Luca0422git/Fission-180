@@ -13,7 +13,7 @@ git apply docs/fission180/dev/patches/29-no-identity-location.patch
 1. A full build with the patch (it changes `Part`, so a patch release cannot carry it), then the normal
    tests on that build.
 2. The boxes that still take only a number (`parameters-and-speed.md`, "Not done").
-3. Tests that already fail on `develop`, found while comparing (last section).
+3. Three checks that fail on `develop` ("Found on the way").
 
 ## What it does
 
@@ -123,7 +123,14 @@ Left: `model_parameters` is read in full before and after every AI change (0.2-0
 - **Fixed: mine, from bc4100287f.** A sketch that had lost its face and got a new one from anywhere but
   Redefine Sketch Plane stayed loose, with its warning. It goes on the new face now; a face taken away altogether
   clears the warning (`sketch_kept.picked`).
-- **Failing on `develop` too** (f314a62aae), not touched: `test_advice_readings_freecad` (expects 26 checks, there
-  are 32), `test_exchange_formats_freecad` (an error stops it after 33 of 39 checks), `test_left_geometry_freecad`
-  (three lofted bends) and, headless, 3 `sketch_autoconstrain` calls, 5 agent checks (the first: "Rail sketch point is not an edge")
-  and 28 AI pages to be recorded again.
+- **The failures in the table** (4 checks, 37 lines) were on `develop` (f314a62aae) too, for the same reasons. The
+  newer `develop` merged here has fixed them.
+- **Failing on the newer `develop` too**, not touched: two headless `inspect_design` calls (`'Part.Solid' object has
+  no attribute 'ancestorsOfShape'`) and one rebuild check (the forged lever's base).
+
+## Tests run after the last merge of `develop`
+
+On the stock test app, without the patch: 391 unit tests OK; headless AI tools 1,204 calls with the 2 failures above, docs and agent
+0 failed, rebuild 1 failed (above), recognize 0 failed; six scenarios passed (params_text, params_more_boxes,
+timeline_undo_hunt, plastic2_advice, combine_used_up_browser, gaps_picks_kept). The comparison with and without the
+patch was made **before** that merge and not repeated. The patch file still applies.

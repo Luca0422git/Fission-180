@@ -43,8 +43,9 @@ _EXPRESSIONS = kit.free_object(
     "{field: formula}: a parameter or formula typed in a field (it keeps driving it)"
 )
 _PLANE_OR_FACE = either(
-    '"XY" | "XZ" | "YZ" (an origin plane of the current body) or '
-    '{"face": selector} (a flat face of the part, as clicked)'
+    '"XY" | "XZ" | "YZ" (an origin plane of the current body), '
+    '{"face": selector} (a flat face of the part, as clicked) or {"construct": id} (a '
+    "construction plane)"
 )
 _PROFILE_DOC = (
     "profile: a sketch id (its one area; a sketch with several areas is taken whole), with "
@@ -126,6 +127,12 @@ define(
             "twist": angle("twist angle", default=0),
             "orientation": enum(["perpendicular", "parallel"], default="perpendicular"),
             "scaling": enum(["scale", "stretch", "none"], "type rail", default="scale"),
+            "rail_extent": enum(
+                ["perpendicular", "full"],
+                "type rail, a rail shorter than the path: perpendicular ends square to the path "
+                "where the rail ends, full goes on to the path's end",
+                default="perpendicular",
+            ),
             "operation": _OPERATION_AUTO,
             "bodies": _BODIES,
             "expressions": _EXPRESSIONS,
@@ -414,7 +421,7 @@ def _extra_primitive(args, problems):
         if key not in allowed:
             problems.append("%s is not a field of a %s" % (key, kind))
     if "plane" in args:
-        kit.check_plane_or_face(args["plane"], "plane", problems)
+        kit.check_plane_or_face(args["plane"], "plane", problems, allow_construct=True)
     for key in ("sx", "sy"):
         if key in args and args[key] not in (1, -1):
             problems.append("%s must be 1 or -1 (the side the box goes to)" % key)
@@ -425,8 +432,9 @@ define(
     "Box / Cylinder / Sphere / Torus",
     "create",
     "SOLID > CREATE > Box, Cylinder, Sphere, Torus",
-    "Make a box, cylinder, sphere or torus (Fusion's primitives) on an origin plane or a flat "
-    "face, in that plane's own x / y frame. box: x, y (first corner), length, width, height "
+    "Make a box, cylinder, sphere or torus (Fusion's primitives) on an origin plane, a flat "
+    "face or a construction plane, in that plane's own x / y frame; offset starts it that far "
+    "above (a minus: below) the plane. box: x, y (first corner), length, width, height "
     "(signed: a negative height goes below the plane), sx / sy (+1 / -1: the side the box "
     "goes to); cylinder: x, y (centre), diameter, height; sphere: x, y, diameter; torus: x, "
     "y, inner_diameter, torus_diameter, position inside | center | outside. operation auto "
@@ -440,6 +448,7 @@ define(
             "plane": _PLANE_OR_FACE,
             "x": length("x in the plane", default=0),
             "y": length("y in the plane", default=0),
+            "offset": length("starts this far above the plane, below it with a minus", default=0),
             "sx": integer("+1 / -1", default=1),
             "sy": integer("+1 / -1", default=1),
             "length": length("box length (x)"),
@@ -477,13 +486,17 @@ define(
             },
             "a boss on the top face",
         ),
+        example(
+            {"kind": "box", "offset": 30, "length": 20, "width": 20, "height": 5},
+            "a 5 mm plate, 30 mm above the ground plane",
+        ),
     ],
 )
 
 
 def _extra_coil(args, problems):
     if "plane" in args:
-        kit.check_plane_or_face(args["plane"], "plane", problems)
+        kit.check_plane_or_face(args["plane"], "plane", problems, allow_construct=True)
 
 
 define(
@@ -589,7 +602,7 @@ define(
 
 def _extra_gear(args, problems):
     if "plane" in args:
-        kit.check_plane_or_face(args["plane"], "plane", problems)
+        kit.check_plane_or_face(args["plane"], "plane", problems, allow_construct=True)
 
 
 define(

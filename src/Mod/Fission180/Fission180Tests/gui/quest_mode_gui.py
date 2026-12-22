@@ -163,6 +163,7 @@ from PySide import QtCore, QtWidgets  # noqa: E402
 
 from Fission180Tests.gui import harness as h  # noqa: E402
 from Fission180Tests.gui import quest_hunt_steps  # noqa: E402
+from Fission180Tests.gui import quest_shaky_steps  # noqa: E402
 from Fission180Tests.gui import quest_journey_steps  # noqa: E402
 
 S = {"paints": 0, "xr": None}
@@ -268,7 +269,7 @@ def o_designs():
             and versions_ui.QUEST_DESIGNS_FOLDER is None, folder)
     notices = quest_android.status()["notices"]
     h.check("O ... with a notice that says how to give the access",
-            len(notices) == 1 and "All files access" in notices[0] and "appops" in notices[0], notices)
+            len(notices) == 1 and "All files access" in notices[0] and "adb" not in notices[0], notices)
     said = h.new_errors()  # (expected here: taken so the step's own error check does not count it)
     h.check("O ... and one report line (a warning)", len(said) == 1
             and "designs are saved in the app's own folder" in said[0], said)
@@ -2174,8 +2175,13 @@ def _polled():
     """Both panels' polls have looked at the design as it is now (their gates hold its key)."""
     from fission180 import doc_epoch
 
+    browser, timeline = _x_panels()
     key = doc_epoch.key()
-    return key is not None and all(w._gate.key == key for w in _x_panels())
+    return (
+        key is not None
+        and browser._gate.key == key
+        and timeline._gate.key == doc_epoch.key(eyes=False)
+    )
 
 
 p_closed.done = _polled
@@ -2604,7 +2610,10 @@ STEPS = [a_at_start, b_windows, o_designs, n_no_vr, n_screen, c_vr, c_running, n
          n_export_seen, n_print_open, n_print_seen, n_print_saved, n_folders,
          n_folders_said]
 STEPS += quest_journey_steps.STEPS  # (the Quest journey, in a design of its own)
-STEPS += quest_hunt_steps.STEPS  # (last: what the bug hunt of 2026-12-21 found)
+STEPS += quest_hunt_steps.STEPS  # (what the bug hunt of 2026-12-21 found)
+STEPS += quest_shaky_steps.STEPS  # (last: sketching with a hand that shakes)
 if os.environ.get("FISSION180_QUEST_ONLY") == "hunt":  # (while working on them)
     STEPS = [c_vr] + quest_hunt_steps.STEPS
+if os.environ.get("FISSION180_QUEST_ONLY") == "shaky":
+    STEPS = [c_vr] + quest_shaky_steps.STEPS
 h.run("quest_mode", STEPS, paced_by="state")

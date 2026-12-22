@@ -50,7 +50,7 @@ Exported 5 files to /home/me/fission180/plate-export (3mf, obj, readme, step, st
 {"folder":"/home/me/fission180/plate-export",
 "files":{"step":{"file":"/home/me/fission180/plate-export/Example.step","bytes":6805},
 "stl":{"file":"/home/me/fission180/plate-export/Example.stl","bytes":684},
-"3mf":{"file":"/home/me/fission180/plate-export/Example.3mf","bytes":1116},
+"3mf":{"file":"/home/me/fission180/plate-export/Example.3mf","bytes":1117},
 "obj":{"file":"/home/me/fission180/plate-export/Example.obj","bytes":873},
 "readme":{"file":"/home/me/fission180/plate-export/README.txt","bytes":601}},
 "bodies":["Body1"],

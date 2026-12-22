@@ -45,6 +45,7 @@ DIMENSION_TYPES = (
     "ordinate",
     "baseline",
     "chain",
+    "auto",
 )
 ANNOTATION_KINDS = (
     "text",
@@ -98,7 +99,8 @@ PRECISIONS += ("0.1234567", "0.12345678")
 # (drawing_settings.py: the AI's words for a drawing's Document Settings)
 DOCUMENT_KEYS = ("text_height", "line_width", "projection", "precision", "angular_precision")
 DOCUMENT_KEYS += ("leading_zeros", "trailing_zeros", "show_units", "alternate_units")
-DOCUMENT_KEYS += ("alternate_precision",)
+DOCUMENT_KEYS += ("alternate_precision", "inch_fractions", "dimension_text")
+FRACTIONS = ("off", "1/2", "1/4", "1/8", "1/16", "1/32", "1/64")
 
 
 def _value_schema():
@@ -160,6 +162,8 @@ def _extra_create(args, problems):
     given = [k for k in ("bodies", "flat_pattern", "contents") if k in args]
     if len(given) > 1:
         problems.append("give one of bodies, flat_pattern or contents")
+    if args.get("dimensions") and args.get("base_view") == "Home":
+        problems.append("dimensions need a base view that is not isometric")
     if args.get("automatic") and ("projected" in args or "at" in args):
         problems.append("automatic lays out its own views: leave out projected and at")
 
@@ -170,15 +174,16 @@ define(
     "drawing",
     "File > New Drawing > From Design / From Animation",
     "Make a 2D drawing of the design, kept in the design and updated with it. What it shows: "
-    "bodies (step ids; default every visible body), contents full_assembly (every body, also "
-    "ones made later), flat_pattern (a sheet metal body or its flat pattern: drawn from the "
-    "top, for bend_table / bend_note) or storyboard (From Animation: the views show that "
-    "storyboard's end, exploded). standard ISO | ASME, sheet (A4..A0 ISO, A..E ASME), units "
-    "mm | in, title_block. automatic true: base Front, Top, Right and an isometric laid out at "
-    "the largest standard scale that fits. Else a base view (base_view orientation, at [x, y] "
-    "sheet mm, scale, style) and projected views (Top, Right, FrontTopRight...). Answers the "
-    "ids and the scale. Slow on big designs: TechDraw works out each view's hidden lines, "
-    "about 15 s a view of a 1,000-face assembly (draw only the bodies needed).",
+    "bodies (default every visible body), contents full_assembly (every body, also ones made "
+    "later), flat_pattern (a sheet metal body, from the top, for bend_table / bend_note) or "
+    "storyboard (that storyboard's end, exploded). standard ISO | ASME, sheet (A4..A0 ISO, "
+    "A..E ASME), units mm | in, title_block. automatic true: base Front, Top, Right and an "
+    "isometric at the largest standard scale that fits. Else a base view (base_view, at [x, y] "
+    "sheet mm, scale, style) and projected views (Top, Right, FrontTopRight...). parts_list "
+    "true: the parts list with balloons; dimensions true: the sizes a workshop needs (as "
+    "add_drawing_dimension type auto; for one part, not an assembly). Answers the ids and the "
+    "scale. Slow on big designs: about 15 s a view of a 1,000-face assembly (draw only the "
+    "bodies needed).",
     schema(
         {
             "bodies": kit.step_ids("the bodies to draw (default: every visible body)"),
@@ -200,6 +205,8 @@ define(
             "scale": positive("view scale, 0.5 for 1:2 (default: fits the sheet)"),
             "style": enum(STYLES, default="Visible and Hidden Edges"),
             "projected": array(enum(PROJECTED), "projected views to add"),
+            "parts_list": boolean("the parts list with balloons, where there is room"),
+            "dimensions": boolean("the sizes a workshop needs, on every view"),
         },
     ),
     extra=_extra_create,
@@ -414,9 +421,9 @@ define(
     "drawing",
     "DRAWING > MODIFY > Move / Rotate / Delete (and Delete of a drawing in the browser)",
     "kind move: items (views, the parts list or bend table, text notes, balloons, symbols "
-    "and dimensions' text) by [dx, dy] mm on the sheet, or one item to [x, y]; a view takes "
-    "its dimensions, marks and balloons along, a projected view slides along its line from "
-    "its parent. kind rotate: views by angle degrees, counter-clockwise about their middle. "
+    "and dimensions' text) by [dx, dy] mm on the sheet, or one item to [x, y] (a view's middle; "
+    "a note's place as at gave it); a view takes its dimensions, marks, balloons and the views "
+    "projected from it along, a projected view slides along its line from its parent. kind rotate: views by angle degrees, counter-clockwise about their middle. "
     "kind delete: the items (a view takes its dimensions, balloons, sections, details and "
     "projected views with it; a broken view brings back the view it stood in for; a "
     "drawing's id deletes the whole drawing, every sheet). Ids from get_drawing. One undo "
@@ -445,6 +452,11 @@ define(
 
 def _extra_title(args, problems):
     values = args.get("values")
+    if not any(key in args for key in ("values", "fields", "logo")):
+        problems.append("give values, fields or logo")
+    for key, value in (args.get("fields") or {}).items():
+        if not isinstance(value, str):
+            problems.append("fields.%s must be text" % key)
     if isinstance(values, dict):
         if not values:
             problems.append("values needs at least one field")
@@ -466,13 +478,16 @@ define(
     "Description, Material, DrawnBy, Date, CheckedBy, ApprovedBy, Scale, Size, Sheet, Units, "
     "Revision. Fission 180 fills Title, PartNumber, Material, Scale, Size, Sheet and Units from "
     "the design until a field is typed: a typed field keeps its text on every sheet of the "
-    "drawing. A sheet made with title_block false has none (refused).",
+    "drawing. fields {name: text} fills fields a person added in Title Block Layout; logo puts a "
+    "picture file of theirs in every title block. A sheet made with title_block false has none "
+    "(refused).",
     schema(
         {
             "drawing": step_id("the drawing or one of its sheets (default: the newest)"),
             "values": kit.free_object('{field: text}, e.g. {"Description": "Bracket"}'),
+            "fields": kit.free_object('a person\'s own fields, e.g. {"Project": "P-42"}'),
+            "logo": string('full path of a picture (PNG, JPEG...); "" takes the logo out'),
         },
-        ["values"],
     ),
     extra=_extra_title,
     needs=("drawing",),
@@ -513,7 +528,9 @@ define(
     "DRAWING > the Sheet Bar (+, right-click a sheet: New Sheet, Rename, Delete, Move, Sheet "
     "Settings, Document Settings)",
     "A drawing's sheets: action add (a new empty sheet with the same size, standard and "
-    "title block: at the end, or at index; it numbers its title block 2 / 2...), rename "
+    "title block: at the end, or at index, called name; it numbers its title block 2 / 2...; "
+    "with bodies it gets their automatic views, with dimensions true also their sizes: one "
+    "call per part makes the workshop's sheets), rename "
     "(name), move (to index, 0 = first) or delete (the sheet and everything on it; the last "
     "sheet of a drawing stays: delete the drawing with modify_drawing) or settings (standard "
     "and / or sheet, the size of that one sheet; its views stay in place) or document_settings "
@@ -527,12 +544,16 @@ define(
             "drawing": step_id("the drawing (add) or the sheet (rename, move, delete, settings)"),
             "standard": enum(["ISO", "ASME"], "settings: this sheet's standard"),
             "sheet": string("settings: this sheet's size, A4..A0 (ISO) or A..E (ASME)"),
-            "name": string("rename: the sheet's new name"),
+            "name": string("the sheet's name (add, rename)"),
+            "bodies": kit.step_ids("add: the parts the new sheet shows"),
+            "dimensions": boolean("add with bodies: the sizes a workshop needs"),
             "index": integer("add / move: its place, 0 = first", minimum=0),
             "text_height": positive("notes, dimensions and symbols, mm (3.5)"),
             "line_width": positive("visible edges, mm (0.5); thin lines are half"),
             "projection": enum(["first_angle", "third_angle", "by_standard"]),
             "precision": enum(PRECISIONS, "every length's decimals"),
+            "inch_fractions": enum(FRACTIONS, "an inch drawing's lengths as 1 3/8"),
+            "dimension_text": enum(["by_standard", "aligned", "level"], "ISO / ASME way"),
             "angular_precision": enum(PRECISIONS, "every angle's decimals"),
             **_value_schema(),
         },
@@ -545,6 +566,10 @@ define(
     examples=[
         example({"action": "add"}, "a second sheet for the details"),
         example(
+            {"action": "add", "name": "Arm", "bodies": ["Extrude1"], "dimensions": True},
+            "a sheet with one part, drawn and dimensioned",
+        ),
+        example(
             {"action": "settings", "drawing": "Drawing001", "sheet": "A4"}, "that sheet as an A4"
         ),
     ],
@@ -555,7 +580,10 @@ define(
 def _extra_dimension(args, problems):
     kind = args.get("type")
     picks = args.get("picks") or []
-    if kind in ("ordinate", "baseline", "chain"):
+    if kind == "auto":
+        if picks:
+            problems.append("auto finds the sizes itself: leave out picks")
+    elif kind in ("ordinate", "baseline", "chain"):
         if not picks:
             problems.append("%s needs picks: the points to dimension" % kind)
     elif not 1 <= len(picks) <= 2:
@@ -587,15 +615,16 @@ define(
     "DRAWING > DIMENSIONS > Dimension, Linear, Aligned, Angular, Radius, Diameter, Arc "
     "Length, Ordinate, Baseline, Chain",
     "Dimension a drawing view. Without type, as Fusion's Dimension command infers it from "
-    "picks: one line (its length), one circle (diameter) or arc (radius), two lines / points "
+    "picks: one line (length), one circle (diameter) or arc (radius), two lines / points "
     "(distance or angle). type forces linear, aligned, radius, diameter, angular, or: "
-    "arc_length (picks: one arc); ordinate (origin: the 0 point, picks: the points, axis x | "
-    "y | both, at: [x, y] sheet mm the values' lines go through); baseline / chain (from: a "
-    "horizontal or vertical dimension's id, picks: more points; baseline measures each from "
-    "that dimension's start, stacked 8 mm apart, chain each from the one before). A pick is "
-    "{kind: line | circle | arc | vertex, near: [x, y] in the view's own mm (get_drawing "
-    "edges), radius}; a circle given as a point is its centre. at: the text on the sheet. "
-    "Isometric views cannot be dimensioned. Answers each value.",
+    "arc_length (one arc); ordinate (origin: the 0 point, picks: the points, axis x | y | "
+    "both, at: where the values stand); baseline / chain (from: a "
+    "horizontal or vertical dimension's id, picks: more points; baseline: each from its "
+    "start, 8 mm apart, chain: each from the one before); auto (no picks): every step "
+    "and hole position from the view's corner, each hole and round once with its count "
+    "(4x ⌀6): all a workshop needs. A pick is {kind: line | circle | arc | vertex, near: "
+    "[x, y] in the view's own mm (get_drawing edges), radius}; a circle given as a point is "
+    "its centre. at: the text on the sheet. Not on isometric views. Answers each value.",
     schema(
         {
             "view": step_id("the view"),
@@ -610,8 +639,7 @@ define(
             "axis": enum(["x", "y", "both"], "ordinate: which values", default="both"),
             "from": step_id("baseline / chain: the dimension to go on from"),
             "at": kit.numbers(2, "text position (ordinate: the values' lines) %s" % SHEET_MM),
-        },
-        ["picks"],
+        }
     ),
     extra=_extra_dimension,
     needs=("drawing",),
@@ -714,7 +742,9 @@ def _extra_annotation(args, problems):
         problems.append("%s needs text" % kind)
     if (kind == "sketch") != ("shapes" in args):
         problems.append("sketch needs shapes (and only sketch takes them)")
-    on_the_sheet = ("text", "sketch", "revision_table", "configuration_table", None)
+    # (bends are of one view most often: the only one is taken, drawing_actions._only_view)
+    on_the_sheet = ("text", "sketch", "parts_list", "revision_table", "configuration_table", None)
+    on_the_sheet += ("bend_table", "bend_note", "center_marks")
     if kind not in on_the_sheet and "view" not in args:
         problems.append("%s needs view" % kind)
     if kind == "leader" and "pick" not in args:
@@ -748,10 +778,10 @@ define(
     "the holes: tag, X, Y, size of each; origin: the 0 corner, default bottom left), "
     "revision_table (revisions: [{description, by, date}] are added; one a sheet), "
     "configuration_table (a row for each configuration of the design), bend_note (a "
-    "flat pattern view: along bends, default all), parts_list (the view's components, with "
-    "balloons), bend_table (a flat pattern view), balloon (view, component: part number or body "
-    "id), center_marks (on every circle without one) or sketch (shapes of your own on the sheet, "
-    "or in a view's own mm with view). at: a table's top-left corner. Notes and tables follow the "
+    "flat pattern view: along bends, default all), parts_list (with balloons; view: default "
+    "the base view), bend_table (a flat pattern view), balloon (view, component: part number or "
+    "body id), center_marks (on every circle) or sketch (your own shapes on the sheet, or in a "
+    "view's own mm with view). at: a table's top-left corner. Notes and tables follow the "
     "design. Answers the ids.",
     schema(
         {

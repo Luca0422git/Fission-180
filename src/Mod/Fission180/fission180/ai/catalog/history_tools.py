@@ -4,6 +4,7 @@
 
 from . import kit
 from .kit import (
+    array,
     boolean,
     enum,
     integer,
@@ -74,9 +75,9 @@ define(
     "hardware, emboss, thread, surface, combine, split, move, align, construction planes...; "
     "sheet metal flange: height, angle, distance, position, datum, width_type...; bend, hem, "
     "corner closure, lofted flange, snap fit, lip, surface modify: the options get_step "
-    "lists). "
+    "lists; joint: limits {angle: {min, max, rest}, slide: {...}}, offset, angle, flip). "
     "A fillet or chamfer also takes add_edges / add_faces (more edges); a sketch takes plane "
-    "(XY, XZ, YZ, a construction plane's id or \"Extrude1.Face6\"). The steps after it "
+    "(XY, XZ, YZ, a construction plane's id or \"Extrude1.Face6\"), offset (mm off it). The steps after it "
     "update and keep their faces and edges; steps that break are named in the answer. An "
     "option name the step does not have is refused with the names it has (get_step's values "
     "spellings, like Radius, are taken too; a shell takes thickness); an edit that changes "
@@ -85,6 +86,8 @@ define(
     schema(
         {
             "step": step_id("the step to change"),
+            "keep_through": boolean("holes and cuts that went through still do", default=False),
+            "also": array(step_id("a step"), "more steps of its kind that get the same set"),
             "set": kit.free_object("{option: value}"),
             "add_edges": kit.selector("fillet / chamfer: more edges", "edges"),
             "add_faces": kit.selector("fillet / chamfer: every edge around more faces"),
@@ -446,15 +449,37 @@ define(
     needs=(),
     examples=[example({"design": "Bracket"}, "work on Bracket")],
 )
+define(
+    "find_design",
+    "Find design",
+    "document",
+    "UTILITIES > Find Design (or right-click the component or the Derive)",
+    "Designs the active one inserts or derives from whose file is not where it was (moved or "
+    "renamed outside Fission 180; list_designs shows them as designs_not_found). Without path: "
+    "lists them with the files each may be now (same_file: the very bytes it had). With path: "
+    "the parts that used the missing design follow that file from now on, as one Undo step; a "
+    "file that is another design is refused.",
+    schema(
+        {
+            "missing": string("which one, when several are missing: its name or its old path"),
+            "path": string("full path of the design file it is now"),
+        }
+    ),
+    title_fn=lambda a: "AI: Find design",
+    examples=[
+        example({}, "what is missing, and where it may be"),
+        example({"missing": "Wheel", "path": "/home/me/parts/Wheel.FCStd"}, "Wheel is there now"),
+    ],
+)
 
 
 def _extra_import(args, problems):
     path = args.get("path")
     if isinstance(path, str) and not path.lower().endswith(
-        (".step", ".stp", ".igs", ".iges", ".sat", ".stl", ".obj", ".3mf", ".fbx", ".usdz")
+        (".step", ".stp", ".igs", ".iges", ".sat", ".stl", ".obj", ".3mf", ".ply", ".fbx", ".usdz")
         + (".usda", ".usdc", ".usd", ".dxf", ".dwg", ".fcstd")
     ):
-        problems.append("path must be STEP, IGES, SAT, STL, OBJ, 3MF, FBX, USD, DXF, DWG or FCStd")
+        problems.append("path must be STEP, IGES, SAT, STL, OBJ, 3MF, PLY, FBX, USD, DXF, DWG or FCStd")
     if "sketch_plane" in args and not str(path).lower().endswith((".dxf", ".dwg")):
         problems.append("sketch_plane is only used for DXF and DWG files")
 
@@ -465,7 +490,7 @@ define(
     "import_export",
     "INSERT > Insert Mesh / Insert DXF / Insert STEP, and Insert into Current Design",
     "Bring a file into the active design: STEP / IGES (one component with the file's "
-    "structure, its bodies and colours), SAT (flat-faced bodies), STL / OBJ / 3MF / FBX / USD "
+    "structure, its bodies and colours), SAT (flat-faced bodies), STL / OBJ / 3MF / PLY / FBX / USD "
     "(a mesh body; unit: the file's "
     "unit; a 3MF, FBX or USD comes in at the unit it names), DXF or DWG (DWG with a free converter installed; its curves into a new sketch on sketch_plane XY | XZ | YZ, ready to "
     "extrude; a DXF that declares its unit keeps it, a unit-less one counts in unit, else "
@@ -520,6 +545,62 @@ define(
     changes=False,
     needs=("design", "gui"),
     examples=[example({"orientation": "top"}, "look from the top, fitted")],
+)
+LOOK = {
+    "visual_style": enum(
+        [
+            "Shaded",
+            "Shaded with Hidden Edges",
+            "Shaded with Visible Edges Only",
+            "Wireframe",
+            "Wireframe with Hidden Edges",
+            "Wireframe with Visible Edges Only",
+        ]
+    ),
+    "environment": enum(
+        [
+            "Theme",
+            "Photo Booth",
+            "River Rubicon",
+            "Dark Sky",
+            "Infinity Pool",
+            "Grey Room",
+            "Tranquility Blue",
+            "Cool Light",
+            "Rim Highlights",
+            "Soft Light",
+            "Sharp Highlights",
+            "Warm Light",
+        ],
+    ),
+    "effects": array(
+        enum(
+            [
+                "ground_plane",
+                "ground_shadow",
+                "ground_reflection",
+                "object_shadow",
+                "ambient_occlusion",
+                "anti_aliasing",
+            ]
+        ),
+        description="the others off",
+    ),
+}
+define(
+    "display_settings",
+    "Display settings",
+    "view",
+    "NAVIGATION BAR > Display Settings (Visual Style, Environment, Effects)",
+    "How the 3D views look, remembered. Only what is given changes; {}: what is set, what this "
+    "card cannot draw. One picture only: render's look.",
+    schema(LOOK),
+    changes=False,
+    needs=("design", "gui"),
+    examples=[
+        example({"visual_style": "Shaded with Hidden Edges"}, "show the hidden edges dashed"),
+        example({"environment": "Photo Booth", "effects": ["object_shadow", "anti_aliasing"]}, "a nicer view"),
+    ],
 )
 define(
     "get_view",

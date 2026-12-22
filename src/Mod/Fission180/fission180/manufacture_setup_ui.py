@@ -101,6 +101,34 @@ class SetupPanel(panels.CamPanel):
     def _setup_tab(self, opts):
         form = self._page("Setup")
         wcs = opts["wcs"]
+        machine = opts["machine"]
+        form.addRow(
+            "Machine",
+            self.choice(
+                "machine",
+                [(row[1], row[0]) for row in core.MACHINES],
+                machine["kind"],
+                "The machine this setup runs on: the speeds of the tools you pick stay in its "
+                "reach, and an operation that asks for more says so",
+            ),
+        )
+        self.machine_rows = []
+        for key, title, suffix, tip in (
+            ("min_spindle", "Slowest Spindle Speed", " rpm", "0: no limit"),
+            ("max_spindle", "Fastest Spindle Speed", " rpm", "0: no limit"),
+            (
+                "max_feed",
+                "Fastest Feedrate",
+                " mm/min",
+                "The fastest it moves while cutting; 0: no limit",
+            ),
+        ):
+            label = QtWidgets.QLabel(title)
+            field = self.plain_number(
+                key, int(machine[key]), 0, 200000, step=100, suffix=suffix, tip=tip
+            )
+            form.addRow(label, field)
+            self.machine_rows.append((label, field))
         form.addRow(
             "Operation Type",
             self.choice(
@@ -255,6 +283,9 @@ class SetupPanel(panels.CamPanel):
         )
 
     def _show_rows(self):
+        for label, field in self.machine_rows:
+            label.setVisible(bool(self.value("machine")))
+            field.setVisible(bool(self.value("machine")))
         orientation = self.value("orientation")
         picked = orientation != "model"
         titles = PICK_TITLES.get(orientation, ("Z Axis", "X Axis"))
@@ -299,6 +330,10 @@ class SetupPanel(panels.CamPanel):
                 widget.setVisible(show[group])
 
     def fields_changed(self, key):
+        if key == "machine":
+            usual = {row[0]: row[2:] for row in core.MACHINES}[self.value("machine")]
+            for name, value in zip(core.MACHINE_KEYS, usual):
+                self.put(name, int(value))
         self._show_rows()
         # the box a choice needs becomes the blue one (Fusion moves on to the next pick)
         if key == "orientation" and self.value("orientation") != "model":
@@ -376,6 +411,10 @@ class SetupPanel(panels.CamPanel):
             "stock": stock,
             "wcs": wcs,
             "post": post,
+            "machine": dict(
+                {key: float(self.value(key)) for key in core.MACHINE_KEYS},
+                kind=self.value("machine"),
+            ),
         }
 
     def apply(self):
