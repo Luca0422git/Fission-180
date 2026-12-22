@@ -83,7 +83,9 @@ A person sees the same sentences in the timeline. The second row went wrong only
 - unit with FreeCAD (AI, sketch, hole, timeline, pattern, pipe...): 52 files, 114 tests OK
 - 34 more headless checks that draw through the AI or read messages: 0 BAD
 - GUI scenarios, PASS: ai_design_sketch, ai_sketch_open, ai_undo_steps, fillet, hole_sketch, sweep_menu_timeline,
-  timeline_browser, timeline_hunt_fixes, timeline_hunt_gaps, lost_references_edit. The others were not run.
+  timeline_browser, timeline_hunt_fixes, timeline_hunt_gaps, lost_references_edit, patterns_two_directions. The
+  others were not run. (timeline_hunt_gaps, ai_undo_steps, ai_sketch_open, lost_references_edit and
+  patterns_two_directions on the final code, the rest before `keep_through`.)
 - Old check changed: `lost_references_edit` expected "pick them again"; it now expects the edge's place and "pick it
   again". `tool_results.json` recorded again.
 
