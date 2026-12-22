@@ -279,6 +279,20 @@ def smooth():
     h.shot("4-anti-aliasing")
 
 
+def preference():
+    """Preferences > Graphics > Anti-aliasing is the same setting, and works at once too."""
+    from fission180 import preferences_ui
+
+    h.view_drawn()
+    h.check("off: the steps are back", tones() == st["tones"], (tones(), st["tones"]))
+    h.check("no restart asked", preferences_ui.save({"anti_aliasing": 4}) == [])
+    h.settle()
+    h.view_drawn()
+    h.check("8x from Preferences: smooth, and ticked in the menu",
+            tones() > 2 * st["tones"] and ui().anti_aliasing_on(), tones())
+    preferences_ui.save({"anti_aliasing": 0})
+
+
 def jagged():
     h.view_drawn()
     h.check("off again: the steps are back", tones() == st["tones"], (tones(), st["tones"]))
@@ -407,6 +421,7 @@ h.run(
         pick("Anti-Aliasing"),
         smooth,
         pick("Anti-Aliasing"),
+        preference,
         jagged,
         pick("Warm Light", "Environment", "Warm Light"),
         warm,

@@ -28,7 +28,7 @@ import time
 import FreeCAD as App
 
 from . import lighting_core as core
-from . import log, warn
+from . import warn
 from .compat import QtCore
 
 LIGHTS_NAME = "Fission180Lights"
@@ -768,11 +768,3 @@ def state(view):
         "frames": look.frames,
         "shadows_drawn": look.painter.shadows_drawn if look.painter is not None else 0,
     }
-
-
-def say_refused():
-    """A line for the person who switches an effect on that this computer cannot draw."""
-    why = refused()
-    if why:
-        log("effects not drawn: %s" % why)
-    return why

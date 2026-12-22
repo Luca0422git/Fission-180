@@ -643,8 +643,9 @@ OPTIONS = [
         (VIEW, "Int", "AntiAliasing"),
         group="Display",
         choices=[(v, label, True, "") for v, label in ANTI_ALIASING],
-        tip="Smoother edges; used by 3D views opened after the change.",
-        restart=True,
+        tip="Smoother edges (the same as Display Settings > Effects > Anti-Aliasing). On a "
+        "slow graphics card they rest while the view turns.",
+        apply="display",
     ),
     _option(
         "transparency",
