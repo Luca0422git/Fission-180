@@ -72,7 +72,7 @@ On FreeCAD 1.1.4, `origin/develop` merged (nothing new had come in):
   `joints2_drag` 80, `replay_14_strandbeest`, `replay_15_gear_train`, `replay_16_robotic_hand`, `vex_robot`).
   Not run: the other scenarios (drawings, simulation, VR, most sketch ones).
 - `check_waits`: 0 fixed waits.
-- `--only headless`: HEADLESS
+- `--only headless`: `1121 calls, 0 failed, 225 tools called, 0 missing`; documentation examples `260 items, 0 failed, 1985 calls`; agent, Auto Timeline and recognition 0 failed.
 
 ## Change list
 
