@@ -1268,19 +1268,19 @@ class Legend(QtWidgets.QFrame):
             self.verdict_label.setVisible(bool(verdict))
             if verdict:
                 state, text = verdict
-                colour = {"below": "#ff8a80", "meets": "#ffd666", "above": "#8cc4ff"}.get(
+                colour = {"doubt": "#ff8a80", "below": "#ff8a80", "meets": "#ffd666", "above": "#8cc4ff"}.get(
                     state, "#c3cad4"
                 )
                 # Neon Lights: the look's colour for the verdict (Dark's literal stays in the
                 # sheet, so leaving Neon Lights with the results open gives Dark's back)
-                role = {"below": "alert", "meets": "secondary_hot", "above": "secondary"}.get(
+                role = {"doubt": "alert", "below": "alert", "meets": "secondary_hot", "above": "secondary"}.get(
                     state, "text_dim"
                 )
                 try:
                     from . import theme
 
                     if theme.is_light():  # (darker on the light look's white panel)
-                        colour = {"below": "#c62828", "meets": "#9a6b00", "above": "#1f6fbf"}.get(
+                        colour = {"doubt": "#c62828", "below": "#c62828", "meets": "#9a6b00", "above": "#1f6fbf"}.get(
                             state, "#5b6573"
                         )
                 except Exception:

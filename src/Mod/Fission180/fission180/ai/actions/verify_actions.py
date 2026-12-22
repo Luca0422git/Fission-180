@@ -264,12 +264,12 @@ def closed_areas(sketch):
     (InternalShape) when the sketch makes them; otherwise Fission 180's own reading of its
     curves (sketch_regions: what Extrude adds to FreeCAD's areas when it turns them on).
     Turning them on (extrude.regions) to count them changed the sketch: everything after it
-    was computed again at the next recompute, 35 s for the benchmark's plate (wave 8)."""
-    from ... import extrude, sketch_regions
+    was computed again at the next recompute, 35 s for the benchmark's plate (wave 8). So did
+    looking for the areas of a sketch that has none (a hole's centres) in a design just opened:
+    reading it with get_design built the whole part again at the next call (2026-12-22)."""
+    from ... import extrude
 
-    if getattr(sketch, "MakeInternals", True):
-        return len(extrude.regions(sketch))
-    return len(sketch_regions.regions(sketch_regions.sketch_edges(sketch)))
+    return len(extrude.areas_unchanged(sketch))
 
 
 def _sketches(doc):
@@ -481,8 +481,11 @@ def keep_snapshot(doc, numbers=None):
 
 def before_change(doc):
     """The executor calls this before a call that changes the design: a record, or None."""
+    from ... import timeline_ops
+
     try:
-        return record(doc) if doc is not None else None
+        with timeline_ops.one_read():
+            return record(doc) if doc is not None else None
     except Exception:
         return None
 
@@ -985,13 +988,16 @@ def check_design(ctx, args):
             solid = [b for b in solid if b.Name not in rebuilt]
         if len(solid) >= 2:
             progress.step("looking for bodies that overlap (%d bodies)" % len(solid))
+            biting = []
             try:
                 shapes = [bodies.global_shape(b) for b in solid]
                 pairs = analysis.interference(list(zip([b.Label for b in solid], shapes)))
-                overlap = overlap_facts.add(pairs, solid, shapes)
-                biting = _threads_biting(doc, solid, pairs)
+                try:
+                    biting = _threads_biting(doc, solid, pairs)
+                except Exception as exc:  # (then every overlap is told as a clash)
+                    warnings.append("Screws in their holes could not be told apart: %s" % exc)
+                overlap = overlap_facts.add(pairs, solid, shapes, biting)
             except Exception as exc:
-                biting = []
                 warnings.append("Interference could not be checked: %s" % exc)
             if biting:  # (as it should be: the screw cuts its thread in the hole's wall)
                 notes.append(
@@ -1000,12 +1006,11 @@ def check_design(ctx, args):
                     % ", ".join("%s in %s" % pair for pair in biting)
                 )
                 for pair in overlap:
-                    if (pair["body1"], pair["body2"]) in biting:
-                        pair["thread"] = True
-                    elif (pair["body2"], pair["body1"]) in biting:
+                    if overlap_facts.among(pair["body1"], pair["body2"], biting):
                         pair["thread"] = True
             for pair in overlap:
                 if pair.get("thread"):
+                    pair.pop("places", None)  # (as it should be: nothing to look for there)
                     continue
                 problems.append(
                     "Bodies %s and %s overlap by %.6g mm3%s."

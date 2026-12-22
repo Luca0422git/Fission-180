@@ -1693,6 +1693,7 @@ SIM_SIMPLIFY = group(
     ["Simplify"],
     [
         item("Simplify", "Fission180_SimSimplify", "sim_simplify"),
+        item("Replace with Primitives", "Fission180_SimReplacePrimitives", "sim_primitives"),
     ],
 )
 SIM_MATERIALS = group(
@@ -1743,13 +1744,7 @@ SIM_CONTACTS = group(
     ["Automatic Contacts"],
     [
         item("Automatic Contacts", "Fission180_SimAutoContacts", "sim_contacts"),  # owner: sim-ui
-        item(
-            "Manual Contacts",
-            None,
-            "sim_manual_contacts",
-            note=_SIM_LATER + ": bodies that touch are found automatically; Contact Manager "
-            "gives a pair its type (Bonded, Separation, Sliding, Rough, No Contact)",
-        ),
+        item("Manual Contacts", "Fission180_SimManualContacts", "sim_manual_contacts"),
         item(
             "Contact Manager", "Fission180_SimContactManager", "sim_contact_manager"
         ),  # owner: sim-ui
@@ -2275,6 +2270,27 @@ CAM_MARKING_LIST = [
     SEP,
     item("Set Orbit Center", "Fission180_SetOrbitCenter", "orbit_center"),
     item("Reset Orbit Center", "Fission180_ResetOrbitCenter", "orbit_center"),
+]
+
+# Right-click on a drawing's sheet (drawing_menu_ui.py puts Edit ... of the thing under the mouse
+# on top of the list). Which commands Fusion's ring holds there could not be looked up.
+DRAWING_MARKING_MENU = [
+    item("Repeat", "__repeat__", "compute"),
+    item("Dimension", "Fission180_DrawingDimension", "dw_dimension", "D"),
+    item("Projected View", "Fission180_DrawingProjectedView", "dw_projected_view"),
+    item("Redo", "Std_Redo", "qa_redo", "Ctrl+Y"),
+    item("Text", "Fission180_DrawingText", "dw_text"),
+    item("Center Mark", "Fission180_DrawingCenterMark", "dw_center_mark"),
+    item("Undo", "Std_Undo", "qa_undo", "Ctrl+Z"),
+    item("Delete", "Fission180_DrawingDelete", "delete", "Del"),
+]
+DRAWING_MARKING_LIST = [
+    item("Arrange Dimensions", "Fission180_DrawingArrangeDimensions", "dw_dimension"),
+    item("Create Sketch", "Fission180_DrawingSketch", "sketch_create"),
+    item("Move", "Fission180_DrawingMove", "move"),
+    item("Base View", "Fission180_DrawingBaseView", "dw_base_view"),
+    SEP,
+    item("Fit", ("Fission180_Fit", "Std_ViewFitAll"), "nav_fit", "F6"),
 ]
 
 # -- ANIMATION workspace (wave 7, animation: storyboards, exploded views, Publish Video) --------

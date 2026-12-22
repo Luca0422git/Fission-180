@@ -42,7 +42,7 @@ code: the golden-model builder installs the watcher too.
 
 import FreeCAD as App
 
-from . import curves, log, pattern_copies, some_picks
+from . import curves, log, params_recompute, pattern_copies, sketch_kept, some_picks
 
 PICKS = "Fission180Picks"
 BINDER = "PartDesign::SubShapeBinder"
@@ -523,6 +523,7 @@ def put_back(doc):
                         changed = _put_right(obj, prop, records) or changed
                 changed = some_picks.bring_back(obj) or changed
             changed = refind(obj, exact=True) or changed
+            changed = sketch_kept.back(obj) or changed
         except Exception as exc:
             log("%s: its picks stay as they are: %s" % (obj.Label, exc))
     return changed
@@ -564,6 +565,10 @@ def how_many(doc, base, more):
     pick that is there again, and (`more`: it has more faces or edges now) all the pieces of one
     that was cut (some_picks.py)."""
     for user in {user.Name: user for user in base.InList}.values():
+        if sketch_kept.kept(user):
+            refind(user, ["AttachmentSupport"])
+            sketch_kept.back(user)
+            continue
         if not some_picks.handles(user) or user.Base[0] is not base or not watched(user):
             continue
         some_picks.bring_back(user)
@@ -571,10 +576,23 @@ def how_many(doc, base, more):
             some_picks.take_pieces(user, _in_order(user, "Base"))
 
 
+def waiting(doc):
+    """A step goes on without a face or edge it lost: after an Undo / Redo that is looked for again
+    even when nothing is left to compute (put_back)."""
+    try:
+        return any(
+            sketch_kept.kept(obj) or getattr(obj, some_picks.MISSING, "") for obj in doc.Objects
+        )
+    except Exception:
+        return False
+
+
 def go_on_without(doc):
     """After a timeline operation: steps that lost some of their picks go on with the others."""
     changed = False
     for obj in _steps_of_bodies(doc):
+        if watched(obj) and curves.is_sketch(obj):
+            changed = sketch_kept.keep(obj) or changed
         if some_picks.handles(obj) and watched(obj):
             before = ((_DURING.get(doc.Name) or ({}, None))[0].get(obj.Name) or {}).get("Base")
             records = _records(obj, each=True).get("Base")
@@ -883,8 +901,20 @@ class Keeper:
             target = doc.getObject(item[1])
             if target is not None and target is not just_computed:
                 refind(target, [item[2]])
+                if just_computed is not None and _to_come(target, item[2], just_computed):
+                    self._pending.add(item)  # (its face may be there once that is computed)
+                    continue
+                if item[2] == "AttachmentSupport" and _PAUSED[0] == 0 and watched(target):
+                    sketch_kept.keep(target)
                 if item[2] == "Base" and _PAUSED[0] == 0 and watched(target):
                     some_picks.go_on_without(target, _records(target, each=True).get("Base"))
+
+
+def _to_come(target, prop, just_computed):
+    """A step the picks of `target` are on is still to be computed in this recompute (after an
+    Undo the steps come back one by one: a face looked for too early was taken for gone)."""
+    steps = {linked for linked, _subs in curves._items(getattr(target, prop, None))}
+    return any(o is not just_computed and "Touched" in o.State for o in steps if o is not None)
 
 
 _keeper = {"observer": None}
@@ -892,6 +922,7 @@ _keeper = {"observer": None}
 
 def install():
     """Watch every document (once)."""
+    params_recompute.install()  # (only the steps a changed parameter reaches are computed)
     if _keeper["observer"] is None:
         _keeper["observer"] = Keeper()
         App.addDocumentObserver(_keeper["observer"])

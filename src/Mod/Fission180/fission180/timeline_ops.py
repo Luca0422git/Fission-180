@@ -1489,8 +1489,27 @@ def raise_follower_tips(doc, tips):
 
 
 def timeline(doc, deps=True):
-    features, tips = snapshot(doc, deps)
-    return core.build(features, tips, marker_note(doc))
+    if _ONE_READ and doc.Name in _ONE_READ[-1]:
+        return _ONE_READ[-1][doc.Name]
+    features, tips = snapshot(doc, deps or bool(_ONE_READ))
+    found = core.build(features, tips, marker_note(doc))
+    if _ONE_READ:
+        _ONE_READ[-1][doc.Name] = found
+    return found
+
+
+_ONE_READ = []  # [{document name: its timeline}] of the one_read blocks running
+
+
+@contextlib.contextmanager
+def one_read():
+    """In this block, which changes nothing in the design, its timeline is read once (an AI
+    connector call asked for it two and three times in a row, 25 ms each at 80 steps)."""
+    _ONE_READ.append({})
+    try:
+        yield
+    finally:
+        _ONE_READ.pop()
 
 
 def marker_note(doc):
@@ -1705,14 +1724,16 @@ def _root_hides(doc, tl):
     return found
 
 
-def bodies_at_marker(doc, found):
+def bodies_at_marker(doc, found, tl=None):
     """Those of the bodies `found` that the design has at the history marker: without a later
     component's, a later pattern's or mirror's copies. Asked of the timeline itself, so it is
-    right without a window too (there nothing is hidden). Never raises."""
+    right without a window too (there nothing is hidden). tl: the timeline just read (the
+    design unchanged since). Never raises."""
     from . import components
 
     try:
-        gone = {obj.Name for obj, hide in _root_hides(doc, timeline(doc, deps=False)) if hide}
+        tl = tl if tl is not None else timeline(doc, deps=False)
+        gone = {obj.Name for obj, hide in _root_hides(doc, tl) if hide}
         if not gone:
             return list(found)
         return [

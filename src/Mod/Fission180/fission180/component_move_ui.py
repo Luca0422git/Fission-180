@@ -383,15 +383,17 @@ class ComponentMovePanel(MovePanel):
 
     def _joints_follow(self):
         """A captured move is where the component belongs now: Revert must not take it
-        back. A move that is not captured leaves the position pending (joints' Capture
-        Position / Revert)."""
-        if not self.options.get("capture"):
+        back. So is the place given to a component in the Move that opens after its Paste
+        (the replayed robotic hand: a thumb pasted beside the palm counted as moved, and
+        the next CONSTRUCT asked "Components moved"). Another move that is not captured
+        leaves the position pending (joints' Capture Position / Revert). Only the moved
+        components: one dragged before stays pending."""
+        if not self.options.get("capture") and not getattr(self, "pasted", None):
             return
         try:
             from . import joints
 
-            if joints.assembly(self.doc) is not None and not joints.positions(self.doc):
-                joints.save_baseline(self.doc)
+            joints.accept_places(self.doc, self._moving())
         except Exception as exc:
             warn("Move: %s" % exc)
 

@@ -727,13 +727,21 @@ def check_curves(spec, path, problems):
 
 
 def check_plane_or_face(spec, path, problems, allow_construct=False):
-    """ "XY" / "XZ" / "YZ" or {"face": selector}."""
+    """ "XY" / "XZ" / "YZ" or {"face": selector}; allow_construct: or {"construct": id}."""
+    ways = "%s must be XY, XZ, YZ%s" % (
+        path,
+        ', {"face": selector} or {"construct": id}' if allow_construct else ' or {"face": selector}',
+    )
     if isinstance(spec, str):
         if spec not in PLANES:
-            problems.append('%s must be XY, XZ, YZ or {"face": selector}' % path)
+            problems.append(ways)
+        return
+    if allow_construct and isinstance(spec, dict) and set(spec) == {"construct"}:
+        if not isinstance(spec["construct"], str):
+            problems.append("%s.construct must be the id of a construction plane" % path)
         return
     if not isinstance(spec, dict) or set(spec) != {"face"}:
-        problems.append('%s must be XY, XZ, YZ or {"face": selector}' % path)
+        problems.append(ways)
         return
     check_selector(spec["face"], path + ".face", "faces", problems)
 

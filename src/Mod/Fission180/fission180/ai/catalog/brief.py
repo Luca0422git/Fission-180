@@ -137,8 +137,8 @@ BRIEF = {
     "round curved ones.",
     "thread": "Thread on cylinder faces (a shaft or a hole). The size comes from the face "
     "unless given. modeled: true cuts the real groove, false is cosmetic.",
-    "primitive": "Box, cylinder, sphere or torus in one call, on an origin plane or a flat "
-    "face. box: x, y (first corner), length, width, height; cylinder / sphere: x, y (centre), "
+    "primitive": "Box, cylinder, sphere or torus in one call, on an origin plane, a flat face "
+    "or a construction plane; offset starts it above that plane. box: x, y (first corner), length, width, height; cylinder / sphere: x, y (centre), "
     "diameter. A negative height goes below the plane.",
     "coil": "Coil: spring, helix or flat spiral, by revolutions / height / pitch.",
     "pipe": 'Pipe along a path: {"sketch": id, "curve": i} (get_sketch index) or {"edges": '
@@ -160,8 +160,7 @@ BRIEF = {
     "come from it), onto a screw (nut, washer), or sketch + point; similar: true does every "
     "alike hole. standard, e.g. iso4762 (socket head), iso7380 (button), iso10642 "
     "(countersunk), iso4017 (hex), iso4032 (nut), iso7089 (washer), asme_shcs, bearing, "
-    'insert. size "3" = M3, "1/4", "6202". Each standard and its size texts: get_help topic '
-    "insert_hardware.",
+    'insert. size "3" = M3, "1/4", "6202". All: get_help.',
     # -- modify -------------------------------------------------------------------------------
     "press_pull": "Press Pull / Offset Face: push or pull faces by distance (negative pushes "
     "in), or round edges, or change a fillet through its face.",
@@ -326,8 +325,7 @@ BRIEF = {
     "import_file": "Bring a file into the active design: STEP / IGES (components, bodies), "
     "STL / OBJ / 3MF (a mesh body), DXF (a sketch on sketch_plane), FCStd (a component). The "
     "answer lists what did not come in.",
-    "print_part": "3D Print: write bodies as one 3MF / STL / OBJ, or send them to the "
-    "person's slicer.",
+    "print_part": "3D Print: bodies to 3MF / STL / OBJ, or to the person's slicer.",
     "export_everything": "Write the design in every open format at once (STEP, STL, 3MF, OBJ, "
     "a picture, a README) into a folder.",
     "decal": "Stick a picture on a face (a label, a logo): only the look changes.",
@@ -531,6 +529,12 @@ BRIEF = {
 # Arguments whose own description is long, in a line. "tool.argument" or, for the same argument
 # of several tools, "argument" (used when the full text starts the same way: wire.py).
 ARGS = {
+    "primitive.plane": '"XY" | "XZ" | "YZ", {"face": selector} or {"construct": plane id}',
+    "primitive.x": "",
+    "primitive.y": "",
+    "create_curve_sketch.face": 'instead of plane: face selector, e.g. {"normal": [0, 0, 1], '
+    '"count": 1}',
+    "create_curve_sketch.on": "instead of plane: a construction plane's id",
     "hole.concentric": "a round edge: the hole sits at its centre and stays there",
     "hole.fastener": "clearance: the fastener it is for",
     "more_faces": "with faces: faces of other bodies that move too",
@@ -585,10 +589,45 @@ ARGS = {
     "get_help.tool": "",
     "add_drawing_view.side": "1 or -1: the side it looks from",
     "near": "[x, y] in the view's own mm (get_drawing edges)",
+    "edit_drawing_view.label": "",
+    "edit_drawing_view.show_label": "",
+    "edit_drawing_view.through_all": "breakout",
+    "edit_drawing_view.depth": "section Distance / breakout (mm)",
+    "edit_drawing_view.depth_mode": "section",
+    "edit_drawing_view.hatch": "section",
+    "edit_drawing_view.remove_breakout": "",
+    "edit_drawing_view.center_marks": "automatic, on these rounds",
+    "edit_drawing_dimension.prefix": "",
+    "edit_drawing_dimension.suffix": "",
+    "edit_drawing_dimension.lower": "",
+    "edit_drawing_dimension.tol_precision": "",
+    "edit_drawing_dimension.alternate_precision": "",
+    "edit_drawing_dimension.basic": "boxed: theoretically exact",
+    "edit_drawing_dimension.reference": "in parentheses",
+    "add_drawing_symbol.view": "",
+    "add_drawing_symbol.texture": "",
+    "add_drawing_symbol.lay": "",
+    "add_drawing_symbol.weld": "",
+    "add_drawing_symbol.weld_size": 'e.g. "5", "a4"',
+    "add_drawing_symbol.length": 'the weld\'s, e.g. "50-100"',
+    "add_drawing_symbol.revision": "its letter",
+    "add_drawing_symbol.letter": "the datum's",
     "inspect_design.snapshot": "false: keep no snapshot",
     "query_geometry.select": "a selector (default all; vertices: at / all / count only)",
     "docs_search.scope": "all, recipes, reference, user, examples or a document path",
     "docs_read.path": "handbook.md, recipes/bracket.md#anchor, golden/<id>",
+    "study_settings.element_order": "",
+    "study_settings.simplify": "SIMPLIFY: what this study leaves out",
+    "study_settings.remove_rigid_body_modes": "",
+    "study_settings.contact_type": "of touching bodies",
+    "study_settings.contacts": "for a pair of bodies",
+    "study_settings.friction": "separation only",
+    "study_settings.keep_results": "",
+    "study_settings.mesh_size": "% of the model size",
+    "study_settings.mesh_size_mm": "0: use mesh_size",
+    "study_settings.curved_elements": "",
+    "study_settings.gravity": "",
+    "study_settings.gravity_direction": "[x, y, z]",
     "study_settings.offset_search": "offset_bonded: glue across gaps up to this (mm)",
     "study_settings.adaptive_refinement": "solve again on a finer mesh until the peak stress "
     "settles",
@@ -616,19 +655,42 @@ ARGS = {
     "cam_operation.tool": '{"library": "sample:mm" | "sample:in" | "local:<name>" | '
     '"document", "id"} (cam_tools) or {"type": flat | ball | bull | face | chamfer | drill | '
     'spot | tap, "diameter", flutes, cutting {spindle_speed, cutting_feed, stepdown...}}',
-    "cam_operation.options": "only what differs from the defaults: {feeds, geometry "
-    "{same_diameter, tabs}, heights {top, bottom...: {from, offset}}, passes {stepdown, "
-    "stepover, multiple_depths, stock_to_leave, direction, compensation, cycle, "
-    "peck_depth...}, linking {lead_in, ramp...}}; all fields: get_help topic cam_operation",
+    "cam_operation.options": "only what differs from the defaults, in {feeds, geometry {tabs}, heights {top, "
+    "bottom: {from, offset}}, passes {stepdown, stepover, stock_to_leave, cycle...}, linking {lead_in, "
+    "ramp...}}; all fields: get_help topic cam_operation",
+    "cam_setup.machine": "{min_spindle, max_spindle (rpm), max_feed (mm/min)}",
+    "cam_operation.sketch": "a sketch: its curves and texts are the geometry",
+    "cam_operation.of": "the body picked on",
+    "cam_operation.chain": "edges: the whole loop of each",
+    "cam_operation.generate": "",
+    "cam_operation.label": "",
     "cam_edit.tool": "as cam_operation",
+    "cam_edit.faces": "an operation's, picked again: as cam_operation",
+    "cam_edit.edges": "as faces",
+    "cam_edit.sketch": "as cam_operation",
+    "cam_edit.of": "as cam_operation",
+    "cam_edit.chain": "as cam_operation",
+    "cam_edit.machine": "as cam_setup",
+    "cam_edit.bodies": "",
+    "cam_edit.suppressed": "",
+    "cam_edit.generate": "",
+    "cam_post.post": "the controller",
+    "cam_post.units": "",
+    "cam_post.program": "",
+    "cam_post.comment": "",
+    "cam_post.path": "the G-code file or its folder (a full path)",
+    "cam_post.split": "a file for each tool",
+    "cam_post.retract": "how the tool goes up between tools",
+    "cam_tool_library.library": "default local:Local",
+    "cam_tool_library.id": "",
     "cam_edit.options": "as cam_operation",
     "cam_edit.stock": "as cam_setup",
     "cam_edit.wcs": "as cam_setup",
     "cam_edit.post": "as cam_setup",
+    "mesh_prepare.faces": "as mesh_modify",
     "analysis.direction": "draft, accessibility: X, Y, Z, [x, y, z], a plane, {face} or {edge}",
     "insert_svg.unit": "DXF: the unit its numbers count in",
     "mesh_body": "the mesh body, id or name (default: the only one)",
-    "mesh_faces": '{"groups": [n]} (inspect_mesh detail groups), {"points": [[x, y, z]]}, '
-    '{"ray": {"from", "direction"}}, {"box": [x0, y0, z0, x1, y1, z1]} or {"all": true}; '
-    '"facing": {"normal", "within"} narrows it',
+    "mesh_faces": '{"groups": [n]} (from inspect_mesh) | {"points": [[x, y, z]]} | {"ray": {"from", '
+    '"direction"}} | {"box": [x0, y0, z0, x1, y1, z1]} | {"all": true}; + "facing": {"normal", "within"}',
 }

@@ -181,6 +181,14 @@ def _picker(result, choose):
     return pick
 
 
+def right_press_release(widget, pos):
+    """The right button pressed and let go at a place of a widget (no menu waited for)."""
+    move(widget, pos)
+    QtTest.QTest.mousePress(widget, QtCore.Qt.RightButton, NONE, pos)
+    QtTest.QTest.mouseRelease(widget, QtCore.Qt.RightButton, NONE, pos)
+    _process()
+
+
 def _open_menu(widget, pos, _state=None):
     """A right button press/release, then the context-menu event the window system
     sends for it, unless the release already opened the menu. (_state: no longer used.)"""

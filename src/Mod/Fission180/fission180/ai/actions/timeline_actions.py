@@ -9,7 +9,7 @@ later steps keep their faces and edges (follow.py)."""
 import time
 
 from ... import warn
-from .. import bridge_core, change_notes, executor, reply, step_words, value_fit
+from .. import bridge_core, change_notes, executor, reply, value_fit, where_words
 from ..executor import UserError, _broken, json_result, jsonable, summary
 from . import action
 
@@ -750,7 +750,7 @@ def edit_step(ctx, args):
         obj = made
         if made.Name != name:
             words = " The step was made anew: its id is now %r." % made.Name
-    facts = step_words.words(obj) if executor._alive(obj) else ""
+    facts = where_words.facts(obj) if executor._alive(obj) else ""
     words += (" It is now: %s." % facts if facts else "") + change_notes.pattern_words(obj)
     return ctx.done("Done: %s.%s" % (ctx.title, words), doc, before)
 
@@ -1185,6 +1185,9 @@ def list_parameters(ctx, args):
             for row in parameters.user_parameters(doc)
         ]
     }
+    texts = parameters.text_parameters(doc)
+    if texts:
+        out["text"] = texts
     derived = parameters.derived_parameters(doc)
     if derived:
         out["derived"] = derived
@@ -1227,7 +1230,7 @@ def delete_parameter(ctx, args):
     from ... import parameters, parameters_core
 
     doc = ctx.need_doc()
-    if args["name"] not in parameters.user_names(doc):
+    if args["name"] not in parameters.user_names(doc) + parameters.own_names(doc):
         raise UserError("There is no user parameter %r." % args["name"])
 
     def work():

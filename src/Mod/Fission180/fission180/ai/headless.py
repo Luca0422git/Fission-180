@@ -16,7 +16,7 @@ import sys
 
 import FreeCAD as App
 
-from .. import log, warn
+from .. import log, undo_depth, undo_fast, warn
 from . import bridge_core, catalog, executor, reply
 
 
@@ -34,6 +34,24 @@ class HeadlessHost(executor.Host):
         from .. import doc_epoch
 
         doc_epoch.install()
+        # (as with the window: Undo puts the shapes back instead of building them again, and
+        # goes back as far, 2026-12-22)
+        undo_fast.install()
+        undo_depth.install()
+        _watch_designs()
+
+
+def _watch_designs():
+    """What the window starts with itself, before a design opens: the watches that keep a
+    design whole when an early step changes. Without them a design opened from its file lost
+    its round corners when its first sketch got a new width (FreeCAD gives the edges new names
+    then; picks.py finds them again)."""
+    try:
+        from .. import timeline_ops
+
+        timeline_ops.install_guard()
+    except Exception as exc:
+        warn("headless: the watches over a design did not start: %s" % exc)
 
 
 def call(tool, args=None, host=None):

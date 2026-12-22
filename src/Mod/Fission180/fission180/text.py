@@ -965,7 +965,7 @@ class TextFeature:
         if _add(obj, "App::PropertyString", "ResolvedText", "The text as drawn"):
             obj.setEditorMode("ResolvedText", 1)
         _add(obj, "App::PropertyString", "FontUsed", "The font family drawn", hidden=True)
-        _add(obj, "App::PropertyLink", "Parameters", "Parameters the text uses", hidden=True)
+        _add(obj, "App::PropertyLinkGlobal", "Parameters", "Parameters the text uses", hidden=True)
         if _add(obj, "App::PropertyString", ROLE_PROP, "What Fission 180 made this for", "Fission180"):
             obj.setEditorMode(ROLE_PROP, 2)
         setattr(obj, ROLE_PROP, KIND)
@@ -1183,7 +1183,8 @@ def _link_parameters(obj, expr):
     try:
         from . import parameters
 
-        uses = core.is_expression(expr) and any(kind == "name" for kind, _ in core._tokens(expr))
+        known = set(parameters.user_names(obj.Document)) | set(parameters.own_names(obj.Document))
+        uses = core.names_in(expr, known) & known
         holder = parameters.container(obj.Document) if uses else None
     except Exception:
         holder = None
@@ -1194,19 +1195,9 @@ def _link_parameters(obj, expr):
 def parameter_lookup(doc, linked=None):
     """lookup(name) for text expressions: the design's user parameters by name (`linked`: the
     object a text already takes them from)."""
+    from . import parameters_text
 
-    def lookup(name):
-        from . import parameters
-
-        holder = linked if linked is not None else parameters.container(doc)
-        if holder is None:
-            raise KeyError(name)
-        short = name.split(".", 1)[1] if name.startswith("Parameters.") else name
-        if short not in holder.PropertiesList:
-            raise KeyError(name)
-        return getattr(holder, short)
-
-    return lookup
+    return parameters_text.lookup(doc, holder=linked)
 
 
 def _attach_view_provider(obj):

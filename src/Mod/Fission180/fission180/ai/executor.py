@@ -33,7 +33,6 @@ from . import (
     geometry_facts,
     plain_errors,
     progress,
-    step_words,
     value_fit,
     where_words,
 )
@@ -849,7 +848,7 @@ class Context:
             if made.Label not in (made.Name, step_id):
                 named = " Its id is %r (shown as %r)." % (made.Name, made.Label)
         log(self.title)
-        tl = _timeline(doc)  # (one read of the timeline for both questions: S02-09)
+        tl = _timeline(doc)  # (one read of the timeline for all three questions: S02-09)
         broke = broke_text(doc, before, tl)
         unchanged = ""
         if (
@@ -860,20 +859,21 @@ class Context:
         ):
             unchanged = NOTHING_CHANGED
             log("%s changed no solid" % self.title)
-        facts = step_words.words(made) if made is not None and _alive(made) else ""
+        facts = where_words.facts(made) if made is not None and _alive(made) else ""
         if facts:
             named = named.rstrip(".") + ": %s." % facts
         said = ""
         for note in dict.fromkeys(getattr(builder, "notes", None) or []):
             said += " " + note
         if made is not None and _alive(made):
-            said += change_notes.pattern_words(made) + change_notes.plane_words(made)
-            said += where_words.words(self.tool, made)
+            said += change_notes.pattern_words(made) + where_words.words(self.tool, made)
         said += change_notes.blind_words(doc, through)
         said += change_notes.left_behind_words(doc, places)
-        return bridge_core.result(
-            "Done: %s.%s %s%s%s%s" % (self.title, named, summary(doc), broke, unchanged, said)
-        )
+        told = summary(doc, tl)
+        if unchanged and told.endswith(AS_BEFORE):  # (said once, with what it may come from)
+            told = ""
+        text = (told + broke + unchanged + said).strip()
+        return bridge_core.result(("Done: %s.%s %s" % (self.title, named, text)).rstrip())
 
     def _run_steps(self, doc, builder, steps, step_id, before, shapes_before, limited):
         """Build the steps as one Undo step. None when done; else (the reason in words,
@@ -1477,7 +1477,8 @@ def _in_design(obj):
 # bodies was told whole after every step (one screw put in: the enclosure, the lid and every
 # other screw again). "calls": how deep the call running now is (a call inside a batch).
 _TELLING = {"calls": 0, "seen": {}, "now": {}}
-LISTED = 3  # so many bodies are always told
+AS_BEFORE = " are as before."
+LISTED = 3  # so many bodies are all told when one of them changed
 
 
 def _told(answer):
@@ -1512,17 +1513,18 @@ def _corner(box):
     return ", ".join("%.4g" % (round(v, 6) + 0.0) for v in (box.XMin, box.YMin, box.ZMin))
 
 
-def summary(doc):
+def summary(doc, tl=None):
+    """What bodies there are now. tl: the timeline just read (the design unchanged since)."""
     from .. import bodies, timeline_ops
 
     if _TELLING.get("quiet"):
         return ""
-    parts, same = [], []
+    parts, same = [], 0  # (what is told, how many bodies are as they were told last)
     seen = _TELLING["seen"].get(doc.Name) or {}
     now = {}
     try:
         # (not the copies of a pattern, mirror or paste the history marker stands before)
-        found = timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc))
+        found = timeline_ops.bodies_at_marker(doc, bodies.solid_bodies(doc), tl)
     except Exception:
         found = []
     unit, per = _design_unit(doc)
@@ -1547,15 +1549,17 @@ def summary(doc):
             )
         text += " from (%s)" % _corner(box)  # (where it stands: its lowest corner)
         now[body.Name] = text
-        if len(found) > LISTED and seen.get(body.Name) == text:
-            same.append(body.Label)
-        else:
+        known = seen.get(body.Name) == text
+        same += known
+        if not known or len(found) <= LISTED:
             parts.append("%s: %s" % (body.Label, text))
     _TELLING["now"][doc.Name] = now
-    if same and parts:
-        parts.append("%d other%s as before" % (len(same), "" if len(same) == 1 else "s"))
-    elif same:
-        return "The %d bodies are as before." % len(same)
+    if same and same == len(found) == len(seen):  # (a sketch, a plane: the sizes told last still hold)
+        # (size and place: a pin turned about its own axis did move, and is told so elsewhere)
+        whose = "The body's size and place" if same == 1 else "The %d bodies' sizes and places" % same
+        return whose + AS_BEFORE
+    if same and len(found) > LISTED:
+        parts.append("%d other%s as before" % (same, "" if same == 1 else "s"))
     return ("Bodies now: " + "; ".join(parts) + ".") if parts else "No solid body yet."
 
 
@@ -1597,12 +1601,10 @@ KEEPS_SHAPES = frozenset(
     )
 )
 NOTHING_CHANGED = (
-    " Warning: no solid changed (every body has the same volume, area, faces and size as "
-    "before), so this step did nothing to the part. Usual causes: it points away from the "
-    "part (an extrude goes along its sketch's normal, so a cut from a sketch on the top face "
-    "needs flip: true; a hole drills into the part from its sketch, and flip: true makes it "
-    "drill along the sketch's normal), a size that cannot fit (a wall thicker than the part), or a pick that missed. "
-    "Undo takes it back; diff_design since last_change confirms."
+    " Warning: no solid changed, so this step did nothing to the part. Usual causes: it points "
+    "away from the part (a cut goes along its sketch's normal: from a sketch on the top face it "
+    "needs flip: true; a hole goes against it, with flip: true along it), a size that cannot "
+    "fit (a wall thicker than the part), or a pick that missed. Undo takes it back."
 )
 
 
