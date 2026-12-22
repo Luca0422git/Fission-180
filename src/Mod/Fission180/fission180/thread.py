@@ -1283,6 +1283,21 @@ def grooves(obj, base_shape=None):
     return tools
 
 
+def cut_diameters(obj):
+    """[(inside?, major, minor)] of the threads a modeled Thread step cut, as they are (its
+    class, its faces moved): the major one is a hole's grooves' bottom or a shaft's crests. A
+    taper thread is left out (it has other ones at every height)."""
+    found = []
+    for lay in layouts(obj):
+        if lay.grow:
+            continue
+        radii = [radius for radius, _z in lay.corners]
+        root = max(radii) if lay.internal else min(radii)
+        small, large = sorted((2.0 * lay.crest, 2.0 * root))
+        found.append((lay.internal, large, small))
+    return found
+
+
 def slack(obj):
     """How far (mm) a modeled Thread step moved the surface of its cylinders (a shaft turned
     to the thread's major diameter, a hole brought to its minor diameter): an edge of the
