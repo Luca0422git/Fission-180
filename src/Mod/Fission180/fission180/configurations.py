@@ -1075,8 +1075,9 @@ class Variants:
 
     def parts(self, row_id):
         """[{"name", "label", "shape", "look", "material"}] of the bodies configuration
-        `row_id` has: those with a solid that its table does not hide. In the design's own
-        coordinates."""
+        `row_id` has: those with a solid that its table does not hide. "shape" is in the
+        design's own coordinates; "local" in those of the component the body is in, "inside" the
+        components around it, the outermost first: [(name, label, placement)]."""
         from . import design_insert
 
         self.use(row_id)
@@ -1090,6 +1091,11 @@ class Variants:
                     "name": body.Name,
                     "label": body.Label,
                     "shape": bodies.global_shape(body).copy(),
+                    "local": bodies.baked(body.Shape).copy(),
+                    "inside": [
+                        (c.Name, c.Label, App.Placement(c.Placement))
+                        for c in design_insert._chain(body)
+                    ],
                     "look": getattr(body, appearance.PROP, ""),
                     "material": material.key_of(body),
                 }
