@@ -155,6 +155,7 @@ class _Observer:
         self.panel = panel
 
     def addSelection(self, doc, obj, sub, pnt):
+        self.panel._clicked_at = (obj, sub, pnt)
         self.panel._selection_event(False)
 
     def removeSelection(self, doc, obj, sub):
@@ -583,6 +584,8 @@ class MeasurePanel:
                 changed = True
                 new = []
             for obj, short, point in new:
+                if point is None and measure.is_mesh(obj):
+                    point = self._mesh_click(obj)
                 if self._add(obj, short, point):
                     changed = True
             self._sync()
@@ -590,6 +593,15 @@ class MeasurePanel:
                 self._refresh()
         except Exception as exc:
             warn("Measure pick: %s" % exc)
+
+    def _mesh_click(self, obj):
+        """Where a mesh body was clicked: FreeCAD's selection keeps the place only for faces,
+        edges and corners of a part, the event itself says it. None for a pick without one."""
+        name, sub, point = getattr(self, "_clicked_at", None) or ("", "", (0, 0, 0))
+        tail = [part for part in str(sub).split(".") if part]
+        if name != obj.Name and obj.Name not in tail:
+            return None
+        return App.Vector(*point) if any(point) else None
 
     def _selection_key(self, e):
         if e.obj is None:
