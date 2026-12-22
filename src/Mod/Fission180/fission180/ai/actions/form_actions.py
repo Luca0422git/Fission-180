@@ -215,9 +215,10 @@ def create_form(ctx, args):
     if not cage.faces:
         raise UserError("Not done: the edits make no shape. Begin with one, like box or cylinder.")
     first = (args.get("name") or "").strip()
+    spare = form.spare_body(doc, home)
 
     def name(taken):
-        word, n = first or components.body_label_in(doc, home), 2
+        word, n = first or (spare.Label if spare else components.body_label_in(doc, home)), 2
         if word not in taken:
             return word
         while "%s %d" % (word, n) in taken:

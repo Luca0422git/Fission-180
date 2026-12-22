@@ -409,11 +409,8 @@ class ToolPanel(taskui.Panel):
         self.activate((self.tool.waiting(self.boxes) or self.tool.needs[0]).name if self.tool.needs else None)
         self._show_rows()
         self._recompute()
-        from . import form_place_ui
-
-        handles = self.tool.handles or form_place_ui.handles_for(key)
-        if handles is not None:
-            self.handles = handles(self)
+        if self.tool.handles is not None:
+            self.handles = self.tool.handles(self)
             self._recompute()
 
     # -- its rows ------------------------------------------------------------------------------
@@ -610,11 +607,9 @@ class ToolPanel(taskui.Panel):
 
     # -- its arrows (Option.handle) -------------------------------------------------------------------
     def _place_arrows(self):
-        from . import form_place_ui
-
         placing = getattr(self.handles, "busy", lambda: False)()
         for option in self.tool.options:
-            handle = form_place_ui.arrow_for(self.key, option)
+            handle = option.handle
             if handle is None:
                 continue
             at, arrow = None, self.arrows.get(option.name)

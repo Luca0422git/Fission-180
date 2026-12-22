@@ -692,5 +692,64 @@ class TPoints(Case):
         self.sound((cage.copy(far), fb.picked()))
 
 
+class Entries(Case):
+    """The FORM tab's entries of MODIFY, run as the dialog runs them."""
+
+    def run_tool(self, key, cage, boxes, **values):
+        from fission180 import form_tools as ft
+
+        new, after = ft.TOOLS[key](cage, boxes, values)
+        return self.sound((new, {k: after[k] for k in ("points", "edges", "faces")}))
+
+    def test_all_are_there(self):
+        from fission180 import form_tools as ft
+
+        keys = [key for key, group, *_rest in ft.ENTRIES if group == "MODIFY" and key != "EditForm"]
+        self.assertEqual([k for k in keys if k not in ft.TOOLS], [])
+        self.assertTrue(all(ft.TOOLS[k].run.__module__ == "fission180.form_modify" for k in keys))
+
+    def test_defaults(self):
+        box = fc.box(20, 20, 20)
+        self.assertEqual(counts(self.run_tool("InsertEdge", box, {"edges": level(box, 2, 0)})[0]), (34, 64, 32))
+        self.assertEqual(len(self.run_tool("Subdivide", box, {"faces": [0]})[1]["faces"]), 4)
+        open_box = self.run_tool("Delete", box, {"faces": side(box, 2, 10)})[0]
+        self.assertEqual(counts(self.run_tool("FillHole", open_box, {"edges": open_box.rim()})[0]), (26, 48, 24))
+        cage = self.run_tool("SlideEdge", box, {"edges": level(box, 2, 0)})[0]
+        self.assertEqual(cage.to_text(), box.to_text())
+        two = both(box, moved(box, (60, 0, 0)))
+        sides = {name: {"faces": side(two, 0, x)} for name, x in (("side one", 10), ("side two", 50))}
+        self.assertEqual(len(self.run_tool("Bridge", two, sides, faces=2)[0].bodies()), 1)
+
+    def test_thicken_one_of_two_bodies(self):
+        pair = both(fc.box(20, 20, 20), moved(fc.sheet(20, 10), (60, 0, 0)))
+        plate = pair.bodies()[1]
+        cage, picks = self.run_tool("Thicken", pair, {"bodies": [plate]})
+        self.assertEqual((len(cage.bodies()), cage.is_closed()), (2, True))
+        self.assertEqual({float(z) for n in picks["faces"] for z in cage.points[list(cage.faces[n]), 2]}, {2.0})
+
+    def test_places_of_insert_point(self):
+        """Without the order of the clicks: from an edge over a point to the next edge."""
+        sheet = fc.sheet(40, 40, (4, 4))
+        picks = {"edges": [(6, 11), (8, 13)], "points": [7]}
+        places = fm.places_in_order(sheet, picks)
+        self.assertEqual({places[0], places[2]}, {((6, 11), 0.5), ((8, 13), 0.5)})
+        self.assertEqual(places[1][0][int(places[1][1])], 7)
+        clicked = [("edges", (8, 13), 0.25), ("points", 7, 0), ("edges", (6, 11), 0.5)]
+        self.assertEqual(fm.places_in_order(sheet, picks, clicked)[0], ((8, 13), 0.25))
+
+    def test_curves_end_to_end(self):
+        from fission180 import form_tools as ft
+
+        one = ft.Outside("curves", points=[(0, 0, 0), (1, 0, 0)])
+        two = ft.Outside("curves", points=[(1, 1, 0), (1, 0, 0)])
+        three = ft.Outside("curves", points=[(1, 1, 0), (0, 0, 0)])
+        line, closed = fm.line_through([one, two])
+        self.assertEqual((len(line), closed), (3, False))
+        line, closed = fm.line_through([one, two, three])
+        self.assertEqual((len(line), closed, line[0].tolist() == line[-1].tolist()), (4, True, True))
+        far = ft.Outside("curves", points=[(5, 5, 0), (6, 6, 0)])
+        self.refused("hang together", fm.line_through, [one, far])
+
+
 if __name__ == "__main__":
     unittest.main()

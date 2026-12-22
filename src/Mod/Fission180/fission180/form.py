@@ -151,8 +151,18 @@ def make(doc, parts, component=None, gone=()):
     return made
 
 
+def spare_body(doc, component):
+    """The component's body with nothing solid in it yet (a new design's first one, or one that only
+    holds sketches): a new form goes into it, as an Extrude would, or None."""
+    return next((b for b in components.bodies_in(doc, component) if bodies.is_empty(b)), None)
+
+
 def _new_step(doc, component, name):
-    body = components.new_body_in(doc, component, name)
+    body = spare_body(doc, component)
+    if body is None:
+        body = components.new_body_in(doc, component, name)
+    elif body.Label != name:
+        body.Label = name
     step = bodies.insert_after_tip(body, TYPE, "Form")
     FormStep(step)
     if App.GuiUp:

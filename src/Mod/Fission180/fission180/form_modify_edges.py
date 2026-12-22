@@ -285,16 +285,27 @@ def _legs(cage, faces, legs, have, tees, names):
 
 
 # -------------------------------------------------------------------- Thicken
-def thicken(cage, thickness, kind="sharp", direction=None):
+def thicken(cage, thickness, kind="sharp", direction=None, faces=None):
     """Thicken: every body gets a second surface `thickness` mm away (below 0: inwards), measured at
     each point along the outward direction there, or along `direction`. An open body's rims are
     joined by a straight face with sharp edges ("sharp"), a rounded one ("soft") or not ("none"); a
-    closed body becomes hollow. Whether the surfaces cross is not looked at, as in Fusion.
+    closed body becomes hollow. faces: only the bodies these belong to. Whether the surfaces cross is not looked at, as in Fusion.
     -> (Cage, the faces of the second surface)."""
     thickness = fb.number(thickness, "The thickness", -1e6, 1e6)
     fb.choice(kind, "The kind of edge", THICKEN)
     if abs(thickness) < 1e-6:
         raise fc.FormError("The thickness must not be 0.")
+    if faces is not None:
+        chosen = set(fb.pick_faces(cage, faces))
+        bodies = [(chosen.isdisjoint(body), body) for body in cage.bodies()]
+        if any(rest for rest, _body in bodies):
+            from . import form_tools as ft
+
+            mine, others = (ft.part(cage, sorted(n for rest, body in bodies if rest == other for n in body))[0]
+                            for other in (False, True))  # fmt: skip
+            made, after = thicken(mine, thickness, kind, direction)
+            return ft.join(others, made), fb.picked(
+                faces=[n + len(others.faces) for n in after["faces"]])  # fmt: skip
     outward, count = fb.normals(cage), len(cage.points)
     step, rim, around = outward * thickness, cage.rim(), cage.around()
     outer = [thickness > 0] * len(cage.faces)

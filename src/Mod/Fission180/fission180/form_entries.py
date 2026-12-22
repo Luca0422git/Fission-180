@@ -58,19 +58,19 @@ def together(cage, new, values):
 def symmetry_rows(circular=True):
     kinds = ("None", "Mirror", "Circular") if circular else ("None", "Mirror")
     rows = [choice("symmetry", "Symmetry", kinds)]
-    rows += [check(name + " symmetry", name.capitalize() + " Symmetry", name == "length",
+    rows += [check(name + "_symmetry", name.capitalize() + " Symmetry", name == "length",
                    shown=lambda v: v["symmetry"] == "Mirror") for name in ("length", "width", "height")]  # fmt: skip
     if circular:
-        rows.append(count("symmetric faces", "Symmetric Faces", 4, 2, 200,
+        rows.append(count("symmetric_faces", "Symmetric Faces", 4, 2, 200,
                           shown=lambda v: v["symmetry"] == "Circular"))  # fmt: skip
     return rows
 
 
 def wanted(values):
     if values["symmetry"] == "Circular":
-        return {"circular": values["symmetric faces"]}
+        return {"circular": values["symmetric_faces"]}
     if values["symmetry"] == "Mirror":
-        return {name: values[name + " symmetry"] for name in ("length", "width", "height")}
+        return {name: values[name + "_symmetry"] for name in ("length", "width", "height")}
     return None
 
 
@@ -87,13 +87,31 @@ PLANE = Need("plane", "Plane", most=1, prompt="Select a plane or a flat face")
 DIRECTION = choice("direction", "Direction", (ONE_SIDE, SYMMETRIC))
 
 
-def _primitive(key, title, options, make, circular=True):
+def _primitive(key, title, options, make, circular=True, placed=("diameter",)):
     def run(cage, picks, values, context):
         new = make(values, wanted(values))
         return together(cage, create.place(new, frame(picks, values["x"], values["y"])), values)
 
     rows = PLACE + options + symmetry_rows(circular) + [OPERATION]
-    ft.TOOLS[key] = Tool(title, [PLANE], rows, run, needs_cage=False, symmetric=False)
+    ft.TOOLS[key] = Tool(title, [PLANE], rows, run, needs_cage=False, symmetric=False,
+                         handles=_with_the_mouse("Placing", placed))  # fmt: skip
+
+
+def _with_the_mouse(name, *more):
+    """A class of form_create_ui, only looked up in the window."""
+
+    def make(panel):
+        from . import form_create_ui
+
+        return getattr(form_create_ui, name)(panel, *more)
+
+    return make
+
+
+def _height(cage, picks, values, context):
+    """Where the arrow of a height starts, and its way."""
+    stand = frame(picks, values["x"], values["y"])
+    return stand[:3, 3], stand[:3, 2]
 
 
 def _way(values):
@@ -101,34 +119,36 @@ def _way(values):
 
 
 _primitive("Box", "Box", [
-    size("length", "Length", 40.0), faces("length faces", "Length Faces", 2),
-    size("width", "Width", 40.0), faces("width faces", "Width Faces", 2),
-    size("height", "Height", 20.0), faces("height faces", "Height Faces", 2), DIRECTION,
+    size("length", "Length", 40.0), faces("length_faces", "Length Faces", 2),
+    size("width", "Width", 40.0), faces("width_faces", "Width Faces", 2),
+    size("height", "Height", 20.0, handle=_height), faces("height_faces", "Height Faces", 2), DIRECTION,
 ], lambda v, s: create.box(v["length"], v["width"], v["height"],
-                           (v["length faces"], v["width faces"], v["height faces"]), _way(v), s),
-    circular=False)  # fmt: skip
+                           (v["length_faces"], v["width_faces"], v["height_faces"]), _way(v), s),
+    circular=False, placed=("length", "width"))  # fmt: skip
 _primitive("Plane", "Plane", [
-    size("length", "Length", 40.0), faces("length faces", "Length Faces", 2),
-    size("width", "Width", 40.0), faces("width faces", "Width Faces", 2),
-], lambda v, s: create.plane(v["length"], v["width"], (v["length faces"], v["width faces"]),
-                             s and dict(s, height=False)), circular=False)  # fmt: skip
+    size("length", "Length", 40.0), faces("length_faces", "Length Faces", 2),
+    size("width", "Width", 40.0), faces("width_faces", "Width Faces", 2),
+], lambda v, s: create.plane(v["length"], v["width"], (v["length_faces"], v["width_faces"]),
+                             s and dict(s, height=False)),
+    circular=False, placed=("length", "width"))  # fmt: skip
 _primitive("Cylinder", "Cylinder", [
-    size("diameter", "Diameter", 40.0), faces("diameter faces", "Diameter Faces", 8, 3),
-    size("height", "Height", 40.0), faces("height faces", "Height Faces", 4), DIRECTION,
-], lambda v, s: create.cylinder(v["diameter"], v["height"], (v["diameter faces"], v["height faces"]),
+    size("diameter", "Diameter", 40.0), faces("diameter_faces", "Diameter Faces", 8, 3),
+    size("height", "Height", 40.0, handle=_height), faces("height_faces", "Height Faces", 4), DIRECTION,
+], lambda v, s: create.cylinder(v["diameter"], v["height"], (v["diameter_faces"], v["height_faces"]),
                                 _way(v), symmetry=s))  # fmt: skip
 _primitive("Sphere", "Sphere", [
-    size("diameter", "Diameter", 40.0), faces("longitude faces", "Longitude Faces", 8, 3),
-    faces("latitude faces", "Latitude Faces", 8, 2),
-], lambda v, s: create.sphere(v["diameter"], (v["longitude faces"], v["latitude faces"]), s))  # fmt: skip
+    size("diameter", "Diameter", 40.0), faces("longitude_faces", "Longitude Faces", 8, 3),
+    faces("latitude_faces", "Latitude Faces", 8, 2),
+], lambda v, s: create.sphere(v["diameter"], (v["longitude_faces"], v["latitude_faces"]), s))  # fmt: skip
 _primitive("Torus", "Torus", [
-    size("diameter 1", "Diameter 1", 40.0), faces("diameter 1 faces", "Diameter 1 Faces", 8, 3),
-    size("diameter 2", "Diameter 2", 10.0), faces("diameter 2 faces", "Diameter 2 Faces", 8, 3),
-], lambda v, s: create.torus(v["diameter 1"], v["diameter 2"],
-                             (v["diameter 1 faces"], v["diameter 2 faces"]), s))  # fmt: skip
+    size("diameter_1", "Diameter 1", 40.0), faces("diameter_1_faces", "Diameter 1 Faces", 8, 3),
+    size("diameter_2", "Diameter 2", 10.0), faces("diameter_2_faces", "Diameter 2 Faces", 8, 3),
+], lambda v, s: create.torus(v["diameter_1"], v["diameter_2"],
+                             (v["diameter_1_faces"], v["diameter_2_faces"]), s),
+    placed=("diameter_1",))  # fmt: skip
 _primitive("Quadball", "Quadball", [
-    size("diameter", "Diameter", 40.0), faces("span faces", "Span Faces", 2),
-], lambda v, s: create.quadball(v["diameter"], v["span faces"], s))  # fmt: skip
+    size("diameter", "Diameter", 40.0), faces("span_faces", "Span Faces", 2),
+], lambda v, s: create.quadball(v["diameter"], v["span_faces"], s))  # fmt: skip
 
 
 # -------------------------------------------------------------------- from sketches
@@ -141,9 +161,9 @@ def _pipe(cage, picks, values, context):
             if not line.closed:
                 sections += [
                     (line.points[0], values["diameter"]),
-                    (line.points[-1], values["end diameter"]),
+                    (line.points[-1], values["end_diameter"]),
                 ]
-    new = form_pipe.pipe(found, values["diameter"], values["segments"] or None, ends[values["end type"]],
+    new = form_pipe.pipe(found, values["diameter"], values["segments"] or None, ends[values["end_type"]],
                          sections)  # fmt: skip
     return together(cage, new, values)
 
@@ -151,8 +171,8 @@ def _pipe(cage, picks, values, context):
 ft.TOOLS["Pipe"] = Tool("Pipe", [Need("curves", "Path", prompt="Select sketch lines, curves or edges")], [
     size("diameter", "Diameter", 10.0),
     check("taper", "Another diameter at the end"),
-    size("end diameter", "End Diameter", 10.0, shown=lambda v: v["taper"]),
-    choice("end type", "End Type", ("Open", "Square", "Spike")),
+    size("end_diameter", "End Diameter", 10.0, shown=lambda v: v["taper"]),
+    choice("end_type", "End Type", ("Open", "Square", "Spike")),
     count("segments", "Segments", 0, 0, create.MOST_FACES, tip="Faces along each line; 0: as it bends"),
     OPERATION,
 ], _pipe, needs_cage=False, symmetric=False)  # fmt: skip
@@ -206,9 +226,20 @@ def _in_a_row(edges):
 
 
 ft.TOOLS["Face"] = Tool("Face", [
-    Need("edges", "Edge", least=0, prompt="Select an open edge, or click the corners"),
     Need("points", "Corners", least=0, prompt="Click the corners"),
-], [choice("mode", "Mode", ("Simple", "Edge", "Chain"))], _face, needs_cage=False, symmetric=False)  # fmt: skip
+    Need("edges", "Edge", least=0, prompt="Select an open edge"),
+], [choice("mode", "Mode", ("Simple", "Edge", "Chain"))], _face, needs_cage=False, symmetric=False,
+    handles=_with_the_mouse("Corners"))  # fmt: skip
+
+
+def _distance(cage, picks, values, context):
+    """The arrow of Extrude's distance: from the middle of the first curve, the way it goes."""
+    line, way = picks["curves"][0], None
+    for one in (*picks["plane"], *picks["curves"]):
+        if way is None and one.frame is not None:
+            way = np.asarray(one.frame, dtype=float)[:, 3]
+    points = np.asarray(line.points, dtype=float)
+    return None if way is None else ((points.min(axis=0) + points.max(axis=0)) / 2.0, way)
 
 
 def _extrude(cage, picks, values, context):
@@ -216,17 +247,17 @@ def _extrude(cage, picks, values, context):
     for one in (*picks["plane"], *picks["curves"]):  # (the plane picked, else the sketch's own)
         if way is None and one.frame is not None:
             way = np.asarray(one.frame, dtype=float)[:, 3]
-    d, n = values["distance"], values["front faces"]
+    d, n = values["distance"], values["front_faces"]
     if values["direction"] == SYMMETRIC:
         sides = [(d / 2.0, values["angle"], n), (d / 2.0, values["angle"], n)]
     else:
         sides = [(d, values["angle"], n)]
         if values["direction"] == TWO_SIDES:
-            sides.append((values["distance 2"], values["angle 2"], values["front faces 2"]))
+            sides.append((values["distance_2"], values["angle_2"], values["front_faces_2"]))
     for line in lines(picks["curves"]):
         normal = line.normal() if way is None else way
         made.append(create.extrude(line, sides, normal, values["faces"], _spacing(values),
-                                   values["keep creases"]))  # fmt: skip
+                                   values["keep_creases"]))  # fmt: skip
     return _all(cage, made, values)
 
 
@@ -241,16 +272,16 @@ def _spacing(values):
     return values["spacing"].lower()
 
 
-CREASES = check("keep creases", "Keep Creases", tip="Corners of the curve stay sharp")
+CREASES = check("keep_creases", "Keep Creases", tip="Corners of the curve stay sharp")
 TWO = {"shown": lambda v: v["direction"] == TWO_SIDES}
 ft.TOOLS["Extrude"] = Tool("Extrude", [
     Need("curves", "Profile", prompt="Select sketch curves"),
     Need("plane", "Direction", least=0, most=1, prompt="Select a plane the shape leaves (a straight line needs it)"),
 ], [
     SPACING, faces("faces", "Faces", 8), choice("direction", "Direction", (ONE_SIDE, TWO_SIDES, SYMMETRIC)),
-    number("distance", "Distance", 20.0), number("angle", "Angle", 0.0, "deg"), faces("front faces", "Front Faces", 2),
-    number("distance 2", "Distance 2", 20.0, **TWO), number("angle 2", "Angle 2", 0.0, "deg", **TWO),
-    Option("front faces 2", "Front Faces 2", "count", 2, low=1, high=create.MOST_FACES, **TWO), CREASES, OPERATION,
+    number("distance", "Distance", 20.0, handle=_distance), number("angle", "Angle", 0.0, "deg"), faces("front_faces", "Front Faces", 2),
+    number("distance_2", "Distance 2", 20.0, **TWO), number("angle_2", "Angle 2", 0.0, "deg", **TWO),
+    Option("front_faces_2", "Front Faces 2", "count", 2, low=1, high=create.MOST_FACES, **TWO), CREASES, OPERATION,
 ], _extrude, needs_cage=False, symmetric=False)  # fmt: skip
 
 
@@ -263,13 +294,13 @@ def _revolve(cage, picks, values, context):
     origin, way = _axis(picks)
     whole = values["type"] == "Full"
     around = (
-        {"circular": values["symmetric faces"]}
+        {"circular": values["symmetric_faces"]}
         if whole and values["symmetry"] == "Circular"
         else None
     )
-    made = [create.revolve(line, origin, way, 360.0 if whole else values["angle"], values["revolve faces"],
+    made = [create.revolve(line, origin, way, 360.0 if whole else values["angle"], values["revolve_faces"],
                            values["faces"], _spacing(values), values["direction"] == SYMMETRIC,
-                           values["keep creases"], around) for line in lines(picks["curves"])]  # fmt: skip
+                           values["keep_creases"], around) for line in lines(picks["curves"])]  # fmt: skip
     return _all(cage, made, values)
 
 
@@ -279,9 +310,9 @@ ft.TOOLS["Revolve"] = Tool("Revolve", [
 ], [
     choice("type", "Type", ("Full", "Angle")), number("angle", "Angle", 90.0, "deg", **PART),
     choice("direction", "Direction", (ONE_SIDE, SYMMETRIC), **PART),
-    SPACING, faces("faces", "Faces", 6), faces("revolve faces", "Revolve Faces", 8),
+    SPACING, faces("faces", "Faces", 6), faces("revolve_faces", "Revolve Faces", 8),
     choice("symmetry", "Symmetry", ("None", "Circular"), shown=lambda v: v["type"] == "Full"),
-    count("symmetric faces", "Symmetric Faces", 4, 2, 200,
+    count("symmetric_faces", "Symmetric Faces", 4, 2, 200,
           shown=lambda v: v["type"] == "Full" and v["symmetry"] == "Circular"), CREASES, OPERATION,
 ], _revolve, needs_cage=False, symmetric=False)  # fmt: skip
 
@@ -295,8 +326,8 @@ def _sweep(cage, picks, values, context):
     path = lines(_box(picks, "path"))
     if len(path) != 1:
         raise FormError("The path must be one row of curves that meet end to end.")
-    made = [create.sweep(line, path[0], values["faces"], values["path faces"], _spacing(values),
-                         values["orientation"].lower(), values["distance"], values["keep creases"])
+    made = [create.sweep(line, path[0], values["faces"], values["path_faces"], _spacing(values),
+                         values["orientation"].lower(), values["distance"], values["keep_creases"])
             for line in lines(_box(picks, "profile"))]  # fmt: skip
     return _all(cage, made, values)
 
@@ -307,7 +338,7 @@ ft.TOOLS["Sweep"] = Tool("Sweep", [
 ], [
     number("distance", "Distance", 1.0, "", low=0.001, high=1.0, tip="How much of the path: 1 is all of it"),
     choice("orientation", "Orientation", ("Perpendicular", "Parallel")), SPACING,
-    faces("faces", "Faces", 8), faces("path faces", "Path Faces", 8), CREASES, OPERATION,
+    faces("faces", "Faces", 8), faces("path_faces", "Path Faces", 8), CREASES, OPERATION,
 ], _sweep, needs_cage=False, symmetric=False)  # fmt: skip
 
 
@@ -321,17 +352,17 @@ def _loft(cage, picks, values, context):
         if way is not None and not values["closed"]:
             other = profiles[1] if name == "start" else profiles[-2]
             step = (other.points.mean(axis=0) - line.points.mean(axis=0)) * sign
-            ends.append((way if float(way @ step) > 0 else -way, values[name + " weight"]))
+            ends.append((way if float(way @ step) > 0 else -way, values[name + "_weight"]))
         else:
             ends.append(None)
     rails = lines(_box(picks, "rails")) if _box(picks, "rails") else ()
-    new = create.loft(profiles, values["faces"], values["length faces"], values["closed"], _spacing(values),
-                      tuple(ends), rails, values["keep creases"])  # fmt: skip
+    new = create.loft(profiles, values["faces"], values["length_faces"], values["closed"], _spacing(values),
+                      tuple(ends), rails, values["keep_creases"])  # fmt: skip
     return together(cage, new, values)
 
 
 def _weight(name):
-    return number(name + " weight", name.capitalize() + " Weight", 1.0, "", low=0.01, high=10.0,
+    return number(name + "_weight", name.capitalize() + " Weight", 1.0, "", low=0.01, high=10.0,
                   shown=lambda v: v[name] == "Direction")  # fmt: skip
 
 
@@ -341,7 +372,7 @@ ft.TOOLS["Loft"] = Tool("Loft", [
 ], [
     choice("start", "First Profile", ("Free", "Direction")), _weight("start"),
     choice("end", "Last Profile", ("Free", "Direction")), _weight("end"),
-    check("closed", "Closed"), faces("length faces", "Length Faces", 4), SPACING, faces("faces", "Width Faces", 8),
+    check("closed", "Closed"), faces("length_faces", "Length Faces", 4), SPACING, faces("faces", "Width Faces", 8),
     CREASES, OPERATION,
 ], _loft, needs_cage=False, symmetric=False)  # fmt: skip
 
@@ -442,7 +473,7 @@ def _on_bodies(cage, picks, work):
 
 
 def _repair(cage, picks, values, context):
-    if values["auto repair"]:
+    if values["auto_repair"]:
         out, said = _on_bodies(cage, picks, lambda c: utilities.repair(c, values["tolerance"]))
         return out, {"note": " ".join(said)}
     found = utilities.look(symmetry._part(cage, sorted({f for b in picks["bodies"] for f in b})))
@@ -461,17 +492,17 @@ def _repair(cage, picks, values, context):
 
 
 ft.TOOLS["RepairBody"] = Tool("Repair Body", [BODIES], [
-    check("auto repair", "Auto Repair", tip="Not ticked: it only shows what there is"),
-    number("tolerance", "Weld Tolerance", 0.01, low=0.0, shown=lambda v: v["auto repair"]),
+    check("auto_repair", "Auto Repair", tip="Not ticked: it only shows what there is"),
+    number("tolerance", "Weld Tolerance", 0.01, low=0.0, shown=lambda v: v["auto_repair"]),
 ], _repair, symmetric=False)  # fmt: skip
 
 
 def _uniform(cage, picks, values, context):
-    return utilities.uniform(cage, _one_each(picks), values["convert t points"]), {}
+    return utilities.uniform(cage, _one_each(picks), values["convert_t_points"]), {}
 
 
 ft.TOOLS["MakeUniform"] = Tool("Make Uniform", [BODIES], [
-    check("convert t points", "Convert T Points", tip="Lines that end inside go on to the far side"),
+    check("convert_t_points", "Convert T Points", tip="Lines that end inside go on to the far side"),
 ], _uniform, symmetric=False)  # fmt: skip
 
 
@@ -483,7 +514,7 @@ def _convert(cage, picks, values, context):
         if hasattr(one.shape, "Facets"):
             points, triangles = one.shape.Topology
             new, odd = utilities.from_mesh([tuple(p) for p in points], triangles,
-                                           values["crease angle"] if values["keep creases"] else None)  # fmt: skip
+                                           values["crease_angle"] if values["keep_creases"] else None)  # fmt: skip
             if odd:
                 said.append("%d faces are not four-cornered." % odd)
         else:
@@ -496,7 +527,7 @@ def _convert(cage, picks, values, context):
     for some in alone.values():
         import Part
 
-        spacing = (values["length faces"], values["width faces"]) if values["by number"] else None
+        spacing = (values["length_faces"], values["width_faces"]) if values["by_number"] else None
         shape = (
             some[0].shape
             if len(some) == 1
@@ -515,10 +546,10 @@ ft.TOOLS["Convert"] = Tool("Convert", [
     Need(("model faces", "models"), "Faces or Bodies", "from", prompt="Select faces of a body, a body or a mesh"),
 ], [
     number("tolerance", "Tolerance", 0.0, low=0.0, tip="How far the form may lie from the body; 0: by its size"),
-    check("by number", "Set the number of faces", tip="For one face with four sides"),
-    faces("length faces", "Length Faces", 4), faces("width faces", "Width Faces", 4),
-    check("keep creases", "Keep a mesh's sharp edges"),
-    number("crease angle", "Sharp from", 40.0, "deg", low=1.0, high=179.0, shown=lambda v: v["keep creases"]),
+    check("by_number", "Set the number of faces", tip="For one face with four sides"),
+    faces("length_faces", "Length Faces", 4), faces("width_faces", "Width Faces", 4),
+    check("keep_creases", "Keep a mesh's sharp edges"),
+    number("crease_angle", "Sharp from", 40.0, "deg", low=1.0, high=179.0, shown=lambda v: v["keep_creases"]),
 ], _convert, needs_cage=False, symmetric=False)  # fmt: skip
-for _name in ("length faces", "width faces"):
-    next(o for o in ft.TOOLS["Convert"].options if o.name == _name).shown = lambda v: v["by number"]
+for _name in ("length_faces", "width_faces"):
+    next(o for o in ft.TOOLS["Convert"].options if o.name == _name).shown = lambda v: v["by_number"]

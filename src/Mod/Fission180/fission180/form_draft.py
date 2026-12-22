@@ -170,7 +170,6 @@ def finish(draft):
         opened = json.loads(draft.Back or "{}").get("opened", [])
         kept = {b.step for b in visit.bodies}
         gone = [doc.getObject(n) for n in opened if n not in kept]
-        _free_names(draft, [b.name for b, _cage in parts if not b.step])
         made = form.make(
             doc, [(b.name, doc.getObject(b.step) if b.step else None, cage) for b, cage in parts],
             home, [g for g in gone if g is not None])  # fmt: skip
@@ -214,7 +213,11 @@ def _free_names(draft, names):
 
 def next_name(draft):
     """A function giving the next free body name (Body1, Body2... as the component counts them)."""
-    _empty, others = _unlisted(draft)
+    spare = form.spare_body(draft.Document, component_of(draft))
+    first = spare.Label if spare is not None else components.body_label_in(
+        draft.Document, component_of(draft))  # fmt: skip
+    word = first.rstrip("0123456789") or "Body"
+    start_at = int(first[len(word):] or 1)
 
     def name(taken):
         return components.core.body_label(sorted({b.Label for b in others} | set(taken)))
