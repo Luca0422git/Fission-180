@@ -120,6 +120,7 @@ def render(
     direction=None,
     background=True,
     triad=True,
+    axes=None,
 ):
     """Draw the scene; returns (png bytes, info).
 
@@ -128,12 +129,13 @@ def render(
     draws it over a face it lies on)
     lines: [{"points": [(x, y, z), ...] (a polyline), "color": (r, g, b), "width": px,
     "on_top": draw also where hidden}]. info: {"width", "height", "view", "mm_per_pixel",
-    "triangles"}."""
+    "triangles"}. axes: camera()'s, when the caller worked them out (a design whose Front is
+    not -Y: fission180/front.py)."""
     np = _np()
     width, height = int(width), int(height)
     if not (16 <= width <= 4096 and 16 <= height <= 4096):
         raise RenderError("The picture must be 16 to 4096 pixels wide and high.")
-    right, up, forward = camera(view, direction)
+    right, up, forward = axes or camera(view, direction)
     basis = np.array([right, up, forward], dtype=float).T  # (3, 3): world -> screen
 
     pts_all = []

@@ -4,9 +4,10 @@
 
 Everything on the list is done (G-01, G-04, G-07, G-37, G-28, G-27, G-47). What could come next:
 
-1. The rest of G-04: a sketch on a face that is really gone turns red. Fusion keeps it where it was with a
-   yellow warning ("the model is using cached geometry"). `some_picks.py` has the pattern to follow
-   (leave out, remember, warn, bring back).
+1. (done) The rest of G-04: a sketch whose face is gone stays where it was, yellow; Redefine Sketch Plane
+   (browser, timeline) puts it on another face or plane. Checks: `timeline_parity_check.py`,
+   scenario `browser_more`. (After the merge: the Redefine Sketch Plane of `develop` stays, this branch's
+   second one is gone; what keeps the sketch is `sketch_kept.py`.)
 2. Parts whose faces do not come from a sketch (an imported STEP body) are still found by place and
    size only: `lineage.origin` gives "" for them.
 3. A right-click entry "Edit Profile Sketch" in the 3D view beside Edit Feature (Fusion has it, forum).
@@ -85,10 +86,25 @@ else: that is right, Fusion fails it too, so it is not counted as a loss.
 
 ## Tests run
 
-(see the end of the session)
+Stock FreeCAD 1.1.4 in the cloud sandbox (`origin/develop` had nothing new to merge):
+
+- The 60 edits + 2 checks: `edits kept done 21 lost 0`, `21 lost 0`, `20 lost 0`.
+- Golden models, all 728: 726 pass, 2 xfail (known gaps, as before).
+- 73 window scenarios around the area (gaps, timeline, patterns, bodies, fillet, undo, navigation, marking
+  menu): `all passed`, both halves. The face rule got one more condition afterwards (a boss turned into a
+  pocket): 8 of them were run again.
+- All unit tests (3422 + 3618): 11 failures. **2 were mine and are fixed** (`extrude_kind_change`,
+  `no_raw_removesplitter`). 2 are the generated AI docs, to be made after the merge. The other 7 are
+  green now too: six (`sketch_chamfer_d`, `sketch_corner_pins`, `sketch_fillet_tab`, `hardware_stack`) were no fault
+  of `develop` or the sandbox, **as this report first said, but of the shortcut script they were run
+  with**: it lacked `FISSION180_AI_NAMES=off`, which `run_tests.sh` sets. `Fission180Tests/headless/__init__.py` sets
+  it now, so a check run by itself passes as well. The seventh, `big_part_speed`, was really slow (27 s
+  of 25 allowed): `refind._moved_together` compared 29 million places; it looks them up now (2.9 s, limit
+  unchanged).
 
 ## Change list
 
+- A sketch whose face disappears stays where it was, with a yellow warning, and what is built on it goes on.
 - Later steps keep their edge or face after much bigger changes to an early step.
 - A Fillet, Chamfer, Shell or Draft that loses one of its edges or faces keeps the others and shows a yellow warning.
 - An edge cut in two by an earlier step keeps its fillet or chamfer on both pieces.

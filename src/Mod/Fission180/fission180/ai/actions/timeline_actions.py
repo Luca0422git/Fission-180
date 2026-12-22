@@ -1185,6 +1185,9 @@ def list_parameters(ctx, args):
             for row in parameters.user_parameters(doc)
         ]
     }
+    texts = parameters.text_parameters(doc)
+    if texts:
+        out["text"] = texts
     derived = parameters.derived_parameters(doc)
     if derived:
         out["derived"] = derived
@@ -1227,7 +1230,7 @@ def delete_parameter(ctx, args):
     from ... import parameters, parameters_core
 
     doc = ctx.need_doc()
-    if args["name"] not in parameters.user_names(doc):
+    if args["name"] not in parameters.user_names(doc) + parameters.own_names(doc):
         raise UserError("There is no user parameter %r." % args["name"])
 
     def work():

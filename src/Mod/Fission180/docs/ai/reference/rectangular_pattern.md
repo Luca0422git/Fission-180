@@ -14,11 +14,11 @@ Fusion's Rectangular Pattern dialog: repeat features (step ids), faces or the wh
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `features` | array of strings |  |  | at least 1 item(s) | Pattern Type Features: the steps to repeat |
-| `faces` | object |  |  |  | Pattern Type Faces: faces of the part to repeat (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
-| `body` | boolean |  |  |  | Pattern Type Bodies: the whole current body (the copies are new bodies) |
+| `faces` | object |  |  |  | Pattern Type Faces: the faces to repeat (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
+| `body` | boolean |  |  |  | Pattern Type Bodies: the whole body (copies: new bodies) |
 | `bodies` | array of strings |  |  | at least 1 item(s) | Pattern Type Bodies of several bodies at once: a step id in each body (one step, every body copied; Mirror join: each body joined with its own mirror image) |
 | `expressions` | object |  |  |  | {field: formula}: a parameter or formula typed in a field (it keeps driving it) |
-| `suppressed` | array of integers |  |  |  | copies left out, by their number among the copies (Suppression) |
+| `suppressed` | array of integers |  |  |  | Suppression: numbers of the copies left out |
 | `compute` | `optimized` \| `identical` \| `adjust` |  |  |  | Compute Option |
 | `direction` (required) | string or object |  |  |  | X, Y, Z or a pick |
 | `quantity` | integer | count | `2` | >= 1 |  |
@@ -77,5 +77,5 @@ Done: AI: Rectangular pattern. Its id is 'Pattern1'. Bodies now: Body1: 25178.1 
 
 - Recipe: [a mesh (STL, OBJ, 3MF, a scan) into a solid](fission180://docs/recipes/mesh-to-solid.md)
 - Recipe: [parametric mounting plate](fission180://docs/recipes/parametric-plate.md)
-- Golden models built with its steps (read one with docs_read golden/<id>): `book_pattern_bodies_follow_quantity`, `book_pattern_repeats_split_face`, `mirror_hole_and_its_pattern`, `modify2_pattern_adjust_to_slope`, `modify2_pattern_identical_to_slope`, `modify2_pattern_multibody_cut`, `pattern_bodies_in_moved_component`, `pattern_bodies_move_original_after`, `pattern_bodies_rect_new`, `pattern_edit_keeps_later_fillet`, `pattern_edit_quantity_fusion`, `pattern_fission180_extrude` and 7 more
+- Golden models built with its steps (read one with docs_read golden/<id>): `book_pattern_bodies_follow_quantity`, `book_pattern_repeats_split_face`, `deep_edit_pi5_case`, `mirror_hole_and_its_pattern`, `modify2_pattern_adjust_to_slope`, `modify2_pattern_identical_to_slope`, `modify2_pattern_multibody_cut`, `pattern_adjust_hole_to_slope`, `pattern_adjust_post_and_round`, `pattern_bodies_in_moved_component`, `pattern_bodies_move_original_after`, `pattern_bodies_rect_new` and 10 more
 - [All tools](fission180://docs/tools.md), [the handbook](fission180://docs/handbook.md)

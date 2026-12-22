@@ -110,6 +110,14 @@ def plane_normal(face):
     return n.normalize() if n.Length > 0 else n
 
 
+def facing(face, n):
+    """The flat face, looking along n (faces that look opposite ways do not merge)."""
+    face = face.copy()
+    if plane_normal(face).dot(n) < 0:
+        face.reverse()
+    return face
+
+
 def thickness_at(solid, face, point=None):
     """Distance from a point of the face, straight into the material, to the far side."""
     p = point if point is not None else inner_point(face)

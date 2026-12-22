@@ -13,7 +13,7 @@ Fusion's Joint: the first component moves so that its snap point meets the secon
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `type` | `rigid` \| `revolute` \| `slider` \| `cylindrical` \| `pinslot` \| `planar` \| `ball` |  | `"rigid"` |  |  |
-| `first` (required) | object |  |  |  | one side of a joint: a component and an element of it with a snap point |
+| `first` (required) | object |  |  |  | a component and an element of it with a snap point |
 | `first.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
 | `first.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `first.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |
@@ -21,7 +21,7 @@ Fusion's Joint: the first component moves so that its snap point meets the secon
 | `first.snap` | `centre` \| `vertex` \| `midpoint` \| `circle` \| `point` \| `origin` |  |  |  | which snap point of the element (default: the nearest to point, else its centre) |
 | `first.point` | array of 3 numbers | mm |  |  | where on the element (design coordinates) |
 | `first.joint_origin` | string |  |  |  | a joint origin (joint_origin) instead of an element |
-| `second` (required) | object |  |  |  | one side of a joint: a component and an element of it with a snap point |
+| `second` (required) | object |  |  |  | a component and an element of it with a snap point |
 | `second.component` (required) | string |  |  |  | the component or body this side is on (a step in it works) |
 | `second.face` | object |  |  |  | the face clicked (on that component) (a face selector: filters type, normal, along, radius, at, all, count, any_of; see get_help topic selectors). Give count. |
 | `second.edge` | object |  |  |  | the edge clicked (an edge selector: filters type, parallel, radius, on_faces, not_on_faces, at, all, count, any_of; see get_help topic selectors). Give count. |

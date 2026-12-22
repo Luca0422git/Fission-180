@@ -305,7 +305,7 @@ def _hole_at(feature, spec, move):
     if longer > 0:
         for start, _way in starts:
             parts.append(Part.makeCylinder(radius, longer, _move_point(start, move) + way * cut, way))
-    return parts[0].fuse(parts[1:]).removeSplitter()
+    return merge_faces.refined(parts[0].fuse(parts[1:]))
 
 
 def _revolve_spec(feature):

@@ -692,7 +692,7 @@ def one_call(agent):
     # nothing is taken for something else without a word: a point off the face, a name twice
     beside = {"face": dict(UP), "at": [220, 20, 6], "diameter": 6, "through_all": True}
     text = text_of(a.call("hole", beside, expect_error=True))
-    a.check("a hole beside the part is refused", "is not on that face" in text, text)
+    a.check("a hole beside the part is refused", "is not on the face picked" in text, text)
     twin = {"plane": "XY", "geometry": [{"rect": [200, 0, 240, 40]}], "name": "Plate outline"}
     a.call("create_sketch", twin)
     text = text_of(

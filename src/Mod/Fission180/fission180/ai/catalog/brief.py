@@ -234,6 +234,24 @@ BRIEF = {
     "already in place: as_built_joint. type rigid, revolute, slider, cylindrical, pinslot, "
     "planar, ball.",
     "drive_joint": "Move a joint to an angle and / or slide, within its limits.",
+    "tangent_relationship": "Keep a face of one component touching a face of another while they "
+    "move (follower on a cam). First give the cam a revolute joint, the follower a slider.",
+    "move_to_component": "Move bodies or components into a component (left out: the top level). "
+    "They stay in place.",
+    "find_bodies": "Bodies of a size (mm, corner to corner of their box) and / or inside a box, "
+    "smallest first: an imported assembly's screws.",
+    "list_configurations": "The design's variants (configurations): names, the active one, values.",
+    "edit_configurations": "Make and change the design's variants (configurations), a table: "
+    "create, add_columns (what differs), add, set, activate... (rules: get_help).",
+    "export_configurations": "Write each configuration to its own file.",
+    "run_steps": "Several tools in one call and one Undo step: the way to build a planned part. "
+    'An earlier step: its name, its id or "$2". A failing step stops the run (what came before '
+    'stands, unless on_error "undo").',
+    "sketch_autoconstrain": "Add the constraints and dimensions a sketch still misses, in one "
+    "step: for one drawn with add_to_sketch or taken from an SVG / DXF, before extruding.",
+    "sketch_in_space": "Draw and hold 3D curves of a sketch: paths for sweep and pipe, rails for "
+    "loft. Order: curves, fillets, handles, constraints, dimensions, values, move, delete. "
+    "Names: p0 point, l0 line, a0 arc, s0 spline, O, X, XY (get_sketch curves_3d).",
     "ground": "Ground a component (joints never move it), or ground: false.",
     "as_built_joint": "Join two components where they stand (nothing moves). position (all "
     "but rigid): the joint's origin and axis, on one of them.",
@@ -513,6 +531,9 @@ BRIEF = {
 # Arguments whose own description is long, in a line. "tool.argument" or, for the same argument
 # of several tools, "argument" (used when the full text starts the same way: wire.py).
 ARGS = {
+    "hole.concentric": "a round edge: the hole sits at its centre and stays there",
+    "hole.fastener": "clearance: the fastener it is for",
+    "more_faces": "with faces: faces of other bodies that move too",
     "create_sketch.face": "instead of plane: a face selector (one flat face). With plane + "
     "offset too: drawn in the plane's axes, and it follows the face",
     "create_sketch.geometry": "the shapes",
@@ -532,12 +553,16 @@ ARGS = {
     "bodies_auto": '"auto" (every body it passes through) or step ids',
     "hole.flip": "drill along the sketch's normal (left out: into the part)",
     "shell.bodies": 'several bodies: [{"body": step id, "faces": selector}]',
-    "overwrite": "replace an existing file (else refused)",
+    "overwrite": "replace an existing file",
     "plan_approach.target": "the body, mesh, component, drawing or study it is about (id or "
     "name)",
     "curve_index": "index from get_sketch; -1 x axis, -2 y axis; the origin: -1 with point "
     "start",
     "projected": "projected curves, by index in get_sketch's projected",
+    "sketch_xyz": "[x, y, z], z off the sketch's plane",
+    "study": "default: the newest",
+    "storyboard": "default: the active one",
+    "playhead": "playhead, seconds (0: the scratch zone)",
     "kept": "kept 3D curves, by name in get_sketch's kept_curves",
     "sketch_project.work": "include_3d: ids of construction points / axes",
     "sketch_project.linked": "false: a copy that does not follow the model",
@@ -555,7 +580,7 @@ ARGS = {
     'id}, {"plane": "XY"}, {"axis": "Z"}, {"step": id (, "faces" | "edges": selector)}',
     "surface.refs2": "as refs",
     "surface.refs3": "as refs",
-    "snap": "which snap point (default: the nearest to point, else the centre)",
+    "snap": "default: the nearest to point, else the centre",
     "get_help.topic": "",
     "get_help.tool": "",
     "add_drawing_view.side": "1 or -1: the side it looks from",
@@ -574,7 +599,7 @@ ARGS = {
     "flange.edges": "edge: an edge selector, or points [x, y, z], one on each edge",
     "sheet_edges": "an edge selector, or points [x, y, z], one on each edge",
     "sheet_edge": "an edge selector (one edge) or a point [x, y, z] on it",
-    "plastic_value": "number or text in Thickness",
+    "plastic_value": "or text in Thickness",
     "boss.side1": "head side, only what differs: shape, diameter, wall, draft, hole (simple | "
     "counterbore | countersink), hole_diameter, hole_depth, extent, step, clearance, ribs, "
     "rib_count, rib_thickness... (all: get_help topic boss)",

@@ -359,6 +359,7 @@ class Engine:
             op.Locations = [App.Vector(float(x), float(y), 0.0) for x, y in part["locations"]]
         for name, value in (part.get("props") or {}).items():
             _set(op, name, value)
+        self._run_out(op, part.get("extensions"))
         put_back = self._wide_scan(op, controller, part.get("scan_margin"), part["module"])
         try:
             self.doc.recompute()
@@ -377,6 +378,16 @@ class Engine:
             if put_back is not None:
                 self._put_back(put_back)
         return path, before_leads
+
+    def _run_out(self, op, spec):
+        """A pocket's open sides: FreeCAD's Extensions (the pocket grows over them, so the
+        tool runs out of the open end)."""
+        if not spec or "ExtensionFeature" not in op.PropertiesList:
+            return
+        _set(op, "ExtensionLengthDefault", float(spec["length"]))
+        op.ExtensionFeature = [
+            (self.clones[int(index)], "%s:%s" % (face, edge)) for index, face, edge in spec["edges"]
+        ]
 
     def _wide_scan(self, op, controller, margin, module=""):
         """3D Contour (FreeCAD's Waterline with OpenCAMLib) looks for the part's walls only
@@ -507,6 +518,9 @@ class Engine:
                     op = Custom.Create("Post%d" % index, parentJob=self.job)
                     op.Label = str(item.get("label") or "Operation %d" % (index + 1))
                     op.ToolController = controller
+                    # (the posts read it from here: without it every program ran dry)
+                    wet = {"flood": "Flood", "mist": "Mist"}.get(item.get("coolant"), "None")
+                    _set(op, "CoolantMode", wet)
                     op.Gcode = [ln for ln in str(item["gcode"]).splitlines() if ln.strip()]
                 self.doc.recompute()
                 job = self.job

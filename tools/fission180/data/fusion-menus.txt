@@ -424,7 +424,7 @@ SKETCH [in=tab:sketch]
       Intersect
       Include 3D Geometry
       Project to Surface
-      Intersection Curve?
+      Intersection Curve
     Sketch Dimension
   MODIFY
     Fillet
@@ -451,9 +451,10 @@ SKETCH [in=tab:sketch]
     Collinear
     Symmetry
     Curvature
-    AutoConstrain?
+    AutoConstrain
   FINISH SKETCH
     Finish Sketch
+    Finish with AutoConstrain
 
 DRAWING [in=tab:drawing]
   CREATE

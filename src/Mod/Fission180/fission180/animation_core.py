@@ -329,6 +329,8 @@ def normalise(data):
         board["trails"] = [str(n) for n in raw.get("trails") or []]
         if owner:
             board["configuration"] = owner
+        ids = raw.get("ids") if isinstance(raw.get("ids"), dict) else {}
+        board["ids"] = {str(k): _int(v, 0) for k, v in ids.items()}
         out["storyboards"].append(board)
     actives = data.get("actives") if isinstance(data.get("actives"), dict) else {}
     actives = dict({str(k): str(v) for k, v in actives.items()}, **{"": data.get("active")})
@@ -1045,6 +1047,39 @@ def drop_missing(storyboard, alive):
     return dropped
 
 
+def targets(storyboard):
+    """The names of every component the storyboard says something about."""
+    found = {a["target"] for a in storyboard["actions"] if a.get("target")}
+    return found.union(*(storyboard["start"][key] for key in ("poses", "visible")),
+                       storyboard.get("trails", []))
+
+
+def alive_in(storyboard, ids):
+    """The names in `ids` ({component name: its number in the design}) that are still the
+    components the storyboard means: FreeCAD gives a new object the name of a deleted one, and a
+    new part took over what the deleted one did."""
+    meant = storyboard.get("ids", {})
+    return {name for name, number in ids.items() if meant.get(name, number) == number}
+
+
+def renamed(storyboard, old, new, number=None):
+    """What is of the component `old` (its number `number`, when given) is of `new`: the same
+    part under another name (a linked design's part that came back, or was copied in by Break
+    Link)."""
+    ids = storyboard.get("ids", {})
+    if number is not None and ids.get(old, number) != number:
+        return  # (the name is another component's by now)
+    ids.pop(old, None)
+    names = {old: new}
+    for act in storyboard["actions"]:
+        if act.get("target") in names:
+            act["target"] = names[act["target"]]
+    for key in ("poses", "visible"):
+        kept = storyboard["start"][key]
+        storyboard["start"][key] = {names.get(n, n): v for n, v in kept.items()}
+    storyboard["trails"] = [names.get(n, n) for n in storyboard.get("trails", [])]
+
+
 def uses_missing(storyboard, alive):
     alive = set(alive)
     for a in storyboard["actions"]:
@@ -1142,6 +1177,7 @@ def clip(storyboard, action_ids):
         if act.get("end") is not None:
             act["end"] = round(float(act["end"]) - first, 6)
         add_action(out, act)
+    out["ids"] = dict(storyboard.get("ids", {}))
     moved = {a.get("target") for a in acts}
     out["trails"] = [n for n in storyboard.get("trails", []) if n in moved]
     return out

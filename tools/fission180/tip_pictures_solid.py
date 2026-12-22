@@ -1022,6 +1022,28 @@ def drive_joints():
     return panel_picture()
 
 
+@picture("solid_tangent.png")
+def tangent_relationship():
+    b, base, pin = two_parts(joined=False)
+    from fission180 import joints, tangent_ui
+
+    tp.run_command("Fission180_TangentRelationship")
+    tp.wait_for_panel()
+    panel = tangent_ui.TangentPanel.last
+    side = tp.faces_facing(_part_body(base), (1, 0, 0))[0]
+    round_ = [
+        "Face%d" % i
+        for i, f in enumerate(_part_body(pin).Shape.Faces, 1)
+        if f.Surface.TypeId == "Part::GeomCylinder"
+    ][0]
+    for name, part, face in (("comp1", pin, round_), ("comp2", base, side)):
+        panel.picks[name] = joints.Pick(part, _part_body(part), face)
+        panel.fields[name].set_text(panel._name(panel.picks[name]))
+    panel.changed()
+    tp.wait(800)
+    return panel_picture()
+
+
 @picture("solid_motion_link.png")
 def motion_link():
     b, base, pin = two_parts(joined=True, kind="revolute")

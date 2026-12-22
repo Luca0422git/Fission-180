@@ -268,7 +268,7 @@ def o_designs():
             and versions_ui.QUEST_DESIGNS_FOLDER is None, folder)
     notices = quest_android.status()["notices"]
     h.check("O ... with a notice that says how to give the access",
-            len(notices) == 1 and "All files access" in notices[0] and "appops" in notices[0], notices)
+            len(notices) == 1 and "All files access" in notices[0] and "adb" not in notices[0], notices)
     said = h.new_errors()  # (expected here: taken so the step's own error check does not count it)
     h.check("O ... and one report line (a warning)", len(said) == 1
             and "designs are saved in the app's own folder" in said[0], said)

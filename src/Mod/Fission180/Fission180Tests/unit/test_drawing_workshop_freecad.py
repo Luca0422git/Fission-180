@@ -32,7 +32,7 @@ class Workshop(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"workshop check done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-3000:])
-        self.assertGreaterEqual(int(done.group(1)), 24, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 29, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"workshop check BAD (.*)", self.output), [])

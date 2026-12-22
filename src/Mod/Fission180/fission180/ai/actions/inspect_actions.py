@@ -397,19 +397,26 @@ def interference(ctx, args):
             )
     if len(found) < 2:
         raise UserError(analysis.TOO_FEW + note)
-    named = [(b.Label, bodies.global_shape(b)) for b in found]
+    shapes = [bodies.global_shape(b) for b in found]
+    named = list(zip([b.Label for b in found], shapes))
     try:
         pairs = analysis.interference(named, bool(args.get("include_coincident")))
     except analysis.AnalysisError as exc:
         raise UserError(str(exc))
-    rows = [{"body1": a, "body2": b, "volume_mm3": _round(v)} for a, b, v, _s in pairs]
+    from .. import overlap_facts
+
+    rows = overlap_facts.add(pairs, found, shapes)
     text = (
         "No bodies overlap."
         if not rows
         else "%d pair(s) overlap, %.6g mm3 in all."
         % (len(rows), sum(r["volume_mm3"] for r in rows))
     )
-    return json_result({"pairs": rows}, text + note)
+    for row in rows[:3]:
+        where = overlap_facts.words(row)
+        if where:
+            text += " %s and %s%s." % (row["body1"], row["body2"], where)
+    return json_result({"pairs": rows}, text + note, compact=True)
 
 
 @action("section_analysis")

@@ -111,10 +111,10 @@ def lead_of(follower):
 # -- the kinds of steps that act on several bodies ----------------------------------------
 def lead_kind(obj):
     """Which Fission 180 step `obj` is when it can act on several bodies: "extrude", "revolve",
-    "sweep", "loft", or "" for anything else."""
+    "sweep", "loft", "hole", or "" for anything else."""
     if obj is None:
         return ""
-    from . import extrude, loft, revolve, sweep
+    from . import extrude, hole, loft, revolve, sweep
 
     try:
         if revolve.is_revolve(obj):
@@ -123,6 +123,8 @@ def lead_kind(obj):
             return "sweep"
         if loft.is_loft(obj):
             return "loft"
+        if hole.is_hole(obj):
+            return "hole"
         if extrude.is_extrude(obj):
             return "extrude"
     except Exception:
@@ -131,9 +133,9 @@ def lead_kind(obj):
 
 
 def _kind_module(obj):
-    from . import extrude, loft, revolve, sweep
+    from . import extrude, hole, loft, revolve, sweep
 
-    return {"revolve": revolve, "sweep": sweep, "loft": loft}.get(lead_kind(obj), extrude)
+    return {"revolve": revolve, "sweep": sweep, "loft": loft, "hole": hole}.get(lead_kind(obj), extrude)
 
 
 def lead_meta(lead):
@@ -151,6 +153,8 @@ def lead_operation(lead):
         from . import revolve
 
         return revolve.read(lead)[2]["operation"]
+    if kind == "hole":
+        return "cut"
     if kind in ("sweep", "loft"):
         return _kind_module(lead).read(lead)[-1]["operation"]
     return read(lead)[1]["operation"]
@@ -665,9 +669,10 @@ def _within_budget(check, fallback, *args):
 
 
 def _inside(shape, point, tol, on):
-    """shape.isInside(point, tol, on), counted."""
-    _charge("inside")
-    return shape.isInside(point, tol, on)
+    """shape.isInside(point, tol, on), counted when the kernel is asked (point_inside)."""
+    from . import point_inside
+
+    return point_inside.inside(shape, point, tol, on, lambda: _charge("inside"))
 
 
 def _in_domain(face, u, v):
@@ -685,15 +690,34 @@ def _box_overlap(a, b):
     )
 
 
+def _enters(box, other):
+    """The box reaches into the other one, more than to its skin (a flat box in it too)."""
+    return (
+        box.XMin < other.XMax - THIN
+        and box.XMax > other.XMin + THIN
+        and box.YMin < other.YMax - THIN
+        and box.YMax > other.YMin + THIN
+        and box.ZMin < other.ZMax - THIN
+        and box.ZMax > other.ZMin + THIN
+    )
+
+
 def _shared_volume(shape, tool):
     """The volume `tool` shares with `shape`; None when they are apart. Boxes that only meet
     at a face (a profile on a body's top extruded upwards) share no volume: the costly
-    boolean is skipped (it took 0.25 s on a plate with 144 holes)."""
-    gap = _box_overlap(shape.BoundBox, tool.BoundBox)
+    boolean is skipped (it took 0.25 s on a plate with 144 holes). Nor is it needed when no
+    face of the shape reaches into the tool's box (one more rib between the ribs of a bar:
+    0.8 s): the tool is then all in the material or all outside, and one point tells."""
+    from .shape_checks import face_boxes
+
+    tbox = tool.BoundBox
+    gap = _box_overlap(shape.BoundBox, tbox)
     if gap < -1e-4:
         return None
     if gap < THIN:
         return 0.0
+    if not any(_enters(box, tbox) for _face, box in face_boxes(shape)):
+        return tool.Volume if _inside(shape, tbox.Center, 1e-7, False) else 0.0
     return shape.common(tool).Volume
 
 
@@ -1481,6 +1505,10 @@ def follower_tool(lead, reach=None):
     which stopped short of a body further away. A Revolve, Sweep or Loft lead: lead_tool."""
     if lead_kind(lead) in ("revolve", "sweep", "loft"):
         return lead_tool(lead)
+    if lead_kind(lead) == "hole":
+        from . import hole_bodies
+
+        return hole_bodies.tool(lead, [reach] if reach is not None else [])
     profiles, options = read(lead)
     options = options_with_defaults(dict(options, bodies=None))
     sides = [options["extent"]]

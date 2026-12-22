@@ -168,7 +168,7 @@ def _written(doc, key, scope, target, chosen):
     if key == "step":
         written, hidden_comps, _comps = _step_written(doc, scope, target)
         return written, hidden_comps
-    if key in ("iges", "brep"):
+    if key in ("iges", "brep", "sat"):
         return exchange._bodies_of_scope(doc, scope, target), []
     if scope == "component":
         return exchange.mesh_bodies_of(doc, target), []
@@ -261,7 +261,7 @@ def design_facts(doc, objects=None, fmt="step", unit="Millimeter", per_body=Fals
         out["names_lost"] = step_names_lost(doc, scope, target)
     elif key == "iges":
         out["names_lost"] = iges_names_lost(solids)
-    elif key == "brep":
+    elif key in ("brep", "sat"):
         out["names_lost"] = len(solids)  # one compound of solids: no names at all
     if key == "step":
         try:
@@ -381,7 +381,7 @@ def _parameter_count(doc, steps=None):
         # counted by display name, a design with such a parameter came out one short
         own = [parameters.core.prop_name(name) for name in own]
         container = parameters.container(doc)
-        holder = parameters.core.CONTAINER
+        holder = container.Name if container is not None else parameters.core.CONTAINER
         reference = re.compile(
             r"(?<![A-Za-z0-9_.])(?:<<%s>>|%s)\.([A-Za-z_][A-Za-z0-9_]*)"
             % (re.escape(holder), re.escape(holder))
@@ -760,9 +760,9 @@ def _hatched(view):
     from . import drawing
 
     if drawing.is_section(view):
-        return (
-            view.TypeId == drawing.SECTION and drawing._get(view, "CutSurfaceDisplay", "") != "Hide"
-        )
+        from . import drawing_cut
+
+        return drawing_cut.hatched(view)
     try:
         return bool(drawing.has_breakout(view))
     except Exception:
@@ -782,11 +782,14 @@ def _closed_and_manifold(mesh):
         return False
 
 
-def mesh_import_facts(path, mesh, unit=None):
-    """What is wrong with or left out of a mesh file brought in by Insert Mesh."""
+def mesh_import_facts(path, mesh, unit=None, checked=None):
+    """What is wrong with or left out of a mesh file brought in by Insert Mesh. `checked`: what
+    the background check of a big mesh found (mesh.checked)."""
     out = {}
     try:
-        if mesh.CountFacets <= MAX_TOPOLOGY_FACETS:
+        if checked is not None:
+            out["open_edges"], out["non_manifold"] = checked["open_edges"], checked["crowded"]
+        elif mesh.CountFacets <= MAX_TOPOLOGY_FACETS:
             if _closed_and_manifold(mesh):
                 single, many = 0, 0
             else:
@@ -806,7 +809,7 @@ def mesh_import_facts(path, mesh, unit=None):
     try:
         from . import insert
 
-        known = insert.facts_of_3mf(path) if ext == ".3mf" else None
+        known = insert.facts_of_3mf(path) if ext in insert.OWN_READERS else None
         if known is not None:  # (read by Insert Mesh just now)
             out.update({k: known[k] for k in ("objects", "colours", "file_unit")})
         elif ext == ".3mf":
@@ -829,8 +832,8 @@ def mesh_import_facts(path, mesh, unit=None):
     return out
 
 
-def mesh_import_items(path, mesh, unit=None):
-    found = core.mesh_items(mesh_import_facts(path, mesh, unit))
+def mesh_import_items(path, mesh, unit=None, checked=None):
+    found = core.mesh_items(mesh_import_facts(path, mesh, unit, checked))
     try:  # what read_mesh put right in this very file (corners that are no numbers, cut short)
         from . import insert
 
