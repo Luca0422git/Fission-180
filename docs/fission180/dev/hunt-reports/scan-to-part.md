@@ -6,7 +6,8 @@ Nothing half done. If someone goes on, best first:
 
 1. Fit Curves to Mesh Section could offer to make almost-level lines level and to round radii (8.02 -> 8).
 2. A colour map of how far a rebuilt part is from the scan (Fusion has none of its own; now: a section through both).
-3. A knob of 4,000 triangles takes 9 s in Convert Mesh; FILLETS on a converted knob are refused at some edges.
+3. Convert Mesh, Prismatic, of a soft form with nothing round or flat in it: 16,000 triangles took 3.5 minutes to give
+   one face each. It could say so early and offer Organic. A knob of 4,000 triangles takes 9 to 12 s.
 4. For the parent, after merging: `python3 tools/fission180/make_ai_docs.py` and `python3 tools/fission180/parity.py`.
 
 ## How it was tried
@@ -39,11 +40,14 @@ and Fillet on the solid); the steps a person does by hand through the real windo
 | | faces | the volume against the true part's | Press Pull 2 mm, then Fillet 0.5 mm on the bottom |
 |---|---|---|---|
 | bracket | 14 | exact | both work |
-| bracket, noisy | 14 | 0.03 % | not tried |
+| bracket, noisy | 14 | 0.03 % | both work |
 | housing | 39 | exact | both work |
-| gear | 207 | 0.1 % | both work, 5 s and 16 s (before the fixes) |
-| knob | 50 | 0.01 % | Press Pull worked before the fixes; Fillet refused at 9 of 45 edges |
-| face | not finished within 100 s | | |
+| gear | 207 | 0.1 % | both work, 2 s and 10 s |
+| knob | 50 | 0.01 % | Press Pull works, 4 s; Fillet refused, in words, at 4 of 32 edges |
+| face, Prismatic | 16,020 | the mesh's own | nothing flat to pick; it took 3.5 minutes (Organic is the one for it) |
+| face, Organic | 144 | 0.1 % off the mesh | nothing flat to pick; 64 s |
+
+(Some small flat faces stay on the gear and the knob beside the round ones: 65 and 21.)
 
 Faceted (bracket): 668 faces, Press Pull and Fillet both work.
 
