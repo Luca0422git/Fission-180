@@ -296,7 +296,11 @@ def _folders(objects, active_body, component):
         elif type_id in CANVAS_TYPES:
             canvases.append(_item("canvas:", obj, "canvas", "canvas"))
         elif fission180_type == "Decal":  # a picture on a face (decal.py), under its component
-            decals.append(_item("decal:", obj, "decal", "decal"))
+            node = _item("decal:", obj, "decal", "decal")
+            if obj.get("copy_in"):  # the same decal, listed in a copy of its component
+                node["key"] += "@" + obj["copy_in"]
+                node["tip"] = node["tip"] or obj.get("describe") or ""
+            decals.append(node)
         elif fission180_type in ("DrawingSheet", "DrawingProfile", "DrawingDepth"):
             pass  # a further sheet of a drawing, a section's cut line or depth (drawing.py)
         elif type_id in DRAWING_TYPES:

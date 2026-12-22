@@ -4,10 +4,9 @@ Branch `parity/files`, 2026-12-22 (the parity round, `docs/fission180/dev/parity
 
 ## Next
 
-1. G-38, G-65, G-32: done (see Built).
-2. G-33 decal value box, G-60 decals on copies and on faces that change and move: in progress.
-3. Exchange with real files of other programs, sizes and units.
-4. Then: merge origin/develop, gap rows and parity docs, all suites of the area again.
+1. G-38, G-65, G-32, G-33, G-60: done (see Built).
+2. Exchange with real files of other programs, sizes and units: in progress.
+3. Then: merge origin/develop, gap rows and parity docs, all suites of the area again.
 
 ## Built
 
@@ -38,6 +37,16 @@ Branch `parity/files`, 2026-12-22 (the parity round, `docs/fission180/dev/parity
 - **DWG** (G-32; `dwg.py`, `dwg_ui.py`): Insert DXF takes DWG files, Export writes them, through the ODA
   File Converter, LibreDWG or QCAD. Without one a window says why, where to get it (buttons to the pages),
   and Choose the Program / Try Again go on with the file. Checks: `test_dwg`, `exchange_dwg`.
+- **A value box on the decal's scale arrow** (G-33): the width factor; the height keeps its proportion.
+  Sums and parameters work; a value that is none is refused and Enter does not close the dialog with it.
+  Check: `decal_copies_scale` 2.
+- **Decals on copies of a component** (G-60): the browser lists the decal under every copy (one decal,
+  many rows, each opens Edit Decal); a face clicked on a copy puts it on the component's own face, so
+  every copy has it. **A face that moves and changes shape in one step keeps its decal** (found by the
+  face's name in the design's history): in the middle stays in the middle, on a cylinder the same side
+  at the new radius. A deleted face still turns the decal red. Checks: `decal_follow_check` (7 of its 15
+  checks fail on the old code), `decal_copies_scale` 3 - 5. A design saved before has the face's name
+  only once its decal was computed again: its first such change can still turn the decal red.
 
 ## Fixed
 

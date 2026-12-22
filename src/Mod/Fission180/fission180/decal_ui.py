@@ -485,6 +485,7 @@ class DecalPanel(insert_ui._InsertPanel):
         obj = self.feature()
         if obj is None:
             return
+        body, face_name, point = decal.on_original(body, face_name, point)
         decal.relay(obj, body, face_name, point)
         self._quiet = True
         try:
@@ -498,6 +499,7 @@ class DecalPanel(insert_ui._InsertPanel):
 
     def _face_picked(self, body, face_name, point):
         self.pick = None
+        body, face_name, point = decal.on_original(body, face_name, point)
         self.obj = decal.make(body, face_name, point, self.path, self.pixels)
         attach_view(self.obj)
         self.target = self.obj
@@ -623,7 +625,32 @@ class DecalPanel(insert_ui._InsertPanel):
         boxes = self.value_boxes
         boxes.attach(move_x, "x", lambda: self.dx.widget.text(), self._typed(self.dx))
         boxes.attach(move_y, "y", lambda: self.dy.widget.text(), self._typed(self.dy))
+        # (the scale: a factor of the picture's first size)
+        boxes.attach(scale, "scale", self._scale_text, self._scale_typed)
         boxes.attach(turn, "angle", lambda: self.angle.widget.text(), self._typed(self.angle))
+
+    def _scale_text(self):
+        return ("%.4f" % self.scale_x.value()).rstrip("0").rstrip(".")
+
+    def _scale_typed(self, text):
+        """A factor typed on the scale arrow: the width takes it, the height keeps its
+        proportion to the width. Sums and the design's parameters work, as in every box."""
+        try:
+            value = self.angle.parse(text)
+            if not 0.001 <= value <= 10000.0:
+                raise ValueError("The scale has to be between 0.001 and 10000.")
+        except ValueError as exc:
+            taskui.value_refused(self.scale_x, str(exc))  # (an Enter with it is no OK)
+            return
+        taskui.value_taken(self.scale_x)
+        ratio = self.scale_y.value() / max(1e-9, self.scale_x.value())
+        self._quiet = True
+        try:
+            self.scale_x.setValue(value)
+            self.scale_y.setValue(value * ratio)
+        finally:
+            self._quiet = False
+        self.apply()
 
     def _typed(self, field):
         def commit(text):
