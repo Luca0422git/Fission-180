@@ -76,7 +76,7 @@ STEP_KEYS = {
         {"id", "distance"},
         {"faces", "edges", "fillet_face", "offset_face", "comment"},  # (offset_face: wave 8)
     ),
-    "parameter": ({"name", "value"}, {"unit", "comment", "several"}),
+    "parameter": ({"name", "value"}, {"unit", "comment", "several", "names"}),
     "edit": ({"target"}, {"set", "constraint", "value", "expressions", "comment"}),
     "check": ({"expect"}, {"comment"}),
     # SKETCH tab tools (golden/sketch_ops.py)

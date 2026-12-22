@@ -144,6 +144,8 @@ def there_and_back(builder):
 
 
 INCH_SCHEMA = 3
+# models that name a rule after its thickness in mm ("Converted 1 mm": "0.039 in" there)
+MM_NAMES = ("sm_flat_moved_body",)
 
 
 def covering(models, by="keys"):
@@ -186,14 +188,15 @@ def run_model(model, fission180_build=False, inch=False):
     doc = App.newDocument("golden_" + model["id"])
     names = [doc.Name]  # a "reopen" step opens the saved file as another document
     if inch:
-        from fission180 import design_units, plastic, sheetmetal
+        from fission180 import design_units, plastic, plastic_core, sheetmetal
 
         ops = [step["op"] for step in model["steps"]]
         # (the rules made in mm: an inch design starts with the ones in inches, 0.06 in steel)
         if any(op.startswith(("sf_sm", "sf_flange", "sf_flat", "sf_sheet")) for op in ops):
             sheetmetal.rules_object(doc, create=True)
-        if any("plastic" in op or "boss" in op for op in ops):
-            plastic.rules_object(doc, create=True)
+        plastics = ("sf_plastic", "sf_boss", "sf_lip", "sf_rest", "sf_snap")
+        if any(op.startswith(plastics) for op in ops):
+            plastic.assign_rule(doc, plastic_core.DEFAULT_RULE)
         design_units.set_units(doc, INCH_SCHEMA)
     start = time.time()
     builder = None
@@ -311,6 +314,8 @@ def main():
     # FISSION180_GOLDEN_INCH=ops / keys / all: in designs in inches, saved, opened again, in mm
     # and back (there_and_back); ops and keys: a few models that cover them all
     inch = os.environ.get("FISSION180_GOLDEN_INCH", "")
+    if inch:
+        models = [model for model in models if model["id"] not in MM_NAMES]
     if inch in ("ops", "keys"):
         models = covering(models, inch)
     for model in models:

@@ -22,7 +22,13 @@ class Builder(core.Builder):
         import os
         import tempfile
 
-        names = {key: obj.Name for key, obj in self.objects.items()}
+        def name_of(obj):
+            try:
+                return obj.Name
+            except ReferenceError:  # (a step another one took the place of)
+                return ""
+
+        names = {key: name_of(obj) for key, obj in self.objects.items()}
         body = self.body.Name
         folder = tempfile.mkdtemp(prefix="fission180_golden_")
         path = os.path.join(folder, self.doc.Name + ".FCStd")

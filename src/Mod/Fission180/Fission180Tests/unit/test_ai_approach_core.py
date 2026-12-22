@@ -683,6 +683,34 @@ def registry_keys():
     return registry.CATEGORY_KEYS
 
 
+class Inches(unittest.TestCase):
+    """A request in inches: a design in inches, so the person reads and types inches in it
+    (what a fresh reader ran into, 2026-12-22: new_design came without units)."""
+
+    REQUEST = "Make a bracket 3 in wide and 2 in deep with two 1/4 in holes"
+
+    def _new_design(self, request, facts):
+        steps = A.plan(request, facts, tools=_catalogue())["route"]
+        return [s for s in steps if s["tool"] == "new_design"]
+
+    def test_nothing_open_or_an_empty_design_in_mm(self):
+        for facts in ({}, {"design": False}, {"design": True, "units": "mm"}):
+            found = self._new_design(self.REQUEST, facts)
+            self.assertEqual([s.get("args") for s in found], [{"units": "in"}], facts)
+
+    def test_a_design_in_inches_is_open(self):
+        self.assertEqual(self._new_design(self.REQUEST, {"design": True, "units": "in"}), [])
+
+    def test_a_request_in_mm(self):
+        self.assertEqual(self._new_design("Make a bracket 80 mm wide with two holes", {}), [])
+
+    def test_the_units_of_a_design_are_found(self):
+        for goal in ("change the design units", "work in inches", "metric or imperial"):
+            names = [name for name, _score in A.find_tools(goal, _catalogue())]
+            self.assertIn("design_units", names[:2], goal)
+            self.assertIn("new_design", names, goal)
+
+
 class FindTools(unittest.TestCase):
     CASES = (
         ("round the edges", "fillet"),

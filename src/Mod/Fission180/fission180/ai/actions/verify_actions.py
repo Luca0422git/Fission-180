@@ -230,6 +230,8 @@ def _parameters(doc):
                     "comment": row.get("comment") or "",
                 }
             )
+            if row.get("shown"):  # (in inches: what the person reads)
+                rows[-1]["shown"] = row["shown"]
     except Exception:
         pass
     return rows
@@ -551,6 +553,7 @@ def inspect_design(ctx, args):
         "id": doc.Name,
         "file": doc.FileName or None,
         "units": "mm, mm2, mm3, g, degrees",
+        **reply.person_unit(doc),
         "active_body": active.Name if active is not None else None,
     }
     numbers = {}  # (each body's numbers for the snapshot: it keeps no solid of them)
@@ -732,6 +735,7 @@ def query_geometry(ctx, args):
     )
     if element == "edges":
         text += _odd_edges(out, shape, rows)
+    out.update(reply.person_unit(ctx.doc))
     return json_result(out, text, compact=True)
 
 
@@ -1055,6 +1059,7 @@ def check_design(ctx, args):
     }
     if notes:
         out["notes"] = notes
+    out.update(reply.person_unit(doc))
     text = "Design check: %s, %d problem%s, %d warning%s." % (
         "OK" if not problems else "NOT OK",
         len(problems),
