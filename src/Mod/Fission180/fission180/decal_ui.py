@@ -12,7 +12,8 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import bodies, commands, decal, insert_ui, log, preview, taskui, ui_icon_path, warn
+from . import bodies, commands, decal, design_units, insert_ui, log, preview, taskui
+from . import ui_icon_path, warn
 from . import decal_core as core
 from .compat import QtCore, QtGui, QtWidgets
 
@@ -513,13 +514,15 @@ class DecalPanel(insert_ui._InsertPanel):
         if obj is None:
             return
         self.say(
-            "%d x %d pixels, %.1f x %.1f mm on a %s face. Drag the arrows to move it, the "
+            "%d x %d pixels, %s on a %s face. Drag the arrows to move it, the "
             "curved handle to turn it, the right arrow to scale it."
             % (
                 obj.PixelWidth,
                 obj.PixelHeight,
-                obj.BaseWidth * obj.ScaleX,
-                obj.BaseHeight * obj.ScaleY,
+                design_units.in_design_units(
+                    "%.1f mm x %.1f mm"
+                    % (obj.BaseWidth * obj.ScaleX, obj.BaseHeight * obj.ScaleY)
+                ),
                 {"Plane": "flat", "Cylinder": "cylindrical"}.get(obj.Surface, "curved"),
             )
         )

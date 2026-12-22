@@ -28,7 +28,7 @@ import math
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import handle_look, log, warn
+from . import design_units, handle_look, log, warn
 from . import transactions
 from . import sketch3d
 from . import sketch3d_core as core
@@ -679,7 +679,9 @@ class Triad:
         moved = core.dot(core.sub(self.point(), self.start), core.AXIS_DIRECTIONS[self.axis])
         text = "%s %s" % (
             self.axis,
-            self.typing if self.typing is not None else "%s mm" % _num(moved),
+            self.typing
+            if self.typing is not None
+            else design_units.in_design_units("%s mm" % _num(moved)),
         )
         if self.box.text() != text:
             self.box.setText(text)

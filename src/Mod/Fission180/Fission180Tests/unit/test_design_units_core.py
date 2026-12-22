@@ -85,6 +85,10 @@ class MessageLengths(unittest.TestCase):
     def test_other_units_and_texts(self):
         self.assertEqual(core.mm_texts_in("Too thin: 0.80 mm", "cm"), "Too thin: 0.08 cm")
         self.assertEqual(core.mm_texts_in("a -3 mm offset", "in"), "a -0.118 in offset")
+        flat = "Flat: 50.80 mm x 25.40 mm, 1 bend(s), thickness 1.00 mm."
+        self.assertEqual(
+            core.mm_texts_in(flat, "in"), "Flat: 2 in x 1 in, 1 bend(s), thickness 0.039 in."
+        )
         for plain in ("Draft 0.50 deg", "M3 screws", "12 mm3", "Body2 (12mm)", ""):
             self.assertEqual(core.mm_texts_in(plain, "in"), plain)
 

@@ -23,7 +23,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import bodies_gui, commands, hole_common, joints, joints_core as core, joints_drag, log
-from . import preview, ui_icon_path, warn
+from . import design_units, preview, ui_icon_path, warn
 from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField
@@ -2210,7 +2210,7 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
         if kind in core.HAS_ANGLE:
             parts.append("angle %.1f°" % angle)
         if kind in core.HAS_DISTANCE:
-            parts.append("slide %.2f mm" % slide)
+            parts.append(design_units.in_design_units("slide %.2f mm" % slide))
         text = self._announce
         if parts:
             text = (text + " " if text else "") + "Now: " + ", ".join(parts) + "."

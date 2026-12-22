@@ -20,7 +20,7 @@ import os
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, flatpattern, log, os_files, taskui, ui_icon_path, warn
+from . import commands, design_units, flatpattern, log, os_files, taskui, ui_icon_path, warn
 from . import transactions
 from . import flatpattern_dxf as fdxf
 from . import sheetmetal_unfold as unfolder
@@ -389,8 +389,10 @@ class CreateFlatPatternPanel(SheetPanel):
         bb = flat.BoundBox
         self.say("")
         self.info.setText(
-            "Flat: %.2f x %.2f mm, %d bend(s), thickness %.2f mm."
-            % (bb.XLength, bb.YLength, len(result.bends), result.thickness)
+            design_units.in_design_units(
+                "Flat: %.2f mm x %.2f mm, %d bend(s), thickness %.2f mm."
+                % (bb.XLength, bb.YLength, len(result.bends), result.thickness)
+            )
         )
 
     def ready(self):
