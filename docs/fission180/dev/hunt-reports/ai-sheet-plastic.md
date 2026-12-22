@@ -125,7 +125,20 @@ Checks: `Fission180Tests/headless/ai_sheet_plastic_check.py` (56, numbers by han
 
 ## Tests run
 
-@@TESTS@@
+- golden, on the final code: "golden summary: {'pass': 720, 'xfail': 2}" (the two known gaps)
+- unit tests that need FreeCAD (sheet / plastic / surface hunt, Design Advice, inch rules, AI units), final code: "Ran 8 tests, OK"
+- "ai sheet plastic check done 56", none BAD
+- "headless summary: 1102 calls, 0 failed, 224 tools called, 0 missing"; "agent summary: 81 checks, 0 failed"; "rebuild summary: 6
+  parts, 178 checks, 0 failed"; "rebuild-mcp summary: 15 checks, 0 failed"; "recognize summary: 71 parts, 0 failed". Run before the last two
+  small changes (the snap fit's trimmed fillet, the words "1 bends"), not again after them.
+- "docs summary: 259 items, 10 failed": 9 are recorded answers that now say more (the parent records them again), 1 was the recipe's
+  "1 bends", put back since; not run again.
+- 68 window scenarios of sheet metal, flat pattern, plastic, rib, web and hole. 67 passed at once; plastic2_snap_options failed twice (my
+  trimmed fillet's first version made the lid's box too big), was fixed, and passes: "plastic2_snap_options: PASS (101 checks)", with
+  plastic2_snap, plastic2_qa, plastic_qa_tools and journey_plastic run again on the fix.
+- unit, the AI, sheet metal, flat pattern, plastic and ribbon files: "Ran 418 tests, FAILED (failures=4, skipped=10)": the 4 are
+  test_ai_docs_contract, docs/ai out of date until the parent generates it. The whole unit suite was not run.
+- `origin/develop` had nothing new to merge.
 
 ## Change list
 
