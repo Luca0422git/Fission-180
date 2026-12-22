@@ -224,9 +224,10 @@ class Chat:
         self.max_tokens = max_tokens
         self.system = system
         self.watch = approach_core.RepeatWatch()  # (wave 8: the same small step again and again)
-        self.tools = (
-            catalog.chat_tools(getattr(adapter, "max_tools", None)) if tools is None else tools
-        )
+        if tools is None:  # (the short texts of the tool list: catalog/wire.py)
+            tools = catalog.chat_tools(getattr(adapter, "max_tools", None))
+            tools = [catalog.wire.chat_tool(t) for t in tools]
+        self.tools = tools
         self.history = list(history or [])
         self.usage = {"input_tokens": 0, "output_tokens": 0}
         self._key = key or None
@@ -533,7 +534,7 @@ class Chat:
                 "Not done: %s. Send the arguments again." % call["bad_args"], is_error=True
             )
         args = call.get("args") or {}
-        problems = tools_core.validate(name, args)
+        _read, problems = catalog.spellings.check(name, args, tools_core.validate)  # ("Top" is XY)
         if problems:
             self.log("%s: arguments refused (%s)" % (name, "; ".join(problems)))
             return _result("Not done: " + "; ".join(problems) + ".", is_error=True)

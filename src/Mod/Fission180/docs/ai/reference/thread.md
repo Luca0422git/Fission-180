@@ -56,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.67 mm3, 10 x 10 x 30 mm.
+Done: AI: Thread. Its id is 'Thread1'. Bodies now: Body1: 2177.66 mm3, 10 x 10 x 30 mm from (-5, -5, 0).
 ```
 
 ## More argument examples

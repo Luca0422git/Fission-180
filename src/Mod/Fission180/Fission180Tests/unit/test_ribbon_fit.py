@@ -39,6 +39,19 @@ class Fit(unittest.TestCase):
     def test_a_group_with_every_icon_taken_off(self):
         self.assertEqual(ribbon_fit.fit([group(0), group(3)], 10000), [0, 3])
 
+    def test_an_icon_narrower_than_its_groups_name_stays(self):
+        """Eight groups whose names alone do not fit a 1000 px window (CONFIGURE came in,
+        2026-12-22): every icon went, though none of them made a group any wider."""
+        names = [[95, 95, 116], [95, 95], [110, 110]]
+        icons = [[12, 64, 116], [12, 64], [12, 64]]
+        self.assertEqual(ribbon_fit.fit(names, 200, icons=icons), [1, 1, 1])
+        # an icon that does make its group wider still goes
+        self.assertEqual(
+            ribbon_fit.fit([[40, 64], [95, 95]], 120, icons=[[12, 64], [12, 64]]), [0, 1]
+        )
+        # and where the icons themselves do not fit they stay off
+        self.assertEqual(ribbon_fit.fit(names, 90, icons=icons), [1, 0, 0])
+
 
 if __name__ == "__main__":
     unittest.main()

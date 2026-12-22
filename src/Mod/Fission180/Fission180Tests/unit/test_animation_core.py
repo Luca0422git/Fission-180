@@ -870,5 +870,130 @@ class GoldenSteps(unittest.TestCase):
                 schema.validate(self.model(step))
 
 
+class CopyPasteTest(unittest.TestCase):
+    """core.clip and core.paste. A wheel at the origin rolls: 10 along X and a quarter turn about
+    Y through its middle, in the first second."""
+
+    def rolling(self):
+        board = core.new_storyboard("S")
+        core.record_transform(board, "wheel", (10, 0, 0), (0, 1, 0), 90, (0, 0, 0), 1.0)
+        return board
+
+    def near(self, got, wanted):
+        for a, b in zip(got, wanted):
+            self.assertAlmostEqual(a, b, places=6)
+
+    def test_rolls_on(self):
+        board = self.rolling()
+        made = core.paste(board, core.clip(board, [1]), 1.0)
+        self.assertEqual([(a["id"], a["start"], a["end"]) for a in made], [(2, 1.0, 2.0)])
+        # the second turn is about the wheel's middle where it is by then: x 10
+        self.near(made[0]["pivot"], (10, 0, 0))
+        half, end = core.offset_at(board, "wheel", 1.5), core.offset_at(board, "wheel", 2.0)
+        self.near(half[0], (15, 0, 0))
+        self.near(end[0], (20, 0, 0))
+        self.assertAlmostEqual(abs(end[1][1]), 1.0, places=6)  # half a turn about Y
+
+    def test_backwards_brings_it_home(self):
+        board = self.rolling()
+        core.record_transform(board, "wheel", (0, 0, 7), (0, 0, 1), 30, (3, 4, 0), 3.0)
+        made = core.paste(board, core.clip(board, [1, 2]), 5.0, backwards=True)
+        self.assertEqual([(a["start"], a["end"]) for a in made], [(5.0, 7.0), (7.0, 8.0)])
+        self.assertTrue(core.pose_is_identity(core.offset_at(board, "wheel", 8.0), 1e-9))
+        self.assertFalse(core.pose_is_identity(core.offset_at(board, "wheel", 5.0), 1e-3))
+
+    def test_the_clip_starts_at_the_first(self):
+        board = self.rolling()
+        core.record_visibility(board, "wheel", False, 4.0)
+        core.record_callout(board, "", (1, 2, 3), "Note", 2.5)
+        clipped = core.clip(board, [2, 3])
+        self.assertEqual([a["start"] for a in clipped["actions"]], [0.0, 1.5])
+        made = core.paste(board, clipped, 6.0)
+        self.assertEqual([(a["kind"], a["start"], a["end"]) for a in made],
+                         [("callout", 6.0, None), ("visibility", 7.5, 7.5)])
+        self.assertRaises(core.AnimationError, core.clip, board, [])
+
+    def test_backwards_shows_again(self):
+        board = core.new_storyboard("S")
+        hide = core.record_visibility(board, "wheel", False, 1.0)
+        made = core.paste(board, core.clip(board, [hide["id"]]), 3.0, backwards=True)
+        self.assertEqual([a["show"] for a in made], [True])
+
+    def test_onto_another(self):
+        board = core.new_storyboard("S")
+        core.record_transform(board, "lid", (0, 0, 5), (0, 0, 1), 90, (1, 1, 2), 1.0)
+        # the other one's frame has Z where this one has -Y: a quarter turn about X
+        fit = {"turn": core.q_axis_angle((1, 0, 0), 90), "from": (1, 1, 0), "to": (7, 0, 0)}
+        made = core.paste(board, core.clip(board, [1]), 0.0, onto="door", fit=fit)[0]
+        self.assertEqual(made["target"], "door")
+        self.near(made["move"], (0, -5, 0))
+        self.near(made["axis"], (0, -1, 0))
+        self.near(made["pivot"], (7, -2, 0))
+        core.record_visibility(board, "wheel", False, 1.0)
+        both = core.clip(board, [1, 3])
+        self.assertRaises(core.AnimationError, core.paste, board, both, 0.0, False, "door")
+
+
+class StretchTest(unittest.TestCase):
+    """Two moves after each other, 1 to 2 s and 2 to 4 s, and a light bulb at 4 s."""
+
+    def board(self):
+        board = core.new_storyboard("S")
+        core.record_transform(board, "a", (1, 0, 0), (0, 0, 1), 0, (0, 0, 0), 2.0, (1.0, 2.0))
+        core.record_transform(board, "b", (1, 0, 0), (0, 0, 1), 0, (0, 0, 0), 4.0, (2.0, 4.0))
+        core.record_visibility(board, "a", False, 4.0)
+        return board
+
+    def spans(self, board):
+        return [(a["start"], a["end"]) for a in board["actions"]]
+
+    def test_the_end(self):
+        board = self.board()
+        self.assertEqual(core.stretch_actions(board, [1, 2, 3], 2, "end", 7.0), 2.0)
+        self.assertEqual(self.spans(board), [(1.0, 3.0), (3.0, 7.0), (7.0, 7.0)])
+
+    def test_the_start_stops_at_0(self):
+        board = self.board()
+        core.stretch_actions(board, [1, 2, 3], 1, "start", 2.5)  # half as long, up to 4 s
+        self.assertEqual(self.spans(board), [(2.5, 3.0), (3.0, 4.0), (4.0, 4.0)])
+        core.stretch_actions(board, [1, 2, 3], 2, "start", 0.0)  # 2.5 s would start before 0
+        self.assertEqual(self.spans(board)[0][0], 0.0)
+
+    def test_not_shorter_than_a_move_may_be(self):
+        board = self.board()
+        core.stretch_actions(board, [1, 2], 2, "end", 1.0)
+        self.assertAlmostEqual(self.spans(board)[0][1] - self.spans(board)[0][0], core.MIN_LENGTH)
+
+
+class RulerZoomTest(unittest.TestCase):
+    def test_the_time_under_the_mouse_stays(self):
+        # 20 s of ruler; at 15 s, twice as big: 10 s are seen, 15 s still at 3/4 of the width
+        self.assertEqual(core.zoom_ruler(20.0, 1.0, 0.0, 2.0, 15.0), (2.0, 7.5))
+        self.assertEqual(core.zoom_ruler(20.0, 2.0, 7.5, 0.5, 15.0), (1.0, 0.0))
+
+    def test_it_never_leaves_the_ruler(self):
+        self.assertEqual(core.zoom_ruler(20.0, 1.0, 0.0, 0.5, 3.0), (1.0, 0.0))
+        self.assertEqual(core.zoom_ruler(20.0, 30.0, 0.0, 2.0, 0.0)[0], core.MOST_ZOOM)
+        self.assertEqual(core.scroll_ruler(20.0, 2.0, 99.0), 10.0)
+        self.assertEqual(core.scroll_ruler(20.0, 2.0, -1.0), 0.0)
+
+
+class ConfigurationPartsTest(unittest.TestCase):
+    def test_each_keeps_its_own(self):
+        data = core.empty()
+        data["storyboards"] = [core.new_storyboard("Storyboard1")]
+        data["active"] = "Storyboard1"
+        mine = core.part_of(data, "c2")
+        self.assertEqual((mine["storyboards"], mine["active"]), ([], ""))
+        mine["storyboards"].append(core.new_storyboard("Storyboard1"))
+        mine["active"] = "Storyboard1"
+        both = core.normalise(core.with_part(data, "c2", mine))
+        self.assertEqual([core.owner_of(b) for b in both["storyboards"]], ["", "c2"])
+        self.assertEqual(core.names(core.part_of(both, "c2")), ["Storyboard1"])
+        left = core.without_owners(both, ["c2"])
+        self.assertEqual(left, core.normalise(data))
+        self.assertEqual(core.without_owners(both, [""]), both)  # (the original cannot go)
+
+
 if __name__ == "__main__":
     unittest.main()

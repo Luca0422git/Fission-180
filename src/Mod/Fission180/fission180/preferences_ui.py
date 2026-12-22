@@ -257,6 +257,10 @@ def _apply(kind):
             from . import update_ui
 
             update_ui.line_changed()
+        elif kind == "display":  # Anti-aliasing: in the open views at once
+            from . import display_ui
+
+            display_ui.apply_all()
         elif kind == "components":  # Active component visibility (components-2)
             from . import component_look
 

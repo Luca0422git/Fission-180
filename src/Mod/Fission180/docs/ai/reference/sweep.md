@@ -63,7 +63,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Sweep. Its id is 'Sweep1'. Bodies now: Body1: 2019.24 mm3, 23 x 6 x 63 mm.
+Done: AI: Sweep. Its id is 'Sweep1'. Bodies now: Body1: 2019.24 mm3, 23 x 6 x 63 mm from (-3, -3, 0).
 ```
 
 ## More argument examples

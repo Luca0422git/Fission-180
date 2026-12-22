@@ -55,7 +55,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Draft 3 degrees. Its id is 'Draft1'. Bodies now: Body1: 23479.6 mm3, 60 x 40 x 10 mm.
+Done: AI: Draft 3 degrees. Its id is 'Draft1'. Bodies now: Body1: 23479.6 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

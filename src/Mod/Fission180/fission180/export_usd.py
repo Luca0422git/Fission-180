@@ -220,7 +220,21 @@ def write_usdz(path, parts, name="Design"):
     """Write the parts as a USDZ file (whole or not at all). Returns the number of
     triangles written."""
     text = usda_text(parts, name)
-    data = pack_usdz([(LAYER_NAME, text.encode("utf-8"))])
+    _write(path, pack_usdz([(LAYER_NAME, text.encode("utf-8"))]))
+    return _count(parts)
+
+
+def write_usda(path, parts, name="Design"):
+    """Write the same scene as a text file. Returns the number of triangles written."""
+    _write(path, usda_text(parts, name).encode("utf-8"))
+    return _count(parts)
+
+
+def _count(parts):
+    return sum(len(p["triangles"]) for p in parts if p.get("points") and p.get("triangles"))
+
+
+def _write(path, data):
     folder = os.path.dirname(path)
     if folder and not os.path.isdir(folder):
         os.makedirs(folder, exist_ok=True)
@@ -229,7 +243,6 @@ def write_usdz(path, parts, name="Design"):
     with export.whole(path, UsdError) as partial:
         with open(partial, "wb") as handle:
             handle.write(data)
-    return sum(len(p["triangles"]) for p in parts if p.get("points") and p.get("triangles"))
 
 
 # -- reading back ---------------------------------------------------------------------------

@@ -13,6 +13,7 @@ it, which FreeCAD writes as a second occurrence of the same product. step_import
 a file back into the same components.
 """
 
+import contextlib
 import os
 
 import FreeCAD as App
@@ -56,6 +57,29 @@ def _units(doc, parents, shown_only, check_self=True):
     return out
 
 
+@contextlib.contextmanager
+def same_names():
+    """Two objects of a throw-away document may have one name, as in the app (theme.py). Without
+    the window FreeCAD's setting is off: a design's own part was written as "Robot001" beside its
+    assembly "Robot", and came back as a component of its own. The person's setting is put back."""
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+    had = "DuplicateLabels" in group.GetBools()
+    before = group.GetBool("DuplicateLabels", False)
+    if not before:
+        group.SetBool("DuplicateLabels", True)
+    try:
+        yield
+    finally:
+        if not before:
+            if had:
+                group.SetBool("DuplicateLabels", before)
+            else:
+                group.RemBool("DuplicateLabels")
+
+
+NAMES = []  # what _part_feature wrote for the export going on: [(label, [(body, faces)])]
+
+
 # -- the mirror document -----------------------------------------------------------------------
 def _view_colours(obj):
     return insert._view_colours(obj)
@@ -91,6 +115,18 @@ def _part_feature(tmp, label, body_list, frame):
     feature.Label = label
     solids = [s for shape in shapes for s in shape.Solids]
     feature.Shape = solids[0] if len(solids) == 1 else Part.makeCompound(solids)
+    # (for step_names: the body each solid in it is, and its faces; the first solid of a body in
+    # several pieces has its name)
+    NAMES.append(
+        (
+            label,
+            [
+                (body.Label if i == 0 else "", len(solid.Faces))
+                for body, shape in zip(body_list, shapes)
+                for i, solid in enumerate(shape.Solids)
+            ],
+        )
+    )
     _paint(feature, colours)
     return feature
 
@@ -261,37 +297,63 @@ def _writer():
     return Import
 
 
+def _name_bodies(path):
+    """The bodies' names in the STEP file just written (FreeCAD leaves them empty)."""
+    from . import step_names
+
+    try:
+        step_names.write_names(path, NAMES)
+    except Exception as exc:  # (the file is whole without them)
+        warn("export: the bodies' names were not written (%s)" % exc)
+
+
 # -- STEP / IGES -------------------------------------------------------------------------------
 def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
-    """Write STEP (with the component structure) or IGES (the solids, flat: IGES keeps no
-    assemblies). Returns the path written."""
+    """Write STEP (with the component structure), IGES (the solids, flat: IGES keeps no
+    assemblies) or SAT (the same, flat faces only). Returns the path written."""
     if kind not in core.CAD_KINDS:
         raise core.ExchangeError("Not a CAD type: %s" % kind)
-    extension = ".step" if kind == "step" else ".igs"
-    if not path.lower().endswith((".step", ".stp", ".igs", ".iges")):
+    extension = {"step": ".step", "iges": ".igs", "sat": ".sat"}[kind]
+    if not path.lower().endswith((".step", ".stp", ".igs", ".iges", ".sat")):
         path += extension
     folder = os.path.dirname(path)
     if folder and not os.path.isdir(folder):
         os.makedirs(folder, exist_ok=True)
     frame = None
-    if kind == "iges" and scope != "bodies":
+    if kind in ("iges", "sat") and scope != "bodies":
         chosen = _bodies_of_scope(doc, scope, target)
         if scope == "component":  # in the component's own coordinates, as STEP is
             frame = component_frame(target)
         scope = "bodies"
-    tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
+    del NAMES[:]
+    with same_names():
+        tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
     try:
         with export.whole(path, core.ExchangeError) as part:
             if kind == "iges":
                 _write_iges(tops, part)
+            elif kind == "sat":
+                _write_sat(tops, part)
             else:
                 _writer().export(tops, part)
+                _name_bodies(part)
     finally:
         _close(tmp, active)
     if not os.path.isfile(path):
         raise core.ExchangeError("The file could not be written: %s" % path)
     log("export: %s (%s)" % (path, kind.upper()))
     return path
+
+
+def _write_sat(tops, path):
+    from . import sat_shapes
+
+    try:
+        text = sat_shapes.text_of([(top.Label, top.Shape) for top in tops])
+    except sat_shapes.SatError as exc:
+        raise core.ExchangeError(str(exc))
+    with open(path, "w", encoding="ascii", errors="replace", newline="\n") as handle:
+        handle.write(text)
 
 
 def export_design(doc, path):
@@ -362,7 +424,9 @@ def flat_target(obj, sub=""):
     if sub.startswith("Face"):
         try:
             face = obj.Shape.getElement(sub)
-            if face.Surface.TypeId == "Part::GeomPlane" or face.findPlane() is not None:
+            from . import flat_faces
+
+            if flat_faces.flat(face):
                 return (obj, sub)
         except Exception:
             return None
@@ -395,7 +459,10 @@ def flat_edges(target):
 def face_frame(face):
     """The frame of a flat face (design coordinates): its plane's axes, the normal out of
     the part, the origin at the face's middle."""
-    rotation = face.Surface.Rotation
+    from . import flat_faces
+
+    # (a slanted wall can be a spline surface, flat as it is: its plane)
+    rotation = flat_faces.surface(face).Rotation
     u0, u1, v0, v1 = face.ParameterRange
     normal = face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0)
     if rotation.multVec(App.Vector(0, 0, 1)).dot(normal) < 0:
@@ -486,41 +553,33 @@ def export_dxf(target, path):
 
 
 def dwg_converter():
-    """The free DWG converter FreeCAD can use (LibreDWG, ODA, QCAD), or None."""
-    try:
-        import importDWG
+    """The free program that writes a DWG on this computer (dwg.py), or None."""
+    from . import dwg
 
-        for find in (
-            lambda: importDWG.get_libredwg_converter("dxf2dwg"),
-            importDWG.get_oda_converter,
-            importDWG.get_qcad_converter,
-        ):
-            try:
-                found = find()
-            except Exception:
-                found = None
-            if found:
-                return found
-    except Exception:
-        pass
-    return None
+    found = dwg.converter("dwg")
+    return found[1] if found else None
 
 
 def export_dwg(target, path):
     """A DXF converted to DWG by the free converter, never a renamed DXF: without a
     converter the export is refused with what to install."""
+    import shutil
+    import tempfile
+
+    from . import dwg
+
     if not path.lower().endswith(".dwg"):
         path += ".dwg"
     if dwg_converter() is None:
         raise core.ExchangeError(core.DWG_NONE)
-    import importDWG
-
-    dxf = os.path.splitext(path)[0] + ".dxf"
-    export_dxf(target, dxf)
-    importDWG.convertToDwg(dxf, path)
-    if not os.path.isfile(path):
-        raise core.ExchangeError("The DWG converter did not write %s." % path)
-    return path
+    folder = tempfile.mkdtemp(prefix="fission180-dwg-")  # (not beside it: over a DXF kept there)
+    try:
+        dxf = export_dxf(target, os.path.join(folder, "drawing.dxf"))
+        return dwg.write(dxf, path)
+    except dwg.DwgError as exc:
+        raise core.ExchangeError(str(exc))
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 # -- meshes of a component ---------------------------------------------------------------------

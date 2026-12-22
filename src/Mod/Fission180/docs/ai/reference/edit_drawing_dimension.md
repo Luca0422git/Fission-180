@@ -6,7 +6,7 @@ Fusion: DRAWING > DIMENSIONS > Edit Dimension (or double-click a dimension). Cat
 
 ## What it does
 
-Change dimensions' text as the Dimension dialog does: override (text instead of the value; "" gives the value back), prefix / suffix ("4x ", " THRU"), precision, tolerance none | symmetric | deviation | limits | fit with upper / lower (mm) or fit (ISO 286 "H7/g6", or one class "H7"), fit_member hole | shaft, fit_display class | class_and_tolerances | limits | fit, tol_precision, basic (boxed), reference (in parentheses); at moves one dimension's text to [x, y] on the sheet. dimensions: ids (get_drawing). A wrong entry (upper under lower, an unknown class, a fit over 500 mm) is refused with the reason. Answers the text each now shows.
+Change dimensions' text as the Dimension dialog does: override (text instead of the value; "" gives the value back), prefix / suffix ("4x ", " THRU"), precision, tolerance none | symmetric | deviation | limits | fit with upper / lower (mm) or fit (ISO 286 "H7/g6", or one class "H7"), fit_member hole | shaft, fit_display class | class_and_tolerances | limits | fit, tol_precision, basic (boxed), reference (in parentheses); at moves one dimension's text to [x, y] on the sheet; arrange (stack | align) spaces dimensions evenly from the first one, or puts them on its line. dimensions: ids (get_drawing). A wrong entry (upper under lower, an unknown class, a fit over 500 mm) is refused with the reason. Answers the text each now shows.
 
 ## Arguments
 
@@ -27,6 +27,8 @@ Change dimensions' text as the Dimension dialog does: override (text instead of 
 | `basic` | boolean |  |  |  | a basic (theoretically exact) dimension: boxed |
 | `reference` | boolean |  |  |  | a reference dimension: in parentheses |
 | `at` | array of 2 numbers | mm |  |  | the text's place [x, y] on the sheet (mm from its bottom left corner) |
+| `arrange` | `stack` \| `align` |  |  |  | Arrange Dimensions; the first one stays |
+| `spacing` | number or string |  |  | >= 1, <= 100 | stack: mm between lines (default 8) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 
 ## Answer
 
