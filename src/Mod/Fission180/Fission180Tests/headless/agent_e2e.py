@@ -608,7 +608,10 @@ def plastic_part(agent):
     a.call("new_design", {"name": "Plastic"})
     a.call("plastic_rule", {"rule": "ABS 2 mm"})
     a.call("primitive", {"kind": "box", "length": 30, "width": 30, "height": 30, "name": "Cube"})
+    later = {"kind": "box", "x": 50, "length": 10, "width": 10, "height": 10, "name": "Later"}
+    a.call("primitive", dict(later, operation="new_body"))
     rows = (json_of(a.call("physical_properties")) or {}).get("bodies") or [{}]
+    rows = [r for r in rows if "Later" in str(r)] or [{}]  # (made after the rule was given)
     a.check("a new part has its rule's plastic", "ABS" in str(rows[0].get("material")), rows)
     top = {"normal": [0, 0, 1], "count": 1}
     a.call("shell", {"faces": top, "thickness": 2, "name": "Hollow"})
