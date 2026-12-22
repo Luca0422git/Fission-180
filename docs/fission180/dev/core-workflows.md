@@ -64,7 +64,7 @@ Evidence:
 - Golden models: `fillet_top_edges`, `fillet_all_edges`, `edit_fillet_radius`,
   `revolve_washer`, the 19 `sf_revolve_*`, `sketch_nut_trap_polygon`, `param_driven_box`.
 
-Why only partly (2026-10-22: it said yes while the work list ranked G-02 High, "gets in the
+Why only partly (2026-10-22: it said yes while the work list ranked projected edges High, "gets in the
 way of a workflow"; by this page's rules a workaround in normal use is partly):
 - Projected edges, the reason it was partly, take dimensions, have Break Link and follow their
   edge since 2026-12-22.

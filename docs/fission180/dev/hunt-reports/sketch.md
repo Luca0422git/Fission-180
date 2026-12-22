@@ -66,7 +66,17 @@ Check: headless `projected_dimensions_check` (22); 2 failed before.
 
 ## Tests run
 
-(filled in below when the wide run is done)
+On this branch; `origin/develop` had nothing new to merge at the end (deb9993d).
+
+- 227 scenarios (sketch, timeline, browser, tooltips, AI in a sketch): 227 PASS, "all passed", none flaky.
+- The two new scenarios with `--stress --repeat 3`: "sketch_autoconstrain: 3 of 3",
+  "sketch_intersection_curve: 3 of 3".
+- Golden: "golden summary: {'pass': 720, 'xfail': 2}", "all passed" (after the change to Suppress).
+- Headless: "headless summary: 1112 calls, 0 failed, 225 tools called, 0 missing"; "docs summary: 262 items,
+  0 failed"; "agent summary: 81 checks, 0 failed"; "all passed".
+- Unit: "Ran 7066 tests", 8 failed. One was a gap still named in core-workflows.md: fixed. Seven say that
+  generated pages are out of date (`test_ai_docs_contract` 6, `test_parity` 1); with the pages
+  generated here (not committed) both modules pass.
 
 ## Change list
 
