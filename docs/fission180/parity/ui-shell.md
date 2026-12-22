@@ -218,9 +218,10 @@ Unconfirmed (check in real Fusion, research report checks 4 and 5), Fission 180'
   (Fixed Distance); Fusion probably does it in one move.
 
 Set Current View as Front / Top, Reset Front (2026-12-22): the cube is turned against the
-design's axes (a rotation in the document's Meta, `viewcube_ui.FRONT_KEY`); its faces, Named
-Views, the default Home and Constrained Orbit follow; the design's axes, sketches and the AI's
-views do not. Not done yet: the cube is always drawn without perspective. The mouse wheel over the cube zooms the view;
+design's axes (a rotation in the document's Meta: `front.py` is the one place that answers what is
+front); its faces, Named Views, the default Home, Constrained Orbit, the panes of Multiple Views,
+the base view of a new drawing and the AI's views and pictures follow; the design's axes and
+sketches do not, nor drawings already made. Not done yet: the cube is always drawn without perspective. The mouse wheel over the cube zooms the view;
 clicks and right-clicks on the see-through corners of the cube's square go to the 3D view
 underneath (selection, marking menu).
 

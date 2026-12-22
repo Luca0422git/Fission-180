@@ -677,6 +677,43 @@ def save_copy_joints():
     App.closeDocument(new.Name)
 
 
+def front_everywhere():
+    """Set Current View as Front from the right: a drawing's views and the AI's pictures follow;
+    what was drawn before stays."""
+    from fission180 import drawing, front, viewcube
+    from fission180.ai import render_core
+    from fission180.ai.actions import verify_actions
+
+    doc = new_doc("Front")
+    body = block(doc, "Block", None, size=(40, 20), height=10)
+    doc.recompute()
+    page = drawing.create_drawing(doc, [body])
+    old = drawing.add_base_view(page, [body], 50, 50, scale=1.0)
+    plain = {v: verify_actions._axes(doc, {"view": v}) for v in render_core.VIEW_NAMES}
+    same = all(plain[v] == render_core.camera(v) for v in plain)
+    check("front: untouched, every view is as it was", same, plain)
+    front.set_front(doc, viewcube.target_orientation("right"))
+
+    def near(a, b):
+        return all(abs(x - y) < 1e-6 for p, q in zip(a, b) for x, y in zip(p, q))
+
+    for name, was in (("front", "right"), ("right", "back"), ("back", "left"), ("left", "front")):
+        now = verify_actions._axes(doc, {"view": name})
+        check("front: the AI's %s is the old %s" % (name, was), near(now, plain[was]), now)
+    aimed = verify_actions._axes(doc, {"view": "front", "direction": [0, 0, 1]})
+    check("front: a direction in numbers is the design's", near(aimed, plain["top"]), aimed)
+    new = drawing.add_base_view(page, [body], 150, 50, scale=1.0)
+    check("front: the drawing's base view", close(new.Direction, V(1, 0, 0)), new.Direction)
+    check("front: ...lying straight", close(new.XDirection, V(0, 1, 0)), new.XDirection)
+    drawing.set_base_orientation(new, "Top")
+    turned = close(new.Direction, V(0, 0, 1)) and close(new.XDirection, V(0, 1, 0))
+    check("front: ...its Top, turned with it", turned, (new.Direction, new.XDirection))
+    check("front: the older view stays", close(old.Direction, V(0, -1, 0)), old.Direction)
+    check("front: reset", front.reset(doc) and not front.reset(doc))
+    check("front: ...as before", verify_actions._axes(doc, {"view": "front"}) == plain["front"])
+    App.closeDocument(doc.Name)
+
+
 def ai_caller():
     from fission180.ai import headless
 
@@ -689,7 +726,7 @@ def ai_caller():
     return call
 
 
-CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, save_copy_joints, lock_joint, pin_component, sketch_labels]
+CASES = [cut_and_paste, redefine_plane, redefine_across, redefine_by_ai, selection_tools, save_copy, save_copy_joints, lock_joint, pin_component, sketch_labels, front_everywhere]
 
 
 def main(only=None):
