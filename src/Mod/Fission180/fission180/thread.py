@@ -579,7 +579,40 @@ def _taper_start(designation, internal):
     return (e0 + depth) / 2.0, (e0 - depth) / 2.0
 
 
-def _parts(
+def _profile(corners, pitch, internal, limit, face_offset):
+    """thread_core.moved_profile() with a refusal in words."""
+    try:
+        return core.moved_profile(corners, pitch, internal, limit, face_offset)
+    except ValueError:
+        raise ThreadError(
+            "The thread's faces cannot be moved this far: nothing would be left of the thread. "
+            "Use a smaller distance."
+        )
+
+
+class Layout:
+    """Where a modeled thread's faces lie: its profile (`corners`, thread_core.groove(), and the
+    radius of the `crest`) in a frame of its own (`place`: z = 0 at the thread's small end, its
+    axis up), its `length`, `pitch`, hand (`left`) and `grow` (radius gained per length)."""
+
+    __slots__ = (
+        "corners", "crest", "major", "pitch", "internal", "length", "grow", "left", "place"
+    )
+
+    def side_at(self, point, tol=1e-3):
+        """The side of the thread (thread_core.SIDES) that goes through `point`, or ""."""
+        at = self.place.inverse().multVec(App.Vector(point))
+        if not -tol <= at.z <= self.length + tol:
+            return ""
+        turn = (-1.0 if self.left else 1.0) * math.atan2(at.y, at.x) / (2.0 * math.pi)
+        z = at.z - self.pitch * turn
+        z -= self.pitch * round(z / self.pitch)  # from the middle of the groove at this angle
+        radius = math.hypot(at.x, at.y) - self.grow * (at.z - z)
+        crest = self.crest + self.grow * z
+        return core.side_at(self.corners, self.pitch, self.internal, crest, radius, z, tol)
+
+
+def layout(
     cylinder,
     designation,
     z0,
@@ -587,30 +620,9 @@ def _parts(
     left_hand=False,
     thread_class="",
     from_end=False,
-    grooves=True,
     face_offset=0.0,
-    one_face=None,
-    report=None,
 ):
-    """(add, cut): what a modeled thread adds to the part and what it removes from it
-    (shape coordinates; `add` is None when nothing is added). The thread has its standard
-    size whatever the cylinder was (Fusion: a threaded hole gets the thread's minor diameter,
-    a shaft its major diameter): a hole wider than the minor diameter is filled in to it,
-    a shaft narrower than the major diameter is built up to it. The tolerance class sets
-    where the thread lies (thread_tables.class_zone: the profile moved out or in, the shaft
-    turned / the hole bored to the middle of the class's diameters, like Fusion's modeled
-    threads follow the class). A taper thread (NPT) starts at the end the thread starts
-    from (`from_end`: the face's far end) and follows its cone of 1 in 16. `grooves` off:
-    only the cylinder brought to the thread's diameter (`cut` is then None when nothing is
-    turned or bored): the part under the thread (blank()). `face_offset`: every face of the
-    thread moved that far, square to itself, as Offset Face moves faces (negative: into the
-    material, the book's -0.25 mm for a printed thread that turns freely): the crest and
-    the root by it along the radius, the flanks apart. `one_face`: one face per side of the
-    thread (None: unless PER_TURN_FACES; False: one face per turn, as threads saved before
-    0.1.0-beta.4.5.1 were built). `report`: a list that gets True when the grooves were
-    built with one face per side, False when one per turn."""
-    import Part
-
+    """The Layout of the thread _parts() makes of these."""
     if z1 - z0 <= TOL:
         raise ThreadError("The thread length must be more than 0.")
     pitch = designation.pitch
@@ -639,34 +651,70 @@ def _parts(
         zone = tables.class_zone(designation, thread_class, internal)
         major, limit = core.class_radii(designation.diameter, internal, zone)
         grow = 0.0
-    face_offset = float(face_offset or 0.0)
-    if face_offset:
+    corners = core.groove(major, pitch, internal, form)
+    if any(core.by_side(face_offset)):
         # the crest's cylinder moves with the thread's other faces: a shaft's in for a
         # negative offset, a hole's out
-        limit += -face_offset if internal else face_offset
+        corners, limit = _profile(corners, pitch, internal, limit, face_offset)
         if limit <= TOL:
             raise ThreadError("Nothing is left of the thread at this offset. Use a smaller one.")
+    # into place: the small end at z_small of the cylinder's frame, running up or down (a
+    # half turn about an axis across the thread keeps its hand)
+    if upward:
+        local = App.Placement(App.Vector(0, 0, z_small), App.Rotation())
+    else:
+        local = App.Placement(App.Vector(0, 0, z_small), App.Rotation(App.Vector(1, 0, 0), 180.0))
+    lay = Layout()
+    lay.corners, lay.crest, lay.major, lay.pitch = corners, limit, major, pitch
+    lay.internal, lay.length, lay.grow, lay.left = internal, length, grow, bool(left_hand)
+    lay.place = _frame(cylinder).multiply(local)
+    return lay
+
+
+def _parts(
+    cylinder,
+    designation,
+    z0,
+    z1,
+    left_hand=False,
+    thread_class="",
+    from_end=False,
+    grooves=True,
+    face_offset=0.0,
+    one_face=None,
+    report=None,
+):
+    """(add, cut): what a modeled thread adds to the part and what it removes from it
+    (shape coordinates; `add` is None when nothing is added). The thread has its standard
+    size whatever the cylinder was (Fusion: a threaded hole gets the thread's minor diameter,
+    a shaft its major diameter): a hole wider than the minor diameter is filled in to it,
+    a shaft narrower than the major diameter is built up to it. The tolerance class sets
+    where the thread lies (thread_tables.class_zone: the profile moved out or in, the shaft
+    turned / the hole bored to the middle of the class's diameters, like Fusion's modeled
+    threads follow the class). A taper thread (NPT) starts at the end the thread starts
+    from (`from_end`: the face's far end) and follows its cone of 1 in 16. `grooves` off:
+    only the cylinder brought to the thread's diameter (`cut` is then None when nothing is
+    turned or bored): the part under the thread (blank()). `face_offset`: every face of the
+    thread moved that far, square to itself, as Offset Face moves faces (negative: into the
+    material, the book's -0.25 mm for a printed thread that turns freely): the crest and
+    the root by it along the radius, the flanks apart; or a distance for each side
+    (thread_core.by_side). `one_face`: one face per side of the
+    thread (None: unless PER_TURN_FACES; False: one face per turn, as threads saved before
+    0.1.0-beta.4.5.1 were built). `report`: a list that gets True when the grooves were
+    built with one face per side, False when one per turn."""
+    import Part
+
+    lay = layout(
+        cylinder, designation, z0, z1, left_hand, thread_class, from_end, face_offset
+    )
+    pitch, internal, length, grow = lay.pitch, lay.internal, lay.length, lay.grow
+    corners, limit = lay.corners, lay.crest
+    major, taper, place = lay.major, bool(grow), lay.place
     end_limit = limit + grow * length
     tool = None
     bands = None  # the crest's surfaces of a one-face thread (_crest_bands)
     crest_at = limit
     if grooves:
-        corners = core.groove(major, pitch, internal, form)
-        if face_offset:
-            try:
-                corners = core.moved_groove(corners, -face_offset)
-            except ValueError:
-                raise ThreadError(
-                    "The thread's faces cannot be moved out this far: its grooves would close "
-                    "up. Use a smaller offset."
-                )
-            try:
-                corners = core.fitted_groove(corners, pitch, limit)
-            except ValueError:
-                raise ThreadError(
-                    "The thread's faces cannot be moved in this far: nothing would be left "
-                    "between its grooves. Use a smaller offset."
-                )
         h = core.fundamental_height(pitch)
         reach = major + grow * length + h + cylinder.radius + 1.0
         if _wants_one_face(one_face):
@@ -726,13 +774,6 @@ def _parts(
             )
     if add is not None and (add.isNull() or not add.Solids or add.Volume < 1e-9):
         add = None
-    # into place: the small end at z_small of the cylinder's frame, running up or down (a
-    # half turn about an axis across the thread keeps its hand)
-    if upward:
-        local = App.Placement(App.Vector(0, 0, z_small), App.Rotation())
-    else:
-        local = App.Placement(App.Vector(0, 0, z_small), App.Rotation(App.Vector(1, 0, 0), 180.0))
-    place = _frame(cylinder).multiply(local)
     if rings and bands is not None:
         # a one-face thread: a compound of the cutting solids, cut one after the other
         # (build(), fillet_robust._cut_grooves): fusing them first took half a second
@@ -808,7 +849,7 @@ def parts(
             bool(left_hand),
             bool(from_end),
             bool(grooves),
-            round(float(face_offset or 0.0), 9),
+            tuple(round(x, 9) for x in core.by_side(face_offset)),
             _wants_one_face(one_face),
         )
     except Exception:
@@ -956,6 +997,11 @@ class ThreadFeature:
             "How far every face of the modeled thread is moved, square to itself (Offset Face "
             "or Press Pull on the thread; negative: into the material, a looser thread)",
         )
+        # which faces that is ("": all of them, else e.g. "lower,upper": the flanks), and how
+        # far each was moved before by pulls of other faces (JSON {side: mm}): thread_pull.py
+        for name in ("OffsetSides", "SideOffsets"):
+            if name not in obj.PropertiesList:
+                obj.addProperty("App::PropertyString", name, "Thread", "", 4)  # hidden
         if add("App::PropertyBool", "FromEnd", "Measure from the face's other end"):
             obj.FromEnd = False
         if add("App::PropertyBool", "Refine", "Merge faces that end up coplanar, like Fusion"):
@@ -1076,7 +1122,7 @@ class ThreadFeature:
                 refine=obj.Refine,
                 thread_class=obj.ThreadClass,
                 from_end=obj.FromEnd,
-                face_offset=face_offset(obj),
+                face_offset=offsets(obj),
                 one_face=one_face_of(obj),
             )
         else:
@@ -1121,6 +1167,30 @@ def is_thread(obj):
     return getattr(obj, "Fission180Type", "") == KIND
 
 
+def layouts(obj):
+    """[Layout] of a computed, modeled Thread step: one for each threaded face, in the step's
+    own coordinates."""
+    record = computed(obj)
+    designation = tables.find(obj.Standard or "iso", record.get("designation", ""))
+    found = []
+    for one in record.get("threads", []) if designation is not None and obj.Modeled else []:
+        cylinder = Cylinder.of_record(one)
+        wanted = thread_class_for(designation.standard, obj.ThreadClass, cylinder.internal)
+        found.append(
+            layout(
+                cylinder,
+                designation,
+                one["z0"],
+                one["z1"],
+                bool(record.get("left")),
+                wanted,
+                obj.FromEnd,
+                offsets(obj),
+            )
+        )
+    return found
+
+
 def _recorded(obj, shape):
     """(designation, cylinders, spans) of a computed Thread step, its cylinders found again
     on `shape` (the part before the thread) by where they are."""
@@ -1155,7 +1225,7 @@ def blank(obj, base_shape=None):
         thread_class=obj.ThreadClass,
         from_end=obj.FromEnd,
         grooves=False,
-        face_offset=face_offset(obj),
+        face_offset=offsets(obj),
     )
 
 
@@ -1181,7 +1251,7 @@ def grooves(obj, base_shape=None):
             wanted,
             obj.FromEnd,
             True,
-            face_offset(obj),
+            offsets(obj),
             one_face=one_face_of(obj),
         )
         if tool is not None and one_face_of(obj):
@@ -1212,7 +1282,7 @@ def slack(obj):
         wanted = thread_class_for(designation.standard, obj.ThreadClass, internal)
         zone = tables.class_zone(designation, wanted, internal)
         _major, limit = core.class_radii(designation.diameter, internal, zone)
-        most = max(most, abs(float(one["radius"]) - limit) + abs(face_offset(obj)))
+        most = max(most, abs(float(one["radius"]) - limit) + abs(offsets(obj)[0]))
     return most
 
 
@@ -1223,6 +1293,24 @@ def face_offset(obj):
         return float(obj.FaceOffset.Value)
     except Exception:
         return 0.0
+
+
+def offset_sides(obj):
+    """The sides of the thread that face_offset() moves (thread_core.SIDES)."""
+    wanted = str(getattr(obj, "OffsetSides", "") or "").split(",")
+    return tuple(side for side in core.SIDES if side in wanted) or core.SIDES
+
+
+def offsets(obj):
+    """(crest, root, lower, upper): how far each side of this modeled thread is moved."""
+    try:
+        before = json.loads(getattr(obj, "SideOffsets", "") or "{}")
+    except Exception:
+        before = {}
+    now, sides = face_offset(obj), offset_sides(obj)
+    return tuple(
+        float(before.get(side, 0.0)) + (now if side in sides else 0.0) for side in core.SIDES
+    )
 
 
 def own_face(obj, face, tol=1e-6):
