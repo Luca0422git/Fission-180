@@ -89,6 +89,8 @@ def run_steps(ctx, args):
     watch, hint = approach_core.RepeatWatch(), ""
     count = {}  # design -> the changes of this call (Undo may keep fewer)
     ctx.began_design = False
+    open_before = set(App.listDocuments())
+    active = App.ActiveDocument.Name if App.ActiveDocument is not None else None
     try:
         with naming.held(), executor.told_at_the_end():
             for i, step in enumerate(steps, 1):
@@ -120,6 +122,14 @@ def run_steps(ctx, args):
         kept = undo_depth.of(doc) if doc is not None else undo_depth.STEPS
         if failed and args.get("on_error") == "undo":
             _take_back(before, count)
+    except progress.Stopped:  # (nothing of it stays, as with any other call that is stopped)
+        _take_back(before, count)
+        for name in [n for n in App.listDocuments() if n not in open_before]:
+            App.closeDocument(name)
+        if active is not None and active in App.listDocuments():
+            App.setActiveDocument(active)
+        count.clear()
+        raise
     finally:  # (also when the run was stopped in the middle: what stands is one Undo step)
         for name, doc in App.listDocuments().items():
             try:

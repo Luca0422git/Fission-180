@@ -19,6 +19,7 @@ tests as selectors.select on facts measured once).
 Needs FreeCAD (Part shapes); no Qt.
 """
 
+import collections
 import math
 
 from .. import edge_kind
@@ -186,35 +187,42 @@ def _add_edge(box, edge):
 # the body changes), the newest first; the shapes are kept with them, so a freed shape's address
 # is never taken for another.
 KEEP = 16
-_KEPT = []  # [(shape, {facts})]
+KEEP_SMALL = 400  # and so many when they are small: a design of 60 parts read each again and again
+KEEP_FACES = 20000  # faces they may have together from there
+_KEPT = collections.OrderedDict()  # shape's hash code -> [(shape, {facts}, faces)], newest last
 
 
 def shape_facts(shape):
     """The dict of facts kept for this very shape (filled by the functions below)."""
-    for i, (kept, facts) in enumerate(_KEPT):
-        try:
-            same = kept.isSame(shape)
-        except Exception:
-            same = False
-        if same:
-            if i:
-                _KEPT.insert(0, _KEPT.pop(i))
-            return facts
+    try:
+        code = shape.hashCode()
+        for kept in _KEPT.get(code, ()):
+            if kept[0].isSame(shape):
+                _KEPT.move_to_end(code)
+                return kept[1]
+    except Exception:
+        code = None
     facts = {}
     try:  # (a wrapper of its own over the same OpenCASCADE shape: a caller that moves its
         import Part  # shape afterwards in place, transformShape, does not move the key)
 
-        key = Part.Shape(shape)
+        key, size = Part.Shape(shape), int(shape.countSubElements("Face"))
     except Exception:
-        key = shape
-    _KEPT.insert(0, (key, facts))
-    del _KEPT[KEEP:]
+        key, size = shape, KEEP_FACES
+    _KEPT.setdefault(code, []).append((key, facts, size))
+    _KEPT.move_to_end(code)
+    while len(_KEPT) > KEEP and (len(_KEPT) > KEEP_SMALL or _faces_kept() > KEEP_FACES):
+        _KEPT.popitem(last=False)
     return facts
+
+
+def _faces_kept():
+    return sum(kept[2] for same in _KEPT.values() for kept in same)
 
 
 def forget():
     """Drop every kept fact (the speed benchmark's cold calls)."""
-    del _KEPT[:]
+    _KEPT.clear()
     _EXACT.clear()
 
 
