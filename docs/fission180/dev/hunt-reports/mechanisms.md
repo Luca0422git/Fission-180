@@ -97,7 +97,25 @@ too, with the same failure.
   develop too. Rebuild and recognition: 0 failed.
 - `check_waits`: 0 fixed waits.
 
+Closing round (develop 09528dd1f5 merged): unit tests of the files touched 915, all green, and 717 AI ones, of which
+only the generated documents differ; golden models 727 pass, 2 expected failures; 74 window scenarios PASS;
+`--only headless` AI tools `1216 calls, 0 failed`, agent `212 checks, 0 failed`, documentation examples 280 of 281
+(`thread#1`: develop's answer is worded anew, its recorded page is not); `check_waits` 0.
+
 ## Change list
+
+Closing round:
+
+- Select several designs in the Data Panel and insert them all at once, side by side.
+- A part of a mirrored assembly can be copied into another design; a mirrored part you moved pastes where it stands.
+- Simulation shows shear strains, saves the animation as an MP4 video, and says when one piece of a body is held
+  only in part.
+- Drawings from Claude: the number of a short size stands beside it, no longer across its lines.
+- Change Parameters lists only the joint limits you switched on.
+- Claude can turn gears so that they mesh, and plans moving assemblies part by part.
+- Swinging a part open that rests flat on another works with contact on; big assemblies drag faster.
+
+Before:
 
 - The last joint of a linkage can be added wherever the parts lie: the loop closes by itself.
 - A joint that cannot hold says which joints it fights, and when Flip would cure it.
