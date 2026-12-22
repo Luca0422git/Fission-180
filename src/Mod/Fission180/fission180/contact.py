@@ -12,7 +12,7 @@ import math
 
 import FreeCAD as App
 
-from . import joints, motion_core, warn
+from . import joints, warn
 
 TOUCH = 1e-3  # mm: nearer than this is touching, and touching is allowed
 

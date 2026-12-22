@@ -492,6 +492,11 @@ def e_refused():
         p is not None and "cannot all be satisfied" in p.message.text(),
         p and p.message.text(),
     )
+    h.check(
+        "...and with which joint",
+        p is not None and "fights Revolute 1" in p.message.text(),
+        p and p.message.text(),
+    )
 
 
 def e_ok():

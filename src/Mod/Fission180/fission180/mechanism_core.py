@@ -247,7 +247,9 @@ class Mechanism:
                 self.order.append(other)
                 queue.append(other)
         self.closing = [
-            j for j in self.joints.values() if j.name not in used and j.a in self.index and j.a != j.b
+            j
+            for j in self.joints.values()
+            if j.name not in used and j.a in self.index and j.a != j.b
         ]
 
     def _read_limits(self):
@@ -752,9 +754,10 @@ class Mechanism:
             u, s, vt = np.linalg.svd(j, full_matrices=False)
             y = -vt.T @ ((s / (s * s + damping)) * (u.T @ e))
             full = ways @ y
-            primary = float(np.abs(full).max()) > 1e-6 * self.size and float(
-                np.abs(pull).max()
-            ) > 1e-9 * self.size
+            primary = (
+                float(np.abs(full).max()) > 1e-6 * self.size
+                and float(np.abs(pull).max()) > 1e-9 * self.size
+            )
             if settle > 0.0:
                 # what the goal leaves open goes back towards where it stood at the start
                 solid = vt[s > 1e-2 * max(1.0, float(s.max()) if len(s) else 1.0)]
@@ -767,8 +770,7 @@ class Mechanism:
             wrong = [
                 h
                 for h in edges
-                if not any(h is g for g in held)
-                and float(h[0] @ full) * h[1] > 1e-12 * self.size
+                if not any(h is g for g in held) and float(h[0] @ full) * h[1] > 1e-12 * self.size
             ]
             if not wrong:
                 break

@@ -273,7 +273,9 @@ class Mechanism:
             if abs(reads - value) > 1e-3:
                 wrong.append((value, reads))
             wrong += [
-                (value,) + tuple(t) for t in self.truth(self.doc) if not abs(t[1] - t[2]) <= self.tol
+                (value,) + tuple(t)
+                for t in self.truth(self.doc)
+                if not abs(t[1] - t[2]) <= self.tol
             ]
         check("%s: driven to %d values" % (self.name, len(values)), not wrong, wrong[:4])
         check("%s: a drive takes less than 0.3 s" % self.name, slowest < 0.3, slowest)
@@ -294,7 +296,11 @@ class Mechanism:
         drag.drop()
         moved = _far(first, joints.placements(doc))
         check("%s: dragged by hand" % self.name, not wrong and moved > 0.5, (moved, wrong[:4]))
-        check("%s: a drag's move takes less than 0.15 s" % self.name, drag.slowest < 0.15, drag.slowest)
+        check(
+            "%s: a drag's move takes less than 0.15 s" % self.name,
+            drag.slowest < 0.15,
+            drag.slowest,
+        )
         check("%s: one undo step" % self.name, doc.UndoCount == steps + 1, doc.UndoCount - steps)
         after = joints.placements(doc)
         doc.undo()
@@ -320,10 +326,17 @@ class Mechanism:
 
 
 def _far(a, b):
-    joints = J()
-    return max(
-        abs(x - y) for n in a if n != joints.ANGLES_KEY and n in b for x, y in zip(a[n], b[n])
-    )
+    """The largest difference between two joints.placements (x, y, z and a quaternion, of which
+    q and -q are the same turn: a file is opened with either)."""
+    most = 0.0
+    for n in a:
+        if n == J().ANGLES_KEY or n not in b:
+            continue
+        p, q = a[n], b[n]
+        sign = -1.0 if sum(x * y for x, y in zip(p[3:], q[3:])) < 0 else 1.0
+        most = max([most] + [abs(x - y) for x, y in zip(p[:3], q[:3])])
+        most = max([most] + [abs(x - sign * y) for x, y in zip(p[3:], q[3:])])
+    return most
 
 
 def rocker_angle(ground, crank, rod, rocker, turned, side):
@@ -357,7 +370,10 @@ def four_bar():
     side = [0.0]
 
     def truth(d):
-        sizes = [sketch_of(called(d, n)).getDatum("length").Value for n in ("Base", "Crank", "Rod", "Rocker")]
+        sizes = [
+            sketch_of(called(d, n)).getDatum("length").Value
+            for n in ("Base", "Crank", "Rod", "Rocker")
+        ]
         c, r = called(d, "Crank"), called(d, "Rocker")
         turned = heading(c)
         options = {s: rocker_angle(*sizes, turned, s)[0] for s in (1.0, -1.0)}
@@ -430,7 +446,9 @@ def slider_crank():
     joints.set_limits(slide, slide={"min": now - 4, "max": now + 6, "rest": None})
     joints.drive_until_contact(named(doc, "Revolute 3"), angle=170)
     got = joints.value(slide)[1]
-    check("slider-crank: the piston's limit stops the crank", now - 4.001 <= got <= now + 6.001, got)
+    check(
+        "slider-crank: the piston's limit stops the crank", now - 4.001 <= got <= now + 6.001, got
+    )
     m.stands("at the limit")
     joints.set_limits(slide, slide={"min": None, "max": None, "rest": None})
     joints.drive(named(doc, "Revolute 3"), angle=0)
@@ -546,7 +564,9 @@ def gear_train():
     doc = design("GearTrain")
     wheels = [
         disc(doc, "Gear %d" % (k + 1), r, where, turn)
-        for k, (r, where, turn) in enumerate(((10, (90, 9), 0), (20, (-50, 30), 40), (15, (0, 80), 9)))
+        for k, (r, where, turn) in enumerate(
+            ((10, (90, 9), 0), (20, (-50, 30), 40), (15, (0, 80), 9))
+        )
     ]
     rack = plate(doc, "Rack", -40, -4, 40, 4, [], (0, -60), 0, 12, 6)
     base = plate(doc, "Base", -20, -40, 90, 40, [(0, 0), (30, 0), (65, 0)])
@@ -585,14 +605,18 @@ def gear_train():
     got = joints.drive_until_contact(g[0], angle=720)[0]
     # 20 mm of the rack: 20 / 15 radians of gear 3, 2/3 of gear 1's turn
     want = math.degrees(20 / 15.0) * 1.5
-    check("gear train: the rack's end stops the first gear", abs(abs(got) - want) < 1e-3, (got, want))
+    check(
+        "gear train: the rack's end stops the first gear", abs(abs(got) - want) < 1e-3, (got, want)
+    )
     said = joints.past_limits(g[0], 720.0)
     check("gear train: ...and it says which joint", "Slider 1" in said, said)
     joints.set_limits(slide, slide={"min": None, "max": None, "rest": None})
     joints.drive(g[0], angle=0)
     check("gear train: a hole of the base moved", resize(doc, base, hole3=70))
     third = at(wheels[2], 0)
-    check("gear train: its gear went along", abs(third.x - 70) < 1e-6 and abs(third.y) < 1e-6, third)
+    check(
+        "gear train: its gear went along", abs(third.x - 70) < 1e-6 and abs(third.y) < 1e-6, third
+    )
     m.reopen()
     zero = at(called(m.doc, "Rack"), 0).x
     m.drive([-30, 90, 0])
@@ -655,7 +679,11 @@ def oldham():
     def truth(d):
         c = at(called(d, "Middle"), 0)
         return [
-            ("turns alike", apart(heading(called(d, "Other")) - heading(called(d, "One")), lead[0]), 0),
+            (
+                "turns alike",
+                apart(heading(called(d, "Other")) - heading(called(d, "One")), lead[0]),
+                0,
+            ),
             ("the middle disc", math.hypot(c.x - 4, c.y), 4.0),
             ("its height", c.z, 10.0),
         ]

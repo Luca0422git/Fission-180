@@ -234,9 +234,7 @@ class Mechanism:
         if self.bumpers:
             self.core.drawn_by(self.body)
             self.bumpers.look(self.core.poses())
-        self.start_angles = {
-            j.Name: joints.value(j)[0] for j in self.joints if joints.has_angle(j)
-        }
+        self.start_angles = {j.Name: joints.value(j)[0] for j in self.joints if joints.has_angle(j)}
 
     def _bumping(self, doc, found):
         """The pairs of parts contact sets keep apart, of which a joint moves at least one."""
@@ -472,7 +470,8 @@ class Path:
 
 def path_for(joint, pairs=()):
     """A Path when the joint's mechanism has a closed loop, faces that must stay tangent or a
-    locked joint, else None. `pairs`: contact pairs that stop it (None: the design's own contact sets)."""
+    locked joint, else None. `pairs`: contact pairs that stop it (None: the design's own contact sets).
+    """
     doc = joint.Document
     pushing = pairs is None and joints.contact_mode(doc) != "off"  # (then parts push)
     if core is None or not (
@@ -504,7 +503,7 @@ def mend(doc, tries=8, held=()):
     folded the wrong way). `held`: joints that keep their value. True when every joint holds then;
     else nothing moved: False when they cannot hold, None when that is not sure."""
     start = joints.placements(doc)
-    left = joints.broken_joints(doc)
+    left = _torn(doc)
     if core is None or not left:
         return None
     until = time.monotonic() + MEND_TIME
@@ -522,13 +521,35 @@ def mend(doc, tries=8, held=()):
             mech.write()
             if miss > 1e-6:
                 break
-        if not joints.broken_joints(doc):
+        if not _torn(doc):
             return True
     except Exception as exc:
         warn("joints: %s" % exc)
         sure = False
     joints.apply_placements(doc, start)
     return False if sure else None
+
+
+def _torn(doc):
+    """The joints (and what holds the members of a rigid group) that do not hold where the
+    parts stand; a Pin-Slot for its slot."""
+    links, out = _links(doc), []
+    for link in joints.active_links(doc):
+        if not joints.satisfied(link):
+            mine = getattr(link, joints.PROPS["parent"], None) if _is_slot_helper(link) else link
+            if any(mine is x for x in links) and not any(mine is x for x in out):
+                out.append(mine)
+    return out
+
+
+def _named(links):
+    """The joints and rigid groups a person knows these links as, each once."""
+    out = []
+    for link in links:
+        known = getattr(link, joints.PROPS["parent"], None) if joints.is_helper(link) else link
+        if known is not None and not any(known is x for x in out):
+            out.append(known)
+    return out
 
 
 def _spot(part):
@@ -593,8 +614,16 @@ def _joined(joint, left, tries, without=(), held=(), until=None):
 RIVAL_TIME = 1.5  # s that looking for the joints that fight may take
 
 
+def fight(doc):
+    """(the joints and rigid groups that do not hold where the parts stand, their rivals)."""
+    torn = _torn(doc)
+    names = _named(torn)
+    against = _named(rivals(doc, torn))
+    return names, [x for x in against if not any(x is n for n in names)]
+
+
 def rivals(doc, broken):
-    """The joints that `broken` ones cannot hold together with: each of which, left out, lets the
+    """The links that `broken` ones cannot hold together with: each of which, left out, lets the
     rest hold. When no single one does (or there is no time to try them all), those that hold the
     two components of the first broken joint to each other the shortest way."""
     if core is None or not broken:
@@ -609,7 +638,7 @@ def rivals(doc, broken):
     ring = set(joints.core.between(edges, *ends))
     found, until = [], time.monotonic() + RIVAL_TIME
     for link in links:
-        if link.Name not in ring or joints.is_helper(link):
+        if link.Name not in ring:
             continue
         if len(broken) == 1 and not joints.core.between(
             [e for e in edges if e[0] != link.Name], *ends
@@ -621,7 +650,7 @@ def rivals(doc, broken):
     if found:
         return found
     way = _shortest(edges, *ends)
-    return [x for x in links if x.Name in way and not joints.is_helper(x)]
+    return [x for x in links if x.Name in way]
 
 
 def _shortest(edges, start, end):
@@ -646,7 +675,8 @@ def _shortest(edges, start, end):
 def settle(doc, held=(), moving=None, still=None):
     """Bring the faces of every tangent relationship together again after something moved
     (`held`: joints that keep their value; `moving`: the free component that may go anywhere;
-    `still`: a component that stays where it is). Returns 0, or -2 with joints' message about what cannot hold."""
+    `still`: a component that stays where it is). Returns 0, or -2 with joints' message about what cannot hold.
+    """
     apart = tangent.broken(doc)
     if not apart:
         return 0

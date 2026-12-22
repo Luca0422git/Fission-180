@@ -49,7 +49,9 @@ def hinge(doc, part, base, at):
         "Face%d" % i for i, f in enumerate(post.Shape.Faces, 1) if f.CenterOfMass.z > -1.0 - 1e-6
     )
     pick = joints.Pick(post, post, top)
-    snap = [s for s in joints.snap_candidates(pick) if (s["point"] - V(at.x, at.y, -1)).Length < 1e-6]
+    snap = [
+        s for s in joints.snap_candidates(pick) if (s["point"] - V(at.x, at.y, -1)).Length < 1e-6
+    ]
     return joints.create_as_built_joint(doc, "revolute", part, post, pick, snap[0])
 
 
@@ -221,10 +223,11 @@ def ratchet():
     teeth, count = [], 12
     for k in range(count):  # a tooth: 16 mm at the root, 20 at the tip, its steep side radial
         a = math.radians(360.0 / count * k)
-        teeth += [V(20 * math.cos(a), 20 * math.sin(a), 0), V(16 * math.cos(a), 16 * math.sin(a), 0)]
-    wheel = solid(
-        doc, "Wheel", Part.Face(Part.makePolygon(teeth + teeth[:1])).extrude(V(0, 0, 6))
-    )
+        teeth += [
+            V(20 * math.cos(a), 20 * math.sin(a), 0),
+            V(16 * math.cos(a), 16 * math.sin(a), 0),
+        ]
+    wheel = solid(doc, "Wheel", Part.Face(Part.makePolygon(teeth + teeth[:1])).extrude(V(0, 0, 6)))
     # the pawl leans from its pivot at (-30, 24) into the notch left of the steep side at x = 0
     outline = [(-0.3, 16.9), (-0.3, 20), (-30, 27), (-33, 23), (-6, 19.5), (-0.3, 16.9)]
     pawl = solid(
@@ -255,7 +258,9 @@ def ratchet():
     free = [n for n, (gone, _l) in seen.items() if abs((abs(gone) % 360) - 90) < 0.5]
     # (held: it was clicked on to a notch's start, so it can turn back 30 degrees at the most)
     held = [n for n, (gone, _l) in seen.items() if abs(gone) < 30.5]
-    check("ratchet: it turns one way and is held the other", len(free) == 1 and len(held) == 1, seen)
+    check(
+        "ratchet: it turns one way and is held the other", len(free) == 1 and len(held) == 1, seen
+    )
     check("ratchet: nothing overlaps", apart(wheel, pawl) < 1e-4)
 
 
@@ -299,7 +304,8 @@ def springs_come_back():
     check("spring: pushed to 50", abs(block.Placement.Base.x - 50) < 0.03, block.Placement.Base.x)
     drag.to(V(20, 3, 6))
     check(
-        "spring: it follows the finger back", abs(block.Placement.Base.x - 35) < 0.03,
+        "spring: it follows the finger back",
+        abs(block.Placement.Base.x - 35) < 0.03,
         block.Placement.Base.x,
     )
     drag.drop()
@@ -374,5 +380,3 @@ def main(only=None):
         for name in list(App.listDocuments()):
             App.closeDocument(name)
     print("pushing done %d" % COUNT[0], flush=True)
-
-

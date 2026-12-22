@@ -23,7 +23,11 @@ from Fission180Tests.headless.mechanism_check import Drag, round_the
 V = App.Vector
 COUNT = [0]
 #: ms allowed: opening a drag, one move of it, letting go, a drive, a solve
-BOUNDS = {20: (300, 60, 400, 250, 250), 60: (700, 120, 1200, 700, 700), 150: (2000, 300, 4000, 2500, 2500)}
+BOUNDS = {
+    20: (300, 60, 400, 250, 250),
+    60: (700, 120, 1200, 700, 700),
+    150: (2000, 300, 4000, 2500, 2500),
+}
 
 
 def check(name, ok, detail=""):
@@ -59,7 +63,9 @@ def assembly(kind, count):
     from fission180 import joints
 
     # (as the window has it: theme.VIEWER_SETTINGS)
-    App.ParamGet("User parameter:BaseApp/Preferences/Mod/Assembly").SetBool("SolveOnRecompute", False)
+    App.ParamGet("User parameter:BaseApp/Preferences/Mod/Assembly").SetBool(
+        "SolveOnRecompute", False
+    )
     doc = App.newDocument("Speed")
     doc.UndoMode = 1
     shape, screw = bar_shape(), Part.makeCylinder(1, 6)
@@ -82,7 +88,9 @@ def assembly(kind, count):
         arm = arms[k % chain]
         part = doc.addObject("Part::Feature", "Screw")
         part.Shape = screw
-        part.Placement = arm.Placement * App.Placement(V(5 + 2.0 * (k // chain), 0, 0), App.Rotation())
+        part.Placement = arm.Placement * App.Placement(
+            V(5 + 2.0 * (k // chain), 0, 0), App.Rotation()
+        )
         joints.create_as_built_joint(doc, "rigid", part, arm)
     doc.recompute()
     joints.save_baseline(doc)

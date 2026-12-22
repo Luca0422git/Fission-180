@@ -3230,15 +3230,14 @@ def _name_the_fight(doc, code):
     from . import mechanism
 
     try:
-        broken = [b for b in broken_joints(doc) if is_joint(b)]
+        broken, rivals = mechanism.fight(doc)
         if not broken:
             return code
         if code == -1:
             _LAST_GROUNDED[:] = []
         _LAST_BROKEN[:] = sorted({b.Label for b in broken})
         _LAST_RIVALS[:] = [
-            "%s (locked)" % j.Label if is_locked(j) else j.Label
-            for j in mechanism.rivals(doc, broken)
+            "%s (locked)" % j.Label if is_locked(j) else j.Label for j in rivals
         ]
         log("%s cannot hold with: %s" % (", ".join(_LAST_BROKEN), ", ".join(_LAST_RIVALS) or "?"))
         return -2
