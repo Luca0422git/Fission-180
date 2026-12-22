@@ -1280,10 +1280,12 @@ def _mesh_elements(doc, view, to_screen, poly, crossing):
     """The mesh bodies that show and that the box takes, each one whole (a click takes one
     whole too), as Fusion's box takes them like other bodies (a box round one took
     nothing until 2026-12-22)."""
-    from . import mesh, mesh_fast
+    from . import display_ui, mesh, mesh_fast
     from . import mesh_fast_core as fast
 
     found = []
+    if not display_ui.kind_shown("Mesh Bodies"):
+        return found  # (the Display menu hides them all)
     camera = None
     for obj in mesh.mesh_bodies(doc, include_hidden=False):
         try:

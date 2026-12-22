@@ -10,7 +10,7 @@ B  The same pictures as with FreeCAD's own nodes (mesh_fast off, then on again, 
    sorted, not its triangles).
 C  The pointer over the middle: a pick looks at under a tenth of the triangles and finds the
    body; a click selects it. A window round the body takes it, a window over half of it does
-   not, a crossing over a corner of it does.
+   not, a crossing over a corner of it does; nothing does while the Display menu hides mesh bodies.
 D  Close up: the pieces off the screen are not drawn.
 E  Recolour, select, hide, show: nothing is built again. The mesh changed: once. Hidden and
    changed: not until it is shown. Undo of a deleted body: fast again.
@@ -273,6 +273,22 @@ def c_boxed(label, taken):
     return step
 
 
+def c_all_off():
+    from fission180 import display_ui
+
+    doc = App.ActiveDocument
+    step = doc.addObject("Mesh::FeaturePython", "Step")
+    h.check("a mesh step's body is one of the mesh bodies the Display menu hides",
+            display_ui.kind_of(step) == display_ui.kind_of(doc.Ball) == "Mesh Bodies",
+            display_ui.kind_of(step))
+    doc.removeObject(step.Name)
+    Gui.runCommand("Fission180_ShowMeshBodies")
+
+
+def c_all_on():
+    Gui.runCommand("Fission180_ShowMeshBodies")
+
+
 # -- D ----------------------------------------------------------------------------------------
 def d_close():
     camera = h.view().getCameraNode()
@@ -489,6 +505,7 @@ h.run(
      c_pick, c_click, c_check, c_box(corners(R), False), c_boxed("a window round it", True),
      c_box([V(0, 0, 0), V(0, 0, 3 * R)], False), c_boxed("a window over half of it", False),
      c_box([V(0, 0, 0.8 * R), V(0, 0, 3 * R)], True), c_boxed("a crossing over its top", True),
+     c_all_off, c_box(corners(R), False), c_boxed("all mesh bodies hidden", False), c_all_on,
      d_close, e_look, e_change, e_delete, f_note, f_holed, f_report,
      g_ghost, h_reopen, i_off],
     paced_by="state",
