@@ -62,6 +62,8 @@ def read_tree(path, notes=None):
 
     import Import
 
+    from . import exchange
+
     if not path or not os.path.isfile(path):
         raise core.ExchangeError("The file was not found: %s" % (path or "(no file)"))
     if core.file_kind(path) not in ("step", "iges"):
@@ -72,9 +74,10 @@ def read_tree(path, notes=None):
     doc, active = insert._temp_document()
     try:
         try:
-            found = Import.insert(
-                path, doc.Name, importHidden=False, merge=False, useLinkGroup=True, mode=0
-            )
+            with exchange.same_names():
+                found = Import.insert(
+                    path, doc.Name, importHidden=False, merge=False, useLinkGroup=True, mode=0
+                )
         except Exception as exc:
             raise core.ExchangeError("The file could not be read: %s" % exc)
         doc.recompute()

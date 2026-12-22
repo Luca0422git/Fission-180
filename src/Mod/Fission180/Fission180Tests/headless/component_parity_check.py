@@ -339,7 +339,7 @@ def check_scale():
 
 def check_step():
     from fission180 import components, exchange, exchange_core, export_report, instances
-    from fission180 import step_import
+    from fission180 import step_import, step_names
 
     doc = App.newDocument("Names")
     _box(doc, None, (1, 1, 9), "Stand")
@@ -358,6 +358,16 @@ def check_step():
     _say(lost == 1, "step: only the second One loses its name (%d)" % lost)
     path = os.path.join(tempfile.mkdtemp(prefix="fission180 step "), "names.step")
     exchange.export_cad(doc, "step", path)
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+    group.SetBool("DuplicateLabels", False)  # as without the window: the file is the same
+    try:
+        plain = os.path.join(os.path.dirname(path), "plain.step")
+        exchange.export_cad(doc, "step", plain)
+        kinds = [[p for p, _s in step_names.products(open(f, "rb").read())] for f in (path, plain)]
+        _say(kinds[0] == kinds[1] == ["Names", "Case", "Knob", "Pair"], "step: products %s" % kinds)
+        _say(not group.GetBool("DuplicateLabels", True), "step: the person's setting is back")
+    finally:
+        group.SetBool("DuplicateLabels", True)
     App.closeDocument(doc.Name)
     wanted = {
         "Case": {"Lid": 100, "Dose \u00f6 'x' \\": 2000},

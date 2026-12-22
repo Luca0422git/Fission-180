@@ -13,6 +13,7 @@ it, which FreeCAD writes as a second occurrence of the same product. step_import
 a file back into the same components.
 """
 
+import contextlib
 import os
 
 import FreeCAD as App
@@ -54,6 +55,26 @@ def _units(doc, parents, shown_only, check_self=True):
             }
         )
     return out
+
+
+@contextlib.contextmanager
+def same_names():
+    """Two objects of a throw-away document may have one name, as in the app (theme.py). Without
+    the window FreeCAD's setting is off: a design's own part was written as "Robot001" beside its
+    assembly "Robot", and came back as a component of its own. The person's setting is put back."""
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+    had = "DuplicateLabels" in group.GetBools()
+    before = group.GetBool("DuplicateLabels", False)
+    if not before:
+        group.SetBool("DuplicateLabels", True)
+    try:
+        yield
+    finally:
+        if not before:
+            if had:
+                group.SetBool("DuplicateLabels", before)
+            else:
+                group.RemBool("DuplicateLabels")
 
 
 NAMES = []  # what _part_feature wrote for the export going on: [(label, [(body, faces)])]
@@ -305,7 +326,8 @@ def export_cad(doc, kind, path, scope="design", target=None, chosen=None):
             frame = component_frame(target)
         scope = "bodies"
     del NAMES[:]
-    tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
+    with same_names():
+        tmp, tops, active = _mirror_document(doc, scope, target, chosen, frame=frame)
     try:
         with export.whole(path, core.ExchangeError) as part:
             if kind == "iges":
