@@ -1074,9 +1074,9 @@ def prompt_index(lib=None, max_chars=3000):
     if not lib.docs:
         return ""
     lines = [
-        "Fission 180's documentation for you (search it with docs_search, read a document or one "
-        "section with docs_read, find tested examples with examples_search; read a tool's "
-        "reference page before using its less common options):"
+        "The documentation for you (search it with docs_search, read one or a "
+        "section with docs_read, tested examples with examples_search; read a tool's reference "
+        "page before its less common options):"
     ]
     recipes, reference, user, other = [], 0, 0, []
     for doc in lib.docs:
@@ -1093,8 +1093,8 @@ def prompt_index(lib=None, max_chars=3000):
         lines.append("- recipes/<name>.md, tested step-by-step tool calls: %s" % ", ".join(recipes))
     if reference:
         lines.append(
-            "- reference/<tool>.md: one page per tool (%d): every argument, the errors and a "
-            "complete example call with its real answer" % reference
+            "- reference/<tool>.md: one page per tool (%d): every argument, the errors and an "
+            "example call with its real answer" % reference
         )
     if user:
         lines.append(
