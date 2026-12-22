@@ -526,14 +526,21 @@ def _worth(study, summary, target):
         warn("simulation: what the result is worth could not be worked out: %s" % exc)
     force = stress_facts.carried(summary.get("reactions"))
     if force is not None:
-        facts["supports_carry"] = {"total_n": force[0], "xyz_n": force[1]}
-        said.append(
-            "The supports carry %s N in all (%s): that must be the load you meant."
-            % (
-                core.fmt(force[0], 4),
-                ", ".join(core.fmt(0.0 if abs(c) < 1e-3 * force[0] else c, 4) for c in force[1]),
+        total, xyz, largest, label = force
+        facts["supports_carry"] = {"total_n": total, "xyz_n": xyz}
+        if total > 1e-3 * largest:
+            said.append(
+                "The supports carry %s N in all (%s): that must be the load you meant."
+                % (
+                    core.fmt(total, 4),
+                    ", ".join(core.fmt(0.0 if abs(c) < 1e-3 * total else c, 4) for c in xyz),
+                )
             )
-        )
+        elif largest > 1e-6:  # (a face moved by a constraint, or loads that balance)
+            said.append(
+                "The supports' forces balance each other; the largest is %s N at %r."
+                % (core.fmt(largest, 4), label)
+            )
     return facts, said
 
 

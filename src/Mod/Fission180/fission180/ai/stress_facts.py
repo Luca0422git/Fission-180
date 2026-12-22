@@ -161,9 +161,12 @@ def words(facts, fmt, target=2.0):
 
 
 def carried(reactions):
-    """The whole force the supports carry: (total N, [x, y, z]); None without reactions."""
-    rows = [r for r in (reactions or {}).values() if r]
+    """The whole force the supports carry: (total N, [x, y, z], the largest one's N, its label);
+    None without reactions."""
+    rows = {k: [float(r.get(a) or 0.0) for a in "xyz"] for k, r in (reactions or {}).items() if r}
     if not rows:
         return None
-    total = [sum(float(r.get(axis) or 0.0) for r in rows) for axis in ("x", "y", "z")]
-    return math.sqrt(sum(c * c for c in total)), total
+    sizes = {k: math.sqrt(sum(c * c for c in v)) for k, v in rows.items()}
+    label = max(sizes, key=sizes.get)
+    total = [sum(v[i] for v in rows.values()) for i in range(3)]
+    return math.sqrt(sum(c * c for c in total)), total, sizes[label], label

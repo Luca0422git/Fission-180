@@ -427,6 +427,11 @@ def case_pushed_by_a_movement():
     call("add_constraint", {"kind": "displacement", "on": [right], "z": 2})
     text = call("precheck_study")
     _print("Nothing pushes" not in text, "a movement of 2 mm is a load: %s" % text[:300])
+    # (a beam 40 long, 10 x 3, its end moved 2 mm: 3 E I d / L^3 with I = 10 x 27 / 12 = 22.5;
+    # steel, 210000: 443 N, and the end is free to turn)
+    text = call("solve_study")
+    found = re.search(r"balance each other; the largest is ([\d.]+) N", text)
+    _near(float(found.group(1)) if found else None, 443.0, 45.0, "what the movement pushes with")
 
 
 def case_plans_say_what_is_missing():

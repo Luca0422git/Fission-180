@@ -537,7 +537,7 @@ def _deep_pass(op, removed):
         return ""
     heights = _cam().op_heights(op)
     depth, step = heights["top"] - heights["bottom"], core.stepdown(options)
-    if depth <= step + 1e-6:
+    if depth <= 1.5 * step + 1e-6:  # (a little over it is no harm)
         return ""
     length = float((_cam().result(op).get("stats") or {}).get("cut_length") or 0.0)
     if removed < 0.1 * float(options["tool"]["diameter"]) * depth * length:
