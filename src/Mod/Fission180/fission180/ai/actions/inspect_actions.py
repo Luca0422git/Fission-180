@@ -241,8 +241,17 @@ def measure(ctx, args):
     from ..ops import inspect_ops
 
     builder = ctx.builder()
-    a = inspect_ops._ref(builder, args["a"], "measure a")
-    first = measuring.entity(*a)
+
+    def entity(spec, what):
+        if "body" not in spec:
+            return measuring.entity(*inspect_ops._ref(builder, spec, what))
+        body = ctx.body_of(spec["body"])
+        rest = {key: value for key, value in spec.items() if key != "body"}
+        if not rest:
+            return measuring.entity(body, "", whole_body=True)
+        return measuring.entity(*inspect_ops._ref(builder, rest, what, tip=body.Tip))
+
+    first = entity(args["a"], "measure a")
     details = {"a": _entity_info(measuring, first)}
     if "b" not in args:
         rows = details["a"]["properties"]
@@ -253,8 +262,7 @@ def measure(ctx, args):
         return json_result(
             details, "Measured a (%s): %s." % (details["a"]["kind"], words), compact=True
         )
-    b = inspect_ops._ref(builder, args["b"], "measure b")
-    second = measuring.entity(*b)
+    second = entity(args["b"], "measure b")
     found = measuring.relation(first, second)
     words = ["distance %.6g mm" % found["distance"]]
     if found.get("angle") is not None:

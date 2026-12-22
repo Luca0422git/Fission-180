@@ -72,7 +72,7 @@ def click_top():
 
 def top_area():
     h.check("top face area", value("Selection 1", "Area") == "1121.460 mm^2", values())
-    h.check("its outer edge", value("Selection 1", "Perimeter") == "140.000 mm", values())
+    h.check("its outer edge", value("Selection 1", "Loop Length") == "140.000 mm", values())
 
 
 def copy_area():

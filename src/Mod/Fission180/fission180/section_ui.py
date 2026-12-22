@@ -20,7 +20,7 @@ import FreeCAD as App
 import FreeCADGui as Gui
 
 from . import appearance, bodypick, commands, construct, handles3d, hole_common, log, pickpanel
-from . import body_visibility, preview, section, warn
+from . import body_visibility, mesh, preview, section, section_mesh, warn
 from . import ui_icon_path
 from .compat import QtCore, QtGui, QtWidgets
 from .taskui import DistanceField, ValueBoxes
@@ -77,7 +77,7 @@ def _run():
             warn("section display: %s" % exc)
 
 
-DRAWN_WITH = ("App::Part", "PartDesign::Body")  # what places or colours a cut face
+DRAWN_WITH = ("App::Part", "PartDesign::Body", "Mesh::Feature", "Mesh::FeaturePython")  # what places or colours a cut face
 
 
 class _DocWatch:
@@ -102,7 +102,7 @@ class _DocWatch:
 
     def slotDeletedObject(self, obj):
         try:
-            if section.is_section(obj) or obj.TypeId == "PartDesign::Body":
+            if section.is_section(obj) or obj.TypeId in DRAWN_WITH:
                 schedule(obj.Document)
         except Exception:
             pass
@@ -224,8 +224,9 @@ def refresh(doc):
     """Clip planes on every body's solid for the visible sections, cut faces drawn again."""
     if App.GuiUp is False or Gui.getDocument(doc.Name) is None:
         return
+    section.follow(doc)
     shown = visible_sections(doc)
-    for obj in section.clipped_objects(doc):
+    for obj in section.cut_objects(doc):
         own = _root(obj)
         for node in _clip_nodes(own):  # an earlier Fission 180 clipped the whole body
             own.removeChild(node)
@@ -242,16 +243,6 @@ def refresh(doc):
             # body's placement: give it the cut in the body's coordinates (a body that was
             # moved by its Placement was cut in the wrong place).
             frame = _parent_frame(target)
-            for analysis in shown:
-                root.insertChild(_clip_node(frame.multiply(analysis.CutPlacement)), 0)
-    for obj in section.clipped_meshes(doc):
-        root = _root(obj)
-        if root is None:
-            continue
-        for node in _clip_nodes(root):
-            root.removeChild(node)
-        if obj.ViewObject.Visibility:
-            frame = _parent_frame(obj)
             for analysis in shown:
                 root.insertChild(_clip_node(frame.multiply(analysis.CutPlacement)), 0)
     for analysis in section.sections(doc):
@@ -282,55 +273,15 @@ def _placed(obj):
 def cut_shapes(doc):
     """(object, global solid shape) of what the sections cut and is shown."""
     found = []
-    for obj in section.clipped_objects(doc):
+    for obj in section.cut_objects(doc):
         try:
             # (a body on only to draw a sketch of it has its solid hidden: no cut faces)
             if obj.ViewObject is None or not body_visibility.drawn(obj):
                 continue
-            shape = _placed(obj)
+            shape = section_mesh.of(obj) if mesh.is_mesh(obj) else _placed(obj)
             if shape.isNull() or not shape.Solids:
                 continue
             found.append((obj, shape))
-        except Exception:
-            continue
-    return found
-
-
-class _MeshShape:
-    """A shown mesh body among the shapes a section cuts: where it stands, how big it is, and
-    whether it is still the very same (mesh._CHANGES counts every change of its triangles)."""
-
-    def __init__(self, obj):
-        from . import mesh
-
-        self.obj = obj
-        self.key = (
-            mesh._CHANGES.get((obj.Document.Name, obj.Name), 0),
-            obj.Mesh.CountFacets,
-            tuple(mesh.container_placement(obj).multiply(obj.Placement).toMatrix().A),
-        )
-        box = obj.Mesh.BoundBox
-        self.BoundBox = box.transformed(mesh.container_placement(obj).toMatrix())
-
-    def isNull(self):
-        return False
-
-    def isEqual(self, other):
-        return isinstance(other, _MeshShape) and other.key == self.key
-
-    def caps(self, place):
-        from . import mesh
-
-        return section.mesh_cap_faces(mesh.global_mesh(self.obj), place)
-
-
-def cut_meshes(doc):
-    """(object, _MeshShape) of the shown mesh bodies."""
-    found = []
-    for obj in section.clipped_meshes(doc):
-        try:
-            if obj.ViewObject is not None and obj.ViewObject.Visibility:
-                found.append((obj, _MeshShape(obj)))
         except Exception:
             continue
     return found
@@ -438,7 +389,7 @@ class ViewProviderSection:
         for other in shown:
             if other is not obj:
                 content.addChild(_clip_node(other.CutPlacement))
-        cuts = cut_shapes(doc) + cut_meshes(doc)  # (once: they look at every object)
+        cuts = cut_shapes(doc)  # (once: they look at every object)
         size = 1.0
         for _o, shape in cuts:
             size = max(size, shape.BoundBox.DiagonalLength)
@@ -453,12 +404,7 @@ class ViewProviderSection:
         for target, shape in cuts:
             cap = kept.get(target.Name)
             if cap is None or not cap.holds(shape, where):
-                faces = (
-                    shape.caps(place)
-                    if isinstance(shape, _MeshShape)
-                    else section.cap_faces(shape, place)
-                )
-                cap = _Cap(shape, where, faces)
+                cap = _Cap(shape, where, section.cap_faces(shape, place))
             caps[target.Name] = cap
             faces = cap.faces
             if not faces:
@@ -951,7 +897,6 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
     def _size(self):
         """How big the handles are drawn: from the biggest body the section cuts."""
         sizes = [shape.BoundBox.DiagonalLength for _o, shape in cut_shapes(self.doc)]
-        sizes += [shape.BoundBox.DiagonalLength for _o, shape in cut_meshes(self.doc)]
         return max([10.0] + sizes) if sizes else 50.0
 
     def _rebuild_handles(self):
@@ -1115,7 +1060,7 @@ class SectionPanel(bodypick.Tones, pickpanel.PickPanel):
         self.ref = ref
         self.repick = False
         try:
-            shapes = [shape for _o, shape in cut_shapes(self.doc) + cut_meshes(self.doc)]
+            shapes = [shape for _o, shape in cut_shapes(self.doc)]
             self.options["pivot"] = section.pivot_for(ref, shapes)
         except Exception:
             self.options["pivot"] = (0.0, 0.0)

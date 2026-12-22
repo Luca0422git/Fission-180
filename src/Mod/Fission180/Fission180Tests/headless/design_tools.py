@@ -641,6 +641,7 @@ TANGENT_SESSION = (
             "check": _rides,
         },
     ]
+)
 
 
 _TOP = {"normal": [0, 0, 1], "count": 1}
