@@ -80,7 +80,7 @@ class Groups:
 def slots(args):
     """The places in `args` that hold a curve's number."""
     kind, n = args[0], len(args)
-    if kind in ("Radius", "Diameter") or (kind in ("Horizontal", "Vertical") and n == 2):
+    if kind in ("Radius", "Diameter", "Block") or (kind in ("Horizontal", "Vertical") and n == 2):
         return (1,)
     if kind == "Distance" and n == 3:
         return (1,)

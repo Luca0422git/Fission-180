@@ -2386,7 +2386,7 @@ class Panel:
         self.layout.addRow(self.message)
         # once the dialog is built: its own guards (most make them after this) come first
         QtCore.QTimer.singleShot(0, self._guard_keys)
-        if self.DESIGN_UNIT_TEXTS and not getattr(self, "cam_dialog", False):
+        if self.DESIGN_UNIT_TEXTS:
             try:  # the dialog's messages say lengths in the design's units
                 from . import design_units
 

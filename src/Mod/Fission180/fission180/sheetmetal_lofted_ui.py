@@ -15,7 +15,7 @@ import FreeCAD as App
 
 from . import bodies, design_units, sheetmetal, sheetmetal_bend as sb, sheetmetal_bend_core as core
 from . import sheetmetal_lofted as sl
-from . import ui_icon_path
+from . import length_spin, ui_icon_path
 from . import sheetmetal_bend_panel as smp
 
 FORMING_ITEMS = [
@@ -78,7 +78,8 @@ class LoftedPanel(smp.SmPanel):
             "What the Facet Control asks for: a length, an angle (°) or a count",
             0.001,
             1000.0,
-            3,
+            6,
+            length_spin.LengthSpin(self.doc),
         )
         self.add_combo(
             "orientation",
@@ -143,13 +144,20 @@ class LoftedPanel(smp.SmPanel):
         brake = self.value("forming") == "brake"
         self.show_row("control", brake)
         self.show_row("value", brake)
+        control = self.value("control")
+        box = self.fields["value"]
+        if box.length != (control in LENGTH_CONTROLS) or key == "control":
+            box.blockSignals(True)
+            suffix = " deg" if control == "facet_angle" else ""
+            decimals = 0 if control == "facet_number" else 3
+            box.set_length(control in LENGTH_CONTROLS, suffix, decimals)
+            box.blockSignals(False)
         self.show_row("rule", self.value("operation") == "new_body" and not self.editing)
         if key == "rule" and self.target is not None and not self.editing:
             target, self.target = self.target, None
             self.drop_preview(target)
             self.quiet_recompute()
         if key == "control":
-            control = self.value("control")
             value = core.FACET_DEFAULTS.get(control, 1.0)
             if control in LENGTH_CONTROLS:
                 value = design_units.start_length(value, self.doc)

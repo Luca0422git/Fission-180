@@ -16,7 +16,7 @@ Double-click edits. Picking rows draws their toolpaths. Every change is one undo
 import FreeCAD as App
 import FreeCADGui as Gui
 
-from . import commands, log, ui_icon, warn
+from . import bodies, commands, design_units, log, ui_icon, warn
 from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 
@@ -107,7 +107,7 @@ def rows(doc):
                     "label": label,
                     "kind": data["kind"],
                     "state": state,
-                    "tip": tip,
+                    "tip": design_units.in_design_units(tip, op.Document),
                     "tool_number": tool["number"] if tool else None,
                 }
             )
@@ -143,9 +143,48 @@ def tree(doc):
         rows(doc),
         browser_ui.saved_views(doc),
         node=browser_core._node,
+        folder=browser_core._folder,
         named_views=browser_core.NAMED_VIEWS,
         programs=program_rows(doc),
+        model_bodies=model_rows(doc),
+        sketches=sketch_rows(doc),
     )
+
+
+def model_rows(doc):
+    """The design's bodies with their eyes."""
+    from .simulation_dialogs import body_title
+
+    return [
+        {"name": b.Name, "label": body_title(b), "visible": _eye(b)}
+        for b in bodies.solid_bodies(doc)
+    ]
+
+
+def sketch_rows(doc):
+    """The design's sketches with their eyes (the one a Hole keeps for its point is no sketch
+    of the person's)."""
+    out = []
+    for obj in doc.Objects:
+        try:
+            if (
+                obj.isDerivedFrom("Sketcher::SketchObject")
+                and getattr(obj, "Fission180Role", "") != "HoleSketch"
+            ):
+                out.append({"name": obj.Name, "label": obj.Label, "visible": _eye(obj)})
+        except Exception as exc:
+            warn("manufacture browser: %s: %s" % (obj.Label, exc))
+    return out
+
+
+def _eye(obj):
+    from . import body_visibility
+
+    if obj.ViewObject is None:
+        return None
+    if body_visibility.is_body(obj):
+        return bool(body_visibility.body_shown(obj))
+    return bool(obj.ViewObject.Visibility)
 
 
 def program_rows(doc):
@@ -170,7 +209,9 @@ def program_rows(doc):
 
 
 def starts_open(key):
-    return key in ("sim_cam_setups", "sim_cam_programs") or key.startswith("sim_cam_setup:")
+    return key in ("sim_cam_setups", "sim_cam_programs", "sim_cam_model") or key.startswith(
+        "sim_cam_setup:"
+    )
 
 
 def _object(doc, node):
@@ -438,6 +479,7 @@ def handlers(widget, node):
         "Post": lambda: post_program(doc, obj),
         "New NC Program": lambda: new_program(doc),
         "Generate All": lambda: generate_all(doc),
+        "Show/Hide": lambda: widget._set_visible(node, not node["visible"]),
     }
 
 
@@ -460,8 +502,13 @@ def build_menu(widget, item, node):
             if added:
                 menu.addSeparator()
             continue
+        text = entry
+        if entry == "Show/Hide":
+            if node.get("visible") is None:
+                continue
+            text = "Hide" if node["visible"] else "Show"
         action = (
-            menu.addAction(ui_icon("delete"), entry) if entry == "Delete" else menu.addAction(entry)
+            menu.addAction(ui_icon("delete"), text) if entry == "Delete" else menu.addAction(text)
         )
         widget._handlers[action] = table.get(entry)
         if entry == "Edit":

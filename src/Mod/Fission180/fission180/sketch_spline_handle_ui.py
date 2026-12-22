@@ -212,7 +212,7 @@ class Handles(QtCore.QObject):
     # what to show
     def selected_splines(self):
         sketch = self.session.sketch
-        out = []
+        out, curves = [], None  # (read once: every read of Geometry copies all the curves)
         for sel in Gui.Selection.getSelectionEx():
             if sel.Object is not sketch:
                 continue
@@ -223,7 +223,9 @@ class Handles(QtCore.QObject):
                         i = int(short[4:]) - 1
                     except ValueError:
                         continue
-                    if 0 <= i < len(sketch.Geometry) and sketch.Geometry[i].TypeId == model.BSPLINE:
+                    if curves is None:
+                        curves = sketch.Geometry
+                    if 0 <= i < len(curves) and curves[i].TypeId == model.BSPLINE:
                         out.append(i)
         return out
 
@@ -429,11 +431,18 @@ def handles(session, create=True):
     return found
 
 
+_waiting = [False]
+
+
 def refresh_soon():
-    QtCore.QTimer.singleShot(0, _refresh)
+    """Once for all the curves a box takes in one go (400 lines of a DXF: three seconds)."""
+    if not _waiting[0]:
+        _waiting[0] = True
+        QtCore.QTimer.singleShot(0, _refresh)
 
 
 def _refresh():
+    _waiting[0] = False
     try:
         session = _session()
         if session is None or session.closed:

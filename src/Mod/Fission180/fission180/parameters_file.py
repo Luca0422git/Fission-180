@@ -17,7 +17,7 @@ import io
 import os
 import re
 
-from . import parameters_core as core
+from . import parameters_core as core, parameters_text, text_core
 
 COLUMNS = ("Name", "Unit", "Expression", "Value", "Comments", "Favorite")
 _FIELDS = {
@@ -61,6 +61,8 @@ def text_of(rows):
     writer.writerow(COLUMNS)
     for row in rows:
         number = row["display"].split(" ")[0] if row.get("display") else ""
+        if row["unit"] == parameters_text.UNIT:
+            number = row["display"]
         writer.writerow(
             [
                 row["name"],
@@ -95,7 +97,8 @@ def _unit(text):
     low = word.lower()
     if low in _NO_UNIT:
         return ""
-    return _UNIT_WORDS.get(low, low if low in core.PARAMETER_UNITS else word)
+    known = low in core.PARAMETER_UNITS or low == parameters_text.UNIT
+    return _UNIT_WORDS.get(low, low if known else word)
 
 
 def rows_of(text):
@@ -119,8 +122,11 @@ def rows_of(text):
         expression = cells.get("expression") or cells.get("value") or ""
         if not cells.get("name") or not expression:
             continue
+        # (1,000 without quotes is two cells of a file with commas: the parameter was 1)
+        split = len(line) > len(head) and any(line[len(head) :])
         rows.append(
             {
+                "split": split,
                 "name": cells["name"],
                 "unit": _unit(cells["unit"]) if "unit" in cells else None,
                 "expression": expression,
@@ -197,6 +203,15 @@ def _renamed(expression, names):
     return re.sub(pattern % words, lambda m: names[m.group(1)], expression)
 
 
+def _named_anew(row, names):
+    if row["unit"] != parameters_text.UNIT:
+        return _renamed(row["expression"], names)
+    text = row["expression"]
+    for old, new in names.items():  # (what is in quotes stays)
+        text = text_core.rename(text, old, new)
+    return text
+
+
 def _guessed_unit(doc, expression):
     from . import parameters
 
@@ -246,7 +261,7 @@ def import_rows(doc, rows, mode=NEW):
     again as long as others come in. No undo step of its own."""
     from . import parameters
 
-    taken = set(parameters.user_names(doc))
+    taken = set(parameters.user_names(doc)) | set(parameters.own_names(doc))
     names, plan, refused = {}, [], []
     seen = set()
     for row in rows:
@@ -255,6 +270,11 @@ def import_rows(doc, rows, mode=NEW):
             refused.append((name, "it is in the file twice"))
             continue
         seen.add(name)
+        if row.get("split"):
+            refused.append(
+                (name, "its line has more cells than the headings: put a text with a comma in quotes")
+            )
+            continue
         if mode == CHANGE and name in taken:
             plan.append((name, row, True))
             continue
@@ -271,7 +291,7 @@ def import_rows(doc, rows, mode=NEW):
                 if exists:
                     reason = _change(doc, row)
                 else:
-                    _add(doc, name, row, _renamed(row["expression"], names))
+                    _add(doc, name, row, _named_anew(row, names))
                     reason = ""
             except Exception as exc:
                 reason = str(exc) or exc.__class__.__name__

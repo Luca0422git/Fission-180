@@ -10,7 +10,7 @@ B  Workspace > Design; File > New Drawing, Full Assembly; base view Front at 1:1
    (150, 180) by a click: both components on it.
 C  TABLES > Balloon before there is a parts list: it says to make the parts list first.
 D  TABLES > Table: the table follows the mouse; a click at (290, 120): the parts list's top
-   left corner is there; rows 1 Plate and 2 Post, Qty 1 each; balloons 1 and 2 on the
+   left corner is as high, its right side on the frame; rows 1 Plate and 2 Post, Qty 1 each; balloons 1 and 2 on the
    view, each pointing at its own component, outside the view. OK: no outline is left.
 E  TABLES > Balloon: a click on empty paper says to click a component's edge; a click on
    the Post's top edge, then above it: balloon 2; on the Plate's bottom edge, then below
@@ -140,11 +140,15 @@ def d_made():
     t = table()
     if not h.check("a parts list", t is not None):
         return
-    corner = list(t.Fission180Corner)
+    from fission180 import drawing
+
+    # (150.2 mm wide, it would end at 440, on a sheet 420 wide whose frame is at 410: since
+    # 2026-12-22 it is pulled in so far that it ends there; its height is where clicked)
+    corner, (x0, _y0, x1, _y1) = list(t.Fission180Corner), drawing.view_rect_of_symbol(t)
     h.check(
-        "its top left corner where clicked",
-        abs(corner[0] - TABLE_AT[0]) < 0.5 and abs(corner[1] - TABLE_AT[1]) < 0.5,
-        corner,
+        "its top left corner as high as clicked, its right side on the frame",
+        abs(x1 - 410.0) < 1e-6 and x0 < TABLE_AT[0] and abs(corner[1] - TABLE_AT[1]) < 0.5,
+        (corner, x0, x1),
     )
     h.check("rows 1 Plate, 2 Post", rows() == [(1, "Plate", 1), (2, "Post", 1)], rows())
     found = sorted(balloons(), key=lambda b: b.Text)
@@ -154,7 +158,6 @@ def d_made():
         [pointed_at(b) for b in found] == ["Plate", "Post"],
         [pointed_at(b) for b in found],
     )
-    from fission180 import drawing
 
     half_w, half_h = drawing.view_extent(base())
     outside = []

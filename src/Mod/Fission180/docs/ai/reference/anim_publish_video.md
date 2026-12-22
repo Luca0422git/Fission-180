@@ -61,16 +61,7 @@ The answer:
 
 ```text
 Published /home/me/fission180/explode.avi: 37 frames of 320 x 240 at 12 frames a second (Explode).
-{
- "file": "/home/me/fission180/explode.avi",
- "format": "avi",
- "storyboards": ["Explode"],
- "frames": 37,
- "fps": 12,
- "width": 320,
- "height": 240,
- "length_s": 3.083
-}
+{"file":"/home/me/fission180/explode.avi","format":"avi","storyboards":["Explode"],"frames":37,"fps":12,"width":320,"height":240,"length_s":3.083}
 ```
 
 ## More argument examples

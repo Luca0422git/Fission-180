@@ -17,7 +17,7 @@ start.
 
 import re
 
-from . import log, ui_icon_path, warn
+from . import log, ui_icon_path, undo_depth, warn
 
 PREF = ("User parameter:BaseApp/Preferences/Mod/Fission180", "Theme")
 # "neon": Neon Lights, the cyberpunk look (docs/fission180/neon-lights-design.md). Its colours
@@ -626,9 +626,10 @@ VIEWER_SETTINGS = [
 
 # Kept and given back like VIEWER_SETTINGS, but no part of the look (theme_identity compares
 # that list). Undo goes back a whole session's work, as in Fusion: FreeCAD keeps 20 steps, a
-# small part's worth (a design takes the number when it is made or opened).
+# small part's worth (a design takes the number when it is made or opened; without a window:
+# undo_depth.install).
 DOCUMENT_SETTINGS = [
-    ("User parameter:BaseApp/Preferences/Document", "Int", "MaxUndoSize", 100),
+    ("User parameter:BaseApp/Preferences/Document", "Int", "MaxUndoSize", undo_depth.STEPS),
 ]
 
 _saved_qss = None

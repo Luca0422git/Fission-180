@@ -113,6 +113,16 @@ def straightened(start, point, tol):
     return point
 
 
+def rect_corner(start, pointer, width=None, height=None):
+    """The corner opposite `start`: a typed width or height holds, on the pointer's side."""
+    x, y = pointer
+    if width is not None:
+        x = start[0] + math.copysign(width, x - start[0])
+    if height is not None:
+        y = start[1] + math.copysign(height, y - start[1])
+    return (x, y)
+
+
 def moved(one, dx, dy):
     one = dict(one)
     if "circle" in one:

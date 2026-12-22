@@ -31,7 +31,7 @@ ln -s "${REPO}/src/Mod/Fission180" "${profile}/Mod/Fission180"
 ok=1
 # (F180_RESULTS_DIR: the app's results folder, as FissionActivity sets it: flat mode writes
 #  display-state.txt there)
-FREECAD_USER_HOME="${profile}" FISSION180_TEST_QUEST_MODE=fake FISSION180_TEST_PHONE=1 FISSION180_SMOKE_OUT="${dir}" \
+XDG_CONFIG_HOME="$(own_documents "${profile}")" FREECAD_USER_HOME="${profile}" FISSION180_TEST_QUEST_MODE=fake FISSION180_TEST_PHONE=1 FISSION180_SMOKE_OUT="${dir}" \
     F180_RESULTS_DIR="${dir}" \
     timeout 600 xvfb-run -a -s "${FISSION180_XVFB_ARGS}" "${APPRUN}" freecad "${GUI}" > "${dir}/flat_mode.log" 2>&1
 rc=$?

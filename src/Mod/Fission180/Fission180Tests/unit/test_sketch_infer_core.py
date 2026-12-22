@@ -52,6 +52,43 @@ class UnderThePointer(unittest.TestCase):
         self.assertAlmostEqual(core.curve_distance((0.5, 70.0), axis), 0.5)
 
 
+class TangentPoint(unittest.TestCase):
+    def test_from_five_away_to_a_circle_of_three(self):
+        # 3-4-5: the touching points are 4 from (5, 0), at (9/5, +-12/5)
+        up = core.tangent_point((5.0, 0.0), (0.0, 0.0), 3.0, (1.0, 3.0))
+        self.assertAlmostEqual(up[0], 1.8)
+        self.assertAlmostEqual(up[1], 2.4)
+        down = core.tangent_point((5.0, 0.0), (0.0, 0.0), 3.0, (1.0, -3.0))
+        self.assertAlmostEqual(down[1], -2.4)
+
+    def test_none_from_inside(self):
+        self.assertIsNone(core.tangent_point((1.0, 0.0), (0.0, 0.0), 3.0, (0.0, 3.0)))
+
+
+class CurveBeforeGrid(unittest.TestCase):
+    """Free points just beside a curve, on a grid of 10 with a reach of 1 for curves."""
+
+    CIRCLE = (1, ("circle", (0.0, 30.0), 8.0))
+    X_AXIS = (-1, ("line", (0.0, 0.0), (1.0, 0.0)))
+
+    def test_the_curve_when_it_is_nearer_than_the_crossing(self):
+        # 1.5 outside the rim on the left; the crossing (-10, 30) is 0.5 away: the grid's
+        self.assertIsNone(core.curve_before_grid((-9.5, 30.0), [self.CIRCLE], 10.0, 1.0))
+        # straight above it, 1.5 off: the crossing (0, 40) is 0.5 away; to the lower right
+        # (6, 23.8) is 0.627 off the rim, 5.5 from the crossing (10, 20)
+        geo, point = core.curve_before_grid((6.0, 23.8), [self.CIRCLE], 10.0, 1.0)
+        self.assertEqual(geo, 1)
+        self.assertAlmostEqual(core.dist(point, (0.0, 30.0)), 8.0)
+
+    def test_not_out_of_twice_the_reach_nor_an_axis(self):
+        self.assertIsNone(core.curve_before_grid((8.0, 23.0), [self.CIRCLE], 10.0, 1.0))
+        self.assertIsNone(core.curve_before_grid((4.0, 1.5), [self.X_AXIS], 10.0, 1.0))
+
+    def test_not_the_curve_the_line_starts_on(self):
+        start = (0.0, 22.0)
+        self.assertIsNone(core.curve_before_grid((6.0, 23.8), [self.CIRCLE], 10.0, 1.0, start))
+
+
 class CurvesUnder(unittest.TestCase):
     """What a pick tool (D, the constraints) takes under the pointer: the sketch's curve
     through the origin's axes (fix-3, wave 7: the Tensegrity arm's bottom line clicked where
@@ -81,6 +118,17 @@ class CurvesUnder(unittest.TestCase):
 
     def test_an_axis_alone_is_taken(self):
         self.assertEqual(core.curves_under((-20.0, 0.2), self.hits(), 1.0), [-1])
+
+    def test_a_line_that_crosses_the_axis_just_out_of_reach_before_the_axis(self):
+        # 0.1 from the Y axis, 1.1 above the line, reach 1: the axis alone was there, and D
+        # measured the axis instead of the plate's edge (the stranger's gasket, 2026-12-22)
+        self.assertEqual(core.curves_under((0.1, 7.1), self.hits(), 1.0), [4, -3, -2])
+        # twice the reach is the end of it
+        self.assertEqual(core.curves_under((0.1, 8.1), self.hits(), 1.0), [-2])
+
+    def test_a_line_beside_the_axis_leaves_the_axis_its_clicks(self):
+        beside = (6, ("seg", (1.6, -20.0), (1.6, 20.0)))  # along the Y axis, 1.6 from it
+        self.assertEqual(core.curves_under((0.0, 3.0), [self.Y_AXIS, beside], 1.0), [-2])
 
     def test_nothing_out_of_reach(self):
         self.assertEqual(core.curves_under((-20.0, 3.0), self.hits(), 1.0), [])

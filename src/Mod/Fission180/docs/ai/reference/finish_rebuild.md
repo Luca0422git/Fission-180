@@ -59,7 +59,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Finish rebuild. Body1 is now the rebuilt part (id 'Body002') with 4 timeline steps; the original was deleted, the reference removed. Bodies now: Body1: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Done: AI: Finish rebuild. plate is now the rebuilt part (id 'Body002') with 4 timeline steps; the original was deleted, the reference removed. Bodies now: plate: 23497.3 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

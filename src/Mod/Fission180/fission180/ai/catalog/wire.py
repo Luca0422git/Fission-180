@@ -22,13 +22,14 @@ from . import brief, kit
 
 ARG_LIMIT = 90  # characters an argument's shortened text may have
 TOOL_LIMIT = 320  # the same for a tool that has no brief.py entry
+AGAIN = 18  # an argument's text longer than this is said once in a tool
 
 FACE = "face selector"
 EDGE = "edge selector"
 # The first selector of a tool shows one: an AI app that hides the instructions from its
 # model still gives it the form.
-FACE_FIRST = 'face selector, e.g. {"normal": [0, 0, 1], "count": 1}'
-EDGE_FIRST = 'edge selector, e.g. {"type": "line", "parallel": [0, 0, 1], "count": 4}'
+FACE_FIRST = "face selector {normal: [0,0,1], count: 1}"
+EDGE_FIRST = "edge selector {parallel: [0,0,1], count: 4}"
 PICK = (
     '{"face" | "edge": selector}, {"vertex": [x, y, z]}, {"plane": "XY"}, '
     '{"axis": "X"}, {"origin": true} or {"construct": id}'
@@ -71,7 +72,15 @@ _SAME = (
 _COMPACT = re.compile(
     r"\((a face|an edge) selector: filters [^;]*; see get_help topic selectors\)\. Give count\."
 )
-_NAME = re.compile(r'^a descriptive name for (.*?), e\.g\. "Base plate" \(required.*$', re.S)
+_NAME = re.compile(r"^a descriptive name for (.*?): an unnamed .*$", re.S)
+# What the instructions say of every tool (SHARED_HELP), at the end of a text: lengths are mm,
+# angles degrees, whose default is the newest or the active one
+_SHARED = re.compile(
+    r"[ ,;]*(?:\((?:mm|degrees)\)|\(?default: the (?:newest|active)(?: (?:drawing|setup|body|one"
+    r"|design))?\)?)$"
+)
+_SMALL = frozenset("a an the of its or id ids name s this to for is".split())
+_FORM = re.compile(r"\[[^\[\]]*\]")
 _STOP = re.compile(r"(?<=[.;:)])\s+|,\s+")
 
 
@@ -105,7 +114,22 @@ def short(entry):
 
 def argument_text(tool_name, name, node, seen):
     """An argument's description for the list ("" when its name and type say it). seen: what
-    this tool's list has shown already ("face", "edge", "pick"...)."""
+    this tool's list has shown already ("face", "edge", "pick"..., and its longer texts: the
+    same one again is left out, but for the "[x, y, z]" it may begin with)."""
+    text = _SHARED.sub("", _argument_text(tool_name, name, node, seen))
+    words = set(re.findall(r"[a-z]+", text.lower()))
+    if words and words - _SMALL <= set(name.replace("[]", "").split("_")):
+        return ""  # ("the view" of the argument view says nothing)
+    if len(text) <= AGAIN:
+        return text
+    if ("text", text) in seen:
+        form = _FORM.match(text)
+        return form.group(0) if form else ""
+    seen.add(("text", text))
+    return text
+
+
+def _argument_text(tool_name, name, node, seen):
     full = node.get("description") or ""
     text = brief.ARGS.get("%s.%s" % (tool_name, name))
     if text is not None:
@@ -115,7 +139,7 @@ def argument_text(tool_name, name, node, seen):
             return brief.ARGS[key]
     found = _NAME.match(full)
     if found:
-        return "name for %s: always give one" % found.group(1).split(":")[0].split(" (")[0]
+        return "name for %s" % found.group(1).split(":")[0].split(" (")[0]
 
     def once(key, first, later):
         if key in seen:
@@ -160,7 +184,7 @@ def _node(tool_name, name, node, seen):
     for key, value in node.items():
         if key in ("description", "additionalProperties", "exclusiveMinimum"):
             continue
-        if key in ("minItems", "maxItems", "minimum"):
+        if key in ("minItems", "maxItems", "minimum", "maximum"):
             continue
         if key == "default" and value is False:
             continue

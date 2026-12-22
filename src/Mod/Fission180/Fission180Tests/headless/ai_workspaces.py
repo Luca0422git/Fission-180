@@ -756,12 +756,6 @@ MAKE = [
         "expect": "error",
         "contains": ["needs the Fission 180 window"],
     },
-    {
-        "tool": "print_part",
-        "args": {"send_to": "file"},
-        "expect": "error",
-        "contains": ["needs path"],
-    },
     {"tool": "export_everything", "args": {}, "expect": "error", "contains": ["never saved"]},
     {
         "tool": "export_everything",

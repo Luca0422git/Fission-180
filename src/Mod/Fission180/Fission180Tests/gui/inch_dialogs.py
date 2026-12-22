@@ -185,7 +185,9 @@ def one(tab, label, resolved, what):
     h.close_popups()
 
 
-def run(name, tabs, situations=("nothing", "face"), skip_groups=(), workspace=None):
+def run(
+    name, tabs, situations=("nothing", "face"), skip_groups=(), workspace=None, least=11, skip=()
+):
     only = [x for x in (os.environ.get("SWEEP_ONLY") or "").split(",") if x]
 
     def setup():
@@ -210,13 +212,15 @@ def run(name, tabs, situations=("nothing", "face"), skip_groups=(), workspace=No
                     if not resolved or resolved[0] == "__menu__" or resolved in seen:
                         continue
                     seen.add(resolved)
-                    if entry["label"] in sweep.AT_ONCE or (only and entry["label"] not in only):
+                    if entry["label"] in tuple(sweep.AT_ONCE) + tuple(skip):
+                        continue
+                    if only and entry["label"] not in only:
                         continue
                     steps.append(_step(tab["id"], entry["label"], resolved, situations))
         h.add_steps(steps + [write_report])
 
     def write_report():
-        h.check("dialogs were looked at", len(report) > (0 if only else 10), len(report))
+        h.check("dialogs were looked at", len(report) >= (1 if only else least), len(report))
         with open(os.path.join(h.OUT_DIR, name + "-report.json"), "w") as f:
             json.dump(report, f, indent=1)
 

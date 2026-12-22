@@ -763,7 +763,11 @@ def _placing_points():
         tool = sketch_draw.current_tool()
         if tool is None:
             return bool(session.infer.tool_on)  # (FreeCAD's own drawing tools)
-        return type(tool).__module__.endswith(".sketch_draw_tools") and tool.step not in tool.pick_steps
+        drawing = (".sketch_draw_tools", ".sketch3d_ui")  # (3D Line, 3D Spline, 3-Point Arc in space)
+        kinds = type(tool).__mro__
+        if any(k.__name__ == "Pick3D" for k in kinds):  # (it picks 3D curves, it draws nothing)
+            return False
+        return any(k.__module__.endswith(drawing) for k in kinds) and tool.step not in tool.pick_steps
     except Exception:
         return False
 

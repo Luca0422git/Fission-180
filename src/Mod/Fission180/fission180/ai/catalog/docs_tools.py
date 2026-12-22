@@ -22,6 +22,8 @@ def _extra_search(args, problems):
 
 def _extra_read(args, problems):
     path = args.get("path")
+    if path is None and "path" not in str(problems):
+        problems.append("give path, e.g. handbook.md or recipes/bracket.md")
     if isinstance(path, str) and not path.strip():
         problems.append("path must not be empty: give e.g. handbook.md or recipes/bracket.md")
 
@@ -125,7 +127,7 @@ define(
             "op": string("only golden models with this design-step op, e.g. sf_shell"),
             "tag": string("only examples with this tag, e.g. fillet"),
             "kind": enum(("all", "recipe", "golden"), "which examples", default="all"),
-            "limit": integer("how many to answer", default=10, minimum=1, maximum=50),
+            "limit": integer("how many to answer", default=3, minimum=1, maximum=50),
         }
     ),
     changes=False,

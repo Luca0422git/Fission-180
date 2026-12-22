@@ -7,7 +7,7 @@ It builds the design step(s) `components_from_bodies` (the golden models' step l
 
 ## What it does
 
-Put bodies into components of their own (one component per body), so joints can move them. bodies: step ids; label names the component (one body).
+Put bodies into components of their own (one component per body), so joints can move them. bodies: step ids; label names the component (one body). The component goes where its body was (inside the component that holds it), or into parent.
 
 ## Arguments
 
@@ -15,10 +15,11 @@ Put bodies into components of their own (one component per body), so joints can 
 |---|---|---|---|---|---|
 | `bodies` (required) | array of strings |  |  | at least 1 item(s) | the bodies |
 | `label` | string |  |  |  | the new component's name |
+| `parent` | string |  |  |  | a component's id, or "top" for the top of the design |
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -49,7 +50,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Components from bodies. Its id is 'Component' (shown as 'Block'). Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0); Body2: 16000 mm3, 40 x 20 x 20 mm from (40, 10, 0).
+Done: AI: Components from bodies. Its id is 'Component' (shown as 'Block'). The 2 bodies' sizes and places are as before.
 ```
 
 ## More argument examples

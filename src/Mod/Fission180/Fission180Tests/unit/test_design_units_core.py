@@ -90,6 +90,10 @@ class MessageLengths(unittest.TestCase):
 
     def test_pairs_areas_and_small_numbers(self):
         for text, inches in (
+            # (MANUFACTURE's dialogs said mm in every design: the inch walk, 2026-12-22)
+            ("0.51 mm deep at (12.7, 0, 25.4) mm.", "0.02 in deep at (0.5, 0, 1) in."),
+            ("feed per tooth 0.0212 mm", "feed per tooth 0.0008 in"),
+            ("6000 rpm, 1016 mm/min", "6000 rpm, 40 in/min"),
             (
                 "Clearance 7.1 mm, counterbore 12.7 x 6.35 mm",
                 "Clearance 0.28 in, counterbore 0.5 x 0.25 in",

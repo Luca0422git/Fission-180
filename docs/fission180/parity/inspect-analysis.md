@@ -78,7 +78,7 @@ pictures were copied.
 |---|---|---|
 | A comb along each picked edge: teeth perpendicular to the edge, as long as its curvature | Autodesk | Same; a straight stretch has no teeth. Teeth coloured blue (straight) to red (tightest). |
 | Density: teeth per edge, 2 .. 100 | Autodesk | Same; default 30 (Guess). |
-| Scale | Autodesk | Same: at 1 the tallest tooth is a quarter of the edge's size. |
+| Scale | Autodesk | Same: at 1 the tallest tooth is a quarter of the edge's size; one scale for all picked edges, also on several bodies. |
 | Sketch curves: Toggle Curvature Display (right-click) | Autodesk | Not here (sketch area). |
 
 ### Curvature Map Analysis

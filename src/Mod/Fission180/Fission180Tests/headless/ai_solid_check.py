@@ -265,7 +265,7 @@ def case_harder():
     do("create_sketch", {"plane": "XZ", "offset": 20, "name": "Lean", "geometry": [lean]})
     plane = {"preset": "PlaneAtAngle", "refs": [{"sketch": "Lean", "curve": 0}], "angle": 82}
     text = do("construct_plane", plane)
-    _print("faces (0.1207, -0.1392, 0.9829)" in text, "which way it leans is said: %s" % text)
+    _print("facing (0.1207, -0.1392, 0.9829)" in text, "which way it leans is said: %s" % text)
     do("create_sketch", {"plane": "XY", "name": "Block", "geometry": [{"rect": [0, 0, 60, 40]}]})
     do("extrude", {"profile": "Block", "to": {"construct": "Plane"}, "name": "Wedge"})
     near(60 * 40 * (30 - 30 * math.tan(math.radians(7))), "the leaning block", 0.05)
@@ -345,7 +345,7 @@ def case_habits():
     ok = "z 30, facing +Z" in text and "not the biggest one" in text and "z 10" in text
     _print(ok, "which top the sketch is on: %s" % text)
     text = do("fillet", {"edges": {"at": {"axis": "z", "value": "max"}}, "radius": 1})
-    _print("4 edges, at x 0 to 10, y 0 to 40, z 30." in text, "which top edges: %s" % text)
+    _print("4 edges, radius 1 mm, at x 0 to 10, y 0 to 40, z 30." in text, "which top edges: %s" % text)
 
     # sides and ways on Front, Right and a face
     for plane, words in (
@@ -873,7 +873,7 @@ def case_driven():
             ],
         },
     )
-    _print("p.x1 6 " in text and "p.x3 30 " in text, "a profile's radii: %s" % text)
+    _print("p.x1 6," in text and "p.x3 30," in text, "a profile's radii: %s" % text)
     _defined("Turn", "a profile to revolve")
 
 

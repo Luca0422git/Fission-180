@@ -10,11 +10,13 @@ The part: a block 2 x 1 1/2 x 1/2 in (command_sweep's design in inches).
   C  OK: the block is 5/8 in high.
   D  Shell with the arrow dragged: a wall of whole thousandths.
   E  The plain box of Auto Constrain's Tolerance and the Isoparametric Curve's Distance
-     (length_spin.py): in inches, a fraction and millimetres can be typed (they said mm)."""
+     (length_spin.py): in inches, a fraction and millimetres can be typed (they said mm).
+  F  A feedrate of MANUFACTURE: in/min (it said mm/min); the Tool Library opens
+     on the inch samples."""
 
 import FreeCAD as App
 import FreeCADGui as Gui
-from PySide import QtWidgets
+from PySide import QtCore, QtWidgets
 
 from Fission180Tests.gui import blend_steps as b
 from Fission180Tests.gui import command_sweep as sweep
@@ -138,8 +140,37 @@ def e_boxes():
         edit.setText(text)
         box.interpretText()
         h.check("E '%s' is %.4f mm" % (text, mm), abs(box.value() - mm) < 1e-6, box.value())
+    edit = box.findChild(QtWidgets.QLineEdit)
+    edit.setText("2000 in")
+    h.check("E too long is refused in inches", "39.3701 in" in box._understood("2000 in")[1])
     box.hide()
     box.deleteLater()
+
+
+def f_feed():
+    """The feeds of MANUFACTURE: in/min for the person, mm/min for the code."""
+    from fission180 import length_spin
+
+    box = length_spin.InchFeedBox()
+    box.setRange(1, 100000)
+    box.setSingleStep(10)
+    box.setValue(1016)
+    h.check("F 1016 mm/min reads 40 in/min", box.text() == "40 in/min", box.text())
+    box.stepUp()
+    h.check("F a click is 1 in/min", abs(box.value() - 41 * IN) < 1e-6, box.value())
+    box.show()
+    for text, rate in (("12.5", 317.5), ("1000 mm/min", 1000.0), ("30 in/min", 762.0)):
+        box.findChild(QtWidgets.QLineEdit).setText(text)
+        box.interpretText()
+        h.check("F '%s' is %g mm/min" % (text, rate), abs(box.value() - rate) < 1e-6, box.value())
+    box.hide()
+    box.deleteLater()
+    from fission180 import manufacture_tools_ui
+
+    window = manufacture_tools_ui.LibraryDialog(App.getDocument(sweep.s["doc"]))
+    key = window.libraries.currentItem().data(QtCore.Qt.UserRole)
+    h.check("F the Tool Library opens on the inch samples", key == "sample:in", key)
+    window.deleteLater()
 
 
 h.run(
@@ -158,6 +189,7 @@ h.run(
         d_drag,
         d_value,
         e_boxes,
+        f_feed,
     ],
     paced_by="state",
 )

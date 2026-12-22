@@ -174,10 +174,11 @@ def store_target(frame, attribute="UnitSystem"):
 LENGTH_DIGITS = {"mm": 2, "cm": 3, "m": 4, "in": 3, "ft": 4}  # (browser_core.length_text's)
 _NUMBER = r"-?\d+(?:\.\d+)?"
 _JOIN = r"(?: ?[x\u00d7/] ?| to | and | or |-| \+ )"
+_POINT = r"\(%s(?:, %s)+\)" % (_NUMBER, _NUMBER)  # "(12.7, 0, 3) mm"
 # "11 mm", "7 x 3.5 mm", "0.5 to 2 mm", "12 mm\u00b2", "3 mm3"
 _MM_TEXT = re.compile(
-    r"(?<![\w.-])(%s(?:%s%s)*) mm(\u00b2|\u00b3|\^?[23])?(?![\w\u00b2\u00b3^])"
-    % (_NUMBER, _JOIN, _NUMBER)
+    r"(?<![\w.-])(%s|%s(?:%s%s)*) mm(\u00b2|\u00b3|\^?[23])?(?![\w\u00b2\u00b3^])"
+    % (_POINT, _NUMBER, _JOIN, _NUMBER)
 )
 
 

@@ -10,6 +10,7 @@ import math
 from . import commands, drawing, drawing_breakout, drawing_ui, warn
 from .compat import QtCore, QtWidgets
 from .drawing_ui import DrawingPanel, view_at
+from . import typed_number
 
 CLOSE_PIXELS = 10  # a click this near the first point closes the boundary
 
@@ -54,9 +55,18 @@ class BreakoutPanel(DrawingPanel):
 
     def _value(self):
         try:
-            return drawing_ui.from_units(float(self.distance.text().replace(",", ".")), self.page)
+            return drawing_ui.from_units(typed_number.plain(self.distance.text()), self.page)
         except ValueError:
             return -1.0
+
+    def _no_depth(self):
+        """Why what is typed is no depth."""
+        try:
+            typed_number.plain(self.distance.text())
+        except ValueError as exc:
+            if "can mean" in str(exc):
+                return str(exc)
+        return "Type how deep the breakout goes (more than 0)."
 
     def _default(self):
         if self._closed or self.view is None:
@@ -130,7 +140,7 @@ class BreakoutPanel(DrawingPanel):
             return True
         value = self._value()
         if value <= 0:
-            self.message.setText("Type how deep the breakout goes (more than 0).")
+            self.message.setText(self._no_depth())
             return True
         try:
             drawing_breakout.add_breakout(self.view, self.points, value)

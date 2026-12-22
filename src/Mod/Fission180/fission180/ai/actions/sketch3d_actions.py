@@ -44,7 +44,7 @@ def listing(sketch):
     for n, c in enumerate(constrain.constraints(obj)):
         if c is None:
             continue
-        row = {"index": n, "kind": c.kind, "items": [r for r in c.refs if r not in "+-"]}
+        row = {"index": n, "kind": c.kind, "items": [r for r in c.refs if r not in solver.FLAGS]}
         if c.is_dimension:
             row["driving"] = not c.driven
             if c.name:
@@ -253,10 +253,19 @@ def sketch_in_space(ctx, args):
         for item in args.get("constraints") or []:
             refs = [_ref(ctx, sketch, obj, i) for i in item["items"]]
             kind = item["kind"]
-            if len(refs) != (1 if kind == "fix" else 2):
-                raise UserError("sketch_in_space: %s takes %s." % (kind, "one thing" if kind == "fix" else "two things"))
+            count = {"fix": 1, "symmetric": 3}.get(kind, 2)
+            if len(refs) != count:
+                raise UserError(
+                    "sketch_in_space: %s takes %d thing%s." % (kind, count, "" if count == 1 else "s")
+                )
             if kind == "tangent":
                 refs = _tangent(obj, sketch, refs)
+            elif kind == "symmetric":
+                m = constrain.model(obj, sketch, sketch3d.resolved_points(obj, sketch))
+                m.outside.update(constrain._outside(obj, sketch, [solver.Constraint(kind, refs)]))
+                refs += [solver.CROSSED] if solver.crossed(m, refs) else []
+            elif kind == "curvature":
+                refs = constrain.bend_refs(obj, sketch, refs)
             elif kind == "concentric":
                 refs = ["c" + r[1:] if r[0] == "a" else r for r in refs]
             elif kind == "fix":

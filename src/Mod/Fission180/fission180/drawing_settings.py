@@ -9,6 +9,7 @@ these. What new drawings start with is a preference of the user (new_defaults).
 """
 
 import json
+import math
 
 import FreeCAD as App
 
@@ -22,8 +23,12 @@ TEXT_HEIGHTS = (1.8, 2.5, 3.5, 5.0, 7.0)  # mm (ISO 3098; Fusion offers 1.8 to 7
 LINE_WIDTHS = (0.25, 0.35, 0.5, 0.7, 1.0)  # mm of a visible edge; thin lines are half (ISO 128)
 PROJECTIONS = ("First angle", "Third angle")
 BALLOON = 10.0 / 7.0  # an item number is written bigger than a dimension (ISO 6433): 5 to 3.5
+DIGIT = 0.56  # a digit's width by its height in osifont
 LOWEST, HIGHEST = 1.0, 25.0  # mm, a text height
-DEFAULTS = dict(dc.DOCUMENT, text=3.5, line=0.5, projection="")
+LAYOUTS = ("", "Aligned", "Level")  # how dimensions are laid out ("": as the standard does)
+STYLES = {"Aligned": "ISO Oriented", "Level": "ASME Inlined"}  # TechDraw's names
+ROUND_STYLES = {"Aligned": "ISO Oriented", "Level": "ASME Referencing"}  # radius and diameter
+DEFAULTS = dict(dc.DOCUMENT, text=3.5, line=0.5, projection="", layout="")
 # (a drawing without settings: notes 3.5 mm as they were, dimensions and lines left alone)
 KEEP = dict(DEFAULTS, text=None, line=None)
 
@@ -63,6 +68,13 @@ def clean(data):
             )
     for key in ("leading", "trailing", "units_shown", "alternate"):
         out[key] = bool(out[key])
+    if out["fraction"] not in dc.FRACTIONS:
+        raise drawing.DrawingError(
+            "%r is no fraction of an inch: choose one of %s."
+            % (out["fraction"], ", ".join(dc.FRACTIONS[1:]))
+        )
+    if out["layout"] not in LAYOUTS:
+        raise drawing.DrawingError("Lay dimensions out by the standard, Aligned or Level.")
     if out["projection"] not in ("",) + PROJECTIONS:
         raise drawing.DrawingError("Choose first angle or third angle.")
     return out
@@ -87,6 +99,56 @@ def text_height(page):
     return settings(page)["text"] or DEFAULTS["text"]
 
 
+def table_text(obj):
+    """How high the text of a table (or of the tables of a sheet) is written (mm): as the notes;
+    3 mm in a drawing made before it had settings, as it was."""
+    return settings(drawing.page_of(obj))["text"] or drawing.core.TABLE_TEXT
+
+
+def _table_corners(page):
+    """{table: its top left corner on the sheet}"""
+    from . import drawing_tools
+
+    found = {}
+    for obj in drawing.annotations(page):
+        if drawing_tools._is_table(obj):
+            x0, _y0, _x1, y1 = drawing_tools.table_rect(obj)
+            found[obj.Name] = (x0, y1)
+    return found
+
+
+def _draw_tables(page, corners):
+    """The tables again, their text as high as the settings say, their top left where it was (a
+    revision table its top right)."""
+    from . import drawing_configtable, drawing_holetable, drawing_revisions, flatpattern_drawing
+
+    ways = {
+        "PartsList": drawing.table_layout_of,
+        "HoleTable": drawing_holetable.layout_of,
+        "RevisionTable": drawing_revisions.layout_of,
+        "ConfigurationTable": drawing_configtable.layout_of,
+    }
+    for name, corner in corners.items():
+        table = page.Document.getObject(name)
+        way = ways.get(drawing.kind(table))
+        if way is not None:
+            layout, corner = way(table)
+        else:
+            layout = flatpattern_drawing.layout_of(table)
+        table.Symbol = drawing.core.table_svg(layout)
+        table.X = corner[0] + layout["width"] / 2.0
+        table.Y = corner[1] - layout["height"] / 2.0
+
+
+def level(page):
+    """Dimension texts are level, in their lines (ASME Y14.5), not along them (ISO 129-1). A
+    drawing made before it had settings keeps the ISO way it was drawn in."""
+    now = settings(page)
+    if now["layout"]:
+        return now["layout"] == "Level"
+    return now["text"] is not None and drawing.standard_of(page) == "ASME"
+
+
 def projection_for(page, standard):
     """The projection a sheet of a standard has in this drawing."""
     return settings(page)["projection"] or drawing.core.projection_of(standard)
@@ -103,9 +165,13 @@ def set_settings(page, data):
 
     before = text_height(page)
     data = clean(dict(settings(page), **data))
+    corners = [_table_corners(sheet) for sheet in drawing_sheets.sheets(page)]
+    tables = table_text(page)
     store(page, data)
     now = text_height(page)
-    for sheet in drawing_sheets.sheets(page):
+    for sheet, tops in zip(drawing_sheets.sheets(page), corners):
+        if table_text(page) != tables:
+            _draw_tables(sheet, tops)
         drawing_sheets.set_projection(sheet, projection_for(sheet, drawing.standard_of(sheet)))
         for obj in drawing.annotations(sheet):
             if obj.TypeId == drawing.ANNOTATION and now != before:
@@ -136,6 +202,8 @@ def apply_looks(page):
     now = settings(page)
     for obj in drawing.annotations(page):
         if now["text"] and obj.TypeId in (drawing.DIMENSION, drawing.BALLOON):
+            if obj.TypeId == drawing.DIMENSION:
+                _lay_out(obj, "Level" if level(page) else "Aligned")
             size = now["text"] * (BALLOON if obj.TypeId == drawing.BALLOON else 1.0)
             _set(obj, "Fontsize", size)
     if now["line"]:
@@ -143,6 +211,37 @@ def apply_looks(page):
             _set(view, "LineWidth", now["line"])
             for prop in ("HiddenWidth", "IsoWidth"):
                 _set(view, prop, now["line"] / 2.0)
+
+
+def _beside(dim):
+    """The level text of this linear dimension has no room in its line: it goes beside it (a
+    0.5 in step had its line through the number)."""
+    if dim.Type not in drawing.core.LINEAR_TYPES:
+        return False
+    try:
+        p, q = dim.getLinearPoints()  # (mm on the sheet from the view's middle, y down)
+        way = {"DistanceX": (1.0, 0.0), "DistanceY": (0.0, 1.0)}.get(dim.Type)
+        if way is None:
+            far = math.hypot(q.x - p.x, q.y - p.y) or 1.0
+            way = ((q.x - p.x) / far, (p.y - q.y) / far)
+        ends = [e.x * way[0] - e.y * way[1] for e in (p, q)]
+        at = drawing._value(dim.X) * way[0] + drawing._value(dim.Y) * way[1]
+        high = size_of(dim)
+        wide = high * DIGIT * max(len(line) for line in drawing.dimension_text(dim).split("\n"))
+        arrow = float(drawing._value(dim.ViewObject.Arrowsize))
+        length, off = abs(ends[0] - ends[1]), at - sum(ends) / 2.0
+        return not dc.text_fits_line(length, off, way, wide, high, arrow)
+    except Exception:
+        return False  # (not drawn yet: the next look)
+
+
+def _lay_out(dim, way):
+    round_one = dim.Type in ("Radius", "Diameter") or (way == "Level" and _beside(dim))
+    styles = ROUND_STYLES if round_one else STYLES
+    vo = getattr(dim, "ViewObject", None)
+    if vo is not None and "StandardAndStyle" in vo.PropertiesList:
+        if vo.StandardAndStyle != styles[way]:
+            vo.StandardAndStyle = styles[way]
 
 
 def _set(obj, prop, value):

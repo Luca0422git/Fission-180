@@ -21,7 +21,8 @@ C  A real click on a face: nothing selected, nothing lit, none of the selection'
 D  A press, a 20 px drag to the left and up and a release on a body (in Design a crossing box,
    which takes the face): no selection box, nothing selected, nothing searched.
 E  The mouse moved over a face: nothing lit.
-F  Navigation still works: a middle-button drag pans, the wheel zooms.
+F  Navigation still works: a middle-button drag pans, the wheel zooms. A double-click on a face
+   edits nothing (in Design it opens the step that made it).
 G  VR (a pretend headset, vr_drive): the laser on a face, a trigger click; the trigger held while
    the hand drifts 3 cm (a drag; in Design a selection box): nothing selected or lit at any
    moment, nothing searched; the design not modified, no undo step. VR off.
@@ -313,6 +314,19 @@ def f_zoomed():
     modified_check("F")
 
 
+def f_double():
+    reset()
+    pos = h.screen_point(SIDE)
+    for event in (QtTest.QTest.mouseClick, QtTest.QTest.mouseDClick):
+        event(h.gl_widget(), LEFT, NONE, pos)
+
+
+def f_doubled():
+    h.check("F a double-click on a face opens nothing", gdoc().getInEdit() is None and not selected(),
+            (gdoc().getInEdit(), selected()))
+    modified_check("F double-click:")
+
+
 # -- G ---------------------------------------------------------------------------------------
 def g_vr():
     from fission180 import vr_input, vr_settings, vr_view
@@ -429,7 +443,7 @@ h.run(
     "view_workspace_clicks",
     [
         a_design, a_saved, a_box_in_design, a_counted, b_enter, b_in_view, c_clicked, d_dragged,
-        e_hover, f_panned, f_zoomed, g_vr, g_aim, g_click, g_clicked, g_dragged, h_button, h_left,
+        e_hover, f_panned, f_zoomed, f_double, f_doubled, g_vr, g_aim, g_click, g_clicked, g_dragged, h_button, h_left,
         i_design, i_checked,
     ],
     paced_by="state",

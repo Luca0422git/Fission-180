@@ -2,13 +2,21 @@
 """DRAWING > CREATE > Create Sketch: lines, rectangles, circles and texts of a person's own on
 the sheet or on a view. Click the view (or empty paper) first, choose a tool, click the points;
 OK is one undo step. Double-click the sketch later to go on. The shapes are kept as an
-annotation of kind "sketch" (drawing_annot; their maths: drawing_sketch_core)."""
+annotation of kind "sketch" (drawing_annot; their maths: drawing_sketch_core).
+
+Sizes can be typed while a shape is drawn, in the same value boxes as in a design's sketch
+(sketch_draw.Boxes): digits go into the box beside the shape, Tab to the next one, Enter or a
+click places it. On a view they are the part's own millimetres, on the sheet the paper's."""
 
 import math
+
+import FreeCAD as App
+import FreeCADGui as Gui
 
 from . import drawing, drawing_annot, drawing_ui, warn
 from . import drawing_annot_core as ac
 from . import drawing_sketch_core as core
+from . import sketch_draw, sketch_draw_core
 from .compat import QtCore, QtWidgets
 from .drawing_ui import view_at
 
@@ -21,13 +29,46 @@ TOOLS = (
     ("delete", "Delete", "Click a shape to take it away"),
 )
 HINTS = {
-    "line": ("Click where the line starts.", "Click its next point. Enter or Esc ends the line."),
-    "rect": ("Click one corner of the rectangle.", "Click the opposite corner."),
-    "circle": ("Click the centre of the circle.", "Click a point of the circle."),
+    "line": (
+        "Click where the line starts.",
+        "Click its next point or type its length. Enter or Esc ends the line.",
+    ),
+    "rect": (
+        "Click one corner of the rectangle.",
+        "Click the opposite corner, or type the width, Tab, the height.",
+    ),
+    "circle": (
+        "Click the centre of the circle.",
+        "Click a point of the circle or type its diameter.",
+    ),
     "text": ("Type the text, then click where it starts.",) * 2,
     "move": ("Click the shape to move.", "Click where it goes."),
     "delete": ("Click the shape to take away.",) * 2,
 }
+
+
+class _Sheet:
+    """What sketch_draw's value boxes ask of the sketch they lie on, answered for a sheet."""
+
+    title = "Sketch"
+
+    def __init__(self, panel):
+        self.panel = panel
+        self.session = self.sketch = self.view = self
+        self.gl = panel.gv.viewport()
+
+    def say(self, text):
+        self.panel.message.setText(text)
+
+    def getGlobalPlacement(self):  # noqa: N802
+        return App.Placement()
+
+    def getPointOnViewport(self, point):  # noqa: N802
+        """Screen pixels from the bottom left, as FreeCAD's 3D view counts them."""
+        panel = self.panel
+        pos = drawing_ui.to_widget(panel.gv, panel.page, panel._place((point.x, point.y)))
+        ratio = self.gl.devicePixelRatioF() or 1.0
+        return pos.x() * ratio, (self.gl.height() - pos.y()) * ratio
 
 
 class SketchPanel(drawing_ui.DrawingPanel):
@@ -46,6 +87,8 @@ class SketchPanel(drawing_ui.DrawingPanel):
         self.tool = "line"
         self.start = None  # the first click of a shape (in the sketch's own numbers)
         self.moving = None  # Move: the shape picked
+        self.mouse = None  # where the mouse is on the sheet
+        self.boxes = sketch_draw.Boxes(_Sheet(self)) if self.gv is not None else None
         grid = QtWidgets.QGridLayout()
         grid.setSpacing(4)
         self.buttons = {}
@@ -70,6 +113,7 @@ class SketchPanel(drawing_ui.DrawingPanel):
         self.layout.addRow("Text", self.text)
         self.layout.addRow("Height", self.height)
         self.finish_layout()
+        Gui.Selection.clearSelection()  # (a selected view is filled orange: the line is lost)
         self.choose("line")
 
     # -- the tools -------------------------------------------------------------------------
@@ -77,7 +121,8 @@ class SketchPanel(drawing_ui.DrawingPanel):
         if self._closed:
             return
         self.tool = tool
-        self.start = self.moving = None
+        self._begin(None)
+        self.moving = None
         self.clear_overlay()
         self.message.setText("")
         self.buttons[tool].setChecked(True)
@@ -87,6 +132,93 @@ class SketchPanel(drawing_ui.DrawingPanel):
         self._hint()
         if tool == "text":
             self.text.setFocus()
+
+    # -- the value boxes -------------------------------------------------------------------
+    def _begin(self, start):
+        """The first point of a shape is set (or none): its value boxes come (or go)."""
+        self.start = start
+        if self.boxes is None:
+            return
+        field, length = sketch_draw.Field, sketch_draw.LENGTH
+        fields = {
+            "line": lambda: [field("length", length, "L"), field("angle", sketch_draw.ANGLE, "A")],
+            "rect": lambda: [field("width", length, "W"), field("height", length, "H")],
+            "circle": lambda: [field("diameter", length, "D")],
+        }.get(self.tool if start is not None else "")
+        self.boxes.set_fields(fields() if fields else [])
+
+    def _typed(self, name):
+        return self.boxes.typed(name) if self.boxes is not None else None
+
+    def _end_point(self, point):
+        """The second point of the shape begun, for the mouse at `point` of the sheet: what
+        was typed holds, the mouse gives the rest."""
+        if self.tool == "line":
+            length, angle = self._typed("length"), self._typed("angle")
+            if length is None and angle is None:
+                return self._snapped(point)
+            to = self._own(point) if angle is not None else self._snapped(point)
+            end = sketch_draw_core.direction_point(self.start, to, length, angle)
+            return tuple(end) if end is not None else self.start
+        if self.tool == "rect":
+            typed = self._typed("width"), self._typed("height")
+            return core.rect_corner(self.start, self._snapped(point), *typed)
+        diameter = self._typed("diameter")
+        if diameter is not None:
+            return (self.start[0] + diameter / 2.0, self.start[1])
+        return self._snapped(point)
+
+    def _show_sizes(self, end):
+        """The value boxes follow the shape."""
+        if self.boxes is None or not self.boxes.fields:
+            return
+        dx, dy = end[0] - self.start[0], end[1] - self.start[1]
+        length = math.hypot(dx, dy)
+        values = {
+            "length": length,
+            "angle": math.atan2(dy, dx) if length > 1e-9 else 0.0,
+            "width": abs(dx),
+            "height": abs(dy),
+            "diameter": 2.0 * length,
+        }
+        for one in self.boxes.fields:
+            one.value, one.anchor = values[one.name], end
+        self.boxes.refresh()
+
+    def wants_key(self, event):
+        """A key for the value boxes (drawing_ui.PageInput asks)."""
+        boxes = self.boxes
+        if self._closed or self.start is None or boxes is None or not boxes.fields:
+            return False
+        key, text = event.key(), event.text()
+        if key in (QtCore.Qt.Key_Tab, QtCore.Qt.Key_Backtab, QtCore.Qt.Key_Backspace):
+            return True
+        if key in sketch_draw.CARET_KEYS:
+            return True
+        if key == QtCore.Qt.Key_Delete or key in sketch_draw.UP_DOWN:
+            return boxes.typing is not None
+        mods = event.modifiers() & ~(QtCore.Qt.KeypadModifier | QtCore.Qt.ShiftModifier)
+        if mods == QtCore.Qt.ControlModifier and key == QtCore.Qt.Key_V:
+            return bool(boxes.pasted())
+        if mods != QtCore.Qt.NoModifier or not text or not text.isprintable():
+            return False
+        if text.isdigit() or text in ".,-+*/()=":
+            return True
+        return boxes.typing is not None or boxes.starts_name(text)
+
+    def typed_key(self, event):
+        self.boxes.key(event)
+
+    def _enter(self):
+        """Enter: what was typed is taken and the shape is placed; with nothing typed it ends
+        the line."""
+        if self.boxes is None or not self.boxes.busy():
+            self._end()
+            return
+        if self.boxes.fill_name():
+            return
+        point = self.mouse or self._place(self.start)
+        self.on_press(point, None)
 
     def _hint(self):
         if not self.placed:
@@ -168,22 +300,25 @@ class SketchPanel(drawing_ui.DrawingPanel):
                 self.moving = self._hit(point)
                 if self.moving is None:
                     raise core.SketchError("Click on a shape of this sketch.")
-                self.start = self._snapped(point)
+                self._begin(self._snapped(point))
                 return
             to = self._snapped(point)
             shapes = list(self.shapes)
             shapes[self.moving] = core.moved(
                 shapes[self.moving], to[0] - self.start[0], to[1] - self.start[1]
             )
-            self.start = self.moving = None
+            self._begin(None)
+            self.moving = None
             self.clear_overlay()
             self._store(shapes)
         elif self.start is None:
-            self.start = self._snapped(point)
+            self._begin(self._snapped(point))
         else:
-            end = self._snapped(point)
+            if self.boxes is not None and not self.boxes.take():
+                return  # (the box says what is wrong with it)
+            end = self._end_point(point)
             made = core.shape(self._shape(self.start, end))
-            self.start = end if self.tool == "line" else None  # (a line goes on)
+            self._begin(end if self.tool == "line" else None)  # (a line goes on)
             self.clear_overlay()
             self._store(self.shapes + [made])
 
@@ -205,17 +340,19 @@ class SketchPanel(drawing_ui.DrawingPanel):
         return True
 
     def on_move(self, point, event):
+        self.mouse = point
         if self._closed or self.start is None:
             return
         self.clear_overlay()
         try:
-            to = self._snapped(point)
+            to = self._snapped(point) if self.moving is not None else self._end_point(point)
             if self.moving is not None:
                 one = core.moved(
                     self.shapes[self.moving], to[0] - self.start[0], to[1] - self.start[1]
                 )
             else:
                 one = self._shape(self.start, to)
+                self._show_sizes(to)
             for p in core.prims_of(one, self._place, self._scale()):
                 self._preview(p)
         except Exception as exc:
@@ -233,19 +370,25 @@ class SketchPanel(drawing_ui.DrawingPanel):
             self.overlay_rect(*ac.bbox([p]))
 
     def _end(self):
-        self.start = self.moving = None
+        self._begin(None)
+        self.moving = None
         self.clear_overlay()
         self._hint()
 
     def on_key(self, key, event):
-        if self.start is not None and key in (
-            QtCore.Qt.Key_Return,
-            QtCore.Qt.Key_Enter,
-            QtCore.Qt.Key_Escape,
-        ):
-            self._end()
+        if self.start is not None and key in (QtCore.Qt.Key_Return, QtCore.Qt.Key_Enter):
+            self._enter()
+            return True
+        if self.start is not None and key == QtCore.Qt.Key_Escape:
+            if self.boxes is None or not self.boxes.close_names():
+                self._end()
             return True
         return super().on_key(key, event)
+
+    def cleanup(self):
+        if self.boxes is not None:
+            self.boxes.discard()
+        super().cleanup()
 
     def escape(self):
         """Esc ends the shape begun; it never throws away what is drawn (Cancel does)."""

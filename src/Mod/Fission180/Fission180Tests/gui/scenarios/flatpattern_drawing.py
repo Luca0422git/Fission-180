@@ -8,7 +8,10 @@ it; OK. TABLES > Bend Table: a table of the two bends (B1, B2: UP, 90 degrees, R
 and an identifier balloon on each bend centre line; undo / redo. TEXT > Bend Note: a click on
 B1's centre line writes "UP 90° R 1.00" along it (turned with the line), a click on the flat
 away from the bend lines is refused, B2's line gets its note, B1 again is refused; OK; undo /
-redo. The design's rule set to K 0.33: the table, the identifiers and the notes follow."""
+redo. The design's rule set to K 0.33: the table, the identifiers and the notes follow.
+The bend table stands on empty paper and its identifiers apart (they lay on the view, 2026-12-22).
+CREATE > Base View again: Representation offers Model and the flat pattern; Model shows the folded
+channel beside the flat one, the flat pattern shows that again; one undo step."""
 
 import FreeCAD as App
 from PySide import QtCore, QtWidgets
@@ -311,6 +314,85 @@ def table_follows():
     )
 
 
+def table_place():
+    from fission180 import drawing, drawing_core, drawing_tools
+    from fission180 import flatpattern_drawing as fpd
+
+    page = d.page()
+    rect = drawing_tools.table_rect(fpd.bend_table_of(page))
+    flat = drawing.view_rect(fpd.flat_views(page)[0])
+    h.check("the bend table is not on the view", not drawing_core.rects_overlap(rect, flat))
+    spots = [drawing.balloon_page_points(b)[1] for b in drawing_tools.balloons_of(page)]
+    apart = [
+        ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+        for i, a in enumerate(spots)
+        for b in spots[i + 1 :]
+    ]
+    h.check(
+        "the identifiers stand apart, off the view",
+        len(spots) == 2
+        and min(apart) >= drawing_core.BALLOON_SIZE - 1e-6
+        and not any(flat[0] < x < flat[2] and flat[1] < y < flat[3] for x, y in spots),
+        (spots, flat),
+    )
+
+
+def folded_view():
+    s["before"] = [v.Name for v in d.views()]
+    d.group_menu("CREATE", "Base View")
+
+
+def _new_view():
+    return next((v for v in d.views() if v.Name not in s["before"]), None)
+
+
+def folded_choose(name):
+    def choose():
+        p = d.panel_of("BaseViewPanel")
+        rows = [p.representation.itemText(i) for i in range(p.representation.count())] if p else []
+        h.check("Representation: Model and the flat pattern", rows[:2] == ["Model", fp_label()], rows)
+        d.choose(p.representation, name if name else fp_label())
+
+    choose.__name__ = "choose_%s" % (name or "flat")
+    return choose
+
+
+def fp_label():
+    return App.ActiveDocument.getObject(s["fp"]).Label
+
+
+def shows_folded():
+    from fission180 import flatpattern_drawing as fpd
+
+    view = _new_view()
+    body = App.ActiveDocument.getObject(s["fp"]).Body
+    h.check("Model: the folded part", view is not None and list(view.Source) == [body], view.Source)
+    h.check("Model: no flat pattern", fpd.flat_of(view) is None)
+
+
+def shows_flat():
+    from fission180 import flatpattern_drawing as fpd
+
+    h.check("the flat pattern again", fpd.flat_of(_new_view()) is not None, _new_view().Source)
+
+
+def folded_place():
+    d.click_at(330.0, 190.0)
+
+
+def folded_ok():
+    d.ok()
+
+
+def folded_undo():
+    shows_folded()
+    d.undo()
+
+
+def folded_undone():
+    h.check("one undo step", _new_view() is None, d.views())
+
+
 h.run(
     "flatpattern_drawing",
     [
@@ -345,6 +427,17 @@ h.run(
         notes_redone,
         change_k,
         table_follows,
+        table_place,
+        folded_view,
+        folded_choose("Model"),
+        shows_folded,
+        folded_choose(""),
+        shows_flat,
+        folded_choose("Model"),
+        folded_place,
+        folded_ok,
+        folded_undo,
+        folded_undone,
     ],
     paced_by="state",
 )

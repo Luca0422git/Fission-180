@@ -63,8 +63,8 @@ def as_inches(tool, args):
             props = schema.get("properties") or {}
             return {k: walk(props.get(k), v, k) for k, v in value.items()}
         if isinstance(value, list) and isinstance(schema.get("items"), dict):
-            sub = kit.item_schema(schema, name)
-            return [walk(sub, v, name if sub.get("type") == "array" else None) for v in value]
+            inner = kit.item_name(schema, name)
+            return [walk(kit.item_schema(schema, name, i), v, inner) for i, v in enumerate(value)]
         return value
 
     return walk(item["input_schema"], args)
@@ -110,6 +110,22 @@ def differences(want, got):
     return ""
 
 
+def _rules_in_mm(calls):
+    """The sheet metal and plastic rules of a design in mm: one in inches starts with rules in
+    inches (steel 0.06 in thick), and its parts are others then."""
+    from fission180 import design_units, plastic, plastic_core, sheetmetal
+    from fission180.ai import catalog
+
+    doc = App.ActiveDocument
+    kinds = {(catalog.tool(c["tool"]) or {}).get("category") for c in calls}
+    design_units.set_units(doc, MM)
+    if "sheet_metal" in kinds:
+        sheetmetal.rules_object(doc, create=True)
+    if "plastic" in kinds:
+        plastic.assign_rule(doc, plastic_core.DEFAULT_RULE)
+    design_units.set_units(doc, INCH)
+
+
 def play(example, setups, inch):
     """The example in a fresh Fission 180 -> (error text or "", the design)."""
     from Fission180Tests.headless import docs_runner
@@ -130,6 +146,8 @@ def play(example, setups, inch):
             answer = session.call(call["tool"], args)
             if answer["is_error"]:
                 return "%s: %s" % (call["tool"], answer["text"][:300]), None
+            if inch and call["tool"] == "new_design":
+                _rules_in_mm(calls + [example])
         return "", App.ActiveDocument
     finally:
         session.close()

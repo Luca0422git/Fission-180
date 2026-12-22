@@ -14,7 +14,7 @@ import os
 import tempfile
 
 import FreeCAD as App
-
+import FreeCADGui as Gui
 from Fission180Tests.gui import cam_steps as cam
 from Fission180Tests.gui import harness as h
 
@@ -137,8 +137,87 @@ d_undone.done = lambda: cam.state("Thread1") == "valid" and cam.generated()
 d_undone.done_what = "the toolpath is made for M7x1 again"
 
 
-def d_save():
+# -- E ------------------------------------------------------------------------------------------
+def e_open():
     h.check("ten turns again", turns() == 10.0, turns())
+    cam.double_click_row("[T%d] Thread1" % options_tool())
+
+
+e_open.done = lambda: cam.panel() is not None
+e_open.done_what = "the dialog is open again"
+
+
+def e_double():
+    cam.tab("Passes")
+    stepover = cam.panel().rows["thread_stepover"][1]
+    h.check("one pass: no Stepover to type", stepover.isHidden())
+    cam.type_number("thread_passes", "2")
+    h.check("two passes: there it is", not stepover.isHidden())
+    cam.type_number("thread_passes", "1")
+    number = cam.panel().rows["thread_starts"][1]
+    h.check("Number of Threads waits for its tick", not number.isEnabled() or number.isHidden())
+    cam.tick("multiple_threads")
+    cam.type_number("thread_starts", "2")
+    h.shot("cam_thread_double")
+    cam.ok()
+
+
+e_double.done = lambda: cam.panel() is None and cam.generated()
+e_double.done_what = "the toolpath is made again"
+
+
+def e_simulate():
+    h.check("two threads, five turns each", turns() == 10.0, turns())
+    h.ribbon("Simulate")
+
+
+e_simulate.done = lambda: cam.player() is not None
+e_simulate.done_what = "the player is open"
+
+
+def e_play():
+    cam.player().to_end()
+    view = Gui.ActiveDocument.ActiveView
+    view.setCameraType("Orthographic")
+    view.viewIsometric()
+    camera = view.getCameraNode()
+    part = cam.cam().resolve(thread(), cam.cam().frame(cam.setup()))["parts"][0]
+    x, y = part["singles"][0]["center"]
+    at = cam.cam().frame(cam.setup()).placement.multVec(App.Vector(x, y, part["top"]))
+    from pivy import coin
+
+    side = App.Vector(0.45, -0.45, 1.0).normalize()
+    rotation = App.Rotation(App.Vector(0, 0, 1), side)
+    camera.orientation.setValue(coin.SbRotation(*rotation.Q))
+    camera.position.setValue(*(at + side * 60.0))
+    camera.focalDistance.setValue(60.0)
+    camera.height.setValue(14.0)
+    cam.player().show_now()
+
+
+def e_look():
+    h.shot("cam_thread_simulated")
+    walls = [w for w in cam.player().playback.walls if w.started()]
+    h.check("Simulate shows the thread", len(walls) == 1, walls)
+    from fission180 import manufacture_view
+
+    h.check("drawn", manufacture_view.STATE["counts"].get("threads") == 1)
+    root = cam.body().ViewObject.RootNode
+    from pivy import coin
+
+    style = root.getChild(0)
+    h.check(
+        "the part's plain hole does not cover it",
+        style.isOfType(coin.SoDrawStyle.getClassTypeId())
+        and style.style.getValue() == coin.SoDrawStyle.INVISIBLE,
+    )
+    state["children"] = root.getNumChildren()
+    cam.player().close()
+    h.check("closed: the part is drawn again", root.getNumChildren() == state["children"] - 1)
+
+
+def d_save():
+    h.check("still ten turns", turns() == 10.0, turns())
     path = os.path.join(tempfile.mkdtemp(prefix="fission180_cam_"), "thread.FCStd")
     cam.doc().saveAs(path)
     App.closeDocument(cam.doc().Name)
@@ -165,6 +244,11 @@ h.run(
         c_custom,
         c_made,
         d_undone,
+        e_open,
+        e_double,
+        e_simulate,
+        e_play,
+        e_look,
         d_save,
         d_opened,
     ],
