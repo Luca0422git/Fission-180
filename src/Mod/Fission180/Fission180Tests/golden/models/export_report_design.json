@@ -140,11 +140,10 @@
         "timeline": 7,
         "sketches": 3,
         "parameters": 2,
-        "names": 2,
         "looks": 1,
         "materials": 1
       },
-      "comment": "Whole design, headless: Body3 is hidden; s1 e1 f1 s2 e2 s3 e3; the root Body and Bracket's Body2 come back as Body1 (the copy Bracket:2 is a second occurrence, no body of its own); only Body2 has a look (aluminium) and a material"
+      "comment": "Whole design, headless: Body3 is hidden; s1 e1 f1 s2 e2 s3 e3; the bodies keep their names, Body2 in Bracket too (the copy Bracket:2 is a second occurrence, no body of its own); only Body2 has a look (aluminium) and a material"
     },
     {
       "op": "export_report_expect",

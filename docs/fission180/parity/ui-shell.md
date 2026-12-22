@@ -217,8 +217,11 @@ Unconfirmed (check in real Fusion, research report checks 4 and 5), Fission 180'
 - Go Home turns first, then fits (Fit to View) or jumps to the stored zoom and position
   (Fixed Distance); Fusion probably does it in one move.
 
-Not done yet: Set current view as Front / Reset Front; the cube is always drawn without
-perspective. The mouse wheel over the cube zooms the view;
+Set Current View as Front / Top, Reset Front (2026-12-22): the cube is turned against the
+design's axes (a rotation in the document's Meta: `front.py` is the one place that answers what is
+front); its faces, Named Views, the default Home, Constrained Orbit, the panes of Multiple Views,
+the base view of a new drawing and the AI's views and pictures follow; the design's axes and
+sketches do not, nor drawings already made. Not done yet: the cube is always drawn without perspective. The mouse wheel over the cube zooms the view;
 clicks and right-clicks on the see-through corners of the cube's square go to the 3D view
 underneath (selection, marking menu).
 

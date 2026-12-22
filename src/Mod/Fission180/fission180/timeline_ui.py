@@ -1966,6 +1966,10 @@ class TimelineWidget(QtWidgets.QWidget):
             suppress.setToolTip(why)
             suppress.setStatusTip(why)
             menu.setToolTipsVisible(True)
+        from . import configurations_ui
+
+        if configurations_ui.offers_configure(obj):  # (only with a configuration table)
+            add("Configure", lambda: configurations_ui.configure_object(obj), not many)
         add("Roll History Marker Here", lambda: self.roll_here(item.name), not many)
         menu.addSeparator()
         add("Rename", lambda: self.rename(item.name), not many)

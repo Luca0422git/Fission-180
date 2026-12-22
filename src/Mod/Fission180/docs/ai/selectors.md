@@ -20,6 +20,8 @@ All filters are optional; they combine with AND and are applied in this order:
 | `radius` | edges, faces | circles, cylinders and spheres of this radius (within 0.000001 mm) |
 | `on_faces` | edges | the edges that bound the faces a face selector picks |
 | `not_on_faces` | edges | the edges that do not bound those faces |
+| `loop` | edges, with `on_faces` | `"outer"`: the edges round the outside of the face; `"inner"`: those of its holes and pockets |
+| `near` | faces, edges | `[x, y, z]`: of what the other filters left, the ones nearest that point (the nearest one; with `count`, that many) |
 | `at` | any | `{"axis": "x"/"y"/"z", "value": "max"/"min"/a number}`: the elements whose centre is at the extreme (or at that coordinate, within 0.0001 mm) along the axis, among those the filters above kept; a list of conditions applies each in turn |
 | `all` | any | every element (combine only with `count`) |
 | `count` | any | not a filter: the pick must have exactly this many elements, or the tool fails and changes nothing. Always give it to tools that change the design |
@@ -34,9 +36,9 @@ Facts that matter:
   list of names.
 - Vertices (corners: `query_geometry` with `element: "vertices"`, or a body pick's
   `{"vertex": {"at": ...}}`) take only `at`, `all` and `count`.
-- A cylinder face has a seam: a straight edge along it. A plate with a round hole has five
-  straight vertical edges (four corners and the hole's seam): exclude the hole with
-  `not_on_faces`, or pick by `at`.
+- A cylinder face has a seam: a straight edge along it that nobody sees. It is left out: a
+  plate with a round hole has four straight vertical edges. Only when `count` is right with the
+  seams and wrong without them do they count.
 - A fillet on a straight edge is a cylinder face (a fillet on a circle a torus): after
   filleting, `type: cylinder` also picks the fillets; add `radius`.
 - When a count is wrong the answer lists what the selector picked: `selector {...} picked 4
@@ -109,7 +111,7 @@ Edges:
   {"tool": "query_geometry", "args": {"element": "edges", "select": {"type": "line",
     "at": {"axis": "z", "value": "max"}, "count": 4}}, "expect": {"json": {"count": 4}}},
   {"tool": "query_geometry", "args": {"element": "edges", "select": {"type": "line",
-    "parallel": [0, 0, 1]}}, "expect": {"json": {"count": 5}}},
+    "parallel": [0, 0, 1]}}, "expect": {"json": {"count": 4}}},
   {"tool": "query_geometry", "args": {"element": "edges", "select": {"type": "line",
     "parallel": [0, 0, 1], "not_on_faces": {"type": "cylinder"}, "count": 4}},
    "expect": {"json": {"count": 4}}},
@@ -134,7 +136,7 @@ Edges:
 | Want | Selector |
 |---|---|
 | the four top edges | `{"type": "line", "at": {"axis": "z", "value": "max"}, "count": 4}` (`type` keeps the hole's circle out) |
-| the four vertical corner edges of a part with a round hole | `{"type": "line", "parallel": [0, 0, 1], "not_on_faces": {"type": "cylinder"}, "count": 4}` |
+| the four vertical corner edges of a part with a round hole | `{"type": "line", "parallel": [0, 0, 1], "count": 4}` |
 | every edge around the top face | `{"on_faces": {"normal": [0, 0, 1], "count": 1}}` (4 lines and the hole's circle) |
 | the hole's top edge (to chamfer it) | `{"type": "circle", "radius": 4, "at": {"axis": "z", "value": "max"}, "count": 1}` |
 | one particular edge: the front top edge | `{"type": "line", "parallel": [1, 0, 0], "at": [{"axis": "y", "value": "min"}, {"axis": "z", "value": "max"}], "count": 1}` |

@@ -76,9 +76,17 @@ def refusal(part):
         from . import joints
 
         if joints.is_part(part) and joints.is_grounded(part):
+            return joints.held_text(part)
+    except Exception:
+        pass
+    try:
+        from . import design_insert
+
+        linked = design_insert.linked_around(part)
+        if linked is not None and linked is not part:
             return (
-                "%s is grounded, so it cannot move. Unground it first (right-click it in the "
-                "browser > Unground From Parent)." % part.Label
+                "%s is part of %s, which is linked to another design: move %s as a whole, or "
+                "open that design to move it there." % (part.Label, linked.Label, linked.Label)
             )
     except Exception:
         pass

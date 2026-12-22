@@ -236,7 +236,8 @@ ICONS = {"constraint": "sim_constraints", "load": "sim_loads", "mesh": "sim_loca
 
 def _table(category):
     tables = getattr(core, "TABLES", None) or {"constraint": core.CONSTRAINTS, "load": core.LOADS}
-    return tables[category]
+    # (the global loads, point masses and connectors have dialogs of their own)
+    return {k: info for k, info in tables[category].items() if not info.get("family")}
 
 
 def _global_size(study):
@@ -1099,6 +1100,14 @@ def edit_item(item):
     if not info.get("built"):
         commands.tell("%s is not in Fission 180 yet: suppress or delete it." % info["title"])
         return None
+    if data["category"] == "simplify":
+        from . import simulation_simplify_ui
+
+        return simulation_simplify_ui.open_simplify(study)
+    if info.get("family"):
+        from . import simulation_extras_ui
+
+        return simulation_extras_ui.open_extra(study, data["category"], data["kind"], item=item)
     return open_item(study, data["category"], item=item)
 
 

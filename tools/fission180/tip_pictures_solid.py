@@ -904,6 +904,67 @@ def compute_all():
     return tp.dialog_picture(image)
 
 
+# ---------------------------------------------------------------- CONFIGURE
+def configured_plate():
+    """The demo plate as a configured design of three: its height, a fillet on or off."""
+    from fission180 import configurations as conf
+
+    b = plate()
+    fillet = {"op": "blend_fillet", "id": "f1", "radius": 3, "edges": demos.TOP_EDGES}
+    run_steps(b, [fillet])
+    doc = tp.doc()
+    conf.create(doc)
+    wanted = [e["aspect"] for e in conf.aspects(doc)]
+    sizes = [a for a in wanted if a["kind"] == "model" and "Distance" in a["label"]]
+    size = [a for a in sizes if "Extrude" in a["label"]][0]
+    off = conf.aspect_for(doc, "suppress", b.objects["f1"])
+    ids = conf.add_columns(doc, [size, off])
+    more = conf.add_rows(doc, 2)
+    conf.rename_row(doc, conf.load(doc)["rows"][0]["id"], "Standard")
+    for row_id, name, height in zip(more, ("Tall", "Plain"), ("20 mm", "8 mm")):
+        conf.rename_row(doc, row_id, name)
+        conf.set_cell(doc, row_id, ids[0], height)
+    conf.set_cell(doc, more[1], ids[1], True)
+    return doc
+
+
+@picture("solid_create_configured_design.png")
+def create_configured_design():
+    configured_plate()
+    from fission180 import configurations_ui
+
+    window = new_window(lambda: configurations_ui.open_configure(tp.doc()))
+    image = tp.grab(window)
+    window.close()
+    return tp.dialog_picture(image, area=(0, 0, image.width, tp.px(250)))
+
+
+@picture("solid_configuration_table.png")
+def configuration_table():
+    from fission180 import configurations_ui
+
+    doc = configured_plate()
+    window = new_window(lambda: configurations_ui.show_table(doc))
+    window.resize(620, 260)
+    tp.settle()
+    image = tp.grab(window)
+    window.close()
+    return tp.dialog_picture(image, area=(0, 0, image.width, tp.px(170)))
+
+
+@picture("solid_export_configurations.png")
+def export_configurations():
+    from fission180 import configurations_ui
+
+    doc = configured_plate()
+    window = new_window(lambda: configurations_ui.open_export(doc))
+    window.folder.setText("Brackets")
+    tp.settle()
+    image = tp.grab(window)
+    window.close()
+    return tp.dialog_picture(image)
+
+
 # ---------------------------------------------------------------- ASSEMBLE
 @picture("solid_new_component.png")
 def new_component():
@@ -958,6 +1019,28 @@ def duplicate_joints():
 def drive_joints():
     two_parts(joined=True, kind="revolute")
     tp.run_command("Fission180_DriveJoints")
+    return panel_picture()
+
+
+@picture("solid_tangent.png")
+def tangent_relationship():
+    b, base, pin = two_parts(joined=False)
+    from fission180 import joints, tangent_ui
+
+    tp.run_command("Fission180_TangentRelationship")
+    tp.wait_for_panel()
+    panel = tangent_ui.TangentPanel.last
+    side = tp.faces_facing(_part_body(base), (1, 0, 0))[0]
+    round_ = [
+        "Face%d" % i
+        for i, f in enumerate(_part_body(pin).Shape.Faces, 1)
+        if f.Surface.TypeId == "Part::GeomCylinder"
+    ][0]
+    for name, part, face in (("comp1", pin, round_), ("comp2", base, side)):
+        panel.picks[name] = joints.Pick(part, _part_body(part), face)
+        panel.fields[name].set_text(panel._name(panel.picks[name]))
+    panel.changed()
+    tp.wait(800)
     return panel_picture()
 
 

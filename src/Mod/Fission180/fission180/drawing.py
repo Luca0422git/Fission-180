@@ -272,8 +272,8 @@ def centre_of(view):
     (a copy without the 3D view's mesh); its getGeometricCenter() measures the meshed
     parts instead, which is off by the mesh's sag on curved faces (0.02 mm on an R8
     fillet): marks and cuts made from it missed TechDraw's lines by that much. A
-    straight section is centred on what lies behind its cut."""
-    if getattr(view, "TypeId", "") == SECTION:
+    straight or offset section is centred on what lies behind its cut."""
+    if getattr(view, "TypeId", "") in (SECTION, COMPLEX):
         try:
             from . import drawing_depth
 
@@ -327,7 +327,13 @@ def view_extent(view):
         pass
     if not xs:
         return 10.0, 10.0
-    return max(abs(min(xs)), abs(max(xs))), max(abs(min(ys)), abs(max(ys)))
+    half_w, half_h = max(abs(min(xs)), abs(max(xs))), max(abs(min(ys)), abs(max(ys)))
+    if getattr(view, "TypeId", "") == DETAIL:
+        # (its round boundary too: a detail went past the sheet's frame, and its label stood
+        # inside the circle in the DXF)
+        rim = _value(getattr(view, "Radius", 0.0)) * scale_of(view)
+        half_w, half_h = max(half_w, rim), max(half_h, rim)
+    return half_w, half_h
 
 
 def has_geometry(view):
@@ -358,9 +364,7 @@ EMPTIED = "Fission180Emptied"  # (on a view: every part it showed is deleted, so
 
 def base_views(page):
     """The drawing's base views (Fusion: the first view placed of the design)."""
-    return [
-        v for v in all_views(page) if kind(v) == "BaseView" and not _get(v, EMPTIED, False)
-    ]
+    return [v for v in all_views(page) if kind(v) == "BaseView" and not _get(v, EMPTIED, False)]
 
 
 def parent_of(view):
@@ -565,7 +569,7 @@ def layout_of(page):
         return None
 
 
-def template_file(standard, sheet, title_block=True, layout=None):
+def template_file(standard, sheet, title_block=True, layout=None, projection=None):
     """The SVG of a Fission 180 sheet (written once per size and layout; TechDraw keeps a copy
     inside the design file, so the drawing opens anywhere)."""
     suffix = ""
@@ -574,9 +578,11 @@ def template_file(standard, sheet, title_block=True, layout=None):
 
         key = json.dumps(layout, sort_keys=True).encode("utf-8")
         suffix = "_%08x" % zlib.crc32(key)
+    if projection and projection != core.projection_of(standard):
+        suffix += "_1st" if projection == "First angle" else "_3rd"
     name = "Fission180_%s_%s%s%s.svg" % (standard, sheet, "" if title_block else "_blank", suffix)
     path = os.path.join(template_folder(), name)
-    text = core.template_svg(standard, sheet, {}, title_block, layout)
+    text = core.template_svg(standard, sheet, {}, title_block, layout, projection)
     try:
         with open(path, "r", encoding="utf-8") as handle:
             if handle.read() == text:
@@ -609,17 +615,26 @@ def create_drawing(
     label=None,
     contents="",
     layout=None,
+    empty=False,
+    settings=None,
 ):
     """A new drawing (Fusion: File > New Drawing > From Design) with an empty sheet.
     contents "Full Assembly": the drawing keeps showing every body of the design (one
-    added later comes into its views and parts list); otherwise the given bodies."""
+    added later comes into its views and parts list); otherwise the given bodies.
+    settings: its Document Settings (drawing_settings; default: those kept for new drawings)."""
+    from . import drawing_settings
+
+    settings = drawing_settings.clean(
+        drawing_settings.new_defaults() if settings is None else settings
+    )
+    projection = settings["projection"] or core.projection_of(standard)
     if standard not in core.STANDARDS:
         raise DrawingError("Choose ASME or ISO.")
     if units not in core.UNITS:
         raise DrawingError("Choose mm or in.")
     sheet = sheet if sheet in core.sheet_names(standard) else core.DEFAULT_SHEET[standard]
     sources = [s for s in sources if alive(s)]
-    if not sources:
+    if not sources and not empty:  # (empty: a sheet to lay out a title block on)
         raise DrawingError("There is nothing to draw: pick at least one body.")
     import TechDraw  # noqa: F401  (registers the types)
 
@@ -628,9 +643,9 @@ def create_drawing(
     template = doc.addObject("TechDraw::DrawSVGTemplate", "Sheet")
     if layout is not None:
         layout = core.clean_layout(layout)
-    template.Template = template_file(standard, sheet, title_block, layout)
+    template.Template = template_file(standard, sheet, title_block, layout, projection)
     page.Template = template
-    page.ProjectionType = core.projection_of(standard)
+    page.ProjectionType = projection
     page.KeepUpdated = True
     _mark(page, TYPE)
     _add(page, "App::PropertyString", "Fission180Standard", standard)
@@ -642,6 +657,7 @@ def create_drawing(
     _add(page, "App::PropertyLinkListGlobal", "Fission180Sources", sources)
     _add(page, "App::PropertyStringList", "Fission180TitleEdits", [])
     _add(page, "App::PropertyString", "Fission180Contents", contents or "")
+    drawing_settings.store(page, settings)
     _add(page, "App::PropertyString", LAYOUT_PROP, json.dumps(layout) if layout else "")
     date = datetime.date.today().isoformat()
     values = core.title_values(
@@ -673,7 +689,9 @@ def set_layout(page, layout):
     _add(page, "App::PropertyString", LAYOUT_PROP)
     page.Fission180TitleLayout = json.dumps(layout) if layout else ""
     if template is not None:
-        template.Template = template_file(standard_of(page), sheet_of(page), title_block, layout)
+        template.Template = template_file(
+            standard_of(page), sheet_of(page), title_block, layout, page.ProjectionType
+        )
     if texts:
         set_title(page, texts, by_hand=False)
     refresh_title(page)
@@ -720,6 +738,15 @@ def set_title(page, values, by_hand=True):
             page.Fission180TitleEdits = edits
 
 
+def _part_number(page):
+    """The design's name, or the Part Number its configuration table gives the configuration
+    the sheet shows."""
+    from . import configurations
+
+    row_id = _get(page, "Fission180Configuration", "") or None
+    return configurations.property_of(page.Document, row_id, "part_number") or page.Document.Label
+
+
 def auto_title_values(page):
     """The title block fields that follow the design (until typed over)."""
     doc = page.Document
@@ -731,7 +758,7 @@ def auto_title_values(page):
         scale = core.format_scale(scale_of(bases[0]))
     return {
         "Title": doc.Label,
-        "PartNumber": doc.Label,
+        "PartNumber": _part_number(page),
         "Scale": scale,
         "Size": sheet_of(page),
         "Units": units_of(page),
@@ -767,6 +794,77 @@ def refresh_title(page):
         set_title(page, wanted, by_hand=False)
         return True
     return False
+
+
+# ------------------------------------------------------------------ cosmetic lines
+def cosmetic(style, make, *args):
+    """What TechDraw makes with `make(*args)` (a cosmetic line, circle or arc) drawn in a line
+    style. TechDraw 1.1 keeps the style it is given but draws by a line number it takes from a
+    preference when the line is made (Decorations/CenterLineStyle, dashed by default): every
+    centre line came out dashed instead of dash-dot, a thread's and a breakout's hatching
+    dashed instead of solid. The preference says `style` while the line is made."""
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations")
+    unset = -99
+    before = group.GetInt("CenterLineStyle", unset)
+    _note_added(make, args)
+    if before == style:
+        return make(*args)
+    group.SetInt("CenterLineStyle", style)
+    try:
+        return make(*args)
+    finally:
+        if before == unset:
+            group.RemInt("CenterLineStyle")
+        else:
+            group.SetInt("CenterLineStyle", before)
+
+
+_ADDED_LINES = {}  # (document, view) -> the keys (_line_key) of every line ever added to it
+
+
+def _note_added(make, args):
+    view = getattr(make, "__self__", None)
+    if view is None or not args:
+        return
+    second = args[1]
+    if hasattr(second, "x"):
+        key = _line_key((args[0].x, args[0].y), (second.x, second.y))
+    else:
+        key = _line_key((args[0].x, args[0].y), float(second))
+    _ADDED_LINES.setdefault((view.Document.Name, view.Name), set()).add(key)
+
+
+def _line_key(a, b):
+    """What tells one line from another: its two ends, or a circle's centre and radius."""
+    a = (round(a[0], 2) + 0.0, round(a[1], 2) + 0.0)
+    if isinstance(b, float):
+        return (a, round(b, 2))
+    return tuple(sorted((a, (round(b[0], 2) + 0.0, round(b[1], 2) + 0.0))))
+
+
+def is_added(view, name, edge):
+    """An edge of a view that was added to it (a centre mark, a thread, hatching), also one that
+    was taken off since and that TechDraw still lists (it has not drawn the view again)."""
+    if cosmetic_of(view, name) is not None:
+        return True
+    try:
+        if view.getCenterLineBySelection(name) is not None:
+            return True
+    except Exception:
+        pass
+    known = _ADDED_LINES.get((view.Document.Name, view.Name))
+    if not known:
+        return False
+    curve = edge.Curve
+    if hasattr(curve, "Radius") and hasattr(curve, "Center"):
+        return _line_key((curve.Center.x, curve.Center.y), float(curve.Radius)) in known
+    ends = [v.Point for v in edge.Vertexes]
+    return _line_key((ends[0].x, ends[0].y), (ends[-1].x, ends[-1].y)) in known
+
+
+def cosmetic_line(view, start, end, style, weight):
+    """A cosmetic line on a view (unscaled view coordinates): its tag."""
+    return cosmetic(style, view.makeCosmeticLine, start, end, style, weight)
 
 
 # ------------------------------------------------------------------ views
@@ -836,7 +934,7 @@ def automatic_scale(page, sources, orientation="Front"):
     """The scale a new base view starts at: the largest standard scale at which the view
     and a projected view beside and above it fit the sheet. (The Automatic views take
     automatic_plan's scale: with the isometric view counted in.)"""
-    direction, xdir = orientation_axes(orientation)
+    direction, xdir = orientation_axes(orientation, sources)
     axes = core.view_axes(direction, xdir)
     width, height, depth = model_extent(sources, axes)
     x0, y0, x1, y1 = core.drawing_area(standard_of(page), sheet_of(page), layout=layout_of(page))
@@ -849,7 +947,7 @@ def automatic_scale(page, sources, orientation="Front"):
 def automatic_plan(page, sources, orientation="Front"):
     """core.automatic_layout for this sheet and these parts: the scale and the places of
     the base view and the three views Automatic adds (core.AUTO_KINDS)."""
-    direction, xdir = orientation_axes(orientation)
+    direction, xdir = orientation_axes(orientation, sources)
     axes = core.view_axes(direction, xdir)
     width, height, depth = model_extent(sources, axes)
     iso_axes = core.view_axes(*core.projected_axes(axes, "FrontTopRight"))
@@ -864,7 +962,7 @@ def automatic_plan(page, sources, orientation="Front"):
     )
 
 
-def add_automatic_views(page, sources, storyboard=""):
+def add_automatic_views(page, sources, storyboard="", configuration=""):
     """Fusion's Automatic views: a base view (Front; a flat pattern from the top), two
     projected views and an isometric one, laid out on the sheet at the scale at which the
     block of four fits (automatic_plan). storyboard: every view shows its end (a drawing
@@ -875,6 +973,10 @@ def add_automatic_views(page, sources, storyboard=""):
         from . import drawing_exploded
 
         drawing_exploded.add_exploded(base, storyboard)
+    elif configuration:  # (every view shows this configuration of the design)
+        from . import drawing_configuration
+
+        drawing_configuration.set_configuration(base, configuration)
     # (the base view's own orientation: a flat pattern is drawn from the top)
     plan = automatic_plan(page, list(base.Source), orientation_of(base))
     set_scale(base, plan["scale"])
@@ -913,10 +1015,15 @@ def view_rect(view, margin=0.0):
     return (x - half_w - margin, y - half_h - margin, x + half_w + margin, y + half_h + margin)
 
 
-def orientation_axes(name):
+def orientation_axes(name, sources=()):
+    """(direction, x direction) of a base view of `sources`: its Front is the design's own
+    (Set Current View as Front, front.py); a flat pattern lies on XY whatever that is."""
+    from . import front
+
+    doc = sources[0].Document if sources and kind(sources[0]) != "FlatPattern" else None
     for label, direction, xdir in core.ORIENTATIONS:
         if label == name:
-            return direction, xdir
+            return front.direction(doc, direction), front.direction(doc, xdir)
     return core.ORIENTATIONS[0][1], core.ORIENTATIONS[0][2]
 
 
@@ -929,7 +1036,7 @@ def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=No
     tangent = tangent or "Full Length"
     if scale is None:
         scale = automatic_scale(page, sources, orientation)
-    direction, xdir = orientation_axes(orientation)
+    direction, xdir = orientation_axes(orientation, sources)
     view = doc.addObject(PART_VIEW, "BaseView")
     view.Source = list(sources)
     view.Direction = V(*direction)
@@ -948,7 +1055,7 @@ def add_base_view(page, sources, x, y, orientation="Front", style=None, scale=No
 
 def set_base_orientation(view, orientation):
     """A base view's orientation; its projected views turn with it."""
-    direction, xdir = orientation_axes(orientation)
+    direction, xdir = orientation_axes(orientation, list(view.Source))
     view.Direction = V(*direction)
     view.XDirection = V(*xdir)
     _add(view, "App::PropertyString", "Fission180Orientation", orientation)
@@ -1055,7 +1162,9 @@ def _part_half(view):
     return (width * c + height * s) / 2.0, (width * s + height * c) / 2.0
 
 
-TURN_BASE = "Fission180TurnBase"  # {"type", "angle"}: what a dimension measures along, and at which turn
+TURN_BASE = (
+    "Fission180TurnBase"  # {"type", "angle"}: what a dimension measures along, and at which turn
+)
 
 
 def turn_dimensions(view, degrees):
@@ -1192,8 +1301,10 @@ def _keep_apart(view, scale):
                         drawing_carry.at_new_scale(obj, half, scale / old)
             elif drawing_annot.is_annotation(obj):
                 data = drawing_annot.annotation_data(obj)
-                if data.get("off") and data.get("anchor") and (
-                    same(drawing_annot.annotation_view(obj, data), view)
+                if (
+                    data.get("off")
+                    and data.get("anchor")
+                    and (same(drawing_annot.annotation_view(obj, data), view))
                 ):
                     data["off"] = list(core.at_new_scale(data["off"], half, scale / old))
                     drawing_annot.save(obj, data)
@@ -1377,9 +1488,7 @@ def _shift_key(view, parent, line):
         parts = []
         for src in list(getattr(view, "Source", []) or []):
             if alive(src):
-                parts.append(
-                    (src.Name, shape_id.of(src.Shape), str(src.getGlobalPlacement()))
-                )
+                parts.append((src.Name, shape_id.of(src.Shape), str(src.getGlobalPlacement())))
         return (
             tuple(axes_of(view)),
             tuple(axes_of(parent)),
@@ -1539,7 +1648,7 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
 
     points: the whole cut line when it has bends (Fusion's half, offset and aligned
     sections): TechDraw's complex section cuts along it (the first segment sets the
-    viewing direction). depth: ("Full" | "Slice" | "Distance", mm) for a straight line."""
+    viewing direction). depth: ("Full" | "Slice" | "Distance", mm)."""
     page = page_of(parent)
     doc = parent.Document
     projection = page.ProjectionType
@@ -1572,11 +1681,6 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
             raise DrawingError("Choose Full, Slice or Distance.")
         if depth[0] == "Distance" and (depth[1] if len(depth) > 1 else 0.0) <= 0:
             raise DrawingError("Type how far behind the cut the section shows (more than 0).")
-        if complex_cut:
-            raise DrawingError(
-                "Section depth works with a straight cut line: choose Full for a line "
-                "with bends."
-            )
     section = doc.addObject(COMPLEX if complex_cut else SECTION, "Section")
     section.Source = _view_sources(parent)
     section.Direction = V(*direction)
@@ -1609,8 +1713,9 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
     _style(section, style.get(style_of(parent), style_of(parent)), tangent_of(parent))
     section.Label = section_caption(label)
     apply_caption(section)  # written under the view, also in the PDF
-    if depth is not None and depth[0] != "Full":
-        set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
+    from . import drawing_cut
+
+    drawing_cut.start_uncut(section)  # (fasteners are drawn whole, as in Fusion)
     if complex_cut:
         # TechDraw draws a complex section's arrows on the parent with the part's size it
         # works out when the section computes, 0 until then: a repaint of the parent before
@@ -1622,6 +1727,13 @@ def add_section(parent, p1, p2, side, position, label=None, scale=None, points=N
             section.recompute()
         except Exception as exc:
             warn("section %s: %s" % (section.Label, exc))
+        if section_kind == "Aligned":
+            wait_for_detail_cuts()
+    if depth is not None and depth[0] != "Full":
+        set_section_depth(section, depth[0], depth[1] if len(depth) > 1 else 0.0)
+    from . import drawing_spots
+
+    drawing_spots.record(section)  # (it goes on cutting the hole its line went through)
     return section
 
 
@@ -1727,7 +1839,8 @@ def section_depth(section):
 
 def set_section_depth(section, mode, value=0.0):
     """Fusion's Section Depth: Full shows everything behind the cut; Slice only what the
-    cut line cuts through; Distance what lies up to `value` mm behind it. TechDraw draws
+    cut line cuts through; Distance what lies up to `value` mm behind it (behind each run
+    of a line with bends: drawing_bent.py). TechDraw draws
     everything behind its cut: the lines that lie deeper are switched off
     (drawing_depth.py)."""
     from . import drawing_depth
@@ -1736,10 +1849,6 @@ def set_section_depth(section, mode, value=0.0):
         raise DrawingError("Choose Full, Slice or Distance.")
     if mode == "Distance" and value <= 0:
         raise DrawingError("Type how far behind the cut the section shows (more than 0).")
-    if section.TypeId == COMPLEX and mode != "Full":
-        raise DrawingError(
-            "Section depth works with a straight cut line: this section's line has bends."
-        )
     _add(
         section,
         "App::PropertyString",
@@ -1753,11 +1862,16 @@ def set_section_depth(section, mode, value=0.0):
 def refresh_depth(view):
     """A Slice / Distance section follows the design: the lines beyond its depth are
     worked out again when its lines or the parts changed. True when it changed."""
+    if view.TypeId == DETAIL:
+        from . import drawing_cut
+
+        return drawing_cut.refresh(view)
     if not is_section(view):
         return False
-    from . import drawing_depth
+    from . import drawing_cut, drawing_depth
 
-    return drawing_depth.refresh(view)
+    changed = drawing_depth.refresh(view)
+    return drawing_cut.refresh(view) or changed  # (its hatching, its parts left whole)
 
 
 def _hatch(section):
@@ -1866,6 +1980,9 @@ def add_detail(parent, centre, radius, position, label=None, scale=None):
     _style(detail, style_of(parent), tangent_of(parent))
     detail.Label = detail_caption(detail)
     apply_caption(detail)
+    from . import drawing_spots
+
+    drawing_spots.record(detail)  # (it stays on the hole or corner it was put on)
     return detail
 
 
@@ -2007,7 +2124,32 @@ def edge_info(view, name):
             "radius": curve.Radius,
             "name": name,
         }
+    ends = _straight_ends(edge)
+    if ends is not None:
+        return {"kind": "line", "p1": ends[0], "p2": ends[1], "name": name}
     return {"kind": "curve", "name": name}
+
+
+def _straight_ends(edge):
+    """((x, y), (x, y)) of a spline that is a straight line, or None. A circle seen from the side
+    (every end face of a turned part, a hole's rim in a section) comes from TechDraw as such a
+    spline; TechDraw itself measures it as a line, but here it was a "curve" that nothing could
+    be dimensioned to (parity round, the drawing of a bearing housing, 2026-12-22)."""
+    try:
+        if len(edge.Vertexes) < 2:
+            return None
+        a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+        chord = b - a
+        if chord.Length < 1e-6 or abs(edge.Length - chord.Length) > 1e-5 * max(1.0, chord.Length):
+            return None
+        first, last = edge.FirstParameter, edge.LastParameter
+        for k in (0.2, 0.4, 0.6, 0.8):
+            off = edge.valueAt(first + (last - first) * k) - a
+            if off.cross(chord).Length > 1e-4 * chord.Length:
+                return None
+    except Exception:
+        return None
+    return (a.x, a.y), (b.x, b.y)
 
 
 def center_vertex(view, center, tol=1e-4):
@@ -2094,9 +2236,9 @@ def dimension_value(dim):
 
 
 def dimension_text(dim):
-    if _get(dim, "Fission180DimSettings", ""):
-        from . import drawing_annot
+    from . import drawing_annot
 
+    if _get(dim, "Fission180DimSettings", "") or drawing_annot._formatted(page_of(dim)):
         text = drawing_annot.dimension_one_line(dim)
         if text:
             return text
@@ -2130,8 +2272,8 @@ def _mark_lines(view, center, radius):
     reach = radius + CENTER_EXTENSION / s
     cx, cy = center
     return [
-        view.makeCosmeticLine(V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18),
-        view.makeCosmeticLine(V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18),
+        cosmetic_line(view, V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18),
+        cosmetic_line(view, V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18),
     ]
 
 
@@ -2336,7 +2478,7 @@ def _carry_marks(broken):
     if fresh:
         _erase(broken, drawn.get("tags"))
         tags = [
-            broken.makeCosmeticLine(V(a, b, 0), V(c, d, 0), LINE_DASHDOT, 0.18)
+            cosmetic_line(broken, V(a, b, 0), V(c, d, 0), LINE_DASHDOT, 0.18)
             for a, b, c, d in lines
         ]
         text = json.dumps({"lines": lines, "tags": tags})
@@ -2392,7 +2534,9 @@ def add_centerline(view, first, second):
         mode = 2
     tag = _make_centerline(view, [first, second], mode)
     lines = centerlines_of(view)
-    lines.append({"tag": tag, "mode": mode, "edges": [_line_anchor(view, n) for n in (first, second)]})
+    lines.append(
+        {"tag": tag, "mode": mode, "edges": [_line_anchor(view, n) for n in (first, second)]}
+    )
     _save_centerlines(view, lines)
     return tag
 
@@ -2704,13 +2848,13 @@ def refresh_auto_marks(view, force=False):
     for cx, cy, r in geometry["marks"]:
         reach = r + CENTER_EXTENSION / s
         tags.append(
-            view.makeCosmeticLine(V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18)
+            cosmetic_line(view, V(cx - reach, cy, 0), V(cx + reach, cy, 0), LINE_DASHDOT, 0.18)
         )
         tags.append(
-            view.makeCosmeticLine(V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18)
+            cosmetic_line(view, V(cx, cy - reach, 0), V(cx, cy + reach, 0), LINE_DASHDOT, 0.18)
         )
     for x1, y1, x2, y2 in geometry["lines"]:
-        tags.append(view.makeCosmeticLine(V(x1, y1, 0), V(x2, y2, 0), LINE_DASHDOT, 0.18))
+        tags.append(cosmetic_line(view, V(x1, y1, 0), V(x2, y2, 0), LINE_DASHDOT, 0.18))
     _add(view, "App::PropertyStringList", "Fission180AutoTags", tags)
     _add(
         view, "App::PropertyString", "Fission180AutoGeometry", json.dumps(geometry, sort_keys=True)
@@ -2764,7 +2908,7 @@ def _extension_cosmetics(view, item):
         near = min(line, key=lambda p: math.hypot(p[0] - point[0], p[1] - point[1]))
         if math.hypot(near[0] - point[0], near[1] - point[1]) > 1e-6:
             tags.append(
-                view.makeCosmeticLine(V(near[0], near[1], 0), V(point[0], point[1], 0), 1, 0.13)
+                cosmetic_line(view, V(near[0], near[1], 0), V(point[0], point[1], 0), 1, 0.13)
             )
     vertex = view.makeCosmeticVertex(V(point[0], point[1], 0))
     return {
@@ -2892,9 +3036,14 @@ def refresh_extensions(view):
 
 
 # ------------------------------------------------------------------ text, balloons, tables
-def add_text(page, lines, position, size=3.5, width=None):
+def add_text(page, lines, position, size=None, width=None):
     """A text note at the page point `position`. Empty text is refused, as in the dialog
-    (2026-12-18: through the API an empty note was made, an invisible object to find)."""
+    (2026-12-18: through the API an empty note was made, an invisible object to find).
+    size: its height on the paper (default: the drawing's text height)."""
+    if size is None:
+        from . import drawing_settings
+
+        size = drawing_settings.text_height(page)
     lines = [str(line) for line in (lines or [])]
     if not "".join(lines).strip():
         raise DrawingError("Type some text: a text note cannot be empty.")
@@ -3455,7 +3604,10 @@ def component_anchor(view, body_names, middle=None):
     names = {b.Name for b in wanted}
     s = scale_of(view) or 1.0
     candidates = []
-    for edge in _visible_edges_local(view):
+    drawn = _cosmetic_keys(view, s)  # (a trail line of an exploded view crossed the Base: its
+    for edge in _visible_edges_local(view):  # balloon pointed at the line, not at the part)
+        if drawn and _edge_key(edge) in drawn:
+            continue
         at = (edge.FirstParameter + edge.LastParameter) / 2.0
         mid = edge.valueAt(at)
         try:
@@ -3586,8 +3738,10 @@ def _shown_placement(view, body):
 def shape_shown(view, body):
     """A body's shape where `view` shows it, in the design's coordinates (an exploded view
     shows its parts where the storyboard puts them), or None when the view hides it."""
-    from . import bodies
+    from . import bodies, drawing_configuration
 
+    if drawing_configuration.configuration_of(view):  # (as that configuration has it)
+        return drawing_configuration.shape_of(view, body)
     shape = bodies.global_shape(body)
     try:
         from . import drawing_exploded
@@ -3709,7 +3863,11 @@ def follow_assembly(page):
     old_names = sorted(b.Name for b in old)
     page.Fission180Sources = wanted
     changed = []
+    from . import drawing_configuration
+
     for view in all_views(page):
+        if drawing_configuration.configuration_of(view):
+            continue  # (it shows the bodies its configuration has)
         current = sorted(s.Name for s in _view_sources(view))
         if current == old_names or not current:
             if has_breakout(view):
@@ -3825,6 +3983,10 @@ def follow_placements(page):
 
 def _has_part(view):
     """False when nothing a view draws has a shape any more."""
+    from . import drawing_configuration
+
+    if drawing_configuration.configuration_of(view):
+        return not drawing_configuration.copy_of(view).Shape.isNull()
     for source in list(_view_sources(view)):
         try:
             if not source.Shape.isNull() and source.Shape.Edges:
@@ -3883,6 +4045,21 @@ def _plane_cuts(section):
     return False
 
 
+def _refresh_configurations(page):
+    """The views of a configuration follow the design (drawing_configuration.refresh) and are
+    drawn again: with the window once TechDraw is idle, as an exploded view's."""
+    from . import drawing_configuration, drawing_exploded
+
+    again = drawing_configuration.refresh(page)
+    for view in again:
+        if App.GuiUp:
+            drawing_exploded.STALE.add((page.Document.Name, view.Name))
+        else:
+            view.touch()
+            view.recompute()
+    return bool(again)
+
+
 def refresh(page):
     """After the design changed: the bodies a Full Assembly drawing shows, title block,
     parts list, centre marks. True when anything changed."""
@@ -3896,6 +4073,12 @@ def refresh(page):
             changed |= _show_with_design(view)
         except Exception as exc:
             warn("view %s: %s" % (view.Label, exc))
+        try:
+            from . import drawing_spots
+
+            changed |= drawing_spots.follow(view)
+        except Exception as exc:
+            warn("place of %s: %s" % (view.Label, exc))
     redrawing = []
     try:
         redrawing = follow_placements(page)
@@ -3935,6 +4118,10 @@ def refresh(page):
         changed |= drawing_exploded.refresh(page)
     except Exception as exc:
         warn("exploded views: %s" % exc)
+    try:
+        changed |= _refresh_configurations(page)
+    except Exception as exc:
+        warn("views of a configuration: %s" % exc)
     table = parts_list_of(page)
     if table is not None:
         try:
@@ -3947,6 +4134,12 @@ def refresh(page):
         changed |= drawing_holetable.refresh(page)
     except Exception as exc:
         warn("hole tables: %s" % exc)
+    try:
+        from . import drawing_configtable
+
+        changed |= drawing_configtable.refresh(page)
+    except Exception as exc:
+        warn("configuration tables: %s" % exc)
     try:
         # (arrows on their parts; with the window, while TechDraw still draws, or for a view
         # still to be drawn again, a later look does it: the lines are the old ones until
@@ -4078,7 +4271,7 @@ def delete_objects(doc, objects):
                     names.append(copy.Name)
     rank = {DIMENSION: 0, BALLOON: 0, SYMBOL: 0, ANNOTATION: 0}
     order = [doc.getObject(n) for n in names if doc.getObject(n) is not None]
-    if any(o.TypeId == DETAIL for o in order):
+    if any(o.TypeId in (DETAIL, COMPLEX) for o in order):
         wait_for_detail_cuts()
     order.sort(key=lambda o: (rank.get(o.TypeId, 1), -o.ID))
     removed = []
@@ -4105,8 +4298,14 @@ _EVENTS = {}  # (without a window: the Qt application whose events TechDraw wait
 
 def _draw_details_again(page):
     """Without a window: the page's detail views as the design is now (a design changed twice
-    in a row left them at the first change: wait_for_detail_cuts)."""
-    details = [v for v in all_views(page) if v.TypeId == DETAIL]
+    in a row left them at the first change: wait_for_detail_cuts), and its aligned sections
+    (TechDraw lays them flat in a thread: they stayed empty without a window)."""
+    details = [
+        v
+        for v in all_views(page)
+        if v.TypeId == DETAIL
+        or (v.TypeId == COMPLEX and _get(v, "ProjectionStrategy", "") == "Aligned")
+    ]
     if not details:
         return
     wait_for_detail_cuts()
@@ -4197,6 +4396,7 @@ def export_dxf(page, path):
     dxf.layer("HIDDEN", 8, "HIDDEN")
     dxf.layer("CENTER", 1, "CENTER")
     dxf.layer("HATCH", 8)
+    dxf.layer("THREAD", 8)
     dxf.layer("DIMENSIONS", 3)
     dxf.layer("TEXT", 7)
     dxf.layer("TABLE", 7)
@@ -4207,12 +4407,19 @@ def export_dxf(page, path):
         pass
     values = title(page)
     for prim in core.template_primitives(
-        standard, sheet, values, bool(_get(page, "Fission180TitleBlock", True)), layout_of(page)
+        standard,
+        sheet,
+        values,
+        bool(_get(page, "Fission180TitleBlock", True)),
+        layout_of(page),
+        page.ProjectionType,
     ):
         if prim[0] == "line":
             dxf.line(prim[1], prim[2], prim[3], prim[4], "SHEET")
         elif prim[0] == "circle":
             dxf.circle(prim[1], prim[2], prim[3], "SHEET")
+        elif prim[0] == "image":
+            continue  # (a DXF of this kind, R12, holds no pictures)
         elif prim[4]:
             align = {"middle": "center", "end": "right"}.get(prim[6], "left")
             dxf.text(prim[1], prim[2], prim[3], prim[4], "SHEET", align)
@@ -4230,22 +4437,36 @@ def export_dxf(page, path):
                 lines = list(obj.Text)
                 size = _value(obj.TextSize)
                 x, y = _value(obj.X), _value(obj.Y)
-                top = y + (len(lines) - 1) * size * 0.75
+                top = y - 0.7 * size + (len(lines) - 1) * size * NOTE_LINE / 2.0
+                # (several lines start under one another, as on the sheet)
+                many = len(lines) > 1
+                align = "left" if many else "center"
+                left = x - NOTE_CHAR * size * max(map(len, lines)) / 2.0 if many else x
                 for i, line in enumerate(lines):
-                    dxf.text(x, top - i * size * 1.5, size, line, "TEXT", "center")
+                    dxf.text(left, top - i * size * NOTE_LINE, size, line, "TEXT", align)
             elif obj.TypeId == BALLOON:
                 _dxf_balloon(dxf, obj)
             elif kind(obj) == "DrawingAnnotation":
                 from . import drawing_annot
 
                 drawing_annot.to_dxf(dxf, obj)
-            elif kind(obj) in ("PartsList", "BendTable", "RevisionTable", "HoleTable"):
+            elif kind(obj) in (
+                "PartsList",
+                "BendTable",
+                "RevisionTable",
+                "HoleTable",
+                "ConfigurationTable",
+            ):
                 if kind(obj) == "PartsList":
                     layout, corner = table_layout_of(obj)
                 elif kind(obj) == "RevisionTable":
                     from . import drawing_revisions
 
                     layout, corner = drawing_revisions.layout_of(obj)
+                elif kind(obj) == "ConfigurationTable":
+                    from . import drawing_configtable
+
+                    layout, corner = drawing_configtable.layout_of(obj)
                 elif kind(obj) == "HoleTable":
                     from . import drawing_holetable
 
@@ -4318,7 +4539,8 @@ def _cosmetic_layers(view, s):
     """{_edge_key: layer} of the view's TechDraw centre lines and of its cosmetic lines that
     are not solid, as getVisibleEdges(True) gives them (scaled by s): a dash-dot line (a
     centre line, a centre mark pattern's) goes on CENTER, a dashed one (a hidden thread's
-    circle) on HIDDEN. They were all solid lines on VISIBLE."""
+    circle) on HIDDEN, a thread's thin line on THREAD. They were all solid lines on
+    VISIBLE."""
     layers = {}
     i = 0
     while i < 5000:
@@ -4341,6 +4563,10 @@ def _cosmetic_layers(view, s):
                 cosmetic = view.getCosmeticEdgeBySelection(name)
                 style = cosmetic.Format.get("style") if cosmetic is not None else None
                 layer = {LINE_DASHDOT: "CENTER", LINE_DASHED: "HIDDEN"}.get(style)
+                if cosmetic is not None and style == 1 and cosmetic.Format.get("weight", 1) < 0.2:
+                    layer = "THREAD"  # (a thread's thin line: R12 has no line widths)
+                    if abs(cosmetic.Format.get("weight", 1) - 0.13) < 1e-6:
+                        layer = "HATCH"  # (drawing_cut's)
             except Exception:
                 pass
         if layer:
@@ -4351,6 +4577,39 @@ def _cosmetic_layers(view, s):
             except Exception:
                 continue
     return layers
+
+
+def cosmetic_of(view, name):
+    """The added line an edge of a view is, or None (TechDraw raises for any other edge)."""
+    try:
+        return view.getCosmeticEdgeBySelection(name)
+    except Exception:
+        return None
+
+
+def _cosmetic_keys(view, s):
+    """{_edge_key} of the lines Fission 180 drew on a view (trail lines, centre marks, threads),
+    as getVisibleEdges(True) gives them (scaled by s)."""
+    keys = set()
+    if not (_get(view, "CosmeticEdges", None) or _get(view, "CenterLines", None)):
+        return keys
+    for i in range(5000):
+        name = "Edge%d" % i
+        try:
+            edge = view.getEdgeBySelection(name)
+        except Exception:
+            break
+        if edge is None:
+            break
+        try:
+            if cosmetic_of(view, name) is None and view.getCenterLineBySelection(name) is None:
+                continue
+            scaled = edge.copy()
+            scaled.scale(s, V(0, 0, 0))
+            keys.add(_edge_key(scaled))
+        except Exception:
+            continue
+    return keys
 
 
 def _edge_key(edge, digits=4):
@@ -4547,7 +4806,9 @@ def _dxf_view(dxf, view):
     from . import drawing_depth
 
     def deeper(edge):
-        return is_section(view) and drawing_depth.is_hidden(view, edge, s)
+        return (is_section(view) or view.TypeId == DETAIL) and drawing_depth.is_hidden(
+            view, edge, s
+        )
 
     try:
         visible = view.getVisibleEdges(True)
@@ -4587,10 +4848,13 @@ def _dxf_view(dxf, view):
     label = _get(view, "Caption", "") or ""
     if label:
         half_w, half_h = view_extent(view)
-        dxf.text(ox, oy - half_h - 7.0, 3.5, label, "TEXT", "center")
+        dxf.text(ox, oy - half_h - CAPTION_DROP, _label_size(), label, "TEXT", "center")
     if is_section(view):
         _dxf_section_line(dxf, view)
-        if _get(view, "CutSurfaceDisplay", "") != "Hide" and view.TypeId == SECTION:
+        from . import drawing_cut
+
+        # (hatched by Fission 180 itself: its lines came with the view's)
+        if drawing_cut.hatched(view) and not drawing_cut._own(view):
             try:
                 for a, b in on_sheet(section_hatch(view)):
                     dxf.line(ox + a[0], oy + a[1], ox + b[0], oy + b[1], "HATCH")
@@ -4602,14 +4866,20 @@ def _dxf_view(dxf, view):
             px, py = local_to_page(parent, (view.AnchorPoint.x, view.AnchorPoint.y))
             r = _value(view.Radius) * scale_of(parent)
             dxf.circle(px, py, r, "CENTER")
-            dxf.text(px + r * 0.75, py + r * 0.75, 3.5, view.Reference, "TEXT", "left")
+            spot = (px + r * 0.966 + 1.0, py + r * 0.259 + 0.3)
+            dxf.text(spot[0], spot[1], _label_size(), view.Reference, "TEXT", "left")
 
 
 def section_faces(section):
     """The faces a section cuts, in the section view's own coordinates (unscaled, from
-    its centre; the faces lie in a plane square to the view's direction)."""
+    its centre; the faces lie in a plane square to the view's direction; a cut line with
+    bends: those of each of its runs)."""
     import Part
 
+    if section.TypeId == COMPLEX:  # (a cut line with bends had no hatching in the DXF)
+        from . import drawing_bent
+
+        return drawing_bent.cut_faces(section)
     # (TechDraw cuts what the parent view shows)
     parent = _get(section, "BaseView", None)
     sources = [s for s in getattr(parent, "Source", []) if alive(s)] if alive(parent) else []
@@ -4655,6 +4925,28 @@ def section_hatch(section, spacing=HATCH_SPACING):
     return found
 
 
+def _cut_ends(section, parent):
+    """The ends of a straight cut line as TechDraw draws it (parent view coordinates): the part's
+    size along it, about the plane's place, and a little more."""
+    pts = section_points(section)
+    dx, dy = pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]
+    n = math.hypot(dx, dy)
+    if n < 1e-9:
+        return None
+    dx, dy = dx / n, dy / n
+    s = scale_of(parent) or 1.0
+    along = []
+    for edge in _visible_edges_local(parent):
+        edge = unturned(parent, edge)
+        for point in edge.discretize(Number=2 if edge.Length < 1e-3 else 25):
+            along.append((point.x * dx + point.y * dy) / s)
+    if not along:
+        return None
+    half = (max(along) - min(along)) / 2.0 + CUT_PAST / s
+    u, v = core.to_view(axes_of(parent), centre_of(parent), tuple(section.SectionOrigin))[:2]
+    return [(u - dx * half, v - dy * half), (u + dx * half, v + dy * half)]
+
+
 def _dxf_section_line(dxf, section):
     parent = section.BaseView
     line = section_line_of(section)
@@ -4662,6 +4954,8 @@ def _dxf_section_line(dxf, section):
         return
     p1, p2, _side = line
     pts = section_points(section) or [p1, p2]
+    if len(pts) == 2:
+        pts = _cut_ends(section, parent) or pts
     for q1, q2 in zip(pts, pts[1:]):
         qa = local_to_page(parent, q1)
         qb = local_to_page(parent, q2)
@@ -4693,56 +4987,99 @@ def _arrow(dxf, tip, direction, layer, length=3.0, width=1.0):
     )
 
 
+# Where TechDraw puts things round a text of height h (its QGIView... classes; measured on the
+# sheet, 2026-12-22: the DXF had its dimension lines through the middle of their texts, the text of
+# an upright dimension level across the part, balloons two thirds as big, and small captions)
+DIM_DROP = 1.02  # x h, from the middle of a dimension's text down to its line
+DIM_PAST = 2.8  # mm an extension line goes past the dimension line
+CAPTION_DROP = 11.6  # mm from a view's lower edge to the foot of its caption
+NOTE_LINE = 2.25  # x h, from one line of a note to the next
+NOTE_CHAR = 0.62  # x h, how wide a letter of a note is on the whole
+KINK = 5.0  # mm of level line at a balloon
+CUT_PAST = 10.0  # mm a cut line goes past the part
+
+
+def _label_size():
+    """How high TechDraw writes captions, section and detail letters (mm; its preference)."""
+    group = App.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Labels")
+    return group.GetFloat("LabelSize", 5.0)
+
+
+def _dxf_centred(dxf, middle, angle, high, text, layer):
+    """A text whose middle is at `middle`, written at an angle (degrees)."""
+    a = math.radians(angle)
+    foot = (middle[0] + math.sin(a) * high / 2.0, middle[1] - math.cos(a) * high / 2.0)
+    dxf.text(foot[0], foot[1], high, text, layer, "center", angle)
+
+
 def _dxf_dimension(dxf, dim):
     if not dim.References2D:
         return
+    from . import drawing_settings
+
+    high = drawing_settings.size_of(dim)
     view = dim.References2D[0][0]
     ox, oy = view_position(view)
     text = dimension_text(dim)
     lx, ly = ox + _value(dim.X), oy + _value(dim.Y)
     layer = "DIMENSIONS"
+    drop = DIM_DROP * high
     if dim.Type in core.LINEAR_TYPES:
         p, q = dim.getLinearPoints()  # (y down, from the view's centre)
         a = (ox + p.x, oy - p.y)
         b = (ox + q.x, oy - q.y)
         if dim.Type == "DistanceX":
-            a2, b2 = (a[0], ly), (b[0], ly)
+            angle = 0.0
         elif dim.Type == "DistanceY":
-            a2, b2 = (lx, a[1]), (lx, b[1])
+            angle = 90.0  # (read from the right, ISO 129-1)
         else:
-            ux, uy = b[0] - a[0], b[1] - a[1]
-            n = math.hypot(ux, uy) or 1.0
-            nx, ny = -uy / n, ux / n
-            off = (lx - a[0]) * nx + (ly - a[1]) * ny
-            a2 = (a[0] + nx * off, a[1] + ny * off)
-            b2 = (b[0] + nx * off, b[1] + ny * off)
-        dxf.line(a[0], a[1], a2[0], a2[1], layer)
-        dxf.line(b[0], b[1], b2[0], b2[1], layer)
+            angle = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+            angle = (angle + 90.0) % 180.0 - 90.0
+            angle = 90.0 if angle < -90.0 + 1e-6 else angle
+        turn = math.radians(angle)
+        up = (-math.sin(turn), math.cos(turn))
+        on = (lx - up[0] * drop, ly - up[1] * drop)  # (the line runs under its text)
+        ends = []
+        for end in (a, b):
+            off = (on[0] - end[0]) * up[0] + (on[1] - end[1]) * up[1]
+            at = (end[0] + up[0] * off, end[1] + up[1] * off)
+            ends.append(at)
+            if abs(off) > 1e-6:
+                past = off + math.copysign(DIM_PAST, off)
+                tip = (end[0] + up[0] * past, end[1] + up[1] * past)
+                dxf.line(end[0], end[1], tip[0], tip[1], layer)
+        a2, b2 = ends
         dxf.line(a2[0], a2[1], b2[0], b2[1], layer)
         _arrow(dxf, a2, (a2[0] - b2[0], a2[1] - b2[1]), layer)
         _arrow(dxf, b2, (b2[0] - a2[0], b2[1] - a2[1]), layer)
-        dxf.text(lx, ly + 1.0, 3.5, text, layer, "center")
+        _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
     elif dim.Type in ("Radius", "Diameter"):
         name = dim.References2D[0][1]
         info = edge_info(view, name if isinstance(name, str) else name[0])
+        angle = 0.0
         if info and "center" in info:
-            s = scale_of(view)
             cx, cy = local_to_page(view, info["center"])
-            r = info["radius"] * s
-            ux, uy = lx - cx, ly - cy
-            n = math.hypot(ux, uy) or 1.0
-            ux, uy = ux / n, uy / n
+            r = info["radius"] * scale_of(view)
+            away = math.hypot(lx - cx, ly - cy)
+            lean = math.asin(max(-1.0, min(1.0, drop / away))) if away > 1e-9 else 0.0
+            # (from the centre, passing under the text)
+            way = math.atan2(ly - cy, lx - cx)
+            way += lean if lx < cx - 1e-9 else -lean
+            ux, uy = math.cos(way), math.sin(way)
+            reach = max(r, (lx - cx) * ux + (ly - cy) * uy + 0.3 * high * len(text))
             tip = (cx + ux * r, cy + uy * r)
             start = (cx - ux * r, cy - uy * r) if dim.Type == "Diameter" else (cx, cy)
-            dxf.line(start[0], start[1], lx, ly, layer)
+            dxf.line(start[0], start[1], cx + ux * reach, cy + uy * reach, layer)
             _arrow(dxf, tip, (ux, uy), layer)
             if dim.Type == "Diameter":
                 _arrow(dxf, start, (-ux, -uy), layer)
-        dxf.text(lx, ly + 1.0, 3.5, text, layer, "center")
+            angle = math.degrees(way) + (180.0 if lx < cx - 1e-9 else 0.0)
+            angle = (angle + 180.0) % 360.0 - 180.0
+        _dxf_centred(dxf, (lx, ly), angle, high, text, layer)
     elif dim.Type in ("Angle", "Angle3Pt") and _dxf_angle(dxf, dim, (ox, oy), (lx, ly), layer):
-        dxf.text(lx, ly + 1.0, 3.5, text, layer, "center")
+        dxf.text(lx, ly + 1.0, high, text, layer, "center")
     else:
-        dxf.text(lx, ly, 3.5, text, layer, "center")
+        dxf.text(lx, ly, high, text, layer, "center")
 
 
 def _dxf_angle(dxf, dim, origin, text_at, layer):
@@ -4764,12 +5101,16 @@ def _dxf_angle(dxf, dim, origin, text_at, layer):
 
 
 def _dxf_balloon(dxf, balloon):
+    from . import drawing_settings
+
+    high = drawing_settings.size_of(balloon)
     origin, spot = balloon_page_points(balloon)
-    r = 4.0
-    dx, dy = origin[0] - spot[0], origin[1] - spot[1]
-    n = math.hypot(dx, dy) or 1.0
-    start = (spot[0] + dx / n * r, spot[1] + dy / n * r)
+    r = high * math.hypot(1.2, 0.5 * len(str(balloon.Text)))  # (as big as TechDraw draws it)
+    side = 1.0 if origin[0] >= spot[0] else -1.0
+    bend = (spot[0] + side * (r + KINK), spot[1])
+    dx, dy = origin[0] - bend[0], origin[1] - bend[1]
     dxf.circle(spot[0], spot[1], r, "DIMENSIONS")
-    dxf.line(start[0], start[1], origin[0], origin[1], "DIMENSIONS")
+    dxf.line(spot[0] + side * r, spot[1], bend[0], bend[1], "DIMENSIONS")
+    dxf.line(bend[0], bend[1], origin[0], origin[1], "DIMENSIONS")
     _arrow(dxf, origin, (dx, dy), "DIMENSIONS")
-    dxf.text(spot[0], spot[1] - 1.75, 3.5, balloon.Text, "DIMENSIONS", "center")
+    dxf.text(spot[0], spot[1] - high / 2.0, high, balloon.Text, "DIMENSIONS", "center")

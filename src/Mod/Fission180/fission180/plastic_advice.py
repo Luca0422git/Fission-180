@@ -309,9 +309,7 @@ def shape_key(shape):
     volume, area, box and every vertex (rounded)."""
     try:
         bb = shape.BoundBox
-        points = tuple(
-            (round(v.X, 6), round(v.Y, 6), round(v.Z, 6)) for v in shape.Vertexes
-        )
+        points = tuple((round(v.X, 6), round(v.Y, 6), round(v.Z, 6)) for v in shape.Vertexes)
         return (
             len(shape.Faces),
             len(shape.Edges),
@@ -630,7 +628,8 @@ def measure_shape(shape, rule, pull, checks):
     samples = []  # (face index, point, normal)
     spacing = max(SPACING * rule.get("thickness", 0.0), size / 30.0)
     count, most = sample_counts(len(shape.Faces))
-    for i, face in enumerate(shape.Faces):
+    own = shape.Faces
+    for i, face in enumerate(own):
         for point, normal in face_samples(face, tolerance, count, spacing, most):
             samples.append((i, point, normal))
     need_t = any(c in checks for c in ("thickness", "variation"))
@@ -672,7 +671,11 @@ def measure_shape(shape, rule, pull, checks):
             worst = issues.get("variation")
             if worst is None or abs(t - rule["thickness"]) > abs(worst - rule["thickness"]):
                 issues["variation"] = t
-        if "draft" in checks and core.draft_issue(nt, p, rule["minimum_draft_angle"]):
+        if (
+            "draft" in checks
+            and core.draft_issue(nt, p, rule["minimum_draft_angle"])
+            and not _only_a_strip(own[i], samples[k][1], pull, rule["minimum_draft_angle"])
+        ):
             angle = core.draft_of(nt, p)
             issues["draft"] = min(issues.get("draft", angle), angle)
         if "undercut" in checks and core.undercut_issue(nt, p, along[k], against[k]):
@@ -686,6 +689,28 @@ def measure_shape(shape, rule, pull, checks):
     return {"faces": faces, "edges": edges, "pull": list(p)}
 
 
+STRIP = 0.5  # mm: a round face may stand this high with too little draft beside its edge
+
+
+def _only_a_strip(face, point, pull, minimum):
+    """The point lies on a round face that has draft enough 0.5 mm further along the pull: a
+    dome or a curved lid is upright only where it meets the parting line, and one of two
+    equal halves was marked for it and the other not, as their points happened to lie."""
+    surface = face.Surface
+    if type(surface).__name__ == "Plane":
+        return False
+    for way in (STRIP, -STRIP):
+        try:
+            normal, there = _normal(face, point + pull * way, surface)
+            if not face.isPartOfDomain(*surface.parameter(there)):
+                continue
+            if not core.draft_issue((normal.x, normal.y, normal.z), tuple(pull), minimum):
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def _long(t, rule):
     """True when a reading is longer than the rule allows (only such a reading can be a ray
     that ran along inside a wall; a shorter one is right, or the wall's sides show it)."""
@@ -696,16 +721,43 @@ def _long(t, rule):
     return t > rule["thickness"] and core.variation_issue(t, rule)
 
 
+def _aslant(rays, samples, thick, rule):
+    """The samples whose reading is off and whose ray left the material through a face it
+    hardly crosses (more than 60 degrees off square to it): beside the edge of a rim under a
+    leaning or curved wall, or where such a wall meets the floor. That length says nothing
+    about the wall (a rim 2 mm wide was called 0.2 mm thin)."""
+    off = [
+        k
+        for k, t in enumerate(thick)
+        if t is not None and (core.thickness_issue(t, rule) or core.variation_issue(t, rule))
+    ]
+    ends = [samples[k][1] - samples[k][2] * thick[k] for k in off]
+    found = rays.nearest_many(ends, [4.0 * rays.tolerance] * len(ends)) if ends else []
+    out = set()
+    for k, end, hit in zip(off, ends, found):
+        try:
+            face = rays.faces[rays.owners[hit[1]]]
+            if abs(_normal(face, end)[0].dot(samples[k][2])) < 0.5:
+                out.add(k)
+        except Exception:
+            continue
+    return out
+
+
 def inscribed(shape, rays, samples, thick, rule):
     """The wall thickness at each sample: the ray's length along the inward normal, unless
     the ray ran along inside a wall (a rim's top, a hole through a wall: halfway along it
     the nearest face is much closer than half the ray); then the wall across there: from the
     nearest face straight through to the face opposite. Where that way across runs along
-    inside a wall again (a point beside the edge where two walls meet), no reading."""
+    inside a wall again (a point beside the edge where two walls meet), no reading; the same
+    where the ray left through a face it hardly crosses (_aslant)."""
     out = list(thick)
+    aslant = _aslant(rays, samples, thick, rule)
     across = []  # (sample, distance to the nearest face, middle, away)
     long_ones = []  # (sample, middle, radius)
     for k, ((_i, point, normal), t) in enumerate(zip(samples, thick)):
+        if k in aslant:
+            out[k] = None
         if _long(t, rule):
             long_ones.append((k, point - normal * (0.5 * t), 0.25 * t))
     nearest = rays.nearest_many([m for _k, m, _r in long_ones], [r for _k, _m, r in long_ones])

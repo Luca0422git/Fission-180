@@ -157,11 +157,13 @@ class SchemaShape(unittest.TestCase):
                 keys.add("_meta")
                 self.assertEqual(item["_meta"], {"anthropic/alwaysLoad": True})
             self.assertEqual(set(item), keys)
-            self.assertEqual(item["inputSchema"], source["input_schema"])
-            self.assertIsNot(item["inputSchema"], source["input_schema"])
+            self.assertEqual(item["inputSchema"], catalog.wire.schema(source))
+            self.assertEqual(
+                list(item["inputSchema"]["properties"]), list(source["input_schema"]["properties"])
+            )
             if item["name"] in VALID:  # none of the first sixteen destroys anything
-                self.assertFalse(item["annotations"]["destructiveHint"])
-        hints = {t["name"]: t["annotations"]["readOnlyHint"] for t in tools}
+                self.assertFalse(item["annotations"].get("destructiveHint", False))
+        hints = {t["name"]: t["annotations"].get("readOnlyHint", False) for t in tools}
         self.assertTrue(hints["get_design"])
         self.assertTrue(hints["screenshot"])
         self.assertFalse(hints["extrude"])

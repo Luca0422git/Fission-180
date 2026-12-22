@@ -15,8 +15,9 @@ Tried here, in order; the first that gives a valid closed solid without the face
    flat sides): the part is cut there; only what lay beyond, where the faces were, goes.
 
 4. **Through**: a flat face whose neighbours all run straight back from it, square to it (a
-   pocket's floor): the neighbours go on through the part, the floor's outline is cut through
-   to the other side (G: Fusion opens a pocket through when its floor is deleted).
+   pocket's floor, one of its walls): the neighbours go on through the part, the face's outline
+   is cut through to the other side (G: Fusion opens a pocket through when its floor is deleted).
+   Tried before the defeaturing (carried_on).
 
 5. **Run out**: one flat face among flat ones (a pyramid's cut-off tip): moved outward until its
    neighbours meet and nothing is left of it (presspull_planes.run_out).
@@ -43,6 +44,18 @@ def heal(shape, faces):
         if healed is not None and _good(shape, healed, faces):
             return healed
     return None
+
+
+def carried_on(shape, faces):
+    """One wall (or the floor) of a pocket or slot, asked before OpenCASCADE's defeaturing: its
+    neighbours are carried on through the part until they come out (_through). Defeaturing did that
+    or filled the whole pocket, other walls and all, by what stood beside it (a step, a second
+    pocket). None when the faces are no such wall."""
+    try:
+        healed = _through(shape, faces, held=True)
+    except Exception:
+        return None
+    return healed if healed is not None and _good(shape, healed, faces) else None
 
 
 def _good(shape, healed, faces):
@@ -245,9 +258,30 @@ def _run_out(shape, faces):
     return None if out is None else merge_faces.refined(out)
 
 
-def _through(shape, faces):
+def _is_held(inner, count):
+    """True when a face stands between two flat neighbours that look at each other (a pocket's
+    wall between its side walls), or has neighbours going up all round (a round pocket's floor).
+    inner: (point, neighbour) for every edge of the face's outer outline where the neighbour goes
+    up from the face; count: how many edges that outline has. What stands ON the face (a boss on
+    a plate's top) does not hold it."""
+    if inner and len(inner) == count:
+        return True
+    flat = [
+        (point, other.normalAt(*other.Surface.parameter(point)))
+        for point, other in inner
+        if _kind(other) == "Plane"
+    ]
+    return any(
+        a.dot(b) < -1.0 + 1e-9 and (q - p).dot(a) > 1e-6
+        for i, (p, a) in enumerate(flat)
+        for q, b in flat[i + 1 :]
+    )
+
+
+def _through(shape, faces, held=False):
     """A flat face (or flat faces on one plane) whose neighbours are all square to it: the
-    outline is cut straight through the part, away from the face's outside."""
+    outline is cut straight through the part, away from the face's outside. held: only a face
+    that stands between two walls (_is_held), wherever its other neighbours lie."""
     if not all(_kind(f) == "Plane" for f in faces):
         return None
     normal = faces[0].normalAt(*faces[0].Surface.parameter(faces[0].CenterOfMass))
@@ -257,7 +291,10 @@ def _through(shape, faces):
             return None
     gone = set(id(f) for f in faces)
     sides = edge_faces.of(shape)
+    inner, count = [], 0
     for face in faces:
+        outline = face.OuterWire.Edges if held else ()
+        count += len(outline)
         for edge in face.Edges:
             for other in sides.faces(edge):
                 if id(other) in gone or any(other.isSame(f) for f in faces):
@@ -267,11 +304,18 @@ def _through(shape, faces):
                 u, v = other.Surface.parameter(mid)
                 if abs(other.normalAt(u, v).dot(normal)) > 1e-9:
                     return None
+                if held:
+                    up = mid + normal * min(0.01, 0.01 * edge.Length)
+                    if any(edge.isSame(e) for e in outline) and other.isInside(up, 1e-6, True):
+                        inner.append((mid, other))
+                    continue
                 # ... and back, out of the floor, the way the face looks: a box's top face
                 # has its walls square to it too, but they go down into the part (its top
                 # face was cut through the whole box, bodies_delete C, CI 2026-12-18)
                 if (other.CenterOfMass - mid).dot(normal) <= 1e-6:
                     return None
+    if held and not _is_held(inner, count):
+        return None
     size = 2.0 * max(1.0, shape.BoundBox.DiagonalLength)
     tool = None
     for face in faces:

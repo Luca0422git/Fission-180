@@ -322,10 +322,10 @@ def make(doc, kind):
 
 
 # -- mesh bodies -------------------------------------------------------------------------------
-# Fusion analyses mesh bodies with Zebra (its API lists mesh bodies among a zebra analysis'
-# input entities); the other analyses need an exact surface (normals and curvatures of a
-# B-rep face), which a mesh has not.
-MESH_KINDS = {ZEBRA}
+# Fusion analyses mesh bodies with Zebra and Curvature Map: its API (October 2026) lists mesh
+# bodies among the input entities of those two, and only solid, surface and T-Spline bodies for
+# Accessibility and Minimum Radius. The others look at faces and edges, which a mesh has not.
+MESH_KINDS = {ZEBRA, CURVATURE_MAP}
 MESH_TYPES = ("Mesh::Feature", "Mesh::FeaturePython")
 
 
@@ -344,7 +344,7 @@ def mesh_refusal(kind):
     """Why a mesh body cannot take this analysis (said when one is clicked)."""
     return (
         "%s needs a solid or surface body: a mesh body has no exact surface. Mesh bodies "
-        "take Zebra Analysis (or MESH > Convert Mesh first)." % title(kind)
+        "take Zebra and Curvature Map Analysis (or MESH > Convert Mesh first)." % title(kind)
     )
 
 
@@ -372,17 +372,25 @@ def _mesh_end(obj):
     return current
 
 
-def mesh_of(owner):
+def mesh_of(owner, curvature=False):
     """The triangles of a mesh body where it shows (its placement built in), with one normal
-    per point (the mean of its faces': Coin shades smoothly across them, as the body is)."""
+    per point (the mean of its faces': Coin shades smoothly across them, as the body is) and,
+    when asked, how strongly it bends there."""
+    from . import mesh as mesh_bodies
+    from . import mesh_curvature_core as bending
+
     result = Mesh()
     try:
-        points, facets = owner.Mesh.Topology
+        points, facets = mesh_bodies._arrays(owner.Mesh)
     except Exception:
         return result
-    points = [(p.x, p.y, p.z) for p in points]
-    triangles = [tuple(f) for f in facets]
-    result.add(points, triangles, _triangle_normals(points, triangles), [])
+    if not len(facets):
+        return result
+    result.points = list(map(tuple, points.tolist()))
+    result.triangles = list(map(tuple, facets.tolist()))
+    result.normals = list(map(tuple, bending.area_normals(points, facets).tolist()))
+    if curvature:
+        result.curvatures = list(map(tuple, bending.principal(points, facets).tolist()))
     result.on_mesh = True
     return result
 
@@ -649,13 +657,32 @@ def face_mesh(face, tolerance, max_edge, curvature=False):
             k = (0.0, 0.0)
             if u is not None:
                 try:
-                    k1, k2 = face.curvatureAt(u, v)
+                    k1, k2 = _curvature_beside(face, u, v)
                     sign = -1.0 if reversed_face else 1.0
                     k = (sign * k1, sign * k2)
                 except Exception:
                     k = (0.0, 0.0)
             curvatures.append(k)
     return points, tris, normals, curvatures
+
+
+def _curvature_beside(face, u, v):
+    """The two curvatures at (u, v), or (0, 0). At the pole of a ball the surface has no
+    direction of its own and OpenCASCADE says 0, flat (a green dot on a red ball, 2026-12-22):
+    a hair beside it, towards the face's middle, the ball is as round as everywhere."""
+    try:
+        here = face.curvatureAt(u, v)
+        if abs(here[0]) > 1e-15 or abs(here[1]) > 1e-15:
+            return here
+    except Exception:
+        pass
+    try:
+        u0, u1, v0, v1 = face.ParameterRange
+        hair = 1e-4
+        u, v = u + ((u0 + u1) / 2.0 - u) * hair, v + ((v0 + v1) / 2.0 - v) * hair
+        return face.curvatureAt(u, v)
+    except Exception:
+        return 0.0, 0.0
 
 
 def owner_faces(owner, names):
@@ -678,7 +705,7 @@ def mesh(owner, names=(), quality=False, curvature=False, coarse=False):
     """The Mesh of the analysed faces of `owner` (owner coordinates: put them in the
     component with parent_placement). coarse: the model's own triangles, not split."""
     if is_mesh_owner(owner):
-        return mesh_of(owner)
+        return mesh_of(owner, curvature)
     result = Mesh()
     shape = owner.Shape
     if shape.isNull():

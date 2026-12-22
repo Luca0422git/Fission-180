@@ -6,7 +6,7 @@ Fusion: ASSEMBLE > Drive Joints. Category: Assemble. Changes the design (one und
 
 ## What it does
 
-Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; what hangs on it follows. joint: its id.
+Put a joint at an angle (degrees) and / or slide distance (mm), within its limits; what hangs on it follows. joint: its id. lock: true holds it where it stands then (nothing moves it), false frees it first.
 
 ## Arguments
 
@@ -15,6 +15,7 @@ Put a joint at an angle (degrees) and / or slide distance (mm), within its limit
 | `joint` (required) | string |  |  |  | the joint |
 | `angle` | number | deg |  |  | (degrees) |
 | `slide` | number or string |  |  |  | (mm) A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
+| `lock` | boolean |  |  |  |  |
 
 ## Answer
 
@@ -53,7 +54,7 @@ The call:
 The answer:
 
 ```text
-Done: Revolute 1 at angle 45 degrees, slide 0 mm. Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm; Body1: 3534.29 mm3, 30 x 30 x 5 mm.
+Done: Revolute 1 at angle 45 degrees. Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 10).
 ```
 
 ## More argument examples

@@ -290,10 +290,11 @@ def inner(model, steps=1):
     return out
 
 
-def compare_stock(heights, model, box, cell, tolerance=0.05):
+def compare_stock(heights, model, box, cell, tolerance=0.05, before=None):
     """The stock left after a simulation against the model, column by column: gouges (the
     stock below the model's top by more than `tolerance`: the tool cut into the part) and the
     material left above the model. Columns next to the model's outline are left out (inner).
+    `before`: the heights before the operation asked about: only what it cut itself counts.
     {"gouges": {"cells", "area_mm2", "deepest_mm", "at" [x, y, z], "volume_mm3"},
     "left": {"max_mm", "mean_mm", "volume_mm3", "at"}, "tolerance_mm", "cell_mm"}."""
     np = _np()
@@ -304,6 +305,8 @@ def compare_stock(heights, model, box, cell, tolerance=0.05):
     area = cell * cell
     depth = np.where(on, core - heights, -np.inf)
     gouged = depth > tolerance
+    if before is not None:
+        gouged &= heights < np.asarray(before, dtype=float) - 1e-6
     if gouged.any():
         iy, ix = np.unravel_index(int(np.argmax(np.where(gouged, depth, -np.inf))), depth.shape)
         out["gouges"] = {
@@ -317,7 +320,11 @@ def compare_stock(heights, model, box, cell, tolerance=0.05):
         }
     else:
         out["gouges"] = {"cells": 0, "area_mm2": 0.0, "deepest_mm": 0.0, "volume_mm3": 0.0}
-    left = np.where(on, heights - core, np.nan)
+    # (stock left: over the highest of a cell and its neighbours, as a gouge is under the lowest:
+    # the wall beside a pocket's floor is the part, no stock left on the floor)
+    solid = np.isfinite(model)
+    high = -inner(np.where(solid, -np.where(solid, model, 0.0), -np.inf))
+    left = np.where(on, heights - np.where(np.isfinite(high), high, model), np.nan)
     if on.any():
         over = np.clip(np.nan_to_num(left, nan=0.0), 0.0, None)
         iy, ix = np.unravel_index(int(np.argmax(over)), over.shape)
@@ -325,8 +332,10 @@ def compare_stock(heights, model, box, cell, tolerance=0.05):
             "max_mm": sig(float(over[iy, ix])),
             "mean_mm": sig(float(over[on].mean())),
             "volume_mm3": sig(float(over[on].sum()) * area),
-            "at": point(
-                [box[0] + (ix + 0.5) * cell, box[1] + (iy + 0.5) * cell, float(core[iy, ix])]
+            "at": (
+                point([box[0] + (ix + 0.5) * cell, box[1] + (iy + 0.5) * cell, float(core[iy, ix])])
+                if over[iy, ix] > 0.0
+                else None  # (nothing is left anywhere)
             ),
         }
     else:

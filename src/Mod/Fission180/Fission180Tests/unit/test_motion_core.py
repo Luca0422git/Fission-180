@@ -384,5 +384,54 @@ class StudyVideoTests(unittest.TestCase):
         self.assertTrue(all(0.0 <= s <= 100.0 for s in mc.video_steps(30, 0.7)))
 
 
+class DraggedPointTests(unittest.TestCase):
+    """A point of the Motion Study graph dragged with the mouse (graph 220 x 120, margin 10)."""
+
+    KEYS = [(0.0, 0.0), (50.0, 90.0), (100.0, 0.0)]
+
+    def test_the_point_under_the_mouse(self):
+        lanes = [self.KEYS, [(0.0, 5.0)]]
+        self.assertEqual(mc.graph_point(lanes, 111, 12, 220, 120, 10), (0, 50.0))
+        self.assertIsNone(mc.graph_point(lanes, 60, 12, 220, 120, 10))
+
+    def test_the_value_there(self):
+        # 100 pixels for 0 to 90: 0.9 a pixel, so whole degrees
+        self.assertEqual(mc.graph_value(10, 0, 90, 120, 10), 90)
+        self.assertEqual(mc.graph_value(60, 0, 90, 120, 10), 45)
+        self.assertEqual(mc.graph_value(-1, 0, 90, 120, 10), 100)  # past the edge it goes on
+
+    def test_it_stays_between_its_neighbours(self):
+        keys, step = mc.move_key(self.KEYS, 50, 70.4, 30)
+        self.assertEqual((keys, step), ([(0.0, 0.0), (70.0, 30.0), (100.0, 0.0)], 70.0))
+        self.assertEqual(mc.move_key(self.KEYS, 50, 140, 30)[1], 99.0)
+        self.assertEqual(mc.move_key(self.KEYS, 0, -20, 5)[0][0], (0.0, 5.0))
+
+
+class FirstTouchTests(unittest.TestCase):
+    def test_a_thin_thing_on_the_way_is_not_jumped_over(self):
+        def blocked(f):
+            return 0.40 < f < 0.45
+
+        self.assertEqual(mc.last_free(blocked), 1.0)  # (looked at the end only)
+        self.assertAlmostEqual(mc.first_touch(blocked, 40), 0.40, places=4)
+        self.assertEqual(mc.first_touch(lambda f: False, 40), 1.0)
+
+    def test_the_room_there_is_skips_looks(self):
+        asked = []
+
+        def blocked(f):
+            asked.append(f)
+            return f > 0.7
+
+        got = mc.first_touch(blocked, 50, room=lambda: max(0.0, 0.7 - asked[-1]))
+        self.assertAlmostEqual(got, 0.7, places=4)
+        self.assertLess(len(asked), 20)
+
+    def test_pieces(self):
+        self.assertEqual(mc.pieces_for(10.0, 5.0), 5)
+        self.assertEqual(mc.pieces_for(0.0, 5.0), 1)
+        self.assertEqual(mc.pieces_for(1e6, 1.0), 90)
+
+
 if __name__ == "__main__":
     unittest.main()
