@@ -1300,7 +1300,9 @@ def new_folder(parent, base="New Folder"):
     return path
 
 
-def rename_design(path, new_name, project_folder=None, use_git=True):
+def rename_design(
+    path, new_name, project_folder=None, use_git=True, search=None, fallback_root=None
+):
     """Rename a design and its plain version folder together; the new path. Refuses a name
     that is taken. In a git project folder the rename is recorded as a move (git mv), so
     the versions follow the new name."""
@@ -1314,12 +1316,12 @@ def rename_design(path, new_name, project_folder=None, use_git=True):
     target = design_path(folder, new_name)
     if os.path.exists(target) and not same_path(target, path):
         raise StoreError("A design called %s is already in this folder." % new_name)
-    users = referrers(path, project_folder) if project_folder else []
-    _relocate(path, target, project_folder, use_git, None)
+    users = referrers(path, search or project_folder)
+    _relocate(path, target, project_folder, use_git, fallback_root)
     try:
         _follow(users, path, target)  # the designs that insert or derive it: the new name
     except StoreError as exc:
-        _relocate(target, path, project_folder, use_git, None)
+        _relocate(target, path, project_folder, use_git, fallback_root)
         raise StoreError("%s Nothing was renamed." % exc)
     return target
 
@@ -1412,8 +1414,9 @@ def retarget_xml(xml, old_dir, new_dir, moved_from=None, moved_to=None):
     changed = [0]
 
     def target_of(path):
-        if moved_from and same_path(path, moved_from):
-            return os.path.normpath(moved_to)
+        if moved_from and inside(moved_from, path):  # (itself, or a design in a folder that moved)
+            rest = os.path.relpath(path, moved_from)
+            return os.path.normpath(os.path.join(moved_to, rest))
         return path
 
     def relative(target):
@@ -1502,17 +1505,29 @@ def designs_in(folder):
     return found
 
 
+def _searched(folders):
+    """Every design under the folder, or the folders (one in another only once)."""
+    if not folders:
+        return []
+    found = {}
+    for folder in [folders] if isinstance(folders, str) else folders:
+        for design in designs_in(folder):
+            found.setdefault(os.path.normcase(os.path.abspath(design)), design)
+    return list(found.values())
+
+
 def referrers(path, folder):
-    """The designs under `folder` that refer to the design `path` (links, Derives)."""
+    """The designs under `folder` (or a list of folders) that refer to the design `path`, or to a
+    design in the folder `path` from outside it (links, Derives)."""
     found = []
-    for other in designs_in(folder):
-        if same_path(other, path):
+    for other in _searched(folder):
+        if inside(path, other):
             continue
         try:
             xml = read_design_xml(other)
         except Exception:
             continue
-        if any(same_path(t, path) for t in link_targets(xml, os.path.dirname(other))):
+        if any(inside(path, t) for t in link_targets(xml, os.path.dirname(other))):
             found.append(other)
     return found
 
@@ -1533,6 +1548,108 @@ def _tracked(root, rel):
         return False
 
 
+def _keep_changed(root, rel):
+    """Designs under `rel` whose file is not the one committed last become a version before a move
+    is committed (a move is no version: that work would be in none)."""
+    out = _run_git(["status", "--porcelain", "-z", "--untracked-files=no", "--", rel], root)
+    for line in out.split("\0"):
+        path = os.path.join(root, line[3:])
+        if is_design(path) and os.path.isfile(path):
+            GitStore(path, root).keep_unrecorded()
+
+
+def _kept_elsewhere_follow(path, target, fallback_root):
+    """The versions git could not take, kept in the user's folder under the design's path."""
+    if not fallback_root:
+        return
+    old = os.path.join(fallback_root, "%s-%s" % (path_key(path), design_name(path)))
+    new = os.path.join(fallback_root, "%s-%s" % (path_key(target), design_name(target)))
+    if os.path.isdir(old) and not os.path.exists(new):
+        os_files.move_path(old, new)
+
+
+def move_tree(folder, target, search, project_folder=None, use_git=True, fallback_root=None):
+    """The folder `folder` with everything in it becomes `target` (another name, another place):
+    all of it in one move, or nothing. The designs in it keep their versions and lead to the same
+    designs outside; the designs under `search` (folders) that use one of them find it at its new
+    place. Returns ([designs moved], [designs elsewhere changed]). Raises StoreError."""
+    folder, target = os.path.abspath(folder), os.path.abspath(target)
+    if os.path.exists(target) and not same_path(folder, target):
+        raise StoreError(
+            "A folder called %s is already in %s."
+            % (os.path.basename(target), os.path.basename(os.path.dirname(target)))
+        )
+
+    def there(path):
+        return os.path.normpath(os.path.join(target, os.path.relpath(path, folder)))
+
+    moved = designs_in(folder)
+    outside = [d for d in _searched(search) if not inside(folder, d)]
+    rewrite, updated = [], []  # rewrite: (path once moved, new Document.xml, the one before)
+    for design in moved + outside:
+        try:
+            before = read_design_xml(design)
+        except Exception:
+            continue  # (not a design FreeCAD can read: it goes as it is)
+        old_dir = os.path.dirname(design)
+        goes = inside(folder, design)
+        xml, n = retarget_xml(before, old_dir, there(old_dir) if goes else old_dir, folder, target)
+        if not n:
+            continue
+        if not os.access(design, os.W_OK):
+            raise StoreError(
+                "%s %s and cannot be changed to find %s again (it is read-only)."
+                % (
+                    design_name(design),
+                    "uses other designs" if goes else "uses a design of %s" % os.path.basename(folder),
+                    "them" if goes else "it",
+                )
+            )
+        rewrite.append((there(design) if goes else design, xml, before))
+        if not goes:
+            updated.append(design)
+
+    root = _git_root_for(folder, project_folder, use_git)
+    rel_old = os.path.relpath(folder, root).replace(os.sep, "/") if root else None
+    in_git = bool(root and inside(root, target) and _tracked(root, rel_old))
+
+    def go(old, new):
+        os.makedirs(os.path.dirname(new), exist_ok=True)
+        if not in_git:
+            os_files.move_path(old, new)
+            return
+        a, b = (os.path.relpath(p, root).replace(os.sep, "/") for p in (old, new))
+        _run_git(["mv", "--", a, b], root)
+        message = "%s %s to %s" % (MOVE_MESSAGE, a, b)
+        _run_git(_identity_args() + ["commit", "-q", "-m", message, "--only", "--", a, b], root)
+
+    try:
+        if in_git:
+            _keep_changed(root, rel_old)
+        go(folder, target)
+    except OSError as exc:
+        raise StoreError(getattr(exc, "strerror", None) or str(exc))
+    done = []
+    try:
+        for path, xml, before in rewrite:
+            write_design_xml(path, xml)
+            done.append((path, before))
+    except Exception as exc:
+        for path_, before in done:
+            try:
+                write_design_xml(path_, before)
+            except Exception:
+                pass
+        go(target, folder)
+        raise StoreError(
+            "%s uses other designs and could not be changed to find them again (%s). Nothing was "
+            "moved." % (design_name(path), getattr(exc, "strerror", None) or exc)
+        )
+    for design in moved:
+        _kept_elsewhere_follow(design, there(design), fallback_root)
+    return [there(d) for d in moved], updated
+
+
 def _relocate(path, target, project_folder, use_git, fallback_root):
     """Move a design file and its plain versions; in a git project folder with git mv and a
     move commit (not a version), so its versions follow it."""
@@ -1540,6 +1657,7 @@ def _relocate(path, target, project_folder, use_git, fallback_root):
     root = _git_root_for(path, project_folder, use_git)
     rel_old = os.path.relpath(path, root).replace(os.sep, "/") if root else None
     if root and inside(root, target) and _tracked(root, rel_old):
+        _keep_changed(root, rel_old)
         rel_new = os.path.relpath(target, root).replace(os.sep, "/")
         os.makedirs(os.path.dirname(target), exist_ok=True)
         _run_git(["mv", "--", rel_old, rel_new], root)
@@ -1559,6 +1677,7 @@ def _relocate(path, target, project_folder, use_git, fallback_root):
         )
     else:
         os_files.move_path(path, target)
+    _kept_elsewhere_follow(path, target, fallback_root)
     if os.path.isdir(old_store.folder):
         new_store = PlainStore(target, fallback_root)
         if not os.path.exists(new_store.folder):
@@ -1566,7 +1685,9 @@ def _relocate(path, target, project_folder, use_git, fallback_root):
             os_files.move_path(old_store.folder, new_store.folder)
 
 
-def move_design(path, dest_folder, project_folder=None, use_git=True, fallback_root=None):
+def move_design(
+    path, dest_folder, project_folder=None, use_git=True, fallback_root=None, search=None
+):
     """The Data Panel's Move: the design goes to `dest_folder` with its versions; its own
     links and Derives keep pointing at the same designs, and the designs of the project
     that refer to it are pointed at its new place. Returns (new path, [designs updated]).
@@ -1583,7 +1704,7 @@ def move_design(path, dest_folder, project_folder=None, use_git=True, fallback_r
             "A design called %s is already in %s."
             % (design_name(path), os.path.basename(dest_folder))
         )
-    users = referrers(path, project_folder) if project_folder else []
+    users = referrers(path, search or project_folder)
     _relocate(path, target, project_folder, use_git, fallback_root)
     here = os.path.dirname(path)
     try:

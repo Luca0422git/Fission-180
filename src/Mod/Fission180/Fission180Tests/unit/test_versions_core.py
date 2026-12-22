@@ -864,3 +864,150 @@ class UnfinishedSaveTests(Scratch):
         os.utime(design, (3000, 3000))
         self.assertTrue(v.finish_save(design, now=5000))
         self.assertTrue(v.complete_save(design))
+
+
+class WorkOnTheDiskIsKept(Scratch):
+    """What is about to be written over becomes a version first when it is none (a crash between a
+    save and its version, another program's save): keep_unrecorded."""
+
+    def check(self, store, path):
+        store.record("first")
+        self.assertIsNone(store.keep_unrecorded())  # (it is the newest version)
+        make_design(path, bodies=2)
+        self.assertEqual(store.keep_unrecorded().number, 2)
+        make_design(path, bodies=3)
+        store.promote(store.versions()[0], "back")
+        listed = store.versions()
+        self.assertEqual(
+            [x.description for x in listed], ["first", v.UNRECORDED, v.UNRECORDED, "back"]
+        )
+        bodies = [
+            v.summary(store.extract(x, os.path.join(self.root, "look")))["bodies"] for x in listed
+        ]
+        self.assertEqual(bodies, [1, 2, 3, 1])
+
+    def test_copies(self):
+        path = make_design(os.path.join(self.root, "Arm.FCStd"))
+        self.check(v.PlainStore(path), path)
+
+    @unittest.skipUnless(v.git_available(), "git is not installed")
+    def test_git(self):
+        project = os.path.join(self.root, "proj")
+        path = make_design(os.path.join(project, "Arm.FCStd"))
+        self.check(v.store_for(path, project), path)
+
+    def test_an_index_made_again_has_no_digests(self):
+        path = make_design(os.path.join(self.root, "Arm.FCStd"))
+        store = v.PlainStore(path)
+        store.record("first")
+        os.remove(store._index_path())
+        self.assertIsNone(store.keep_unrecorded())
+
+    def test_a_network_drive_is_not_read_for_it(self):
+        path = make_design(os.path.join(self.root, "Arm.FCStd"))
+        store = v.PlainStore(path)
+        with mock.patch.object(v, "file_sha1", side_effect=AssertionError("read")):
+            self.assertIsNone(store.keep_unrecorded(by_size=True))
+        store.record("first")
+        with mock.patch.object(v, "file_sha1", side_effect=AssertionError("read")):
+            self.assertIsNone(store.keep_unrecorded(by_size=True))
+        make_design(path, bodies=40)
+        self.assertEqual(store.keep_unrecorded(by_size=True).number, 2)
+
+
+class MoveTreeTests(Scratch):
+    """A folder renamed or moved: Parts/Wheel is used by Cart outside it, Parts/Hub uses
+    Parts/Wheel beside it and Base outside it."""
+
+    LINKS = '<XLink file="%s" name="B"/>'
+
+    def setUp(self):
+        super().setUp()
+        self.project = os.path.join(self.root, "proj")
+        self.parts = os.path.join(self.project, "Parts")
+        self.paths = {}
+        for name, folder, links in (
+            ("Wheel", self.parts, []),
+            ("Hub", self.parts, ["Wheel.FCStd", "../Base.FCStd"]),
+            ("Base", self.project, []),
+            ("Cart", self.project, ["Parts/Wheel.FCStd"]),
+        ):
+            extra = "".join(self.LINKS % link for link in links)
+            self.paths[name] = make_design(os.path.join(folder, name + ".FCStd"), extra=extra)
+
+    def links(self, path):
+        xml = v.read_design_xml(path)
+        targets = v.link_targets(xml, os.path.dirname(path))
+        return [os.path.relpath(t, self.project).replace(os.sep, "/") for t in targets]
+
+    def everything(self):
+        found = {}
+        for here, _dirs, files in os.walk(self.project):
+            if ".git" in here:
+                continue
+            for name in files:
+                with open(os.path.join(here, name), "rb") as handle:
+                    found[os.path.join(here, name)] = handle.read()
+        return found
+
+    def move(self, target, git=False):
+        target = os.path.join(self.project, *target.split("/"))
+        moved, updated = v.move_tree(self.parts, target, [self.project], self.project, git)
+        self.assertFalse(os.path.exists(self.parts))
+        self.assertEqual(updated, [self.paths["Cart"]])
+        self.assertEqual(len(moved), 2)
+        return target
+
+    def test_another_name(self):
+        v.PlainStore(self.paths["Wheel"]).record("one")
+        new = self.move("Pieces")
+        self.assertEqual(self.links(self.paths["Cart"]), ["Pieces/Wheel.FCStd"])
+        hub = os.path.join(new, "Hub.FCStd")
+        self.assertEqual(self.links(hub), ["Pieces/Wheel.FCStd", "Base.FCStd"])
+        self.assertEqual(v.PlainStore(os.path.join(new, "Wheel.FCStd")).count(), 1)
+
+    def test_another_place(self):
+        new = self.move("Old/Deep/Parts")
+        self.assertEqual(self.links(self.paths["Cart"]), ["Old/Deep/Parts/Wheel.FCStd"])
+        hub = os.path.join(new, "Hub.FCStd")
+        self.assertEqual(self.links(hub), ["Old/Deep/Parts/Wheel.FCStd", "Base.FCStd"])
+
+    @unittest.skipUnless(v.git_available(), "git is not installed")
+    def test_the_versions_in_git_go_along(self):
+        for name in ("Wheel", "Hub"):
+            v.store_for(self.paths[name], self.project).record("first " + name)
+        make_design(self.paths["Wheel"], bodies=2)  # (saved, its version cut off by a crash)
+        new = self.move("Pieces", True)
+        wheel = v.store_for(os.path.join(new, "Wheel.FCStd"), self.project)
+        self.assertEqual([x.description for x in wheel.versions()], ["first Wheel", v.UNRECORDED])
+        hub = v.store_for(os.path.join(new, "Hub.FCStd"), self.project)
+        self.assertEqual([x.description for x in hub.versions()], ["first Hub"])
+
+    def test_all_or_nothing(self):
+        before = self.everything()
+        write = v.write_design_xml
+
+        def refuse(path, xml):
+            if os.path.basename(path) == "Cart.FCStd":
+                raise PermissionError(13, "held by another program")
+            write(path, xml)
+
+        with mock.patch.object(v, "write_design_xml", refuse), self.assertRaises(v.StoreError) as c:
+            v.move_tree(self.parts, os.path.join(self.project, "a", "Parts"), self.project)
+        self.assertIn("Cart", str(c.exception))
+        self.assertEqual(sorted(self.everything()), sorted(before))
+        self.assertEqual(self.links(self.paths["Hub"]), ["Parts/Wheel.FCStd", "Base.FCStd"])
+        self.assertEqual(self.links(self.paths["Cart"]), ["Parts/Wheel.FCStd"])
+
+    def test_a_name_that_is_taken(self):
+        os.makedirs(os.path.join(self.project, "Old"))
+        with self.assertRaises(v.StoreError):
+            v.move_tree(self.parts, os.path.join(self.project, "Old"), self.project)
+        self.assertTrue(os.path.isdir(self.parts))
+
+    def test_two_hundred_designs_are_read_once_each(self):
+        for i in range(200):
+            make_design(os.path.join(self.parts, "P%d.FCStd" % i))
+        with mock.patch.object(v, "read_design_xml", side_effect=v.read_design_xml) as read:
+            v.move_tree(self.parts, os.path.join(self.project, "Many"), self.project)
+        self.assertEqual(read.call_count, 204)
