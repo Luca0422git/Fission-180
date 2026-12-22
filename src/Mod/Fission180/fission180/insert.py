@@ -783,10 +783,14 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
     original = mesh
     if fit is None:
         fit = method in ("Prismatic", "Organic")
-    first = None
+    first, hopeless = None, False
     tried = fit and method == "Prismatic" and mesh.CountFacets >= FIT_FIRST and mesh.countComponents() == 1
     if tried:
         first = _fitted_solid(mesh)
+        from . import mesh_fit
+
+        # (nothing round in it: the same mesh without its crossings has nothing round either)
+        hopeless = first is None and bool((mesh_fit.STATE["last"] or {}).get("hardly_round"))
         if first is not None and _crosses_nowhere(first):
             return first
         if first is None and fit == "only":
@@ -806,7 +810,7 @@ def _solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
             # folds; mesh_fit keeps a solid only when it is valid and of the mesh's volume)
             log("Convert Mesh: the crossings are only folds of the noise; fitting the mesh as it came")
             fitted = _fitted_solid(original, method == "Organic")
-        if fitted is None and not (tried and mesh is original):
+        if fitted is None and not hopeless and not (tried and mesh is original):
             fitted = _fitted_solid(mesh, method == "Organic")
         if fitted is not None:
             return fitted

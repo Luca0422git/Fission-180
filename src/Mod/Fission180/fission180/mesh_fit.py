@@ -27,6 +27,8 @@ PROGRESS_FROM = 8000  # triangles: a mesh this big shows the progress window wit
 STATE = {"last": None, "windows": 0, "cancelled": False}  # what the tests look at
 MAX_REBUILDS = 10  # times a solid is built again with the regions that spoiled it as triangles
 BIG_SHARE = 0.1  # of the part's area: a region this big is not given back to its triangles
+MANY_FACES = 5000  # to build: so many only for more round area than HARDLY_ROUND of the part
+HARDLY_ROUND = 0.005
 AREA_SLACK = 0.06  # a fitted face's area may be this share off its triangles' (and the noise's)
 # the face fixer's repairs that would take loops out of a round face (a small inner loop, a
 # loop it reads as the wrong way round): the loops are given as the mesh has them
@@ -645,6 +647,10 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
     if not any(k != "plane" for k in kinds):
         stats["why"] = "no round area found"
         return None, stats
+    if _hardly_round(m, region, models):
+        stats.update(why="next to nothing of it is round", hardly_round=True)
+        log("Convert Mesh: thousands of faces and next to nothing round: flat faces instead")
+        return None, stats
     models = beside(lambda _progress: fc.tidy(m, region, models, tol), progress)
     points = list(map(tuple, points.tolist()))
     # built; a region whose face cannot be made, does not close with the others or spoils
@@ -694,6 +700,19 @@ def solid(mesh, tolerance=None, progress=None, organic=False):
         )
     )
     return out, stats
+
+
+def _hardly_round(m, region, models):
+    """Whether thousands of faces would be sewn for a few round ones that are only chance (a free
+    form reduced to 21,742 triangles: 16,443 faces, 13 round ones with 0.0 % of its area; over
+    4 minutes for each try, the flat faces take 20 s)."""
+    import numpy as np
+
+    areas = np.bincount(region, weights=m.area, minlength=len(models))
+    if np.count_nonzero(np.bincount(region)) <= MANY_FACES:
+        return False
+    round_ = sum(areas[r] for r, one in enumerate(models) if one is not None and one["kind"] != "plane")
+    return round_ < HARDLY_ROUND * areas.sum()
 
 
 def _scan(points, facets, progress, stats):
