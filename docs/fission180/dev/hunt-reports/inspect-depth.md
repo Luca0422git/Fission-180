@@ -98,20 +98,21 @@ Branch `parity/loft-surface` (second list; the first is `loft-surface.md`).
 
 ## Tests run
 
-With `origin/develop` as it is now (nothing newer to merge), on 9d1f2b70:
+On c618022b, with `origin/develop` f314a62a merged in (343 commits; conflicts in `ai/ops/inspect_ops.py` and
+`Fission180Tests/docs/tool_results.json`):
 
-- golden: "golden summary: {'pass': 720, 'xfail': 2}" (the two expected failures are old ones)
-- 42 scenarios that use the INSPECT panel, one by one: "all passed"
-- headless: "1102 calls, 0 failed", "docs summary: 259 items, 3 failed", "agent summary: 81 checks, 0 failed",
-  "rebuild summary: 6 parts, 178 checks, 0 failed", "rebuild-mcp summary: 15 checks, 0 failed", "recognize
-  summary: 71 parts, 0 failed". The 3 were recorded answers of the AI's Measure and tool list; recorded again
-  (`Fission180Tests/docs/tool_results.json`), and those examples pass.
-- unit: "Ran 7062 tests in 2471.888s, FAILED (failures=5, skipped=25)": all five are generated files that are out
-  of date, which the parent makes. Two of them pass again since the Measure text was shortened.
-
-After that only the measuring of mesh bodies got faster and the AI's Measure text shorter. Run again for it:
-`inspect_depth_check` ("inspect depth done 139", none bad), the scenarios and unit tests that use Measure or the
-AI's tool list. The whole suites were not run again.
+- golden: "golden summary: {'pass': 726, 'xfail': 2}" (the two expected failures are old ones)
+- `inspect_depth_check`: "inspect depth done 139", none bad
+- 22 scenarios of INSPECT, Loft and Patch: "all passed". Before the merge all 42 that use INSPECT passed.
+- unit: "Ran 7497 tests in 1249 s", 8 failures, none from this branch's code:
+  - `test_ai_docs_contract` (2) and `test_parity` (1): generated files, made by the parent after the merge.
+  - `test_exchange_formats` (2), `test_left_geometry` (1), `test_advice_readings` (1): **plain `develop` fails
+    the same four, in the same way.** `test_advice_readings` only counts 32 checks where it expects 26.
+  - `test_mechanism` (1): a move took 67 ms, allowed 60, while three suites ran at once. Passes by itself.
+- headless: "1137 calls, 3 failed", "docs summary: 271 items, 27 failed", "agent summary: 212 checks, 5 failed",
+  rebuild, rebuild-mcp and recognize 0 failed. **Plain `develop` has every one of these failures**, and one more
+  (the tool list's example, recorded again here). Most docs failures are recorded answers that are out of date;
+  `sketch_autoconstrain` and the agent's plane on a sketched line look like real ones.
 
 ## Change list
 
