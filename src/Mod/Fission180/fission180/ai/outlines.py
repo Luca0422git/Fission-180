@@ -8,8 +8,6 @@ import math
 import re
 
 import FreeCAD as App
-import Part
-import Sketcher
 
 from . import outline_core
 
@@ -52,6 +50,8 @@ def _place(kind, k):
 
 def _curve(geo):
     """A curve as outline_core reads it, or None."""
+    import Part
+
     if isinstance(geo, Part.LineSegment):
         return ("line", _p(geo.StartPoint), _p(geo.EndPoint))
     if isinstance(geo, Part.ArcOfCircle):
@@ -126,6 +126,8 @@ def _put(sketch, pairs, moved=MOVED, tries=4):
 
 def _constraint(item, where):
     """The Sketcher constraint of a plan's item; where: outline curve -> sketch curve."""
+
+    import Sketcher
 
     def at(i):
         return where[i] if i >= 0 else i
@@ -245,6 +247,8 @@ def _measured(sketch, c):
 
 
 def _with_value(c, value):
+    import Sketcher
+
     if c.Type in ("Radius", "Diameter"):
         return Sketcher.Constraint(c.Type, c.First, value)
     if c.Type != "Distance" and value < 0:  # (the other way round now)
@@ -306,6 +310,9 @@ def define(sketch, indexes, name, measure="sizes", given=None, notes=None):
 def polygon(sketch, first, sides, name):
     """A regular polygon just drawn (its sides from curve `first`, corners joined): on a
     construction circle, sides equal, <name>.radius, .x and .y."""
+    import Part
+    import Sketcher
+
     corners = [sketch.Geometry[first + i].StartPoint for i in range(sides)]
     cx = sum(p.x for p in corners) / sides
     cy = sum(p.y for p in corners) / sides
@@ -338,6 +345,8 @@ def polygon(sketch, first, sides, name):
 
 
 def _centre(curve, cx, cy, name):
+    import Sketcher
+
     if math.hypot(cx, cy) < 1e-7:
         return [(Sketcher.Constraint("Coincident", curve, 3, -1, 1), None)]
     return [
@@ -349,6 +358,9 @@ def _centre(curve, cx, cy, name):
 def ellipse(sketch, curve, cx, cy, major, minor, name):
     """An ellipse just drawn: its axes shown (construction), <name>.major and .minor (its
     radii), .x and .y."""
+    import Part
+    import Sketcher
+
     before = len(sketch.Geometry)
     sketch.exposeInternalGeometry(curve)
     lines = [
@@ -373,6 +385,8 @@ def ellipse(sketch, curve, cx, cy, major, minor, name):
 
 def hold(sketch, curve):
     """A free curve no dimension describes (a spline) held as drawn, as Fusion's Fix."""
+    import Sketcher
+
     return _put(sketch, [(Sketcher.Constraint("Block", curve), None)]) is not None
 
 
