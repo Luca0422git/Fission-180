@@ -1007,7 +1007,7 @@ code (no handle). Done: unit `test_sketch_spline_handle`, scenario `sketch_splin
 | 2-Tangent / 3-Tangent Circle tangent to arcs and circles | Lines only (Fusion's 3-Tangent Circle is lines only too: Forum) |
 | Guides (inference) for the width click of the slots and the 3-Point Rectangle, the conic's rho | Not built (as for FreeCAD's tools above) |
 | Fusion's constraint glyph look | FreeCAD's glyphs, recoloured (no red) |
-| 3D Sketch: the manipulator's rotation handles (turn the drawing plane), the plane cycled by a key | Not built: click the manipulator's plane, or type the angle and the rise of a line |
+| 3D Sketch: the manipulator's rotation handles (turn the drawing plane), the plane cycled by a key | Drag one of the manipulator's three balls: 5 degrees a step, a click straightens (**Guess**); no key cycles the plane |
 | 3D Sketch: a spline whose points all lie on the sketch plane, drawn with the box checked, is a curve of the sketch | It is a 3D curve (no profile); turn 3D Sketch off for a flat spline (lines on the plane are sketch lines) |
 | Sketch double-click chain for curves touching across line types | The chain keeps to the clicked curve's line type (Guess) |
 | Shift to show hidden midpoints | Every midpoint is offered (no hidden ones) |

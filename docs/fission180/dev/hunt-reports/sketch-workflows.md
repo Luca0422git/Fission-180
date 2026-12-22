@@ -7,10 +7,12 @@ run). Then the speed of sketches with 200, 500 and 1000 curves.
 ## Next
 
 1. Finish Sketch at 1000 curves (4 s) is FreeCAD's own solve and rebuild: needs a full build.
-2. How far apart Fusion draws its grid lines is still not confirmed. A click goes to the nearest
+2. Not confirmed, left as it is: how far apart Fusion draws its grid lines. A click goes to the nearest
    crossing, on ours up to about 40 pixels away: the largest gap left between what was meant and
    what came (the gasket's holes are not evenly spaced, the spanner's handle is 20 wide, not 12).
-3. The preview of an Extrude of a 1000 pole outline still takes 20 to 40 s (the surfboard's fin); not looked into.
+3. Fixed 2026-12-22: Extrude of a 1000 pole outline measured a slice of it in 13 s, four times over,
+   to choose Join or Cut. 0.2 s now, same answers (`extrude_bodies._light_face`). Making the
+   body itself (about 15 s for the surfboard's fin) is FreeCAD's boolean: needs a full build.
 4. For the merge: `tools/fission180/parity.py`, THEN `tools/fission180/make_ai_docs.py`.
 
 ## The twelve
