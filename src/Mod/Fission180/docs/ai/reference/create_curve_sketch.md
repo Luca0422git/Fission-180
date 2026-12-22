@@ -47,7 +47,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Sketch of curves on XZ. Its id is 'Sketch1'. No solid body yet.
+Done: AI: Sketch of curves on XZ. Its id is 'Sketch1': no closed area, not fully constrained. No solid body yet.
 ```
 
 ## More argument examples

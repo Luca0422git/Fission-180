@@ -9,6 +9,7 @@ tests compare them with the golden models). Pure Python.
 """
 
 import copy
+import re
 
 from . import kit
 from .kit import (
@@ -204,11 +205,8 @@ def check_geometry(geometry, problems, path="geometry"):
             if not kit.apart(value[:2], value[2:4]):
                 problems.append("%s.slot needs two different centre points" % where)
         if kind == "ellipse" and len(value) == 4:
-            if value[3] <= kit.TINY or value[2] < value[3]:
-                problems.append(
-                    "%s.ellipse: the minor radius must be above 0 and the major radius (along "
-                    "x) the larger" % where
-                )
+            if min(value[2:]) <= kit.TINY:  # (taller than wide is fine: ops/core.py turns it)
+                problems.append("%s.ellipse: both radii must be above 0" % where)
 
 
 def _check_segment(seg, where, problems):
@@ -581,6 +579,20 @@ def _extra_shell(args, problems):
 
 
 def _extra_set_parameter(args, problems):
+    many = args.get("parameters")
+    if many is None:
+        problems.extend("%s is missing" % key for key in ("name", "value") if key not in args)
+    elif isinstance(many, dict):
+        if not many or any(k in args for k in ("name", "value", "unit", "comment")):
+            problems.append("give name and value for one, or parameters {name: value} for several")
+        for name, value in many.items():
+            if not kit.NAME.match(name):
+                problems.append(
+                    "parameters.%s: a name must start with a letter and use only letters, digits "
+                    "and _" % name
+                )
+            if not (is_type(value, "number") or (isinstance(value, str) and value.strip())):
+                problems.append("parameters.%s must be a number or a formula" % name)
     name = args.get("name")
     if isinstance(name, str) and not kit.NAME.match(name):
         problems.append("name must start with a letter and use only letters, digits and _")
@@ -877,7 +889,25 @@ def _steps_shell(a, step_id):
     return [step]
 
 
+def _parameter_order(values):
+    """The names in an order where a formula comes after the parameters it uses."""
+    left, out = list(values), []
+    while left:
+        words = {n: set(re.findall(r"[A-Za-z_]\w*", str(values[n]))) - {n} for n in left}
+        ready = [n for n in left if not words[n] & set(left)] or left[:1]
+        out.append(ready[0])
+        left.remove(ready[0])
+    return out
+
+
 def _steps_set_parameter(a, step_id):
+    if "parameters" in a:
+        names = _parameter_order(a["parameters"])
+        steps = [{"op": "parameter", "name": n, "value": a["parameters"][n]} for n in names]
+        for step in steps[:-1]:
+            step["several"] = "more"  # (the design is computed once, after the last)
+        steps[-1]["several"] = "last"
+        return steps
     step = {"op": "parameter", "name": a["name"], "value": a["value"]}
     if "unit" in a:
         step["unit"] = a["unit"]
@@ -914,6 +944,9 @@ def _title_pattern(a):
 def _title_parameter(a):
     if "name" in a and "value" in a:
         return "AI: Parameter %s = %s" % (a["name"], a["value"])
+    if isinstance(a.get("parameters"), dict):
+        rows = ["%s = %s" % item for item in a["parameters"].items()]
+        return "AI: Parameters " + ", ".join(rows[:4]) + (", ..." if len(rows) > 4 else "")
     return "AI: Parameter"
 
 
@@ -1483,8 +1516,8 @@ define(
             "value": {"type": ["number", "string"]},
             "unit": {"type": "string", "default": "mm"},
             "comment": string("a note shown in Change Parameters"),
+            "parameters": kit.free_object('several at once: {"width": 80, "gap": "width / 4"}'),
         },
-        ["name", "value"],
     ),
     ops=["parameter"],
     steps=_steps_set_parameter,
@@ -1495,7 +1528,8 @@ define(
     core=True,
     own_id=False,
     examples=[
-        example({"name": "width", "value": "depth * 2", "unit": "mm"}, "width follows depth")
+        example({"name": "width", "value": "depth * 2", "unit": "mm"}, "width follows depth"),
+        example({"parameters": {"wall": 3, "gap": "wall / 4"}}, "several in one Undo step"),
     ],
 )
 define(

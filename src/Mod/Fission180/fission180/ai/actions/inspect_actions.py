@@ -4,7 +4,7 @@ properties, centre of mass, interference, section analysis, the material librari
 and the tool list. Built on Fission 180's own INSPECT code (measure.py, analysis.py,
 section.py, material.py)."""
 
-from .. import bridge_core, catalog, geometry_facts, reply
+from .. import bridge_core, catalog, executor, geometry_facts, reply, step_words
 from ..executor import UserError, json_result, state
 from . import action
 
@@ -95,7 +95,8 @@ def get_design(ctx, args):
             "label": body.Label,
             "volume_mm3": round(geometry_facts.volume(shape), 6),
             "area_mm2": round(geometry_facts.area(shape), 6),
-            "bbox_mm": _bbox(geometry_facts.tight_box(shape)),
+            # (where it stands in the design, as inspect_design: also in a moved component)
+            "bbox_mm": _bbox(geometry_facts.placed_box(shape, executor._place_of(body))),
             "solids": counts["solids"],
             "faces": counts["faces"],
             "tip": body.Tip.Name if body.Tip is not None else None,
@@ -142,11 +143,20 @@ def get_design(ctx, args):
             row = {
                 "id": item.name,
                 "label": obj.Label if obj is not None else item.label,
-                "type": obj.TypeId if obj is not None else item.type_id,
-                "name": item.display,
-                "state": item.state,
+                "type": (obj.TypeId if obj is not None else item.type_id).split("::")[-1],
             }
-            row = reply.usual(row, label=item.display, state="done")
+            if item.display != row["label"]:
+                row["name"] = item.display
+                if row["label"] == row["id"]:
+                    del row["label"]  # (FreeCAD's own: the name is what the person sees)
+            if item.state != "done":
+                row["state"] = item.state
+            what = step_words.row(obj) if obj is not None else ""
+            if what:
+                row["what"] = what
+            body = bodies.body_of(obj) if obj is not None and len(info["bodies"]) > 1 else None
+            if body is not None and body is not obj:
+                row["body"] = body.Label
             if item.suppressed:
                 row["suppressed"] = True
             if item.status != "ok":
@@ -203,18 +213,11 @@ def get_design(ctx, args):
         pass
     try:
         from ... import joints
+        from .assemble_actions import joint_facts
 
         found = joints.joints(doc)
         if found:
-            info["joints"] = [
-                {
-                    "id": j.Name,
-                    "label": j.Label,
-                    "type": joints.fusion_type(j),
-                    "value": [_round(v) for v in joints.value(j)],
-                }
-                for j in found
-            ]
+            info["joints"] = [dict({"id": j.Name, "label": j.Label}, **joint_facts(j)) for j in found]
     except Exception:
         pass
     datums = [

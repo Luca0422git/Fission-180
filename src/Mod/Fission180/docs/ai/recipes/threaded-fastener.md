@@ -58,7 +58,7 @@ nothing in the solid: only drawings and the timeline know it). `full_length: fal
    "expect": {"contains": ["Done"]}},
   {"tool": "diff_design", "args": {"since": "last_change"},
    "expect": {"contains": ["volume"]}},
-  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true, "bodies.0.solids": 1}}}
+  {"tool": "check_design", "args": {}, "expect": {"json": {"ok": true}}}
 ]
 ```
 

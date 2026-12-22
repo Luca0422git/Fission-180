@@ -528,6 +528,16 @@ _JOINT_SIDE = obj(
 )
 
 
+_LIMITS = (("min", "lowest"), ("max", "highest"), ("rest", "where it settles"))
+JOINT_LIMITS = obj(
+    {
+        "angle": obj({k: angle(w) for k, w in _LIMITS}, description="how far it turns"),
+        "slide": obj({k: length(w) for k, w in _LIMITS}, description="how far it slides"),
+    },
+    description='how far it may move: {"angle": {"min": 0, "max": 180}}',
+)
+
+
 def _extra_joint(args, problems):
     for key in ("first", "second"):
         side = args.get(key)
@@ -567,6 +577,7 @@ define(
             "flip": boolean(default=False),
             "rotate": enum(["x", "y", "z"], "the rotation axis"),
             "slide": enum(["x", "y", "z"], "the slide axis"),
+            "limits": JOINT_LIMITS,
         },
         ["first", "second"],
     ),

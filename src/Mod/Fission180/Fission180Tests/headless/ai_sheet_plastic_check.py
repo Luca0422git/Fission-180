@@ -439,8 +439,7 @@ def case_boss_and_rules():
     _print(said.startswith("NOT checked: Lid"), "advice names the body it left out: %s" % said[:90])
     said = call("plastic_rule", {"rule": "ABS 2 mm"})  # (the lid's component is the active one)
     _print(data(said)["assigned_to"] == ["Lid"], "the rule goes to the active component")
-    facts = data(call("inspect_design"))  # (check_design's bodies have no material)
-    names = [b["material"] for b in facts["bodies"]]
+    names = [b["material"] for b in data(call("physical_properties"))["bodies"]]
     _print(names == ["ABS Plastic"] * 2, "both halves are ABS: %s" % names)
     facts = data(call("design_advice", {"limit": 1}))
     _print(len(facts["bodies"]) == 2 and "not_checked" not in facts, "both halves are checked")

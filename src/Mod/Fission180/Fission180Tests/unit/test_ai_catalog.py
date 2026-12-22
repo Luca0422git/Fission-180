@@ -542,11 +542,11 @@ class Lists(unittest.TestCase):
         for t in catalog.TOOLS:
             ok = request({"name": t["name"], "arguments": t["examples"][0]["arguments"]})
             self.assertFalse(ok["result"]["isError"], t["name"])
-            bad = request({"name": t["name"], "arguments": {"colour": "red"}})
+            bad = request({"name": t["name"], "arguments": {"wibble": "red"}})
             self.assertTrue(bad["result"]["isError"], t["name"])  # (input validation errors
             text = bad["result"]["content"][0]["text"]  # are tool execution errors)
             self.assertIn("arguments are not right", text)
-            self.assertIn("colour is not a known argument", text)
+            self.assertIn("wibble is not a known argument", text)
         # Bad calls never reach Fission 180; the documentation tools are answered by the MCP
         # server itself (docs_core), so they never reach it either; nor does ask_person (the
         # AI app's own form, wave 8: mcp_core.LOCAL_TOOLS).

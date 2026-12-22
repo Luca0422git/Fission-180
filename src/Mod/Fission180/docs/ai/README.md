@@ -64,7 +64,7 @@ Fission 180's tests in real FreeCAD.
 
 ## Checking your own work
 
-Build one step at a time and check each step with numbers before trusting a picture:
+Check what you build with numbers before trusting a picture:
 [inspect_design](fission180://docs/reference/inspect_design.md) (every body, step and parameter, with a
 snapshot id), [diff_design](fission180://docs/reference/diff_design.md) (what changed since that snapshot,
 since `last_change` or since a step), [query_geometry](fission180://docs/reference/query_geometry.md) (the

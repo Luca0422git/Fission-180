@@ -2,7 +2,7 @@
 
 <!-- Generated from the tool catalogue (src/Mod/Fission180/fission180/ai/catalog) by tools/fission180/make_ai_docs.py: do not edit by hand. The unit test test_ai_docs_contract.py fails when this file and the catalogue differ. -->
 
-Fission 180 offers 227 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
+Fission 180 offers 228 tools to AI apps (through MCP, the built-in chat panel and the command line), listed here in the order tools/list gives them. All lengths are in millimetres (mm) and all angles in degrees. A length may also be given as a text with its unit, as a person types it ("1 1/2 in", "3/4 in", "38 mm"); a text without a unit is in the design's units (get_design: design_units). Every tool that changes the design is one undo step named "AI: ..."; errors come back as plain sentences. Each tool has a reference page (reference/<tool>.md: every argument, the answer, the errors and a complete example with its real answer); the resource fission180://tools has every schema as JSON.
 
 ## All tools
 
@@ -235,6 +235,7 @@ Fission 180 offers 227 tools to AI apps (through MCP, the built-in chat panel an
 | [`list_configurations`](fission180://docs/reference/list_configurations.md) | List configurations | Parameters | SOLID > CONFIGURE > Configuration Table | read-only | an open design |
 | [`edit_configurations`](fission180://docs/reference/edit_configurations.md) | Edit configurations | Parameters | SOLID > CONFIGURE > Create Configured Design, Configuration Table; browser > Switch Configuration | changes the design (one undo step) | an open design |
 | [`export_configurations`](fission180://docs/reference/export_configurations.md) | Export configurations | Import and export | SOLID > CONFIGURE > Export Configurations | writes files | an open design |
+| [`run_steps`](fission180://docs/reference/run_steps.md) | Run several steps | Timeline (history) | Several commands in a row, as one Undo step | changes the design (one undo step) | nothing |
 
 ## Help
 
@@ -422,6 +423,7 @@ Fission 180 offers 227 tools to AI apps (through MCP, the built-in chat panel an
 - [`group_steps`](fission180://docs/reference/group_steps.md): Group neighbouring timeline steps under one name (Fusion's timeline groups), or ungroup (ungroup: true with the group's id).
 - [`base_feature`](fission180://docs/reference/base_feature.md): Fusion's base feature: start: the bodies made next (new_body first, or a tool with operation new_body) are NOT recorded step by step; finish: each becomes one base feature in the timeline (no parameters to edit later).
 - [`compute_all`](fission180://docs/reference/compute_all.md): Compute every parameter and step of the design again from the start (Fusion's Compute All): after a design was opened with stale steps, or to find the steps that fail.
+- [`run_steps`](fission180://docs/reference/run_steps.md): Run several tools in one call, in order, as one Undo step: the way to build a part you have planned (sketch, extrude, holes, fillets, then check_design and render).
 
 ## Parameters
 
@@ -538,7 +540,7 @@ Fission 180 is a parametric CAD program (built on FreeCAD) that works like Autod
 
 ### approach
 
-Before you build (any job bigger than one step): 1. Call plan_approach with the person's words and the body, mesh or drawing it is about: it reads the design and answers the route (the tools in order, the cheapest that does the job), the questions to ask first and what is slow. 2. Ask its open questions in one message, with their defaults (ask_person shows them as a form where the AI app can; otherwise ask in your reply), and wait. Never ask what you can measure or read (sizes, units, what the design has: inspect_design, measure). 3. Before a step that takes minutes (a big study, a big mesh), say how long it will take. Then build one step at a time. Pick the cheapest tool that does the job: a mesh becomes a solid with convert_mesh in one call (never copy it facet by facet into sketches); repeated features are drawn in one sketch and made in one call, or made once and patterned; holes with hole, threads with thread, screws with insert_hardware; change what exists with edit_step or set_model_parameter instead of building it again; name the key sizes with set_parameter. On big parts (thousands of faces) each check takes seconds: read the numbers every answer gives before calling another check.
+Before you build (any job bigger than one step): 1. Call plan_approach with the person's words and the body, mesh or drawing it is about: it reads the design and answers the route (the tools in order, the cheapest that does the job), the questions to ask first and what is slow. 2. Ask its open questions in one message, with their defaults (ask_person shows them as a form where the AI app can; otherwise ask in your reply), and wait. Never ask what you can measure or read (sizes, units, what the design has: inspect_design, measure). 3. Before a step that takes minutes (a big study, a big mesh), say how long it will take. Then build: run_steps takes the steps you already know in one call (one undo step; it says which one failed). Pick the cheapest tool that does the job: a mesh becomes a solid with convert_mesh in one call (never copy it facet by facet into sketches); repeated features are drawn in one sketch and made in one call, or made once and patterned; holes with hole, threads with thread, screws with insert_hardware; change what exists with edit_step or set_model_parameter instead of building it again; name the key sizes with set_parameter. On big parts (thousands of faces) each check takes seconds: read the numbers every answer gives before calling another check.
 
 <a id="help-workspaces"></a>
 
@@ -568,6 +570,10 @@ A selector picks edges or faces by their geometry, the way a person would click 
 
   at: {"axis": "x" | "y" | "z", "value": "max" | "min" | a number in mm}, or a list of them: keeps the elements whose centre lies at the extreme (or at that coordinate) along the axis, among those the filters above kept; a list applies each condition in turn.
 
+  loop: "outer" or "inner" (edges, with on_faces): only the outside outline of those faces, or only the edges round the openings in them (a box's inner rim).
+
+  near: [x, y, z]: the one nearest to this point, among those the filters above kept (with count: that many).
+
   all: true: every edge or face (combine with nothing else except count).
 
   count: a whole number: the pick must contain exactly this many, or the tool fails instead of changing the wrong geometry. Always give it.
@@ -586,7 +592,7 @@ Degenerated edges (a point kept as an edge where a revolved curve meets its axis
 
 ### picks
 
-A pick is one of {"plane": "XY"|"XZ"|"YZ"}, {"axis": "X"|"Y"|"Z"}, {"origin": true}, {"face": face selector}, {"edge": edge selector}, {"vertex": [x, y, z]} (a corner of the part) or {"construct": id} (a construction plane, axis or point made earlier). Face and edge selectors must pick exactly one element of the current body.
+A pick is one of {"plane": "XY"|"XZ"|"YZ"}, {"axis": "X"|"Y"|"Z"}, {"origin": true}, {"face": face selector}, {"edge": edge selector}, {"vertex": [x, y, z]} (a corner of the part), {"construct": id} (a construction plane, axis or point made earlier) or {"sketch": id, "at": [x, y]} (the sketch curve or point there; at not needed for its one curve). Face and edge selectors must pick exactly one element of the current body.
 
 <a id="help-body_picks"></a>
 

@@ -534,7 +534,7 @@ class Chat:
                 "Not done: %s. Send the arguments again." % call["bad_args"], is_error=True
             )
         args = call.get("args") or {}
-        problems = tools_core.validate(name, args)
+        _read, problems = catalog.spellings.check(name, args, tools_core.validate)  # ("Top" is XY)
         if problems:
             self.log("%s: arguments refused (%s)" % (name, "; ".join(problems)))
             return _result("Not done: " + "; ".join(problems) + ".", is_error=True)

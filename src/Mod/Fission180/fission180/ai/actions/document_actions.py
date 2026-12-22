@@ -60,20 +60,28 @@ def _undo_redo(ctx, which):
     names = doc.UndoNames if which == "undo" else doc.RedoNames
     if not names:
         raise UserError("There is nothing to %s." % which)
-    getattr(doc, which)()
+    from ... import undo_groups
+
+    title, count = undo_groups.step(doc, which == "undo")
     _settle_after_undo(doc)
     ctx.host.after_change(doc)
     mark_modified(doc)
-    return bridge_core.result("%s: %s. %s" % (which.capitalize(), names[0], summary(doc)))
+    if count > 1:
+        title += " (%d steps)" % count
+    return bridge_core.result("%s: %s. %s" % (which.capitalize(), title, summary(doc)))
 
 
 def _settle_after_undo(doc):
     """What the timeline does after Ctrl+Z / Ctrl+Y (timeline_ui.after_undo): no rebuild
     when FreeCAD already put back every shape built from the values it restored (undo_fast,
     whose ledger the window keeps), else the design is rebuilt the Fusion way."""
-    from ... import timeline_ops, undo_fast
+    from ... import timeline_ops, undo_fast, undo_links
 
     try:
+        # (FreeCAD forgets what a formula follows on undo + redo; the window links it again
+        # from a timer, without a window nothing did: the next set_parameter changed nothing
+        # and said "Done", 2026-12-22)
+        undo_links.relink(doc)
         stale = bool(undo_fast.touched(doc))  # (the objects timeline_ui.after_undo looks at)
         if not stale or undo_fast.settle_without_rebuild(doc):
             return

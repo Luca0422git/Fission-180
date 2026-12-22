@@ -56,7 +56,7 @@ import FreeCAD as App
 import Part
 
 from . import selectors, step_rules
-from .core import _PLANE_ROLE, Builder, BuildError
+from .core import _PLANE_ROLE, Builder, BuildError, not_a_sketch
 
 SWEEP_KEYS = (
     "type",
@@ -124,7 +124,7 @@ def op_sf_curves(self, step):
 def _sketch(builder, name, where):
     sketch = builder.objects.get(name)
     if sketch is None or builder.ops.get(name) not in ("sketch", "sf_curves"):
-        raise BuildError("%s: %r is not a sketch step" % (where, name))
+        raise not_a_sketch(name, sketch is not None, where)
     return sketch
 
 
