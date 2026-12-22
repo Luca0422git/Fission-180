@@ -443,6 +443,181 @@ def flange_in_a_notch():
     _near("a tab narrower than the relief is not cut off", _shape().BoundBox.YMax, 60)
 
 
+def hem_in_a_notch():
+    """A hem beside sheet that stays was joined to it along its bend, as a flange once was."""
+    _sheet((0, 0), (100, 0), (100, 60), (60, 60), (60, 40), (0, 40))
+    _call("hem", edges=[[30, 40, 1]], type="open", length=4, gap=0.5)
+    # the bend, half a turn at 0.25 to 1.25 mm, lies in the 1.25 mm before the edge
+    plain = 4800 + 60 * (math.pi * 0.75 + 4 - 2 * 1.25)
+    # round relief 1 wide, 0.5 past the bend, along the whole bend as it lies flat (+ 0.01)
+    relief = 0.5 + math.pi * (0.25 + 0.44) + 0.01 - 0.5 + math.pi / 8
+    _near("a hem beside standing sheet is cut free of it", _shape().Volume, plain - relief)
+    flat = _flat()
+    _print(flat is not None and _outline() == 6 + 8,
+           "...with a line to cut along: %s edges (6 without)" % (flat and _outline()))
+
+
+def one_boss_on_a_big_plate():
+    """A boss smaller than a five hundredth of the plate was left out of the flat pattern
+    without a word."""
+    for what, radius, height in (("6 mm wide", 3, 2), ("1 mm wide, 0.3 mm high", 0.5, 0.3)):
+        _call("new_design")
+        _sheet((0, 0), (300, 0), (300, 200), (0, 200))
+        _call("extrude", distance=height, operation="join",
+              profile=_sketch({"circle": [100, 100, radius]}, offset=1))
+        _near("a boss %s on a big plate" % what, _shape().Volume - 60000,
+              math.pi * radius**2 * height)
+        _print(_flat() is None and "stands on the sheet" in _state["text"],
+               "...is told, not left out of the flat pattern: %s" % _state["text"][:90])
+
+
+def saved_before_the_reliefs():
+    """A design saved before flanges and hems got a relief beside standing sheet: its next
+    recompute, whatever for, cut into the part. It keeps its shape, that is said once, and
+    editing the flange brings it up to date."""
+    import FreeCAD as App
+
+    from fission180 import sheetmetal_since as since
+
+    said, log = [], since.log
+    since.log = said.append
+
+    def reopened():
+        path = os.path.join(tempfile.mkdtemp(prefix="sm_since_"), "saved.FCStd")
+        _doc().saveAs(path)
+        App.closeDocument(_doc().Name)
+        App.openDocument(path)
+        steps = [o for o in _doc().Objects if o.Name.startswith(("Flange", "Hem"))][1:]
+        for step in steps:
+            step.touch()
+        _doc().recompute()
+        return steps
+
+    try:
+        _sheet((0, 0), (100, 0), (100, 60), (60, 60), (60, 100), (0, 100))
+        _edge((80, 60, 1), height=20)
+        folded = _shape().Volume
+        _near("a flange in an L", reopened() and _shape().Volume, folded)
+        _print(not said, "...saved and opened again: nothing to say")
+        for step in _doc().Objects:
+            if since.PROP in step.PropertiesList:
+                step.removeProperty(since.PROP)  # (as a design saved before has it)
+        relief = 0.5 + _allowance() + 0.01 - 0.5 + math.pi / 8
+        reopened()
+        _near("...from before the reliefs: as it was", _shape().Volume, folded + relief)
+        _print(len(said) == 1 and "earlier version" in said[0], "...said once: %s" % said)
+        reopened()
+        _near("...and the next time", _shape().Volume, folded + relief)
+        _print(len(said) == 1, "...not said again: %d" % len(said))
+        step = [o for o in _doc().Objects if o.Name.startswith("Flange")][1]
+        _call("edit_step", step=step.Name, set={"height": 25})
+        _near("...edited: with its relief", _shape().Volume, folded + 40 * 5)
+        _print(_errors() == [], "...no step is red")
+    finally:
+        since.log = log
+
+
+def many_flanges_at_once():
+    """Four walls of a box took 3 s and twenty tabs 2 s: the same corner was worked out four
+    times, and every pair of tabs was intersected. The tools of a corner are kept now; the box
+    must be the one it was."""
+    from fission180 import sheetmetal_relief as relief
+
+    _sheet((0, 0), (200, 0), (200, 120), (0, 120))
+    before = set(relief._KEPT)
+    _edge((100, 0, 1), (100, 120, 1), (0, 60, 1), (200, 60, 1), height=20)
+    made = len(set(relief._KEPT) - before)
+    _print(made <= 1, "the four corners of a box are worked out once: %d" % made)
+    _near("...and all four are cut", _shape().Volume, 36162.045, 0.01)
+    corners = []
+    for x, y in ((0, 0), (200, 0), (0, 120), (200, 120)):
+        import FreeCAD as App
+        import Part
+
+        box = Part.makeBox(8, 8, 30, App.Vector(x - 4, y - 4, -2))
+        corners.append(_shape().common(box).Volume)
+    _print(max(corners) - min(corners) < 1e-3,
+           "...the same way: %s" % [round(v, 4) for v in corners])
+    _print(_shape().isValid() and _flat() is not None, "...a solid that lies flat")
+
+
+def every_face_free_form():
+    """Some CAD programs write a STEP file with every face a free-form surface: no flat wall and
+    no bend was found in it."""
+    import Part
+
+    def parts():
+        hole = {"circle": [40, 20, 5]}
+        for name, edges, bends in (
+                ("one flange", [(40, 0, 1)], 1), ("two walls that meet", [(40, 0, 1), (0, 20, 1)], 2)):
+            _call("new_design")
+            _call("flange", kind="base", profile=_sketch({"rect": [0, 0, 80, 40]}, hole))
+            _edge(*edges, height=15)
+            yield name, _shape().copy(), bends
+        _call("new_design")
+        _call("flange", kind="base", profile=_sketch({"rect": [0, 0, 80, 40]}, hole))
+        _call("hem", edges=[[40, 0, 1]], type="open", length=4, gap=0.5)
+        yield "a hem", _shape().copy(), 1
+
+    for name, shape, bends in parts():
+        path = os.path.join(tempfile.mkdtemp(prefix="sm_step_"), "part.step")
+        shape.toNurbs().exportStep(path)
+        kinds = {f.Surface.__class__.__name__ for f in Part.read(path).Faces}
+        _call("new_design")
+        _call("import_file", path=path)
+        body = [o for o in _doc().Objects if o.TypeId == "PartDesign::Body" and o.Shape.Solids][0]
+        _call("activate", target=body.Name)
+        done = _call("convert_to_sheet_metal", face=BOTTOM)
+        _print(done is not None and kinds == {"BSplineSurface"},
+               "%s, all free-form surfaces, is made sheet metal: %s" % (name, _state["text"][:120]))
+        _near("...the same part", body.Shape.Volume, shape.Volume)
+        flat = _flat()
+        _print(flat is not None and flat[2] == bends, "...it lies flat: %s" % (flat,))
+        from fission180 import flatpattern
+
+        pattern = flatpattern.all_of(_doc())
+        inside = flatpattern.dxf_entities(pattern[0])[1] if pattern else []
+        _print([e[0] for e in inside] == ["circle"], "...its hole a circle in the DXF: %s" % inside)
+
+
+def mirrored_component():
+    """The other hand of a sheet metal component was no sheet metal."""
+    from fission180 import component_pattern, components, flatpattern, pattern, sheetmetal
+
+    profile = _sketch({"polyline": [[0, 0], [80, 0], [80, 40], [50, 40], [50, 30], [0, 30]]})
+    _call("flange", kind="base", profile=profile, operation="new_component")
+    _edge((40, 0, 1), height=15)
+    _edge((80, 20, 1), height=25, angle=60)
+    doc = _doc()
+    source = components.list_components(doc)[0]
+    plane = [o for o in doc.Objects if getattr(o, "Role", "") == "YZ_Plane"][0]
+    step = component_pattern.build("mirror", pattern.with_defaults(
+        {"pattern_type": "components", "objects": [(source, "")], "plane": (plane, "")}))
+    doc.recompute()
+    flats = []
+    for part in [source] + component_pattern.copies(step):
+        body = [b for b in components.bodies_in(doc, part, True) if b.Shape.Solids][0]
+        _print(sheetmetal.is_sheet_metal_body(body), "%s is sheet metal" % part.Label)
+        shape = body.Shape
+        face = next("Face%d" % (i + 1) for i, f in enumerate(shape.Faces)
+                    if f.CenterOfMass.z < 1e-6 and f.Area > 1000)
+        try:
+            flats.append(flatpattern.create(body, face))
+        except Exception as exc:
+            _print(False, "...it does not lie flat: %s" % exc)
+    doc.recompute()
+    _print(len(flats) == 2 and abs(flats[0].Shape.Volume - flats[1].Shape.Volume) < 1e-6,
+           "...both lie flat, the same size")
+    if len(flats) == 2:
+        # (each flat pattern lies along its own first edge: turned over in x or in y)
+        off = [f.Shape.Solids[0].CenterOfMass - f.Shape.BoundBox.Center for f in flats]
+        turned = [abs(off[0][k] + off[1][k]) < 1e-6 < abs(off[0][k]) for k in (0, 1)]
+        same = [abs(off[0][k] - off[1][k]) < 1e-6 for k in (0, 1)]
+        _print(turned in ([True, False], [False, True]) and same == [not t for t in turned],
+               "...one the other way round: %s" % (off,))
+    _print(_errors() == [], "...no step is red")
+
+
 def two_radii_converted():
     """A second part converted, as thick as the first but bent tighter, took its rule over."""
     from fission180 import sheetmetal
@@ -468,8 +643,9 @@ def two_radii_converted():
 
 CASES = [corner_closure_picks, steps_in_between, trimmed_edge_again, its_own_wall_gone,
          copies_are_sheet_metal, pockets_in_the_flat, pocket_unfolded_and_refolded,
-         plate_of_holes, why_it_is_no_sheet, flange_in_a_notch,
-         two_radii_converted]
+         plate_of_holes, why_it_is_no_sheet, flange_in_a_notch, hem_in_a_notch,
+         one_boss_on_a_big_plate, saved_before_the_reliefs, many_flanges_at_once,
+         every_face_free_form, mirrored_component, two_radii_converted]
 
 
 def main():

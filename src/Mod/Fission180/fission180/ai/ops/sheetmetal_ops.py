@@ -101,10 +101,16 @@ def _edge_refs(builder, step, where):
 
     tip = builder._tip()
     refs = []
+    edges = [(edge, edge.BoundBox) for edge in tip.Shape.Edges]
+    for _edge, box in edges:
+        box.enlarge(1e-3)
     for point in step["edges"]:
-        vertex = Part.Vertex(App.Vector(*[float(c) for c in point]))
+        at = App.Vector(*[float(c) for c in point])
+        vertex = Part.Vertex(at)
         best = None
-        for i, edge in enumerate(tip.Shape.Edges, 1):
+        for i, (edge, box) in enumerate(edges, 1):
+            if not box.isInside(at):
+                continue
             if edge.distToShape(vertex)[0] < 1e-4 and edge_kind.is_line(edge):
                 best = "Edge%d" % i
                 break

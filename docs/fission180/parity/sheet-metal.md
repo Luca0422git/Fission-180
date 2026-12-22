@@ -255,15 +255,28 @@ Checked by `Fission180Tests/headless/sheet_metal_tab_check.py`:
 
 - **Bend relief beside sheet that stays.** A flange that runs to an end of its edge where the
   sheet goes on beside it (an L's inside corner, a notch) gets the rule's bend relief there
-  (`sheetmetal_form._side_reliefs`), along the whole bend; edge flanges and contour flanges on
-  an edge, not hems. Not where two flanges meet (mitred), nor where the relief would cut a
-  narrow tab off. A saved design gets them at its next recompute. How Fusion shapes this one
-  relief is not confirmed.
+  (`sheetmetal_form._side_reliefs`), along the whole bend; edge flanges, contour flanges on an
+  edge and hems. Not where two flanges meet (mitred), nor where the relief would cut a narrow
+  tab off. How Fusion shapes this one relief is not confirmed.
+- **Saved designs keep their shape.** A flange or hem carries the rules it was made by
+  (`sheetmetal_since.py`, a hidden number). One from a file without it goes on without that
+  relief, Fission 180 says so once, and editing the step (dialog or AI) adds the relief. That
+  Fusion's own steps keep the version that made them is from general knowledge: three searches
+  did not confirm it. **A later change of what a saved flange or hem builds goes the same way.**
 - **Steps keep their edges.** Deleting a step (a hole, say) between a flange and a later sheet
   metal step turned the later one red, suppressing it suppressed the later one too, and the
   later one could not be moved before it, though its edges are the first flange's. The timeline
-  now finds the step that really made a picked edge or face (`timeline_ops._makers`) for the
-  sheet metal steps, and picks are found again by their place.
+  now finds the step that really made a picked edge or face (`step_makers.py`, for every
+  tool's picks), and picks are found again by their place.
 - **Copies are sheet metal.** Create Copy, a mirrored or patterned body and a piece of Split
   Body follow the first body's rule (`sheetmetal.follow_copied`): they take flanges and a flat
-  pattern. Before they were plain solids.
+  pattern. Before they were plain solids. A mirrored component too (its flat is the other hand).
+- **Something standing on the sheet is always told.** A boss under 0.2 % of the part's volume (6 mm
+  wide on 300 x 200 mm) was left out of the flat pattern without a word.
+- **STEP parts of free-form faces.** Some programs write every wall and bend as a B-spline
+  surface. Convert to Sheet Metal builds such a part again from planes and cylinders (within
+  1e-4 mm, `true_faces.py`) when it cannot be converted as it is; the DXF gets real circles.
+  Walls that are only nearly flat are still refused. The AI's type "plane", normal and parallel
+  take a flat free-form face.
+- **Many flanges at once.** The tools of a corner relief are worked out once and moved to the
+  corners like it; only flanges whose boxes meet are intersected.
