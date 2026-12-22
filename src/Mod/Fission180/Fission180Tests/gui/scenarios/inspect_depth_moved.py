@@ -14,6 +14,8 @@ mesh cube of 20 at x -40 .. -20, y 15 .. 35, z 0 .. 20.
      Plate, the Post and the mesh cube (20 x 20); the mesh is really cut on the screen
   E  the Post's component moved 5 along Y without a recompute, as a joint moves it: the cut goes
      along (y = 30), and so do the zebra stripes on the Post; Undo: both back
+  F  INSPECT > Interference: the two components clicked in the browser: their two bodies; the
+     Plate's component clicked again: only the Post left; again: both; Compute: no overlap
 """
 
 import FreeCAD as App
@@ -215,6 +217,40 @@ def undo():
     ins.undo()
 
 
+# -- F --------------------------------------------------------------------------------------------
+def f_start():
+    h.click_empty()
+    ins.menu("INSPECT", "Interference")
+
+
+def f_component(label):
+    def click_component():
+        from Fission180Tests.gui import timeline_input as ti
+
+        ti.click_row(label)
+
+    click_component.__name__ = "click_" + label
+    return click_component
+
+
+def f_picked(what, *names):
+    def check():
+        p = b.active_panel()
+        got = sorted(o.Name for o in getattr(p, "picked", []))
+        h.check(what, got == sorted(names), got)
+
+    return check
+
+
+def f_compute():
+    di.click(b.active_panel().compute)
+
+
+def f_none():
+    p = b.active_panel()
+    h.check("F nothing overlaps", p.computed and p.rows() == [], p.rows())
+
+
 h.run(
     "inspect_depth_moved",
     [
@@ -248,6 +284,16 @@ h.run(
         undo,
         cut_at("E Undo: back", 25.0),
         stripes_at("E Undo: the stripes too", 15),
+        f_start,
+        f_component("PlateComponent"),
+        f_component("PostComponent"),
+        f_picked("F both components' bodies", "Plate", "Post"),
+        f_component("PlateComponent"),
+        f_picked("F the Plate dropped", "Post"),
+        f_component("PlateComponent"),
+        f_picked("F and back", "Plate", "Post"),
+        f_compute,
+        f_none,
     ],
     paced_by="state",
 )

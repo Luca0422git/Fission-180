@@ -538,7 +538,112 @@ def interference_numbers():
     d.close()
 
 
+def saved_and_opened():
+    """Every analysis saved and opened again: the same values, picks and results, and still
+    following the model afterwards."""
+    import tempfile
+
+    from fission180 import analysis, section
+    from fission180 import surface_analysis as sa
+
+    d = Design()
+    a, b = d.body("A", block(), inside=False), d.body("B", block())
+    b.Placement = OUTER.multiply(INNER).inverse()  # (it stands on A, 5 along X)
+    b.Placement.Base = b.Placement.multVec(V(5, 0, 0))
+    d.doc.recompute()
+    com = analysis.make_com(d.doc, [a, b])
+    both = analysis.make_interference(d.doc, [a, b], True)
+    plane = [o for o in d.inner.Origin.OriginFeatures if o.Role == "XZ_Plane"][0]
+    cut = section.make(d.doc, (plane, ""), {"distance": 4, "x_angle": 15, "flip": True})
+    values = {
+        sa.ZEBRA: {"Repeats": 12, "Direction": "Horizontal"},
+        sa.DRAFT: {"DraftStart": 2, "DraftStop": 7, "PullDirection": (b, ["Face1"])},
+        sa.COMB: {"Density": 44, "CombScale": 2.5},
+        sa.CURVATURE_MAP: {"MapType": "Principal Maximum", "LimitRadius": 6},
+        sa.ISOCURVE: {"IsoCount": 3, "IsoType": "V"},
+        sa.ACCESSIBILITY: {"AccessMode": "Both Directions"},
+        sa.MIN_RADIUS: {"MinimumRadius": 2, "ToolRadius": 9, "IncludeSharpCurves": True},
+    }
+    picks = {sa.COMB: ["Edge1", "Edge3"], sa.ISOCURVE: ["Face2"]}
+    for kind, options in values.items():
+        _analysis(d, kind, [(b, picks.get(kind, []))], **options)
+    d.doc.recompute()
+
+    def state(doc):
+        found = {}
+        for obj in sa.analyses(doc):
+            read = sa.read(obj)
+            pull = tuple(round(c, 9) for c in obj.PullVector) if "PullVector" in read else None
+            read = {k: v for k, v in read.items() if k not in ("PullDirection", "PullVector")}
+            entries = [(o.Name, names) for o, names in sa.targets(obj)]
+            found[obj.Name] = (str(sorted(read.items(), key=str)), pull, entries, obj.Problem)
+        c, i = doc.getObject(com_name), doc.getObject(both_name)
+        found["com"] = tuple(round(x, 9) for x in c.Position)
+        found["overlap"] = [(x, y, round(v, 6)) for x, y, v in analysis.results(i)]
+        found["cut"] = [round(x, 9) for x in doc.getObject(cut_name).CutPlacement.toMatrix().A]
+        return found
+
+    com_name, both_name, cut_name = com.Name, both.Name, cut.Name
+    before = state(d.doc)
+    check("something overlaps", before["overlap"] and before["overlap"][0][2] > 1000, before)
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "Depth.FCStd")
+        d.doc.saveAs(path)
+        d.close()
+        doc = App.openDocument(path)
+        after = state(doc)
+        for name in before:
+            same = before[name] == after.get(name)
+            check("opened again: %s" % name, same, before[name], after.get(name))
+        doc.recompute()
+        check("a recompute changes nothing", state(doc) == before)
+        old = V(doc.getObject(com_name).Position)
+        doc.getObject("Outer").Placement.Base = OUTER.Base + V(0, 0, 10)
+        doc.recompute()
+        section.follow(doc)
+        rise = doc.getObject(com_name).Position - old
+        check("the centre still follows (half of 10)", (rise - V(0, 0, 5)).Length < 1e-6, rise)
+        moved = doc.getObject(cut_name).CutPlacement.Base.z - before["cut"][11]
+        check("the cut still follows", near(moved, 10), moved)
+        App.closeDocument(doc.Name)
+
+
+def the_ai_measures_bodies():
+    """The AI's Measure between whole bodies, and on a face of a named body."""
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, **args):
+        answer = headless.call(tool, args, host)
+        return answer["text"], bool(answer["is_error"])
+
+    call("new_design", name="AiMeasure")
+    doc = App.ActiveDocument
+    names = []
+    for i, x in enumerate((0, 25)):
+        body = doc.addObject("PartDesign::Body", "Block%d" % i)
+        cube = body.newObject("PartDesign::AdditiveBox", "Cube%d" % i)
+        cube.Length, cube.Width, cube.Height = 10, 20, 30
+        body.Placement.Base = V(x, 0, 0)
+        names.append(body.Name)
+    doc.recompute()
+    first, second = ({"body": name} for name in names)
+    text, error = call("measure", a=first, b=second)
+    check("AI: two bodies 15 apart", not error and "distance 15 mm" in text, text)
+    text, error = call("measure", a=first)
+    check("AI: a body's volume", not error and "6000" in text, text)
+    top = {"face": {"type": "plane", "normal": [0, 0, 1]}}
+    text, error = call("measure", a=dict(first, **top), b={"plane": "XY"})
+    check("AI: a face of the body it names", not error and "distance 30 mm" in text, text)
+    text, error = call("measure", a={"body": "Nothing"})
+    check("AI: a body that is not there", error, text)
+    App.closeDocument(doc.Name)
+
+
 CASES = (
+    saved_and_opened,
+    the_ai_measures_bodies,
     measure_moved,
     measure_shortest,
     measure_mesh_bodies,

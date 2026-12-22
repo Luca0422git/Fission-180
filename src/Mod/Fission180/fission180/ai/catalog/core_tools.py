@@ -633,8 +633,24 @@ def _extra_export(args, problems):
 
 def _extra_measure(args, problems):
     for key in ("a", "b"):
+        spec = args.get(key)
+        if isinstance(spec, dict) and "body" in spec:
+            spec = {name: value for name, value in spec.items() if name != "body"}
+            if not spec:
+                continue  # the whole body
         if key in args:
-            kit.check_pick(args[key], key, problems)
+            kit.check_pick(spec, key, problems)
+
+
+def _measure_pick(description):
+    """A pick, or a whole body, or a pick on a named body (two bodies measured together)."""
+    found = pick(description)
+    found["properties"]["body"] = {
+        "type": "string",
+        "description": "a body's id: alone the whole body, with face, edge or vertex that "
+        "element of it (coordinates in the body's component)",
+    }
+    return found
 
 
 # -- design steps ---------------------------------------------------------------------------
@@ -978,12 +994,19 @@ define(
     "Measure",
     "inspect",
     "INSPECT > Measure",
-    "Measure between two picks a and b of the current body or the origin: "
+    "Measure between two picks a and b of the current body or the origin, or of any body named "
+    'with "body" ({"body": id} alone is the whole body: the gap between two bodies): '
     "the minimum distance (mm) and, where it makes sense, the angle (degrees), like "
     "Fission 180's Measure tool; also the X / Y / Z distances, the two nearest points and what "
     "each pick is (length, area, radius...). Only a: the size of that one pick (an edge's "
-    "length and radius, a face's area and perimeter). " + kit.PICK_HELP + " " + SELECTOR_HELP,
-    schema({"a": pick("the first pick"), "b": pick("the second pick (optional)")}, ["a"]),
+    "length and radius, a face's area and loop length, a body's volume). " + kit.PICK_HELP + " " + SELECTOR_HELP,
+    schema(
+        {
+            "a": _measure_pick("the first pick"),
+            "b": _measure_pick("the second pick (optional)"),
+        },
+        ["a"],
+    ),
     changes=False,
     needs=("design",),
     extra=_extra_measure,
@@ -992,7 +1015,8 @@ define(
         example(
             {"a": {"face": TOP_FACE}, "b": {"plane": "XY"}},
             "the height of the top face above the XY plane",
-        )
+        ),
+        example({"a": {"body": "Body"}, "b": {"body": "Body001"}}, "the gap between two bodies"),
     ],
 )
 define(
