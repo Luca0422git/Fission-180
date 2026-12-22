@@ -17,9 +17,8 @@
    back to Connected: a flat lid of 1200 - 9 (1 - pi / 4) - 2. OK.
 8. SURFACE > MODIFY > Stitch: the upper piece and the lid: Closed; Operation Join: it joins
    the lower piece (24000 less the rounded and the bevelled corner). OK.
-9. SOLID tab: click the chamfer's face, Del: refused with the reason (its foot meets a sliver
-   of the lower piece's slanted top that healing would have to make vanish); Ctrl+click the
-   sliver too, Del: SOLID Delete heals both (the corner sharp again).
+9. SOLID tab: click the chamfer's face, Del: SOLID Delete heals (the corner sharp again, over
+   the sliver of the lower piece's slanted top that the chamfer's foot meets too).
 10. Double-click Extrude 1 (the early surface step): Symmetric 15 (half length): the split
     still runs through the whole box (Extend Splitting Tool), every later step follows.
 11. Double-click Box 1: Height 25: every later step follows (the lid at z 25, the rounded
