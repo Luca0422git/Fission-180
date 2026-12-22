@@ -353,6 +353,7 @@ def _enable():
     navbar_ui.show()
     _safely(lambda: __import__("fission180.viewcube_ui").viewcube_ui.enable())
     _safely(lambda: __import__("fission180.marking_menu").marking_menu.enable())
+    _safely(lambda: __import__("fission180.file_drop").file_drop.enable())
     _safely(lambda: __import__("fission180.orbit_ui").orbit_ui.enable())
     # Touchpad: two fingers pan, a pinch zooms (touchpad_ui; Preferences > Touchpad).
     _safely(lambda: __import__("fission180.touchpad_ui").touchpad_ui.enable())
@@ -417,6 +418,7 @@ def _disable():
         lambda: __import__("fission180.touch_ui").touch_ui.disable(),
         lambda: __import__("fission180.orbit_ui").orbit_ui.disable(),
         lambda: __import__("fission180.marking_menu").marking_menu.disable(),
+        lambda: __import__("fission180.file_drop").file_drop.disable(),
         shortcuts.restore,
         timeline_ui.hide,
         navbar_ui.hide,
