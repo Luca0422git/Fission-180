@@ -434,6 +434,29 @@ class FieldsThatReachTheToolpath(unittest.TestCase):
             for reason in unused.values():
                 self.assertTrue(reason.startswith("Not used"), reason)
 
+    def test_roughing_and_finishing_passes(self):
+        def passes(**given):
+            return [
+                (row["extra"], row["passes"], row["over"], row["full"])
+                for row in core.wall_passes(self.options("contour2d", passes=given))
+            ]
+
+        self.assertEqual(passes(), [(0.0, 1, 0.5, False)])  # (as it always was)
+        self.assertEqual(passes(finishing_passes=2), [(0.0, 3, 0.5, False)])
+        final = passes(multiple_depths=True, finish_final=True)
+        self.assertEqual(final, [(0.5, 1, 2.4, False), (0.0, 1, 0.5, True)])
+        # (one depth: every pass is at the final depth, nothing to keep apart)
+        self.assertEqual(passes(finish_final=True), [(0.0, 1, 0.5, False)])
+        rough = passes(roughing_passes=True, roughing_count=2, roughing_stepover=3.0)
+        self.assertEqual(rough, [(0.0, 3, 3.0, False)])
+        self.assertEqual(passes(repeat_finish=True)[-1], (0.0, 1, 0.0, False))
+        self.assertAlmostEqual(core.even_steps(13.0, 5.0), 13.0 / 3.0)
+        self.assertAlmostEqual(core.even_steps(10.0, 5.0), 5.0)
+        self.assertEqual(core.even_steps(4.0, 5.0), 5.0)
+        self.assertEqual(core.pocket_walls(self.options("pocket2d")), (0.0, []))
+        left, walls = core.pocket_walls(self.options("pocket2d", passes={"finishing_passes": 2}))
+        self.assertEqual((left, len(walls), walls[0]["full"]), (1.0, 1, True))
+
     def test_presets_for_what_is_cut(self):
         mill = core.make_tool("flat", 6)
         feeds = {}

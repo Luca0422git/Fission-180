@@ -127,6 +127,54 @@ def open_region(shapes, wire, reach, bottom=None):
     return best, opened, walled
 
 
+def _grown(shape, by):
+    """A flat shape's outline moved out by `by`, its holes left out of it."""
+    import Part
+
+    made = shape.makeOffset2D(float(by), 0, False, False)
+    if made.Faces:
+        return made
+    return Part.makeCompound(_faces_of(made.Wires))
+
+
+def inset(face, by):
+    """What is left of a flat face `by` inside its outline and off its holes: a list of faces."""
+    import Part
+
+    try:
+        # (each outline by itself: FreeCAD moves a hole's the same way as the outside's)
+        left = _grown(Part.Face(face.OuterWire), -float(by))
+        for wire in face.Wires:
+            if not wire.isSame(face.OuterWire):
+                left = left.cut(_grown(Part.Face(wire), by))
+        return list(left.Faces)
+    except Exception:
+        return []  # (nothing of the face is that far from its outline)
+
+
+def rest_region(face, before, now):
+    """What a round tool of diameter `before` leaves of a pocket's floor, for a tool of diameter
+    `now`: flat faces, each reaching far enough into the cleared part for the smaller tool to
+    stand in, never past the floor's outline."""
+    radius = float(before) / 2.0
+    left = face
+    for piece in inset(face, radius):
+        left = left.cut(_grown(piece, radius))
+    out = []
+    for piece in left.Faces:
+        # (slivers of the geometry's own accuracy along a wall are no material)
+        length = sum(e.Length for e in piece.Edges)
+        if length <= 0 or 2.0 * piece.Area / length < 0.02:
+            continue
+        # (a corner a tool of `now` cannot get into either is not worth a visit)
+        room = _grown(piece, float(now) + 0.1).common(face)
+        out += [f for f in room.Faces if inset(f, float(now) / 2.0 - 1e-3)]
+    if len(out) > 1:
+        joined = out[0].multiFuse(out[1:]).removeSplitter()
+        out = list(joined.Faces) or out
+    return out
+
+
 def _point_in(shape):
     """A point on the largest face of a flat shape."""
     faces = sorted(shape.Faces, key=lambda f: -f.Area)

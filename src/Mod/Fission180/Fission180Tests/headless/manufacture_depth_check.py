@@ -498,4 +498,161 @@ def check_speeds():
         )
 
 
-GROUPS = (("open", check_open), ("sketch", check_sketch), ("speeds", check_speeds))
+# -- roughing and finishing passes, even steps, rest machining -------------------------------------
+def tray():
+    """80 x 60 x 12: a pocket 50 x 40 x 6 with 2 mm corners and an island 14 x 10 in it."""
+    import Part
+
+    hole = Part.makeBox(50, 40, 6, V(8, 10, 6))
+    hole = hole.makeFillet(2, [e for e in hole.Edges if e.BoundBox.ZLength > 5])
+    hole = hole.cut(Part.makeBox(14, 10, 6, V(20, 24, 6)))
+    return Part.makeBox(80, 60, 12).cut(hole).removeSplitter()
+
+
+def walls_cut(cam, setup, op, wire, tool, top=12.0):
+    """[(depth, stock left on the wall)] in the order the walls of `wire` were passed: along its
+    straight parts, from every cutting move that stays level."""
+    import Part
+
+    placement = cam.frame(setup).placement
+    out = []
+    for seg in cam.segments(op):
+        if seg["kind"] != "cut" or seg["length"] < 6.0:
+            continue
+        a, b = (placement.multVec(V(*p)) for p in (seg["points"][0], seg["points"][-1]))
+        if abs(a.z - b.z) > 1e-6:
+            continue
+        mid = (a + b) / 2.0
+        level = wire.BoundBox.ZMin
+        away = [
+            wire.distToShape(Part.Vertex(V(p.x, p.y, level)))[0]
+            for p in (a * 0.7 + b * 0.3, mid, a * 0.3 + b * 0.7)
+        ]
+        if max(away) - min(away) > 1e-3:
+            continue  # (not along a wall)
+        row = (round(top - mid.z, 3), round(away[1] - tool / 2.0, 3))
+        if not out or out[-1] != row:
+            out.append(row)
+    return out
+
+
+def check_passes():
+    """Before: finishing passes at every step only, no roughing passes round a contour, a last
+    step of any thickness, no finishing in a pocket and no way to machine only its corners."""
+    from fission180 import manufacture as cam
+    from fission180 import manufacture_core as core
+
+    doc, body = make_doc(tray(), "DepthPasses")
+    shape = body.Shape
+    setup = cam.create_setup(doc, {"stock": {"side": 10, "top": 1, "bottom": 0}})
+    six = core.make_tool("flat", 6, flute_length=20)
+    floor = [(body, f) for f in flat_at(shape, 6)]
+    under = [(body, f) for f in flat_at(shape, 0)]
+    steps = {"multiple_depths": True, "stepdown": 5}
+    outline = shape.getElement(under[0][1]).OuterWire
+
+    passes = dict(
+        steps,
+        roughing_passes=True,
+        roughing_stepover=2.5,
+        roughing_count=2,
+        finishing_passes=1,
+        finishing_stepover=0.4,
+        finish_final=True,
+        repeat_finish=True,
+        even_stepdowns=True,
+    )
+    found = cut(
+        cam, setup, "contour2d", under, {"tool": six, "passes": passes}, "2D Contour, all passes"
+    )
+    if found:
+        rows = walls_cut(cam, setup, found[0], outline, 6.0)
+        levels = [round(13.0 * i / 3.0 - 1.0, 3) for i in (1, 2, 3)]  # (13 mm of stock, 3 steps)
+        rough = [(z, off) for z in levels for off in (5.4, 2.9, 0.4)]
+        near = len(rows) >= 10 and all(
+            abs(a[0] - b[0]) < 0.01 and abs(a[1] - b[1]) < 0.01 for a, b in zip(rows, rough)
+        )
+        _print(near, "roughed from outside in, in three even steps, 0.4 mm left", rows)
+        _print(
+            all(abs(z - 12.0) < 1e-3 and abs(off) < 1e-3 for z, off in rows[9:]) and rows[9:],
+            "then finished at the full depth only",
+            rows[9:],
+        )
+        whole = sum(
+            s["length"]
+            for s in cam.segments(found[0])
+            if s["kind"] == "cut"
+            and abs(s["points"][0][2] - s["points"][-1][2]) < 1e-6
+            and s["points"][0][2] < -12.99
+        )
+        # (at the last depth: three roughing rounds, the finishing one and it once more)
+        _print(whole > 5 * 2 * (80 + 60), "and once more (Repeat Finishing Pass)", whole)
+        _print(
+            removed_in(found[2], shape, 0.5, (-6.0, 3.0, -1.0, 57.0), 10.0) < 1.0,
+            "2D Contour: the slot is as wide as asked",
+        )
+
+    # the plain contour stays as it was
+    found = cut(cam, setup, "contour2d", under, {"tool": six, "passes": steps}, "2D Contour, plain")
+    if found:
+        rows = walls_cut(cam, setup, found[0], outline, 6.0)
+        _print(
+            [r[0] for r in rows] == [4.0, 9.0, 12.0] and max(r[1] for r in rows) < 1e-3,
+            "plain: 5, 5 and 3 mm steps on the wall",
+            rows,
+        )
+
+    # a pocket with an island, its walls finished
+    face = shape.getElement(floor[0][1])
+    rim, island = face.OuterWire, [w for w in face.Wires if not w.isSame(face.OuterWire)][0]
+    four = core.make_tool("flat", 4)
+    passes = dict(
+        steps, stepdown=2.5, finishing_passes=2, finishing_stepover=0.3, finish_final=True
+    )
+    found = cut(
+        cam, setup, "pocket2d", floor, {"tool": four, "passes": passes}, "2D Pocket, finished"
+    )
+    if found:
+        op, _stats, play, _compared = found
+        for wire, what in ((rim, "walls"), (island, "the island's walls")):
+            rows = [r for r in walls_cut(cam, setup, op, wire, 4.0) if r[1] < 0.65]
+            near = [abs(off - 0.6) < 0.01 for _z, off in rows[:-2]]
+            _print(near and all(near), "0.6 mm left on %s by the clearing" % what, rows)
+            _print(
+                [z for z, _o in rows[-2:]] == [6.0, 6.0]
+                and [abs(o - w) < 0.01 for (_z, o), w in zip(rows[-2:], (0.3, 0.0))] == [True] * 2,
+                "two passes on %s, at the full depth" % what,
+                rows,
+            )
+        left = removed_in(play, shape, 6.0, (8.6, 10.6, 19.4, 49.4), 10.0)
+        _print(left < 1.0, "2D Pocket, finished: the floor is clear", left)
+
+    # the corners a 12 mm tool leaves, with a 4 mm one
+    big = core.make_tool("flat", 12)
+    first = cam.add_operation(setup, "pocket2d", floor, {"tool": big})
+    options = {"tool": four, "geometry": {"rest": True, "rest_diameter": 12.0}}
+    found = cut(cam, setup, "pocket2d", floor, options, "Rest Machining")
+    plain = cut(cam, setup, "pocket2d", floor, {"tool": four}, "2D Pocket, all of it")
+    errors = cam.generate([first])
+    if found and plain and not errors:
+        length = cam.result(found[0])["stats"]["cut_length"]
+        whole = cam.result(plain[0])["stats"]["cut_length"]
+        _print(length < 0.6 * whole, "only where the big tool did not reach", (length, whole))
+        stats, play, compared = simulate(cam, setup, [first, found[0]])
+        _print(
+            stats["collisions"] == 0 and compared["gouges"]["cells"] == 0, "both together: clean"
+        )
+        left = removed_in(play, shape, 6.0, (8.0, 10.0, 58.0, 50.0), 10.0)
+        alone = removed_in(plain[2], shape, 6.0, (8.0, 10.0, 58.0, 50.0), 10.0)
+        _print(abs(left - alone) < 3.0, "nothing is left between the two", (left, alone))
+    options = {"tool": six, "geometry": {"rest": True, "rest_diameter": 6.0}}
+    errors = cam.generate([cam.add_operation(setup, "pocket2d", floor, options)])
+    _print("smaller tool" in str(errors), "Rest Machining with no smaller tool: told", errors)
+
+
+GROUPS = (
+    ("open", check_open),
+    ("sketch", check_sketch),
+    ("speeds", check_speeds),
+    ("passes", check_passes),
+)

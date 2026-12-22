@@ -86,7 +86,8 @@ TOOL_HELP = (
 OPTIONS_HELP = (
     "options: the dialog's tabs as nested objects, only what differs from the defaults: "
     "feeds {spindle_speed, cutting_feed, leadin_feed, plunge_feed, ramp_feed} over the "
-    "tool's own; geometry {flip_side, same_diameter (drill: every hole of the picked "
+    "tool's own; geometry {flip_side, rest with rest_diameter (pocket2d: only what a bigger "
+    "tool of that diameter left), same_diameter (drill: every hole of the picked "
     "diameter), tabs {on, shape rectangular | triangular, width, height, positioning "
     "distance | count | points, distance, count, points [[x, y, z], ...]}}; heights "
     '{clearance | retract | feed | top | bottom: {"from": model_top | model_bottom | '
@@ -94,7 +95,9 @@ OPTIONS_HELP = (
     '| bottom, "offset": mm}}; passes {tolerance, direction climb | conventional, '
     "compensation computer | control | wear | inverse_wear | off (control / wear / "
     "inverse_wear: 2D Contour, G41 / G42 for LinuxCNC, Mach3 / Mach4 or Fanuc), stepover, optimal_load, multiple_depths, stepdown, "
-    "finishing_passes, finishing_stepover, stock_to_leave, radial_stock, axial_stock, "
+    "even_stepdowns, finishing_passes, finishing_stepover, finish_final (steps first, the wall "
+    "once at full depth), roughing_passes with roughing_count, roughing_stepover (contour2d: "
+    "a wider slot), stock_to_leave, radial_stock, axial_stock, "
     "pass_angle, pass_extension, both_ways, v_carve, chamfer_width, chamfer_tip_offset, cycle "
     "drilling | counterboring | chip_breaking | deep_drilling | reaming, peck_depth, dwell, "
     'tip_through, break_through, pitch; thread: thread auto | custom | "M10x1.5" | '

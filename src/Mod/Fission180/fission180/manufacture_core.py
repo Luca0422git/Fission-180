@@ -1549,6 +1549,8 @@ OP_DEFAULTS = {
     "geometry": {
         "flip_side": False,
         "same_diameter": False,
+        "rest": False,  # 2D Pocket: only what a bigger tool before it left
+        "rest_diameter": 6.0,
         "tabs": {
             "on": False,
             "shape": "rectangular",
@@ -1569,7 +1571,13 @@ OP_DEFAULTS = {
         "optimal_load": None,  # adaptive: None = the tool's stepover
         "multiple_depths": False,
         "stepdown": None,  # None: the tool's
+        "even_stepdowns": False,  # every step the same depth, none thin at the end
+        "roughing_passes": False,  # 2D Contour: passes further off the contour, cut first
+        "roughing_stepover": None,  # None: the tool's stepover
+        "roughing_count": 1,
         "finishing_passes": 0,
+        "finish_final": False,  # the finishing passes once, at the full depth
+        "repeat_finish": False,  # the last pass once more
         "finishing_stepover": 0.5,
         "stock_to_leave": False,
         "radial_stock": 0.5,
@@ -1925,6 +1933,55 @@ def stepdown(options):
     return float(value)
 
 
+def even_steps(total, down):
+    """The step down that takes `total` in steps of one depth, none deeper than `down`."""
+    if down <= EPS or total <= down:
+        return down
+    return total / math.ceil(total / down - 1e-6)
+
+
+ONE_STEP = 10000.0  # mm: a step down deeper than any cut (one pass at the final depth)
+
+
+def wall_passes(options):
+    """The passes along a wall, in the order they are cut: [{"extra": stock left on the wall
+    (on top of Stock to Leave), "passes", "over": how far each is off the next, "full": at the
+    final depth only}]. The last ones finish it."""
+    p = options["passes"]
+    deep = bool(p.get("multiple_depths"))
+    final = bool(p.get("finish_final")) and deep
+    finishing = max(0, int(p.get("finishing_passes") or 0))
+    over = float(p.get("finishing_stepover") or 0.0)
+    if final:
+        finishing = max(1, finishing)
+    rough = max(0, int(p.get("roughing_count") or 0)) if p.get("roughing_passes") else 0
+    wide = p.get("roughing_stepover")
+    wide = float(wide) if wide is not None else stepover(options)
+    if not (rough or final or p.get("repeat_finish")):  # (all of them on every level)
+        return [{"extra": 0.0, "passes": 1 + finishing, "over": over, "full": False}]
+    out = [{"extra": finishing * over, "passes": 1 + rough, "over": wide, "full": False}]
+    if finishing:
+        out.append({"extra": 0.0, "passes": finishing, "over": over, "full": final})
+    if p.get("repeat_finish"):
+        out.append({"extra": 0.0, "passes": 1, "over": 0.0, "full": final})
+    return out
+
+
+def pocket_walls(options):
+    """2D Pocket's finishing passes: (the stock the clearing leaves on the walls for them, their
+    wall_passes())."""
+    p = options["passes"]
+    finishing = max(0, int(p.get("finishing_passes") or 0))
+    if not finishing:
+        return 0.0, []
+    over = float(p.get("finishing_stepover") or 0.0)
+    final = bool(p.get("finish_final")) or not p.get("multiple_depths")
+    out = [{"extra": 0.0, "passes": finishing, "over": over, "full": final}]
+    if p.get("repeat_finish"):
+        out.append({"extra": 0.0, "passes": 1, "over": 0.0, "full": final})
+    return finishing * over, out
+
+
 def op_problems(kind, options, picks=None):
     """Why the operation cannot be made yet (sentences), [] when it can. `picks`: {"faces":
     n, "edges": n, "holes": n} of what is selected."""
@@ -2207,6 +2264,11 @@ def engine_plan(kind, options, env):
             )
             if kind in ("adaptive2d", "pocket2d", "pocket3d"):
                 merged["FinalDepth"] += axial
+        if passes.get("multiple_depths") and passes.get("even_stepdowns"):
+            if kind not in ("parallel", "contour3d", "bore", "circular") and "StepDown" in merged:
+                total = float(merged["StartDepth"]) - float(merged["FinalDepth"])
+                if merged["StepDown"] < total:
+                    merged["StepDown"] = even_steps(total, float(merged["StepDown"]))
         made = {
             "module": module or info["engine"],
             "props": merged,
@@ -2292,6 +2354,7 @@ def engine_plan(kind, options, env):
                 # the tool wider than the part: manufacture_engine._wide_scan)
                 parts[-1]["scan_margin"] = adaptive_margin(d)
     elif kind in ("pocket2d", "pocket3d"):
+        left, walls = pocket_walls(options) if kind == "pocket2d" else (0.0, [])
         for source in given:
             part(
                 {
@@ -2299,13 +2362,49 @@ def engine_plan(kind, options, env):
                     "StepOver": percent(stepover(options), d),
                     "StepDown": down,
                     "CutMode": "Climb" if climb else "Conventional",
-                    "ExtraOffset": radial,
+                    "ExtraOffset": radial + left,
                     "StartAt": "Center",
                     "KeepToolDown": bool(linking.get("keep_down")),
                 },
                 source,
                 ramp_dressup(),
             )
+            # Finishing Passes: along the walls, then round the islands, each with its leads
+            for wall in walls:
+                for island in (False, True) if source.get("islands") else (False,):
+                    part(
+                        {
+                            "Side": "Inside",
+                            "Direction": "CCW" if climb else "CW",
+                            "UseComp": True,
+                            "OffsetExtra": radial + wall["extra"],
+                            "StepDown": ONE_STEP if wall["full"] else down,
+                            "NumPasses": wall["passes"],
+                            "Stepover": wall["over"] if wall["passes"] > 1 else 0.0,
+                            "processPerimeter": not island,
+                            "processHoles": island,
+                            "processCircles": island,
+                            "HandleMultipleFeatures": "Individually",
+                        },
+                        source,
+                        module="Profile",
+                    )
+                    parts[-1]["leads"] = {
+                        "inside": not island,
+                        "lead_in": True,
+                        "lead_out": True,
+                        "radius": d / 4.0,
+                        "sweep": 90.0,
+                        "linear": 0.0,
+                        "lift": h["feed"],
+                        "comp": "computer",
+                        "tool_radius": d / 2.0,
+                        "lead_feed": float(speeds["leadin_feed"]),
+                        "register": int(t.get("number") or 1),
+                        "top": h["top"],
+                        "entries": [],
+                        "entry_reach": d,
+                    }
     elif kind == "contour2d":
         tabs = geometry["tabs"]
         for source in given:
@@ -2342,7 +2441,6 @@ def engine_plan(kind, options, env):
             ours = own_leads(kind, options)
             if not ours:
                 dressups += ramp_dressup()
-            finishing = max(0, int(passes.get("finishing_passes") or 0))
             # outside, climb milling goes clockwise around the part (spindle turning
             # clockwise); inside a pocket or hole it goes anticlockwise
             clockwise = climb != inside
@@ -2382,33 +2480,32 @@ def engine_plan(kind, options, env):
                         ),
                         "feed": float(speeds["ramp_feed"]),  # mm/min
                     }
-            part(
-                {
-                    "Side": "Inside" if inside else "Outside",
-                    "Direction": "CW" if clockwise else "CCW",
-                    "UseComp": passes.get("compensation") != "off",
-                    "OffsetExtra": radial,
-                    "StepDown": down,
-                    "NumPasses": 1 + finishing,
-                    "Stepover": (
-                        float(passes.get("finishing_stepover") or 0.0) if finishing else 0.0
-                    ),
-                    "processPerimeter": True,
-                    "processHoles": False,
-                    "processCircles": False,
-                    "HandleMultipleFeatures": "Individually",
-                },
-                source,
-                dressups,
-            )
-            if leads is not None:
-                parts[-1]["leads"] = leads
+            for wall in wall_passes(options):
+                part(
+                    {
+                        "Side": "Inside" if inside else "Outside",
+                        "Direction": "CW" if clockwise else "CCW",
+                        "UseComp": passes.get("compensation") != "off",
+                        "OffsetExtra": radial + wall["extra"],
+                        "StepDown": ONE_STEP if wall["full"] else down,
+                        "NumPasses": wall["passes"],
+                        "Stepover": wall["over"] if wall["passes"] > 1 else 0.0,
+                        "processPerimeter": True,
+                        "processHoles": False,
+                        "processCircles": False,
+                        "HandleMultipleFeatures": "Individually",
+                    },
+                    source,
+                    dressups,
+                )
+                if leads is not None:
+                    parts[-1]["leads"] = leads
     elif kind == "slot":
         for source in given:
             part({"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"}, source)
     elif v_carve(kind, options):
         for source in given:
-            part({}, source)
+            part({"StepDown": down}, source)
             made = parts[-1]
             made["vcarve"] = {
                 "bottom": made["props"]["FinalDepth"],
@@ -2416,7 +2513,7 @@ def engine_plan(kind, options, env):
                 "tip_radius": float(t.get("tip_diameter") or 0.0) / 2.0,
                 "tool_radius": d / 2.0,
                 "tolerance": max(TOLERANCE_MIN, tol),
-                "stepdown": down if passes.get("multiple_depths") else 0.0,
+                "stepdown": made["props"]["StepDown"] if passes.get("multiple_depths") else 0.0,
                 "safe": h["feed"],
                 "clearance": h["retract"],
                 "feed": float(speeds["cutting_feed"]) / 60.0,  # mm/s, as the engine's paths

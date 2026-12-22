@@ -290,8 +290,15 @@ not followed.
 - **Floors open on a side** (`manufacture_regions`): a step's floor grows over its open sides,
   never into a wall, for 2D Pocket and 2D Adaptive (the tool comes in from outside); 2D Contour
   follows its walls from inside. Loops picked at a pocket's rim work as loops at its floor.
-- **rest machining** (rest material), **dragging
-  the height planes**, **machine definitions**, **templates**, **patterns of operations**,
+- **Roughing and finishing passes** (2D Contour): Roughing Passes (Maximum Stepover, Number of
+  Stepovers), Number of Finishing Passes, Finish Only at Final Depth, Repeat Finishing Pass, Use
+  Even Stepdowns; 2D Pocket: finishing passes round its walls and islands with a lead-in and
+  lead-out of their own (`manufacture_core.wall_passes / pocket_walls`).
+- **Rest Machining** (2D Pocket, Geometry tab): the diameter of the tool before; what that tool
+  could not reach of the floor is worked out from the floor's outline
+  (`manufacture_regions.rest_region`), not from the operations before it.
+- Rest machining for the 3D strategies, **dragging
+  the height planes**, **templates**, **patterns of operations**,
   **stock contours / machining boundaries** for the 3D strategies (they machine the whole
   model inside the stock): not built.
 - **Thread** (Fusion's 2D > Thread): one thread mill with one ring of teeth. Stepover (0: every
