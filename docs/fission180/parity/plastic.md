@@ -133,6 +133,11 @@ follows a rule once its component gets one (QA pass).
 | Scenario | `plastic_qa_tools` (QA pass) | Boss on a face, the blue Offset Position arrow dragged 3 mm up (the standoff grows), then Esc (no step, no point sketch left); a Rest with the rule's 1 deg draft (flat 20 x 12 face), its thickness arrow pulled out 1 mm (thicker, unlinked from the rule), Esc; a Rest OK'd, the library's default set to ABS 1.5 mm (the rest keeps its 2 mm, also recomputed), then PMMA 2.5 mm assigned: the Rest follows, its edit says the rule and shows 2.5; a boss saved and reopened: edit from the timeline, Offset 1 (moves), Major Draft Angle 5 (frustum by hand), a rounded drafted mouth refused, OK, Ctrl+Z; the default ribs switched on at the enclosure's bosses (the rib ends by the walls left square, said), a Flat fastener head on the counterbore refused, Pan, OK; PMMA assigned after reopen: the boss follows, its edit shows the rule's root radius 1.25; Side 1 Body picked (the lid) then Flip: the lid moves to the Side 2 box, no error; the lid in a component of its own (placed by the component) with PMMA 2.5 mm, the enclosure with no rule: each side found, built and shown with its own rule (volumes by hand), OK, Ctrl+Z |
 | Unit | `test_plastic_core.py` (25) | the library against the research table, inch rules, expressions, refusals, describe, materials; Boss defaults, rule links, refusals, rib angles; the PLASTIC tab's wiring |
 
+**Sloped and curved walls** (2026-12-22, `plastic_walls`): a boss, its ribs and its screw end on
+the wall itself: the shank goes on to the wall's inside face and no further, From Bottom keeps the
+floor at its thinnest, a countersink, a counterbore and the screw's seat clear the wall's highest
+point, and the root radius is built there too. Checked by `headless/plastic_walls_check.py`.
+
 ## Known gaps (not built, with the reason)
 
 - **Boss fastener details**: Round Washer and Oval heads, Drive Type,
