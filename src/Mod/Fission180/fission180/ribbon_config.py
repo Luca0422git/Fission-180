@@ -1213,6 +1213,8 @@ SKETCH_CONSTRAINTS = group(
         item("Curvature", "Fission180_SketchCurvature", "c_smooth"),
         item("Equal", "Fission180_SketchEqual", "c_equal"),
         item("Symmetry", "Fission180_SketchSymmetry", "c_symmetric"),
+        SEP,
+        item("AutoConstrain", "Fission180_SketchAutoConstrain", "c_auto"),
     ],
 )
 FINISH_SKETCH = group(
@@ -1221,6 +1223,7 @@ FINISH_SKETCH = group(
     ["Finish Sketch"],
     [
         item("Finish Sketch", "Fission180_FinishSketch", "finish_sketch"),
+        item("Finish with AutoConstrain", "Fission180_FinishAutoConstrain", "finish_sketch"),
         item("Toggle Construction", "Sketcher_ToggleConstruction", "sk_line", "X"),
     ],
 )

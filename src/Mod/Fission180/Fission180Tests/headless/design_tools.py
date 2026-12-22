@@ -1384,6 +1384,41 @@ SKETCH = [
     },
     {
         "tool": "create_curve_sketch",
+        "save": "auto",
+        "args": {
+            "plane": "XY",
+            "curves": [
+                {"line": [5, 5, 45, 5]},
+                {"line": [45, 5, 45, 25]},
+                {"line": [45, 25, 5, 25]},
+                {"line": [5, 25, 5, 5]},
+            ],
+        },
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto", "preview": True},
+        "contains": ["nothing is changed", "datum:"],
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto", "result": "symmetric"},
+        "expect": "error",
+        "contains": ["no symmetric result"],
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto", "result": "datum"},
+        "contains": ["Fully constrained"],
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "args": {"sketch": "$auto"},
+        "expect": "error",
+        "contains": ["fully constrained already"],
+    },
+    {
+        "tool": "create_curve_sketch",
         "save": "k6",
         "args": {"plane": "YZ", "offset": 10, "curves": [{"point": [0, 0]}]},
     },

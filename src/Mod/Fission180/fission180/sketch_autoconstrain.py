@@ -24,7 +24,7 @@ from . import log, warn
 from . import sketch_autoconstrain_core as core
 
 EXACT = 1e-3  # mm: what the drawing looks like already, without Modify Geometry
-BUDGET = 20.0  # seconds: a sketch of hundreds of curves gives what was found by then
+BUDGET = 9.0  # seconds: a sketch of hundreds of curves gives what was found by then
 DEFAULT_TOLERANCE = 0.1  # mm
 MAX_TOLERANCE = 5.0
 
@@ -51,6 +51,8 @@ class Result:
         self.loose = loose
         self.whole = whole
         self.key = frozenset()
+        self.curves = {}  # {curve: its description} as the result leaves them
+        self.moved = {}  # {curve: Part curve} of those Modify Geometry moves
 
     @property
     def title(self):
@@ -182,16 +184,29 @@ class _Trial:
         for g, shape in sorted(fixed.items()):
             n = self.numbers[g] = len(curves)
             curves.append(shape)
-            if shape.TypeId == POINT:
-                self.locks.append(Sketcher.Constraint("DistanceX", -1, 1, n, 1, shape.X))
-                self.locks.append(Sketcher.Constraint("DistanceY", -1, 1, n, 1, shape.Y))
-            else:
-                self.locks.append(Sketcher.Constraint("Block", n))
+            self.locks += self._locked(n, shape)
         self.sketch.addGeometry(curves, False)
         self.start = list(self.sketch.Geometry)
         self.App, self.Part = App, Part
         self.left = None
         self.code = 0
+
+    @staticmethod
+    def _locked(n, shape):
+        """Constraints that hold curve `n` where it is. Not a Block when it can be said in
+        sizes: FreeCAD's Block gives way to a size that contradicts or repeats it."""
+        import Sketcher
+
+        c = describe(n, shape)
+        if c["kind"] not in ("point", "line", "circle"):
+            return [Sketcher.Constraint("Block", n)]
+        out = []
+        for pos, (x, y) in c["pts"].items():
+            out.append(Sketcher.Constraint("DistanceX", -1, 1, n, pos, x))
+            out.append(Sketcher.Constraint("DistanceY", -1, 1, n, pos, y))
+        if c["kind"] == "circle":
+            out.append(Sketcher.Constraint("Radius", n, c["r"]))
+        return out
 
     def _renumbered(self, con):
         import Sketcher
@@ -341,6 +356,8 @@ def _search(doc, sketch, style, datum, tol, reach, deadline):
             raise AutoConstrainError(
                 "the sketch's own constraints do not fit together: fix those shown in red first"
             )
+        if search.left == 0:  # (asked here: the open sketch's own DoF can be an old answer)
+            raise AutoConstrainError("the sketch is fully constrained already: nothing is missing")
         search.take(core.relations(drawing, style))
         entries, late = trial.entries, search.late
         if style == core.SYMMETRIC and not any(e.args and e.args[0] == "Symmetric" for e in entries):
@@ -378,17 +395,37 @@ def _search(doc, sketch, style, datum, tol, reach, deadline):
             trial.remove()
         if datum[0] in inside:
             held[datum[0]] = settled[datum[0]]  # (placed now: the other parts measure from it)
+    out, left = _together(doc, settled, old, out, left, projected, max(reach, EXACT), deadline)
     kept = {e.index for e in out if e.index is not None}
     dropped = [e.index for e in old if e.index not in kept]
     result = Result(style, [e.args for e in out if e.args], dropped, left, loose, not late)
     result.key = core.signature(result.accepted, drawing)
+    result.curves = drawing.curves
+    if tol > EXACT:
+        from .sketch_geometry import same_curve
+
+        result.moved = {
+            g: b for g, (a, b) in enumerate(zip(geometry, settled)) if not same_curve(a, b, EXACT)
+        }
     return result
 
 
-def fully_constrained_already(sketch):
-    from . import sketch_explain
-
-    return sketch_explain.fully_constrained(sketch)
+def _together(doc, geometry, old, entries, left, projected, reach, deadline):
+    """The parts' constraints checked on the whole sketch (it is what they go into): (entries,
+    degrees of freedom). When they do not fit together the new ones are taken again, one after
+    the other."""
+    trial = _Trial(doc, geometry, range(len(geometry)), entries, projected)
+    try:
+        ok, found = trial.solve(entries)
+        if ok and trial.moved() <= reach:
+            return entries, found
+        gone = {e.index for e in old} - {e.index for e in entries}
+        trial.entries = [e for e in old if e.index not in gone]
+        search = _Search(trial, reach, max(deadline, time.monotonic() + 3.0))
+        search.take([core.Candidate(e.args) for e in entries if e.args])
+        return trial.entries, search.left
+    finally:
+        trial.remove()
 
 
 def propose(sketch, datum=core.ORIGIN, tolerance=0.0, styles=core.STYLES):
@@ -403,8 +440,6 @@ def propose(sketch, datum=core.ORIGIN, tolerance=0.0, styles=core.STYLES):
         raise AutoConstrainError("the tolerance goes from 0 to %g mm" % MAX_TOLERANCE)
     if datum != core.ORIGIN and datum not in read(sketch).points:
         raise AutoConstrainError("the datum is a point of the sketch or its origin")
-    if fully_constrained_already(sketch):
-        raise AutoConstrainError("the sketch is fully constrained already: nothing is missing")
     tol = max(EXACT, float(tolerance))
     reach = 10 * EXACT if tolerance <= 0 else 3 * tol
     doc = _open_scratch()
@@ -479,44 +514,93 @@ def apply(sketch, result):
         raise AutoConstrainError("the sketch does not solve with this result")
     new = list(range(first, len(sketch.Constraints)))
     try:
-        place_labels(sketch, new)
+        place_labels(sketch, first, result)
     except Exception as exc:
         warn("AutoConstrain: the labels: %s" % exc)
     return new
 
 
-def place_labels(sketch, indices):
-    """The new dimensions' texts side by side round the drawing, small ones nearest, so none
-    lies on another."""
+def layout(curves, accepted):
+    """Where the texts of the dimensions in `accepted` go: {position in the list: (x, y)}. The
+    level and upright ones side by side below and left of the drawing, small ones nearest, so
+    none lies on another; a line's length beside it, a circle's size off its rim.
+    `curves`: {curve: description} (Drawing.curves)."""
+    points = {core.ORIGIN: (0.0, 0.0)}
+    for c in curves.values():
+        for pos, p in c["pts"].items():
+            points[(c["id"], pos)] = p
+    rim = list(points.values())
+    for c in curves.values():
+        if c["kind"] == "circle":
+            (x, y), r = c["pts"][3], c["r"]
+            rim += [(x - r, y - r), (x + r, y + r)]
+    low = (min(p[0] for p in rim), min(p[1] for p in rim))
+    high = (max(p[0] for p in rim), max(p[1] for p in rim))
+    gap = max(0.07 * math.hypot(high[0] - low[0], high[1] - low[1]), 1e-3)
+    rows = {"DistanceX": 0, "DistanceY": 0}
+    out, turn = {}, 0
+    sizes = [i for i, args in enumerate(accepted) if args[0] in core.DIMENSIONS]
+    for i in sorted(sizes, key=lambda i: (accepted[i][-1], i)):
+        args = accepted[i]
+        kind = args[0]
+        if kind in rows:
+            p, q = points[tuple(args[1:3])], points[tuple(args[3:5])]
+            rows[kind] += 1
+            off = gap * (0.3 + rows[kind])
+            if kind == "DistanceX":
+                out[i] = ((p[0] + q[0]) / 2.0, low[1] - off)
+            else:
+                out[i] = (low[0] - off, (p[1] + q[1]) / 2.0)
+        elif kind in ("Radius", "Diameter"):
+            c = curves[args[1]]
+            way = math.radians(40 + 25 * (turn % 3))
+            if c["kind"] == "arc":  # (its label off the arc that is drawn, not the rest)
+                a, b = [
+                    math.atan2(c["pts"][k][1] - c["pts"][3][1], c["pts"][k][0] - c["pts"][3][0])
+                    for k in (1, 2)
+                ]
+                way = a + ((b - a) % (2 * math.pi)) / 2.0
+            turn += 1
+            (x, y), far = c["pts"][3], c["r"] + gap
+            out[i] = (x + far * math.cos(way), y + far * math.sin(way))
+        elif kind == "Distance":
+            c = curves[args[1]]
+            (ax, ay), (bx, by) = c["pts"][1], c["pts"][2]
+            u = c["out"][1]
+            out[i] = ((ax + bx) / 2.0 - gap * u[1], (ay + by) / 2.0 + gap * u[0])
+        elif kind == "Angle":
+            first, second = curves[args[1]], curves[args[3]]
+            (x, y) = first["pts"][args[2]]
+            u, v = first["out"][args[2]], second["out"][args[4]]
+            way = _unit(u[0] + v[0], u[1] + v[1])
+            out[i] = (x + 1.5 * gap * way[0], y + 1.5 * gap * way[1])
+    return out
+
+
+def place_labels(sketch, first, result):
+    """The new dimensions' texts where layout() (and the preview) has them; `first`: the
+    index of the result's first constraint."""
     from . import sketch_dimension_core as dims
 
-    points = read(sketch).points
-    xs, ys = [p[0] for p in points.values()], [p[1] for p in points.values()]
-    low, high = (min(xs), min(ys)), (max(xs), max(ys))
-    gap = max(0.06 * math.hypot(high[0] - low[0], high[1] - low[1]), 1e-3)
-    cons = sketch.Constraints
-    rows = {"DistanceX": 0, "DistanceY": 0}
-    turn = 0
-    for i in sorted(indices, key=lambda i: (abs(cons[i].Value), i)):
-        c = cons[i]
-        if c.Type in rows:
-            p, q = points[(c.First, c.FirstPos)], points[(c.Second, c.SecondPos)]
-            rows[c.Type] += 1
-            off = gap * (0.4 + rows[c.Type])
-            if c.Type == "DistanceX":
-                cursor = ((p[0] + q[0]) / 2.0, low[1] - off)
-            else:
-                cursor = (low[0] - off, (p[1] + q[1]) / 2.0)
-            place = dims.linear_label(c.Type, p, q, cursor)
-        elif c.Type in ("Radius", "Diameter"):
-            place = (gap, math.radians(35 + 25 * (turn % 3)))
-            turn += 1
-        elif c.Type == "Distance":
-            place = (gap, 0.0)
+    points = {core.ORIGIN: (0.0, 0.0)}
+    for c in result.curves.values():
+        for pos, p in c["pts"].items():
+            points[(c["id"], pos)] = p
+    for i, cursor in layout(result.curves, result.accepted).items():
+        args = result.accepted[i]
+        kind = args[0]
+        if kind in ("DistanceX", "DistanceY"):
+            place = dims.linear_label(kind, points[tuple(args[1:3])], points[tuple(args[3:5])], cursor)
+        elif kind == "Distance":
+            place = dims.linear_label(kind, points[(args[1], 1)], points[(args[1], 2)], cursor)
+        elif kind in ("Radius", "Diameter"):
+            c = result.curves[args[1]]
+            place = dims.radial_label(c["pts"][3], c["r"], cursor)
         else:
-            continue
-        sketch.setLabelDistance(i, place[0])
-        sketch.setLabelPosition(i, place[1])
+            corner = points[tuple(args[1:3])]
+            place = (math.hypot(cursor[0] - corner[0], cursor[1] - corner[1]), 0.0)
+        sketch.setLabelDistance(first + i, place[0])
+        sketch.setLabelPosition(first + i, place[1])
 
 
 def curve_words(sketch, curves, limit=4):

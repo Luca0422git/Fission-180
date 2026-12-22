@@ -982,6 +982,16 @@ def _equal():
     )
 
 
+def _autoconstrain():
+    shape = rect(-16, -10, 16, 10, "o") + [("C", (-6, 0), 4, "o")]
+    after = rect(-16, -10, 16, 10, "o") + [
+        ("C", (-6, 0), 4, "o"),
+        ("D", (-16, -10), (16, -10), -5, "32"),
+        ("D", (16, -10), (16, 10), -5, "20"),
+    ]
+    return shape, after
+
+
 def _symmetry():
     axis = ("L", (0, -16), (0, 16), "k")
     return (
@@ -1068,6 +1078,7 @@ SPECS = {
     "Fission180_SketchCurvature": _curvature,
     "Fission180_SketchEqual": _equal,
     "Fission180_SketchSymmetry": _symmetry,
+    "Fission180_SketchAutoConstrain": _autoconstrain,
     "Fission180_FinishSketch": _finish,
     "Sketcher_ToggleConstruction": _construction,
 }

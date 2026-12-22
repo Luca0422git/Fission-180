@@ -255,6 +255,40 @@ define(
     ],
 )
 
+define(
+    "sketch_autoconstrain",
+    "AutoConstrain",
+    "sketch",
+    "SKETCH > CONSTRAINTS > AutoConstrain",
+    "Find the constraints and dimensions a sketch still misses and add them in one step: ends "
+    "that meet are joined, level and upright lines, smooth joints, equal circles and rows of holes are "
+    "kept, then the sizes and places that are left get dimensions, until nothing can move. "
+    "What the sketch has stays, no curve moves (unless tolerance is given). result picks how it "
+    "is measured: best (default: the fewest dimensions), sizes (lengths, then places), datum "
+    "(every place from the datum), symmetric (halves held alike; only when the drawing is). "
+    "datum: the point places are measured from (default the sketch origin). tolerance: Modify "
+    "Geometry, how far (mm) curves may move so that nearly level lines become level and ends "
+    "that nearly meet are joined. preview true lists the results and changes nothing. A spline "
+    "stays free: the answer names what can still move. Use it on a sketch drawn with "
+    "add_to_sketch or taken from an SVG / DXF, before extruding.",
+    schema(
+        {
+            "sketch": kit.step_id("the sketch"),
+            "result": enum(["best", "sizes", "datum", "symmetric"], "which result", default="best"),
+            "datum": _POINT_REF,
+            "tolerance": number("Modify Geometry's tolerance in mm (0: no curve moves)", minimum=0, maximum=5),
+            "preview": boolean("list the results, change nothing", default=False),
+        },
+        ["sketch"],
+    ),
+    own_id=False,
+    title_fn=lambda a: "AI: AutoConstrain",
+    examples=[
+        example({"sketch": "Sketch1", "preview": True}, "what AutoConstrain would add to Sketch1"),
+        example({"sketch": "Sketch1"}, "constrain and dimension Sketch1 fully"),
+    ],
+)
+
 DIMENSION_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")
 DIMENSIONS = ("distance", "distance_x", "distance_y", "radius", "diameter", "angle")
 

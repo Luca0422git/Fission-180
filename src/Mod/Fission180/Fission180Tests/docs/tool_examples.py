@@ -440,6 +440,18 @@ EXAMPLES = [
         "note": "make the first line horizontal",
     },
     {
+        "tool": "sketch_autoconstrain",
+        "setup": "sketch_lines",
+        "args": {"sketch": "Sketch1", "preview": True},
+        "note": "what it would add (nothing is changed yet)",
+    },
+    {
+        "tool": "sketch_autoconstrain",
+        "setup": "sketch_lines",
+        "args": {"sketch": "Sketch1"},
+        "note": "the constraints and dimensions the lines still miss, in one step",
+    },
+    {
         "tool": "sketch_dimension",
         "setup": "sketch_lines",
         "args": {

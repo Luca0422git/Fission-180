@@ -1130,6 +1130,93 @@
    "is_error": false
   }
  },
+ "sketch_autoconstrain#1": {
+  "setup": "sketch_lines",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "XY",
+     "curves": [
+      {
+       "line": [
+        0,
+        0,
+        40,
+        2
+       ]
+      },
+      {
+       "line": [
+        40,
+        2,
+        40,
+        30
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "sketch": "Sketch1",
+   "preview": true
+  },
+  "note": "what it would add (nothing is changed yet)",
+  "answer": {
+   "text": "AutoConstrain could add to Sketch1 (nothing is changed): sizes: 0 constraints, 3 dimensions. Fully constrained. datum: 0 constraints, 3 dimensions. Fully constrained. No solid body yet.",
+   "is_error": false
+  }
+ },
+ "sketch_autoconstrain#2": {
+  "setup": "sketch_lines",
+  "setup_calls": [
+   {
+    "tool": "new_design",
+    "args": {
+     "name": "Example"
+    }
+   },
+   {
+    "tool": "create_curve_sketch",
+    "args": {
+     "plane": "XY",
+     "curves": [
+      {
+       "line": [
+        0,
+        0,
+        40,
+        2
+       ]
+      },
+      {
+       "line": [
+        40,
+        2,
+        40,
+        30
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "args": {
+   "sketch": "Sketch1"
+  },
+  "note": "the constraints and dimensions the lines still miss, in one step",
+  "answer": {
+   "text": "Done: AutoConstrain (sizes): 0 constraints, 3 dimensions. Fully constrained. No solid body yet.",
+   "is_error": false
+  }
+ },
  "sketch_dimension#1": {
   "setup": "sketch_lines",
   "setup_calls": [

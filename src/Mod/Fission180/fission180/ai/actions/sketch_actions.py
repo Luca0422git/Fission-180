@@ -922,6 +922,64 @@ def sketch_constraint(ctx, args):
     )
 
 
+@action("sketch_autoconstrain")
+def sketch_autoconstrain(ctx, args):
+    """SKETCH > CONSTRAINTS > AutoConstrain (sketch_autoconstrain.py): the results listed
+    (preview), or one of them added."""
+    from ... import sketch_autoconstrain as engine
+
+    sketch = _sketch(ctx, args["sketch"])
+    doc = sketch.Document
+    datum = (-1, 1)
+    if args.get("datum"):
+        _check_items(sketch, [args["datum"]])
+        datum = tuple(_ref(args["datum"]))
+        if not datum[1]:
+            raise UserError("datum is a point: give the curve's point too (start, end, center).")
+    tolerance = float(args.get("tolerance", 0.0))
+    wanted = args.get("result", "best")
+    before = _broken(doc)
+
+    def work():
+        try:
+            results = engine.propose(sketch, datum, tolerance)
+        except engine.AutoConstrainError as exc:
+            raise UserError("AutoConstrain: %s." % exc)
+        found = [r for r in results if wanted in ("best", r.style)]
+        if not found:
+            raise UserError(
+                "AutoConstrain has no %s result here (it is left out when it says the same as "
+                "another, and symmetric when the drawing has no two equal halves). There are: "
+                "%s." % (wanted, ", ".join(r.style for r in results))
+            )
+        if args.get("preview"):
+            return results, None
+        try:
+            engine.apply(sketch, found[0])
+        except engine.AutoConstrainError as exc:
+            raise UserError("AutoConstrain: %s." % exc)
+        doc.recompute()
+        return results, found[0]
+
+    if args.get("preview"):
+        results, _none = work()
+        return ctx.done(
+            "AutoConstrain could add to %s (nothing is changed): %s"
+            % (sketch.Name, " ".join("%s: %s" % (r.style, r.text) for r in results)),
+            doc,
+            before,
+        )
+    _results, result = _changed(ctx, sketch, work)
+    text = "Done: AutoConstrain (%s): %s" % (result.style, result.text)
+    if result.left:
+        text += " Still free to move: %s." % engine.curve_words(sketch, result.loose)
+    if result.moved:
+        text += " Curves moved a little (Modify Geometry): %s." % ", ".join(
+            str(g) for g in sorted(result.moved)
+        )
+    return ctx.done(text, doc, before)
+
+
 def _point(sketch, ref):
     g, p = ref
     if g == -1 and p in (0, 1):

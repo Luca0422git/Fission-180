@@ -1528,6 +1528,17 @@ def _():
     )
 
 
+@icon("c_auto")
+def _():
+    return (
+        path("M9 15 H33 V37 H9 Z", RED, 2.4)
+        + line(9, 9, 33, 9, RED, 1.6)
+        + line(9, 6, 9, 12, RED, 1.6)
+        + line(33, 6, 33, 12, RED, 1.6)
+        + path("M38 22 L40 28 L46 30 L40 32 L38 38 L36 32 L30 30 L36 28 Z", GREEN, 1.5, GREEN)
+    )
+
+
 @icon("finish_sketch")
 def _():
     return circle(24, 24, 16, GREEN) + path("M15 24 L22 31 L34 17", WHITE, 4)
