@@ -284,7 +284,41 @@ def construction_patterns():
     check((120, 0, 0) in places(mirror), "saved, opened and changed", places(mirror))
 
 
-PARTS = [construction_patterns, coordinate_system, text_choices, names_and_order, pipe_sizes, empty_intersection]
+def derived_rename():
+    """A derived parameter renamed in its design: the Derive follows, formulas on it too."""
+    from fission180 import derive
+
+    folder = tempfile.mkdtemp()
+    source = App.newDocument("Source")
+    parameters.add_user(source, "Width", "mm", "10")
+    parameters.add_user(source, "Depth", "mm", "4")
+    source.saveAs(os.path.join(folder, "Source.FCStd"))
+    doc = App.newDocument("Target")
+    doc.saveAs(os.path.join(folder, "Target.FCStd"))
+    master = derive.derive(doc, derive.read_source(source.FileName), ["parameter:Width", "parameter:Depth"])
+    parameters.add_user(doc, "Double", "mm", "Width * 2")
+    parameters.rename_user(source, "Width", "Breadth")
+    parameters.rename_user(source, "Breadth", "Span")
+    parameters.set_user(source, "Span", "25")
+    source.save()
+    gone = derive.update(master)
+    doc.recompute()
+    names = parameters.derived_names(doc)
+    check(gone == [], "nothing is said to be gone", gone)
+    check(sorted(names) == ["Depth", "Span"], "it has the new name", names)
+    near(doc.getObject("Parameters").Double.Value, 50.0, "a formula on it follows")
+    check("parameter:Span" in master.Items, "the Derive's list", master.Items)
+    parameters.set_user(source, "Span", "30")
+    source.save()
+    derive.update(master)
+    doc.recompute()
+    near(doc.getObject("Parameters").Double.Value, 60.0, "and later changes come in")
+    parameters.remove_user(source, "Depth")
+    source.save()
+    check(derive.update(master) == ["parameter:Depth"], "a deleted one is still said to be gone")
+
+
+PARTS = [derived_rename, construction_patterns, coordinate_system, text_choices, names_and_order, pipe_sizes, empty_intersection]
 
 
 def main():

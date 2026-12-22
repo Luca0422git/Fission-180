@@ -226,6 +226,7 @@ def design_unit(doc):
 
 
 # -- what the container remembers beside the values ------------------------------------------------
+FORMER_PROP = "Fission180FormerNames"  # {a name it had: the parameter's name now}
 UNITS_PROP = "Fission180Units"  # {parameter: the unit it is shown in ("in", "rad")}
 FAVORITES_PROP = "Fission180Favorites"  # user parameter names and model "Object:path" keys
 ORDER_PROP = "Fission180Order"  # the user parameters in the order they were made
@@ -589,6 +590,34 @@ def rename_user(doc, name, new):
     order = own_names(doc)
     obj.renameProperty(core.prop_name(name), core.prop_name(new))
     _remember(doc, ORDER_PROP, "App::PropertyStringList", [new if n == name else n for n in order])
+    _follow_name(doc, name, new)
+
+
+def former_names(doc):
+    """{a name a parameter had: the name it has now}: a Derive of this design finds it again."""
+    held = dict(getattr(container(doc), FORMER_PROP, None) or {})
+    return {was: now for was, now in held.items() if core.prop_name(now) in container(doc).PropertiesList}
+
+
+def rename_derived(doc, name, new):
+    """A derived parameter takes the name its own design gave it. False when that is taken."""
+    if new in user_names(doc):
+        return False
+    try:
+        _not_a_model_name(doc, new)
+    except core.ParameterError:
+        return False
+    container(doc).renameProperty(core.prop_name(name), core.prop_name(new))
+    _follow_name(doc, name, new)
+    return True
+
+
+def _follow_name(doc, name, new):
+    """What names a parameter that was renamed, beside FreeCAD's own formulas."""
+    held = {was: new if now == name else now for was, now in dict(getattr(container(doc), FORMER_PROP, None) or {}).items()}
+    held[name] = new
+    held.pop(new, None)
+    _remember(doc, FORMER_PROP, "App::PropertyMap", held)
     _forget(doc, name, new)
     from . import sketch_named_dimensions
 
