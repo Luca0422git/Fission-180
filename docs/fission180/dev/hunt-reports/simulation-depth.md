@@ -90,7 +90,25 @@ and whether an Angle follows its face. A look at the real program would settle t
 
 ## Tests run
 
-TESTS
+On the branch with the other helpers' work merged in (their commit fddbf981):
+
+- `sim depth done 59`, `extras check done 124`, `configurations check done 212`, `animation depth done
+  55`, component parity 81: none BAD.
+- `--only sim`: 256 benchmark checks and 228 accuracy checks, 0 failed (run on the merge itself, before
+  Manual Contacts and the Simplify fix).
+- All 72 scenarios about simulation, configurations and animation, `workspaces_look_only` and the two
+  drawing reopen ones: PASS on the merge. After the last code change 15 of them and their neighbours
+  again (contacts, new loads, extra loads, Simplify, setup, inserted designs, workspaces, AI): PASS.
+- Unit tests without FreeCAD, with the documents generated: 7011 run, **5 red, and the same 5 are red on
+  fddbf981 without this branch**: test_ai_docs_contract (move_to_component has no example),
+  test_ai_docs_library (find_bodies, move_to_component), test_ai_wire (the AI's tool list is too long:
+  200 characters of it are from here, 200 were over before), test_parity (fewer than 50 open gaps
+  left), test_theme_identity.
+- `--only golden`: 725 pass, 2 xfail, 1 error (pattern_adjust_hole_to_slope); `--only headless`: 3 failed
+  (sketch_autoconstrain), 4 in the AI agent run (construct_plane on a sketch point), 20 recorded AI
+  examples out of date. **All of these are the same on fddbf981.** Three more examples were out of date
+  because of this branch; they were recorded again.
+- Not run: the whole scenario list, the unit tests that need FreeCAD, Windows, a real headset.
 
 ## Change list
 
