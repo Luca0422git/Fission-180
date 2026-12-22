@@ -503,6 +503,17 @@ class ToolPanel(taskui.Panel):
                 self.boxes[need.name][kind] = list(some[:room])
                 left = dict(left, **{kind: some[room:]})
 
+    def handles_clicks(self):
+        """A tool's own handles take the clicks (a shape being placed, corners)."""
+        return type(self.handles).clicked is not Handles.clicked if self.handles is not None else False
+
+    def _say(self, text):
+        """The line under the rows: a warning in red, what to do next in the plain colour."""
+        from . import theme
+
+        self.message.setStyleSheet("color: #ff8a80;" if text.startswith("⚠") else "color: %s;" % theme.TEXT_DIM)
+        self.message.setText(text)
+
     def need(self):
         return next((n for n in self.tool.needs if n.name == self.active), None)
 
@@ -573,7 +584,7 @@ class ToolPanel(taskui.Panel):
         ask = getattr(self.handles, "prompt", None)
         placing = self.handles is not None and getattr(self.handles, "busy", lambda: False)()
         if self.tool.waiting(self.boxes) is not None or placing:
-            self.message.setText(ask() if placing else "")
+            self._say(ask() if placing else "")
             self.session.show()
             self._place_arrows()
             return
@@ -583,15 +594,15 @@ class ToolPanel(taskui.Panel):
             if wrong:
                 raise fc.FormError(wrong[0])
         except fc.FormError as exc:
-            self.message.setText((ask() if ask is not None else "") or "⚠ %s" % exc)
+            self._say((ask() if ask is not None else "") or "⚠ %s" % exc)
             self.session.show()
         except Exception as exc:
             warn("Form, %s: %s" % (self.title, exc))
-            self.message.setText("⚠ %s did not work here (%s)." % (self.title, exc))
+            self._say("⚠ %s did not work here (%s)." % (self.title, exc))
             self.session.show()
         else:
             self.result = (cage, after)
-            self.message.setText(after.get("note", ""))
+            self._say(after.get("note", ""))
             self.session.show(self.session.visit.with_cage(cage), after)
         self._place_arrows()
         if self.handles is not None:
@@ -657,7 +668,7 @@ class ToolPanel(taskui.Panel):
                 field.take(field.parse(text.strip().lstrip("=")))
                 return True
             except ValueError as exc:
-                self.message.setText("⚠ %s" % exc)
+                self._say("⚠ %s" % exc)
                 return False
 
         arrow = handles3d.LinearHandle(origin, way, self.values[name], taskui.handle_size_at(view, origin),
@@ -680,7 +691,7 @@ class ToolPanel(taskui.Panel):
         if self.result is None:
             need = self.tool.waiting(self.boxes)
             if need is not None:
-                self.message.setText("⚠ %s first." % need.prompt)
+                self._say("⚠ %s first." % need.prompt)
             return False
         cage, after = self.result
         if self.outside is not None:  # (a body made only to show the origin's planes on)

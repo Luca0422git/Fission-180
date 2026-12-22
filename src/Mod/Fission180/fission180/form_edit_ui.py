@@ -143,6 +143,9 @@ class EditFormPanel(taskui.Panel):
 
         self._hold(merged(self.held, found, add))
 
+    def handles_clicks(self):
+        return False
+
     def activate(self, _name):
         self.field.set_active(True)
 

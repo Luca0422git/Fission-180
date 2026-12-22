@@ -237,6 +237,8 @@ class Mouse(QtCore.QObject):
         if self.on_handle(pos):
             return False
         session, found = self.session, self.under(pos)
+        if session.panel is not None and session.panel.handles_clicks():
+            return self._pressed(event)  # (two quick clicks are two corners of a face)
         if found is None:
             return not self._outside()
         add = "add" if event.modifiers() & (SHIFT | CTRL) else "set"

@@ -80,6 +80,7 @@ WORKSPACE_TABS = {
         "surface",
         "mesh",
         "mesh_direct",
+        "form",
         "sheet_metal",
         "plastic",
         "utilities",

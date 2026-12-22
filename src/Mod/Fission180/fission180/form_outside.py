@@ -56,10 +56,9 @@ def _placed(shape, into):
 
 
 def _label(obj, sub):
-    from . import shown_names
+    from .move_ui import _ref_text
 
-    name = shown_names.shown_name(obj)
-    return "%s, %s" % (name, sub) if sub else name
+    return _ref_text(obj, sub).replace("_", " ")
 
 
 def _ends(edge):
