@@ -74,9 +74,9 @@ You call tools; each answers in plain sentences, often followed by JSON:
   {"tool": "extrude", "args": {"profile": "Sketch9"}, "expect": {"error": true,
    "contains": ["distance is missing"]}},
   {"tool": "create_sketch", "args": {"plane": "XY", "geometry": [{"rect": [0, 0, 60, 40]}]},
-   "expect": {"contains": ["Done: AI: Sketch on XY. Its id is 'Sketch1'."]}},
+   "expect": {"contains": ["Done: AI: Sketch on XY. Its id is 'Sketch1'"]}},
   {"tool": "extrude", "args": {"profile": "Sketch1", "distance": 10},
-   "expect": {"contains": ["Its id is 'Extrude1'", "Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm."]}},
+   "expect": {"contains": ["Its id is 'Extrude1'", "Bodies now: Body1: 24000 mm3, 60 x 40 x 10 mm from (0, 0, 0)."]}},
   {"tool": "fillet", "args": {"edges": {"type": "line", "parallel": [0, 0, 1], "count": 4},
     "radius": 30},
    "expect": {"error": true, "contains": ["Radius 30 mm is too big here",
@@ -105,7 +105,8 @@ For any job bigger than a single step, do this first:
    (`inspect_design`, `measure`).
 3. **Say how long it takes** when the plan's cost has `say_first` (a big study, a big mesh):
    Fission 180's window does not respond while a long call runs.
-4. Then build one step at a time, checking the numbers each answer gives.
+4. Then build, checking the numbers each answer gives: `run_steps` takes the steps you already
+   know in one call (one undo step; it stops at one that fails and says which).
 
 A single change you already know ("round these edges with 2 mm") needs no plan: call the
 tool. `plan_approach` says so too (`single_step`).

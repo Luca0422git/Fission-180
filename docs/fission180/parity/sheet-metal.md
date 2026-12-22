@@ -248,3 +248,22 @@ Left as they are (reported, not fixed):
   point, not projected model geometry) no longer sits at the edge's end, so the flange is no
   longer on that edge. It then turns red with the reason (the in-plane Join check) rather
   than making a wrong solid; Fusion's projected sketch geometry would follow the edge.
+
+## Hunt pass (2026-12-22, `next/sheet-metal`)
+
+Checked by `Fission180Tests/headless/sheet_metal_tab_check.py`:
+
+- **Bend relief beside sheet that stays.** A flange that runs to an end of its edge where the
+  sheet goes on beside it (an L's inside corner, a notch) gets the rule's bend relief there
+  (`sheetmetal_form._side_reliefs`), along the whole bend; edge flanges and contour flanges on
+  an edge, not hems. Not where two flanges meet (mitred), nor where the relief would cut a
+  narrow tab off. A saved design gets them at its next recompute. How Fusion shapes this one
+  relief is not confirmed.
+- **Steps keep their edges.** Deleting a step (a hole, say) between a flange and a later sheet
+  metal step turned the later one red, suppressing it suppressed the later one too, and the
+  later one could not be moved before it, though its edges are the first flange's. The timeline
+  now finds the step that really made a picked edge or face (`timeline_ops._makers`) for the
+  sheet metal steps, and picks are found again by their place.
+- **Copies are sheet metal.** Create Copy, a mirrored or patterned body and a piece of Split
+  Body follow the first body's rule (`sheetmetal.follow_copied`): they take flanges and a flat
+  pattern. Before they were plain solids.

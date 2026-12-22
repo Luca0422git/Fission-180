@@ -469,6 +469,47 @@ class RebuildTests(unittest.TestCase):
             self.assertEqual(mc.orientation_conflicts(new_facets), 0, kind)
             self.assertAlmostEqual(mc.signed_volume(new_pts, new_facets), 2000.0, delta=40.0)
 
+    def test_rebuild_of_cells_touching_every_which_way(self):
+        # three small cubes in a corner of each other, touching only along edges, and a fourth
+        # inside: parting them there left 4 open edges; the rebuild fills the cells between
+        inside = bytearray(5 * 5 * 5)
+        grid = mc.Grid((0.0, 0.0, 0.0), (3.0, 3.0, 3.0), 1.0)
+        self.assertEqual(grid.n, (5, 5, 5))
+
+        def at(i, j, k):
+            return i + 5 * (j + 5 * k)
+
+        for cell in ((1, 1, 1), (2, 2, 1), (2, 1, 2), (1, 2, 2)):
+            inside[at(*cell)] = 1
+        joined = mc.join_diagonal_cells(inside, grid)
+        # the eight cells of the 2 x 2 x 2 block: each pair of the four touches along an edge
+        self.assertGreater(joined.count(1), 4)
+        self.assertLessEqual(joined.count(1), 8)
+        for surface in (mc.blocky_surface, mc.dual_surface):
+            points, facets = surface(joined, grid)
+            self.assertEqual(mc.open_and_non_manifold_edges(facets), ([], []))
+        self.assertEqual(mc.join_diagonal_cells(joined, grid), joined)
+
+    def test_rebuild_of_a_torn_scan_is_closed(self):
+        import numpy as np
+
+        from Fission180Tests.unit.test_mesh_region_core import ball
+
+        # a ball with holes and a second one through it, some faces turned over
+        rng = np.random.default_rng(2)
+        p, f = ball(4)
+        middle = p[f].mean(axis=1)
+        for seed in rng.integers(0, len(f), 12):
+            f = f[np.linalg.norm(p[f].mean(axis=1) - middle[seed], axis=1) > 1.5]
+        turned = rng.random(len(f)) < 0.05
+        f[turned] = f[turned][:, ::-1]
+        points = np.vstack([p, 0.6 * p + (7, 0, 0)])
+        facets = np.vstack([f, f + len(p)])
+        for density in (24, 32, 48, 64):
+            made = mc.rebuild(list(map(tuple, points.tolist())), list(map(tuple, facets.tolist())),
+                              density)
+            self.assertEqual(mc.open_and_non_manifold_edges(made[1]), ([], []), density)
+
     def test_split_shared_edges_pairs_each_solid(self):
         """The split on its own: the edge's four faces paired by solid, nothing else moved."""
         a_pts, a_facets = box(0, 0, 0, 1, 1, 1)
@@ -496,6 +537,53 @@ class RebuildTests(unittest.TestCase):
         grid = mc.Grid((0, 0, 0), (1000, 1000, 1000), 1000.0 / 400)
         with self.assertRaises(mc.MeshError):
             mc.solid_cells(pts, facets, grid)
+
+
+class FaceGroupsAtSize(unittest.TestCase):
+    """Generate Face Groups counts with numpy on big meshes: the very same group numbers."""
+
+    def test_the_same_numbers(self):
+        import numpy as np
+
+        from Fission180Tests.unit.test_mesh_region_core import ball, grid_box
+
+        rng = np.random.default_rng(0)
+        p, f, _side = grid_box(n=6)
+        q, g = ball(4)
+        rough = q + rng.normal(0, 0.05, q.shape)
+        some = g[rng.random(len(g)) > 0.1]
+        cases = [(p, f, 25, 0.02), (p, f, 90, 0.3), (q, g, 4, 0.02), (q, g, 2, 0.001),
+                 (rough, g, 10, 0.002), (rough, g, 15, 0.0), (rough, some, 20, 0.01)]
+        for points, facets, angle, least in cases:
+            lists = list(map(tuple, points.tolist())), list(map(tuple, facets.tolist()))
+            self.assertLess(len(facets), mc.MANY_FACETS)
+            one_by_one = mc.face_groups(*lists, angle, least)
+            self.assertEqual(mc._face_groups_many(points, facets, angle, least), one_by_one,
+                             (len(facets), angle, least))
+
+
+class PlanarRegionsAtSize(unittest.TestCase):
+    """Convert Mesh's flat regions on big meshes (numpy): the very same regions."""
+
+    def test_the_same_regions(self):
+        import numpy as np
+
+        from fission180 import mesh_convert_core as convert
+        from Fission180Tests.unit.test_mesh_region_core import ball, grid_box
+
+        rng = np.random.default_rng(0)
+        p, f, _side = grid_box(n=6)
+        q, g = ball(4)
+        empty = np.vstack([f, [[0, 0, 1]]])  # a facet of no area
+        for points, facets, tolerance in (
+            (p, f, 1e-4), (p + rng.normal(0, 0.01, p.shape), f, 1e-2), (p, empty, 1e-4),
+            (q, g, 1e-4), (q, g, 0.05), (q, g[:-200], 0.02),
+        ):
+            lists = list(map(tuple, points.tolist())), list(map(tuple, facets.tolist()))
+            self.assertLess(len(facets), mc.MANY_FACETS)
+            want = convert.planar_regions(*lists, tolerance)
+            self.assertEqual(
+                convert._planar_regions_many(points, facets, tolerance, convert.ANGLE), want)
 
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ from .kit import (
 from .registry import define, example
 
 AXES = ("X+", "X-", "Y+", "Y-", "Z+", "Z-")
-ACTIONS = ("new", "duplicate", "reverse", "rename", "delete", "activate")
+ACTIONS = ("new", "duplicate", "copy", "paste", "reverse", "rename", "delete", "activate")
 FORMATS = ("avi", "mp4", "png")
 
 BASICS = (
@@ -61,7 +61,9 @@ def _extra_storyboard(args, problems):
     action = args.get("action", "new")
     if action == "rename" and not args.get("name"):
         problems.append("rename needs name: the storyboard's new name")
-    if action in ("duplicate", "reverse", "delete", "activate") and "name" in args:
+    if action == "paste" and "storyboard" in args:
+        problems.append("paste takes no storyboard: it brings the copied one")
+    if action in ("duplicate", "copy", "paste", "reverse", "delete", "activate") and "name" in args:
         problems.append(
             "name only applies to new and rename (storyboard says which one to %s)" % action
         )
@@ -86,7 +88,9 @@ define(
     "Make or manage a storyboard, one animation of the design (Fusion's storyboard tabs under "
     "the ANIMATION TIMELINE). action: new (default; name: its name, default Storyboard1, "
     "Storyboard2...; clean true: components where the design has them, false: Start from "
-    "end of previous, they start as the active storyboard ends) | duplicate | reverse (it "
+    "end of previous, they start as the active storyboard ends) | duplicate | copy, then paste "
+    "(in a configured design each configuration has storyboards of its own: copy, "
+    "activate_configuration, paste brings one over) | reverse (it "
     "plays backwards from now on: an explode becomes an assemble) | rename (name: the new "
     "name) | delete | activate (the storyboard later calls use by default). storyboard: "
     "which one (default: the active one). Answers the storyboards and the active one." + BASICS,
@@ -449,26 +453,43 @@ define(
 )
 
 
+ACTION_EDITS = ("start", "end", "duration", "shift", "move", "angle", "text", "copy_to")
+
+
 def _extra_action(args, problems):
-    if args.get("delete") and any(k in args for k in ("start", "end", "shift")):
-        problems.append("delete takes no start, end or shift")
-    if not args.get("delete") and not any(k in args for k in ("start", "end", "shift")):
-        problems.append("give start / end (seconds), shift (seconds) or delete true")
-    if "shift" in args and any(k in args for k in ("start", "end")):
-        problems.append("give start / end or shift, not both")
+    given = [k for k in ACTION_EDITS if k in args]
+    if args.get("delete") and given:
+        problems.append("delete takes no start, end, shift or other change")
+    if not args.get("delete") and not given:
+        problems.append(
+            "give start / end / duration (seconds), shift (seconds), move, angle, text, copy_to "
+            "or delete true"
+        )
+    if "shift" in args and any(k in args for k in ("start", "end", "duration")):
+        problems.append("give start / end / duration or shift, not both")
+    if "end" in args and "duration" in args:
+        problems.append("give end or duration, not both")
+    if "copy_to" in args and len(given) > 1:
+        problems.append("copy_to stands alone (with reversed and onto): edit the copies after")
+    if "copy_to" not in args and any(k in args for k in ("reversed", "onto")):
+        problems.append("reversed and onto go with copy_to")
 
 
 define(
     "anim_action",
     "Edit animation actions",
     "animation",
-    "ANIMATION > ANIMATION TIMELINE > action > Edit Start/End, drag, Delete",
+    "ANIMATION > ANIMATION TIMELINE > action > Edit Start/End, drag, Copy, Paste, Paste Reversed, Delete",
     "Change actions already on a storyboard, as the ANIMATION TIMELINE does with its bars: "
-    "start / end (seconds; Edit Start/End: one action), shift (seconds, a drag: every action "
-    "named moves, its length kept, never before 0) or delete true. actions: the ids "
-    "anim_storyboards lists (the recording tools answer them too). A transform or view needs "
-    "at least 0.1 s; a callout's end may be null (shown to the end). Answers the actions' new "
-    "times and the storyboard's length. " + BOARD_HELP + BASICS,
+    "start / end / duration (seconds; Edit Start/End: one action; duration moves the end), "
+    "shift (seconds, a drag: every action named moves, its length kept, never before 0), "
+    "delete true, or copy_to (seconds: Copy and Paste: the actions again, the first starting "
+    "there; reversed true: backwards, so an explode is put together again; onto: another "
+    "component does what the copied one did). One transform: move [x, y, z] mm in design "
+    "coordinates and angle (degrees about its axis) replace what it does; one callout: text. "
+    "actions: the ids anim_storyboards lists (the recording tools answer them too). A "
+    "transform or view needs at least 0.1 s; a callout's end may be null (shown to the end). "
+    "Answers the actions' new times and the storyboard's length. " + BOARD_HELP + BASICS,
     schema(
         {
             "storyboard": _board(),
@@ -478,7 +499,14 @@ define(
                 "type": ["number", "null"],
                 "description": "when it ends (s; null: a callout to the end)",
             },
+            "duration": positive("how long it takes (s): the end moves"),
             "shift": number("move the actions this many seconds later (negative: earlier)"),
+            "move": vector3("a transform's move instead of the one it has (design axes, mm)"),
+            "angle": angle("a transform's turn about its axis instead of the one it has"),
+            "text": string("a callout's new text"),
+            "copy_to": number("paste copies of the actions, the first starting here (s)", minimum=0),
+            "reversed": boolean("copy_to: backwards", default=False),
+            "onto": step_id("copy_to: the component that does it instead"),
             "delete": boolean("delete the actions", default=False),
         },
         ["actions"],
@@ -490,6 +518,8 @@ define(
     examples=[
         example({"actions": [1], "start": 1, "end": 4}, "the action runs from 1 s to 4 s"),
         example({"actions": [2, 3], "shift": 2}, "two actions 2 s later"),
+        example({"actions": [1], "duration": 1.5, "move": [0, 0, 40]}, "40 mm up in 1.5 s"),
+        example({"actions": [1], "copy_to": 5, "reversed": True}, "the way back from 5 s on"),
         example({"actions": [4], "delete": True}, "delete an action"),
     ],
 )

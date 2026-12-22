@@ -61,7 +61,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Rib. Its id is 'Rib1'. Bodies now: Body1: 7900 mm3, 40 x 20 x 40 mm.
+Done: AI: Rib. Its id is 'Rib1'. Bodies now: Body1: 7900 mm3, 40 x 20 x 40 mm from (0, 0, 0).
 ```
 
 ## More argument examples

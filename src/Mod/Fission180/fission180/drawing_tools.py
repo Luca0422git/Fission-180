@@ -58,6 +58,10 @@ def table_rect(table):
         from . import drawing_revisions
 
         return drawing_revisions.rect_of(table)
+    if drawing.kind(table) == "ConfigurationTable":
+        from . import drawing_configtable
+
+        return drawing_configtable.rect_of(table)
     if drawing.kind(table) == "HoleTable":
         from . import drawing_holetable
 
@@ -123,7 +127,7 @@ def places_of(objects):
         if not drawing.alive(obj):
             continue
         entry = {"X": drawing._value(obj.X), "Y": drawing._value(obj.Y)}
-        if drawing.kind(obj) in ("PartsList", "RevisionTable", "HoleTable"):
+        if "Fission180Corner" in obj.PropertiesList:
             entry["corner"] = list(obj.Fission180Corner)
         out[obj.Name] = entry
     return out
@@ -196,7 +200,9 @@ def _circle_tags(view, centre, radius):
     lines where this TechDraw has none)."""
     cx, cy = centre
     try:
-        return [view.makeCosmeticCircle(V(cx, cy, 0), radius, drawing.LINE_DASHDOT, 0.18)]
+        style = drawing.LINE_DASHDOT
+        make = view.makeCosmeticCircle
+        return [drawing.cosmetic(style, make, V(cx, cy, 0), radius, style, 0.18)]
     except Exception as exc:
         log("cosmetic circle not available (%s): drawn as lines" % exc)
     tags = []
@@ -204,7 +210,8 @@ def _circle_tags(view, centre, radius):
     for i in range(steps):
         a0, a1 = 2 * math.pi * i / steps, 2 * math.pi * (i + 1) / steps
         tags.append(
-            view.makeCosmeticLine(
+            drawing.cosmetic_line(
+                view,
                 V(cx + radius * math.cos(a0), cy + radius * math.sin(a0), 0),
                 V(cx + radius * math.cos(a1), cy + radius * math.sin(a1), 0),
                 drawing.LINE_DASHDOT,
@@ -227,7 +234,8 @@ def _draw_pattern(view, points):
         length = math.hypot(bx - ax, by - ay) or 1.0
         ux, uy = (bx - ax) / length, (by - ay) / length
         tags = [
-            view.makeCosmeticLine(
+            drawing.cosmetic_line(
+                view,
                 V(ax - ux * past, ay - uy * past, 0),
                 V(bx + ux * past, by + uy * past, 0),
                 drawing.LINE_DASHDOT,
@@ -239,10 +247,12 @@ def _draw_pattern(view, points):
     tags = _circle_tags(view, (cx, cy), radius)
     reach = drawing.CENTER_EXTENSION / s
     tags += [  # the bolt circle's own centre
-        view.makeCosmeticLine(
+        drawing.cosmetic_line(
+            view,
             V(cx - reach, cy, 0), V(cx + reach, cy, 0), drawing.LINE_DASHDOT, 0.18
         ),
-        view.makeCosmeticLine(
+        drawing.cosmetic_line(
+            view,
             V(cx, cy - reach, 0), V(cx, cy + reach, 0), drawing.LINE_DASHDOT, 0.18
         ),
     ]

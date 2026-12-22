@@ -20,7 +20,8 @@ The step's settings ("spec") are a plain dict, saved as JSON on the step:
                   it (Fusion's default; a setting of each set, as in Fusion's API)}
       chamfer    {"count", "chamfer_type": equal|two|angle, "distance", "distance2",
                   "angle", "flip"}
-      full_round {"count": 3}  (side face, centre face, side face)
+      full_round {"count": 3, "chain": true}  (side face, centre face, side face; chain: the
+                 centre's smoothly joined faces too)
                  "count" is how many of the step's picks (in order) belong to the set.
   rule          "all" | "between"   (Rule Fillet: every edge of the faces / features in
                 the first box, or only the edges shared by the two boxes)
@@ -542,7 +543,8 @@ def new_set(kind="fillet", mode="fillet", like=None):
             "flip": False,
         }
     elif mode == "full_round":
-        row = {"count": 0}
+        # "chain": the faces that carry on smoothly from the centre face are rounded with it
+        row = {"count": 0, "chain": True}
     else:
         row = {
             "count": 0,
@@ -562,6 +564,38 @@ def new_set(kind="fillet", mode="fillet", like=None):
             if key in row and key not in ("count", "points"):
                 row[key] = value
     return row
+
+
+def point_option(option):
+    """("pt" or "at", k) of a radius point's radius ("pt0") or position ("at0"), else None."""
+    if option[:2] in ("pt", "at") and option[2:].isdigit():
+        return option[:2], int(option[2:])
+    return None
+
+
+def set_option(row, option, value):
+    """Put a value a parameter drives into a row: "radius", "start", "pt0"..."""
+    point = point_option(option)
+    if point is None:
+        row[option] = value
+        return
+    kind, k = point
+    points = row.get("points", [])
+    if k < len(points):
+        points[k][1 if kind == "pt" else 0] = value
+
+
+def moved_formulas(formulas, row, came_from):
+    """`formulas` ({(row, option): text}) after the radius points of `row` were sorted, added to
+    or taken away: point k was point came_from[k] (None: new)."""
+    out = {}
+    for (r, option), text in formulas.items():
+        point = point_option(option) if r == row else None
+        if point is None:
+            out[(r, option)] = text
+        elif point[1] in came_from:
+            out[(r, "%s%d" % (point[0], came_from.index(point[1])))] = text
+    return out
 
 
 def default_spec(kind="fillet"):
@@ -659,6 +693,8 @@ def loads(text, kind="fillet"):
     for row in spec.get("sets") or []:
         merged = new_set(spec.get("kind", kind), spec.get("mode", "fillet"))
         merged.update(row if isinstance(row, dict) else {})
+        if spec.get("mode") == "full_round":  # saved before 2026-12-22: the one face alone
+            merged["chain"] = bool(isinstance(row, dict) and row.get("chain", False))
         rows.append(merged)
     spec["sets"] = rows
     return spec

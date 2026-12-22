@@ -79,9 +79,10 @@ TOOL_HELP = (
     "set (number, flutes, corner_radius, flute_length, pitch (a tap: mm a turn, for Drill with "
     "passes.cycle tapping), cutting {spindle_speed rpm, "
     "cutting_feed, leadin_feed, plunge_feed, ramp_feed mm/min, stepdown, stepover mm}); "
-    "sizes left out follow from the diameter, speeds and feeds from the tool's size. preset "
-    "(foam | softwood | hardwood | sheet (plywood, MDF) | plastic | aluminum | brass | steel): "
-    "cutting data for that stock: give it when the material is known."
+    "sizes left out follow from the diameter, speeds and feeds from the tool's size, the number "
+    "is the next free one (the same tool keeps its number). preset (foam | softwood | hardwood | "
+    "sheet (plywood, MDF) | plastic | aluminum | brass | steel): cutting data for that stock: give "
+    "it when the material is known."
 )
 OPTIONS_HELP = (
     "options: the dialog's tabs as nested objects, only what differs from the defaults: "
@@ -99,8 +100,9 @@ OPTIONS_HELP = (
     "once at full depth), roughing_passes with roughing_count, roughing_stepover (contour2d: "
     "a wider slot), stock_to_leave, radial_stock, axial_stock, "
     "pass_angle, pass_extension, both_ways, v_carve, chamfer_width, chamfer_tip_offset, cycle "
-    "drilling | counterboring | chip_breaking | deep_drilling | reaming, peck_depth, dwell, "
-    'tip_through, break_through, pitch; thread: thread auto | custom | "M10x1.5" | '
+    "drilling | counterboring | chip_breaking | deep_drilling | reaming | tapping, peck_depth, "
+    "dwell, tip_through, break_through (mm beyond the hole's bottom), pitch; "
+    ' thread: thread auto | custom | "M10x1.5" | '
     '"1/4-20 UNC", hand right | left, thread_passes, thread_stepover (mm; 0 = even), repeat_finish, '
     "multiple_threads with thread_starts 2 - 8 (side by side), custom: thread_pitch, "
     "pitch_diameter_offset}; linking {lead_in, lead_out, lead_radius, "
@@ -158,7 +160,9 @@ def _extra_operation(args, problems):
 
 
 def _extra_edit(args, problems):
-    _extra_tool(args, problems)
+    tool = args.get("tool")
+    if not (isinstance(tool, dict) and tool and not {"library", "type"} & set(tool)):
+        _extra_tool(args, problems)  # (sizes alone are laid over the tool the operation has)
     _extra_setup(args, problems)
     keys = ("options", "tool", "stock", "wcs", "post", "machine", "bodies", "suppressed", "label")
     keys += ("faces", "edges", "sketch", "move")
@@ -318,7 +322,9 @@ define(
         {
             "target": step_id("the setup's or the operation's id or name"),
             "options": free_object("an operation's options to change"),
-            "tool": free_object("an operation's new tool"),
+            "tool": free_object(
+                "an operation's new tool, or only the sizes to change of the one it has"
+            ),
             "faces": selector("an operation's faces, picked again", "faces"),
             "edges": selector("an operation's edges, picked again", "edges"),
             "sketch": step_id("a sketch whose curves and texts become its geometry"),

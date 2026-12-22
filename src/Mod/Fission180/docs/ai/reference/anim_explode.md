@@ -58,34 +58,11 @@ The answer:
 
 ```text
 Done: 1 component exploded on 'Storyboard1', 1 action ending at 3 s. The storyboard is 3 s long.
-{
- "storyboard": "Storyboard1",
- "at": 3.0,
- "actions": [
-  {
-   "id": 1,
-   "kind": "transform",
-   "what": "Move",
-   "component": "Wheel",
-   "component_id": "Component001",
-   "start": 0.0,
-   "end": 3.0,
-   "move": [0.0, 0.0, 15.0],
-   "frame": "the component's parent"
-  }
- ],
- "moves": [{"component": "Wheel", "id": "Component001", "move_in_parent": [0.0, 0.0, 15.0]}],
- "components_at": [
-  {
-   "component": "Wheel",
-   "id": "Component001",
-   "position": [0.0, 0.0, 15.0],
-   "moved_by": [0.0, 0.0, 15.0],
-   "axis": [0.0, 0.0, 1.0],
-   "angle": 0.0
-  }
- ]
-}
+{"storyboard":"Storyboard1",
+"at":3,
+"actions":[{"id":1,"kind":"transform","what":"Move","component":"Wheel","component_id":"Component001","start":0,"end":3,"move":[0,0,15],"frame":"the component's parent"}],
+"moves":[{"component":"Wheel","id":"Component001","move_in_parent":[0,0,15]}],
+"components_at":[{"component":"Wheel","id":"Component001","position":[0,0,15],"moved_by":[0,0,15],"axis":[0,0,1],"angle":0}]}
 ```
 
 ## More argument examples

@@ -49,7 +49,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Silhouette split. Its id is 'SilhouetteSplit'. Bodies now: Body1: 2094.4 mm3, 20 x 20 x 10 mm; Body2: 2094.4 mm3, 20 x 20 x 10 mm.
+Done: AI: Silhouette split. Its id is 'SilhouetteSplit'. Bodies now: Body1: 2094.4 mm3, 20 x 20 x 10 mm from (-10, -10, -10); Body2: 2094.4 mm3, 20 x 20 x 10 mm from (-10, -10, 0).
 ```
 
 ## More argument examples
