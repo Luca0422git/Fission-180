@@ -557,6 +557,92 @@ ASSEMBLY = (
     ]
 )
 
+def _rides(answer, run):
+    """The follower stands on the cam: a disc of radius 10 turning about a point 4 mm beside its
+    centre holds a flat face at 10 + 4 sin(its angle). (The follower was drawn at y = 20.)"""
+    import FreeCAD as App
+
+    cam = _part(run, "Cam").Placement.Rotation.multVec(App.Vector(1, 0, 0))
+    want = 10 + 4 * cam.y
+    got = 20 + _part(run, "Follower").Placement.Base.y
+    return None if abs(got - want) < 0.005 else "follower at %.6g, expected %.6g" % (got, want)
+
+
+# (a design of its own, run after the others: runner.py)
+TANGENT_SESSION = (
+    [{"tool": "new_design", "args": {"name": "Cam"}}]
+    + _block("Base", [-40, -40, 40, 40], 0, 5)
+    + [
+        {"tool": "ground", "args": {"component": "Base"}},
+        {"tool": "new_component", "args": {"label": "Cam"}},
+        {
+            "tool": "create_sketch",
+            "save": "s_Cam",
+            "args": {"plane": "XY", "offset": 5, "geometry": [{"circle": [4, 0, 10]}]},
+        },
+        {"tool": "extrude", "args": {"profile": "$s_Cam", "distance": 6}},
+    ]
+    + _block("Follower", [-25, 20, 25, 30], 5, 6)
+    + [
+        {
+            "tool": "as_built_joint",
+            "save_joint": "j_cam",
+            "args": {
+                "type": "revolute",
+                "components": ["Cam", "Base"],
+                "position": {"component": "Base", "face": TOP_FACE, "snap": "centre"},
+            },
+        },
+        {
+            "tool": "as_built_joint",
+            "args": {
+                "type": "slider",
+                "components": ["Follower", "Base"],
+                "position": {
+                    "component": "Base",
+                    "face": {"normal": [0, 1, 0], "count": 1},
+                    "snap": "centre",
+                },
+            },
+        },
+        {
+            "tool": "tangent_relationship",
+            "args": {
+                "first": {"component": "Follower"},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "expect": "error",
+            "contains": ["first.face is missing"],
+        },
+        {
+            "tool": "tangent_relationship",
+            "args": {
+                "first": {"component": "Follower", "face": {"normal": [0, -1, 0], "count": 1}},
+                "second": {"component": "Cam", "face": {"type": "cylinder", "count": 1}},
+            },
+            "contains": ["stay touching"],
+            "check": _rides,
+        },
+        {"tool": "drive_joint", "args": {"joint": "$j_cam", "angle": 90}, "check": _rides},
+        {
+            "tool": "drive_joint",
+            "args": {"joint": "$j_cam", "lock": True},
+            "contains": ["locked there"],
+        },
+        {
+            "tool": "drive_joint",
+            "args": {"joint": "$j_cam", "angle": 10},
+            "expect": "error",
+            "contains": ["is locked"],
+        },
+        {
+            "tool": "drive_joint",
+            "args": {"joint": "$j_cam", "lock": False, "angle": 200},
+            "check": _rides,
+        },
+    ]
+
+
 _TOP = {"normal": [0, 0, 1], "count": 1}
 _BACK = {"normal": [0, 1, 0], "count": 1}
 

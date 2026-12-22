@@ -2211,6 +2211,12 @@ def main():
         run = Run(folder)
         run_session(run, SESSION + FIX_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
         run_session(run, VERIFY_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", ""))
+        # Tangent Relationship and Lock on a cam of their own (design_tools.py)
+        from Fission180Tests.headless import design_tools
+
+        run_session(
+            run, design_tools.TANGENT_SESSION, os.environ.get("FISSION180_HEADLESS_FILTER", "")
+        )
         # --- at-tools --- (beta 3: Auto Timeline, every rebuild tool; rebuild_e2e.py)
         from Fission180Tests.headless import rebuild_e2e
 

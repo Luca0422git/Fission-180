@@ -383,12 +383,25 @@ class ComponentMovePanel(MovePanel):
 
     def _joints_follow(self):
         """A captured move is where the component belongs now: Revert must not take it
-        back. So is the place given to a component in the Move that opens after its Paste
-        (the replayed robotic hand: a thumb pasted beside the palm counted as moved, and
-        the next CONSTRUCT asked "Components moved"). Another move that is not captured
-        leaves the position pending (joints' Capture Position / Revert). Only the moved
+        back. A move that is not captured leaves the position pending (joints' Capture
+        Position / Revert), but for the first one of a pasted component. Only the moved
         components: one dragged before stays pending."""
-        if not self.options.get("capture") and not getattr(self, "pasted", None):
+        if not self.options.get("capture"):
+            pasted = getattr(self, "pasted", None)
+            if pasted and not self.options.get("copy"):
+                # placing what was just pasted is part of the Paste (a step of the timeline): the
+                # next command does not ask whether to keep it there
+                from . import joints
+
+                parts = [self.doc.getObject(n) for n in pasted[1]]
+                moved = [
+                    p
+                    for p in parts
+                    if p is not None
+                    and p.Name in self._befores
+                    and not joints.same_place(p.Placement, self._befores[p.Name], 1e-9)
+                ]  # (OK without a move adds no undo step)
+                joints.accept_places(self.doc, moved)
             return
         try:
             from . import joints

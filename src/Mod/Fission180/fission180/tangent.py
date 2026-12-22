@@ -260,11 +260,11 @@ class Touch:
         self.normal = None  # the last direction from 1 to 2
 
     @staticmethod
-    def _drawn_in(faces, sign):
+    def _drawn_in(faces, sign, most=1.0):
         """The faces drawn back from the other side a little, so that faces that touch, or
         have run into each other a little, still have a distance."""
         size = min(f.BoundBox.DiagonalLength for f in faces)
-        margin = min(1.0, max(0.02, 0.05 * size))
+        margin = min(most, max(0.02, 0.05 * size))
         for face in faces:
             radius = getattr(face.Surface, "Radius", None)
             if radius:
