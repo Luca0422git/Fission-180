@@ -1162,8 +1162,7 @@
         ]
        ]
       }
-     ],
-     "dimensions": "none"
+     ]
     }
    }
   ],
@@ -1208,8 +1207,7 @@
         ]
        ]
       }
-     ],
-     "dimensions": "none"
+     ]
     }
    }
   ],
@@ -6481,7 +6479,7 @@
   },
   "note": "three views and an isometric",
   "answer": {
-   "text": "Done: drawing 'Example Drawing' (id 'Drawing') on a ISO A3 sheet, scale 2:1; views BaseView (Base View), ProjectedView (Top View), ProjectedView001 (Right View), ProjectedView002 (Isometric (top right) View). Steel is only the default material, nobody chose it for Body1 (physical_material).",
+   "text": "Done: drawing 'Example Drawing' (id 'Drawing') on a ISO A3 sheet, scale 2:1; views BaseView (Base View), ProjectedView (Top View), ProjectedView001 (Right View), ProjectedView002 (Isometric (top right) View). Steel is only the default material, nobody chose it for Body1 (physical_material): the title block's MATERIAL stays empty.",
    "is_error": false
   }
  },
@@ -6728,7 +6726,7 @@
   },
   "note": "a note on the sheet",
   "answer": {
-   "text": "Done: text 'Text' on Example Drawing, its middle at [49.5625, 40].",
+   "text": "Done: text 'Text' on Example Drawing, its middle at [52.3187, 40].",
    "is_error": false
   }
  },
@@ -6803,7 +6801,7 @@
   "args": {},
   "note": "the sheet and its views",
   "answer": {
-   "text": "{\"drawings\":[\n{\"id\":\"Drawing\",\n\"label\":\"Example Drawing\",\n\"sheet_name\":\"Sheet 1\",\n\"standard\":\"ISO\",\n\"sheet\":\"A3\",\n\"units\":\"mm\",\n\"sheet_size_mm\":[420,297],\n\"title_block\":{\"ApprovedBy\":\"\",\"CheckedBy\":\"\",\"Date\":\"2026-12-22\",\"Description\":\"\",\"DrawnBy\":\"\",\"Material\":\"Steel\",\"PartNumber\":\"Example\",\"Revision\":\"\",\"Scale\":\"2:1\",\"Sheet\":\"1 / 1\",\"Size\":\"A3\",\"Title\":\"Example\",\"Units\":\"mm\"},\n\"views\":[{\"id\":\"BaseView\",\"label\":\"Base View\",\"kind\":\"BaseView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,216.5],\"half_size_mm\":[60,10],\"style\":\"Visible and Hidden Edges\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView\",\"label\":\"Top View\",\"kind\":\"ProjectedView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,146.5],\"half_size_mm\":[60,40],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Top\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView001\",\"label\":\"Right View\",\"kind\":\"ProjectedView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[145,216.5],\"half_size_mm\":[40,10],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Right\",\"shows\":[\"Body\"]}],\n\"annotations\":[],\n\"sheets\":[{\"id\":\"Drawing\",\"name\":\"Sheet 1\"}],\n\"sizes_not_given\":[\"60 along X\",\"40 along Y\",\"10 along Z\",\"⌀8\"]}]}",
+   "text": "{\"drawings\":[\n{\"id\":\"Drawing\",\n\"label\":\"Example Drawing\",\n\"sheet_name\":\"Sheet 1\",\n\"standard\":\"ISO\",\n\"sheet\":\"A3\",\n\"units\":\"mm\",\n\"sheet_size_mm\":[420,297],\n\"title_block\":{\"ApprovedBy\":\"\",\"CheckedBy\":\"\",\"Date\":\"2026-12-22\",\"Description\":\"\",\"DrawnBy\":\"\",\"Material\":\"\",\"PartNumber\":\"Example\",\"Revision\":\"\",\"Scale\":\"2:1\",\"Sheet\":\"1 / 1\",\"Size\":\"A3\",\"Title\":\"Example\",\"Units\":\"mm\"},\n\"views\":[{\"id\":\"BaseView\",\"label\":\"Base View\",\"kind\":\"BaseView\",\"orientation\":\"Front\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,216.5],\"half_size_mm\":[60,10],\"style\":\"Visible and Hidden Edges\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView\",\"label\":\"Top View\",\"kind\":\"ProjectedView\",\"orientation\":\"Top\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[265,146.5],\"half_size_mm\":[60,40],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Top\",\"shows\":[\"Body\"]},{\"id\":\"ProjectedView001\",\"label\":\"Right View\",\"kind\":\"ProjectedView\",\"orientation\":\"Right\",\"scale\":2,\"scale_text\":\"2:1\",\"at\":[145,216.5],\"half_size_mm\":[40,10],\"style\":\"Visible and Hidden Edges\",\"parent\":\"BaseView\",\"direction\":\"Right\",\"shows\":[\"Body\"]}],\n\"annotations\":[],\n\"sheets\":[{\"id\":\"Drawing\",\"name\":\"Sheet 1\"}],\n\"sizes_not_given\":[\"60 along X\",\"40 along Y\",\"10 along Z\",\"30 along X to a ⌀8 hole\",\"20 along Y to a ⌀8 hole\",\"⌀8\"]}]}",
    "is_error": false
   }
  },
@@ -6879,9 +6877,9 @@
    "format": "dxf",
    "path": "{tmp}/plate.dxf"
   },
-  "note": "the drawing as DXF (PDF needs the window)",
+  "note": "the drawing as DXF",
   "answer": {
-   "text": "Exported Example Drawing to /home/me/fission180/plate.dxf. No dimension or note gives 60 along X, 40 along Y, 10 along Z, ⌀8.\nNot kept in this file:\n- the font of the text (the DXF names none: other programs use their own)",
+   "text": "Exported Example Drawing to /home/me/fission180/plate.dxf. No dimension or note gives 60 along X, 40 along Y, 10 along Z, 30 along X to a ⌀8 hole, 20 along Y to a ⌀8 hole, ⌀8.\nNot kept in this file:\n- the font of the text (the DXF names none: other programs use their own)",
    "is_error": false
   }
  },
@@ -13282,7 +13280,7 @@
   },
   "note": "the base view at 1:1 without hidden edges (its projected views follow)",
   "answer": {
-   "text": "Done: BaseView 'Base View' (id 'BaseView') at [265, 216.5], 60 x 10 mm on the sheet, scale 1:1.",
+   "text": "Done: BaseView 'Base View' (id 'BaseView') at [265, 216.5], 60 x 10 mm on the sheet, scale 1:1. The views projected from it changed with it: ProjectedView (Top View), ProjectedView001 (Right View). Edit one of them by itself to give it a style or scale of its own.",
    "is_error": false
   }
  },

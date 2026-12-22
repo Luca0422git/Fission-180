@@ -1181,8 +1181,7 @@ SESSION = [
     {
         "tool": "export_drawing",
         "args": {"format": "pdf", "path": "{tmp}/drawing.pdf"},
-        "expect": "error",
-        "contains": ["window"],
+        "contains": ["Exported ", "drawing.pdf"],  # (without the window too: drawing_pdf_plain)
     },
     # -- the window's tools say they need it --------------------------------------------------------
     {"tool": "screenshot", "args": {}, "expect": "error", "contains": ["window"]},
