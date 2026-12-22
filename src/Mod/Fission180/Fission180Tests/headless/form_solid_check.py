@@ -9,10 +9,16 @@
   * numbers by hand: a flat sheet 30 x 20 is 600 mm2 of true plane; a box with every edge creased is
     the box itself: 6 planes, 12 edges, 20 x 10 x 6 = 1200 mm3;
   * what a person does with it next: cut, joined, split, a section, a hole, rounded creases, the
-    whole offset, hollowed through its flat bottom, STEP out and in."""
+    whole offset, hollowed through its flat bottom, STEP out and in;
+  * FreeCAD's own volume (weight, centre of mass, print estimates ask it) of a mouse, a bottle, a mask,
+    a knob, a ball, rings and a rough block within 0.05 % of a fine closed mesh's: over long bent
+    faces it was 1.7 % off (form_patches.LONGEST);
+  * forms cut through their middle, hollowed by Fission 180's Shell through the cut."""
 
 import os
 import tempfile
+
+import numpy as np
 
 DONE = [0]
 
@@ -111,8 +117,57 @@ def used():
     check("mouse hollow", hollow.isValid() and 11000 < hollow.Volume < 17000, hollow.Volume)
 
 
+def things():
+    from Fission180Tests import form_shapes, form_things
+    from Fission180Tests.headless import form_solid_measure as m
+    from fission180 import form_brep, form_cage as fc
+
+    last = {name: list(getattr(form_things, name)())[-1][1] for name in ("mouse", "bottle", "mask")}
+    knob = form_shapes.star(8, radius=20.0, height=18.0)
+    rough = fc.box(100, 60, 40, (14, 10, 8))
+    p = rough.points
+    rough = rough.copy(p + 3.5 * np.stack([np.sin(p[:, 1] * 0.31 + p[:, 2] * 0.2), np.cos(p[:, 0] * 0.27),
+                                           np.sin(p[:, 0] * 0.35 + p[:, 1] * 0.3)], axis=1))  # fmt: skip
+    bent = form_shapes.ring(40, 10, 24, 8)
+    q = bent.points
+    bent = bent.copy(q + 2.5 * np.stack([np.sin(q[:, 1] * 0.9), np.cos(q[:, 0] * 0.8), np.sin(q[:, 0])], axis=1))
+    last.update({"knob": knob, "ball": fc.box(40, 40, 40), "ring": form_shapes.ring(60, 12, 24, 6),
+                 "bent ring": bent, "rough block": rough})  # fmt: skip
+    for name, cage in last.items():
+        shape = form_brep.shape(cage)
+        off = shape.Volume / m.volume_of(cage) - 1
+        check("volume of the %s" % name, shape.isValid() and abs(off) < 5e-4, "%.1e" % off)
+
+
+def hollowed():
+    import FreeCAD as App
+    import Part
+
+    from Fission180Tests import form_shapes, form_things
+    from fission180 import form_brep, form_cage as fc, shelling
+
+    for name, cage, wall in (("mouse", list(form_things.mouse())[-1][1], 1.0),
+                             ("box", fc.box(20, 20, 20), 1.0), ("star of 5", form_shapes.star(5), 0.5),
+                             ("line part way", form_shapes.line_part_way(), 1.0)):  # fmt: skip
+        whole = form_brep.shape(cage)
+        z = whole.BoundBox.ZMin + 0.55 * whole.BoundBox.ZLength
+        low = whole.cut(Part.makeBox(400, 400, 400, App.Vector(-200, -200, z))).Solids[0]
+        top = next(i for i, f in enumerate(low.Faces)
+                   if abs(f.CenterOfMass.z - z) < 1e-4 and f.BoundBox.ZLength < 1e-5)  # fmt: skip
+        skin = low.Area - low.Faces[top].Area
+        try:
+            made = shelling.build(low, ["Face%d" % (top + 1)], {"inside": wall, "direction": "inside"})
+        except shelling.ShellError as err:
+            check("%s cut and hollowed" % name, False, err)
+            continue
+        # (a wall bent round a body holds a little less than its outside times its thickness)
+        share = made.Volume / (skin * wall)
+        check("%s cut and hollowed" % name, made.isValid() and len(made.Solids) == 1 and 0.85 < share < 1,
+              "%.3f" % share)  # fmt: skip
+
+
 def main():
-    for part in (shapes, by_hand, used):
+    for part in (shapes, by_hand, used, things, hollowed):
         try:
             part()
         except Exception as err:

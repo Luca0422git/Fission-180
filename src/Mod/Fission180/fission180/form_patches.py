@@ -31,6 +31,9 @@ from . import form_knots
 from . import form_subdiv as fs
 
 LEVELS = 6  # how often the knots halve towards a star point (at least 4: Smoothing's rows)
+LONGEST = 8  # faces of the cage along a patch at most. The kernel sums volumes and areas over a fixed number
+# of places on each face: over 14 bent ones in a row its volume of a mouse was 1.7 % off, over 8 the worst
+# of many rough forms is 0.02 % off
 FLAT = 1e-9  # of the body's size: control points this near one plane make a real plane
 
 
@@ -747,7 +750,7 @@ class Layout:
 
     def _widen(self, rows, way, end, seed):
         """One more row (way "v") or column ("u") at the far end or the near one, when it goes."""
-        if way in self._capped:
+        if way in self._capped or (len(rows) if way == "v" else len(rows[0])) >= LONGEST:
             return False
         s, q = self.s, self.s.quads
         if way == "v":

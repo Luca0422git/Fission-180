@@ -446,6 +446,20 @@ class Refined:
             points = weights(points)
         return points
 
+    def sums(self, rows):
+        """What the points `rows` of the surface are made of, as three lists: (which of `rows`, the cage's
+        point, its weight), each pair once. (Some 20 for each: a table of them all would be nearly empty.)"""
+        row, col, val = np.arange(len(rows)), np.asarray(rows, dtype=np.int64), np.ones(len(rows))
+        for weights in reversed(self._steps):
+            first = np.searchsorted(weights.row, np.arange(weights.count + 1))
+            many = first[col + 1] - first[col]
+            at = np.repeat(first[col] - np.cumsum(many) + many, many) + np.arange(many.sum())
+            row, val = np.repeat(row, many), np.repeat(val, many) * weights.val[at]
+            wide = int(weights.col.max()) + 1
+            name, back = np.unique(row * wide + weights.col[at], return_inverse=True)
+            row, col, val = name // wide, name % wide, np.bincount(back, val, minlength=len(name))
+        return row, col, val
+
     def volume(self):
         """mm3 inside (a closed cage), from the small faces: tests compare with it."""
         a, b, c, d = (self.points[self.quads[:, i]] for i in range(4))

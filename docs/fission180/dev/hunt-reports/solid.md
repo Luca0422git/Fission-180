@@ -4,9 +4,8 @@
 
 All five parts of the list are in. What could follow:
 
-1. Hollowing a body cut through its smooth middle (see "Not done").
-2. A rounded outside corner of a sheet (C asks for it): needs a mark in the cage for "this rim corner is not held".
-3. Where many hand-made T points do not fit together, they count as corners of their faces (`form_knots.plain`).
+1. A rounded outside corner of a sheet (C asks for it): needs a mark in the cage for "this rim corner is not held".
+2. Where many hand-made T points do not fit together, they count as corners of their faces (`form_knots.plain`).
 
 ## Built
 
@@ -33,35 +32,43 @@ the surface; FreeCAD's own sum is the larger part of it (the patches alone: belo
 
 | cage | its faces | solid's faces | largest gap mm | largest angle | volume off | time |
 |---|---|---|---|---|---|---|
-| box 2 x 2 x 2 | 24 | 6 | 4.8e-15 | 0.0052 | 4.2e-07 | 39 ms |
-| box 1 x 1 x 1 | 6 | 6 | 2.7e-15 | 0.0052 | 2.4e-06 | 33 ms |
-| box 10 x 10 x 10 | 600 | 26 | 6.6e-15 | 0.0053 | 1.9e-07 | 138 ms |
-| one face pulled out | 100 | 36 | 1.1e-14 | 0.0211 | 1.1e-06 | 114 ms |
-| creased ring | 96 | 34 | 5.9e-15 | 0.0052 | 4.9e-06 | 59 ms |
-| creased top | 96 | 18 | 9.1e-15 | 0.0052 | 3.7e-07 | 43 ms |
-| mouse | 88 | 12 | 5.9e-14 | 0.0045 | 7.2e-06 | 40 ms |
-| sheet | 16 | 1 | 5.0e-15 | 0.0000 | open | 5 ms |
-| ring | 48 | 4 | 1.5e-14 | 0.0000 | 9.3e-06 | 10 ms |
-| crease that ends | 96 | 12 | 6.5e-15 | 0.0066 | 2.7e-06 | 55 ms |
-| creases as a T | 96 | 16 | 7.2e-15 | 0.0066 | 1.9e-06 | 53 ms |
-| point held | 96 | 11 | 7.1e-15 | 151.7654 | 3.0e-06 | 61 ms |
-| box out of line | 54 | 6 | 5.9e-15 | 0.0058 | 2.6e-06 | 44 ms |
-| pulled out of line | 100 | 20 | 7.1e-15 | 0.0224 | 3.1e-06 | 98 ms |
-| star of 8 out of line | 32 | 24 | 3.6e-15 | 0.0080 | 4.9e-06 | 110 ms |
-| line part way | 98 | 6 | 6.4e-15 | 0.0066 | 3.4e-06 | 56 ms |
-| line at 0.3 | 98 | 6 | 1.1e-14 | 0.0066 | 3.4e-06 | 56 ms |
-| simple line | 97 | 10 | 1.1e-14 | 0.0028 | 7.5e-05 | 92 ms |
-| line beside star points | 23 | 27 | 6.3e-15 | 0.0027 | 2.3e-05 | 126 ms |
-| star of 3 | 12 | 9 | 3.6e-15 | 0.0046 | 7.6e-07 | 40 ms |
-| star of 5 | 20 | 15 | 3.7e-15 | 0.0048 | 4.7e-07 | 66 ms |
-| star of 6 | 24 | 18 | 3.7e-15 | 0.0061 | 1.5e-06 | 77 ms |
-| star of 8 | 32 | 24 | 3.6e-15 | 0.0066 | 4.9e-06 | 106 ms |
+| box 2 x 2 x 2 | 24 | 6 | 4.8e-15 | 0.0052 | 4.2e-07 | 24 ms |
+| box 1 x 1 x 1 | 6 | 6 | 2.7e-15 | 0.0052 | 2.4e-06 | 18 ms |
+| box 10 x 10 x 10 | 600 | 40 | 6.4e-15 | 0.0052 | 5.1e-07 | 199 ms |
+| one face pulled out | 100 | 36 | 1.1e-14 | 0.0211 | 1.1e-06 | 157 ms |
+| creased ring | 96 | 34 | 5.9e-15 | 0.0052 | 4.9e-06 | 74 ms |
+| creased top | 96 | 18 | 9.1e-15 | 0.0052 | 3.7e-07 | 111 ms |
+| mouse | 88 | 12 | 5.9e-14 | 0.0045 | 7.2e-06 | 33 ms |
+| sheet | 16 | 1 | 5.0e-15 | 0.0000 | open | 4 ms |
+| ring | 48 | 4 | 1.5e-14 | 0.0000 | 9.3e-06 | 11 ms |
+| crease that ends | 96 | 12 | 6.5e-15 | 0.0066 | 2.7e-06 | 46 ms |
+| creases as a T | 96 | 16 | 7.2e-15 | 0.0066 | 1.9e-06 | 55 ms |
+| point held | 96 | 11 | 7.1e-15 | 151.7654 | 3.0e-06 | 50 ms |
+| box out of line | 54 | 6 | 5.9e-15 | 0.0058 | 2.6e-06 | 26 ms |
+| pulled out of line | 100 | 20 | 7.1e-15 | 0.0224 | 3.1e-06 | 64 ms |
+| star of 8 out of line | 32 | 24 | 3.6e-15 | 0.0080 | 4.9e-06 | 163 ms |
+| line part way | 98 | 6 | 6.4e-15 | 0.0066 | 3.4e-06 | 37 ms |
+| line at 0.3 | 98 | 6 | 6.4e-15 | 0.0066 | 3.4e-06 | 39 ms |
+| simple line | 97 | 6 | 6.2e-15 | 0.0028 | 3.0e-06 | 63 ms |
+| line beside star points | 23 | 19 | 4.4e-15 | 0.0027 | 1.5e-07 | 73 ms |
+| star of 3 | 12 | 9 | 3.6e-15 | 0.0046 | 7.6e-07 | 29 ms |
+| star of 5 | 20 | 15 | 3.7e-15 | 0.0048 | 4.7e-07 | 45 ms |
+| star of 6 | 24 | 18 | 3.7e-15 | 0.0061 | 1.5e-06 | 55 ms |
+| star of 8 | 32 | 24 | 3.6e-15 | 0.0066 | 4.9e-06 | 153 ms |
 
 The point held sharp is a spike: at its tip there is no angle to speak of. All are valid.
 
 ## Fixed
 
 - The end of a crease was drawn up to 0.06 mm beside the surface (`form_subdiv.limit`).
+
+- **FreeCAD's volume of a finished form** (C's mouse: 1.7 % too large). The kernel sums over a fixed number of places on
+  each face, too few for a face over 14 bent faces of the cage in a row. No face is longer than 8 now
+  (`form_patches.LONGEST`): 24 rough random forms at most 0.02 % off, mouse, bottle, ball, ring, knob 0.01 % or better.
+- **Shell of a form cut open** (`shelling._free_form`): refused, or 9 to 20 s; now 1.5 to 5.5 s. The rounded join (the
+  same solid going inward where there is no inside corner), then once more at 1e-5 mm, checked like every other way.
+- **`form_modify_lines._keep_shape`**: only the numbers that are not zero are added up. The same places to 1e-12; the
+  slowest of ten cases 0.96 s before, 0.68 s now (C had made it faster already).
 
 ## Changed in files of others (please keep when merging)
 
@@ -75,9 +82,10 @@ The point held sharp is a spike: at its tip there is no angle to speak of. All a
 
 ## Not done, not confirmed
 
-- FreeCAD's kernel fails to hollow a mouse cut through its middle (its offset of faces that meet smoothly); hollowed
-  through its flat bottom it works. A wall thicker than the form's tightest rounding fails, as it must.
-- `form_modify_lines._keep_shape` (C's, used when Exact says no) can take more than 4 seconds.
+- One test shape (`form_shapes.mouse`, creased foot, cut through its middle) still cannot be hollowed by the kernel. A
+  wall thicker than the form's tightest rounding fails, as it must.
+- A second, inner form as Shell's way out was not built: it would need the line where offset walls meet at every
+  crease, just where the kernel still fails; for smooth bodies the retry below does it.
 - Fusion's own numbers (faces after Finish Form, largest angle) could not be compared: no Fusion here.
 
 ## Change list

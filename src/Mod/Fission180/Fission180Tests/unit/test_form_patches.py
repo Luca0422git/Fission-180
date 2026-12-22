@@ -153,9 +153,13 @@ class Patches(unittest.TestCase):
         self.assertEqual(count(fc.box(20, 20, 20, (2, 2, 2))), 6)
         self.assertEqual(count(form_shapes.ring()), 4)  # (two halves each way: no seams)
         self.assertEqual(count(form_shapes.dome()), 1)
+        self.assertLessEqual(count(fc.box(20, 20, 20, (8, 8, 8))), 30)
+        # (10 in a row are more than one patch may have: the kernel's volume would go wrong, LONGEST)
         regions = fp.Layout(fp.Surface(fc.box(20, 20, 20, (10, 10, 10)))).regions
+        longest = max(max(r[1].shape) for r in regions if r[0] == "patch")
+        self.assertEqual(longest, fp.LONGEST)
         self.assertEqual(sum(r[0] == "plane" for r in regions), 6)  # (8 x 8 flat faces a side)
-        self.assertLessEqual(len(regions), 30)
+        self.assertLessEqual(len(regions), 40)
 
     def test_star_points_only_at_corners(self):
         for name, cage in form_shapes.all_shapes().items():

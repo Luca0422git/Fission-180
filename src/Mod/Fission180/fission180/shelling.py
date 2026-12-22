@@ -382,7 +382,7 @@ def _thick(solid, faces, offset, join, what):
         if built is not None:
             return built
     _refuse_collapse(_kept(solid, faces), offset, what)  # (before OpenCASCADE: see collapse)
-    built = _skin(solid, faces, offset)
+    built = _skin(solid, faces, offset) or _free_form(solid, faces, offset)
     if built is not None:
         return built
     try:
@@ -1556,6 +1556,41 @@ def _on_surface(surface, point, tol):
         return (surface.value(u, v) - point).Length <= tol
     except Exception:
         return False
+
+
+LOOSE = 1e-5  # mm
+
+
+def _free_form(solid, faces, offset):
+    """The thick solid of a part with free-form faces (a finished Form cut open). With no inside corner
+    the rounded join gives the same solid as the sharp one, moved in, and takes half a second where that
+    one takes nine; and where two such walls run on into each other, OpenCASCADE finds the line between
+    them to a hundredth of a micrometre (LOOSE), not to TOL: there it gave up on every thickness.
+    Measured like the other ways. None: not such a part, or not built."""
+    if offset >= 0:
+        return None
+    try:
+        kept = _kept(solid, faces)
+        if not any(f.Surface.TypeId == "Part::GeomBSplineSurface" for f in kept):
+            return None
+        if _sharp_edges(solid, concave=True):
+            return None
+    except Exception:
+        return None
+    for within in (TOL, LOOSE):
+        try:
+            result = solid.makeThickness(faces, offset, within, False, False, 0, 0)
+            if (
+                len(result.Solids) == 1
+                and _sound(result, solid, offset)
+                and not _unchanged(solid, result)
+                and misplaced(solid, kept, result, offset, False, faces) is None
+                and thin_spot(solid, kept, faces, result, -offset) is None
+            ):
+                return result
+        except Exception:
+            continue
+    return None
 
 
 def _skin(solid, faces, offset):
