@@ -171,7 +171,7 @@ def esc_open():
 def esc_meanwhile():
     p, went = meanwhile(lambda p: p._escape())
     p._enter()
-    h.check("Esc while OK computes came through", len(went) == 1, (went, p.message.text(), p.groups))
+    h.check("Esc while OK computes came through", len(went) == 1, (went, p.groups))
     h.check("Esc while OK computes: nothing is made", len(h.body().Group) == s["steps"] and panel() is None,
             ([o.Name for o in h.body().Group], panel()))
 
