@@ -334,10 +334,7 @@ class SplitFeature:
         tools = [tool_shape(ref, bool(obj.Extend), shape) for ref in refs]
         pieces, untouched = split_parts(shape, tools)
         if len(pieces) < 2:
-            raise SplitError(
-                "The splitting tool does not cut the body in two. Pick a tool that crosses the "
-                "body, or turn on Extend Splitting Tool."
-            )
+            raise SplitError(not_in_two(obj.Extend))
         meta = bodies.load_meta(obj, META)
         pieces = order(pieces, meta.get("centers"))
         refine = bool(obj.Refine) and bool(shape.Solids)  # surface pieces keep their faces
@@ -466,6 +463,13 @@ def tool_link(tool):
     return (obj, sub)
 
 
+def not_in_two(extend):
+    """Why nothing was split (the tick is only named while it is off)."""
+    return "The splitting tool does not cut the body in two. Pick a tool that crosses the body" + (
+        "." if extend else ", or turn on Extend Splitting Tool."
+    )
+
+
 def preview_pieces(options, feature=None):
     """The pieces the split makes now, in order (design coordinates)."""
     options = with_defaults(options)
@@ -475,10 +479,7 @@ def preview_pieces(options, feature=None):
     tools = [tool_shape(tool_link(t), bool(options["extend"]), shape) for t in options["tools"]]
     pieces, _untouched = split_parts(shape, tools)
     if len(pieces) < 2:
-        raise SplitError(
-            "The splitting tool does not cut the body in two. Pick a tool that crosses the "
-            "body, or turn on Extend Splitting Tool."
-        )
+        raise SplitError(not_in_two(options["extend"]))
     meta = bodies.load_meta(feature, META) if feature is not None else {}
     return order(pieces, meta.get("centers"))
 

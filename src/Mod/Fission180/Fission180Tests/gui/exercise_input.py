@@ -265,3 +265,36 @@ def smaller(clear):
         x.wheel(-1, middle)
         h.settle()
     h.check("the wheel makes the part smaller", False, h.screen_point(b.V(*clear)))
+
+
+def from_behind():
+    """The part seen from above, at the back left corner (the ViewCube's corner there)."""
+    h.view_still()
+    look = b.V(1, -1, -1).normalize()
+    right = look.cross(b.V(0, 0, 1)).normalize()
+    h.view().setCameraOrientation(App.Rotation(right, right.cross(look), look * -1, "ZXY"))
+    fit()
+
+
+def parameter(name, text):
+    """In Change Parameters: the Expression cell of this parameter double-clicked, typed over,
+    Enter."""
+    from fission180 import parameters_ui
+    from Fission180Tests.gui import widget_input as w
+
+    table = parameters_ui.ParametersDialog.last.user
+    rows = [r for r in range(table.rowCount()) if table.item(r, 0).data(QtCore.Qt.UserRole) == name]
+    if not h.check("%s is in the table" % name, rows):
+        return
+    w.double_click(table.viewport(), table.visualItemRect(table.item(rows[0], 2)).center())
+    h.settle()
+    b.key("ctrl+a")
+    b.type_text("%s\n" % text)
+    h.settle()
+
+
+def on_edge(px, py, pz, right=0, down=0):
+    """Click an edge at this spot of the part (`right`, `down`: pixels beside it)."""
+    spot = h.screen_point(b.V(px, py, pz))
+    x.click(QtCore.QPoint(spot.x() + right, spot.y() + down))
+    h.settle()
