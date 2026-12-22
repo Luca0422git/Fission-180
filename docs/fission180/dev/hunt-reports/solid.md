@@ -12,7 +12,8 @@ All five parts of the list are in. What could follow:
 
 - **The solid** (`form_patches.py`, `form_brep.py`): the surface in as few B-spline faces as rectangles of the cage
   allow, flat pieces as true planes. Beside a star point the knots halve towards it, so the face follows the surface
-  exactly but for the last 1/64 of a face; a small sum there takes the angle away. Written as one .brep text: neighbours
+  exactly; a small sum then takes the last angle away by moving it, within a quarter of a face of the star point, by
+  up to 0.02 mm on a 20 mm body. Written as one .brep text: neighbours
   share their edges from the start. Why this and not Peters or Loop-Schaefer: first comment of `form_patches.py`.
 - **The step** (`form.py`): `make`, `together`, `cage_of`, `is_form`, as `form_draft` asks. Several bodies, one timeline
   entry. Faces, edges and corners are named after the cage, so later steps keep them.

@@ -23,5 +23,5 @@ How Fusion does it, and what Fission 180 does. The help pages and forum answers 
 Catmull and Clark 1978 (the surface); Stam 1998 (its rings round star points); Ramshaw 1987 (poles by blossoming);
 Boehm 1980 (knot insertion); Sederberg and others 1998 (uneven knots) and 2003 (what a T point means). Not used: the
 T-spline patents' own local refinement. Peters' and Loop and Schaefer's patches were read and left out: both leave
-the surface by about a hundredth of a face; the way chosen follows it exactly but for a cell of 1/64 of a face at
-each star point (`form_patches.py`'s first comment).
+the surface by about a hundredth of a face; the way chosen follows it exactly but near star points, where up to 0.02
+mm on a 20 mm body, within a quarter of a face, buys the smoothness (`form_patches.py`'s first comment).
