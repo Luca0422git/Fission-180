@@ -790,6 +790,44 @@ def _being_rebuilt(doc):
         return {}
 
 
+def _threads_biting(doc, solid, pairs):
+    """[(screw's label, other's label)] of the overlaps that are only a screw's thread in the
+    wall of its hole: a ring as wide as the screw outside and wider than its core inside. One
+    without a hole overlaps with its whole body and stays a problem."""
+    from ... import hardware, hardware_core
+
+    wide = {}  # label -> the nominal diameters of the hardware bodies of that name
+    for step in hardware.steps(doc):
+        try:
+            body, options = hardware.body_of(step), hardware.load_meta(step).get("options", {})
+            across = hardware_core.thread_diameter(options.get("standard"), options.get("size"))
+        except Exception:
+            continue
+        if body in solid and across:
+            wide.setdefault(body.Label, set()).add(round(float(across), 6))
+    found = []
+    for first, second, _volume, common in pairs:
+        for screw, other in ((first, second), (second, first)):
+            if len(wide.get(screw, ())) != 1 or other in wide:
+                continue
+            radius = next(iter(wide[screw])) / 2.0
+            radii = [f.Surface.Radius for f in common.Faces if _is_cylinder(f)]
+            solids = common.Solids or [common]
+            ring = all(any(_inner(f, radius) for f in s.Faces) for s in solids)
+            if radii and ring and max(radii) <= radius * 1.02:
+                found.append((screw, other))
+    return found
+
+
+def _is_cylinder(face):
+    return face.Surface.TypeId == "Part::GeomCylinder"
+
+
+def _inner(face, radius):
+    """A hole's wall between a thread's core and its outside."""
+    return _is_cylinder(face) and 0.7 * radius <= face.Surface.Radius < 0.999 * radius
+
+
 @action("check_design")
 def check_design(ctx, args):
     from ... import analysis, bodies
@@ -860,7 +898,7 @@ def check_design(ctx, args):
                     "Sketch %s has %s constraints (numbers %s)."
                     % (sk["id"], key, ", ".join(str(n) for n in sk[key + "_constraints"]))
                 )
-    overlap = []
+    overlap, notes = [], []
     if args.get("interference", True):
         solid = [b for b in chosen if bodies.has_solid(b)]
         # (beta 3 QA) the original of a rebuild going on lies under its rebuild on purpose
@@ -879,9 +917,24 @@ def check_design(ctx, args):
             try:
                 pairs = analysis.interference([(b.Label, bodies.global_shape(b)) for b in solid])
                 overlap = [{"body1": a, "body2": b, "volume_mm3": _r(v)} for a, b, v, _s in pairs]
+                biting = _threads_biting(doc, solid, pairs)
             except Exception as exc:
+                biting = []
                 warnings.append("Interference could not be checked: %s" % exc)
+            if biting:  # (as it should be: the screw cuts its thread in the hole's wall)
+                notes.append(
+                    "Screws overlap the wall of the smaller hole they screw into by the depth of "
+                    "their thread, as they should: %s."
+                    % ", ".join("%s in %s" % pair for pair in biting)
+                )
+                for pair in overlap:
+                    if (pair["body1"], pair["body2"]) in biting:
+                        pair["thread"] = True
+                    elif (pair["body2"], pair["body1"]) in biting:
+                        pair["thread"] = True
             for pair in overlap:
+                if pair.get("thread"):
+                    continue
                 problems.append(
                     "Bodies %s and %s overlap by %.6g mm3."
                     % (pair["body1"], pair["body2"], pair["volume_mm3"])
@@ -916,6 +969,8 @@ def check_design(ctx, args):
             for s in sketches
         ],
     }
+    if notes:
+        out["notes"] = notes
     text = "Design check: %s, %d problem%s, %d warning%s." % (
         "OK" if not problems else "NOT OK",
         len(problems),
