@@ -153,7 +153,7 @@ def _held_by_constraints(sketch, ids):
 def place(sketch, target):
     """Put the sketch on `target` inside the caller's undo step (redefine; the AI connector's
     edit_step). Returns what it hangs on: (plane or step, "" or "FaceN")."""
-    from . import sketch_auto_project, sketch_ui, timeline_ops
+    from . import sketch_auto_project, sketch_kept, sketch_ui, timeline_ops
 
     why = why_not(sketch)
     if why:
@@ -166,6 +166,7 @@ def place(sketch, target):
     if auto and not held:
         sketch_auto_project.delete_projected(sketch, auto)
         sketch_auto_project.forget_curves(sketch)
+    sketch_kept.forget(sketch)  # (its old face was gone: no warning any more)
     sketch.AttachmentSupport = [hang]
     sketch.MapMode = "FlatFace"
     sketch.AttachmentOffset = App.Placement()

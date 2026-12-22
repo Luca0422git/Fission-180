@@ -1563,7 +1563,8 @@ define(
     "MODIFY > Change Parameters (User Parameters, +)",
     "Create or change a user parameter (Fission 180's Change Parameters). "
     'value is a number or an expression using other parameters, e.g. "width / 4". '
-    "unit: mm (default), deg or empty for a plain number. Everything that uses the "
+    "unit: mm (default), deg, empty for a plain number or text ('Rev ' + version, for a sketch "
+    "text). Everything that uses the "
     "parameter updates.",
     schema(
         {
