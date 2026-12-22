@@ -267,7 +267,7 @@ def _read(obj, kind):
 
 @action("get_step")
 def get_step(ctx, args):
-    from ... import timeline_ops
+    from ... import joints, timeline_ops
 
     obj = ctx.resolve(args["step"])
     doc = obj.Document
@@ -287,7 +287,12 @@ def get_step(ctx, args):
         info["uses"] = sorted(timeline_ops.uses(obj))
     except Exception:
         pass
-    if kind == "sketch":
+    if joints.is_joint(obj):
+        from .assemble_actions import joint_facts
+
+        info.update(kind="joint", definition=joint_facts(obj))
+        info["note"] = "edit_step changes its limits, offset, angle, flip; drive_joint moves it."
+    elif kind == "sketch":
         info["note"] = "A sketch: read it with get_sketch."
     else:
         try:
@@ -571,11 +576,14 @@ class _Unchanged(UserError):
 
 @action("edit_step")
 def edit_step(ctx, args):
-    from ... import parameters_core
+    from ... import joints, parameters_core
     from .. import formulas
+    from .assemble_actions import edit_joint
 
     obj = ctx.resolve(args["step"])
     doc = obj.Document
+    if joints.is_joint(obj):
+        return edit_joint(ctx, obj, dict(args.get("set") or {}))
     kind = step_kind(obj)
     changes = dict(args.get("set") or {})
     if kind is None:

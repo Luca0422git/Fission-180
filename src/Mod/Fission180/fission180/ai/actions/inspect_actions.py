@@ -187,18 +187,11 @@ def get_design(ctx, args):
         pass
     try:
         from ... import joints
+        from .assemble_actions import joint_facts
 
         found = joints.joints(doc)
         if found:
-            info["joints"] = [
-                {
-                    "id": j.Name,
-                    "label": j.Label,
-                    "type": joints.fusion_type(j),
-                    "value": [_round(v) for v in joints.value(j)],
-                }
-                for j in found
-            ]
+            info["joints"] = [dict({"id": j.Name, "label": j.Label}, **joint_facts(j)) for j in found]
     except Exception:
         pass
     datums = [

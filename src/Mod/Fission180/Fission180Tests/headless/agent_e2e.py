@@ -478,6 +478,44 @@ def bracket_volume(length=80.0, wall=6.0, radius=5.0):
     return (length * 40.0 - corners - math.pi * 9.0) * wall
 
 
+def hinge(agent):
+    """A joint with its limits, in one call: they could not be set by an AI at all (2026-12-22)."""
+    a = agent
+    a.call("new_design", {"name": "Hinge"})
+    a.call("set_parameter", {"name": "open", "value": "120 deg"})
+    leaf = {"kind": "box", "length": 40, "width": 20, "height": 4}
+    pin = {"kind": "cylinder", "diameter": 6, "height": 20, "x": 0, "y": -10}
+    for name, args in (("Leaf", leaf), ("Pin", pin)):
+        a.call("primitive", dict(args, operation="new_component", name=name))
+    round_face = {"type": "cylinder", "count": 1}
+    joint = {"type": "revolute", "components": ["Leaf", "Pin"], "limits": [0, 180]}
+    joint["position"] = {"component": "Pin", "face": round_face}
+    text = text_of(a.call("as_built_joint", joint))
+    a.check("a joint is made with its limits", "Limits 0 to 180 degrees" in text, text)
+    text = text_of(a.call("drive_joint", {"joint": "Revolute 1", "angle": 200}))
+    a.check("... and stops at them", "at angle 180 degrees." in text and "slide" not in text, text)
+    change = {"step": "Revolute 1", "set": {"limits": {"angle": {"max": "open"}}}}
+    text = text_of(a.call("edit_step", change))
+    a.check("edit_step changes them", "limits 0 to 120 degrees" in text and "Moved" in text, text)
+    a.call("set_parameter", {"name": "open", "value": "90 deg"})
+    facts = (json_of(a.call("get_step", {"step": "Revolute 1"})) or {}).get("definition") or {}
+    a.check(
+        "... and they follow a parameter",
+        facts.get("limits") == {"angle": {"min": 0, "max": 90}} and facts.get("angle") == 90,
+        facts,
+    )
+    a.call("undo"), a.call("undo")
+    facts = (json_of(a.call("get_step", {"step": "Revolute 1"})) or {}).get("definition") or {}
+    a.check(
+        "undo gives the limits and the place back",
+        facts.get("limits") == {"angle": {"min": 0, "max": 180}} and facts.get("angle") == 180,
+        facts,
+    )
+    slide = {"step": "Revolute 1", "set": {"limits": {"slide": {"max": 3}}}}
+    text = text_of(a.call("edit_step", slide, expect_error=True))
+    a.check("limits a joint cannot have are refused", "takes no slide limits" in text, text)
+
+
 def one_call(agent):
     """A part in one call (run_steps), in the words an AI app uses, and what an AI needs to get
     the next call right: one Undo, a refusal that says which step and what there is (2026-12-22:
@@ -672,6 +710,7 @@ def run_over_mcp(command, out_dir=None):
         )
         script(agent, out_dir)
         one_call(agent)
+        hinge(agent)
         if agent.ids.get("file"):
             client.close()
             command_line(agent, agent.ids["file"], out_dir)

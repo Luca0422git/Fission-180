@@ -814,6 +814,64 @@ def _set_parameter(args, _notes):
     return args
 
 
+_SLIDES = ("slider",)
+_LIMIT_WORDS = {"minimum": "min", "maximum": "max", "low": "min", "high": "max", "lower": "min"}
+_LIMIT_WORDS.update(upper="max", start="min", end="max", minimum_angle="min", maximum_angle="max")
+
+
+def limits(value, slides=False):
+    """A joint's limits as {"angle": {"min", "max", "rest"}, "slide": {...}}: also [0, 180] and
+    {"min": 0, "max": 180} for a joint with one motion (slides: it slides)."""
+    motion = "slide" if slides else "angle"
+
+    def one(side):
+        if isinstance(side, (list, tuple)) and len(side) == 2:
+            return {"min": side[0], "max": side[1]}
+        if isinstance(side, dict):
+            return {_LIMIT_WORDS.get(k, k): v for k, v in side.items()}
+        return side
+
+    if isinstance(value, (list, tuple)):
+        return {motion: one(value)}
+    if not isinstance(value, dict):
+        return value
+    if "angle" in value or "slide" in value:
+        return {k: one(v) for k, v in value.items()}
+    return {motion: one(value)}
+
+
+def _loose_limits(args, slides):
+    """The limits in arguments of their own ("max_angle", "angle_min", "angle_limits")."""
+    out, found = {}, {}
+    for key, value in args.items():
+        words = str(key).split("_")
+        ends = [w for w in words if w in ("min", "max", "rest")]
+        motion = [w for w in words if w in ("angle", "slide")]
+        if len(words) == 2 and motion and ends:
+            found.setdefault(motion[0], {})[ends[0]] = value
+        elif len(words) == 2 and motion and words[1] in ("limits", "limit", "range"):
+            found[motion[0]] = limits(value, motion[0] == "slide").get(motion[0], value)
+        elif words in (["min"], ["max"]):
+            found.setdefault("slide" if slides else "angle", {})[key] = value
+        else:
+            out[key] = value
+    if found:
+        out.setdefault("limits", found)
+    return out
+
+
+def joint_changes(args, slides):
+    """A joint's arguments (or an edit_step's set) with its limits in one place."""
+    out = _loose_limits(args, slides)
+    if out.get("limits") is not None:
+        out["limits"] = limits(out["limits"], slides)
+    return out
+
+
+def _joint(args, _notes):
+    return joint_changes(args, args.get("type") in _SLIDES)
+
+
 def _run_steps(args, _notes):
     """The steps of run_steps as an AI app writes a tool call: {"name": tool, "arguments"},
     {"tool": "extrude", "distance": 5} or {"extrude": {"distance": 5}}."""
@@ -871,6 +929,8 @@ def _picture(args, _notes):
 
 
 BEFORE = {
+    "joint": _joint,
+    "as_built_joint": _joint,
     "edit_step": _edit_step,
     "hole": _hole,
     "primitive": _primitive,
