@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """The dialog of every MANUFACTURE operation (Face, 2D Adaptive Clearing, 2D Pocket, 2D
 Contour, Slot, Trace, Engrave, 2D Chamfer, Bore, Circular, Drill, and the 3D Adaptive / Pocket
-Clearing, Parallel, Contour), with Fusion's five tabs:
+Clearing, Parallel, Contour, Scallop, Pencil, Spiral, Radial), with Fusion's five tabs:
 
 - **Tool**: Select (the Tool Library), coolant, and the speeds and feeds, filled from the
   tool's cutting data when a tool is picked and free to change for this operation.
@@ -35,6 +35,8 @@ GEOMETRY = 0
 HEIGHTS_TAB = 2  # (Tool, Geometry, Heights, Passes, Linking)
 TABS = 1  # the selection box that takes the clicks for tabs "At points"
 ENTRY = 2  # the one for 2D Contour's Entry Positions (Linking tab)
+CENTER = 3  # the one for the middle of Spiral and Radial
+POINTS = (TABS, ENTRY, CENTER)  # (a click in these is a place, not a face or an edge)
 LAST_TOOL = {}  # tool type group -> the tool picked last (new operations start with it)
 
 # field key -> (label, how it is edited, tool tip). "mm": a length; "deg"; "int"; "s";
@@ -61,6 +63,46 @@ PASS_FIELDS = {
         "register",
     ),
     "stepover": ("Maximum Stepover", "mm", "How far the passes are apart"),
+    "cusp_height": (
+        "Cusp Height",
+        "mm",
+        "How high the ridges between the passes may be. It goes with the Maximum Stepover: "
+        "change one and the other follows",
+    ),
+    "order": (
+        "Order",
+        core.ORDERS,
+        "Outside In: from the edge to the middle. Inside Out: from the middle to the edge",
+    ),
+    "angular_step": ("Angular Step", "deg", "The angle from one pass to the next"),
+    "inner_limit": (
+        "Inner Limit",
+        "mm",
+        "Nothing is cut nearer to the center than this. Close to it the passes run into each "
+        "other",
+    ),
+    "outer_limit": (
+        "Outer Limit",
+        "mm",
+        "Nothing is cut further from the center than this. 0: as far as the part goes",
+    ),
+    "bitangency": (
+        "Bitangency Angle",
+        "deg",
+        "How sharp a corner must be to be cut: the angle between the two sides the tool touches. "
+        "Smaller: shallower corners too",
+    ),
+    "overthickness": (
+        "Overthickness",
+        "mm",
+        "Look for corners with a tool this much thicker: finds the rounded corners the tool just "
+        "fits into",
+    ),
+    "pencil_stepovers": (
+        "Number of Stepovers",
+        "int",
+        "Passes beside the corner on each side, the furthest first",
+    ),
     "optimal_load": ("Optimal Load", "mm", "The width of cut the adaptive passes keep"),
     "multiple_depths": ("Multiple Depths", "tick", "Cut down in several steps"),
     "stepdown": ("Maximum Roughing Stepdown", "mm", "The deepest one step goes"),
@@ -241,6 +283,14 @@ PASSES = {
     "parallel": ["tolerance", "pass_angle", "stepover", "both_ways", "direction"]
     + ["multiple_depths", "stepdown", "stock_to_leave", "axial_stock"],
     "contour3d": ["tolerance", "direction", "stepdown"],
+    "scallop": ["tolerance", "order", "direction", "stepover", "cusp_height"] + _STOCK,
+    "pencil": ["tolerance", "bitangency", "overthickness", "pencil_stepovers", "stepover"]
+    + _STOCK,
+    "spiral": ["tolerance", "order", "direction", "stepover", "inner_limit", "outer_limit"]
+    + _STOCK,
+    "radial": ["tolerance", "angular_step", "order", "both_ways", "direction"]
+    + ["inner_limit", "outer_limit"]
+    + _STOCK,
 }
 LINKING = {
     "face": [],
@@ -267,6 +317,10 @@ LINKING = {
     "pocket3d": ["ramp", "ramp_angle", "keep_down"],
     "parallel": [],
     "contour3d": [],
+    "scallop": [],
+    "pencil": [],
+    "spiral": [],
+    "radial": [],
 }
 FEED_FIELDS = (
     ("spindle_speed", "Spindle Speed", " rpm", 1, 200000),
@@ -308,6 +362,17 @@ def _swatch(color):
         "background: rgb(%d, %d, %d); border-radius: 3px;" % tuple(int(255 * c) for c in color)
     )
     return label
+
+
+def _round_center(obj, short):
+    """The middle of a clicked circle or round face, or None."""
+    try:
+        element = obj.Shape.getElement(short)
+        round_ = element.Surface if short.startswith("Face") else element.Curve
+        middle = getattr(round_, "Center", None)
+        return tuple(middle) if middle is not None else None
+    except Exception:
+        return None  # (a straight edge, a free-form face: the point that was clicked)
 
 
 class OpPanel(panels.CamPanel):
@@ -429,6 +494,15 @@ class OpPanel(panels.CamPanel):
         form = self._page("Geometry")
         info = self.info_
         geometry = self.options["geometry"]
+        if self.kind in core.CENTER_KINDS:
+            self.center_points = [list(p) for p in geometry["center"]]
+            box = self.selection_box(CENTER, "center", "The part's middle", kinds=("edges", "faces"))
+            box.widget.setToolTip(
+                "Click where the middle of the passes is. On a circle or a round face: its "
+                "center. The X goes back to the middle of the part"
+            )
+            self._row(form, "center", "Center Point", box.widget)
+            self._points_text(CENTER)
         if self.kind in core.BOUNDARY_KINDS:
             self._boundary_rows(form, geometry)
         elif info["geometry"]:
@@ -752,6 +826,7 @@ class OpPanel(panels.CamPanel):
         d = tool["diameter"]
         cutting = tool["cutting"]
         return {
+            "cusp_height": core.cusp_of(tool, self._over(tool)),
             "stepover": cutting.get("stepover") or 0.4 * d,
             "roughing_stepover": cutting.get("stepover") or 0.4 * d,
             "optimal_load": min(cutting.get("stepover") or 0.4 * d, 0.4 * d),
@@ -867,6 +942,7 @@ class OpPanel(panels.CamPanel):
             self.put("coolant", cutting.get("coolant", "disabled"))
             for key in (
                 "stepover",
+                "cusp_height",
                 "roughing_stepover",
                 "optimal_load",
                 "stepdown",
@@ -910,6 +986,13 @@ class OpPanel(panels.CamPanel):
                 if label is not None:
                     label.setVisible(on)
                 widget.setVisible(on)
+        for key, on in (
+            ("cusp_height", self.kind == "scallop" and core.corner_of(self.tool or core.tool())),
+            ("stepover", self.kind != "pencil" or bool(self.value("pencil_stepovers"))),
+            ("direction", self.kind != "radial" or not self.value("both_ways")),
+        ):
+            for widget in self.rows.get(key, ()):
+                widget.setVisible(bool(on))
         if "rest" in self.inputs:
             on = bool(self.value("rest"))
             from_tool = "rest_source" not in self.inputs or self.value("rest_source") == "tool"
@@ -1033,6 +1116,32 @@ class OpPanel(panels.CamPanel):
         widget = getattr(box, "widget", box)
         return "" if widget.isEnabled() else widget.toolTip()
 
+    def _over(self, tool):
+        """The Stepover that is set (None in the options: the tool's own)."""
+        if "stepover" in self.inputs:
+            return float(self.value("stepover"))
+        return float(
+            self.options["passes"].get("stepover")
+            or tool["cutting"].get("stepover")
+            or 0.4 * tool["diameter"]
+        )
+
+    def _cusps(self, key):
+        """Scallop's Stepover and Cusp Height: change one and the other follows."""
+        if "cusp_height" not in self.inputs or key not in ("stepover", "cusp_height"):
+            return
+        tool = self.tool or core.tool()
+        if core.corner_of(tool) <= 0:
+            return
+        if key == "stepover":
+            self.put("cusp_height", core.cusp_of(tool, self.value("stepover")))
+            return
+        try:
+            self.put("stepover", core.stepover_of_cusp(tool, self.value("cusp_height")))
+        except core.CamError as exc:
+            self.put("cusp_height", core.cusp_of(tool, self.value("stepover")))
+            self.say(str(exc), error=True)
+
     def _comp(self):
         if "compensation" in getattr(self, "inputs", {}):
             return self.value("compensation")
@@ -1041,6 +1150,7 @@ class OpPanel(panels.CamPanel):
     def fields_changed(self, key):
         if key == "compensation":
             self._comp_leads()
+        self._cusps(key)
         if key == "preset" and self.tool:
             self.set_tool(core.merge(self.tool, {"preset": self.value("preset")}))
         self._show_rows()
@@ -1070,7 +1180,7 @@ class OpPanel(panels.CamPanel):
 
     def _tab_changed(self, index):
         try:  # the Geometry tab's box takes the clicks while that tab shows
-            if GEOMETRY in self.boxes and self.active_box not in (TABS, ENTRY):
+            if GEOMETRY in self.boxes and self.active_box not in POINTS:
                 self.activate(GEOMETRY if index == 1 else self.active_box)
             self.schedule()  # (the planes come and go with the Heights tab)
         except Exception as exc:
@@ -1133,18 +1243,24 @@ class OpPanel(panels.CamPanel):
         self._points_text(TABS)
 
     def _points(self, index):
-        return self.tab_points if index == TABS else self.entry_points
+        return getattr(
+            self, {TABS: "tab_points", ENTRY: "entry_points", CENTER: "center_points"}[index]
+        )
 
     def _points_text(self, index):
         box = self.boxes.get(index)
         if box is not None:
             count = len(self._points(index))
+            if count and index == CENTER:  # (where it is in the design)
+                texts = (design_units.length_text(c) for c in self.center_points[0])
+                box.set_text(", ".join(texts))
+                return
             box.set_text("%d point%s" % (count, "" if count == 1 else "s") if count else None)
 
     def box_text(self, index):
         if index == GEOMETRY and self.kind == "chamfer2d" and "flip_side" in self.rows:
             self._show_rows()
-        if index in (TABS, ENTRY):
+        if index in POINTS:
             self._points_text(index)
             return
         super().box_text(index)
@@ -1158,7 +1274,7 @@ class OpPanel(panels.CamPanel):
             self.boxes[index].set_text(", ".join(words))
 
     def clear_field(self, index):
-        if index in (TABS, ENTRY):
+        if index in POINTS:
             try:
                 del self._points(index)[:]
                 self._points_text(index)
@@ -1171,9 +1287,9 @@ class OpPanel(panels.CamPanel):
 
     def picks_changed(self, added, dropped):
         """While Tab Positions (or Entry Positions) takes the clicks, a click on the model is
-        a tab's place (an entry's: the point clicked, in design coordinates), not a face or
-        edge of the contour."""
-        if self.active_box not in (TABS, ENTRY):
+        a tab's place (an entry's, a center's: the point clicked, in design coordinates), not a
+        face or edge to machine."""
+        if self.active_box not in POINTS:
             return super().picks_changed([self._lettered(e) for e in added], dropped)
         points = self._points(self.active_box)
         if self.active_box == TABS:
@@ -1183,6 +1299,11 @@ class OpPanel(panels.CamPanel):
         changed = False
         for obj, short, point in added:
             if point is None or not short or not self.allow(obj, short):
+                continue
+            if self.active_box == CENTER:
+                point = _round_center(obj, short) or point
+                points[:] = [[round(float(c), 4) for c in point]]
+                changed = True
                 continue
             xyz = [round(float(c), 4) for c in point]
             near = [p for p in points if sum((a - b) ** 2 for a, b in zip(p, xyz)) < size**2]
@@ -1226,6 +1347,12 @@ class OpPanel(panels.CamPanel):
                 marks.append([(c.x - size, c.y - size, c.z), (c.x + size, c.y + size, c.z)])
                 marks.append([(c.x - size, c.y + size, c.z), (c.x + size, c.y - size, c.z)])
                 marks.append([(c.x, c.y, c.z), (c.x, c.y, c.z + 2.0 * size)])
+        for point in getattr(self, "center_points", ()):
+            c = frame.placement.inverse().multVec(App.Vector(*point))
+            size = max(1.0, float((self.tool or core.tool())["diameter"]))
+            marks.append([(c.x - size, c.y, c.z), (c.x + size, c.y, c.z)])
+            marks.append([(c.x, c.y - size, c.z), (c.x, c.y + size, c.z)])
+            marks.append([(c.x, c.y, c.z), (c.x, c.y, c.z + 2.0 * size)])
         manufacture_view.show_marks(self.doc, frame, marks)
 
     def expand_pick(self, index, pick):
@@ -1276,7 +1403,10 @@ class OpPanel(panels.CamPanel):
                 "from": self.value("from_" + key),
                 "offset": self.value("offset_" + key),
             }
+        options["passes"]["cusp_height"] = None  # (the Stepover says it)
         geometry = options["geometry"]
+        if self.kind in core.CENTER_KINDS:
+            geometry["center"] = [list(p) for p in self.center_points]
         if "same_diameter" in self.inputs:
             geometry["same_diameter"] = bool(self.value("same_diameter"))
         if "rest" in self.inputs:

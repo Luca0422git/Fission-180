@@ -243,8 +243,8 @@ class Operations(unittest.TestCase):
         self.assertTrue(core.op_options("adaptive2d")["passes"]["stock_to_leave"])
         self.assertEqual(core.op_options("drill")["heights"]["bottom"]["from"], "hole_bottom")
         with self.assertRaises(core.CamError) as caught:
-            core.op_options("pencil")
-        self.assertIn("pencil", str(caught.exception))
+            core.op_options("steep_shallow")
+        self.assertIn("Steep and Shallow", str(caught.exception))
 
     def test_refusals(self):
         said = core.op_problems("contour2d", core.op_options("contour2d"), {})

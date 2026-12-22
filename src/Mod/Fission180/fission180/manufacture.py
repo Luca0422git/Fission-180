@@ -40,6 +40,7 @@ from . import manufacture_core as core
 from . import manufacture_curves, manufacture_leads, manufacture_limits, manufacture_pocket
 from . import manufacture_post, manufacture_regions, manufacture_side
 from . import manufacture_thread as thread_mill
+from . import manufacture_surface
 from . import manufacture_vcarve
 from . import merge_faces
 
@@ -1777,6 +1778,9 @@ def plan(op, fr=None):
         inverse = fr.placement.inverse()  # (clicked on the model: design -> setup coordinates)
         env["entry_points"] = [list(inverse.multVec(V(*p)))[:2] for p in entries]
         _check_tab_points(fr, resolved["parts"], env["entry_points"], what="Entry position")
+    if options["geometry"]["center"]:
+        middle = fr.placement.inverse().multVec(V(*options["geometry"]["center"][0]))
+        env["center"] = [middle.x, middle.y]
     return {
         "parts": _beside_curves(core.engine_plan(kind, options, env)),
         "heights": heights,
@@ -2345,6 +2349,8 @@ class Run:
             for part in planned["parts"]:  # (areas and curves made for the toolpath: files)
                 if part.get("vcarve"):
                     part["vcarve"]["code"] = manufacture_vcarve.__file__
+                if part.get("surface"):
+                    part["surface"]["code"] = manufacture_surface.__file__
                 names = []
                 for shape in part.get("areas") or []:
                     if shape not in files:
