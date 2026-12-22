@@ -111,15 +111,32 @@ the search for gaps took 8 to 9 s, again after every click. Now 0.2 s, with the 
 - **Guess**, not found for Fusion: the wider reach for curves, a point before a dimension's line,
   a curve before a far grid crossing.
 
-- Not this branch's, the same on `next/merge` (78ba0c89): scenario `ribbon_customize` (Shift+F
-  counts as taken), golden `pattern_adjust_hole_to_slope`, 4 checks of the AI agent run, and 13 docs
-  examples whose recorded answers are older than the tools.
+- Five failures below are in other areas (decals, `inspect_design`, a rebuild, a button head screw, the copied lessons page): being compared with plain `develop`.
 - The AI checks and examples of `sketch_autoconstrain` got a sketch that is free again
   (`dimensions: none`): the AI's sketches size themselves now, so nothing was left to constrain.
 
 ## Tests run
 
-RESULTS
+On this branch with `develop` of 2026-12-22 18:15 (7c95e7df) merged in:
+
+    Ran 7766 tests in 1258 s (602 files, 4 at a time)
+    FAILED: test_ai_docs_contract.py, test_slow_steps_freecad.py (skipped=25)
+    golden summary: {'pass': 725, 'error': 1, 'xfail': 2}
+    headless summary: 1204 calls, 2 failed, 238 tools called, 0 missing
+    docs summary: 278 items, 0 failed, 2106 calls
+    agent summary: 212 checks, 0 failed
+    rebuild summary: 6 parts, 178 checks, 1 failed
+    rebuild-mcp summary: 15 checks, 0 failed
+    recognize summary: 71 parts, 0 failed
+
+- 22 scenarios PASS there: the twelve `stranger_*`, `sketch_undo_half_way` (493 checks),
+  `sketch_many_curves`, `sketch_autoconstrain`, `sketch_text_edit`, `sketch_text_drag_lost`,
+  `ribbon_customize`, `replay_01`, `_03`, `_13`, `_14`.
+- Before that merge and before the last three fixes (the gaps' speed, texts in a slowly opened
+  sketch, an import): 303 scenarios that use sketches, 301 PASS, two of them at the second try
+  (`replay_08_metric_bolt`: the machine was busy, 2 of 2 alone; `sketch_text_drag_lost`: a real
+  fault, fixed). Failed: `replay_03_surfboard` (too slow, fixed) and `ribbon_customize` (passes now).
+  They were not all run again after the merge.
 
 ## Change list
 
