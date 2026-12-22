@@ -2242,6 +2242,14 @@ def _construction_rows(datum, raw=False):
     if not which:
         return []
     helper = construct.helper_of(datum)
+    if which == "frame":
+        if helper is None:
+            return []
+        engine = dict(helper.ExpressionEngine)
+        return [
+            _row(helper, prop, label, getattr(helper, prop), engine.get(prop, ""), raw)
+            for _name, label, prop, _kind in construct.FRAME_VALUES
+        ]
     if helper is None:
         if which != "distance":
             return []

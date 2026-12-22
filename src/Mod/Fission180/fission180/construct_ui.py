@@ -43,6 +43,7 @@ ICONS = {
     "AxisTwoPlanes": "axis",
     "AxisTwoPoints": "axis_two_points",
     "AxisEdge": "axis_edge",
+    "UCS": "ucs",
 }
 ORIGIN_DOT = Live((0.95, 0.85, 0.35), "marker")
 DISTANCE_TYPES = [("Proportional", "proportional"), ("Physical", "physical")]
@@ -417,8 +418,11 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             info = construct.read(datum)
             if info is not None:
                 _key, refs, points, values, formulas = info
-                for i, ref in enumerate(refs[: len(self.picks)]):
-                    point = points[i] if i < len(points) else None
+                boxes = list(range(len(self.picks)))
+                if key == "UCS":  # (its axes are optional, each by itself)
+                    boxes = [0] + [{"z": 1, "x": 2}[slot] for slot in values.get("slots", "")]
+                for i, ref in zip(boxes, refs):
+                    point = points[boxes.index(i)] if boxes.index(i) < len(points) else None
                     self.picks[i] = (ref[0], ref[1], point)
                 self.values.update(values)
                 self.formulas.update(formulas)
@@ -464,6 +468,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             self.layout.addRow(spec["name"], box.widget)
         self.distance = self.angle = self.fraction = self.path_type = None
         self.distance_stack = None
+        self.sizes = {}  # a User Coordinate System's offsets and angles
         kind = self.spec["value"]
         if kind == "distance":
             self.distance = DistanceField(self.values["distance"], on_change=self._typed_distance)
@@ -505,6 +510,20 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 preview.FormulaInput(self, "fraction", curve_pick.RatioField(self.fraction)),
             ]
             self._show_path_type()
+        elif kind == "frame":
+            self.sizes = {}
+            for name, label, prop, what in construct.FRAME_VALUES:
+                unit = "deg" if what == "angle" else "mm"
+                field = self.sizes[name] = DistanceField(
+                    self.values[name],
+                    unit=unit,
+                    on_change=lambda value, name=name: self._typed_size(name, value),
+                )
+                field.widget.setObjectName("Fission180Construct_%s" % name)
+                self.layout.addRow(label, field.widget)
+                self._formula_inputs.append(preview.FormulaInput(self, name, field))
+                if self.formulas.get(name):
+                    self._show_formula(field, self.formulas[name])
         # Fusion shows a formula in its value box; FreeCAD's number box can only show the
         # value, so what follows a parameter is listed under the boxes (as in Revolve).
         self.formula_label = QtWidgets.QLabel("")
@@ -512,7 +531,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         self.formula_label.setWordWrap(True)
         self.layout.addRow(self.formula_label)
         self._show_formulas()
-        self._enter_sum = EnterAfterSum(self, [self.distance, self.angle])
+        self._enter_sum = EnterAfterSum(self, [self.distance, self.angle, *self.sizes.values()])
         self.finish_layout()
 
     def _show_formula(self, field, text):
@@ -526,6 +545,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
             pass
 
     FORMULA_NAMES = {"distance": "Distance", "angle": "Angle", "fraction": "Distance"}
+    FORMULA_NAMES.update({name: label for name, label, _p, _k in construct.FRAME_VALUES})
 
     def _show_formulas(self):
         """List the values that follow a parameter or formula ("Distance = gap")."""
@@ -640,6 +660,8 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
                 continue
             refs.append((pick[0], pick[1]))
             points.append(pick[2])
+        if self.key == "UCS":
+            self.values["slots"] = "".join(s for i, s in ((1, "z"), (2, "x")) if self.picks[i])
         return construct.on_original(self.work_body, refs, points)
 
     # -- selection boxes (hole_common.SelectionField calls these) --------------------------
@@ -904,6 +926,12 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
         self.schedule()
 
     @_safe
+    def _typed_size(self, name, value):
+        self.values[name] = float(value)
+        self.formulas.pop(name, None)
+        self.schedule()
+
+    @_safe
     def _typed_angle(self, value):
         self.values["angle"] = float(value)
         self.formulas.pop("angle", None)
@@ -988,7 +1016,7 @@ class ConstructPanel(bodypick.Tones, pickpanel.PickPanel):
     def _update_handle(self):
         """Make (or move) the blue handle for the inputs picked now."""
         kind = self.spec["value"]
-        if kind is None or not self._complete() or self.error:
+        if kind in (None, "frame") or not self._complete() or self.error:
             self._remove_handle()
             return
         if self.values.get("extent") == "object":
@@ -1341,4 +1369,5 @@ def command_classes():
 
 COMMANDS = command_classes()
 EDITORS = {"PartDesign::Plane": edit, "PartDesign::Line": edit, "PartDesign::Point": edit}
+EDITORS[construct.UCS_TYPE] = edit
 _install_sketch_plane_pick()

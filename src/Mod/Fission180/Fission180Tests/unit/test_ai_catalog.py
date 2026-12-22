@@ -238,7 +238,7 @@ class Reach(unittest.TestCase):
         from fission180.ai.catalog import more_tools
 
         specs = _literal(os.path.join(ROOT, "fission180", "construct.py"), "SPECS")
-        keys = {k.value for k in specs.keys}
+        keys = {k.value for k in specs.keys} - {"UCS"}  # (the tool coordinate_system makes it)
         ours = set(more_tools.PLANE_PRESETS + more_tools.AXIS_PRESETS + more_tools.POINT_PRESETS)
         self.assertEqual(ours, keys)
         self.assertEqual(set(more_tools.PRESET_REFS), keys)

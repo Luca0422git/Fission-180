@@ -182,7 +182,7 @@ CONSTRUCT = group(
     "CONSTRUCT",
     ["Offset Plane"],
     [
-        item("User Coordinate System", "PartDesign_CoordinateSystem", "ucs"),
+        item("User Coordinate System", "Fission180_Construct_UCS", "ucs"),
         SEP,
         item(
             "Offset Plane",

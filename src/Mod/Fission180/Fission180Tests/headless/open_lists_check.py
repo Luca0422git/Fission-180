@@ -116,7 +116,63 @@ def empty_intersection():
     check(abs(apart.Volume) < 1e-9, "rings that do not touch share nothing", apart.Volume)
 
 
-PARTS = [text_choices, names_and_order, pipe_sizes, empty_intersection]
+def coordinate_system():
+    """CONSTRUCT > User Coordinate System in Fission 180's own dialog (it was FreeCAD's)."""
+    from fission180 import construct
+
+    doc = App.newDocument("Ucs")
+    body = bodies.new_body(doc)
+    box = body.newObject("PartDesign::AdditiveBox", "Box")
+    box.Length, box.Width, box.Height = 40, 30, 10
+    doc.recompute()
+
+    def named(kind, test):
+        items = getattr(box.Shape, kind + ("es" if kind == "Vertex" else "s"))
+        return ["%s%d" % (kind, i) for i, one in enumerate(items, 1) if test(one)][0]
+
+    corner = named("Vertex", lambda v: (v.Point - V(40, 30, 10)).Length < 1e-6)
+    right = named("Face", lambda f: f.CenterOfMass.x > 39.9)
+    along_y = named("Edge", lambda e: abs(e.Length - 30) < 1e-6 and e.CenterOfMass.x > 39.9)
+
+    def axes(ucs):
+        rot = ucs.getGlobalPlacement().Rotation
+        return [
+            tuple(round(c, 6) + 0.0 for c in rot.multVec(v)) for v in (V(1, 0, 0), V(0, 0, 1))
+        ]
+
+    ucs = construct.make(body, "UCS", [(box, corner)])
+    doc.recompute()
+    check(ucs.TypeId == construct.UCS_TYPE and ucs.Label.startswith("UCS"), "made", ucs.Label)
+    check((ucs.getGlobalPlacement().Base - V(40, 30, 10)).Length < 1e-9, "at the corner")
+    check(axes(ucs) == [(1, 0, 0), (0, 0, 1)], "the design's directions", axes(ucs))
+    box.Length = 50
+    doc.recompute()
+    check((ucs.getGlobalPlacement().Base - V(50, 30, 10)).Length < 1e-9, "it follows the corner")
+    parameters.add_user(doc, "Lift", "mm", "5")
+    values = {"slots": "zx", "angle_z": 90.0}
+    construct.update(
+        ucs, "UCS", [(box, corner), (box, right), (box, along_y)], values, formulas={"offset_z": "Lift"}
+    )
+    doc.recompute()
+    way = axes(ucs)
+    check(way[1] == (1, 0, 0), "Z square to the face picked", way)
+    check(abs(way[0][2]) == 1, "X along the edge, turned by 90 about Z", way)
+    check((ucs.getGlobalPlacement().Base - V(55, 30, 10)).Length < 1e-9, "Offset Z from a parameter")
+    key, refs, _points, read, formulas = construct.read(ucs)
+    check((key, len(refs), read["slots"]) == ("UCS", 3, "zx"), "read back", (key, refs, read))
+    check(formulas == {"offset_z": "Lift"}, "and its formula", formulas)
+    rows = {r["parameter"]: r for r in parameters.model_parameters(doc) if r["owner"] == ucs.Label}
+    check(len(rows) == 6 and rows["Offset Z"]["expression"] == "Lift", "in Change Parameters", rows)
+    refused(
+        lambda: construct.make(
+            body, "UCS", [(box, corner), (box, right), (box, right)], {"slots": "zx"}
+        ),
+        "same way",
+        "one direction for two axes",
+    )
+
+
+PARTS = [coordinate_system, text_choices, names_and_order, pipe_sizes, empty_intersection]
 
 
 def main():
