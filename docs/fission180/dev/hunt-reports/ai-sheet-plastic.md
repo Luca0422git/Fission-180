@@ -6,8 +6,12 @@ were fixed in the sheet metal and plastic tools and in the features, and the six
 
 ## Next
 
-Nothing is half done. What could come next, none of it urgent: the wishes for the shared parts below, a hole countersunk
-from both sides in the DXF, faster corner reliefs.
+The first list is done (below). Second list from the parent (2026-12-22, 07:51), in this order:
+
+1. [ ] interference / check_design say where bodies overlap; set_sketch_dimension takes several dimensions with one rebuild;
+   plan_approach's sheet metal and plastic routes. (`parity/ai-solid` is merged in: it changed approach_core.py too.)
+2. [ ] a hole countersunk from both sides in the DXF; corner reliefs at 1.9 s; a worked hole that runs into its wall's edge.
+3. [ ] Manufacture and Simulation by the same method: report `ai-cam-sim.md`.
 
 ## The six parts, before and after
 
