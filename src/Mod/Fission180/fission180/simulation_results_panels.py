@@ -1189,10 +1189,9 @@ class IsoPanel:
         self.result_label.setText(core.result_name(self.key))
         factor = core.convert(1.0, self.unit) or 1.0
         self.value.blockSignals(True)
-        self.value.setRange(
-            min(self.low, self.high) * factor - abs(self.high - self.low) * factor,
-            max(self.low, self.high) * factor + abs(self.high - self.low) * factor,
-        )
+        # (far wider than the result: a value it does not have is taken and said to be nowhere)
+        room = 1000.0 * abs(self.high - self.low) * factor
+        self.value.setRange(self.low * factor - room, self.high * factor + room)
         self.value.setSingleStep(max(abs(self.high - self.low) * factor / 50.0, 1e-6))
         self.value.setSuffix(" " + self.unit if self.unit else "")
         self.value.setValue(core.convert(session.iso_level(self.key), self.unit))
