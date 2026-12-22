@@ -81,3 +81,35 @@ edit, Cancel; the first one save and open too).
   change existing designs, so I left it.
 - OpenCASCADE measures the volume of a patch with weight 0.1 about 0.3 % wrong (its shape is right).
 
+## Tests run
+
+With `origin/develop` deb9993d (nothing newer to merge at the end):
+
+- golden, on 7dd9076b: "golden summary: {'pass': 720, 'xfail': 2}" (the two expected failures are old ones)
+- 30 scenarios of lofts, sweeps and surfaces, on 7dd9076b: all passed
+- headless, on 84cf06c7: "1102 calls, 0 failed", "docs summary: 259 items, 0 failed", "agent summary: 81
+  checks, 0 failed", "rebuild summary: 6 parts, 178 checks, 0 failed", "recognize summary: 71 parts, 0 failed"
+- unit, on 84cf06c7: "Ran 7058 tests in 3027.021s, FAILED (failures=4, skipped=25)":
+  - two in `test_ai_docs_contract`: the generated AI docs are out of date. **They stay red until the parent
+    runs `tools/fission180/make_ai_docs.py`.**
+  - `test_step_rules`, which said rules 8 are the newest: they are 9 now. Test brought up to date, passes
+    (10a2a07b).
+  - `test_big_part_speed`: 25.5 s, allowed 25, while two suites ran side by side. Alone 17.6 to 21.7 s in four
+    runs, plain `develop` 17.5 to 21.1 s: no slower.
+  The whole unit suite was not run again after that.
+- After 7dd9076b only the AI's edit of a surface loft's start points and tests changed; the scenarios and
+  golden models were not run again for it.
+
+For the merge: `step_rules.RULES` went from 8 to 9 (and `RULES_MAX` in the golden schema). Another branch
+that adds rules 9 too needs its own number.
+
+## Change list
+
+- Loft follows any number of rails, in the SOLID and the SURFACE tab.
+- A closed Loft can follow rails or a centerline, and is smooth where it closes.
+- Loft: drag the balls on the profiles to choose which corners go to each other; this takes a twist out.
+- Patch: Tangency Weight works, for all edges or for each edge, and makes the patch fuller or flatter.
+- Surface Extrude can have a taper when it starts on a slanted or curved face.
+- Surface Extrude, All also goes through a body put in before it later.
+- A new body made while you work on a surface no longer replaces that surface.
+- The AI can use any number of loft rails, start points and the patch's weight.
