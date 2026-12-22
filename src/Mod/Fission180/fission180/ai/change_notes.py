@@ -185,6 +185,34 @@ def blind_words(doc, before):
     )
 
 
+def text_words(obj, sketch):
+    """ " Its letters lie from (-17.4, 27) to (17.4, 33)." (sketch coordinates)"""
+    try:
+        shape = obj.Shape.copy()
+        shape.Placement = sketch.getGlobalPlacement().inverse().multiply(obj.getGlobalPlacement())
+        box = shape.optimalBoundingBox(False)
+        return " Its letters lie from (%s, %s) to (%s, %s) in the sketch." % tuple(
+            "%.3g" % (round(v, 2) + 0.0) for v in (box.XMin, box.YMin, box.XMax, box.YMax)
+        )
+    except Exception:
+        return ""
+
+
+def plane_words(made):
+    """ " It goes through (43.5, 23.5, 28) and faces (0.12, -0.14, 0.98)." (a construction
+    plane at an angle can lean either way: only a picture told which)"""
+    try:
+        if made.TypeId != "PartDesign::Plane":
+            return ""
+        put = made.getGlobalPlacement()
+        n = put.Rotation.multVec(App.Vector(0, 0, 1))
+        return " It goes through (%s, %s, %s) and faces (%s, %s, %s)." % tuple(
+            [_num(v) for v in put.Base] + [_num(v) for v in n]
+        )
+    except Exception:
+        return ""
+
+
 def sketch_points(sketch):
     """[(curve index, what, x, y)] of a sketch's ends and centres, construction left out."""
     rows = []

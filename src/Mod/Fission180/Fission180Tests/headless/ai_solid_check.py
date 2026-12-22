@@ -96,6 +96,7 @@ def main():
         case_selectors,
         case_faces,
         case_cuts,
+        case_harder,
         case_front,
         case_plan_on_sides,
         case_sketches,
@@ -242,6 +243,79 @@ def case_cuts():
     text = do("edit_step", {"step": "Extrude2", "set": {"through_all": True}})
     near((40 * 30 - 25 * math.pi) * 9, "through again")
     _print("came out" not in text, "and nothing to say: %s" % text)
+
+
+def case_harder():
+    """What five harder parts from drawings ran into (a compound angle, a dial with text and
+    slots on an arc, a fork)."""
+    # a selector's own filters count beside any_of (they were left out without a word)
+    plate(40, 30, 10, [])
+    said = data("query_geometry", {"element": "edges", "select": {
+        "parallel": [0, 0, 1], "any_of": [{"at": {"axis": "x", "value": "min"}}]}})  # fmt: skip
+    found = said.get("edges") or said.get("items") or []
+    _print(
+        said.get("count", len(found)) == 2,
+        "2 upright edges at the left, not 4: %s" % said.get("count"),
+    )
+
+    # a top that leans two ways: a plane at an angle through a sketch line, extrude to it
+    do("new_design", {"name": "Wedge"})
+    lean = {"line": [0, 30, 60, 30 - 60 * math.tan(math.radians(7))]}
+    do("create_sketch", {"plane": "XZ", "offset": 20, "name": "Lean", "geometry": [lean]})
+    plane = {"preset": "PlaneAtAngle", "refs": [{"sketch": "Lean", "curve": 0}], "angle": 82}
+    text = do("construct_plane", plane)
+    _print("faces (0.1207, -0.1392, 0.9829)" in text, "which way it leans is said: %s" % text)
+    do("create_sketch", {"plane": "XY", "name": "Block", "geometry": [{"rect": [0, 0, 60, 40]}]})
+    do("extrude", {"profile": "Block", "to": {"construct": "Plane"}, "name": "Wedge"})
+    near(60 * 40 * (30 - 30 * math.tan(math.radians(7))), "the leaning block", 0.05)
+    at = {"preset": "PlaneThreePoints", "refs": [
+        {"sketch": "Block", "at": [0, 0]}, {"sketch": "Block", "at": [60, 0]},
+        {"sketch": "Lean", "at": [0, 30]}]}  # fmt: skip
+    text, error = call("construct_plane", at)
+    _print(not error, "a plane through sketch corners: %s" % text)
+    at["refs"][0]["at"] = [1, 1]
+    text, error = call("construct_plane", at)
+    _print(error and "Block" in text, "no corner there: %s" % text)
+
+    # an angle means that angle
+    do("new_design", {"name": "Dial"})
+    do("create_sketch", {"plane": "XY", "name": "Disc", "geometry": [{"circle": [0, 0, 40]}]})
+    do("extrude", {"profile": "Disc", "distance": 5, "name": "Dial"})
+    do("create_sketch", {"plane": "XY", "name": "Pin", "geometry": [{"circle": [30, 0, 2]}]})
+    do("extrude", {"profile": "Pin", "through_all": True, "operation": "cut"})
+    row = {"features": ["Extrude2"], "axis": "Z", "quantity": 4, "angle": 90}
+    do("circular_pattern", row)
+    part = next(b.Shape for b in App.ActiveDocument.Objects if b.TypeId == "PartDesign::Body")
+    far = [f.Surface.Center for f in part.Faces if f.Surface.TypeId == "Part::GeomCylinder"
+           and abs(f.Surface.Radius - 2) < 1e-6]  # fmt: skip
+    _print(len(far) == 4 and min(c.x for c in far) > -1e-6, "4 pins in a quarter: %s" % far)
+    text, error = call("circular_pattern", dict(row, type="full"))
+    _print(error and "takes no angle" in text, "full and an angle: %s" % text)
+
+    # a sketch with nothing but text: made empty, written in, extruded as it is
+    empty = {"plane": "XY", "offset": 5, "name": "Lettering", "geometry": []}
+    do("create_sketch", empty)
+    text = do(
+        "sketch_text", {"sketch": "Lettering", "text": "LEVEL 9", "height": 6, "corner": [-10, 4]}
+    )
+    lie = [float(v) for v in re.findall(r"-?[\d.]+", text.split("letters lie from")[1])[:4]]
+    _print(
+        lie[1] >= 4 and lie[0] >= -10 and lie[3] < 13, "where the letters lie is said: %s" % text
+    )
+    was = volume()
+    do("extrude", {"profile": "Lettering", "distance": 0.5, "operation": "cut", "flip": True})
+    _print(0 < was - volume() < 60, "the text is engraved: %.2f" % (was - volume()))
+    ring = {"plane": "XY", "offset": 5, "name": "Ring text", "dimensions": "none", "geometry": [
+        {"segments": [{"arc": [0, 0, 20, 30, 150]}, {"line": [-17.3205, 10, 17.3205, 10]}]}]}  # fmt: skip
+    do("create_sketch", ring)
+    along = {"sketch": "Ring text", "text": "ABC DEF", "height": 5, "h_align": "center"}
+    text = do("sketch_text", dict(along, path={"curve": 0}))
+    lie = [float(v) for v in re.findall(r"-?[\d.]+", text.split("letters lie from")[1])[:4]]
+    _print(
+        lie[3] > 20 and lie[1] > 10 and abs(lie[0] + lie[2]) < 2.5, "text along the arc: %s" % text
+    )
+    text, error = call("sketch_text", dict(along, path={"curve": 9}))
+    _print(error and "no curve 9" in text, "no such curve: %s" % text)
 
 
 def case_front():
@@ -905,6 +979,20 @@ FROM_SOURCE = (
     "I have a drawing of a cupboard handle: a 10 mm bar bent into a U, please model it",
     "build this electronics box from the drawing: 77 x 67 x 30, wall 2.5",
 )
+FROM_A_DRAWING = (  # (request, a tool its route has, one it has not)
+    ("spindle from the drawing: M16 thread on the left, two grooves, a 7 mm bore", "revolve", ""),
+    (
+        "cast housing from the drawing: flange 85 x 58 x 6, a tapered hollow body, walls 5",
+        "shell",
+        "revolve",
+    ),
+    (
+        "a dial plate from the drawing: 65 mm radius, 4 thick, LEVEL 9 engraved 0.5 deep",
+        "extrude",
+        "",
+    ),
+    ("fork from the drawing: two arms, base 14 mm with a 14 mm hole", "extrude", ""),
+)
 A_DRAWING = (
     "make a drawing of this part",
     "make a drawing from this part for the shop",
@@ -919,6 +1007,12 @@ def case_plans():
         tools = [s["tool"] for s in plan["route"]]
         ok = goals == ["new_part"] and "render" in tools and "create_drawing" not in tools
         _print(ok, "%s -> %s" % (words[:40], goals))
+    for words, has, lacks in FROM_A_DRAWING:
+        plan = data("plan_approach", {"request": words})
+        tools = [s["tool"] for s in plan["route"]]
+        ok = [g["id"] for g in plan["goals"]] == ["new_part"] and lacks not in tools
+        ok = ok and (has in tools or "revolve" in tools and has == "extrude")
+        _print(ok, "%s -> %s" % (words[:40], tools))
     for words in A_DRAWING:
         goals = [g["id"] for g in data("plan_approach", {"request": words})["goals"]]
         _print("drawing" in goals, "%s -> %s" % (words, goals))

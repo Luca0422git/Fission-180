@@ -244,9 +244,13 @@ def _check_geometry(where, geometry):
 
 
 def _check_ref(where, spec):
-    """An object a Fusion field picks: {"plane": "XY"}, {"face": selector} or {"step": id}."""
-    if not isinstance(spec, dict) or len(set(spec) & {"plane", "face", "step"}) != 1:
-        _fail(where, "must be {'plane': 'XY'}, {'face': selector} or {'step': id}")
+    """An object a Fusion field picks: {"plane": "XY"}, {"face": selector}, {"construct": id}
+    or {"step": id}."""
+    keys = {"plane", "face", "construct", "step"}
+    if not isinstance(spec, dict) or len(set(spec) & keys) != 1:
+        _fail(
+            where, "must be {'plane': 'XY'}, {'face': selector}, {'construct': id} or {'step': id}"
+        )
     if "plane" in spec and spec["plane"] not in PLANES:
         _fail(where, "'plane' must be one of %s" % (PLANES,))
 
@@ -901,9 +905,14 @@ STEP_KEYS["interference_expect"] = (
     {"include_coincident", "volume", "pairs", "comment"},
 )
 INSPECT_REF_KEYS = ("plane", "axis", "origin", "face", "edge", "vertex", "construct")
+INSPECT_SKETCH_REF = ({"sketch", "curve"}, {"sketch", "at"})  # a sketch's line, a point of it
 
 
 def _check_inspect_ref(here, spec, seen):
+    if isinstance(spec, dict) and set(spec) in INSPECT_SKETCH_REF:
+        if seen.get(spec["sketch"]) != "sketch":
+            _fail(here, "'sketch' must name an earlier sketch step")
+        return
     if not isinstance(spec, dict) or len(spec) != 1 or not set(spec) <= set(INSPECT_REF_KEYS):
         _fail(here, "a pick is one of %s" % (INSPECT_REF_KEYS,))
     if "plane" in spec and spec["plane"] not in PLANES:

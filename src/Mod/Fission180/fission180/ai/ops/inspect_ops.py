@@ -10,6 +10,7 @@ A pick ("ref") is one of:
   {"face": selector}  {"edge": selector}                                 the part now
   {"vertex": [x, y, z]}                                                  a corner of it
   {"construct": "p1"}                                                    an earlier construction
+  {"sketch": "s1", "curve": 0}  {"sketch": "s1", "at": [x, y]}           a sketch's line, a point of it
 
   {"op": "construct", "id": "p1", "preset": "OffsetPlane", "refs": [ref, ...],
    "values": {"distance": 5, "angle": 30, "fraction": 0.5, "distance_type": "physical"},
@@ -33,7 +34,25 @@ _PLANE_ROLE = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
 _AXIS_ROLE = {"X": "X_Axis", "Y": "Y_Axis", "Z": "Z_Axis"}
 
 
+def _sketch_ref(builder, spec, what):
+    sketch = builder.objects.get(spec["sketch"])
+    if sketch is None or builder.ops.get(spec["sketch"]) != "sketch":
+        raise BuildError("%s: there is no sketch %r" % (what, spec["sketch"]))
+    put = sketch.getGlobalPlacement()
+    if "at" in spec:
+        want = put.multVec(V(spec["at"][0], spec["at"][1], 0))
+        for i, vertex in enumerate(sketch.Shape.Vertexes, start=1):
+            if vertex.Point.distanceToPoint(want) < 1e-4:
+                return (sketch, "Vertex%d" % i)
+        raise BuildError("%s: no curve of %s ends at %s" % (what, sketch.Label, spec["at"]))
+    from .core import sketch_edge
+
+    return (sketch, sketch_edge(sketch, spec, what))
+
+
 def _ref(builder, spec, what):
+    if "sketch" in spec:
+        return _sketch_ref(builder, spec, what)
     if "plane" in spec:
         return (builder._origin(_PLANE_ROLE[spec["plane"]]), "")
     if "axis" in spec:

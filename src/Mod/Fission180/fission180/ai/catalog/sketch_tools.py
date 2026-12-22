@@ -547,17 +547,20 @@ define(
     "sketch",
     "SKETCH > CREATE > Text",
     "Write text in a sketch (Fusion's sketch Text): its letters become areas you can "
-    "extrude (profile: the text's id) or emboss. corner is the frame's top-left corner in "
-    "sketch coordinates, height the letter height (mm); font a font family installed on the "
+    "extrude (profile: the text's id) or emboss. corner is the frame's bottom-left corner "
+    "in sketch coordinates, height the font's size (mm: capitals are about 0.7 of it); font a font family installed on the "
     "computer (default: Fission 180's), bold, italic, angle (degrees), h_align left | center | "
     "right, v_align top | middle | bottom, width / frame_height: the text frame (0: fits the "
-    "text), spacing (extra letter spacing).",
+    "text), spacing (extra letter spacing in percent). path writes along a curve of the "
+    "sketch (Fusion's Text on Path): curve get_sketch's index, side above | below, h_align "
+    "where along it; corner and the frame are not used then. The answer says where the letters "
+    "lie. A sketch with only text in it can be the profile itself.",
     schema(
         {
             "sketch": kit.step_id("the sketch to write in"),
             "text": string("the text"),
-            "height": positive("letter height (mm)", default=5),
-            "corner": point2("the frame's top-left corner [x, y]"),
+            "height": positive("the font's size (mm); capitals are about 0.7 of it", default=5),
+            "corner": point2("the frame's bottom-left corner [x, y]"),
             "font": string("a font family"),
             "bold": boolean(default=False),
             "italic": boolean(default=False),
@@ -566,7 +569,17 @@ define(
             "v_align": enum(["top", "middle", "bottom"], default="top"),
             "width": number("frame width (mm, 0: fits the text)", minimum=0),
             "frame_height": number("frame height (mm, 0: fits the text)", minimum=0),
-            "spacing": number("extra letter spacing"),
+            "spacing": number("extra letter spacing (percent)"),
+            "path": {
+                "type": "object",
+                "description": "write along a curve: {curve: its index, side: above | below}",
+                "properties": {
+                    "curve": {"type": "integer", "minimum": 0},
+                    "side": enum(["above", "below"], default="above"),
+                },
+                "required": ["curve"],
+                "additionalProperties": False,
+            },
         },
         ["sketch", "text"],
     ),

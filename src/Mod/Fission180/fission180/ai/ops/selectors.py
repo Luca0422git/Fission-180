@@ -25,7 +25,8 @@ Filters (all optional, combined with AND, applied in this order):
     all          true       no filtering (combine with nothing else)
     count        integer    the selection must contain exactly this many, or the
                             model fails loudly (protects against silent drift)
-    any_of       [selector, ...]   union of several selectors (each may have count)
+    any_of       [selector, ...]   union of several selectors (each may have count); filters
+                            beside it are applied to that union
     body         string     the id of the body the selector was made for (the refs of the
                             AI tool query_geometry carry it): picking on another body's
                             solid fails loudly instead of changing that other body
@@ -150,19 +151,24 @@ def select(shape, spec, element="edges"):
         raise SelectionError("selector must be an object, got %r" % (spec,))
     if "body" in spec:
         _check_body(shape, spec["body"])
+    either = None
     if "any_of" in spec:
-        names = set()
+        either = set()
         for sub in spec["any_of"]:
-            names.update(select(shape, sub, element))
-        result = sorted(names, key=_natural)
-        _check_count(spec, result, element, shape)
-        return result
+            either.update(select(shape, sub, element))
+        if not set(spec) - {"any_of", "count", "body", "all"}:
+            result = sorted(either, key=_natural)
+            _check_count(spec, result, element, shape)
+            return result
 
     items = list(enumerate(shape.Edges if element == "edges" else shape.Faces, start=1))
     prefix = "Edge" if element == "edges" else "Face"
     classify = edge_type if element == "edges" else face_type
     if element == "edges":  # (a degenerated edge is a point: never picked, see left_out)
         items = [(i, e) for i, e in items if not edge_kind.is_degenerate(e)]
+
+    if either is not None:
+        items = [(i, e) for i, e in items if "%s%d" % (prefix, i) in either]
 
     if spec.get("all"):
         result = ["%s%d" % (prefix, i) for i, _ in items]

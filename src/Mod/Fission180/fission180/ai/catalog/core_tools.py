@@ -130,7 +130,8 @@ _EXTRUDE_REF = {
     "type": "object",
     "description": 'what an extent goes to or a start is measured from: {"plane": "XY"|"XZ"|'
     '"YZ"}, {"face": face selector} (a face of the current body; add "of": step id for a face '
-    'of another body) or {"step": id} (the solid of that step\'s body)',
+    'of another body), {"construct": id} (a construction plane) or {"step": id} (the solid of '
+    "that step's body)",
 }
 GEOMETRY_KINDS = (
     "rect",
@@ -324,11 +325,14 @@ _EXTRUDE_NEW = (
 
 
 def _check_extrude_ref(spec, path, problems):
-    if not isinstance(spec, dict) or len({"plane", "face", "step"} & set(spec)) != 1:
-        problems.append('%s must be {"plane": ...}, {"face": selector} or {"step": id}' % path)
+    if not isinstance(spec, dict) or len({"plane", "face", "construct", "step"} & set(spec)) != 1:
+        problems.append(
+            '%s must be {"plane": ...}, {"face": selector}, {"construct": id} or {"step": id}'
+            % path
+        )
         return
-    if set(spec) - {"plane", "face", "step", "of"}:
-        problems.append("%s takes plane, face (and of) or step" % path)
+    if set(spec) - {"plane", "face", "construct", "step", "of"}:
+        problems.append("%s takes plane, face (and of), construct or step" % path)
     if "plane" in spec and spec["plane"] not in kit.PLANES:
         problems.append("%s.plane must be XY, XZ or YZ" % path)
     if "face" in spec:
@@ -1042,8 +1046,7 @@ define(
             "geometry": {
                 "type": "array",
                 "items": _GEOMETRY_ITEM,
-                "minItems": 1,
-                "description": GEOMETRY_HELP,
+                "description": GEOMETRY_HELP + " []: an empty sketch, for sketch_text next.",
             },
         },
         ["geometry"],

@@ -8,8 +8,7 @@ An AI app making solid parts from what a person really gives it, through the rea
 Round 2 (from the parent session, 2026-12-22):
 
 - [x] 1. Outlines the AI draws come fully defined, measured ("Round 2, outlines" below).
-- [ ] 2. Five harder parts from pictures or drawings: turned with grooves and thread; casting with draft and
-  fillets; compound angle; two not quite equal halves; text and slots on a curve.
+- [x] 2. Five harder parts rebuilt from their drawings, all match; the causes fixed with checks (table to write).
 - [ ] 3. Habit mistakes: wrong "top" face, sketch side on Front / Right, cut the wrong way, inches.
 
 Round 1:

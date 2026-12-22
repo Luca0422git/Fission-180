@@ -825,6 +825,7 @@ class Context:
             said += " " + note
         if made is not None and _alive(made):
             said += change_notes.hole_words(made) + change_notes.pattern_words(made)
+            said += change_notes.plane_words(made)
         said += change_notes.blind_words(doc, through)
         said += change_notes.left_behind_words(doc, places)
         return bridge_core.result(

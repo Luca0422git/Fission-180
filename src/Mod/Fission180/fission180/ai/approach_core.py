@@ -828,6 +828,7 @@ _SHAPE_HINTS = (
     (("bolt", "screw", "nut", "washer", "fastener*"), "insert_hardware", "standard hardware"),
     (("pipe", "tube", "hose", "wire"), "pipe", "a tube along a path"),
     (("knob", "shaft", "wheel", "pulley", "round", "cylindrical", "turned", "bottle", "cup",
+      "spindle", "axle", "bushing", "sleeve", "lathe", "turn this", "turn a",
       "vase", "bowl", "ring", "disc", "disk", "flange"), "revolve",
      "a round part: revolve one half-profile around an axis"),
     (("enclosure", "housing", "case", "hollow", "container", "tray", "open box"), "shell",
@@ -864,6 +865,8 @@ def _route_new_part(text, facts, target):
     hints = []
     # ("two screw holes" in a hook are holes, not a screw to insert as the part's body)
     shape_text = re.sub(r"(?:screw|bolt|nut)s? (?=holes?|posts?|boss)", "", text)
+    if re.search(r"\d *(?:mm )?(?:x|by) *\d", text):  # (a flange 85 x 58 is no round one)
+        shape_text = shape_text.replace("flange", "plate")
     for words, tool, why in _SHAPE_HINTS:
         if has(shape_text, *words):
             hints.append((tool, why))
@@ -1460,10 +1463,12 @@ def _from_a_source(text):
     return bool(
         _FROM_SOURCE.search(text)
         and not _WANTS_A_DRAWING.search(text)
-        and has(text, "make*", "model*", "build*", "rebuild*", "create*", "recreate*", "draw it",
-                "i need", "i want", "copy", "design it", "turn*", "please")
+        and (_describes_a_part(text)
+             or has(text, "make*", "model*", "build*", "rebuild*", "create*", "recreate*",
+                    "draw it", "i need", "i want", "copy", "design it", "turn*", "please"))
         and not has(text, "pdf", "dxf", "title block", "parts list", "balloon*", "print it out",
-                    "decal", "canvas", "appearance", "engrave*", "emboss*", "logo")
+                    "decal", "canvas", "appearance", "logo")
+        and not (has(text, "engrave*", "emboss*") and not sizes_given(text))
     )
 
 

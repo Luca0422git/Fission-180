@@ -1502,6 +1502,15 @@ def sketch_text(ctx, args):
         if key in args:
             spec[key] = args[key]
     spec["corner"] = tuple(args.get("corner", (0.0, 0.0)))
+    if "path" in args:
+        index = args["path"]["curve"]
+        if index >= sketch.GeometryCount:
+            raise UserError(
+                "%s has no curve %d to write along (get_sketch lists them)." % (sketch.Label, index)
+            )
+        spec["type"] = "path"
+        spec["path_id"] = text.geo_id(sketch, index)
+        spec["above"] = args["path"].get("side", "above") == "above"
     note = ""
     if args.get("font"):
         # (a font that is not on this computer is replaced: the answer said nothing of it)
@@ -1538,8 +1547,8 @@ def sketch_text(ctx, args):
     before = _broken(doc)
     obj = _changed(ctx, sketch, work)
     return ctx.done(
-        "Done: %s. Its id is %r: extrude it with profile %r.%s"
-        % (ctx.title, obj.Name, obj.Name, note),
+        "Done: %s. Its id is %r: extrude it with profile %r.%s%s"
+        % (ctx.title, obj.Name, obj.Name, change_notes.text_words(obj, sketch), note),
         doc,
         before,
     )

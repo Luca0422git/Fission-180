@@ -32,7 +32,6 @@ import Sketcher
 from . import selectors, step_rules
 
 
-
 def _red_before(obj):
     """True when a solid step before obj in its body is red (Invalid / Error)."""
     try:
@@ -53,6 +52,20 @@ def _red_before(obj):
 
 class BuildError(RuntimeError):
     """A step could not be built. The message names the step and the reason."""
+
+
+def _texts_for(sketches):
+    """A sketch that holds nothing but text means its text (the sketch itself has no area:
+    "Close the sketch's outline" was said of a sketch with only LEVEL 9 in it)."""
+    from fission180 import text
+
+    out = []
+    for sketch in sketches:
+        drawn = sketch.TypeId != "Sketcher::SketchObject" or any(
+            not sketch.getConstruction(i) for i in range(sketch.GeometryCount)
+        )
+        out += [sketch] if drawn else text.texts_of(sketch) or [sketch]
+    return out
 
 
 def sketch_edge(sketch, spec, what, default=""):
@@ -451,6 +464,8 @@ class Builder:
         else:
             sketches = [self.objects[step["profile"]]]
             sketches += [self.objects[name] for name in step.get("more_profiles", [])]
+            if "regions" not in step:
+                sketches = _texts_for(sketches)
             if "regions" in step:  # Fusion: click inside sketch areas
                 profile = [self._region(step, sketches, point) for point in step["regions"]]
             elif len(sketches) > 1:
@@ -568,7 +583,7 @@ class Builder:
             if len(names) != 1:
                 raise BuildError("extrude %r: the face selector must pick one face" % step["id"])
             return (tip, names[0])
-        return (self.objects[spec["step"]], "")
+        return (self.objects[spec["construct" if "construct" in spec else "step"]], "")
 
     def op_revolve(self, step):
         operation = step.get("operation", "join")

@@ -138,7 +138,9 @@ DIMENSIONS_HELP = (
 PICK_HELP = (
     'A pick is one of {"plane": "XY"|"XZ"|"YZ"}, {"axis": "X"|"Y"|"Z"}, {"origin": true}, '
     '{"face": face selector}, {"edge": edge selector}, {"vertex": [x, y, z]} (a corner of the '
-    'part) or {"construct": id} (a construction plane, axis or point made earlier). Face and '
+    'part), {"sketch": id, "curve": i} (a sketch line, get_sketch\'s index), {"sketch": id, '
+    '"at": [x, y]} (a corner or centre of a sketch) or {"construct": id} (a construction '
+    "plane, axis or point made earlier). Face and "
     "edge selectors must pick exactly one element of the current body."
 )
 
@@ -404,6 +406,9 @@ def pick(description="what is picked"):
             "edge": {"type": "object"},
             "vertex": numbers(3),
             "construct": {"type": "string"},
+            "sketch": {"type": "string"},
+            "curve": {"type": "integer", "minimum": 0},
+            "at": numbers(2),
         },
         "additionalProperties": False,
     }
@@ -604,6 +609,10 @@ def check_pick(spec, path, problems, kinds=PICK_KINDS):
     """A pick of inspect_ops (plane / axis / origin / face / edge / vertex / construct)."""
     if not isinstance(spec, dict):
         problems.append("%s must be a pick object (%s)" % (path, ", ".join(kinds)))
+        return
+    if "sketch" in spec and kinds is PICK_KINDS:
+        if set(spec) not in ({"sketch", "curve"}, {"sketch", "at"}):
+            problems.append("%s: with sketch give curve (a line's index) or at [x, y]" % path)
         return
     found = [k for k in kinds if k in spec]
     extra = [k for k in spec if k not in kinds]
