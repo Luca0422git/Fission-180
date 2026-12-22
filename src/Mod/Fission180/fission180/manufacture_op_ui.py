@@ -94,6 +94,13 @@ PASS_FIELDS = {
     ),
     "break_through": ("Break-Through Depth", "mm", "How far past the bottom"),
     "pitch": ("Pitch", "mm", "How far the helix goes down in one turn"),
+    "v_carve": (
+        "V-Carve",
+        "tick",
+        "Carve the areas inside the picked outlines with a chamfer mill: deep where they are "
+        "wide, up to the surface in sharp corners. Off: the tip follows the lines at the "
+        "Bottom Height",
+    ),
     "thread": (
         "Thread",
         tuple(thread_mill.choices()),
@@ -171,7 +178,7 @@ PASSES = {
     + ["stock_to_leave", "radial_stock"],
     "slot": ["tolerance"] + _DEPTHS,
     "trace": ["tolerance"] + _DEPTHS,
-    "engrave": ["tolerance"] + _DEPTHS,
+    "engrave": ["v_carve", "tolerance"] + _DEPTHS,
     "chamfer2d": ["tolerance", "direction", "chamfer_width", "chamfer_tip_offset"],
     "thread": [
         "thread",
@@ -365,6 +372,8 @@ class OpPanel(panels.CamPanel):
             }[info["geometry"][0]]
             if info.get("bosses"):
                 empty = "Select holes or bosses"
+            if info.get("curves"):
+                empty += " or sketch curves"
             box = self.selection_box(GEOMETRY, "geometry", empty, kinds=kinds)
             form.addRow(info["what"], box.widget)
         else:
@@ -770,6 +779,33 @@ class OpPanel(panels.CamPanel):
         except Exception as exc:
             warn("%s: %s" % (self.title, exc))
 
+    def allow(self, obj, short):
+        """Sketch curves and texts too, where Fusion takes them (manufacture_curves)."""
+        if self.info_.get("curves") and self.active_box is not None and short:
+            if manufacture_curves.is_sketch(obj):
+                return short.startswith(("Edge", "InternalFace"))
+            if manufacture_curves.is_curves(obj):
+                return short.startswith(("Edge", "Face"))
+        return super().allow(obj, short)
+
+    def _pick_of(self, index, obj, short):
+        if manufacture_curves.is_sketch(obj):
+            return obj, short
+        if manufacture_curves.is_curves(obj):
+            return obj, ""  # (a click on a letter takes the text)
+        return super()._pick_of(index, obj, short)
+
+    def shown(self):
+        found = super().shown()
+        if self.active_box != GEOMETRY:
+            return found
+        out = []
+        for obj, names in found:
+            if not names and manufacture_curves.is_curves(obj):
+                names = ["Face%d" % (i + 1) for i in range(len(obj.Shape.Faces))]
+            out.append((obj, names))
+        return out
+
     def pick_allowed(self, index, obj, short, body):
         if "holes" not in self.info_["geometry"]:
             return True
@@ -799,6 +835,14 @@ class OpPanel(panels.CamPanel):
             self._points_text(index)
             return
         super().box_text(index)
+        picks = self.box_picks.get(index) or []
+        texts = [obj for obj, sub in picks if not sub]
+        if texts:  # ("1 body" for a whole text)
+            curves = len([1 for _obj, sub in picks if sub])
+            words = ["%d text%s" % (len(texts), "" if len(texts) == 1 else "s")]
+            if curves:
+                words.append("%d more" % curves)
+            self.boxes[index].set_text(", ".join(words))
 
     def clear_field(self, index):
         if index in (TABS, ENTRY):
@@ -874,6 +918,16 @@ class OpPanel(panels.CamPanel):
     def expand_pick(self, index, pick):
         """Chain selection: a picked edge stands for the whole loop at its height."""
         body, sub = pick
+        if manufacture_curves.is_sketch(body):
+            try:
+                if sub.startswith("InternalFace"):
+                    return [(body, n) for n in manufacture_curves.around(body, sub)] or [pick]
+                if self.kind == "slot":
+                    return [pick]
+                return [(body, name) for name in manufacture_curves.chain(body, sub)]
+            except Exception as exc:
+                warn("%s: chain selection: %s" % (self.title, exc))
+                return [pick]
         if not sub.startswith("Edge") or self.kind not in (
             "contour2d",
             "pocket2d",

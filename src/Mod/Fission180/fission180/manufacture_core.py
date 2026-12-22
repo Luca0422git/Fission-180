@@ -1158,7 +1158,7 @@ def from_fctb(data):
 GROUPS = (("2d", "2D"), ("3d", "3D"), ("drilling", "DRILLING"))
 # kind -> what it is. "engine": FreeCAD's Path.Op module; "geometry": what can be picked;
 # "needs": whether a pick is needed; "tools": tool types it cuts with; "bottom": where its
-# Bottom Height is measured from by default.
+# Bottom Height is measured from by default; "curves": sketch curves and texts can be picked too.
 OPERATIONS = {
     "face": {
         "title": "Face",
@@ -1171,6 +1171,7 @@ OPERATIONS = {
         "what": "Stock Contours",
     },
     "adaptive2d": {
+        "curves": True,
         "title": "2D Adaptive Clearing",
         "group": "2d",
         "engine": "Adaptive",
@@ -1181,6 +1182,7 @@ OPERATIONS = {
         "what": "Pocket Selection",
     },
     "pocket2d": {
+        "curves": True,
         "title": "2D Pocket",
         "group": "2d",
         "engine": "PocketShape",
@@ -1191,6 +1193,7 @@ OPERATIONS = {
         "what": "Pocket Selection",
     },
     "contour2d": {
+        "curves": True,
         "title": "2D Contour",
         "group": "2d",
         "engine": "Profile",
@@ -1201,6 +1204,7 @@ OPERATIONS = {
         "what": "Contour Selection",
     },
     "slot": {
+        "curves": True,
         "title": "Slot",
         "group": "2d",
         "engine": "Slot",
@@ -1211,6 +1215,7 @@ OPERATIONS = {
         "what": "Slot Selection",
     },
     "trace": {
+        "curves": True,
         "title": "Trace",
         "group": "2d",
         "engine": "Engrave",
@@ -1221,6 +1226,7 @@ OPERATIONS = {
         "what": "Curve Selection",
     },
     "engrave": {
+        "curves": True,
         "title": "Engrave",
         "group": "2d",
         "engine": "Engrave",
@@ -1409,6 +1415,7 @@ OP_DEFAULTS = {
         "tip_through": False,
         "break_through": 1.0,
         "pitch": None,  # bore / circular: None = the tool's stepdown
+        "v_carve": None,  # engrave: None = with a chamfer mill (op_options)
     },
     "linking": {
         "lead_in": False,
@@ -1438,7 +1445,7 @@ KIND_DEFAULTS = {
     },
     "engrave": {
         "passes": {"compensation": "off"},
-        "heights": {"bottom": {"from": "selection", "offset": -0.5}},
+        "heights": {"bottom": {"from": "selection", "offset": -2.0}},
     },
     "chamfer2d": {},
     "thread": {
@@ -1518,9 +1525,15 @@ RAMP_KINDS = ("pocket2d", "pocket3d", "contour2d")  # a Ramp Type on the Linking
 HELIX_KINDS = ("adaptive2d", "adaptive3d")  # always enter on a helix
 
 
+def v_carve(kind, options):
+    """Does this Engrave carve the picked areas with a V bit (manufacture_vcarve), as Fusion's
+    does? Off: the tip follows the picked lines at the Bottom Height."""
+    return kind == "engrave" and bool(options["passes"].get("v_carve"))
+
+
 def tolerance(kind, options):
     """The operation's Tolerance in mm, or None when its engine has none to set."""
-    if kind not in TOLERANCE_KINDS:
+    if kind not in TOLERANCE_KINDS and not v_carve(kind, options):
         return None
     value = options["passes"].get("tolerance")
     return float(value) if value is not None else 0.01  # (0 is refused, not taken as 0.01)
@@ -1570,7 +1583,7 @@ def unused_fields(kind, options):
     this operation's toolpath does not use: "tolerance", "leadin_feed", "ramp_feed". The
     dialog greys them with the reason; a field that is not listed reaches the toolpath."""
     out = {}
-    if kind not in TOLERANCE_KINDS:
+    if tolerance(kind, options) is None:
         out["tolerance"] = (
             "Not used here: this operation follows the picked edges and circles exactly."
         )
@@ -1689,6 +1702,10 @@ def op_options(kind, given=None):
             )
         spec["offset"] = _number(spec.get("offset", 0.0), HEIGHT_TITLES[key])
     passes = out["passes"]
+    if passes.get("v_carve") is None:
+        passes["v_carve"] = bool(
+            kind == "engrave" and (out.get("tool") or {}).get("type") in (None, "chamfer")
+        )
     if passes["direction"] not in ("climb", "conventional"):
         raise CamError("The cut direction is climb or conventional.")
     if passes["cycle"] not in [k for k, _t, _b in DRILL_CYCLES]:
@@ -1847,9 +1864,7 @@ def value_problems(kind, options):
     if kind in HELIX_KINDS:
         load = optimal_load(options)
         if load <= 0.0 or load > d + EPS:
-            out.append(
-                "The Optimal Load is between 0 and the tool's diameter (%s mm)." % fmt(d)
-            )
+            out.append("The Optimal Load is between 0 and the tool's diameter (%s mm)." % fmt(d))
     if kind == "contour2d":
         finishing = passes.get("finishing_passes") or 0
         if finishing < 0:
@@ -1858,6 +1873,11 @@ def value_problems(kind, options):
             out.append(
                 "The Finishing Stepover is between 0 and the tool's diameter (%s mm)." % fmt(d)
             )
+    if v_carve(kind, options) and options["tool"]["type"] != "chamfer":
+        out.append(
+            "V-Carve needs a chamfer mill (a V bit): pick one on the Tool tab, or untick V-Carve "
+            "(Passes tab) to follow the lines with this tool."
+        )
     if kind == "chamfer2d":
         if float(passes.get("chamfer_width") or 0.0) <= 0.0:
             out.append("The Chamfer Width must be more than 0.")
@@ -2022,6 +2042,7 @@ def engine_plan(kind, options, env):
             "props": merged,
             "base": source.get("base") or [],
             "areas": list(source.get("areas") or []),  # shapes made for it (manufacture.py)
+            "curves": bool(source.get("curves")),  # (they are a sketch's curves)
             "locations": source.get("locations") or [],
             "dressups": dressups or [],
             "label": info["title"],
@@ -2215,6 +2236,22 @@ def engine_plan(kind, options, env):
     elif kind == "slot":
         for source in given:
             part({"StepDown": down, "LayerMode": "Multi-pass", "CutPattern": "ZigZag"}, source)
+    elif v_carve(kind, options):
+        for source in given:
+            part({}, source)
+            made = parts[-1]
+            made["vcarve"] = {
+                "bottom": made["props"]["FinalDepth"],
+                "half_angle": float(t["taper_angle"]),
+                "tip_radius": float(t.get("tip_diameter") or 0.0) / 2.0,
+                "tool_radius": d / 2.0,
+                "tolerance": max(TOLERANCE_MIN, tol),
+                "stepdown": down if passes.get("multiple_depths") else 0.0,
+                "safe": h["feed"],
+                "clearance": h["retract"],
+                "feed": float(speeds["cutting_feed"]) / 60.0,  # mm/s, as the engine's paths
+                "plunge": float(speeds["plunge_feed"]) / 60.0,
+            }
     elif kind in ("trace", "engrave"):
         for source in given:
             part({"StepDown": down}, source)
