@@ -17,6 +17,8 @@ dimension (parameters.change_checked). What cannot be done is said in red in the
 never only in the log.
 """
 
+import os
+
 import FreeCAD as App
 import FreeCADGui as Gui
 
@@ -265,6 +267,106 @@ class AddParameterDialog(QtWidgets.QDialog):
         super().accept()
 
 
+OPEN_DIALOG = None  # (tests: called instead of the window's own file dialog)
+
+
+def _open_dialog(parent, title, start, filters):
+    if OPEN_DIALOG is not None:
+        return OPEN_DIALOG(title, start, filters)
+    path, _filter = QtWidgets.QFileDialog.getOpenFileName(parent, title, start, filters)
+    return path or None
+
+
+class ImportParametersDialog(QtWidgets.QDialog):
+    """What a CSV file would do, before it does it: every row with a tick (Fusion's selection list),
+    what the design has now, and in red why a row cannot be taken."""
+
+    COLUMNS = ["Name", "Unit", "Expression", "Now", "Comment", ""]
+
+    def __init__(self, owner, items, path):
+        from . import parameters_csv
+
+        super().__init__(owner)
+        self.owner, self.items = owner, items
+        self.setWindowTitle("Import Parameters")
+        self.setObjectName("Fission180ImportParameters")
+        self.resize(680, 420)
+        layout = QtWidgets.QVBoxLayout(self)
+        count = lambda state: sum(item["state"] == state for item in items)  # noqa: E731
+        words = [
+            "%d %s" % (count(state), text)
+            for state, text in (
+                (parameters_csv.NEW, "new"),
+                (parameters_csv.CHANGED, "changed"),
+                (parameters_csv.SAME, "as they are"),
+                (parameters_csv.REFUSED, "not possible"),
+            )
+            if count(state)
+        ]
+        self.summary = QtWidgets.QLabel("%s: %s" % (os.path.basename(path), ", ".join(words)))
+        layout.addWidget(self.summary)
+        self.table = QtWidgets.QTableWidget(len(items), len(self.COLUMNS))
+        self.table.setObjectName("Fission180ImportTable")
+        self.table.setHorizontalHeaderLabels(self.COLUMNS)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setEditTriggers(QtWidgets.QAbstractItemView.NoEditTriggers)
+        for r, item in enumerate(items):
+            takes = item["state"] in (parameters_csv.NEW, parameters_csv.CHANGED)
+            said = item["why"] or {"new": "New", "changed": "Changes", "same": "As it is"}[
+                item["state"]
+            ]
+            cells = [
+                item["name"], unit_label(item["unit"]), item["text"], item["was"],
+                item["comment"] or "", said,
+            ]  # fmt: skip
+            for c, text in enumerate(cells):
+                cell = QtWidgets.QTableWidgetItem(text)
+                cell.setToolTip(text)
+                if not takes:
+                    cell.setFlags(cell.flags() & ~QtCore.Qt.ItemIsEnabled)
+                if item["why"] and c == len(cells) - 1:
+                    cell.setForeground(QtGui.QBrush(QtGui.QColor("#ff6b6b")))
+                if c == 0 and takes:
+                    cell.setFlags(cell.flags() | QtCore.Qt.ItemIsUserCheckable)
+                    cell.setCheckState(QtCore.Qt.Checked)
+                self.table.setItem(r, c, cell)
+        self.table.resizeColumnsToContents()
+        layout.addWidget(self.table)
+        self.message = QtWidgets.QLabel("")
+        self.message.setWordWrap(True)
+        self.message.setStyleSheet(ERROR_STYLE)
+        layout.addWidget(self.message)
+        self.buttons = QtWidgets.QDialogButtonBox(
+            QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
+        )
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        layout.addWidget(self.buttons)
+
+    def ticked(self):
+        return [
+            item
+            for r, item in enumerate(self.items)
+            if self.table.item(r, 0).checkState() == QtCore.Qt.Checked
+        ]
+
+    def accept(self):
+        try:
+            items = self.ticked()
+            if not items:
+                self.message.setText("Tick the parameters to import, or press Cancel.")
+                return
+            refused = self.owner.import_rows(items)
+            if refused:
+                self.message.setText(refused)
+                return
+        except Exception as exc:
+            self.message.setText(str(exc))
+            return
+        super().accept()
+
+
 class ParametersDialog(QtWidgets.QDialog):
     last = None
 
@@ -305,6 +407,16 @@ class ParametersDialog(QtWidgets.QDialog):
         self.remove_button.clicked.connect(lambda *_: self.remove_parameter())
         head.addWidget(self.add_button)
         head.addWidget(self.remove_button)
+        for text, name, tip, act in (
+            ("Import...", "Import", "Take user parameters from a CSV file (a spreadsheet)", "ask_import"),
+            ("Export...", "Export", "Save the user parameters as a CSV file (a spreadsheet)", "ask_export"),
+        ):
+            button = QtWidgets.QPushButton(text)
+            button.setObjectName("Fission180%sParametersButton" % name)
+            button.setToolTip(tip)
+            button.setAutoDefault(False)
+            button.clicked.connect(lambda *_, act=act: getattr(self, act)())
+            head.addWidget(button)
         layout_items.add_layout(layout, head)
 
         self.favorites_label = QtWidgets.QLabel("<b>Favorites</b>")
@@ -604,6 +716,56 @@ class ParametersDialog(QtWidgets.QDialog):
             self.adder.open()
         except Exception as exc:
             self.say("The parameter could not be added: %s" % exc)
+
+    def ask_export(self):
+        """Export...: the user parameters in a CSV file. Nothing of the design changes."""
+        from . import export_ui, parameters_csv
+
+        try:
+            if not parameters.user_rows(self.doc):
+                self.say("There are no user parameters to export yet.")
+                return
+            start = os.path.join(export_ui._home(self.doc), "%s parameters.csv" % self.doc.Label)
+            path = export_ui._save_dialog("Export Parameters", start, "CSV table (*.csv)")
+            if not path:
+                return
+            if not path.lower().endswith(".csv"):
+                path += ".csv"
+            count = parameters_csv.save(self.doc, path)
+            self.say("")
+            log("parameters: %d exported to %s" % (count, os.path.basename(path)))
+        except OSError as exc:
+            self.say("The file could not be written: %s" % (exc.strerror or exc))
+        except Exception as exc:
+            self.say("The parameters could not be exported: %s" % exc)
+
+    def ask_import(self):
+        """Import...: the file is chosen, then what it would change is shown first."""
+        from . import export_ui, parameters_csv
+
+        try:
+            self.say("")
+            path = _open_dialog(
+                self, "Import Parameters", export_ui._home(self.doc), "CSV table (*.csv *.txt *.tsv)"
+            )
+            if not path:
+                return
+            table = parameters_csv.load(path)
+            self.importer = ImportParametersDialog(self, parameters_csv.plan(self.doc, table), path)
+            self.importer.open()
+        except parameters_csv.CsvError as exc:
+            self.say(str(exc))
+        except Exception as exc:
+            self.say("The parameters could not be imported: %s" % exc)
+
+    def import_rows(self, items):
+        """Do the ticked rows. Returns "" or why nothing was done (also shown)."""
+        from . import parameters_csv
+
+        refused = self._apply(lambda: parameters_csv.apply(self.doc, items))
+        if not refused:
+            log("parameters: %d imported" % len(items))
+        return refused
 
     def add_parameter(self, name, unit="mm", text="10", comment=""):
         """Add the user parameter `name`. Returns "" or why it was not added (also shown)."""

@@ -690,7 +690,7 @@ def _refuse_endless(doc, obj, name, prop, before):
     k = 0) made h infinite: every step using h then failed with no word on why. The
     parameters are worked out again at once; one that is no finite number any more puts the
     change back and is named."""
-    if not any(path.lstrip(".") != prop for path, _expr in obj.ExpressionEngine):
+    if not obj.ExpressionEngine:  # (its own formula counts: 100 mm / (k - 5) with k = 5)
         return
     try:
         obj.recompute()
