@@ -10,6 +10,8 @@ out over an open side; here the floor grows past its open sides (never into mate
 
 import FreeCAD as App
 
+from . import merge_faces
+
 V = App.Vector
 NEAR = 1e-4  # mm
 UP = 0.02  # mm above a floor: where its walls are looked for
@@ -123,7 +125,7 @@ def open_region(shapes, wire, reach, bottom=None):
     if best is None and left.Faces:
         best = max(left.Faces, key=lambda f: f.Area)
     if best is not None and best.Area > 1e-9:
-        cleaned = best.removeSplitter()
+        cleaned = merge_faces.splitter(best)
         if cleaned.Faces:
             best = cleaned.Faces[0]
     return best, opened, walled
