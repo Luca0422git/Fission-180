@@ -136,7 +136,7 @@ def one_to_five(doc):
     a, m, b = (pts(sketch)[i] for i in map(int, obj.Arcs[0].split(",")))
     check("3 its radius drives", near(a, (0, 0, 14)) and near(b, (6, 0, 20)), (a, b))
     said = refused(con.set_value, obj, number, "16")  # (longer than the 15 line)
-    check("3 too big a radius is refused, naming the line", "Length2" in said, said)
+    check("3 too big a radius is refused, with the limit", "less than 15" in said, said)
     obj.Radius1 = 6
     doc.recompute()
     con.set_value(obj, 3, "50")

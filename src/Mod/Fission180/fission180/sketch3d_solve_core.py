@@ -43,6 +43,7 @@ from .sketch3d_core import (
 
 ZERO = (0.0, 0.0, 0.0)
 TOL = 1e-9  # mm (for a sketch of 1 mm; it grows with the sketch)
+FLOOR = 1e-9  # damping that always stays: a freedom no equation feels gets no push
 SMALL = 1e-4  # mm: a line this short is gone
 
 LENGTH, DISTANCE, ANGLE, RADIUS, DIAMETER = "length", "distance", "angle", "radius", "diameter"
@@ -659,6 +660,7 @@ def _iterate(system, points, limit=60):
     tol = TOL * max(1.0, system.scale)
     damp = 1e-4
     r = system.residual(points)
+    slow = 0  # rounds that hardly got nearer: it settles where the equations are not met
     for _round in range(limit):
         J = system.jacobian(points)
         rs, Js, k = _scaled(r, J)
@@ -667,12 +669,14 @@ def _iterate(system, points, limit=60):
             return points
         if not J.shape[1] or not numpy.isfinite(worst):
             return None
-        U, s, Vt = numpy.linalg.svd(Js, full_matrices=False)
+        # (the normal equations, not singular values: ten times quicker, asked at every mouse
+        # move; what they lose in digits the next round makes good)
         cost = float(rs @ rs)
-        along = U.T @ rs
+        normal, pull = Js.T @ Js, Js.T @ rs
+        one = numpy.eye(len(pull))
         better = False
         for _try in range(12):
-            move = -(Vt.T @ (s / (s * s + damp * min(1.0, cost) + 1e-300) * along))
+            move = -numpy.linalg.solve(normal + max(damp * min(1.0, cost), FLOOR) * one, pull)
             far = float(numpy.abs(move).max())
             most = 2.0 * max(system.scale, worst)
             if far > most:
@@ -691,12 +695,15 @@ def _iterate(system, points, limit=60):
                 break
         if not better:
             return None
+        slow = slow + 1 if cost_new > 0.9 * cost else 0
+        if slow >= 6:
+            return None
         points, r = trial, r_new
         damp = max(damp * 0.05, 1e-12)
     return None
 
 
-def _nearest(system, start, points, rounds=8):
+def _nearest(system, start, points, rounds):
     """Of the ways the equations are met near `points`, the one with the points nearest to
     where they were (`start`): the steps to a solution end a little aside of it."""
     at = [(i, column) for i, column in system.column.items()]
@@ -712,9 +719,9 @@ def _nearest(system, start, points, rounds=8):
         J = system.jacobian(points)
         if not J.size:
             return points
-        _U, s, Vt = numpy.linalg.svd(J, full_matrices=False)
-        held = Vt[s > 1e-6 * max(1.0, s[0])]
-        step = d - held.T @ (held @ d)
+        normal = J.T @ J
+        held = numpy.linalg.solve(normal + FLOOR * numpy.eye(len(d)), normal @ d)
+        step = d - held  # (what no equation feels)
         if float(numpy.abs(step).max()) <= 1e-7 * max(1.0, system.scale):
             return points
         trial = list(points)
@@ -879,12 +886,12 @@ def _spoilt(model, before, after):
     return bool(_shrunk(model, before, after)) or _turned_back(model, before, after)
 
 
-def _solve_group(model, eqs, group, points, scale):
+def _solve_group(model, eqs, group, points, scale, quick=False):
     """The points of one group moved until its equations are met; None when they cannot be."""
     wrong = _off(eqs, points, scale)
     if not wrong:
         return points
-    ends, anchors = _movers(model, wrong, points)
+    ends, anchors = _movers(model, wrong, points) if not quick else (set(), set())
     tries = []
     for free in (ends & group, group - anchors, group):
         if free and free not in tries:
@@ -892,7 +899,7 @@ def _solve_group(model, eqs, group, points, scale):
     for free in tries:
         free = sorted(free)
         system = _System(model, eqs, free, scale)
-        pushes = (0.0,) if len(free) < len(group) else (0.0, 1e-3, 0.05, 0.3)
+        pushes = (0.0,) if quick or len(free) < len(group) else (0.0, 1e-3, 0.05, 0.3)
         for push in pushes:
             start = _jiggled(points, free, push * scale) if push else points
             try:
@@ -900,12 +907,13 @@ def _solve_group(model, eqs, group, points, scale):
             except (ArithmeticError, numpy.linalg.LinAlgError):
                 got = None
             if got is not None and not _spoilt(model, points, got):
-                near = _nearest(system, points, got)
+                near = _nearest(system, points, got, 2 if quick else 8)
                 return got if _spoilt(model, points, near) else near
     return None
 
 
-def _solve_once(model, points):
+def _solve_once(model, points, quick=False):
+    """quick: one try from where the points are, for a drag (asked at every mouse move)."""
     held = fixed(model)
     eqs = _all_equations(model)
     scale = model.size()
@@ -914,7 +922,7 @@ def _solve_once(model, points):
         raise SolveError("held points are in the way", [eq.owner])
     for group in _groups(model, eqs, held):
         own = [eq for eq in eqs if any(i in group for i in eq.ids)]
-        got = _solve_group(model, own, group, points, scale)
+        got = _solve_group(model, own, group, points, scale, quick)
         if got is None:
             raise SolveError(
                 "the constraints cannot all be met", sorted({eq.owner for eq in own} - {-1})
@@ -1089,7 +1097,7 @@ def drag(model, moves, start=None):
         for tied in (set(keep_tied) | set(moves), keep_tied):
             model.tied = tied
             try:
-                got = _solve_once(model, start)
+                got = _solve_once(model, start, quick=True)
             except SolveError:
                 continue
             if not _spoilt(model, keep_points, got):

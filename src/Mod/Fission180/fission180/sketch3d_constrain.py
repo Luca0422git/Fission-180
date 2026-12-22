@@ -601,6 +601,41 @@ def set_value(obj, number, text):
     log("3D Sketch: %s is now %s" % (c.name, value_words(obj, c)))
 
 
+def _too_large(obj, number):
+    """A fillet's radius that its two lines are too short for: Refused, saying how large it can
+    be. Nothing for any other dimension."""
+    cons = constraints(obj)
+    c = cons[number]
+    if c.kind != solver.RADIUS:
+        return
+    ends = {"t%ss" % c.refs[0][1:], "t%se" % c.refs[0][1:]}
+    own = [k.refs[0] for k in cons if k is not None and k.kind == solver.TANGENT and k.refs[-1] in ends]
+    on = [
+        k.refs[0]
+        for k in cons
+        if k is not None and k.kind == solver.COINCIDENT and k.refs[1] in own and k.refs[0][0] == "p"
+    ]
+    corner = [p for p in on if on.count(p) == 2]
+    if len(own) != 2 or own[0] == own[1] or not corner:
+        return
+    points = current_raw(obj)  # (the last places that were met)
+    at = points[int(corner[0][1:])]
+    pairs = core.pairs(list(obj.Lines))
+    far = [
+        max((points[i] for i in pairs[int(line[1:])]), key=lambda p: core.length(core.sub(p, at)))
+        for line in own
+    ]
+    ways = [core.sub(p, at) for p in far]
+    most = min(map(core.length, ways)) * math.tan(solver.angle_between(*ways) / 2)
+    if getattr(obj, c.name).Value >= most:
+        from . import sketch_draw
+
+        raise Refused(
+            "%s must be less than %s here: the arc has to fit between its two lines."
+            % (c.name, sketch_draw._length_text(most))
+        )
+
+
 def _settle_value(obj, number):
     """settle() after a dimension's value changed: a refusal names what is in its way."""
     from . import sketch_companions
@@ -608,6 +643,7 @@ def _settle_value(obj, number):
     try:
         settle(obj)
     except Refused as exc:
+        _too_large(obj, number)
         found = []
         try:
             m = model(obj, sketch_companions.owner(obj), current_raw(obj))

@@ -383,5 +383,27 @@ class Many(Base):
         self.assertLess(time.perf_counter() - began, 1.0)
 
 
+    def test_a_drag_against_the_constraints_is_quick(self):
+        # a staircase of 20 lines, each along an axis with a length, but the last without one:
+        # its end can go along Y only
+        pts = [(0.0, 0.0, 0.0)]
+        for k in range(20):
+            pts.append(tuple(v + (10.0 if a == k % 3 else 0.0) for a, v in enumerate(pts[-1])))
+        cons, values = [], {}
+        for k in range(20):
+            cons.append("parallel|l%d,%s" % (k, "XYZ"[k % 3]))
+            if k < 19:
+                cons.append("length|p%d,p%d|L%d" % (k, k + 1, k))
+                values["L%d" % k] = 10.0
+        m = core.Model(
+            pts, [(k, k + 1) for k in range(20)], constraints=cons, values=values, tied=[0]
+        )
+        began = time.perf_counter()
+        got = core.drag(m, {20: core.add(pts[20], (3, 4, -2))})
+        self.assertLess(time.perf_counter() - began, 1.0)
+        self.near(got[19], pts[19], 1e-6)
+        self.near(got[20], core.add(pts[20], (0, 4, 0)), 1e-5)
+
+
 if __name__ == "__main__":
     unittest.main()
