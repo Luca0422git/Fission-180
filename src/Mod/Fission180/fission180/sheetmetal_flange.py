@@ -22,6 +22,7 @@ editing the rule recomputes every flange that follows it.
 import FreeCAD as App
 
 from . import bodies, curves, log, preview, sheetmetal, warn
+from . import sheetmetal_since
 from . import sheetmetal_core as core
 from . import sheetmetal_form as form
 from .sheetmetal_form import FormError
@@ -175,6 +176,7 @@ class FlangeFeature:
     def __init__(self, obj):
         obj.Proxy = self
         self.ensure_properties(obj)
+        sheetmetal_since.made(obj)
 
     @staticmethod
     def ensure_properties(obj):
@@ -214,6 +216,7 @@ class FlangeFeature:
 
     def onDocumentRestored(self, obj):
         self.ensure_properties(obj)
+        sheetmetal_since.opened(obj)
 
     def execute(self, obj):
         show_rule_values(obj)
@@ -526,7 +529,7 @@ def compute(obj, corner_reliefs=True):
     body = owner_body(obj)
     if body is None:
         raise FormError("A flange must be in a body.")
-    rule = sheetmetal.rule_for_body(body)
+    rule = sheetmetal_since.rule_for(obj, sheetmetal.rule_for_body(body))
     options = options_of(obj)
     base_feature = obj.BaseFeature
     base = None
@@ -983,6 +986,7 @@ def update(step, refs=None, options=None, target=None, offset_refs=None):
     elif target is not None:
         step.Target = (target[0], [target[1]] if target[1] else [])
     apply_options(step, opts)
+    sheetmetal_since.made(step)
 
 
 def hide_sketches(refs):
