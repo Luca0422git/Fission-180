@@ -101,8 +101,9 @@ again) runs in the docs runner.
   Adaptive refinement judges the active case. Engine checks: a cantilever's two cases
   against beam theory (0.3 % each), gravity per case (rho g L in one case, only the pull in
   the other), a report with both cases' loads and reactions.
-- **Remote constraint**: not built (research 9.1 "Later"). Hydrostatic Pressure, Remote Moment and
-  Limit Target are (`docs/fission180/dev/hunt-reports/simulation-depth.md`).
+- **Remote constraint**: built with fields of our own choice (Fusion's are not documented):
+  `docs/fission180/dev/hunt-reports/simulation-depth.md`, as are Hydrostatic Pressure, Remote Moment and
+  Limit Target.
 - **Moment on several faces**: Fusion's sources disagree (shared vs per face, research 10 Q8);
   Fission 180 shares it about the faces' common middle by default and offers per entity.
 - **Mesh settings without a Gmsh equivalent**: the adjacent size ratio only shapes how local
@@ -212,7 +213,6 @@ G = guess (the Fission 180 choice when the sources are silent).
   menu (double-click activates); the SETUP commands add to the active case; gravity is shared.
 - **Manual Contacts** joins two whole bodies wherever they meet, not two single faces.
   The contact types themselves are in Automatic Contacts and the Contact Manager.
-- The Remote constraint is listed greyed with a sentence.
 - The Job Status list of earlier solves covers this session only (Fusion's cloud keeps its
   jobs). What Fusion's Repair opens is not known (research 3.10 names the button only):
   Fission 180's goes to the first thing that stops the solve.

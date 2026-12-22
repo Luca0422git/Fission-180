@@ -50,7 +50,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Fillet (2 sets). Its id is 'Fillet1': 8 edges. Bodies now: Body1: 23744.6 mm3, 60 x 40 x 10 mm from (0, 0, 0).
+Done: AI: Fillet (2 sets). Its id is 'Fillet1': 8 edges, at x 0 to 60, y 0 to 40, z 0 to 10. Bodies now: Body1: 23744.6 mm3, 60 x 40 x 10 mm from (0, 0, 0).
 ```
 
 ## More argument examples

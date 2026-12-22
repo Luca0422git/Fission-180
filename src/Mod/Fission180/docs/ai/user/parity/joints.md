@@ -441,6 +441,16 @@ be satisfied together: <joint> fights the others"** (several: "Rigid 1 and Rigid
 others"), OK is refused, Cancel puts everything
 back. (Fusion shows a similar warning and leaves the joint red.)
 
+**With which joints** (2026-12-22, `mechanism.rivals`): the message names them: "Rigid 3 fights
+Revolute 1 and Revolute 2". Named are the joints of which each one, left out, lets the rest hold;
+a joint that hangs on one of the parts but has no share in it is not named, a locked joint is
+marked "(locked)". When no single one is to blame, the joints on the shortest way between the two
+components are named. When the joint would hold turned over, the message says so ("Flip
+Cylindrical 1 and it holds"). FreeCAD's solver needed 6 to 12 s for 40 to 60 parts, and
+minutes for 150, to give up, with the window standing still: with more than 16 joints our own
+solver goes first, and FreeCAD's is asked only when that one cannot tell. Checks:
+`headless/fighting_check.py`, scenarios `joints_asbuilt_group`, `four_bar_clicks`.
+
 ## Wave 7: the book parity report (0.1.0-beta.4.0.0, branch `sf/book-joints`)
 
 Opus 5.5 worked through *Mastering Autodesk Fusion, 2nd ed.* in 0.1.0-beta.3.3.9
@@ -567,6 +577,24 @@ The repair also runs while another dialog is open (its own joint is left to it).
 | Animate Joint Relationships: with the other joints, grounds and contact sets | Autodesk (21) | A second menu entry: everything tied to the joint follows, contact sets stop it where parts touch (`drive_until_contact`) |
 | Esc stops; the components stand where they were | Autodesk (9) | Same |
 
+### Contact that pushes (2026-12-22)
+
+| Fusion | Evidence | Fission 180 |
+|---|---|---|
+| With contact on, a component that is driven into another moves it when its joints allow it | **Guess**: no source found for how Fusion pushes (its forum advice found is to use motion links and motion studies) | Same, in drags, Drive Joints, animations that play more than the joint alone and motion studies. A part no joint lets go further stops the move, and the dialog says which parts touch |
+| A cam's follower comes back | **Guess** | A joint with a Rest value acts as a spring while contact is on: it goes back as far as what it touches lets it |
+| Parts drawn into each other | **Guess** | Contact cannot count between them: the move says so once ("... already overlap, so contact does not count between them") instead of showing a wrong motion |
+
+How (`contact.Bumpers`, asked by `mechanism_core`): where two parts are near each other, the
+places of nearest approach and the way between them are kept as limits that push but never pull;
+after each small step they are looked at again. When all joints move in one plane (most linkages,
+Geneva drives, ratchets, cams on parallel axes) the parts' outlines are compared
+(`outline_core.py`: lines and arcs, exact), which takes milliseconds; otherwise the geometry
+kernel measures face against face. Parts that push stand within about 0.01 mm of each other. It is
+shape only: no weight, no friction, no bounce; a part that is pushed stays where it was pushed to.
+Checks: `headless/pushing_check.py` (a pushed block, a Geneva drive's quarter turn for each turn of its crank, a ratchet both
+ways, a cam against its lift, a study), scenario `pushing_contact`.
+
 ### Motion Link > Link with Same Joint
 
 | Fusion | Evidence | Fission 180 |
@@ -683,7 +711,7 @@ Merge notes for the Components work (both branches touch `browser_core.py`,
 |---|---|
 | Between Two Faces with faces of two bodies of one component | the two faces (and the snap) must be on one body |
 | Contact in Animate Joint (alone) | Animate Joint is the joint alone by definition; everything else stops where parts touch |
-| Contact that pushes another part along (a Geneva drive) | contact only stops a motion; a Tangent Relationship or a Motion Link makes one part move the other |
+| Contact with friction, weight or a bounce | contact pushes by shape alone ("Contact that pushes"): nothing falls, slips or keeps going |
 | Limit flags (Fusion's own flag look) | a faint ghost of the part at Minimum and Maximum; the Rest has no ghost |
 | Cylindrical: drag its slide limits | the handle and the part drag set the angle; the slide limits are typed |
 | Pin-Slot and Ball limits; Planar (no limits in Fusion either) | FreeCAD limits exist for Revolute, Slider and Cylindrical only |
@@ -724,6 +752,8 @@ Merge notes for the Components work (both branches touch `browser_core.py`,
 | `book_joints_study` | Motion Study's graph, Enter setting a point (value box, Step box), a click on a joint's line, Play; the browser rows of components inside a subassembly in As-built Joint and Rigid Group (57) |
 | `joints_chain_lock` | a chain of three arms dragged by its end (it stays under the mouse, one undo step), Lock / Unlock, what a locked joint refuses, reopen (43) |
 | `tangent_cam` | Tangent Relationship by clicks: a follower on a cam driven, dragged, pulled, flipped, suppressed, reopened, deleted (65) |
+| `pushing_contact` | two blocks on one wall: without contact one goes through the other; Enable All Contact: dragged and driven, it pushes the other along; dragged back, the other stays; undo, Cancel (20) |
+| `four_bar_clicks` | a four-bar linkage put together by clicks from bars lying about, pulled aside, a last joint that cannot hold (the names, OK refused, Cylindrical, the Flip hint), dragged, a longer rod, reopened, driven (61) |
 | `position_question` | the question before Create Sketch, Offset Plane and Combine: Cancel, Revert, Capture Position (23) |
 | `joints_limits_drag` | Edit Joint Limits: the angle handle on the axis; tick Maximum, drag the disc to 90 (the block turns, Maximum follows, a ghost); tick Minimum, drag to -45 (two ghosts); OK keeps both, no ghost left, Ctrl+Z; again: drag the block itself to 60 (Maximum and the handle follow, not a new pick), Cancel puts it all back (48) |
 

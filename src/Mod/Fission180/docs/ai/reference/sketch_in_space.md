@@ -16,7 +16,7 @@ Draw and hold curves of a sketch that leave its plane: paths for sweep and pipe,
 | `curves` | array of objects |  |  |  | curves to draw |
 | `fillets` | array of objects |  |  |  | corners to round |
 | `handles` | array of objects |  |  |  | tangent handles; end: where the handle ends (its direction and length) |
-| `constraints` | array of objects |  |  |  | parallel / perpendicular also take a plane or flat face; coincident a face |
+| `constraints` | array of objects |  |  |  | parallel / perpendicular also take a plane or flat face; coincident a face; symmetric: the two things, then the line or plane between them; curvature: a spline and the line, arc or spline it joins |
 | `dimensions` | array of objects |  |  |  |  |
 | `values` | object |  |  |  | {dimension name: new value}, for example {"Length1": 30} |
 | `move` | array of objects |  |  |  | points to move |

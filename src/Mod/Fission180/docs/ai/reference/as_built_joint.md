@@ -6,7 +6,7 @@ Fusion: ASSEMBLE > As-built Joint. Category: Assemble. Changes the design (one u
 
 ## What it does
 
-Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Joint: for parts already modelled in place. For parts that must be brought together, use joint. type rigid | revolute | slider | cylindrical | pinslot | planar | ball; components: the two (a body or step in each works); position (every type but rigid): {component, face | edge | vertex, snap, point} on one of the two, the joint's origin and axis (a revolute turns about the axis of the round face or circle picked). Answers the joint's id and whether it holds; drive_joint moves it.
+Join two components WHERE THEY STAND NOW (nothing moves), Fusion's As-built Joint: for parts already modelled in place. For parts that must be brought together, use joint. type rigid | revolute | slider | cylindrical | pinslot | planar | ball; components: the two (a body or step in each works); position (every type but rigid): {component, face | edge | vertex, snap, point} on one of the two, the joint's origin and axis (a revolute turns about the axis of the round face or circle picked). Answers the joint's id, axis and whether it holds; limits: how far it moves; drive_joint moves it.
 
 ## Arguments
 
@@ -66,7 +66,7 @@ The call:
 The answer:
 
 ```text
-Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. It holds. Next: drive_joint Joint to move it. The 3 bodies' sizes and places are as before.
+Done: as-built revolute joint between Arm and Base, where they stand. Its id is 'Joint'. Its origin is at [0, 0, 15]. Its axis is along [0, 0, 1]. It holds. Next: drive_joint Joint to move it.
 ```
 
 ## More argument examples

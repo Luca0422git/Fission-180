@@ -24,6 +24,8 @@ A drawing's sheets: action add (a new empty sheet with the same size, standard a
 | `line_width` | number or string |  |  | > 0 | visible edges, mm (0.5); thin lines are half A text with its unit is taken too ("1 1/2 in", "3/4 in", "38 mm"); without a unit it is in the design's units. |
 | `projection` | `first_angle` \| `third_angle` \| `by_standard` |  |  |  |  |
 | `precision` | `Default` \| `0` \| `0.1` \| `0.12` \| `0.123` \| `0.1234` \| `0.12345` \| `0.123456` \| `0.1234567` \| `0.12345678` |  |  |  | every length's decimals |
+| `inch_fractions` | `off` \| `1/2` \| `1/4` \| `1/8` \| `1/16` \| `1/32` \| `1/64` |  |  |  | an inch drawing's lengths as 1 3/8 |
+| `dimension_text` | `by_standard` \| `aligned` \| `level` |  |  |  | ISO / ASME way |
 | `angular_precision` | `Default` \| `0` \| `0.1` \| `0.12` \| `0.123` \| `0.1234` \| `0.12345` \| `0.123456` \| `0.1234567` \| `0.12345678` |  |  |  | every angle's decimals |
 | `leading_zeros` | boolean |  |  |  | 0.5, not .5 |
 | `trailing_zeros` | boolean |  |  |  | 2.50, not 2.5 |
