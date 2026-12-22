@@ -539,7 +539,9 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
             return True
         if any(handle.hit(position) for handle in self.handles.values()):
             return True
-        return curve_pick.line_under_mouse(self.doc, position)
+        return curve_pick.line_meant(
+            self.doc, position, self.picker, self.profiles, self.active == "profiles"
+        )
 
     def _occluder(self):
         """The part before this step; None while its body is hidden."""
@@ -572,10 +574,11 @@ class SweepPanel(extrude_finish.SaysWhy, Panel):
             picks = [(o, s) for o, s in profile_pick.picks() if o.Document is self.doc]
             if not picks:
                 return
+            region = self.picker is not None and self.picker.took_the_click()
             Gui.Selection.clearSelection()
             if any(handle.busy() for handle in self.handles.values()):
                 return  # the click went to a handle
-            if self.picker is not None and self.picker.clicked_region_recently():
+            if region:
                 return  # the click picked an area (FreeCAD selected what is under it)
             if self.active == "bodies":
                 said = self.bodies_row.picked(picks[-1][0], self.options.get("operation"))

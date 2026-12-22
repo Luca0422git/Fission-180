@@ -108,6 +108,11 @@ itself when a newer one is out.
   outside walls on tapered boxes and cones, and the thickest wall found several times faster.
 - **Fillet and Chamfer** work at a modeled thread's rim and run-out, and on patterns of them. In every
   dialog, a second Enter while the first is still being worked on no longer causes an error.
+- **Loft and Sweep: a click inside a thin profile takes the profile.** Its outline beside the click
+  was taken as a rail or a path before. On a slow computer that also happened with thick ones (and
+  with an axis in Revolve).
+- **Fillet and Chamfer** opened from the timeline close with one Esc, wherever the keyboard is; and
+  any step opened from there takes a typed size and Enter at once, without a click in the view first.
 - **Offset Face, Press Pull, Move, Replace Face, Split Face, Delete Face:** faces stretch their
   neighbours to meet them like Fusion; pockets, bosses and holes can be moved, tilted and pushed past
   their chamfers; Move takes the faces of an imported part.

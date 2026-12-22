@@ -524,7 +524,9 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
                 occluder=self._occluder,
                 skip=lambda position: self.active == "bodies"
                 or self._origin_dot(position) is not None
-                or curve_pick.line_under_mouse(self.doc, position),
+                or curve_pick.line_meant(
+                    self.doc, position, self.picker, self.profiles, self.active == "profiles"
+                ),
             )
             # a shown sketch's profile wins over the body in front of it (Fusion)
             self.picker.set_through()
@@ -611,8 +613,9 @@ class LoftPanel(extrude_finish.SaysWhy, Panel):
                 return
             self._points = _picked_points()
             self._clicked_at = pointer.global_pos()  # (where the click was, for _behind)
+            region = self.picker is not None and self.picker.took_the_click()
             Gui.Selection.clearSelection()
-            if self.picker is not None and self.picker.clicked_region_recently():
+            if region:
                 return
             if time.time() - getattr(self, "_origin_press", 0.0) < 0.6:
                 return  # the click was on the origin's dot: taken as the origin point
