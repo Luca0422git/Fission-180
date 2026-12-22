@@ -834,11 +834,10 @@ def _sum(parts):
 
 # -------------------------------------------------------------------- for the surface
 def plain(cage):
-    """The Plain cage whose surface is the cage's. Beside a face that has not four corners the T points
-    count as corners of the faces they end at (_beside_others). Where the lines that end in T points run
-    round the form too often, or cross in a way that cannot be followed, all of them do: a smooth
-    surface too, only not quite the T-spline's (`nearly`). So a form can always be drawn, finished and
-    mended."""
+    """The Plain cage whose surface is the cage's. Lines that never fit together (thirds beside halves
+    round star points, a line that comes round beside itself again and again) would cut it into crumbs:
+    then its T points count as corners of the faces they stand on, and all lines alike (`nearly`). Beside
+    a face that has not four corners they always do, there alone (_beside_others)."""
     if not cage.tees and not cage.knots:
         return Plain(cage, [], np.arange(len(cage.faces)), {e: list(e) for e in cage.edges()})
     if any(side not in cage.edges() for side in cage.tees.values()):
@@ -846,18 +845,16 @@ def plain(cage):
     from .form_modify_base import without_tees
 
     now = cage
-    for _ in range(len(cage.tees)):
+    for _ in range(len(cage.tees)):  # (beside a face that has not four corners: only there)
         faces = _beside_others(now)
         if not faces:
             break
         now = without_tees(now, faces)
+    knots = stretches(now)
     try:
-        made = _plain(now, stretches(now))
-    except (_TooMany, fc.FormError, LookupError, ValueError, ArithmeticError, RecursionError):
-        now = without_tees(cage)
-        now = now.copy() if now is cage else now
-        now.knots = {}
-        made = _plain(now, {})
+        made = _plain(now, knots, False)
+    except (_TooMany, RecursionError, LookupError):
+        made = _plain(now, knots, True)
         made.nearly = True
     if now is not cage:
         sides, lines = cage.split_sides(), {}
@@ -900,17 +897,19 @@ def _beside_others(cage):
     return out
 
 
-def _plain(cage, knots):
-    if not cage.tees and not cage.knots:
-        return Plain(cage, [], np.arange(len(cage.faces)), {e: list(e) for e in cage.edges()})
+def _plain(cage, knots, corners):
     from .form_subdiv import refine
 
     mesh = _Mesh(cage, knots)
+    if corners:
+        while mesh.tees:
+            t = next(iter(mesh.tees))
+            mesh._take_in(mesh._coarse(t), mesh.tees[t])
     mesh.run_on()
     weights, source, lines = [mesh.weights()], np.array(mesh.source), mesh.lines
     now = mesh.result()
     now.points = weights[0](cage.points)
-    now.knots = stretches(now)
+    now.knots = {} if corners else stretches(now)
     if any(len(f) != 4 for f in now.faces):
         number = {e: len(now.points) + i for i, e in enumerate(now.edges())}
         now, more, below = refine(now)
@@ -919,16 +918,17 @@ def _plain(cage, knots):
         for line in lines.values():
             pairs = list(zip(line, line[1:]))
             line[1:] = [p for a, b in pairs for p in (number[fc.edge(a, b)], b)]
-        now.knots = stretches(now)
-    even = _Mesh(now, now.knots, {e: list(line) for e, line in lines.items()})
-    even.limit = max(mesh.limit, 2 * len(now.faces))
-    even.make_even()
-    if len(even.rows) > len(now.points):
-        places = now.points
-        now = even.result()
-        weights.append(even.weights())
-        now.points = weights[-1](places)
-        source, lines = source[np.array(even.source)], even.lines
+        now.knots = {} if corners else stretches(now)
+    if not corners:
+        even = _Mesh(now, now.knots, {e: list(line) for e, line in lines.items()})
+        even.limit = max(mesh.limit, 2 * len(now.faces))
+        even.make_even()
+        if len(even.rows) > len(now.points):
+            places = now.points
+            now = even.result()
+            weights.append(even.weights())
+            now.points = weights[-1](places)
+            source, lines = source[np.array(even.source)], even.lines
     if now.knots and max(now.knots.values()) <= min(now.knots.values()) * (1.0 + 1e-9):
         now.knots = {}
     return Plain(now, weights, source, lines)
@@ -936,7 +936,7 @@ def _plain(cage, knots):
 
 # -------------------------------------------------------------------- Insert Edge, Exact
 def insert(cage, edges, at=0.5):
-    """A new line beside the picked edges, `at` of the way to the edges across the faces on their left (a
+    """Insert Edge, Exact: a new line beside the picked edges, `at` of the way to the edges across the faces on their left (a
     line runs from the smaller point of its first edge; below 0: on their right; two numbers: both), the surface as it was: the points near the line
     move. A line that ends inside the body ends in T points, where that keeps the surface; else (two
     lines that meet near their ends) it goes on as far as it must. -> (Cage, {"points": [], "edges": the new edges, "faces": []}).
@@ -945,20 +945,20 @@ def insert(cage, edges, at=0.5):
 
 
 def beside(cage, ways, at=0.5):
-    """insert's work, for sides (a, b) whose lines lie in the face that runs from a to b. Several
-    places: the furthest first, since each is cut off the near side."""
+    """insert's work, for sides (a, b) whose lines lie in the face that runs from a to b (Subdivide and
+    Insert Point). Several places: the furthest first, since each is cut off the near side."""
     try:
         return _beside(cage, ways, at)
-    except (_TooMany, RecursionError):
+    except (_TooMany, RecursionError, LookupError):
         raise fc.FormError(TOO_NEAR) from None
 
 
 def _beside(cage, ways, at):
+    from .form_modify_base import unsound
+
     wanted = [float(t) for t in (at if isinstance(at, (tuple, list)) else (at,))]
     if any(not 0.001 <= abs(t) <= 0.999 for t in wanted):
         raise fc.FormError("The new edge must lie between the picked edge and the next one.")
-    from .form_modify_base import unsound
-
     knots = stretches(cage)
     size = float(np.ptp(cage.points, axis=0).max()) or 1.0
     whole, _new = _with_lines(cage, knots, ways, wanted, None)  # (every line all the way round: exact)

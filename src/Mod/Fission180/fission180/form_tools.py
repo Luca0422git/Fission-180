@@ -272,8 +272,8 @@ def join(*cages):
         corners += [i + n for i in cage.corners]
         tees.update({k + n: (a + n, b + n) for k, (a, b) in cage.tees.items()})
         frozen += [i + n for i in cage.frozen]
-        knots.update({(a + n, b + n): k for (a, b), k in cage.knots.items()})
         symmetry += [s for s in cage.symmetry if s not in symmetry]
+        knots.update({(a + n, b + n): k for (a, b), k in cage.knots.items()})
     return fc.Cage(points, faces, creases, corners, tees, frozen, symmetry, knots)
 
 

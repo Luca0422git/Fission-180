@@ -32,7 +32,7 @@ class FormModify(unittest.TestCase):
     def test_every_case_ran(self):
         done = re.search(r"form modify done (\d+)", self.output)
         self.assertIsNotNone(done, self.output[-2000:])
-        self.assertGreaterEqual(int(done.group(1)), 26, self.output[-2000:])
+        self.assertGreaterEqual(int(done.group(1)), 34, self.output[-2000:])
 
     def test_every_check_passed(self):
         self.assertEqual(re.findall(r"form modify BAD (.*)", self.output), [])
