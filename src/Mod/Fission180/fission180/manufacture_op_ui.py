@@ -441,7 +441,7 @@ class OpPanel(panels.CamPanel):
             if info.get("bosses"):
                 empty = "Select holes or bosses"
             if info.get("curves"):
-                empty += " or sketch curves"
+                empty += " or curves"  # (short: "or sketch curves" was cut off with ...)
             box = self.selection_box(GEOMETRY, "geometry", empty, kinds=kinds)
             form.addRow(info["what"], box.widget)
         if self.kind == "face":
@@ -543,7 +543,7 @@ class OpPanel(panels.CamPanel):
             ),
         )
         box = self.selection_box(
-            GEOMETRY, "geometry", "Select faces, edges or sketch curves", kinds=("faces", "edges")
+            GEOMETRY, "geometry", "Select faces or curves", kinds=("faces", "edges")
         )
         self._row(form, "geometry", "Boundary Selection", box.widget)
         self._row(

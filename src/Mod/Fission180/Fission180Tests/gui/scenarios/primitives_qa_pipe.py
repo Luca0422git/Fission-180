@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 """Primitives QA, Pipe along the edges of a part (only real input).
 
-Q1. A new design with nothing in it: Pipe says to draw a path first (next to the mouse, no
-    dialog left open, no pop-up).
+Q1. A new design with nothing in it: Pipe opens and waits, and says in its dialog to make a
+    sketch first (no pop-up); Cancel.
 Q2. A 40 x 30 x 10 block. Pipe with nothing selected: OK says to pick the path, the dialog
     stays. The top front edge clicked: a pipe d2 along it (a quarter inside: Join).
     Cut. Hollow with a wall of 1 (as thick as the radius): held at 0.99 and said (Luca's
@@ -89,8 +89,15 @@ def q1_empty():
 
 
 def q1_told():
-    h.check("Q1 no dialog left open", pi.no_dialog())
+    p = panel()
+    h.check("Q1 Pipe opens and waits", p is not None)
+    h.check("Q1 it says to make a sketch first", "Create a sketch first" in msg(p), msg(p))
     h.check("Q1 no pop-up", not h.popups(), h.popups())
+    h.task_button("Cancel")
+
+
+def q1_closed():
+    h.check("Q1 Cancel closes it", pi.no_dialog())
     App.closeDocument(doc().Name)
 
 
@@ -330,7 +337,7 @@ def q4_redone():
 
 h.run(
     "primitives_qa_pipe",
-    [q1_empty, q1_told]
+    [q1_empty, q1_told, q1_closed]
     + b.box_steps("PrimQAPipe", height=10)
     + [
         q2_pipe,
