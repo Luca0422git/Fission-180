@@ -342,7 +342,7 @@ def cage(r):
 
 class Hammer(unittest.TestCase):
     def test_every_tool(self):
-        public = {n for n in dir(fm) if callable(getattr(fm, n)) and n[0].islower()}
+        public = {n for n in dir(fm) if n in fm.__all__ and n[0].islower()}
         self.assertEqual(public, set(TOOLS))  # (a new tool gets its cases here)
         for number, name in enumerate(sorted(TOOLS)):
             made = 0
