@@ -16,7 +16,7 @@ import sys
 
 import FreeCAD as App
 
-from .. import log, warn
+from .. import log, undo_depth, undo_fast, warn
 from . import bridge_core, catalog, executor, reply
 
 
@@ -29,6 +29,10 @@ class HeadlessHost(executor.Host):
         if overwrite_option:
             self.overwrite_option = overwrite_option  # (fission180-cli: --force)
         self.relative_base = relative_base  # (fission180-cli: where the command was typed)
+        # (as with the window: Undo puts the shapes back instead of building them again, and
+        # goes back as far, 2026-12-22)
+        undo_fast.install()
+        undo_depth.install()
 
 
 def call(tool, args=None, host=None):

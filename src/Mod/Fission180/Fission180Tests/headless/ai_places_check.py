@@ -1,0 +1,293 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""Where an AI's sketches and solids can start, how far Undo goes back without a window, and
+that reading a design changes nothing (2026-12-22), through the same tools an AI app calls.
+
+curves      create_curve_sketch on a face, a construction plane (by id and by its shown name)
+            and a face in a plane's axes; it follows them; refused when two places are given
+starts      primitive above and below its plane on the three origin planes, on a face and on a
+            construction plane; changed later; a parameter drives it; saved and opened again
+undo        thirty changes in a run and one undo; what is said when Undo keeps fewer
+reading     get_design and get_sketch of an opened design leave nothing to build again; an
+            undo puts the shapes back without building them again; what it leaves is right
+shell       a shell is worked out once for a change, not three times
+"""
+
+import json
+import os
+import tempfile
+
+import FreeCAD as App
+
+_count = [0]
+_HOST = []
+
+
+def check(ok, what):
+    _count[0] += 1
+    print("ai places check %s %s" % ("ok" if ok else "BAD", what), flush=True)
+
+
+def call(tool, args=None):
+    from fission180.ai import headless
+
+    if not _HOST:
+        _HOST.append(headless.HeadlessHost())
+    answer = headless.call(tool, args or {}, _HOST[0])
+    return answer["text"], bool(answer["is_error"])
+
+
+def do(tool, args=None):
+    text, error = call(tool, args)
+    if error:
+        check(False, "%s works: %s" % (tool, text[:300].replace("\n", " ")))
+    return text
+
+
+def steps(*rows):
+    """run_steps of (tool, args) rows."""
+    return do("run_steps", {"steps": [{"tool": t, "args": a} for t, a in rows]})
+
+
+def obj(name):
+    found = App.ActiveDocument.getObject(name)
+    return found if found is not None else App.ActiveDocument.getObjectsByLabel(name)[0]
+
+
+def tip(name):
+    """The id of the last step of the body called `name`."""
+    return obj(name).Tip.Name
+
+
+def box(name=None):
+    """(xmin, ymin, zmin, xmax, ymax, zmax) of a step, or of the design's bodies together."""
+    if name:
+        shape = obj(name).Shape
+        shape = shape.copy()
+    else:
+        import Part
+
+        found = [o.Shape for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Body"]
+        shape = Part.Compound([s for s in found if not s.isNull() and s.Solids])
+    b = shape.BoundBox
+    return tuple(round(v, 4) + 0.0 for v in (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax))
+
+
+def volume():
+    found = [o.Shape for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Body"]
+    return sum(s.Volume for s in found if not s.isNull() and s.Solids)
+
+
+def same(got, want, what):
+    ok = len(got) == len(want) and all(abs(a - b) < 1e-3 for a, b in zip(got, want))
+    check(ok, "%s: %s" % (what, got if ok else "%s, not %s" % (got, want)))
+
+
+BLOCK = {"kind": "box", "length": 40, "width": 30, "height": 10, "name": "Block"}
+TOP = {"normal": [0, 0, 1], "at": "top", "count": 1}
+
+
+def curves():
+    do("new_design", {"name": "Curves"})
+    steps(
+        ("primitive", BLOCK),
+        ("construct_plane", {"kind": "offset", "refs": [{"plane": "XY"}], "distance": 25}),
+    )
+    line = [{"line": [0, 0, 10, 0]}, {"point": [5, 5]}]
+    do("create_curve_sketch", {"face": TOP, "curves": line, "name": "OnTop"})
+    check(abs(obj("OnTop").Placement.Base.z - 10) < 1e-6, "a curve sketch on a face lies on it")
+    plane = [o for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Plane"][0]
+    do("create_curve_sketch", {"on": plane.Name, "curves": line, "name": "OnPlane"})
+    check(abs(obj("OnPlane").Placement.Base.z - 25) < 1e-6, "... on a construction plane, by id")
+    plane.Label = "Halfway"
+    do("create_curve_sketch", {"plane": "Halfway", "curves": line, "name": "Named"})
+    check(abs(obj("Named").Placement.Base.z - 25) < 1e-6, "... and by the name it is shown with")
+    text, error = call("create_curve_sketch", {"plane": "XY", "on": plane.Name, "curves": line})
+    check(error and "either plane" in text, "two places are refused: %s" % text[:120])
+    text, error = call("create_curve_sketch", {"on": "Nowhere", "curves": line})
+    check(error and "Nowhere" in text, "a plane there is not: %s" % text[:120])
+    both = {"plane": "XY", "offset": 10, "face": TOP, "curves": [{"line": [3, 4, 9, 4]}]}
+    do("create_curve_sketch", dict(both, name="Axes"))
+    start = obj("Axes").Shape.Vertexes[0].Point
+    check((start - App.Vector(3, 4, 10)).Length < 1e-6, "a face in the plane's axes: %s" % start)
+    do("edit_step", {"step": tip("Block"), "set": {"height": 14}})
+    check(abs(obj("OnTop").Placement.Base.z - 14) < 1e-6, "the sketch follows its face")
+    do("undo")
+    check(abs(obj("OnTop").Placement.Base.z - 10) < 1e-6, "... and undo takes it back")
+    # what it is for: a sweep along a path that starts on the face
+    ring = {"plane": "XY", "offset": 10, "geometry": [{"circle": [20, 15, 2]}], "name": "Ring"}
+    path = [{"line": [20, 10, 20, 30]}]
+    before = volume()
+    do("create_sketch", ring)
+    do("construct_plane", {"kind": "offset", "refs": [{"plane": "XZ"}], "distance": 15})
+    middle = [o for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Plane"][-1].Name
+    do("create_curve_sketch", {"on": middle, "curves": path, "name": "Path"})
+    do("sweep", {"profile": "Ring", "path": {"sketch": "Path", "at": [20, 10]}, "operation": "join"})
+    grown = volume() - before
+    check(abs(grown - 3.14159265 * 4 * 20) < 0.5, "a sweep along it: %.2f mm3 more" % grown)
+
+
+def starts():
+    do("new_design", {"name": "Starts"})
+    size = {"kind": "box", "length": 10, "width": 20, "height": 5, "operation": "new_body"}
+    want = {
+        "XY": (0, 0, 30, 10, 20, 35),
+        "XZ": (0, 30, 0, 10, 35, 20),  # (a plus on XZ goes to +Y, as in the dialogs)
+        "YZ": (30, 0, 0, 35, 10, 20),
+    }
+    for plane, there in want.items():
+        do("primitive", dict(size, plane=plane, offset=30, name="On" + plane))
+        same(box("On" + plane), there, "a box 30 mm above %s" % plane)
+    do("primitive", dict(size, plane="XZ", offset=-8, height=-5, name="Behind"))
+    same(box("Behind"), (0, -13, 0, 10, -8, 20), "a box below XZ, going down")
+    do("new_design", {"name": "Starts2"})
+    steps(
+        ("set_parameter", {"name": "lift", "value": "12 mm"}),
+        ("primitive", BLOCK),
+        ("construct_plane", {"kind": "offset", "refs": [{"plane": "XY"}], "distance": 25}),
+    )
+    plane = [o for o in App.ActiveDocument.Objects if o.TypeId == "PartDesign::Plane"][0]
+    rod = {"kind": "cylinder", "x": 5, "y": 5, "diameter": 4, "height": 6, "operation": "new_body"}
+    do("primitive", dict(rod, plane={"face": TOP}, offset=3, name="Over"))
+    same(box("Over")[2:3], (13,), "a cylinder 3 mm above a face")
+    do("primitive", dict(rod, plane={"construct": plane.Name}, name="Rod"))
+    same(box("Rod"), (3, 3, 25, 7, 7, 31), "a cylinder on a construction plane")
+    plane.Label = "Halfway"
+    ball = {"kind": "sphere", "x": 20, "y": 15, "diameter": 8, "operation": "new_body"}
+    do("primitive", dict(ball, plane="Halfway", offset=2, name="Ball"))
+    same(box("Ball"), (16, 11, 23, 24, 19, 31), "a sphere 2 mm above it, by its shown name")
+    # a parameter drives it, and it can be changed later
+    do("primitive", dict(size, x=60, offset="lift", name="Tied"))
+    same(box("Tied")[2::3], (12, 17), "a box that starts at the parameter lift")
+    do("set_parameter", {"name": "lift", "value": "20 mm"})
+    same(box("Tied")[2::3], (20, 25), "... follows it")
+    do("primitive", dict(size, x=80, plane="XZ", offset="lift", height="-lift / 2", name="Down"))
+    same(box("Down")[1::3], (10, 20), "a box on XZ that starts at lift and goes back half of it")
+    do("set_parameter", {"name": "lift", "value": "8 mm"})
+    same(box("Down")[1::3], (4, 8), "... follows it, corner and all")
+    text = do("edit_step", {"step": tip("Tied"), "set": {"offset": 40}})
+    same(box("Tied")[2::3], (40, 45), "edit_step changes it: %s" % text[:60])
+    do("set_parameter", {"name": "lift", "value": "9 mm"})
+    same(box("Tied")[2::3], (40, 45), "... and the number typed over the parameter stays")
+    do("undo"), do("undo")
+    same(box("Tied")[2::3], (8, 13), "undo gives the parameter back")
+    path = os.path.join(tempfile.mkdtemp(), "starts.FCStd")
+    do("save", {"path": path})
+    before = (box(), round(volume(), 4))
+    do("close_design", {"discard_changes": True})
+    do("open_design", {"path": path})
+    do("set_parameter", {"name": "lift", "value": "10 mm"})
+    same(box("Tied")[2::3], (10, 15), "saved and opened again it still follows")
+    do("undo")
+    check((box(), round(volume(), 4)) == before, "... and the design is as it was saved")
+    do("edit_step", {"step": tip("Rod"), "set": {"diameter": 6}})
+    same(box("Rod"), (2, 2, 25, 8, 8, 31), "a step on a construction plane is changed")
+    text, error = call("primitive", dict(ball, plane={"construct": "Nowhere"}))
+    check(error and "Nowhere" in text, "a plane there is not: %s" % text[:120])
+
+
+def undo():
+    from fission180 import undo_depth
+
+    do("new_design", {"name": "Undo"})
+    doc = App.ActiveDocument
+    check(undo_depth.of(doc) == undo_depth.STEPS == 100, "Undo keeps %d steps" % undo_depth.of(doc))
+    small = {"kind": "box", "length": 1, "width": 1, "height": 1, "operation": "new_body"}
+    rows = [("primitive", dict(small, x=3 * i, name="B%d" % i)) for i in range(30)]
+    text = steps(*rows)
+    check("does not reach" not in text, "a run of 30 changes: nothing is out of reach")
+    text = do("undo")
+    check("(30 steps)" in text and not len(box()) == 0, "one undo takes all 30: %s" % text[:80])
+    check(abs(volume()) < 1e-9, "... and nothing is left")
+    check(undo_depth.give(doc, 20), "a design that keeps 20, as FreeCAD's own")
+    text = steps(*rows[:23])
+    check("the first 3 changes" in text and "the last 20" in text, "what Undo cannot reach is said")
+
+
+def _rebuilt(fn):
+    """The names of the steps that were computed while fn() ran."""
+    seen = []
+
+    class Watch:
+        def slotRecomputedObject(self, one):
+            seen.append(one.Name)
+
+    watch = Watch()
+    App.addDocumentObserver(watch)
+    try:
+        fn()
+    finally:
+        App.removeDocumentObserver(watch)
+    return seen
+
+
+def reading():
+    do("new_design", {"name": "Reading"})
+    case = {"kind": "box", "length": 60, "width": 40, "height": 20}
+    points = [{"point": [10, 10]}, {"point": [50, 30]}]
+    steps(
+        ("primitive", case),
+        ("shell", {"faces": TOP, "thickness": 2}),
+        ("create_curve_sketch", {"plane": "XY", "offset": 2, "curves": points, "name": "Spots"}),
+        ("hole", {"sketch": "Spots", "diameter": 4, "through_all": True, "name": "Holes"}),
+    )
+    path = os.path.join(tempfile.mkdtemp(), "reading.FCStd")
+    do("save", {"path": path})
+    do("close_design", {"discard_changes": True})
+    do("open_design", {"path": path})
+    doc = App.ActiveDocument
+    seen = _rebuilt(lambda: (do("get_design"), do("get_sketch", {"sketch": "Spots"})))
+    touched = [o.Name for o in doc.Objects if "Touched" in o.State]
+    check(not seen and not touched, "reading a design builds nothing: %s %s" % (seen, touched))
+    text = do("get_sketch", {"sketch": "Spots"})
+    check(json.loads(text[text.index("{") :])["closed_areas"] == [], "points close no area")
+    before = (box(), round(volume(), 4))
+    do("edit_step", {"step": "Primitive1", "set": {"height": 26}})
+    do("edit_step", {"step": "Shell1", "set": {"thickness": 3}})
+    seen = _rebuilt(lambda: (do("undo"), do("undo")))
+    check(not seen, "undo puts the shapes back, nothing is built again: %s" % seen)
+    check((box(), round(volume(), 4)) == before, "... the design is as it was")
+    for one in doc.Objects:  # (what a full build of the restored values gives)
+        one.touch()
+    doc.recompute()
+    check((box(), round(volume(), 4)) == before, "... and as a full build makes it")
+    do("redo")
+    same(box()[5:], (26,), "redo gives the change back")
+
+
+def shell():
+    from fission180 import shelling
+
+    do("new_design", {"name": "Shell"})
+    case = {"kind": "box", "length": 60, "width": 40, "height": 20}
+    walls = {"body": True, "thickness": 2}  # (closed: Fission 180's own shell step)
+    steps(("primitive", case), ("shell", walls))
+    built, real = [], shelling._walls
+
+    def counted(*args, **kwargs):
+        built.append(1)
+        return real(*args, **kwargs)
+
+    shelling._walls = counted
+    try:
+        do("edit_step", {"step": "Shell1", "set": {"thickness": 3}})
+        check(len(built) <= 1, "a shell is worked out once for a change (%d)" % len(built))
+        check(abs(volume() - (48000 - 54 * 34 * 14)) < 1e-3, "... with its new walls")
+        do("edit_step", {"step": "Primitive1", "set": {"height": 26}})
+        check(abs(volume() - (62400 - 54 * 34 * 20)) < 1e-3, "... and again when the part changes")
+    finally:
+        shelling._walls = real
+
+
+CASES = (curves, starts, undo, reading, shell)
+
+
+def main():
+    for case in CASES:
+        try:
+            case()
+        except Exception as exc:
+            import traceback
+
+            traceback.print_exc()
+            check(False, "%s raised %s" % (case.__name__, exc))
+    print("ai places check done %d" % _count[0], flush=True)

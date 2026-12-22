@@ -6,8 +6,10 @@ registered on core.Builder when the package is imported.
   {"op": "sf_primitive", "id": "b1", "kind": "box", "plane": "XY",
    "x": 0, "y": 0, "length": 40, "width": 20, "height": 10, "operation": "auto"}
       kind      box | cylinder | sphere | torus
-      plane     "XY" / "XZ" / "YZ" (the current body's origin plane) or
-                {"face": selector} (a flat face of the part, as clicked)
+      plane     "XY" / "XZ" / "YZ" (the current body's origin plane),
+                {"face": selector} (a flat face of the part, as clicked) or
+                {"construct": id} (a construction plane made earlier)
+      offset    mm it starts above (+) or below (-) that plane (default 0)
       options   as the dialog's fields, in the plane's own frame (see primitives.py):
                 box x, y (first corner), sx, sy (+1/-1: the side the box goes to),
                 length, width, height (signed); cylinder x, y, diameter, height;
@@ -52,6 +54,7 @@ from .core import Builder, BuildError, sketch_edge
 PRIMITIVE_KEYS = (
     "x",
     "y",
+    "offset",
     "sx",
     "sy",
     "length",
@@ -89,6 +92,8 @@ def _plane(builder, step):
             if feature.Role == _PLANE_ROLE[spec]:
                 return (feature, "")
         raise BuildError("%s %r: no origin plane %r" % (step["op"], step["id"], spec))
+    if "construct" in spec:
+        return (builder.construction_plane(step, spec["construct"]), "")
     tip = builder._tip()
     names = selectors.select(tip.Shape, spec["face"], "faces")
     if len(names) != 1:

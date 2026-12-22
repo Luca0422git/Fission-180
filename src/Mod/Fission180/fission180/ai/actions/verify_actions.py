@@ -264,12 +264,12 @@ def closed_areas(sketch):
     (InternalShape) when the sketch makes them; otherwise Fission 180's own reading of its
     curves (sketch_regions: what Extrude adds to FreeCAD's areas when it turns them on).
     Turning them on (extrude.regions) to count them changed the sketch: everything after it
-    was computed again at the next recompute, 35 s for the benchmark's plate (wave 8)."""
-    from ... import extrude, sketch_regions
+    was computed again at the next recompute, 35 s for the benchmark's plate (wave 8). So did
+    looking for the areas of a sketch that has none (a hole's centres) in a design just opened:
+    reading it with get_design built the whole part again at the next call (2026-12-22)."""
+    from ... import extrude
 
-    if getattr(sketch, "MakeInternals", True):
-        return len(extrude.regions(sketch))
-    return len(sketch_regions.regions(sketch_regions.sketch_edges(sketch)))
+    return len(extrude.areas_unchanged(sketch))
 
 
 def _sketches(doc):

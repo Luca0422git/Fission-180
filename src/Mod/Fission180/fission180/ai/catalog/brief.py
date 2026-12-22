@@ -137,8 +137,8 @@ BRIEF = {
     "round curved ones.",
     "thread": "Thread on cylinder faces (a shaft or a hole). The size comes from the face "
     "unless given. modeled: true cuts the real groove, false is cosmetic.",
-    "primitive": "Box, cylinder, sphere or torus in one call, on an origin plane or a flat "
-    "face. box: x, y (first corner), length, width, height; cylinder / sphere: x, y (centre), "
+    "primitive": "Box, cylinder, sphere or torus in one call, on an origin plane, a flat face "
+    "or a construction plane; offset starts it above that plane. box: x, y (first corner), length, width, height; cylinder / sphere: x, y (centre), "
     "diameter. A negative height goes below the plane.",
     "coil": "Coil: spring, helix or flat spiral, by revolutions / height / pitch.",
     "pipe": 'Pipe along a path: {"sketch": id, "curve": i} (get_sketch index) or {"edges": '
