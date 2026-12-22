@@ -2,7 +2,9 @@
 
 ## Next
 
-Nothing of this list is left but "Still open" below.
+Nothing of this list is left but "Still open" below. Merged with develop 7c95e7df2f; a slot
+nobody placed is said by its centre line, width and the centres of its ends. To do at the merge:
+`tools/fission180/make_ai_docs.py` (`export_drawing` works without the window now).
 
 ## Runs on the final code
 
