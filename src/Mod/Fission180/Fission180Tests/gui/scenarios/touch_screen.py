@@ -460,6 +460,7 @@ def sketch_hover():
 def sketch_finger_down():
     touch([{1: _at(0, 15)}])  # (the middle of the top edge, far from that corner)
     h.view_drawn("the 3D view to draw what is under the finger")
+    import time; time.sleep(0.7)  # PROOF
 
 
 def sketch_finger_up():
