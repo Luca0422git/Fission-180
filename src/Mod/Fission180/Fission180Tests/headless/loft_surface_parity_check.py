@@ -8,6 +8,7 @@ Prints "loft surface parity OK|BAD <what>" and "loft surface parity done <n>".
 
 import math
 import os
+import re
 import tempfile
 
 import FreeCAD as App
@@ -772,7 +773,9 @@ def lofts_in_a_moved_body():
 def lofts_that_cut():
     # the barrel cut out of a block 40 x 40 x 40
     d = Design("CutBarrel")
-    d("sf_primitive", id="box", kind="box", center=[0, 0], length=40, width=40, height=40, operation="new_body")
+    d("sf_curves", id="bs", plane="XY",
+      curves=[{"polyline": [[20, 20], [-20, 20], [-20, -20], [20, -20], [20, 20]]}])
+    d("extrude", id="box", profile="bs", distance=40)
     rails = barrel(d, 4)
     step = d("sf_loft", id="l", profiles=[{"profile": "a"}, {"profile": "b"}], rails=rails, operation="cut")
     want = 64000 - simpson(lambda z: math.pi * bulge(z) ** 2, 0, 40)
@@ -781,7 +784,39 @@ def lofts_that_cut():
     d.close()
 
 
+def the_ai_uses_them():
+    """The AI's own tools (headless host): start points, four rails, a patch with a weight."""
+    from fission180.ai import headless
+
+    host = headless.HeadlessHost()
+
+    def call(tool, **args):
+        answer = headless.call(tool, args, host)
+        return answer["text"], bool(answer["is_error"])
+
+    def sketch(offset):
+        text, error = call(
+            "create_sketch", plane="XY", offset=offset, geometry=[{"rect": [-10, -10, 10, 10]}]
+        )
+        found = re.search(r"id is '([^']+)'", text)
+        if error or not found:
+            raise RuntimeError(text)
+        call("rename", target=found.group(1), name="Square at %d" % offset)
+        return {"profile": found.group(1)}
+
+    call("new_design", name="AiLoft")
+    profiles = [sketch(0), sketch(40)]
+    text, error = call("loft", profiles=profiles, start_points=[[10, 10], [-10, 10]])
+    _print(not error, "AI: a loft with start points (%s)" % text[:90].replace("\n", " "))
+    solids = [o for o in App.ActiveDocument.Objects if getattr(o, "Fission180Type", "") == "Loft"]
+    near(solids[0].Shape.Volume if solids else 0, TWISTED, 1e-6, "AI: the quarter twist")
+    call("rename", target="Loft1", name="Twisted block")
+    text, error = call("loft", profiles=profiles, start_points=[[10, 10], None, None])
+    _print(error and "start_points" in text, "AI: three start points for two profiles: %s" % text[:120])
+
+
 CASES = (
+    the_ai_uses_them,
     lofts_in_a_moved_body,
     lofts_that_cut,
     new_body_beside_a_surface,

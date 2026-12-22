@@ -206,7 +206,13 @@ define(
             "closed": boolean(default=False),
             "merge": boolean("merge tangent edges", default=False),
             "start_points": array(
-                kit.free_object("[x, y], [x, y, z] or null"), "one per profile", 2
+                {
+                    "type": ["array", "null"],
+                    "items": {"type": "number"},
+                    "description": "[x, y], [x, y, z] or null",
+                },
+                "one per profile",
+                2,
             ),
             "start_condition": _END,
             "start_weight": number(
