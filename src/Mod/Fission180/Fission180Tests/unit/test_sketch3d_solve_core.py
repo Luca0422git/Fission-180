@@ -258,6 +258,74 @@ class Arcs(Base):
             self.assertAlmostEqual(length(p), 12, 6)
 
 
+class Mirrored(Base):
+    def test_points_about_a_plane_and_a_line(self):
+        m = core.Model([(3, 4, 5), (-1, 0, 0)], tied=[0])
+        v = core.judge(m, C("symmetric|p0,p1,YZ"))
+        self.near(v.points[1], (-3, 4, 5))
+        v = core.judge(m, C("symmetric|p0,p1,Z"))  # half a turn about Z
+        self.near(v.points[1], (-3, -4, 5))
+
+    def test_lines_whichever_way_they_were_drawn(self):
+        pts = [(1, 0, 0), (4, 2, 6), (-5, 2, 6), (-1, 0, 1)]
+        m = core.Model(pts, [(0, 1), (2, 3)], tied=[0, 1])
+        refs = ["l0", "l1", "YZ"]
+        self.assertTrue(core.crossed(m, refs))
+        v = core.judge(m, core.Constraint("symmetric", refs + ["x"]))
+        self.near(v.points[3], (-1, 0, 0))
+        self.near(v.points[2], (-4, 2, 6))
+        self.assertEqual(core.parse("symmetric|l0,l1,YZ,x").refs, refs + ["x"])
+
+    def test_arcs_and_circles(self):
+        pts = [(5, 0, 0), (7, 0, 2), (9, 0, 0), (-5, 1, 0), (-8, 0, 3), (-9, 0, 1)]
+        m = core.Model(pts, arcs=[(0, 1, 2, False), (3, 4, 5, False)], tied=[0, 1, 2])
+        v = core.judge(m, C("symmetric|a0,a1,YZ"))
+        for k in range(3):
+            self.near(v.points[k + 3], (-pts[k][0], pts[k][1], pts[k][2]))
+        m = core.Model(pts, arcs=[(0, 1, 2, True), (3, 4, 5, True)], tied=[0, 1, 2])
+        v = core.judge(m, C("symmetric|a0,a1,YZ"))
+        centre, n = core.circle(*v.points[3:])
+        self.near(centre, (-7, 0, 0))
+        self.near(core.cross(core.unit(n), (0, 1, 0)), (0, 0, 0))
+        self.assertAlmostEqual(length(sub(v.points[3], centre)), 2, 6)
+
+
+class Bends(Base):
+    def spline(self, others, lines=(), arcs=()):
+        """A spline through (0,0,0), (10,0,4), (20,5,0) with handles at its first two points."""
+        pts = [(0, 0, 0), (10, 0, 4), (20, 5, 0), (3, 1, 1), (13, 2, 4)] + others
+        return core.Model(
+            pts,
+            lines,
+            arcs,
+            [(0, 3), (1, 4)],
+            splines=[([0, 1, 2], False)],
+            spots=[(0, 0), (0, 1)],
+            tied=[0, 1, 2] + list(range(5, 5 + len(others))),
+        )
+
+    def bend(self, m, points, ref):
+        ids, f = m.bend_of(ref)
+        return f([points[i] for i in ids])
+
+    def test_flat_against_a_line(self):
+        m = self.spline([(-10, 0, 0)], [(5, 0)])
+        v = core.judge(m, C("curvature|s0s,l0"))
+        self.assertEqual(v.what, core.OK)
+        _p, u, k = self.bend(m, v.points, "s0s")
+        self.near(u, (1, 0, 0))
+        self.near(k, (0, 0, 0), 1e-8)
+
+    def test_as_round_as_an_arc(self):
+        # the arc ends at the origin going along X; its centre is 8 above: curvature 1/8 up
+        m = self.spline([(-8, 0, 8), (-8 * math.sqrt(0.5), 0, 8 - 8 * math.sqrt(0.5))], [], [(5, 6, 0, False)])
+        v = core.judge(m, C("curvature|s0s,t0e"))
+        self.assertEqual(v.what, core.OK)
+        _p, u, k = self.bend(m, v.points, "s0s")
+        self.near(core.cross(u, (1, 0, 0)), (0, 0, 0))
+        self.near(k, (0, 0, 0.125), 1e-8)
+
+
 class Dragging(Base):
     def test_free_point_goes_there(self):
         m = core.Model([(0, 0, 0), (10, 0, 0)], [(0, 1)])

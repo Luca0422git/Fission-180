@@ -121,6 +121,7 @@ def drop(name):
     root = STATE["root"]
     old = STATE["parts"].pop(name, None)
     if name == "simulation":
+        _models_back()
         _SIM.clear()
     for key in PART_COUNTS.get(name, (name,)):
         STATE["counts"].pop(key, None)
@@ -366,10 +367,11 @@ def show_marks(doc, frame, polylines, color=(1.0, 0.45, 0.1)):
 _SIM = {}
 
 
-def _sim_grid(stock):
+def _sim_grid(stock, walls=()):
     """(rows, cols, points) of the simulated stock as drawn: at most SIM_GRID points a side,
     the points [[x, y, z], ...] row by row (worked out with numpy: the same numbers as one by
-    one, x0 + ix * sx * cell)."""
+    one, x0 + ix * sx * cell), and round them a row on the box's underside: the stock's sides
+    (without them it was a sheet hanging over the part)."""
     import numpy as np
 
     heights = stock.heights
@@ -377,12 +379,20 @@ def _sim_grid(stock):
     sy = max(1, int(-(-ny // SIM_GRID)))
     sx = max(1, int(-(-nx // SIM_GRID)))
     grid = heights[::sy, ::sx]
+    if walls:  # (the material round a thread is drawn by its own surface: _show_walls)
+        grid = grid.copy()
+        for wall in walls:
+            wall.hide(stock, grid, sx, sy)
     rows, cols = grid.shape
     x0, y0 = stock.box[0] + 0.5 * stock.cell, stock.box[1] + 0.5 * stock.cell
+    rows, cols = rows + 2, cols + 2
     xyz = np.empty((rows, cols, 3), dtype=float)
-    xyz[:, :, 0] = x0 + np.arange(cols) * sx * stock.cell
-    xyz[:, :, 1] = (y0 + np.arange(rows) * sy * stock.cell)[:, None]
-    xyz[:, :, 2] = grid
+    xyz[:, 0, 0], xyz[:, -1, 0] = stock.box[0], stock.box[3]
+    xyz[0, :, 1], xyz[-1, :, 1] = stock.box[1], stock.box[4]
+    xyz[:, 1:-1, 0] = x0 + np.arange(cols - 2) * sx * stock.cell
+    xyz[1:-1, :, 1] = (y0 + np.arange(rows - 2) * sy * stock.cell)[:, None]
+    xyz[:, :, 2] = stock.bottom
+    xyz[1:-1, 1:-1, 2] = grid
     return rows, cols, xyz.reshape(-1, 3).tolist()
 
 
@@ -404,13 +414,85 @@ def _sim_tool(coin, length, radius):
     return tool_sep, move
 
 
-def show_simulation(doc, frame, stock, tool, position):
-    """The simulated stock (a manufacture_sim.Stock) as a surface and the tool at `position`."""
+def _models_away(coin, frame):
+    """The machined bodies are not drawn while a thread is shown: the part's own plain hole
+    lies in front of the thread's grooves. Only the drawing changes, not the design."""
+    if _SIM.get("hidden") is not None:
+        return
+    _SIM["hidden"] = []
+    for body in frame.bodies:
+        try:
+            root = body.ViewObject.RootNode
+            style = coin.SoDrawStyle()
+            style.style = coin.SoDrawStyle.INVISIBLE
+            style.setOverride(True)
+            root.insertChild(style, 0)
+            _SIM["hidden"].append((root, style))
+        except Exception:
+            continue
+
+
+def _models_back():
+    for root, style in _SIM.pop("hidden", None) or []:
+        try:
+            root.removeChild(style)
+        except Exception:
+            continue
+
+
+def _show_walls(coin, stock, walls):
+    """The threads cut so far (manufacture_sim_thread.Wall), each a surface of its own that
+    is made again only when its thread went on."""
+    known = _SIM.setdefault("walls", {})
+    group = _SIM.get("walls_sep")
+    if group is None:
+        group = _SIM["walls_sep"] = coin.SoSeparator()
+        hints = coin.SoShapeHints()
+        hints.vertexOrdering = coin.SoShapeHints.COUNTERCLOCKWISE
+        hints.shapeType = coin.SoShapeHints.UNKNOWN_SHAPE_TYPE
+        hints.creaseAngle = 0.4
+        look = coin.SoMaterial()  # (a shade darker: the thread is easy to find)
+        look.diffuseColor.setValue(0.70, 0.57, 0.36)
+        group.addChild(look)
+        group.addChild(hints)
+        _SIM["sep"].addChild(group)
+    cell = stock.cell * max(
+        max(1, -(-stock.nx // SIM_GRID)),
+        max(1, -(-stock.ny // SIM_GRID)),
+    )
+    wanted = {wall.key(): wall for wall in walls}
+    for key in [k for k in known if k not in wanted]:
+        group.removeChild(known.pop(key)["sep"])
+    for key, wall in wanted.items():
+        made = known.get(key)
+        if made is None:
+            sep = coin.SoSeparator()
+            made = known[key] = {"sep": sep, "coords": coin.SoCoordinate3(), "version": None}
+            made["mesh"] = coin.SoQuadMesh()
+            sep.addChild(made["coords"])
+            sep.addChild(made["mesh"])
+            group.addChild(sep)
+        state = wall.seen(stock)
+        if made["version"] == state:
+            continue
+        rows, cols, points = wall.surface(stock, cell)
+        made["mesh"].verticesPerRow = cols
+        made["mesh"].verticesPerColumn = rows
+        made["coords"].point.setValues(0, len(points), points)
+        made["coords"].point.setNum(len(points))
+        made["version"] = state
+    STATE["counts"]["threads"] = len(wanted)
+
+
+def show_simulation(doc, frame, stock, tool, position, walls=()):
+    """The simulated stock (a manufacture_sim.Stock) as a surface and the tool at `position`.
+    `walls`: the threads cut (manufacture_sim_thread.Wall)."""
+    walls = [w for w in walls if w.started()]
     coin = _coin()
     if _ensure_root(doc) is None:
         return False
     _place(frame.placement)
-    rows, cols, points = _sim_grid(stock)
+    rows, cols, points = _sim_grid(stock, walls)
     tool_key = None
     if tool is not None and position is not None:
         radius = float(tool["diameter"]) / 2.0
@@ -420,6 +502,7 @@ def show_simulation(doc, frame, stock, tool, position):
     sep = _SIM.get("sep")
     fresh = sep is None or _SIM.get("key") != key or STATE["parts"].get("simulation") is not sep
     if fresh:
+        _models_back()
         sep = coin.SoSeparator()
         look = coin.SoMaterial()
         look.diffuseColor.setValue(0.80, 0.68, 0.45)
@@ -442,6 +525,12 @@ def show_simulation(doc, frame, stock, tool, position):
     if _SIM["tool"] is not None and _SIM["tool_key"] != tool_key:
         sep.removeChild(_SIM["tool"])  # another tool, or none now
         _SIM.update(tool_key=None, tool=None, move=None)
+    if walls or _SIM.get("walls"):
+        _show_walls(coin, stock, walls)
+        if walls:
+            _models_away(coin, frame)
+        else:
+            _models_back()
     if tool_key is not None:
         length, radius = tool_key
         if _SIM["tool"] is None:

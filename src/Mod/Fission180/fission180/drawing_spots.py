@@ -10,6 +10,8 @@ Each such view remembers (PROP, JSON), when it is made and whenever a person cha
   "at"      the circle's centre, or the plane's place, as last written here
   "middle"  the parent view's middle in the design then
   "anchor"  the hole or corner it is on (drawing_track follows it), and "off" from it
+  "runs"    of a cut line with parallel runs (an offset section): [run, anchor] of the hole each
+            run goes through; of an aligned one: [-1, anchor] of what its bend is on
   "body"    without one: the part it is on and the place in that part's own coordinates
 A view made before this was kept is noted in memory at its first look, and follows from there.
 """
@@ -128,7 +130,154 @@ def work_out(view):
         found["anchor"] = anchor
         found["off"] = [at[0] - centre[0], at[1] - centre[1]] if detail else [0.0, 0.0]
     found["body"] = _body_under(parent, _to_design(parent, at) if detail else V(*at))
+    if view.TypeId == drawing.COMPLEX:
+        found["runs"] = _bent_anchors(view, parent)
     return found
+
+
+def _bent_anchors(view, parent):
+    """[[run, anchor]]: the holes the runs of a bent cut line go through (the "runs" above)."""
+    from . import drawing_annot
+
+    points = drawing.section_points(view)
+    rounds = [(n, i["center"]) for n, i in drawing_annot.elements(parent) if i["kind"] == "circle"]
+    found = []
+    if drawing.section_kind_of(view) == "Aligned":
+        bend = points[len(points) // 2]
+        for name, centre in rounds:
+            if math.hypot(centre[0] - bend[0], centre[1] - bend[1]) < NEAR:
+                return [[-1, _anchor(parent, name, centre)]]
+        return []
+    for run, (p, q) in enumerate(zip(points, points[1:])):
+        length = math.hypot(q[0] - p[0], q[1] - p[1])
+        ux, uy = (q[0] - p[0]) / length, (q[1] - p[1]) / length
+        for name, centre in rounds:
+            dx, dy = centre[0] - p[0], centre[1] - p[1]
+            if abs(dx * uy - dy * ux) < NEAR and 0.0 <= dx * ux + dy * uy <= length:
+                found.append([run, _anchor(parent, name, centre)])
+                break
+    return found
+
+
+def moved_runs(points, shifts):
+    """The points of a bent line whose runs moved sideways by `shifts` ({run: mm to its left}):
+    each corner where its two runs now meet, the free ends with their run."""
+    lines = []
+    for run, (p, q) in enumerate(zip(points, points[1:])):
+        length = math.hypot(q[0] - p[0], q[1] - p[1])
+        nx, ny = -(q[1] - p[1]) / length, (q[0] - p[0]) / length
+        lines.append((nx, ny, p[0] * nx + p[1] * ny + shifts.get(run, 0.0)))
+
+    def onto(point, line):
+        off = line[2] - (point[0] * line[0] + point[1] * line[1])
+        return (point[0] + line[0] * off, point[1] + line[1] * off)
+
+    out = [onto(points[0], lines[0])]
+    for i in range(1, len(points) - 1):
+        (a, b, c), (d, e, f) = lines[i - 1], lines[i]
+        det = a * e - b * d
+        if abs(det) < 1e-9:
+            out.append(onto(points[i], lines[i]))
+        else:
+            out.append(((c * e - b * f) / det, (a * f - c * d) / det))
+    out.append(onto(points[-1], lines[-1]))
+    return out
+
+
+def _follow_bent(view, parent, was):
+    """A cut line with bends back on its holes. (points now, runs) or None (not drawn yet)."""
+    from . import drawing_annot, drawing_track
+
+    axes, middle = drawing.axes_of(parent), drawing.centre_of(parent)
+    old = tuple(was["middle"])
+    points = []
+    for point in drawing.section_points(view):  # (where they are in the view as it is now)
+        points.append(core.to_view(axes, middle, core.to_model(axes, old, *point)))
+    body = was.get("body")
+    obj = view.Document.getObject(body[0]) if body else None
+    if drawing.alive(obj):  # (the one part was moved: the line with it)
+        now = _to_view(parent, obj.getGlobalPlacement().multVec(V(*body[1:])))
+        before = _to_view(parent, was["at"])
+        dx, dy = now[0] - before[0], now[1] - before[1]
+        if math.hypot(dx, dy) > 1e-6:
+            points = [(x + dx, y + dy) for x, y in points]
+    runs, shifts = [], {}
+    elems = drawing_annot.elements(parent)
+    for run, anchor in was.get("runs") or []:
+        if drawing_track.anchor_gone(parent, anchor):
+            continue
+        new = drawing_track.follow_anchor(parent, anchor, elems)
+        if new is None:
+            return None
+        centre = _centre_of(new)
+        runs.append([run, new])
+        if run < 0:
+            bend = points[len(points) // 2]
+            dx, dy = centre[0] - bend[0], centre[1] - bend[1]
+            return [(x + dx, y + dy) for x, y in points], runs
+        (x1, y1), (x2, y2) = points[run], points[run + 1]
+        length = math.hypot(x2 - x1, y2 - y1)
+        off = (centre[0] - x1) * -(y2 - y1) / length + (centre[1] - y1) * (x2 - x1) / length
+        shifts[run] = off
+    return (moved_runs(points, shifts) if shifts else points), runs
+
+
+def _set_points(view, parent, points):
+    """A bent cut line through other points of the parent view (its directions as they were)."""
+    import Part
+
+    profile = view.CuttingToolWireObject
+    fresh = drawing._plane_sketch(parent, "SectionLine", [], "DrawingProfile")
+    profile.Placement = fresh.Placement
+    view.Document.removeObject(fresh.Name)
+    profile.deleteAllGeometry()
+    for a, b in zip(points, points[1:]):
+        profile.addGeometry(Part.LineSegment(V(a[0], a[1], 0), V(b[0], b[1], 0)))
+    middle = [(points[0][i] + points[1][i]) / 2.0 for i in (0, 1)]
+    view.SectionOrigin = _to_design(parent, middle)
+    line = drawing.section_line_of(view)
+    view.Fission180Line = [json.dumps([list(points[0]), list(points[1]), list(line[2])])]
+    view.Fission180Points = json.dumps([list(p) for p in points])
+    profile.recompute()
+
+
+def _bent(view, parent, was):
+    """follow() for a cut line with bends."""
+    found = _follow_bent(view, parent, was)
+    if found is None:
+        return False
+    points, runs = found
+    axes, middle = drawing.axes_of(parent), list(drawing.centre_of(parent))
+    old = tuple(was["middle"])
+    stay = [core.to_view(axes, middle, core.to_model(axes, old, *p)) for p in
+            drawing.section_points(view)]  # fmt: skip
+    cut_moved = any(not _same(a, b) for a, b in zip(points, stay))
+    if not cut_moved and _same(middle, was["middle"]) and runs == (was.get("runs") or []):
+        return False
+    if cut_moved:
+        _set_points(view, parent, points)
+    else:  # (only the view's middle is another: the cut stays, the points are told from there)
+        line = drawing.section_line_of(view)
+        view.Fission180Line = [json.dumps([list(points[0]), list(points[1]), list(line[2])])]
+        view.Fission180Points = json.dumps([list(p) for p in points])
+    new = dict(was, at=_place(view), middle=middle, runs=runs)
+    new["body"] = _body_under(parent, V(*new["at"]))
+    _keep(view, new)
+    if cut_moved:
+        log("%s follows the part" % view.Label)
+        from . import drawing_depth
+
+        drawing_depth.draw_again(view, True)
+        if drawing.section_kind_of(view) == "Aligned":
+            drawing.wait_for_detail_cuts()
+    return True
+
+
+def _keep(view, found):
+    if drawing._get(view, PROP, ""):
+        setattr(view, PROP, json.dumps(found, sort_keys=True))
+    else:
+        _SPOTS[(view.Document.Name, view.Name)] = found
 
 
 def record(view, save=True):
@@ -214,6 +363,8 @@ def follow(view):
         # (made before this was kept, or changed by a person or an undo since)
         record(view, save=was is not None and bool(drawing._get(view, PROP, "")))
         return False
+    if view.TypeId == drawing.COMPLEX:
+        return _bent(view, parent, was)
     found = _now(view, parent, was)
     if found is None:
         return False
@@ -236,10 +387,7 @@ def follow(view):
             moved = True
     new = dict(was, at=_place(view), middle=middle, anchor=anchor)
     new["body"] = _body_under(parent, _to_design(parent, to) if detail else V(*new["at"]))
-    if drawing._get(view, PROP, ""):
-        setattr(view, PROP, json.dumps(new, sort_keys=True))
-    else:
-        _SPOTS[(view.Document.Name, view.Name)] = new
+    _keep(view, new)
     if moved:
         log("%s follows the part" % view.Label)
         from . import drawing_depth

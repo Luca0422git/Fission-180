@@ -22,6 +22,7 @@ from . import (
     drawing_cut,
     drawing_exploded,
     drawing_settings,
+    drawing_tools,
     log,
     os_files,
     taskui,
@@ -30,6 +31,8 @@ from . import (
 )
 from . import drawing_core as core
 from .compat import QtCore, QtGui, QtWidgets
+from .number_box import NumberBox
+from . import typed_number
 
 PAGE_VIEW = "TechDrawGui::MDIViewPage"
 PICK_PIXELS = 8  # how near (screen pixels) a click must be to an edge to pick it
@@ -375,9 +378,13 @@ def _set_mode(on):
             ribbon.set_drawing_mode(on)
         except Exception as exc:
             warn("drawing ribbon: %s" % exc)
-    if on == STATE["mode"]:
+    changed, STATE["mode"] = on != STATE["mode"], on
+    from . import workspace_switch
+
+    if on or changed:  # (E on a sheet opened Extrude on the part behind it)
+        workspace_switch.hold_design_keys("drawing", on)
+    if not changed:
         return
-    STATE["mode"] = on
     try:
         from . import navbar_ui, timeline_ui
 
@@ -771,6 +778,7 @@ class PageInput(QtCore.QObject):
         self.page = None
         self.handler = None
         self.last = None  # last page point the mouse was at
+        self.right = None  # drawing_menu_ui.RightClick, made with the first event
         self.close_watch = None  # _CloseWatch on the drawing's tab window
 
     def attach(self, gv, page):
@@ -831,6 +839,13 @@ class PageInput(QtCore.QObject):
         kind = event.type()
         handler = self.handler
         viewport = self.gv.viewport()
+        if obj is viewport or kind == QtCore.QEvent.ContextMenu:
+            if self.right is None:
+                from . import drawing_menu_ui
+
+                self.right = drawing_menu_ui.RightClick()
+            if self.right.event(self, event):
+                return True
         if obj is viewport:
             if kind == QtCore.QEvent.MouseMove:
                 self.last = self.point(event)
@@ -843,6 +858,9 @@ class PageInput(QtCore.QObject):
                 self.last = self.point(event)
                 if handler is not None:
                     return bool(handler.on_press(self.last, event))
+                from . import drawing_menu_ui
+
+                drawing_menu_ui.let_through(self.gv, self.page, self.last)
                 return False
             if kind == QtCore.QEvent.MouseButtonRelease:
                 if event.button() != QtCore.Qt.LeftButton:
@@ -859,6 +877,15 @@ class PageInput(QtCore.QObject):
                 return default_double_click(self.page, point)
             return False
         if obj is self.gv:
+            if kind in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress):
+                # a tool with value boxes on the sheet (Create Sketch) takes what is typed
+                wants = getattr(handler, "wants_key", None)
+                if wants is not None and wants(event):
+                    if kind == QtCore.QEvent.ShortcutOverride:
+                        event.accept()
+                    else:
+                        handler.typed_key(event)
+                    return True
             if kind == QtCore.QEvent.ShortcutOverride and event.key() in self.KEYS:
                 if event.modifiers() & (QtCore.Qt.ControlModifier | QtCore.Qt.AltModifier):
                     return False
@@ -1338,7 +1365,7 @@ def units_text(mm, page):
     return core._short(round(to_units(mm, page), 4))
 
 
-class LengthBox(QtWidgets.QDoubleSpinBox):
+class LengthBox(NumberBox):
     """A length box in the drawing's units (an inch drawing read " mm" everywhere: wave
     7, the params builder's list). mm() / set_mm() talk millimetres with the code."""
 
@@ -1912,9 +1939,18 @@ class BaseViewPanel(DrawingPanel):
         shown = drawing_exploded.shown_name(view)
         if shown and shown not in boards:
             boards = boards + [shown]  # (its storyboard cannot be read now: it stays)
-        self.representation = _combo([drawing_exploded.MODEL] + boards, shown or None)
+        # ... or, as the view is placed, a flat pattern of the design (a sheet metal box could
+        # not be shown folded beside its flat pattern: drawing workflows 2026-12-22)
+        from . import flatpattern, flatpattern_drawing
+
+        self.flats = {} if self.editing else {f.Label: f for f in flatpattern.all_of(page.Document)}
+        flat = flatpattern_drawing.flat_of(view)
+        if flat is not None:
+            shown = flat.Label
+        names = [drawing_exploded.MODEL] + list(self.flats) + boards
+        self.representation = _combo(names, shown or None)
         self.representation.setObjectName("Fission180DrawingRepresentation")
-        if boards:
+        if boards or self.flats:
             self.layout.addRow("Representation", self.representation)
         # a view of a configured design: any of its configurations (Fusion's Switch
         # Configuration on a view)
@@ -1973,7 +2009,9 @@ class BaseViewPanel(DrawingPanel):
         if self._closed:
             return
         try:
-            changed = drawing_exploded.set_representation(self.view, text)
+            changed = self._flat_or_folded(text)
+            if text not in self.flats:
+                changed = drawing_exploded.set_representation(self.view, text) or changed
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
             return
@@ -1986,6 +2024,27 @@ class BaseViewPanel(DrawingPanel):
             self.configuration.setCurrentIndex(0)
             self.configuration.blockSignals(False)
         self._took(changed)
+
+    def _flat_or_folded(self, text):
+        """A flat pattern was chosen, or something else while the view shows one. True when
+        the view shows other parts now."""
+        from . import flatpattern_drawing
+
+        now = flatpattern_drawing.flat_of(self.view)
+        flat = self.flats.get(text)
+        if flat is not None:
+            if drawing.same(flat, now):
+                return False
+            drawing_exploded.set_representation(self.view, drawing_exploded.MODEL)
+            flatpattern_drawing.show_flat(self.view, flat)
+            self.orientation.blockSignals(True)
+            self.orientation.setCurrentText("Top")
+            self.orientation.blockSignals(False)
+            return True
+        if now is None or self.editing:
+            return False
+        flatpattern_drawing.show_folded(self.view, self.page)
+        return True
 
     def _configuration(self):
         """Another configuration of the design (or the active one, as it is)."""
@@ -2593,10 +2652,19 @@ class SectionPanel(DrawingPanel):
     def _depth_value(self):
         mode = self.depth.currentText()
         try:
-            value = from_units(float(self.distance.text().replace(",", ".")), self.page)
+            value = from_units(typed_number.plain(self.distance.text()), self.page)
         except ValueError:
             value = 0.0
         return (mode, value)
+
+    def _no_depth(self):
+        """Why what is typed is no distance."""
+        try:
+            typed_number.plain(self.distance.text())
+        except ValueError as exc:
+            if "can mean" in str(exc):
+                return str(exc)
+        return "Type how far behind the cut the section shows (more than 0)."
 
     def _depth(self, *_args):
         if self._closed:
@@ -2605,6 +2673,9 @@ class SectionPanel(DrawingPanel):
         if self.section is None:
             return
         mode, value = self._depth_value()
+        if mode == "Distance" and value <= 0:
+            self.message.setText(self._no_depth())
+            return
         try:
             drawing.set_section_depth(self.section, mode, value)
             self.message.setText("")
@@ -2670,7 +2741,7 @@ class SectionPanel(DrawingPanel):
             return False
         mode, value = self._depth_value()
         if mode == "Distance" and value <= 0:
-            self.message.setText("Type how far behind the cut the section shows (more than 0).")
+            self.message.setText(self._no_depth())
             return False
         return super().accept()
 
@@ -3432,7 +3503,7 @@ class TablePanel(DrawingPanel):
     def _use(self, view):
         self.view = view
         rows = drawing.parts_rows_for(view)
-        layout = core.table_layout(rows)
+        layout = core.table_layout(rows, text=drawing_settings.table_text(self.page))
         self.layout_size = (layout["width"], layout["height"])
         self.say("Move the table where you want it and click to place its top left corner.")
 
@@ -3447,6 +3518,7 @@ class TablePanel(DrawingPanel):
             self._use(view)
             return True
         try:
+            point = drawing_tools.corner_inside(self.page, point, self.layout_size)
             self.table, balloons = drawing.add_parts_list(self.page, self.view, point)
         except drawing.DrawingError as exc:
             self.message.setText(str(exc))
@@ -3479,6 +3551,7 @@ class TablePanel(DrawingPanel):
             return
         self.clear_overlay()
         w, h = self.layout_size
+        point = drawing_tools.corner_inside(self.page, point, self.layout_size)
         self.overlay_rect(point[0], point[1], point[0] + w, point[1] - h)
 
     def accept(self):
@@ -3624,31 +3697,6 @@ def edit_view(view):
     return _open_panel(lambda: EditViewPanel(page, view), "edit view")
 
 
-LOGO_PIXELS = 1200  # a bigger picture is made smaller: a logo is a few centimetres wide
-
-
-def _picture_bytes(path):
-    """A picture file as the bytes of a PNG or JPEG: as it is when it is one of a fair size,
-    else drawn into a PNG (a TIFF, an SVG, a photo of 6000 pixels)."""
-    with open(path, "rb") as handle:
-        raw = handle.read(40_000_000)
-    size = core.picture_size(raw)
-    if size and max(size) <= LOGO_PIXELS:
-        return raw
-    reader = QtGui.QImageReader(path)
-    reader.setAutoTransform(True)
-    full = reader.size()
-    if full.isValid() and (max(full.width(), full.height()) > LOGO_PIXELS or not size):
-        reader.setScaledSize(full.scaled(LOGO_PIXELS, LOGO_PIXELS, QtCore.Qt.KeepAspectRatio))
-    image = reader.read()
-    if image.isNull():
-        raise ValueError("That file is not a picture that can be read: %s" % reader.errorString())
-    data = QtCore.QBuffer()
-    data.open(QtCore.QIODevice.WriteOnly)
-    image.save(data, "PNG")
-    return bytes(data.data())
-
-
 class TitleBlockPanel(DrawingPanel):
     """Fusion: double-click the title block to fill it in. A field typed here stops
     following the design."""
@@ -3707,7 +3755,7 @@ class TitleBlockPanel(DrawingPanel):
         from . import drawing_sheets
 
         try:
-            logo = core.logo_of(_picture_bytes(path)) if path else None
+            logo = drawing_sheets.logo_from(path) if path else None
             drawing_sheets.set_logo(self.page, logo)
             self.message.setText("")
             self.no_logo_button.setEnabled(logo is not None)

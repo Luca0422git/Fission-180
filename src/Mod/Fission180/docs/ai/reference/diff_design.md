@@ -52,7 +52,7 @@ Since the last change: steps added: Hole 1 (Hole1); Body1 volume 24000 -> 23497.
 {"bodies":{"added":[],
 "removed":[],
 "changed":[
-{"id":"Body","label":"Body1","volume_mm3":{"before":24000,"after":23497.345175,"change":-502.654825},"area_mm2":{"before":6800,"after":6950.796447,"change":150.796447},"faces":{"before":6,"after":7,"change":1},"edges":{"before":12,"after":15,"change":3},"vertices":{"before":8,"after":10,"change":2}}]},
+{"id":"Body","label":"Body1","volume_mm3":{"before":24000,"after":23497.345175,"change":-502.654825},"area_mm2":{"before":6800,"after":6950.796447,"change":150.796447},"faces":{"before":6,"after":7,"change":1},"edges":{"before":12,"after":14,"change":2},"vertices":{"before":8,"after":10,"change":2}}]},
 "steps":{"added":[{"id":"Hole1","name":"Hole 1","kind":"hole"}],"removed":[],"changed":[]},
 "parameters":{"added":[],"removed":[],"changed":[]},
 "since":"last_change"}

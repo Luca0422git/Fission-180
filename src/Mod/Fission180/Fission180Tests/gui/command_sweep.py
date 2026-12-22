@@ -40,6 +40,7 @@ AT_ONCE = {
     "Revert Position",
     "Create Base Feature",
     "Finish Base Feature",
+    "Create Configured Design",  # (the table is there at once; Esc closes its window)
     "Delete",  # what is selected goes at once (a sketch, a body)
     "Remove",
     "Rebuild with Timeline (AI)...",  # (starts the AI on the body; Stop Rebuild ends it)

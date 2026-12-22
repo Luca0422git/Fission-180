@@ -22,6 +22,7 @@ import math
 
 from . import appearance, appearance_textures, layout_items, warn
 from .compat import QtCore, QtGui, QtWidgets
+from .number_box import NumberBox, WholeBox
 
 WHEEL = 150
 RENDER_ONLY = (
@@ -157,7 +158,7 @@ class LookEditor(QtWidgets.QDialog):
         side.addRow(self.swatch)
         self.rgb = []
         for label in ("R", "G", "B"):
-            box = QtWidgets.QSpinBox()
+            box = WholeBox()
             box.setObjectName("Fission180Look" + label)
             box.setRange(0, 255)
             box.valueChanged.connect(lambda *_: self._guarded(self._rgb_typed))
@@ -186,7 +187,7 @@ class LookEditor(QtWidgets.QDialog):
             self.pattern.addItem(appearance_textures.label(name), name)
         self.pattern.currentIndexChanged.connect(lambda *_: self._guarded(self._changed))
         form.addRow("Pattern", self.pattern)
-        self.scale = QtWidgets.QDoubleSpinBox()
+        self.scale = NumberBox()
         self.scale.setObjectName("Fission180LookScale")
         self.scale.setRange(1.0, 10000.0)
         self.scale.setDecimals(1)
@@ -194,7 +195,7 @@ class LookEditor(QtWidgets.QDialog):
         self.scale.setKeyboardTracking(False)
         self.scale.valueChanged.connect(lambda *_: self._guarded(self._changed))
         form.addRow("Scale", self.scale)
-        self.rotation = QtWidgets.QDoubleSpinBox()
+        self.rotation = NumberBox()
         self.rotation.setObjectName("Fission180LookRotation")
         self.rotation.setRange(-360.0, 360.0)
         self.rotation.setDecimals(1)

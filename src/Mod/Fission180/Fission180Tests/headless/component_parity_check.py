@@ -169,9 +169,7 @@ def check_clash():
     into.recompute()
     _say(_tree(into, made) == WANTED, "clash: the plate keeps its 20 %s" % _tree(into, made))
     rows = {r["name"]: r["value"] for r in parameters.user_rows(into)}
-    _say(
-        rows == {"Width": 50.0, "Half": 10.0, "Width_1": 20.0}, "clash: both widths %s" % rows
-    )
+    _say(rows == {"Width": 50.0, "Half": 10.0, "Width_1": 20.0}, "clash: both widths %s" % rows)
     App.closeDocument(doc.Name)
     App.closeDocument(into.Name)
 
@@ -225,7 +223,9 @@ def check_linked():
     )
     case = rows["Case"]
     _say(joints.is_part(made) and not joints.is_part(case), "linked: it moves as one part")
-    _say("linked to another design" in component_move.refusal(case), "linked: Move on Case says why")
+    _say(
+        "linked to another design" in component_move.refusal(case), "linked: Move on Case says why"
+    )
     _say(bool(design_insert.locked_reason(case)), "linked: Case is not edited here")
     cart.save()
     App.closeDocument("Cart")
@@ -499,8 +499,7 @@ def _joints_like_there(what, doc, top, source_tree):
     inside = [
         j
         for j in joints.joints(doc)
-        if components.is_inside(joints.part1(j), top)
-        and components.is_inside(joints.part2(j), top)
+        if components.is_inside(joints.part1(j), top) and components.is_inside(joints.part2(j), top)
     ]
     kinds = sorted((joints.fusion_type(j), j.Label) for j in inside)
     _say(
@@ -514,7 +513,9 @@ def _joints_like_there(what, doc, top, source_tree):
     limits = joints.limits(turn)["angle"]
     follows = joints.limit_formulas(turn)["angle"]
     _say(
-        abs(limits["min"] + 30) < 1e-9 and abs(limits["max"] - 120) < 1e-9 and "Most" in str(follows),
+        abs(limits["min"] + 30) < 1e-9
+        and abs(limits["max"] - 120) < 1e-9
+        and "Most" in str(follows),
         "%s: limits %s, following %s" % (what, limits, follows),
     )
     members = [

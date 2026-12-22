@@ -26,7 +26,8 @@ import threading
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
-from PySide import QtWidgets
+from PySide import QtCore, QtWidgets
+from PySide6 import QtTest
 
 from Fission180Tests.gui import harness as h
 from Fission180Tests.gui import versions_input as vi
@@ -187,7 +188,7 @@ def stop_it():
     up = threading.Event()
 
     def shown(dialog):
-        dialog.cancel()
+        QtTest.QTest.keyClick(dialog, QtCore.Qt.Key_Escape)  # (as a person stops it)
         up.set()
 
     save_progress.ON_SHOW = shown

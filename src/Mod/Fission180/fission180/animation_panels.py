@@ -22,6 +22,7 @@ from . import animation_core as core
 from . import animation_video_core as video_core
 from .compat import QtCore, QtWidgets
 from . import pointer
+from .number_box import NumberBox, WholeBox
 
 V = App.Vector
 PREFIX = "Fission180Anim_"
@@ -1320,7 +1321,7 @@ class EditActionPanel(AnimPanel):
             self._shown.append(self.angle.value())
 
     def _time(self, key, value, changed):
-        box = self.named(QtWidgets.QDoubleSpinBox(), key)
+        box = self.named(NumberBox(), key)
         box.setRange(0.0, 36000.0)
         box.setDecimals(2)
         box.setSingleStep(0.1)
@@ -1547,7 +1548,7 @@ class PublishPanel(AnimPanel):
         self._changed()
 
     def _pixels(self, key, value):
-        box = self.named(QtWidgets.QSpinBox(), key)
+        box = self.named(WholeBox(), key)
         box.setRange(16, 8192)
         box.setSingleStep(2)
         box.setValue(int(value))

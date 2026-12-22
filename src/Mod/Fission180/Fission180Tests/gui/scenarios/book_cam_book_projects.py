@@ -228,7 +228,7 @@ def contour_pick():
 def contour_tabs():
     h.check(
         "the outline is picked",
-        cam.box_text("geometry") != "Select edges",
+        not cam.box_text("geometry").startswith("Select"),
         cam.box_text("geometry"),
     )
     h.check("Tabs", cam.tick("tabs_on", True))
@@ -260,7 +260,7 @@ def click_tab(index):
 def tabs_three():
     panel = cam.panel()
     h.check("3 points", cam.box_text("tabs_points") == "3 points", cam.box_text("tabs_points"))
-    h.check("the contour's own picks are untouched", cam.box_text("geometry") != "Select edges")
+    h.check("the contour's own picks are untouched", not cam.box_text("geometry").startswith("Select"))
     h.check("no position is missing now", "No tab position" not in cam.message(), cam.message())
     got = [[round(c, 1) for c in p] for p in panel.tab_points]
     h.check(

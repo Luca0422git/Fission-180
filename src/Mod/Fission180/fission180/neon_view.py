@@ -437,11 +437,21 @@ def apply_all():
     style = _style()
     for doc in _documents():
         apply_document(doc, style)
+    _drawing_changed()
+
+
+def _drawing_changed():
+    """Hologram's glass on or off the bodies: which of them the graphics card keeps."""
+    from . import draw_cache
+
+    for doc in _documents():
+        draw_cache.schedule(doc)
 
 
 def remove_all():
     for doc in _documents():
         remove_document(doc)
+    _drawing_changed()
 
 
 def add_save_hook(before, after):

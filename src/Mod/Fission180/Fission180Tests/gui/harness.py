@@ -849,10 +849,15 @@ def _panels_behind():
     try:
         from fission180 import browser_ui, doc_epoch, timeline_ui
 
-        key = doc_epoch.key()
-        for name, panel, holds in (
-            ("browser", browser_ui.widget(), ("_busy", "_renaming")),
-            ("timeline", timeline_ui.widget(), ("_busy", "_drag", "_editor")),
+        for name, panel, holds, key in (
+            ("browser", browser_ui.widget(), ("_busy", "_renaming"), doc_epoch.key()),
+            # (the timeline does not look again when something is only shown or hidden)
+            (
+                "timeline",
+                timeline_ui.widget(),
+                ("_busy", "_drag", "_editor"),
+                doc_epoch.key(eyes=False),
+            ),
         ):
             if key is None or panel is None or not _alive(panel):
                 continue

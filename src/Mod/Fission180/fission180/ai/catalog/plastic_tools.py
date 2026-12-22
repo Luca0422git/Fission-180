@@ -213,7 +213,8 @@ define(
     "plastic",
     "PLASTIC > CREATE > Boss",
     "Fusion's Boss: screw bosses joining two halves of a plastic part (an enclosure and its "
-    "lid). points: [[x, y], ...] the boss centres in a sketch on plane (XY | XZ | YZ) moved "
+    "lid). Posts or standoffs in one part (a cover, a tray) are no boss: circles in one sketch, "
+    "extrude (operation join, to the wall's face), then hole. points: [[x, y], ...] the boss centres in a sketch on plane (XY | XZ | YZ) moved "
     "offset mm along its normal: put it on the parting plane between the halves. Side 1 (the "
     "head side, the screw head's counterbored hole, through) grows along the sketch's own "
     "normal (get_sketch; -Y on XZ, as in the dialog), "

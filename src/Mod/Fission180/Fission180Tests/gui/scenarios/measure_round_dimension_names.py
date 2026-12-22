@@ -109,7 +109,7 @@ def a_ball_check():
     h.check("A the ball's area 4 pi 49", got.get("Area") == "615.752 mm^2", got)
     h.check("A its radius 7", got.get("Radius") == "7.000 mm", got)
     h.check("A its diameter 14", got.get("Diameter") == "14.000 mm", got)
-    h.check("A no perimeter 0 for a whole ball", "Perimeter" not in got, got)
+    h.check("A no perimeter 0 for a whole ball", "Loop Length" not in got, got)
 
 
 def a_cone():
@@ -135,7 +135,7 @@ def a_cone_check():
     h.check("A its large end 5", got.get("Large End Radius") == "5.000 mm", got)
     h.check(
         "A its perimeter: the two circles",
-        got.get("Perimeter") == "%.3f mm" % (14 * math.pi),
+        got.get("Loop Length") == "%.3f mm" % (14 * math.pi),
         got,
     )
 

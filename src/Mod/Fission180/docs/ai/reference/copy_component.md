@@ -22,7 +22,7 @@ Copy a component and paste it: new false (default) makes a linked instance (it c
 
 ## Answer
 
-On success: `Done: <undo title>. Its id is '<id>'. Bodies now: <each solid body's volume in mm3 and size in mm>.` (some steps report no id); then `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
+On success: `Done: <undo title>. Its id is '<id>': <what it is>. Bodies now: <each solid body's volume in mm3, size in mm and lowest corner>.` (some steps report no id; `are as before` when no body changed), then where it is; `These steps now fail: ...` when the change broke later steps, and `Warning: no solid changed ...` when it changed no solid at all. On failure nothing changes and the answer is `Not done (<undo title>): <the reason>`.
 
 ## Errors
 
@@ -56,7 +56,7 @@ The call:
 The answer:
 
 ```text
-Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1: 3534.29 mm3, 30 x 30 x 5 mm from (25, -15, 20).
+Done: AI: Paste Wheel. Its id is 'Component002' (shown as 'Wheel:2'). Bodies now: Body1 of Base: 36000 mm3, 60 x 60 x 10 mm from (-30, -30, 0); Body1 of Wheel: 3534.29 mm3, 30 x 30 x 5 mm from (-15, -15, 20); Body1 of Wheel:2: 3534.29 mm3, 30 x 30 x 5 mm from (25, -15, 20).
 ```
 
 ## More argument examples

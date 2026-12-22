@@ -261,7 +261,7 @@ class _Recorder:
 
 def _metrics():
     QtCore, QtGui, QtWidgets = _qt()
-    font = QtGui.QFont("sans-serif")
+    font = QtGui.QFont(drawing.core.FONT)
     font.setStyleHint(QtGui.QFont.SansSerif)
     font.setPixelSize(100)
     return QtGui.QFontMetricsF(font)
@@ -280,6 +280,7 @@ def outline_texts(page):
         text = str(text or "").strip()
         if not text:
             return
+        size = float(size) * drawing.core.FONT_SIZE  # (the letter, not its capitals' height)
         width = None
         if metrics is not None:
             try:

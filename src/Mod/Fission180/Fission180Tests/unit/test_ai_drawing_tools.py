@@ -174,7 +174,6 @@ class Catalogue(unittest.TestCase):
                 "leader needs pick",
             ),
             ("add_drawing_annotation", {"kind": "balloon", "view": "V"}, "balloon needs component"),
-            ("add_drawing_annotation", {"kind": "parts_list"}, "parts_list needs view"),
             ("add_drawing_annotation", {"kind": "hole_note", "view": "V"}, "hole_note needs pick"),
             ("add_drawing_annotation", {"kind": "hole_table"}, "hole_table needs view"),
             (
@@ -284,6 +283,8 @@ class Catalogue(unittest.TestCase):
             ("edit_drawing_view", {"view": "V", "center_marks": {"holes": True}}),
             ("modify_drawing", {"kind": "delete", "items": ["A", "B"]}),
             ("drawing_sheet", {"action": "add"}),
+            # (no view: the sheet's base view, or a refusal that says there is none)
+            ("add_drawing_annotation", {"kind": "parts_list"}),
             (
                 "add_drawing_dimension",
                 {

@@ -221,6 +221,63 @@ def section_sketch():
     return tp.before_after(before, after)
 
 
+@tp.picture("sketch_fit_mesh_section.png")
+def fit_mesh_section():
+    import FreeCAD as App
+
+    from fission180 import mesh_cut_ui, mesh_section_fit
+
+    import Part
+
+    tp.new_design("Scan")
+    shape = Part.makeBox(40, 30, 10)
+    shape = shape.makeFillet(9, [e for e in shape.Edges if abs(e.tangentAt(0).z) > 0.9])
+    shape = shape.cut(Part.makeCylinder(6, 10, App.Vector(20, 15, 0)))
+    body = mesh_body(triangles(shape))
+    frame = App.Placement(App.Vector(0, 0, 10 - 1e-3), App.Rotation())
+    sketch = mesh_cut_ui.make_section_sketch(tp.doc(), body, frame, None)
+    tp.recompute()
+    try:
+        body.ViewObject.Transparency = 75
+    except Exception:
+        pass
+    tp.camera()
+    before = tp.render(
+        highlight={sketch: ["Edge%d" % (i + 1) for i in range(len(sketch.Shape.Edges))]}
+    )
+    found = mesh_section_fit.sections_of(sketch)
+    fits = [mesh_section_fit.whole(s, mesh_section_fit.OUTLINE, 0.1) for s in found]
+    mesh_section_fit.add(sketch, fits, [i for s in found for i in s["ids"]], 0.1)
+    tp.recompute()
+    pad = tp.doc().addObject("Part::Extrusion", "Part")
+    pad.Base, pad.DirMode, pad.Solid, pad.LengthFwd = sketch, "Normal", True, 10
+    pad.Reversed = True
+    tp.recompute()
+    tp.hide(body)
+    after = tp.render()
+    return tp.before_after(before, after)
+
+
+@tp.picture("mesh_move.png")
+def mesh_move():
+    import FreeCAD as App
+
+    tp.new_design("Scan")
+    turned = App.Placement(
+        App.Vector(6, 0, 8), App.Rotation(App.Vector(1, -0.4, 0.3), 28), App.Vector(20, 15, 6)
+    )
+    shape = part_shape()
+    shape.Placement = turned
+    body = mesh_body(triangles(shape))
+    ground = show_plane((20, 15, 0), (0, 0, 1), 60)
+    tp.camera()
+    before = tp.render()
+    step("MeshMove", body, MoveBy=turned.inverse())
+    after = tp.render()
+    del ground
+    return tp.before_after(before, after)
+
+
 # -- PREPARE -----------------------------------------------------------------------------------
 @tp.picture("mesh_create_face_group.png")
 def create_face_group():

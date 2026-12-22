@@ -6,15 +6,15 @@ Fusion: DRAWING > DIMENSIONS > Dimension, Linear, Aligned, Angular, Radius, Diam
 
 ## What it does
 
-Dimension a drawing view. Without type, as Fusion's Dimension command infers it from picks: one line (its length), one circle (diameter) or arc (radius), two lines / points (distance or angle). type forces linear, aligned, radius, diameter, angular, or: arc_length (picks: one arc); ordinate (origin: the 0 point, picks: the points, axis x | y | both, at: [x, y] sheet mm the values' lines go through); baseline / chain (from: a horizontal or vertical dimension's id, picks: more points; baseline measures each from that dimension's start, stacked 8 mm apart, chain each from the one before). A pick is {kind: line | circle | arc | vertex, near: [x, y] in the view's own mm (get_drawing edges), radius}; a circle given as a point is its centre. at: the text on the sheet. Isometric views cannot be dimensioned. Answers each value.
+Dimension a drawing view. Without type, as Fusion's Dimension command infers it from picks: one line (length), one circle (diameter) or arc (radius), two lines / points (distance or angle). type forces linear, aligned, radius, diameter, angular, or: arc_length (one arc); ordinate (origin: the 0 point, picks: the points, axis x | y | both, at: where the values stand); baseline / chain (from: a horizontal or vertical dimension's id, picks: more points; baseline: each from its start, 8 mm apart, chain: each from the one before); auto (no picks): every step and hole position from the view's corner, each hole and round once with its count (4x ⌀6): all a workshop needs. A pick is {kind: line | circle | arc | vertex, near: [x, y] in the view's own mm (get_drawing edges), radius}; a circle given as a point is its centre. at: the text on the sheet. Not on isometric views. Answers each value.
 
 ## Arguments
 
 | Argument | Type | Unit | Default | Limits | Description |
 |---|---|---|---|---|---|
 | `view` | string |  |  |  | the view |
-| `picks` (required) | array of objects |  |  | at least 1 item(s), at most 40 item(s) | the elements (one or two; more for ordinate, baseline, chain) |
-| `type` | `linear` \| `aligned` \| `radius` \| `diameter` \| `angular` \| `arc_length` \| `ordinate` \| `baseline` \| `chain` |  |  |  |  |
+| `picks` | array of objects |  |  | at least 1 item(s), at most 40 item(s) | the elements (one or two; more for ordinate, baseline, chain) |
+| `type` | `linear` \| `aligned` \| `radius` \| `diameter` \| `angular` \| `arc_length` \| `ordinate` \| `baseline` \| `chain` \| `auto` |  |  |  |  |
 | `origin` | object |  |  |  | ordinate: the point the values count from |
 | `origin.kind` | `line` \| `circle` \| `arc` \| `vertex` |  |  |  |  |
 | `origin.near` | array of 2 numbers | mm |  |  | [x, y] in the view's own mm: model size (not scaled) from the view's centre, x right, y up, as get_drawing with edges true lists its elements |
@@ -30,7 +30,7 @@ A plain sentence. The example below shows a real one.
 ## Errors
 
 - Without a drawing: `The design has no drawing yet: call create_drawing first.`
-- Called without arguments, the arguments are refused before anything runs: `Not done: picks is missing.`
+- Called without arguments, the arguments are refused before anything runs: `Not done: picks takes one or two elements of the view; view is needed (the view the picks are on).`
 - Arguments of the wrong type, out of their limits or not in the table are refused the same way, each problem in a sentence ("radius must be a number above 0").
 - When it cannot be done the answer says why in a sentence (isError true) and nothing changes.
 

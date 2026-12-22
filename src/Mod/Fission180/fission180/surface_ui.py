@@ -26,6 +26,7 @@ from .bodies_panel import BodyPanel, edit as _edit, start as _start
 from .compat import QtCore, QtWidgets
 from .surface_pick import RED, CellPicker, ShapeOverlay
 from .neon_scene_core import Live
+from .number_box import NumberBox
 
 PICKED_COLOR = Live((0.12, 0.53, 0.90), "pick")
 GREEN = (0.20, 0.75, 0.35)
@@ -2253,7 +2254,7 @@ class PatchPanel(SurfacePanel):
             box.currentIndexChanged.connect(
                 lambda *_a, i=index: self._guarded(lambda: self._edge_chosen(i))
             )
-            weight = QtWidgets.QDoubleSpinBox()
+            weight = NumberBox()
             weight.setObjectName("Fission180Surface_edge_weight_%d" % (index + 1))
             weight.setToolTip(WEIGHT_TIP)
             weight.setRange(*core.WEIGHT_RANGE)

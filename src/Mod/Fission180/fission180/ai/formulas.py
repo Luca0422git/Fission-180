@@ -165,8 +165,9 @@ def _dimensions(item, formulas):
         if kind in item:
             for i in formulas:
                 text = formulas[i][1]
-                if dimensions[i] == "diameter":
-                    text = "2 * (%s)" % text  # (a circle is drawn by its radius)
+                if dimensions[i] == "diameter":  # (a circle is drawn by its radius)
+                    half = re.match(r"^\s*([A-Za-z_]\w*|\([^()]*\))\s*/\s*2(?:\.0)?\s*$", text)
+                    text = half.group(1) if half else "2 * (%s)" % text
                 out[dimensions[i]] = (text, paths(i))
     return out
 
@@ -251,6 +252,13 @@ def _bind_offset(sketch, left):
 
     formula, value = left["offset"]
     held = float(sketch.AttachmentOffset.Base.z)
+    support = sketch.AttachmentSupport
+    if support and str(support[0][1][0] if support[0][1] else "").startswith("Face"):
+        if abs(held) <= 1e-6 < abs(value):
+            # (plane, offset and face: the offset said which face; the sketch follows that face,
+            # and the answer said it did "NOT follow its parameter": blind round 1)
+            left.pop("offset")
+            return
     if abs(abs(held) - abs(value)) > TOLERANCE:
         return
     text = formula if abs(held - value) <= TOLERANCE else "-(%s)" % formula

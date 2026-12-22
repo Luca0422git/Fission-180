@@ -117,8 +117,8 @@ def called(params):
     name, args = params.get("name"), params.get("arguments", {})
     if name == core_set.CALL and isinstance(args, dict):
         inner = args.get("tool", args.get("name"))
-        return inner, args.get("arguments", {})
-    return name, args
+        return catalog.registry.bare(inner), args.get("arguments", {})
+    return catalog.registry.bare(name), args
 
 
 def _client_elicits(capabilities):
@@ -246,11 +246,12 @@ def negotiate(client_version):
     return client_version if client_version in PROTOCOL_VERSIONS else LATEST
 
 
-def tool_result(text, image_png_base64=None, is_error=False):
+def tool_result(text, image_png_base64=None, is_error=False, earlier_images=None):
     """MCP CallToolResult from the bridge's answer."""
     content = [{"type": "text", "text": text if isinstance(text, str) else str(text)}]
-    if image_png_base64:
-        content.append({"type": "image", "data": image_png_base64, "mimeType": "image/png"})
+    for image in list(earlier_images or []) + [image_png_base64]:
+        if image:
+            content.append({"type": "image", "data": image, "mimeType": "image/png"})
     return {"content": content, "isError": bool(is_error)}
 
 
@@ -415,7 +416,12 @@ def _call(request_id, params, call_tool, log):
         text += WATCH.note(name, args, True, not answer.get("is_error", False))
     return _result(
         request_id,
-        tool_result(text, answer.get("image_png_base64"), answer.get("is_error", False)),
+        tool_result(
+            text,
+            answer.get("image_png_base64"),
+            answer.get("is_error", False),
+            answer.get("earlier_images"),
+        ),
     )
 
 

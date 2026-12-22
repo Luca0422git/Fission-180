@@ -84,6 +84,10 @@ class IntersectionCurve(sketch_project_tool.ProjectToSurface):
                 return None
             return self.sketch, name
         found = self._object_at(self.press_pos) if self.press_pos is not None else None
+        if found is None and self.step == 1 and self.press_pos is not None:
+            plane = self._glyph_at(self.press_pos)  # (a plane, nothing of the part behind it)
+            if plane is not None and engine.is_plane(plane[0]):
+                return plane[0], engine.WHOLE
         if found is None:
             self.say(self.prompt())
             return None
@@ -204,6 +208,8 @@ class IntersectionCurve(sketch_project_tool.ProjectToSurface):
 
 def _there(obj, sub):
     try:
+        if sub == engine.WHOLE:
+            return obj.Document is not None
         return obj.Document is not None and obj.Shape.getElement(sub) is not None
     except Exception:
         return False

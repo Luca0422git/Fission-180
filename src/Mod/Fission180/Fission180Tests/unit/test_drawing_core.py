@@ -394,6 +394,24 @@ class PartsListTests(unittest.TestCase):
         short = core.parts_rows([{"name": "Grip"}])
         self.assertEqual(core.fitted_columns(short), core.PARTS_COLUMNS)
 
+    def test_a_column_is_as_wide_as_its_caption(self):
+        # (a bend table's BEND ID and K-FACTOR ran over their columns' lines)
+        columns = (("Item", "BEND ID", 14.0), ("K", "K-FACTOR", 10.0))
+        fitted = core.fitted_columns([{"Item": "1", "K": "0.44"}], columns, 3.5)
+        for (_key, caption, width), (_k, _c, was) in zip(fitted, columns):
+            self.assertGreaterEqual(width, len(caption) * 3.5 * core.TABLE_CHAR + 2.0)
+            self.assertGreaterEqual(width, was)
+
+    def test_a_table_stays_inside_the_frame(self):
+        frame = (20.0, 10.0, 410.0, 287.0)
+        # room: the corner stays where it was clicked
+        self.assertEqual(core.corner_inside(frame, (100.0, 200.0), (80.0, 60.0)), (100.0, 200.0))
+        # past the right and the bottom: pulled in (410 - 80, 10 + 60)
+        self.assertEqual(core.corner_inside(frame, (390.0, 30.0), (80.0, 60.0)), (330.0, 70.0))
+        self.assertEqual(core.corner_inside(frame, (0.0, 300.0), (80.0, 60.0)), (20.0, 287.0))
+        # too big for the sheet: its top left corner shows
+        self.assertEqual(core.corner_inside(frame, (50.0, 50.0), (500.0, 400.0)), (20.0, 287.0))
+
     def test_table_layout(self):
         rows = core.parts_rows([{"name": "Plate"}, {"name": "Pin"}])
         layout = core.table_layout(rows)

@@ -125,7 +125,7 @@ def _read_sat(path, notes=None):
     from . import export_report, sat_shapes
 
     try:
-        pieces = [(shape, [], surface) for shape, surface in sat_shapes.read(path)]
+        pieces = [(shape, [], surface, "") for shape, surface in sat_shapes.read(path)]
     except sat_shapes.SatError as exc:
         raise core.ExchangeError("The SAT file could not be read. %s" % _sentence(exc))
     if notes is not None:

@@ -829,7 +829,9 @@ def follow_page(page):
                 warn("dimension %s: %s" % (getattr(obj, "Label", "?"), exc))
     finally:
         drawing_carry._KNOWN["page"] = _LOOK["elements"] = None
-    return changed
+    from . import drawing_dim_place
+
+    return drawing_dim_place.follow_page(page) or changed  # (their texts beside them)
 
 
 def edge_at(view, info, elems=None):

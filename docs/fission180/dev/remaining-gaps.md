@@ -30,16 +30,16 @@ sometimes works differently or lacks an option; **Low** = rare, cosmetic or a co
 
 | Rank | ID | Area | Gap | Impact | Effort |
 |---:|---|---|---|---|---|
-| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`). Left: a sketch on a face that is really gone turns red (Fusion warns and keeps it where it was); parts whose faces do not come from a sketch (imports) are still found by place and size only | Medium | M |
+| 3 | G-04 | timeline | Narrowed 2026-12-22: later steps keep their face or edge after 60 big edits of an early step (12 lost something before: `edits_kept_check.py`), and a sketch whose face is gone stays where it was with a warning (`sketch_kept.py`). Left: parts whose faces do not come from a sketch (imports) are found by place and size only | Low | M |
 | 7 | G-11 | selection | SELECT > Selection Filters > Components and Select Component Priority are greyed although components exist; no Joint Origins / Canvases filters; no Invert Selection | Medium | S |
-| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
+| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x) (parity-checklist.md, BROWSER) | Medium | M |
 | 9 | G-13 | components | No Mirror of components (also patterns.md) | Medium | M |
 | 10 | G-14 | components | A copy's nested components are flattened | Medium | M |
 | 11 | G-15 | components | Deleting the original freezes its copies | Medium | M |
 | 12 | G-16 | components | No paste between designs | Medium | M |
 | 16 | G-20 | drawings | No Arrange Dimensions | Medium | M |
 | 18 | G-22 | insert-export | An inserted design's own components come in flat | Medium | M |
-| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x); a sketch lacks Redefine Sketch Plane (parity-checklist.md, BROWSER) | Medium | M |
+| 19 | G-23 | browser | Right-click menus of bodies and components lack Create Selection Set and Cut (Physical Material, Appearance, Remove Appearance Override, Properties, Opacity Control, Selectable/Unselectable, Move/Copy and Texture Map Controls are there since 0.1.0-beta.4.5.x) (parity-checklist.md, BROWSER) | Medium | M |
 | 31 | G-34 | inspect | Analyses other than Zebra refuse mesh bodies (only Zebra is documented for meshes) | Low | S |
 | 32 | G-35 | ui-shell | File menu: no Upload, New Design from File, Save As Latest, New Drawing Template, View submenu (show / hide panels, Reset to Default Layout); ViewCube: no Set Current View as Front / Reset Front | Low | S |
 | 36 | G-88 | selection | Selection Tools: no Select by Size, no Select Boundary; Selection Filters: no Decals | Low | S |
@@ -176,7 +176,7 @@ What the waves already closed, by area (kept from the survey of 2026-10-14; newe
   is non-uniform, this collection cannot contain sketches"); Fission 180 says so in words.
 - **joints, components** (2026-12-22, parity/joints): G-05 a drag moves the whole mechanism
   (`mechanism.py`); G-17 contact stops animations and motion studies too, and nothing jumps through a
-  thin part (`contact.py`); G-29 Create Sketch, CONSTRUCT, Combine and Split Body ask about moved
+  thin part, and parts push each other (Geneva drives, ratchets, cams: `contact.py`); G-29 Create Sketch, CONSTRUCT, Combine and Split Body ask about moved
   components; G-39 the Motion Study graph (built in wave 7; points are dragged now); G-40 Lock /
   Unlock (Animate Joint Relationships: wave 7); G-89 Tangent Relationship (`tangent.py`).
 - **components, configurations, mesh, 3D sketch, drawings** (2026-12-22, each with its report in

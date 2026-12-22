@@ -23,6 +23,7 @@ from . import manufacture_core as core
 from .compat import QtCore, QtWidgets
 from . import layout_items
 from .simulation_dialogs import FocusBack
+from .number_box import NumberBox
 
 OPEN = {"library": None, "editor": None}
 COLUMNS = (
@@ -131,7 +132,7 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         self.fields[key] = box
 
     def _spin(self, form, key, label, value, low=0.0, high=100000.0, decimals=4, suffix=""):
-        box = QtWidgets.QDoubleSpinBox()
+        box = NumberBox()
         box.setObjectName("Fission180CamTool_" + key)
         box.setRange(low, high)
         box.setDecimals(decimals)
@@ -236,11 +237,19 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         self._combo(
             form, "cut_coolant", "Coolant", core.COOLANTS, cutting.get("coolant", "disabled")
         )
+        self._combo(
+            form,
+            "suggest_for",
+            "Values For",
+            [("", "Aluminum and hard woods")]
+            + [(key, row[0]) for key, row in core.STOCK_MATERIALS.items()],
+            "",
+        )
         suggest = QtWidgets.QPushButton("Suggest")
         suggest.setObjectName("Fission180CamToolSuggest")
         suggest.setToolTip(
-            "Starting values for aluminium and hard woods from the tool's size (the usual "
-            "formulas; check your tool maker's table)"
+            "Starting values for that material from the tool's size (the usual formulas; check "
+            "your tool maker's table)"
         )
         suggest.clicked.connect(self._suggest)
         form.addRow(suggest)
@@ -321,6 +330,8 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
         tool["cutting"]["coolant"] = self.fields["cut_coolant"].currentData()
         if tool["type"] == "ball":
             tool["corner_radius"] = tool["diameter"] / 2.0
+        for key in ("preset", "own_cutting"):  # (of the operation it came from)
+            tool.pop(key, None)
         if not tool["name"]:
             tool["name"] = core.tool_size_name(tool)
         return core.tool(tool)
@@ -331,6 +342,9 @@ class ToolEditor(FocusBack, QtWidgets.QDialog):
             data = core.cutting_data(
                 tool["type"], tool["diameter"], tool["flutes"], tool["material"], tool["pitch"]
             )
+            wanted = self.fields["suggest_for"].currentData()
+            if wanted:
+                data = core.preset_data(core.merge(tool, {"cutting": data}), wanted)
             scale = core.MM_PER_IN if tool["unit"] == "in" else 1.0
             for key, _label, _suffix, length in self.CUTTING:
                 self.fields["cut_" + key].setValue(data[key] / scale if length else data[key])

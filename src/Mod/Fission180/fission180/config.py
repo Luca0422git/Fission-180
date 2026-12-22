@@ -171,6 +171,7 @@ SHORTCUTS = {
     "Fission180_FullScreen": "Ctrl+Shift+F",
     "Fission180_RecoverySaveNow": "Ctrl+Shift+S",  # Fusion: write a recovery copy now
     "Fission180_ComputeAll": "Ctrl+B",  # Fusion: Compute All
+    "Fission180_DrawingPrint": "Ctrl+P",  # (in a drawing)
     "Fission180_ScriptsAddIns": "Shift+S",  # Fusion: Scripts and Add-Ins
     # FreeCAD only honours its own Ctrl+Z etc. while its menu bar is visible, and
     # Fission 180 hides the menu bar: without these, undo/redo/save/delete keys did nothing.
