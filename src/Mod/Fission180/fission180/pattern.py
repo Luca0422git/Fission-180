@@ -237,7 +237,7 @@ def _line_of_datum(obj):
     if obj.TypeId == "App::Line":
         base, x, _z = _datum_frame(obj)
         return base, x
-    if obj.TypeId == "Part::DatumLine":
+    if obj.TypeId in ("PartDesign::Line", "Part::DatumLine"):
         # the line through its placement along its Z: exact (its shape is a line 1e100
         # long, whose start lost the point's place: z 7 came back as -4e84)
         base, _x, z = _datum_frame(obj)
@@ -251,8 +251,10 @@ def _line_of_datum(obj):
 
 
 def _plane_of_datum(obj):
-    if obj.TypeId in ("App::Plane", "Part::DatumPlane"):
-        base, _x, z = _datum_frame(obj)  # (a Part datum plane's shape is 1e100 wide)
+    if obj.TypeId in ("App::Plane", "PartDesign::Plane", "Part::DatumPlane"):
+        # (a construction plane's shape is 1e100 wide: the middle of one that is not square to
+        # the axes came out 1e84 off, and the mirrored part with it, 2026-12-22)
+        base, _x, z = _datum_frame(obj)
         return base, z
     faces = obj.Shape.Faces if not obj.Shape.isNull() else []
     if faces:
