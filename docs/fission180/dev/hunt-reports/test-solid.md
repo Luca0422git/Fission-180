@@ -141,7 +141,7 @@ Second round, on `develop` 09528dd1f5 plus this branch:
 [Fission 180] check_waits: fixed waits 0 (allowed 0)
 ```
 
-- Unit: the whole suite once: 14 tests failed. Six were from here and pass now, each run again by itself. The whole suite was
+- Unit: the whole suite once: 14 tests failed. Five were from here and pass now, each run again by itself. The whole suite was
   not run a second time after that. Of the others:
   - the `test_ai_docs_contract` ones: generated pages, to be made again at the merge;
   - `test_edge_kinds` and `test_thread_faces`: fail on `develop` 09528dd1f5 in the same way;
