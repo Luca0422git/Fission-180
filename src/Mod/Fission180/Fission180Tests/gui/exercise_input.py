@@ -288,7 +288,7 @@ def parameter(name, text):
         return
     w.double_click(table.viewport(), table.visualItemRect(table.item(rows[0], 2)).center())
     h.settle()
-    b.key("ctrl+a")
+    b.key("a", "ctrl")
     b.type_text("%s\n" % text)
     h.settle()
 

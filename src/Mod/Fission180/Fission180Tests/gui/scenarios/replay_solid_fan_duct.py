@@ -202,7 +202,8 @@ def e_wall():
     h.check("E a hose of 90 fits", len(top) == 1 and b.near(top[0].BoundBox.XMax, 45, 1e-2), top)
     e.from_above()
     e.section("XZ")
-    h.check("F the section shows half", b.near(e.kept_by_section() / b.volume(), 0.5, 1e-3), e.kept_by_section())
+    h.check("F the section shows half", b.near(e.kept_by_section() / b.volume(), 0.5, 1e-3),
+            (e.kept_by_section(), b.volume()))
     h.shot("section")
     e.ok()
 
