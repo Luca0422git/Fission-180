@@ -39,13 +39,14 @@ No Python list of every triangle is made for a move or a click any more. 4M has 
 | Paint stroke of 10 moves | 10717 -> 1084 | 3139 |
 | Grow / shrink | 2099 -> 195 / 1986 -> 201 | 815 / 717 |
 | Window round a tenth of the view | not done after 8 minutes -> 550 | 1641 |
-| Window round everything | not done -> 884 | @WALL4 |
+| Window round everything | not done -> 884 | not reached |
 | Delete / take the last edit back | 12186 -> 1006 / 9359 -> 1187 | 4042 / 4466 |
 | Smooth the picked faces | 13336 -> 842 | 5392 |
-| Create Face Group | 12771 -> 1648 | over 5.7 GB: stopped |
+| Create Face Group, in Direct Edit | 12771 -> 1648 | over 5.7 GB: stopped |
+| Create Face Group, the command: opens / click / OK | 3214 -> 1394 / 7396 -> 2801 / not measured | 5781 / 7401 / 2160 |
 | Expand to connected faces | 8101 -> 403 | not reached |
-| Erase and Fill opens / first click / second | 3656 -> 1346 / 12810 -> 3394 / 17448 -> 3835 | @ERASE4 |
-| Generate/Combine Face Groups open / first click | 3666 -> 3045 / 2451 -> 1499 | @GROUP4 |
+| Erase and Fill opens / first click / second | 3656 -> 1424 / 12810 -> 2498 / 17448 -> 2772 | 6044 / 11087 / 12772 |
+| Generate/Combine Face Groups open / first click | 3666 -> 3045 / 2451 -> 1499 | 9968 / not reliable (that click may have been a lost one) |
 | Memory at the end | 3339 -> 850 MB | |
 
 ## 3. Steps, Convert Mesh, Cancel
@@ -59,14 +60,34 @@ At 1M. "Stuck" is the longest time the window did not answer (elapsed, on the bu
 | Smooth, preview | 5800, stuck 6.2 s | 1539, stuck 2.2 s | |
 | Repair, preview | 9867, stuck 6.8 s | 7792, stuck 3.4 s | FreeCAD's `removeDuplicatedFacets`, `fixSelfIntersections` |
 | Combine of two such bodies | never finished: 9.5 GB, killed | 13374, stuck 7.5 s; about 4.5 minutes beside the window, Cancel works | the exact combine itself |
-| Convert Mesh, 100k faces | 220.7 s, stuck 180 s | 105.4 s, stuck 115 s, 4.1 GB | OpenCASCADE builds one solid of 100,000 faces in one call |
+| Uniform remesh, preview | 14619 | 2956, stuck 2.4 s | |
 
 - **Combine** looked for touching faces in plain Python every time, even when the exact way had the answer.
-- **Convert Mesh** checks the mesh in the background when its dialog opens, makes each flat face once (it made all of them again
-  each round), and every part can be cancelled: "Cancelled: the mesh was not converted." More than 150,000 flat faces is refused
-  with what to do (Reduce first): a face takes about 32 KB, a million of them more than 30 GB.
 - **What still blocks the window for more than 1 s is FreeCAD's or OpenCASCADE's own compiled code** (the table's last column). It holds
   Python's lock, so no thread helps; Cancel counts between two calls. Only a compiled patch could change it (a 4-hour build).
+
+### Convert Mesh
+
+One window over the whole conversion; Esc in it stops everything ("Stopped: nothing was converted"). Its numbers, a scan's
+cleaning included, are worked out beside the window (`mesh_fit.beside`).
+
+| | Before | After |
+|---|---|---|
+| Free form, 100k triangles (processor) | 220.7 s, stuck 180 s | 57 s, 3.3 GB |
+| Free-form scan, 16,020 triangles (elapsed) | 299 s | 25.5 s |
+| Cancel pressed at 1M | 18 s until it stops | under 4 s |
+| Looking for crossing faces at 1M | 6.1 GB | 2.1 GB (looked at in portions; the same pairs in the same order) |
+| Free form, 1M | out of memory (stopped at 5.7 GB) | refused after 198 s, 2.7 GB: "too many to work with", Reduce first |
+| 4M | the same | refused at once, before anything is read |
+@REDUCED
+
+Refused with what to do: more than 1,000,000 triangles (`MOST_TRIANGLES`), more than 150,000 flat faces (`MOST_FLAT`; a face takes
+about 32 KB, so a million of them over 30 GB).
+
+**The way the refusal names has to work, and did not**: at 4M, Reduce left two faces lying back to back, so the body was not closed
+and Convert Mesh refused it again. They are taken off now (`mesh_core.without_flaps`). And of a free form reduced to 21,742
+triangles the fitting tried to sew 16,443 faces for 13 round ones that were chance (over 4 minutes a try, up to 10 tries); it now
+goes straight to flat faces (`mesh_fit._hardly_round`).
 
 ## 4. Undo, redo, the timeline
 
@@ -84,7 +105,15 @@ Smooth > Scale > Reverse Normal on 1M faces.
 
 Suppress, save and open differ by less than the runs do from each other.
 
-## 5. Memory
+## 5. Bugs met on the way, fixed
+
+- **A quick click on a busy window opened Select Other** or was lost: the timer of the long press fired before the waiting release
+  was read. 18 of 24 clicks lost in the forced test, 0 now (`selection_core.look_again`).
+- The AI's Direct Edit failed on bodies of 5,000 faces and more (`EditState.as_lists`).
+- **Unstitch refused OK** with "This cut would remove the whole body" (since ca5256d382): a surface body left counted as nothing left.
+- Unstitch, and the other SURFACE dialogs, meshed each picked face again from a copy: 14 s -> 2 s to open on a plate with 200 holes.
+
+## 6. Memory
 
 - After closing that design: 2104 -> 900 MB (660 is the empty program). Six rounds of open and close do not grow: there was no
   leak, the C library kept the freed blocks.
@@ -98,13 +127,21 @@ Suppress, save and open differ by less than the runs do from each other.
 | Test | What it bounds | Fails without the change |
 |---|---|---|
 | `test_mesh_fast_core`, scenario `mesh_big_view` | pieces a pick looks into, nothing rebuilt by a new colour | yes (each part switched off in turn) |
-| `test_mesh_near_core`, `test_mesh_direct_paint_work`, scenario `mesh_big_pick` | faces looked at per move; no whole reading of the mesh | see the final report |
-| `test_mesh_big_work_freecad` (27 checks) | steps worked out on Undo/Redo, searches in Combine, faces made in Convert, Cancel in each part, the AI's Direct Edit | yes: 14 of its checks fail or stop on 5a5322a649 |
-| scenario `mesh_big_steps` | a real Esc in each of Convert Mesh's two windows | the second window: new check |
+| `test_mesh_near_core`, `test_mesh_direct_paint_work`, scenario `mesh_big_pick` | faces looked at per move; the mesh read once | yes: 51 readings instead of 1 without the kept one |
+| `test_mesh_big_work_freecad` (43 checks) | steps worked out on Undo/Redo, searches in Combine, faces made in Convert, Cancel in each part, a scan's parts, the AI's Direct Edit | yes: 14 checks fail or stop on 5a5322a649; Erase and Fill's two with its thread taken out |
+| `test_mesh_boolean_core` `Portions` | pairs of faces looked at in one go | the portions are new code |
+| `test_mesh_core` `Flaps` | which faces Reduce takes off | new code |
+| scenario `mesh_big_steps` | a real Esc in Convert Mesh's window | the window over it all is new |
+| scenario `selection_other`, part G | a click on a busy window stays a click | yes |
+| scenario `big_part_dialogs` | Unstitch's OK; picked faces drawn from the view's own triangles | yes, both |
 
 ## Not measured, not done
 
 - **The old code at 4M**, for the mesh tools: at 1M it was already minutes per window, and its Combine took 9.5 GB and was killed.
-- Create Face Group at 4M went over 5.7 GB and was stopped by the bench's own limit: it may need 6 GB or more.
-- Reduce, Remesh, Repair, Smooth, Combine and Convert Mesh at 4M.
+- Create Face Group inside Direct Edit at 4M went over 5.7 GB and was stopped by the bench's own limit: it may need 6 GB or more.
+- Remesh, Repair, Smooth and Combine at 4M.
+- **Erase and Fill with Uniform makes 10 to 20 times more faces than its Density asks** (3,791 erased at 1M: 190,000 new ones). It
+  did so before. A fix changes what saved designs rebuild to, so it needs a version of the step.
+- **Reduce to a Face Count does not reach it on a big mesh**: 20,000 asked at 4M gives 77,000 (FreeCAD's decimation gives up). The same
+  reason for not changing it here.
 - Memory given back on Windows: nothing is done there, on the belief that it returns such blocks by itself.
