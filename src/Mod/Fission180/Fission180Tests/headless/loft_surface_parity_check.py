@@ -170,6 +170,23 @@ def rails_to_a_point():
     d.close()
 
 
+def rails_that_end_along_the_profile():
+    """A circle to one tilted 49 degrees between two arcs, one of which arrives almost in the
+    plane of the second circle: the loft holds on to both rails to the end."""
+    from fission180 import curves
+    from fission180 import surface_geom as geom
+
+    a, b = (V(-6.0478, 0, 0), V(6.0478, 0, 0)), (V(-3.07792, 0, 10.15779), V(14.12097, 0, 29.55593))
+    middle, way = (b[0] + b[1]) * 0.5, b[1] - b[0]
+    second = Part.makeCircle(way.Length / 2, middle, V(way.z, 0, -way.x))
+    rails = []
+    for p, q, side in ((a[0], b[0], -3), (a[1], b[1], 3)):
+        rails.append(curves.Path([Part.Arc(p, (p + q) * 0.5 + V(side, 0, 0), q).toShape()]))
+    made = geom.loft_surface([Part.Wire(Part.makeCircle(6.0478)), Part.Wire(second)], {}, rails)
+    off = max(made.distToShape(Part.Vertex(p))[0] for r in rails for p in r.wire().discretize(40))
+    _print(made.isValid() and off < 5e-3, "rails that end along the profile (%.5f mm off)" % off)
+
+
 def straight_profiles_and_rails():
     """Two straight profiles (not parallel) with two straight rails: the ruled surface between
     the rails, flat to the last digit. It rippled 0.23 mm off it at first."""
@@ -1056,6 +1073,7 @@ CASES = (
     rails_to_a_point,
     one_and_two_rails_that_turn,
     straight_profiles_and_rails,
+    rails_that_end_along_the_profile,
     rails_edit_and_reopen,
     rails_refused,
     closed_with_guides,

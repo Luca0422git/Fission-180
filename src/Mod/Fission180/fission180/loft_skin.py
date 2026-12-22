@@ -586,6 +586,9 @@ def rail_sections(profiles, skin, rails, closed):
             for p in touch[j]
         )
         cuts = [_plane_cuts(rails, i, turn.middle(t), turn.normal(t)) for t in ts] if level else []
+        if level and None not in cuts:
+            more, cuts = _filled(rails, i, turn, ts, cuts)
+            ts = ts if None in cuts else more
         if not level or None in cuts:
             cuts = [[r.lengths[i] + (r.lengths[i + 1] - r.lengths[i]) * t for r in rails] for t in ts]
         for t, places in zip(ts, cuts):
@@ -639,6 +642,28 @@ def _way(profiles, rails, index):
         way += r.tangent(r.lengths[index])
     n = profile.normal if profile.normal is not None else way
     return _tuple(n if n.dot(way) >= 0 else n * -1.0)
+
+
+def _filled(rails, i, turn, ts, cuts):
+    """More sections where a rail runs a long way between two of them (its end lies almost along
+    the profile's plane): the loft left the rail by 0.14 mm there."""
+    ends = [r.lengths[i] for r in rails], [r.lengths[i + 1] for r in rails]
+    most = [2.0 * (b - a) / (len(ts) + 1) for a, b in zip(*ends)]
+    ts, rows = [0.0] + list(ts) + [1.0], [ends[0]] + list(cuts) + [ends[1]]
+    k = 0
+    while k < len(ts) - 1 and len(ts) < 2 * MAX_STATIONS:
+        wide = any(b - a > m for a, b, m in zip(rows[k], rows[k + 1], most))
+        if not wide:
+            k += 1
+            continue
+        if ts[k + 1] - ts[k] < 1e-3:  # (the planes cross the rail twice there: no plane stands
+            return ts[1:-1], [None]  # between, so the sections go by the rails' lengths)
+        t = (ts[k] + ts[k + 1]) / 2.0
+        ts.insert(k + 1, t)
+        rows.insert(k + 1, _plane_cuts(rails, i, turn.middle(t), turn.normal(t)))
+        if rows[k + 1] is None:
+            break
+    return ts[1:-1], rows[1:-1] if k >= len(ts) - 1 else [None]
 
 
 def _plane_cuts(rails, i, middle, normal):
