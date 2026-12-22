@@ -5,6 +5,17 @@ An AI app making solid parts from what a person really gives it, through the rea
 
 ## Next
 
+Round 2 (from the parent session, 2026-12-22):
+
+- [ ] 1. Outlines the AI draws (polyline, segments, other free forms) end fully defined: constraints for what
+  is plainly meant, named dimensions, parameters taken; never over-constrained, nothing moved; an option to
+  leave a sketch free. Measure on the eight parts and their 24 requests.
+- [ ] 2. Five harder parts from pictures or drawings: turned with grooves and thread; casting with draft and
+  fillets; compound angle; two not quite equal halves; text and slots on a curve.
+- [ ] 3. Habit mistakes: wrong "top" face, sketch side on Front / Right, cut the wrong way, inches.
+
+Round 1:
+
 - [x] Eight parts made, rebuilt and changed, on the code as it was and again on the fixed code.
 - [x] The general causes fixed, each with a check (`Fission180Tests/headless/ai_solid_check.py`, 138
   checks in 9 s, volumes worked out by hand; `unit/test_ai_solid_freecad.py` runs it).
