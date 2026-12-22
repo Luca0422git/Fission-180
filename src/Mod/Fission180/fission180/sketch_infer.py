@@ -1416,7 +1416,16 @@ class Inference:
                 # than a fifth of the grid's spacing never lies between click and point)
                 hit = core.nearest_vertex(at[step], verts, 12.0 * px)
                 if hit is not None:
-                    exact.append((hit[0], hit[1]))
+                    placed = hit[1]
+                    off = core.dist(at[step], placed)
+                    if step == 0 and (record.get("sure") or [False])[0] and 1e-4 < off <= 1.5 * px:
+                        # FreeCAD's solver, given its own Vertical on the new line, once in a
+                        # while moves the line's start (and the line before) to its end: a
+                        # corner on a grid crossing ended a hair beside it (2026-12-22). A
+                        # point stays where it was clicked; the end follows.
+                        placed = start_exact = at[step]
+                        moved = True
+                    exact.append((hit[0], placed))
             if result is None or not px:
                 continue
             hit = core.nearest_vertex(result.point, verts, 1.5 * px)

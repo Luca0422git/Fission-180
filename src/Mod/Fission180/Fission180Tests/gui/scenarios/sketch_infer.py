@@ -26,6 +26,7 @@ G  A typed length wins over a guide: L, click, type 25, then point near a hovere
    point's guide: no guide shows (the line would not end on it), Enter: a 25 mm line,
    no alignment constraint.
 F  The same guide on a sketch on the XZ plane (turned and placed in 3D).
+H  FreeCAD's solver moved a new line's start instead of its end: the start goes back.
 """
 
 import math
@@ -740,6 +741,54 @@ def g_check():
     )
 
 
+# == H: FreeCAD's solver moved the line's start =========================================
+def h_start_moved():
+    """Once in a while FreeCAD's own Vertical moves a new line's start onto its end, not the end
+    onto its start (the Fire Piston's rod, 1 run in 5: both corners 0.01 mm beside the grid
+    crossing that was clicked). Made here as FreeCAD leaves it: the start goes back."""
+    import Part
+    import Sketcher
+
+    from fission180 import sketch_infer_core as core
+
+    sk, infer = s["sk"], session().infer
+    for off in (0.0098, -0.0098):
+        n = sk.GeometryCount
+        x = 300.0 + off
+        sk.addGeometry(Part.LineSegment(V(x, 40, 0), V(x, 20, 0)), False)
+        sk.addConstraint(Sketcher.Constraint("Vertical", n))
+        sk.solve()
+        end = core.Result((300.0, 20.0), kind=core.VERTICAL, direction=(0.0, -1.0))
+        end.start = (300.0, 40.0)
+        kind, infer.kind = infer.kind, "line"
+        try:
+            infer._apply_shape(
+                [n],
+                sk.Geometry,
+                {
+                    "points": [(None, 0.17), (end, 0.17)],
+                    "at": [(300.0, 40.0), (300.0, 20.0)],
+                    "sure": [True, True],
+                    "before": infer_snapshot(sk),
+                },
+            )
+        finally:
+            infer.kind = kind
+        line = sk.Geometry[n]
+        got = (line.StartPoint.x, line.StartPoint.y, line.EndPoint.x, line.EndPoint.y)
+        h.check(
+            "H the line stands where it was clicked (%g off)" % off,
+            all(abs(a - b) < 1e-6 for a, b in zip(got, (300, 40, 300, 20))),
+            got,
+        )
+
+
+def infer_snapshot(sk):
+    from fission180 import sketch_infer
+
+    return sketch_infer._snapshot(sk)
+
+
 # == F: a sketch on the XZ plane (turned and placed in 3D) ==============================
 def f_finish():
     h.ribbon("Finish Sketch")
@@ -887,6 +936,7 @@ h.run(
             g_near_guide,
             g_enter,
             g_check,
+            h_start_moved,
             finish,
             f_finish,
             f_create,
