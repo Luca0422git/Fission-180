@@ -222,6 +222,10 @@ GOALS = (
     ("repeat around a circle, bolt circle, polar array", ("circular_pattern",)),
     ("mirror, symmetric copy", ("mirror",)),
     ("taper the sides, draft angle for moulding", ("draft",)),
+    ("make a hole bigger, holes larger, enlarge, widen, holes too small or tight",
+     ("press_pull", "edit_step", "set_sketch_dimension", "set_model_parameter")),
+    ("turn together, parts that move as one, fixed to each other, held together",
+     ("rigid_group", "motion_link", "joint")),
     ("make it bigger or smaller, resize, scale", ("set_model_parameter", "edit_step", "scale")),
     ("change a size, change a dimension, make it longer, change a parameter",
      ("set_model_parameter", "edit_step", "set_parameter", "set_sketch_dimension")),
@@ -415,7 +419,10 @@ def find_tools(query, tools, limit=10):
             if name in tools:
                 scores[name] = max(scores.get(name, 0.0), top) + 2.0 - 0.3 * rank
     ranked = sorted(scores.items(), key=lambda item: (-item[1], item[0]))
-    return [(name, round(score, 2)) for name, score in ranked[:limit] if score >= 0.5]
+    # (a tool with one word of the question somewhere in its text is no answer to it: "make the
+    # screw holes bigger" also listed inspect_mesh and scale, blind round 2)
+    least = max(0.5, 0.4 * ranked[0][1]) if ranked else 0.0
+    return [(name, round(score, 2)) for name, score in ranked[:limit] if score >= least]
 
 
 # -- cost -------------------------------------------------------------------------------------
@@ -1061,10 +1068,21 @@ _HOLDS_A_PIPE = re.compile(
 )
 
 
+_FILLER = frozenset(
+    "would like something somebody have has had needs put puts about ten one two three four five "
+    "six seven eight nine twelve could should will there then they them from into onto very "
+    "small big large little normal nice good simple thing things later only just also and but "
+    "long wide high thick deep resize change want need make design create draw mine our your "
+    "each every exactly edges walls parameters size sizes".split()
+)
+
+
 def _query_words(text):
-    """The request's words for examples_search (numbers and filler dropped)."""
-    words = [w for w in re.findall(r"[a-z]+", text) if w not in _STOP and len(w) > 2]
-    return " ".join(words[:8]) or "part"
+    """The request's words for examples_search (numbers and filler dropped: "would like
+    something desk put pens about ten" found nothing, blind round 2)."""
+    words = [w for w in re.findall(r"[a-z]+", text) if len(w) > 2]
+    words = [w for w in dict.fromkeys(words) if w not in _STOP and w not in _FILLER]
+    return " ".join(words[:5]) or "part"
 
 
 def _route_wish(text, facts, target):
@@ -1090,6 +1108,7 @@ def _route_wish(text, facts, target):
 
 def _route_new_part(text, facts, target):
     thing = everyday.thing(text)
+    sized = main_sizes_given(text)
     if thing and thing[2]:
         steps = [_step("docs_read", "a tested recipe of one like it", {"path": thing[2]})]
     else:
@@ -1098,7 +1117,7 @@ def _route_new_part(text, facts, target):
                 "examples_search",
                 "a tested recipe of a similar part (its calls work as written)",
                 {"query": _query_words(text)},
-                when="when you do not see yet how to build it" if thing else None,
+                when="when you do not see yet how to build it" if thing or sized else None,
             )
         ]
     steps += _new_design_step(facts)
@@ -1151,7 +1170,8 @@ def _route_new_part(text, facts, target):
     steps.append(
         _step(
             "hole",
-            "holes as holes (not cut circles): they stay holes in drawings and CAM",
+            "holes as holes, not cut circles: one sketch with a circle (or a point) at every "
+            "centre, one call for all of them; the hole's own diameter counts",
             when=None if holes else "when it has holes",
         )
     )
@@ -1165,9 +1185,7 @@ def _route_new_part(text, facts, target):
         "evenly",
         "spaced",
         "repeat*",
-        "\\d+ holes",
         "several",
-        "every",
     )
     steps.append(
         _step(
@@ -1204,10 +1222,13 @@ def _route_new_part(text, facts, target):
         "workspace": "design",
         "tab": "solid",
         "steps": steps,
-        "questions": ["purpose"] if thing else ["main_sizes", "purpose", "units", "material"],
+        # (all sizes said: how a plate is made changes no step of this route, blind round 2)
+        "questions": (
+            [] if sized else ["purpose"] if thing else ["main_sizes", "purpose", "units", "material"]
+        ),
         # (a size the request says is not asked again)
         "asks": [a for a in (thing[1] if thing else [])
-                 if a[0] not in ("inside", "size", "across") or not main_sizes_given(text)],
+                 if a[0] not in ("inside", "size", "across") or not sized],
         "defaults": {"material": "PLA (3D printed) or aluminium 6061 (machined)"},
         "avoid": [AVOID_REPEATS, AVOID_NUMBERS],
         "size": {},
@@ -1631,6 +1652,38 @@ def _route_sheet(text, facts, target):
     }
 
 
+_POSTS = r"\b(?:posts?|standoffs?|stand offs?|pillars?|boss(?:es)?)\b"
+_POSTS_AT = re.compile(
+    r"\b(?:in )?from (?:the|each|both|its|every) (?:edge|corner|side|wall|middle)|\bapart\b|"
+    r"\bspac(?:ing|ed)\b|\bcent(?:re|er)s? at\b|%s\s?x\s?%s (?:apart|pattern|grid)" % (_NUMBER, _NUMBER)
+)
+
+
+def _posts_open(text):
+    """The question where the posts stand, when the request names posts and no place ("near each
+    corner": the plan said that no question was open, blind round 2)."""
+    if not re.search(_POSTS, text) or _POSTS_AT.search(text):
+        return []
+    thick = "" if re.search(_POSTS + r"[^.]{0,30}" + _NUMBER + r"\s?(?:mm )?(?:thick|across|wide)", text) \
+        else ", how thick are they"
+    return [
+        (
+            "posts",
+            "Where do the posts stand (from the outside edges to their middle)%s, and how far do "
+            "they reach?" % thick,
+            "clear of the walls, twice the screw hole's size across, short of what has to fit under",
+        )
+    ]
+
+
+def _plastic_open(text):
+    """Which plastic, when the request says only "plastic"."""
+    named = [w for w in MATERIAL_WORDS if w != "plastic"]
+    if not has(text, "plastic") or has(text, *named):
+        return []
+    return [("plastic", "Which plastic?", "ABS")]
+
+
 def _route_plastic(text, facts, target):
     fresh = _starts_new(text)
     solid = None if fresh else _target_or(facts, target, "solid")
@@ -1739,6 +1792,7 @@ def _route_plastic(text, facts, target):
         "tab": "plastic",
         "steps": steps,
         "questions": ["walls", "material"] + ([] if solid else ["main_sizes"]),
+        "asks": _posts_open(text) + _plastic_open(text),
         "defaults": {"material": "ABS"},
         "avoid": [AVOID_REPEATS],
         "size": {"faces": (solid or {}).get("faces") or 0},
@@ -1968,6 +2022,12 @@ def _file_first(steps):
     steps.insert(0, _step("new_design", "for it, unless it belongs in the open design"))
 
 
+_TURNS_ALONG = re.compile(
+    r"\b(?:turns?|rotates?|spins?|moves?|goes?)(?: \S+){0,4}? (?:together|along|with it|with them|as one)\b|"
+    r"\b(?:turn|rotate|spin) with\b|\bturn the \S+ the \S+(?: \S+){0,6}? turn"
+)
+
+
 def _route_assembly(text, facts, target):
     fresh = _starts_new(text)
     components = 0 if fresh else (facts or {}).get("components") or 0
@@ -1983,6 +2043,18 @@ def _route_assembly(text, facts, target):
             _step("create_sketch", "the part's outline"),
             _step("extrude", "the part's body (or revolve, gear, primitive...)"),
         ]
+    if has(text, *_HOLES):
+        bigger = solids and has(text, "bigger", "larger", "wider", "small", "enlarge", "instead of")
+        steps.append(
+            _step("press_pull", "a hole's round face changes its size: a negative distance is wider")
+            if bigger
+            else _step("hole", "the holes, in each part")
+        )
+    if _TURNS_ALONG.search(text):
+        steps.append(
+            _step("rigid_group", "the parts that turn or move as one, held to each other: then one "
+                  "joint moves them all")  # fmt: skip
+        )
     steps += [
         _step("ground", "the part that stays still"),
         _step(
@@ -1991,7 +2063,7 @@ def _route_assembly(text, facts, target):
             "(limits)"
             + (": the parts are modelled in place; joint brings two together" if fresh else ""),
         ),
-        _step("drive_joint", "move it to check the motion"),
+        _step("drive_joint", "move it to check the motion (interference: also on the way)"),
         _step("interference", "parts that collide"),
     ]
     return {

@@ -116,7 +116,7 @@ GEOMETRY_HELP = (
     "corners), center_rect [cx, cy, width, height], circle [cx, cy, radius], polyline "
     "[[x, y], ...] (at least 3 corners, always closed), polygon {center: [x, y], radius, sides, "
     "rotation} (a regular polygon with its corners on that radius; rotation in degrees), slot "
-    "[x1, y1, x2, y2, width] (a straight slot between two centre points), line [x0, y0, x1, y1] "
+    "[x1, y1, x2, y2, width] (a straight slot; the two points are the middles of its round ends), line [x0, y0, x1, y1] "
     "(one open line: it makes no area). Optional name: dimensions <name>.width, <name>.height, "
     "<name>.x, <name>.y (rectangles) or <name>.diameter, <name>.x, <name>.y (circles). Shapes "
     "inside each other make separate areas (a circle inside a rectangle makes a ring area and "

@@ -286,6 +286,8 @@ def _target(doc, facts, ident, host):
     rows = list(facts.get("meshes") or []) + list(facts.get("solids") or [])
     if ident:
         low = ident.strip().lower()
+        if doc is not None and low in (doc.Name.lower(), doc.Label.lower()):
+            return rows[0] if len(rows) == 1 else None  # (the open design itself)
         for row in rows:
             if low in (row["id"].lower(), (row.get("label") or "").lower()):
                 return row

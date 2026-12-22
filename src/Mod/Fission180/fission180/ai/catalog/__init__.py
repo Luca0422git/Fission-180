@@ -24,6 +24,7 @@ imports it).
 """
 
 import copy
+import re
 
 from .. import approach_core
 from . import kit, registry, spellings  # noqa: F401  (spellings: arguments as they are meant)
@@ -627,8 +628,9 @@ def tool_help(name):
     args = entry["input_schema"].get("properties") or {}
     needed = entry["input_schema"].get("required") or []
     lines = ["%s (%s): %s" % (name, entry["ribbon"], entry["description"]), "", "Arguments:"]
-    if any(kit.LENGTH_TEXT.strip() in (spec.get("description") or "") for spec in args.values()):
-        lines[-1] = "Arguments (%s):" % kit.LENGTH_ONCE.rstrip(".")
+    lengths = any(kit.LENGTH_TEXT in str(s.get("description")) for s in args.values())
+    if lengths and kit.UNITS not in entry["description"]:
+        lines[0] += " " + kit.UNITS
     for key, spec in args.items():
         text = kit.without_unit_text(spec.get("description"))
         kind = spec.get("type", "")
@@ -648,6 +650,33 @@ def tool_help(name):
     if entry["examples"]:
         lines += ["", "Examples:"]
         lines += ["  %s  (%s)" % (json.dumps(e["arguments"]), e["note"]) for e in entry["examples"]]
+    page = "\n".join(lines).replace(kit.LENGTH_TEXT, "")
+    for block in (kit.GEOMETRY_HELP, kit.MORE_GEOMETRY_HELP):  # (its pieces are no sentences)
+        first, found, rest = page.partition(block)
+        page = first + found + rest.replace(block, "The shapes are described above.")
+    return _said_once(page)
+
+
+_SENTENCE = re.compile(r"(?<=[.])[ ]+(?=[A-Z\[])")
+
+
+def _said_once(page):
+    """The page without the sentences it has said before: the units on every argument, the
+    shapes of a sketch in its description and again at geometry (blind round 2)."""
+    seen, lines = set(), []
+    for line in page.split("\n"):
+        kept, dropped = [], 0
+        for sentence in _SENTENCE.split(line):
+            known = sentence.strip()
+            if len(known) >= 12 and known in seen:
+                dropped += len(known)
+                if not kept or kept[-1] != "(as above)":
+                    kept.append("(as above)")
+                continue
+            seen.add(known)
+            kept.append(sentence)
+        # (an example stays whole; so does a short text, "[x, y, z] in design coordinates (mm)")
+        lines.append(" ".join(kept) if dropped >= 60 and not line.startswith("  {") else line)
     return "\n".join(lines)
 
 

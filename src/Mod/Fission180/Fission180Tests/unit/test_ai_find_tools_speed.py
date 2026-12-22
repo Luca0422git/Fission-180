@@ -82,6 +82,8 @@ class FindToolsSpeed(unittest.TestCase):
         for limit in (3, 10):
             for query in queries:
                 want = old_find_tools(query, TOOLS, limit)
+                if want:  # (since blind round 2 far worse ones than the best are left out)
+                    want = [row for row in want if row[1] >= 0.4 * want[0][1] - 0.006]
                 self.assertEqual(A.find_tools(query, TOOLS, limit), want, query)
                 hits += bool(want)
         self.assertGreater(hits, 300)

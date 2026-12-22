@@ -344,7 +344,173 @@ def bought_part():
         naming.FORCE = None
 
 
-CASES = (out_of_date, new_sketch, used_up_body, steps_together, where_files_go, bought_part)
+# -- blind round 2 ----------------------------------------------------------------------------
+def box_and_lid():
+    """A box and its lid as two components, sizes from parameters, hinged as built at the back."""
+    new()
+    do("set_parameter", parameters={"L": 60, "W": 40, "H": 20})
+    do("new_component", label="Box")
+    do("create_sketch", plane="XY", name="BO", geometry=[{"rect": [0, 0, "L", "W"]}])
+    do("extrude", profile="BO", distance="H", operation="new_body", name="Box body")
+    do("new_component", label="Lid")
+    do("create_sketch", plane="XY", offset="H", name="LO", geometry=[{"rect": [0, 0, "L", "W"]}])
+    do("extrude", profile="LO", distance=3, operation="new_body", name="Lid body")
+    edge = {"parallel": [1, 0, 0], "count": 1,
+            "at": [{"axis": "y", "value": "max"}, {"axis": "z", "value": "max"}]}  # fmt: skip
+    return do("as_built_joint", type="revolute", components=["Lid", "Box"],
+              position={"component": "Box", "edge": edge, "snap": "midpoint"})  # fmt: skip
+
+
+def _lid():
+    """The lowest corner of the lid's box, in the design."""
+    part = [o for o in App.ActiveDocument.Objects if o.Label == "Lid"][0]
+    from fission180 import joints
+
+    box = joints.part_shape(part).BoundBox
+    return [round(v, 2) + 0.0 for v in (box.XMin, box.YMin, box.ZMin)]
+
+
+def open_lid():
+    """A box made bigger with its lid open closes where it was modelled, and keeps its angle."""
+    said = box_and_lid()
+    _print("A positive angle turns Lid" in said, "which way a positive angle turns", said)
+    do("drive_joint", joint="Joint", angle=90)
+    do("set_parameter", parameters={"L": 100, "W": 70, "H": 35})
+    row = data(do("get_step", step="Joint"))["definition"]
+    _print(abs(row.get("angle", 0) - 90) < 0.01, "a resize leaves the lid's angle", row)
+    do("drive_joint", joint="Joint", angle=0)
+    _print(_lid() == [0, 0, 35], "the lid closes on the bigger box", _lid())
+
+
+def as_built_flip():
+    """What get_step offers of an as-built joint, edit_joint and edit_step take; what they do not
+    take it does not offer. Flip: the parts stay, a positive angle goes the other way."""
+    said = box_and_lid()
+    up = "goes towards +Z" in said
+    offered = data(do("get_step", step="Joint")).get("edit_step_sets")
+    _print(offered == ["limits", "flip"], "what an as-built joint's edit takes", offered)
+    ok, text = call("edit_step", step="Joint", set={"flip": True})
+    _print(ok and _lid() == [0, 0, 20], "flip of an as-built joint, the lid stays", text)
+    _print("towards %sZ" % ("-" if up else "+") in text, "it turns the other way then", text)
+    do("drive_joint", joint="Joint", angle=30)
+    low = _lid()[2]
+    _print((low < 19) == up, "and it does turn the other way", low)
+    ok, text = call("edit_joint", joint="Joint", offset=[0, 0, 5])
+    _print(not ok and "no offset" in text, "an as-built joint has no offset", text)
+
+
+def on_the_way():
+    """Two parts clear at both ends of a move and through each other in the middle."""
+    new()
+    for label, rect in (("Post", [20, -2, 24, 2]), ("Arm", [0, -2, 30, 2])):
+        do("new_component", label=label)
+        do("create_sketch", plane="XY", name=label + "S", geometry=[{"rect": rect}])
+        do("extrude", profile=label + "S", distance=5, operation="new_body", name=label + " body")
+    do("as_built_joint", type="revolute", components=["Arm", "Post"], position={
+        "component": "Arm", "snap": "midpoint", "edge": {"parallel": [0, 0, 1], "count": 1, "at": [
+            {"axis": "x", "value": "min"}, {"axis": "y", "value": "min"}]}})  # fmt: skip
+    do("drive_joint", joint="Joint", angle=-90)
+    said = do("drive_joint", joint="Joint", angle=90, interference=True)
+    _print("Warning: on the way" in said and "Post" in said, "the middle of the way", said)
+
+
+def takes_what_it_offers():
+    """Every name get_step says edit_step sets, edit_step knows."""
+    from fission180.ai.actions import timeline_actions
+
+    new()
+    plate()
+    do("create_sketch", plane="XY", name="Round", geometry=[{"circle": [40, 30, 5], "name": "c"}])
+    do("extrude", profile="Round", distance=30, operation="cut", name="Bore")
+    doc, seen = App.ActiveDocument, 0
+    for row in data(do("get_timeline"))["steps"]:
+        info = data(do("get_step", step=row["id"]))
+        for key in info.get("edit_step_sets") or []:
+            seen += 1
+            obj = doc.getObject(row["id"])
+            try:
+                timeline_actions._checked_changes(obj, info["kind"], {key: 1})
+            except Exception as exc:
+                _print("does not" not in str(exc), "%s: %s is taken" % (info["kind"], key), exc)
+    _print(seen > 10, "steps say what edit_step sets", seen)
+    do("extrude", profile="Outline", distance=5, operation="new_body", name="Second")
+    second = [o.Name for o in doc.Objects if o.Label == "Second"][0]
+    ok, text = call("edit_step", step="Extrude2", set={"bodies": [second]})
+    _print(ok, "edit_step takes an extrude's bodies", text)
+    new_id = re.search(r"its id is now '(\w+)'", text)
+    _print(new_id, "and says the id it has now", text)
+    got = data(do("get_step", step=new_id.group(1)))["definition"]["options"]["bodies"]
+    _print(got == [second], "and the cut goes into that one", got)
+
+
+def start_offset():
+    """An extrude's start offset follows its parameter, made and edited so."""
+    new()
+    do("set_parameter", name="gap", value=7)
+    do("create_sketch", plane="XY", name="A", geometry=[{"rect": [0, 0, 20, 20]}])
+    said = do("extrude", profile="A", distance=5, start="offset", start_offset="gap * 2")
+    _print("NOT following" not in said, "a start offset with a formula", said)
+    said = do("set_parameter", name="gap", value=9)
+    _print("from (0, 0, 18)" in said, "it follows its parameter", said)
+    said = do("edit_step", step="Extrude1", set={"start_offset": "gap * 3"})
+    said = do("set_parameter", name="gap", value=4)
+    _print("from (0, 0, 12)" in said, "and an edited one", said)
+    do("edit_step", step="Extrude1", set={"start_offset": 6})
+    said = do("set_parameter", name="gap", value=5)
+    row = data(do("get_step", step="Extrude1"))["definition"]["options"]
+    _print(row["start_offset"] == 6, "a plain number does not follow any more", row)
+
+
+def cut_through_two():
+    """A cut that goes into a second body says so."""
+    new()
+    do("create_sketch", plane="XY", name="Low", geometry=[{"rect": [0, 0, 20, 20]}])
+    do("extrude", profile="Low", distance=10, name="Base")
+    do("create_sketch", plane="XY", offset=10, name="Up", geometry=[{"rect": [0, 0, 20, 20]}])
+    do("extrude", profile="Up", distance=5, operation="new_body", name="Top")
+    do("create_sketch", plane="XY", name="H", geometry=[{"circle": [10, 10, 3]}])
+    said = do("extrude", profile="H", distance=20, operation="cut", name="Bore")
+    told = re.search(r"It also cut (\w+)", said)
+    _print(told and told.group(1) in ("Base", "Top"), "a cut that also cut a second body", said)
+
+
+def moved_inside():
+    """A hole moved with a number of its sketch: the answer says it moved."""
+    new()
+    do("create_sketch", plane="XY", name="O", geometry=[{"rect": [0, 0, 60, 40]}])
+    do("extrude", profile="O", distance=10, name="Plate")
+    do("create_sketch", plane="XY", name="H", geometry=[{"circle": [30, 30, 4], "name": "middle"}])
+    do("extrude", profile="H", distance=10, operation="cut", name="Bore")
+    said = do("set_model_parameter", step="Sketch2", label="middle.y", value=20)
+    _print("Bore moved [0, -10, 0] mm" in said, "a hole moved: set_model_parameter", said)
+    said = do("set_sketch_dimension", sketch="Sketch2", constraint="middle.x", value=20)
+    _print("Bore moved [-10, 0, 0] mm" in said, "a hole moved: set_sketch_dimension", said)
+    said = do("set_sketch_dimension", sketch="Sketch2", constraint="middle.x", value=20)
+    _print("moved" not in said, "the same number again moves nothing", said)
+    said = do("query_geometry", of="Plate", refs=False, select={"type": "cylinder"})
+    _print("use ref" not in said, "no refs asked, none spoken of", said)
+
+
+def current_step():
+    """The step before a failed one is current: no banner on a query about it."""
+    new()
+    plate()
+    do("create_sketch", plane="XY", name="H", geometry=[{"circle": [40, 30, 4], "name": "m"}])
+    do("extrude", profile="H", distance=15, operation="cut", name="Bore")
+    do("set_parameter", name="Width", value=15)  # (its corners of 10 mm no longer fit)
+    red = [r for r in data(do("get_timeline"))["steps"] if r.get("status") == "error"]
+    _print(red and red[0]["id"] == "Fillet1", "the fillet failed", red)
+    said = do("query_geometry", of="Extrude1", select={"type": "plane"})
+    _print("OUT OF DATE" not in said, "the step before the failed one is current", said[:200])
+    said = do("query_geometry", select={"type": "plane"})
+    _print("OUT OF DATE" in said, "the body is not", said[:200])
+
+
+CASES = (
+    out_of_date, new_sketch, used_up_body, steps_together, where_files_go, bought_part,
+    open_lid, as_built_flip, on_the_way, takes_what_it_offers, start_offset, cut_through_two,
+    moved_inside, current_step,
+)  # fmt: skip
 
 
 def main():
