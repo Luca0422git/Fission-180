@@ -655,7 +655,7 @@ def solid_from_mesh(mesh, method="Prismatic", tolerance=None, fit=None):
             return fitted
     try:
         solid = _solid_from_regions(mesh, method != "Faceted", tolerance)
-    except _Stopped:
+    except (_Stopped, _TooManyFaces):
         raise
     except Exception as exc:  # (never a wrong body: the old way instead, said in the log)
         solid = None
@@ -810,26 +810,29 @@ class _NotFlat(ValueError):
         self.facets = facets
 
 
+MOST_FLAT = 150000  # flat faces of one solid: 100,000 take 4 GB of memory and minutes to show
+TOO_MANY_FACES = (
+    "The solid would have %s flat faces, too many to work with. Give the mesh fewer faces first "
+    "(MESH tab > Reduce or Remesh), then convert it."
+)
+
+
+def _not_too_many(count):
+    if count > MOST_FLAT:
+        raise _TooManyFaces(TOO_MANY_FACES % format(count, ","))
+
+
+class _TooManyFaces(InsertError):
+    pass
+
+
 def _solid_from_regions(mesh, prismatic, tolerance):
-    """_solid_from_faces; regions that are flat within the tolerance but not flat enough for
-    OpenCASCADE stay triangles. (One such region of a fine ball sent the whole mesh to the
-    sewing: 26 s for 19,800 triangles.)"""
-    apart = set()
-    for _ in range(4):
-        try:
-            return _solid_from_faces(mesh, prismatic, tolerance, apart)
-        except _NotFlat as exc:
-            apart |= exc.facets
-    raise ValueError("the regions are not flat enough")
-
-
-def _solid_from_faces(mesh, prismatic, tolerance, apart):
     """The solid of mesh_convert_core.faces: one OpenCASCADE vertex per mesh point and one
     edge per outline edge, shared by the two faces on it, so the shell is closed as built.
-    Raises when it is not (the caller sews instead)."""
-    import FreeCAD as App
-    import Part
-
+    Raises when it is not (the caller sews instead). Regions that are flat within the tolerance
+    but not flat enough for OpenCASCADE stay triangles (one such region of a fine ball sent the
+    whole mesh to the sewing: 26 s for 19,800 triangles); the faces already made are used again
+    then (three rounds of 100,000: 113 s)."""
     from . import mesh as mesh_steps
     from . import mesh_convert_core
 
@@ -838,58 +841,69 @@ def _solid_from_faces(mesh, prismatic, tolerance, apart):
         raise ValueError("the mesh is not a closed two-manifold")
     points = list(map(tuple, points.tolist()))
     facets = list(map(tuple, facets.tolist()))
-    found, stats = _long(
-        lambda _report: mesh_convert_core.faces(points, facets, prismatic, tolerance, apart),
-        "finding the flat faces...",
-    )
-    return _long(
-        lambda report: _solid_of_faces(mesh, points, found, stats, report),
-        "building %s flat faces..." % format(len(found), ","),
-        here=True,
-    )
+    apart, made = set(), _Made(points)
+    for _ in range(8):
+        found, stats = _long(
+            lambda _report: mesh_convert_core.faces(points, facets, prismatic, tolerance, apart),
+            "finding the flat faces...",
+        )
+        _not_too_many(len(found))
+        try:
+            return _long(
+                lambda report: _solid_of_faces(mesh, made, found, stats, report),
+                "building %s flat faces..." % format(len(found), ","),
+                here=True,
+            )
+        except _NotFlat as exc:
+            apart |= exc.facets
+    raise ValueError("the regions are not flat enough")
 
 
 REPORT_EVERY = 250  # faces built between two looks at the progress window
 
 
-def _solid_of_faces(mesh, points, found, stats, report):
-    """_solid_from_faces' OpenCASCADE part."""
-    import FreeCAD as App
-    import Part
+class _Made:
+    """The OpenCASCADE vertices, edges and flat faces made so far, each once."""
 
-    vertices = {}
-    edges = {}
+    def __init__(self, points):
+        self.points = points
+        self.vertices, self.edges, self.faces = {}, {}, {}
 
-    def vertex(i):
-        v = vertices.get(i)
+    def vertex(self, i):
+        import FreeCAD as App
+        import Part
+
+        v = self.vertices.get(i)
         if v is None:
-            v = vertices[i] = Part.Vertex(App.Vector(*points[i]))
+            v = self.vertices[i] = Part.Vertex(App.Vector(*self.points[i]))
         return v
 
-    def edge(a, b):
+    def edge(self, a, b):
         """The edge from point a to point b: made once, run the other way by the other face."""
+        import Part
+
         key = (a, b) if a < b else (b, a)
-        e = edges.get(key)
+        e = self.edges.get(key)
         if e is None:
-            e = edges[key] = Part.Edge(vertex(key[0]), vertex(key[1]))
+            e = self.edges[key] = Part.Edge(self.vertex(key[0]), self.vertex(key[1]))
         return e if a < b else e.reversed()
 
-    made = []
-    not_flat = set()
-    for (loops, normal), members in zip(found, stats["members"]):
-        if len(made) % REPORT_EVERY == 0:
-            report(0.8 * len(made) / len(found))
+    def face(self, loops, normal):
+        """The flat face inside the first of `loops`, the others its holes. Raises when they are
+        not flat enough."""
+        import FreeCAD as App
+        import Part
+
+        key = tuple(map(tuple, loops))
+        face = self.faces.get(key)
+        if face is not None:
+            return face
         wires = [
-            Part.Wire([edge(a, b) for a, b in zip(loop, loop[1:] + loop[:1])]) for loop in loops
+            Part.Wire([self.edge(a, b) for a, b in zip(loop, loop[1:] + loop[:1])])
+            for loop in loops
         ]
         if len(wires) == 1:
-            try:
-                face = Part.Face(wires[0])
-            except Exception:
-                if len(members) < 2:
-                    raise
-                not_flat.update(members)
-                continue
+            face = Part.Face(wires[0])
             u0, u1, v0, v1 = face.ParameterRange
             if face.normalAt((u0 + u1) / 2.0, (v0 + v1) / 2.0).dot(App.Vector(*normal)) < 0:
                 face.reverse()
@@ -897,10 +911,28 @@ def _solid_of_faces(mesh, points, found, stats, report):
             # one flat region: its outer loop and the holes in it, wound as seen from outside
             # (outer counter-clockwise about the outward normal, holes clockwise), on a plane
             # facing out: no search for which loop lies in which (a face maker's is slow)
-            plane = Part.Plane(App.Vector(*points[loops[0][0]]), App.Vector(*normal))
+            plane = Part.Plane(App.Vector(*self.points[loops[0][0]]), App.Vector(*normal))
             face = Part.Face(plane, wires[0])
             face = face.cutHoles(wires[1:]) or face
-        made.append(face)
+        self.faces[key] = face
+        return face
+
+
+def _solid_of_faces(mesh, kept, found, stats, report):
+    """_solid_from_regions' OpenCASCADE part."""
+    import Part
+
+    made = []
+    not_flat = set()
+    for n, ((loops, normal), members) in enumerate(zip(found, stats["members"])):
+        if n % REPORT_EVERY == 0:
+            report(0.8 * n / len(found))
+        try:
+            made.append(kept.face(loops, normal))
+        except Exception:
+            if len(loops) > 1 or len(members) < 2:
+                raise
+            not_flat.update(members)
     if not_flat:
         raise _NotFlat(not_flat)
     report(0.8)  # (from here on OpenCASCADE works on the whole solid at once: no Cancel)
@@ -930,6 +962,7 @@ def _sewn_solid(mesh, method, tolerance):
     """The way before wave 8: a face per triangle, sewn, merged (Prismatic)."""
     import Part
 
+    _not_too_many(mesh.CountFacets)
     shape = Part.Shape()
     shape.makeShapeFromMesh(mesh.Topology, tolerance, True)
     if shape.isNull() or not shape.Faces:
@@ -1021,7 +1054,11 @@ class ConvertMeshFeature:
 
         solid.Placement = mesh_steps.global_placement(source).multiply(solid.Placement)
         body = bodies.body_of(obj)
-        obj.Shape = bodies.to_local(solid, body) if body is not None else solid
+        if body is not None and not (
+            solid.Placement.isIdentity() and body.getGlobalPlacement().isIdentity()
+        ):  # (else as it is: the copy of 100,000 faces took 13 s)
+            solid = bodies.to_local(solid, body)
+        obj.Shape = solid
 
     def dumps(self):
         return None
