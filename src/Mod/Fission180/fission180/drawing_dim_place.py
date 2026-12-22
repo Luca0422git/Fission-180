@@ -79,15 +79,13 @@ def follow(dim):
 
 def beside(dim):
     """Where the number of a dimension too short for it goes (12.7 of 0.5 in lay over both extension
-    lines): [(x, y)] on the sheet, the nearer first; [] when it has room, is laid out level (ASME:
-    drawing_settings does it), or is not measured yet."""
+    lines): [(x, y)] on the sheet, the nearer first; [] when it has room, is an upright one laid out
+    level (ASME: drawing_settings puts it beside the line), or is not measured yet."""
     from . import drawing_dims_core, drawing_settings
 
     if dim.Type not in drawing.core.LINEAR_TYPES or not dim.References2D:
         return []
-    page = drawing.page_of(dim)
-    if drawing_settings.level(page):
-        return []
+    level = drawing_settings.level(drawing.page_of(dim))
     p, q = dim.getLinearPoints()  # (from the view's middle, y down)
     way = {"DistanceX": (1.0, 0.0), "DistanceY": (0.0, 1.0)}.get(dim.Type)
     far = (p - q).Length
@@ -95,9 +93,13 @@ def beside(dim):
         return []
     if way is None:
         way = ((q.x - p.x) / far, (p.y - q.y) / far)
+    if level and abs(way[1]) > 1e-6:
+        return []
     at = (drawing._value(dim.X), drawing._value(dim.Y))
     along = at[0] * way[0] + at[1] * way[1]
     wide = drawing.text_width(drawing.dimension_text(dim), drawing_settings.size_of(dim))
+    if level:  # (in its line, between the arrows)
+        wide += 2.0 * drawing_settings.LEVEL_ARROW
     ends = [e.x * way[0] - e.y * way[1] for e in (p, q)]
     x, y = drawing.view_position(dim.References2D[0][0])
     return [

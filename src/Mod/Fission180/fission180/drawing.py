@@ -5447,6 +5447,23 @@ def _dxf_centred(dxf, middle, angle, high, text, layer):
     dxf.text(foot[0], foot[1], high, text, layer, "center", angle)
 
 
+LEVEL_KINK = 4.0  # mm of level line from an upright ASME dimension to its number beside it
+
+
+def _level_aside(a, b, middle, along, wide, high):
+    """How far beside its line the level number of an upright dimension stands that has no room in
+    it (0: it has, or the dimension is no upright one). Measured on the window's sheet."""
+    if abs(along[1]) < 0.7:
+        return 0.0
+    ends = [(p[0] - middle[0]) * along[0] + (p[1] - middle[1]) * along[1] for p in (a, b)]
+    low, top = min(ends), max(ends)
+    if dims_core.text_fits_line(top - low, (low + top) / 2.0, along, wide, high, 3.0):
+        return 0.0
+    aside = wide / 2.0 + LEVEL_KINK + 1.0
+    off = min(abs((middle[0] - p[0]) * along[1] - (middle[1] - p[1]) * along[0]) for p in (a, b))
+    return aside if off > aside else 0.0
+
+
 def _dxf_line_of(dxf, a, b, way, reach, middle, layer):
     """A dimension's line from a to b, on to a text that stands beside it (`reach` mm past the
     text's middle `middle`; less than 0: up to it), its arrows from outside when they have no
@@ -5485,9 +5502,11 @@ def _dxf_level(dxf, dim, origin, middle, high, text):
             n = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
             along = ((b[0] - a[0]) / n, (b[1] - a[1]) / n)
         up = (-along[1], along[0])
+        aside = _level_aside(a, b, (lx, ly), along, text_width(text, high), high)
         spots = []
         for end in (a, b):
             off = (lx - end[0]) * up[0] + (ly - end[1]) * up[1]
+            off -= math.copysign(aside, off)  # (the line stands nearer to the part than its number)
             if abs(off) > 1e-6:
                 past = off + math.copysign(DIM_PAST, off)
                 tip = (end[0] + up[0] * past, end[1] + up[1] * past)
@@ -5499,6 +5518,15 @@ def _dxf_level(dxf, dim, origin, middle, high, text):
             tall / 2.0 / abs(along[1]) if abs(along[1]) > 1e-9 else 1e9,
         )
         low, top = sorted(spots)
+        if aside:
+            side = math.copysign(1.0, (lx - a[0]) * up[0] + (ly - a[1]) * up[1])
+            on = (lx - up[0] * side * aside, ly - up[1] * side * aside)
+            a2, b2 = [(on[0] + along[0] * t, on[1] + along[1] * t) for t in (low, top)]
+            _dxf_line_of(dxf, a2, b2, along, 0.0, on, layer)
+            near = (on[0] + up[0] * side * LEVEL_KINK, on[1] + up[1] * side * LEVEL_KINK)
+            dxf.line(on[0], on[1], near[0], near[1], layer)
+            _dxf_centred(dxf, middle, 0.0, high, text, layer)
+            return True
 
         def stroke(s, e):
             if e - s > 1e-6:

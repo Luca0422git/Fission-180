@@ -7,7 +7,7 @@ The part: a plate 100 x 60 x 4.35 with a hole 8 at (70, 30) and a notch 2.35 wid
 
 1 A number that has no room in its dimension (4.35, 7.4 mm wide at 1:1) stands beside it, not over
   the extension lines; the DXF's line reaches it, its arrows come from outside. In an ASME drawing
-  (level) the DXF puts it beside the line as the sheet does.
+  (level) it stands beside the upright line in the DXF as on the sheet.
 2 The plate 100 -> 140: a leader's, a hole note's and a surface symbol's words go as far as the edge
   they point at; a balloon beside the view stays as far from it. All stay inside the frame.
 3 Three decimals in the drawing's Document Settings: in its hole notes too.
@@ -79,9 +79,16 @@ def short(ai):
             _print(False, "1 %s: 4.35 is there" % name)
             continue
         text, ends = _apart(dim, 1)
-        _print(text[0] > ends[1] or text[1] < ends[0], "1 %s: beside its line" % name, (text, ends))
         lines = [q for line in _ink(dim).lines for q in line]
-        far = min(abs(p[1] - e) for p in lines for e in text)
+        if name == "ISO":
+            aside = text[0] > ends[1] or text[1] < ends[0]
+            far = min(abs(p[1] - e) for p in lines for e in text)
+        else:  # (level beside the upright line, a short level line to it)
+            text = _apart(dim, 0)[0]
+            upright = [p[0] for p, q in _ink(dim).lines if abs(p[0] - q[0]) < 1e-6]
+            aside = all(x < text[0] or x > text[1] for x in upright)
+            far = min(abs(p[0] - e) for p in lines for e in text)
+        _print(aside, "1 %s: beside its line" % name, (text, ends))
         _print(far < 3.0, "1 %s: its line reaches it" % name, far)
         _print(not drawing_check.problems(page), "1 %s: clean" % name, drawing_check.problems(page))
 

@@ -695,17 +695,9 @@ def _make_room(page, views, args, drawn=True):
     base, before = views[0], drawing.scale_of(views[0])
     kinds = [""] + [drawing._get(v, "Fission180Kind", "") or "Right" for v in views[1:]]
     sizes = [_size_model(v) for v in views]
-    margins, first = {}, page.ProjectionType == "First angle"
+    margins = {}
     if args.get("dimensions"):
-        from .. import drawing_auto
-
-        planned = _auto_plan(base, holes=False)["dimensions"]
-        up, side = (
-            drawing_auto.room(sum(1 for d in planned if d["type"] == kind))
-            for kind in ("DistanceX", "DistanceY")
-        )
-        # (ISO: above and to the right; else below and to the left)
-        margins[0] = (0.0, 0.0, side, up) if first else (side, up, 0.0, 0.0)
+        margins = _dimension_margins(views)
     every = [a / float(b) for a, b in drawing_core.SCALES]
     smaller = [s for s in every if s <= before + 1e-9] or [before]
     whole, title = _paper(page)
@@ -735,9 +727,7 @@ def _make_room(page, views, args, drawn=True):
         scales = smaller if margins else every
         plan = pack(scales, table=table, margins=margins, balloons=balloons)
     else:
-        plan = _side_by_side(page, sizes, kinds, margins.get(0, drawing_pack.NONE), smaller)
-        larger = [s for s in smaller if plan is None or s > plan["scale"] + 1e-9]
-        plan = pack(larger, margins=margins, gaps=drawing_pack.GAPS[:1]) or plan
+        plan = pack(smaller, margins=margins)
     if plan is None:
         return said
     changed = abs(plan["scale"] - before) > 1e-12
@@ -753,15 +743,22 @@ def _make_room(page, views, args, drawn=True):
     return said
 
 
-def _side_by_side(page, sizes, kinds, margin, scales):
-    """The block of views in the middle of the free paper, beside the first view's dimensions."""
-    x0, y0, x1, y1 = _area(page)
-    area = (x0 + margin[0], y0 + margin[1], x1 - margin[2], y1 - margin[3])
-    kids = list(zip(kinds[1:], sizes[1:]))
-    plan = aicore.layout_views(sizes[0], kids, page.ProjectionType, area, scales)
-    if not plan["fits"]:
-        return None
-    return {"scale": plan["scale"], "places": [plan["base"]] + plan["children"]}
+def _dimension_margins(views):
+    """{index: (left, bottom, right, top)} mm of paper the automatic dimensions of each view take
+    (the rows of the top view ran off the sheet: only the base view's were counted)."""
+    from .. import drawing_auto
+
+    index, out = {v.Name: i for i, v in enumerate(views)}, {}
+    for view, planned, (up, right) in _dimension_plans(views, holes=False)[0]:
+        rows = [sum(1 for d in planned if d["type"] == t) for t in ("DistanceX", "DistanceY")]
+        high, wide = (drawing_auto.room(n) for n in rows)
+        out[index[view.Name]] = (
+            wide if right < 0 else 0.0,
+            high if up < 0 else 0.0,
+            wide if right > 0 else 0.0,
+            high if up > 0 else 0.0,
+        )
+    return out
 
 
 def _first_look(view, args):
@@ -1022,14 +1019,12 @@ def _inside(ctx, fn, doc):
     return value
 
 
-def _dimension_views(ctx, page, views, change=_change):
-    """Dimension type auto on each view that takes dimensions, no size twice: the sentence
-    for the answer. (The first view gives width and height; the others what it cannot show.)"""
+def _dimension_plans(views, holes=True):
+    """([(view, planned dimensions, the sides they stand on)], [what is left out]) of an automatic
+    drawing, no size twice. holes: with how deep each goes (slow on a part full of them)."""
     from ... import drawing, drawing_core
     from .. import drawing_auto
 
-    doc = page.Document
-    _idle(doc)
     located = {"width": [], "height": [], "depth": []}  # (places in the design, along each)
     base_axes = drawing.axes_of(views[0])
     lines = dict(zip(("width", "height", "depth"), base_axes))
@@ -1062,7 +1057,7 @@ def _dimension_views(ctx, page, views, change=_change):
             [(place - middle) * sign for place in located[way]]
             for way, (middle, sign) in zip((across, up), frame)
         ]
-        found = _auto_plan(view, placed, lined, kind)
+        found = _auto_plan(view, placed, lined, kind, holes)
         shown = _shown_elements(view)  # (seen from the side in the views after it)
         for way, axis in ((across, 0), (up, 1)):
             for value in drawing_auto.round_sides(shown, axis):
@@ -1085,6 +1080,17 @@ def _dimension_views(ctx, page, views, change=_change):
                 ]
         plans.append((view, planned, found["sides"]))
         left += ["%s: %s" % (view.Name, text) for text in found["left"]]
+    return plans, left
+
+
+def _dimension_views(ctx, page, views, change=_change):
+    """Dimension type auto on each view that takes dimensions, no size twice: the sentence
+    for the answer. (The first view gives width and height; the others what it cannot show.)"""
+    from ... import drawing
+
+    doc = page.Document
+    _idle(doc)
+    plans, left = _dimension_plans(views)
 
     def work():
         made = [(view, _make_planned(view, planned)) for view, planned, _sides in plans]
