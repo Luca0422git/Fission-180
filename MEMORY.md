@@ -65,8 +65,15 @@ Luca tested 4.5.2 on a standalone Quest. One helper fixed the radial menu (both 
   watched too (FreeCAD empties a binder's lost pick to ""). And Undo of anything after a cancelled sketch
   command left that sketch out of date, so everything on it was rebuilt (`undo_fast.Ledger.marked`). Tests:
   `headless/picks_renumbered_check.py`, `headless/undo_sketch_check.py`.
-- [ ] **Not explained yet:** replay 13 [slider_made] "the wall is back where it was made" failed once on GitHub
-  (run 50948652430, passed on the second try); not seen again in 160 rounds here. It now prints how far off it was.
+- [x] **Explained and fixed (2026-12-22):** replay 13 [slider_made] "the wall is back where it was made"
+  (3.8188 mm off, about 1 run in 5 on GitHub). Not timing in the solver or the animation: the joint
+  dialog took the lit dot (centre of the drill tip's cone, `Face13`) but noted it on the element
+  FreeCAD's own click had selected (`Edge18`), so the joint's zero stood 1.909 mm off and Minimum +
+  Flip moved the wall by twice that. It needs a pointer that rests where it clicks, on the seam of
+  the cone. `SnapHover.pick_of` (joints_ui) now gives the pick the lit dot belongs to; Align had the
+  same (`locked_pick`), 5 mm off. Test: `scenarios/joints_lit_dot.py` (fails without the fix in
+  As-built Joint, Joint Origin and Align). Also fixed: a limit ticked in mid-preview took the
+  swing's value (`_Limits._toggled`), Esc of a limit drag begun in mid-preview left the part there.
 - [ ] **Release 4.5.3**: CI green on the final commit, then the patch release; then check the release page
   and that `Release` moved.
 - [ ] **Small leftovers of the hunt (known, not urgent):** a two-direction pattern keeps its left-out copies by

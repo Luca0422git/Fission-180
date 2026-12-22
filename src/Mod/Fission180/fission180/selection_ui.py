@@ -1812,8 +1812,15 @@ def _end_listed_press():
     log("Select Other: the list closed; FreeCAD got the release of its press")
 
 
+def listed_choices():
+    """How many rows were chosen in the Select Other list so far: what comes of a press that
+    opened the list is the row's element, not what was under the pointer (joints_ui)."""
+    return _state.get("choices", 0)
+
+
 def _select_row(row, plan):
     try:
+        _state["choices"] = listed_choices() + 1
         el = _Element(row.doc, row.obj, row.sub, row.feature, row.short, row.kind)
         picked = _apply([el], plan, row.doc)
         _state["last"] = {"kind": "other", "plan": plan, "picked": picked, "row": row.label}

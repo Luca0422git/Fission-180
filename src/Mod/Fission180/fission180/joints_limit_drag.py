@@ -384,6 +384,10 @@ class PartDrag:
         self.previous = 0.0
         self.value = None
         self.done = False
+        # (grabbed in the middle of a preview's swing: it goes on from there, and Esc puts it
+        # back where it stood before the preview)
+        drag.panel.stop_animation()
+        self.home = joints.value(joint)
         row = drag.focus
         limits = drag._rows(row[0]) if row is not None else None
         self.row_before = (row, limits.rows[row[1]][1].value()) if limits is not None else None
@@ -433,8 +437,8 @@ class PartDrag:
             if self.row_before is not None:
                 (unit, key), value = self.row_before
                 self.drag._rows(unit).rows[key][1].set_value(value)
-            start = self.start[0] if self.drag.kind == "angle" else self.start[1]
-            self.drag._dragged(start, True)
+            home = self.home[0] if self.drag.kind == "angle" else self.home[1]
+            self.drag._dragged(home, True)
         except Exception as exc:
             warn("joint limits drag: %s" % exc)
 

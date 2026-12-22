@@ -139,11 +139,19 @@ def _snap_hover_class():
             dot = self.dot_for(obj, short)
             return dot["point"] if dot is not None else None
 
-        def locked_pick(self):
-            """(obj, short) of the face Ctrl keeps (or of the hole the pointer is in), or
-            None."""
+        def locked_pick(self, obj=None, short=""):
+            """(obj, short) of the face Ctrl keeps (or of the hole the pointer is in), else of
+            the edge or face the lit dot is on when the click on (`obj`, `short`) came down where
+            it was lit (FreeCAD's own pick of a click can be the edge next to it, and the lit dot
+            was not taken); None for the click's own pick."""
             held = self.held()
-            return (held[0].obj, held[0].element) if held is not None else None
+            if held is not None:
+                return held[0].obj, held[0].element
+            if self.off or self.pick is None or self.hot is None or self.pick.obj is not obj:
+                return None
+            if not short.startswith(("Face", "Edge")) or not self._pressed_where_lit():
+                return None
+            return self.pick.obj, self.pick.element
 
     return AlignSnaps
 
@@ -302,7 +310,7 @@ class AlignPanel(BodyPanel):
     def picked(self, obj, short, point):
         if self.squares is not None and self.squares.took_click():
             return
-        locked = self.snaps.locked_pick() if self.snaps is not None else None
+        locked = self.snaps.locked_pick(obj, short or "") if self.snaps is not None else None
         if locked is not None:  # Ctrl kept a face: the click is on it, at its lit dot
             obj, short = locked
         if self.active == "from":

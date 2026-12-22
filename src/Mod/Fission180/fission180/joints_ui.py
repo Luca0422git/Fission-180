@@ -175,6 +175,7 @@ class SnapHover:
         self.enabled = True
         self.position = None
         self._pressed = None  # where the left button last came down (viewport pixels)
+        self._choices = 0  # selection_ui.listed_choices() then
         self._looked = None  # the pointer's place the lit dot was last chosen for
         self.key = None
         self.pick = None
@@ -220,6 +221,7 @@ class SnapHover:
             if info.get("Button") != "BUTTON1" or info.get("State") != "DOWN":
                 return
             self._pressed = tuple(info.get("Position") or self.position or ()) or None
+            self._choices = _listed_choices()
             if not (self.enabled and self.holding and self.on_click is not None):
                 return
             position = tuple(info.get("Position") or self.position or ())
@@ -539,7 +541,20 @@ class SnapHover:
         "Joint (J) to close the loop ... hovering picks the wrong one"; wave 7, replay-f)."""
         from . import hole_snaps_core
 
+        if self._choices != _listed_choices():
+            return False  # (the press opened the Select Other list: its row was chosen)
         return hole_snaps_core.same_pixel(self._pressed, self._looked)
+
+    def pick_of(self, pick, snap):
+        """The pick `snap` belongs to: the one its dot was lit on when it is the lit dot, not the
+        element FreeCAD selected with the same click. Kept with the other element (the far rim
+        of a hole seen at a slant, its near edge lit), the joint looked for "the centre" of that
+        one from then on: its zero stood elsewhere, and the first limit moved the part there (the
+        Tesla Turbine's side wall went 3.8 mm off after Flip and OK)."""
+        if snap is not None and snap is self.hot and self.pick is not None:
+            if self.pick.element != pick.element:
+                return self.pick
+        return pick
 
     # -- drawing -----------------------------------------------------------------------------------
     def _size(self):
@@ -634,6 +649,15 @@ class SnapHover:
             self.view.getSceneGraph().removeChild(self.root)
         except Exception:
             pass
+
+
+def _listed_choices():
+    try:
+        from . import selection_ui
+
+        return selection_ui.listed_choices()
+    except Exception:
+        return 0
 
 
 def _same_hole(a, b):
@@ -1015,6 +1039,10 @@ class _JointsPanel(BodyPanel):
             return joints.nearest_snap(slot.candidates(pick), point)
         return joints.nearest_snap(joints.snap_candidates(pick), point)
 
+    def pick_of(self, pick, snap):
+        """The pick a snap belongs to (SnapHover.pick_of)."""
+        return self.hover.pick_of(pick, snap) if self.hover is not None else pick
+
     def activated(self, name):
         if self.hover is not None:
             slot = self.slot_of(name)
@@ -1054,6 +1082,7 @@ class _JointsPanel(BodyPanel):
         if snap is None:
             self.info.setText("No snap point there; try a face, an edge or a corner.")
             return None
+        pick = self.pick_of(pick, snap)
         if slot.mode == "twofaces":
             if not slot.ready():
                 self.refuse("Pick the two faces first (Plane 1 and Plane 2).")
@@ -1433,7 +1462,9 @@ class _Limits:
 
     def _toggled(self, key, on):
         """A limit switched on starts at the joint's value now, so switching it on moves
-        nothing until a value is typed."""
+        nothing until a value is typed. (Where it stands, not where a preview that plays has it:
+        ticked in the middle of a swing, Minimum took that place, and after OK the part stood
+        there.)"""
         try:
             _check, field = self.rows[key]
             field.widget.setEnabled(on)
@@ -1442,6 +1473,7 @@ class _Limits:
                 return
             joint = getattr(self.panel, "joint", None)
             if on and joint is not None:
+                self.panel.stop_animation()
                 angle, slide = joints.value(joint)
                 field.set_value(round(angle if self.unit == "deg" else slide, 6))
             self.on_change()
@@ -1914,6 +1946,7 @@ class JointPanel(_OffsetFormulas, _JointsPanel):
         if snap is None:
             self.info.setText("No snap point there; try a face, an edge or a corner.")
             return
+        pick = self.pick_of(pick, snap)
         if slot.mode == "twofaces":
             if not slot.ready():
                 self.refuse("Pick the two faces first (Plane 1 and Plane 2).")

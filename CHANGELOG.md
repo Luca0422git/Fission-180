@@ -134,6 +134,10 @@ itself when a newer one is out.
 - **A step behind a thread, coil, loft or sweep stays on its edge or face** when you change an
   earlier sketch: a chamfer could jump to another edge, and a sketch to another face, without a word.
 - **What you extruded from a face of another part keeps that face** when that part is changed.
+- **Joints and Align take the dot that is lit**, also in a drilled hole seen at a slant: a click could
+  land on the edge next to it, and the part then moved a few mm when a limit was set.
+- A joint limit ticked while Preview Motion plays starts where the part stands, not where the preview
+  has it.
 - Ctrl+Z of a joint or a step no longer rebuilds parts it has nothing to do with.
 - Rolled back, a new sketch or feature goes in at the marker. Deleting several things is one Undo
   step. Undo after an edit that broke later steps brings them all back.
