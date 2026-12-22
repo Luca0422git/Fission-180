@@ -133,7 +133,9 @@ used in an empty design say in plain words what is missing.
 - Combine > Intersect could come out empty. Pictures of more than 60 megapixels were refused.
 - A pattern asks before it builds many copies that lie over each other.
 - A mirrored part pasted into another design comes in at the right place.
-- Reduce no longer leaves stray faces that stop a mesh from becoming a solid.
+- Reduce comes to the number of faces you ask for, also on scans with millions of faces, and keeps their shape: it gave
+  77,000 when you asked for 20,000. It leaves no stray faces that stop a mesh from becoming a solid.
+- Erase and Fill closes a gap with even faces instead of thousands of slivers.
 - A quick click while the window is busy no longer opens Select Other.
 - Unstitch is no longer refused with "This cut would remove the whole body", and opens fast on big parts.
 
