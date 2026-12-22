@@ -65,7 +65,7 @@ class _Lines:
         self.node = coin.SoSeparator()
         self.colour = coin.SoBaseColor()
         self.colour.rgb.setValue(*colour)
-        style = coin.SoDrawStyle()
+        self.style = style = coin.SoDrawStyle()
         style.lineWidth.setValue(width)
         light = coin.SoLightModel()
         light.model = coin.SoLightModel.BASE_COLOR
@@ -109,7 +109,7 @@ class _Dots:
         self.node = coin.SoSeparator()
         self.colour = coin.SoBaseColor()
         self.colour.rgb.setValue(*colour)
-        style = coin.SoDrawStyle()
+        self.style = style = coin.SoDrawStyle()
         style.pointSize.setValue(size)
         light = coin.SoLightModel()
         light.model = coin.SoLightModel.BASE_COLOR
@@ -190,6 +190,14 @@ class FormView:
         self.colours()
         self.scene = view.getSceneGraph()
         self.scene.addChild(self.root)
+
+    def thicker(self, factor):
+        """All lines and dots this many times as thick (a picture larger than the screen)."""
+        for part in vars(self).values():
+            if isinstance(part, _Lines):
+                part.style.lineWidth.setValue(part.style.lineWidth.getValue() * factor)
+            elif isinstance(part, _Dots):
+                part.style.pointSize.setValue(part.style.pointSize.getValue() * factor)
 
     def remove(self):
         try:
