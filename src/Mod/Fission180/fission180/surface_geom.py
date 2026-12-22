@@ -1195,8 +1195,23 @@ def _taper_sections(spine, wires, o, aux):
 
 
 def _pipe(spine, sections, orientation, aux=None):
+    """(a second try with path and rail as splines: sweep._pipe_once)"""
     if not isinstance(sections, (list, tuple)):
         sections = [sections]
+    try:
+        return _pipe_try(spine, sections, orientation, aux)
+    except SurfaceError:
+        if aux is None:
+            raise
+        try:
+            lines = [sweep_core.as_splines(w) for w in (spine, aux)]
+            return _pipe_try(lines[0], sections, orientation, lines[1])
+        except Exception:
+            pass
+        raise  # (the first reason)
+
+
+def _pipe_try(spine, sections, orientation, aux=None):
     try:
         mk = Part.BRepOffsetAPI.MakePipeShell(spine)
         mk.setTolerance(1e-6, 1e-4, 1e-2)

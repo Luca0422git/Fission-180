@@ -179,8 +179,18 @@ class Rules9ClosedLoftsAreSmooth(unittest.TestCase):
         self.assertFalse(step_rules.closes_smoothly({"op": "sf_loft", "rules": 8}))
         self.assertTrue(step_rules.closes_smoothly({"op": "sf_loft", "rules": 9}))
 
-    def test_rules_9_is_the_newest(self):
-        self.assertEqual(step_rules.RULES, 9)
+
+class Rules10ShorterRailsEndSquare(unittest.TestCase):
+    """Rules 10: a sweep whose rail ends before the path stops square to the path there (built in
+    FreeCAD by Fission180Tests/headless/surface_shapes_check.py)."""
+
+    def test_from_rules_10_on(self):
+        for rules, wanted in ((None, "full"), (9, "full"), (10, "perpendicular")):
+            step = {"op": "sf_sweep"} if rules is None else {"op": "sf_sweep", "rules": rules}
+            self.assertEqual(step_rules.rail_extent(step), wanted, step)
+
+    def test_rules_10_is_the_newest(self):
+        self.assertEqual(step_rules.RULES, 10)
 
 
 if __name__ == "__main__":

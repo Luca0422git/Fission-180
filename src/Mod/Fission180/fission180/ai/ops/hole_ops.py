@@ -256,6 +256,7 @@ def op_hole_points(self, step):
     if sketch is None or self.ops.get(step["sketch"]) != "sketch":
         raise BuildError("hole_points %r: 'sketch' must name an earlier sketch" % step["id"])
     self.doc.recompute()
+    self.work_in_the_solid("drill into")
     try:
         feature = hole.make_from_sketch(
             self.body, sketch, [], _hole_options(self, step), step["id"]
