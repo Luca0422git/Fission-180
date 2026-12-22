@@ -513,6 +513,18 @@ def saved_before_the_reliefs():
         _call("edit_step", step=step.Name, set={"height": 25})
         _near("...edited: with its relief", _shape().Volume, folded + 40 * 5)
         _print(_errors() == [], "...no step is red")
+        # a tray's corners (golden sheetmetal_edge_flange_tray, sheetmetal_plastic_tools): by hand
+        # the relief takes the plate's corner past both bends' ends, 0.25 mm3 where the 4 mm circle
+        # alone took 0.15104 and left a tooth; a tray saved before keeps its four teeth
+        _call("new_design")
+        _sheet((0, 0), (50, 0), (50, 30), (0, 30))
+        _edge((25, 0, 1), (25, 30, 1), (0, 15, 1), (50, 15, 1), height=10)
+        _near("a tray", _shape().Volume, 2867.24422, 1e-4)
+        for step in _doc().Objects:
+            if since.PROP in step.PropertiesList:
+                step.removeProperty(since.PROP)
+        reopened()
+        _near("...one saved before", _shape().Volume, 2867.24422 + 4 * (0.25 - 0.151043), 1e-4)
     finally:
         since.log = log
 
