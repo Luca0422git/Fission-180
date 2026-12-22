@@ -192,7 +192,7 @@ def q2_size_typed():
     camera = tuple(round(q, 6) for q in h.view().getCameraOrientation().Q)
     h.check("Q2 the view did not turn (FreeCAD's key 5)", camera == s["camera"])
     # Once a handle shows, the digits go into its value box (Fusion's box next to the
-    # handle); the dialog's field takes the value on Enter.
+    # handle); the part and the dialog's field show it once the typing rests, Enter is OK.
     box = p.value_boxes.current() if p is not None else None
     typed = box.text().strip() if box is not None and box.hasFocus() else None
     h.check(
@@ -200,11 +200,8 @@ def q2_size_typed():
         box is not None and box is p.value_boxes.boxes.get("section_size") and typed == "5",
         (typed, p and sorted(p.value_boxes.shown())),
     )
-    h.check(
-        "Q2 the field waits for Enter",
-        p is not None and near(p.size.value(), 2.0),
-        p and p.size.value(),
-    )
+    h.wait_for(lambda: near(panel().size.value(), 5.0), "the dialog shows the 5 before Enter")
+    h.check("Q2 the dialog is still open", panel() is not None)
     si.key(QtCore.Qt.Key_Return)  # where the keyboard is: the box
 
 
