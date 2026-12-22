@@ -1394,6 +1394,15 @@ def told_at_the_end():
         _TELLING["quiet"] = was
 
 
+def _place_of(body):
+    """Where the component a body sits in stands (None: where the design's origin is)."""
+    try:
+        parent = body.getParentGeoFeatureGroup()
+        return parent.getGlobalPlacement() if parent is not None else None
+    except Exception:
+        return None
+
+
 def _corner(box):
     return ", ".join("%.4g" % (round(v, 6) + 0.0) for v in (box.XMin, box.YMin, box.ZMin))
 
@@ -1414,7 +1423,7 @@ def summary(doc):
     unit, per = _design_unit(doc)
     for body in found:
         shape = body.Shape  # (its numbers kept per shape: geometry_facts, wave 8)
-        box = geometry_facts.tight_box(shape)
+        box = geometry_facts.placed_box(shape, _place_of(body))  # (in the design: a hinge's leaf)
         volume = geometry_facts.volume(shape)
         text = "%.6g mm3, %.4g x %.4g x %.4g mm" % (
             volume,

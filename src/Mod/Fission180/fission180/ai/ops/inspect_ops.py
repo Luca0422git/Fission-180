@@ -24,9 +24,10 @@ A pick ("ref") is one of:
 """
 
 import FreeCAD as App
+import Part
 
 from . import selectors, step_rules
-from .core import Builder, BuildError, _circle
+from .core import Builder, BuildError, _circle, not_a_sketch
 
 V = App.Vector
 _PLANE_ROLE = {"XY": "XY_Plane", "XZ": "XZ_Plane", "YZ": "YZ_Plane"}
@@ -43,8 +44,12 @@ def _ref(builder, spec, what):
     if "construct" in spec:
         obj = builder.objects.get(spec["construct"])
         if obj is None:
-            raise BuildError("%s: no construction %r" % (what, spec["construct"]))
+            exc = BuildError("%s: no construction %r" % (what, spec["construct"]))
+            exc.missing = spec["construct"]  # (a name: the executor looks its id up)
+            raise exc
         return (obj, "")
+    if "sketch" in spec:
+        return _sketch_ref(builder, spec, what)
     tip = builder._tip()
     if "face" in spec or "edge" in spec:
         kind = "faces" if "face" in spec else "edges"
@@ -59,6 +64,42 @@ def _ref(builder, spec, what):
                 return (tip, "Vertex%d" % i)
         raise BuildError("%s: no corner at %s" % (what, spec["vertex"]))
     raise BuildError("%s: unknown pick %r" % (what, spec))
+
+
+def _sketch_ref(builder, spec, what):
+    """A sketch's point or curve at [x, y]; without at, its one curve."""
+    sketch = builder.objects.get(spec["sketch"])
+    if sketch is None or builder.ops.get(spec["sketch"]) not in ("sketch", "sf_curves"):
+        raise not_a_sketch(spec["sketch"], sketch is not None, what)
+    shape = sketch.Shape
+    if "at" not in spec:
+        if len(shape.Edges) != 1:
+            raise BuildError(
+                "%s: %s has %d curves: give at [x, y], a point on the one meant"
+                % (what, spec["sketch"], len(shape.Edges))
+            )
+        return (sketch, "Edge1")
+    probe = Part.Vertex(sketch.Placement.multVec(V(spec["at"][0], spec["at"][1], 0)))
+    ends = {tuple(round(c, 6) for c in v.Point) for e in shape.Edges for v in e.Vertexes}
+    for i, vertex in enumerate(shape.Vertexes, start=1):  # (a point of its own, on no curve)
+        lone = tuple(round(c, 6) for c in vertex.Point) not in ends
+        if lone and vertex.distToShape(probe)[0] < 1e-6:
+            return (sketch, "Vertex%d" % i)
+    near = sorted(
+        (edge.distToShape(probe)[0], i) for i, edge in enumerate(shape.Edges, start=1)
+    )
+    if not near or near[0][0] > 1e-3:
+        raise BuildError(
+            "%s: no curve of %s goes through [%.6g, %.6g]%s"
+            % (
+                what,
+                spec["sketch"],
+                spec["at"][0],
+                spec["at"][1],
+                ": the nearest is %.4g mm away" % near[0][0] if near else "",
+            )
+        )
+    return (sketch, "Edge%d" % near[0][1])
 
 
 def op_construct(self, step):
