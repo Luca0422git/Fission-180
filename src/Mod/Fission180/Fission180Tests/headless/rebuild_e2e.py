@@ -39,7 +39,11 @@ import tempfile
 import time
 import traceback
 
-from Fission180Tests.headless import work_clock
+MODULE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if MODULE not in sys.path:  # (--mcp runs this file on its own, outside FreeCAD)
+    sys.path.insert(0, MODULE)
+
+from Fission180Tests.headless import work_clock  # noqa: E402
 
 # A test driver, not an AI: the rule that an AI names what it makes is off here
 # (fission180/ai/naming.py; run_tests.sh sets it too, windows_sim.sh does not).
