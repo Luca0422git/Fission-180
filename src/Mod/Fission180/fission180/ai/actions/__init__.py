@@ -44,3 +44,4 @@ from . import design2_actions  # noqa: E402,F401
 from . import analysis_actions  # noqa: E402,F401
 # wave 8, ai-mesh: the MESH tab
 from . import mesh_actions  # noqa: E402,F401
+from . import batch_actions  # noqa: E402,F401  (run_steps: several calls in one)

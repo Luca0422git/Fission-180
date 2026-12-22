@@ -17,6 +17,7 @@ mm"); a failure takes the half-made change back. Answers are bridge_core results
 sentences, JSON for the read-only tools, a PNG for screenshots. Never raises.
 """
 
+import contextlib
 import json
 import math
 import time
@@ -54,6 +55,14 @@ MODIFIED = set()  # designs changed since they were last saved (headless; the wi
 
 class UserError(Exception):
     """Something the AI has to change; the message is a plain sentence."""
+
+
+class Ambiguous(UserError):
+    """A name several things have (`found`: them)."""
+
+    def __init__(self, text, found=()):
+        super().__init__(text)
+        self.found = list(found)
 
 
 # -- hosts ------------------------------------------------------------------------------------
@@ -521,7 +530,7 @@ def _run(tool, args, host, found=None, step_name=None):
         if before is not None and not answer.get("is_error"):
             verify_actions.after_change(before["doc"], before)  # (diff_design last_change)
         if not answer.get("is_error") and entry["changes_design"]:
-            if tool == "new_design":
+            if tool == "new_design" or ctx.began_design:
                 made_before = set()  # its empty body is the AI's too
             elif doc is None and entry["kind"] == "steps":
                 made_before = set()  # (the call began a design: all of it is the AI's)
@@ -616,6 +625,7 @@ class Context:
     formulas = {}  # {path: (formula, value)}: the values given as a parameter (formulas.py)
     untied = {}  # the ones of them nothing follows: said in the answer
     _why_not = ""  # why the call's value did not fit, in the kernel's or the tool's words
+    began_design = False  # run_steps made the design it works in
     step_name = None  # the "name" given to a tool that makes a step (a hole, a pattern)
     made_before = None  # the bodies and sketches there were before the call (naming.snapshot)
     named_step = False  # the call's name went to its step
@@ -1044,6 +1054,10 @@ def forget(doc_name, closed=False):
     _BUILDERS.pop(doc_name, None)
     if not closed:
         return
+    from .. import undo_groups
+
+    undo_groups.forget(doc_name)
+    _TELLING["seen"].pop(doc_name, None)
     try:
         from .actions import verify_actions
 
@@ -1180,17 +1194,37 @@ def _edge_points(body, selector, where, design):
 _NOT_IDS = ("label", "name", "text", "title", "comment", "description", "value", "expression")
 
 
+# Arguments that name a sketch, and ones that name a body: "Handle" may be both.
+_SKETCH_KEYS = ("profile", "sketch", "path", "guide", "guides", "rails", "curve", "sketches")
+_BODY_KEYS = ("body", "bodies", "target", "tools", "of", "component", "components")
+
+
+def _the_one(objs, key):
+    """The one of these the argument `key` can mean, or None."""
+    if len(objs) > 1 and key in _SKETCH_KEYS:
+        objs = [o for o in objs if o.TypeId == "Sketcher::SketchObject"]
+    elif len(objs) > 1 and key in _BODY_KEYS:
+        objs = [o for o in objs if o.TypeId == "PartDesign::Body"]
+    elif len(objs) > 1 and key in ("step", "steps", "features"):
+        objs = [o for o in objs if o.TypeId not in ("PartDesign::Body", "App::Part")]
+    return objs[0] if len(objs) == 1 else None
+
+
 def _ids_for_names(doc, args, missing):
     """The arguments with `missing` (an id the steps did not find) replaced by the id of the
     step it names: the timeline's name for it ("Sketch 1", what get_timeline shows) or its
     label. None when it names nothing, or is already an id."""
     if not isinstance(missing, str) or not missing or doc.getObject(missing) is not None:
         return None
+    several = [o for o in doc.Objects if o.Label == missing]
     try:
-        obj = resolve(doc, missing)
+        one = [resolve(doc, missing)]
+        why, several = None, several if len({o.TypeId for o in several}) > 1 else one
+    except Ambiguous as exc:
+        why, several = exc, exc.found  # (a sketch and a body of one name: the argument tells)
     except UserError:
         return None
-    if obj is None or obj.Name == missing:
+    if several == [None] or several[:1] and several[0].Name == missing:
         return None
     found = []
 
@@ -1200,6 +1234,9 @@ def _ids_for_names(doc, args, missing):
         if isinstance(value, list):
             return [swap(v, key) for v in value]
         if value == missing:
+            obj = _the_one(several, key) or (one[0] if why is None else None)
+            if obj is None:
+                raise why
             found.append(key)
             return obj.Name
         return value
@@ -1272,20 +1309,26 @@ def resolve(doc, ident, what="step, body or component"):
     if len(named) == 1:
         return named[0]
     if len(named) > 1 and all(bodies.is_body(o) for o in found):
-        raise UserError(why)
+        raise Ambiguous(why, named)
     try:
         from .. import timeline_ops
 
-        for item in timeline_ops.timeline(doc).items:
-            if item.display == ident or item.title == ident:
-                return doc.getObject(item.name)
+        items = [i for i in timeline_ops.timeline(doc).items if ident in (i.display, i.title)]
+        steps = [o for o in (doc.getObject(i.name) for i in items) if o is not None]
     except Exception:
-        pass
+        steps = []
+    if len(steps) == 1 and len(found) < 2:
+        return steps[0]
     lister = _lister(what)
-    if len(found) > 1:
-        raise UserError(
+    if steps or len(found) > 1:  # (the first of two sketches was taken without a word: 2026-12-22)
+        several = list({o.Name: o for o in steps + found}.values())
+        one = _the_one(several, what.split()[0].rstrip(","))
+        if one is not None:
+            return _in_design(one)
+        raise Ambiguous(
             "Several things are called %r: use its id (%s)."
-            % (ident, ", ".join("%s: %s" % (o.Name, _kind_words(o)) for o in found[:6]))
+            % (ident, ", ".join("%s: %s" % (o.Name, _kind_words(o)) for o in several[:6])),
+            several,
         )
     near = [o for o in doc.Objects if ident.strip() and _same_words(ident, o.Label)]
     if len(near) == 1:  # ("base plate" for "Base Plate")
@@ -1341,6 +1384,16 @@ def _told(answer):
             _TELLING["seen"][name] = bodies_of
 
 
+@contextlib.contextmanager
+def told_at_the_end():
+    """No summary() of the bodies until the run of steps is over (run_steps gives one)."""
+    was, _TELLING["quiet"] = _TELLING.get("quiet", False), True
+    try:
+        yield
+    finally:
+        _TELLING["quiet"] = was
+
+
 def _corner(box):
     return ", ".join("%.4g" % (round(v, 6) + 0.0) for v in (box.XMin, box.YMin, box.ZMin))
 
@@ -1348,6 +1401,8 @@ def _corner(box):
 def summary(doc):
     from .. import bodies, timeline_ops
 
+    if _TELLING.get("quiet"):
+        return ""
     parts, same = [], []
     seen = _TELLING["seen"].get(doc.Name) or {}
     now = {}

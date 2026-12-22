@@ -4,6 +4,7 @@ as the Joint dialog: a pick on each component, a snap point on it, align, solve)
 Physical Material (material.py) and Appearance (appearance.py)."""
 
 import math
+import re
 
 import FreeCAD as App
 
@@ -729,6 +730,10 @@ def material_key(given):
             begins.append((-max(len(n) for n in names if want.startswith(n)), key))
     if len(set(exact)) == 1:
         return exact[0]
+    grade = re.findall(r"\d{4}", want)  # ("6061-T6", "AL6061": the alloy's number)
+    alloys = [key for key, label in rows if grade and grade[0] in _plain_word(key + label)]
+    if len(alloys) == 1:
+        return alloys[0]
     if begins and not exact:
         begins.sort()
         if len(begins) == 1 or begins[0][0] != begins[1][0]:

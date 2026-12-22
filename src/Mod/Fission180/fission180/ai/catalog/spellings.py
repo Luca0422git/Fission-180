@@ -814,6 +814,53 @@ def _set_parameter(args, _notes):
     return args
 
 
+def _run_steps(args, _notes):
+    """The steps of run_steps as an AI app writes a tool call: {"name": tool, "arguments"},
+    {"tool": "extrude", "distance": 5} or {"extrude": {"distance": 5}}."""
+    if "calls" in args and "steps" not in args:
+        args = dict({k: v for k, v in args.items() if k != "calls"}, steps=args["calls"])
+    if not isinstance(args.get("steps"), list):
+        return args
+    return dict(args, steps=[_one_step(step) for step in args["steps"]])
+
+
+def _one_step(step):
+    if not isinstance(step, dict):
+        return step
+    out = dict(step)
+    if "tool" not in out:
+        if len(out) == 1 and next(iter(out)) in registry.BY_NAME:
+            tool, given = next(iter(out.items()))
+            return {"tool": tool, "args": given if isinstance(given, dict) else {}}
+        if out.get("name") in registry.BY_NAME and ("arguments" in out or "args" in out):
+            out["tool"] = out.pop("name")
+    for key in ("arguments", "input", "params"):
+        if key in out and "args" not in out:
+            out["args"] = out.pop(key)
+    if isinstance(out.get("args"), str):
+        out["args"] = _from_json(out["args"])
+    if out.get("tool") in registry.BY_NAME and "args" not in out:
+        loose = {k: v for k, v in out.items() if k not in ("tool", "expect")}
+        out = {k: v for k, v in out.items() if k not in loose}
+        out["args"] = loose
+    return out
+
+
+def _from_json(text):
+    try:
+        return json.loads(text)
+    except ValueError:
+        return text
+
+
+def _query(args, _notes):
+    """query_geometry's select: a selector of the kind element says."""
+    element = str(args.get("element") or args.get("type") or "faces").rstrip("s") + "s"
+    if "select" not in args or element not in ("faces", "edges"):
+        return args
+    return dict(args, select=selector(args["select"], element))
+
+
 def _picture(args, _notes):
     """render {"size": [800, 600]}"""
     size = args.get("size")
@@ -828,6 +875,8 @@ BEFORE = {
     "hole": _hole,
     "primitive": _primitive,
     "set_parameter": _set_parameter,
+    "run_steps": _run_steps,
+    "query_geometry": _query,
     "render": _picture,
     "screenshot": _picture,
 }

@@ -31,7 +31,7 @@ import FreeCAD as App
 import Part
 
 from . import selectors
-from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, unknown_step
+from .core import _AXIS_ROLE, _PLANE_ROLE, Builder, BuildError, not_a_sketch, unknown_step
 
 REF_KEYS = ("refs", "refs2", "refs3")
 
@@ -53,7 +53,7 @@ def _sketch_curve(builder, spec, where):
 
     sketch = builder.objects.get(spec["sketch"])
     if sketch is None or builder.ops.get(spec["sketch"]) not in ("sketch", "sf_curves"):
-        raise BuildError("%s: %r is not a sketch step" % (where, spec["sketch"]))
+        raise not_a_sketch(spec["sketch"], sketch is not None, where)
     if "at" not in spec:
         return [(sketch, "")]
     at = spec["at"]

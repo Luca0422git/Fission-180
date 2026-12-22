@@ -22,14 +22,14 @@ format is checked by Fission180Tests/golden/sheetmetal_schema.py.
 import FreeCAD as App
 
 from ... import edge_kind
-from .core import Builder, BuildError
+from .core import Builder, BuildError, not_a_sketch
 from .primitive_ops import _settle
 
 
 def _sketch(builder, name, where):
     sketch = builder.objects.get(name)
     if sketch is None or sketch.TypeId != "Sketcher::SketchObject":
-        raise BuildError("%s: %r is not a sketch step" % (where, name))
+        raise not_a_sketch(name, sketch is not None, where)
     return sketch
 
 
