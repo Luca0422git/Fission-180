@@ -341,6 +341,32 @@ timer.start(200)
 """
 
 
+# A little add-on of its own in the profile, so that a window started again has it too: GitHub's
+# Windows machines have no graphics card, and FreeCAD's "Invalid OpenGL Version" box waited there
+# for an answer (every call: "a window is waiting for an answer"). Any other box is only named.
+GREETING = """
+from {qt} import QtCore
+def greeting(named=set()):
+    from {qt} import QtWidgets  # (here: FreeCAD runs this file so that functions see no imports)
+    try:
+        box = QtWidgets.QApplication.activeModalWidget()
+        if box is None:
+            return
+        said = " ".join([box.windowTitle(), getattr(box, "text", str)()])
+        if said not in named:
+            named.add(said)
+            with open({seen!r}, "a", encoding="utf-8") as handle:
+                handle.write(said.replace(chr(10), " ") + chr(10))
+        if "OpenGL" in said:
+            box.accept()
+    except Exception:
+        pass
+greeting.timer = QtCore.QTimer()
+greeting.timer.timeout.connect(greeting)
+greeting.timer.start(200)
+"""
+
+
 def in_a_window(check, program, qt):
     """The same in Fission 180's window: one of its own, that may be ended."""
     folder = tempfile.mkdtemp(prefix="fission180-hang-")
@@ -354,6 +380,10 @@ def in_a_window(check, program, qt):
         os.symlink(ROOT, os.path.join(home, "Mod", "Fission180"))
     with open(macro, "w", encoding="utf-8") as handle:
         handle.write(START.format(qt=qt, flag=flag))
+    seen = os.path.join(folder, "boxes.txt")
+    os.makedirs(os.path.join(home, "Mod", "HangCheck"))
+    with open(os.path.join(home, "Mod", "HangCheck", "InitGui.py"), "w") as handle:
+        handle.write(GREETING.format(qt=qt, seen=seen))
     env = {k: v for k, v in os.environ.items() if not k.startswith("FISSION180_SCENARIO")}
     env.update(
         FREECAD_USER_HOME=home,
@@ -365,12 +395,6 @@ def in_a_window(check, program, qt):
     quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
     subprocess.Popen([program, macro], env=env, start_new_session=True, **quiet)
 
-    def is_window(_env, line):
-        return os.path.basename(line[0]) in (b"freecad", b"fission180", b"Fission180")
-
-    def windows():
-        return programs(sessions, is_window)
-
     def bridge():
         for here, _dirs, files in os.walk(home):
             if "bridge.json" in files:
@@ -381,6 +405,20 @@ def in_a_window(check, program, qt):
     check(bridge(), "the second window is up, with AI control")
     server = os.path.join(ROOT, "fission180", "ai", "fission180_mcp.py")
     app = App([sys.executable, server, "--bridge-file", bridge()], env)
+    try:
+        _window_calls(check, app, sessions, flag)
+    finally:
+        if os.path.exists(seen):
+            with open(seen, encoding="utf-8") as handle:
+                print("[Fission 180] hang: boxes that came up: %s" % handle.read()[:600])
+
+
+def _window_calls(check, app, sessions, flag):
+    def is_window(_env, line):
+        return os.path.basename(line[0]) in (b"freecad", b"fission180", b"Fission180")
+
+    def windows():
+        return programs(sessions, is_window)
 
     def volume():
         found = app.call("get_design")[0]

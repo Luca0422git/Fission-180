@@ -219,6 +219,7 @@ class DialogWidgetsFreed(unittest.TestCase):
             [
                 ("2editingFinished()", field._settle),
                 ("2valueChanged(Base::Quantity)", field._changed),
+                ("2editingFinished()", field._show_mm),  # (0.02 mm, not 20 um: once settled)
             ],
         )
         self.assertEqual(self._signals_looked_up(), [])
@@ -235,8 +236,8 @@ class DialogWidgetsFreed(unittest.TestCase):
             (signal, slot) for sender, signal, slot in FakeQObject.made if sender is field.widget
         ]
         # the field's own settling first, then the formula's (as before)
-        self.assertEqual(made[0], ("2editingFinished()", field._settle))
-        self.assertEqual(made[2], ("2editingFinished()", formula._finished))
+        finished = [slot for signal, slot in made if signal == "2editingFinished()"]
+        self.assertEqual(finished, [field._settle, field._show_mm, formula._finished])
         self.assertEqual(self._signals_looked_up(), [])
 
     # -- 2. the Tasks panel's timer ---------------------------------------------------------
