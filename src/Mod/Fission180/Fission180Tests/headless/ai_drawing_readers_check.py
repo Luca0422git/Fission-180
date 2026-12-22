@@ -46,7 +46,9 @@ DIA = "\u2300"
 
 def _print(ok, what, detail=""):
     _count[0] += 1
-    print("readers check %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True)
+    print(
+        "readers check %s %s %s" % ("ok" if ok else "BAD", what, "" if ok else detail), flush=True
+    )
 
 
 def _part(ai):
@@ -75,7 +77,9 @@ def layout(ai):
         scale=0.5,
         projected=["Top", "Right", "FrontTopRight"],
     )
-    _print("(Right View): it reaches off the sheet" in said and "1:200" not in said, "1 which", said)
+    _print(
+        "(Right View): it reaches off the sheet" in said and "1:200" not in said, "1 which", said
+    )
     place = re.search(r"All of them fit at 1:2 with at \[([\d.]+), ([\d.]+)\]", said)
     _print(place is not None, "1 where they fit", said)
     if place:
@@ -206,7 +210,9 @@ def lettering(row):
     drawing.dxf_object(ink, note)
     wide = [drawing.text_width(t[0], 3.5) for t in ink.said]
     _print(
-        len(ink.said) == 2 and {t[1] for t in ink.said} == {80.0} and max(wide) <= 40.0,
+        [t[0] for t in ink.said] == ["GENERAL", "TOLERANCES ISO", "2768-mK"]
+        and {t[1] for t in ink.said} == {80.0}
+        and max(wide) <= 40.0,
         "7 a note wraps in its box",
         ink.said,
     )
