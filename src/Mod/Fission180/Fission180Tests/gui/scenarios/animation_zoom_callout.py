@@ -31,7 +31,7 @@ def record():
         a.core().record_transform(b, knob, (0, 0, 30), (0, 0, 1), 0.0, (0, 0, 0), 2.0)
         a.core().record_transform(b, lid, (0, 0, 5), (0, 0, 1), 0.0, (0, 0, 0), 8.0)
         # in the Lid's own frame: the middle of a free part of its top
-        a.core().record_callout(b, lid, (10, 10, 14), "Lid", 0.0)
+        a.core().record_callout(b, lid, (10, 10, 14), "Lid", 1.0 / 3.0)
 
     a.ui_module().edit("Transform Components", change)
 
@@ -122,6 +122,7 @@ def moved():
     # the Knob's top is at z 22 in its own frame (14 and 8 high)
     h.check("B: on its top", abs(act["point"][2] - 22.0) < 1e-3, act["point"])
     h.check("B: with its text", act["text"] == "Knob M4", act["text"])
+    h.check("B: its start as it was, not rounded", act["start"] == 1.0 / 3.0, act["start"])
     a.click_time(3.0)
     h.shot("B-callout")
     a.undo()

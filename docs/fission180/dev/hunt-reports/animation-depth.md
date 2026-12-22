@@ -6,9 +6,13 @@ by option, that ours has not, or has thinner? What was already there is in
 
 ## Next
 
-(kept current while the work goes on)
+Everything marked "built" below is done. What could come after it, in this order:
 
-1. Everything in the list below marked "to build", from the top.
+1. An inserted design moves as one piece: its own parts cannot be animated one by one (an inserted
+   design is one component here, `design_insert.py`). In Fusion they can. That is the biggest
+   difference left, and a change to how designs are inserted, not to Animation.
+2. Dragging the end of several selected bars to stretch them all (now: the one that is dragged).
+3. A trail line made longer by dragging its end (seen in one forum post about Fusion).
 
 ## How Fusion does it (looked up 2026-12-22)
 
@@ -28,16 +32,65 @@ Autodesk's help pages cannot be opened from here, so this is what search excerpt
 
 ## What was missing or thinner
 
-| # | Option | Fusion | Ours before | Plan |
-|---|---|---|---|---|
-| 1 | Storyboards per configuration | each configuration its own | one set shared by all: a move made for the short one played on the long one too | to build |
-| 2 | Duration in Edit Action | Start, End, Duration, each follows the others | the length was only shown | to build |
-| 3 | Storyboard Copy and Paste | on the tab's menu | Duplicate only, never into another configuration | to build |
-| 4 | Copy / paste of actions | not offered (much asked for) | nothing | to build: the parent's list names it |
-| 5 | Reverse of single actions | whole storyboards only | whole storyboards only | to build: the parent's list names it |
-| 6 | Editing what a move does | not confirmed | delete it and do it again | to build |
-| 7 | Moving a callout to another point | not confirmed | delete it and do it again | to build |
-| 8 | Timeline zoom | not confirmed | the ruler always fits everything | later |
-| 9 | Explode with hidden or suppressed parts | not confirmed | to be checked | check |
-| 10 | Joints, nested parts, inserted designs, Undo | joints ignored, the rest works | to be checked | check |
+H = `headless/animation_depth.py` (real FreeCAD, places worked out by hand), G = a GUI scenario with
+real clicks and keys, U = `unit/test_animation_core.py`.
 
+| # | Option | Fusion | Ours before | Now | Check |
+|---|---|---|---|---|---|
+| 1 | Storyboards per configuration | each its own | one set for all: a move made for the short one played on the long one | built; the browser of the workspace lists the configurations, double-click activates one | H A, U, G `animation_copy_paste` D |
+| 2 | Exploded view of a configuration on a drawing | made from its storyboard | changed with the active configuration | built: stays as drawn until its configuration is active again; named "Storyboard1 (Long)" meanwhile | H B |
+| 3 | Duration | Start, End, Duration follow each other | shown, not typed | built | G `animation_copy_paste` C |
+| 4 | Storyboard Copy, Paste | on the tab | Duplicate only | built, also into another configuration | G `animation_copy_paste` D, H C |
+| 5 | Copy and paste of actions | not offered, much asked for | nothing | built: Ctrl+C, Ctrl+V at the playhead, Ctrl+A; onto another component from the name of its row | U, H C, G A and B |
+| 6 | Reverse of single actions | whole storyboards only | whole storyboards only | built as Paste Reversed: explode, copy, paste reversed later, and it goes together again | U, H C, G A |
+| 7 | How far a move goes, changed later | not confirmed | delete it and start again | built: X, Y, Z Distance and Angle in Edit Start/End | H C, G C |
+| 8 | A callout moved to another point | not confirmed | delete it and start again | built: click the new point while Edit Start/End is open | G `animation_zoom_callout` B |
+| 9 | Timeline zoom | not confirmed | the ruler always fitted everything | built: Ctrl+wheel, Shift+wheel, a scroll bar | U, G `animation_zoom_callout` A |
+| 10 | AI | - | times and Delete only | `anim_action`: duration, move, angle, text, copy_to, reversed, onto; `anim_storyboard`: copy, paste | H C |
+
+Already as deep as Fusion, looked at again and left alone: New Storyboard (Clean, From end of
+previous), Rename, Duplicate, Reverse, Delete, order of the tabs; the scratch zone; moving and
+stretching bars, several at once; Transform Components with Set Pivot; Restore Home; Auto Explode one
+level and all levels, Manual Explode, scale, one step or in sequence, trail lines (each can be
+hidden); Show/Hide with a fade; View on and off; Publish Video (this storyboard or all, the sizes).
+
+## Fixed
+
+- **A drag in the 3D view moved the real design.** In Animation, pressing on a part and dragging was
+  the Design workspace's Component Drag: the part moved in the design itself, and Undo in Animation
+  does not take a design step back. Older than this branch. It now does nothing of the kind in
+  Animation, Simulation and Manufacture (`joints_drag._in_design`; G `animation_zoom_callout` C, both
+  checks failed before).
+- **Auto Explode reckoned with parts nobody sees.** With a big hidden crate around the parts, the lid
+  flew 500 mm sideways instead of a gap up. Hidden parts are left out now, unless the storyboard shows
+  them later or they are picked (H D, failed before).
+- **Edit Start/End rounded the times to hundredths** even when only a callout's text was changed (a
+  Sequential Explosion has thirds of seconds). G `animation_zoom_callout` B looks at a callout that starts at a third of a second.
+
+## Choices, and what to look at
+
+- The storyboards a design had before it got configurations belong to its original configuration. A new
+  configuration starts with one empty storyboard, as Fusion's help says. Deleting a configuration
+  deletes its storyboards, in the same Undo step.
+- A pasted move keeps its direction in the design; a pasted turn goes about the same spot of the part,
+  wherever the part is by then (so a copied "roll" rolls on). Autodesk's own reason for not offering
+  this is that such copies can surprise.
+- Joints are not followed, as in Fusion: each part moves on its own.
+- What was copied is kept until Fission 180 closes, and only for the same design.
+- Wheel gestures and "Paste Reversed" are my own wording and choice: nothing was found about Fusion's.
+
+## Tests run
+
+(see the end of the work)
+
+## Change list
+
+- New: each configuration of a design has its own animations.
+- New: copy and paste of actions in the animation timeline (Ctrl+C, Ctrl+V), also backwards and onto
+  another part; copy and paste of whole storyboards, also into another configuration.
+- New: an action's duration, distance and angle can be typed after it was made; a callout can be moved.
+- New: the animation timeline zooms (Ctrl + mouse wheel).
+- New: Claude and other AI apps can do all of that too.
+- Fixed: dragging a part in the Animation, Simulation or Manufacture workspace no longer moves it in the
+  design.
+- Fixed: Auto Explode no longer reckons with hidden parts.
