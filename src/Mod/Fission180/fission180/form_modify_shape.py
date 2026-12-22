@@ -194,9 +194,9 @@ def _rings(cage, faces):
 # -------------------------------------------------------------------- Pull
 class Triangles:
     """A target of Pull and Match made of triangles: closest(places) -> (places on it, directions
-    out of it there). Anything with such a `closest` can be a target (a body's exact faces too)."""
+    out of it there); found: which triangle each was on, or its name in `names`. Anything with such a `closest` can be a target (a body's exact faces too)."""
 
-    def __init__(self, points, triangles):
+    def __init__(self, points, triangles, names=None):
         self.corners = np.asarray(points, dtype=float)[np.asarray(triangles, dtype=int)]
         a, b, c = (self.corners[:, i] for i in range(3))
         self.normals = np.cross(b - a, c - a)
@@ -205,15 +205,21 @@ class Triangles:
         if not good.any():
             raise fc.FormError("The target has no surface.")
         self.corners, self.normals = self.corners[good], self.normals[good] / size[good, None]
+        self.names = (np.arange(len(good)) if names is None else np.asarray(names))[good]
+        self.middles, self.found = self.corners.mean(axis=1), []
+        self.reach = np.linalg.norm(self.corners - self.middles[:, None], axis=2).max(axis=1)
 
     def closest(self, places):
-        a, b, c = (self.corners[:, i] for i in range(3))
-        out, ways = [], []
-        for x in np.asarray(places, dtype=float):
-            best = x - ((x - a) * self.normals).sum(axis=1)[:, None] * self.normals
+        out, ways, self.found = [], [], []
+        for x in np.asarray(places, dtype=float).reshape(-1, 3):
+            away = np.linalg.norm(self.middles - x, axis=1)
+            some = np.flatnonzero(away - self.reach <= (away + self.reach).min())  # (the others are further)
+            a, b, c = (self.corners[some, i] for i in range(3))
+            normals = self.normals[some]
+            best = x - ((x - a) * normals).sum(axis=1)[:, None] * normals
             inside = np.ones(len(a), dtype=bool)
             for p, q in ((a, b), (b, c), (c, a)):
-                inside &= (np.cross(q - p, best - p) * self.normals).sum(axis=1) >= 0
+                inside &= (np.cross(q - p, best - p) * normals).sum(axis=1) >= 0
             near = np.where(inside, ((best - x) ** 2).sum(axis=1), np.inf)
             for p, q in ((a, b), (b, c), (c, a)):
                 way = q - p
@@ -224,7 +230,8 @@ class Triangles:
                 near = np.minimum(near, far)
             i = int(np.argmin(near))
             out.append(best[i])
-            ways.append(self.normals[i])
+            ways.append(normals[i])
+            self.found.append(self.names[some[i]])
         return np.array(out).reshape(-1, 3), np.array(ways).reshape(-1, 3)
 
 
@@ -244,12 +251,13 @@ def pull(cage, points, targets, kind="surface"):
 
 
 # -------------------------------------------------------------------- Interpolate
-def interpolate(cage, kind="control"):
-    """Interpolate a whole form. "control": the surface goes through the places the control points are
+def interpolate(cage, kind="control", points=None):
+    """Interpolate a whole form (points: only these, those of the bodies meant). "control": the surface goes through the places the control points are
     at now. "surface": the control points go onto the surface. -> (Cage, nothing)."""
     fb.choice(kind, "The kind of points", ("control", "surface"))
-    points = [p for p in range(len(cage.points)) if p not in cage.frozen]
-    _free(cage, range(len(cage.points)))
+    points = fb.pick_points(cage, range(len(cage.points)) if points is None else points)
+    _free(cage, points)
+    points = [p for p in points if p not in cage.frozen]
     if kind == "surface":
         surface = fb.Surface(cage).places()
         return fb.done(fb.moved(cage, {p: surface[p] for p in points})), fb.picked()
